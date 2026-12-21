@@ -1,267 +1,363 @@
 ---
 sidebar_position: 11
 title: "Engine für kontrafaktisches Reasoning"
-description: "Zerstörungsfreies ‚Was-wäre-wenn?‘-Reasoning über architektonische Shapes — eine Primitive entfernen, eine Foundation ändern, einen Lifecycle herabstufen und prüfen, welche Invarianten unter beiden Szenarien gelten."
+description: "Zerstörungsfreies ‚Was-wäre-wenn?‘-Reasoning über architektonische Shapes — Basis- und Alternativentscheidungen über 11 Baseline-Metriken und vier relationale InvariantStatus-Urteile vergleichen."
 slug: "/de/docs/architecture-types/counterfactual"
 locale: "de"
 canonicalId: "architecture-types/counterfactual"
-canonicalSha256: "ea7e2bebe345c0f6"
+canonicalSha256: "f624f024d4cbf7c7"
 ---
 
 # Engine für kontrafaktisches Reasoning {#counterfactual-reasoning-engine}
 
 ATS-V liefert einen **zerstörungsfreien kontrafaktischen Evaluator** mit — eine
-Reasoning-Engine, die die Frage *„Was würde mit den Invarianten dieses Projekts
-geschehen, wenn wir eine architektonische Primitive ändern würden?“* beantwortet,
-ohne Quellcode zu verändern, ohne das Projekt neu zu kompilieren und ohne das
-laufende Audit zu stören.
+Reasoning-Engine, die die architektonische Form (`Shape`) eines Cogs unter einer
+Basisentscheidung und einer Alternativentscheidung auswertet, ohne Quellcode zu
+verändern, ohne Implementierungen auszutauschen und ohne den laufenden Build zu
+stören.
 
-Die Engine ist Teil der Audit-Pipeline (`verum audit --counterfactual`) und
-erzeugt strukturierte Berichte, die sich zur Archivierung in Audit-Chroniken
-eignen. Die Berichte steuern Entwurfsentscheidungen: *Ist diese Invariante fragil?
-Bricht das Weglassen einer Foundation-Einschränkung unsere Korrektheitsargumentation?
-Würde das Anheben einer `[H]`-Hypothese zu einem `[T]`-Theorem unseren Import-Graphen
-stabilisieren?*
+Beide Entscheidungen bleiben reine Daten (`Shape` auf der Kernel-Seite,
+`ModuleShape` auf der Verum-Seite). Die Engine ist in
+`crates/verum_kernel/src/arch_counterfactual.rs` implementiert, in
+`core/architecture/counterfactual.vr` gespiegelt und wird über das Audit-Gate
+`verum audit --counterfactual` ausgeführt, das
+`target/audit-reports/counterfactual.json` schreibt.
 
-Diese Seite erläutert die Primitiven der Engine, welche Arten von Kontrafakten
-sie verarbeitet und wie die Berichte zu lesen sind.
+Diese Seite dokumentiert das Vier-Arm-Urteil der Engine, ihre kanonischen
+Aussagen- und Metrikkataloge, das `CounterfactualReport`-Schema, den
+Korrektheitsvertrag für leere Invarianten sowie die Standard-Audit-Testbatterie.
 
 ## 1. Die motivierenden Anwendungsfälle {#1-the-motivating-use-cases}
 
-Drei konkrete Fragen, die die Engine beantwortet.
+Drei konkrete Architekturfragen, die die Engine beantwortet.
 
 ### 1.1 *„Ist diese Invariante fragil?“* {#1-1-is-this-invariant-fragile}
 
-Ein Projekt deklariert eine Invariante — zum Beispiel: „Kein Cog auf
-`Tier.Aot` darf ein Cog auf `Tier.Interp` importieren“. Die Invariante gilt
-heute. Der Entwickler möchte wissen: *Wenn wir die Einschränkung lockern, indem
-wir eine neue Tier-Brücke einführen, gilt die Invariante dann unter dem
-gelockerten Szenario weiterhin?*
+Ein Cog deklariert Stabilitätsinvarianten in einem `CounterfactualPair` — zum
+Beispiel, dass sein Fundament unverändert bleibt (`FoundationStable`) und seine
+exponierten Capabilities erhalten bleiben (`PublicApiUnchanged`), wenn von einer
+Backend-Entscheidung (`use_pgsql`) zu einer Alternative (`use_sqlite`)
+gewechselt wird.
 
-Die Engine wertet die Invariante sowohl im Basisszenario als auch im
-kontrafaktischen Szenario aus, klassifiziert das Ergebnis und berichtet darüber.
+Die Engine wertet jede deklarierte `ArchProposition` über beide
+`(base_shape, alt_shape)` aus, klassifiziert jedes Ergebnis in einen der vier
+`InvariantStatus`-Arme und meldet, ob `overall_stable` gilt.
 
-### 1.2 *„Was wäre, wenn wir eine Primitive entfernen?“* {#1-2-what-if-we-dropped-a-primitive}
+### 1.2 *„Welche Metriken verschieben sich unter einer Alternativentscheidung?“* {#1-2-what-metrics-shift-under-an-alternative-decision}
 
-Das Verum-Projekt erwägt, eine veraltete Primitive auszumustern — etwa die
-Legacy-Variante `Lifecycle.Plan`. Vor dem Entfernen möchte der Entwickler
-wissen: *Welche Invarianten gelten derzeit dank der Existenz von `Plan`? Würde
-das Entfernen nachgelagerte Regressionen auslösen?*
+Bevor man sich auf eine Änderung bei Speicher, Netzwerk oder Framework
+festlegt, konstruiert der Entwickler das alternative Shape und vergleicht es
+gegen das Basis-Shape über den kanonischen 11-Metriken-Baseline-Katalog
+`ArchMetric`. Die Engine projiziert jede Metrik auf beide Shapes, markiert
+jeden Eintrag mit `diverges: true` und zählt `diverging_metric_count`, ohne eine
+der beiden Implementierungen zu instanziieren.
 
-Die Engine simuliert ein Projekt, in dem `Plan` nicht existiert, wertet jede
-Invariante neu aus und meldet die Deltas.
+### 1.3 *„Bleibt der kontrafaktische Evaluator selbst lebendig?“* {#1-3-does-the-counterfactual-evaluator-itself-stay-live}
 
-### 1.3 *„Ist das Audit nicht-leer?“* {#1-3-is-the-audit-non-vacuous}
-
-Ein skeptischer Prüfer fragt sich: *Das Audit meldet 31 von 32 Anti-Patterns
-als `ok` — aber spiegeln diese `ok`-Urteile tatsächlich Substanz wider oder sind
-sie tautologisch?*
-
-Die Engine konstruiert kontrafaktische Szenarien, die gezielt darauf ausgelegt
-sind, jedes Anti-Pattern zu *verletzen*, und bestätigt, dass das Audit die
-Verletzung meldet. Ein tautologisch bestehendes Audit würde melden, dass alle
-Kontrafakte weiterhin bestehen; ein substanzielles Audit meldet jede Verletzung
-korrekt. Dies ist der *Liveness-Pin* des Audits.
+Ein skeptischer Prüfer fragt sich, ob das kontrafaktische Gate verschiedene
+Urteile stillschweigend in einen einzigen bestehenden Arm kollabieren lassen
+kann. Das Gate `verum audit --counterfactual` führt eine Korrektheits-Testbatterie
+mit fünf Einträgen aus, die alle vier `InvariantStatus`-Arme (`HoldsBoth`,
+`HoldsBaseOnly`, `HoldsAltOnly`, `HoldsNeither`) abdeckt. Driftet das
+Arm-Routing in der Kernel-Engine, schlägt mindestens ein Eintrag an seinem Pin
+fehl und das Gate beendet sich mit einem Exit-Code ungleich null.
 
 ## 2. Das Vier-Arm-Urteil {#2-the-four-arm-verdict}
 
-Für jede kontrafaktische Auswertung gibt die Engine eines von vier Urteilen aus:
+Für jede Stabilitätsinvariante, die über `(base_shape, alt_shape)` ausgewertet
+wird, gibt die Engine eine von vier `InvariantStatus`-Varianten aus:
 
-| Urteil | Bedeutung |
-|---------|---------|
-| **HoldsBoth** | Die Invariante gilt sowohl im Basis- als auch im kontrafaktischen Szenario. ✓ — die Invariante ist *stabil*. |
-| **HoldsBaseOnly** | Die Invariante gilt in der Basis, bricht aber im Kontrafakt. ✗ — die Invariante ist *fragil* (hängt von der unveränderten Primitive ab). |
-| **HoldsVarOnly** | Die Invariante gilt im Kontrafakt, aber nicht in der Basis. ⚠ — die Invariante ist eine *unrealisierte Verbesserung*; die Änderung würde etwas *reparieren*. |
-| **HoldsNeither** | Die Invariante schlägt in beiden Szenarien fehl. ✗✗ — die Invariante ist *grundlegend instabil*; die Behauptung des Projekts ist falsch. |
+| Urteil | Diagnose-Tag | Bedeutung |
+|---|---|---|
+| **`HoldsBoth`** | `holds_both` | Die Aussage gilt sowohl unter dem Basis- als auch unter dem Alternativ-Shape. Dies ist der **einzige** Arm, der kontrafaktische Stabilität erfüllt (`is_stable() == true`). |
+| **`HoldsBaseOnly`** | `holds_base_only` | Die Aussage gilt nur unter dem Basis-Shape und bricht unter der Alternative — die Architektur ist unter dem Wechsel brüchig. |
+| **`HoldsAltOnly`** | `holds_alt_only` | Die Aussage gilt nur unter dem Alternativ-Shape und nicht unter der Basis — der Wechsel würde die Eigenschaft einführen, weshalb sie entscheidungsabhängig statt stabil ist. |
+| **`HoldsNeither`** | `holds_neither` | Die Aussage schlägt unter beiden Shapes fehl, oder eine relationale Invariante (`FoundationStable` / `PublicApiUnchanged`) divergiert zwischen Basis und Alternative. |
 
-Ein *stabiles* Projekt weist für jeden kontrafaktischen Bericht `HoldsBoth` auf.
-Ein Projekt mit `HoldsBaseOnly`-Ergebnissen hat fragile Invarianten; der
-Entwickler liest jede fragile Invariante und entscheidet, ob die Abhängigkeit
-beabsichtigt ist (z. B. „ja, diese Invariante erfordert Tier.Aot — das ist Teil
-des Designs“) oder unbeabsichtigt (Refaktorisierung zum Entfernen der Abhängigkeit).
+```verum
+public type InvariantStatus is
+    | HoldsBoth
+    | HoldsBaseOnly
+    | HoldsAltOnly
+    | HoldsNeither;
+```
+
+Stabilität ist strikt relational: `overall_stable` ist genau dann `true`, wenn
+`invariant_evaluations` nicht leer ist und **jeder** Eintrag zu `HoldsBoth`
+auswertet. Der Korrektheits-Pin `invariant_status_uniqueness_pin()` in
+`core/architecture/counterfactual.vr` (gespiegelt durch
+`architectural_pin_only_holds_both_is_stable` in
+`crates/verum_kernel/src/arch_counterfactual.rs`) erzwingt, dass `HoldsBoth` der
+einzige stabile Arm ist.
 
 ## 3. Primitive Typen — `ArchProposition` und `ArchMetric` {#3-primitive-types-archproposition-and-archmetric}
 
-Die Engine arbeitet auf zwei Ebenen:
+Die Engine operiert über zwei kanonischen Enums sowie dem Eingabe-Record
+`CounterfactualPair` aus `core.architecture.mtac`
+(`crates/verum_kernel/src/arch_mtac.rs`):
+
+```verum
+public type CounterfactualPair is {
+    name: Text,
+    base: Decision,
+    alternative: Decision,
+    stability_invariants: List<ArchProposition>,
+};
+```
 
 ### 3.1 `ArchProposition` — symbolische Invarianten {#3-1-archproposition-symbolic-invariants}
 
-`ArchProposition` ist die symbolische Form einer architektonischen Invariante.
-Die kanonische Testbatterie deckt Aussagen wie die folgenden ab:
+`ArchProposition` (deklariert in `core/architecture/mtac.vr` und
+`crates/verum_kernel/src/arch_mtac.rs`) besitzt vier kanonische Varianten:
 
-- „Jedes Cog mit `[T]`-Lifecycle komponiert nur mit `[T]/[D]/[C]`-Cogs“
-  (Lifecycle-Regression).
-- „Kein Cog importiert über Foundations hinweg ohne Brücke“ (Foundation-Drift).
-- „Jedes Framework-Axiom ist aufgezählt“ (Vollständigkeit des Axiomen-Inventars).
-- „Jeder Codegen-Pass ist entweder entlastet (discharged) oder besitzt ein
-  veröffentlichtes IOU“ (Codegen-Attestierung).
+```verum
+public type ArchProposition is
+    | HasCapability(Text)
+    | FoundationStable
+    | PublicApiUnchanged
+    | CustomProposition(Text);
+```
 
-Eine Aussage wird gegen einen Projektzustand ausgewertet — die Vereinigung der
-`Shape`-Deklaration jedes annotierten Cogs plus des cog-übergreifenden Graphen.
+- **`HasCapability(capability_tag)`** (Tag `"has_capability"`, Kernel
+  `HasCapability { capability_tag }`): prüft, ob irgendeine Capability in
+  `shape.exposes` oder `shape.requires` über `capability_tag(c)` / `c.tag()` mit
+  `capability_tag` übereinstimmt. Wird unabhängig auf beiden Shapes ausgewertet
+  und kann daher alle vier `InvariantStatus`-Arme erzeugen.
+- **`FoundationStable`** (Tag `"foundation_stable"`): relationale Prüfung über
+  das Paar — `HoldsBoth`, wenn `base_shape.foundation == alt_shape.foundation`,
+  sonst `HoldsNeither`.
+- **`PublicApiUnchanged`** (Tag `"public_api_unchanged"`): relationale Prüfung
+  über das Paar — `HoldsBoth`, wenn `base_shape.exposes == alt_shape.exposes`,
+  sonst `HoldsNeither`.
+- **`CustomProposition(description)`** (Tag `"custom"`, Kernel
+  `Custom { description }`): Erweiterungsarm ohne eingebauten Kernel-Evaluator;
+  `proposition_holds` gibt konservativ `false` (`HoldsNeither`) zurück.
 
 ### 3.2 `ArchMetric` — quantitative Baseline {#3-2-archmetric-quantitative-baseline}
 
-`ArchMetric` ist eine projektbezogene numerische Baseline. Die Standard-Testbatterie
-umfasst 11 Metriken:
+`ArchMetric` projiziert numerische oder kategoriale Messwerte aus einem
+`Shape` / `ModuleShape` in einen `MetricValue` (`IntegerMetric(Int)` /
+`FloatMetric(Float)` / `CategoricalMetric(Text)` / `UnknownMetric` auf der
+Verum-Seite; `Integer(i64)` / `Float(f64)` / `Categorical(String)` / `Unknown`
+auf der Kernel-Seite).
 
-| Metrik | Was sie zählt |
-|--------|----------------|
-| `total_annotated_cogs` | Cogs mit `@arch_module(...)` |
-| `theorem_cogs` | Cogs mit `Lifecycle.Theorem(...)` |
-| `definition_cogs` | Cogs mit `Lifecycle.Definition` |
-| `conditional_cogs` | Cogs mit `Lifecycle.Conditional(...)` |
-| `postulate_cogs` | Cogs mit `Lifecycle.Postulate(...)` |
-| `hypothesis_cogs` | Cogs mit `Lifecycle.Hypothesis(...)` |
-| `interpretation_cogs` | Cogs mit `Lifecycle.Interpretation(...)` |
-| `framework_axioms` | Verschiedene `@framework(...)`-Marker |
-| `composes_with_edges` | Gesamtzahl der Kanten im Kompositionsgraphen |
-| `cross_foundation_edges` | Kanten über inkompatible Foundations hinweg |
-| `boundary_invariant_count` | Verschiedene `BoundaryInvariant`-Deklarationen |
+Übergibt ein Aufrufer ein leeres Metrik-Slice an `evaluate_counterfactual`,
+führt die Engine die kanonische **11-Metriken-Baseline**
+(`ArchMetric::baseline_set()`) aus:
 
-Die Metriken sind *Deltas* unter dem Kontrafakt: Der Bericht zeigt, wie viele
-Cogs ihren Lifecycle ändern, wie viele Kanten hinzugefügt/entfernt werden und
-wie viele Framework-Axiome eingeführt werden.
+| Variante | Diagnose-Tag | Projiziert aus `Shape` / `ModuleShape` |
+|---|---|---|
+| `ExposedCapabilityCount` | `exposed_capability_count` | `shape.exposes.len()` |
+| `RequiredCapabilityCount` | `required_capability_count` | `shape.requires.len()` |
+| `ReadCapabilityCount` | `read_capability_count` | `Capability.Read`-Einträge über `exposes` + `requires` |
+| `WriteCapabilityCount` | `write_capability_count` | `Capability.Write`-Einträge über `exposes` + `requires` |
+| `NetworkCapabilityCount` | `network_capability_count` | `Capability.Network`-Einträge über `exposes` + `requires` |
+| `BoundaryInvariantCount` | `boundary_invariant_count` | `shape.preserves.len()` |
+| `CompositionDegree` | `composition_degree` | `shape.composes_with.len()` |
+| `LinearResourceCount` | `linear_resource_count` | `shape.consumes.len()` |
+| `StratumOrdinal` | `stratum_ordinal` | `LFnd = 0`, `LCls = 1`, `LClsTop = 2`, `LAbs = 3` |
+| `CveCompleteness` | `cve_completeness` | `shape.cve_closure.closure_degree()` (`0..=3`) |
+| `StrictModeFlag` | `strict_mode_flag` | `1`, wenn `shape.strict` gleich `true` ist, sonst `0` |
 
-## 4. Das CounterfactualReport-Schema {#4-the-counterfactualreport-schema}
+Eine zwölfte erweiterbare Variante, `CustomMetric(Text)` (Kernel
+`Custom { name }`, Tag `"custom"`), projiziert als Erweiterungspunkt für
+selbstgehostete Analysen auf `UnknownMetric` / `MetricValue::Unknown`.
 
-Jede Auswertung erzeugt einen `CounterfactualReport`:
+Jeder `MetricComparison`-Eintrag vergleicht `base` und `alt` mittels
+`MetricValue::equivalent` und setzt `diverges: !base.equivalent(&alt)`.
+
+## 4. Das `CounterfactualReport`-Schema {#4-the-counterfactualreport-schema}
+
+Jeder Aufruf von `evaluate_counterfactual` liefert einen `CounterfactualReport`
+(`core/architecture/counterfactual.vr` und
+`crates/verum_kernel/src/arch_counterfactual.rs`):
+
+```verum
+public type MetricComparison is {
+    metric: ArchMetric,
+    base: MetricValue,
+    alt: MetricValue,
+    diverges: Bool,
+};
+
+public type InvariantEvaluation is {
+    proposition: ArchProposition,
+    status: InvariantStatus,
+};
+
+public type CounterfactualReport is {
+    schema_version: Int,
+    pair_name: Text,
+    base_decision: Text,
+    alt_decision: Text,
+    metric_comparisons: List<MetricComparison>,
+    invariant_evaluations: List<InvariantEvaluation>,
+    overall_stable: Bool,
+    diverging_metric_count: Int,
+};
+```
+
+Mit `schema_version: 1` serialisiert besitzt ein `CounterfactualReport` das
+folgende JSON-Layout (hier im Vergleich eines unannotierten Shapes mit einem,
+das `Capability.Read(ResourceTag.Logger)` exponiert):
 
 ```json
 {
   "schema_version": 1,
-  "verum_version": "0.x.y",
-  "generated_at": "2026-05-02T15:30:00Z",
-  "scenario": {
-    "base":          { "name": "current", "primitives_dropped": [], "primitives_added": [] },
-    "counterfactual":{ "name": "without-Plan", "primitives_dropped": ["Lifecycle.Plan"] }
-  },
-  "propositions": [
+  "pair_name": "cap_alt_only",
+  "base_decision": "no_cap",
+  "alt_decision": "with_cap",
+  "metric_comparisons": [
     {
-      "proposition": "lifecycle_regression_zero",
-      "verdict": "HoldsBoth",
-      "base_witness":         { "regressions": 0 },
-      "counterfactual_witness":{ "regressions": 0 }
+      "metric": "ExposedCapabilityCount",
+      "base": { "kind": "Integer", "value": 0 },
+      "alt": { "kind": "Integer", "value": 1 },
+      "diverges": true
     },
     {
-      "proposition": "no_legacy_plan_in_strict",
-      "verdict": "HoldsBaseOnly",
-      "base_witness":         { "violations": 0, "reason": "Plan exists" },
-      "counterfactual_witness":{ "violations": 4, "offending_cogs": [...] }
+      "metric": "ReadCapabilityCount",
+      "base": { "kind": "Integer", "value": 0 },
+      "alt": { "kind": "Integer", "value": 1 },
+      "diverges": true
     }
   ],
-  "metrics": [
+  "invariant_evaluations": [
     {
-      "metric": "total_annotated_cogs",
-      "base":           267,
-      "counterfactual": 263,
-      "delta":          -4
+      "proposition": { "HasCapability": { "capability_tag": "read" } },
+      "status": "HoldsAltOnly"
     }
-  ]
+  ],
+  "overall_stable": false,
+  "diverging_metric_count": 2
 }
 ```
 
-Schema-Version 1 ist das aktuelle Schema; zukünftige Schemaversionen wahren
-Vorwärtskompatibilität.
+Der CLI-Befehl `verum audit --counterfactual` schreibt einen äußeren
+Berichtsumschlag nach `target/audit-reports/counterfactual.json` mit
+`schema_version: 1`, `kernel_version`,
+`discipline: "ats_v_counterfactual_reasoning"`, `load_bearing`,
+`baseline_metric_count: 11`, `battery_size: 5` und `entries` (ein Objekt pro
+Batteriefall mit `entry`, `pair_name`, `base_decision`, `alt_decision`,
+`expected_status`, `observed_statuses`, `diverging_metric_count`,
+`overall_stable`, `metric_comparisons`, `invariant_evaluations`, `pin_ok` und
+`schema_version`).
 
 ## 5. Behandlung leerer Invarianten {#5-empty-invariant-handling}
 
-Eine subtile Korrektheitsfrage: *Was meldet die Engine, wenn die
-Invariantenmenge leer ist?* Die Standardrichtlinie lautet **„leere Invarianten
-→ standardmäßig instabil“**. Eine leere Invariantenmenge zeigt an, dass der
-Entwickler vergessen hat anzugeben, was wahr sein soll; `HoldsBoth` zu melden
-wäre nichtssagend (vacuous).
+Ist `pair.stability_invariants` leer, setzt die Engine **`overall_stable: false`**
+mit `invariant_evaluations: []` — sie weigert sich, aus dem Fehlen von Belegen
+ein positives Stabilitätsurteil zu synthetisieren.
 
-Diese Vorgabe erscheint als `HoldsNeither` im Bericht — beide Szenarien
-bestehen die Prüfung auf leere Invarianten nicht. Die Abhilfe: explizite
-Invarianten deklarieren. Die Vorgabe schützt vor stillen Tautologien.
+Beide Seiten erzwingen diesen Vertrag:
+
+- Kernel-Seite (`crates/verum_kernel/src/arch_counterfactual.rs`):
+  `overall_stable = !invariant_evaluations.is_empty() && invariant_evaluations.iter().all(|e| e.status.is_stable())`,
+  festgepinnt durch `report_no_invariants_is_unstable_by_default`.
+- Verum-Seite (`core/architecture/counterfactual.vr`):
+  `report_overall_stable_predicate(&report)` gibt `false` zurück, wenn
+  `r.invariant_evaluations.len() == 0`, festgepinnt durch
+  `empty_invariants_unstable_pin()`.
+- Anti-Pattern-Katalog: Das Einreichen eines `CounterfactualPair` mit leerer
+  `stability_invariants`-Liste löst
+  [`AP-028 CounterfactualBrittleness`](./anti-patterns/mtac.md#ap-028) aus.
 
 ## 6. Die Standard-Testbatterie mit fünf Einträgen {#6-the-five-entry-default-battery}
 
-Der Standardaufruf `--counterfactual` führt eine Testbatterie mit fünf Einträgen
-aus, die darauf ausgelegt ist, jeden `InvariantStatus`-Arm auszuüben:
+`verum audit --counterfactual` (`crates/verum_cli/src/commands/audit.rs`) führt
+eine synthetische Testbatterie mit fünf Einträgen gegen die 11-Metriken-Baseline
+(`ArchMetric::baseline_set()`) aus, um jeden `InvariantStatus`-Arm festzupinnen:
 
-| # | Name in der Batterie | Vorgesehenes Urteil |
-|---|--------------|------------------|
-| 1 | `lifecycle_regression_zero_base` | `HoldsBoth` (✓) |
-| 2 | `legacy_plan_removal` | `HoldsBaseOnly` (fragil) |
-| 3 | `tier_bridge_introduction` | `HoldsVarOnly` (Verbesserung) |
-| 4 | `empty_invariant_pin` | `HoldsNeither` (Sentinel) |
-| 5 | `foundation_drift_recovery` | `HoldsBoth` nach Brücke |
+| # | Batterie-Eintrag | `pair_name` | Invariante(n) | Erwarteter Status |
+|---|---|---|---|---|
+| 1 | `identity_holds_both` | `self_eq_self` | `FoundationStable`, `PublicApiUnchanged` (base == alt) | `holds_both` (`HoldsBoth`) |
+| 2 | `foundation_drift_holds_neither` | `drift` | `FoundationStable` (`ZfcTwoInacc` vs. `Hott`) | `holds_neither` (`HoldsNeither`) |
+| 3 | `api_change_holds_neither` | `api_breaks` | `PublicApiUnchanged` (leeres `exposes` vs. `Read(Logger)`) | `holds_neither` (`HoldsNeither`) |
+| 4 | `capability_holds_alt_only` | `cap_alt_only` | `HasCapability("read")` (leer vs. `Read(Logger)`) | `holds_alt_only` (`HoldsAltOnly`) |
+| 5 | `capability_holds_base_only` | `cap_base_only` | `HasCapability("read")` (`Read(Logger)` vs. leer) | `holds_base_only` (`HoldsBaseOnly`) |
 
-Jeder Urteilsarm wird ausgeübt. Ein Fehler in der Engine, der zwei Arme
-vermengt, würde sofort auffallen, da sich mindestens das Urteil eines Eintrags
-ändern würde.
+Alle vier `InvariantStatus`-Arme werden ausgeübt. Jeder Eintrag verifiziert,
+dass der beobachtete Status der Engine mit `expected_status` übereinstimmt
+(`pin_ok: true`); `load_bearing` ist nur dann `true`, wenn jeder Eintrag in der
+Batterie erfolgreich pinnt.
 
 ## 7. Einen `HoldsBaseOnly`-Bericht lesen {#7-reading-a-holdsbaseonly-report}
 
-`HoldsBaseOnly` ist der aufschlussreichste Arm — er identifiziert fragile
-Invarianten. Ein typischer Arbeitsablauf:
+`HoldsBaseOnly` (und sein symmetrisches Gegenstück `HoldsAltOnly`) signalisiert,
+dass eine Architektureigenschaft davon abhängt, welche Entscheidung gewählt
+wurde:
 
-1. Der Entwickler führt `verum audit --counterfactual` aus und bemerkt einen
-   `HoldsBaseOnly`-Eintrag.
-2. Das `counterfactual_witness`-Feld des Eintrags listet die Cogs/Kanten auf,
-   die unter dem Kontrafakt fehlschlagen würden.
-3. Der Entwickler fragt: *Ist diese Abhängigkeit beabsichtigt?*
-   - **Ja** — die Invariante ist architektonisch an die unveränderte Primitive
-     gebunden. Dokumentieren Sie die Abhängigkeit in der Annotation der Aussage.
-   - **Nein** — refaktorisieren Sie, um die Abhängigkeit zu entfernen, und
-     führen Sie die Prüfung erneut aus.
-4. Erneut ausführen; der Eintrag meldet nun `HoldsBoth`.
-
-Diese Disziplin verwandelt „wir hoffen, die Architektur ist stabil“ in „wir
-haben explizite Berichte über jede Fragilität, mit Dokumentation darüber, welche
-Fragilitäten beabsichtigt sind“.
+1. Prüfen Sie `invariant_evaluations` im `CounterfactualReport`, um zu erkennen,
+   welche `ArchProposition` das Ergebnis `HoldsBaseOnly` oder `HoldsAltOnly`
+   geliefert hat (wodurch `overall_stable` zu `false` wird).
+2. Prüfen Sie die `metric_comparisons`-Einträge mit `diverges: true` sowie
+   `diverging_metric_count`, um genau zu sehen, welche Capability-Zahlen,
+   Grenzinvarianten, Kompositionsgrade, Strata, CVE-Grade oder
+   Strictness-Flags sich zwischen `base_decision` und `alt_decision` verändert
+   haben.
+3. Entscheiden Sie, ob die Abhängigkeit beabsichtigt ist:
+   - **Beabsichtigt** — die Capability- oder API-Oberfläche gehört tatsächlich
+     zu einem Zweig; halten Sie die Entscheidung explizit im Architekturprotokoll
+     fest.
+   - **Unbeabsichtigt** — gleichen Sie das Alternativ-Shape an (oder verengen
+     Sie die exponierte/benötigte Capability-Oberfläche) und werten Sie erneut
+     aus, bis jede deklarierte Stabilitätsinvariante `HoldsBoth` meldet.
 
 ## 8. Benutzerdefinierte kontrafaktische Szenarien {#8-custom-counterfactual-scenarios}
 
-Die Standard-Testbatterie ist nicht erschöpfend. Benutzerdefinierte Szenarien
-werden in `verum.toml` deklariert:
+`verum audit --counterfactual` führt die eingebaute Korrektheits-Testbatterie
+mit fünf Einträgen aus; benutzerdefinierte Szenariotabellen aus `verum.toml`
+werden nicht geladen. Benutzerdefinierte kontrafaktische Vergleiche werden
+programmatisch gegen die Kernel-Engine konstruiert oder über das Verum-seitige
+Datenspiegelbild repräsentiert:
 
-```toml
-[ats_v.counterfactual.scenarios.demote-research]
-description = "What if research cogs lose [T] status?"
-primitives_dropped = []
-primitives_modified = [
-    { cog = "research.*", lifecycle = "Lifecycle.Hypothesis(Medium)" }
-]
-invariants = [
-    "no_research_cited_from_production",
-    "production_audit_remains_load_bearing"
-]
-```
-
-Benutzerdefinierte Szenarien laufen parallel zur Standard-Testbatterie. Der
-kombinierte Bericht wird als einzelnes Bundle archiviert.
+- **Einzelnes Paar (Kernel):**
+  `verum_kernel::arch_counterfactual::evaluate_counterfactual(&pair, &base_shape, &alt_shape, &metrics)`
+  — das Übergeben von `&[]` für `metrics` wertet automatisch alle 11
+  Baseline-Metriken aus.
+- **Batch mit mehreren Alternativen (Kernel):**
+  `verum_kernel::arch_counterfactual::evaluate_counterfactual_set(pair_name, base_decision_name, &base_shape, &alternatives, &invariants, &metrics)`
+  — wertet ein Basis-Shape gegen ein Slice von `(alt_name, alt_shape)`-Paaren
+  aus und liefert einen `CounterfactualReport` pro Alternative mit `pair_name`
+  im Format `"{pair_name}::{alt_name}"`.
+- **Verum-seitige Analyseoberfläche:** `core.architecture.counterfactual`
+  exponiert `ArchMetric`, `MetricValue`, `InvariantStatus`, `MetricComparison`,
+  `InvariantEvaluation`, `CounterfactualReport`, reine Datenprädikate
+  (`report_overall_stable_predicate`, `report_diverging_metric_count_predicate`)
+  sowie das `@kernel_discharge("kernel_arch_counterfactual_engine")`-Brückenaxiom
+  `kernel_arch_counterfactual_engine`.
 
 ## 9. Die Dispatch-Tabelle — Invarianten-Prädikate {#9-the-dispatch-table-invariant-predicates}
 
-Jede Aussage, die die Engine auswertet, ist in einer **Dispatch-Tabelle**
-registriert — einer statischen Abbildung vom Namen der Aussage auf eine
-Prädikatsfunktion:
+Die Invariantenauswertung in `crates/verum_kernel/src/arch_counterfactual.rs`
+dispatcht statisch über die vier `ArchProposition`-Varianten in
+`evaluate_invariant` (gestützt auf `proposition_holds` für Prädikate pro Shape):
 
-| Aussage | Prädikat |
-|-------------|-----------|
-| `lifecycle_regression_zero` | jede Kompositionskante ablaufen, Rangverletzungen zählen |
-| `no_legacy_plan_in_strict` | jedes Cog mit `strict: true` ablaufen, `Plan(...)` zählen |
-| `tier_bridge_present_for_mixing` | jede Tier.Aot ↔ Tier.Interp-Kante ablaufen, Brücken-Attribut prüfen |
-| `framework_axiom_inventory_complete` | `@framework(...)`-Marker aufzählen, Übereinstimmung mit dem Audit-Register prüfen |
-| `codegen_attestation_no_orphans` | Codegen-Passes aufzählen, prüfen ob jeder Eintrag Discharged/AdmittedWithIou hat |
-| `kernel_v0_roster_filesystem_match` | kernel_v0-Manifest ablaufen, Dateisystem prüfen |
-| `differential_kernel_zero_disagreements` | Diff-Kernel auf kanonischen Zertifikaten ausführen |
+| `ArchProposition`-Variante | Auswertungsregel in `evaluate_invariant` | Mögliche `InvariantStatus`-Ergebnisse |
+|---|---|---|
+| `FoundationStable` | `base_shape.foundation == alt_shape.foundation` | `HoldsBoth` bei Gleichheit, `HoldsNeither` bei Abweichung |
+| `PublicApiUnchanged` | `base_shape.exposes == alt_shape.exposes` | `HoldsBoth` bei Gleichheit, `HoldsNeither` bei Abweichung |
+| `HasCapability(tag)` | `proposition_holds` prüft `exposes ∪ requires` auf `c.tag() == tag` je Shape | Alle vier Arme (`HoldsBoth`, `HoldsBaseOnly`, `HoldsAltOnly`, `HoldsNeither`) |
+| `CustomProposition(_)` | Kein eingebauter Evaluator (`proposition_holds` gibt auf beiden Shapes `false` zurück) | `HoldsNeither` |
 
-Die Dispatch-Tabelle ist selbst ein Architektur-Artefakt — das Hinzufügen einer
-Aussage erfordert das Hinzufügen eines Prädikats, seine Registrierung in der
-Tabelle und das Hinzufügen eines Batterie-Eintrags, der es ausübt. Die
-Audit-Chronik enthält dann das Urteil der neuen Aussage.
+Auf der Verum-Seite stellt `core/architecture/counterfactual.vr` die passenden
+reinen Tag- und Korrektheitshelfer bereit, die durch
+`pin_counterfactual_helpers_present` in
+`crates/verum_kernel/tests/k_arch_v_alignment.rs` festgepinnt werden:
+
+- `arch_metric_tag`, `metric_value_tag`, `invariant_status_tag`
+- `invariant_status_is_stable`
+- `report_overall_stable_predicate`, `report_diverging_metric_count_predicate`
+- `invariant_status_uniqueness_pin`, `empty_invariants_unstable_pin`
 
 ## 10. Querverweise {#10-cross-references}
 
-- [Anti-Pattern-Überblick](./anti-patterns/overview.md) — der Katalog
-  architektonischer Defekte, den die Aussagen ausdrücken.
-- [Adjunktionen](./adjunctions.md) — eine verwandte Engine, die
-  *wiederherstellbare* kontrafaktische Züge erkennt.
-- [MTAC](./mtac.md) — das modal-temporale Vokabular, das Beobachterrollen im
-  kontrafaktischen Reasoning formalisiert.
-- [Audit-Protokoll](./audit-protocol.md) — der Gate-Runner.
-- [Verifikation → Korrektheits-Gates](../verification/soundness-gates.md) — die
-  Formalisierung auf Prädikatsebene.
+- [Anti-Pattern-Überblick](./anti-patterns/overview.md) — der vollständige
+  46-Muster-Katalog einschließlich `AP-028 CounterfactualBrittleness`.
+- [Adjunktionen](./adjunctions.md) — komplementärer Analysator, der
+  umkehrbare Architektur-Refactorings (`F ⊣ G`) klassifiziert.
+- [MTAC](./mtac.md) — modal-temporales Vokabular, das `CounterfactualPair`,
+  `Decision` und `ArchProposition` definiert.
+- [Audit-Protokoll](./audit-protocol.md) — Gate-Runner und Integration von
+  `verum audit --counterfactual`.
+- [Verifikation → Korrektheits-Gates](../verification/soundness-gates.md) —
+  Formalisierung auf Prädikatsebene über Audit-Gates hinweg.

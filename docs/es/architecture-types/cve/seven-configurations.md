@@ -5,7 +5,7 @@ description: "La tabla de verdad sobre los ejes C/V/E que produce exactamente lo
 slug: "/es/docs/architecture-types/cve/seven-configurations"
 locale: "es"
 canonicalId: "architecture-types/cve/seven-configurations"
-canonicalSha256: "37d0d75096a9c753"
+canonicalSha256: "b0159357ff50ff1b"
 ---
 
 # CVE — siete configuraciones {#cve-seven-configurations}
@@ -14,30 +14,33 @@ canonicalSha256: "37d0d75096a9c753"
 
 ```verum
 ShapeDeclarations {
-    purpose: Some(Purpose {
+    purpose: Maybe.Some(Purpose {
         role: "C/V/E truth-table specification + deciding rule + universal-removal predicate",
         k_min: CveThresholdK.FullWitness,
         v_min: CveThresholdV.NamedCertification,
         e_min: CveThresholdE.StructurallyReady,
     }),
-    substrate: Some(CognitiveSubstrate.AnalyticDecompositional),
-    anchoring: Some(FormalAnchoring.CurryHowardLawvere),
-    e_sense:   Some(ExecutabilitySense.StructuralReadiness),
-    self_reference: None,
+    substrate:      Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
+    anchoring:      Maybe.Some(FormalAnchoring.CurryHowardLawvere),
+    e_sense:        Maybe.Some(ExecutabilitySense.StructuralReadiness),
+    self_reference: Maybe.None,
 }
 ```
 
 `Lifecycle`: `[T]` Teorema de cierre de siete celdas — el espacio de
 configuraciones de 27 celdas $\mathcal{M}^3$, donde
 $\mathcal{M} = \{\checkmark, \blacklozenge, \times\}$, colapsa bajo el
-mapa de migración exactamente en las siete configuraciones productivas
-de §1 más `[✗]` Retracted. Testigo constructivo: §9 más abajo enumera
-las 27 celdas con su destino de migración explícito. Verificador: la
-prueba pin cruzada `pin_seven_configurations_closure_exhaustive` vuelve
-a ejecutar el análisis de casos en tiempo de compilación. Ejecutable:
-la función testigo `seven_configurations_closure_witness(c, v, e)` en
-`core/architecture/types.vr` devuelve el glifo productivo canónico para
-cualquier celda de entrada.
+mapa de migración hacia las configuraciones productivas de la §1 (seis
+glifos productivos, más el metaestado `[✗]` Retracted fuera de
+$\mathcal{M}^3$). Testigo constructivo: la §9 más abajo enumera las
+27 celdas con sus destinos de migración explícitos. Verificador: el
+anclaje entre lados `pin_seven_configurations_closure_exhaustive` en
+`crates/verum_kernel/tests/k_arch_v_alignment.rs` vuelve a ejecutar el
+análisis de casos en tiempo de pruebas. Ejecutable: la función testigo
+`seven_configurations_closure_witness(c, v, e)` en
+`core/architecture/types.vr` (reflejada en
+`crates/verum_kernel/src/arch.rs`) devuelve el glifo productivo
+canónico para cualquier celda de entrada.
 
 Los tres ejes C / V / E toman cada uno tres valores (presente / parcial
 o condicional / ausente), produciendo un espacio de 27 celdas. De esas
@@ -54,7 +57,7 @@ para cada celda productiva.
 ## 1. Las siete configuraciones productivas {#1-the-seven-productive-configurations}
 
 | # | C | V | E | Glifo | Estado |
-|---|---|---|---|-------|--------|
+|---|---|---|---|---|---|
 | 1 | presente | presente | presente | `[T]` | Theorem |
 | 2 | presente | trivial | presente | `[D]` | Definition |
 | 3 | condicional | condicional | condicional | `[C]` | Conditional |
@@ -74,10 +77,11 @@ positivos: existe un constructor, existe una comprobación y el artefacto
 se reduce a código ejecutable. Los artefactos de clase Theorem pueden
 citarse desde cualquier contexto y extraerse hacia cualquier destino.
 
-**Ejemplo resuelto:** `core.collections.list_reverse` demuestra que
-invertir una lista preserva la longitud e invierte el orden, y la
-función se compila a un binario AOT ejecutable que satisface ambas
-propiedades.
+**Ejemplo resuelto:** una implementación `@verify(certified)` de
+inversión de `List<T>` in situ o funcional (como `List.reverse`
+emparejada con contratos `ensures` que demuestran la preservación de la
+longitud y la inversión del orden de los elementos) que se compila a un
+binario AOT ejecutable satisfaciendo ambas propiedades.
 
 ## 3. Celda 2 — C∧trivial(V)∧E = `[D]` Definition {#3-cell-2-c-trivial-v-e-d-definition}
 
@@ -89,8 +93,8 @@ comprobación). El constructor está presente (la definición misma). El
 eje E está presente en el sentido trivial (las definiciones se reducen a
 sí mismas).
 
-**Ejemplo resuelto:** `type Probability is Float { 0.0 <= self &&`
-`self <= 1.0 };`. El refinamiento establece la frontera; no se afirma
+**Ejemplo resuelto:** `type Probability is Float { 0.0 <= self &&
+self <= 1.0 };`. El refinamiento establece la frontera; no se afirma
 ningún teorema en esta capa.
 
 La celda «trivial» en el eje V es lo que distingue las definiciones de
@@ -106,8 +110,8 @@ Un `[C]` Conditional es de clase `[T]` *en relación con los supuestos
 enumerados*. Fuera de los supuestos, el artefacto está indefinido.
 Dentro de ellos, se lee como un `[T]` Theorem.
 
-**Ejemplo resuelto:** `fn realpath(path: &Text) -> Result<Text,`
-`Error>` es un artefacto de clase Theorem *condicionado a* que el
+**Ejemplo resuelto:** `fn realpath(path: &Text) -> Result<Text,
+Error>` es un artefacto de clase Theorem *condicionado a* que el
 sistema operativo anfitrión satisfaga la semántica POSIX de
 `realpath(3)`. Fuera de POSIX, el artefacto está indefinido.
 
@@ -131,9 +135,10 @@ es *externa* en el sentido de que la solidez de la regla se admite desde
 la metateoría en lugar de rederivarse internamente.
 
 La distinción entre V externo e interno es real. Una afirmación
-verificada *internamente* mediante reproducción de certificados SMT es
-`[T]`; una afirmación verificada *externamente* mediante cita es `[P]`.
-Ambas reciben tratamientos distintos en la crónica de auditoría.
+verificada *internamente* mediante reproducción de certificados de
+prueba es `[T]`; una afirmación verificada *externamente* mediante cita
+es `[P]`. Ambas reciben tratamientos distintos en la crónica de
+auditoría.
 
 ## 6. Celda 5 — partial(C)∧absent(V)∧absent(E) = `[H]` Hypothesis {#6-cell-5-partial-c-absent-v-absent-e-h-hypothesis}
 
@@ -149,23 +154,24 @@ o el cog dispara
 **Ejemplo resuelto:** un cog de investigación `my_app.experimental.zk_proof`
 formula una futura funcionalidad de prueba de conocimiento cero, pero no
 tiene implementación, ni pruebas ni demostración. El cog es `[H]`
-`Hypothesis(High)` con un `@plan(target: "v0.5", ...)`.
+`Lifecycle.Hypothesis(ConfidenceLevel.High)` con un
+`@plan(target: "v0.5", ...)`.
 
 ## 7. Celda 6 — absent(C)∧absent(V)∧absent(E) = `[I]` Interpretation {#7-cell-6-absent-c-absent-v-absent-e-i-interpretation}
 
 **Pregunta:** *¿es esto algo más que prosa?*
 
 Una `[I]` Interpretation tiene *los tres ejes ausentes*. Es únicamente
-prosa descriptiva: redactada, pero no realizada ni extraída.
+prosa descriptiva: redactada, pero no realizada, verificada ni extraída.
 
 Las `[I]` Interpretations son **únicamente transicionales**. Los corpus
-maduros contienen cero entradas `[I]`; en modo `strict: true`, declarar
-un cog `[I]` dispara
+maduros contienen cero entradas `[I]`; en modo `strict: true` o dentro
+de un corpus maduro, declarar un cog `[I]` dispara
 [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035).
 
 **Por qué existe este estado:** durante la exploración, algunos
 artefactos se redactan antes de realizar cualquiera de C/V/E. Nombrar el
-estado `[I]` en lugar de «TODO» o «borrador» obliga a una transición
+estado `[I]` en lugar de «todo» o «borrador» obliga a una transición
 explícita en lugar de una degradación silenciosa.
 
 ## 8. Celda 7 — n/a = `[✗]` Retracted {#8-cell-7-n-a-retracted}
@@ -188,81 +194,84 @@ retira con el motivo «primitiva débil — desaprobada por NIST SP
 
 > **Teorema (cierre de siete celdas CVE).** Sea
 > $\mathcal{M} = \{\checkmark, \blacklozenge, \times\}$ el conjunto de
-> modos por eje (positivo, parcial, ausente). El espacio de
-> configuraciones $\mathcal{M}^3$ tiene 27 celdas. Cada celda migra de
-> manera única a una de las siete configuraciones productivas de §1, más
-> un octavo glifo de caso especial `[✗]` Retracted que yace fuera de
-> $\mathcal{M}^3$ por ser un metaestado (retiro deliberado).
+> modos por eje (`CveAxisMode.Positive`, `Partial`, `Absent`). El
+> espacio de configuraciones $\mathcal{M}^3$ tiene 27 celdas. Cada
+> celda migra de manera única bajo
+> `seven_configurations_closure_witness` a uno de los seis glifos
+> productivos de la §1 (`[T]`, `[D]`, `[C]`, `[P]`, `[H]`, `[I]`),
+> mientras que el séptimo glifo `[✗]` Retracted yace fuera de
+> $\mathcal{M}^3$ como un metaestado (retiro deliberado).
 
 La demostración es por análisis exhaustivo de casos sobre $\mathcal{M}^3$.
 Modos de caso:
-- $\checkmark$ — eje positivo (constructor presente, verificador
-  presente, ejecutable);
-- $\blacklozenge$ — eje parcial (testigo formulado, verificación
-  condicional, delegación externa o trivial por definición);
-- $\times$ — eje ausente.
+- $\checkmark$ (`Positive`) — eje positivo (constructor presente,
+  verificador presente, ejecutable);
+- $\blacklozenge$ (`Partial`) — eje parcial (testigo formulado,
+  verificación condicional, delegación externa o trivial por
+  definición);
+- $\times$ (`Absent`) — eje ausente.
 
 El mapa de migración es operacional: cada celda o bien *coincide* con
 una celda productiva o bien *migra* a una cuando el artefacto madura
-(según la
-[regla de decisión §10](#deciding-rule)).
+(según la [regla de decisión §10](#deciding-rule)).
 
-| # | C | V | E | Migra a | Motivo |
-|---|---|---|---|---------|--------|
-| 1 | $\checkmark$ | $\checkmark$ | $\checkmark$ | `[T]` Theorem | cierre completo — coincide con la celda 1 de §1 |
-| 2 | $\checkmark$ | $\checkmark$ | $\blacklozenge$ | `[C]` Conditional | E parcial se eleva a E-condicional bajo el entorno declarado; el trío se lee como $\blacklozenge \blacklozenge \blacklozenge$ |
-| 3 | $\checkmark$ | $\checkmark$ | $\times$ | `[C]` Conditional con E="not extractable" | prueba en papel y lápiz; la condición registra el extractor faltante |
-| 4 | $\checkmark$ | $\blacklozenge$ | $\checkmark$ | `[D]` Definition (V trivial) o `[P]` Postulate (V externo) o `[C]` Conditional (V condicional) | V parcial se clasifica según el tipo de parcialidad — véase la subclasificación de V parcial más abajo |
+| # | C | V | E | Glifo testigo | Motivo |
+|---|---|---|---|---|---|
+| 1 | $\checkmark$ | $\checkmark$ | $\checkmark$ | `[T]` Theorem | cierre completo — coincide con la celda 1 de la §1 |
+| 2 | $\checkmark$ | $\checkmark$ | $\blacklozenge$ | `[C]` Conditional | E parcial se eleva a E-condicional bajo el entorno declarado |
+| 3 | $\checkmark$ | $\checkmark$ | $\times$ | `[C]` Conditional | prueba en papel y lápiz; la condición registra el extractor faltante |
+| 4 | $\checkmark$ | $\blacklozenge$ | $\checkmark$ | `[C]` (por defecto; se especializa a `[D]` o `[P]` según el tipo de V parcial) | V parcial se clasifica según el tipo de parcialidad — véase la subclasificación de V parcial más abajo |
 | 5 | $\checkmark$ | $\blacklozenge$ | $\blacklozenge$ | `[C]` Conditional | tanto V como E parciales; la conjunción se lee como cierre condicional |
-| 6 | $\checkmark$ | $\blacklozenge$ | $\times$ | `[C]` Conditional con condición-E | rebajado a condicional; las condiciones registran el estado V-parcial y E-ausente |
-| 7 | $\checkmark$ | $\times$ | $\checkmark$ | `[C]` con V="TODO: prove" *(únicamente transicional)* o degradar a `[H]` Hypothesis con `@plan(...)` | código que se ejecuta pero carece de especificación; celda transicional, debe madurar a `[T]` o ser degradada |
+| 6 | $\checkmark$ | $\blacklozenge$ | $\times$ | `[C]` Conditional | cierre condicional que registra el estado V-parcial y E-ausente |
+| 7 | $\checkmark$ | $\times$ | $\checkmark$ | `[H]` Hypothesis | código en ejecución sin verificación — degradado a `[H]` con un plan de maduración hasta que se demuestre |
 | 8 | $\checkmark$ | $\times$ | $\blacklozenge$ | `[H]` Hypothesis | constructor presente, sin V, E parcial — implementación especulativa sin especificación |
 | 9 | $\checkmark$ | $\times$ | $\times$ | `[H]` Hypothesis | constructor sin V ni E — formulación desnuda que compila |
 | 10 | $\blacklozenge$ | $\checkmark$ | $\checkmark$ | `[C]` Conditional | C parcial se lee como construcción condicional (esquema tipado o implementación de referencia acotada) |
-| 11 | $\blacklozenge$ | $\checkmark$ | $\blacklozenge$ | `[C]` Conditional | los tres ejes parciales — condicional canónico |
+| 11 | $\blacklozenge$ | $\checkmark$ | $\blacklozenge$ | `[C]` Conditional | C y E parciales con V presente — cierre condicional |
 | 12 | $\blacklozenge$ | $\checkmark$ | $\times$ | `[C]` Conditional | C parcial, V presente, E ausente — prueba sin ejecución |
-| 13 | $\blacklozenge$ | $\blacklozenge$ | $\checkmark$ | `[C]` Conditional | C y V parciales, E presente — prototipo en ejecución |
-| 14 | $\blacklozenge$ | $\blacklozenge$ | $\blacklozenge$ | `[C]` Conditional | todo parcial = estado condicional canónico |
-| 15 | $\blacklozenge$ | $\blacklozenge$ | $\times$ | `[H]` Hypothesis | C+V parciales, sin E — el artefacto es una *apuesta* con plan de maduración |
+| 13 | $\blacklozenge$ | $\blacklozenge$ | $\checkmark$ | `[C]` Conditional | C y V parciales, E presente — prototipo en ejecución bajo supuestos |
+| 14 | $\blacklozenge$ | $\blacklozenge$ | $\blacklozenge$ | `[C]` Conditional | todo parcial — coincide con la celda 3 de la §1 |
+| 15 | $\blacklozenge$ | $\blacklozenge$ | $\times$ | `[H]` Hypothesis | C+V parciales, sin E — una apuesta que requiere un plan de maduración |
 | 16 | $\blacklozenge$ | $\times$ | $\checkmark$ | `[H]` Hypothesis | C parcial, sin V, E presente — prototipo en ejecución sin especificación, apuesta con plan |
-| 17 | $\blacklozenge$ | $\times$ | $\blacklozenge$ | `[H]` Hypothesis | C parcial, sin V, E parcial — estado de hipótesis canónico |
-| 18 | $\blacklozenge$ | $\times$ | $\times$ | `[H]` Hypothesis | solo C parcial — estado de hipótesis canónico, coincide con la celda 5 de §1 |
-| 19 | $\times$ | $\checkmark$ | $\checkmark$ | `[I]` Interpretation *(únicamente transicional)* — debe madurar: añadir testigo C o degradar | V y E sin C es operacionalmente una aserción en tiempo de ejecución (`@verify(runtime)`) que no produce un testigo; la aserción es una celda degenerada camino a `[T]` o a la eliminación |
-| 20 | $\times$ | $\checkmark$ | $\blacklozenge$ | `[I]` *(únicamente transicional)* | igual que la celda 19, con E más débil — debe madurar o eliminarse |
-| 21 | $\times$ | $\checkmark$ | $\times$ | `[I]` *(únicamente transicional)* | V por sí solo es operacionalmente vacío; transicional |
-| 22 | $\times$ | $\blacklozenge$ | $\checkmark$ | `[I]` *(únicamente transicional)* | E sin C es un artefacto de caja negra; debe madurar a `[H]` (con plan-C) o eliminarse |
-| 23 | $\times$ | $\blacklozenge$ | $\blacklozenge$ | `[I]` *(únicamente transicional)* | V y E parciales sin C — únicamente descriptivo |
-| 24 | $\times$ | $\blacklozenge$ | $\times$ | `[I]` *(únicamente transicional)* | V parcial por sí solo — descriptivo |
-| 25 | $\times$ | $\times$ | $\checkmark$ | `[I]` *(únicamente transicional)* | código en ejecución sin especificación ni testigo — debe madurar a `[H]` con `@plan(...)` |
-| 26 | $\times$ | $\times$ | $\blacklozenge$ | `[I]` *(únicamente transicional)* | E parcial por sí solo — descriptivo |
-| 27 | $\times$ | $\times$ | $\times$ | `[I]` Interpretation | celda vacía — coincide con la celda 6 de §1 |
-| ⊥ | n/a | n/a | n/a | `[✗]` Retracted | metaestado fuera de $\mathcal{M}^3$: retiro deliberado; registro preservado como ejemplo negativo |
+| 17 | $\blacklozenge$ | $\times$ | $\blacklozenge$ | `[H]` Hypothesis | C parcial, sin V, E parcial — estado de hipótesis |
+| 18 | $\blacklozenge$ | $\times$ | $\times$ | `[H]` Hypothesis | solo C parcial — coincide con la celda 5 de la §1 |
+| 19 | $\times$ | $\checkmark$ | $\checkmark$ | `[I]` Interpretation *(transicional)* | V y E sin C es una comprobación en tiempo de ejecución sin testigo constructivo; debe añadir testigo C o eliminarse |
+| 20 | $\times$ | $\checkmark$ | $\blacklozenge$ | `[I]` *(transicional)* | igual que la celda 19 con E más débil — debe madurar o eliminarse |
+| 21 | $\times$ | $\checkmark$ | $\times$ | `[I]` *(transicional)* | V por sí solo es operacionalmente vacío; transicional |
+| 22 | $\times$ | $\blacklozenge$ | $\checkmark$ | `[I]` *(transicional)* | E sin C es un artefacto de caja negra; debe madurar a `[H]` (con plan-C) o eliminarse |
+| 23 | $\times$ | $\blacklozenge$ | $\blacklozenge$ | `[I]` *(transicional)* | V y E parciales sin C — únicamente descriptivo |
+| 24 | $\times$ | $\blacklozenge$ | $\times$ | `[I]` *(transicional)* | V parcial por sí solo — descriptivo |
+| 25 | $\times$ | $\times$ | $\checkmark$ | `[I]` *(transicional)* | código en ejecución sin especificación ni testigo — debe madurar a `[H]` con `@plan(...)` |
+| 26 | $\times$ | $\times$ | $\blacklozenge$ | `[I]` *(transicional)* | E parcial por sí solo — descriptivo |
+| 27 | $\times$ | $\times$ | $\times$ | `[I]` Interpretation | celda vacía — coincide con la celda 6 de la §1 |
+| $\bot$ | n/a | n/a | n/a | `[✗]` Retracted | metaestado fuera de $\mathcal{M}^3$: retiro deliberado; registro preservado como ejemplo negativo |
 
 **Subclasificación de V parcial (usada en la celda 4):**
 
 | Modo V parcial | Migra a |
-|----------------|---------|
-| `trivial` (definición por decreto) | `[D]` Definition (celda 2 de §1) |
-| `external` (delegado a una cita confiable) | `[P]` Postulate (celda 4 de §1) |
-| `conditional` (bajo supuestos declarados) | `[C]` Conditional (celda 3 de §1) |
+|---|---|
+| `trivial` (definición por decreto) | `[D]` Definition (celda 2 de la §1) |
+| `external` (delegado a una cita confiable) | `[P]` Postulate (celda 4 de la §1) |
+| `conditional` (bajo supuestos declarados) | `[C]` Conditional (celda 3 de la §1) |
 
 **Cierre (fin de la demostración).** A cada celda de $\mathcal{M}^3$ se le
-ha asignado un destino de migración productivo único (columna «Migra
-a»). Las celdas que coinciden con las productivas son atractores
-estables (celdas 1, 3, 5, 9, 14, 17, 18, 27 del análisis de casos); las
-19 celdas restantes son *transicionales* y la regla de decisión (§10) las
-conduce o bien hacia una celda productiva (vía Acción A — reposición) o
-bien al estado retirado (vía Acción C — eliminación). Las siete
-configuraciones de §1 más `[✗]` son los **atractores estables** de todo
-el espacio de configuraciones. ∎
+ha asignado un destino de migración productivo único. Los representantes
+directos en $\mathcal{M}^3$ son las celdas 1 (`[T]`), 4 (`[D]` / `[P]` /
+`[C]` según el tipo de V parcial), 14 (`[C]`), 18 (`[H]`) y 27 (`[I]`);
+todas las demás celdas son *transicionales* y la regla de decisión (§10)
+las conduce o bien hacia una celda productiva (vía Acción A — reposición,
+o Acción B — degradación) o bien al retiro/eliminación (Acción C). Junto
+con el metaestado `[✗]` Retracted, las siete configuraciones de la §1
+son los **atractores estables** de todo el espacio de configuraciones. ∎
 
-El testigo de cierre del lado de Verum es la función
-`seven_configurations_closure_witness(c, v, e)` declarada en
-`core/architecture/types.vr` (devuelve el glifo canónico `Lifecycle`
-para cualquier celda de entrada), reflejada entre lados en
+El testigo de cierre del lado de Verum es
+`seven_configurations_closure_witness(c, v, e)` en
+`core/architecture/types.vr` (devuelve el glifo productivo más general
+— `[C]` para V parcial — para cualquier celda de entrada), reflejado en
 `crates/verum_kernel/src/arch.rs::seven_configurations_closure_witness`,
-y verificada mediante prueba pin por
-`pin_seven_configurations_closure_exhaustive` en.
+y verificado mediante prueba de anclaje por
+`pin_seven_configurations_closure_exhaustive` en
+`crates/verum_kernel/tests/k_arch_v_alignment.rs`.
 
 ## 10. La regla de decisión — tres acciones {#deciding-rule}
 
@@ -301,9 +310,9 @@ construye.
 
 Si la reposición no es posible en un tiempo razonable, el estado del
 artefacto se degrada a uno que refleje la configuración real. Una
-hipótesis sin prueba ni contraejemplo pasa al estado [H] (o a su análogo
-de dominio: un elemento de trabajo pendiente, una cuestión científica
-abierta, un proyecto de ley pendiente).
+hipótesis sin prueba ni contraejemplo pasa al estado `[H]` (o a su
+análogo de dominio: un elemento de trabajo pendiente, una cuestión
+científica abierta, un proyecto de ley pendiente).
 
 ### Acción C — Eliminación {#action-c-deletion}
 
@@ -330,11 +339,12 @@ un estado explícito de la
 
 ### Regla de resolución, en forma tabular {#solving-rule-in-tabular-form}
 
-Según la [tabla de decisión §14.2](../audit-protocol.md) del protocolo
-de auditoría:
+Según el [protocolo de auditoría](../audit-protocol.md#purpose-termination)
+(donde `C` corresponde a `CveThresholdK` en los tipos de umbral de
+Verum/núcleo):
 
-| Configuración de respuestas K₁/V₁/E₁ | Acción |
-|--------------------------------------|--------|
+| Configuración de respuestas C / V / E | Acción |
+|---|---|
 | Las tres «sí» | cerrado bajo CVE, estado maduro, preservar |
 | Dos «sí» + una «no» o «parcial» | Acción A (reponer) o Acción B (degradar) |
 | Una «sí» + dos «no» o «parcial» | Acción B (degradar a hipótesis) o Acción C (eliminar) |

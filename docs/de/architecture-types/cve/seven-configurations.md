@@ -5,7 +5,7 @@ description: "Die Wahrheitstabelle über den C/V/E-Achsen, die genau die sieben 
 slug: "/de/docs/architecture-types/cve/seven-configurations"
 locale: "de"
 canonicalId: "architecture-types/cve/seven-configurations"
-canonicalSha256: "37d0d75096a9c753"
+canonicalSha256: "b0159357ff50ff1b"
 ---
 
 # CVE — Sieben Konfigurationen {#cve-seven-configurations}
@@ -14,30 +14,33 @@ canonicalSha256: "37d0d75096a9c753"
 
 ```verum
 ShapeDeclarations {
-    purpose: Some(Purpose {
+    purpose: Maybe.Some(Purpose {
         role: "C/V/E truth-table specification + deciding rule + universal-removal predicate",
         k_min: CveThresholdK.FullWitness,
         v_min: CveThresholdV.NamedCertification,
         e_min: CveThresholdE.StructurallyReady,
     }),
-    substrate: Some(CognitiveSubstrate.AnalyticDecompositional),
-    anchoring: Some(FormalAnchoring.CurryHowardLawvere),
-    e_sense:   Some(ExecutabilitySense.StructuralReadiness),
-    self_reference: None,
+    substrate:      Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
+    anchoring:      Maybe.Some(FormalAnchoring.CurryHowardLawvere),
+    e_sense:        Maybe.Some(ExecutabilitySense.StructuralReadiness),
+    self_reference: Maybe.None,
 }
 ```
 
 `Lifecycle`: `[T]` Theorem des Sieben-Zellen-Abschlusses — der
 27-zellige Konfigurationsraum $\mathcal{M}^3$ mit
 $\mathcal{M} = \{\checkmark, \blacklozenge, \times\}$ kollabiert
-unter der Migrationsabbildung auf genau die sieben produktiven
-Konfigurationen aus §1 sowie `[✗]` Zurückgezogen. Konstruktiver
-Zeuge: §9 unten zählt alle 27 Zellen mit explizitem
-Migrationsziel auf. Verifizierer: Der seitenübergreifende Pin
-`pin_seven_configurations_closure_exhaustive` führt die Fallanalyse
-zur Build-Zeit erneut aus. Ausführbar: Die Zeugenfunktion
+unter der Migrationsabbildung auf die produktiven Konfigurationen
+aus §1 (sechs produktive Glyphen zuzüglich des Meta-Zustands `[✗]`
+Zurückgezogen außerhalb von $\mathcal{M}^3$). Konstruktiver Zeuge: §9
+unten zählt alle 27 Zellen mit ihren expliziten Migrationszielen auf.
+Verifizierer: Der seitenübergreifende Pin
+`pin_seven_configurations_closure_exhaustive` in
+`crates/verum_kernel/tests/k_arch_v_alignment.rs` führt die Fallanalyse
+zur Testzeit erneut aus. Ausführbar: Die Zeugenfunktion
 `seven_configurations_closure_witness(c, v, e)` in
-`core/architecture/types.vr` liefert die kanonische produktive
+`core/architecture/types.vr` (gespiegelt in
+`crates/verum_kernel/src/arch.rs`) liefert die kanonische produktive
 Glyphe für jede Eingabezelle.
 
 Die drei Achsen C / V / E nehmen jeweils drei Werte an (vorhanden /
@@ -55,7 +58,7 @@ und liefert für jede produktive Zelle ein ausgearbeitetes Beispiel.
 ## 1. Die sieben produktiven Konfigurationen {#1-the-seven-productive-configurations}
 
 | # | C | V | E | Glyphe | Status |
-|---|---|---|---|--------|--------|
+|---|---|---|---|---|---|
 | 1 | vorhanden | vorhanden | vorhanden | `[T]` | Theorem |
 | 2 | vorhanden | trivial | vorhanden | `[D]` | Definition |
 | 3 | bedingt | bedingt | bedingt | `[C]` | Bedingt |
@@ -76,10 +79,11 @@ und das Artefakt reduziert sich auf ausführbaren Code. Artefakte der
 Theorem-Klasse dürfen aus jedem Kontext zitiert und auf jedes Ziel
 extrahiert werden.
 
-**Ausgearbeitetes Beispiel:** `core.collections.list_reverse` beweist, dass
-das Umkehren einer Liste die Länge erhält und die Reihenfolge invertiert,
-und die Funktion kompiliert zu einem lauffähigen AOT-Binary, das beide
-Eigenschaften erfüllt.
+**Ausgearbeitetes Beispiel:** Eine `@verify(certified)`-Implementierung
+einer In-Place- oder funktionalen Umkehrung von `List<T>` (etwa
+`List.reverse` gepaart mit `ensures`-Verträgen, die Längenerhaltung und
+Umkehrung der Elementreihenfolge beweisen), die zu einem lauffähigen
+AOT-Binary kompiliert, das beide Eigenschaften erfüllt.
 
 ## 3. Zelle 2 — C∧trivial(V)∧E = `[D]` Definition {#3-cell-2-c-trivial-v-e-d-definition}
 
@@ -134,7 +138,7 @@ Verifikation ist *extern* in dem Sinne, dass die Korrektheit der Regel
 aus der Metatheorie übernommen und nicht intern neu hergeleitet wird.
 
 Die Unterscheidung zwischen externem und internem V ist real. Eine
-Behauptung, die *intern* durch ein SMT-Zertifikat-Replay verifiziert wird,
+Behauptung, die *intern* durch ein Beweiszertifikat-Replay verifiziert wird,
 ist `[T]`; eine Behauptung, die *extern* durch Zitierung verifiziert
 wird, ist `[P]`. Beide erfahren in der Audit-Chronik eine unterschiedliche
 Behandlung.
@@ -152,21 +156,21 @@ oder der Cog löst
 
 **Ausgearbeitetes Beispiel:** Ein Forschungs-Cog `my_app.experimental.zk_proof`
 formuliert ein künftiges Zero-Knowledge-Proof-Feature, hat aber keine
-Implementierung, keine Tests und keinen Beweis. Der Cog ist `[H]
-Hypothesis(High)` mit einem `@plan(target: "v0.5", ...)`.
+Implementierung, keine Tests und keinen Beweis. Der Cog ist `[H]`
+`Lifecycle.Hypothesis(ConfidenceLevel.High)` mit einem `@plan(target: "v0.5", ...)`.
 
 ## 7. Zelle 6 — absent(C)∧absent(V)∧absent(E) = `[I]` Interpretation {#7-cell-6-absent-c-absent-v-absent-e-i-interpretation}
 
 **Frage:** *Ist dies mehr als bloße Prosa?*
 
 Bei einer `[I]`-Interpretation sind *alle drei Achsen abwesend*. Sie ist
-rein deskriptive Prosa — niedergeschrieben, aber nicht realisiert oder
-extrahiert.
+rein deskriptive Prosa — niedergeschrieben, aber nicht realisiert,
+verifiziert oder extrahiert.
 
 `[I]`-Interpretationen sind **ausschließlich übergangsweise** zulässig.
 Reife Korpora enthalten null `[I]`-Einträge; im Modus `strict: true`
-löst die Deklaration eines Cogs als `[I]`
-[`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035) aus.
+oder innerhalb eines reifen Korpus löst die Deklaration eines Cogs als
+`[I]` [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035) aus.
 
 **Warum der Status überhaupt existiert:** Während der Exploration werden
 einige Artefakte niedergeschrieben, bevor eines von C/V/E realisiert ist.
@@ -195,80 +199,83 @@ zurückgezogen.
 
 > **Theorem (CVE-Sieben-Zellen-Abschluss).** Es bezeichne
 > $\mathcal{M} = \{\checkmark, \blacklozenge, \times\}$ die Modi je Achse
-> (positiv, partiell, abwesend). Der Konfigurationsraum $\mathcal{M}^3$
-> besitzt 27 Zellen. Jede Zelle migriert eindeutig auf eine der sieben
-> produktiven Konfigurationen aus §1 sowie auf eine achte Sonder-Glyphe
-> `[✗]` Zurückgezogen, die außerhalb von $\mathcal{M}^3$ liegt, da sie ein
-> Meta-Zustand ist (bewusste Rücknahme).
+> (`CveAxisMode.Positive`, `Partial`, `Absent`). Der Konfigurationsraum
+> $\mathcal{M}^3$ besitzt 27 Zellen. Jede Zelle migriert unter
+> `seven_configurations_closure_witness` eindeutig auf eine der sechs
+> produktiven Glyphen aus §1 (`[T]`, `[D]`, `[C]`, `[P]`, `[H]`, `[I]`),
+> während die siebte Glyphe `[✗]` Zurückgezogen als Meta-Zustand außerhalb
+> von $\mathcal{M}^3$ liegt (bewusste Rücknahme).
 
 Der Beweis erfolgt durch erschöpfende Fallanalyse auf $\mathcal{M}^3$.
 Fallmodi:
-- $\checkmark$ — Achse positiv (Konstruktor vorhanden, Verifizierer
-  vorhanden, ausführbar);
-- $\blacklozenge$ — Achse partiell (formulierter Zeuge, bedingte
-  Verifikation, externe Delegation oder trivial-per-Definition);
-- $\times$ — Achse abwesend.
+- $\checkmark$ (`Positive`) — Achse positiv (Konstruktor vorhanden,
+  Verifizierer vorhanden, ausführbar);
+- $\blacklozenge$ (`Partial`) — Achse partiell (formulierter Zeuge,
+  bedingte Verifikation, externe Delegation oder trivial-per-Definition);
+- $\times$ (`Absent`) — Achse abwesend.
 
 Die Migrationsabbildung ist operational: Jede Zelle *fällt* entweder mit
 einer produktiven Zelle *zusammen* oder *migriert* dorthin, wenn das
 Artefakt gereift wird (gemäß der
 [Entscheidungsregel §10](#deciding-rule)).
 
-| # | C | V | E | Migriert nach | Begründung |
-|---|---|---|---|---------------|------------|
+| # | C | V | E | Zeugen-Glyphe | Begründung |
+|---|---|---|---|---|---|
 | 1 | $\checkmark$ | $\checkmark$ | $\checkmark$ | `[T]` Theorem | vollständiger Abschluss — fällt mit Zelle 1 aus §1 zusammen |
-| 2 | $\checkmark$ | $\checkmark$ | $\blacklozenge$ | `[C]` Bedingt | partielles E hebt unter genannter Umgebung auf E-bedingt an, das Trio liest sich als $\blacklozenge \blacklozenge \blacklozenge$ |
-| 3 | $\checkmark$ | $\checkmark$ | $\times$ | `[C]` Bedingt mit E="not extractable" | Papier-und-Bleistift-Beweis; Bedingung vermerkt den fehlenden Extraktor |
-| 4 | $\checkmark$ | $\blacklozenge$ | $\checkmark$ | `[D]` Definition (V trivial) oder `[P]` Postulat (V extern) oder `[C]` Bedingt (V bedingt) | partielles V wird nach der Art der Partialität sortiert — siehe V-partiell-Unterklassifizierung unten |
+| 2 | $\checkmark$ | $\checkmark$ | $\blacklozenge$ | `[C]` Bedingt | partielles E hebt unter genannter Umgebung auf E-bedingt an |
+| 3 | $\checkmark$ | $\checkmark$ | $\times$ | `[C]` Bedingt | Papier-und-Bleistift-Beweis; Bedingung vermerkt den fehlenden Extraktor |
+| 4 | $\checkmark$ | $\blacklozenge$ | $\checkmark$ | `[C]` (Standard; spezialisiert sich nach Art der V-Partialität auf `[D]` oder `[P]`) | partielles V wird nach der Art der Partialität triagiert — siehe V-partiell-Unterklassifizierung unten |
 | 5 | $\checkmark$ | $\blacklozenge$ | $\blacklozenge$ | `[C]` Bedingt | sowohl V als auch E partiell; die Konjunktion liest sich als bedingter Abschluss |
-| 6 | $\checkmark$ | $\blacklozenge$ | $\times$ | `[C]` Bedingt mit E-Bedingung | auf bedingt herabgestuft; die Bedingungen vermerken den Zustand V-partiell und E-abwesend |
-| 7 | $\checkmark$ | $\times$ | $\checkmark$ | `[C]` mit V="TODO: prove" *(nur übergangsweise)* oder Herabstufung zu `[H]` Hypothese mit `@plan(...)` | Code, der läuft, aber keine Spezifikation hat; Übergangszelle, muss zu `[T]` reifen oder herabgestuft werden |
+| 6 | $\checkmark$ | $\blacklozenge$ | $\times$ | `[C]` Bedingt | bedingter Abschluss, der den Zustand V-partiell und E-abwesend festhält |
+| 7 | $\checkmark$ | $\times$ | $\checkmark$ | `[H]` Hypothese | laufender Code ohne Verifikation — herabgestuft zu `[H]` mit Reifungsplan bis zum Beweis |
 | 8 | $\checkmark$ | $\times$ | $\blacklozenge$ | `[H]` Hypothese | Konstruktor vorhanden, kein V, partielles E — spekulative Implementierung ohne Spezifikation |
 | 9 | $\checkmark$ | $\times$ | $\times$ | `[H]` Hypothese | Konstruktor ohne V oder E — bloße Formulierung, die kompiliert |
 | 10 | $\blacklozenge$ | $\checkmark$ | $\checkmark$ | `[C]` Bedingt | partielles C liest sich als bedingte Konstruktion (typisiertes Schema oder beschränkte Referenzimplementierung) |
-| 11 | $\blacklozenge$ | $\checkmark$ | $\blacklozenge$ | `[C]` Bedingt | alle drei Achsen partiell — kanonisches Bedingt |
+| 11 | $\blacklozenge$ | $\checkmark$ | $\blacklozenge$ | `[C]` Bedingt | partielles C und E bei vorhandenem V — bedingter Abschluss |
 | 12 | $\blacklozenge$ | $\checkmark$ | $\times$ | `[C]` Bedingt | partielles C, vorhandenes V, abwesendes E — Beweis ohne Ausführung |
-| 13 | $\blacklozenge$ | $\blacklozenge$ | $\checkmark$ | `[C]` Bedingt | partielles C und V, vorhandenes E — laufender Prototyp |
-| 14 | $\blacklozenge$ | $\blacklozenge$ | $\blacklozenge$ | `[C]` Bedingt | alle partiell = kanonischer Bedingt-Zustand |
-| 15 | $\blacklozenge$ | $\blacklozenge$ | $\times$ | `[H]` Hypothese | partielles C+V, kein E — das Artefakt ist eine *Wette* mit Reifungsplan |
+| 13 | $\blacklozenge$ | $\blacklozenge$ | $\checkmark$ | `[C]` Bedingt | partielles C und V, vorhandenes E — laufender Prototyp unter Annahmen |
+| 14 | $\blacklozenge$ | $\blacklozenge$ | $\blacklozenge$ | `[C]` Bedingt | alle partiell — fällt mit Zelle 3 aus §1 zusammen |
+| 15 | $\blacklozenge$ | $\blacklozenge$ | $\times$ | `[H]` Hypothese | partielles C+V, kein E — eine Wette, die einen Reifungsplan erfordert |
 | 16 | $\blacklozenge$ | $\times$ | $\checkmark$ | `[H]` Hypothese | partielles C, kein V, vorhandenes E — laufender Prototyp ohne Spezifikation, Wette mit Plan |
-| 17 | $\blacklozenge$ | $\times$ | $\blacklozenge$ | `[H]` Hypothese | partielles C, kein V, partielles E — kanonischer Hypothesen-Zustand |
-| 18 | $\blacklozenge$ | $\times$ | $\times$ | `[H]` Hypothese | nur partielles C — kanonischer Hypothesen-Zustand, fällt mit Zelle 5 aus §1 zusammen |
-| 19 | $\times$ | $\checkmark$ | $\checkmark$ | `[I]` Interpretation *(nur übergangsweise)* — muss reifen: C-Zeugen ergänzen oder herabstufen | V und E ohne C ist operational eine Laufzeit-Assertion (`@verify(runtime)`), die keinen Zeugen erzeugt; die Assertion ist eine degenerierte Zelle auf dem Weg zu `[T]` oder zur Entfernung |
-| 20 | $\times$ | $\checkmark$ | $\blacklozenge$ | `[I]` *(nur übergangsweise)* | wie Zelle 19, mit schwächerem E — muss reifen oder entfernt werden |
-| 21 | $\times$ | $\checkmark$ | $\times$ | `[I]` *(nur übergangsweise)* | V allein ist operational leer; übergangsweise |
-| 22 | $\times$ | $\blacklozenge$ | $\checkmark$ | `[I]` *(nur übergangsweise)* | E ohne C ist ein Black-Box-Artefakt; muss zu `[H]` (mit C-Plan) reifen oder entfernt werden |
-| 23 | $\times$ | $\blacklozenge$ | $\blacklozenge$ | `[I]` *(nur übergangsweise)* | partielles V und E ohne C — rein deskriptiv |
-| 24 | $\times$ | $\blacklozenge$ | $\times$ | `[I]` *(nur übergangsweise)* | partielles V allein — deskriptiv |
-| 25 | $\times$ | $\times$ | $\checkmark$ | `[I]` *(nur übergangsweise)* | laufender Code ohne Spezifikation oder Zeugen — muss mit `@plan(...)` zu `[H]` reifen |
-| 26 | $\times$ | $\times$ | $\blacklozenge$ | `[I]` *(nur übergangsweise)* | partielles E allein — deskriptiv |
+| 17 | $\blacklozenge$ | $\times$ | $\blacklozenge$ | `[H]` Hypothese | partielles C, kein V, partielles E — Hypothesen-Zustand |
+| 18 | $\blacklozenge$ | $\times$ | $\times$ | `[H]` Hypothese | nur partielles C — fällt mit Zelle 5 aus §1 zusammen |
+| 19 | $\times$ | $\checkmark$ | $\checkmark$ | `[I]` Interpretation *(übergangsweise)* | V und E ohne C ist eine Laufzeitprüfung ohne konstruktiven Zeugen; muss C-Zeugen ergänzen oder entfernt werden |
+| 20 | $\times$ | $\checkmark$ | $\blacklozenge$ | `[I]` *(übergangsweise)* | wie Zelle 19, mit schwächerem E — muss reifen oder entfernt werden |
+| 21 | $\times$ | $\checkmark$ | $\times$ | `[I]` *(übergangsweise)* | V allein ist operational leer; übergangsweise |
+| 22 | $\times$ | $\blacklozenge$ | $\checkmark$ | `[I]` *(übergangsweise)* | E ohne C ist ein Black-Box-Artefakt; muss zu `[H]` (mit C-Plan) reifen oder entfernt werden |
+| 23 | $\times$ | $\blacklozenge$ | $\blacklozenge$ | `[I]` *(übergangsweise)* | partielles V und E ohne C — rein deskriptiv |
+| 24 | $\times$ | $\blacklozenge$ | $\times$ | `[I]` *(übergangsweise)* | partielles V allein — deskriptiv |
+| 25 | $\times$ | $\times$ | $\checkmark$ | `[I]` *(übergangsweise)* | laufender Code ohne Spezifikation oder Zeugen — muss mit `@plan(...)` zu `[H]` reifen |
+| 26 | $\times$ | $\times$ | $\blacklozenge$ | `[I]` *(übergangsweise)* | partielles E allein — deskriptiv |
 | 27 | $\times$ | $\times$ | $\times$ | `[I]` Interpretation | leere Zelle — fällt mit Zelle 6 aus §1 zusammen |
-| ⊥ | n. z. | n. z. | n. z. | `[✗]` Zurückgezogen | Meta-Zustand außerhalb von $\mathcal{M}^3$: bewusste Rücknahme; Datensatz als Negativbeispiel erhalten |
+| $\bot$ | n. z. | n. z. | n. z. | `[✗]` Zurückgezogen | Meta-Zustand außerhalb von $\mathcal{M}^3$: bewusste Rücknahme; Datensatz als Negativbeispiel erhalten |
 
 **V-partiell-Unterklassifizierung (verwendet in Zelle 4):**
 
 | V-partiell-Modus | Migriert nach |
-|------------------|---------------|
+|---|---|
 | `trivial` (Definition durch Festsetzung) | `[D]` Definition (Zelle 2 aus §1) |
 | `external` (an eine vertrauenswürdige Zitierung delegiert) | `[P]` Postulat (Zelle 4 aus §1) |
 | `conditional` (unter genannten Annahmen) | `[C]` Bedingt (Zelle 3 aus §1) |
 
 **Abschluss (Beweisende).** Jeder Zelle von $\mathcal{M}^3$ wurde ein
-eindeutiges produktives Migrationsziel zugewiesen (Spalte „Migriert
-nach“). Zellen, die mit produktiven zusammenfallen, sind stabile
-Attraktoren (Zellen 1, 3, 5, 9, 14, 17, 18, 27 der Fallanalyse); die
-übrigen 19 Zellen sind *übergangsweise*, und die Entscheidungsregel
-(§10) treibt sie entweder in eine produktive Zelle (über Aktion A —
-Ergänzung) oder in den zurückgezogenen Zustand (über Aktion C —
-Löschung). Die sieben Konfigurationen aus §1 sowie `[✗]` sind die
-**stabilen Attraktoren** des gesamten Konfigurationsraums. ∎
+eindeutiges produktives Migrationsziel zugewiesen. Die direkten
+Repräsentanten in $\mathcal{M}^3$ sind die Zellen 1 (`[T]`), 4 (`[D]` /
+`[P]` / `[C]` je nach Art der V-Partialität), 14 (`[C]`), 18 (`[H]`) und
+27 (`[I]`); alle übrigen Zellen sind *übergangsweise*, und die
+Entscheidungsregel (§10) führt sie entweder in eine produktive Zelle
+(über Aktion A — Ergänzung, oder Aktion B — Herabstufung) oder zu
+Rücknahme/Entfernung (Aktion C). Zusammen mit dem Meta-Zustand `[✗]`
+Zurückgezogen sind die sieben Konfigurationen aus §1 die **stabilen
+Attraktoren** des gesamten Konfigurationsraums. ∎
 
-Der Verum-seitige Abschlusszeuge ist die Funktion
-`seven_configurations_closure_witness(c, v, e)`, deklariert in
-`core/architecture/types.vr` (liefert die kanonische `Lifecycle`-Glyphe
-für jede Eingabezelle), seitenübergreifend gespiegelt in
-`crates/verum_kernel/src/arch.rs::seven_configurations_closure_witness`,
-pin-getestet durch `pin_seven_configurations_closure_exhaustive` in.
+Der Verum-seitige Abschlusszeuge ist
+`seven_configurations_closure_witness(c, v, e)` in
+`core/architecture/types.vr` (gibt die allgemeinste produktive Glyphe —
+`[C]` für V-partiell — für jede Eingabezelle zurück), gespiegelt unter
+`crates/verum_kernel/src/arch.rs::seven_configurations_closure_witness`
+und pin-getestet durch `pin_seven_configurations_closure_exhaustive` in
+`crates/verum_kernel/tests/k_arch_v_alignment.rs`.
 
 ## 10. Die Entscheidungsregel — drei Aktionen {#deciding-rule}
 
@@ -306,7 +313,7 @@ sie erstellt.
 Ist eine Ergänzung in angemessener Zeit nicht möglich, wird der Status
 des Artefakts auf einen Status herabgestuft, der die tatsächliche
 Konfiguration widerspiegelt. Eine Hypothese ohne Beweis oder
-Gegenbeispiel geht in den Status [H] (oder ihr Domänen-Analogon: ein
+Gegenbeispiel geht in den Status `[H]` (oder ihr Domänen-Analogon: ein
 Backlog-Eintrag, eine offene wissenschaftliche Frage, ein anhängiger
 Gesetzentwurf).
 
@@ -335,10 +342,12 @@ expliziten Status aus der
 
 ### Entscheidungsregel in Tabellenform {#solving-rule-in-tabular-form}
 
-Gemäß der [§14.2-Entscheidungstabelle](../audit-protocol.md) des Audit-Protokolls:
+Gemäß dem [Audit-Protokoll](../audit-protocol.md#purpose-termination)
+(wobei `C` auf den Verum-/Kernel-Schwellenwerttypen `CveThresholdK`
+entspricht):
 
-| Konfiguration der K₁/V₁/E₁-Antworten | Aktion |
-|--------------------------------------|--------|
+| Konfiguration der C- / V- / E-Antworten | Aktion |
+|---|---|
 | Alle drei „ja“ | CVE-abgeschlossen, reifer Status, beibehalten |
 | Zwei „ja“ + ein „nein“ oder „partiell“ | Aktion A (ergänzen) oder Aktion B (herabstufen) |
 | Ein „ja“ + zwei „nein“ oder „partiell“ | Aktion B (auf Hypothese herabstufen) oder Aktion C (löschen) |
@@ -368,14 +377,14 @@ falsifizieren.
 Relationsmarker gemäß der in
 [Drei Achsen §5](./three-axes.md#5-cross-references) eingeführten Konvention:
 
-- *frame:* [CVE-Überblick](./overview.md) — der universelle Rahmen.
-- *frame:* [Drei Achsen](./three-axes.md) — die Dimensionen C / V / E,
+- *Rahmen:* [CVE-Überblick](./overview.md) — der universelle Rahmen.
+- *Rahmen:* [Drei Achsen](./three-axes.md) — die Dimensionen C / V / E,
   deren Wahrheitstabelle diese Seite aufzählt.
-- *specialisation:* [Sieben kanonische Symbole](./seven-symbols.md)
+- *Spezialisierung:* [Sieben kanonische Symbole](./seven-symbols.md)
   — Glyphenreferenz für die sieben Zellen.
-- *refinement:* [Sieben Schichten](./seven-layers.md) — geschichtete
+- *Verfeinerung:* [Sieben Schichten](./seven-layers.md) — geschichtete
   Anwendung von CVE über dieselben Konfigurationen.
-- *refinement:* [Artikulationshygiene](./articulation-hygiene.md)
+- *Verfeinerung:* [Artikulationshygiene](./articulation-hygiene.md)
   — CVE-L6-Registerverbotsdisziplin.
-- *operationalisation:* [Lifecycle-Primitiv](../primitives/lifecycle.md)
+- *Operationalisierung:* [Lifecycle-Primitiv](../primitives/lifecycle.md)
   — das ATS-V-Primitiv, das die sieben Glyphen trägt.

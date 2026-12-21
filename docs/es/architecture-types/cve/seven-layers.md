@@ -5,7 +5,7 @@ description: "Las mismas tres preguntas CVE arrojan respuestas distintas en las 
 slug: "/es/docs/architecture-types/cve/seven-layers"
 locale: "es"
 canonicalId: "architecture-types/cve/seven-layers"
-canonicalSha256: "8342f13deb26a7a3"
+canonicalSha256: "c898714237508e3d"
 ---
 
 # CVE — siete capas (L0 .. L6) {#cve-seven-layers-l0-l6}
@@ -14,16 +14,16 @@ canonicalSha256: "8342f13deb26a7a3"
 
 ```verum
 ShapeDeclarations {
-    purpose: Some(Purpose {
+    purpose: Maybe.Some(Purpose {
         role: "stratification of CVE application into seven layers + Verum-to-spec mapping",
         k_min: CveThresholdK.FullWitness,
         v_min: CveThresholdV.NamedCertification,
         e_min: CveThresholdE.StructurallyReady,
     }),
-    substrate: Some(CognitiveSubstrate.AnalyticDecompositional),
-    anchoring: Some(FormalAnchoring.CurryHowardLawvere),
-    e_sense:   Some(ExecutabilitySense.StructuralReadiness),
-    self_reference: None,
+    substrate:      Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
+    anchoring:      Maybe.Some(FormalAnchoring.CurryHowardLawvere),
+    e_sense:        Maybe.Some(ExecutabilitySense.StructuralReadiness),
+    self_reference: Maybe.None,
 }
 ```
 
@@ -52,9 +52,10 @@ cuando observaciones sistemáticas muestran que la estratificación
 actual genera fugas entre capas o duplicación de herramientas.
 
 Verum estratifica la aplicación de CVE en **siete capas**, desde L0
-hasta L6. Cada compuerta de auditoría se posiciona en una capa
-específica; el agregador de paquetes combina veredictos entre capas en
-una única afirmación **portante en L4**.
+hasta L6. Cada compuerta de auditoría apunta a una capa específica;
+`verum audit --bundle` orquesta las compuertas configuradas y registra
+diagnósticos de ejecución por compuerta sin confundir obligaciones
+específicas de capa (véase la §9 más abajo).
 
 Esta página expone las siete capas, qué pregunta cada capa y qué
 compuerta de auditoría opera en cada una.
@@ -62,10 +63,10 @@ compuerta de auditoría opera en cada una.
 ## 1. Las siete capas de un vistazo {#1-the-seven-layers-at-a-glance}
 
 | Capa | Sujeto de la pregunta CVE | Ejemplo de pregunta |
-|------|---------------------------|---------------------|
+|---|---|---|
 | **L0** | El objeto en sí — código, valor, enunciado de teorema | «¿Es `add(2, 3) = 5` C-V-E?» |
 | **L1** | La prueba — el término de prueba o certificado | «¿Es la *prueba* de `add(2, 3) = 5` C-V-E?» |
-| **L2** | El método de prueba — la táctica / estrategia / llamada SMT | «¿Es la *táctica* empleada C-V-E?» |
+| **L2** | El método de prueba — la táctica / estrategia de verificación | «¿Es la *táctica* empleada C-V-E?» |
 | **L3** | El fundamento del método de prueba — la metateoría | «¿Es ZFC + 2-inacc C-V-E?» |
 | **L4** | La forma arquitectónica que porta la prueba | «¿Es la `Shape` del cog C-V-E?» |
 | **L5** | La comunicación de la prueba a un lector | «¿Es el informe de auditoría C-V-E?» |
@@ -90,18 +91,18 @@ procedimiento que lo verifique?
 **Pregunta E:** ¿se reduce el artefacto a código ejecutable?
 
 **Compuerta de auditoría en esta capa:** `verum check` y `verum verify`
-operan sobre L0. El verificador de tipos confirma C; el descargador SMT
-confirma V; el compilador AOT confirma E.
+operan sobre L0. El verificador de tipos confirma C; el motor de
+verificación formal comprueba V; el compilador AOT confirma E.
 
 **Ejemplo:** una función `@verify(formal)` en un cog de procesamiento
 de pagos. L0 pregunta: *¿está esta función definida constructivamente,
-es verificable mediante SMT y compilable mediante AOT?* El compilador
+es comprobable formalmente y compilable mediante AOT?* El compilador
 responde a las tres.
 
 ## 3. L1 — la prueba {#3-l1-the-proof}
 
 **Sujeto:** no el artefacto, sino su prueba: el término de prueba, el
-certificado SMT, el testigo de descarga del núcleo.
+certificado de prueba, el testigo de descarga del núcleo.
 
 **Pregunta C:** ¿tiene la prueba un término de prueba constructivo?
 
@@ -111,7 +112,8 @@ certificado SMT, el testigo de descarga del núcleo.
 computacional (típicamente una no-operación)?
 
 **Compuerta de auditoría en esta capa:** `verum audit --kernel-recheck`
-recorre cada teorema y vuelve a comprobar su término de prueba frente a
+recorre cada elemento recomprobable por el núcleo en el conjunto de
+módulos del proyecto y vuelve a comprobar su término de prueba frente a
 la base confiable.
 
 **Por qué esta capa es distinta de L0:** una función puede ser correcta
@@ -121,34 +123,40 @@ tener una prueba (L1 C-positivo) que el núcleo no vuelva a comprobar
 
 ## 4. L2 — el método de prueba {#4-l2-the-proof-method}
 
-**Sujeto:** *cómo* se produjo la prueba: la táctica, el resolvedor SMT,
-la búsqueda de síntesis.
+**Sujeto:** *cómo* se produjo la prueba: la táctica, el backend de
+verificación o la búsqueda de síntesis.
 
 **Pregunta C:** ¿es constructiva la táctica?
 
-**Pregunta V:** ¿es recomprobable la táctica en ausencia del resolvedor
-específico?
+**Pregunta V:** ¿es recomprobable la salida de la táctica con
+independencia del motor de búsqueda específico?
 
-**Pregunta E:** ¿se ejecuta la táctica (p. ej., se ejecuta el
-resolvedor SMT)?
+**Pregunta E:** ¿se ejecuta la táctica?
 
 **Compuerta de auditoría en esta capa:** `verum audit --kernel-soundness`
-exporta la lista de reglas del núcleo a Coq / Lean / Dedukti para su
-recomprobación independiente; `verum smt-stats` enumera el despacho de
-tácticas por teoría.
+comprueba la deriva de la lista de reglas y emite archivos de modelo
+abstracto de reglas para **Coq** (`kernel_soundness.v`) y **Lean 4**
+(`KernelSoundness.lean`) bajo `target/audit-reports/kernel-soundness/`
+(la bandera independiente `--external-prover-replay` acciona probadores
+externos); `verum smt-stats` lee la telemetría de enrutamiento de
+sesión (`smt-stats.json`) de ejecuciones recientes de `verum build`,
+`verum check` o `verum verify` e informa conteos de objetivos,
+resultados, despacho anonimizado de estrategias (`Single-engine routing`,
+`Parallel (thorough)`, `Cross-validated`) y desgloses por teoría.
 
-**Por qué esta capa es distinta de L1:** un certificado SMT (L1) puede
-ser recomprobable (L1 V-positivo) solo porque el resolvedor específico
-se ejecuta (L2 E-positivo). Si el resolvedor deja de estar disponible,
-el veredicto L1 no se ve afectado, pero el veredicto L2 cambia.
+**Por qué esta capa es distinta de L1:** un certificado de prueba (L1)
+puede ser recomprobable (L1 V-positivo) con independencia de si el
+backend de verificación de origen (L2 E-positivo) sigue estando
+disponible. Si cambia el backend de búsqueda, el veredicto L1 no se ve
+afectado mientras el veredicto L2 cambia.
 
 ## 5. L3 — la metateoría {#5-l3-the-meta-theory}
 
 **Sujeto:** la base metateórica bajo la cual el método de prueba es
 sólido: ZFC, ZFC + N inaccesibles, HoTT, etc.
 
-**Pregunta C:** ¿es constructiva la metateoría en sí (p. ej., CIC) o
-clásica (p. ej., ZFC + LEM)?
+**Pregunta C:** ¿es constructiva la metateoría en sí (por ejemplo, CIC)
+o clásica (por ejemplo, ZFC + LEM)?
 
 **Pregunta V:** ¿es demostrable la consistencia de la metateoría desde
 un sistema más fuerte?
@@ -156,9 +164,13 @@ un sistema más fuerte?
 **Pregunta E:** ¿admite la metateoría extracción de programas?
 
 **Compuerta de auditoría en esta capa:** `verum audit --reflection-tower`
-recorre la torre de metasolidez indexada por ordinales y confirma que
-cada nivel finito descarga. `verum audit --framework-axioms` enumera
-las citas a corpus externos.
+inspecciona las cuatro etapas nombradas de reflexión (`Base`,
+`StableUnderUniverseAscent`, `BoundedByOneInaccessible`,
+`AbsoluteBoundaryEmpty`) y emite diagnósticos estructurales
+(`proof_status: "structural_only"`, `load_bearing: false`, cero
+descargas de prueba — las pruebas de teoremas requieren reproducción
+vinculada al enunciado). `verum audit --framework-axioms` enumera cada
+cita `@framework(...)` hacia corpus externos.
 
 **Por qué esta capa es distinta de L2:** una táctica (L2) puede usar
 LEM internamente; la solidez de LEM es una cuestión L3 (¿lo admite la
@@ -167,7 +179,7 @@ metateoría?), no una cuestión L2 (¿se ejecuta la táctica?).
 ## 6. L4 — la forma arquitectónica {#6-l4-the-architectural-shape}
 
 **Sujeto:** la `Shape` `@arch_module(...)` del cog: sus capacidades,
-ciclo de vida, fundamento, nivel y estrato.
+ciclo de vida, fundamento, nivel, estrato y declaraciones CVE.
 
 **Pregunta C:** ¿está la `Shape` realizada constructivamente?
 
@@ -177,18 +189,25 @@ ciclo de vida, fundamento, nivel y estrato.
 **Pregunta E:** ¿se borra limpiamente la `Shape` en tiempo de
 compilación sin artefactos en tiempo de ejecución?
 
-**Compuerta de auditoría en esta capa:** `verum audit --arch-discharges`
-ejecuta el catálogo de 40 patrones (AP-001..AP-040) contra cada cog
-anotado; `verum audit --counterfactual` evalúa los invariantes
-arquitectónicos bajo escenarios contrafácticos;
-`verum audit --adjunctions` reconoce las cuatro adjunciones canónicas.
+**Compuertas de auditoría en esta capa:**
 
-**Por qué esta es la capa agregada portante:** L4 es donde los
-compromisos arquitectónicos se encuentran con el cuerpo. Un proyecto que
-supera L4 tiene su forma arquitectónica consistente con su código, su
-catálogo de antipatrones limpio y sus invariantes contrafácticos
-estables. El comando `verum audit --bundle` de un proyecto informa
-«L4-load-bearing» cuando L4 está completamente verificado.
+- `verum audit --arch-discharges` despacha los 20 intrínsecos del
+  núcleo ATS-V en `audit.rs` y enumera el catálogo de 46 patrones
+  (`AP-001`..`AP-046`).
+- `verum audit --arch-corpus` y la fase `ats_v_phase` del compilador
+  comprueba los cogs anotados en todo el proyecto frente al catálogo de
+  antipatrones.
+- `verum audit --counterfactual` ejecuta la batería contrafactual de
+  solidez de cinco entradas sobre la línea base de 11 métricas.
+- `verum audit --adjunctions` verifica los cuatro reconocedores de
+  adjunciones canónicas de refactorización.
+
+**Por qué L4 es distinta:** L4 es donde los compromisos arquitectónicos
+se encuentran con el cuerpo del cog. Superar las comprobaciones
+estructurales de L4 confirma que las formas declaradas y los predicados
+de antipatrones se alinean — no descarga obligaciones de prueba de
+teoremas L0/L1, y `verum audit --bundle` establece explícitamente
+`l4_load_bearing: false` (véase la §9 más abajo).
 
 ## 7. L5 — la comunicación {#7-l5-the-communication}
 
@@ -203,14 +222,15 @@ campos referenciados de forma cruzada)?
 **Pregunta E:** ¿se ejecuta el informe, en el sentido de ser analizable
 por herramientas descendentes?
 
-**Compuerta de auditoría en esta capa:** el validador de esquema JSON se
-ejecuta en la fase de empaquetado; las herramientas descendentes que
-consumen el informe sirven como verificación adicional.
+**Compuerta de auditoría en esta capa:** cada subcomando de auditoría
+emite un informe JSON versionado bajo `target/audit-reports/`; los
+consumidores descendentes despachan según el campo explícito
+`schema_version` y los campos de autoridad de prueba de cada informe.
 
-**Por qué importa esta capa:** un proyecto puede ser portante en L4 y
-aun así producir JSON de auditoría inconsistente (campos faltantes,
-veredictos erróneos). L5 detecta los errores de la *auditoría*, no los
-del proyecto.
+**Por qué importa esta capa:** un proyecto puede superar sus
+comprobaciones L4 y aun así producir JSON de auditoría inconsistente
+(campos faltantes, calificadores de alcance omitidos). L5 detecta
+errores de informe y de esquema más que errores a nivel de objeto.
 
 ## 8. L6 — el marco en sí {#9-l6--the-frame-itself}
 
@@ -220,17 +240,22 @@ del proyecto.
 enumeración `Lifecycle` de Verum, el despachador de auditoría, el
 ejecutor de compuertas.)
 
-**Pregunta V:** ¿admite el marco recomprobación? (Sí — el manifiesto de
-estado CVE a glifo es enumerable y auditado.)
+**Pregunta V:** ¿admite el marco recomprobación? (Sí — las pruebas de
+anclaje entre lados comprueban la alineación de variantes, glifos y
+auxiliares entre `core/architecture/*.vr` y
+`crates/verum_kernel/src/arch*.rs`.)
 
 **Pregunta E:** ¿se ejecuta el marco? (Sí — cada compuerta de auditoría
 es un subcomando ejecutable.)
 
-**Compuerta de auditoría en esta capa:** el propio `verum audit --bundle`,
-más la comprobación de prohibición de registro de *higiene de
-articulación*. Un marco que no puede responder a sus propias tres
-preguntas es, por construcción, más débil que los artefactos que
-clasifica. La comprobación L6 protege frente a este error de categoría.
+**Gobernanza en esta capa:** las prohibiciones de registro L6 sirven
+como criterios de revisión de articulación sobre afirmaciones y
+crónicas de auditoría, complementadas a nivel del sistema de tipos por
+la banda CVE de higiene de articulación (`AP-033`..`AP-040`).
+`verum audit --bundle` ejecuta diagnósticos de ejecución configurados
+(`l4_load_bearing: false`) y no implementa una prueba automatizada
+universal de autoaplicación L6 (véase
+[Higiene de articulación §3](./articulation-hygiene.md#3-the-l6-audit-gate)).
 
 ## 9. La afirmación portante en L4 {#9-the-l4-load-bearing-claim}
 
@@ -249,20 +274,25 @@ Una objeción natural: *«si cada capa formula las mismas tres preguntas,
 ¿por qué no aplanar?»* Las razones:
 
 1. **Veredictos distintos en capas distintas.** Una función puede ser
-   sólida en L0 (el cuerpo es correcto) pero no sólida en L1 (la prueba
-   entregada tiene errores). Aplanar perdería la distinción.
+   sólida en L0 (el cuerpo es correcto) mientras carece de un
+   certificado de prueba recomprobado en L1. Aplanar perdería la
+   distinción.
 2. **Compuertas distintas en capas distintas.** La entrada y salida de
    cada compuerta son específicas de la capa. Un marco aplanado no
-   sabría cómo combinar `kernel-recheck` (L1) con `arch-discharges`
+   sabría cómo combinar `--kernel-recheck` (L1) con `--arch-discharges`
    (L4).
 3. **Responsabilidades distintas en capas distintas.** L0 es
    responsabilidad del desarrollador; L1 es del verificador; L3 es de la
    metateoría; L6 es del diseñador del marco. Aplanar confundiría las
    responsabilidades.
 
-La estratificación en siete capas es el número *mínimo* de capas que
-mantiene diferenciados todos los ejes de responsabilidad. Añadir una
-capa está permitido; fusionar dos capas es un error de categoría.
+Como se señala en la introducción y se registra en el
+[Defecto 6 de la crónica de revisiones arquitectónicas](./architectural-revisions.md#first-entry),
+la estratificación en siete capas es un **conjunto de trabajo**
+operacional más que un dogma: mantiene limpiamente separadas estas
+clases de herramientas y responsabilidades, y el número de capas
+permanece revisable a través de la crónica si se observan fugas
+sistemáticas entre capas o duplicaciones de herramientas.
 
 ## 11. Mapeo a la estratificación universal de la arquitectura CVE {#11-mapping-to-the-universal-cve-architecture-stratification}
 
@@ -279,7 +309,7 @@ arquitecturas neuronales), distingue siete clases de objetos por nivel
 de abstracción:
 
 | Capa CVE universal | Clase de objeto | Qué habita aquí |
-|--------------------|-----------------|-----------------|
+|---|---|---|
 | **CVE-L0 — Objeto** | afirmaciones concretas con contenido temático | teoremas, definiciones, programas ejecutables con especificaciones comprobadas, modelos físicos con predicciones enunciadas, leyes vigentes, modelos entrenados con pesos fijos |
 | **CVE-L1 — Metalenguaje** | afirmaciones SOBRE objetos L0 | metateoremas (Gödel, Tarski, Lawvere), clasificaciones de sistemas formales, teoremas de imposibilidad, teoremas sobre los límites del aprendizaje algorítmico |
 | **CVE-L2 — Metodológica** | protocolos para producir L0/L1 | la [taxonomía de estado de siete símbolos](./seven-symbols.md), higiene de articulación, disciplina de propósito declarado, protocolos de revisión de código, estándares de revisión por pares |
@@ -292,37 +322,38 @@ Las dos estratificaciones son **refinamientos compatibles** de la misma
 ley arquitectónica:
 
 | Capa de Verum | Capa CVE universal dentro de la que opera | Relación |
-|---------------|-------------------------------------------|----------|
+|---|---|---|
 | Verum L0 (el objeto — código, valor, enunciado de teorema) | CVE-L0 | refinamiento de afirmación concreta |
-| Verum L1 (el término de prueba / certificado SMT) | CVE-L0 | refinamiento de afirmación concreta (la prueba también es un objeto) |
-| Verum L2 (el método de prueba — táctica / llamada SMT) | CVE-L2 (metodológica) | la táctica de Verum ES un protocolo metodológico |
+| Verum L1 (el término de prueba / certificado) | CVE-L0 | refinamiento de afirmación concreta (la prueba también es un objeto) |
+| Verum L2 (el método de prueba — táctica / estrategia de verificación) | CVE-L2 (metodológica) | la táctica de Verum ES un protocolo metodológico |
 | Verum L3 (la metateoría) | CVE-L4 (arquitectónica) | la metateoría forma parte del anclaje formal |
 | Verum L4 (la forma arquitectónica) | CVE-L4 (arquitectónica) | coincidencia de nombre: la forma de Verum es la ley arquitectónica operacionalizada |
 | Verum L5 (el informe de auditoría) | CVE-L5 (estructural) | el informe ES un artefacto estructural a nivel de corpus |
 | Verum L6 (el marco en sí) | CVE-L6 (antifilosófica) | coincidencia de nombre: autoaplicación de CVE a sí mismo |
 
-La **alineación portante** se da en L4: ambas estratificaciones
-coinciden en que L4 es la capa de *forma arquitectónica*, y las
-compuertas de auditoría de Verum informan `verdict: load-bearing` en L4
-cuando los compromisos arquitectónicos se encuentran con el cuerpo. Las
-discrepancias en otros puntos son convenciones de presentación, no
-desacuerdos arquitectónicos.
+Ambas estratificaciones se alinean en L4 como la capa de *forma
+arquitectónica*; los diagnósticos arquitectónicos por compuerta
+informan las comprobaciones de forma L4 por separado de la reproducción
+de pruebas L0/L1, y `verum audit --bundle` conserva
+`l4_load_bearing: false` para que los resúmenes de diagnóstico nunca se
+confundan con pruebas formales. Las discrepancias en otros puntos son
+convenciones de presentación, no desacuerdos arquitectónicos.
 
 Para la mayor parte del trabajo de ingeniería en Verum, la
 estratificación local es el vocabulario operacional; para el trabajo de
-arquitectura CVE entre dominios (p. ej., aplicar CVE a un sistema de
-conocimiento ajeno a Verum), el mapeo universal es canónico.
+arquitectura CVE entre dominios (por ejemplo, aplicar CVE a un sistema
+de conocimiento ajeno a Verum), el mapeo universal es canónico.
 
 ## 12. Subcapas propias L0..L7 de ATS-V — aclaración {#12-ats-v-s-own-l0-l7-sub-layers-clarification}
 
-ATS-V utiliza *subcapas internas* L0..L7 (p. ej., L0 primitivas
+ATS-V utiliza *subcapas internas* L0..L7 (por ejemplo, L0 primitivas
 arquitectónicas, L1 anotaciones a nivel de cog, L2 comprobaciones entre
 cogs, L3 patrones de catálogo, ...) para organizar su propia
 implementación. Estas subcapas habitan *íntegramente dentro de* CVE-L4:
 son granularidad a nivel de implementación para la capa de forma
 arquitectónica.
 
-La colisión de nombres es desafortunada; la regla de desambiguación es:
+La colisión de nombres se desambigua mediante prefijo:
 
 - Al hablar del marco CVE universal, anteponer `CVE-Ln`: CVE-L0,
   CVE-L4, CVE-L6.
@@ -335,7 +366,7 @@ La colisión de nombres es desafortunada; la regla de desambiguación es:
 La documentación que mezcla las convenciones sin prefijo es candidata
 para la comprobación de higiene de articulación L6:
 [`AP-036 ObserverImpersonation`](../anti-patterns/articulation.md#ap-036)
-en la banda MTAC.
+en la banda CVE de higiene de articulación (`CveAh`).
 
 ## 13. Referencias cruzadas {#13-cross-references}
 
@@ -353,4 +384,4 @@ Marcadores de relación según la convención introducida en
 - *especialización:* [Higiene de articulación](./articulation-hygiene.md)
   — disciplina de prohibiciones de registro CVE-L6 en la capa superior.
 - *operacionalización:* [Protocolo de auditoría](../audit-protocol.md) —
-  ejecutor de compuertas que combina veredictos entre capas.
+  ejecutor de compuertas que combina diagnósticos entre capas.

@@ -1,11 +1,11 @@
 ---
 sidebar_position: 92
 title: "Alignement inter-côtés — tests d’épinglage noyau ↔ Verum"
-description: "Comment les déclarations côté Verum `core.architecture.*` restent alignées avec les énumérations et assistants côté Rust `verum_kernel::arch::*` d’une version à l’autre. Discipline d’épinglage, détection de dérive et contrat des tests d’alignement."
+description: "Comment les déclarations côté Verum `core.architecture.*` restent alignées avec les énumérations, structures et assistants côté Rust `verum_kernel::arch*`. Discipline d’épinglage, détection de dérive et inventaire bidirectionnel complet."
 slug: "/fr/docs/architecture-types/cross-side-pin"
 locale: "fr"
 canonicalId: "architecture-types/cross-side-pin"
-canonicalSha256: "9c4ed70e9ee53e12"
+canonicalSha256: "73e287727d595b95"
 ---
 
 # Alignement inter-côtés — tests d’épinglage noyau ↔ Verum {#cross-side-alignment-kernel-verum-pin-tests}
@@ -13,334 +13,368 @@ canonicalSha256: "9c4ed70e9ee53e12"
 ATS-V répartit son implémentation entre deux côtés :
 
 - Le **côté Verum** (`core/architecture/*.vr`) est la surface que les
-  cogs voient lorsqu’ils écrivent `@arch_module(...)`. Types,
-  variantes, fonctions d’assistance, axiomes de décharge du noyau.
+  cogs voient lorsqu’ils écrivent `@arch_module(...)` et des assistants
+  d’analyse sur données pures : types, variantes, fonctions d’assistance
+  et axiomes `@kernel_discharge(...)`.
 - Le **côté noyau** (`crates/verum_kernel/src/arch*.rs`) est
-  l’implémentation Rust qui analyse réellement
-  `@arch_module(...)`, construit les Shapes, exécute le catalogue
-  à 40 motifs et décharge les invariants architecturaux via des
-  intrinsèques.
+  l’implémentation Rust qui analyse `@arch_module(...)`, construit les
+  `Shape`, exécute le catalogue à 46 motifs (`AP-001`..`AP-046`) et
+  décharge les invariants architecturaux via des intrinsèques.
 
 Les deux côtés doivent concorder. L’analyseur syntaxique accepte la
-chaîne de variante `"Check"` pour construire `Tier::Check` ; si le
-type côté Verum est nommé `Tier.TierCheck`, aucun cog ne peut jamais
-produire une déclaration analysable. Le test d’épinglage inter-côtés
+chaîne de variante `"Check"` pour construire `Tier::Check` ; si le type
+côté Verum était nommé `Tier.TierCheck`, aucun cog ne pourrait produire
+une déclaration analysable. La suite de tests d’épinglage inter-côtés
 élimine cette catégorie de dérive silencieuse.
 
 ## 1. Ce qui reste synchronisé {#1-what-stays-in-sync}
 
-La discipline d’épinglage couvre **chaque variante, chaque étiquette de
-variante, chaque fonction d’assistance, chaque taille de répertoire et
-chaque code RFC stable** du système de types architecturaux. Concrètement
-(tous les décomptes de variantes selon la référence à 53 épingles, voir
-§10 pour l’inventaire bidirectionnel complet) :
+La discipline d’épinglage couvre **chaque variante partagée, chaque
+étiquette de variante, chaque fonction d’assistance épinglée, chaque
+taille de répertoire et chaque code RFC stable** du système de types
+architecturaux. Voir §10 pour l’inventaire bidirectionnel complet à
+travers tous les modules `core/architecture/*.vr` et
+`crates/verum_kernel/src/arch*.rs`.
 
 ### 1.1 Primitives de capacité / frontière {#1-1-capability-boundary-primitives}
 
-| Élément | Côté Verum | Côté noyau | Variantes |
+| Élément | Côté Verum | Côté noyau | Forme / variantes |
 |---|---|---|---|
-| `Capability`            | `core.architecture.types.Capability`            | `verum_kernel::arch::Capability`            | 9 |
-| `ResourceTag`           | `core.architecture.types.ResourceTag`           | `verum_kernel::arch::ResourceTag`           | 7 |
-| `ExecTarget`            | `core.architecture.types.ExecTarget`            | `verum_kernel::arch::ExecTarget`            | 4 |
-| `PrivilegeRealm`        | `core.architecture.types.PrivilegeRealm`        | `verum_kernel::arch::PrivilegeRealm`        | 4 |
-| `TaskLifetime`          | `core.architecture.types.TaskLifetime`          | `verum_kernel::arch::TaskLifetime`          | 3 |
-| `ExpirationPolicy`      | `core.architecture.types.ExpirationPolicy`      | `verum_kernel::arch::ExpirationPolicy`      | 3 |
-| `PersistenceMedium`     | `core.architecture.types.PersistenceMedium`     | `verum_kernel::arch::PersistenceMedium`     | 3 |
-| `NetProtocol`           | `core.architecture.types.NetProtocol`           | `verum_kernel::arch::NetProtocol`           | 12 |
-| `NetDirection`          | `core.architecture.types.NetDirection`          | `verum_kernel::arch::NetDirection`          | 3 |
-| `Boundary` (enregistrement) | `core.architecture.types.Boundary`          | `verum_kernel::arch::Boundary`              | 6 champs |
-| `MessageType`           | `core.architecture.types.MessageType`           | `verum_kernel::arch::MessageType`           | 4 |
-| `BoundaryInvariant`     | `core.architecture.types.BoundaryInvariant`     | `verum_kernel::arch::BoundaryInvariant`     | 5 |
-| `WireEncoding`          | `core.architecture.types.WireEncoding`          | `verum_kernel::arch::WireEncoding`          | 5 |
+| `Capability` | `core.architecture.types.Capability` | `verum_kernel::arch::Capability` | 9 |
+| `ResourceTag` | `core.architecture.types.ResourceTag` | `verum_kernel::arch::ResourceTag` | 7 |
+| `ExecTarget` | `core.architecture.types.ExecTarget` | `verum_kernel::arch::ExecTarget` | 4 |
+| `PrivilegeRealm` | `core.architecture.types.PrivilegeRealm` | `verum_kernel::arch::PrivilegeRealm` | 4 |
+| `TaskLifetime` | `core.architecture.types.TaskLifetime` | `verum_kernel::arch::TaskLifetime` | 3 |
+| `ExpirationPolicy` | `core.architecture.types.ExpirationPolicy` | `verum_kernel::arch::ExpirationPolicy` | 3 |
+| `PersistenceMedium` | `core.architecture.types.PersistenceMedium` | `verum_kernel::arch::PersistenceMedium` | 3 |
+| `NetProtocol` | `core.architecture.types.NetProtocol` | `verum_kernel::arch::NetProtocol` | 12 |
+| `NetDirection` | `core.architecture.types.NetDirection` | `verum_kernel::arch::NetDirection` | 3 |
+| `Boundary` (enregistrement) | `core.architecture.types.Boundary` | `verum_kernel::arch::Boundary` | 6 champs |
+| `MessageType` | `core.architecture.types.MessageType` | `verum_kernel::arch::MessageType` | 4 |
+| `BoundaryInvariant` | `core.architecture.types.BoundaryInvariant` | `verum_kernel::arch::BoundaryInvariant` | 5 |
+| `WireEncoding` | `core.architecture.types.WireEncoding` | `verum_kernel::arch::WireEncoding` | 5 |
 | `BoundaryPhysicalLayer` | `core.architecture.types.BoundaryPhysicalLayer` | `verum_kernel::arch::BoundaryPhysicalLayer` | 4 |
-| `CapabilitySchema`      | `core.architecture.types.CapabilitySchema`      | `verum_kernel::arch::CapabilitySchema`      | enregistrement |
+| `CapabilitySchema` | `core.architecture.types.CapabilitySchema` | `verum_kernel::arch::CapabilitySchema` | 3 champs |
 
 ### 1.2 Cycle de vie / fondation / niveau / strate {#1-2-lifecycle-foundation-tier-stratum}
 
 | Élément | Côté Verum | Côté noyau | Variantes |
 |---|---|---|---|
-| `Lifecycle`        | `core.architecture.types.Lifecycle`        | `verum_kernel::arch::Lifecycle`        | 9 (7 canoniques + 2 historiques) |
-| `ConfidenceLevel`  | `core.architecture.types.ConfidenceLevel`  | `verum_kernel::arch::ConfidenceLevel`  | 3 |
-| `Foundation`       | `core.architecture.types.Foundation`       | `verum_kernel::arch::Foundation`       | 7 |
-| `Tier`             | `core.architecture.types.Tier`             | `verum_kernel::arch::Tier`             | 5 |
-| `MsfsStratum`      | `core.architecture.types.MsfsStratum`      | `verum_kernel::arch::MsfsStratum`      | 4 |
-| `VerifyStrategy`   | `core.architecture.types.VerifyStrategy`   | `verum_kernel::arch::VerifyStrategy`   | 9 |
+| `Lifecycle` | `core.architecture.types.Lifecycle` | `verum_kernel::arch::Lifecycle` | 9 (7 canoniques + 2 historiques) |
+| `ConfidenceLevel` | `core.architecture.types.ConfidenceLevel` | `verum_kernel::arch::ConfidenceLevel` | 3 |
+| `Foundation` | `core.architecture.types.Foundation` | `verum_kernel::arch::Foundation` | 7 |
+| `Tier` | `core.architecture.types.Tier` | `verum_kernel::arch::Tier` | 5 |
+| `MsfsStratum` | `core.architecture.types.MsfsStratum` | `verum_kernel::arch::MsfsStratum` | 4 |
+| `VerifyStrategy` | `core.architecture.types.VerifyStrategy` | `verum_kernel::arch::VerifyStrategy` | 9 |
 
 ### 1.3 Primitives CVE (Constructif / Vérifiable / Exécutable) {#1-3-cve-primitives-constructive-verifiable-executable}
 
-| Élément | Côté Verum | Côté noyau | Variantes |
+| Élément | Côté Verum | Côté noyau | Forme / variantes |
 |---|---|---|---|
-| `Purpose` (enregistrement) | `core.architecture.types.Purpose`             | `verum_kernel::arch::Purpose`             | 4 champs (rôle + K/V/E) |
-| `ShapeDeclarations`    | `core.architecture.types.ShapeDeclarations`   | `verum_kernel::arch::ShapeDeclarations`   | 5 champs |
-| `Shape`                | `core.architecture.types.Shape`               | `verum_kernel::arch::Shape`               | enregistrement |
-| `ExecutabilitySense`   | `core.architecture.types.ExecutabilitySense`  | `verum_kernel::arch::ExecutabilitySense`  | 3 |
-| `CognitiveSubstrate`   | `core.architecture.types.CognitiveSubstrate`  | `verum_kernel::arch::CognitiveSubstrate`  | 4 |
-| `FormalAnchoring`      | `core.architecture.types.FormalAnchoring`     | `verum_kernel::arch::FormalAnchoring`     | 7 |
-| `CveThresholdK`        | `core.architecture.types.CveThresholdK`       | `verum_kernel::arch::CveThresholdK`       | 3 |
-| `CveThresholdV`        | `core.architecture.types.CveThresholdV`       | `verum_kernel::arch::CveThresholdV`       | 3 |
-| `CveThresholdE`        | `core.architecture.types.CveThresholdE`       | `verum_kernel::arch::CveThresholdE`       | 3 |
-| `CveAxisMode`          | `core.architecture.types.CveAxisMode`         | `verum_kernel::arch::CveAxisMode`         | énumération |
-| `CveClosure` (enregistrement) | `core.architecture.types.CveClosure`   | `verum_kernel::arch::CveClosure`          | enregistrement |
-| `SelfReferenceWitness` | `core.architecture.types.SelfReferenceWitness`| `verum_kernel::arch::SelfReferenceWitness`| 3 champs |
-| `FixpointClass`        | `core.architecture.types.FixpointClass`       | `verum_kernel::arch::FixpointClass`       | 3 champs |
-| `FixpointCategory`     | `core.architecture.types.FixpointCategory`    | `verum_kernel::arch::FixpointCategory`    | 4 |
-| `EndomorphismClass`    | `core.architecture.types.EndomorphismClass`   | `verum_kernel::arch::EndomorphismClass`   | 4 |
-| `FixpointTheorem`      | `core.architecture.types.FixpointTheorem`     | `verum_kernel::arch::FixpointTheorem`     | 4 |
+| `Purpose` (enregistrement) | `core.architecture.types.Purpose` | `verum_kernel::arch::Purpose` | 4 champs (`role`, `k_min`, `v_min`, `e_min`) |
+| `ShapeDeclarations` | `core.architecture.types.ShapeDeclarations` | `verum_kernel::arch::ShapeDeclarations` | 5 champs |
+| `CapabilityFieldPresence` | `core.architecture.types.CapabilityFieldPresence` | `verum_kernel::arch::CapabilityFieldPresence` | 2 champs (`requires`, `exposes`) |
+| `ModuleShape` / `Shape` | `core.architecture.types.ModuleShape` | `verum_kernel::arch::Shape` | 13 champs |
+| `ExecutabilitySense` | `core.architecture.types.ExecutabilitySense` | `verum_kernel::arch::ExecutabilitySense` | 3 |
+| `CognitiveSubstrate` | `core.architecture.types.CognitiveSubstrate` | `verum_kernel::arch::CognitiveSubstrate` | 4 |
+| `FormalAnchoring` | `core.architecture.types.FormalAnchoring` | `verum_kernel::arch::FormalAnchoring` | 7 |
+| `CveThresholdK` | `core.architecture.types.CveThresholdK` | `verum_kernel::arch::CveThresholdK` | 3 |
+| `CveThresholdV` | `core.architecture.types.CveThresholdV` | `verum_kernel::arch::CveThresholdV` | 3 |
+| `CveThresholdE` | `core.architecture.types.CveThresholdE` | `verum_kernel::arch::CveThresholdE` | 3 |
+| `CveAxisMode` | `core.architecture.types.CveAxisMode` | `verum_kernel::arch::CveAxisMode` | 3 |
+| `CveClosure` (enregistrement) | `core.architecture.types.CveClosure` | `verum_kernel::arch::CveClosure` | 3 champs |
+| `SelfReferenceWitness` | `core.architecture.types.SelfReferenceWitness` | `verum_kernel::arch::SelfReferenceWitness` | 3 champs |
+| `FixpointClass` | `core.architecture.types.FixpointClass` | `verum_kernel::arch::FixpointClass` | 3 champs |
+| `FixpointCategory` | `core.architecture.types.FixpointCategory` | `verum_kernel::arch::FixpointCategory` | 4 |
+| `EndomorphismClass` | `core.architecture.types.EndomorphismClass` | `verum_kernel::arch::EndomorphismClass` | 4 |
+| `FixpointTheorem` | `core.architecture.types.FixpointTheorem` | `verum_kernel::arch::FixpointTheorem` | 4 |
 
 ### 1.4 Taxonomie des défauts {#1-4-defect-taxonomy}
 
-| Élément | Côté Verum | Côté noyau | Variantes |
+| Élément | Côté Verum | Côté noyau | Forme / variantes |
 |---|---|---|---|
-| `ArchitecturalDefect`  | `core.architecture.types.ArchitecturalDefect`         | `verum_kernel::arch::ArchitecturalDefect`            | enregistrement |
-| `DefectKind`           | `core.architecture.types.DefectKind`                  | `verum_kernel::arch::DefectKind`                     | 4 |
-| `Resolution`           | `core.architecture.types.Resolution`                  | `verum_kernel::arch::Resolution`                     | 3 |
-| `AntiPatternCode`      | `core.architecture.anti_patterns.AntiPatternCode`     | `verum_kernel::arch_anti_pattern::AntiPatternCode`   | 40 |
-| `AntiPatternViolation` | `core.architecture.anti_patterns.AntiPatternViolation`| `verum_kernel::arch_anti_pattern::AntiPatternViolation` | enregistrement |
-| `Severity`             | `core.architecture.anti_patterns.Severity`            | `verum_kernel::arch_anti_pattern::Severity`          | 3 |
-| `DiagnosticContext`    | `core.architecture.anti_patterns.DiagnosticContext`   | `verum_kernel::arch_anti_pattern::DiagnosticContext` | enregistrement |
+| `ArchitecturalDefect` | `core.architecture.types.ArchitecturalDefect` | `verum_kernel::arch::ArchitecturalDefect` | 10 champs |
+| `DefectKind` | `core.architecture.types.DefectKind` | `verum_kernel::arch::DefectKind` | 4 |
+| `Resolution` | `core.architecture.types.Resolution` | `verum_kernel::arch::Resolution` | 3 |
+| `AntiPatternCode` | `core.architecture.anti_patterns.AntiPatternCode` | `verum_kernel::arch_anti_pattern::AntiPatternCode` | 46 |
+| `AntiPatternViolation` | `core.architecture.anti_patterns.AntiPatternViolation` | `verum_kernel::arch_anti_pattern::AntiPatternViolation` | 5 champs |
+| `Severity` | `core.architecture.anti_patterns.Severity` | `verum_kernel::arch_anti_pattern::Severity` | 3 |
+| `DiagnosticContext` | `core.architecture.anti_patterns.DiagnosticContext` | `verum_kernel::arch_anti_pattern::DiagnosticContext` | enregistrement (miroir résumé côté Verum / contexte complet côté noyau) |
 
 ### 1.5 Niveau corpus {#1-5-corpus-level}
 
-| Élément | Côté Verum | Côté noyau | Variantes |
+| Élément | Côté Verum | Côté noyau | Forme / variantes |
 |---|---|---|---|
-| `CorpusInvariant`   | `core.architecture.corpus.CorpusInvariant`   | `verum_kernel::arch_corpus::CorpusInvariant`   | 4 |
-| `CorpusViolation`   | `core.architecture.corpus.CorpusViolation`   | `verum_kernel::arch_corpus::CorpusViolation`   | enregistrement |
-| `CorpusReport`      | `core.architecture.corpus.CorpusReport`      | `verum_kernel::arch_corpus::CorpusReport`      | enregistrement |
+| `CorpusInvariant` | `core.architecture.corpus.CorpusInvariant` | `verum_kernel::arch_corpus::CorpusInvariant` | 4 |
+| `CorpusViolation` | `core.architecture.corpus.CorpusViolation` | `verum_kernel::arch_corpus::CorpusViolation` | enregistrement |
+| `CorpusReport` | `core.architecture.corpus.CorpusReport` | `verum_kernel::arch_corpus::CorpusReport` | enregistrement |
 
 ### 1.6 Alignement des fonctions d’assistance {#1-6-helper-function-alignment}
 
-Le test d’épinglage impose que chaque méthode `tag()` / `code()` /
-`name()` du noyau dispose d’une branche `public fn <tag>` correspondante
-côté Verum :
+La suite d’épinglage impose que les méthodes épinglées `tag()` /
+`code()` / `rank()` et les prédicats côté noyau disposent d’assistants
+`public fn` correspondants côté Verum dans `core/architecture/*.vr` :
 
-  - `tier_compatible_with`, `lifecycle_rank`, `lifecycle_cve_glyph`
-  - `foundation_directly_subsumed_by`, `stratum_is_admissible`
-  - `cve_closure_degree`, `verify_strategy_rank`
-  - `executability_sense_tag`, `executability_sense_is_canonical_e`
-  - `cognitive_substrate_tag`, `cognitive_substrate_default`
-  - `formal_anchoring_tag`, `formal_anchoring_default`
-  - `cve_threshold_k_tag`, `cve_threshold_v_tag`, `cve_threshold_e_tag`
-  - `fixpoint_category_tag`, `endomorphism_class_tag`,
-    `fixpoint_theorem_tag`, `fixpoint_class_tag`
-  - `anti_pattern_code_str`, `anti_pattern_full_roster`
-  - `corpus_invariant_full_list`, `corpus_invariant_tag`
-  - `arch_module_canonical_fields`
-  - 13 constructeurs ergonomiques de capacités
-    (`capability_time_bounded`, `capability_spawn_structured`, …)
-  - 2 constructeurs ergonomiques de `ExpirationPolicy`
-    (`expiration_after_duration`, `expiration_at_seconds`)
+- `tier_tag`, `tier_compatible_with`, `stratum_tag`, `stratum_is_admissible`
+- `foundation_tag`, `foundation_directly_subsumed_by`
+- `lifecycle_tag`, `lifecycle_rank`, `lifecycle_cve_glyph`,
+  `lifecycle_is_mature_corpus_forbidden`
+- `capability_tag`, `cve_closure_degree`, `cve_closure_is_fully_closed`,
+  `verify_strategy_tag`, `verify_strategy_rank`
+- `executability_sense_tag`, `executability_sense_is_canonical_e`,
+  `executability_sense_canonical_unique`
+- `cognitive_substrate_tag`, `cognitive_substrate_default`
+- `formal_anchoring_tag`, `formal_anchoring_default`
+- `cve_threshold_k_tag`, `cve_threshold_v_tag`, `cve_threshold_e_tag`,
+  `purpose_default`, `shape_declarations_empty`
+- `defect_kind_tag`, `resolution_tag`, `self_reference_witness_unspecified`
+- `fixpoint_class_tag`, `fixpoint_class_is_canonical`,
+  `fixpoint_class_banach`, `fixpoint_class_tarski`,
+  `fixpoint_class_adamek`, `fixpoint_class_custom_fixpoint`,
+  `fixpoint_class_tags_distinct`, `fixpoint_class_canonical_triples`
+- `cve_axis_mode_tag`, `seven_configurations_closure_witness`,
+  `seven_configurations_closure_exhaustive`
+- `anti_pattern_code_str`, `anti_pattern_name`, `anti_pattern_full_roster`
+- `corpus_invariant_full_list`, `corpus_invariant_roster_size_invariant`,
+  `corpus_invariant_tag`
+- `arch_module_canonical_fields`, `arch_module_field_count_invariant`
+- `observer_full_canonical_roster`, `observer_roster_size_invariant`,
+  `modal_is_temporal`, `modal_is_modal`
+- 13 constructeurs ergonomiques de capacités dans
+  `core/architecture/types.vr` (`capability_time_bounded`,
+  `capability_spawn_structured`, `capability_spawn_detached`,
+  `capability_spawn_deadlined`, `capability_persist_database`,
+  `capability_persist_disk`, `capability_persist_log`,
+  `capability_http_inbound`, `capability_http2_inbound`,
+  `capability_http3_inbound`, `capability_http_outbound`,
+  `capability_grpc_inbound`, `capability_websocket_inbound`)
+- 2 constructeurs ergonomiques de `ExpirationPolicy`
+  (`expiration_after_duration`, `expiration_at_seconds`)
 
 ## 2. Le contrat des tests d’épinglage {#2-the-pin-test-contract}
 
-Le test d’épinglage inter-côtés réside dans
-`crates/verum_kernel/tests/k_arch_v_alignment.rs` et applique
-**53 tests d’épinglage** couvrant : le typage réel à 38 règles sur
-l’ensemble des trois fondations, la fermeture complète des anti-motifs et
-la fermeture transitive multi-sauts. Les tests d’épinglage se répartissent
-en huit bandes :
+La suite d’épinglage inter-côtés réside dans
+`crates/verum_kernel/tests/k_arch_v_alignment.rs` (exécutée via
+`cargo test -p verum_kernel --test k_arch_v_alignment`) et organise ses
+invariants en neuf bandes structurelles :
 
-| Bande | Nombre d’épingles | Couverture |
-|---|---|---|
-| Alignement des variantes | 14 | ensemble de variantes de chaque énumération partagée ↔ jumeau Verum |
-| Tailles des répertoires  |  5 | assistants de répertoire complet épinglés à un entier exact |
-| Présence des modules     |  4 | existence des modules composition / corpus / phase / parse côté Verum |
-| Présence des assistants  |  6 | analyseurs d’attributs typés / attributs auxiliaires / red-team / contrefactuel / adjonction / assistants yoneda |
-| Couverture universelle   |  6 | chaque cog sous `core/`, `core/math/`, `core/verify/`, `core/proof/` porte `@arch_module(...)` |
-| Câblage du compilateur   |  9 | entrées de phase, assistants de session, plomberie de l’audit-bundle |
-| Ontologie des capacités  |  3 | registre de fermeture AT-1 ; répertoire canonique à 7 étiquettes |
-| Parcoureur transitif     |  4 | parcoureur présent + champs d’entrée de phase + résolveur de session + vivacité de correction fonctionnelle |
+| Bande | Couverture |
+|---|---|
+| Alignement des variantes et des formats | Ensemble de variantes et chaînes d’étiquettes de chaque énumération partagée (`Tier`, `MsfsStratum`, `Foundation`, `Lifecycle`, `Capability`, `VerifyStrategy`, `AntiPatternCode`, primitives CVE, `FixpointClass`, `SelfReferenceWitness`, `ArchitecturalDefect`, `Observer`, `ModalAssertion`, `CveClosure`, `CapabilityFieldPresence`) |
+| Épingles de répertoire et de clôture | Tailles exactes des répertoires (`AntiPatternCode` = 46, `Observer` = 5, `CorpusInvariant` = 4, `arch_module_canonical_fields` = 13) et clôture exhaustive à 27 cellules `seven_configurations_closure_exhaustive` |
+| Présence des modules et réexportations | `composition.vr`, `corpus.vr`, `phase.vr`, `parse.vr` et réexportations sœurs dans `core/architecture/mod.vr` |
+| Présence des assistants, analyseurs et contrôles | Fonctions `check_*` pour les 46 anti-motifs, contrôles et axiomes red-team, analyseurs d’attributs typés, types d’attributs auxiliaires et assistants d’opérationnalisation pour `counterfactual`, `adjunction` et `yoneda` |
+| Couverture de la stdlib et registre | Couverture `@arch_module(...)` dans `core/math/`, `core/verify/`, `core/proof/`, couverture universelle dans `core/`, et `frameworks/registry.vr` face à `frameworks/mod.vr` |
+| Ontologie des capacités et données red-team | `canonical_capability_registry()` côté noyau (7 étiquettes canoniques) ↔ `capability_ontology.vr` et propagation de `PhaseInputs` |
+| Pipeline du compilateur et inférence de capacités | `Session.arch_shape_registry`, emplacements inter-cogs de `PhaseInputs`, agrégation des citations `@framework` à l’échelle du module, ontologie d’inférence de capacités au niveau du corps et parcoureurs d’AST |
+| Parcoureur de pairs transitifs | Parcoureur DFS `arch_transitive.rs`, propagation de `PhaseInputs`, résolveurs de `Session` et contrôle de vivacité à profondeur `≥ 2` |
+| Hygiène des fichiers publics | `pin_no_internal_references_in_arch_vr` garantit que `core/architecture/*.vr` ne contient aucune référence de chemin de spécification interne |
 
 **Les trois invariants structurels :**
 
-1. **Égalité des ensembles de variantes.** Pour chaque énumération suivie
-   en §1, l’ensemble des étiquettes de variantes calculé par les méthodes
-   `tag()` / `code()` / `name()` côté noyau est égal à l’ensemble des
-   étiquettes de variantes calculé par l’assistant côté Verum du même
-   nom.
+1. **Égalité des ensembles de variantes.** Pour chaque énumération
+   épinglée au §1, l’ensemble des étiquettes de variantes produit par
+   les méthodes `tag()` / `code()` / `name()` côté noyau est égal au
+   répertoire canonique épinglé, et chaque jeton de variante
+   correspondant existe côté Verum.
 2. **Épingle de taille de répertoire.** Chaque assistant de répertoire
    complet (`observer_full_canonical_roster`, `anti_pattern_full_roster`,
    `corpus_invariant_full_list`, `arch_module_canonical_fields`,
-   `seven_configurations_closure_exhaustive`) voit sa taille épinglée en
-   dur à l’entier exact dans le test. Une modification de la taille du
-   répertoire exige une mise à jour explicite du test — un garde-fou
-   contre l’extension silencieuse du catalogue.
-3. **Présence des assistants.** Chaque assistant énuméré ci-dessus doit
-   exister des deux côtés avec le même nom et la même signature. Une
-   recherche dans `core/architecture/*.vr` vérifie la présence de
-   `public fn <helper_name>` et le côté noyau impose cette présence via
-   le système de types Rust.
+   `seven_configurations_closure_exhaustive`) est épinglé à sa taille
+   exacte ou à son domaine exhaustif. Étendre un catalogue exige de
+   mettre à jour l’épingle dans le même ensemble de modifications.
+3. **Présence des assistants.** Chaque assistant d’opérationnalisation
+   doit exister sous la forme `public fn <helper_name>` dans
+   `core/architecture/*.vr`, tandis que le système de types Rust impose
+   son pendant côté noyau.
 
-Lorsque la CI exécute le test d’épinglage, toute dérive dans un sens ou
-dans l’autre échoue avec un message concret nommant l’élément manquant
-ou discordant.
+Lorsque la CI exécute la suite d’épinglage, toute dérive dans un sens ou
+dans l’autre échoue avec un diagnostic nommant l’élément manquant ou
+discordant.
 
 ## 3. Pourquoi un véritable test plutôt qu’un commentaire {#3-why-a-real-test-rather-than-a-comment}
 
-Les versions antérieures de `core.architecture.types` comportaient un
-commentaire affirmant : « l’alignement inter-côtés est épinglé par la
-suite de tests du noyau ». Ce commentaire était un *invariant mensonger*
-— aucun test de ce type n’existait. La variante côté Verum
-`Tier.TierCheck` ne correspondait pas à `Tier::Check` du noyau pendant
-des mois sans que personne ne le remarque, car l’analyseur syntaxique
-rejetait silencieusement les déclarations `TierCheck` qu’aucun cog
-n’écrivait réellement.
-
-Le test d’épinglage rend le commentaire vrai. Les invariants mensongers
-sont eux-mêmes des défauts architecturaux : ils créent un faux sentiment
-de sécurité qui empêche l’équipe d’investir dans une sécurité réelle.
+Les commentaires affirmant « l’alignement inter-côtés est épinglé » sans
+test exécutable créent un *invariant mensonger* : la déclaration côté
+Verum peut diverger silencieusement de l’analyseur du noyau (par
+exemple, en déclarant `| TierCheck` alors que `arch_parse::parse_tier`
+n’accepte que `"Check"`). `pin_tier_variants_aligned` affirme
+explicitement à la fois que `| Check` est présent et que `| TierCheck`
+est absent, transformant la règle d’alignement en un contrôle imposé à
+la compilation plutôt qu’en simple prose.
 
 ## 4. Ajouter une nouvelle variante — le flux de travail {#4-adding-a-new-variant-the-workflow}
 
 L’ajout d’un nouveau concept architectural (une nouvelle variante de
-`Capability`, une nouvelle étape de `Lifecycle`, un nouveau code
+`Capability`, une nouvelle étape de `Lifecycle` ou un nouveau code
 d’anti-motif) suit un ensemble de modifications de forme fixe :
 
 1. **Mettre d’abord à jour le côté noyau.** Ajouter la variante
-   d’énumération Rust dans `crates/verum_kernel/src/arch*.rs`, ainsi que
-   sa branche `tag()` / `code()` / `name()`, et toute extension de
-   méthode `impl`.
+   d’énumération Rust dans `crates/verum_kernel/src/arch*.rs`, sa
+   branche `tag()` / `code()` / `name()` et toute méthode `impl` ou
+   extension `check_*`.
 2. **Mettre à jour le côté Verum.** Ajouter la variante au fichier
-   `core/architecture/*.vr` correspondant, ainsi que toute branche
-   d’assistant `public fn`.
+   `core/architecture/*.vr` correspondant, ainsi que sa branche
+   d’assistant `public fn` et sa réexportation dans
+   `core/architecture/mod.vr` le cas échéant.
 3. **Mettre à jour le test d’épinglage.** Incrémenter la taille de
-   répertoire attendue et ajouter la nouvelle étiquette aux listes
-   canoniques dans `k_arch_v_alignment.rs`.
+   répertoire attendue et ajouter la nouvelle variante, étiquette ou
+   vérification à `crates/verum_kernel/tests/k_arch_v_alignment.rs`.
 4. **Mettre à jour la documentation.** Étendre la page de catalogue
-   concernée (anti-motifs, primitives, MTAC, …) pour décrire la nouvelle
-   variante.
+   concernée (anti-motifs, primitives, MTAC, CVE) pour décrire la
+   nouvelle variante.
 
-Un ensemble de modifications omettant l’une de ces étapes échoue en CI :
-soit le test d’épinglage intercepte la dérive, soit le vérificateur de
-types l’intercepte parce que le côté Verum et le côté noyau divergent.
+Un ensemble de modifications omettant l’une des étapes de code échoue
+immédiatement en CI.
 
 ## 5. Épingles de discipline de la stdlib {#5-stdlib-discipline-pins}
 
-En plus de l’alignement de surface noyau ↔ Verum, le fichier de test
-d’épinglage applique trois invariants de discipline sur la stdlib Verum
-(`core/`) :
+En plus de l’alignement de surface noyau ↔ Verum,
+`k_arch_v_alignment.rs` applique des invariants de discipline de la
+stdlib sur `core/` :
 
 ### `pin_math_cogs_have_arch_module` {#pinmathcogshavearchmodule}
 
 Chaque fichier `.vr` situé directement sous `core/math/` doit porter une
-déclaration d’auto-attestation `@arch_module(foundation, stratum, lifecycle)`.
-Cela a permis de combler une lacune d’annotation ATS-V où quatre
-fichiers (`distributed.vr`, `guardrails.vr`, `examples.vr`,
-`stack_model.vr`) étaient dépourvus de l’attribut alors que plus de 60
-fichiers frères environnants le portaient. L’épingle lit chaque `.vr`
-directement sous le répertoire et vérifie cette présence ; les
-sous-répertoires (`frameworks/`, `foundations/`) sont contrôlés par leurs
-propres épingles.
+déclaration d’auto-attestation `@arch_module(...)` (avec un plancher
+d’au moins 60 fichiers). Les sous-répertoires (`frameworks/`,
+`foundations/`) sont contrôlés par l’épingle de couverture universelle
+et l’épingle de registre.
 
 ### `pin_registry_covers_mod_mounts` {#pinregistrycoversmodmounts}
 
-Chaque déclaration publique `mount core.math.frameworks.X` dans
-`frameworks/mod.vr` doit disposer d’un appel `framework_record_new(...)`
-correspondant quelque part dans `frameworks/registry.vr`. Concrètement :
+Chaque cible publique `mount core.math.frameworks.X` dans
+`core/math/frameworks/mod.vr` doit être enregistrée via
+`registry_register(r, framework_record_new(...))` dans
+`core/math/frameworks/registry.vr` :
 
-- Les 15 cibles de montage (`lurie_htt`, `schreiber_dcct`, …,
-  `diakrisis*`, `msfs`, `bounded_arithmetic`, …) figurent toutes dans
-  `mod.vr`.
-- Les 29 cadres enregistrés (15 de niveau Standard — 7 paquets de
-  citations + 6 implémentations fondationnelles + méta-classificateur +
-  `actic.raw` spécial — plus 14 entrées VerifiedExtension — 4 extensions
-  diakrisis + 4 catalogues MSFS + 6 entrées d’arithmétique bornée)
-  figurent tous dans `registry.vr` sous forme d’invocations
-  `registry_register(r, framework_record_new(...))`.
-- Le `expected_full_canonical_count()` annoncé retourne exactement 29,
-  ce qui concorde avec l’audit de comptage littéral.
-
-Cette épingle referme la dérive antérieure des docstrings où
-`registry.vr` affirmait « Standard frameworks: ZFC, HoTT, MLTT, CIC,
-NCG, ∞-topos, cohesive » sans jamais les enregistrer. Le niveau Standard
-contient désormais véritablement des entrées d’implémentation
-fondationnelles pour `zfc_two_inacc`, `hott`, `cubical`, `mltt`, `cic`,
-`eff`, chacune pointant vers le cog `core/math/<tag>.vr` correspondant.
+- Les 15 cibles de montage canoniques (`lurie_htt`, `schreiber_dcct`,
+  `connes_reconstruction`, `petz_classification`, `arnold_catastrophe`,
+  `baez_dolan`, `owl2_fs`, `diakrisis`, `diakrisis_biadjunction`,
+  `diakrisis_stack_model`, `diakrisis_extensions`, `diakrisis_acts`,
+  `bounded_arithmetic`, `registry`, `msfs`) figurent dans `mod.vr`.
+- Les 29 cadres enregistrés — 15 de niveau Standard (7 paquets de
+  citations + 6 implémentations fondationnelles `zfc_two_inacc`, `hott`,
+  `cubical`, `mltt`, `cic`, `eff` + `diakrisis` + `actic.raw`) plus
+  14 entrées VerifiedExtension (4 extensions diakrisis + 4 catalogues
+  MSFS + 6 entrées d’arithmétique bornée) — figurent dans `registry.vr`.
+- `populate_full_canonical` et `expected_full_canonical_count()` sont
+  exposées et concordent avec le décompte littéral exact de 29
+  enregistrements.
 
 ### `pin_no_internal_references_in_arch_vr` {#pinnointernalreferencesinarchvr}
 
-`core/architecture/*.vr` ne doit contenir aucune référence croisée vers
-des spécifications non publiques ou des chemins de dépôt non publiés —
-chaque référence de ce type a été remplacée par un exposé détaillé en
-ligne lors de la passe de durcissement ATS-V.
+Les douze fichiers sous `core/architecture/*.vr` ne doivent contenir
+aucune référence de chemin vers des spécifications internes, maintenant
+ainsi l’autonomie de la surface de la stdlib.
 
 ### `pin_capability_ontology_aligned` {#pincapabilityontologyaligned}
 
-La fonction statique côté noyau `arch::canonical_capability_registry()`
-retourne les mêmes 7 étiquettes canoniques de capacité (`logger` /
-`metrics` / `tracing` / `config_read` / `config_admin` /
-`supervisor_spawn` / `kernel_intrinsic`) que déclare le côté Verum
-`core/architecture/capability_ontology.vr::ATS_V_CANONICAL_CAPABILITIES`.
-L’ajout d’une nouvelle capacité canonique exige la mise à jour des deux
-côtés ET de cette épingle dans le même ensemble de modifications.
+La fonction statique côté noyau
+`verum_kernel::arch::canonical_capability_registry()` renvoie les mêmes
+7 étiquettes canoniques de capacité (`logger`, `metrics`, `tracing`,
+`config_read`, `config_admin`, `supervisor_spawn`, `kernel_intrinsic`)
+que celles déclarées dans `core/architecture/capability_ontology.vr`.
+L’ajout d’une nouvelle capacité canonique exige de mettre à jour les
+deux côtés et cette épingle ensemble.
 
 ### `pin_phase_inputs_wires_red_team_data` {#pinphaseinputswiresredteamdata}
 
-`run_arch_phase_one_with` (le point d’entrée appelé par le pipeline du
-compilateur) remplit `DiagnosticContext.capability_ontology_registry` à
-partir du répertoire canonique statique du noyau. Cela active la
-fermeture AT-1 dans les constructions réelles — sans ce câblage, la
-fermeture ne se déclenche que dans les tests unitaires (risque de
-régression silencieuse).
+`verum_kernel::arch_phase::run_arch_phase_one_with` remplit par défaut
+`DiagnosticContext.capability_ontology_registry` à partir de
+`canonical_capability_registry()`, activant les contrôles d’ontologie de
+capacités personnalisées AT-1 dans les constructions réelles du
+compilateur plutôt que seulement dans des tests isolés.
 
 ### `pin_compiler_phase_wires_foreign_foundation_constructs` {#pincompilerphasewiresforeignfoundationconstructs}
 
-`verum_compiler::pipeline::ats_v_phase` côté compilateur appelle
+`crates/verum_compiler/src/pipeline/ats_v_phase.rs` appelle
 `run_arch_phase_one_with` (et non `run_arch_phase_one` nu) et construit
-`PhaseInputs` avec `foreign_foundation_constructs` alimenté depuis les
-annotations de corps `@framework(corpus, "...")`. Cela active le contrôle
+`PhaseInputs` avec `foreign_foundation_constructs` extrait via
+`extract_foreign_foundation_constructs`, activant
 `AP-026 FoundationContentMismatch` dans les constructions réelles.
 
 ### `pin_verify_cogs_have_arch_module` / `pin_proof_cogs_have_arch_module` {#pinverifycogshavearchmodule-pinproofcogshavearchmodule}
 
-La discipline d’annotation `@arch_module(...)` s’applique à
-`core/verify/*.vr` et `core/proof/*.vr`. Chaque cog de la pile de
-vérification s’auto-atteste.
+Chaque fichier `.vr` situé directement sous `core/verify/` et
+`core/proof/` doit porter une déclaration d’auto-attestation
+`@arch_module(...)`.
 
 ### `pin_universal_arch_module_coverage_in_core` {#pinuniversalarchmodulecoverageincore}
 
-**Épingle universelle.** Chaque fichier `.vr` sous `core/`
-(récursivement, 2158 cogs au moment de la rédaction) doit porter
-`@arch_module(...)`. C’est la promesse architecturale la plus forte que
-fait la stdlib : la discipline d’annotation ATS-V n’est ni optionnelle
-ni restreinte à un répertoire — c’est le contrat universel que signe
-chaque cog.
-
-L’épingle parcourt `core/` récursivement (à l’exclusion des artefacts de
-compilation `target/`), compte les cogs d’après leur déclaration
-`^module core.X.Y;` et vérifie que chaque cog porte l’attribut. Un
-plancher de 1500 cogs est également vérifié comme garde-fou contre toute
-suppression accidentelle de répertoire.
-
-L’ajout d’un nouveau cog exige soit de l’annoter avec
-`@arch_module(...)`, soit d’ajouter une exemption explicite justifiée à
-l’épingle. Les fichiers sans déclaration `module` (assistants
-auxiliaires, jeux d’essai) sont exemptés automatiquement.
+Chaque fichier `.vr` récursivement sous `core/` (à l’exclusion de
+`target/`) qui s’analyse avec un en-tête `module core...;` doit porter
+des métadonnées de frontière de module `@arch_module(...)` valides
+acceptées par `verum_fast_parser::FastParser` et
+`verum_kernel::arch_parse::declared_arch_shape_of_module`. Cela vérifie
+la couverture déclarative (et non la couverture de preuves ou la
+conformité des modules) et fixe un plancher de sécurité d’au moins 1500
+cogs annotés contre toute suppression accidentelle de répertoire. Les
+fichiers dépourvus d’en-tête `module core...;` sont ignorés
+automatiquement.
 
 ### `pin_counterfactual_helpers_present` / `pin_adjunction_helpers_present` / `pin_yoneda_helpers_present` {#pincounterfactualhelperspresent-pinadjunctionhelperspresent-pinyonedahelperspresent}
 
-Trois épingles d’opérationnalisation vérifient que chaque cog fournit sa
-surface complète d’assistants (fonctions d’étiquette, assistants de
-prédicat, épingles de robustesse). L’ajout d’une nouvelle variante ou la
-suppression d’un assistant impose de mettre à jour l’épingle
-correspondante de concert.
+Trois épingles d’opérationnalisation vérifient que
+`core/architecture/counterfactual.vr`, `adjunction.vr` et `yoneda.vr`
+fournissent l’intégralité de leurs surfaces d’assistants `public fn`
+d’étiquettes, de prédicats et d’épingles de sûreté.
+
+## 6. Épingles du pipeline du compilateur et de l’inférence de capacités {#6-compiler-pipeline-and-capability-inference-pins}
+
+Six épingles verrouillent la frontière entre `verum_kernel` et
+`verum_compiler` afin que la résolution inter-cogs et l’inférence de
+capacités au niveau du corps s’exécutent dans les compilations réelles :
+
+- **`pin_phase_inputs_cross_cog_fields_present`** — vérifie que
+  `PhaseInputs` expose `composed_foundations`, `cited_lifecycles` et
+  `callee_tiers`, et que `run_arch_phase_one_with` propage ces trois
+  champs dans `DiagnosticContext` (activant `AP-005`, `AP-009` et
+  `AP-004`).
+- **`pin_compiler_session_arch_shape_registry_present`** — vérifie que
+  `verum_compiler::session::Session` expose `arch_shape_registry`,
+  `register_arch_shape`, `resolve_composed_foundations`,
+  `resolve_cited_lifecycles` et `resolve_callee_tiers`, et que
+  `ats_v_phase.rs` les appelle via
+  `run_arch_phase_for_attrs_registry_aware`.
+- **`pin_compiler_phase_aggregates_module_wide_framework_citations`** —
+  vérifie que `ats_v_phase.rs` parcourt `module.items` via
+  `collect_module_wide_foreign_foundations(module)` afin que `AP-026`
+  voie les citations `@framework(...)` sur l’ensemble du corps du
+  module.
+- **`pin_capability_inference_ontology_present`** — vérifie que
+  `verum_kernel::arch_capability_inference::ontology_size()` comporte au
+  moins 30 entrées, que les chemins canoniques de la stdlib (tels que
+  `core.io.fs.read_file`, `core.net.http.get`, `core.shell.exec`) se
+  résolvent via `lookup_capability` et que les chemins inconnus
+  renvoient `None`.
+- **`pin_phase_inputs_inferred_used_capabilities_present`** — vérifie
+  que `PhaseInputs.inferred_used_capabilities` se propage dans
+  `DiagnosticContext.inferred_used_capabilities` pour `AP-001`.
+- **`pin_compiler_phase_walks_body_for_capability_inference`** — vérifie
+  que `ats_v_phase.rs` câble à la fois le parcours par élément
+  (`infer_used_capabilities_in_item`) et l’inférence transitive de
+  module fondée sur les lignes (`infer_module_summaries`,
+  `extract_module_facts`, `walk_expr_for_facts`) via
+  `lookup_capability`.
 
 ## 7. Épingles du parcoureur de pairs transitifs {#7-transitive-peer-walker-pins}
 
-La fermeture transitive multi-sauts (`AP-019` + `AP-024`) introduit sa
-propre bande d’épingles — quatre épingles supplémentaires qui verrouillent
-la frontière noyau ↔ compilateur pour le parcours DFS inter-cogs.
+La fermeture transitive multi-sauts (`AP-019` + `AP-024`) possède sa
+propre bande de quatre épingles verrouillant la frontière
+noyau ↔ compilateur pour le parcours DFS inter-cogs.
 
-Le parcoureur lui-même réside côté noyau. Deux adaptateurs de politique
-(`resolve_transitive_lifecycle_regressions`,
+Le parcoureur réside côté noyau dans
+`crates/verum_kernel/src/arch_transitive.rs`. Deux adaptateurs de
+politique (`resolve_transitive_lifecycle_regressions`,
 `resolve_transitive_foundation_downgrades`) se composent avec
 `for_each_transitive_peer` et filtrent les visites selon `depth ≥ 2` —
-la bande directe à un saut est déjà couverte par la surface standard de
-résolution des pairs. Le type `Session` côté compilateur expose deux
-assistants (`resolve_transitive_lifecycle_regressions`,
-`resolve_foundation_downgrades`) qui prennent un instantané de
-`arch_shape_registry` et le transmettent au noyau. `PhaseInputs` a
-reçu deux champs correspondants (`transitive_lifecycle_regressions`,
-`foundation_downgrades`) qui se propagent dans `DiagnosticContext`.
+les contrôles directs à un saut sont déjà pris en charge par la surface
+standard de résolution des pairs. La `Session` du compilateur expose
+`resolve_transitive_lifecycle_regressions` et
+`resolve_foundation_downgrades`, qui alimentent les champs
+correspondants de `PhaseInputs` (`transitive_lifecycle_regressions`,
+`foundation_downgrades`) propagés dans `DiagnosticContext`.
 
 ### `pin_transitive_walker_present` {#pintransitivewalkerpresent}
 
@@ -353,196 +387,160 @@ surface canonique :
 - `pub const MAX_TRANSITIVE_DEPTH`
 - `pub struct PeerVisit`
 
-Renommer le parcoureur, supprimer la borne de profondeur ou retirer les
-adaptateurs publics fait échouer l’épingle. `MAX_TRANSITIVE_DEPTH = 32`
-est le plancher par défaut de prévention des cycles — suffisant pour
-chaque graphe réel observé dans le corpus.
+`MAX_TRANSITIVE_DEPTH = 32` est la borne de profondeur à l’épreuve des
+cycles.
 
 ### `pin_phase_inputs_transitive_fields_present` {#pinphaseinputstransitivefieldspresent}
 
-Vérifie à la fois que `PhaseInputs` expose les deux nouveaux champs
-(`transitive_lifecycle_regressions`, `foundation_downgrades`) et que
-`run_arch_phase_one_with` les propage dans `DiagnosticContext`. Sans
-cette propagation, les résolveurs alimentent les entrées mais les
-émetteurs de diagnostics ne les voient jamais, de sorte que les
-violations n’apparaîtraient que dans les tests unitaires.
+Vérifie à la fois que `PhaseInputs` expose
+`transitive_lifecycle_regressions` et `foundation_downgrades` et que
+`run_arch_phase_one_with` les propage dans `DiagnosticContext`.
 
 ### `pin_session_transitive_resolvers_present` {#pinsessiontransitiveresolverspresent}
 
-Vérifie que la crate du compilateur expose les deux assistants de
-`Session` et que `verum_compiler/src/pipeline/ats_v_phase.rs` les
-appelle. Cela referme le mode de défaillance « câblé dans les tests
-unitaires mais pas dans les constructions réelles ». L’épingle inspecte
-`crates/verum_compiler/src/session.rs` pour les déclarations
-`resolve_transitive_lifecycle_regressions` /
-`resolve_foundation_downgrades` et `ats_v_phase.rs` pour les sites
-d’appel correspondants ainsi que les références aux champs alimentés.
+Vérifie que `crates/verum_compiler/src/session.rs` expose
+`resolve_transitive_lifecycle_regressions` et
+`resolve_foundation_downgrades` et que
+`crates/verum_compiler/src/pipeline/ats_v_phase.rs` les invoque et
+alimente les champs `PhaseInputs` correspondants.
 
 ### `pin_transitive_resolver_correctness` {#pintransitiveresolvercorrectness}
 
-Une petite épingle fonctionnelle qui construit un registre à trois cogs
-(théorème `start` → théorème `A` → hypothèse `B`), invoque
+Une épingle fonctionnelle de vivacité qui construit un registre à trois
+cogs (théorème `start` → théorème `A` → hypothèse `B`), invoque
 `resolve_transitive_lifecycle_regressions` et vérifie qu’exactement une
 chaîne de régression est signalée avec `intermediate = "A"` et
-`terminal = "B"`. L’arête directe `start → A` ne régresse pas (les deux
-sont des théorèmes) ; seule la chaîne de profondeur 2 passant par `A` vers
-`B` constitue une violation.
+`terminal = "B"`. L’arête directe `start → A` ne régresse pas ; seule la
+chaîne de profondeur 2 passant par `A` vers `B` constitue une violation.
 
-Cette épingle est l’*épingle de vivacité* du résolveur : elle
-échouerait si le filtre `depth ≥ 2` était inversé, si la prévention des
-cycles était trop zélée ou si la récursion s’arrêtait prématurément.
-
-Ces quatre épingles de fermeture transitive font partie du **total de
-53 épingles** qui couvre la surface d’alignement inter-côtés. Ajouter un
-nouveau résolveur dans la même bande (par ex. un futur adaptateur
-`CompositionPathDeception`, qui nécessiterait également une sémantique
-`depth ≥ 2`) exige de le composer avec `for_each_transitive_peer` —
-réimplémenter un DFS dans un fichier séparé est rejeté en revue.
+Tout résolveur multi-sauts supplémentaire dans cette bande se compose
+avec `for_each_transitive_peer` plutôt que de dupliquer le parcours DFS
+et la prévention des cycles.
 
 ## 8. Intégration au bundle de diagnostic {#8-diagnostic-bundle-integration}
 
-L’agrégateur de bundle d’audit (`verum audit --bundle`) parcourt chaque
-axiome de décharge du noyau ATS-V et résume l’état de décharge par cog
-et par corpus. Après cette version, le bundle couvre l’ensemble des
-douze intrinsèques canoniques de décharge du noyau :
+La porte `verum audit --arch-discharges` (également invoquée par
+`verum audit --bundle`, qui émet des diagnostics d’exécution liés à une
+exécution avec `l4_load_bearing: false`) parcourt la liste statique
+`arch_intrinsics` dans `crates/verum_cli/src/commands/audit.rs`.
+`pin_audit_bundle_walks_all_ats_v_intrinsics` épingle l’ensemble des
+**20** entrées parcourues par `audit.rs` :
 
-- `kernel_arch_capability_discipline`
-- `kernel_arch_boundary_check`
-- `kernel_arch_composition_check`
-- `kernel_arch_lifecycle_check`
-- `kernel_arch_foundation_consistency`
-- `kernel_arch_anti_pattern_check`
-- `kernel_arch_cve_closure`
-- `kernel_arch_soundness_v0`
-- `kernel_arch_capability_ontology_check` (fermeture AT-1)
-- `kernel_arch_yoneda_canonical_roster_complete` (fermeture AT-3)
-- `kernel_arch_theorem_cve_required` (fermeture AT-2)
-- `kernel_arch_consumes_format_check` (fermeture AT-5)
+- **Base (8) :** `kernel_arch_capability_discipline`,
+  `kernel_arch_boundary_check`, `kernel_arch_composition_check`,
+  `kernel_arch_lifecycle_check`, `kernel_arch_foundation_consistency`,
+  `kernel_arch_anti_pattern_check`, `kernel_arch_cve_closure`,
+  `kernel_arch_soundness_v0`
+- **Surface (4) :** `kernel_arch_mtac_calculus`,
+  `kernel_arch_counterfactual_engine`,
+  `kernel_arch_adjunction_analyzer`, `kernel_arch_yoneda_equivalence`
+- **Moteur opérationnel (4) :** `kernel_arch_composition_engine`,
+  `kernel_arch_composition_associative`, `kernel_arch_corpus_verify`,
+  `kernel_arch_phase_orchestrator`
+- **Fermetures red-team (4) :** `kernel_arch_capability_ontology_check`
+  (AT-1), `kernel_arch_yoneda_canonical_roster_complete` (AT-3),
+  `kernel_arch_theorem_cve_required` (AT-2),
+  `kernel_arch_consumes_format_check` (AT-5)
 
-Le test d’épinglage vérifie que chaque entrée de répartition dans la
-table des intrinsèques du noyau dispose d’une déclaration `axiom`
-correspondante côté Verum, empêchant les décharges propres au noyau de
-contourner les déclarations Verum.
+En outre, `crates/verum_kernel/src/intrinsic_dispatch.rs` et
+`core/architecture/anti_patterns.vr` enregistrent **8 intrinsèques
+CVE-AH** (`kernel_arch_retracted_citation_check`,
+`kernel_arch_hypothesis_plan_check`,
+`kernel_arch_interpretation_in_mature_check`,
+`kernel_arch_observer_impersonation_check`,
+`kernel_arch_boundless_audit_check`,
+`kernel_arch_implicit_substrate_check`,
+`kernel_arch_anchoring_overextension_check`,
+`kernel_arch_self_reference_check`), pour un total de 28 intrinsèques
+`kernel_arch_*` dans la table de répartition du noyau.
 
 ## 9. Références croisées {#9-cross-reference}
 
 - [Surface d’opérationnalisation](./operationalisation.md)
 - [Modélisation antagoniste des menaces — vecteurs d’attaque fermés](./red-team.md)
-- [Vue d’ensemble du catalogue des anti-motifs](./anti-patterns/overview.md)
+- [Vue d’ensemble du catalogue des anti-patrons](./anti-patterns/overview.md)
 
 ## 10. Différence complète de l’inventaire bidirectionnel {#10-full-bidirectional-inventory-diff}
 
-Les tests d’épinglage couvrent la *surface alignée* — les types et
-assistants qui doivent concorder de part et d’autre de la frontière
-noyau/Verum. Mais l’écosystème des types architecturaux comporte aussi des
-zones qui vivent intentionnellement d’un seul côté. Cette section énumère
-les trois zones.
+L’écosystème des types architecturaux se divise en trois zones à travers
+`core/architecture/*.vr` et `crates/verum_kernel/src/arch*.rs`.
 
-### 10.1 Zone partagée (47 types) — alignement épinglé {#10-1-shared-zone-47-types-alignment-pinned}
+### 10.1 Zone partagée en miroir (84 types) {#10-1-shared-zone-47-types-alignment-pinned}
 
-Des déclarations `pub enum` / `pub struct` (Rust) et `public type`
-(Verum) existent des deux côtés ; chaque variante ou champ est épinglé
-par un test dans `k_arch_v_alignment.rs`. Toute dérive fait échouer la
-CI avec un diagnostic concret.
+Des déclarations Rust (`pub enum` / `pub struct` dans
+`crates/verum_kernel/src/arch*.rs`) et Verum (`public type` dans
+`core/architecture/*.vr`) existent pour **84 types** répartis dans dix
+modules appariés :
 
-Les 47 types partagés sont listés en §1 ci-dessus, répartis dans les cinq
-bandes sémantiques (capacité/frontière, cycle de vie/fondation,
-primitives CVE, taxonomie des défauts, niveau corpus).
+| Module apparié (`core/architecture/` ↔ `verum_kernel::`) | Nombre | Types |
+|---|---|---|
+| `types.vr` ↔ `arch.rs` | 41 | Les primitives de capacité/frontière, cycle de vie/fondation/niveau/strate, CVE, point fixe, défaut, `CapabilityFieldPresence` et `ModuleShape`/`Shape` listées aux §1.1–§1.4 |
+| `anti_patterns.vr` ↔ `arch_anti_pattern.rs` | 4 | `AntiPatternCode`, `Severity`, `AntiPatternViolation`, `DiagnosticContext` |
+| `corpus.vr` ↔ `arch_corpus.rs` | 3 | `CorpusInvariant`, `CorpusViolation`, `CorpusReport` |
+| `composition.vr` ↔ `arch_composition.rs` | 1 | `CompositionResult` |
+| `parse.vr` ↔ `arch_parse.rs` | 1 | `ArchParseError` |
+| `phase.vr` ↔ `arch_phase.rs` | 4 | `ModuleArchResult`, `ArchPhaseReport`, `CompositionStep`, `CompositionVerificationReport` |
+| `mtac.vr` ↔ `arch_mtac.rs` | 11 | `TimePoint`, `DecisionOption`, `Decision`, `Observer`, `ArchProposition`, `ModalAssertion`, `ComplexityClass`, `Reversibility`, `ArchEvolution`, `CounterfactualPair`, `AdjunctionWitness` |
+| `counterfactual.vr` ↔ `arch_counterfactual.rs` | 6 | `ArchMetric`, `MetricValue`, `InvariantStatus`, `MetricComparison`, `InvariantEvaluation`, `CounterfactualReport` |
+| `adjunction.vr` ↔ `arch_adjunction.rs` | 9 | `CanonicalAdjunction`, `RefactoringDirection`, `Refactoring`, `AdjunctionVerdict`, `PreservedCoverage`, `GainedCoverage`, `AdjunctionAnalysis`, `RefactoringChain`, `ChainAnalysis` |
+| `yoneda.vr` ↔ `arch_yoneda.rs` | 4 | `ShapeObservation`, `AgreementStatus`, `ObserverAgreement`, `YonedaVerdict` |
 
-### 10.2 Zone propre au noyau (9 types) — attributs internes à l’analyseur {#10-2-kernel-only-zone-9-types-parser-internal-attributes}
+Les énumérations fondamentales, les tailles de répertoires et les
+surfaces d’assistants de ces dix modules sont épinglées par
+`crates/verum_kernel/tests/k_arch_v_alignment.rs` et réexportées via
+`core/architecture/mod.vr`.
+
+### 10.2 Zone propre au noyau (24 types) — internes de l’analyseur, de phase et du solveur {#10-2-kernel-only-zone-9-types-parser-internal-attributes}
 
 Ces types Rust n’existent que côté noyau parce qu’il s’agit de
-**représentations d’attributs internes** — le noyau analyse la syntaxe
-en ligne `@arch_module(...)` / `@arch_corpus(...)` / `@framework(...)`
-VERS ces structures, exécute l’analyse dessus, puis les détruit. Ils
-n’apparaissent jamais dans le code Verum écrit par l’utilisateur ; ils
-n’ont pas de jumeau `public type` dans `core/architecture/*.vr` parce
-que l’utilisateur n’a rien à référencer.
+**représentations d’attributs internes, de plomberie de phase, de
+descripteurs de sondes, d’états d’inférence par lignes ou d’états du
+parcoureur DFS** que le code `.vr` utilisateur ne construit jamais
+directement :
 
-| Type propre au noyau | Fichier | Rôle |
+| Fichier | Types propres au noyau | Rôle |
 |---|---|---|
-| `ArchCorpusAttr`        | `arch.rs`              | Charge utile `@arch_corpus(...)` analysée |
-| `MtacDecisionAttr`      | `arch.rs`              | Charge utile `@mtac_decision(...)` analysée |
-| `BridgeTier`            | `arch.rs`              | Déclaration de pont de niveau analysée depuis `@framework(bridge_tier, ...)` |
-| `DeterministicMarker`   | `arch.rs`              | Marqueur `@deterministic` |
-| `ShapeDelta`            | `arch_anti_pattern.rs` | Différence entre la forme déclarée et la forme inférée — alimente AP-025 |
-| `ForbiddenCitation`     | `arch_anti_pattern.rs` | Entrée du graphe de citations pour les violations AP-009 / AP-024 |
-| `ForbiddenRegisterKind` | `arch_anti_pattern.rs` | Classificateur de mélange de registres pour AP-006 |
-| `MtacModality`          | `arch.rs`              | Étiquette de modalité interne à l’analyseur (□ / ◇ / etc.) avant la construction de `ModalAssertion` |
-| `PeerVisit`             | `arch_transitive.rs`   | État par étape du parcoureur DFS ; ne s’échappe jamais du parcoureur |
+| `arch.rs` | `LifecycleMeta`, `BridgeTier`, `DeterministicMarker`, `MtacDecisionAttr`, `MtacModality`, `ArchCorpusAttr` | Table de métadonnées de cycle de vie par variante et charges utiles d’attributs analysés `@bridge_tier(...)`, `@deterministic`, `@mtac_decision(...)` et `@arch_corpus(...)` |
+| `arch_anti_pattern.rs` | `AntiPatternBand`, `AntiPatternCodeMeta`, `ForbiddenCitation`, `ForbiddenRegisterKind`, `ShapeDelta` | Classification/métadonnées de bandes du catalogue et entrées internes de défauts pour `AP-006`, `AP-009`, `AP-024` et `AP-025` |
+| `arch_capability_inference.rs` | `OntologyEntry` | Entrée statique de table d’ontologie chemin d’appel → `Capability` pour l’inférence au niveau du corps |
+| `arch_phase.rs` | `PhaseInputs` | Entrées fournies par le compilateur et transmises par `run_arch_phase_one_with` dans `DiagnosticContext` |
+| `arch_probe.rs` | `ProbeOutcome`, `AntiPatternProbe` | Types de harnais de sonde synthétique de vivacité pour l’auto-vérification des anti-motifs |
+| `arch_rows.rs` | `RowVar`, `AtomFact`, `Row`, `Summary`, `FnFacts`, `ModuleFacts`, `UnresolvedEdge`, `ModuleSummaries` | État du solveur d’inférence interprocédurale de capacités à polymorphisme de lignes |
+| `arch_transitive.rs` | `PeerVisit` | Enregistrement de visite par étape émis par `for_each_transitive_peer` |
 
-**Justification de la non-exposition.** Chacun de ces types est soit
-(a) un intermédiaire d’analyse syntaxique que le noyau forge à partir du
-texte source, (b) un état interne de parcoureur qui ne doit pas être
-observable depuis le code utilisateur, soit (c) un artefact de détection
-de défauts dont la durée de vie est bornée à une seule invocation de
-`arch_phase_one`. Les exposer obligerait à s’engager sur la stabilité du
-format filaire pour un état transitoire — une charge de maintenance sans
-valeur compensatoire pour l’utilisateur.
+Maintenir côté noyau ces internes transitoires d’analyseur, de phase et
+de solveur évite d’engager les modules `.vr` exposés aux utilisateurs
+sur des représentations internes instables du compilateur.
 
-### 10.3 Zone propre à Verum (37 types) — bibliothèques d’analyse {#10-3-verum-only-zone-37-types-analysis-libraries}
+### 10.3 Zone propre à Verum (1 type) — enregistrement du registre d’ontologie des capacités {#10-3-verum-only-zone-37-types-analysis-libraries}
 
-Ces déclarations `public type` n’existent que côté Verum parce qu’il
-s’agit de **bibliothèques d’analyse de la stdlib** construites au-dessus
-des primitives partagées. C’est du pur code en espace utilisateur : un
-cog qui souhaite calculer des évaluations contrefactuelles, auditer
-l’accord entre observateurs ou vérifier des témoins d’adjonction utilise
-ces types sans que le noyau ait besoin de les connaître.
-
-| Module | Types propres à Verum | Rôle |
+| Module | Type propre à Verum | Rôle |
 |---|---|---|
-| `core.architecture.composition`     | `CompositionResult` | Retour Ok/Err à deux branches pour `compose_cogs(a, b)` |
-| `core.architecture.adjunction`      | `CanonicalAdjunction`, `RefactoringDirection`, `Refactoring`, `RefactoringChain`, `AdjunctionVerdict`, `AdjunctionAnalysis`, `AdjunctionWitness`, `Reversibility`, `PreservedCoverage`, `GainedCoverage`, `ChainAnalysis` | Calcul d’adjonction comme refactorisation selon [`adjunctions.md`](./adjunctions.md) |
-| `core.architecture.capability_ontology` | `CapabilityRegistration` | Entrée d’ontologie par cog pour la fermeture AT-1 |
-| `core.architecture.counterfactual`  | `ArchMetric`, `MetricValue`, `InvariantStatus`, `MetricComparison`, `InvariantEvaluation`, `CounterfactualPair`, `CounterfactualReport`, `ArchEvolution` | Raisonnement modal-contrefactuel selon [`counterfactual.md`](./counterfactual.md) |
-| `core.architecture.mtac`            | `TimePoint`, `DecisionOption`, `Decision`, `Observer`, `ArchProposition`, `ModalAssertion`, `ComplexityClass` | Calcul architectural modal-temporel selon [`mtac.md`](./mtac.md) |
-| `core.architecture.parse`           | `ArchParseError` | Miroir côté Verum à cinq branches des erreurs d’analyse du noyau (le noyau retourne son propre type d’erreur interne ; celui-ci republie une surface stable pour les consommateurs) |
-| `core.architecture.phase`           | `ModuleArchResult`, `ArchPhaseReport`, `CompositionStep`, `CompositionVerificationReport` | Résultats de phase par cog et par corpus émis par `arch_phase_one` |
-| `core.architecture.yoneda`          | `ShapeObservation`, `AgreementStatus`, `ObserverAgreement`, `YonedaVerdict` | Contrôle croisé d’observateurs à la Yoneda selon [`audit-protocol.md`](./audit-protocol.md) |
+| `core.architecture.capability_ontology` | `CapabilityRegistration` | Enregistrement de registre par capacité (`name`, description, indicateur de privilège, métadonnées de dépréciation) soutenant `ATS_V_CANONICAL_CAPABILITIES` pour la fermeture AT-1 |
 
-**Justification de l’absence d’épinglage.** Chacun de ces types opère
-**en aval** de la frontière du noyau. Le noyau émet une valeur de la
-zone partagée (un `Shape`, un `ArchitecturalDefect`, un
-`AntiPatternViolation`) ; les types propres à Verum ingèrent cette
-valeur et produisent des artefacts analytiques de plus haut niveau
-(séries de métriques contrefactuelles, chaînes de témoins d’adjonction,
-verdicts d’accord entre observateurs). Ajouter un jumeau côté noyau
-créerait une dépendance circulaire : la bibliothèque d’analyse devrait
-vivre dans le noyau, et le noyau perdrait sa séparation noyau/espace
-utilisateur.
-
-La discipline d’épinglage s’applique néanmoins *transitivement* : chaque
-type propre à Verum qui consomme une valeur de la zone partagée est
-contrôlé lors de la vérification de types par rapport à l’ensemble des
-variantes de cette valeur partagée. Si le noyau ajoute une nouvelle
-variante de `Lifecycle`, les branches `match` du type Verum
-`counterfactual.ArchEvolution` cassent tant qu’elles ne la traitent pas
-— le contrôle d’exhaustivité impose la détection de dérive sans épingle
-explicite.
+Côté noyau, `verum_kernel::arch::canonical_capability_registry()` expose
+directement les noms d’étiquettes canoniques sous forme de `Vec<String>`,
+et `pin_capability_ontology_aligned` vérifie l’égalité exacte des
+ensembles d’étiquettes entre les deux côtés.
 
 ### 10.4 Lire l’inventaire {#10-4-reading-the-inventory}
 
-Pour auditer l’état de synchronisation d’un concept donné (par ex. «
-`ResourceTag` est-il correctement synchronisé ? ») :
+Pour auditer l’état d’alignement d’un concept donné (par exemple,
+`ResourceTag` ou `CounterfactualReport`) :
 
-1. Rechercher le type dans les sous-tables du §1 pour confirmer qu’il
-   se trouve dans la zone partagée avec N variantes épinglées.
+1. Localiser le type au §1 ou au §10.1 pour confirmer son module côté
+   Verum et son pendant côté noyau.
 2. Ouvrir `crates/verum_kernel/tests/k_arch_v_alignment.rs` et
-   rechercher un test `pin_<name>_variants_aligned`. S’il est présent,
-   l’alignement des variantes est appliqué.
-3. S’il n’existe pas d’épingle spécifique, le type est couvert par les
-   épingles de couverture universelle
-   (`pin_universal_arch_module_coverage_in_core`,
-   `pin_mod_re_exports_full_surface`) — l’épingle de réexportation
-   `mod.vr` échouera si la surface publique dérive.
-
-Pour auditer une bibliothèque d’analyse propre à Verum (par ex.
-`core.architecture.mtac.ModalAssertion`) :
-
-1. Ouvrir le fichier de bibliothèque d’analyse correspondant sous
-   `core/architecture/`.
-2. Confirmer que le fichier figure dans le répertoire
-   `pin_<module>_module_present` de la bande 3 du §2.
-3. Confirmer que l’épingle de présence des assistants
-   (`pin_<helper>_helpers_present` pour `counterfactual` /
-   `adjunction` / `yoneda`) couvre les assistants exportés par le cog.
+   rechercher l’épingle correspondante :
+   - Épingles au niveau des variantes (`pin_tier_variants_aligned`,
+     `pin_lifecycle_variants_aligned`, `pin_capability_variants_aligned`,
+     `pin_anti_pattern_code_count_canonical`,
+     `pin_observer_canonical_roster_size_five`,
+     `pin_modal_assertion_six_operators`, etc.).
+   - Épingles de module et d’assistants (`pin_composition_module_present`,
+     `pin_corpus_module_present`, `pin_phase_module_present`,
+     `pin_parse_module_present`, `pin_counterfactual_helpers_present`,
+     `pin_adjunction_helpers_present`, `pin_yoneda_helpers_present`).
+   - Épingles de réexportation et de couverture de la stdlib
+     (`pin_mod_re_exports_full_surface`,
+     `pin_universal_arch_module_coverage_in_core`).

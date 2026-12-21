@@ -1,203 +1,242 @@
 ---
 sidebar_position: 11
 title: "反事实推理引擎"
-description: "针对架构 Shape 的非破坏性“假设分析（what if?）”推理——移除一项原语、更改一个基础、降级一个生命周期，观察哪些不变量在两种场景下依然成立。"
+description: "针对架构 Shape 的非破坏性“假设分析（what if?）”推理——在 11 项基线指标与四种关系型 InvariantStatus 判定上比较基准决策与替代决策。"
 slug: "/zh/docs/architecture-types/counterfactual"
 locale: "zh"
 canonicalId: "architecture-types/counterfactual"
-canonicalSha256: "ea7e2bebe345c0f6"
+canonicalSha256: "f624f024d4cbf7c7"
 ---
 
 # 反事实推理引擎 {#counterfactual-reasoning-engine}
 
-ATS-V 内置了一个**非破坏性反事实求值器**——这是一种推理引擎，无需修改任何源代码、无需重新编译项目，也无需干扰正在运行的审计，即可回答*“如果我们更改某一项架构原语，该项目的各项不变量会发生什么变化？”*。
+ATS-V 内置了一套**非破坏性反事实求值器**——这是一种推理引擎，无需修改任何源代码、无需切换实现，也无需干扰正在运行的构建，即可在基准决策与替代决策下分别评估一个 cog 的架构形态（Shape）。
 
-该引擎是审计流水线（`verum audit --counterfactual`）的一部分，并生成适合归档至审计编年史（audit chronicle）的结构化报告。这些报告直接驱动设计决策：*这个不变量是否脆弱？放宽某项 Foundation 约束是否会破坏我们的可靠性叙事？将某个 `[H]` 假说提升为 `[T]` 定理是否会稳定我们的导入图？*
+两项决策均保持为纯数据（内核侧为 `Shape`，Verum 侧为 `ModuleShape`）。该引擎在 `crates/verum_kernel/src/arch_counterfactual.rs` 中实现，在 `core/architecture/counterfactual.vr` 中镜像，并由审计门控 `verum audit --counterfactual` 执行；该门控会将结果写入 `target/audit-reports/counterfactual.json`。
 
-本页阐述该引擎的原语、其处理的反事实类型以及报告的阅读方式。
+本页阐述该引擎的四分支判定、其规范命题与指标目录、`CounterfactualReport` 模式、空不变量集的可靠性契约以及默认审计测试集。
 
 ## 1. 动机用例 {#1-the-motivating-use-cases}
 
-该引擎主要回答以下三个具体问题。
+该引擎回答三个具体的架构问题。
 
 ### 1.1 *“这个不变量是否脆弱？”* {#1-1-is-this-invariant-fragile}
 
-一个项目声明了某条不变量——例如，“任何位于 `Tier.Aot` 的 cog 不得导入位于 `Tier.Interp` 的 cog”。当前该不变量成立。工程师希望知道：*如果通过引入一个新的分层桥接（tier-bridge）来放宽约束，该不变量在放宽后的场景下是否依然成立？*
+一个 cog 在 `CounterfactualPair` 中声明稳定性不变量——例如，当从一项后端决策（`use_pgsql`）切换到另一项替代决策（`use_sqlite`）时，其基础保持不变（`FoundationStable`）且其对外暴露的能力保持完整（`PublicApiUnchanged`）。
 
-引擎会在基准场景和反事实场景下分别对该不变量求值，对其结果进行分类并报告。
+引擎会在 `(base_shape, alt_shape)` 上对每一条已声明的 `ArchProposition` 求值，将每项结果归类为四个 `InvariantStatus` 分支之一，并报告 `overall_stable` 是否成立。
 
-### 1.2 *“如果我们移除一项原语会怎样？”* {#1-2-what-if-we-dropped-a-primitive}
+### 1.2 *“在替代决策下哪些指标会发生变化？”* {#1-2-what-metrics-shift-under-an-alternative-decision}
 
-Verum 项目正在考虑退役一项已弃用的原语——比如旧版 `Lifecycle.Plan` 变体。在移除它之前，工程师希望了解：*当前有哪些不变量是依赖 `Plan` 的存在才得以成立的？移除它是否会导致下游回归？*
+在决定进行存储、网络或框架变更之前，工程师构造替代形态，并在 11 项基线 `ArchMetric` 目录上将其与基准形态进行对比。引擎在两个形态上投影每项指标，标记所有 `diverges: true` 的条目，并统计 `diverging_metric_count`，全程无需实例化任何一种实现。
 
-引擎会模拟一个不存在 `Plan` 的项目状态，重新求值每一条不变量，并报告差异（delta）。
+### 1.3 *“反事实求值器本身是否保持活性？”* {#1-3-does-the-counterfactual-evaluator-itself-stay-live}
 
-### 1.3 *“审计是否非空泛（non-vacuous）？”* {#1-3-is-the-audit-non-vacuous}
-
-持怀疑态度的评审者可能会追问：*审计在 32 个反模式中报告了 31 个为 `ok`——但这些 `ok` 判定究竟反映了实质检查，还是仅是重言式（tautological）的空过？*
-
-引擎会构造旨在*违反*每一项反模式的反事实场景，并确认审计确实报告了相应的违规。重言式空过的审计会将所有反事实都报告为仍旧通过；而实质性的审计则会准确报告每一项违规。这就是审计的*活性锚定测试（liveness pin）*。
+持怀疑态度的评审者可能会追问：反事实门控是否可能静默地将不同判定坍缩进同一个通过分支？`verum audit --counterfactual` 门控运行一个包含五项条目的可靠性测试集，覆盖全部四个 `InvariantStatus` 分支（`HoldsBoth`、`HoldsBaseOnly`、`HoldsAltOnly`、`HoldsNeither`）。一旦内核引擎中的分支路由发生漂移，至少有一项条目将无法通过其锚定校验，门控随之以非零状态退出。
 
 ## 2. 四分支判定 {#2-the-four-arm-verdict}
 
-对于每一次反事实求值，引擎都会给出四种判定之一：
+对于在 `(base_shape, alt_shape)` 上求值的每一条稳定性不变量，引擎都会输出四个 `InvariantStatus` 变体之一：
 
-| 判定 | 含义 |
-|---------|---------|
-| **HoldsBoth** | 不变量在基准场景和反事实场景下均成立。✓ —— 该不变量是*稳定的*。 |
-| **HoldsBaseOnly** | 不变量在基准场景下成立，但在反事实场景下破坏。✗ —— 该不变量是*脆弱的*（依赖于未被更改的原语）。 |
-| **HoldsVarOnly** | 不变量在反事实场景下成立，但在基准场景下不成立。⚠ —— 该不变量属于*尚未实现的改进*；该变更会*修复*某个问题。 |
-| **HoldsNeither** | 不变量在两种场景下均失败。✗✗ —— 该不变量*根本上不稳定*；项目的声明是错误的。 |
+| 判定 | 诊断标签 | 含义 |
+|---|---|---|
+| **`HoldsBoth`** | `holds_both` | 命题在基准形态和替代形态下均成立。这是满足反事实稳定性（`is_stable() == true`）的**唯一**分支。 |
+| **`HoldsBaseOnly`** | `holds_base_only` | 命题仅在基准形态下成立，而在替代形态下被破坏——该架构在此切换下是脆弱的。 |
+| **`HoldsAltOnly`** | `holds_alt_only` | 命题仅在替代形态下成立，而在基准形态下不成立——切换将引入该性质，因此它依赖于具体决策而非稳定的。 |
+| **`HoldsNeither`** | `holds_neither` | 命题在两种形态下均失败，或者关系型不变量（`FoundationStable` / `PublicApiUnchanged`）在基准与替代形态之间发生分歧。 |
 
-一个*稳定的*项目，其所有反事实报告均应为 `HoldsBoth`。存在 `HoldsBaseOnly` 结果的项目则包含脆弱的不变量；工程师需逐一审视每条脆弱的不变量，判断这种依赖是有意为之（例如，“是的，该不变量要求 Tier.Aot——这本就是设计的一部分”）还是无意耦合（应重构以消除该依赖）。
+```verum
+public type InvariantStatus is
+    | HoldsBoth
+    | HoldsBaseOnly
+    | HoldsAltOnly
+    | HoldsNeither;
+```
+
+稳定性严格是关系型的：`overall_stable` 为 `true` 当且仅当 `invariant_evaluations` 非空且**每一项**条目都求值为 `HoldsBoth`。`core/architecture/counterfactual.vr` 中的可靠性锚定 `invariant_status_uniqueness_pin()`（与 `crates/verum_kernel/src/arch_counterfactual.rs` 中的 `architectural_pin_only_holds_both_is_stable` 镜像）强制保证 `HoldsBoth` 是唯一的稳定分支。
 
 ## 3. 原语类型 —— `ArchProposition` 与 `ArchMetric` {#3-primitive-types-archproposition-and-archmetric}
 
-引擎在两个层面上工作：
+引擎基于两个规范枚举以及来自 `core.architecture.mtac`（`crates/verum_kernel/src/arch_mtac.rs`）的 `CounterfactualPair` 输入记录运作：
+
+```verum
+public type CounterfactualPair is {
+    name: Text,
+    base: Decision,
+    alternative: Decision,
+    stability_invariants: List<ArchProposition>,
+};
+```
 
 ### 3.1 `ArchProposition` —— 符号化不变量 {#3-1-archproposition-symbolic-invariants}
 
-`ArchProposition` 是架构不变量的符号化表示。标准测试集涵盖如下命题：
+`ArchProposition`（声明于 `core/architecture/mtac.vr` 与 `crates/verum_kernel/src/arch_mtac.rs`）包含四个规范变体：
 
-- “每个具有 `[T]` 生命周期的 cog 仅与 `[T]/[D]/[C]` cog 组合”（生命周期回归）。
-- “任何 cog 不得在没有桥接的情况下跨基础导入”（基础漂移）。
-- “每条框架公理均已枚举”（公理清单完备性）。
-- “每个代码生成遍（codegen pass）均已消除或具有已发布的 IOU”（代码生成证明）。
+```verum
+public type ArchProposition is
+    | HasCapability(Text)
+    | FoundationStable
+    | PublicApiUnchanged
+    | CustomProposition(Text);
+```
 
-命题针对项目状态求值——即所有带注解 cog 的 `Shape` 之并集加上跨 cog 图。
+- **`HasCapability(capability_tag)`**（标签 `"has_capability"`，内核侧 `HasCapability { capability_tag }`）：检查 `shape.exposes` 或 `shape.requires` 中是否存在任意能力通过 `capability_tag(c)` / `c.tag()` 与 `capability_tag` 匹配。该命题在两个形态上分别独立求值，因此可能产生全部四种 `InvariantStatus` 分支。
+- **`FoundationStable`**（标签 `"foundation_stable"`）：跨越决策对的关系型检查——当 `base_shape.foundation == alt_shape.foundation` 时为 `HoldsBoth`，否则为 `HoldsNeither`。
+- **`PublicApiUnchanged`**（标签 `"public_api_unchanged"`）：跨越决策对的关系型检查——当 `base_shape.exposes == alt_shape.exposes` 时为 `HoldsBoth`，否则为 `HoldsNeither`。
+- **`CustomProposition(description)`**（标签 `"custom"`，内核侧 `Custom { description }`）：无内置内核求值器的扩展分支；`proposition_holds` 保守地返回 `false`（`HoldsNeither`）。
 
 ### 3.2 `ArchMetric` —— 定量基线 {#3-2-archmetric-quantitative-baseline}
 
-`ArchMetric` 是针对每个项目的数值基线。默认测试集包含 11 项指标：
+`ArchMetric` 将来自 `Shape` / `ModuleShape` 的数值或分类度量投影为 `MetricValue`（Verum 侧为 `IntegerMetric(Int)` / `FloatMetric(Float)` / `CategoricalMetric(Text)` / `UnknownMetric`；内核侧为 `Integer(i64)` / `Float(f64)` / `Categorical(String)` / `Unknown`）。
 
-| 指标 | 统计内容 |
-|--------|----------------|
-| `total_annotated_cogs` | 带有 `@arch_module(...)` 的 cog 数量 |
-| `theorem_cogs` | 带有 `Lifecycle.Theorem(...)` 的 cog 数量 |
-| `definition_cogs` | 带有 `Lifecycle.Definition` 的 cog 数量 |
-| `conditional_cogs` | 带有 `Lifecycle.Conditional(...)` 的 cog 数量 |
-| `postulate_cogs` | 带有 `Lifecycle.Postulate(...)` 的 cog 数量 |
-| `hypothesis_cogs` | 带有 `Lifecycle.Hypothesis(...)` 的 cog 数量 |
-| `interpretation_cogs` | 带有 `Lifecycle.Interpretation(...)` 的 cog 数量 |
-| `framework_axioms` | 不同的 `@framework(...)` 标记数量 |
-| `composes_with_edges` | 组合图中的总边数 |
-| `cross_foundation_edges` | 跨越不兼容 Foundation 的边数 |
-| `boundary_invariant_count` | 不同的 `BoundaryInvariant` 声明数量 |
+当调用方向 `evaluate_counterfactual` 传入空指标切片时，引擎自动运行规范的 **11 项指标基线**（`ArchMetric::baseline_set()`）：
 
-在反事实场景下，这些指标以*差值（delta）*形式呈现：报告会显示有多少个 cog 改变了生命周期、新增或移除了多少条边、引入了多少条框架公理。
+| 变体 | 诊断标签 | 从 `Shape` / `ModuleShape` 投影 |
+|---|---|---|
+| `ExposedCapabilityCount` | `exposed_capability_count` | `shape.exposes.len()` |
+| `RequiredCapabilityCount` | `required_capability_count` | `shape.requires.len()` |
+| `ReadCapabilityCount` | `read_capability_count` | `exposes` + `requires` 中的 `Capability.Read` 条目数 |
+| `WriteCapabilityCount` | `write_capability_count` | `exposes` + `requires` 中的 `Capability.Write` 条目数 |
+| `NetworkCapabilityCount` | `network_capability_count` | `exposes` + `requires` 中的 `Capability.Network` 条目数 |
+| `BoundaryInvariantCount` | `boundary_invariant_count` | `shape.preserves.len()` |
+| `CompositionDegree` | `composition_degree` | `shape.composes_with.len()` |
+| `LinearResourceCount` | `linear_resource_count` | `shape.consumes.len()` |
+| `StratumOrdinal` | `stratum_ordinal` | `LFnd = 0`、`LCls = 1`、`LClsTop = 2`、`LAbs = 3` |
+| `CveCompleteness` | `cve_completeness` | `shape.cve_closure.closure_degree()`（`0..=3`） |
+| `StrictModeFlag` | `strict_mode_flag` | 当 `shape.strict` 为 `true` 时为 `1`，否则为 `0` |
+
+第十二个可扩展变体 `CustomMetric(Text)`（内核侧 `Custom { name }`，标签 `"custom"`）投影为 `UnknownMetric` / `MetricValue::Unknown`，作为自托管分析的扩展挂钩。
+
+每条 `MetricComparison` 使用 `MetricValue::equivalent` 比较 `base` 与 `alt`，并将 `diverges` 设为 `!base.equivalent(&alt)`。
 
 ## 4. `CounterfactualReport` 模式 {#4-the-counterfactualreport-schema}
 
-每次求值都会生成一份 `CounterfactualReport`：
+每次调用 `evaluate_counterfactual` 都会返回一份 `CounterfactualReport`（定义于 `core/architecture/counterfactual.vr` 与 `crates/verum_kernel/src/arch_counterfactual.rs`）：
+
+```verum
+public type MetricComparison is {
+    metric: ArchMetric,
+    base: MetricValue,
+    alt: MetricValue,
+    diverges: Bool,
+};
+
+public type InvariantEvaluation is {
+    proposition: ArchProposition,
+    status: InvariantStatus,
+};
+
+public type CounterfactualReport is {
+    schema_version: Int,
+    pair_name: Text,
+    base_decision: Text,
+    alt_decision: Text,
+    metric_comparisons: List<MetricComparison>,
+    invariant_evaluations: List<InvariantEvaluation>,
+    overall_stable: Bool,
+    diverging_metric_count: Int,
+};
+```
+
+按 `schema_version: 1` 序列化时，`CounterfactualReport` 的 JSON 布局如下所示（此处将一个未标注能力的形态与一个暴露了 `Capability.Read(ResourceTag.Logger)` 的形态进行对比）：
 
 ```json
 {
   "schema_version": 1,
-  "verum_version": "0.x.y",
-  "generated_at": "2026-05-02T15:30:00Z",
-  "scenario": {
-    "base":          { "name": "current", "primitives_dropped": [], "primitives_added": [] },
-    "counterfactual":{ "name": "without-Plan", "primitives_dropped": ["Lifecycle.Plan"] }
-  },
-  "propositions": [
+  "pair_name": "cap_alt_only",
+  "base_decision": "no_cap",
+  "alt_decision": "with_cap",
+  "metric_comparisons": [
     {
-      "proposition": "lifecycle_regression_zero",
-      "verdict": "HoldsBoth",
-      "base_witness":         { "regressions": 0 },
-      "counterfactual_witness":{ "regressions": 0 }
+      "metric": "ExposedCapabilityCount",
+      "base": { "kind": "Integer", "value": 0 },
+      "alt": { "kind": "Integer", "value": 1 },
+      "diverges": true
     },
     {
-      "proposition": "no_legacy_plan_in_strict",
-      "verdict": "HoldsBaseOnly",
-      "base_witness":         { "violations": 0, "reason": "Plan exists" },
-      "counterfactual_witness":{ "violations": 4, "offending_cogs": [...] }
+      "metric": "ReadCapabilityCount",
+      "base": { "kind": "Integer", "value": 0 },
+      "alt": { "kind": "Integer", "value": 1 },
+      "diverges": true
     }
   ],
-  "metrics": [
+  "invariant_evaluations": [
     {
-      "metric": "total_annotated_cogs",
-      "base":           267,
-      "counterfactual": 263,
-      "delta":          -4
+      "proposition": { "HasCapability": { "capability_tag": "read" } },
+      "status": "HoldsAltOnly"
     }
-  ]
+  ],
+  "overall_stable": false,
+  "diverging_metric_count": 2
 }
 ```
 
-模式版本 1（Schema version 1）为当前模式；未来的模式版本将保持向前兼容。
+CLI 命令 `verum audit --counterfactual` 会向 `target/audit-reports/counterfactual.json` 写入一个外层报告信封，其中包含 `schema_version: 1`、`kernel_version`、`discipline: "ats_v_counterfactual_reasoning"`、`load_bearing`、`baseline_metric_count: 11`、`battery_size: 5` 以及 `entries`（每个测试集用例对应一个对象，包含 `entry`、`pair_name`、`base_decision`、`alt_decision`、`expected_status`、`observed_statuses`、`diverging_metric_count`、`overall_stable`、`metric_comparisons`、`invariant_evaluations`、`pin_ok` 与 `schema_version`）。
 
-## 5. 空不变量集处理 {#5-empty-invariant-handling}
+## 5. 空不变量处理 {#5-empty-invariant-handling}
 
-一个微妙的正确性问题：*当不变量集合为空时，引擎应当报告什么？* 默认策略是**“空不变量集 → 默认判定为不稳定”**。空的不变量集合表明工程师忘记指定期望保持为真的性质；此时报告 `HoldsBoth` 将是空泛无意义的。
+当 `pair.stability_invariants` 为空时，引擎会将 **`overall_stable`** 设为 **`false`** 且 `invariant_evaluations: []`——拒绝在缺乏证据的情况下凭空合成正向的稳定性判定。
 
-该默认策略在报告中体现为 `HoldsNeither` —— 两种场景均未能通过空不变量检查。修复方式是：显式声明不变量。该默认行为可防止静默重言式通过。
+两侧均强制执行该契约：
+
+- 内核侧（`crates/verum_kernel/src/arch_counterfactual.rs`）：`overall_stable = !invariant_evaluations.is_empty() && invariant_evaluations.iter().all(|e| e.status.is_stable())`，由 `report_no_invariants_is_unstable_by_default` 锚定。
+- Verum 侧（`core/architecture/counterfactual.vr`）：当 `r.invariant_evaluations.len() == 0` 时，`report_overall_stable_predicate(&report)` 返回 `false`，由 `empty_invariants_unstable_pin()` 锚定。
+- 反模式目录：提交 `stability_invariants` 列表为空的 `CounterfactualPair` 将触发 [`AP-028 CounterfactualBrittleness`](./anti-patterns/mtac.md#ap-028)。
 
 ## 6. 五项默认测试集 {#6-the-five-entry-default-battery}
 
-默认的 `--counterfactual` 调用会运行一个包含五项内容的测试集，旨在覆盖 `InvariantStatus` 的每一个分支：
+`verum audit --counterfactual`（`crates/verum_cli/src/commands/audit.rs`）针对 11 项基线指标（`ArchMetric::baseline_set()`）运行一个由五项合成用例组成的测试集，以锚定每一个 `InvariantStatus` 分支：
 
-| # | 测试集名称 | 设计判定 |
-|---|--------------|------------------|
-| 1 | `lifecycle_regression_zero_base` | `HoldsBoth`（✓） |
-| 2 | `legacy_plan_removal` | `HoldsBaseOnly`（脆弱） |
-| 3 | `tier_bridge_introduction` | `HoldsVarOnly`（改进） |
-| 4 | `empty_invariant_pin` | `HoldsNeither`（哨兵） |
-| 5 | `foundation_drift_recovery` | 桥接后为 `HoldsBoth` |
+| # | 测试集条目 | `pair_name` | 不变量 | 预期状态 |
+|---|---|---|---|---|
+| 1 | `identity_holds_both` | `self_eq_self` | `FoundationStable`、`PublicApiUnchanged`（base == alt） | `holds_both`（`HoldsBoth`） |
+| 2 | `foundation_drift_holds_neither` | `drift` | `FoundationStable`（`ZfcTwoInacc` 对 `Hott`） | `holds_neither`（`HoldsNeither`） |
+| 3 | `api_change_holds_neither` | `api_breaks` | `PublicApiUnchanged`（空 `exposes` 对 `Read(Logger)`） | `holds_neither`（`HoldsNeither`） |
+| 4 | `capability_holds_alt_only` | `cap_alt_only` | `HasCapability("read")`（空对 `Read(Logger)`） | `holds_alt_only`（`HoldsAltOnly`） |
+| 5 | `capability_holds_base_only` | `cap_base_only` | `HasCapability("read")`（`Read(Logger)` 对空） | `holds_base_only`（`HoldsBaseOnly`） |
 
-每一个判定分支都得到了演练。若引擎中的漏洞将两个分支混为一谈，该漏洞会立即暴露，因为至少有一项的判定将会发生变化。
+全部四个 `InvariantStatus` 分支均得到演练。每个条目都校验引擎观测到的状态与 `expected_status` 一致（`pin_ok: true`）；仅当测试集中的每一项均通过锚定校验时，`load_bearing` 才为 `true`。
 
 ## 7. 阅读 `HoldsBaseOnly` 报告 {#7-reading-a-holdsbaseonly-report}
 
-`HoldsBaseOnly` 是信息量最丰富的分支——它指出了脆弱的不变量。典型工作流如下：
+`HoldsBaseOnly`（及其对称项 `HoldsAltOnly`）表明某项架构属性依赖于所选择的决策：
 
-1. 工程师运行 `verum audit --counterfactual`，注意到存在 `HoldsBaseOnly` 条目。
-2. 该条目的 `counterfactual_witness` 列出了在反事实场景下会失败的 cog / 边。
-3. 工程师自问：*这种依赖是有意为之的吗？*
-   - **是** —— 该不变量在架构上绑定于未被更改的原语。请在命题的注解中记录该依赖。
-   - **否** —— 进行重构以消除该依赖，然后重新运行。
-4. 重新运行后，该条目现在报告为 `HoldsBoth`。
-
-这一纪律将“我们希望架构是稳定的”转化为“我们拥有每一处脆弱性的明确报告，并记录了哪些脆弱性是有意设计的”。
+1. 检查 `CounterfactualReport` 中的 `invariant_evaluations`，查看是哪条 `ArchProposition` 返回了 `HoldsBaseOnly` 或 `HoldsAltOnly`（从而导致 `overall_stable` 为 `false`）。
+2. 检查 `metric_comparisons` 中 `diverges: true` 的条目以及 `diverging_metric_count`，准确找出在 `base_decision` 与 `alt_decision` 之间发生了变化的能力计数、边界不变量数、组合度、层级、CVE 闭合度或严格模式标志。
+3. 判断这种依赖是否是有意为之：
+   - **有意为之**——该能力或 API 表层确实专属于某一分支；请在架构记录中显式保留该决策。
+   - **无意引入**——对齐替代形态（或收窄对外暴露/依赖的能力表层）并重新求值，直到每一条声明的稳定性不变量均报告为 `HoldsBoth`。
 
 ## 8. 自定义反事实场景 {#8-custom-counterfactual-scenarios}
 
-默认测试集并非穷尽无遗。自定义场景可在 `verum.toml` 中声明：
+`verum audit --counterfactual` 执行内置的五项可靠性测试集；它不从 `verum.toml` 加载自定义场景表。自定义反事实比较需通过编程方式调用内核引擎构造，或使用 Verum 侧的数据镜像加以表示：
 
-```toml
-[ats_v.counterfactual.scenarios.demote-research]
-description = "如果研究型 cog 失去 [T] 状态会怎样？"
-primitives_dropped = []
-primitives_modified = [
-    { cog = "research.*", lifecycle = "Lifecycle.Hypothesis(Medium)" }
-]
-invariants = [
-    "no_research_cited_from_production",
-    "production_audit_remains_load_bearing"
-]
-```
-
-自定义场景会与默认测试集一同运行。合并后的报告将作为单一捆绑包（bundle）归档。
+- **单一决策对（内核侧）：** `verum_kernel::arch_counterfactual::evaluate_counterfactual(&pair, &base_shape, &alt_shape, &metrics)`——为 `metrics` 传入 `&[]` 时自动求值全部 11 项基线指标。
+- **多替代方案批处理（内核侧）：** `verum_kernel::arch_counterfactual::evaluate_counterfactual_set(pair_name, base_decision_name, &base_shape, &alternatives, &invariants, &metrics)`——将一个基准形态与一组 `(alt_name, alt_shape)` 对进行比较，为每个替代方案返回一份 `CounterfactualReport`，其 `pair_name` 格式为 `"{pair_name}::{alt_name}"`。
+- **Verum 侧分析表层：** `core.architecture.counterfactual` 暴露了 `ArchMetric`、`MetricValue`、`InvariantStatus`、`MetricComparison`、`InvariantEvaluation`、`CounterfactualReport`、纯数据谓词（`report_overall_stable_predicate`、`report_diverging_metric_count_predicate`），以及 `@kernel_discharge("kernel_arch_counterfactual_engine")` 桥接公理 `kernel_arch_counterfactual_engine`。
 
 ## 9. 分发表 —— 不变量谓词 {#9-the-dispatch-table-invariant-predicates}
 
-引擎求值的每一个命题都注册在一张**分发表**中——即从命题名称到谓词函数的静态映射：
+`crates/verum_kernel/src/arch_counterfactual.rs` 中的不变量求值在 `evaluate_invariant` 中针对四个 `ArchProposition` 变体进行静态分派（单形态谓词由 `proposition_holds` 支撑）：
 
-| 命题 | 谓词 |
-|-------------|-----------|
-| `lifecycle_regression_zero` | 遍历每一条组合边，统计层级回退违规数 |
-| `no_legacy_plan_in_strict` | 遍历每个 `strict: true` 的 cog，统计 `Plan(...)` 数量 |
-| `tier_bridge_present_for_mixing` | 遍历每一条 Tier.Aot ↔ Tier.Interp 边，检查桥接属性 |
-| `framework_axiom_inventory_complete` | 枚举 `@framework(...)` 标记，检查审计侧清单是否匹配 |
-| `codegen_attestation_no_orphans` | 枚举代码生成遍，检查每一项是否均具有 Discharged/AdmittedWithIou |
-| `kernel_v0_roster_filesystem_match` | 遍历 kernel_v0 清单，检查文件系统 |
-| `differential_kernel_zero_disagreements` | 在标准证书上运行差分内核检查 |
+| `ArchProposition` 变体 | `evaluate_invariant` 中的求值规则 | 可能的 `InvariantStatus` 结果 |
+|---|---|---|
+| `FoundationStable` | `base_shape.foundation == alt_shape.foundation` | 相等为 `HoldsBoth`，不等为 `HoldsNeither` |
+| `PublicApiUnchanged` | `base_shape.exposes == alt_shape.exposes` | 相等为 `HoldsBoth`，不等为 `HoldsNeither` |
+| `HasCapability(tag)` | `proposition_holds` 在两个形态上分别检查 `exposes ∪ requires` 是否存在 `c.tag() == tag` | 全部四个分支（`HoldsBoth`、`HoldsBaseOnly`、`HoldsAltOnly`、`HoldsNeither`） |
+| `CustomProposition(_)` | 无内置求值器（`proposition_holds` 在两种形态上均返回 `false`） | `HoldsNeither` |
 
-分发表本身也是一项架构工件——添加一条命题需要同时添加一个谓词、将其注册到表中，并添加一项演练该命题的测试集条目。随后，审计编年史便会记录该新命题的判定结果。
+在 Verum 侧，`core/architecture/counterfactual.vr` 提供了配套的纯数据标签与可靠性辅助函数，由 `crates/verum_kernel/tests/k_arch_v_alignment.rs` 中的 `pin_counterfactual_helpers_present` 锚定：
+
+- `arch_metric_tag`、`metric_value_tag`、`invariant_status_tag`
+- `invariant_status_is_stable`
+- `report_overall_stable_predicate`、`report_diverging_metric_count_predicate`
+- `invariant_status_uniqueness_pin`、`empty_invariants_unstable_pin`
 
 ## 10. 交叉引用 {#10-cross-references}
 
-- [反模式概览](./anti-patterns/overview.md) —— 这些命题所表达的架构缺陷目录。
-- [伴随（Adjunctions）](./adjunctions.md) —— 一个相关的引擎，用于识别*可恢复的*反事实迁移。
-- [MTAC](./mtac.md) —— 在反事实推理中形式化观察者角色的模态-时序词汇表。
-- [审计协议](./audit-protocol.md) —— 门控运行器。
-- [验证 → 可靠性门控](../verification/soundness-gates.md) —— 谓词级的形式化定义。
+- [反模式概览](./anti-patterns/overview.md) —— 完整的 46 条模式目录，包含 `AP-028 CounterfactualBrittleness`。
+- [伴随（Adjunctions）](./adjunctions.md) —— 配套分析器，用于对可逆架构重构（`F ⊣ G`）进行分类。
+- [MTAC](./mtac.md) —— 定义 `CounterfactualPair`、`Decision` 与 `ArchProposition` 的模态-时序词汇表。
+- [审计协议](./audit-protocol.md) —— 门控运行器及 `verum audit --counterfactual` 集成。
+- [验证 → 可靠性门控](../verification/soundness-gates.md) —— 跨审计门控的谓词级形式化定义。

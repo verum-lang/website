@@ -5,7 +5,7 @@ description: "Die Disziplin, die das CVE-Framework vor antiphilosophischen Falle
 slug: "/de/docs/architecture-types/cve/articulation-hygiene"
 locale: "de"
 canonicalId: "architecture-types/cve/articulation-hygiene"
-canonicalSha256: "7617d2ee59e14e28"
+canonicalSha256: "730a5e3becee5eb1"
 ---
 
 # CVE — Artikulationshygiene (L6) {#cve-articulation-hygiene-l6}
@@ -14,16 +14,16 @@ canonicalSha256: "7617d2ee59e14e28"
 
 ```verum
 ShapeDeclarations {
-    purpose: Some(Purpose {
+    purpose: Maybe.Some(Purpose {
         role: "CVE-L6 articulation-hygiene discipline — register prohibitions + self-reference operator",
         k_min: CveThresholdK.FullWitness,
         v_min: CveThresholdV.NamedCertification,
         e_min: CveThresholdE.StructurallyReady,
     }),
-    substrate: Some(CognitiveSubstrate.AnalyticDecompositional),
-    anchoring: Some(FormalAnchoring.CurryHowardLawvere),
-    e_sense:   Some(ExecutabilitySense.StructuralReadiness),
-    self_reference: Some(SelfReferenceWitness {
+    substrate: Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
+    anchoring: Maybe.Some(FormalAnchoring.CurryHowardLawvere),
+    e_sense:   Maybe.Some(ExecutabilitySense.StructuralReadiness),
+    self_reference: Maybe.Some(SelfReferenceWitness {
         operator:       "the CVE-L6 hygiene check applied to this very page",
         fixed_point:    "this page surviving its own three register prohibitions",
         fixpoint_class: fixpoint_class_custom_fixpoint(
@@ -47,9 +47,8 @@ schwächer als die Artefakte, die er zu klassifizieren beansprucht.
 
 **Artikulationshygiene** ist die Disziplin, die die
 Selbstanwendung vor einer kleinen, aber wohlbekannten Klasse
-philosophischer Fallen schützt. Die Hygiene wird auf CVE-Ebene **L6**
-durchgesetzt — der Ebene, auf der das Framework gegen sich selbst
-geprüft wird.
+philosophischer Fallen schützt. Die Hygiene wirkt auf CVE-Ebene **L6**
+— der Ebene, auf der das Framework gegen sich selbst geprüft wird.
 
 Diese Seite dokumentiert die Registerverbote, das
 Selbstanwendungsaudit und wie Verum Verstöße sichtbar macht.
@@ -94,12 +93,19 @@ Jede CVE-Aussage in der Auditchronik MUSS die Ebene angeben, auf
 die sie sich bezieht. Eine Aussage der Form „dieses Artefakt ist
 C-V-E“ ist nur zulässig, wenn die Ebene explizit ist:
 
-- ✓ „Auf CVE-L0 ist `add(2, 3) = 5` C-V-E.“
-- ✓ „Auf CVE-L4 ist das Shape von `payment.checkout` C-V-E.“
-- ✗ „X ist C-V-E.“ (welche Ebene? Objekt? Beweis? Rahmen?)
+- Gültig: „Auf CVE-L0 ist `add(2, 3) = 5` C-V-E.“
+- Gültig: „Auf CVE-L4 ist das Shape von `payment.checkout` C-V-E.“
+- Ungültig: „X ist C-V-E.“ (welche Ebene? Objekt? Beweis? Rahmen?)
 
-Aussagen ohne Ebenenzuordnung werden als Kandidaten für die
-[Registerverbotsprüfung](../anti-patterns/mtac.md#ap-029) markiert.
+Registervermischungen sowie Fehlanpassungen zwischen Beobachter und
+Register werden auf Typsystemebene durch
+[`AP-006 RegisterMixing`](../anti-patterns/classical.md#ap-006)
+und
+[`AP-036 ObserverImpersonation`](../anti-patterns/articulation.md#ap-036)
+abgefangen, während selbstreferenzielle Shapes ohne expliziten
+Operator-Zeugen
+[`AP-040 SelfReferenceWithoutOperator`](../anti-patterns/articulation.md#ap-040)
+auslösen.
 
 ### 2.2 Verbot 2 — keine Vermischung von Objektebene und Metaebene {#2-2-prohibition-2-no-mixing-object-level-and-meta-level}
 
@@ -107,9 +113,9 @@ Innerhalb einer einzelnen Behauptung müssen alle Terme derselben
 Ebene angehören. Ein Satz, der L0-Vokabular mit L4-Vokabular
 kombiniert, ist eine Registerkollision:
 
-- ✓ „Die Funktion `f` (L0) hat den Verfeinerungstyp `Int { self > 0 }`.“
-- ✓ „Das Cog `payment.checkout` (L4) hat den Lifecycle `Theorem`.“
-- ✗ „Die Funktion `f` hat den Lifecycle `Theorem`.“ — `f` ist L0;
+- Gültig: „Die Funktion `f` (L0) hat den Verfeinerungstyp `Int { self > 0 }`.“
+- Gültig: „Das Cog `payment.checkout` (L4) hat den Lifecycle `Theorem`.“
+- Ungültig: „Die Funktion `f` hat den Lifecycle `Theorem`.“ — `f` ist L0;
   `Lifecycle` ist L4. Die Aussage ist eine Registerkollision.
 
 ### 2.3 Verbot 3 — keine unfundierte Universalität {#2-3-prohibition-3-no-ungrounded-universality}
@@ -117,9 +123,9 @@ kombiniert, ist eine Registerkollision:
 Allquantifizierungen (∀, „jedes“, „immer“) müssen die Ebene angeben,
 über die sie laufen:
 
-- ✓ „Jedes annotierte Cog (L4) trägt einen Lifecycle.“
-- ✓ „Jede Kernel-Regel (L1/L2) ist auf der Stufe BoundedByOneInaccessible des MSFS-Reflexionsturms zulässig (L3).“
-- ✗ „Jede Aussage ist C-typisiert.“ (über welche Ebene? nur L0? alle
+- Gültig: „Jedes annotierte Cog (L4) trägt einen Lifecycle.“
+- Gültig: „Jede Kernel-Regel (L1/L2) ist auf der Stufe BoundedByOneInaccessible des MSFS-Reflexionsturms zulässig (L3).“
+- Ungültig: „Jede Aussage ist C-typisiert.“ (über welche Ebene? nur L0? alle
   Ebenen?)
 
 Unfundierte Universalität ist das subtilste der drei Verbote: Die
@@ -134,6 +140,10 @@ implementiert keine universelle L6-Selbstanwendungsprüfung über alle Diagnosen
 Zitate und Berichtsfelder. Es gibt Ausführungsdiagnosen mit
 `l4_load_bearing: false` aus; dies darf nicht als Beweis dafür dargestellt werden,
 dass jede Artikulationsregel geprüft wurde. Siehe das [Auditprotokoll](../audit-protocol.md).
+
+Strukturierte Verstöße auf Typebene im CVE-Artikulationshygiene-Band
+(`AP-033`..`AP-040`) werden während der ATS-V-Compilerphase (`ats_v_phase`)
+mechanisch durch `crates/verum_kernel/src/arch_anti_pattern.rs` geprüft.
 
 ## 4. Selbstanwendung — überlebt der Rahmen? {#4-self-application-does-the-frame-survive}
 
@@ -168,41 +178,41 @@ Anwendung überlebt, warum die Verbote explizit sichtbar machen?“*
 Die Antwort: Die Verbote schützen nicht die *vorgesehene* Verwendung
 des Frameworks; sie schützen vor seiner *unbeabsichtigten*
 Verwendung. Eine Codebasis, die CVE übernimmt, kann Auditberichte
-erzeugen, deren Prosa gegen die Hygienedisziplin verstößt. Ohne die
-L6-Prüfung würden sich die Verstöße stillschweigend in die
-Auditchronik fortpflanzen.
+erzeugen, deren Prosa gegen die Hygienedisziplin verstößt. Ohne
+L6-Prüfkriterien pflanzen sich Registerverstöße stillschweigend in
+die Auditchronik fort.
 
-Die Verbote sind daher *Qualitäts-Gates für die Auditchronik* —
+Die Verbote sind daher *Qualitätskriterien für die Auditchronik* —
 analog dazu, wie der Typechecker ein Qualitäts-Gate für den
 Quellcode ist. Beide verhindern, dass stillschweigend fehlerhafte
 Artefakte in die Produktion gelangen.
 
 ## 6. Häufige Auslöser für L6-Registerverbote {#6-common-l6-register-prohibition-triggers}
 
-Drei Muster lösen die L6-Prüfung am häufigsten aus:
+Drei Muster verstoßen am häufigsten gegen die L6-Prüfkriterien:
 
 **Auslöser 1.** Eine Diagnosemeldung, die Objektebenen-Vokabular
 verwendet, um ein Architekturkonzept zu beschreiben:
 
-- ✗ „Diese *Funktion* hat den Lifecycle Theorem.“
-- ✓ „Dieses *Cog* hat den Lifecycle Theorem.“
+- Ungültig: „Diese *Funktion* hat den Lifecycle Theorem.“
+- Gültig: „Dieses *Cog* hat den Lifecycle Theorem.“
 
 **Auslöser 2.** Eine Auditzusammenfassung, die über Ebenen hinweg
 aggregiert, ohne die Ebene anzugeben:
 
-- ✗ „Gesamtzahl konstruktiver Artefakte: 1024.“
-- ✓ „Gesamtzahl konstruktiver CVE-L0-Artefakte: 1024.
-     Gesamtzahl konstruktiver CVE-L4-Artefakte: 267.“
+- Ungültig: „Gesamtzahl konstruktiver Artefakte: 1024.“
+- Gültig: „Gesamtzahl konstruktiver CVE-L0-Artefakte: 1024.
+  Gesamtzahl konstruktiver CVE-L4-Artefakte: 64.“
 
 **Auslöser 3.** Eine Framework-Zitierung, die ein Resultat anhebt,
 ohne den Ebenenübergang zu dokumentieren:
 
-- ✗ „Zitiert unter `@framework(joux_2009, "Theorem 4.2")`.“
-- ✓ „Zitiert unter `@framework(joux_2009, "Theorem 4.2 — generic group lower bound")`.“
-     (die Zitierung gibt an, *welche Art* von Theorem auf *welcher Ebene*)
+- Ungültig: „Zitiert unter `@framework(joux_2009, "Theorem 4.2")`.“
+- Gültig: „Zitiert unter `@framework(joux_2009, "Theorem 4.2 — generic group lower bound")`.“
+  (die Zitierung gibt an, *welche Art* von Theorem auf *welcher Ebene*)
 
-Die Korrekturen für jeden Auslöser sind mechanisch; die Diagnose des
-L6-Gates enthält die kanonische Korrektur.
+Die Korrekturen für jeden Auslöser sind beim Chronik-Review und beim
+Verfassen von Diagnosen mechanisch.
 
 ## 7. Die Verbindung L6 ↔ CVE-AH {#7-the-l6-cve-ah-connection}
 
@@ -213,8 +223,8 @@ Anti-Patterns mit dem CVE-Band für Artikulationshygiene:
   — die Beobachterrolle passt nicht zum Register des
   Behauptungsinhalts. Zu unterscheiden von MTACs
   [`AP-029 MissedAdjoint`](../anti-patterns/mtac.md#ap-029):
-  AP-029 greift bei Architekturentscheidungen (ein Refactoring, das
-  ohne seinen inversen Adjungierten behauptet wird); AP-036 greift
+  `AP-029` greift bei Architekturentscheidungen (ein Refactoring, das
+  ohne seinen inversen Adjungierten behauptet wird); `AP-036` greift
   bei Prosa in der Auditchronik, bei der Beobachterregister und
   Behauptungsinhalt auseinanderfallen.
 - [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038)
@@ -222,9 +232,9 @@ Anti-Patterns mit dem CVE-Band für Artikulationshygiene:
   Die Selbstoffenlegung des Substrats ist Teil der L6-Hygiene; siehe
   [Übersicht §4.1 Substrat-Offenlegung](./overview.md#substrate-disclosure).
 - [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)
-  — `[T]`-Cog unter einem Nicht-CHL-Fundament ohne deklariertes
-  `FormalAnchoring`. Das Architekturgesetz erstreckt sich nur dann
-  über Domänen hinweg, wenn die parallele Verankerung explizit
+  — `[T]`-Cog unter einem Nicht-CHL-Fundament (`CustomFoundation`) ohne
+  deklariertes `FormalAnchoring`. Das Architekturgesetz erstreckt sich
+  nur dann über Domänen hinweg, wenn die parallele Verankerung explizit
   benannt wird; siehe
   [Übersicht §4.2 Grenze der formalen Verankerung](./overview.md#anchoring-disclosure).
 - [`AP-040 SelfReferenceWithoutOperator`](../anti-patterns/articulation.md#ap-040)
@@ -234,10 +244,10 @@ Anti-Patterns mit dem CVE-Band für Artikulationshygiene:
   („niemals Selbst-X, immer Operator + Fixpunkt“). Schließt die
   offene Architekturrevisions-Invariante **R4**.
 
-Diese Muster und das L6-Gate decken zusammen die gesamte
-Hygienefläche ab: Das L6-Gate fängt Registerkollisionen auf
-Prosaebene ab, AP-036/038/039/040 fangen Registerkollisionen und
-selbstreferenzielle Konstruktionen auf Typsystemebene ab.
+Zusammen decken die L6-Chronik-Prüfregeln Registerkollisionen auf
+Prosaebene ab, während `AP-036`, `AP-038`, `AP-039` und `AP-040`
+Registerkollisionen auf Typsystemebene sowie unbezeugte
+selbstreferenzielle Konstruktionen abfangen.
 
 ## 8. Selbstreferenz: Operator + Fixpunkt als Typsystem-Disziplin {#self-reference-spec}
 
@@ -262,7 +272,7 @@ auf CVE-L4 (Architekturgesetz) und operationalisiert auf CVE-L0 durch
 Die CVE-Zerlegung:
 
 | Achse | Realisierung |
-|-------|--------------|
+|---|---|
 | **C** | der Operator $\mathcal{T}_X$ wird **konstruktiv** angegeben — eine explizite Transformationsregel auf dem Argument |
 | **V** | die Existenz des Fixpunkts wird über einen Fixpunktsatz **bewiesen**: Banach für kontrahierende Operatoren, Tarski–Knaster für monotone, Adamek für stetige Funktoren auf kovollständigen Kategorien |
 | **E** | der Fixpunkt wird **berechnet** — Iterationen $x_{n+1} = \mathcal{T}_X(x_n)$, $x = \lim x_n$ sind ein Programm |
@@ -270,7 +280,7 @@ Die CVE-Zerlegung:
 Das Prinzip gilt in jeder Domäne, in der Selbstreferenz auftritt:
 
 | Domäne | Die Selbst-X-Form | Artikulationshygiene |
-|--------|-------------------|----------------------|
+|---|---|---|
 | Mathematik | „die Menge aller Mengen, die sich nicht selbst enthalten“ | Operator + Fixpunkt in einer Kategorie, in der ein solcher Punkt existiert und eindeutig ist |
 | Softwaretechnik | selbstmodifizierender Code | typsichere Metaprogrammierungsumgebung; zuerst den Transformationsoperator konstruieren, dann den stabilen Punkt finden |
 | Rechtssystem | eine Verfassung, die ihre eigene Änderung regelt | ein formales Änderungsverfahren (Operator) + der Fixpunkt als stabile Verfassung, die Iterationen von Änderungen übersteht |
@@ -300,14 +310,14 @@ Russell-Paradoxon-Konstruktion zu unterscheiden; die bloße Behauptung
 „X ist X“ (oder ihre CVE-L0-Analoga — ein Cog, das sich selbst in
 `composes_with` zitiert, eine Capability, die auf das eigene Holon
 des Cogs zielt, eine Verfassung, die ihr eigenes Änderungsverfahren
-ratifiziert) löst im Strict-Modus
+ratifiziert) löst
 [`AP-040 SelfReferenceWithoutOperator`](../anti-patterns/articulation.md#ap-040)
-aus.
+aus (`Error` im Strict-Modus, sonst `Warning`).
 
-Verum operationalisiert diese Disziplin durch zwei neue erstklassige
-Typen und ein neues Anti-Pattern.
+Verum operationalisiert diese Disziplin durch zwei erstklassige
+Typen und ein dediziertes Anti-Pattern.
 
-### 8.1 Die zwei neuen Typen {#8-1-the-two-new-types}
+### 8.1 Die zwei erstklassigen Typen {#8-1-the-two-new-types}
 
 #### Klassifikator der universellen Eigenschaft {#fixpoint-class-universal}
 
@@ -328,7 +338,8 @@ $$
 $$
 
 Der Verum-seitige `FixpointClass`
-(`core/architecture/types.vr:917`) bewohnt diesen universellen
+(`core/architecture/types.vr::FixpointClass`, gespiegelt durch
+`verum_kernel::arch::FixpointClass`) bewohnt diesen universellen
 Klassifikator direkt: Er ist der Record-Typ
 $(\mathrm{category}, \mathrm{endomorphism\_class}, \mathrm{theorem})$,
 wobei jede Komponente ein eigenes Enum ist:
@@ -364,19 +375,16 @@ durch **Smart Constructors** erzeugt, die die kanonischen Tripel
 $(\mathcal{C}, \mathcal{E}, \mathrm{Theorem})$ festlegen:
 
 | Smart Constructor | $(\mathcal{C}, \mathcal{E}, \mathrm{Theorem})$ | Eindeutigkeit |
-|-------------------|------------------------------------------------|---------------|
+|---|---|---|
 | `fixpoint_class_banach()` | (`CompleteMetricSpace`, `Contracting`, `Banach`) | eindeutig |
 | `fixpoint_class_tarski()` | (`CompleteLattice`, `Monotone`, `Tarski`) | Existenz garantiert; Eindeutigkeit bedingt |
 | `fixpoint_class_adamek()` | (`CocompleteCategory`, `ContinuousFunctor`, `Adamek`) | eindeutig bis auf kanonischen Isomorphismus (Initialalgebra) |
 | `fixpoint_class_custom_fixpoint(citation)` | (`CustomCategory(citation)`, `CustomEndomorphismClass(citation)`, `Custom(citation)`) | wie zitiert |
 
-Die Smart-Constructor-Oberfläche bewahrt die Ergonomie des alten
-Enums: Ein Zeuge wird konstruiert, indem `fixpoint_class_banach()`
-anstelle von `FixpointClass::Banach` geschrieben wird. Der
-reichhaltigere Record trägt die Daten der universellen Eigenschaft
-explizit — Kategorie und Endomorphismenklasse eines Zeugen sind
-erstklassige abfragbare Felder, nicht implizit im Varianten-Tag
-verborgen.
+Ein Zeuge wird ergonomisch durch Aufruf von `fixpoint_class_banach()`
+konstruiert (entsprechend `FixpointClass::banach()` auf der Kernel-Seite),
+während Kategorie und Endomorphismenklasse als erstklassige abfragbare
+Felder exponiert bleiben, statt in einem flachen Tag verborgen zu sein.
 
 Das Tripel ist **offen**: Weitere benannte Sätze (Verbandsvariante
 nach Knaster–Tarski, Kleene-Fixpunktsatz auf dcpos, Brouwer für
@@ -389,27 +397,28 @@ Framework-Register eines Projekts neue Fixpunktsätze hinzugefügt,
 erweitert sich der universelle Klassifikator, ohne dass ein Enum
 geändert werden muss.
 
-Gegenseitige Parität: Jeder Smart Constructor sowie jede
+Seitenübergreifende Parität: Jeder Smart Constructor sowie jede
 Variantenkomponente der Enums wird durch
-[`pin_fixpoint_class_four_canonical`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/tests/k_arch_v_alignment.rs)
-in `crates/verum_kernel/tests/k_arch_v_alignment.rs` pin-getestet.
+`pin_fixpoint_class_four_canonical` in
+`crates/verum_kernel/tests/k_arch_v_alignment.rs` pin-getestet.
 
-**`SelfReferenceWitness`** (`core/architecture/types.vr:908`) — das
+**`SelfReferenceWitness`**
+(`core/architecture/types.vr::SelfReferenceWitness`) verpackt das
 Paar aus Operator + Fixpunkt zuzüglich der zitierten Fixpunktklasse:
 
 ```verum
 public type SelfReferenceWitness is {
-    operator: Text,        // Pfad zum Cog, das T_X implementiert
-    fixed_point: Text,     // Pfad zum Cog, das Fix(T_X) implementiert
+    operator: Text,        // path to the cog implementing T_X
+    fixed_point: Text,     // path to the cog implementing Fix(T_X)
     fixpoint_class: FixpointClass,
 };
 ```
 
-Der Zeuge wird in `ShapeDeclarations.self_reference:
-Maybe<SelfReferenceWitness>` (`core/architecture/types.vr:945`)
-neben den bestehenden Deklarationen `purpose`, `substrate`,
-`anchoring` und `e_sense` verpackt. Das Prädikat
-`check_self_reference_without_operator` von AP-040 in
+Der Zeuge liegt in `ShapeDeclarations.self_reference:
+Maybe<SelfReferenceWitness>`
+(`core/architecture/types.vr::ShapeDeclarations`) neben
+`purpose`, `substrate`, `anchoring` und `e_sense`. Das Prädikat
+`check_self_reference_without_operator` von `AP-040` in
 `crates/verum_kernel/src/arch_anti_pattern.rs` erzwingt, dass
 jedes Cog, dessen `Shape` ein Selbst-X-Muster aufweist, einen
 Zeugen ungleich `None` trägt.
@@ -419,19 +428,19 @@ Zeugen ungleich `None` trägt.
 Das `Shape` eines Cogs weist ein **Selbst-X-Muster** auf, wenn
 mindestens eine der folgenden Bedingungen erfüllt ist:
 
-1. Der eigene Modulpfad des Cogs erscheint in `composes_with` (die
-   häufigste Variante).
-2. Eine Capability in `exposes` oder `requires` zielt auf eine
-   Ressource, deren Tag-Zeichenkette den eigenen Pfad des Cogs
-   enthält (z. B. `Capability.Read(
-   ResourceTag.Database("synarc.governance.constitution"))` aus dem
-   Cog `synarc.governance.constitution`).
-3. Eine `Capability.CustomCapability(tag)`, deren Tag den eigenen
-   Pfad des Cogs enthält (Chain-Domänen-Selbstreferenz über
-   `synarc:holon/<self>` oder Ähnliches).
+1. Der eigene Modulpfad des Cogs (`self_path`) erscheint in
+   `composes_with` (die häufigste Variante).
+2. Ein Eintrag `Capability.Read` oder `Capability.Write` in `exposes`
+   oder `requires` zielt auf eine Ressource, deren Tag-Zeichenkette
+   `self_path` enthält (zum Beispiel
+   `Capability.Read(ResourceTag.Database("synarc.governance.constitution"))`
+   aus dem Cog `synarc.governance.constitution`).
+3. Eine `Capability.CustomCapability(tag)` in `exposes` oder `requires`,
+   deren Tag `self_path` enthält (zum Beispiel `synarc:holon/<self>`).
 
-Liegt Selbst-X vor, wird AP-040 ausgelöst, sofern
-`Shape.declarations.self_reference` keinen expliziten Zeugen trägt.
+Liegt Selbst-X vor, löst `AP-040` aus (`Error` im Strict-Modus, sonst
+`Warning`), sofern `Shape.declarations.self_reference` keinen expliziten
+Zeugen trägt.
 
 ### 8.3 Ausgearbeitetes Beispiel — ein Cog für Verfassungsänderungen {#8-3-worked-example-a-constitution-amendment-cog}
 
@@ -439,37 +448,43 @@ Liegt Selbst-X vor, wird AP-040 ausgelöst, sofern
 
 ```verum
 @arch_module(
-    foundation:    Foundation.ZfcTwoInacc,
-    stratum:       MsfsStratum.LFnd,
-    lifecycle:     Lifecycle.Theorem("v1.0"),
-    composes_with: ["synarc.governance.constitution"],  // SELBST
-    strict:        true,
-    // declarations ausgelassen: AP-040 wird ausgelöst
+    foundation:             Foundation.ZfcTwoInacc,
+    stratum:                MsfsStratum.LFnd,
+    lifecycle:              Lifecycle.Theorem("v1.0"),
+    composes_with:          ["synarc.governance.constitution"],  // SELF
+    strict:                 true,
+    cve_closure_C:          "synarc.governance.constitution.ratify",
+    cve_closure_V_strategy: VerifyStrategy.Certified,
+    cve_closure_E:          "verum audit --arch-discharges",
+    // declarations omitted: AP-040 fires at Error severity
 )
 module synarc.governance.constitution;
 ```
 
 Das Cog zitiert sich selbst in `composes_with` (die
-Russell-Paradoxon-Form: «die Verfassung setzt sich aus der
-Verfassung zusammen»). Im Strict-Modus wird dies beim Deploy
-abgelehnt.
+Russell-Paradoxon-Form: „die Verfassung setzt sich aus der
+Verfassung zusammen“). Im Strict-Modus weist `AP-040` die
+Deklaration zur Prüfzeit zurück.
 
-**Mit Zeugen (zugelassen):**
+**Mit Zeugen (von AP-040 zugelassen):**
 
 ```verum
 @arch_module(
-    foundation:    Foundation.ZfcTwoInacc,
-    stratum:       MsfsStratum.LFnd,
-    lifecycle:     Lifecycle.Theorem("v1.0"),
-    composes_with: ["synarc.governance.constitution"],  // SELBST, aber...
-    strict:        true,
+    foundation:             Foundation.ZfcTwoInacc,
+    stratum:                MsfsStratum.LFnd,
+    lifecycle:              Lifecycle.Theorem("v1.0"),
+    composes_with:          ["synarc.governance.constitution"],  // SELF, witnessed
+    strict:                 true,
+    cve_closure_C:          "synarc.governance.constitution.ratify",
+    cve_closure_V_strategy: VerifyStrategy.Certified,
+    cve_closure_E:          "verum audit --arch-discharges",
     declarations: ShapeDeclarations {
-        self_reference: Some(SelfReferenceWitness {
+        self_reference: Maybe.Some(SelfReferenceWitness {
             operator:       "synarc.governance.amendment_operator",
             fixed_point:    "synarc.governance.constitution",
             fixpoint_class: fixpoint_class_banach(),
         }),
-        ..ShapeDeclarations.empty()
+        ..shape_declarations_empty()
     },
 )
 module synarc.governance.constitution;
@@ -477,62 +492,57 @@ module synarc.governance.constitution;
 
 Der Zeuge artikuliert das bloße Selbst-X neu als: *Die Verfassung
 ist der eindeutige Fixpunkt des Änderungsoperators unter dem Satz
-von Banach*. Das Cog `synarc.governance.amendment_operator` ist ein
-kontrahierender Operator (jede Änderung engt zulässige Verfassungen
-ein; Iteration konvergiert gegen einen eindeutigen stabilen Text).
-Der zitierte Satz wird vom Kernel mechanisch über das
-`@framework(...)`-Register entladen; der AP-039-Abschluss stellt
-sicher, dass die Zitierung der Fixpunktklasse auf einen Beweis mit
-`[T]`-Status zurückführt.
+von Banach*. `AP-040` lässt das Cog zu, weil `self_reference` vorhanden
+ist; jeder benutzerdefinierte Fixpunktsatz, der über
+`fixpoint_class_custom_fixpoint(citation)` angegeben wird, wird mit
+einem `@framework(...)`-Marker gekoppelt, sodass
+`verum audit --framework-axioms` die zitierte Basis aufzählt.
 
 ### 8.4 Anwendung der Disziplin auf bestehende Chain-Funktionen {#8-4-the-discipline-applied-to-existing-chain-features}
 
 Mehrere Konzepte auf Chain-Ebene, die wie Selbstreferenz aussehen,
-sind bereits als Operator+Fixpunkt artikuliert. Die folgenden Pfade
-benennen Module im **Chain**-Projekt, nicht in diesem
-Verzeichnisbaum — keiner davon löst sich unter `core/` oder
-`crates/` auf, und das ist auch nicht beabsichtigt:
+sind als Operator + Fixpunkt artikuliert. Die folgenden Pfade
+benennen Module im **Chain**-Projekt, nicht im Verum-Compiler-/Stdlib-Baum
+— keiner davon löst sich unter `core/` oder `crates/` auf, und sie dienen
+als illustrative externe Beispiele:
 
 | Konzept | Operator | Fixpunkt | Klasse |
-|---------|----------|----------|--------|
+|---|---|---|---|
 | Rotation des Validatoren-Sets (§A2.6) | `synarc.consensus.rotation_operator` | aktives Validatoren-Set | `fixpoint_class_tarski()` (monoton auf einsatzgewichtetem Verband) |
 | Koinduktive Bewachtheit von Holons (§L6) | `synarc.cognition.holon_operator` | selbstähnliches Holon in Tiefe N | `fixpoint_class_adamek()` (stetiger Funktor auf Koalgebra) |
 | Kanonische Diakrisis-Artikulation (§A1.1) | `core.math.diakrisis.canonicalize` | eindeutige kanonische Form | `fixpoint_class_banach()` (kontrahierend auf Bures-Metrik) |
 | Selbstanwendung des Audit-Bundles (§L4) | `chain.audit.self_audit` | Audit-Cog mit `[T]`-Status | `fixpoint_class_custom_fixpoint("CVE chronicle self-application")` |
 
 Jedes dieser Beispiele ist eine legitime Selbstreferenz, weil das
-Cog den Operator und den Fixpunkt explizit deklariert. AP-040 fängt
-jene Cogs ab, die *wie diese aussehen*, aber ohne den Zeugen
-auskommen — stille Selbstreferenz ist der Defekt, bezeugte
-Selbstreferenz ist die Disziplin.
+Cog den Operator und den Fixpunkt explizit deklariert. `AP-040` fängt
+Cogs ab, die Selbstreferenz aufweisen, ohne einen Zeugen zu deklarieren.
 
-## 8. Die angewandte Disziplin — ein reales Beispiel {#8-the-discipline-applied-a-real-example}
+## 9. Die angewandte Disziplin — ein Chronik-Review-Beispiel {#8-the-discipline-applied-a-real-example}
 
-Ein kurzes ausgearbeitetes Beispiel. Die Auditchronik für Revision
-*N* enthält:
+Ein kurzes ausgearbeitetes Beispiel für ein L6-Review an Chronik-Prosa.
+Angenommen, eine Notiz in der Auditchronik enthält:
 
 ```text
 gate: counterfactual
 verdict: "every counterfactual scenario is HoldsBoth"
 ```
 
-Das L6-Gate prüft das Verdikt und löst Verbot 3 aus:
-*unfundierte Universalität* — über welche Szenarien? alle Szenarien?
-die Standard-Testreihe? benutzerdefinierte Szenarien?
+Die Prüfung gegen Verbot 3 markiert *unfundierte Universalität* —
+über welche Szenarien? Alle möglichen Szenarien, die Standard-Testbatterie
+mit fünf Einträgen oder benutzerdefinierte Paare?
 
-Korrektur:
+Mit explizitem Geltungsbereich umgeschrieben:
 
 ```text
 gate: counterfactual
-verdict: "every default-battery scenario reports HoldsBoth"
+verdict: "the identity_holds_both entry in the five-entry default battery reports HoldsBoth"
 ```
 
-Das korrigierte Verdikt gibt den Geltungsbereich (Standard-Testreihe)
-und den spezifischen Zweig (HoldsBoth) an, sodass ein Auditor, der
-die Chronik liest, die Behauptung mechanisch verifizieren kann, indem
-er das Gate erneut ausführt.
+Die eingegrenzte Aussage benennt den exakten Eintrag und Urteilsarm,
+sodass ein Auditor die Behauptung direkt anhand von
+`target/audit-reports/counterfactual.json` verifizieren kann.
 
-## 9. Querverweise {#9-cross-references}
+## 10. Querverweise {#9-cross-references}
 
 Beziehungsmarker gemäß der in
 [Drei Achsen §5](./three-axes.md#5-cross-references) eingeführten
@@ -544,9 +554,9 @@ Konvention:
   L6-Selbstanwendung diese Seite auditiert.
 - *Rahmen:* [Sieben Ebenen](./seven-layers.md) — wo L6 in der
   Schichtung sitzt.
-- *Operationalisierung:* [`AP-036 ObserverImpersonation`](../anti-patterns/articulation.md#ap-036)
-  — Typsystem-Gegenstück für Kollisionen zwischen Beobachterrolle
-  und Register.
+- *Operationalisierung:* [`AP-006 RegisterMixing`](../anti-patterns/classical.md#ap-006)
+  und [`AP-036 ObserverImpersonation`](../anti-patterns/articulation.md#ap-036)
+  — Typsystem-Gegenstücke für Registerkollisionen.
 - *Operationalisierung:* [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038)
   — Substrat-Selbstoffenlegung (siehe
   [Übersicht §4.1](./overview.md#substrate-disclosure)).
@@ -557,4 +567,4 @@ Konvention:
   — Disziplin aus Operator+Fixpunkt für Selbstreferenz (siehe
   [§8 oben](#self-reference-spec)).
 - *Operationalisierung:* [Auditprotokoll](../audit-protocol.md)
-  — Gate-Runner, der die L6-Prüfung anwendet.
+  — Gate-Runner und Geltungsbereich von `--bundle`-Diagnosen.

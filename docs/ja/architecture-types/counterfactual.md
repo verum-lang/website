@@ -1,207 +1,242 @@
 ---
 sidebar_position: 11
 title: "反事実推論エンジン"
-description: "アーキテクチャ Shape に対する非破壊的な「もし〜だったら？」推論——プリミティブの削除、Foundation の変更、Lifecycle の降格を行い、両シナリオでどの不変条件が成立するかを確認する。"
+description: "アーキテクチャ Shape に対する非破壊的な「もし〜だったら？」推論 — 11 のベースラインメトリクスと 4 つの関係的 InvariantStatus 判定にわたり、ベース決定と代替決定を比較します。"
 slug: "/ja/docs/architecture-types/counterfactual"
 locale: "ja"
 canonicalId: "architecture-types/counterfactual"
-canonicalSha256: "ea7e2bebe345c0f6"
+canonicalSha256: "f624f024d4cbf7c7"
 ---
 
 # 反事実推論エンジン {#counterfactual-reasoning-engine}
 
-ATS-V には**非破壊的反事実評価器（non-destructive counterfactual evaluator）**が搭載されている。
-これは、ソースコードを変更することなく、プロジェクトを再コンパイルすることなく、さらに実行中の監査を乱すことなく、*「アーキテクチャのプリミティブを 1 つ変更したら、このプロジェクトの不変条件はどうなるか？」*という問いに答える推論エンジンである。
+ATS-V には**非破壊的反事実評価器（non-destructive counterfactual evaluator）**が搭載されています。これは、ソースコードを変更せず、実装を切り替えず、実行中のビルドを乱すことなく、ベース決定と代替決定のそれぞれのもとで cog のアーキテクチャ形状を評価する推論エンジンです。
 
-このエンジンは監査パイプライン（`verum audit --counterfactual`）の一部であり、監査記録（audit chronicle）へのアーカイブに適した構造化レポートを生成する。レポートは設計上の意思決定を導く。*この不変条件は脆弱か？ Foundation 制約を削除すると健全性の説明が破綻するか？ `[H]` Hypothesis を `[T]` Theorem へ引き上げるとインポートグラフが安定するか？*
+両方の決定は純粋なデータ（カーネル側では `Shape`、Verum 側では `ModuleShape`）のまま扱われます。このエンジンは `crates/verum_kernel/src/arch_counterfactual.rs` に実装され、`core/architecture/counterfactual.vr` にミラーリングされており、`target/audit-reports/counterfactual.json` を出力する監査ゲート `verum audit --counterfactual` によって実行されます。
 
-本ページでは、このエンジンのプリミティブ、扱う反事実の種類、およびレポートの読み方を解説する。
+本ページでは、このエンジンの 4 肢判定、正規の命題およびメトリクスカタログ、`CounterfactualReport` スキーマ、空の不変条件に関する健全性契約、およびデフォルトの監査バッテリーを解説します。
 
 ## 1. 動機となるユースケース {#1-the-motivating-use-cases}
 
-このエンジンが答える 3 つの具体的な問いを示す。
+このエンジンが答える 3 つの具体的なアーキテクチャ上の問いを示します。
 
 ### 1.1 *「この不変条件は脆弱か？」* {#1-1-is-this-invariant-fragile}
 
-あるプロジェクトが「`Tier.Aot` の cog は `Tier.Interp` の cog をインポートしてはならない」といった不変条件を宣言しているとする。この不変条件は現在成立している。エンジニアは次の点を知りたい。*新しい Tier ブリッジを 1 つ導入して制約を緩和した場合でも、その緩和されたシナリオの下で不変条件は引き続き成立するか？*
+ある cog が `CounterfactualPair` の中で安定性不変条件を宣言しているとします。たとえば、あるバックエンド決定（`use_pgsql`）から代替決定（`use_sqlite`）へ切り替えた際に、基盤が変わらないこと（`FoundationStable`）および公開ケイパビリティが損なわれないこと（`PublicApiUnchanged`）を宣言するケースです。
 
-エンジンはベースシナリオと反事実シナリオの両方で不変条件を評価し、結果を分類して報告する。
+エンジンは宣言されたすべての `ArchProposition` を `(base_shape, alt_shape)` の両方で評価し、各結果を 4 つの `InvariantStatus` アームのいずれかに分類したうえで、`overall_stable` が成り立つかどうかを報告します。
 
-### 1.2 *「プリミティブを削除したらどうなるか？」* {#1-2-what-if-we-dropped-a-primitive}
+### 1.2 *「代替決定のもとでどのメトリクスが変化するか？」* {#1-2-what-metrics-shift-under-an-alternative-decision}
 
-Verum プロジェクトが非推奨のプリミティブ——たとえばレガシーな `Lifecycle.Plan` バリアント——の廃止を検討しているとする。削除する前に、エンジニアは次の点を知りたい。*現在 `Plan` の存在によって成立している不変条件はどれか？ それを削除すると下流で回帰が発生するか？*
+ストレージ、ネットワーク、またはフレームワークの変更に踏み切る前に、エンジニアは代替の形状を構築し、11 メトリクスのベースライン `ArchMetric` カタログ全体にわたってベース形状と比較します。エンジンは両方の形状に対して各メトリクスを射影し、すべての `diverges: true` エントリにフラグを立て、どちらの実装も実体化することなく `diverging_metric_count` を集計します。
 
-エンジンは `Plan` が存在しないプロジェクトをシミュレートし、すべての不変条件を再評価して差分を報告する。
+### 1.3 *「反事実評価器自体は活性を保っているか？」* {#1-3-does-the-counterfactual-evaluator-itself-stay-live}
 
-### 1.3 *「この監査は非自明（non-vacuous）か？」* {#1-3-is-the-audit-non-vacuous}
+懐疑的なレビュアーは、反事実ゲートが異なる判定を暗黙のうちに単一の合格アームへ潰してしまわないかと疑問を持つかもしれません。`verum audit --counterfactual` ゲートは、4 つの `InvariantStatus` アーム（`HoldsBoth`、`HoldsBaseOnly`、`HoldsAltOnly`、`HoldsNeither`）すべてを行使する 5 エントリの健全性バッテリーを実行します。カーネルエンジン内でアームの振り分けがドリフトした場合、少なくとも 1 つのエントリがそのピンに失敗し、ゲートは非ゼロで終了します。
 
-懐疑的なレビュアーは次のように疑問に思うだろう。*監査では 32 個のアンチパターンのうち 31 個が `ok` と報告されている——しかし、それらの `ok` 判定は本当に実質を反映しているのか、それとも恒真（トートロジー）なのか？*
+## 2. 4 肢判定 {#2-the-four-arm-verdict}
 
-エンジンは各アンチパターンに*違反する*ように設計された反事実シナリオを構築し、監査がその違反を報告することを確認する。恒真的に通過するだけの監査であれば、すべての反事実でも引き続き通過すると報告してしまうが、実質的な監査は各違反を正しく報告する。これが監査の*活性ピン（liveness pin）*である。
+`(base_shape, alt_shape)` にわたって評価されるすべての安定性不変条件について、エンジンは 4 つの `InvariantStatus` バリアントのいずれかを出力します。
 
-## 2. 4肢判定 {#2-the-four-arm-verdict}
+| 判定 | 診断タグ | 意味 |
+|---|---|---|
+| **`HoldsBoth`** | `holds_both` | 命題がベース形状と代替形状の両方で成立します。反事実的安定性（`is_stable() == true`）を満たす**唯一**のアームです。 |
+| **`HoldsBaseOnly`** | `holds_base_only` | 命題はベース形状でのみ成立し、代替形状では破綻します — 入れ替えに対してアーキテクチャが脆弱であることを示します。 |
+| **`HoldsAltOnly`** | `holds_alt_only` | 命題は代替形状でのみ成立し、ベース形状では成立しません — 切り替えによってその性質が導入されるため、安定ではなく決定依存です。 |
+| **`HoldsNeither`** | `holds_neither` | 命題が両方の形状で失敗するか、関係的不変条件（`FoundationStable` / `PublicApiUnchanged`）がベースと代替の間で乖離しています。 |
 
-すべての反事実評価に対して、エンジンは次の 4 つの判定のいずれかを出力する。
+```verum
+public type InvariantStatus is
+    | HoldsBoth
+    | HoldsBaseOnly
+    | HoldsAltOnly
+    | HoldsNeither;
+```
 
-| 判定 | 意味 |
-|---------|---------|
-| **HoldsBoth** | ベースシナリオと反事実シナリオの両方で不変条件が成立する。✓ — 不変条件は*安定*している。 |
-| **HoldsBaseOnly** | ベースでは成立するが、反事実では破綻する。✗ — 不変条件は*脆弱*である（変更されないプリミティブに依存している）。 |
-| **HoldsVarOnly** | 反事実では成立するが、ベースでは成立しない。⚠ — 不変条件は*未実現の改善*である。変更によって何かが*修正*される。 |
-| **HoldsNeither** | 両方のシナリオで不変条件が失敗する。✗✗ — 不変条件は*根本的に不安定*である。プロジェクトの主張が誤っている。 |
-
-*安定な*プロジェクトでは、すべての反事実レポートが `HoldsBoth` になる。
-`HoldsBaseOnly` の結果を含むプロジェクトには脆弱な不変条件が存在する。
-エンジニアは各脆弱な不変条件を読み、その依存関係が意図的なもの（例：「はい、この不変条件は `Tier.Aot` を必要とする——それが設計の一部である」）なのか、偶発的なもの（依存関係を除去するようリファクタリングする）なのかを判断する。
+安定性は厳密に関係的です。`overall_stable` が `true` となるのは、`invariant_evaluations` が空でなく、かつ**すべて**のエントリが `HoldsBoth` と評価された場合のみです。`core/architecture/counterfactual.vr` の健全性ピン `invariant_status_uniqueness_pin()`（`crates/verum_kernel/src/arch_counterfactual.rs` の `architectural_pin_only_holds_both_is_stable` でミラーリング）は、`HoldsBoth` が唯一の安定アームであることを強制します。
 
 ## 3. プリミティブ型 — `ArchProposition` と `ArchMetric` {#3-primitive-types-archproposition-and-archmetric}
 
-エンジンは 2 つのレベルで動作する。
+エンジンは 2 つの正規列挙型と、`core.architecture.mtac`（`crates/verum_kernel/src/arch_mtac.rs`）の入力レコード `CounterfactualPair` 上で動作します。
+
+```verum
+public type CounterfactualPair is {
+    name: Text,
+    base: Decision,
+    alternative: Decision,
+    stability_invariants: List<ArchProposition>,
+};
+```
 
 ### 3.1 `ArchProposition` — 記号的不変条件 {#3-1-archproposition-symbolic-invariants}
 
-`ArchProposition` はアーキテクチャ不変条件の記号的形式である。正規バッテリーは次のような命題を網羅する。
+`ArchProposition`（`core/architecture/mtac.vr` および `crates/verum_kernel/src/arch_mtac.rs` で宣言）には 4 つの正規バリアントがあります。
 
-- 「`[T]` Lifecycle を持つすべての cog は、`[T]/[D]/[C]` cog とのみ合成する」（ライフサイクル回帰）。
-- 「どの cog もブリッジなしに Foundation を越えてインポートしない」（Foundation ドリフト）。
-- 「すべてのフレームワーク公理が列挙されている」（公理インベントリの完全性）。
-- 「すべてのコード生成パスは解除（discharge）されているか、公開済みの IOU を持つ」（コード生成の証明構成）。
+```verum
+public type ArchProposition is
+    | HasCapability(Text)
+    | FoundationStable
+    | PublicApiUnchanged
+    | CustomProposition(Text);
+```
 
-命題はプロジェクト状態——アノテーションされたすべての cog の `Shape` の和集合と、cog 間グラフ——に対して評価される。
+- **`HasCapability(capability_tag)`**（タグ `"has_capability"`、カーネル側 `HasCapability { capability_tag }`）：`shape.exposes` または `shape.requires` 内のいずれかのケイパビリティが `capability_tag(c)` / `c.tag()` を介して `capability_tag` と一致するかを検査します。両方の形状で独立に評価されるため、4 つの `InvariantStatus` アームすべてを生成し得ます。
+- **`FoundationStable`**（タグ `"foundation_stable"`）：ペア全体に対する関係的検査です。`base_shape.foundation == alt_shape.foundation` のとき `HoldsBoth`、それ以外のとき `HoldsNeither` を返します。
+- **`PublicApiUnchanged`**（タグ `"public_api_unchanged"`）：ペア全体に対する関係的検査です。`base_shape.exposes == alt_shape.exposes` のとき `HoldsBoth`、それ以外のとき `HoldsNeither` を返します。
+- **`CustomProposition(description)`**（タグ `"custom"`、カーネル側 `Custom { description }`）：組み込みのカーネル評価器を持たない拡張用アームです。`proposition_holds` は保守的に `false`（`HoldsNeither`）を返します。
 
 ### 3.2 `ArchMetric` — 定量的ベースライン {#3-2-archmetric-quantitative-baseline}
 
-`ArchMetric` はプロジェクト単位の数値ベースラインである。デフォルトバッテリーには 11 個のメトリクスが含まれる。
+`ArchMetric` は、`Shape` / `ModuleShape` から数値またはカテゴリ値の測定結果を `MetricValue`（Verum 側では `IntegerMetric(Int)` / `FloatMetric(Float)` / `CategoricalMetric(Text)` / `UnknownMetric`、カーネル側では `Integer(i64)` / `Float(f64)` / `Categorical(String)` / `Unknown`）へ射影します。
 
-| メトリクス | 集計対象 |
-|--------|----------------|
-| `total_annotated_cogs` | `@arch_module(...)` を持つ cog |
-| `theorem_cogs` | `Lifecycle.Theorem(...)` を持つ cog |
-| `definition_cogs` | `Lifecycle.Definition` を持つ cog |
-| `conditional_cogs` | `Lifecycle.Conditional(...)` を持つ cog |
-| `postulate_cogs` | `Lifecycle.Postulate(...)` を持つ cog |
-| `hypothesis_cogs` | `Lifecycle.Hypothesis(...)` を持つ cog |
-| `interpretation_cogs` | `Lifecycle.Interpretation(...)` を持つ cog |
-| `framework_axioms` | 個別の `@framework(...)` マーカー |
-| `composes_with_edges` | 合成グラフ内の総エッジ数 |
-| `cross_foundation_edges` | 非互換な Foundation を跨ぐエッジ |
-| `boundary_invariant_count` | 個別の `BoundaryInvariant` 宣言 |
+呼び出し元が空のメトリクススライスを `evaluate_counterfactual` に渡すと、エンジンは正規の **11 メトリクスのベースライン**（`ArchMetric::baseline_set()`）を実行します。
 
-メトリクスは反事実の下での*差分（delta）*を表す。レポートには、いくつの cog の Lifecycle が変化するか、いくつのエッジが追加・削除されるか、いくつのフレームワーク公理が導入されるかが示される。
+| バリアント | 診断タグ | `Shape` / `ModuleShape` からの射影元 |
+|---|---|---|
+| `ExposedCapabilityCount` | `exposed_capability_count` | `shape.exposes.len()` |
+| `RequiredCapabilityCount` | `required_capability_count` | `shape.requires.len()` |
+| `ReadCapabilityCount` | `read_capability_count` | `exposes` + `requires` 全体における `Capability.Read` エントリ数 |
+| `WriteCapabilityCount` | `write_capability_count` | `exposes` + `requires` 全体における `Capability.Write` エントリ数 |
+| `NetworkCapabilityCount` | `network_capability_count` | `exposes` + `requires` 全体における `Capability.Network` エントリ数 |
+| `BoundaryInvariantCount` | `boundary_invariant_count` | `shape.preserves.len()` |
+| `CompositionDegree` | `composition_degree` | `shape.composes_with.len()` |
+| `LinearResourceCount` | `linear_resource_count` | `shape.consumes.len()` |
+| `StratumOrdinal` | `stratum_ordinal` | `LFnd = 0`、`LCls = 1`、`LClsTop = 2`、`LAbs = 3` |
+| `CveCompleteness` | `cve_completeness` | `shape.cve_closure.closure_degree()`（`0..=3`） |
+| `StrictModeFlag` | `strict_mode_flag` | `shape.strict` が `true` のとき `1`、それ以外は `0` |
 
-## 4. CounterfactualReport スキーマ {#4-the-counterfactualreport-schema}
+12 番目の拡張バリアントである `CustomMetric(Text)`（カーネル側 `Custom { name }`、タグ `"custom"`）は、セルフホスト解析向けの拡張フックとして `UnknownMetric` / `MetricValue::Unknown` へ射影されます。
 
-すべての評価は `CounterfactualReport` を生成する。
+各 `MetricComparison` は `MetricValue::equivalent` を用いて `base` と `alt` を比較し、`diverges: !base.equivalent(&alt)` を設定します。
+
+## 4. `CounterfactualReport` スキーマ {#4-the-counterfactualreport-schema}
+
+`evaluate_counterfactual` の各呼び出しは `CounterfactualReport`（`core/architecture/counterfactual.vr` および `crates/verum_kernel/src/arch_counterfactual.rs`）を返します。
+
+```verum
+public type MetricComparison is {
+    metric: ArchMetric,
+    base: MetricValue,
+    alt: MetricValue,
+    diverges: Bool,
+};
+
+public type InvariantEvaluation is {
+    proposition: ArchProposition,
+    status: InvariantStatus,
+};
+
+public type CounterfactualReport is {
+    schema_version: Int,
+    pair_name: Text,
+    base_decision: Text,
+    alt_decision: Text,
+    metric_comparisons: List<MetricComparison>,
+    invariant_evaluations: List<InvariantEvaluation>,
+    overall_stable: Bool,
+    diverging_metric_count: Int,
+};
+```
+
+`schema_version: 1` でシリアライズされた `CounterfactualReport` は次の JSON レイアウトを持ちます（ここでは、アノテーションのない形状と `Capability.Read(ResourceTag.Logger)` を公開する形状を比較しています）。
 
 ```json
 {
   "schema_version": 1,
-  "verum_version": "0.x.y",
-  "generated_at": "2026-05-02T15:30:00Z",
-  "scenario": {
-    "base":          { "name": "current", "primitives_dropped": [], "primitives_added": [] },
-    "counterfactual":{ "name": "without-Plan", "primitives_dropped": ["Lifecycle.Plan"] }
-  },
-  "propositions": [
+  "pair_name": "cap_alt_only",
+  "base_decision": "no_cap",
+  "alt_decision": "with_cap",
+  "metric_comparisons": [
     {
-      "proposition": "lifecycle_regression_zero",
-      "verdict": "HoldsBoth",
-      "base_witness":         { "regressions": 0 },
-      "counterfactual_witness":{ "regressions": 0 }
+      "metric": "ExposedCapabilityCount",
+      "base": { "kind": "Integer", "value": 0 },
+      "alt": { "kind": "Integer", "value": 1 },
+      "diverges": true
     },
     {
-      "proposition": "no_legacy_plan_in_strict",
-      "verdict": "HoldsBaseOnly",
-      "base_witness":         { "violations": 0, "reason": "Plan exists" },
-      "counterfactual_witness":{ "violations": 4, "offending_cogs": [...] }
+      "metric": "ReadCapabilityCount",
+      "base": { "kind": "Integer", "value": 0 },
+      "alt": { "kind": "Integer", "value": 1 },
+      "diverges": true
     }
   ],
-  "metrics": [
+  "invariant_evaluations": [
     {
-      "metric": "total_annotated_cogs",
-      "base":           267,
-      "counterfactual": 263,
-      "delta":          -4
+      "proposition": { "HasCapability": { "capability_tag": "read" } },
+      "status": "HoldsAltOnly"
     }
-  ]
+  ],
+  "overall_stable": false,
+  "diverging_metric_count": 2
 }
 ```
 
-スキーマバージョン 1 が現行のスキーマであり、将来のスキーマバージョンでは前方互換性が維持される。
+CLI コマンド `verum audit --counterfactual` は、`schema_version: 1`、`kernel_version`、`discipline: "ats_v_counterfactual_reasoning"`、`load_bearing`、`baseline_metric_count: 11`、`battery_size: 5`、および `entries`（バッテリーケースごとに `entry`、`pair_name`、`base_decision`、`alt_decision`、`expected_status`、`observed_statuses`、`diverging_metric_count`、`overall_stable`、`metric_comparisons`、`invariant_evaluations`、`pin_ok`、`schema_version` を保持するオブジェクト）を含む外側のレポートエンベロープを `target/audit-reports/counterfactual.json` に書き出します。
 
 ## 5. 空の不変条件の扱い {#5-empty-invariant-handling}
 
-微妙だが重要な正確性に関する問いがある。*不変条件の集合が空の場合、エンジンは何を報告すべきか？* デフォルトポリシーは**「空の不変条件 → デフォルトで不安定」**である。空の不変条件集合は、エンジニアが何を真として成り立たせたいかを指定し忘れていることを示すため、`HoldsBoth` を報告することは空虚（vacuous）になってしまう。
+`pair.stability_invariants` が空の場合、エンジンは `invariant_evaluations: []` とともに **`overall_stable: false`** を設定し、証拠の不在から肯定的な安定性判定を合成することを拒否します。
 
-このデフォルト動作はレポート上で `HoldsNeither` として現れる——両方のシナリオが空の不変条件チェックに失敗する。修正方法は、明示的な不変条件を宣言することである。このデフォルト設定により、無言の恒真判定を防ぐことができる。
+両サイドがこの契約を強制します。
 
-## 6. 5エントリのデフォルトバッテリー {#6-the-five-entry-default-battery}
+- カーネル側（`crates/verum_kernel/src/arch_counterfactual.rs`）：`overall_stable = !invariant_evaluations.is_empty() && invariant_evaluations.iter().all(|e| e.status.is_stable())` と定義され、`report_no_invariants_is_unstable_by_default` によってピン留めされています。
+- Verum 側（`core/architecture/counterfactual.vr`）：`report_overall_stable_predicate(&report)` は `r.invariant_evaluations.len() == 0` のとき `false` を返し、`empty_invariants_unstable_pin()` によってピン留めされています。
+- アンチパターンカタログ：`stability_invariants` リストが空の `CounterfactualPair` を提出すると、[`AP-028 CounterfactualBrittleness`](./anti-patterns/mtac.md#ap-028) が発火します。
 
-デフォルトの `--counterfactual` 呼び出しでは、4 つの `InvariantStatus` 分岐すべてをテストするよう設計された 5 エントリのバッテリーを実行する。
+## 6. 5 エントリのデフォルトバッテリー {#6-the-five-entry-default-battery}
 
-| # | バッテリー名 | 設計上の判定 |
-|---|--------------|------------------|
-| 1 | `lifecycle_regression_zero_base` | `HoldsBoth` (✓) |
-| 2 | `legacy_plan_removal` | `HoldsBaseOnly`（脆弱） |
-| 3 | `tier_bridge_introduction` | `HoldsVarOnly`（改善） |
-| 4 | `empty_invariant_pin` | `HoldsNeither`（番兵） |
-| 5 | `foundation_drift_recovery` | ブリッジ導入後に `HoldsBoth` |
+`verum audit --counterfactual`（`crates/verum_cli/src/commands/audit.rs`）は、すべての `InvariantStatus` アームをピン留めするため、11 メトリクスのベースライン（`ArchMetric::baseline_set()`）に対して 5 エントリの合成バッテリーを実行します。
 
-すべての判定分岐が網羅されている。もしエンジンに 2 つの分岐を混同するバグがあれば、少なくとも 1 つのエントリの判定が変化するため、直ちに検出される。
+| # | バッテリーエントリ | `pair_name` | 不変条件 | 期待されるステータス |
+|---|---|---|---|---|
+| 1 | `identity_holds_both` | `self_eq_self` | `FoundationStable`, `PublicApiUnchanged`（base == alt） | `holds_both`（`HoldsBoth`） |
+| 2 | `foundation_drift_holds_neither` | `drift` | `FoundationStable`（`ZfcTwoInacc` 対 `Hott`） | `holds_neither`（`HoldsNeither`） |
+| 3 | `api_change_holds_neither` | `api_breaks` | `PublicApiUnchanged`（空の `exposes` 対 `Read(Logger)`） | `holds_neither`（`HoldsNeither`） |
+| 4 | `capability_holds_alt_only` | `cap_alt_only` | `HasCapability("read")`（空 対 `Read(Logger)`） | `holds_alt_only`（`HoldsAltOnly`） |
+| 5 | `capability_holds_base_only` | `cap_base_only` | `HasCapability("read")`（`Read(Logger)` 対 空） | `holds_base_only`（`HoldsBaseOnly`） |
+
+4 つの `InvariantStatus` アームすべてが行使されます。各エントリは、エンジンが観測したステータスが `expected_status` と一致することを検証し（`pin_ok: true`）、バッテリー内のすべてのエントリがピンに合格した場合にのみ `load_bearing` が `true` になります。
 
 ## 7. `HoldsBaseOnly` レポートの読み方 {#7-reading-a-holdsbaseonly-report}
 
-`HoldsBaseOnly` は最も有益な判定分岐であり、脆弱な不変条件を特定する。典型的なワークフローは次の通りである。
+`HoldsBaseOnly`（およびその対称な対応物である `HoldsAltOnly`）は、あるアーキテクチャ上の性質がどの決定を選択したかに依存していることを示します。
 
-1. エンジニアが `verum audit --counterfactual` を実行し、
-   `HoldsBaseOnly` エントリに気づく。
-2. エントリの `counterfactual_witness` には、反事実の下で失敗する cog やエッジが一覧表示されている。
-3. エンジニアは次の問いを立てる。*この依存関係は意図的なものか？*
-   - **はい** — その不変条件は変更されないプリミティブにアーキテクチャ上結びついている。命題のアノテーションにその依存関係を文書化する。
-   - **いいえ** — 依存関係を除去するようリファクタリングし、再実行する。
-4. 再実行すると、そのエントリは `HoldsBoth` を報告するようになる。
-
-この規律により、「アーキテクチャが安定していることを願う」状態から、「すべての脆弱性について、意図的な脆弱性がどれであるかの文書化を伴う明示的なレポートを持つ」状態へと変わる。
+1. `CounterfactualReport` の `invariant_evaluations` を確認し、どの `ArchProposition` が `HoldsBaseOnly` または `HoldsAltOnly` を返したか（それによって `overall_stable` が `false` になったか）を特定します。
+2. `metric_comparisons` のうち `diverges: true` のエントリと `diverging_metric_count` を確認し、`base_decision` と `alt_decision` の間でどのケイパビリティ数、境界不変条件、合成次数、階層（stratum）、CVE 次数、または厳格モードフラグが変化したかを正確に把握します。
+3. その依存関係が意図的なものかどうかを判断します。
+   - **意図的** — そのケイパビリティや API サーフェスが本質的に片方の分岐に属する場合は、その決定をアーキテクチャ記録に明示したままにします。
+   - **偶発的** — 代替形状を揃える（または公開・要求ケイパビリティのサーフェスを絞り込む）ように修正し、宣言されたすべての安定性不変条件が `HoldsBoth` を報告するまで再評価します。
 
 ## 8. カスタム反事実シナリオ {#8-custom-counterfactual-scenarios}
 
-デフォルトのバッテリーは網羅的ではない。カスタムシナリオは `verum.toml` で宣言できる。
+`verum audit --counterfactual` は組み込みの 5 エントリの健全性バッテリーを実行するものであり、`verum.toml` からカスタムシナリオテーブルを読み込む機能はありません。カスタムの反事実比較は、カーネルエンジンに対してプログラム的に構築するか、Verum 側のデータミラーで表現します。
 
-```toml
-[ats_v.counterfactual.scenarios.demote-research]
-description = "research cog が [T] ステータスを失った場合はどうなるか？"
-primitives_dropped = []
-primitives_modified = [
-    { cog = "research.*", lifecycle = "Lifecycle.Hypothesis(Medium)" }
-]
-invariants = [
-    "no_research_cited_from_production",
-    "production_audit_remains_load_bearing"
-]
-```
-
-カスタムシナリオはデフォルトバッテリーと並行して実行される。統合されたレポートは単一のバンドルとしてアーカイブされる。
+- **単一ペア（カーネル）：** `verum_kernel::arch_counterfactual::evaluate_counterfactual(&pair, &base_shape, &alt_shape, &metrics)` — `metrics` に `&[]` を渡すと、11 のベースラインメトリクスすべてが自動的に評価されます。
+- **複数代替案のバッチ評価（カーネル）：** `verum_kernel::arch_counterfactual::evaluate_counterfactual_set(pair_name, base_decision_name, &base_shape, &alternatives, &invariants, &metrics)` — 1 つのベース形状を `(alt_name, alt_shape)` ペアのスライスに対して評価し、代替案ごとに `pair_name` を `"{pair_name}::{alt_name}"` 形式で整形した `CounterfactualReport` を返します。
+- **Verum 側の解析サーフェス：** `core.architecture.counterfactual` は、`ArchMetric`、`MetricValue`、`InvariantStatus`、`MetricComparison`、`InvariantEvaluation`、`CounterfactualReport`、純粋データ述語（`report_overall_stable_predicate`、`report_diverging_metric_count_predicate`）、および `@kernel_discharge("kernel_arch_counterfactual_engine")` ブリッジ公理 `kernel_arch_counterfactual_engine` を公開しています。
 
 ## 9. ディスパッチテーブル — 不変条件述語 {#9-the-dispatch-table-invariant-predicates}
 
-エンジンが評価するすべての命題は**ディスパッチテーブル**——命題名から述語関数への静的マッピング——に登録されている。
+`crates/verum_kernel/src/arch_counterfactual.rs` における不変条件評価は、`evaluate_invariant` 内で 4 つの `ArchProposition` バリアントに対して静的にディスパッチします（形状ごとの述語には `proposition_holds` を使用）。
 
-| 命題 | 述語 |
-|-------------|-----------|
-| `lifecycle_regression_zero` | すべての合成エッジを走査し、ランク違反を数える |
-| `no_legacy_plan_in_strict` | `strict: true` を持つすべての cog を走査し、`Plan(...)` を数える |
-| `tier_bridge_present_for_mixing` | すべての Tier.Aot ↔ Tier.Interp エッジを走査し、bridge 属性を確認する |
-| `framework_axiom_inventory_complete` | `@framework(...)` マーカーを列挙し、監査側のロスターと一致するか確認する |
-| `codegen_attestation_no_orphans` | コード生成パスを列挙し、すべてのエントリが Discharged または AdmittedWithIou を持つか確認する |
-| `kernel_v0_roster_filesystem_match` | kernel_v0 マニフェストを走査し、ファイルシステムを確認する |
-| `differential_kernel_zero_disagreements` | 正規証明書に対して diff-kernel を実行する |
+| `ArchProposition` バリアント | `evaluate_invariant` における評価規則 | 起こり得る `InvariantStatus` 結果 |
+|---|---|---|
+| `FoundationStable` | `base_shape.foundation == alt_shape.foundation` | 等しければ `HoldsBoth`、異なれば `HoldsNeither` |
+| `PublicApiUnchanged` | `base_shape.exposes == alt_shape.exposes` | 等しければ `HoldsBoth`、異なれば `HoldsNeither` |
+| `HasCapability(tag)` | `proposition_holds` が各形状の `exposes ∪ requires` で `c.tag() == tag` を検査 | 4 つのアームすべて（`HoldsBoth`、`HoldsBaseOnly`、`HoldsAltOnly`、`HoldsNeither`） |
+| `CustomProposition(_)` | 組み込み評価器なし（両形状とも `proposition_holds` が `false` を返す） | `HoldsNeither` |
 
-ディスパッチテーブル自体も 1 つのアーキテクチャ成果物である——命題を追加するには、述語を追加し、テーブルに登録し、それをテストするバッテリーエントリを追加する必要がある。その後、監査記録に新しい命題の判定が記録される。
+Verum 側では、`core/architecture/counterfactual.vr` が対応する純粋データ用のタグ関数および健全性ヘルパーを提供しており、これらは `crates/verum_kernel/tests/k_arch_v_alignment.rs` の `pin_counterfactual_helpers_present` によってピン留めされています。
+
+- `arch_metric_tag`、`metric_value_tag`、`invariant_status_tag`
+- `invariant_status_is_stable`
+- `report_overall_stable_predicate`、`report_diverging_metric_count_predicate`
+- `invariant_status_uniqueness_pin`、`empty_invariants_unstable_pin`
 
 ## 10. 相互参照 {#10-cross-references}
 
-- [アンチパターン概要](./anti-patterns/overview.md) ——命題が表現するアーキテクチャ欠陥のカタログ。
-- [随伴（Adjunctions）](./adjunctions.md) ——*回復可能な*反事実的移動を認識する関連エンジン。
-- [MTAC](./mtac.md) ——反事実推論における観測者の役割を形式化する様相時間語彙。
-- [監査プロトコル](./audit-protocol.md) ——ゲートランナー。
-- [検証 → 健全性ゲート](../verification/soundness-gates.md) ——述語レベルの形式化。
+- [アンチパターン概要](./anti-patterns/overview.md) — `AP-028 CounterfactualBrittleness` を含む全 46 パターンのカタログ。
+- [随伴（Adjunctions）](./adjunctions.md) — 可逆なアーキテクチャリファクタリング（`F ⊣ G`）を分類する対の解析器。
+- [MTAC](./mtac.md) — `CounterfactualPair`、`Decision`、および `ArchProposition` を定義する様相時間語彙。
+- [監査プロトコル](./audit-protocol.md) — ゲートランナーおよび `verum audit --counterfactual` の統合。
+- [検証 → 健全性ゲート](../verification/soundness-gates.md) — 各監査ゲートにわたる述語レベルの形式化。

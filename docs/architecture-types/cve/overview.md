@@ -16,16 +16,16 @@ own audit terminates:
 
 ```verum
 ShapeDeclarations {
-    purpose: Some(Purpose {
+    purpose: Maybe.Some(Purpose {
         role: "canonical statement of the CVE architectural law",
         k_min: CveThresholdK.FullWitness,        // every concept defined explicitly
-        v_min: CveThresholdV.NamedCertification, // builds clean under Docusaurus
+        v_min: CveThresholdV.NamedCertification, // passes the website build and validation gates
         e_min: CveThresholdE.StructurallyReady,  // page is read-deployable on the website
     }),
-    substrate:      Some(CognitiveSubstrate.AnalyticDecompositional),
-    anchoring:      Some(FormalAnchoring.CurryHowardLawvere),
-    e_sense:        Some(ExecutabilitySense.StructuralReadiness),
-    self_reference: None,
+    substrate:      Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
+    anchoring:      Maybe.Some(FormalAnchoring.CurryHowardLawvere),
+    e_sense:        Maybe.Some(ExecutabilitySense.StructuralReadiness),
+    self_reference: Maybe.None,
 }
 ```
 
@@ -190,9 +190,9 @@ an instance — a value, a proof term, a witness — that the system
 can manipulate as a first-class object.
 
 | Mode | Meaning | Example |
-|------|---------|---------|
+|---|---|---|
 | **Present** | A constructor is realised in the language; the witness is computable. | `fn id<T>(x: T) -> T { x }` — a constructor for the polymorphic identity. |
-| **Partial** | A constructor is *formulated* but not realised; the witness type exists but no inhabitant is exhibited. | `type Halts(p: Program)` declared without any constructor. |
+| **Partial** | A constructor is *formulated* but not realised; the witness type exists but no inhabitant is exhibited. | `type Halts is (Program);` declared without a constructive witness producer. |
 | **Absent** | No constructor, even partial; the claim is purely descriptive. | "X is a hard problem." |
 
 Constructiveness is not a binary; it is the claim that you can
@@ -203,15 +203,15 @@ proved by exhibiting the witness — even if both are equally true.
 ### 2.2 Verifiable (V)
 
 A claim is **verifiable** when there is an effective procedure
-(decision procedure, type checker, kernel re-checker, SMT replay)
-that, given a candidate witness, decides whether it satisfies the
-claim.
+(decision procedure, type checker, kernel re-checker, or
+proof-certificate replay) that, given a candidate witness,
+decides whether it satisfies the claim.
 
 | Mode | Meaning | Example |
-|------|---------|---------|
-| **Present** | The system carries an algorithmic check that runs in bounded time. | Refinement type `Int { self > 0 }` — the SMT layer decides instances. |
+|---|---|---|
+| **Present** | The system carries an algorithmic check that runs in bounded time. | Refinement type `Int { self > 0 }` — the formal verification engine decides instances. |
 | **Conditional** | The check is effective only under stated assumptions. | "Halting on terminating inputs" — checkable only if termination is given. |
-| **Absent** | No check, even partial; the claim is asserted without a procedure. | A `[P]` Postulate cited from an external corpus. |
+| **Absent** | No check, even partial; the claim is asserted without a procedure. | A `[P]` Postulate cited from an external corpus (internal V absent, delegated externally). |
 
 Verifiability is the *audit substrate*. A claim that is constructive
 but not verifiable can still be useful (the witness exists), but
@@ -225,9 +225,9 @@ code on a target machine — bytecode, native, GPU kernel — without
 losing the property the claim asserts.
 
 | Mode | Meaning | Example |
-|------|---------|---------|
-| **Present** | Constructor extracts to a binary that runs at native speed (the parity bar). | A `@verify(formal)` function with `@extract(rust)`. |
-| **Trivial** | Executability is not at issue; the claim is a definition or boundary marker. | A `type X is …` declaration. |
+|---|---|---|
+| **Present** | Constructor extracts to a runnable program or binary at native speed (the parity bar). | A `@verify(formal)` function with `@extract(verum)`. |
+| **Trivial** | Executability is not at issue; the claim is a definition or boundary marker. | A `type X is …;` declaration. |
 | **Absent** | Constructor exists in the meta-theory but does not reduce to runnable code. | Many classical-mathematics theorems whose proofs use AC. |
 
 Executability is what makes verification *land* in production.
@@ -243,11 +243,11 @@ absent across the three is a meaningful status, and the
 combinations that arise in practice. A few illustrative cells:
 
 | C | V | E | Glyph | Status name |
-|---|---|---|-------|-------------|
-| ✓ | ✓ | ✓ | `[T]` | **Theorem** — full closure; the strongest claim Verum can make. |
-| ✓ | trivial | ✓ | `[D]` | **Definition** — a boundary set by fiat; nothing to prove. |
+|---|---|---|---|---|
+| present | present | present | `[T]` | **Theorem** — full closure; the strongest claim Verum can make. |
+| present | trivial | present | `[D]` | **Definition** — a boundary set by fiat; nothing to prove. |
 | cond. | cond. | cond. | `[C]` | **Conditional** — proven under listed hypotheses. |
-| ✓ | ext. | ✓ | `[P]` | **Postulate** — accepted via external citation. |
+| present | ext. | present | `[P]` | **Postulate** — accepted via external citation. |
 | partial | absent | absent | `[H]` | **Hypothesis** — speculative, with a maturation plan. |
 | absent | absent | absent | `[I]` | **Interpretation** — descriptive only; transitional status. |
 | n/a | n/a | n/a | `[✗]` | **Retracted** — withdrawn, kept for record. |
@@ -262,10 +262,10 @@ that the framework asks the same three questions about:
 
 - Is the framework **constructive**? Yes — the seven symbols are
   realised as variants of a Verum `type Lifecycle is …`; the
-  configuration table is realised as a static dispatch.
+  configuration table is realised as `seven_configurations_closure_witness`.
 - Is the framework **verifiable**? Yes — the kernel-side
-  manifest of CVE-symbol-to-axiom-roster is enumerable and
-  cross-checked against the source manifest at every audit run.
+  manifest of CVE symbols and cross-side pin tests check variant
+  parity against the Verum source surface.
 - Is the framework **executable**? Yes — every audit gate that
   consumes CVE statuses is a runnable subcommand of `verum audit`.
 
@@ -289,7 +289,7 @@ principle.
 The analytic-decompositional mode is **not the only** way to
 work with knowledge artefacts. Alternative substrates exist:
 **holistic-relational** modes evaluate an artefact as a
-non-decomposable node in a network of relations (e.g.,
+non-decomposable node in a network of relations (for example,
 liveness of a craft ensemble, maturity of a professional
 network, durability of a tradition through multi-generational
 reproduction); **action-centric** modes treat the action itself
@@ -314,15 +314,15 @@ articulable contour, CVE applies; beyond that, their own
 maturity criteria govern. Compatibility, not concession.
 
 | Substrate | Operational mode | When CVE-zone applies |
-|-----------|------------------|-----------------------|
+|---|---|---|
 | **`AnalyticDecompositional`** | The artefact decomposes into K/V/E projections, each evaluated separately, the verdict assembled. | Default for `@arch_module(...)`; the canonical CVE substrate. |
 | **`HolisticRelational`** | The artefact is evaluated as a non-decomposable node in a network of relations. | Living tradition, professional-network maturity, historical ensemble — CVE captures only the *transmissible articulable contour*. |
 | **`ActionCentric`** | The action IS the artefact (craft mastery, performance disciplines). | CVE captures the protocol + measurable markers; non-articulable mastery sits outside the CVE-zone. |
 | **`TraditionTransmitting`** | The artefact's identity is in multi-generational reproduction. | CVE captures the transmission lineage's articulable invariants. |
 
 The Verum-side `CognitiveSubstrate` enum
-(`core/architecture/types.vr:589`) exposes all four. In
-strict-mode `[T]` cogs, omitting an explicit substrate
+(`core/architecture/types.vr::CognitiveSubstrate`) exposes all
+four. In strict-mode `[T]` cogs, omitting an explicit substrate
 declaration triggers
 [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038):
 operationally indistinguishable from a vacuous claim of universality.
@@ -368,7 +368,7 @@ closure has a developed **formal anchoring** — the
 **Curry-Howard-Lawvere** (CHL) triad:
 
 | CVE axis | Register | Formal correspondence |
-|----------|----------|------------------------|
+|---|---|---|
 | **C** — Constructiveness | type theory | programs as terms (BHK interpretation: a proposition is a type, a proof is a term) |
 | **V** — Verifiability | formal logic | propositions as types (Curry-Howard) |
 | **E** — Executability | category theory | functors as transformations (Lawvere categorical semantics) |
@@ -402,7 +402,7 @@ tri-registers at varying stages of formalisation. The Verum
 `FormalAnchoring` enum makes this explicit:
 
 | Anchoring | Tri-register | Formalisation stage |
-|-----------|--------------|---------------------|
+|---|---|---|
 | **`CurryHowardLawvere`** | logic ↔ types ↔ categories | Most developed; canonical for math/SE |
 | **`AutomataTheory`** | grammars ↔ automata ↔ languages | Mature, formalisable |
 | **`ControlTheory`** | state equations ↔ transfer functions ↔ realisations | Mature in classical settings |
@@ -414,12 +414,13 @@ tri-registers at varying stages of formalisation. The Verum
 CHL is the eponym, **not** the only valid anchoring. CVE applies
 in two regimes: **methodological CVE** (before formal anchoring in
 a domain) and **anchored-formal CVE** (after). A `[T]` Theorem cog
-under a non-CHL foundation without a declared `FormalAnchoring`
-(`core/architecture/types.vr:652`)
+under a non-CHL foundation (`CustomFoundation`) without a declared
+`FormalAnchoring` (`core/architecture/types.vr::FormalAnchoring`)
 triggers [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)
-(predicate `check_anchoring_overextension` at
-`crates/verum_kernel/src/arch_anti_pattern.rs`):
-the artefact silently inherits CHL semantics it does not satisfy.
+(`Error` in strict mode, `Warning` otherwise; predicate
+`check_anchoring_overextension` in
+`crates/verum_kernel/src/arch_anti_pattern.rs`): the artefact
+silently inherits CHL semantics it does not satisfy.
 
 The formal anchoring does **not** assert CVE applies only where
 CHL is directly derivable. CVE-principle applies **before**
@@ -437,7 +438,7 @@ corresponding formalisation has not yet been built.
 A naïve CVE audit has no built-in termination criterion: every
 inspection might reveal a refinement, and the audit drifts into
 infinite polishing. The deciding rule (replenish / downgrade /
-delete; see [seven-configurations §3.3](./seven-configurations.md#deciding-rule))
+delete; see [seven-configurations §10](./seven-configurations.md#deciding-rule))
 answers *what to do with a defective artefact* but not *when
 the audit is complete*. Without an explicit termination
 criterion the audit loops forever — every inspection finds a
@@ -462,16 +463,13 @@ thresholds on each of the three axes. The declaration is fixed
   class / readiness in one specific environment / functorial
   representation in one category).
 
-The Verum-side `Purpose` type
-(`core/architecture/types.vr:768`)
-captures this; the threshold enums
-(`CveThresholdK` at `types.vr:698` / `arch.rs:986`,
-`CveThresholdV` at `types.vr:712` / `arch.rs:1008`,
-`CveThresholdE` at `types.vr:727` / `arch.rs:1030`)
-enumerate the per-axis levels:
+The Verum-side `Purpose` record and threshold enums
+(`CveThresholdK`, `CveThresholdV`, `CveThresholdE`) in
+`core/architecture/types.vr` (mirrored in
+`crates/verum_kernel/src/arch.rs`) enumerate the per-axis levels:
 
 ```verum
-type Purpose is {
+public type Purpose is {
     role: Text,
     k_min: CveThresholdK,  // FullWitness | TypedSchema | ReferenceImplBounded
     v_min: CveThresholdV,  // FullFormalProof | TypecheckPlusTests | NamedCertification
@@ -483,10 +481,10 @@ When configuration meets thresholds, the audit closes —
 **no further action is taken**, the artefact is sound for its
 declared role. Without a declared purpose,
 [`AP-037 BoundlessAudit`](../anti-patterns/articulation.md#ap-037)
-(predicate `check_boundless_audit` at
-`crates/verum_kernel/src/arch_anti_pattern.rs`)
-fires in strict mode: the audit becomes perennial critique rather
-than a terminating procedure.
+(predicate `check_boundless_audit` in
+`crates/verum_kernel/src/arch_anti_pattern.rs`) fires at `Error`
+severity on any `strict: true` cog: the audit becomes perennial
+critique rather than a terminating procedure.
 
 Termination through declared purpose is not a relaxation of
 rigour — it is the load-bearing distinction between **purposeful
@@ -517,7 +515,7 @@ required" is not an audit but **perennial critique**.
 
 #### The fourth resolution — preserve unchanged
 
-The deciding rule (§3.3 of the spec, mirrored in
+The deciding rule (mirrored in
 [seven-configurations](./seven-configurations.md#deciding-rule))
 applies the three actions when configuration **fails to reach**
 the declared thresholds. When configuration **does reach**
@@ -583,19 +581,21 @@ when asked at the *object* level versus the *meta* level versus the
 *meta-meta* level. Verum uses a seven-layer stratification:
 
 | Layer | Subject | Example asker |
-|-------|---------|---------------|
+|---|---|---|
 | **L0** | The object — code, value, theorem statement | "Is `add(2, 3) = 5` C-V-E?" |
 | **L1** | The proof — the proof term or certificate | "Is the proof of `add(2, 3) = 5` C-V-E?" |
-| **L2** | The proof method — the tactic / strategy / SMT call | "Is the *tactic* used C-V-E?" |
+| **L2** | The proof method — the tactic / strategy / verification engine | "Is the *tactic* used C-V-E?" |
 | **L3** | The proof method's foundation — the meta-theory | "Is ZFC + 2-inacc C-V-E?" |
 | **L4** | The architectural shape carrying the proof | "Is the cog's `Shape` C-V-E?" |
 | **L5** | The communication of the proof to a reader | "Is the audit report C-V-E?" |
 | **L6** | The frame itself — CVE applied to CVE | "Is CVE C-V-E?" |
 
-Every audit `verum audit --bundle` runs aggregates verdicts
-*per layer*. A bundle that is "L4-load-bearing" means the L4
-verdict — *the architectural shape carrying the proof is itself
-C-V-E* — is materially checked, not assumed.
+Each audit gate targets a specific layer, and `verum audit --bundle`
+records current gate execution outcomes under a fresh run ID
+(`l4_load_bearing: false`, `proof_status: "no_bound_proof_evidence"`).
+Discharging an obligation at a given layer requires the exact
+evidence for that layer rather than inferring it from a bundle
+summary.
 
 The full discussion is in [Seven layers](./seven-layers.md). A
 companion discussion of the **L6 register prohibitions** — the
@@ -605,8 +605,8 @@ specific anti-philosophical traps that L6 forbids — is in
 ## 6. Why this matters in code review
 
 Suppose you are reviewing a PR. The PR adds a function that calls
-into a module marked `Lifecycle.Hypothesis(High)`. The reviewer
-asks three CVE questions:
+into a module marked `Lifecycle.Hypothesis(ConfidenceLevel.High)`.
+The reviewer asks three CVE questions:
 
 - C: does the hypothesis have a constructor? — usually no, that is
   what makes it a hypothesis.
@@ -618,8 +618,8 @@ type claims is at least `[C]`. ATS-V's
 [`AP-009 LifecycleRegression`](../anti-patterns/classical.md#ap-009)
 recognises this pattern statically and rejects the build. The
 reviewer does not need to *remember* that `Hypothesis` is below
-`Conditional` in the lifecycle poset; the type checker handles it
-automatically.
+`Conditional` in the lifecycle poset; the architectural phase
+handles it automatically.
 
 This is the practical payoff of CVE: every code-review question
 that previously required tribal knowledge becomes a stable RFC
@@ -634,17 +634,17 @@ The three axes C / V / E are a *meta-discipline*. They apply to:
 - **Software engineering** — a "TODO" comment is C-absent /
   V-absent / E-absent (canonical `[I]`); a property test that
   passes 1000 random inputs is C-partial / V-partial / E-positive.
-- **Documentation** — a citation to an external source is
-  C-external / V-external / E-trivial (canonical `[P]`).
+- **Documentation** — an accepted postulate backed by an external
+  citation is C-present / V-external / E-present (canonical `[P]`).
 - **Architectural design** — a hand-drawn diagram is C-partial /
   V-absent / E-absent; an ATS-V `Shape` annotation is C-positive /
-  V-positive (the type checker is the decision procedure) /
+  V-positive (the architectural checker is the decision procedure) /
   E-trivial (definitions don't execute).
 
 Verum's contribution is not the framework — the framework is older
 than Verum — but the *mechanisation* of the framework: every
 artefact's CVE status is computed by the compiler, surfaced by the
-tooling, and load-bearing in the audit gates.
+tooling, and load-bearing in the architectural checks.
 
 ### 7.1 Lineage boundary {#lineage-boundary}
 
@@ -655,7 +655,7 @@ and engineering disciplines reach the level of international
 standards with explicit contractual design.
 
 | Lineage | Axis covered | Contribution |
-|---------|--------------|--------------|
+|---|---|---|
 | **Hilbert programme** | V | required complete verifiability of mathematics through reduction to a finite formal rule set; attacked by Gödel's incompleteness, but the methodological contribution — explicit verification — became the standard of every mature formal system |
 | **Brouwer–Bishop constructivism** | C | required constructive witnesses for every existential claim; CVE inherits primacy of constructive witnessing but does not require it exclusively (classical moves are admissible under explicit status marking) |
 | **Curry–Howard correspondence** | C ↔ V | first systematic example of two-axis closure; foundation of dependent-type systems (Idris, Lean 4, Agda) |
@@ -732,13 +732,14 @@ If this page is too long, here is the kernel:
 > (someone can produce a witness), **verifiable** (a procedure
 > decides the witness), and **executable** (the witness reduces to
 > runnable code). Every Verum artefact carries one of seven
-> canonical CVE statuses, surfaced as a glyph and load-bearing in
-> every audit gate. The CVE frame is recursively self-applied —
-> it survives being classified by itself, which is the property
-> that makes it suitable as a foundation rather than a convention.
+> canonical CVE statuses, surfaced as a glyph and enforced across
+> the architectural checks. The CVE frame is recursively
+> self-applied — it survives being classified by itself, which is
+> the property that makes it suitable as a foundation rather than
+> a convention.
 
 For the technical mechanics see
-[seven-axes](./three-axes.md), [seven-configurations](./seven-configurations.md),
+[three-axes](./three-axes.md), [seven-configurations](./seven-configurations.md),
 [seven-symbols](./seven-symbols.md), [seven-layers](./seven-layers.md),
 [articulation-hygiene](./articulation-hygiene.md). For the way
 CVE plumbs into ATS-V's `Lifecycle` primitive see

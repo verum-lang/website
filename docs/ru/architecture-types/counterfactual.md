@@ -1,272 +1,377 @@
 ---
 sidebar_position: 11
 title: "Механизм контрфактического рассуждения"
-description: "Неразрушающее рассуждение «что если?» над архитектурными Shape — удалите примитив, измените Foundation, понизьте Lifecycle и посмотрите, какие инварианты сохраняются в обоих сценариях."
+description: "Неразрушающее рассуждение «что если?» над архитектурными Shape — сравнение базового и альтернативного решений по 11 базовым метрикам и четырём реляционным вердиктам InvariantStatus."
+slug: "/ru/docs/architecture-types/counterfactual"
 locale: "ru"
 canonicalId: "architecture-types/counterfactual"
-canonicalSha256: "ea7e2bebe345c0f6"
-slug: "/ru/docs/architecture-types/counterfactual"
+canonicalSha256: "f624f024d4cbf7c7"
 ---
 
 # Механизм контрфактического рассуждения {#counterfactual-reasoning-engine}
 
 ATS-V поставляет **неразрушающий контрфактический вычислитель** —
-механизм рассуждения, который отвечает на вопрос: *«что случится с инвариантами
-этого проекта, если мы изменим один архитектурный примитив?»* —
-без модификации исходного кода, без перекомпиляции проекта
-и без вмешательства в выполняющийся аудит.
+механизм рассуждения, который оценивает архитектурную форму `cog`-модуля
+при базовом и альтернативном решениях без модификации исходного кода,
+без переключения реализаций и без нарушения выполняющейся сборки.
 
-Этот механизм является частью конвейера аудита (`verum audit
---counterfactual`) и формирует структурированные отчёты, пригодные для
-архивирования в хрониках аудита. Отчёты направляют проектные
-решения: *хрупок ли этот инвариант? нарушит ли снятие ограничения Foundation
-нашу картину корректности? стабилизирует ли повышение гипотезы `[H]` Hypothesis
-до теоремы `[T]` Theorem наш граф импорта?*
+Оба решения остаются чистыми данными (`Shape` на стороне ядра,
+`ModuleShape` на стороне Verum). Механизм реализован в
+`crates/verum_kernel/src/arch_counterfactual.rs`, отражён в
+`core/architecture/counterfactual.vr` и задействуется шлюзом аудита
+`verum audit --counterfactual`, который записывает отчёт в
+`target/audit-reports/counterfactual.json`.
 
-На этой странице объясняются примитивы механизма, типы
-контрфактических сценариев, с которыми он работает, и правила чтения отчётов.
+На этой странице документируются четырёхветвевой вердикт механизма,
+его канонические каталоги утверждений и метрик, схема
+`CounterfactualReport`, контракт корректности для пустого множества
+инвариантов и стандартная батарея аудита.
 
 ## 1. Мотивирующие сценарии использования {#1-the-motivating-use-cases}
 
-Три конкретных вопроса, на которые отвечает механизм.
+Три конкретных архитектурных вопроса, на которые отвечает механизм.
 
 ### 1.1 *«Хрупок ли этот инвариант?»* {#1-1-is-this-invariant-fragile}
 
-Проект объявляет инвариант — например, «ни один `cog` на уровне
-`Tier.Aot` не может импортировать `cog` на уровне `Tier.Interp`». Инвариант
-выполняется сегодня. Инженер хочет знать: *если мы ослабим это
-ограничение, введя один новый мост между уровнями (tier-bridge), продолжит ли
-инвариант выполняться в ослабленном сценарии?*
+`cog` объявляет инварианты стабильности в `CounterfactualPair` — например,
+что его основание остаётся неизменным (`FoundationStable`), а
+предоставляемые возможности остаются нетронутыми (`PublicApiUnchanged`)
+при переключении с одного решения по бэкенду (`use_pgsql`) на
+альтернативное (`use_sqlite`).
 
-Механизм вычисляет инвариант как в базовом, так и в контрфактическом
-сценарии, классифицирует результат и формирует отчёт.
+Механизм вычисляет каждое объявленное `ArchProposition` на паре
+`(base_shape, alt_shape)`, классифицирует каждый результат в одну из
+четырёх ветвей `InvariantStatus` и сообщает, выполняется ли
+`overall_stable`.
 
-### 1.2 *«Что если мы удалим примитив?»* {#1-2-what-if-we-dropped-a-primitive}
+### 1.2 *«Какие метрики меняются при альтернативном решении?»* {#1-2-what-metrics-shift-under-an-alternative-decision}
 
-Проект Verum рассматривает возможность вывода из эксплуатации устаревшего примитива — скажем,
-унаследованного варианта `Lifecycle.Plan`. Перед его удалением инженер
-хочет знать: *какие инварианты сейчас выполняются благодаря
-существованию `Plan`? вызовет ли его удаление регрессии в зависимых частях?*
+Перед тем как зафиксировать изменение хранилища, сетевого слоя или
+фреймворка, инженер конструирует альтернативную форму и сравнивает её
+с базовой по базовому каталогу `ArchMetric` из 11 метрик. Механизм
+проецирует каждую метрику на обе формы, помечает каждую запись с
+`diverges: true` и подсчитывает `diverging_metric_count` без
+инстанцирования какой-либо из реализаций.
 
-Механизм моделирует проект, в котором `Plan` не существует,
-перевычисляет каждый инвариант и сообщает дельты.
+### 1.3 *«Остаётся ли живым сам контрфактический вычислитель?»* {#1-3-does-the-counterfactual-evaluator-itself-stay-live}
 
-### 1.3 *«Не является ли аудит пустым (вакуумным)?»* {#1-3-is-the-audit-non-vacuous}
+Скептически настроенный рецензент задаётся вопросом, не может ли
+контрфактический шлюз незаметно схлопнуть разные вердикты в одну
+проходящую ветвь. Шлюз `verum audit --counterfactual` запускает
+батарею корректности из пяти записей, задействующую все четыре ветви
+`InvariantStatus` (`HoldsBoth`, `HoldsBaseOnly`, `HoldsAltOnly`,
+`HoldsNeither`). Если маршрутизация ветвей в механизме ядра даст сбой,
+как минимум одна запись провалит свой pin-тест, и шлюз завершится с
+ненулевым кодом.
 
-Скептически настроенный рецензент задаётся вопросом: *аудит сообщает о 31 из 32
-антипаттернов со статусом `ok` — но действительно ли эти вердикты `ok`
-отражают суть дела, или они тавтологичны?*
+## 2. Четырёхветвевой вердикт {#2-the-four-arm-verdict}
 
-Механизм конструирует контрфактические сценарии, специально рассчитанные на то, чтобы
-*нарушить* каждый антипаттерн, и подтверждает, что аудит сообщает о
-нарушении. Тавтологически проходящий аудит сообщил бы, что все
-контрфактические сценарии по-прежнему проходят; содержательный аудит корректно
-фиксирует каждое нарушение. Это — *проверка живости (liveness pin)* аудита.
+Для каждого инварианта стабильности, вычисляемого на паре
+`(base_shape, alt_shape)`, механизм выдаёт один из четырёх вариантов
+`InvariantStatus`:
 
-## 2. Четырёхзначный вердикт {#2-the-four-arm-verdict}
+| Вердикт | Диагностический тег | Значение |
+|---|---|---|
+| **`HoldsBoth`** | `holds_both` | Утверждение выполняется как при базовой, так и при альтернативной форме. Это **единственная** ветвь, удовлетворяющая контрфактической стабильности (`is_stable() == true`). |
+| **`HoldsBaseOnly`** | `holds_base_only` | Утверждение выполняется только при базовой форме и нарушается при альтернативной — архитектура хрупка при такой замене. |
+| **`HoldsAltOnly`** | `holds_alt_only` | Утверждение выполняется только при альтернативной форме, но не при базовой — переключение ввело бы это свойство, поэтому оно зависит от решения, а не стабильно. |
+| **`HoldsNeither`** | `holds_neither` | Утверждение не выполняется ни при одной из форм, либо реляционный инвариант (`FoundationStable` / `PublicApiUnchanged`) расходится между базовой и альтернативной формами. |
 
-Для каждой контрфактической оценки механизм выдаёт один из четырёх
-вердиктов:
+```verum
+public type InvariantStatus is
+    | HoldsBoth
+    | HoldsBaseOnly
+    | HoldsAltOnly
+    | HoldsNeither;
+```
 
-| Вердикт | Значение |
-|---------|----------|
-| **HoldsBoth** | Инвариант выполняется и в базовом, и в контрфактическом сценарии. ✓ — инвариант *стабилен*. |
-| **HoldsBaseOnly** | Инвариант выполняется в базовом сценарии, но нарушается в контрфактическом. ✗ — инвариант *хрупок* (зависит от неизменённого примитива). |
-| **HoldsVarOnly** | Инвариант выполняется в контрфактическом сценарии, но не в базовом. ⚠ — инвариант представляет собой *нереализованное улучшение*; изменение *исправило* бы проблему. |
-| **HoldsNeither** | Инвариант нарушается в обоих сценариях. ✗✗ — инвариант *фундаментально нестабилен*; утверждение проекта ошибочно. |
-
-В *стабильном* проекте каждый контрфактический отчёт возвращает `HoldsBoth`.
-Проект с результатами `HoldsBaseOnly` содержит хрупкие инварианты;
-инженер просматривает каждый хрупкий инвариант и решает, является ли
-эта зависимость намеренной (например, «да, этот инвариант
-требует Tier.Aot — это часть замысла») или случайной
-(требуется рефакторинг для устранения зависимости).
+Стабильность строго реляционна: `overall_stable` имеет значение `true`
+тогда и только тогда, когда `invariant_evaluations` не пуст и **каждая**
+запись вычисляется в `HoldsBoth`. Pin-тест корректности
+`invariant_status_uniqueness_pin()` в
+`core/architecture/counterfactual.vr` (отражённый тестом
+`architectural_pin_only_holds_both_is_stable` в
+`crates/verum_kernel/src/arch_counterfactual.rs`) гарантирует, что
+`HoldsBoth` является единственной стабильной ветвью.
 
 ## 3. Примитивные типы — `ArchProposition` и `ArchMetric` {#3-primitive-types-archproposition-and-archmetric}
 
-Механизм работает на двух уровнях:
+Механизм оперирует двумя каноническими перечислениями и входной
+записью `CounterfactualPair` из `core.architecture.mtac`
+(`crates/verum_kernel/src/arch_mtac.rs`):
+
+```verum
+public type CounterfactualPair is {
+    name: Text,
+    base: Decision,
+    alternative: Decision,
+    stability_invariants: List<ArchProposition>,
+};
+```
 
 ### 3.1 `ArchProposition` — символические инварианты {#3-1-archproposition-symbolic-invariants}
 
-`ArchProposition` — это символическая форма архитектурного
-инварианта. Канонический набор включает утверждения вроде:
+`ArchProposition` (объявлен в `core/architecture/mtac.vr` и
+`crates/verum_kernel/src/arch_mtac.rs`) имеет четыре канонических
+варианта:
 
-- «каждый `cog` с `Lifecycle` `[T]` компонуется только с `cog` уровней `[T]/[D]/[C]`»
-  (регрессия жизненного цикла).
-- «ни один `cog` не импортирует через границы фундаментов без моста» (дрейф
-  фундамента).
-- «каждая аксиома фреймворка перечислена» (полнота реестра
-  аксиом).
-- «каждый проход кодогенерации либо подтверждён (discharged), либо имеет опубликованное
-  обязательство IOU» (аттестация кодогенерации).
+```verum
+public type ArchProposition is
+    | HasCapability(Text)
+    | FoundationStable
+    | PublicApiUnchanged
+    | CustomProposition(Text);
+```
 
-Утверждение оценивается относительно состояния проекта — объединения
-`Shape` каждого аннотированного `cog` и межмодульного графа `cog`.
+- **`HasCapability(capability_tag)`** (тег `"has_capability"`, в ядре
+  `HasCapability { capability_tag }`): проверяет, совпадает ли какая-либо
+  возможность в `shape.exposes` или `shape.requires` с `capability_tag`
+  через `capability_tag(c)` / `c.tag()`. Вычисляется независимо для
+  обеих форм, поэтому может породить все четыре ветви `InvariantStatus`.
+- **`FoundationStable`** (тег `"foundation_stable"`): реляционная
+  проверка на паре — `HoldsBoth`, если
+  `base_shape.foundation == alt_shape.foundation`, иначе `HoldsNeither`.
+- **`PublicApiUnchanged`** (тег `"public_api_unchanged"`): реляционная
+  проверка на паре — `HoldsBoth`, если
+  `base_shape.exposes == alt_shape.exposes`, иначе `HoldsNeither`.
+- **`CustomProposition(description)`** (тег `"custom"`, в ядре
+  `Custom { description }`): ветвь расширяемости без встроенного
+  вычислителя в ядре; `proposition_holds` консервативно возвращает
+  `false` (`HoldsNeither`).
 
 ### 3.2 `ArchMetric` — количественная базовая линия {#3-2-archmetric-quantitative-baseline}
 
-`ArchMetric` — это числовая базовая линия для проекта. Стандартный
-набор включает 11 метрик:
+`ArchMetric` проецирует числовые или категориальные измерения из
+`Shape` / `ModuleShape` в `MetricValue` (`IntegerMetric(Int)` /
+`FloatMetric(Float)` / `CategoricalMetric(Text)` / `UnknownMetric`
+на стороне Verum; `Integer(i64)` / `Float(f64)` /
+`Categorical(String)` / `Unknown` на стороне ядра).
 
-| Метрика | Что подсчитывает |
-|---------|------------------|
-| `total_annotated_cogs` | `cog` с `@arch_module(...)` |
-| `theorem_cogs` | `cog` с `Lifecycle.Theorem(...)` |
-| `definition_cogs` | `cog` с `Lifecycle.Definition` |
-| `conditional_cogs` | `cog` с `Lifecycle.Conditional(...)` |
-| `postulate_cogs` | `cog` с `Lifecycle.Postulate(...)` |
-| `hypothesis_cogs` | `cog` с `Lifecycle.Hypothesis(...)` |
-| `interpretation_cogs` | `cog` с `Lifecycle.Interpretation(...)` |
-| `framework_axioms` | Различные маркеры `@framework(...)` |
-| `composes_with_edges` | Общее число рёбер в графе композиции |
-| `cross_foundation_edges` | Рёбра, соединяющие несовместимые `Foundation` |
-| `boundary_invariant_count` | Различные объявления `BoundaryInvariant` |
+Когда вызывающий код передаёт в `evaluate_counterfactual` пустой срез
+метрик, механизм выполняет каноническую **базовую линию из 11 метрик**
+(`ArchMetric::baseline_set()`):
 
-Метрики при контрфактическом анализе представляют собой *дельты*: отчёт показывает,
-сколько `cog` меняют `Lifecycle`, сколько рёбер добавлено/удалено,
-сколько аксиом фреймворка введено.
+| Вариант | Диагностический тег | Проекция из `Shape` / `ModuleShape` |
+|---|---|---|
+| `ExposedCapabilityCount` | `exposed_capability_count` | `shape.exposes.len()` |
+| `RequiredCapabilityCount` | `required_capability_count` | `shape.requires.len()` |
+| `ReadCapabilityCount` | `read_capability_count` | Записи `Capability.Read` в `exposes` + `requires` |
+| `WriteCapabilityCount` | `write_capability_count` | Записи `Capability.Write` в `exposes` + `requires` |
+| `NetworkCapabilityCount` | `network_capability_count` | Записи `Capability.Network` в `exposes` + `requires` |
+| `BoundaryInvariantCount` | `boundary_invariant_count` | `shape.preserves.len()` |
+| `CompositionDegree` | `composition_degree` | `shape.composes_with.len()` |
+| `LinearResourceCount` | `linear_resource_count` | `shape.consumes.len()` |
+| `StratumOrdinal` | `stratum_ordinal` | `LFnd = 0`, `LCls = 1`, `LClsTop = 2`, `LAbs = 3` |
+| `CveCompleteness` | `cve_completeness` | `shape.cve_closure.closure_degree()` (`0..=3`) |
+| `StrictModeFlag` | `strict_mode_flag` | `1`, если `shape.strict` равно `true`, иначе `0` |
+
+Двенадцатый расширяемый вариант, `CustomMetric(Text)` (в ядре
+`Custom { name }`, тег `"custom"`), проецируется в `UnknownMetric` /
+`MetricValue::Unknown` как точка расширения для саморазмещаемого
+анализа.
+
+Каждый `MetricComparison` сравнивает `base` и `alt` через
+`MetricValue::equivalent` и выставляет `diverges: !base.equivalent(&alt)`.
 
 ## 4. Схема `CounterfactualReport` {#4-the-counterfactualreport-schema}
 
-Каждая оценка создаёт `CounterfactualReport`:
+Каждый вызов `evaluate_counterfactual` возвращает
+`CounterfactualReport` (`core/architecture/counterfactual.vr` и
+`crates/verum_kernel/src/arch_counterfactual.rs`):
+
+```verum
+public type MetricComparison is {
+    metric: ArchMetric,
+    base: MetricValue,
+    alt: MetricValue,
+    diverges: Bool,
+};
+
+public type InvariantEvaluation is {
+    proposition: ArchProposition,
+    status: InvariantStatus,
+};
+
+public type CounterfactualReport is {
+    schema_version: Int,
+    pair_name: Text,
+    base_decision: Text,
+    alt_decision: Text,
+    metric_comparisons: List<MetricComparison>,
+    invariant_evaluations: List<InvariantEvaluation>,
+    overall_stable: Bool,
+    diverging_metric_count: Int,
+};
+```
+
+При сериализации с `schema_version: 1` структура `CounterfactualReport`
+имеет следующую JSON-разметку (здесь неаннотированная форма
+сравнивается с формой, раскрывающей `Capability.Read(ResourceTag.Logger)`):
 
 ```json
 {
   "schema_version": 1,
-  "verum_version": "0.x.y",
-  "generated_at": "2026-05-02T15:30:00Z",
-  "scenario": {
-    "base":          { "name": "current", "primitives_dropped": [], "primitives_added": [] },
-    "counterfactual":{ "name": "without-Plan", "primitives_dropped": ["Lifecycle.Plan"] }
-  },
-  "propositions": [
+  "pair_name": "cap_alt_only",
+  "base_decision": "no_cap",
+  "alt_decision": "with_cap",
+  "metric_comparisons": [
     {
-      "proposition": "lifecycle_regression_zero",
-      "verdict": "HoldsBoth",
-      "base_witness":         { "regressions": 0 },
-      "counterfactual_witness":{ "regressions": 0 }
+      "metric": "ExposedCapabilityCount",
+      "base": { "kind": "Integer", "value": 0 },
+      "alt": { "kind": "Integer", "value": 1 },
+      "diverges": true
     },
     {
-      "proposition": "no_legacy_plan_in_strict",
-      "verdict": "HoldsBaseOnly",
-      "base_witness":         { "violations": 0, "reason": "Plan exists" },
-      "counterfactual_witness":{ "violations": 4, "offending_cogs": [...] }
+      "metric": "ReadCapabilityCount",
+      "base": { "kind": "Integer", "value": 0 },
+      "alt": { "kind": "Integer", "value": 1 },
+      "diverges": true
     }
   ],
-  "metrics": [
+  "invariant_evaluations": [
     {
-      "metric": "total_annotated_cogs",
-      "base":           267,
-      "counterfactual": 263,
-      "delta":          -4
+      "proposition": { "HasCapability": { "capability_tag": "read" } },
+      "status": "HoldsAltOnly"
     }
-  ]
+  ],
+  "overall_stable": false,
+  "diverging_metric_count": 2
 }
 ```
 
-Версия схемы 1 является текущей схемой; будущие версии схемы
-будут сохранять прямую совместимость.
+Команда CLI `verum audit --counterfactual` записывает внешний конверт
+отчёта в `target/audit-reports/counterfactual.json`, содержащий поля
+`schema_version: 1`, `kernel_version`,
+`discipline: "ats_v_counterfactual_reasoning"`, `load_bearing`,
+`baseline_metric_count: 11`, `battery_size: 5` и `entries`
+(по одному объекту на каждый тест батареи с полями `entry`, `pair_name`,
+`base_decision`, `alt_decision`, `expected_status`,
+`observed_statuses`, `diverging_metric_count`, `overall_stable`,
+`metric_comparisons`, `invariant_evaluations`, `pin_ok` и
+`schema_version`).
 
 ## 5. Обработка пустого множества инвариантов {#5-empty-invariant-handling}
 
-Тонкий вопрос корректности: *что сообщает механизм, когда
-множество инвариантов пусто?* Политика по умолчанию — **«пустые
-инварианты → нестабильно по умолчанию»**. Пустое множество инвариантов
-указывает на то, что инженер забыл задать, что именно должно выполняться;
-сообщать `HoldsBoth` было бы пустым (вакуумным).
+Когда список `pair.stability_invariants` пуст, механизм устанавливает
+**`overall_stable: false`** при `invariant_evaluations: []` —
+отказываясь синтезировать положительный вердикт стабильности из
+отсутствия свидетельств.
 
-Такое поведение по умолчанию проявляется как `HoldsNeither` в отчёте — оба
-сценария не проходят проверку пустого инварианта. Исправление: объявить
-явные инварианты. Это правило по умолчанию защищает от тихой
-тавтологии.
+Этот контракт обеспечивается на обеих сторонах:
+
+- Сторона ядра (`crates/verum_kernel/src/arch_counterfactual.rs`):
+  `overall_stable = !invariant_evaluations.is_empty() && invariant_evaluations.iter().all(|e| e.status.is_stable())`,
+  закреплено тестом `report_no_invariants_is_unstable_by_default`.
+- Сторона Verum (`core/architecture/counterfactual.vr`):
+  `report_overall_stable_predicate(&report)` возвращает `false`, когда
+  `r.invariant_evaluations.len() == 0`, закреплено тестом
+  `empty_invariants_unstable_pin()`.
+- Каталог антипаттернов: передача `CounterfactualPair` с пустым списком
+  `stability_invariants` вызывает срабатывание
+  [`AP-028 CounterfactualBrittleness`](./anti-patterns/mtac.md#ap-028).
 
 ## 6. Стандартная батарея из пяти записей {#6-the-five-entry-default-battery}
 
-Запуск `--counterfactual` по умолчанию выполняет батарею из пяти записей,
-спроектированную так, чтобы задействовать каждую ветвь `InvariantStatus`:
+`verum audit --counterfactual` (`crates/verum_cli/src/commands/audit.rs`)
+запускает синтетическую батарею из пяти записей по базовой линии из
+11 метрик (`ArchMetric::baseline_set()`), чтобы закрепить каждую ветвь
+`InvariantStatus`:
 
-| № | Имя в батарее | Ожидаемый вердикт |
-|---|---------------|-------------------|
-| 1 | `lifecycle_regression_zero_base` | `HoldsBoth` (✓) |
-| 2 | `legacy_plan_removal` | `HoldsBaseOnly` (хрупкий) |
-| 3 | `tier_bridge_introduction` | `HoldsVarOnly` (улучшение) |
-| 4 | `empty_invariant_pin` | `HoldsNeither` (сторожевой маркер) |
-| 5 | `foundation_drift_recovery` | `HoldsBoth` после моста |
+| # | Запись батареи | `pair_name` | Инвариант(ы) | Ожидаемый статус |
+|---|---|---|---|---|
+| 1 | `identity_holds_both` | `self_eq_self` | `FoundationStable`, `PublicApiUnchanged` (base == alt) | `holds_both` (`HoldsBoth`) |
+| 2 | `foundation_drift_holds_neither` | `drift` | `FoundationStable` (`ZfcTwoInacc` против `Hott`) | `holds_neither` (`HoldsNeither`) |
+| 3 | `api_change_holds_neither` | `api_breaks` | `PublicApiUnchanged` (пустой `exposes` против `Read(Logger)`) | `holds_neither` (`HoldsNeither`) |
+| 4 | `capability_holds_alt_only` | `cap_alt_only` | `HasCapability("read")` (пусто против `Read(Logger)`) | `holds_alt_only` (`HoldsAltOnly`) |
+| 5 | `capability_holds_base_only` | `cap_base_only` | `HasCapability("read")` (`Read(Logger)` против пусто) | `holds_base_only` (`HoldsBaseOnly`) |
 
-Задействована каждая ветвь вердикта. Ошибка в механизме, объединяющая
-две ветви, проявится немедленно, поскольку изменится вердикт как минимум одной
-записи.
+Задействованы все четыре ветви `InvariantStatus`. Каждая запись
+проверяет, что наблюдаемый механизмом статус совпадает с
+`expected_status` (`pin_ok: true`); `load_bearing` имеет значение `true`
+только тогда, когда проходит каждая запись батареи.
 
 ## 7. Чтение отчёта `HoldsBaseOnly` {#7-reading-a-holdsbaseonly-report}
 
-`HoldsBaseOnly` — самая информативная ветвь: она выявляет
-хрупкие инварианты. Типичный рабочий процесс:
+`HoldsBaseOnly` (и его симметричный двойник `HoldsAltOnly`) сигнализирует
+о том, что архитектурное свойство зависит от того, какое решение выбрано:
 
-1. Инженер запускает `verum audit --counterfactual` и замечает
-   запись `HoldsBaseOnly`.
-2. Поле `counterfactual_witness` этой записи перечисляет `cog` / рёбра,
-   которые нарушатся в контрфактическом сценарии.
-3. Инженер задаёт вопрос: *является ли эта зависимость намеренной?*
-   - **Да** — инвариант архитектурно привязан к
-     неизменённому примитиву. Задокументируйте зависимость в
-     аннотации утверждения.
-   - **Нет** — проведите рефакторинг для устранения зависимости, затем перезапустите проверку.
-4. Перезапустите; теперь запись сообщает `HoldsBoth`.
-
-Такая дисциплина превращает «мы надеемся, что архитектура стабильна» в
-«у нас есть явные отчёты о каждой хрупкости с документацией того,
-какие из них являются намеренными».
+1. Просмотрите `invariant_evaluations` в `CounterfactualReport`, чтобы
+   увидеть, какое именно `ArchProposition` вернуло `HoldsBaseOnly` или
+   `HoldsAltOnly` (из-за чего `overall_stable` стало `false`).
+2. Просмотрите записи `metric_comparisons` со значением `diverges: true`
+   и счётчик `diverging_metric_count`, чтобы увидеть, какие именно
+   счётчики возможностей, граничные инварианты, степень композиции,
+   страта, степень CVE или флаг строгого режима изменились между
+   `base_decision` и `alt_decision`.
+3. Решите, является ли зависимость намеренной:
+   - **Намеренная** — возможность или поверхность API действительно
+     принадлежат одной ветви; сохраните это решение явным в
+     архитектурной записи.
+   - **Случайная** — выровняйте альтернативную форму (или сузьте
+     раскрываемую/требуемую поверхность возможностей) и повторно
+     выполните оценку, пока каждый объявленный инвариант стабильности
+     не вернёт `HoldsBoth`.
 
 ## 8. Пользовательские контрфактические сценарии {#8-custom-counterfactual-scenarios}
 
-Стандартная батарея не является исчерпывающей. Пользовательские сценарии
-объявляются в `verum.toml`:
+`verum audit --counterfactual` выполняет встроенную батарею корректности
+из пяти записей; эта команда не загружает таблицы пользовательских
+сценариев из `verum.toml`. Пользовательские контрфактические сравнения
+конструируются программно через механизм ядра или представляются с
+помощью зеркала данных на стороне Verum:
 
-```toml
-[ats_v.counterfactual.scenarios.demote-research]
-description = "Что если исследовательские cog потеряют статус [T]?"
-primitives_dropped = []
-primitives_modified = [
-    { cog = "research.*", lifecycle = "Lifecycle.Hypothesis(Medium)" }
-]
-invariants = [
-    "no_research_cited_from_production",
-    "production_audit_remains_load_bearing"
-]
-```
-
-Пользовательские сценарии выполняются наряду со стандартной батареей. Объединённый
-отчёт архивируется как единый пакет.
+- **Одиночная пара (ядро):**
+  `verum_kernel::arch_counterfactual::evaluate_counterfactual(&pair, &base_shape, &alt_shape, &metrics)`
+  — передача `&[]` в качестве `metrics` автоматически вычисляет все 11
+  базовых метрик.
+- **Пакет с несколькими альтернативами (ядро):**
+  `verum_kernel::arch_counterfactual::evaluate_counterfactual_set(pair_name, base_decision_name, &base_shape, &alternatives, &invariants, &metrics)`
+  — оценивает одну базовую форму относительно среза пар
+  `(alt_name, alt_shape)`, возвращая по одному `CounterfactualReport`
+  на каждую альтернативу с полем `pair_name` в формате
+  `"{pair_name}::{alt_name}"`.
+- **Поверхность анализа на стороне Verum:** `core.architecture.counterfactual`
+  предоставляет `ArchMetric`, `MetricValue`, `InvariantStatus`,
+  `MetricComparison`, `InvariantEvaluation`, `CounterfactualReport`,
+  предикаты чистых данных (`report_overall_stable_predicate`,
+  `report_diverging_metric_count_predicate`) и аксиому-мост
+  `@kernel_discharge("kernel_arch_counterfactual_engine")` —
+  `kernel_arch_counterfactual_engine`.
 
 ## 9. Таблица диспетчеризации — предикаты инвариантов {#9-the-dispatch-table-invariant-predicates}
 
-Каждое утверждение, которое оценивает механизм, зарегистрировано в
-**таблице диспетчеризации** — статическом сопоставлении имени утверждения с
-функцией-предикатом:
+Вычисление инвариантов в `crates/verum_kernel/src/arch_counterfactual.rs`
+выполняет статическую диспетчеризацию по четырём вариантам
+`ArchProposition` в функции `evaluate_invariant` (опирающейся на
+`proposition_holds` для предикатов по отдельным формам):
 
-| Утверждение | Предикат |
-|-------------|----------|
-| `lifecycle_regression_zero` | обойти каждое ребро композиции, подсчитать нарушения ранга |
-| `no_legacy_plan_in_strict` | обойти каждый `cog` со `strict: true`, подсчитать `Plan(...)` |
-| `tier_bridge_present_for_mixing` | обойти каждое ребро Tier.Aot ↔ Tier.Interp, проверить атрибут моста |
-| `framework_axiom_inventory_complete` | перечислить маркеры `@framework(...)`, проверить совпадение со списком на стороне аудита |
-| `codegen_attestation_no_orphans` | перечислить проходы кодогенерации, проверить наличие Discharged/AdmittedWithIou у каждой записи |
-| `kernel_v0_roster_filesystem_match` | обойти манифест kernel_v0, проверить файловую систему |
-| `differential_kernel_zero_disagreements` | запустить diff-kernel на канонических сертификатах |
+| Вариант `ArchProposition` | Правило вычисления в `evaluate_invariant` | Возможные исходы `InvariantStatus` |
+|---|---|---|
+| `FoundationStable` | `base_shape.foundation == alt_shape.foundation` | `HoldsBoth` при равенстве, `HoldsNeither` при различии |
+| `PublicApiUnchanged` | `base_shape.exposes == alt_shape.exposes` | `HoldsBoth` при равенстве, `HoldsNeither` при различии |
+| `HasCapability(tag)` | `proposition_holds` проверяет `exposes ∪ requires` на `c.tag() == tag` для каждой формы | Все четыре ветви (`HoldsBoth`, `HoldsBaseOnly`, `HoldsAltOnly`, `HoldsNeither`) |
+| `CustomProposition(_)` | Нет встроенного вычислителя (`proposition_holds` возвращает `false` на обеих формах) | `HoldsNeither` |
 
-Сама таблица диспетчеризации является архитектурным артефактом — добавление
-утверждения требует добавления предиката, его регистрации в
-таблице и добавления записи в батарею, которая его проверяет. Хроника аудита
-затем хранит вердикт нового утверждения.
+На стороне Verum модуль `core/architecture/counterfactual.vr`
+предоставляет соответствующие вспомогательные функции тегов и
+корректности для чистых данных, закреплённые тестом
+`pin_counterfactual_helpers_present` в
+`crates/verum_kernel/tests/k_arch_v_alignment.rs`:
+
+- `arch_metric_tag`, `metric_value_tag`, `invariant_status_tag`
+- `invariant_status_is_stable`
+- `report_overall_stable_predicate`, `report_diverging_metric_count_predicate`
+- `invariant_status_uniqueness_pin`, `empty_invariants_unstable_pin`
 
 ## 10. Перекрёстные ссылки {#10-cross-references}
 
-- [Обзор антипаттернов](./anti-patterns/overview.md) —
-  каталог архитектурных дефектов, которые выражают утверждения.
-- [Сопряжения (Adjunctions)](./adjunctions.md) — родственный механизм,
-  распознающий *восстановимые* контрфактические переходы.
-- [MTAC](./mtac.md) — модально-темпоральный словарь,
-  формализующий роли наблюдателей в контрфактических рассуждениях.
-- [Протокол аудита](./audit-protocol.md) — исполнитель шлюзов.
+- [Обзор антипаттернов](./anti-patterns/overview.md) — полный каталог из
+  46 паттернов, включая `AP-028 CounterfactualBrittleness`.
+- [Сопряжения (Adjunctions)](./adjunctions.md) — сопутствующий анализатор,
+  классифицирующий обратимые архитектурные рефакторинги (`F ⊣ G`).
+- [MTAC](./mtac.md) — модально-темпоральный словарь, определяющий
+  `CounterfactualPair`, `Decision` и `ArchProposition`.
+- [Протокол аудита](./audit-protocol.md) — исполнитель шлюзов и
+  интеграция `verum audit --counterfactual`.
 - [Верификация → шлюзы корректности](../verification/soundness-gates.md)
-  — формализация на уровне предикатов.
+  — формализация на уровне предикатов во всех шлюзах аудита.

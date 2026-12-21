@@ -5,7 +5,7 @@ description: "La chronique d’auto-application §20.4 — comment la spécifica
 slug: "/fr/docs/architecture-types/cve/architectural-revisions"
 locale: "fr"
 canonicalId: "architecture-types/cve/architectural-revisions"
-canonicalSha256: "8ee9a5f4f29d49f0"
+canonicalSha256: "96510ae4459d20de"
 ---
 
 # CVE — chronique des révisions architecturales {#cve-architectural-revisions-chronicle}
@@ -18,16 +18,16 @@ procédure opère sur ce document même.
 
 ```verum
 ShapeDeclarations {
-    purpose: Some(Purpose {
+    purpose: Maybe.Some(Purpose {
         role: "L4 chronicle of architectural revisions — record format + first/second entries + open invariants",
-        k_min: CveThresholdK.FullWitness,        // chaque enregistrement de défaut porte le schéma §3
+        k_min: CveThresholdK.FullWitness,        // every defect record carries §3 schema
         v_min: CveThresholdV.NamedCertification,
         e_min: CveThresholdE.StructurallyReady,
     }),
-    substrate: Some(CognitiveSubstrate.AnalyticDecompositional),
-    anchoring: Some(FormalAnchoring.CurryHowardLawvere),
-    e_sense:   Some(ExecutabilitySense.StructuralReadiness),
-    self_reference: Some(SelfReferenceWitness {
+    substrate: Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
+    anchoring: Maybe.Some(FormalAnchoring.CurryHowardLawvere),
+    e_sense:   Maybe.Some(ExecutabilitySense.StructuralReadiness),
+    self_reference: Maybe.Some(SelfReferenceWitness {
         operator:       "verum_kernel::arch::ArchitecturalDefect application",
         fixed_point:    "the CVE-L4 architectural law surviving repeated chronicle entries",
         fixpoint_class: fixpoint_class_custom_fixpoint(
@@ -99,10 +99,10 @@ fermeture CVE :
   modifient la loi architecturale ; les défauts classés raffinement L2
   modifient la couche méthodologique sans toucher à L4. Le
   [répertoire `AntiPatternCode`](../anti-patterns/articulation.md#cve-articulation-hygiene-band-ap-033--ap-040)
-  côté Verum (`core/architecture/anti_patterns.vr:133`) +
+  côté Verum (`core/architecture/anti_patterns.vr::AntiPatternCode`) et
   [l’enregistrement `ArchitecturalDefect`](#defect-record)
-  (`core/architecture/types.vr:836`) rendent la procédure traitable par
-  machine.
+  (`core/architecture/types.vr::ArchitecturalDefect`) rendent la
+  procédure traitable par machine.
 
 Cela ferme la récursion de la loi architecturale : son évolution est
 gouvernée par elle-même, sans appel à une autorité externe.
@@ -133,14 +133,15 @@ riche.
 
 ## 2. Classification des types de défauts {#defect-kinds}
 
-Chaque défaut enregistré porte l’une des quatre natures canoniques :
+Chaque défaut enregistré porte l’une des quatre natures canoniques
+(`core.architecture.types.DefectKind` / `verum_kernel::arch::DefectKind`) :
 
 | Nature | Variante | Sémantique |
 |---|---|---|
-| **Faux rejet** | `DefectKind::FalseRejection` | Le principe rejette systématiquement des artefacts que la pratique a montrés matures et durables. Indice que les prédicats du principe sont trop stricts. |
-| **Fausse acceptation** | `DefectKind::FalseAcceptance` | Le principe admet systématiquement au statut mature des artefacts qui se sont révélés instables par la suite. Indice que les prédicats du principe sont trop lâches. |
-| **Fuite inter-couches** | `DefectKind::InterLayerLeak` | Défaut impossible à localiser sur une seule couche de la stratification en sept couches — indice que la stratification actuelle est trop grossière, trop fine ou mal partitionnée. |
-| **Autre** | `DefectKind::OtherDefect(reason)` | Défauts extérieurs aux trois natures canoniques ; porte une description libre pour le triage. |
+| **Faux rejet** | `DefectKind.FalseRejection` | Le principe rejette systématiquement des artefacts que la pratique a montrés matures et durables. Indice que les prédicats du principe sont trop stricts. |
+| **Fausse acceptation** | `DefectKind.FalseAcceptance` | Le principe admet systématiquement au statut mature des artefacts qui se sont révélés instables par la suite. Indice que les prédicats du principe sont trop lâches. |
+| **Fuite inter-couches** | `DefectKind.InterLayerLeak` | Défaut impossible à localiser sur une seule couche de la stratification en sept couches — indice que la stratification actuelle est trop grossière, trop fine ou mal partitionnée. |
+| **Autre** | `DefectKind.OtherDefect(reason)` | Défauts extérieurs aux trois natures canoniques ; porte une description libre pour le triage. |
 
 La nature détermine le chemin de résolution. Les défauts de faux rejet
 et de fausse acceptation se résolvent typiquement en L4 (le prédicat est
@@ -152,26 +153,27 @@ doit être révisée.
 ## 3. L’enregistrement `ArchitecturalDefect` {#defect-record}
 
 ```verum
-type ArchitecturalDefect is {
-    short_name: Text,            // identifiant bref
-    arch_version: Text,          // version de l’architecture visée
-    submitted_on: Text,          // date absolue (format ISO)
-    submitter: Text,             // identifiant du déclarant
+public type ArchitecturalDefect is {
+    short_name: Text,            // brief identifier
+    arch_version: Text,          // architecture version filed against
+    submitted_on: Text,          // absolute date (ISO format)
+    submitter: Text,             // submitter identifier
     kind: DefectKind,            // FalseRejection | FalseAcceptance |
                                  // InterLayerLeak | OtherDefect(Text)
-    witness_artefact: Text,      // pointeur vers un artefact concret
-                                 // démontrant le défaut
-    application_context: Text,   // domaine et tâche dans lesquels le
-                                 // défaut s’est manifesté
-    observed_result: Text,       // ce qui s’est produit
-    expected_result: Text,       // ce qui aurait été correct
+    witness_artefact: Text,      // pointer to a concrete artefact
+                                 // demonstrating the defect
+    application_context: Text,   // domain and task in which the
+                                 // defect manifested
+    observed_result: Text,       // what happened
+    expected_result: Text,       // what would have been correct
     proposed_resolution: Resolution, // L4Revision | L2Refinement |
                                      // OtherResolution(Text)
 };
 ```
 
 Le miroir côté Rust est `verum_kernel::arch::ArchitecturalDefect`,
-épinglé par le test inter-côtés `pin_architectural_defect_format`.
+épinglé par `pin_architectural_defect_format` dans
+`crates/verum_kernel/tests/k_arch_v_alignment.rs`.
 
 ## 4. La première entrée de chronique — auto-application {#first-entry}
 
@@ -191,30 +193,30 @@ sont récupérables à partir du récit abrégé dans chaque cas).
 |---|---|
 | **Nom abrégé** | Flou sémantique sur l’axe E |
 | **Version d’architecture** | v0.3 |
-| **Nature** | `OtherDefect("conflation across three senses of executability")` |
+| **Nature** | `DefectKind.OtherDefect("conflation across three senses of executability")` |
 | **Artefact témoin** | §2.3 de la révision précédente ; l’expression nue « représentation fonctionnelle » sans désambiguïser les sens |
 | **Contexte d’application** | Audit CVE de programmes ayant un historique d’exécution mais aucune aptitude structurelle actuelle au redéploiement |
 | **Résultat observé** | L’artefact obtenait le statut « E-fermé » en vertu d’une exécution passée, alors que sous sa forme actuelle il n’était pas déployable — l’axe E formel ne reflétait pas l’état opérationnel réel |
 | **Résultat attendu** | L’axe E exige une **aptitude structurelle au déploiement**, distincte du fait de l’exécution présente et de la chronique d’usage passé |
-| **Résolution proposée** | `L4Revision` — introduire une désambiguïsation explicite à trois sens, fixer `StructuralReadiness` comme lecture canonique de E |
-| **Résolution intégrée** | Nouvelle section désambiguïsant `StructuralReadiness` / `CurrentExecution` / `PostFactumChronicle` ; propagation dans l’énoncé du principe, la règle de décision, le format du rapport d’audit et le résultat principal ; nouveau type `ExecutabilitySense` des deux côtés ; épingle de robustesse `executability_sense_canonical_unique` imposant l’unique lecture canonique ; garantit que les trois sens ne peuvent être confondus silencieusement lors de l’audit |
+| **Résolution proposée** | `Resolution.L4Revision` — introduire une désambiguïsation explicite à trois sens, fixer `StructuralReadiness` comme lecture canonique de E |
+| **Résolution intégrée** | Nouvelle section désambiguïsant `StructuralReadiness` / `CurrentExecution` / `PostFactumChronicle` ; propagation dans l’énoncé du principe, la règle de décision, le format du rapport d’audit et le résultat principal ; nouveau type `ExecutabilitySense` des deux côtés ; épingle de sûreté `executability_sense_canonical_unique` imposant l’unique lecture canonique ; garantit que les trois sens ne peuvent être confondus silencieusement lors de l’audit |
 
 **Opérationnalisation (CVE-L0).**
 
 - énumération [`ExecutabilitySense`](./three-axes.md#three-senses) à
-  trois variantes — `core/architecture/types.vr:532` ;
-- épingle de robustesse `executability_sense_canonical_unique` —
-  `core/architecture/types.vr:1364` ;
-- champ `ShapeDeclarations.e_sense: Maybe<ExecutabilitySense>` —
-  `core/architecture/types.vr:945` ;
+  trois variantes dans `core/architecture/types.vr` ;
+- épingle de sûreté `executability_sense_canonical_unique` dans
+  `core/architecture/types.vr` ;
+- champ `ShapeDeclarations.e_sense: Maybe<ExecutabilitySense>` dans
+  `core/architecture/types.vr` ;
 - le format de rapport d’audit porte explicitement `e_sense`.
 
 ### Défaut 2 — Absence de terminaison d’audit {#defect-2-audit-termination-missing}
 
 **Enregistrement (CVE-L4).**
 
-**Nature.** `OtherDefect("no halting criterion for the audit procedure")`
-— un élément opérationnel manquant.
+**Nature.** `DefectKind.OtherDefect("no halting criterion for the audit
+procedure")` — un élément opérationnel manquant.
 
 **Témoin.** La règle de décision du §3.3 de la révision précédente
 fixait les actions à mener sur un artefact défectueux (compléter,
@@ -224,7 +226,7 @@ d’audit elle-même.
 **Observé.** L’audit CVE dérivait vers un polissage perpétuel sans point
 d’arrêt — l’anti-motif *audit sans borne*.
 
-**Résolution.** `L4Revision` — introduire un
+**Résolution.** `Resolution.L4Revision` — introduire un
 [critère explicite de terminaison d’audit via la finalité déclarée](./overview.md#purpose-disclosure) :
 l’audit se clôt lorsque la configuration de l’artefact atteint les
 seuils déclarés dans son `Purpose`. Le format du rapport d’audit a gagné
@@ -235,28 +237,26 @@ préservation sans modification).
 
 **Opérationnalisation (CVE-L0).**
 
-- nouveaux types
-  `Purpose` (`core/architecture/types.vr:768`),
-  `CveThresholdK` (`types.vr:698`),
-  `CveThresholdV` (`types.vr:712`),
-  `CveThresholdE` (`types.vr:727`)
-  des deux côtés ;
-- champ `ShapeDeclarations.purpose: Maybe<Purpose>` —
-  `core/architecture/types.vr:945` ;
+- nouveaux types `Purpose`, `CveThresholdK`, `CveThresholdV` et
+  `CveThresholdE` dans `core/architecture/types.vr` et
+  `crates/verum_kernel/src/arch.rs` ;
+- champ `ShapeDeclarations.purpose: Maybe<Purpose>` dans
+  `core/architecture/types.vr` ;
 - [`AP-037 BoundlessAudit`](../anti-patterns/articulation.md#ap-037) se
-  déclenche sur un cog `[T]` en mode strict sans finalité déclarée —
-  prédicat `check_boundless_audit` ;
+  déclenche au niveau de sévérité `Error` sur tout cog `strict: true`
+  dépourvu de `Purpose` déclaré — prédicat `check_boundless_audit` dans
+  `crates/verum_kernel/src/arch_anti_pattern.rs` ;
 - la fonction de terminaison du répartiteur d’audit consulte les seuils
-  déclarés avant d’émettre un `verdict`.
+  déclarés avant d’émettre un verdict.
 
 ### Défaut 3 — Universalisme cognitivo-méthodologique implicite {#defect-3-implicit-cognitive-methodological-universalism}
 
 **Enregistrement (CVE-L4).**
 
-**Nature.** `FalseRejection` — le principe rejetait systématiquement des
-artefacts matures dans des zones au-delà de l’articulabilité analytique
-(l’expérience vivante d’un maître, le style idiosyncrasique, les
-pratiques holistico-relationnelles).
+**Nature.** `DefectKind.FalseRejection` — le principe rejetait
+systématiquement des artefacts matures dans des zones au-delà de
+l’articulabilité analytique (l’expérience vivante d’un maître, le style
+idiosyncrasique, les pratiques holistico-relationnelles).
 
 **Témoin.** Le §1 de la révision précédente ne déclarait pas son propre
 substrat ; il se présentait comme l’appareil universel-neutre sans zone
@@ -267,7 +267,7 @@ articulables étaient formellement classés comme contrevenants `[I]`,
 bien qu’ils soient matures dans leur propre substrat (un autre mode de
 jugement de maturité que le mode analytico-décompositionnel de CVE).
 
-**Résolution.** `L4Revision` — déclarer explicitement le
+**Résolution.** `Resolution.L4Revision` — déclarer explicitement le
 [substrat analytico-décompositionnel](./overview.md#substrate-disclosure) ;
 affirmer la co-égalité des substrats alternatifs ; borner la zone CVE au
 *contour articulable* de chaque artefact ; rendre explicite la frontière
@@ -277,19 +277,20 @@ affirmer la co-égalité des substrats alternatifs ; borner la zone CVE au
 
 - nouveau type `CognitiveSubstrate` à quatre variantes
   (`AnalyticDecompositional`, `HolisticRelational`,
-  `ActionCentric`, `TraditionTransmitting`) —
-  `core/architecture/types.vr:589` ;
-- champ `ShapeDeclarations.substrate: Maybe<CognitiveSubstrate>` —
-  `core/architecture/types.vr:945` ;
+  `ActionCentric`, `TraditionTransmitting`) dans
+  `core/architecture/types.vr` et `crates/verum_kernel/src/arch.rs` ;
+- champ `ShapeDeclarations.substrate: Maybe<CognitiveSubstrate>` dans
+  `core/architecture/types.vr` ;
 - [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038)
-  se déclenche sur un cog `[T]` en mode strict sans substrat déclaré —
-  prédicat `check_implicit_substrate`.
+  se déclenche au niveau de sévérité `Error` sur un cog `[T]` en mode
+  strict sans substrat déclaré — prédicat `check_implicit_substrate`
+  dans `crates/verum_kernel/src/arch_anti_pattern.rs`.
 
 ### Défaut 4 — Sur-extrapolation de Curry-Howard-Lawvere {#defect-4-curry-howard-lawvere-over-extrapolation}
 
 **Enregistrement (CVE-L4).**
 
-**Nature.** `OtherDefect("the eponymous formal anchoring extrapolated beyond its current state of development")`.
+**Nature.** `DefectKind.OtherDefect("the eponymous formal anchoring extrapolated beyond its current state of development")`.
 
 **Témoin.** Le §4 de la révision précédente s’intitulait « Base formelle »
 (et non « ancrage ») ; il laissait entendre que CHL est l’ancrage
@@ -301,28 +302,30 @@ contrôle, protocoles distribués, conception institutionnelle) héritaient
 silencieusement d’une sémantique CHL qu’ils ne satisfaisaient pas ; leurs
 ancrages propres à chaque domaine restaient non reconnus.
 
-**Résolution.** `L4Revision` — renommer le §4 en « Ancrage formel » ;
-ajouter le §4.5 avec des ancrages de domaine parallèles (théorie des
-automates, théorie du contrôle, protocoles distribués, systèmes
-fonctionnels, conception institutionnelle) ; distinguer le *CVE
+**Résolution.** `Resolution.L4Revision` — renommer le §4 en « Ancrage
+formel » ; ajouter le §4.5 avec des ancrages de domaine parallèles
+(théorie des automates, théorie du contrôle, protocoles distribués,
+systèmes fonctionnels, conception institutionnelle) ; distinguer le *CVE
 méthodologique* (avant ancrage formel) du *CVE formel ancré* (après).
 
 **Opérationnalisation (CVE-L0).**
 
-- nouveau type `FormalAnchoring` à sept variantes des deux côtés —
-  `core/architecture/types.vr:652` ;
-- champ `ShapeDeclarations.anchoring: Maybe<FormalAnchoring>` —
-  `core/architecture/types.vr:945` ;
+- nouveau type `FormalAnchoring` à sept variantes dans
+  `core/architecture/types.vr` et `crates/verum_kernel/src/arch.rs` ;
+- champ `ShapeDeclarations.anchoring: Maybe<FormalAnchoring>` dans
+  `core/architecture/types.vr` ;
 - [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)
-  se déclenche sur un cog `[T]` en mode strict sous une fondation non-CHL
-  sans ancrage déclaré — prédicat `check_anchoring_overextension`.
+  se déclenche sur tout cog `[T]` sous une fondation non-CHL
+  (`CustomFoundation`) sans ancrage déclaré (`Error` en mode strict,
+  `Warning` sinon) — prédicat `check_anchoring_overextension` dans
+  `crates/verum_kernel/src/arch_anti_pattern.rs`.
 
 ### Défaut 5 — Lignée culturellement particulière {#defect-5-culturally-particular-lineage}
 
 **Enregistrement (CVE-L4).**
 
-**Nature.** `FalseRejection` — non-citation de traditions parallèles
-matures de travail rigoureux sur la connaissance.
+**Nature.** `DefectKind.FalseRejection` — non-citation de traditions
+parallèles matures de travail rigoureux sur la connaissance.
 
 **Témoin.** Le §19 de la révision précédente énumérait cinq lignées
 fondationnelles occidentales sans déclarer sa localisation culturelle.
@@ -333,7 +336,7 @@ analyse conceptuelle bouddhiste via Mādhyamika / Dignāga–Dharmakīrti,
 syllogistique hellénistique) étaient silencieusement omises de la lignée
 comme si elles étaient absentes ou moindres.
 
-**Résolution.** `L4Revision` — fixer le choix comme un constat
+**Résolution.** `Resolution.L4Revision` — fixer le choix comme un constat
 d’*aptitude formelle actuelle* (la lignée mathématico-ingénierique
 occidentale dans laquelle CHL s’est cristallisé), non comme une
 préférence ; enregistrer les
@@ -346,15 +349,17 @@ formalisation mûrit.
 
 - la [section sur la frontière de lignée](./overview.md#lineage-boundary)
   documente le choix et les directions ouvertes ;
-- la variante `FormalAnchoring::CustomAnchoring(name)`
-  (`core/architecture/types.vr:652`) prend en charge les ancrages
-  enregistrés par l’utilisateur issus de toute tradition.
+- la variante `FormalAnchoring.CustomAnchoring(name)`
+  (`core/architecture/types.vr`, reflétée par
+  `verum_kernel::arch::FormalAnchoring::CustomAnchoring`) prend en
+  charge les ancrages enregistrés par l’utilisateur issus de toute
+  tradition.
 
 ### Défaut 6 — Dogme de stratification {#defect-6-stratification-dogma}
 
 **Enregistrement (CVE-L4).**
 
-**Nature.** `OtherDefect("operational choice presented as necessity")`.
+**Nature.** `DefectKind.OtherDefect("operational choice presented as necessity")`.
 
 **Témoin.** Le §6 de la révision précédente qualifiait les sept couches
 d’« ensemble minimal », suggérant qu’il s’agissait de l’unique
@@ -364,11 +369,11 @@ stratification correcte.
 rejetées sans examen ; réviser le nombre de couches n’était pas jugé
 admissible.
 
-**Résolution.** `L4Revision` — reformuler les sept couches comme un
-**ensemble de travail** avec possibilité explicite de révision via
-cette chronique même lorsque des observations systématiques montrent des
-fuites inter-couches ou une duplication d’outils. Rendre explicite que
-ce choix est opérationnel, et non dogmatique.
+**Résolution.** `Resolution.L4Revision` — reformuler les sept couches
+comme un **ensemble de travail** avec possibilité explicite de révision
+via cette chronique même lorsque des observations systématiques montrent
+des fuites inter-couches ou une duplication d’outils. Rendre explicite
+que ce choix est opérationnel, et non dogmatique.
 
 **Opérationnalisation (CVE-L0).**
 
@@ -381,7 +386,7 @@ ce choix est opérationnel, et non dogmatique.
 
 **Enregistrement (CVE-L4).**
 
-**Nature.** `OtherDefect("scenario-bound validity claim — methodological L3 specification confused with prediction of future practices")`.
+**Nature.** `DefectKind.OtherDefect("scenario-bound validity claim — methodological L3 specification confused with prediction of future practices")`.
 
 **Témoin.** Le §21 de la révision précédente utilisait le mode indicatif
 (« l’AGI X exigera la fermeture CVE Y »), ce qui liait la validité de
@@ -391,11 +396,11 @@ CVE à la réalisation de scénarios spécifiques.
 prédiction ; si un scénario ne se matérialisait pas, l’applicabilité de
 CVE semblait fragilisée.
 
-**Résolution.** `L4Revision` — réécrire le §21 au **mode conditionnel** :
-« si un domaine X émerge, sa fermeture CVE exige Y ». La spécification
-vaut comme un énoncé méthodologique L3 sur ce qui *serait requis* pour
-une discipline qui n’existe pas encore, et non comme une prédiction que
-cette discipline existera.
+**Résolution.** `Resolution.L4Revision` — réécrire le §21 au **mode
+conditionnel** : « si un domaine X émerge, sa fermeture CVE exige Y ».
+La spécification vaut comme un énoncé méthodologique L3 sur ce qui
+*serait requis* pour une discipline qui n’existe pas encore, et non
+comme une prédiction que cette discipline existera.
 
 **Opérationnalisation (CVE-L0).** Aucune au niveau du système de types —
 la discipline du mode conditionnel est une convention rédactionnelle pour
@@ -429,23 +434,19 @@ en fonctionnement sur le matériau propre à l’architecture — le passage
 de l’auto-application L4 comme description à l’auto-application L4 comme
 action observable.
 
-L’opérationnalisation côté Verum des correctifs de ces sept défauts a
-atterri dans deux couches :
+L’opérationnalisation côté Verum des correctifs de ces sept défauts
+réside dans deux couches :
 
-- **Couche système de types** — nouveaux types dans
-  `core/architecture/types.vr` :
-  `ExecutabilitySense` (`types.vr:532`),
-  `CognitiveSubstrate` (`types.vr:589`),
-  `FormalAnchoring` (`types.vr:652`),
-  `Purpose` (`types.vr:768`),
-  `ArchitecturalDefect` (`types.vr:836`),
-  `DefectKind` (`types.vr:795`),
-  `Resolution` (`types.vr:805`).
-- **Couche anti-motifs** — entrées 037, 038, 039 du répertoire canonique
-  AP pour la divulgation de la finalité, du substrat et de l’ancrage
-  (AP-033..AP-036 existaient déjà pour l’hygiène de citation /
-  hypothèse / interprétation / usurpation d’observateur). AP-040 a été
-  ajouté dans la **seconde** entrée de chronique — voir §7 ci-dessous.
+- **Couche système de types** — types dans `core/architecture/types.vr`
+  (reflétés dans `crates/verum_kernel/src/arch.rs`) :
+  `ExecutabilitySense`, `CognitiveSubstrate`, `FormalAnchoring`,
+  `CveThresholdK`, `CveThresholdV`, `CveThresholdE`, `Purpose`,
+  `ArchitecturalDefect`, `DefectKind`, `Resolution`.
+- **Couche anti-motifs** — entrées `AP-037`, `AP-038`, `AP-039` du
+  répertoire canonique à 46 motifs pour la divulgation de la finalité,
+  du substrat et de l’ancrage (`AP-033`..`AP-036` couvrent l’hygiène de
+  citation, d’hypothèse, d’interprétation et d’usurpation d’observateur,
+  et `AP-040` clôt l’invariant ouvert 4 au §7 ci-dessous).
 
 ## 5. Comment un nouveau défaut est enregistré {#5-how-a-new-defect-gets-registered}
 
@@ -491,36 +492,32 @@ au lieu de la supplanter.
 
 ## 7. Invariants ouverts et limitations reconnues {#7-open-invariants}
 
-La procédure de révision architecturale opère sur un ensemble non vide
-d’**invariants ouverts** — des limitations explicites de la formulation
-actuelle, enregistrées pour résolution future. Chaque invariant a émergé
-lors de la révision L4 qui a intégré les sept correctifs des défauts 1 à
-7 (§4 ci-dessus) ; chacun est candidat à de futures révisions, mais est
-jugé acceptable dans la formulation actuelle, avec une résolution
-explicite.
+La procédure de révision architecturale opère sur un ensemble suivi
+d’**invariants ouverts** — des limitations explicites et des constats
+résolus consignés aux côtés de la formulation actuelle, chacun assorti
+de sa disposition concrète.
 
 ### Invariant ouvert 1 — Formulation de l’axe V du postulat `[P]` {#open-invariant-1}
 
 Le §3.5 de la spécification décrit `[P]` comme « C accepté, V absent, E
-accepté », mais la lecture opérationnelle (reflétée dans notre
-`Lifecycle::Postulate(citation)` et restituée dans
+accepté », tandis que la lecture opérationnelle (reflétée dans
+`Lifecycle.Postulate(citation)` /
+`verum_kernel::arch::Lifecycle::Postulate` et restituée dans
 [seven-symbols.md](./seven-symbols.md#3-4-p-postulate-accepted-via-citation))
 traite l’axe V comme **délégué à une base de confiance externe**, et non
 absent. Les deux lectures concordent opérationnellement — la citation
-EST le V externe — mais le texte de la spécification dit « absent »
-tandis que l’implémentation dit « externe ». **Résolution :** la
-documentation du site utilise systématiquement « V externe » ; une
-révision future de la spécification POURRA clarifier la formulation.
-Aucun défaut déposé ; la sémantique opérationnelle est sans ambiguïté.
+EST le V externe — tandis que la formulation diffère entre « absent en
+interne » et « externe ». **Résolution :** la documentation emploie
+systématiquement « V externe » ; la sémantique opérationnelle est sans
+ambiguïté.
 
 ### Invariant ouvert 2 — Axe E d’une définition « trivialement exécutable » {#open-invariant-2}
 
-Le §3.5 de la spécification décrit `[D]` comme « E есть » ; notre
-`seven-symbols.md` le restitue par « E.trivial — les définitions se
-réduisent à elles-mêmes ». Les deux sont équivalents : le témoin E
-d’une définition est le type lui-même au sens foncteur de `Set`.
-**Résolution :** cohérent entre la spécification et l’implémentation ;
-aucun défaut.
+Le §3.5 de la spécification décrit `[D]` comme « E présent » ;
+`seven-symbols.md` le restitue par « exécutable au sens trivial — les
+définitions se réduisent à elles-mêmes ». Les deux sont équivalents : le
+témoin E d’une définition est le type lui-même. **Résolution :**
+cohérent entre la spécification et l’implémentation ; aucun défaut.
 
 ### Invariant ouvert 3 — Formulation d’assertion universelle vs zone bornée au substrat {#open-invariant-3}
 
@@ -536,24 +533,17 @@ divulguée via la
 [divulgation du substrat](./overview.md#substrate-disclosure). Aucun
 défaut ; le bornage est explicite.
 
-### Invariant ouvert 4 — Discipline d’auto-référence de l’hygiène d’articulation (FERMÉ en v0.4) {#open-invariant-4}
+### Invariant ouvert 4 — Discipline d’auto-référence de l’hygiène d’articulation (résolu) {#open-invariant-4}
 
-**Statut initial (v0.3) :** le §16 de la spécification formalise « jamais
-auto-X, toujours opérateur + point fixe » comme protocole méthodologique
-L2. Le catalogue canonique des anti-motifs comportait déjà
-[`AP-006 RegisterMixing`](../anti-patterns/classical.md#ap-006)
-(collisions de registres) et
-[`AP-036 ObserverImpersonation`](../anti-patterns/articulation.md#ap-036)
-(inadéquations rôle/registre), qui interceptent tous deux des violations
-opérationnelles du principe §16, mais aucun AP ne se déclenchait
-spécifiquement sur « auto-X sans opérateur + point fixe ». Le défaut
-avait été différé au motif que le §16 vit en L2 (protocole
-méthodologique) et que les deux AP existants couvrent les
-manifestations opérationnelles.
+**Contexte :** le §16 de la spécification formalise « jamais auto-X,
+toujours opérateur + point fixe » comme règle d’hygiène d’articulation.
+À l’origine, `AP-006 RegisterMixing` et `AP-036 ObserverImpersonation`
+couvraient les collisions de registres sans qu’un contrôle dédié ne se
+déclenche sur une `Shape` auto-référentielle omettant un témoin
+d’opérateur.
 
-**Résolution (v0.4).** L’invariant ouvert 4 est clôturé par
-l’introduction de deux nouveaux types de première classe et d’un nouvel
-anti-motif :
+**Résolution :** l’invariant ouvert 4 est clôturé par des types de
+première classe et un anti-motif dédié des deux côtés :
 
 1. **`FixpointClass`** — classificateur par propriété universelle d’un
    théorème de point fixe, l’enregistrement
@@ -562,26 +552,25 @@ anti-motif :
    `EndomorphismClass`, `FixpointTheorem`) et quatre constructeurs
    intelligents (`fixpoint_class_banach`, `fixpoint_class_tarski`,
    `fixpoint_class_adamek`, `fixpoint_class_custom_fixpoint`). Voir
-   [articulation-hygiene §8.1.fixpoint-class-universal](./articulation-hygiene.md#fixpoint-class-universal).
-2. **`SelfReferenceWitness`** — enregistrement `{operator, fixed_point,
-   fixpoint_class}` empaquetant la paire opérateur + point fixe comme
+   [articulation-hygiene §8.1](./articulation-hygiene.md#fixpoint-class-universal).
+2. **`SelfReferenceWitness`** — enregistrement `{ operator, fixed_point,
+   fixpoint_class }` empaquetant la paire opérateur + point fixe comme
    propriété déclarée de première classe.
 3. **`ShapeDeclarations.self_reference: Maybe<SelfReferenceWitness>`** —
-   empaquette le témoin aux côtés de `purpose` / `substrate` /
-   `anchoring` / `e_sense`.
-4. **AP-040 `SelfReferenceWithoutOperator`** — se déclenche lorsque le
-   `Shape` du cog présente un motif d’auto-X (`self` dans
-   `composes_with`, capacité ciblant le propre chemin du cog, étiquette
-   personnalisée mentionnant `self`) alors que
-   `declarations.self_reference` vaut `None`.
+   empaquette le témoin aux côtés de `purpose`, `substrate`, `anchoring`
+   et `e_sense`.
+4. **`AP-040 SelfReferenceWithoutOperator`** — se déclenche (`Error` en
+   mode strict, `Warning` sinon) lorsque la `Shape` du cog présente un
+   motif auto-X (`self_path` dans `composes_with`, étiquettes de
+   ressources `Read`/`Write` ou étiquettes `CustomCapability` dans
+   `exposes`/`requires`) alors que `declarations.self_reference` vaut
+   `None`.
 5. **`@kernel_discharge("kernel_arch_self_reference_check")`** — pont de
    décharge du noyau dans `core/architecture/anti_patterns.vr`.
 
-La clôture opérationnalise le §16 en L4 (loi architecturale) plutôt
-qu’uniquement en L2 : l’auto-référence légitime est une **propriété
-déclarée typée**, et non seulement un protocole méthodologique ;
-l’assertion auto-X nue est rejetée au moment du déploiement, et pas
-seulement signalée par la discipline des relecteurs. Voir :
+Cette clôture promeut le §16 d’un protocole informel de revue à une
+propriété architecturale L4 typée imposée au moment de la vérification.
+Voir :
 
 - l’[entrée `AP-040`](../anti-patterns/articulation.md#ap-040) pour le
   prédicat, la portée de détection et la recette de remédiation ;
@@ -590,53 +579,40 @@ seulement signalée par la discipline des relecteurs. Voir :
 - côté noyau : `verum_kernel::arch::{FixpointClass,
   SelfReferenceWitness}` et
   `verum_kernel::arch_anti_pattern::check_self_reference_without_operator` ;
-- épingle inter-côtés : `pin_fixpoint_class_four_canonical` et
-  `pin_self_reference_witness_format`.
-
-La promotion du §16 de « différé en L2 » à « de première classe en L4 »
-est consignée comme la **seconde** entrée de la chronique des
-révisions architecturales (après que les sept défauts §20.5 de v0.3 →
-v0.4 ont été intégrés dans la première entrée de chronique).
+- épingles inter-côtés : `pin_fixpoint_class_four_canonical` et
+  `pin_self_reference_witness_format` dans
+  `crates/verum_kernel/tests/k_arch_v_alignment.rs`.
 
 ### Invariant ouvert 5 — Régénérabilité L5 sans prédicat explicite {#open-invariant-5}
 
 Le §6.6 de la spécification mentionne la « régénérabilité » (corpus
 restaurable à partir des primitives + règles d’inférence) comme une
-propriété L5 porteuse. Notre porte d’audit `--bundle` agrège les
-verdicts par cog, mais ne porte pas de prédicat sur la **régénérabilité
-de l’ensemble du corpus**. **Résolution :** différée. La régénérabilité
-est actuellement une aspiration documentaire dans la stdlib canonique de
-Verum ; la convertir en prédicat exige de spécifier sans ambiguïté
-l’ensemble des primitives + les règles d’inférence. Déposé sous la forme
-`ArchitecturalDefect { kind: OtherDefect("regenerability predicate not yet operational"), proposed_resolution: L2Refinement }`
-pour le prochain cycle de révision.
+propriété L5 porteuse. `verum audit --bundle` émet des diagnostics
+d’exécution (`l4_load_bearing: false`) et n’évalue pas de prédicat pour
+la **régénérabilité de l’ensemble du corpus**. **Résolution :** différée.
+Convertir la régénérabilité en un prédicat exécutable exige de spécifier
+sans ambiguïté l’ensemble des primitives et les règles d’inférence ; elle
+demeure suivie en tant que `ArchitecturalDefect` avec
+`kind: DefectKind.OtherDefect("regenerability predicate not yet operational")`
+et `proposed_resolution: Resolution.L2Refinement`.
 
 ### Invariant ouvert 6 — Convention des scénarios au mode conditionnel {#finding-r6}
 
-Le §21 de la spécification a été réécrit au mode conditionnel selon le
-défaut 7 du §20.5 (« si un domaine X émerge, sa fermeture CVE exige Y »).
-Notre implémentation n’impose pas ce registre sur la documentation côté
-utilisateur ; un développeur rédigeant en prose « l’AGI X exigera la
-fermeture CVE Y » enfreint la règle du mode conditionnel mais ne
-déclenche aucun AP. **Résolution :** délibérée. La discipline du mode
-conditionnel du §21 est une convention rédactionnelle pour la
-spécification elle-même, non un prédicat architectural sur le code
-utilisateur. L’opérationnaliser exigerait une analyse en langue
-naturelle, ce que le pipeline d’audit ne fournit pas.
+Le §21 de la spécification utilise le mode conditionnel selon le défaut
+7 ci-dessus (« si un domaine X émerge, sa fermeture CVE exige Y »). Le
+compilateur n’impose pas de mode grammatical sur la documentation en
+prose ; un auteur écrivant des prédictions à l’indicatif enfreint la
+convention rédactionnelle de la spécification sans déclencher
+d’anti-motif. **Résolution :** délibérée. La discipline du mode
+conditionnel du §21 est une convention éditoriale pour les
+spécifications, et non un prédicat architectural vérifiable sur du code
+utilisateur.
 
-Ces six constats forment ensemble la **surface des invariants ouverts**
-de l’architecture après révision. L’architecture est robuste pour la
-finalité déclarée ; les constats documentent le travail résiduel que de
-futures révisions pourront absorber. C’est la discipline de
-l’**antifragilité sous la critique** : chaque audit, chaque analyse
-d’attaque antagoniste, chaque revue externe vient alimenter la chronique
-et renforce l’architecture au lieu de la supplanter. Un système de
-connaissances mature maintient une chronique des attaques et des
-réponses (codes versionnés pour les corpus juridiques, études de
-réplication en science, post-mortems en génie logiciel, registres de
-régression comportementale dans les modèles entraînés) — uniformément
-une instance du même principe : **fixer l’historique des attaques
-contre l’artefact et les réponses qui y ont été apportées**.
+Ces six points forment la **surface des invariants ouverts** de
+l’architecture. Les systèmes de connaissances matures maintiennent une
+chronique explicite des attaques, des défauts et des réponses —
+uniformément une instance d’un même principe : **fixer l’historique des
+critiques contre l’artefact et les réponses qui y ont été apportées**.
 
 ## 8. Références croisées {#8-cross-references}
 

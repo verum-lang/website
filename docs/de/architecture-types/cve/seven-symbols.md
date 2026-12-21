@@ -5,7 +5,7 @@ description: "Die Sieben-Glyphen-Taxonomie, die jedes Verum-Artefakt klassifizie
 slug: "/de/docs/architecture-types/cve/seven-symbols"
 locale: "de"
 canonicalId: "architecture-types/cve/seven-symbols"
-canonicalSha256: "138b2024c505d090"
+canonicalSha256: "c33a0aa24808efe7"
 ---
 
 # CVE — Sieben kanonische Symbole {#cve-seven-canonical-symbols}
@@ -14,52 +14,53 @@ canonicalSha256: "138b2024c505d090"
 
 ```verum
 ShapeDeclarations {
-    purpose: Some(Purpose {
+    purpose: Maybe.Some(Purpose {
         role: "canonical glyph-by-glyph specification of the seven-symbol status taxonomy",
         k_min: CveThresholdK.FullWitness,
         v_min: CveThresholdV.NamedCertification,
         e_min: CveThresholdE.StructurallyReady,
     }),
-    substrate: Some(CognitiveSubstrate.AnalyticDecompositional),
-    anchoring: Some(FormalAnchoring.CurryHowardLawvere),
-    e_sense:   Some(ExecutabilitySense.StructuralReadiness),
-    self_reference: None,
+    substrate:      Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
+    anchoring:      Maybe.Some(FormalAnchoring.CurryHowardLawvere),
+    e_sense:        Maybe.Some(ExecutabilitySense.StructuralReadiness),
+    self_reference: Maybe.None,
 }
 ```
 
 `Lifecycle`: `[D]` Definition (die sieben Glyphen werden hier definiert;
 nachgelagerte Stellen verwenden diese Definitionen). Seitenübergreifender Pin:
-`pin_lifecycle_seven_glyphs_canonical` in.
+`pin_lifecycle_variants_aligned` in
+`crates/verum_kernel/tests/k_arch_v_alignment.rs`.
 
 Jedes Verum-Artefakt trägt genau einen von sieben kanonischen
-CVE-Statuswerten, der als einstellige Glyphe dargestellt wird. Die
-Glyphen sind tragend in Auditberichten, im ATS-V-Primitiv
-[`Lifecycle`](../primitives/lifecycle.md) sowie in den Diagnosen, die
-vom Linter und vom LSP ausgegeben werden.
+CVE-Statuswerten, der als kompakte Glyphe dargestellt wird. Die
+Glyphen werden in Auditberichten, im ATS-V-Primitiv
+[`Lifecycle`](../primitives/lifecycle.md) sowie in Diagnosen verwendet,
+die vom Compiler, vom Linter und vom LSP ausgegeben werden.
 
 Die sieben Symbole decken *jede* produktive Zelle der
 [CVE-Wahrheitstabelle](./seven-configurations.md) ab. Konfigurationen,
 die in der Tabelle nicht erscheinen, sind nicht ausgelassen — sie sind
-in der Praxis unerreichbar (eine „verifizierbare, aber nicht konstruktive“
-Aussage ist nicht stabil).
+übergangsweise oder in der Praxis unerreichbar (eine „verifizierbare,
+aber nicht konstruktive“ Aussage ist nicht stabil).
 
 ## 1. Die Taxonomie im Überblick {#1-the-taxonomy-at-a-glance}
 
 | Glyphe | Variantenname | C | V | E | Einzeilige Zusammenfassung |
-|--------|---------------|---|---|---|----------------------------|
-| `[T]` | Theorem | ✓ | ✓ | ✓ | Vollständiger Abschluss — bewiesen, ausführbar, die stärkste Aussage. |
-| `[D]` | Definition | ✓ | trivial | ✓ | Durch Setzung gezogene Grenze; nichts zu beweisen. |
+|---|---|---|---|---|---|
+| `[T]` | Theorem | vorhanden | vorhanden | vorhanden | Vollständiger Abschluss — bewiesen, ausführbar, die stärkste Aussage. |
+| `[D]` | Definition | vorhanden | trivial | vorhanden | Durch Setzung gezogene Grenze; nichts zu beweisen. |
 | `[C]` | Conditional | bed. | bed. | bed. | Unter aufgeführten Hypothesen bewiesen. |
-| `[P]` | Postulate | ✓ | extern | ✓ | Durch externes Zitat akzeptiert. |
+| `[P]` | Postulate | vorhanden | extern | vorhanden | Durch externes Zitat akzeptiert. |
 | `[H]` | Hypothesis | partiell | abwesend | abwesend | Spekulativ, mit einem Reifungsplan. |
 | `[I]` | Interpretation | abwesend | abwesend | abwesend | Nur deskriptiv; Übergangsstatus. |
 | `[✗]` | Retracted | n. a. | n. a. | n. a. | Zurückgezogen; Eintrag als Negativbeispiel erhalten. |
 
-Ein separater achter Status — `Obsolete` (im Code als `[O]` dargestellt) —
-ist die ATS-V-Altvariante für „veraltet, zur Entfernung vorgesehen“. Sie
-ist *weniger* streng als `[✗]` Retracted: Das Artefakt funktioniert noch,
-soll aber ersetzt werden. Neuer Code sollte für bewusste Rücknahmen
-`[✗]` bevorzugen.
+Ein separater Altstatus — `Obsolete` (von `lifecycle_cve_glyph` als
+`"O"` dargestellt) — wird für „veraltet, zur Entfernung vorgesehen“
+beibehalten. Er ist *weniger* streng als `[✗]` Retracted: Das Artefakt
+funktioniert noch, soll aber ersetzt werden. Neuer Code sollte für
+bewusste Rücknahmen `[✗]` bevorzugen.
 
 ### 1.1. Die drei Bedeutungen von E (Ausführbarkeit) {#three-senses-of-e}
 
@@ -68,15 +69,15 @@ Die CVE-E-Achse unterscheidet drei operational getrennte Bedeutungen von
 die kanonische Begriffsklärung:
 
 | Bedeutung | Erklärung | Kanonisch für E? |
-|-----------|-----------|------------------|
-| **Strukturelle Bereitschaft** | Das Artefakt lässt eine funktionsfähige Repräsentation zu, die in einer geeigneten Umgebung einsetzbar ist | ✓ — DIES IST die E-Achse |
+|---|---|---|
+| **Strukturelle Bereitschaft** | Das Artefakt lässt eine funktionsfähige Repräsentation zu, die in einer geeigneten Umgebung einsetzbar ist | Ja — DIES IST die E-Achse |
 | **Aktuelle Ausführung** | Das Artefakt läuft derzeit produktiv | stärker — charakterisiert die L0-Reife, NICHT die E-Achse |
 | **Nachträgliche Chronik** | Angesammelte Historie vergangener Ausführungen | Material für die §15-Antifragilitätschronik, NICHT die E-Achse |
 
 Die Verum-seitige `ExecutabilitySense`-Enumeration
-(`core/architecture/types.vr:532`) stellt alle drei bereit; der
-Korrektheits-Pin `executability_sense_canonical_unique`
-(`core/architecture/types.vr:1364`) erzwingt, dass genau eine
+(`core/architecture/types.vr::ExecutabilitySense`) stellt alle drei
+bereit; der Korrektheits-Pin `executability_sense_canonical_unique`
+(`core/architecture/types.vr`) erzwingt, dass genau eine
 (`StructuralReadiness`) CVE-E verankert. Eine Vermischung dieser
 Bedeutungen ist eine Registerkollision und erzeugt stille Defekte in der
 Audit-Chronik (das Audit liest „ausführbar“, doch das Artefakt ist nicht
@@ -88,28 +89,29 @@ ist, nicht bloß, dass es „heute läuft“ oder „gestern lief“.
 
 ## 2. Die Lifecycle-Halbordnung {#2-the-lifecycle-poset}
 
-Die sieben Symbole bilden unter dem „Rang“ eine Halbordnung. Das
-Anti-Pattern [`AP-009 LifecycleRegression`](../anti-patterns/classical.md#ap-009)
+Die sieben Symbole (zuzüglich der Altvarianten `Plan` und `Obsolete`)
+bilden unter `rank` eine Halbordnung. Das Anti-Pattern
+[`AP-009 LifecycleRegression`](../anti-patterns/classical.md#ap-009)
 nutzt diese Ordnung, um Zitate zurückzuweisen, die von einem Artefakt
 hohen Rangs auf ein zitiertes Artefakt strikt niedrigeren Rangs verweisen.
 
 ```text
-  Rang 6  [T] Theorem ─────────────────────────────────────┐
+  rank 6  [T] Theorem ─────────────────────────────────────┐
                                                             │
-  Rang 5  [D] Definition ── [C] Conditional ── (gleichrangig)
+  rank 5  [D] Definition ── [C] Conditional ── (peers)     │
                                                             │
-  Rang 4  [P] Postulate                                    │
+  rank 4  [P] Postulate                                    │
                                                             │
-  Rang 3  Plan (ATS-V-Altvariante — zugesagt, nicht gebaut) │
+  rank 3  Plan (ATS-V legacy — committed but not built)    │
                                                             │
-  Rang 2  [H] Hypothesis                                   │
+  rank 2  [H] Hypothesis                                   │
                                                             │
-  Rang 1  [I] Interpretation                               │
+  rank 1  [I] Interpretation                               │
                                                             │
-  Rang 0  [✗] Retracted ── [O] Obsolete ── (gleichrangig)  │
+  rank 0  [✗] Retracted ── [O] Obsolete ── (peers)         │
                                                             │
-   ↑ hochrangiges Artefakt DARF hochrangiges zitieren ──────┘
-   ↓ hochrangiges Artefakt DARF KEIN niedrigrangiges zitieren
+   ↑ a high-rank artefact MAY cite a high-rank artefact ───┘
+   ↓ a high-rank artefact MUST NOT cite a low-rank artefact
 ```
 
 Die Halbordnung ist keine Totalordnung — `[D]` und `[C]` sind
@@ -143,7 +145,12 @@ eignet.
 **Ausgearbeitetes Beispiel:**
 
 ```verum
-@arch_module(lifecycle: Lifecycle.Theorem("v1.0"))
+@arch_module(
+    lifecycle: Lifecycle.Theorem("v1.0"),
+    cve_closure_C: "my_app.crypto.aead.encrypt",
+    cve_closure_V_strategy: VerifyStrategy.Certified,
+    cve_closure_E: "verum test",
+)
 @verify(certified)
 module my_app.crypto.aead;
 
@@ -153,11 +160,12 @@ public fn encrypt(key: Key32, nonce: Nonce, plaintext: &Bytes)
 { … }
 ```
 
-Die Dekoration `@verify(certified)` entlädt die Nachbedingung mit zwei
-übereinstimmenden Solver-Adaptern, exportiert ein Beweiszertifikat und
-prüft es erneut durch den Kernel. Die Annotation
-`Lifecycle.Theorem("v1.0")` fixiert diesen Sachverhalt auf der
-Architekturebene.
+Die Dekoration `@verify(certified)` entlädt die Nachbedingung mit
+kreuzvalidierten Verifikations-Engines, exportiert ein Beweiszertifikat
+und prüft es erneut durch den Kernel. Die Annotation
+`Lifecycle.Theorem("v1.0")` (zusammen mit ihren verpflichtenden
+CVE-Abschlussfeldern gemäß AT-2 / `AP-010`) fixiert diesen Sachverhalt
+auf der Architekturebene.
 
 ### 3.2 `[D]` Definition — Grenzziehung per Dekret {#3-2-d-definition-boundary-by-fiat}
 
@@ -239,7 +247,7 @@ Das Zitat ist verpflichtend und maschinenlesbar.
 ```verum
 @arch_module(
     lifecycle: Lifecycle.Postulate(
-        "verum_internal · core/proof/kernel_bridge · K-Univ-Ascent"
+        "verum_internal · core/proof/kernel_bridge · K-Universe-Ascent"
     ),
 )
 @framework(verum_internal_meta, "K-Universe-Ascent (kernel rule)")
@@ -261,8 +269,8 @@ vorhanden sein, aber keine Prüfung und keine ausführbare Form.
 **Wann zu verwenden:** Das Artefakt ist eine *Wette*, die das Team
 eingeht — formuliert, nach Konfidenz eingestuft (`Low` / `Medium` /
 `High`), aber weder bewiesen noch implementiert. Ein `[H]`-Artefakt MUSS
-einen Reifungsplan tragen; eine Hypothese ohne Plan ist ein Kandidat für
-[`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034).
+einen Reifungsplan tragen; eine Hypothese ohne Plan löst
+[`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034) aus.
 
 **Ausgearbeitetes Beispiel:**
 
@@ -273,8 +281,10 @@ module my_app.experimental.zk_proof;
 ```
 
 Das Cog befindet sich in aktiver Entwurfsphase. Produktiver Code DARF es
-NICHT zitieren; der Aufruf von `[T]` aus `[H]` heraus ist
-`AP-009 LifecycleRegression`.
+NICHT zitieren: Das Zitieren von `[H]` (Rang 2) aus einem `[T]`-Theorem
+(Rang 6) oder einem anderen Cog höheren Rangs löst
+`AP-009 LifecycleRegression` aus (und Multi-Hop-Ketten lösen
+`AP-024 TransitiveLifecycleRegression` aus).
 
 ### 3.6 `[I]` Interpretation — nur deskriptiv {#3-6-i-interpretation-descriptive-only}
 
@@ -288,10 +298,10 @@ Prosa.
 niedergeschrieben, aber noch nicht in einem der höheren Statuswerte neu
 artikuliert. Reife Korpora MÜSSEN null `[I]`-Einträge enthalten.
 [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035)
-markiert jede `[I]`-Annotation auf einem im Modus `strict: true`
-deklarierten Cog; die Diagnose zwingt den Autor entweder zum Upgrade
-(`[H]` mit Plan oder `[C]` mit Bedingungen oder höher) oder zum
-Entfernen der Annotation.
+markiert jede `[I]`-Annotation auf einem im Modus `strict: true` oder
+innerhalb eines reifen Korpus deklarierten Cog; die Diagnose zwingt den
+Autor entweder zum Upgrade (`[H]` mit Plan, `[C]` mit Bedingungen oder
+höher) oder zum Entfernen der Annotation.
 
 **Warum es überhaupt existiert:** Während früher Architektur-Explorationen
 werden manche Artefakte niedergeschrieben, bevor irgendein Teil der
@@ -308,8 +318,8 @@ lassen oder explizit zurückzuziehen — es gibt keinen stillen Weg von
 
 **Wann zu verwenden:** Ein zuvor deklariertes Artefakt wurde widerlegt,
 als veraltet eingestuft oder ersetzt. Der Eintrag bleibt als
-*Negativbeispiel* in der Audit-Chronik erhalten, aber neuer Code darf
-kein `[✗]` zitieren.
+*Negativbeispiel* in der Audit-Chronik erhalten, aber kein aktives Cog
+darf ein `[✗]` zitieren.
 
 Eine `[✗]`-Annotation MUSS enthalten:
 
@@ -318,7 +328,8 @@ Eine `[✗]`-Annotation MUSS enthalten:
 2. Ein optionales `replacement` — der kanonische Name des Artefakts, das
    es ablöst, falls vorhanden.
 
-Das Zitieren eines `[✗]`-Cog erzeugt einen Kompilierfehler
+Das Zitieren eines `[✗]`-Cog aus einem aktiven Lifecycle heraus erzeugt
+einen Kompilierfehler
 ([`AP-033 RetractedCitationUse`](../anti-patterns/articulation.md#ap-033)).
 
 ## 4. Die Altvarianten `Plan` und `Obsolete` {#4-the-legacy-plan-and-obsolete-variants}
@@ -328,53 +339,62 @@ Aus Gründen der Rückwärtskompatibilität existieren zwei weitere
 
 - **`Plan(target_completion: Text)`** — die ATS-V-Altvariante für
   „zugesagt, aber noch nicht implementiert“. Zu unterscheiden von `[P]`
-  Postulate. Neuer Code SOLLTE `[H]` Hypothesis mit einem
-  `@plan(...)`-Attribut oder `[D]` Definition mit Stub-Implementierungen
-  bevorzugen.
+  Postulate; `lifecycle_cve_glyph` gibt das Literal `"Plan"` zurück
+  (außerhalb des Sieben-Symbole-Alphabets). Neuer Code SOLLTE `[H]`
+  Hypothesis mit einem `@plan(...)`-Attribut oder `[D]` Definition mit
+  Stub-Implementierungen bevorzugen.
 - **`Obsolete(reason: Text, replacement: Maybe<Text>)`** — die
-  Altvariante für „veraltet, zur Entfernung vorgesehen“. Zu unterscheiden
-  von `[✗]` Retracted: Das Artefakt funktioniert noch, soll aber ersetzt
-  werden. Historische Artefakte behalten diese Variante; neue
-  Abkündigungen sollten `[✗]` bevorzugen.
+  Altvariante für „veraltet, zur Entfernung vorgesehen“ (von
+  `lifecycle_cve_glyph` als `"O"` dargestellt; Kernel-Feld
+  `deprecation_reason`). Zu unterscheiden von `[✗]` Retracted: Das
+  Artefakt funktioniert noch, soll aber ersetzt werden. Historische
+  Artefakte behalten diese Variante; neue Abkündigungen sollten `[✗]`
+  bevorzugen.
 
-Die sieben kanonischen Glyphen bilden die *primäre* Taxonomie; die
-Altvarianten existieren rein für die Migration und werden im Lauf der
-Zeit in die sieben überführt.
+Die sieben kanonischen Glyphen sind die *primäre* Taxonomie; die
+Altvarianten existieren für die Migration.
 
 ## 5. Darstellung der Glyphen über verschiedene Oberflächen {#5-glyph-rendering-across-surfaces}
 
 | Oberfläche | Darstellung von `[T]` Theorem |
-|------------|-------------------------------|
+|---|---|
 | Quellcode (Verum) | `Lifecycle.Theorem("v1.0")` |
-| Diagnosemeldung | `[T]` (einzelner ASCII-Buchstabe) |
-| Audit-JSON-Ausgabe | `"lifecycle_glyph": "T", "lifecycle_tag": "theorem"` |
+| Diagnosemeldung | `[T]` |
+| Kernel `Lifecycle::meta()` | `tag = "theorem"`, `cve_glyph = "T"`, `rank = 6` |
+| Audit-Korpus-JSON (`--arch-corpus`) | `"lifecycle_tag": "theorem"` |
 | LSP-Hover | `[T] theorem · since v1.0` |
-| Kernel-Regelzitat | `K-Theorem(v1.0)` |
 | Coq-Export | `Theorem … : … . Proof. … Qed.` |
 | Lean-Export | `theorem …` |
 
-Die Darstellungen sind über Versionen hinweg stabil. Die Glyphe selbst ist
-ein tragendes Token — jeder Katalogeintrag verwendet die kanonische
-einbuchstabige ASCII-Form (`T` / `D` / `C` / `P` / `H` / `I` / `O` /
-`✗`), sodass Audit-Pipelines die Glyphe wörtlich erhalten.
+Die Darstellungen sind über Versionen hinweg stabil. Die kanonischen
+Glyphen-Tokens sind `"T"`, `"D"`, `"C"`, `"P"`, `"H"`, `"I"`, `"✗"`
+(Unicode-Kreuzzeichen, U+2717), zuzüglich `"O"` für die Altvariante
+`Obsolete` und `"Plan"` für die Altvariante `Plan`.
 
 ## 6. Programmatischer Zugriff auf die CVE-Glyphe eines Cog {#6-programmatic-access-to-a-cog-s-cve-glyph}
 
-Verums `verum_kernel.arch::Lifecycle` stellt eine Methode `cve_glyph()`
-bereit, die die kanonische Glyphe als statisches `&str` zurückgibt.
-Werkzeuge, die Auditberichte auswerten — IDEs, Code-Review-Bots,
-Dashboards — sollten diese Methode verwenden, statt die Glyphe erneut
-aus dem Variantentag abzuleiten.
+Auf der **Rust-Kernel-Seite** exponiert `verum_kernel::arch::Lifecycle`
+die Methoden `.cve_glyph() -> &'static str`, `.tag() -> &'static str`
+und `.rank() -> u8` (alle schlanke Projektionen über
+`Lifecycle::meta()`).
+
+Auf der **Verum-Stdlib-Seite** exponiert `core.architecture.types` die
+passenden reinen Datenfunktionen `lifecycle_cve_glyph`, `lifecycle_tag`
+und `lifecycle_rank` über `ModuleShape.lifecycle`:
 
 ```verum
+mount core.architecture.types.{lifecycle_cve_glyph, lifecycle_tag};
+
 let lifecycle = shape.lifecycle;
-print(f"status: {lifecycle.cve_glyph()} ({lifecycle.tag()})");
+print(f"status: {lifecycle_cve_glyph(lifecycle)} ({lifecycle_tag(lifecycle)})");
 // status: T (theorem)
 ```
 
-Das Verum-seitige Oberflächen-Spiegelbild ist der Typ
-[`core.architecture.types.Lifecycle`](../primitives/lifecycle.md); der
-Zugriff `cve_glyph` wird über denselben Attributvertrag bereitgestellt.
+Werkzeuge und Verum-seitige Konsumenten sollten diese kanonischen
+Zugriffsfunktionen aufrufen, statt Glyphen erneut aus Variantennamen
+abzuleiten. Für die vollständige `Lifecycle`-Typdeklaration und das
+Helfer-Roster siehe
+[`core.architecture.types.Lifecycle`](../primitives/lifecycle.md).
 
 ## 7. Querverweise {#7-cross-references}
 
@@ -382,17 +402,17 @@ Relationsmarker gemäß der in
 [Drei Achsen §5](./three-axes.md#5-cross-references) eingeführten
 Konvention:
 
-- *frame:* [Drei Achsen](./three-axes.md) — orthogonale C/V/E-Achsen,
+- *Rahmen:* [Drei Achsen](./three-axes.md) — orthogonale C/V/E-Achsen,
   deren Konfigurationen diese sieben Glyphen hervorbringen.
-- *frame:* [Sieben Konfigurationen](./seven-configurations.md) —
+- *Rahmen:* [Sieben Konfigurationen](./seven-configurations.md) —
   Wahrheitstabellen-Semantik, die jeder Glyphe zugrunde liegt.
-- *refinement:* [Sieben Schichten](./seven-layers.md) — geschichtete
+- *Verfeinerung:* [Sieben Schichten](./seven-layers.md) — geschichtete
   Anwendung des CVE-Rahmens über Objekt / Beweis / Methode / Fundament /
   Form / Kommunikation / Rahmen.
-- *refinement:* [Artikulationshygiene](./articulation-hygiene.md) —
+- *Verfeinerung:* [Artikulationshygiene](./articulation-hygiene.md) —
   CVE-L6-Registerverbote bei Selbstanwendung.
-- *operationalisation:* [primitives/lifecycle](../primitives/lifecycle.md)
+- *Operationalisierung:* [primitives/lifecycle](../primitives/lifecycle.md)
   — das ATS-V-Primitiv `Lifecycle`, das diese Glyphen trägt.
-- *operationalisation:* [`AP-009 LifecycleRegression`](../anti-patterns/classical.md#ap-009)
+- *Operationalisierung:* [`AP-009 LifecycleRegression`](../anti-patterns/classical.md#ap-009)
   und [`AP-033 RetractedCitationUse`](../anti-patterns/articulation.md#ap-033)
   — Anti-Patterns, die die Lifecycle-Ordnung auswerten.

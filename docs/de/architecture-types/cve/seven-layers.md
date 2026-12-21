@@ -5,7 +5,7 @@ description: "Dieselben drei CVE-Fragen liefern auf Objekt-, Beweis-, Methoden-,
 slug: "/de/docs/architecture-types/cve/seven-layers"
 locale: "de"
 canonicalId: "architecture-types/cve/seven-layers"
-canonicalSha256: "8342f13deb26a7a3"
+canonicalSha256: "c898714237508e3d"
 ---
 
 # CVE — sieben Schichten (L0 .. L6) {#cve-seven-layers-l0-l6}
@@ -14,16 +14,16 @@ canonicalSha256: "8342f13deb26a7a3"
 
 ```verum
 ShapeDeclarations {
-    purpose: Some(Purpose {
+    purpose: Maybe.Some(Purpose {
         role: "stratification of CVE application into seven layers + Verum-to-spec mapping",
         k_min: CveThresholdK.FullWitness,
         v_min: CveThresholdV.NamedCertification,
         e_min: CveThresholdE.StructurallyReady,
     }),
-    substrate: Some(CognitiveSubstrate.AnalyticDecompositional),
-    anchoring: Some(FormalAnchoring.CurryHowardLawvere),
-    e_sense:   Some(ExecutabilitySense.StructuralReadiness),
-    self_reference: None,
+    substrate:      Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
+    anchoring:      Maybe.Some(FormalAnchoring.CurryHowardLawvere),
+    e_sense:        Maybe.Some(ExecutabilitySense.StructuralReadiness),
+    self_reference: Maybe.None,
 }
 ```
 
@@ -53,9 +53,10 @@ Stratifizierung schichtübergreifende Lecks oder Werkzeugduplikation
 hervorruft.
 
 Verum stratifiziert die Anwendung von CVE in **sieben Schichten**,
-L0 bis L6. Jedes Audit-Gate ist auf einer bestimmten Schicht
-positioniert; der Bundle-Aggregator führt Verdikte über alle Schichten
-hinweg zu einer einzigen **L4-tragenden** Aussage zusammen.
+L0 bis L6. Jedes Audit-Gate zielt auf eine bestimmte Schicht;
+`verum audit --bundle` orchestriert konfigurierte Gates und zeichnet
+Ausführungsdiagnosen je Gate auf, ohne schichtspezifische Verpflichtungen
+zu vermengen (siehe §9 unten).
 
 Diese Seite legt die sieben Schichten dar, erläutert, was jede Schicht
 fragt, und benennt das jeweilige Audit-Gate pro Schicht.
@@ -63,10 +64,10 @@ fragt, und benennt das jeweilige Audit-Gate pro Schicht.
 ## 1. Die sieben Schichten im Überblick {#1-the-seven-layers-at-a-glance}
 
 | Schicht | Gegenstand der CVE-Frage | Beispielfrage |
-|---------|--------------------------|---------------|
+|---|---|---|
 | **L0** | Das Objekt selbst — Code, Wert, Theoremaussage | „Ist `add(2, 3) = 5` C-V-E?“ |
 | **L1** | Der Beweis — der Beweisterm oder das Zertifikat | „Ist der *Beweis* von `add(2, 3) = 5` C-V-E?“ |
-| **L2** | Die Beweismethode — Taktik / Strategie / SMT-Aufruf | „Ist die verwendete *Taktik* C-V-E?“ |
+| **L2** | Die Beweismethode — die Taktik / Verifikationsstrategie | „Ist die verwendete *Taktik* C-V-E?“ |
 | **L3** | Die Grundlage der Beweismethode — die Metatheorie | „Ist ZFC + 2-inacc C-V-E?“ |
 | **L4** | Die Architekturform, die den Beweis trägt | „Ist die `Shape` des Cogs C-V-E?“ |
 | **L5** | Die Kommunikation des Beweises an einen Leser | „Ist der Audit-Bericht C-V-E?“ |
@@ -91,18 +92,18 @@ das es verifiziert?
 **E-Frage:** Reduziert sich das Artefakt auf lauffähigen Code?
 
 **Audit-Gate auf dieser Schicht:** `verum check` und `verum verify`
-arbeiten auf L0. Der Typprüfer bestätigt C; der SMT-Entlader bestätigt
-V; der AOT-Compiler bestätigt E.
+arbeiten auf L0. Der Typprüfer bestätigt C; die formale
+Verifikations-Engine prüft V; der AOT-Compiler bestätigt E.
 
 **Beispiel:** eine mit `@verify(formal)` annotierte Funktion in einem
 Cog zur Zahlungsabwicklung. L0 fragt: *Ist diese Funktion konstruktiv
-definiert, SMT-prüfbar und AOT-kompilierbar?* Der Compiler beantwortet
+definiert, formal prüfbar und AOT-kompilierbar?* Der Compiler beantwortet
 alle drei Fragen.
 
 ## 3. L1 — der Beweis {#3-l1-the-proof}
 
 **Gegenstand:** nicht das Artefakt, sondern sein Beweis — der
-Beweisterm, das SMT-Zertifikat, der Entladezeuge des Kernels.
+Beweisterm, das Beweiszertifikat, der Entladezeuge des Kernels.
 
 **C-Frage:** Besitzt der Beweis einen konstruktiven Beweisterm?
 
@@ -112,8 +113,8 @@ Beweisterm, das SMT-Zertifikat, der Entladezeuge des Kernels.
 wirkungsfreies) Berechnungsartefakt?
 
 **Audit-Gate auf dieser Schicht:** `verum audit --kernel-recheck`
-durchläuft jedes Theorem und prüft dessen Beweisterm gegen die
-vertrauenswürdige Basis erneut.
+durchläuft jedes kernel-nachprüfbare Element in der Projekt-Modulmenge
+und prüft dessen Beweisterm gegen die vertrauenswürdige Basis erneut.
 
 **Warum sich diese Schicht von L0 unterscheidet:** Eine Funktion kann
 korrekt sein (L0), ohne dass ein expliziter Beweis mitgeliefert wird
@@ -122,26 +123,32 @@ Kernel nicht erneut prüft (L1 V-abwesend).
 
 ## 4. L2 — die Beweismethode {#4-l2-the-proof-method}
 
-**Gegenstand:** *wie* der Beweis erzeugt wurde — die Taktik, der
-SMT-Solver, die Synthesesuche.
+**Gegenstand:** *wie* der Beweis erzeugt wurde — die Taktik, das
+Verifikations-Backend oder die Synthesesuche.
 
 **C-Frage:** Ist die Taktik konstruktiv?
 
-**V-Frage:** Ist die Taktik auch in Abwesenheit des konkreten Solvers
-erneut prüfbar?
+**V-Frage:** Ist die Ausgabe der Taktik unabhängig von der konkreten
+Such-Engine erneut prüfbar?
 
-**E-Frage:** Wird die Taktik ausgeführt (d. h., läuft der SMT-Solver)?
+**E-Frage:** Wird die Taktik ausgeführt?
 
 **Audit-Gate auf dieser Schicht:** `verum audit --kernel-soundness`
-exportiert die Regel-Liste des Kernels zur unabhängigen Nachprüfung
-nach Coq / Lean / Dedukti; `verum smt-stats` listet den Taktik-Dispatch
-je Theorie auf.
+prüft Regel-Listen-Drift und erzeugt abstrakte Regelmodelldateien für
+**Coq** (`kernel_soundness.v`) und **Lean 4** (`KernelSoundness.lean`)
+unter `target/audit-reports/kernel-soundness/` (separates
+`--external-prover-replay` steuert externe Beweiser an);
+`verum smt-stats` liest Sitzungs-Routing-Telemetrie (`smt-stats.json`)
+aus jüngsten Läufen von `verum build`, `verum check` oder `verum verify`
+und meldet Zielzahlen, Ergebnisse, anonymisierten Strategie-Dispatch
+(`Single-engine routing`, `Parallel (thorough)`, `Cross-validated`) sowie
+Aufschlüsselungen pro Theorie.
 
-**Warum sich diese Schicht von L1 unterscheidet:** Ein SMT-Zertifikat
-(L1) ist möglicherweise nur deshalb erneut prüfbar (L1 V-positiv), weil
-der konkrete Solver läuft (L2 E-positiv). Wird der Solver
-unverfügbar, bleibt das L1-Verdikt unberührt, während sich das
-L2-Verdikt ändert.
+**Warum sich diese Schicht von L1 unterscheidet:** Ein Beweiszertifikat
+(L1) kann unabhängig davon erneut prüfbar sein (L1 V-positiv), ob das
+ursprüngliche Verifikations-Backend (L2 E-positiv) noch verfügbar ist.
+Ändert sich das Such-Backend, bleibt das L1-Verdikt unberührt, während
+sich das L2-Verdikt ändert.
 
 ## 5. L3 — die Metatheorie {#5-l3-the-meta-theory}
 
@@ -158,9 +165,13 @@ System heraus beweisbar?
 **E-Frage:** Lässt die Metatheorie eine Programmextraktion zu?
 
 **Audit-Gate auf dieser Schicht:** `verum audit --reflection-tower`
-durchläuft den ordinalindizierten Meta-Korrektheitsturm und bestätigt,
-dass jede endliche Stufe entladen wird. `verum audit --framework-axioms`
-listet die Zitationen externer Korpora auf.
+inspiziert die vier benannten Reflexionsstufen (`Base`,
+`StableUnderUniverseAscent`, `BoundedByOneInaccessible`,
+`AbsoluteBoundaryEmpty`) und gibt strukturelle Diagnosen aus
+(`proof_status: "structural_only"`, `load_bearing: false`, null
+Beweisentladungen — Theorembeweise erfordern aussagegebundenes Replay).
+`verum audit --framework-axioms` zählt jede `@framework(...)`-Zitation
+externer Korpora auf.
 
 **Warum sich diese Schicht von L2 unterscheidet:** Eine Taktik (L2)
 kann intern LEM verwenden; die Korrektheit von LEM ist eine L3-Frage
@@ -171,7 +182,7 @@ ausgeführt?).
 
 **Gegenstand:** die `@arch_module(...)`-`Shape` des Cogs — seine
 Capabilities, sein Lebenszyklus, seine Grundlage, seine Stufe, sein
-Stratum.
+Stratum und seine CVE-Deklarationen.
 
 **C-Frage:** Ist die `Shape` konstruktiv realisiert?
 
@@ -181,18 +192,24 @@ dem Rumpf?
 **E-Frage:** Lässt sich die `Shape` zur Compilezeit sauber ohne
 Laufzeitartefakte auslöschen?
 
-**Audit-Gate auf dieser Schicht:** `verum audit --arch-discharges`
-führt den 40-Muster-Katalog (AP-001..AP-040) gegen jeden annotierten Cog
-aus; `verum audit --counterfactual` wertet die Architekturinvarianten
-unter kontrafaktischen Szenarien aus; `verum audit --adjunctions`
-erkennt die vier kanonischen Adjunktionen.
+**Audit-Gates auf dieser Schicht:**
 
-**Warum dies die tragende Aggregationsschicht ist:** Auf L4 treffen die
-architektonischen Verpflichtungen auf den Implementierungsrumpf. Ein
-Projekt, das L4 besteht, weist eine mit seinem Code konsistente
-Architekturform, einen sauberen Anti-Pattern-Katalog und stabile
-kontrafaktische Invarianten auf. Das `verum audit --bundle` eines
-Projekts meldet `"L4-load-bearing"`, wenn L4 vollständig verifiziert ist.
+- `verum audit --arch-discharges` dispatcht die 20 ATS-V-Kernel-Intrinsics
+  in `audit.rs` und zählt den 46-Muster-Katalog (`AP-001`..`AP-046`) auf.
+- `verum audit --arch-corpus` und die Compiler-Phase `ats_v_phase` prüfen
+  annotierte Cogs im gesamten Projekt gegen den Anti-Pattern-Katalog.
+- `verum audit --counterfactual` führt die kontrafaktische
+  Korrektheits-Testbatterie mit fünf Einträgen über die
+  11-Metriken-Baseline aus.
+- `verum audit --adjunctions` verifiziert die vier kanonischen
+  Erkenner für Refactoring-Adjunktionen.
+
+**Warum L4 eigenständig ist:** Auf L4 treffen die architektonischen
+Verpflichtungen auf den Cog-Rumpf. Das Bestehen struktureller
+L4-Prüfungen bestätigt, dass deklarierte Shapes und Anti-Pattern-Prädikate
+übereinstimmen — es entlädt keine L0-/L1-Theorembeweisverpflichtungen,
+und `verum audit --bundle` setzt explizit `l4_load_bearing: false`
+(siehe §9 unten).
 
 ## 7. L5 — die Kommunikation {#7-l5-the-communication}
 
@@ -207,14 +224,15 @@ kreuzreferenziert)?
 **E-Frage:** Ist der Bericht in dem Sinne ausführbar, dass er von
 nachgelagerten Werkzeugen geparst werden kann?
 
-**Audit-Gate auf dieser Schicht:** Der JSON-Schema-Validator läuft in
-der Bundle-Phase; nachgelagerte Werkzeuge, die den Bericht konsumieren,
-dienen als zusätzliche Verifikation.
+**Audit-Gate auf dieser Schicht:** Jeder Audit-Unterbefehl gibt einen
+versionierten JSON-Bericht unter `target/audit-reports/` aus;
+nachgelagerte Konsumenten dispatchen anhand des expliziten Felds
+`schema_version` und der Beweisautoritätsfelder jedes Berichts.
 
-**Warum diese Schicht wichtig ist:** Ein Projekt kann auf L4 tragend
-sein und dennoch inkonsistentes Audit-JSON erzeugen (fehlende Felder,
-falsche Verdikte). L5 fängt die Fehler des *Audits* ab, nicht die des
-Projekts.
+**Warum diese Schicht wichtig ist:** Ein Projekt kann seine L4-Prüfungen
+bestehen und dennoch inkonsistentes Audit-JSON erzeugen (fehlende Felder,
+weggefallene Geltungsbereichs-Qualifizierer). L5 fängt Berichts- und
+Schemafehler statt Objektebenenfehler ab.
 
 ## 8. L6 — der Rahmen selbst {#9-l6--the-frame-itself}
 
@@ -223,17 +241,21 @@ Projekts.
 **C-Frage:** Lässt sich das Framework in Code realisieren? (Ja — Verums
 `Lifecycle`-Summentyp, der Audit-Dispatcher, der Gate-Runner.)
 
-**V-Frage:** Lässt das Framework eine erneute Prüfung zu? (Ja — das
-Manifest von CVE-Status-zu-Glyphe ist aufzählbar und auditiert.)
+**V-Frage:** Lässt das Framework eine erneute Prüfung zu? (Ja —
+seitenübergreifende Pin-Tests prüfen die Ausrichtung von Varianten,
+Glyphen und Helfern zwischen `core/architecture/*.vr` und
+`crates/verum_kernel/src/arch*.rs`.)
 
 **E-Frage:** Ist das Framework ausführbar? (Ja — jedes Audit-Gate ist
 ein ausführbarer Unterbefehl.)
 
-**Audit-Gate auf dieser Schicht:** `verum audit --bundle` selbst sowie
-die Registerverbotsprüfung der *Artikulationshygiene*. Ein Rahmen, der
-seine eigenen drei Fragen nicht beantworten kann, ist konstruktionsbedingt
-schwächer als die Artefakte, die er klassifiziert. Die L6-Prüfung schützt
-vor diesem Kategorienfehler.
+**Governance auf dieser Schicht:** L6-Registerverbote dienen als
+Artikulations-Prüfkriterien über Audit-Behauptungen und Chroniken, auf
+Typsystemebene ergänzt durch das CVE-Artikulationshygiene-Band
+(`AP-033`..`AP-040`). `verum audit --bundle` führt konfigurierte
+Ausführungsdiagnosen aus (`l4_load_bearing: false`) und implementiert
+keinen automatisierten universellen L6-Selbstanwendungsbeweis (siehe
+[Artikulationshygiene §3](./articulation-hygiene.md#3-the-l6-audit-gate)).
 
 ## 9. Die Aussage zur L4-Tragfähigkeit {#9-the-l4-load-bearing-claim}
 
@@ -252,12 +274,12 @@ Ein naheliegender Einwand lautet: *„Wenn jede Schicht dieselben drei
 Fragen stellt, warum nicht alles auf eine Ebene abflachen?“* Die Gründe:
 
 1. **Unterschiedliche Verdikte auf unterschiedlichen Schichten.** Eine
-   Funktion kann auf L0 korrekt (sound) sein (der Rumpf stimmt), aber auf
-   L1 fehlerhaft (unsound) sein (der mitgelieferte Beweis ist defekt).
-   Ein Abflachen würde diese Unterscheidung zerstören.
+   Funktion kann auf L0 korrekt (sound) sein (der Rumpf stimmt), während
+   auf L1 ein nachgeprüftes Beweiszertifikat fehlt. Ein Abflachen würde
+   diese Unterscheidung zerstören.
 2. **Unterschiedliche Gates auf unterschiedlichen Schichten.** Ein- und
    Ausgabe jedes Gates sind schichtspezifisch. Ein abgeflachter Rahmen
-   wüsste nicht, wie `kernel-recheck` (L1) mit `arch-discharges` (L4)
+   wüsste nicht, wie `--kernel-recheck` (L1) mit `--arch-discharges` (L4)
    zu kombinieren wäre.
 3. **Unterschiedliche Zuständigkeiten auf unterschiedlichen Schichten.**
    L0 liegt in der Verantwortung des Entwicklers; L1 in der des
@@ -265,10 +287,13 @@ Fragen stellt, warum nicht alles auf eine Ebene abflachen?“* Die Gründe:
    Framework-Designers. Ein Abflachen würde Verantwortlichkeiten
    vermengen.
 
-Die Sieben-Schichten-Stratifizierung ist die *minimale* Anzahl von
-Schichten, die jede Verantwortungsachse getrennt hält. Eine weitere
-Schicht hinzuzufügen ist zulässig; zwei Schichten zusammenzulegen ist ein
-Kategorienfehler.
+Wie in der Einleitung erwähnt und in
+[Defekt 6 der Chronik der Architekturrevisionen](./architectural-revisions.md#first-entry)
+festgehalten, ist die Sieben-Schichten-Stratifizierung ein operativer
+**Arbeitssatz** statt Dogma: Sie hält diese Werkzeugklassen und
+Zuständigkeiten sauber getrennt, und die Anzahl der Schichten bleibt
+über die Chronik revisibel, falls systematische schichtübergreifende
+Lecks oder Werkzeugduplikationen beobachtet werden.
 
 ## 11. Abbildung auf die universelle CVE-Architekturstratifizierung {#11-mapping-to-the-universal-cve-architecture-stratification}
 
@@ -286,7 +311,7 @@ neuronale Architekturen), unterscheidet sieben Objektklassen nach ihrer
 Abstraktionsebene:
 
 | Universelle CVE-Schicht | Objektklasse | Was hier angesiedelt ist |
-|-------------------------|--------------|--------------------------|
+|---|---|---|
 | **CVE-L0 — Objekt** | konkrete Aussagen mit Sachgehalt | Theoreme, Definitionen, ausführbare Programme mit geprüften Spezifikationen, physikalische Modelle mit angegebenen Vorhersagen, geltende Gesetze, trainierte Modelle mit festen Gewichten |
 | **CVE-L1 — Metasprache** | Aussagen ÜBER L0-Objekte | Metatheoreme (Gödel, Tarski, Lawvere), Klassifikationen formaler Systeme, No-Go-Theoreme, Theoreme über die Grenzen algorithmischen Lernens |
 | **CVE-L2 — Methodologisch** | Protokolle zur Erzeugung von L0/L1 | die [siebensymbolige Statustaxonomie](./seven-symbols.md), Artikulationshygiene, Disziplin des deklarierten Zwecks, Code-Review-Protokolle, Peer-Review-Standards |
@@ -299,21 +324,22 @@ Die beiden Stratifizierungen sind **kompatible Verfeinerungen**
 desselben Architekturgesetzes:
 
 | Verum-Schicht | Universelle CVE-Schicht, in der sie operiert | Beziehung |
-|---------------|----------------------------------------------|-----------|
+|---|---|---|
 | Verum L0 (das Objekt — Code, Wert, Theoremaussage) | CVE-L0 | Verfeinerung konkreter Aussagen |
-| Verum L1 (der Beweisterm / das SMT-Zertifikat) | CVE-L0 | Verfeinerung konkreter Aussagen (auch der Beweis ist ein Objekt) |
-| Verum L2 (die Beweismethode — Taktik / SMT-Aufruf) | CVE-L2 (methodologisch) | Verums Taktik IST ein methodologisches Protokoll |
+| Verum L1 (der Beweisterm / das Zertifikat) | CVE-L0 | Verfeinerung konkreter Aussagen (auch der Beweis ist ein Objekt) |
+| Verum L2 (die Beweismethode — Taktik / Verifikationsstrategie) | CVE-L2 (methodologisch) | Verums Taktik IST ein methodologisches Protokoll |
 | Verum L3 (die Metatheorie) | CVE-L4 (architektonisch) | die Metatheorie ist Teil der formalen Verankerung |
 | Verum L4 (die Architekturform) | CVE-L4 (architektonisch) | Namensübereinstimmung: Verums Form ist das operationalisierte Architekturgesetz |
 | Verum L5 (der Audit-Bericht) | CVE-L5 (strukturell) | der Bericht IST ein strukturelles Artefakt auf Korpusebene |
 | Verum L6 (der Rahmen selbst) | CVE-L6 (antiphilosophisch) | Namensübereinstimmung: Selbstanwendung von CVE auf sich selbst |
 
-Die **tragende Ausrichtung** liegt auf L4: Beide Stratifizierungen
-stimmen darin überein, dass L4 die Schicht der *Architekturform* ist,
-und Verums Audit-Gates melden `verdict: load-bearing` auf L4, wenn die
-architektonischen Verpflichtungen auf den Implementierungsrumpf treffen.
-Abweichungen an anderer Stelle sind Darstellungskonventionen, keine
-architektonischen Widersprüche.
+Beide Stratifizierungen richten sich auf L4 als der Schicht der
+*Architekturform* aus; Architekturdiagnosen je Gate melden
+L4-Shape-Prüfungen getrennt vom L0-/L1-Beweis-Replay, und
+`verum audit --bundle` behält `l4_load_bearing: false` bei, sodass
+Diagnosezusammenfassungen niemals mit formalen Beweisen verwechselt
+werden. Abweichungen an anderer Stelle sind Darstellungskonventionen,
+keine architektonischen Widersprüche.
 
 Für die meiste Entwicklungsarbeit in Verum bildet die lokale
 Stratifizierung das operative Vokabular; für domänenübergreifende
@@ -329,8 +355,7 @@ Implementierung zu strukturieren. Diese Teilschichten liegen
 *vollständig innerhalb* von CVE-L4 — sie bilden eine
 Implementierungsgranularität für die Schicht der Architekturform.
 
-Die Namensüberschneidung ist unglücklich; die Disambiguierungsregel
-lautet:
+Die Namensüberschneidung wird durch ein Präfix disambiguiert:
 
 - Bei Bezug auf den universellen CVE-Rahmen wird `CVE-Ln`
   vorangestellt: CVE-L0, CVE-L4, CVE-L6.
@@ -344,7 +369,7 @@ lautet:
 Dokumentation, welche die Konventionen ohne Präfix vermischt, ist ein
 Kandidat für die L6-Prüfung der Artikulationshygiene —
 [`AP-036 ObserverImpersonation`](../anti-patterns/articulation.md#ap-036)
-im MTAC-Band.
+im CVE-Artikulationshygiene-Band (`CveAh`).
 
 ## 13. Querverweise {#13-cross-references}
 
@@ -363,4 +388,4 @@ Konvention:
 - *Spezialisierung:* [Artikulationshygiene](./articulation-hygiene.md)
   — CVE-L6-Disziplin der Registerverbote auf der obersten Schicht.
 - *Operationalisierung:* [Audit-Protokoll](../audit-protocol.md)
-  — Gate-Runner, der Verdikte über Schichten hinweg kombiniert.
+  — Gate-Runner, der Diagnosen über Schichten hinweg kombiniert.

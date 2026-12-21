@@ -5,7 +5,7 @@ description: "Дисциплина, защищающая фреймворк CVE 
 slug: "/ru/docs/architecture-types/cve/articulation-hygiene"
 locale: "ru"
 canonicalId: "architecture-types/cve/articulation-hygiene"
-canonicalSha256: "7617d2ee59e14e28"
+canonicalSha256: "730a5e3becee5eb1"
 ---
 
 # CVE — гигиена артикуляции (L6) {#cve-articulation-hygiene-l6}
@@ -14,16 +14,16 @@ canonicalSha256: "7617d2ee59e14e28"
 
 ```verum
 ShapeDeclarations {
-    purpose: Some(Purpose {
+    purpose: Maybe.Some(Purpose {
         role: "CVE-L6 articulation-hygiene discipline — register prohibitions + self-reference operator",
         k_min: CveThresholdK.FullWitness,
         v_min: CveThresholdV.NamedCertification,
         e_min: CveThresholdE.StructurallyReady,
     }),
-    substrate: Some(CognitiveSubstrate.AnalyticDecompositional),
-    anchoring: Some(FormalAnchoring.CurryHowardLawvere),
-    e_sense:   Some(ExecutabilitySense.StructuralReadiness),
-    self_reference: Some(SelfReferenceWitness {
+    substrate: Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
+    anchoring: Maybe.Some(FormalAnchoring.CurryHowardLawvere),
+    e_sense:   Maybe.Some(ExecutabilitySense.StructuralReadiness),
+    self_reference: Maybe.Some(SelfReferenceWitness {
         operator:       "the CVE-L6 hygiene check applied to this very page",
         fixed_point:    "this page surviving its own three register prohibitions",
         fixpoint_class: fixpoint_class_custom_fixpoint(
@@ -46,7 +46,7 @@ ShapeDeclarations {
 
 **Гигиена артикуляции** — это дисциплина, защищающая самоприменение
 от небольшого, но хорошо известного класса философских ловушек.
-Соблюдение гигиены обеспечивается на уровне CVE **L6** — уровне, на котором
+Гигиена действует на уровне CVE **L6** — уровне, на котором
 фреймворк проверяется на самом себе.
 
 На этой странице документируются регистровые запреты, аудит
@@ -91,13 +91,18 @@ ShapeDeclarations {
 к которому оно относится. Утверждение вида «этот артефакт является C-V-E»
 допустимо только тогда, когда уровень указан явно:
 
-- ✓ «На уровне CVE-L0 выражение `add(2, 3) = 5` является C-V-E.»
-- ✓ «На уровне CVE-L4 `Shape` модуля `payment.checkout` является C-V-E.»
-- ✗ «X является C-V-E.» (на каком уровне? объекта? доказательства? фреймворка?)
+- Допустимо: «На уровне CVE-L0 выражение `add(2, 3) = 5` является C-V-E.»
+- Допустимо: «На уровне CVE-L4 `Shape` модуля `payment.checkout` является C-V-E.»
+- Недопустимо: «X является C-V-E.» (на каком уровне? объекта? доказательства? фреймворка?)
 
-Утверждения без атрибуции уровня помечаются как кандидаты
-для
-[проверки регистровых запретов](../anti-patterns/mtac.md#ap-029).
+Смешение регистров и несоответствия наблюдателя и регистра перехватываются
+на уровне системы типов антипаттернами
+[`AP-006 RegisterMixing`](../anti-patterns/classical.md#ap-006)
+и
+[`AP-036 ObserverImpersonation`](../anti-patterns/articulation.md#ap-036),
+тогда как самоссылочные формы без явного свидетеля-оператора вызывают
+срабатывание
+[`AP-040 SelfReferenceWithoutOperator`](../anti-patterns/articulation.md#ap-040).
 
 ### 2.2 Запрет 2 — никакого смешения объектного уровня и метауровня {#2-2-prohibition-2-no-mixing-object-level-and-meta-level}
 
@@ -105,9 +110,9 @@ ShapeDeclarations {
 Предложение, сочетающее лексику L0 с лексикой L4, представляет собой
 коллизию регистров:
 
-- ✓ «Функция `f` (L0) имеет тип-уточнение `Int { self > 0 }`.»
-- ✓ «Cog `payment.checkout` (L4) имеет `Lifecycle` `Theorem`.»
-- ✗ «Функция `f` имеет `Lifecycle` `Theorem`.» — `f` находится на L0;
+- Допустимо: «Функция `f` (L0) имеет тип-уточнение `Int { self > 0 }`.»
+- Допустимо: «Cog `payment.checkout` (L4) имеет `Lifecycle` `Theorem`.»
+- Недопустимо: «Функция `f` имеет `Lifecycle` `Theorem`.» — `f` находится на L0;
   `Lifecycle` находится на L4. Это утверждение является коллизией регистров.
 
 ### 2.3 Запрет 3 — никакой необоснованной универсальности {#2-3-prohibition-3-no-ungrounded-universality}
@@ -115,9 +120,9 @@ ShapeDeclarations {
 Кванторы всеобщности (∀, «каждый», «всегда») должны указывать
 уровень, по которому они пробегают:
 
-- ✓ «Каждый аннотированный cog (L4) несёт `Lifecycle`.»
-- ✓ «Каждое правило ядра (L1/L2) допустимо на стадии BoundedByOneInaccessible башни рефлексии MSFS (L3).»
-- ✗ «Каждое утверждение C-типизировано.» (на каком уровне? только L0? на всех
+- Допустимо: «Каждый аннотированный cog (L4) несёт `Lifecycle`.»
+- Допустимо: «Каждое правило ядра (L1/L2) допустимо на стадии BoundedByOneInaccessible башни рефлексии MSFS (L3).»
+- Недопустимо: «Каждое утверждение C-типизировано.» (на каком уровне? только L0? на всех
   уровнях?)
 
 Необоснованная универсальность — самый тонкий из трёх запретов:
@@ -132,6 +137,11 @@ ShapeDeclarations {
 ссылок и полей отчёта. Она выдаёт диагностики исполнения со значением
 `l4_load_bearing: false`; это не следует представлять как доказательство того, что каждое
 правило артикуляции было проверено. См. [протокол аудита](../audit-protocol.md).
+
+Структурированные нарушения уровня типов в полосе гигиены артикуляции CVE
+(`AP-033`..`AP-040`) проверяются механически модулем
+`crates/verum_kernel/src/arch_anti_pattern.rs` на фазе компилятора ATS-V
+(`ats_v_phase`).
 
 ## 4. Самоприменение — выживает ли фреймворк? {#4-self-application-does-the-frame-survive}
 
@@ -164,40 +174,40 @@ ShapeDeclarations {
 Ответ: запреты защищают не *предусмотренное* использование фреймворка;
 они защищают фреймворк от *непредусмотренного* использования. Кодовая база,
 принимающая CVE, может порождать отчёты аудита, проза которых
-нарушает дисциплину гигиены. Без проверки L6 такие нарушения
-молча просачивались бы в хронику аудита.
+нарушает дисциплину гигиены. Без критериев рецензирования L6 нарушения
+регистров молча просачивались бы в хронику аудита.
 
-Таким образом, запреты являются *контрольными шлюзами качества для хроники
+Таким образом, запреты являются *критериями качества для хроники
 аудита* — аналогично тому, как система проверки типов является контрольным шлюзом
 качества для исходного кода. Оба механизма предотвращают попадание в продакшен
 тихо неверных артефактов.
 
 ## 6. Типичные триггеры регистровых запретов L6 {#6-common-l6-register-prohibition-triggers}
 
-Три паттерна чаще всего вызывают срабатывание проверки L6:
+Три паттерна чаще всего нарушают критерии рецензирования L6:
 
 **Триггер 1.** Диагностическое сообщение, использующее лексику объектного уровня
 для описания архитектурного понятия:
 
-- ✗ «Эта *функция* имеет `Lifecycle` `Theorem`.»
-- ✓ «Этот *cog* имеет `Lifecycle` `Theorem`.»
+- Недопустимо: «Эта *функция* имеет `Lifecycle` `Theorem`.»
+- Допустимо: «Этот *cog* имеет `Lifecycle` `Theorem`.»
 
 **Триггер 2.** Сводка аудита, агрегирующая показатели по разным уровням
 без указания конкретного уровня:
 
-- ✗ «Всего конструктивных артефактов: 1024.»
-- ✓ «Всего конструктивных артефактов CVE-L0: 1024.
-     Всего конструктивных артефактов CVE-L4: 267.»
+- Недопустимо: «Всего конструктивных артефактов: 1024.»
+- Допустимо: «Всего конструктивных артефактов CVE-L0: 1024.
+  Всего конструктивных артефактов CVE-L4: 64.»
 
 **Триггер 3.** Ссылка на фреймворк, переносящая результат без
 документирования межслойного перехода:
 
-- ✗ «Упомянуто по `@framework(joux_2009, "Theorem 4.2")`.»
-- ✓ «Упомянуто по `@framework(joux_2009, "Theorem 4.2 — generic group lower bound")`.»
-     (ссылка уточняет, *какого рода* эта теорема и на *каком уровне*)
+- Недопустимо: «Упомянуто по `@framework(joux_2009, "Theorem 4.2")`.»
+- Допустимо: «Упомянуто по `@framework(joux_2009, "Theorem 4.2 — generic group lower bound")`.»
+  (ссылка уточняет, *какого рода* эта теорема и на *каком уровне*)
 
-Исправления для каждого триггера механистичны; диагностика шлюза L6
-включает каноническое исправление.
+Исправления для каждого триггера механистичны при рецензировании хроники
+и составлении диагностик.
 
 ## 7. Связь L6 ↔ CVE-AH {#7-the-l6-cve-ah-connection}
 
@@ -207,15 +217,15 @@ ShapeDeclarations {
 - [`AP-036 ObserverImpersonation`](../anti-patterns/articulation.md#ap-036)
   — роль наблюдателя не соответствует регистру содержания утверждения.
   Отличается от антипаттерна MTAC [`AP-029 MissedAdjoint`](../anti-patterns/mtac.md#ap-029):
-  AP-029 срабатывает на архитектурных решениях (рефакторинг, заявленный
-  без обратного сопряжения); AP-036 срабатывает на прозе хроники аудита,
+  `AP-029` срабатывает на архитектурных решениях (рефакторинг, заявленный
+  без обратного сопряжения); `AP-036` срабатывает на прозе хроники аудита,
   где регистр наблюдателя и содержание утверждения расходятся.
 - [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038)
   — cog в строгом режиме `[T]` без объявленного `CognitiveSubstrate`.
   Самораскрытие субстрата является частью гигиены L6; см.
   [обзор, §4.1: раскрытие субстрата](./overview.md#substrate-disclosure).
 - [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)
-  — cog `[T]` на фундаменте, отличном от CHL, без объявленной
+  — cog `[T]` на фундаменте, отличном от CHL (`CustomFoundation`), без объявленной
   `FormalAnchoring`. Архитектурный закон распространяется между доменами
   только тогда, когда параллельная привязка названа явно;
   см. [обзор, §4.2: граница формальной привязки](./overview.md#anchoring-disclosure).
@@ -226,10 +236,10 @@ ShapeDeclarations {
   («никогда self-X, всегда оператор + неподвижная точка»). Закрывает
   открытый инвариант архитектурной ревизии **R4**.
 
-В совокупности эти паттерны и шлюз L6 покрывают всю поверхность
-гигиены: шлюз L6 отлавливает коллизии регистров на уровне прозы,
-а AP-036/038/039/040 отлавливают коллизии регистров и самоссылочные конструкции
-на уровне системы типов.
+В совокупности правила рецензирования хроники L6 покрывают коллизии
+регистров на уровне прозы, а `AP-036`, `AP-038`, `AP-039` и `AP-040`
+отлавливают коллизии регистров и незасвидетельствованные самоссылочные
+конструкции на уровне системы типов.
 
 ## 8. Самоссылка: оператор + неподвижная точка как дисциплина уровня типов {#self-reference-spec}
 
@@ -254,7 +264,7 @@ ShapeDeclarations {
 Разложение по CVE:
 
 | Ось | Реализация |
-|-----|------------|
+|---|---|
 | **C** | оператор $\mathcal{T}_X$ задан **конструктивно** — явным правилом преобразования аргумента |
 | **V** | существование неподвижной точки **доказано** через теорему о неподвижной точке: Банаха для сжимающих операторов, Тарского — Кнастера для монотонных, Адамека для непрерывных функторов в кополных категориях |
 | **E** | неподвижная точка **вычисляется** — итерации $x_{n+1} = \mathcal{T}_X(x_n)$, $x = \lim x_n$ являются программой |
@@ -262,7 +272,7 @@ ShapeDeclarations {
 Принцип применим в каждом домене, где возникает самоссылка:
 
 | Домен | Форма self-X | Гигиена артикуляции |
-|-------|--------------|---------------------|
+|---|---|---|
 | Математика | «множество всех множеств, не содержащих самих себя» | оператор + неподвижная точка в категории, где такая точка существует и единственна |
 | Программная инженерия | самомодифицирующийся код | типобезопасная среда метапрограммирования; сначала строится оператор преобразования, затем находится устойчивая точка |
 | Правовая система | конституция, регулирующая порядок собственного изменения | формальная процедура внесения поправок (оператор) + неподвижная точка как устойчивая конституция, переживающая итерации поправок |
@@ -292,12 +302,12 @@ no-go теоремы о тотальной самовалидации и т. д.
 `composes_with`, capability, нацеленная на собственный холон этого cog,
 конституция, ратифицирующая собственный процесс внесения поправок) вызывает срабатывание
 [`AP-040 SelfReferenceWithoutOperator`](../anti-patterns/articulation.md#ap-040)
-в строгом режиме.
+(`Error` в строгом режиме, `Warning` в остальных случаях).
 
-Verum операционализирует эту дисциплину через два новых первоклассных
-типа и один новый антипаттерн.
+Verum операционализирует эту дисциплину через два первоклассных
+типа и один выделенный антипаттерн.
 
-### 8.1 Два новых типа {#8-1-the-two-new-types}
+### 8.1 Два первоклассных типа {#8-1-the-two-new-types}
 
 #### Классификатор по универсальному свойству {#fixpoint-class-universal}
 
@@ -319,8 +329,9 @@ $$
 $$
 
 Тип `FixpointClass` на стороне Verum
-(`core/architecture/types.vr:917`) непосредственно населяет этот универсальный
-классификатор: это тип-запись
+(`core/architecture/types.vr::FixpointClass`, отражённый как
+`verum_kernel::arch::FixpointClass`) непосредственно населяет этот
+универсальный классификатор: это тип-запись
 $(\mathrm{category}, \mathrm{endomorphism\_class}, \mathrm{theorem})$,
 где каждый компонент — отдельное перечисление:
 
@@ -355,18 +366,16 @@ public type FixpointClass is {
 тройки $(\mathcal{C}, \mathcal{E}, \mathrm{Theorem})$:
 
 | Умный конструктор | $(\mathcal{C}, \mathcal{E}, \mathrm{Theorem})$ | Единственность |
-|-------------------|------------------------------------------------|----------------|
+|---|---|---|
 | `fixpoint_class_banach()` | (`CompleteMetricSpace`, `Contracting`, `Banach`) | единственна |
 | `fixpoint_class_tarski()` | (`CompleteLattice`, `Monotone`, `Tarski`) | существование гарантировано; единственность условна |
 | `fixpoint_class_adamek()` | (`CocompleteCategory`, `ContinuousFunctor`, `Adamek`) | единственна с точностью до канонического изоморфизма (начальная алгебра) |
 | `fixpoint_class_custom_fixpoint(citation)` | (`CustomCategory(citation)`, `CustomEndomorphismClass(citation)`, `Custom(citation)`) | согласно ссылке |
 
-Поверхность умных конструкторов сохраняет эргономику
-прежнего перечисления: свидетель строится записью
-`fixpoint_class_banach()` вместо `FixpointClass::Banach`.
-Более богатая запись несёт данные универсального свойства
-явно — категория свидетеля и класс эндоморфизмов являются
-запрашиваемыми полями первого класса, а не скрыты неявно в теге варианта.
+Свидетель конструируется эргономично вызовом `fixpoint_class_banach()`
+(соответствующим `FixpointClass::banach()` на стороне ядра), при этом
+категория и класс эндоморфизмов раскрываются как запрашиваемые поля
+первого класса, а не скрываются внутри плоского тега.
 
 Тройка является **открытой**: другие именованные теоремы (решёточный
 вариант Кнастера — Тарского, неподвижная точка Клини на dcpo, теорема Брауэра для
@@ -380,10 +389,11 @@ public type FixpointClass is {
 
 Межсторонний паритет: каждый умный конструктор и каждый вариант
 компонентного перечисления проверяются эталонным тестом
-[`pin_fixpoint_class_four_canonical`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/tests/k_arch_v_alignment.rs)
-в `crates/verum_kernel/tests/k_arch_v_alignment.rs`.
+`pin_fixpoint_class_four_canonical` в
+`crates/verum_kernel/tests/k_arch_v_alignment.rs`.
 
-**`SelfReferenceWitness`** (`core/architecture/types.vr:908`) — пара
+**`SelfReferenceWitness`**
+(`core/architecture/types.vr::SelfReferenceWitness`) упаковывает пару
 оператор + неподвижная точка плюс указанный класс неподвижной точки:
 
 ```verum
@@ -394,10 +404,10 @@ public type SelfReferenceWitness is {
 };
 ```
 
-Свидетель упаковывается в `ShapeDeclarations.self_reference:
-Maybe<SelfReferenceWitness>` (`core/architecture/types.vr:945`)
-наряду с существующими объявлениями `purpose`, `substrate`, `anchoring`,
-`e_sense`. Предикат для AP-040
+Свидетель хранится в `ShapeDeclarations.self_reference:
+Maybe<SelfReferenceWitness>`
+(`core/architecture/types.vr::ShapeDeclarations`) наряду с `purpose`,
+`substrate`, `anchoring` и `e_sense`. Предикат `AP-040`
 `check_self_reference_without_operator` в
 `crates/verum_kernel/src/arch_anti_pattern.rs` гарантирует,
 что любой cog, чья `Shape` демонстрирует паттерн self-X, несёт
@@ -407,18 +417,18 @@ Maybe<SelfReferenceWitness>` (`core/architecture/types.vr:945`)
 
 `Shape` модуля (cog) демонстрирует **паттерн self-X**, если выполняется хотя бы одно из условий:
 
-1. Собственный путь модуля cog присутствует в `composes_with` (наиболее
-   частый вариант).
-2. Capability в `exposes` или `requires` нацелена на ресурс, чья
-   строка тега содержит собственный путь этого cog (например, `Capability.Read(
-   ResourceTag.Database("synarc.governance.constitution"))` из
-   cog `synarc.governance.constitution`).
-3. `Capability.CustomCapability(tag)`, тег которой содержит
-   собственный путь cog (самоссылка на уровне цепочки через `synarc:holon/<self>`
-   или аналогичный).
+1. Собственный путь модуля cog (`self_path`) присутствует в
+   `composes_with` (наиболее частый вариант).
+2. Запись `Capability.Read` или `Capability.Write` в `exposes` или
+   `requires` нацелена на ресурс, чья строка тега содержит `self_path`
+   (например, `Capability.Read(ResourceTag.Database("synarc.governance.constitution"))`
+   из cog `synarc.governance.constitution`).
+3. Запись `Capability.CustomCapability(tag)` в `exposes` или `requires`,
+   чей тег содержит `self_path` (например, `synarc:holon/<self>`).
 
-Когда self-X присутствует, срабатывает AP-040, если только `Shape.declarations.
-self_reference` не несёт явного свидетеля.
+Когда self-X присутствует, срабатывает `AP-040` (`Error` в строгом
+режиме, `Warning` в остальных случаях), если только
+`Shape.declarations.self_reference` не несёт явного свидетеля.
 
 ### 8.3 Развёрнутый пример — cog поправки к конституции {#8-3-worked-example-a-constitution-amendment-cog}
 
@@ -426,96 +436,100 @@ self_reference` не несёт явного свидетеля.
 
 ```verum
 @arch_module(
-    foundation:    Foundation.ZfcTwoInacc,
-    stratum:       MsfsStratum.LFnd,
-    lifecycle:     Lifecycle.Theorem("v1.0"),
-    composes_with: ["synarc.governance.constitution"],  // САМОССЫЛКА
-    strict:        true,
-    // declarations опущены: срабатывает AP-040
+    foundation:             Foundation.ZfcTwoInacc,
+    stratum:                MsfsStratum.LFnd,
+    lifecycle:              Lifecycle.Theorem("v1.0"),
+    composes_with:          ["synarc.governance.constitution"],  // САМОССЫЛКА
+    strict:                 true,
+    cve_closure_C:          "synarc.governance.constitution.ratify",
+    cve_closure_V_strategy: VerifyStrategy.Certified,
+    cve_closure_E:          "verum audit --arch-discharges",
+    // declarations опущены: AP-040 срабатывает с серьёзностью Error
 )
 module synarc.governance.constitution;
 ```
 
 Cog ссылается сам на себя в `composes_with` (форма парадокса
-Рассела: «конституция составлена из конституции»). В
-строгом режиме это отклоняется при развёртывании.
+Рассела: «конституция составлена из конституции»). В строгом режиме
+`AP-040` отклоняет это объявление на этапе проверки.
 
-**Со свидетелем (допускается):**
+**Со свидетелем (допускается AP-040):**
 
 ```verum
 @arch_module(
-    foundation:    Foundation.ZfcTwoInacc,
-    stratum:       MsfsStratum.LFnd,
-    lifecycle:     Lifecycle.Theorem("v1.0"),
-    composes_with: ["synarc.governance.constitution"],  // САМОССЫЛКА, но...
-    strict:        true,
+    foundation:             Foundation.ZfcTwoInacc,
+    stratum:                MsfsStratum.LFnd,
+    lifecycle:              Lifecycle.Theorem("v1.0"),
+    composes_with:          ["synarc.governance.constitution"],  // САМОССЫЛКА, засвидетельствована
+    strict:                 true,
+    cve_closure_C:          "synarc.governance.constitution.ratify",
+    cve_closure_V_strategy: VerifyStrategy.Certified,
+    cve_closure_E:          "verum audit --arch-discharges",
     declarations: ShapeDeclarations {
-        self_reference: Some(SelfReferenceWitness {
+        self_reference: Maybe.Some(SelfReferenceWitness {
             operator:       "synarc.governance.amendment_operator",
             fixed_point:    "synarc.governance.constitution",
             fixpoint_class: fixpoint_class_banach(),
         }),
-        ..ShapeDeclarations.empty()
+        ..shape_declarations_empty()
     },
 )
 module synarc.governance.constitution;
 ```
 
-Свидетель переартикулирует голое self-X как: *конституция
-является единственной неподвижной точкой оператора поправок по теореме
-Банаха*. Cog `synarc.governance.amendment_operator` представляет собой
-сжимающий оператор (каждая поправка сужает множество допустимых
-конституций; итерирование сходится к единственному устойчивому тексту).
-Упомянутая теорема механически разряжается ядром через
-реестр `@framework(...)`; замыкание по AP-039 гарантирует, что
-ссылка на класс неподвижной точки восходит к доказательству со статусом `[T]`.
+Свидетель переартикулирует голое self-X как: *конституция является
+единственной неподвижной точкой оператора поправок по теореме Банаха*.
+`AP-040` допускает этот cog, поскольку присутствует `self_reference`;
+любая пользовательская теорема о неподвижной точке, переданная через
+`fixpoint_class_custom_fixpoint(citation)`, сопровождается маркером
+`@framework(...)`, чтобы `verum audit --framework-axioms` перечислял
+упомянутое основание.
 
 ### 8.4 Применение дисциплины к существующим возможностям уровня цепочки {#8-4-the-discipline-applied-to-existing-chain-features}
 
 Несколько концепций уровня цепочки (chain), которые выглядят как самоссылка,
-уже артикулированы как оператор + неподвижная точка. Пути ниже называют
-модули в проекте **chain**, а не в этом дереве — ни один из них
-не разрешается в `core/` или `crates/`, и они не предназначены для этого:
+артикулируются как оператор + неподвижная точка. Пути ниже называют
+модули в проекте **chain**, а не в дереве компилятора/стандартной
+библиотеки Verum — ни один из них не разрешается в `core/` или `crates/`,
+и они служат внешними иллюстративными примерами:
 
 | Концепция | Оператор | Неподвижная точка | Класс |
-|-----------|----------|-------------------|-------|
+|---|---|---|---|
 | Ротация набора валидаторов (§A2.6) | `synarc.consensus.rotation_operator` | активный набор валидаторов | `fixpoint_class_tarski()` (монотонный на решётке со взвешиванием по стейку) |
 | Коиндуктивная защищённость холона (§L6) | `synarc.cognition.holon_operator` | самоподобный холон на глубине N | `fixpoint_class_adamek()` (непрерывный функтор на коалгебре) |
 | Каноническая артикуляция Diakrisis (§A1.1) | `core.math.diakrisis.canonicalize` | единственная каноническая форма | `fixpoint_class_banach()` (сжимающий на метрике Буреса) |
 | Самоприменение пакета аудита (§L4) | `chain.audit.self_audit` | cog аудита со статусом `[T]` | `fixpoint_class_custom_fixpoint("CVE chronicle self-application")` |
 
 Каждый из этих случаев является легитимной самоссылкой, поскольку cog
-явно объявляет оператор и неподвижную точку. AP-040 отлавливает
-те cog, которые *выглядят* похоже, но лишены свидетеля — немая
-самоссылка является дефектом, а засвидетельствованная самоссылка —
-дисциплиной.
+явно объявляет оператор и неподвижную точку. `AP-040` отлавливает
+cog, демонстрирующие самоссылку без объявленного свидетеля.
 
-## 8. Применение дисциплины — реальный пример {#8-the-discipline-applied-a-real-example}
+## 9. Применение дисциплины — пример рецензирования хроники {#8-the-discipline-applied-a-real-example}
 
-Короткий развёрнутый пример. Хроника аудита для ревизии *N*
-содержит:
+Короткий развёрнутый пример рецензирования L6 для прозы хроники.
+Предположим, запись хроники аудита содержит:
 
 ```text
 gate: counterfactual
 verdict: "every counterfactual scenario is HoldsBoth"
 ```
 
-Шлюз L6 проверяет вердикт и вызывает срабатывание Запрета 3:
-*необоснованная универсальность* — для каких сценариев? для всех сценариев?
-для базового набора (default battery)? для пользовательских сценариев?
+Проверка на соответствие Запрету 3 отмечает *необоснованную
+универсальность* — для каких сценариев? Для всех возможных сценариев,
+стандартной батареи из пяти записей или пользовательских пар?
 
-Исправление:
+Переписано с явной областью действия:
 
 ```text
 gate: counterfactual
-verdict: "every default-battery scenario reports HoldsBoth"
+verdict: "the identity_holds_both entry in the five-entry default battery reports HoldsBoth"
 ```
 
-Исправленный вердикт указывает область действия (базовый набор) и
-конкретную ветвь (`HoldsBoth`), так что аудитор, читающий хронику, может
-механически проверить утверждение, повторно запустив шлюз.
+Ограниченное по области действия утверждение называет точную запись и
+ветвь вердикта, так что аудитор может проверить утверждение напрямую по
+`target/audit-reports/counterfactual.json`.
 
-## 9. Перекрёстные ссылки {#9-cross-references}
+## 10. Перекрёстные ссылки {#9-cross-references}
 
 Маркеры связей по соглашению, введённому в
 [three-axes §5](./three-axes.md#5-cross-references):
@@ -526,8 +540,9 @@ verdict: "every default-battery scenario reports HoldsBoth"
   самоприменение на уровне L6 аудируется на этой странице.
 - *основа:* [Семь уровней](./seven-layers.md) — место уровня L6
   в стратификации.
-- *операционализация:* [`AP-036 ObserverImpersonation`](../anti-patterns/articulation.md#ap-036)
-  — аналог на уровне системы типов для коллизий роли наблюдателя и регистра.
+- *операционализация:* [`AP-006 RegisterMixing`](../anti-patterns/classical.md#ap-006)
+  и [`AP-036 ObserverImpersonation`](../anti-patterns/articulation.md#ap-036)
+  — аналоги на уровне системы типов для коллизий регистров.
 - *операционализация:* [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038)
   — самораскрытие субстрата (см.
   [обзор §4.1](./overview.md#substrate-disclosure)).
@@ -538,4 +553,4 @@ verdict: "every default-battery scenario reports HoldsBoth"
   — дисциплина «оператор + неподвижная точка» для самоссылки (см.
   [§8 выше](#self-reference-spec)).
 - *операционализация:* [Протокол аудита](../audit-protocol.md)
-  — исполнитель шлюзов, применяющий проверку L6.
+  — исполнитель шлюзов и область действия диагностик `--bundle`.

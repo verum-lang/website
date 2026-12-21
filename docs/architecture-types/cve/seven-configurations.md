@@ -11,30 +11,32 @@ slug: /docs/architecture-types/cve/seven-configurations
 
 ```verum
 ShapeDeclarations {
-    purpose: Some(Purpose {
+    purpose: Maybe.Some(Purpose {
         role: "C/V/E truth-table specification + deciding rule + universal-removal predicate",
         k_min: CveThresholdK.FullWitness,
         v_min: CveThresholdV.NamedCertification,
         e_min: CveThresholdE.StructurallyReady,
     }),
-    substrate: Some(CognitiveSubstrate.AnalyticDecompositional),
-    anchoring: Some(FormalAnchoring.CurryHowardLawvere),
-    e_sense:   Some(ExecutabilitySense.StructuralReadiness),
-    self_reference: None,
+    substrate:      Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
+    anchoring:      Maybe.Some(FormalAnchoring.CurryHowardLawvere),
+    e_sense:        Maybe.Some(ExecutabilitySense.StructuralReadiness),
+    self_reference: Maybe.None,
 }
 ```
 
 `Lifecycle`: `[T]` Theorem of seven-cell closure — the
 27-cell configuration space $\mathcal{M}^3$ where
 $\mathcal{M} = \{\checkmark, \blacklozenge, \times\}$ collapses
-under the migration map to exactly the seven productive
-configurations of §1 plus `[✗]` Retracted. Constructive
-witness: §9 below enumerates all 27 cells with explicit
-migration target. Verifier: cross-side pin
-`pin_seven_configurations_closure_exhaustive` re-runs the
-case analysis at build time. Executable: the witness function
+under the migration map to the productive configurations of §1
+(six productive glyphs, plus the `[✗]` Retracted meta-state outside
+$\mathcal{M}^3$). Constructive witness: §9 below enumerates all 27
+cells with their explicit migration targets. Verifier: cross-side
+pin `pin_seven_configurations_closure_exhaustive` in
+`crates/verum_kernel/tests/k_arch_v_alignment.rs` re-runs the case
+analysis at test time. Executable: the witness function
 `seven_configurations_closure_witness(c, v, e)` in
-`core/architecture/types.vr` returns the canonical productive
+`core/architecture/types.vr` (mirrored in
+`crates/verum_kernel/src/arch.rs`) returns the canonical productive
 glyph for any input cell.
 
 The three axes C / V / E each take three values (present /
@@ -52,7 +54,7 @@ worked example for each productive cell.
 ## 1. The seven productive configurations
 
 | # | C | V | E | Glyph | Status |
-|---|---|---|---|-------|--------|
+|---|---|---|---|---|---|
 | 1 | present | present | present | `[T]` | Theorem |
 | 2 | present | trivial | present | `[D]` | Definition |
 | 3 | conditional | conditional | conditional | `[C]` | Conditional |
@@ -72,10 +74,11 @@ axes are positive: a constructor exists, a check exists, and the
 artefact reduces to executable code. Theorem-class artefacts may
 be cited from any context and may be extracted to any target.
 
-**Worked example:** `core.collections.list_reverse` proves that
-reversing a list preserves length and inverts order, and the
-function compiles to a runnable AOT binary that satisfies both
-properties.
+**Worked example:** a `@verify(certified)` implementation of
+in-place or functional `List<T>` reversal (such as `List.reverse`
+paired with `ensures` contracts proving length preservation and
+element-order inversion) that compiles to a runnable AOT binary
+satisfying both properties.
 
 ## 3. Cell 2 — C∧trivial(V)∧E = `[D]` Definition
 
@@ -129,7 +132,7 @@ sense that the rule's soundness is admitted from the meta-theory
 rather than internally re-derived.
 
 The external/internal V distinction is real. A claim verified
-*internally* by an SMT cert replay is `[T]`; a claim verified
+*internally* by proof-certificate replay is `[T]`; a claim verified
 *externally* by citation is `[P]`. The two have different audit
 chronicle treatments.
 
@@ -146,19 +149,20 @@ or the cog triggers
 
 **Worked example:** a research cog `my_app.experimental.zk_proof`
 formulates a future zero-knowledge-proof feature but has no
-implementation, no tests, and no proof. The cog is `[H]
-Hypothesis(High)` with a `@plan(target: "v0.5", ...)`.
+implementation, no tests, and no proof. The cog is `[H]`
+`Lifecycle.Hypothesis(ConfidenceLevel.High)` with a
+`@plan(target: "v0.5", ...)`.
 
 ## 7. Cell 6 — absent(C)∧absent(V)∧absent(E) = `[I]` Interpretation
 
 **Question:** *is this anything more than prose?*
 
 A `[I]` Interpretation has *all three axes absent*. It is descriptive
-prose only — written down, but not realised, or extracted.
+prose only — written down, but not realised, verified, or extracted.
 
 `[I]` Interpretations are **transitional only**. Mature corpora
-contain zero `[I]` entries; in `strict: true` mode, declaring a
-cog `[I]` triggers
+contain zero `[I]` entries; in `strict: true` mode or inside a
+mature corpus, declaring a cog `[I]` triggers
 [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035).
 
 **Why the status exists at all:** during exploration, some
@@ -187,82 +191,84 @@ retracted with reason "weak primitive — deprecated by NIST SP
 
 > **Theorem (CVE seven-cell closure).** Let
 > $\mathcal{M} = \{\checkmark, \blacklozenge, \times\}$ denote
-> the per-axis modes (positive, partial, absent). The
-> configuration space $\mathcal{M}^3$ has 27 cells. Every cell
-> migrates uniquely to one of the seven productive
-> configurations of §1, plus a special-case eighth glyph
-> `[✗]` Retracted that lies outside $\mathcal{M}^3$ by being a
-> meta-state (deliberate withdrawal).
+> the per-axis modes (`CveAxisMode.Positive`, `Partial`, `Absent`).
+> The configuration space $\mathcal{M}^3$ has 27 cells. Every cell
+> migrates uniquely under `seven_configurations_closure_witness`
+> to one of the six productive glyphs in §1 (`[T]`, `[D]`, `[C]`,
+> `[P]`, `[H]`, `[I]`), while the seventh glyph `[✗]` Retracted
+> lies outside $\mathcal{M}^3$ as a meta-state (deliberate
+> withdrawal).
 
 The proof is by exhaustive case analysis on $\mathcal{M}^3$.
 Case modes:
-- $\checkmark$ — axis positive (constructor present, verifier
-  present, executable);
-- $\blacklozenge$ — axis partial (formulated witness, conditional
-  verification, external delegation, or trivial-by-definition);
-- $\times$ — axis absent.
+- $\checkmark$ (`Positive`) — axis positive (constructor present,
+  verifier present, executable);
+- $\blacklozenge$ (`Partial`) — axis partial (formulated witness,
+  conditional verification, external delegation, or
+  trivial-by-definition);
+- $\times$ (`Absent`) — axis absent.
 
 The migration map is operational: each cell either *coincides*
 with a productive cell or *migrates* to one when the artefact
-is matured (per the
-[deciding rule §10](#deciding-rule)).
+is matured (per the [deciding rule §10](#deciding-rule)).
 
-| # | C | V | E | Migrates to | Reason |
-|---|---|---|---|-------------|--------|
+| # | C | V | E | Witness glyph | Reason |
+|---|---|---|---|---|---|
 | 1 | $\checkmark$ | $\checkmark$ | $\checkmark$ | `[T]` Theorem | full closure — coincides with cell 1 of §1 |
-| 2 | $\checkmark$ | $\checkmark$ | $\blacklozenge$ | `[C]` Conditional | partial E lifts to E-conditional under stated environment, the trio reads as $\blacklozenge \blacklozenge \blacklozenge$ |
-| 3 | $\checkmark$ | $\checkmark$ | $\times$ | `[C]` Conditional with E="not extractable" | pencil-and-paper proof; condition records the missing extractor |
-| 4 | $\checkmark$ | $\blacklozenge$ | $\checkmark$ | `[D]` Definition (V trivial) or `[P]` Postulate (V external) or `[C]` Conditional (V conditional) | partial V triages by the kind of partiality — see the V-partial sub-classification below |
+| 2 | $\checkmark$ | $\checkmark$ | $\blacklozenge$ | `[C]` Conditional | partial E lifts to E-conditional under stated environment |
+| 3 | $\checkmark$ | $\checkmark$ | $\times$ | `[C]` Conditional | pencil-and-paper proof; condition records the missing extractor |
+| 4 | $\checkmark$ | $\blacklozenge$ | $\checkmark$ | `[C]` (default; specialises to `[D]` or `[P]` by V-partial kind) | partial V triages by the kind of partiality — see the V-partial sub-classification below |
 | 5 | $\checkmark$ | $\blacklozenge$ | $\blacklozenge$ | `[C]` Conditional | both V and E partial; the conjunction reads as conditional closure |
-| 6 | $\checkmark$ | $\blacklozenge$ | $\times$ | `[C]` Conditional with E-condition | dropped to conditional; the conditions record the V-partial and E-absent state |
-| 7 | $\checkmark$ | $\times$ | $\checkmark$ | `[C]` with V="TODO: prove" *(transitional only)* or downgrade to `[H]` Hypothesis with `@plan(...)` | code that runs but has no spec; transitional cell, must mature into `[T]` or be downgraded |
+| 6 | $\checkmark$ | $\blacklozenge$ | $\times$ | `[C]` Conditional | conditional closure recording V-partial and E-absent state |
+| 7 | $\checkmark$ | $\times$ | $\checkmark$ | `[H]` Hypothesis | running code without verification — downgraded to `[H]` with a maturation plan until proved |
 | 8 | $\checkmark$ | $\times$ | $\blacklozenge$ | `[H]` Hypothesis | constructor present, no V, partial E — speculative implementation with no spec |
 | 9 | $\checkmark$ | $\times$ | $\times$ | `[H]` Hypothesis | constructor without V or E — bare formulation that compiles |
 | 10 | $\blacklozenge$ | $\checkmark$ | $\checkmark$ | `[C]` Conditional | partial C reads as conditional construction (typed schema or bounded reference impl) |
-| 11 | $\blacklozenge$ | $\checkmark$ | $\blacklozenge$ | `[C]` Conditional | all three axes partial — canonical conditional |
+| 11 | $\blacklozenge$ | $\checkmark$ | $\blacklozenge$ | `[C]` Conditional | partial C and E with V present — conditional closure |
 | 12 | $\blacklozenge$ | $\checkmark$ | $\times$ | `[C]` Conditional | partial C, present V, absent E — proof with no execution |
-| 13 | $\blacklozenge$ | $\blacklozenge$ | $\checkmark$ | `[C]` Conditional | partial C and V, present E — running prototype |
-| 14 | $\blacklozenge$ | $\blacklozenge$ | $\blacklozenge$ | `[C]` Conditional | all-partial = canonical conditional state |
-| 15 | $\blacklozenge$ | $\blacklozenge$ | $\times$ | `[H]` Hypothesis | partial C+V, no E — the artefact is a *bet* with maturation plan |
+| 13 | $\blacklozenge$ | $\blacklozenge$ | $\checkmark$ | `[C]` Conditional | partial C and V, present E — running prototype under assumptions |
+| 14 | $\blacklozenge$ | $\blacklozenge$ | $\blacklozenge$ | `[C]` Conditional | all-partial — coincides with cell 3 of §1 |
+| 15 | $\blacklozenge$ | $\blacklozenge$ | $\times$ | `[H]` Hypothesis | partial C+V, no E — a bet requiring a maturation plan |
 | 16 | $\blacklozenge$ | $\times$ | $\checkmark$ | `[H]` Hypothesis | partial C, no V, present E — running prototype without spec, bet with plan |
-| 17 | $\blacklozenge$ | $\times$ | $\blacklozenge$ | `[H]` Hypothesis | partial C, no V, partial E — canonical hypothesis state |
-| 18 | $\blacklozenge$ | $\times$ | $\times$ | `[H]` Hypothesis | partial C alone — canonical hypothesis state, coincides with cell 5 of §1 |
-| 19 | $\times$ | $\checkmark$ | $\checkmark$ | `[I]` Interpretation *(transitional only)* — must mature: add C-witness or downgrade | V and E without C is operationally a runtime assertion (`@verify(runtime)`) that does not produce a witness; the assertion is a degenerate cell on the path to `[T]` or removal |
-| 20 | $\times$ | $\checkmark$ | $\blacklozenge$ | `[I]` *(transitional only)* | same as cell 19, with weaker E — must mature or be removed |
-| 21 | $\times$ | $\checkmark$ | $\times$ | `[I]` *(transitional only)* | V alone is empty operationally; transitional |
-| 22 | $\times$ | $\blacklozenge$ | $\checkmark$ | `[I]` *(transitional only)* | E without C is a black-box artefact; must mature into `[H]` (with C-plan) or be removed |
-| 23 | $\times$ | $\blacklozenge$ | $\blacklozenge$ | `[I]` *(transitional only)* | partial V and E without C — descriptive only |
-| 24 | $\times$ | $\blacklozenge$ | $\times$ | `[I]` *(transitional only)* | partial V alone — descriptive |
-| 25 | $\times$ | $\times$ | $\checkmark$ | `[I]` *(transitional only)* | running code without spec or witness — must mature into `[H]` with `@plan(...)` |
-| 26 | $\times$ | $\times$ | $\blacklozenge$ | `[I]` *(transitional only)* | partial E alone — descriptive |
+| 17 | $\blacklozenge$ | $\times$ | $\blacklozenge$ | `[H]` Hypothesis | partial C, no V, partial E — hypothesis state |
+| 18 | $\blacklozenge$ | $\times$ | $\times$ | `[H]` Hypothesis | partial C alone — coincides with cell 5 of §1 |
+| 19 | $\times$ | $\checkmark$ | $\checkmark$ | `[I]` Interpretation *(transitional)* | V and E without C is a runtime check without a constructive witness; must add C-witness or remove |
+| 20 | $\times$ | $\checkmark$ | $\blacklozenge$ | `[I]` *(transitional)* | same as cell 19 with weaker E — must mature or be removed |
+| 21 | $\times$ | $\checkmark$ | $\times$ | `[I]` *(transitional)* | V alone is empty operationally; transitional |
+| 22 | $\times$ | $\blacklozenge$ | $\checkmark$ | `[I]` *(transitional)* | E without C is a black-box artefact; must mature into `[H]` (with C-plan) or be removed |
+| 23 | $\times$ | $\blacklozenge$ | $\blacklozenge$ | `[I]` *(transitional)* | partial V and E without C — descriptive only |
+| 24 | $\times$ | $\blacklozenge$ | $\times$ | `[I]` *(transitional)* | partial V alone — descriptive |
+| 25 | $\times$ | $\times$ | $\checkmark$ | `[I]` *(transitional)* | running code without spec or witness — must mature into `[H]` with `@plan(...)` |
+| 26 | $\times$ | $\times$ | $\blacklozenge$ | `[I]` *(transitional)* | partial E alone — descriptive |
 | 27 | $\times$ | $\times$ | $\times$ | `[I]` Interpretation | empty cell — coincides with cell 6 of §1 |
-| ⊥ | n/a | n/a | n/a | `[✗]` Retracted | meta-state outside $\mathcal{M}^3$: deliberate withdrawal; record preserved as negative example |
+| $\bot$ | n/a | n/a | n/a | `[✗]` Retracted | meta-state outside $\mathcal{M}^3$: deliberate withdrawal; record preserved as negative example |
 
 **V-partial sub-classification (used in cell 4):**
 
 | V-partial mode | Migrates to |
-|----------------|-------------|
+|---|---|
 | `trivial` (definition by fiat) | `[D]` Definition (cell 2 of §1) |
 | `external` (delegated to a trusted citation) | `[P]` Postulate (cell 4 of §1) |
 | `conditional` (under stated assumptions) | `[C]` Conditional (cell 3 of §1) |
 
 **Closure (proof end).** Every cell of $\mathcal{M}^3$ has been
-assigned a unique productive migration target (column "Migrates
-to"). Cells coinciding with productive ones are stable
-attractors (cells 1, 3, 5, 9, 14, 17, 18, 27 of the case
-analysis); the remaining 19 cells are *transitional* and the
-deciding rule (§10) drives them either to a productive cell
-(via Action A — replenishment) or to retracted state (via
-Action C — deletion). The seven configurations of §1 plus
-`[✗]` are the **stable attractors** of the entire
-configuration space. ∎
+assigned a unique productive migration target. The direct
+representatives in $\mathcal{M}^3$ are cells 1 (`[T]`), 4 (`[D]` /
+`[P]` / `[C]` depending on V-partial kind), 14 (`[C]`), 18 (`[H]`),
+and 27 (`[I]`); all other cells are *transitional* and the deciding
+rule (§10) drives them either to a productive cell (via Action A —
+replenishment, or Action B — downgrade) or to withdrawal/removal
+(Action C). Together with the `[✗]` Retracted meta-state, the
+seven configurations of §1 are the **stable attractors** of the
+entire configuration space. ∎
 
-The Verum-side closure witness is the function
-`seven_configurations_closure_witness(c, v, e)` declared in
-`core/architecture/types.vr` (returns the canonical
-`Lifecycle` glyph for any input cell), cross-side mirrored at
+The Verum-side closure witness is
+`seven_configurations_closure_witness(c, v, e)` in
+`core/architecture/types.vr` (returns the most general productive
+glyph — `[C]` for V-partial — for any input cell), mirrored at
 `crates/verum_kernel/src/arch.rs::seven_configurations_closure_witness`,
-pin-tested by `pin_seven_configurations_closure_exhaustive` in.
+and pin-tested by `pin_seven_configurations_closure_exhaustive` in
+`crates/verum_kernel/tests/k_arch_v_alignment.rs`.
 
 ## 10. The deciding rule — three actions {#deciding-rule}
 
@@ -301,7 +307,7 @@ is built.
 If replenishment is not possible in reasonable time, the
 artefact's status is downgraded to one that reflects the actual
 configuration. A hypothesis without proof or counterexample
-goes to status [H] (or its domain analogue: a backlog item, an
+goes to status `[H]` (or its domain analogue: a backlog item, an
 open scientific question, a pending bill).
 
 ### Action C — Deletion
@@ -330,10 +336,12 @@ explicit status from the
 
 ### Solving rule, in tabular form
 
-Per the audit protocol's [§14.2 deciding table](../audit-protocol.md):
+Per the [audit protocol](../audit-protocol.md#purpose-termination)
+(where `C` corresponds to `CveThresholdK` on the Verum/kernel
+threshold types):
 
-| Configuration of K₁/V₁/E₁ answers | Action |
-|------------------------------------|--------|
+| Configuration of C / V / E answers | Action |
+|---|---|
 | All three "yes" | CVE-closed, mature status, preserve |
 | Two "yes" + one "no" or "partial" | Action A (replenish) or Action B (downgrade) |
 | One "yes" + two "no" or "partial" | Action B (downgrade to hypothesis) or Action C (delete) |

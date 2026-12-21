@@ -5,7 +5,7 @@ description: "保护 CVE 框架免受反哲学陷阱侵害的规范：语域禁�
 slug: "/zh/docs/architecture-types/cve/articulation-hygiene"
 locale: "zh"
 canonicalId: "architecture-types/cve/articulation-hygiene"
-canonicalSha256: "7617d2ee59e14e28"
+canonicalSha256: "730a5e3becee5eb1"
 ---
 
 # CVE —— 表述卫生（L6） {#cve-articulation-hygiene-l6}
@@ -14,16 +14,16 @@ canonicalSha256: "7617d2ee59e14e28"
 
 ```verum
 ShapeDeclarations {
-    purpose: Some(Purpose {
+    purpose: Maybe.Some(Purpose {
         role: "CVE-L6 articulation-hygiene discipline — register prohibitions + self-reference operator",
         k_min: CveThresholdK.FullWitness,
         v_min: CveThresholdV.NamedCertification,
         e_min: CveThresholdE.StructurallyReady,
     }),
-    substrate: Some(CognitiveSubstrate.AnalyticDecompositional),
-    anchoring: Some(FormalAnchoring.CurryHowardLawvere),
-    e_sense:   Some(ExecutabilitySense.StructuralReadiness),
-    self_reference: Some(SelfReferenceWitness {
+    substrate: Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
+    anchoring: Maybe.Some(FormalAnchoring.CurryHowardLawvere),
+    e_sense:   Maybe.Some(ExecutabilitySense.StructuralReadiness),
+    self_reference: Maybe.Some(SelfReferenceWitness {
         operator:       "the CVE-L6 hygiene check applied to this very page",
         fixed_point:    "this page surviving its own three register prohibitions",
         fixpoint_class: fixpoint_class_custom_fixpoint(
@@ -69,33 +69,35 @@ Verum 的表述卫生在 L6 层强制执行三条语域禁令：
 
 审计编年史中的每一条 CVE 陈述都**必须**指明其所适用的层级。“该工件是 C-V-E 的”这一形式的陈述，仅当层级显式给出时才可采纳：
 
-- ✓ “在 CVE-L0 层，`add(2, 3) = 5` 是 C-V-E 的。”
-- ✓ “在 CVE-L4 层，`payment.checkout` 的 Shape 是 C-V-E 的。”
-- ✗ “X 是 C-V-E 的。”（哪一层？对象层？证明层？还是框架层？）
+- 合法：“在 CVE-L0 层，`add(2, 3) = 5` 是 C-V-E 的。”
+- 合法：“在 CVE-L4 层，`payment.checkout` 的 Shape 是 C-V-E 的。”
+- 非法：“X 是 C-V-E 的。”（哪一层？对象层？证明层？还是框架层？）
 
-未标明层级归属的陈述将被标记为[语域禁令检查](../anti-patterns/mtac.md#ap-029)的候选违规项。
+语域混用与观察者/语域不匹配在类型系统层面由 [`AP-006 RegisterMixing`](../anti-patterns/classical.md#ap-006) 与 [`AP-036 ObserverImpersonation`](../anti-patterns/articulation.md#ap-036) 捕获，而缺乏显式算子见证的自指形态则会触发 [`AP-040 SelfReferenceWithoutOperator`](../anti-patterns/articulation.md#ap-040)。
 
 ### 2.2 禁令 2 —— 禁止混用对象层与元层 {#2-2-prohibition-2-no-mixing-object-level-and-meta-level}
 
 在单一断言内部，所有术语必须居留于同一层级。将 L0 词汇与 L4 词汇组合在一起的句子构成语域冲突：
 
-- ✓ “函数 `f`（L0）具有精化类型 `Int { self > 0 }`。”
-- ✓ “cog `payment.checkout`（L4）具有 Lifecycle `Theorem`。”
-- ✗ “函数 `f` 具有 Lifecycle `Theorem`。” —— `f` 属于 L0；`Lifecycle` 属于 L4。该陈述构成语域冲突。
+- 合法：“函数 `f`（L0）具有精化类型 `Int { self > 0 }`。”
+- 合法：“cog `payment.checkout`（L4）具有 Lifecycle `Theorem`。”
+- 非法：“函数 `f` 具有 Lifecycle `Theorem`。” —— `f` 属于 L0；`Lifecycle` 属于 L4。该陈述构成语域冲突。
 
 ### 2.3 禁令 3 —— 禁止无根基的全称陈述 {#2-3-prohibition-3-no-ungrounded-universality}
 
 全称量化（∀、“每一个”、“总是”）必须指明其所遍历的层级：
 
-- ✓ “每一个带注解的 cog（L4）都携带一个 Lifecycle。”
-- ✓ “每一条内核规则（L1/L2）在 MSFS 反射塔的 BoundedByOneInaccessible 阶段（L3）均可采纳。”
-- ✗ “每个命题都是 C 类型的。”（在哪个层级上？仅 L0？还是所有层级？）
+- 合法：“每一个带注解的 cog（L4）都携带一个 Lifecycle。”
+- 合法：“每一条内核规则（L1/L2）在 MSFS 反射塔的 BoundedByOneInaccessible 阶段（L3）均可采纳。”
+- 非法：“每个命题都是 C 类型的。”（在哪个层级上？仅 L0？还是所有层级？）
 
 无根基的全称陈述是三条中最为隐蔽的一种：该无根基陈述在每一层上*或许*都为真，但由于量化范围未定义，审计无法对其执行机械验证。
 
 ## 3. L6 审计门控 {#3-the-l6-audit-gate}
 
 这些是面向审计断言的审查准则。当前的 `verum audit --bundle` 并未对所有诊断、引用及报告字段实现通用的 L6 自应用检查。它会输出带有 `l4_load_bearing: false` 的执行诊断；这绝不能被表述为“每条表述规则均已通过检查”的证明。请参阅[审计协议](../audit-protocol.md)。
+
+CVE 表述卫生区段（`AP-033`..`AP-040`）中的结构化类型级违规在 ATS-V 编译器阶段（`ats_v_phase`）期间由 `crates/verum_kernel/src/arch_anti_pattern.rs` 机械化检查。
 
 ## 4. 自应用 —— 框架自身能否经受检验？ {#4-self-application-does-the-frame-survive}
 
@@ -115,47 +117,41 @@ Verum 的表述卫生在 L6 层强制执行三条语域禁令：
 
 一个自然的质疑是：*“既然框架只要谨慎应用就能经受检验，为何还要显式地提出这些禁令？”*
 
-答案在于：这些禁令并非为了保护框架的*预期*用途；而是为了防范框架的*非预期*使用。采用 CVE 的代码库可能会产出其散文表述违反卫生规范的审计报告。若没有 L6 检查，这些违规便会静默传播进入审计编年史。
+答案在于：这些禁令并非为了保护框架的*预期*用途；而是为了防范框架的*非预期*使用。采用 CVE 的代码库可能会产出其散文表述违反卫生规范的审计报告。若缺乏 L6 审查准则，语域违规便会静默传播进入审计编年史。
 
-因此，这些禁令是*审计编年史的质量门控* —— 类似于类型检查器作为源代码的质量门控。两者都能防止存在静默错误的工件流入生产环境。
+因此，这些禁令是*审计编年史的质量准则* —— 类似于类型检查器作为源代码的质量门控。两者都能防止存在静默错误的工件流入生产环境。
 
 ## 6. 常见的 L6 语域禁令触发模式 {#6-common-l6-register-prohibition-triggers}
 
-有三种模式最常触发 L6 检查：
+以下三种模式最常违反 L6 审查准则：
 
 **触发模式 1。** 使用对象层词汇描述架构概念的诊断信息：
 
-- ✗ “此*函数*具有 Lifecycle Theorem。”
-- ✓ “此 *cog* 具有 Lifecycle Theorem。”
+- 非法：“此*函数*具有 Lifecycle Theorem。”
+- 合法：“此 *cog* 具有 Lifecycle Theorem。”
 
 **触发模式 2。** 跨层聚合却未指明层级的审计摘要：
 
-- ✗ “可构造工件总数：1024。”
-- ✓ “CVE-L0 可构造工件总数：1024。
-     CVE-L4 可构造工件总数：267。”
+- 非法：“可构造工件总数：1024。”
+- 合法：“CVE-L0 可构造工件总数：1024。CVE-L4 可构造工件总数：64。”
 
 **触发模式 3。** 在未记录层级跃迁的情况下直接提升引用结果的框架引文：
 
-- ✗ “依据 `@framework(joux_2009, "Theorem 4.2")` 引用。”
-- ✓ “依据 `@framework(joux_2009, "Theorem 4.2 — generic group lower bound")` 引用。”
-     （该引文指明了在*何种层级*上的*何种*定理）
+- 非法：“依据 `@framework(joux_2009, "Theorem 4.2")` 引用。”
+- 合法：“依据 `@framework(joux_2009, "Theorem 4.2 — generic group lower bound")` 引用。”（该引文指明了在*何种层级*上的*何种*定理）
 
-每种触发模式的修复都是机械化的；L6 门控的诊断信息会包含规范修复方案。
+在编年史审查与诊断文案撰写过程中，对每种触发模式的修复都是机械化的。
 
 ## 7. L6 ↔ CVE-AH 的关联 {#7-the-l6-cve-ah-connection}
 
-L6 层的表述卫生通过四项承重反模式与 CVE 表述卫生频段相连：
+L6 层的表述卫生通过四项承重反模式与 CVE 表述卫生区段相连：
 
-- [`AP-036 ObserverImpersonation`](../anti-patterns/articulation.md#ap-036)
-  —— 观察者角色与断言内容的语域不匹配。与 MTAC 的 [`AP-029 MissedAdjoint`](../anti-patterns/mtac.md#ap-029) 不同：AP-029 针对架构决策触发（声称重构却缺失其逆伴随）；AP-036 则针对审计编年史散文中观察者语域与断言内容不一致的情况触发。
-- [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038)
-  —— 处于严格模式的 `[T]` cog 未声明 `CognitiveSubstrate`。基底的自我披露是 L6 卫生的组成部分；见[概览 §4.1 基底披露](./overview.md#substrate-disclosure)。
-- [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)
-  —— 处于非 CHL 基础下的 `[T]` cog 未声明 `FormalAnchoring`。只有当平行锚定被显式命名时，该架构法则才可跨领域延伸；见[概览 §4.2 形式锚定边界](./overview.md#anchoring-disclosure)。
-- [`AP-040 SelfReferenceWithoutOperator`](../anti-patterns/articulation.md#ap-040)
-  —— 存在自指 `Shape` 模式却未声明 `SelfReferenceWitness`。该项将下文的[自指规范](#self-reference-spec)（“绝不直接自指 X，永远采用算子 + 不动点”）付诸实施，并闭合架构修订中的开放不变量 **R4**。
+- [`AP-036 ObserverImpersonation`](../anti-patterns/articulation.md#ap-036) —— 观察者角色与断言内容的语域不匹配。与 MTAC 的 [`AP-029 MissedAdjoint`](../anti-patterns/mtac.md#ap-029) 不同：`AP-029` 针对架构决策触发（声称重构却缺失其逆伴随）；`AP-036` 则针对审计编年史散文中观察者语域与断言内容不一致的情况触发。
+- [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038) —— 处于严格模式的 `[T]` cog 未声明 `CognitiveSubstrate`。基底的自我披露是 L6 卫生的组成部分；见[概览 §4.1 基底披露](./overview.md#substrate-disclosure)。
+- [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039) —— 处于非 CHL 基础（`CustomFoundation`）下的 `[T]` cog 未声明 `FormalAnchoring`。只有当平行锚定被显式命名时，该架构法则才可跨领域延伸；见[概览 §4.2 形式锚定边界](./overview.md#anchoring-disclosure)。
+- [`AP-040 SelfReferenceWithoutOperator`](../anti-patterns/articulation.md#ap-040) —— 存在自指 `Shape` 模式却未声明 `SelfReferenceWitness`。该项将下文的[自指规范](#self-reference-spec)（“绝不直接自指 X，永远采用算子 + 不动点”）付诸实施，并闭合架构修订中的开放不变量 **R4**。
 
-这些反模式与 L6 门控共同覆盖了完整的卫生边界：L6 门控捕获散文层面的语域冲突，而 AP-036/038/039/040 则捕获类型系统层面的语域冲突与自指构造。
+L6 编年史审查规则与 `AP-036`、`AP-038`、`AP-039`、`AP-040` 相辅相成：前者覆盖散文层面的语域冲突，后者捕获类型系统层面的语域冲突与缺乏见证的自指构造。
 
 ## 8. 自指：作为类型级规范的“算子 + 不动点” {#self-reference-spec}
 
@@ -169,7 +165,7 @@ L6 层的表述卫生通过四项承重反模式与 CVE 表述卫生频段相连
 其 CVE 分解如下：
 
 | 轴 | 实现方式 |
-|----|----------|
+|---|---|
 | **C** | 算子 $\mathcal{T}_X$ 以**构造性**方式给出 —— 即作用于参数上的显式变换规则 |
 | **V** | 不动点的存在性通过不动点定理加以**证明**：对压缩算子采用 Banach 定理，对单调算子采用 Tarski–Knaster 定理，对余完备范畴上的连续函子采用 Adamek 定理 |
 | **E** | 不动点是**可计算的** —— 迭代 $x_{n+1} = \mathcal{T}_X(x_n)$、$x = \lim x_n$ 即构成一个程序 |
@@ -177,7 +173,7 @@ L6 层的表述卫生通过四项承重反模式与 CVE 表述卫生频段相连
 该原则适用于所有出现自指的领域：
 
 | 领域 | 自指 X 形式 | 表述卫生 |
-|------|-------------|----------|
+|---|---|---|
 | 数学 | “所有不包含自身的集合构成的集合” | 在存在且唯一存在不动点的范畴中采用算子 + 不动点 |
 | 软件工程 | 自修改代码 | 类型安全的元编程环境；先构造变换算子，再求取稳定点 |
 | 法律体系 | 规制自身修订的宪法 | 形式化修订程序（算子） + 作为经多轮修订仍保持稳定之宪法的不动点 |
@@ -186,11 +182,11 @@ L6 层的表述卫生通过四项承重反模式与 CVE 表述卫生频段相连
 
 表述卫生技术是不可能性定理族（Russell、Gödel、Tarski、Lawvere 及其推广）的**构造性绕行方案**。这些定理表明：在完备系统中，任何“自指 X（self-X）”表述都会导致悖论。该卫生规范提供了一种可操作的方式，使我们能够在**不**落入悖论的前提下处理自指构造：用合适范畴中的算子及其不动点来取代“自指 X”。这不仅适用于数学，也适用于存在此类不可能性定理类似物的任何领域（例如通过可计算性理论体现的软件系统、通过完全自我校验不可能性定理体现的法律体系等）。
 
-其可操作解读为：**在 CVE-L0（对象层），仅当自指断言在 CVE-L4 不动点类定理下被重新表述为显式命名算子的不动点时，该断言才可采纳。** 每一个缺少显式 `SelfReferenceWitness` 的 CVE-L0 自指 `Shape` 声明，在操作上都与 Russell 悖论构造不可区分；空洞断言“X 是 X”（及其在 CVE-L0 的等价形式 —— 在 `composes_with` 中引用自身的 cog、指向 cog 自身全息单元的能力、批准自身修订程序的宪章）在严格模式下均会触发 [`AP-040 SelfReferenceWithoutOperator`](../anti-patterns/articulation.md#ap-040)。
+其可操作解读为：**在 CVE-L0（对象层），仅当自指断言在 CVE-L4 不动点类定理下被重新表述为显式命名算子的不动点时，该断言才可采纳。** 每一个缺少显式 `SelfReferenceWitness` 的 CVE-L0 自指 `Shape` 声明，在操作上都与 Russell 悖论构造不可区分；空洞断言“X 是 X”（及其在 CVE-L0 的等价形式 —— 在 `composes_with` 中引用自身的 cog、指向 cog 自身全息单元的能力、批准自身修订程序的宪章）均会触发 [`AP-040 SelfReferenceWithoutOperator`](../anti-patterns/articulation.md#ap-040)（严格模式下为 `Error`，否则为 `Warning`）。
 
-Verum 通过两种新的一等类型和一项新的反模式将该规范付诸实施。
+Verum 通过两种一等类型和一项专属反模式将该规范付诸实施。
 
-### 8.1 两种新类型 {#8-1-the-two-new-types}
+### 8.1 两种一等类型 {#8-1-the-two-new-types}
 
 #### 泛性质分类器 {#fixpoint-class-universal}
 
@@ -204,7 +200,7 @@ $$
         \exists\, \mathrm{Fix}(\mathcal{T})\bigr).
 $$
 
-Verum 侧的 `FixpointClass`（`core/architecture/types.vr:917`）直接居留于该泛分类器中：它是一个记录类型 $(\mathrm{category}, \mathrm{endomorphism\_class}, \mathrm{theorem})$，其中每个分量都是一个独立的枚举：
+Verum 侧的 `FixpointClass`（`core/architecture/types.vr::FixpointClass`，内核侧镜像为 `verum_kernel::arch::FixpointClass`）直接居留于该泛分类器中：它是一个记录类型 $(\mathrm{category}, \mathrm{endomorphism\_class}, \mathrm{theorem})$，其中每个分量都是一个独立的枚举：
 
 ```verum
 public type FixpointCategory is
@@ -232,42 +228,42 @@ public type FixpointClass is {
 };
 ```
 
-上述三条具名定理 —— Banach、Tarski-Knaster、Adamek —— 由**智能构造器**生成，这些构造器固定了规范的 $(\mathcal{C}, \mathcal{E}, \mathrm{Theorem})$ 三元组：
+上述三条具名定理 —— Banach、Tarski–Knaster、Adamek —— 由**智能构造器**生成，这些构造器固定了规范的 $(\mathcal{C}, \mathcal{E}, \mathrm{Theorem})$ 三元组：
 
 | 智能构造器 | $(\mathcal{C}, \mathcal{E}, \mathrm{Theorem})$ | 唯一性 |
-|------------|------------------------------------------------|--------|
+|---|---|---|
 | `fixpoint_class_banach()` | (`CompleteMetricSpace`, `Contracting`, `Banach`) | 唯一 |
 | `fixpoint_class_tarski()` | (`CompleteLattice`, `Monotone`, `Tarski`) | 保证存在性；唯一性有条件成立 |
 | `fixpoint_class_adamek()` | (`CocompleteCategory`, `ContinuousFunctor`, `Adamek`) | 在规范同构意义下唯一（初始代数） |
 | `fixpoint_class_custom_fixpoint(citation)` | (`CustomCategory(citation)`, `CustomEndomorphismClass(citation)`, `Custom(citation)`) | 按所引证定理 |
 
-该智能构造器接口保留了旧枚举的书写便利性：构建见证时，只需编写 `fixpoint_class_banach()` 来替代 `FixpointClass::Banach`。更丰富的记录类型显式承载了泛性质数据 —— 见证的范畴和自同态类是可查询的一等字段，而非隐含在变体标签之中。
+调用 `fixpoint_class_banach()`（对应内核侧的 `FixpointClass::banach()`）即可便捷地构造见证，同时将范畴与自同态类暴露为可查询的一等字段，而非隐藏在扁平标签之中。
 
 该三元组是**开放的**：其他具名定理（Knaster–Tarski 格变体、dcpo 上的 Kleene 不动点、紧凸集上连续自映射的 Brouwer 不动点、代数拓扑映射的 Lefschetz 不动点等）可通过携带 `@framework(...)` 引文的 `fixpoint_class_custom_fixpoint(citation)` 予以采纳，并可通过 `verum audit --framework-axioms` 枚举。随着新的不动点定理被加入项目的框架注册表，泛分类器无需修改任何枚举即可扩展。
 
-跨侧一致性：每个智能构造器及每个分量枚举变体均由 `crates/verum_kernel/tests/k_arch_v_alignment.rs` 中的 [`pin_fixpoint_class_four_canonical`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/tests/k_arch_v_alignment.rs) 钉固测试（pin-test）加以校验。
+跨侧一致性：每个智能构造器及每个分量枚举变体均由 `crates/verum_kernel/tests/k_arch_v_alignment.rs` 中的 `pin_fixpoint_class_four_canonical` 锚定测试加以校验。
 
-**`SelfReferenceWitness`**（`core/architecture/types.vr:908`）—— 算子 + 不动点对以及所引证的不动点类：
+**`SelfReferenceWitness`**（`core/architecture/types.vr::SelfReferenceWitness`）打包了算子 + 不动点对以及所引证的不动点类：
 
 ```verum
 public type SelfReferenceWitness is {
-    operator: Text,        // 实现 T_X 的 cog 路径
-    fixed_point: Text,     // 实现 Fix(T_X) 的 cog 路径
+    operator: Text,        // path to the cog implementing T_X
+    fixed_point: Text,     // path to the cog implementing Fix(T_X)
     fixpoint_class: FixpointClass,
 };
 ```
 
-该见证与既有的 `purpose`、`substrate`、`anchoring`、`e_sense` 声明一同打包在 `ShapeDeclarations.self_reference: Maybe<SelfReferenceWitness>`（`core/architecture/types.vr:945`）中。位于 `crates/verum_kernel/src/arch_anti_pattern.rs` 的 AP-040 谓词 `check_self_reference_without_operator` 强制要求：任何其 `Shape` 表现出自指 X 模式的 cog，都必须携带非 `None` 的见证。
+该见证与 `purpose`、`substrate`、`anchoring` 及 `e_sense` 一同位于 `ShapeDeclarations.self_reference: Maybe<SelfReferenceWitness>`（`core/architecture/types.vr::ShapeDeclarations`）中。位于 `crates/verum_kernel/src/arch_anti_pattern.rs` 的 `AP-040` 谓词 `check_self_reference_without_operator` 强制要求：任何其 `Shape` 表现出自指 X 模式的 cog，都必须携带非 `None` 的见证。
 
 ### 8.2 检测规则（AP-040） {#8-2-the-detection-rule-ap-040}
 
 当一个 cog 的 `Shape` 满足以下至少一项时，即表现出**自指 X 模式**：
 
-1. cog 自身的模块路径出现在 `composes_with` 中（最常见的变体）。
-2. `exposes` 或 `requires` 中的某项能力指向一个其标签字符串包含该 cog 自身路径的资源（例如来自 `synarc.governance.constitution` cog 的 `Capability.Read(ResourceTag.Database("synarc.governance.constitution"))`）。
-3. `Capability.CustomCapability(tag)` 的标签包含该 cog 自身的路径（通过 `synarc:holon/<self>` 或类似形式的链域自指）。
+1. cog 自身的模块路径（`self_path`）出现在 `composes_with` 中（最常见的变体）。
+2. `exposes` 或 `requires` 中的某项 `Capability.Read` 或 `Capability.Write` 条目指向一个其标签字符串包含 `self_path` 的资源（例如来自 `synarc.governance.constitution` cog 的 `Capability.Read(ResourceTag.Database("synarc.governance.constitution"))`）。
+3. `exposes` 或 `requires` 中的某项 `Capability.CustomCapability(tag)` 的标签包含 `self_path`（例如 `synarc:holon/<self>`）。
 
-当存在自指 X 时，除非 `Shape.declarations.self_reference` 携带显式见证，否则触发 AP-040。
+当存在自指 X 时，除非 `Shape.declarations.self_reference` 携带显式见证，否则触发 `AP-040`（严格模式下为 `Error`，否则为 `Warning`）。
 
 ### 8.3 实战示例 —— 宪章修订 cog {#8-3-worked-example-a-constitution-amendment-cog}
 
@@ -275,88 +271,89 @@ public type SelfReferenceWitness is {
 
 ```verum
 @arch_module(
-    foundation:    Foundation.ZfcTwoInacc,
-    stratum:       MsfsStratum.LFnd,
-    lifecycle:     Lifecycle.Theorem("v1.0"),
-    composes_with: ["synarc.governance.constitution"],  // 自指
-    strict:        true,
-    // 省略 declarations：触发 AP-040
+    foundation:             Foundation.ZfcTwoInacc,
+    stratum:                MsfsStratum.LFnd,
+    lifecycle:              Lifecycle.Theorem("v1.0"),
+    composes_with:          ["synarc.governance.constitution"],  // SELF
+    strict:                 true,
+    cve_closure_C:          "synarc.governance.constitution.ratify",
+    cve_closure_V_strategy: VerifyStrategy.Certified,
+    cve_closure_E:          "verum audit --arch-discharges",
+    // declarations omitted: AP-040 fires at Error severity
 )
 module synarc.governance.constitution;
 ```
 
-该 cog 在 `composes_with` 中引用自身（Russell 悖论形态：“宪章由宪章自身构成”）。在严格模式下，这会在部署时被拒绝。
+该 cog 在 `composes_with` 中引用自身（Russell 悖论形态：“宪章由宪章自身构成”）。在严格模式下，`AP-040` 会在检查期拒绝该声明。
 
-**有见证（获准采纳）：**
+**有见证（获 AP-040 采纳）：**
 
 ```verum
 @arch_module(
-    foundation:    Foundation.ZfcTwoInacc,
-    stratum:       MsfsStratum.LFnd,
-    lifecycle:     Lifecycle.Theorem("v1.0"),
-    composes_with: ["synarc.governance.constitution"],  // 自指，但是……
-    strict:        true,
+    foundation:             Foundation.ZfcTwoInacc,
+    stratum:                MsfsStratum.LFnd,
+    lifecycle:              Lifecycle.Theorem("v1.0"),
+    composes_with:          ["synarc.governance.constitution"],  // SELF, witnessed
+    strict:                 true,
+    cve_closure_C:          "synarc.governance.constitution.ratify",
+    cve_closure_V_strategy: VerifyStrategy.Certified,
+    cve_closure_E:          "verum audit --arch-discharges",
     declarations: ShapeDeclarations {
-        self_reference: Some(SelfReferenceWitness {
+        self_reference: Maybe.Some(SelfReferenceWitness {
             operator:       "synarc.governance.amendment_operator",
             fixed_point:    "synarc.governance.constitution",
             fixpoint_class: fixpoint_class_banach(),
         }),
-        ..ShapeDeclarations.empty()
+        ..shape_declarations_empty()
     },
 )
 module synarc.governance.constitution;
 ```
 
-该见证将空洞的自指 X 重新表述为：*宪章是在 Banach 定理下修订算子的唯一不动点*。`synarc.governance.amendment_operator` cog 是一个压缩算子（每次修订都会收窄可采纳宪章的范围；迭代将收敛至唯一的稳定文本）。所引证的定理由内核通过 `@framework(...)` 注册表机械化消除；AP-039 闭包则确保该不动点类引文可追溯至 `[T]` 状态证明。
+该见证将空洞的自指 X 重新表述为：*宪章是在 Banach 定理下修订算子的唯一不动点*。由于存在 `self_reference`，`AP-040` 采纳该 cog；通过 `fixpoint_class_custom_fixpoint(citation)` 提供的任何自定义不动点定理均与 `@framework(...)` 标记配对，以便 `verum audit --framework-axioms` 枚举所引证的基础。
 
 ### 8.4 该规范在现有链特性中的应用 {#8-4-the-discipline-applied-to-existing-chain-features}
 
-若干看似自指的链级概念，实则已按“算子 + 不动点”的形式加以表述。下述路径命名的是 **chain** 项目中的模块，而非本源码树中的模块 —— 它们在 `core/` 或 `crates/` 下均不可解析，本意亦非如此：
+若干看似自指的链级概念，均已按“算子 + 不动点”的形式加以表述。下述路径命名的是 **chain** 项目中的模块，而非 Verum 编译器/标准库源码树中的模块 —— 它们在 `core/` 或 `crates/` 下均不可解析，仅作外部示例说明：
 
 | 概念 | 算子 | 不动点 | 类别 |
-|------|------|--------|------|
+|---|---|---|---|
 | 验证者集合轮换（§A2.6） | `synarc.consensus.rotation_operator` | 活跃验证者集合 | `fixpoint_class_tarski()`（质押加权格上的单调算子） |
 | 全息单元余归纳守卫性（§L6） | `synarc.cognition.holon_operator` | 深度 N 处的自相似全息单元 | `fixpoint_class_adamek()`（余代数上的连续函子） |
 | Diakrisis 规范表述（§A1.1） | `core.math.diakrisis.canonicalize` | 唯一规范形式 | `fixpoint_class_banach()`（Bures 度量下的压缩算子） |
 | 审计包自应用（§L4） | `chain.audit.self_audit` | `[T]` 状态审计 cog | `fixpoint_class_custom_fixpoint("CVE chronicle self-application")` |
 
-上述每一项都是合法的自指，因为相应的 cog 显式声明了算子与不动点。AP-040 捕获的正是那些*看似*如此却缺乏见证的 cog —— 静默自指是缺陷，带见证的自指则是规范。
+上述每一项都是合法的自指，因为相应的 cog 显式声明了算子与不动点。`AP-040` 会捕获那些表现出自指却未声明见证的 cog。
 
-## 8. 规范应用 —— 一个真实示例 {#8-the-discipline-applied-a-real-example}
+## 9. 规范应用 —— 一则编年史审查示例 {#8-the-discipline-applied-a-real-example}
 
-一个简短的实战示例。修订版本 *N* 的审计编年史包含：
+下面给出一个针对编年史散文的 L6 审查简短示例。假设一份审计编年史记录包含如下内容：
 
 ```text
 gate: counterfactual
 verdict: "every counterfactual scenario is HoldsBoth"
 ```
 
-L6 门控检查该裁决并触发禁令 3：*无根基的全称陈述* —— 究竟涵盖哪些场景？所有场景？默认测试集？还是自定义场景？
+对照禁令 3 进行审查会将其标记为*无根基的全称陈述* —— 究竟涵盖哪些场景？所有可能场景、五项默认测试集，还是自定义决策对？
 
-修复方案：
+附加显式范围后的改写版本：
 
 ```text
 gate: counterfactual
-verdict: "every default-battery scenario reports HoldsBoth"
+verdict: "the identity_holds_both entry in the five-entry default battery reports HoldsBoth"
 ```
 
-修复后的裁决指明了范围（默认测试集）与具体分支（HoldsBoth），因此阅读该编年史的审计者可以通过重新运行门控来机械化验证该断言。
+限定范围后的陈述指明了确切条目与判定分支，从而审计员可以直接对照 `target/audit-reports/counterfactual.json` 验证该主张。
 
-## 9. 交叉引用 {#9-cross-references}
+## 10. 交叉引用 {#9-cross-references}
 
 依据[三轴详解 §5](./three-axes.md#5-cross-references)引入的关系标记约定：
 
 - *框架：* [CVE 概览](./overview.md) —— 通用 CVE 架构法则（本页将 L6 付诸实施）。
 - *框架：* [三轴详解](./three-axes.md) —— 本页所审计的 L6 自应用所对应的 C/V/E 三轴。
 - *框架：* [七个层级](./seven-layers.md) —— L6 在分层结构中所处的位置。
-- *实施机制：* [`AP-036 ObserverImpersonation`](../anti-patterns/articulation.md#ap-036)
-  —— 针对观察者角色/语域冲突的类型系统对应项。
-- *实施机制：* [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038)
-  —— 基底自我披露（见[概览 §4.1](./overview.md#substrate-disclosure)）。
-- *实施机制：* [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)
-  —— 形式锚定边界（见[概览 §4.2](./overview.md#anchoring-disclosure)）。
-- *实施机制：* [`AP-040 SelfReferenceWithoutOperator`](../anti-patterns/articulation.md#ap-040)
-  —— 自指算子 + 不动点规范（见[上文 §8](#self-reference-spec)）。
-- *实施机制：* [审计协议](../audit-protocol.md)
-  —— 应用 L6 检查的门控运行器。
+- *实施机制：* [`AP-006 RegisterMixing`](../anti-patterns/classical.md#ap-006) 与 [`AP-036 ObserverImpersonation`](../anti-patterns/articulation.md#ap-036) —— 针对语域冲突的类型系统对应项。
+- *实施机制：* [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038) —— 基底自我披露（见[概览 §4.1](./overview.md#substrate-disclosure)）。
+- *实施机制：* [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039) —— 形式锚定边界（见[概览 §4.2](./overview.md#anchoring-disclosure)）。
+- *实施机制：* [`AP-040 SelfReferenceWithoutOperator`](../anti-patterns/articulation.md#ap-040) —— 自指算子 + 不动点规范（见[上文 §8](#self-reference-spec)）。
+- *实施机制：* [审计协议](../audit-protocol.md) —— 门控运行器及 `--bundle` 诊断的范围。
