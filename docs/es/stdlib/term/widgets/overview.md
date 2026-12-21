@@ -1,23 +1,21 @@
 ---
 sidebar_position: 1
 title: Catálogo de widgets
-description: Cada widget integrado de un vistazo, con un ejemplo mínimo para cada uno.
+description: "Todos los widgets integrados de un vistazo, con un ejemplo mínimo para cada uno."
 locale: "es"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "69944f94c036de82"
+canonicalSha256: "cc60a8d0570b3875"
 slug: "/es/docs/stdlib/term/widgets/overview"
 ---
 
 # Catálogo de widgets {#widget-catalogue}
 
-`core.term.widget` incluye veinte widgets componibles. Cada uno implementa
-`Widget` (sin estado) o `StatefulWidget` (con un tipo `State` asociado). Cada
-widget acepta un `Style` y un contenedor `Block` opcional.
+`core.term.widget` incluye diecinueve widgets componibles. Dieciocho implementan `Widget` (sin estado) o `StatefulWidget` (con un tipo `State` asociado); `TermSplit` calcula rectángulos de paneles mediante `layout` y dibuja su divisor mediante `render_divider`. Cuatro tipos disponen además de alias cortos reexportados en `core.term.widget` y `core.term`: `TextSpan` (`Span`), `TableRow` (`Row`), `TermGauge` (`Gauge`) y `TermSplit` (`Split`).
 
-## Contenedores y encuadre {#containers-framing}
+## Contenedores y marcos {#containers-framing}
 
 ### `Block` {#block}
-Borde + título + relleno interior, el widget de encuadre universal.
+Borde + título + relleno, el widget de enmarcado universal.
 
 ```verum
 Block.new()
@@ -27,16 +25,14 @@ Block.new()
     .style(Style.new().fg(Color.Cyan))
 ```
 
-Para un borde personalizado, pase `BorderType.Custom { chars }` a
-`border_type`. Construya `chars` como un registro `BorderChars` con un glifo
-para cada lado (`top`, `bottom`, `left`, `right`) y cada esquina (`top_left`,
-`top_right`, `bottom_left`, `bottom_right`).
+Para un borde personalizado, pasa `BorderType.Custom { chars }` a `border_type`. Construye `chars` como un registro `BorderChars` con un glifo para cada lado (`top`, `bottom`, `left`, `right`) y cada esquina (`top_left`, `top_right`, `bottom_left`, `bottom_right`).
 
 ### `Split` {#split}
-Dos paneles con un divisor interactivo (horizontal o vertical).
+Dos paneles con un divisor interactivo (horizontal o vertical). El tamaño de los paneles vive en `SplitState` (`SplitState.ratio` o `SplitState.fixed`).
 
 ```verum
-let (left, div, right) = TermSplit.horizontal().ratio(0.3).layout(area, &state);
+let state = SplitState.ratio(0.3);
+let (left, div, right) = TermSplit.horizontal().layout(area, &state);
 TermSplit.horizontal().render_divider(div, buf, &state);
 ```
 
@@ -55,20 +51,18 @@ Paragraph.new()
 ## Listas y tablas {#lists-tables}
 
 ### `SelectableList` {#selectablelist}
-Lista desplazable de selección única.
+Lista desplazable con selección única. `new` y `highlight_symbol` reciben valores con propiedad (`List<Line>` y `Text`).
 
 ```verum
-SelectableList.new(&items)
+SelectableList.new(items)
     .block(Block.new().title("Files"))
     .highlight_style(Style.new().reversed())
-    .highlight_symbol(&"> ")
+    .highlight_symbol("> ")
     .render(area, f.buffer, &mut state);
 ```
 
 ### `Table` {#table}
-Filas estructuradas con anchos `LayoutConstraint` por columna. Los anchos son
-un argumento del CONSTRUCTOR —no existe ningún método constructor
-`.widths(…)`— y el tipo de fila es `TableRow`.
+Filas estructuradas con anchos `LayoutConstraint` por columna. Los anchos son un argumento del constructor — no existe ningún método `.widths(…)` — y el tipo de fila es `TableRow` (reexportado como `Row`).
 
 ```verum
 Table.new(rows, [LayoutConstraint.Percentage(40),
@@ -79,20 +73,19 @@ Table.new(rows, [LayoutConstraint.Percentage(40),
 ```
 
 ### `Tree<T>` {#tree}
-Elementos anidados con expandir/contraer, conectores y selección basada en ruta.
+Elementos anidados con expansión/colapso, conectores y selección por ruta.
 
 ```verum
 Tree.new(items)
     .highlight_style(Style.new().bg(Color.Blue).fg(Color.White))
-    .highlight_symbol(&"> ")
+    .highlight_symbol("> ")
     .render(area, f.buffer, &mut state);
 ```
 
 ## Entrada {#input}
 
 ### `TextInput` {#textinput}
-Editor de una sola línea con selección, deshacer/rehacer, portapapeles, cursor
-por grafemas y atajos estilo Emacs.
+Editor de una línea con selección, deshacer/rehacer, portapapeles, cursor por grafemas y atajos de Emacs.
 
 ```verum
 TextInput.new()
@@ -102,8 +95,7 @@ TextInput.new()
 ```
 
 ### `TextArea` {#textarea}
-Editor multilínea con almacenamiento por arreglo de líneas, números de línea y
-expansión de tabulaciones.
+Editor multilínea con almacenamiento por arreglo de líneas, números de línea y expansión de tabulaciones.
 
 ```verum
 TextArea.new()
@@ -148,33 +140,32 @@ Dialog.new("Save changes?")
 ## Progreso y retroalimentación {#progress-feedback}
 
 ### `Gauge` {#gauge}
-Barra de progreso continua (8 niveles subcelda ▏▎▍▌▋▊▉█).
+Barra de progreso suave (8 niveles subcelda ▏▎▍▌▋▊▉█). `TermGauge` se reexporta como `Gauge` y acepta tanto `.percent(Int)` como `.ratio(Float)`.
 
 ```verum
 TermGauge.new().percent(state.progress).style(Style.new().fg(Color.Green))
 ```
 
 ### `Spinner` {#spinner}
-Animación basada en fotogramas (`dots`, `line`, `moon`, `earth`, `arrows`,
-`blocks`).
+Animación por fotogramas (`dots`, `line`, `moon`, `earth`, `arrows`, `blocks`, además de `SpinnerFrames.dots_pulse()` mediante `Spinner.new`).
 
 ```verum
 Spinner.dots().label_text("Loading…").render(area, f.buffer, &mut state);
 ```
 
 ### `Notification` {#notification}
-Aviso emergente con nivel (`Info`, `Warning`, `Error`, `Success`).
+Notificación flotante con nivel (`Info`, `Warning`, `Error`, `Success`).
 
 ```verum
 Notification.success("Saved!").title("IO").width(40).render(area, buf);
 ```
 
 ### `Scrollbar` {#scrollbar}
-Indicador de desplazamiento delgado (vertical u horizontal).
+Indicador fino de desplazamiento (vertical u horizontal).
 
 ```verum
-// La orientación elige el CONSTRUCTOR; no existe `Scrollbar.new`, y
-// `ScrollbarOrientation` tiene dos variantes — Vertical y Horizontal.
+// Orientation picks the constructor; there is no `Scrollbar.new`, and
+// `ScrollbarOrientation` has two variants — Vertical and Horizontal.
 Scrollbar.vertical()
     .render(area, f.buffer, &mut state);
 ```
@@ -189,17 +180,14 @@ Sparkline.new(data).bar_style(Style.new().fg(Color.Yellow))
 ```
 
 ### `BarChart` {#barchart}
-Barras agrupadas con etiquetas y valores por barra, en vertical u horizontal.
+Barras agrupadas con etiquetas y valores por barra, en orientación vertical u horizontal.
 
 ```verum
 BarChart.new(groups).bar_width(4).group_gap(2).direction(Direction.Vertical)
 ```
 
 ### `Canvas` {#canvas}
-Una celda Braille contiene 2×4 puntos, una celda de medio bloque contiene 1×2
-píxeles y una celda de bloque contiene un píxel. Ambos extremos de cada rango
-de coordenadas del mundo son visibles. La x mínima se asigna al píxel más a la
-izquierda y la y mínima al píxel inferior. Las líneas incluyen ambos extremos.
+Una celda Braille contiene 2×4 puntos, una celda de medio bloque 1×2 píxeles y una celda de bloque un píxel. Ambos extremos de cada rango de coordenadas del mundo son visibles. El mínimo de x se asigna al píxel más a la izquierda y el mínimo de y al píxel inferior. Las líneas incluyen ambos extremos.
 
 ```verum
 let node = Heap.new(LineShape.new(-2.0, 10.0, 2.0, 20.0, Color.Green));
@@ -207,9 +195,7 @@ Canvas.new().mode(CanvasMode.Block).x_bounds(-2.0, 2.0).y_bounds(10.0, 20.0)
     .paint(node as Heap<dyn Shape>)
 ```
 
-En el intérprete de VBC, liberar un lienzo que posee una figura puede informar
-`typed destruction lacks a concrete owned declaration` cuando se libera la
-figura.
+En el intérprete VBC, liberar un lienzo que posee una figura puede informar `typed destruction lacks a concrete owned declaration` al descartarse la figura.
 
 ## Navegación {#navigation}
 
@@ -222,8 +208,4 @@ Tabs.new(["Overview", "Metrics", "Logs"]).select(1).divider(" | ")
 
 ---
 
-Cada widget está documentado en profundidad bajo `reference/` con la API
-completa y al menos un ejemplo de código al estilo de captura de pantalla.
-Consulte las páginas individuales para conocer las advertencias (manejo de
-grafemas anchos, casos límite al redimensionar, etc.) antes de llevarlo a
-producción.
+Para consultar todas las firmas de constructores, constructores encadenados y métodos de estado de cada widget, consulta la [referencia de API — widgets](../reference/api-widgets).

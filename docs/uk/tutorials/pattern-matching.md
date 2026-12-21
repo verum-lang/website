@@ -1,33 +1,33 @@
 ---
 sidebar_position: 12
 title: Зіставлення зі зразком
-description: Створіть мініатюрний інтерпретатор мови виразів, щоб побачити кожну форму зразка в дії.
+description: "Побудуйте невеликий інтерпретатор мови виразів, щоб побачити всі форми зразків у дії."
 locale: "uk"
 canonicalId: "tutorials/pattern-matching"
-canonicalSha256: "49008b275a75c969"
+canonicalSha256: "8e19dc3a242f136e"
 slug: "/uk/docs/tutorials/pattern-matching"
 ---
 
-# Посібник: Зіставлення зі зразком {#tutorial-pattern-matching}
+# Посібник: зіставлення зі зразком {#tutorial-pattern-matching}
 
-Система зразків у Verum — одна з найвиразніших можливостей мови. У цьому посібнику ми крок за кроком **створимо мініатюрний інтерпретатор у стилі Scheme** — лексер, парсер та обчислювач — щоб кожна форма зразка поставала в контексті, а не як ізольований приклад.
+Система зразків у Verum — одна з її найвиразніших можливостей. Цей посібник проведе вас через **створення невеликого інтерпретатора у стилі Scheme** — лексера, парсера й обчислювача — щоб кожна форма зразка з’явилася в контексті, а не як ізольований приклад.
 
 **Час: 30 хвилин.**
 
-**Передумови:** [Привіт, світе](/uk/docs/getting-started/hello-world).
+**Передумови:** [Hello, World](/uk/docs/getting-started/hello-world).
 
 ## Крок 0 — Мова, яку ми інтерпретуватимемо {#step-0-the-language-we-ll-interpret}
 
-```
+```text
 (+ 1 2 3)                         ; 6
-(if (< x 0) "neg" "pos")          ; "neg" якщо x < 0, інакше "pos"
+(if (< x 0) "neg" "pos")          ; "neg" if x < 0 else "pos"
 (let ((x 5) (y 10)) (* x y))      ; 50
-(lambda (n) (* n n))              ; функція
+(lambda (n) (* n n))              ; a function
 ```
 
-Невеличка мова S-виразів із цілими числами, рядками, символами, списками та лямбдами.
+Невелика мова S-виразів із цілими числами, рядками, символами, списками та лямбдами.
 
-## Крок 1 — Тип токена (або-зразки, зразки варіантів) {#step-1-the-token-type-or-patterns-variant-patterns}
+## Крок 1 — Тип токена (АБО-зразки, зразки варіантів) {#step-1-the-token-type-or-patterns-variant-patterns}
 
 ```verum
 type Token is
@@ -48,11 +48,11 @@ fn display_token(t: &Token) -> Text {
 }
 ```
 
-**Зразки варіантів** деструктурують сумарні типи. `Token.IntTok(n)` зіставляється з варіантом `IntTok` і зв'язує його цілочисельне навантаження зі змінною `n`.
+**Зразки варіантів** деструктурують типи-суми. `Token.IntTok(n)` зіставляється з варіантом `IntTok` і зв’язує його цілочисельне навантаження з `n`.
 
-Коли `match` вибирає значення, що містить посилання, посилання зберігає свій початковий час життя. Функція може повернути це значення, коли кожна гілка, що повертає результат, бере свої посилання з даних, які живуть довше за виклик. Посилання на локальну змінну в будь-якій такій гілці не дає значенню «втекти» назовні.
+Коли `match` вибирає значення, що містить посилання, воно зберігає свій початковий час життя. Функція може повернути це значення, якщо кожна гілка повернення бере посилання з даних, які переживають виклик. Посилання на локальну змінну в будь-якій такій гілці не дає значенню вийти за межі функції.
 
-## Крок 2 — Лексер (діапазонні зразки, обмежувачі) {#step-2-the-lexer-range-patterns-guards}
+## Крок 2 — Лексер (зразки діапазонів, обмежувачі) {#step-2-the-lexer-range-patterns-guards}
 
 ```verum
 fn lex(input: &Text) -> List<Token> {
@@ -61,17 +61,17 @@ fn lex(input: &Text) -> List<Token> {
 
     while let Maybe.Some(c) = chars.next() {
         match c {
-            // Або-зразок — будь-який пробільний символ:
-            ' ' | '\t' | '\n' => continue,
+            // Or-pattern — ASCII whitespace:
+            ' ' | '\t' | '\n' | '\r' => continue,
 
             '('  => tokens.push(Token.LParen),
             ')'  => tokens.push(Token.RParen),
 
-            // Обмежувач — початок числа:
-            c if c.is_digit() => {
+            // Range pattern — decimal digit start:
+            '0'..='9' => {
                 let mut num_text = c.to_text();
                 while let Maybe.Some(&d) = chars.peek() {
-                    if d.is_digit() { num_text.push(d); chars.next(); }
+                    if d.is_ascii_digit() { num_text.push(d); chars.next(); }
                     else { break; }
                 }
                 tokens.push(Token.IntTok(num_text.parse_int().unwrap()));
@@ -86,8 +86,8 @@ fn lex(input: &Text) -> List<Token> {
                 tokens.push(Token.StrTok(s));
             }
 
-            // Випадок за замовчуванням — символ:
-            _ => {
+            // Guard — any non-whitespace symbol character:
+            c if !c.is_whitespace() => {
                 let mut s = c.to_text();
                 while let Maybe.Some(&d) = chars.peek() {
                     if d.is_whitespace() || d == '(' || d == ')' { break; }
@@ -95,14 +95,16 @@ fn lex(input: &Text) -> List<Token> {
                 }
                 tokens.push(Token.SymTok(s));
             }
+
+            // Wildcard — skip any remaining Unicode whitespace:
+            _ => continue,
         }
     }
     tokens
 }
 ```
 
-**Або-зразки** (`' ' | '\t' | '\n'`) зіставляються з будь-яким із кількох літералів.
-**Обмежувачі** (`c if c.is_digit()`) перевіряють предикат на вже зв'язаній змінній. **Символ-заповнювач** (`_`) зіставляється з будь-чим.
+**АБО-зразки** (`' ' | '\t' | '\n' | '\r'`) збігаються з будь-яким із кількох літералів. **Зразки діапазонів** (`'0'..='9'`) збігаються з будь-яким символом у включному діапазоні. **Обмежувачі (guards)** (`c if !c.is_whitespace()`) перевіряють предикат на вже зв’язаній змінній. **Підстановочний знак** (`_`) збігається з усім іншим.
 
 ## Крок 3 — AST (рекурсивний варіант) {#step-3-the-ast-recursive-variant}
 
@@ -111,11 +113,11 @@ type Expr is
     | IntLit(Int)
     | StrLit(Text)
     | Symbol(Text)
-    | List(List<Heap<Expr>>)                // рекурсія через Heap
+    | List(List<Heap<Expr>>)                // recursive via Heap
     | Lambda { params: List<Text>, body: Heap<Expr> };
 ```
 
-`List<Heap<Expr>>` є рекурсивним; `Heap<T>` розриває цикл для обчислення розміру.
+`List<Heap<Expr>>` є рекурсивним; `Heap<T>` розриває цикл під час обчислення розміру.
 
 ## Крок 4 — Парсер (зразки зрізів, вкладені зразки) {#step-4-the-parser-slice-patterns-nested-patterns}
 
@@ -126,7 +128,7 @@ fn parse(tokens: &mut TokenCursor) -> Maybe<Expr> {
         Token.IntTok(n) => Maybe.Some(Expr.IntLit(n)),
         Token.StrTok(s) => Maybe.Some(Expr.StrLit(s)),
         Token.SymTok(s) => Maybe.Some(Expr.Symbol(s)),
-        Token.RParen    => Maybe.None,       // неочікувано
+        Token.RParen    => Maybe.None,       // unexpected
     }
 }
 
@@ -140,45 +142,52 @@ fn parse_list(tokens: &mut TokenCursor) -> Maybe<Expr> {
 }
 ```
 
-**`match tokens.next()?`** — `?` поширює `Maybe.None`.
+**`match tokens.next()?`** — `?` прокидає `Maybe.None`.
 
-## Крок 5 — Обчислювач (зразки записів, зв'язування `@`) {#step-5-the-evaluator-record-patterns-binding}
+## Крок 5 — Обчислювач (зразки записів, зв’язування `@`) {#step-5-the-evaluator-record-patterns-binding}
 
 ```verum
+fn is_symbol(expr: &Heap<Expr>, expected: &Text) -> Bool {
+    match &**expr {
+        Expr.Symbol(name) => name == expected,
+        _ => false,
+    }
+}
+
 fn eval(expr: &Expr, env: &mut Env) -> Value {
     match expr {
         Expr.IntLit(n)    => Value.Int(*n),
         Expr.StrLit(s)    => Value.Str(s.clone()),
         Expr.Symbol(name) => env.lookup(name).unwrap(),
 
-        // Зразок зрізу — перший елемент визначає форму:
+        // Slice pattern — the first element chooses the form:
         Expr.List(items) => match items.as_slice() {
             [] => Value.Nil,
 
-            // Особлива форма: (+ a b c ...)
-            [op, rest @ ..] if op.as_symbol() == "+" => {
+            // Special form: (+ a b c ...)
+            [op, rest @ ..] if is_symbol(op, &"+") => {
                 rest.iter()
                     .map(|e| eval(&*e, env).as_int())
-                    .sum<Int>()
+                    .sum()
                     |> Value.Int
             }
 
-            // Особлива форма: (if cond then else)
-            [op, cond, t, f] if op.as_symbol() == "if" => {
+            // Special form: (if cond then else)
+            [op, cond, t, f] if is_symbol(op, &"if") => {
                 if eval(cond, env).is_truthy() { eval(t, env) }
                 else                           { eval(f, env) }
             }
 
-            // Особлива форма: (let ((x 1) (y 2)) body)
-            [op, bindings, body] if op.as_symbol() == "let" => {
+            // Special form: (let ((x 1) (y 2)) body)
+            [op, bindings, body] if is_symbol(op, &"let") => {
                 eval_let(bindings, body, env)
             }
 
-            // Виклик функції:
+            // Function call:
             [func, args @ ..] => eval_call(func, args, env),
         }
 
-        // Зразок запису — зіставлення з полями Lambda:
+        // Record pattern — match on Lambda fields:
         Expr.Lambda { params, body } => Value.Function {
             params: params.clone(),
             body: body.clone(),
@@ -188,13 +197,13 @@ fn eval(expr: &Expr, env: &mut Env) -> Value {
 }
 ```
 
-**Зразки зрізів**: `[op, rest @ ..]` зв'язує перший елемент з `op`, а решту — як зріз під назвою `rest`. **`rest @ ..`** — це форма зв'язування `@`, яка дає ім'я інакше анонімному залишку `..`.
+**Зразки зрізів**: `[op, rest @ ..]` зв’язує перший елемент з `op`, а решту — зі зрізом `rest`. **`rest @ ..`** — це форма зв’язування через `@`, яка дає ім’я анонімній решті `..` (Verum також підтримує скорочений запис `[op, ..rest]`).
 
 **Зразки записів**: `Expr.Lambda { params, body }` деструктурує поля варіанта-запису.
 
-## Крок 6 — Оператор `is` та зразки перевірки типу {#step-6-the-is-operator-and-type-test-patterns}
+## Крок 6 — Оператор `is` і зразки перевірки типу {#step-6-the-is-operator-and-type-test-patterns}
 
-Оператор `is` у Verum — це компактний спосіб перевірити зразок без повного `match`:
+Оператор `is` у Verum дає компактний спосіб перевірити зразок без повного `match`:
 
 ```verum
 fn is_special_form(e: &Expr) -> Bool {
@@ -206,12 +215,12 @@ fn is_special_form(e: &Expr) -> Bool {
 }
 ```
 
-А також зразки перевірки типу:
+Та зразки перевірки типу:
 
 ```verum
 fn describe(v: &Value) -> Text {
     match v {
-        v is Int         => f"int {v}",       // v звужено до &Int
+        v is Int         => f"int {v}",       // v narrowed to &Int
         v is Text        => f"str {v:?}",
         v is List<Value> => f"list of {v.len()}",
         _                => "unknown",
@@ -224,17 +233,17 @@ fn describe(v: &Value) -> Text {
 Для перевірки одного варіанта:
 
 ```verum
-// Деструктурувати у разі збігу:
+// Destructure if a match:
 if let Expr.Symbol(name) = &first_item {
     print(f"got symbol: {name}");
 }
 
-// Цикл, доки є збіг:
+// Loop while a match:
 while let Maybe.Some(tok) = tokens.next() {
     process(tok);
 }
 
-// Ланцюжок з && для перевірки кількох зв'язувань:
+// Chain with && for multi-binding checks:
 if let Expr.Symbol(op) = &head
    && let Expr.IntLit(n) = &arg
    && op == "double"
@@ -243,27 +252,27 @@ if let Expr.Symbol(op) = &head
 }
 ```
 
-Зв'язування `ref` запозичує вибране навантаження для використання в успішній гілці. Використовуйте `ref mut`, коли суб'єкт допускає запис. Кожен обмежувач у ланцюжку бачить зв'язування з попередніх успішних обмежувачів. Якщо обмежувач не спрацьовує, виконання переходить у гілку `else` із зовнішніми зв'язуваннями та будь-якими переміщеннями, уже виконаними під час обчислення обмежувачів.
+Зв’язування `ref` позичає вибране навантаження для використання в успішній гілці. Використовуйте `ref mut`, коли об’єкт дозволяє запис. Кожен обмежувач у ланцюжку бачить зв’язування з попередніх успішних обмежувачів. Якщо обмежувач не спрацьовує, виконання переходить в `else` із зовнішніми зв’язуваннями та всіма переміщеннями, уже виконаними під час обчислення обмежувачів.
 
-## Крок 8 — `let else` для спростовних зв'язувань {#step-8-let-else-for-refutable-bindings}
+## Крок 8 — `let else` для спростовних зв’язувань {#step-8-let-else-for-refutable-bindings}
 
-Коли зразок **повинен** збігтися, інакше функція не може продовжувати роботу:
+Коли зразок **мусить** збігтися, інакше функція не може продовжити роботу:
 
 ```verum
 fn eval_if(items: &[Heap<Expr>], env: &mut Env) -> Value {
     let [_, cond, t, f] = items else {
         panic("malformed if");
     };
-    // Нижче ми точно знаємо, що маємо рівно 4 елементи, зв'язані як cond/t/f.
+    // Below, we know we have exactly 4 elements, bound as cond/t/f.
     if eval(cond, env).is_truthy() { eval(t, env) } else { eval(f, env) }
 }
 ```
 
-`let else` вимагає, щоб блок `else` **розходився** (виконував `return`, `panic`, `continue` або `break`).
+`let else` вимагає, щоб блок `else` **розходився** (`return`, `panic`, `continue`, `break`).
 
 ## Крок 9 — Активні зразки {#step-9-active-patterns}
 
-Зразки, визначені користувачем:
+Користувацькі зразки:
 
 ```verum
 pattern Even(n: Int) -> Bool = n % 2 == 0;
@@ -283,7 +292,7 @@ fn describe(v: Value) -> Text {
 
 ## Крок 10 — Вичерпність {#step-10-exhaustiveness}
 
-Для цього сумарного типу компілятор перевіряє, чи `match` покриває кожен варіант. Приберемо одну гілку:
+Для цього типу-суми компілятор перевіряє, чи охоплює `match` кожен варіант. Приберіть одну гілку:
 
 ```verum
 fn description(t: &Token) -> Text {
@@ -292,34 +301,32 @@ fn description(t: &Token) -> Text {
         Token.RParen     => "right paren".to_text(),
         Token.IntTok(n)  => f"int {n}",
         Token.StrTok(s)  => f"str {s:?}",
-        // пропущено Token.SymTok
+        // missing Token.SymTok
     }
 }
 ```
 
 ```bash
 $ verum check
-error[E0601]: non-exhaustive patterns
-  --> src/main.vr:3:11
-   |
- 3 |     match t {
-   |           ^ pattern `Token.SymTok(_)` not covered
-   |
-help: add an arm for `Token.SymTok`, or use `_ =>` to catch remaining variants.
+error<E0601>: non-exhaustive patterns: `SymTok(_)` not covered
+  --> src/main.vr:2:5
+   │
+ 2 │     match t {
+   │     ^
 ```
 
 ## Що ви побудували {#what-you-built}
 
-Невеличкий інтерпретатор, який задіює кожну форму зразка:
+Невеликий інтерпретатор, який задіює кожну форму зразка:
 
 - **Зразки варіантів**: `Token.IntTok(n)`.
-- **Або-зразки**: `' ' | '\t' | '\n'`.
-- **Діапазонні зразки**: зіставлення з діапазонами літералів.
-- **Обмежувачі**: `c if c.is_digit()`.
-- **Символ-заповнювач**: `_`.
-- **Зразки зрізів**: `[head, tail @ ..]`.
+- **АБО-зразки**: `' ' | '\t' | '\n' | '\r'`.
+- **Зразки діапазонів**: `'0'..='9'`.
+- **Обмежувачі**: `c if !c.is_whitespace()`.
+- **Підстановочний знак**: `_`.
+- **Зразки зрізів**: `[op, rest @ ..]`.
 - **Зразки записів**: `Expr.Lambda { params, body }`.
-- **Зв'язування `@`**: `rest @ ..`.
+- **Зв’язування `@`**: `rest @ ..`.
 - **Зразки перевірки типу**: `v is Int`.
 - **`if let` / `while let` / `let else`**.
 - **Ланцюжки `if let`**: `if let A = x && let B = y && …`.
@@ -328,6 +335,6 @@ help: add an arm for `Token.SymTok`, or use `_ =>` to catch remaining variants.
 ## Куди рухатися далі {#where-to-go-next}
 
 - **[language/patterns](/uk/docs/language/patterns)** — нормативна граматика зразків.
-- **[language/active-patterns](/uk/docs/language/active-patterns)** — визначені користувачем зіставлячі зразків.
-- **[language/destructuring](/uk/docs/language/destructuring)** — деструктуризація в `let`, присвоєнні, параметрах.
-- **[tutorials/parser](/uk/docs/tutorials/parser)** — більший комбінаторний парсер (природний наступний крок).
+- **[language/active-patterns](/uk/docs/language/active-patterns)** — користувацькі зіставники зразків.
+- **[language/destructuring](/uk/docs/language/destructuring)** — деструктуризація в `let`, присвоєннях і параметрах.
+- **[tutorials/parser](/uk/docs/tutorials/parser)** — більший комбінаторний парсер як природний наступний крок.

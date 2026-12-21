@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: "API 参考 —— 事件"
-description: "终端事件 API 参考：Event、KeyEvent、MouseEvent、EventStream、InputParser 与 Modifiers。"
+description: "Event、KeyEvent、MouseEvent、ResizeEvent、EventStream、AsyncEventStream、InputParser 与 Modifiers。"
 locale: "zh"
 canonicalId: "stdlib/term/reference/api-event"
-canonicalSha256: "aea1fab139df42e3"
+canonicalSha256: "0c0bcf4ea14dea4f"
 slug: "/zh/docs/stdlib/term/reference/api-event"
 ---
 
@@ -22,82 +22,87 @@ public type Event is
     | Paste(Text)
     | FocusGained
     | FocusLost;
-
-implement Event {
-    fn is_key(&self)    -> Bool;
-    fn is_mouse(&self)  -> Bool;
-    fn is_resize(&self) -> Bool;
-    fn as_key(&self)    -> Maybe<KeyEvent>;
-    fn as_mouse(&self)  -> Maybe<MouseEvent>;
-}
 ```
+
+| 方法 | 签名 |
+| --- | --- |
+| `is_key` | `fn is_key(&self) -> Bool` |
+| `is_mouse` | `fn is_mouse(&self) -> Bool` |
+| `is_resize` | `fn is_resize(&self) -> Bool` |
+| `as_key` | `fn as_key(&self) -> Maybe<KeyEvent>` |
+| `as_mouse` | `fn as_mouse(&self) -> Maybe<MouseEvent>` |
 
 ## `KeyEvent` {#keyevent}
 
 ```verum
 public type KeyEventKind is Press | Release | Repeat;
-
-implement KeyEvent {
-    fn code(&self) -> KeyCode;
-    fn modifiers(&self) -> Modifiers;
-    fn kind(&self) -> KeyEventKind;
-    fn press(code: KeyCode) -> KeyEvent;
-    fn with_mods(code: KeyCode, mods: Modifiers) -> KeyEvent;
-    fn is_ctrl_c(&self) -> Bool;
-    fn is_escape(&self) -> Bool;
-    fn is_enter(&self)  -> Bool;
-}
 ```
+
+| 方法 | 签名 |
+| --- | --- |
+| `code` | `fn code(&self) -> KeyCode` |
+| `modifiers` | `fn modifiers(&self) -> Modifiers` |
+| `kind` | `fn kind(&self) -> KeyEventKind` |
+| `press` | `KeyEvent.press(code: KeyCode) -> KeyEvent` |
+| `with_mods` | `KeyEvent.with_mods(code: KeyCode, mods: Modifiers) -> KeyEvent` |
+| `is_ctrl_c` | `fn is_ctrl_c(&self) -> Bool` |
+| `is_escape` | `fn is_escape(&self) -> Bool` |
+| `is_enter` | `fn is_enter(&self) -> Bool` |
 
 ## `KeyCode` {#keycode}
 
 ```verum
 public type KeyCode is
     | Char(Char)
-    | Fn(Int)               // F1..F35 —— 变体名称为 `Fn`，而非 `F`
+    | Fn(Int)               // Function keys F1..F35
     | Backspace | Enter  | Tab  | BackTab
-    | Escape                // 而非 `Esc`
+    | Escape
     | Space | Delete | Insert
     | Left | Right | Up | Down
     | Home | End  | PageUp | PageDown
     | CapsLock | NumLock | ScrollLock
     | PrintScreen | Pause  | Menu
-    | KeypadBegin           // 关闭 NumLock 时的小键盘 5 键
-    | Null;                 // Ctrl+Space 或 NUL 字节
+    | KeypadBegin           // Keypad 5 with numlock off
+    | Null;                 // Ctrl+Space or a NUL byte
 ```
 
-此处不存在 `Media(MediaKey)` 也不存在 `Modifier(ModifierKey)`——Kitty 协议所报告的媒体键与修饰键未在此建模。`KeypadBegin` 与 `Null` 为真实存在的变体（此前文档曾遗漏）。
+| 方法 | 签名 |
+| --- | --- |
+| `is_char` | `fn is_char(&self) -> Bool` |
+| `as_char` | `fn as_char(&self) -> Maybe<Char>` |
+| `is_function_key` | `fn is_function_key(&self) -> Bool` |
+| `is_navigation` | `fn is_navigation(&self) -> Bool` |
+| `name` | `fn name(&self) -> Text` |
+
+Kitty 键盘协议上报的媒体键与独立修饰键未在 `KeyCode` 中建模。
 
 ## `Modifiers` {#modifiers}
 
 ```verum
 public type Modifiers is { bits: UInt8 };
-
-implement Modifiers {
-    fn contains(&self, flag: Modifiers) -> Bool;
-    fn union(self, other: Modifiers)      -> Modifiers;
-    fn difference(self, other: Modifiers) -> Modifiers;
-    fn is_empty(&self) -> Bool;           // 是 `is_empty`，而非 `empty`
-    fn to_text(&self) -> Text;
-}
 ```
 
-| 常量 | | |
-|---|---|---|
-| `Modifiers.NONE` | | |
-| `Modifiers.SHIFT` | `Modifiers.CTRL` | |
-| `Modifiers.ALT` | `Modifiers.SUPER` | |
-| `Modifiers.HYPER` | `Modifiers.META` | |
+| 方法 | 签名 |
+| --- | --- |
+| `contains` | `fn contains(&self, flag: Modifiers) -> Bool` |
+| `union` | `fn union(self, other: Modifiers) -> Modifiers` |
+| `difference` | `fn difference(self, other: Modifiers) -> Modifiers` |
+| `is_empty` | `fn is_empty(&self) -> Bool` |
+| `to_text` | `fn to_text(&self) -> Text` |
+
+| 常量 | 位值 |
+|---|---|
+| `Modifiers.NONE` | `0` |
+| `Modifiers.SHIFT` | `0b0000_0001` |
+| `Modifiers.CTRL` | `0b0000_0010` |
+| `Modifiers.ALT` | `0b0000_0100` |
+| `Modifiers.SUPER` | `0b0000_1000` |
+| `Modifiers.HYPER` | `0b0001_0000` |
+| `Modifiers.META` | `0b0010_0000` |
 
 ## `MouseEvent` {#mouseevent}
 
 ```verum
-implement MouseEvent {
-    fn kind(&self) -> MouseEventKind;
-    fn position(&self) -> (Int, Int);
-    fn modifiers(&self) -> Modifiers;
-}
-
 public type MouseEventKind is
     | Down(MouseButton) | Up(MouseButton) | Drag(MouseButton)
     | Moved
@@ -106,42 +111,69 @@ public type MouseEventKind is
 public type MouseButton is Left | Right | Middle;
 ```
 
-SGR 解码器接收一个按键码和两个正整数坐标。对于不支持的按键报告、无效的终结字节或不完整的位置信息，它返回 `Maybe.None`。无按键按下的移动报告生成 `Moved`。解析器在多次 `feed` 调用之间会保留部分输入状态。[XTerm 鼠标跟踪规范](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html#h2-Mouse-Tracking)
+| 方法 | 签名 |
+| --- | --- |
+| `kind` | `fn kind(&self) -> MouseEventKind` |
+| `position` | `fn position(&self) -> (Int, Int)` |
+| `modifiers` | `fn modifiers(&self) -> Modifiers` |
+
+SGR 解码器接收一个按键码与两个从 1 开始的正坐标，并返回从 0 开始的 `(column, row)` 位置。对于不支持的按键报告、无效终止字节或不完整位置，返回 `Maybe.None`。无按键按下的移动报告会产生 `MouseEventKind.Moved`。解析器会在多次 `feed` 调用之间保留不完整输入。请参阅 [XTerm mouse tracking](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html#h2-Mouse-Tracking)。
+
+## `ResizeEvent` {#resizeevent}
+
+```verum
+public type ResizeEvent is {
+    columns: Int,
+    rows: Int,
+};
+```
+
+使用 `ResizeEvent.new(columns: Int, rows: Int) -> ResizeEvent` 构造。
+
+## `InputParser` {#inputparser}
+
+`InputParser` 是有限状态 ANSI 输入解码器，支持 UTF-8 字符、控制键、CSI/SS3 序列、OSC 载荷以及 SGR 鼠标报告。
+
+```text
+InputParser.new() -> InputParser
+InputParser.feed(&mut self, data: &[Byte]) -> Int
+InputParser.next_event(&mut self) -> Maybe<Event>
+InputParser.has_pending(&self) -> Bool
+InputParser.reset(&mut self)
+```
+
+`feed` 处理字节切片并返回识别到的事件数量。`next_event` 按先进先出顺序弹出已入队事件。`reset` 将状态机重置为初始状态并丢弃所有不完整序列。
 
 ## `EventStream` {#eventstream}
 
-```verum
-public type EventStream is { ... };
-
+```text
 EventStream.new(fd: FileDesc) -> EventStream
 EventStream.stdin() -> EventStream
-    fn poll(&mut self, timeout: Duration) -> Maybe<Event>
-    fn poll_result(&mut self, timeout: Duration) -> IoResult<Maybe<Event>>
-    fn read(&mut self) -> IoResult<Event>
-    fn try_read(&mut self) -> Maybe<Event>
-    fn drain_pending(&mut self) -> List<Event>
-    fn reset(&mut self)
+EventStream.poll(&mut self, timeout: Duration) -> Maybe<Event>
+EventStream.poll_result(&mut self, timeout: Duration) -> IoResult<Maybe<Event>>
+EventStream.read(&mut self) -> IoResult<Event>
+EventStream.try_read(&mut self) -> Maybe<Event>
+EventStream.drain_pending(&mut self) -> List<Event>
+EventStream.reset(&mut self)
 ```
 
-该流在再次读取文件描述符之前会先投递队列中的待处理事件。使用 `poll_result(timeout)` 可以区分超时（`Ok(None)`）、解码成功的事件（`Ok(Some(event))`）以及输入错误（`Err(error)`）。输入流结束（EOF）会在最后一个排队事件之后报告 `UnexpectedEof`。便捷方法 `poll` 和 `try_read` 在超时或发生输入错误时均返回 `None`。该流必须是对应文件描述符的唯一读取者。
+事件流会先交付队列中的事件，再重新读取文件描述符。使用 `poll_result(timeout)` 可以区分超时（`Result.Ok(Maybe.None)`）、解码成功的事件（`Result.Ok(Maybe.Some(event))`）以及输入错误（`Result.Err(error)`）。输入结束会在最后一个队列事件之后报告 `IoErrorKind.UnexpectedEof`。便捷方法 `poll` 与 `try_read` 在超时或输入错误时返回 `Maybe.None`。事件流必须是该描述符的唯一读取者。
 
-单个 ESC 字节会启动一个 30 毫秒的等待窗口，用于识别 Alt 组合键或终端控制序列。若该时间间隔到期，流会发出一个 Escape 按键事件。短时间轮询共用同一个截止时间。若及时收到第二个字节，则可将此前缀转化为方向键或 Alt 组合键。
+单个 ESC 字节会启动 30 毫秒的等待窗口，以判断后续是否为 Alt 组合键或终端控制序列。若该时间窗口超时，流会发出一个 Escape 按键事件。多次短轮询共享同一截止时间。在时限内到达的第二个字节可以将该前缀解析为方向键或 Alt 组合键。
 
 ## `AsyncEventStream` {#asynceventstream}
 
-```verum
-public type AsyncEventStream is { ... };
-
+```text
 AsyncEventStream.new(fd: FileDesc) -> AsyncEventStream
 AsyncEventStream.stdin() -> AsyncEventStream
+AsyncEventStream.next_event(&mut self) -> StreamNext<AsyncEventStream>
 
-implement AsyncIterator for AsyncEventStream {
-    type Item = Event;
-    async fn next(&mut self) -> Maybe<Event>
-}
+// Protocol implementations:
+//   AsyncIterator<Item = Event>  (async fn next(&mut self) -> Maybe<Event>)
+//   Stream<Item = Event>         (fn poll_next(&mut self, cx: &mut Context) -> Poll<Maybe<Event>>)
 ```
 
-在 Linux 和 macOS 上，`events.next_event()` 返回一个可用于 `select` 的 `StreamNext<AsyncEventStream>`。它每次轮询（turn）检查一次描述符，并在流的解析器中保留部分输入。丢弃一个未完成的 future 不会消耗下一个事件，后续消费者仍可读取。到达 EOF 或发生读取错误时，迭代以 `Maybe.None` 结束。
+在 Linux 和 macOS 上，`events.next_event()` 返回可用于 `select` 的 `StreamNext<AsyncEventStream>`。它每轮轮询描述符一次，并在流的解析器中保留不完整输入。丢弃挂起的 Future 会使下一个事件仍可被后续消费者读取。遇到 EOF 或读取错误时迭代以 `Maybe.None` 结束。
 
 ```verum
 mount core.async.future.ready;
@@ -155,14 +187,14 @@ async fn event_if_ready(events: &mut AsyncEventStream) -> Maybe<Event> {
 }
 ```
 
-VBC（Verum 字节码）解释器在 macOS 上支持此描述符路径。原生 macOS 编译在证明固定大小轮询缓冲区的存储属性时可能会中止。
+VBC 解释器在 macOS 上支持此描述符路径。原生 macOS 编译在证明固定大小轮询缓冲区的存储时可能会中止。
 
 ## 鼠标协议辅助函数 {#mouse-protocol-helpers}
 
-```verum
-mount core.term.event.mouse.*;
+同时从 `core.term.event` 和 `core.term.event.mouse` 重新导出：
 
-fn parse_sgr_mouse(params: &List<Int>, final_byte: Byte) -> Maybe<MouseEvent>;
-fn mouse_enable_sequence()  -> Text;   // 启用跟踪（X10 + Any + SGR）
-fn mouse_disable_sequence() -> Text;
+```text
+parse_sgr_mouse(params: &List<Int>, final_byte: Byte) -> Maybe<MouseEvent>
+mouse_enable_sequence()  -> Text   // enable tracking (X10 + Any-event + SGR)
+mouse_disable_sequence() -> Text   // disable tracking in reverse order
 ```

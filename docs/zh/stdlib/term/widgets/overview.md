@@ -1,21 +1,21 @@
 ---
 sidebar_position: 1
 title: 组件目录
-description: 每个内置组件一览，并为每个组件提供最小化示例。
+description: "一览所有内置终端组件，并附带每个组件的最小示例。"
 locale: "zh"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "69944f94c036de82"
+canonicalSha256: "cc60a8d0570b3875"
 slug: "/zh/docs/stdlib/term/widgets/overview"
 ---
 
 # 组件目录 {#widget-catalogue}
 
-`core.term.widget` 提供了二十个可组合组件。每个组件均实现了 `Widget`（无状态）或 `StatefulWidget`（带有相关联的 `State` 类型）。每个组件都支持传入 `Style` 以及可选的 `Block` 外框包装。
+`core.term.widget` 提供十九个可组合的终端组件。其中十八个实现了 `Widget`（无状态）或 `StatefulWidget`（带有对应的 `State` 类型）；`TermSplit` 通过 `layout` 计算窗格矩形，并通过 `render_divider` 绘制分隔条。其中四个类型在 `core.term.widget` 与 `core.term` 中还提供了简短的重导出别名：`TextSpan`（`Span`）、`TableRow`（`Row`）、`TermGauge`（`Gauge`）和 `TermSplit`（`Split`）。
 
 ## 容器与边框 {#containers-framing}
 
 ### `Block` {#block}
-边框 + 标题 + 内边距，通用的外框包装组件。
+边框 + 标题 + 内边距，通用的外框组件。
 
 ```verum
 Block.new()
@@ -25,20 +25,21 @@ Block.new()
     .style(Style.new().fg(Color.Cyan))
 ```
 
-如需自定义边框，请将 `BorderType.Custom { chars }` 传给 `border_type`。将 `chars` 构造为包含各条边（`top`、`bottom`、`left`、`right`）以及各个角（`top_left`、`top_right`、`bottom_left`、`bottom_right`）字形的 `BorderChars` 记录。
+若需自定义边框，可向 `border_type` 传入 `BorderType.Custom { chars }`。将 `chars` 构造为 `BorderChars` 记录，并为每条边（`top`、`bottom`、`left`、`right`）以及每个角（`top_left`、`top_right`、`bottom_left`、`bottom_right`）指定字符。
 
 ### `Split` {#split}
-带有交互式分隔条的双窗格布局（水平或垂直）。
+带有可交互分隔条的双窗格布局（水平或垂直）。窗格尺寸配置存放在 `SplitState`（`SplitState.ratio` 或 `SplitState.fixed`）中。
 
 ```verum
-let (left, div, right) = TermSplit.horizontal().ratio(0.3).layout(area, &state);
+let state = SplitState.ratio(0.3);
+let (left, div, right) = TermSplit.horizontal().layout(area, &state);
 TermSplit.horizontal().render_divider(div, buf, &state);
 ```
 
 ## 文本 {#text}
 
 ### `Paragraph` {#paragraph}
-带样式的多行文本，支持 `NoWrap`、`CharWrap` 或 `WordWrap` 换行模式。
+支持 `NoWrap`、`CharWrap` 或 `WordWrap` 换行的带样式多行文本。
 
 ```verum
 Paragraph.new()
@@ -50,18 +51,18 @@ Paragraph.new()
 ## 列表与表格 {#lists-tables}
 
 ### `SelectableList` {#selectablelist}
-可滚动的单选列表。
+可滚动的单选列表。`new` 和 `highlight_symbol` 接收拥有所有权的值（`List<Line>` 和 `Text`）。
 
 ```verum
-SelectableList.new(&items)
+SelectableList.new(items)
     .block(Block.new().title("Files"))
     .highlight_style(Style.new().reversed())
-    .highlight_symbol(&"> ")
+    .highlight_symbol("> ")
     .render(area, f.buffer, &mut state);
 ```
 
 ### `Table` {#table}
-按列指定 `LayoutConstraint` 宽度的结构化表格行。列宽是一个**构造函数**参数——不存在 `.widths(…)` 构建器方法——行类型为 `TableRow`。
+带有按列 `LayoutConstraint` 宽度的结构化表格。列宽是构造函数参数 —— 不存在 `.widths(…)` 构建器方法 —— 行类型为 `TableRow`（重导出别名为 `Row`）。
 
 ```verum
 Table.new(rows, [LayoutConstraint.Percentage(40),
@@ -72,19 +73,19 @@ Table.new(rows, [LayoutConstraint.Percentage(40),
 ```
 
 ### `Tree<T>` {#tree}
-支持展开/折叠、连接线以及基于路径选择的嵌套树形条目。
+支持展开/折叠、连接线及基于路径选择的嵌套树形组件。
 
 ```verum
 Tree.new(items)
     .highlight_style(Style.new().bg(Color.Blue).fg(Color.White))
-    .highlight_symbol(&"> ")
+    .highlight_symbol("> ")
     .render(area, f.buffer, &mut state);
 ```
 
-## 输入组件 {#input}
+## 输入 {#input}
 
 ### `TextInput` {#textinput}
-单行编辑器，支持选区、撤销/重做、剪贴板、字素光标以及 Emacs 键位绑定。
+支持选区、撤销/重做、剪贴板、字素簇光标和 Emacs 快捷键的单行输入框。
 
 ```verum
 TextInput.new()
@@ -94,7 +95,7 @@ TextInput.new()
 ```
 
 ### `TextArea` {#textarea}
-多行编辑器，采用行数组存储，支持行号显示与制表符展开。
+采用行数组存储、支持行号显示与制表符展开的多行文本编辑器。
 
 ```verum
 TextArea.new()
@@ -104,7 +105,7 @@ TextArea.new()
 ```
 
 ### `Dropdown<T>` {#dropdown}
-下拉选择组件，支持可选的增量搜索过滤。
+支持可选增量搜索的下拉选择组件。
 
 ```verum
 Dropdown.new(items, |x| x.name.clone())
@@ -114,7 +115,7 @@ Dropdown.new(items, |x| x.name.clone())
 ```
 
 ### `Menu` {#menu}
-垂直菜单，支持子菜单、快捷键显示、禁用项和分隔符。
+支持子菜单、快捷键提示、禁用项与分隔线的垂直菜单。
 
 ```verum
 Menu.new([
@@ -129,7 +130,7 @@ Menu.new([
 ```
 
 ### `Dialog` {#dialog}
-带操作按钮的模态对话框。
+带按钮的模态对话框。
 
 ```verum
 Dialog.new("Save changes?")
@@ -139,32 +140,32 @@ Dialog.new("Save changes?")
 ## 进度与反馈 {#progress-feedback}
 
 ### `Gauge` {#gauge}
-平滑进度条（8 级亚单元格精度 ▏▎▍▌▋▊▉█）。
+平滑进度条（8 级子单元格精度 ▏▎▍▌▋▊▉█）。`TermGauge` 重导出为 `Gauge`，支持 `.percent(Int)` 或 `.ratio(Float)`。
 
 ```verum
 TermGauge.new().percent(state.progress).style(Style.new().fg(Color.Green))
 ```
 
 ### `Spinner` {#spinner}
-基于帧的加载动画（`dots`、`line`、`moon`、`earth`、`arrows`、`blocks`）。
+基于帧序列的加载动画（`dots`、`line`、`moon`、`earth`、`arrows`、`blocks`，另可通过 `Spinner.new` 使用 `SpinnerFrames.dots_pulse()`）。
 
 ```verum
 Spinner.dots().label_text("Loading…").render(area, f.buffer, &mut state);
 ```
 
 ### `Notification` {#notification}
-带级别标识的提示条（`Info`、`Warning`、`Error`、`Success`）。
+带级别（`Info`、`Warning`、`Error`、`Success`）的轻提示通知。
 
 ```verum
 Notification.success("Saved!").title("IO").width(40).render(area, buf);
 ```
 
 ### `Scrollbar` {#scrollbar}
-纤细的滚动指示条（垂直或水平）。
+纤细的滚动条指示器（垂直或水平）。
 
 ```verum
-// 由方向选定构造函数；不存在 `Scrollbar.new`，且
-// `ScrollbarOrientation` 仅包含 Vertical 和 Horizontal 两个变体。
+// Orientation picks the constructor; there is no `Scrollbar.new`, and
+// `ScrollbarOrientation` has two variants — Vertical and Horizontal.
 Scrollbar.vertical()
     .render(area, f.buffer, &mut state);
 ```
@@ -172,21 +173,21 @@ Scrollbar.vertical()
 ## 图表 {#charts}
 
 ### `Sparkline` {#sparkline}
-使用 8 级 Unicode 方块字符绘制的紧凑型柱状图。
+使用 8 级 Unicode 块字符的紧凑型柱状迷你图。
 
 ```verum
 Sparkline.new(data).bar_style(Style.new().fg(Color.Yellow))
 ```
 
 ### `BarChart` {#barchart}
-带单柱标签与数值的分组柱状图，支持垂直或水平方向。
+支持垂直或水平方向、带独立柱标签与数值的分组柱状图。
 
 ```verum
 BarChart.new(groups).bar_width(4).group_gap(2).direction(Direction.Vertical)
 ```
 
 ### `Canvas` {#canvas}
-盲文（Braille）单元格包含 2×4 个点，半块（half-block）单元格包含 1×2 个像素，整块（block）单元格代表 1 个像素。每个世界坐标范围的两端均可见。最小 x 映射到最左侧像素，最小 y 映射到最底部像素。绘制线段时包含两个端点。
+盲文（Braille）单元格包含 2×4 个点，半块单元格包含 1×2 个像素，整块单元格包含 1 个像素。每个世界坐标范围的两端均可见。最小 x 映射到最左侧像素，最小 y 映射到最底部像素。线段包含两个端点。
 
 ```verum
 let node = Heap.new(LineShape.new(-2.0, 10.0, 2.0, 20.0, Color.Green));
@@ -194,12 +195,12 @@ Canvas.new().mode(CanvasMode.Block).x_bounds(-2.0, 2.0).y_bounds(10.0, 20.0)
     .paint(node as Heap<dyn Shape>)
 ```
 
-在 VBC（Verum 字节码）解释器中，释放拥有图形对象的画布时，在销毁该图形时可能会报告 `typed destruction lacks a concrete owned declaration`。
+在 VBC 解释器中，释放持有图形的画布时，在销毁图形阶段可能会报告 `typed destruction lacks a concrete owned declaration`。
 
 ## 导航 {#navigation}
 
 ### `Tabs` {#tabs}
-带分隔符的单行选项卡栏。
+带分隔符的单行标签栏。
 
 ```verum
 Tabs.new(["Overview", "Metrics", "Logs"]).select(1).divider(" | ")
@@ -207,4 +208,4 @@ Tabs.new(["Overview", "Metrics", "Logs"]).select(1).divider(" | ")
 
 ---
 
-每个组件在 `reference/` 下均有深度文档，包含完整的 API 以及至少一个截图风格的代码示例。在发布到生产环境之前，请务必查阅各个组件页面的注意事项（如宽字素处理、窗口缩放边界情况等）。
+关于每个组件完整的构造函数、构建器与状态方法签名，请参阅 [API 参考 —— 组件](../reference/api-widgets)。

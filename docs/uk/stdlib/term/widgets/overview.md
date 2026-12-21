@@ -1,23 +1,21 @@
 ---
 sidebar_position: 1
 title: Каталог віджетів
-description: Усі вбудовані віджети на одному екрані з мінімальним прикладом для кожного.
+description: "Усі вбудовані віджети з першого погляду з мінімальним прикладом для кожного."
 locale: "uk"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "69944f94c036de82"
+canonicalSha256: "cc60a8d0570b3875"
 slug: "/uk/docs/stdlib/term/widgets/overview"
 ---
 
 # Каталог віджетів {#widget-catalogue}
 
-`core.term.widget` містить двадцять компонованих віджетів. Кожен
-реалізує `Widget` (без стану) або `StatefulWidget` (з асоційованим типом
-`State`). Кожен віджет приймає `Style` та необов'язкову обгортку `Block`.
+`core.term.widget` містить дев’ятнадцять компонованих віджетів. Вісімнадцять реалізують `Widget` (без стану) або `StatefulWidget` (із пов’язаним типом `State`); `TermSplit` обчислює прямокутники панелей через `layout` і малює роздільник через `render_divider`. Чотири типи також мають коротші псевдоніми реекспорту в `core.term.widget` і `core.term`: `TextSpan` (`Span`), `TableRow` (`Row`), `TermGauge` (`Gauge`) і `TermSplit` (`Split`).
 
-## Контейнери та обрамлення {#containers-framing}
+## Контейнери та рамки {#containers-framing}
 
 ### `Block` {#block}
-Межа + заголовок + внутрішні відступи, універсальний віджет обрамлення.
+Рамка + заголовок + внутрішні відступи — універсальний віджет обрамлення.
 
 ```verum
 Block.new()
@@ -27,23 +25,21 @@ Block.new()
     .style(Style.new().fg(Color.Cyan))
 ```
 
-Щоб задати власну межу, передайте `BorderType.Custom { chars }` у
-`border_type`. Сформуйте `chars` як запис `BorderChars` із гліфом для
-кожного краю (`top`, `bottom`, `left`, `right`) і кожного кута
-(`top_left`, `top_right`, `bottom_left`, `bottom_right`).
+Для власної рамки передайте `BorderType.Custom { chars }` у `border_type`. Побудуйте `chars` як запис `BorderChars` із символом для кожного краю (`top`, `bottom`, `left`, `right`) і кожного кута (`top_left`, `top_right`, `bottom_left`, `bottom_right`).
 
 ### `Split` {#split}
-Дві панелі з інтерактивним роздільником (горизонтальним або вертикальним).
+Дві панелі з інтерактивним роздільником (горизонтальним або вертикальним). Розміри панелей зберігаються у `SplitState` (`SplitState.ratio` або `SplitState.fixed`).
 
 ```verum
-let (left, div, right) = TermSplit.horizontal().ratio(0.3).layout(area, &state);
+let state = SplitState.ratio(0.3);
+let (left, div, right) = TermSplit.horizontal().layout(area, &state);
 TermSplit.horizontal().render_divider(div, buf, &state);
 ```
 
 ## Текст {#text}
 
 ### `Paragraph` {#paragraph}
-Стилізований багаторядковий текст із режимами `NoWrap`, `CharWrap` або `WordWrap`.
+Стилізований багаторядковий текст із перенесенням `NoWrap`, `CharWrap` або `WordWrap`.
 
 ```verum
 Paragraph.new()
@@ -52,23 +48,21 @@ Paragraph.new()
     .alignment(Alignment.Center)
 ```
 
-## Списки та таблиці {#lists-tables}
+## Списки й таблиці {#lists-tables}
 
 ### `SelectableList` {#selectablelist}
-Прокручуваний список із вибором одного елемента.
+Прокручуваний список з одиничним вибором. `new` і `highlight_symbol` приймають власні значення (`List<Line>` і `Text`).
 
 ```verum
-SelectableList.new(&items)
+SelectableList.new(items)
     .block(Block.new().title("Files"))
     .highlight_style(Style.new().reversed())
-    .highlight_symbol(&"> ")
+    .highlight_symbol("> ")
     .render(area, f.buffer, &mut state);
 ```
 
 ### `Table` {#table}
-Структуровані рядки із ширинами стовпців через `LayoutConstraint`.
-Ширини є аргументом КОНСТРУКТОРА — будівельника `.widths(…)` немає — а
-типом рядка є `TableRow`.
+Структуровані рядки із ширинами стовпців `LayoutConstraint`. Ширини є аргументом конструктора — методу `.widths(…)` немає — а тип рядка називається `TableRow` (реекспортується як `Row`).
 
 ```verum
 Table.new(rows, [LayoutConstraint.Percentage(40),
@@ -79,21 +73,19 @@ Table.new(rows, [LayoutConstraint.Percentage(40),
 ```
 
 ### `Tree<T>` {#tree}
-Вкладені елементи зі згортанням/розгортанням, з'єднувачами та вибором
-за шляхом.
+Вкладені елементи з розгортанням/згортанням, з’єднувачами та вибором за шляхом.
 
 ```verum
 Tree.new(items)
     .highlight_style(Style.new().bg(Color.Blue).fg(Color.White))
-    .highlight_symbol(&"> ")
+    .highlight_symbol("> ")
     .render(area, f.buffer, &mut state);
 ```
 
-## Ввід {#input}
+## Введення {#input}
 
 ### `TextInput` {#textinput}
-Однорядковий редактор із виділенням, undo/redo, буфером обміну,
-графемним курсором та комбінаціями клавіш Emacs.
+Однорядковий редактор із виділенням, скасуванням/повторенням, буфером обміну, графемним курсором і комбінаціями клавіш Emacs.
 
 ```verum
 TextInput.new()
@@ -103,8 +95,7 @@ TextInput.new()
 ```
 
 ### `TextArea` {#textarea}
-Багаторядковий редактор зі зберіганням у масиві рядків, нумерацією
-рядків і розгортанням табуляції.
+Багаторядковий редактор зі зберіганням у масиві рядків, номерами рядків і розкриттям табуляцій.
 
 ```verum
 TextArea.new()
@@ -114,7 +105,7 @@ TextArea.new()
 ```
 
 ### `Dropdown<T>` {#dropdown}
-Віджет вибору з необов'язковим інкрементальним пошуком.
+Віджет вибору з опціональним інкрементальним пошуком.
 
 ```verum
 Dropdown.new(items, |x| x.name.clone())
@@ -124,8 +115,7 @@ Dropdown.new(items, |x| x.name.clone())
 ```
 
 ### `Menu` {#menu}
-Вертикальне меню з підменю, клавіатурними скороченнями, вимкненими
-пунктами та роздільниками.
+Вертикальне меню з підменю, гарячими клавішами, вимкненими пунктами та роздільниками.
 
 ```verum
 Menu.new([
@@ -147,17 +137,17 @@ Dialog.new("Save changes?")
     .buttons([DialogButton.new("Save"), DialogButton.new("Discard"), DialogButton.new("Cancel")])
 ```
 
-## Прогрес і зворотний зв'язок {#progress-feedback}
+## Прогрес і зворотний зв’язок {#progress-feedback}
 
 ### `Gauge` {#gauge}
-Плавний індикатор прогресу (8 підкоміркових рівнів ▏▎▍▌▋▊▉█).
+Плавний індикатор прогресу (8 підкоміркових рівнів ▏▎▍▌▋▊▉█). `TermGauge` реекспортується як `Gauge` і приймає `.percent(Int)` або `.ratio(Float)`.
 
 ```verum
 TermGauge.new().percent(state.progress).style(Style.new().fg(Color.Green))
 ```
 
 ### `Spinner` {#spinner}
-Покадрова анімація (`dots`, `line`, `moon`, `earth`, `arrows`, `blocks`).
+Покадрова анімація (`dots`, `line`, `moon`, `earth`, `arrows`, `blocks`, а також `SpinnerFrames.dots_pulse()` через `Spinner.new`).
 
 ```verum
 Spinner.dots().label_text("Loading…").render(area, f.buffer, &mut state);
@@ -174,8 +164,8 @@ Notification.success("Saved!").title("IO").width(40).render(area, buf);
 Тонкий індикатор прокручування (вертикальний або горизонтальний).
 
 ```verum
-// Орієнтація визначається КОНСТРУКТОРОМ; `Scrollbar.new` немає, а
-// `ScrollbarOrientation` має два варіанти — Vertical і Horizontal.
+// Orientation picks the constructor; there is no `Scrollbar.new`, and
+// `ScrollbarOrientation` has two variants — Vertical and Horizontal.
 Scrollbar.vertical()
     .render(area, f.buffer, &mut state);
 ```
@@ -183,26 +173,21 @@ Scrollbar.vertical()
 ## Діаграми {#charts}
 
 ### `Sparkline` {#sparkline}
-Компактна стовпчикова діаграма з використанням 8-рівневих блоків Unicode.
+Компактна стовпчикова діаграма з 8-рівневими блоками Unicode.
 
 ```verum
 Sparkline.new(data).bar_style(Style.new().fg(Color.Yellow))
 ```
 
 ### `BarChart` {#barchart}
-Згруповані стовпчики з підписами та значеннями для кожного стовпчика,
-вертикальні або горизонтальні.
+Згруповані стовпчики з підписами та значеннями для кожного стовпчика, вертикальні або горизонтальні.
 
 ```verum
 BarChart.new(groups).bar_width(4).group_gap(2).direction(Direction.Vertical)
 ```
 
 ### `Canvas` {#canvas}
-Комірка Брайля містить 2×4 крапки, комірка напівблока — 1×2 пікселі, а
-комірка блока — один піксель. Видимі обидва кінці кожного діапазону
-світових координат. Мінімальне значення x відображається в крайній лівий
-піксель, а мінімальне значення y — у нижній піксель. Лінії включають
-обидві кінцеві точки.
+Комірка Брайля містить 2×4 крапки, комірка півблоків — 1×2 пікселі, а блочна комірка — один піксель. Обидва кінці кожного діапазону світових координат видимі. Мінімальне значення x відображається в крайній лівий піксель, а мінімальне значення y — у нижній піксель. Лінії включають обидві кінцеві точки.
 
 ```verum
 let node = Heap.new(LineShape.new(-2.0, 10.0, 2.0, 20.0, Color.Green));
@@ -210,8 +195,7 @@ Canvas.new().mode(CanvasMode.Block).x_bounds(-2.0, 2.0).y_bounds(10.0, 20.0)
     .paint(node as Heap<dyn Shape>)
 ```
 
-В інтерпретаторі VBC звільнення полотна, що володіє фігурою, при
-видаленні фігури може повідомляти `typed destruction lacks a concrete owned declaration`.
+В інтерпретаторі VBC звільнення полотна, що володіє фігурою, може повідомляти `typed destruction lacks a concrete owned declaration` під час знищення фігури.
 
 ## Навігація {#navigation}
 
@@ -224,7 +208,4 @@ Tabs.new(["Overview", "Metrics", "Logs"]).select(1).divider(" | ")
 
 ---
 
-Кожен віджет детально описано в `reference/` із повним API та принаймні
-одним прикладом коду у форматі скріншоту. Перед випуском у промислову
-експлуатацію ознайомтеся зі сторінками окремих віджетів щодо застережень
-(обробка широких графем, граничні випадки при зміні розміру тощо).
+Повні сигнатури конструкторів, методів налаштування та методів стану для кожного віджета дивіться в [довіднику API — віджети](../reference/api-widgets).

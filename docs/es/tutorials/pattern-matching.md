@@ -1,37 +1,33 @@
 ---
 sidebar_position: 12
 title: Coincidencia de patrones
-description: Construye un pequeño intérprete de lenguaje de expresiones para ver en acción cada forma de patrón.
+description: "Construye un pequeño intérprete de un lenguaje de expresiones para ver cada forma de patrón en acción."
 locale: "es"
 canonicalId: "tutorials/pattern-matching"
-canonicalSha256: "49008b275a75c969"
+canonicalSha256: "8e19dc3a242f136e"
 slug: "/es/docs/tutorials/pattern-matching"
 ---
 
 # Tutorial: Coincidencia de patrones {#tutorial-pattern-matching}
 
-El sistema de patrones de Verum es una de sus características más expresivas. Este
-tutorial te guía en la **construcción de un pequeño intérprete similar a Scheme**
-— un analizador léxico, un analizador sintáctico y un evaluador — para que cada forma de patrón aparezca en
-contexto, y no como un ejemplo aislado.
+El sistema de patrones de Verum es una de sus características más expresivas. Este tutorial te guía por **la construcción de un pequeño intérprete parecido a Scheme** — analizador léxico, analizador sintáctico y evaluador — para que cada forma de patrón aparezca en contexto y no como un ejemplo aislado.
 
 **Tiempo: 30 minutos.**
 
-**Prerrequisitos:** [Hola, mundo](/es/docs/getting-started/hello-world).
+**Requisitos previos:** [Hola, mundo](/es/docs/getting-started/hello-world).
 
-## Paso 0 — El lenguaje que interpretaremos {#step-0-the-language-we-ll-interpret}
+## Paso 0 — El lenguaje que vamos a interpretar {#step-0-the-language-we-ll-interpret}
 
-```
+```text
 (+ 1 2 3)                         ; 6
-(if (< x 0) "neg" "pos")          ; "neg" si x < 0, si no "pos"
+(if (< x 0) "neg" "pos")          ; "neg" if x < 0 else "pos"
 (let ((x 5) (y 10)) (* x y))      ; 50
-(lambda (n) (* n n))              ; una función
+(lambda (n) (* n n))              ; a function
 ```
 
-Un pequeño lenguaje de expresiones simbólicas con enteros, cadenas, símbolos, listas
-y lambdas.
+Un pequeño lenguaje de s-expresiones con enteros, cadenas, símbolos, listas y lambdas.
 
-## Paso 1 — El tipo token (patrones disyuntivos, patrones de variante) {#step-1-the-token-type-or-patterns-variant-patterns}
+## Paso 1 — El tipo de token (patrones disyuntivos, patrones de variante) {#step-1-the-token-type-or-patterns-variant-patterns}
 
 ```verum
 type Token is
@@ -52,13 +48,9 @@ fn display_token(t: &Token) -> Text {
 }
 ```
 
-Los **patrones de variante** desestructuran tipos suma. `Token.IntTok(n)` coincide
-con la variante `IntTok` y vincula su carga entera a `n`.
+Los **patrones de variante** desestructuran tipos suma. `Token.IntTok(n)` coincide con la variante `IntTok` y enlaza su carga entera a `n`.
 
-Cuando un `match` selecciona un valor que contiene una referencia, la referencia conserva
-su duración de vida original. Una función puede devolver ese valor cuando cada rama que retorna
-toma sus referencias de datos que sobreviven a la llamada. Una referencia a una
-variable local en cualquiera de esas ramas impide que el valor escape.
+Cuando un `match` selecciona un valor que contiene una referencia, esta conserva su tiempo de vida original. Una función puede devolver ese valor si todas las ramas que retornan toman sus referencias de datos que sobreviven a la llamada. Una referencia a una variable local en cualquiera de esas ramas impide que el valor escape.
 
 ## Paso 2 — El analizador léxico (patrones de rango, guardas) {#step-2-the-lexer-range-patterns-guards}
 
@@ -69,17 +61,17 @@ fn lex(input: &Text) -> List<Token> {
 
     while let Maybe.Some(c) = chars.next() {
         match c {
-            // Patrón de rango — cualquier espacio en blanco:
-            ' ' | '\t' | '\n' => continue,
+            // Or-pattern — ASCII whitespace:
+            ' ' | '\t' | '\n' | '\r' => continue,
 
             '('  => tokens.push(Token.LParen),
             ')'  => tokens.push(Token.RParen),
 
-            // Guarda — inicio numérico:
-            c if c.is_digit() => {
+            // Range pattern — decimal digit start:
+            '0'..='9' => {
                 let mut num_text = c.to_text();
                 while let Maybe.Some(&d) = chars.peek() {
-                    if d.is_digit() { num_text.push(d); chars.next(); }
+                    if d.is_ascii_digit() { num_text.push(d); chars.next(); }
                     else { break; }
                 }
                 tokens.push(Token.IntTok(num_text.parse_int().unwrap()));
@@ -94,8 +86,8 @@ fn lex(input: &Text) -> List<Token> {
                 tokens.push(Token.StrTok(s));
             }
 
-            // Caso por defecto — un símbolo:
-            _ => {
+            // Guard — any non-whitespace symbol character:
+            c if !c.is_whitespace() => {
                 let mut s = c.to_text();
                 while let Maybe.Some(&d) = chars.peek() {
                     if d.is_whitespace() || d == '(' || d == ')' { break; }
@@ -103,15 +95,16 @@ fn lex(input: &Text) -> List<Token> {
                 }
                 tokens.push(Token.SymTok(s));
             }
+
+            // Wildcard — skip any remaining Unicode whitespace:
+            _ => continue,
         }
     }
     tokens
 }
 ```
 
-Los **patrones disyuntivos** (`' ' | '\t' | '\n'`) coinciden con cualquiera de varios literales.
-Las **guardas** (`c if c.is_digit()`) evalúan un predicado sobre la variable ya
-vinculada. El **comodín** (`_`) coincide con cualquier cosa.
+Los **patrones disyuntivos** (`' ' | '\t' | '\n' | '\r'`) coinciden con cualquiera de varios literales. Los **patrones de rango** (`'0'..='9'`) coinciden con cualquier carácter en un rango inclusivo. Las **guardas** (`c if !c.is_whitespace()`) comprueban un predicado sobre la variable ya enlazada. El **comodín** (`_`) coincide con cualquier otro valor.
 
 ## Paso 3 — El AST (variante recursiva) {#step-3-the-ast-recursive-variant}
 
@@ -120,14 +113,13 @@ type Expr is
     | IntLit(Int)
     | StrLit(Text)
     | Symbol(Text)
-    | List(List<Heap<Expr>>)                // recursivo mediante Heap
+    | List(List<Heap<Expr>>)                // recursive via Heap
     | Lambda { params: List<Text>, body: Heap<Expr> };
 ```
 
-`List<Heap<Expr>>` es recursivo; `Heap<T>` rompe el ciclo para el
-cálculo de tamaño.
+`List<Heap<Expr>>` es recursivo; `Heap<T>` rompe el ciclo para el cálculo del tamaño.
 
-## Paso 4 — El analizador sintáctico (patrones de porción, patrones anidados) {#step-4-the-parser-slice-patterns-nested-patterns}
+## Paso 4 — El analizador sintáctico (patrones de slice, patrones anidados) {#step-4-the-parser-slice-patterns-nested-patterns}
 
 ```verum
 fn parse(tokens: &mut TokenCursor) -> Maybe<Expr> {
@@ -136,7 +128,7 @@ fn parse(tokens: &mut TokenCursor) -> Maybe<Expr> {
         Token.IntTok(n) => Maybe.Some(Expr.IntLit(n)),
         Token.StrTok(s) => Maybe.Some(Expr.StrLit(s)),
         Token.SymTok(s) => Maybe.Some(Expr.Symbol(s)),
-        Token.RParen    => Maybe.None,       // inesperado
+        Token.RParen    => Maybe.None,       // unexpected
     }
 }
 
@@ -152,43 +144,50 @@ fn parse_list(tokens: &mut TokenCursor) -> Maybe<Expr> {
 
 **`match tokens.next()?`** — `?` propaga `Maybe.None`.
 
-## Paso 5 — El evaluador (patrones de registro, vinculación `@`) {#step-5-the-evaluator-record-patterns-binding}
+## Paso 5 — El evaluador (patrones de registro, enlace `@`) {#step-5-the-evaluator-record-patterns-binding}
 
 ```verum
+fn is_symbol(expr: &Heap<Expr>, expected: &Text) -> Bool {
+    match &**expr {
+        Expr.Symbol(name) => name == expected,
+        _ => false,
+    }
+}
+
 fn eval(expr: &Expr, env: &mut Env) -> Value {
     match expr {
         Expr.IntLit(n)    => Value.Int(*n),
         Expr.StrLit(s)    => Value.Str(s.clone()),
         Expr.Symbol(name) => env.lookup(name).unwrap(),
 
-        // Patrón de porción — el primer elemento elige la forma:
+        // Slice pattern — the first element chooses the form:
         Expr.List(items) => match items.as_slice() {
             [] => Value.Nil,
 
-            // Forma especial: (+ a b c ...)
-            [op, rest @ ..] if op.as_symbol() == "+" => {
+            // Special form: (+ a b c ...)
+            [op, rest @ ..] if is_symbol(op, &"+") => {
                 rest.iter()
                     .map(|e| eval(&*e, env).as_int())
-                    .sum<Int>()
+                    .sum()
                     |> Value.Int
             }
 
-            // Forma especial: (if cond then else)
-            [op, cond, t, f] if op.as_symbol() == "if" => {
+            // Special form: (if cond then else)
+            [op, cond, t, f] if is_symbol(op, &"if") => {
                 if eval(cond, env).is_truthy() { eval(t, env) }
                 else                           { eval(f, env) }
             }
 
-            // Forma especial: (let ((x 1) (y 2)) body)
-            [op, bindings, body] if op.as_symbol() == "let" => {
+            // Special form: (let ((x 1) (y 2)) body)
+            [op, bindings, body] if is_symbol(op, &"let") => {
                 eval_let(bindings, body, env)
             }
 
-            // Llamada a función:
+            // Function call:
             [func, args @ ..] => eval_call(func, args, env),
         }
 
-        // Patrón de registro — coincide con los campos de Lambda:
+        // Record pattern — match on Lambda fields:
         Expr.Lambda { params, body } => Value.Function {
             params: params.clone(),
             body: body.clone(),
@@ -198,17 +197,13 @@ fn eval(expr: &Expr, env: &mut Env) -> Value {
 }
 ```
 
-**Patrones de porción**: `[op, rest @ ..]` vincula el primer elemento a `op`
-y el resto como una porción llamada `rest`. **`rest @ ..`** es la forma de
-vinculación `@`: asigna un nombre al resto `..` que de otro modo sería anónimo.
+**Patrones de slice**: `[op, rest @ ..]` enlaza el primer elemento a `op` y el resto como un slice llamado `rest`. **`rest @ ..`** es la forma de enlace con `@` — da un nombre al resto anónimo `..` (Verum también acepta la abreviatura `[op, ..rest]`).
 
-**Patrones de registro**: `Expr.Lambda { params, body }` desestructura los
-campos de la variante de registro.
+**Patrones de registro**: `Expr.Lambda { params, body }` desestructura los campos de la variante de registro.
 
 ## Paso 6 — El operador `is` y los patrones de comprobación de tipo {#step-6-the-is-operator-and-type-test-patterns}
 
-El operador `is` de Verum es una forma compacta de comprobar un patrón sin un
-`match` completo:
+El operador `is` de Verum permite probar un patrón de forma compacta sin un `match` completo:
 
 ```verum
 fn is_special_form(e: &Expr) -> Bool {
@@ -225,7 +220,7 @@ Y patrones de comprobación de tipo:
 ```verum
 fn describe(v: &Value) -> Text {
     match v {
-        v is Int         => f"int {v}",       // v refinado a &Int
+        v is Int         => f"int {v}",       // v narrowed to &Int
         v is Text        => f"str {v:?}",
         v is List<Value> => f"list of {v.len()}",
         _                => "unknown",
@@ -238,17 +233,17 @@ fn describe(v: &Value) -> Text {
 Para comprobaciones de una sola variante:
 
 ```verum
-// Desestructurar si hay coincidencia:
+// Destructure if a match:
 if let Expr.Symbol(name) = &first_item {
     print(f"got symbol: {name}");
 }
 
-// Bucle mientras haya coincidencia:
+// Loop while a match:
 while let Maybe.Some(tok) = tokens.next() {
     process(tok);
 }
 
-// Encadenar con && para comprobaciones con múltiples vinculaciones:
+// Chain with && for multi-binding checks:
 if let Expr.Symbol(op) = &head
    && let Expr.IntLit(n) = &arg
    && op == "double"
@@ -257,9 +252,9 @@ if let Expr.Symbol(op) = &head
 }
 ```
 
-Una vinculación `ref` toma prestada la carga seleccionada para usarla en la rama exitosa. Usa `ref mut` cuando el sujeto permita escrituras. Cada guarda en una cadena ve las vinculaciones de las guardas exitosas anteriores. Si una guarda falla, la ejecución entra en `else` con las vinculaciones externas y cualquier movimiento ya realizado al evaluar las guardas.
+Un enlace `ref` toma prestada la carga seleccionada para usarla en la rama exitosa. Usa `ref mut` cuando el sujeto permite escrituras. Cada guarda en una cadena ve los enlaces de las guardas previas que tuvieron éxito. Si una guarda falla, la ejecución entra en `else` con los enlaces externos y cualquier movimiento ya realizado durante la evaluación de las guardas.
 
-## Paso 8 — `let else` para vinculaciones refutables {#step-8-let-else-for-refutable-bindings}
+## Paso 8 — `let else` para enlaces refutables {#step-8-let-else-for-refutable-bindings}
 
 Cuando un patrón **debe** coincidir o la función no puede continuar:
 
@@ -268,13 +263,12 @@ fn eval_if(items: &[Heap<Expr>], env: &mut Env) -> Value {
     let [_, cond, t, f] = items else {
         panic("malformed if");
     };
-    // A continuación, sabemos que tenemos exactamente 4 elementos, vinculados como cond/t/f.
+    // Below, we know we have exactly 4 elements, bound as cond/t/f.
     if eval(cond, env).is_truthy() { eval(t, env) } else { eval(f, env) }
 }
 ```
 
-`let else` exige que el bloque `else` **diverja** (`return`, `panic`,
-`continue`, `break`).
+`let else` exige que el bloque `else` **diverja** (`return`, `panic`, `continue`, `break`).
 
 ## Paso 9 — Patrones activos {#step-9-active-patterns}
 
@@ -294,12 +288,11 @@ fn describe(v: Value) -> Text {
 }
 ```
 
-Consulta [language/active-patterns](/es/docs/language/active-patterns) para
-conocer la historia completa de los patrones activos.
+Consulta [language/active-patterns](/es/docs/language/active-patterns) para conocer a fondo los patrones activos.
 
 ## Paso 10 — Exhaustividad {#step-10-exhaustiveness}
 
-Para este tipo suma, el compilador comprueba que el `match` cubra cada variante. Elimina una rama:
+Para este tipo suma, el compilador comprueba que el `match` cubra todas las variantes. Elimina una rama:
 
 ```verum
 fn description(t: &Token) -> Text {
@@ -308,20 +301,18 @@ fn description(t: &Token) -> Text {
         Token.RParen     => "right paren".to_text(),
         Token.IntTok(n)  => f"int {n}",
         Token.StrTok(s)  => f"str {s:?}",
-        // falta Token.SymTok
+        // missing Token.SymTok
     }
 }
 ```
 
 ```bash
 $ verum check
-error[E0601]: non-exhaustive patterns
-  --> src/main.vr:3:11
-   |
- 3 |     match t {
-   |           ^ pattern `Token.SymTok(_)` not covered
-   |
-help: add an arm for `Token.SymTok`, or use `_ =>` to catch remaining variants.
+error<E0601>: non-exhaustive patterns: `SymTok(_)` not covered
+  --> src/main.vr:2:5
+   │
+ 2 │     match t {
+   │     ^
 ```
 
 ## Lo que construiste {#what-you-built}
@@ -329,25 +320,21 @@ help: add an arm for `Token.SymTok`, or use `_ =>` to catch remaining variants.
 Un pequeño intérprete que ejercita cada forma de patrón:
 
 - **Patrones de variante**: `Token.IntTok(n)`.
-- **Patrones disyuntivos**: `' ' | '\t' | '\n'`.
-- **Patrones de rango**: coincidencias de rango literal.
-- **Guardas**: `c if c.is_digit()`.
+- **Patrones disyuntivos**: `' ' | '\t' | '\n' | '\r'`.
+- **Patrones de rango**: `'0'..='9'`.
+- **Guardas**: `c if !c.is_whitespace()`.
 - **Comodines**: `_`.
-- **Patrones de porción**: `[head, tail @ ..]`.
+- **Patrones de slice**: `[op, rest @ ..]`.
 - **Patrones de registro**: `Expr.Lambda { params, body }`.
-- **Vinculación `@`**: `rest @ ..`.
+- **Enlace `@`**: `rest @ ..`.
 - **Patrones de comprobación de tipo**: `v is Int`.
 - **`if let` / `while let` / `let else`**.
 - **Cadenas `if let`**: `if let A = x && let B = y && …`.
 - **Patrones activos**: `Even()`, `Even_Positive()`.
 
-## A dónde ir después {#where-to-go-next}
+## Dónde ir a continuación {#where-to-go-next}
 
-- **[language/patterns](/es/docs/language/patterns)** — la gramática
-  normativa de patrones.
-- **[language/active-patterns](/es/docs/language/active-patterns)** —
-  comparadores de patrones definidos por el usuario.
-- **[language/destructuring](/es/docs/language/destructuring)** —
-  desestructuración en `let`, asignación y parámetros.
-- **[tutorials/parser](/es/docs/tutorials/parser)** — un analizador sintáctico
-  con combinadores más grande (el siguiente paso natural).
+- **[language/patterns](/es/docs/language/patterns)** — la gramática normativa de patrones.
+- **[language/active-patterns](/es/docs/language/active-patterns)** — emparejadores de patrones definidos por el usuario.
+- **[language/destructuring](/es/docs/language/destructuring)** — desestructuración en `let`, asignaciones y parámetros.
+- **[tutorials/parser](/es/docs/tutorials/parser)** — un analizador por combinadores más completo como siguiente paso.

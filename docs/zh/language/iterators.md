@@ -1,15 +1,15 @@
 ---
 title: 迭代器
-description: Iterator 协议、惰性适配器、终结器，以及决定闭包参数需要多少个星号的引用规则。
+description: "Iterator 协议、惰性适配器、终止器，以及决定闭包参数需要多少个星号的引用规则。"
 locale: "zh"
 canonicalId: "language/iterators"
-canonicalSha256: "25e2ddc420b9b2d3"
+canonicalSha256: "b8c269ccbaa29bb9"
 slug: "/zh/docs/language/iterators"
 ---
 
 # 迭代器 {#iterators}
 
-任何实现 `next` 方法的类型都是迭代器：
+只要一个类型响应 `next`，它就是迭代器：
 
 ```verum
 type Iterator is protocol {
@@ -18,7 +18,7 @@ type Iterator is protocol {
 };
 ```
 
-本页其余的所有内容——三十多个适配器、二十个终结器、`for` 循环以及推导式——都建立在这唯一一个方法之上。只要类型实现了它，就能通过协议的默认方法免费获得整套操作界面。
+本页其余所有内容 —— 适配器、终止器、`for` 循环、推导式 —— 都建立在这一个方法之上。只要类型实现了 `next`，就会通过协议的默认方法自动获得整套 API。
 
 ## 获取迭代器 {#getting-one}
 
@@ -26,47 +26,47 @@ type Iterator is protocol {
 
 ```verum
 let xs: List<Int> = [10, 15, 17];
-let it = xs.iter();       // 产出 &Int —— xs 保持原样
+let it = xs.iter();       // yields &Int — xs is untouched
 ```
 
-这一点比乍看起来更重要；如果某个闭包总是无法通过类型检查，请阅读下文的[引用与星号数量](#references-and-how-many-stars)一节。
+这一点比表面上更重要；如果闭包在类型检查时报错，首先应阅读下方的[引用规则](#references-and-how-many-stars)。
 
-## 惰性适配器与及早求值方法 {#lazy-adapters-vs-eager-methods}
+## 惰性适配器与急切方法 {#lazy-adapters-vs-eager-methods}
 
-Verum 同时提供这两种方式，二者的差异直接体现在类型中：
+Verum 同时提供这两种形式，差别直接体现在类型上：
 
 ```verum
-let a = xs.iter().map(|x| x + 1);   // MappedIter —— 尚未进行任何计算
-let b = xs.map(|x| x + 1);          // List<Int>   —— 已计算并分配新列表
+let a = xs.iter().map(|x| x + 1);   // MappedIter — nothing computed yet
+let b = xs.map(|x| x + 1);          // List<Int>   — computed, allocated
 ```
 
-`xs.iter().map(f)` 只会构造一个保存源迭代器和闭包的小型记录，不会触碰任何元素。而 `xs.map(f)` 会立刻遍历列表并返回一个新列表。
+`xs.iter().map(f)` 只构建一个保存源迭代器与闭包的小记录，不会触碰任何元素。`xs.map(f)` 则立即遍历列表并返回一个新列表。
 
-需要链式调用时请选用惰性形式——它会将整条链融合为单次遍历，中间不产生任何额外分配：
+需要链式组合时请选择惰性形式 —— 它将整条流水线融合为单次遍历，中间不产生额外分配：
 
 ```verum
 let n = xs.iter()
           .map(|x| x + 1)
           .filter(|x| *x > 12)
-          .count();          // 单次遍历，无中间 List
+          .count();          // one pass, no intermediate List
 ```
 
-当你直接想要容器本身且没有需要融合的链式操作时，选用及早求值形式。`xs.map(f)` 语义明确且省去了适配器。
+若直接想要容器本身且没有可融合的链路，请选择急切形式。`xs.map(f)` 语义明确且省去适配器包装。
 
-在**终结器（terminator）**索要值之前，迭代链不会执行任何操作。`count`、`sum`、`fold`、`collect`、`any`、`for` 会驱动整条链。没有终结器时，迭代链只是静静躺在变量里的一个值。
+在**终止器**请求结果之前，整条链不会执行任何计算。`count`、`sum`、`fold`、`collect`、`any`、`for` 等操作才会驱动它；没有终止器时，链路只是存放在变量里的一个值。
 
-## 引用与星号数量 {#references-and-how-many-stars}
+## 引用以及需要多少个星号 {#references-and-how-many-stars}
 
-`iter()` 产出 `&T`，因此对于 `List<Int>`，`Self.Item` 是 `&Int`。由此衍生出两条规则，合起来就能解释你写的每一个 `*`：
+`iter()` 产出 `&T`，因此对于 `List<Int>`，`Self.Item` 是 `&Int`。由此推导出两条规则，它们共同解释了你要写的每一个 `*`：
 
-**算术运算可以穿透引用。** 接收 `Self.Item` 的闭包拿到的是 `&Int`，而算术运算会自动读取其值：
+**算术运算会自动穿透引用。** 接收 `Self.Item` 的闭包拿到的是 `&Int`，算术运算直接读取其值：
 
 ```verum
-xs.iter().map(|x| x + 1)      // x 为 &Int；x + 1 结果为 11, 16, 18
+xs.iter().map(|x| x + 1)      // x is &Int; x + 1 is 11, 16, 18
 xs.iter().map(|x| x * x)      // 100, 225, 289
 ```
 
-**谓词接收的是元素本身的引用**，多了一层间接性。`filter`、`any`、`all`、`find` 和 `position` 的签名均为 `fn(&Self.Item) -> Bool`，因此其参数类型为 `&&Int`，做比较时需要两个星号：
+**谓词接收的是元素的引用**，即再深一层引用。`filter`、`any`、`all`、`find` 和 `position` 的声明都是 `fn(&Self.Item) -> Bool`。直接在 `xs.iter()` 上调用时，`Self.Item` 为 `&Int`，因此闭包参数是 `&&Int`，比较时需要两个星号（而在 `.map(|x| x + 1)` 之后，`Self.Item` 变成了拥有所有权的 `Int`，所以 `.filter(|x| *x > 12)` 只需要一个星号）：
 
 | | |
 |---|---|
@@ -74,15 +74,15 @@ xs.iter().map(|x| x * x)      // 100, 225, 289
 | `xs.iter().any(\|n\| **n > 16)` |  |
 | `xs.iter().position(\|n\| **n == 15)` |  |
 
-需要记住的规则是：**变换闭包接收元素本身，谓词闭包接收元素的引用。** 如果比较表达式报错，就加一个星号；如果依然报错，说明你处于变换闭包这一侧，应该去掉一个星号。
+记住这条口诀：**变换闭包接收元素本身，谓词闭包接收元素的引用。** 如果比较报错，就加一个星号；如果依然报错，说明你在变换一侧，应减掉一个。
 
-在需要值的地方总是允许显式写出 `*`；当表达式较密集时，显式写出反而更清晰：
+在需要值的地方总是允许显式写出 `*`，表达式较密集时写出来更易读：
 
 ```verum
-xs.iter().map(|x| *x * *x)    // 与 |x| x * x 等价，更易阅读
+xs.iter().map(|x| *x * *x)    // same as |x| x * x, easier to read
 ```
 
-**打印操作同样可以穿透引用。** 从 `match` 中取出元素会绑定一个 `&Int`，无论是 f-字符串还是显式 `*` 读取的都是其底层的值而非地址：
+**打印同样会穿透引用。** 从 `match` 中取出元素时绑定的是 `&Int`，无论是 f-string 还是显式 `*` 都会读取其值而非底层地址：
 
 ```verum
 match xs.iter().next() {
@@ -91,62 +91,64 @@ match xs.iter().next() {
 }
 ```
 
-对于记录元素也是如此：在绑定的 `&Point` 上访问 `p.x` 会直接读取字段，无需星号。
+记录类型元素同理：在绑定的 `&Point` 上访问 `p.x` 会直接读取字段，无需星号。
 
 ## 适配器 {#adapters}
 
-每个适配器都会返回一个新的惰性迭代器。以下所有适配器都可以彼此组合，并与任意终结器搭配使用。
+每个适配器都会返回一个新的惰性迭代器，彼此之间以及与任意终止器皆可自由组合。
 
 | 适配器 | 产出内容 |
 |---|---|
 | `map(f)` | 对每个元素应用 `f` 后的结果 |
-| `filter(p)` | 满足 `p` 的元素——`p` 接收 `&Item` |
-| `filter_map(f)` | `f` 返回 `Some` 的元素 |
+| `filter(p)` | 满足 `p` 的元素 —— `p` 接收 `&Item` |
+| `filter_map(f)` | `f` 返回 `Maybe.Some` 的元素 |
+| `flat_map(f)` / `flatten()` | 将每个元素映射为迭代器并展平 |
 | `take(n)` | 前 `n` 个元素 |
-| `skip(n)` | 跳过前 `n` 个后的其余元素 |
-| `take_while(p)` | 直到 `p` 首次失败前的所有元素 |
+| `skip(n)` | 跳过前 `n` 个后的所有元素 |
+| `take_while(p)` | 直到 `p` 首次失败之前的元素 |
 | `skip_while(p)` | 从 `p` 首次失败起的所有元素 |
 | `step_by(n)` | 每隔 `n` 个取一个元素 |
 | `enumerate()` | `(index, item)` 二元组 |
-| `zip(other)` | 配对元素，在较短一侧耗尽时停止 |
-| `chain(other)` | 先遍历当前迭代器，再遍历另一个 |
-| `rev()` | 从后向前遍历——需要 `DoubleEndedIterator` |
-| `peekable()` | 增加 `peek()`，可窥视下一个元素而不消费 |
-| `inspect(f)` | 原样产出元素，同时对每个元素调用 `f` |
-| `dedup()` | 折叠连续重复后的元素 |
+| `zip(other)` | 逐对组合，在较短一方结束时停止 |
+| `chain(other)` | 先迭代自身，再迭代 `other` |
+| `rev()` | 从后向前迭代 —— 需要 `DoubleEndedIterator` |
+| `peekable()` | 添加 `peek()` / `peek_mut()`，查看下一元素而不消费 |
+| `inspect(f)` | 原样传递元素，同时对每个元素调用 `f` |
+| `dedup()` | 折叠连续重复项后的元素 |
+| `copied()` / `cloned()` | 从 `&T` 迭代器中产出拥有所有权的值 |
 
 ```verum
 xs.iter().take_while(|x| **x < 16).count()    // 2
 xs.iter().step_by(2).count()                  // 2
-xs.iter().zip(ys.iter()).count()              // 两者长度的较小值
+xs.iter().zip(ys.iter()).count()              // min of the two lengths
 xs.iter().enumerate()                         // (0, 10), (1, 15), (2, 17)
 ```
 
-## 终结器 {#terminators}
+## 终止器 {#terminators}
 
-每个终结器都会消费迭代器并生成一个结果值。
+每个终止器都会消费迭代器并产出一个结果值。
 
-| 终结器 | 返回值 |
+| 终止器 | 返回值 |
 |---|---|
-| `count()` | 元素总数 |
-| `sum()` / `product()` | 总和 / 总乘积 |
-| `fold(init, f)` | 用 `f` 对元素执行左折叠 |
-| `reduce(f)` | 类似 `fold`，以第一个元素作为初始值——返回 `Maybe` |
-| `collect()` | 一个容器；为绑定标注类型，或写为 `collect<List<Int>>()` |
+| `count()` | 元素个数（`Int`） |
+| `sum()` / `product()` | 总和 / 乘积（`Self.Item`，无需类型参数；另提供 `sum_by(f)` / `product_by(f)`） |
+| `fold(init, f)` | 使用 `f` 从左向右折叠的结果 |
+| `reduce(f)` | 类似 `fold`，以首个元素为初始值 —— `Maybe<Self.Item>` |
+| `collect()` | 实现了 `FromIterator<Self.Item>` 的容器 |
 | `any(p)` / `all(p)` | `Bool`，支持短路求值 |
-| `find(p)` / `position(p)` | 首个匹配项 / 其索引——返回 `Maybe` |
+| `find(p)` / `position(p)` | 首个匹配项 / 其索引 —— `Maybe` |
 | `min()` / `max()` / `last()` / `nth(n)` | `Maybe` |
-| `partition(p)` | 两个容器——先是满足 `p` 的元素，然后是其余元素 |
+| `partition(p)` | 两个容器 —— 满足 `p` 的元素与其余元素 |
 | `for_each(f)` | 无返回值；对每个元素调用 `f` |
 
-`collect` 需要知道要构建哪种容器。既可以为绑定标注类型，也可以在调用处直接指明：
+`collect` 需要知道目标容器类型。请为绑定加上类型注解（`let doubled: List<Int> = ...collect();`），或在 `print(...)` 这类表达式上下文中于调用处显式指定容器类型：
 
 ```verum
 let doubled: List<Int> = xs.iter().map(|n| n * 2).collect();
 print(xs.iter().map(|n| n * 2).collect<List<Int>>());
 ```
 
-`partition` 遵循同样的规则——它的两个结果容器由绑定的类型标注指定：
+`partition` 遵循同样规则 —— 两个结果容器的类型通过绑定注解指定：
 
 ```verum
 let (evens, odds): (List<Int>, List<Int>) =
@@ -155,11 +157,11 @@ let (evens, odds): (List<Int>, List<Int>) =
 
 ## `for` 循环 {#for-loops}
 
-`for` 循环按声明的 `Item` 类型绑定每个元素。对于集合而言，`IntoIterator.IntoIter` 指定了产出这些元素的迭代器。在泛型代码中，调用方必须满足所选实现上的约束。例如，遍历 `BTreeMapIter<K, V>` 需要 `K: Ord` 约束，并产出 `(&K, &V)`。
+`for` 循环会按声明的 `Item` 类型绑定每个元素。对于集合，`IntoIterator.IntoIter` 指明产出这些元素的迭代器。在泛型代码中，调用方必须满足所选实现的约束。例如，迭代 `BTreeMapIter<K, V>` 需要 `K: Ord` 并产出 `(&K, &V)`。
 
-遍历共享切片 `&[T]` 会产出指向原始存储的 `&T`。遍历 `&mut [T]` 则通过 `&mut T` 提供对每个槽位的写入权限。提前退出循环会将每个元素保留在其所有者中。如果槽位本身持有一个引用，共享遍历会以 `&&T` 借用该槽位。
+遍历共享切片 `&[T]` 会产出指向原始存储的 `&T`。遍历 `&mut [T]` 会通过 `&mut T` 提供对每个槽位的写访问。提前跳出循环会保留所有者中的全部元素。如果槽位本身持有引用，共享遍历会将其借用为 `&&T`。
 
-对于整数列表，迭代器支持直接对元素进行算术运算。
+对于整数列表，迭代器支持直接对元素执行算术运算。
 
 ```verum
 for v in xs.iter() {
@@ -173,7 +175,7 @@ for pair in xs.iter().enumerate() {
 
 ## 编写自定义迭代器 {#writing-your-own}
 
-只需实现 `next`，其余操作界面便随之可用：
+只需实现 `next`，其余全部接口便自动生效：
 
 ```verum
 type Countdown is { n: Int };
@@ -189,23 +191,24 @@ implement Iterator for Countdown {
 }
 ```
 
-如果一个类型还支持从尾部反向遍历，可以实现 `DoubleEndedIterator`（它 `extends Iterator` 并新增 `next_back`）。这正是 `rev()` 所要求的协议。
+若类型还支持从尾部遍历，可实现 `DoubleEndedIterator`（它通过 `extends Iterator` 扩展了 `Iterator` 并添加 `next_back`）。这正是 `rev()` 所要求的协议。
 
 ## 当前限制 {#current-limitation}
 
-在适配器**之后**调用 `rev()` 目前无法保留适配器的变换逻辑：
+在适配器**之后**调用 `rev()` 目前不会保留该适配器的变换：
 
 ```verum
-xs.iter().map(|x| x + 1).rev()   // 产出 17, 15, 10 —— map 变换丢失
+let dropped: List<Int> = xs.iter().map(|x| x + 1).rev().collect();  // [17, 15, 10] — map is lost
 ```
 
-在未经过适配器的迭代器上直接调用 `rev()` 则是正确的：
+对未适配的迭代器调用 `rev()`（或在 `map` **之前**调用 `rev()`）则表现正常：
 
 ```verum
-xs.iter().rev().collect<List<Int>>()          // [17, 15, 10]
+let reversed: List<Int> = xs.iter().rev().collect();                // [17, 15, 10]
+let mapped: List<Int> = xs.iter().rev().map(|x| x + 1).collect();   // [18, 16, 11]
 ```
 
-任何用户编写的 `DoubleEndedIterator` 若在 `next_back` 中把方法链式调用直接接在内层迭代器的 `next_back()` 之后，也会遇到同样的问题。将中间结果绑定到带类型标注的局部变量是一个可靠的变通方案：
+同样的情况也影响任意自定义的 `DoubleEndedIterator`，只要其 `next_back` 直接在内部迭代器的 `next_back()` 上链式调用方法。将中间结果绑定到带类型注解的局部变量是可靠的规避方案：
 
 ```verum
 fn next_back(&mut self) -> Maybe<B> {

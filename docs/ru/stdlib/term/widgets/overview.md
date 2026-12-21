@@ -1,20 +1,18 @@
 ---
 sidebar_position: 1
 title: Каталог виджетов
-description: "Обзор всех встроенных виджетов с минимальным примером для каждого."
+description: "Все встроенные виджеты в одном обзоре с минимальным примером для каждого."
 locale: "ru"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "69944f94c036de82"
+canonicalSha256: "cc60a8d0570b3875"
 slug: "/ru/docs/stdlib/term/widgets/overview"
 ---
 
 # Каталог виджетов {#widget-catalogue}
 
-Модуль `core.term.widget` поставляет двадцать компонуемых виджетов. Каждый из них
-реализует протокол `Widget` (без состояния) или `StatefulWidget` (со связанным
-типом `State`). Каждый виджет принимает `Style` и необязательную обёртку `Block`.
+`core.term.widget` включает девятнадцать компонуемых виджетов. Восемнадцать из них реализуют `Widget` (без состояния) или `StatefulWidget` (со связанным типом `State`); `TermSplit` вычисляет прямоугольники панелей через `layout` и отрисовывает разделитель через `render_divider`. Четыре типа также реэкспортируются под короткими псевдонимами в `core.term.widget` и `core.term`: `TextSpan` (`Span`), `TableRow` (`Row`), `TermGauge` (`Gauge`) и `TermSplit` (`Split`).
 
-## Контейнеры и обрамление {#containers-framing}
+## Контейнеры и рамки {#containers-framing}
 
 ### `Block` {#block}
 Рамка + заголовок + внутренние отступы — универсальный виджет обрамления.
@@ -27,23 +25,21 @@ Block.new()
     .style(Style.new().fg(Color.Cyan))
 ```
 
-Для пользовательской рамки передайте `BorderType.Custom { chars }` в
-`border_type`. Сконструируйте `chars` как запись `BorderChars` с глифом для
-каждой стороны (`top`, `bottom`, `left`, `right`) и каждого угла (`top_left`,
-`top_right`, `bottom_left`, `bottom_right`).
+Для пользовательской рамки передайте `BorderType.Custom { chars }` в `border_type`. Соберите `chars` как запись `BorderChars` с символом для каждой стороны (`top`, `bottom`, `left`, `right`) и каждого угла (`top_left`, `top_right`, `bottom_left`, `bottom_right`).
 
 ### `Split` {#split}
-Две панели с интерактивным разделителем (горизонтальным или вертикальным).
+Две панели с интерактивным разделителем (горизонтальным или вертикальным). Размеры панелей задаются в `SplitState` (`SplitState.ratio` или `SplitState.fixed`).
 
 ```verum
-let (left, div, right) = TermSplit.horizontal().ratio(0.3).layout(area, &state);
+let state = SplitState.ratio(0.3);
+let (left, div, right) = TermSplit.horizontal().layout(area, &state);
 TermSplit.horizontal().render_divider(div, buf, &state);
 ```
 
 ## Текст {#text}
 
 ### `Paragraph` {#paragraph}
-Стилизованный многострочный текст с режимами переноса `NoWrap`, `CharWrap` или `WordWrap`.
+Стилизованный многострочный текст с переносом `NoWrap`, `CharWrap` или `WordWrap`.
 
 ```verum
 Paragraph.new()
@@ -55,20 +51,18 @@ Paragraph.new()
 ## Списки и таблицы {#lists-tables}
 
 ### `SelectableList` {#selectablelist}
-Прокручиваемый список с одиночным выбором.
+Прокручиваемый список с одиночным выбором. `new` и `highlight_symbol` принимают владеемые значения (`List<Line>` и `Text`).
 
 ```verum
-SelectableList.new(&items)
+SelectableList.new(items)
     .block(Block.new().title("Files"))
     .highlight_style(Style.new().reversed())
-    .highlight_symbol(&"> ")
+    .highlight_symbol("> ")
     .render(area, f.buffer, &mut state);
 ```
 
 ### `Table` {#table}
-Структурированные строки с ширинами столбцов на основе `LayoutConstraint`.
-Ширины передаются как аргумент КОНСТРУКТОРА — строителя `.widths(…)` нет, —
-а типом строки является `TableRow`.
+Структурированные строки с ширинами столбцов `LayoutConstraint`. Ширины передаются аргументом конструктора — метода `.widths(…)` нет — а тип строки называется `TableRow` (реэкспортируется как `Row`).
 
 ```verum
 Table.new(rows, [LayoutConstraint.Percentage(40),
@@ -79,21 +73,19 @@ Table.new(rows, [LayoutConstraint.Percentage(40),
 ```
 
 ### `Tree<T>` {#tree}
-Вложенные элементы с раскрытием/сворачиванием, соединительными линиями и
-выбором по пути.
+Вложенные элементы с раскрытием/сворачиванием, соединительными линиями и выбором по пути.
 
 ```verum
 Tree.new(items)
     .highlight_style(Style.new().bg(Color.Blue).fg(Color.White))
-    .highlight_symbol(&"> ")
+    .highlight_symbol("> ")
     .render(area, f.buffer, &mut state);
 ```
 
 ## Ввод {#input}
 
 ### `TextInput` {#textinput}
-Однострочный редактор с выделением, отменой/повтором (undo/redo), буфером обмена,
-графемо-ориентированным курсором и привязками клавиш Emacs.
+Однострочный редактор с выделением, отменой/повтором, буфером обмена, графемным курсором и сочетаниями клавиш Emacs.
 
 ```verum
 TextInput.new()
@@ -103,7 +95,7 @@ TextInput.new()
 ```
 
 ### `TextArea` {#textarea}
-Многострочный редактор с построчным хранением, нумерацией строк и раскрытием табуляции.
+Многострочный редактор с хранением в массиве строк, нумерацией строк и раскрытием табуляций.
 
 ```verum
 TextArea.new()
@@ -113,7 +105,7 @@ TextArea.new()
 ```
 
 ### `Dropdown<T>` {#dropdown}
-Выпадающий список выбора с опциональным инкрементальным поиском.
+Выпадающий список с опциональным инкрементальным поиском.
 
 ```verum
 Dropdown.new(items, |x| x.name.clone())
@@ -148,58 +140,54 @@ Dialog.new("Save changes?")
 ## Прогресс и обратная связь {#progress-feedback}
 
 ### `Gauge` {#gauge}
-Плавный индикатор прогресса (8 субъячеечных уровней `▏▎▍▌▋▊▉█`).
+Плавный индикатор прогресса (8 субъячеечных уровней ▏▎▍▌▋▊▉█). `TermGauge` реэкспортируется как `Gauge` и принимает `.percent(Int)` или `.ratio(Float)`.
 
 ```verum
 TermGauge.new().percent(state.progress).style(Style.new().fg(Color.Green))
 ```
 
 ### `Spinner` {#spinner}
-Покадровая анимация (`dots`, `line`, `moon`, `earth`, `arrows`, `blocks`).
+Покадровая анимация (`dots`, `line`, `moon`, `earth`, `arrows`, `blocks`, а также `SpinnerFrames.dots_pulse()` через `Spinner.new`).
 
 ```verum
 Spinner.dots().label_text("Loading…").render(area, f.buffer, &mut state);
 ```
 
 ### `Notification` {#notification}
-Всплывающее уведомление с уровнем важности (`Info`, `Warning`, `Error`, `Success`).
+Всплывающее уведомление с уровнем (`Info`, `Warning`, `Error`, `Success`).
 
 ```verum
 Notification.success("Saved!").title("IO").width(40).render(area, buf);
 ```
 
 ### `Scrollbar` {#scrollbar}
-Тонкий индикатор прокрутки (вертикальный или горизонтальный).
+Тонкая полоса прокрутки (вертикальная или горизонтальная).
 
 ```verum
-// Ориентация задаётся КОНСТРУКТОРОМ; `Scrollbar.new` не существует, а
-// `ScrollbarOrientation` имеет два варианта — Vertical и Horizontal.
+// Orientation picks the constructor; there is no `Scrollbar.new`, and
+// `ScrollbarOrientation` has two variants — Vertical and Horizontal.
 Scrollbar.vertical()
     .render(area, f.buffer, &mut state);
 ```
 
-## Диаграммы {#charts}
+## Графики {#charts}
 
 ### `Sparkline` {#sparkline}
-Компактная столбчатая диаграмма с использованием 8-уровневых блоков Unicode.
+Компактная столбчатая диаграмма с 8-уровневыми блоками Unicode.
 
 ```verum
 Sparkline.new(data).bar_style(Style.new().fg(Color.Yellow))
 ```
 
 ### `BarChart` {#barchart}
-Сгруппированные столбцы с подписями и значениями для каждого столбца,
-вертикальные или горизонтальные.
+Сгруппированные столбцы с подписями и значениями для каждого столбца, вертикальные или горизонтальные.
 
 ```verum
 BarChart.new(groups).bar_width(4).group_gap(2).direction(Direction.Vertical)
 ```
 
 ### `Canvas` {#canvas}
-Ячейка Брайля содержит 2×4 точки, полублочная ячейка — 1×2 пикселя, а блочная
-ячейка — один пиксель. Оба конца каждого диапазона мировых координат видимы.
-Минимальное значение x отображается на самый левый пиксель, а минимальное y — на
-нижний пиксель. Линии включают обе конечные точки.
+Ячейка Брайля содержит 2×4 точки, ячейка полублоков — 1×2 пикселя, а блочная ячейка — один пиксель. Оба конца каждого диапазона мировых координат видны. Минимальное значение x отображается в самый левый пиксель, а минимальное значение y — в самый нижний пиксель. Отрезки включают обе конечные точки.
 
 ```verum
 let node = Heap.new(LineShape.new(-2.0, 10.0, 2.0, 20.0, Color.Green));
@@ -207,8 +195,7 @@ Canvas.new().mode(CanvasMode.Block).x_bounds(-2.0, 2.0).y_bounds(10.0, 20.0)
     .paint(node as Heap<dyn Shape>)
 ```
 
-В интерпретаторе VBC освобождение холста, владеющего фигурой, может сообщать об
-ошибке `typed destruction lacks a concrete owned declaration` при уничтожении фигуры.
+В интерпретаторе VBC освобождение холста, владеющего фигурой, может сообщать `typed destruction lacks a concrete owned declaration` при уничтожении фигуры.
 
 ## Навигация {#navigation}
 
@@ -221,7 +208,4 @@ Tabs.new(["Overview", "Metrics", "Logs"]).select(1).divider(" | ")
 
 ---
 
-Каждый виджет подробно документирован в разделе `reference/` с полным описанием API
-и как минимум одним примером кода в стиле снимка экрана. Перед выводом в продакшен
-изучите отдельные страницы на предмет нюансов (обработка широких графем, граничные
-случаи при изменении размера и т.д.).
+Полные сигнатуры конструкторов, методов настройки и методов состояния для каждого виджета см. в [справочнике API — виджеты](../reference/api-widgets).

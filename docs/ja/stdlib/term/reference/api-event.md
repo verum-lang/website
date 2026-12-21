@@ -1,16 +1,16 @@
 ---
 sidebar_position: 5
 title: "API リファレンス — イベント"
-description: "Event、KeyEvent、MouseEvent、EventStream、InputParser、Modifiers の API リファレンス。"
+description: "Event、KeyEvent、MouseEvent、ResizeEvent、EventStream、AsyncEventStream、InputParser、Modifiers。"
 locale: "ja"
 canonicalId: "stdlib/term/reference/api-event"
-canonicalSha256: "aea1fab139df42e3"
+canonicalSha256: "0c0bcf4ea14dea4f"
 slug: "/ja/docs/stdlib/term/reference/api-event"
 ---
 
 # API リファレンス — イベント {#api-reference-events}
 
-すべての型は `core.term.event` に定義されています。
+すべての型は `core.term.event` にあります。
 
 ## `Event` {#event}
 
@@ -22,82 +22,87 @@ public type Event is
     | Paste(Text)
     | FocusGained
     | FocusLost;
-
-implement Event {
-    fn is_key(&self)    -> Bool;
-    fn is_mouse(&self)  -> Bool;
-    fn is_resize(&self) -> Bool;
-    fn as_key(&self)    -> Maybe<KeyEvent>;
-    fn as_mouse(&self)  -> Maybe<MouseEvent>;
-}
 ```
+
+| メソッド | シグネチャ |
+| --- | --- |
+| `is_key` | `fn is_key(&self) -> Bool` |
+| `is_mouse` | `fn is_mouse(&self) -> Bool` |
+| `is_resize` | `fn is_resize(&self) -> Bool` |
+| `as_key` | `fn as_key(&self) -> Maybe<KeyEvent>` |
+| `as_mouse` | `fn as_mouse(&self) -> Maybe<MouseEvent>` |
 
 ## `KeyEvent` {#keyevent}
 
 ```verum
 public type KeyEventKind is Press | Release | Repeat;
-
-implement KeyEvent {
-    fn code(&self) -> KeyCode;
-    fn modifiers(&self) -> Modifiers;
-    fn kind(&self) -> KeyEventKind;
-    fn press(code: KeyCode) -> KeyEvent;
-    fn with_mods(code: KeyCode, mods: Modifiers) -> KeyEvent;
-    fn is_ctrl_c(&self) -> Bool;
-    fn is_escape(&self) -> Bool;
-    fn is_enter(&self)  -> Bool;
-}
 ```
+
+| メソッド | シグネチャ |
+| --- | --- |
+| `code` | `fn code(&self) -> KeyCode` |
+| `modifiers` | `fn modifiers(&self) -> Modifiers` |
+| `kind` | `fn kind(&self) -> KeyEventKind` |
+| `press` | `KeyEvent.press(code: KeyCode) -> KeyEvent` |
+| `with_mods` | `KeyEvent.with_mods(code: KeyCode, mods: Modifiers) -> KeyEvent` |
+| `is_ctrl_c` | `fn is_ctrl_c(&self) -> Bool` |
+| `is_escape` | `fn is_escape(&self) -> Bool` |
+| `is_enter` | `fn is_enter(&self) -> Bool` |
 
 ## `KeyCode` {#keycode}
 
 ```verum
 public type KeyCode is
     | Char(Char)
-    | Fn(Int)               // F1..F35 — バリアント名は `F` ではなく `Fn`
+    | Fn(Int)               // Function keys F1..F35
     | Backspace | Enter  | Tab  | BackTab
-    | Escape                // `Esc` ではありません
+    | Escape
     | Space | Delete | Insert
     | Left | Right | Up | Down
     | Home | End  | PageUp | PageDown
     | CapsLock | NumLock | ScrollLock
     | PrintScreen | Pause  | Menu
-    | KeypadBegin           // NumLock オフ時のテンキー 5
-    | Null;                 // Ctrl+Space または NUL バイト
+    | KeypadBegin           // Keypad 5 with numlock off
+    | Null;                 // Ctrl+Space or a NUL byte
 ```
 
-`Media(MediaKey)` や `Modifier(ModifierKey)` は存在しません。Kitty プロトコルが報告するメディアキーおよび修飾キー単体はここではモデル化されていません。一方、`KeypadBegin` と `Null` は実装に存在し、これまで記載が漏れていたバリアントです。
+| メソッド | シグネチャ |
+| --- | --- |
+| `is_char` | `fn is_char(&self) -> Bool` |
+| `as_char` | `fn as_char(&self) -> Maybe<Char>` |
+| `is_function_key` | `fn is_function_key(&self) -> Bool` |
+| `is_navigation` | `fn is_navigation(&self) -> Bool` |
+| `name` | `fn name(&self) -> Text` |
+
+Kitty キーボードプロトコルが報告するメディアキーや単独の修飾キーは `KeyCode` にはモデル化されていません。
 
 ## `Modifiers` {#modifiers}
 
 ```verum
 public type Modifiers is { bits: UInt8 };
-
-implement Modifiers {
-    fn contains(&self, flag: Modifiers) -> Bool;
-    fn union(self, other: Modifiers)      -> Modifiers;
-    fn difference(self, other: Modifiers) -> Modifiers;
-    fn is_empty(&self) -> Bool;           // `empty` ではなく `is_empty`
-    fn to_text(&self) -> Text;
-}
 ```
 
-| 定数 | | |
-|---|---|---|
-| `Modifiers.NONE` | | |
-| `Modifiers.SHIFT` | `Modifiers.CTRL` | |
-| `Modifiers.ALT` | `Modifiers.SUPER` | |
-| `Modifiers.HYPER` | `Modifiers.META` | |
+| メソッド | シグネチャ |
+| --- | --- |
+| `contains` | `fn contains(&self, flag: Modifiers) -> Bool` |
+| `union` | `fn union(self, other: Modifiers) -> Modifiers` |
+| `difference` | `fn difference(self, other: Modifiers) -> Modifiers` |
+| `is_empty` | `fn is_empty(&self) -> Bool` |
+| `to_text` | `fn to_text(&self) -> Text` |
+
+| 定数 | ビット |
+|---|---|
+| `Modifiers.NONE` | `0` |
+| `Modifiers.SHIFT` | `0b0000_0001` |
+| `Modifiers.CTRL` | `0b0000_0010` |
+| `Modifiers.ALT` | `0b0000_0100` |
+| `Modifiers.SUPER` | `0b0000_1000` |
+| `Modifiers.HYPER` | `0b0001_0000` |
+| `Modifiers.META` | `0b0010_0000` |
 
 ## `MouseEvent` {#mouseevent}
 
 ```verum
-implement MouseEvent {
-    fn kind(&self) -> MouseEventKind;
-    fn position(&self) -> (Int, Int);
-    fn modifiers(&self) -> Modifiers;
-}
-
 public type MouseEventKind is
     | Down(MouseButton) | Up(MouseButton) | Drag(MouseButton)
     | Moved
@@ -106,42 +111,69 @@ public type MouseEventKind is
 public type MouseButton is Left | Right | Middle;
 ```
 
-SGR デコーダはボタンコードと 2 つの正の座標を受け取ります。未対応のボタン報告、不正な終端バイト、または不完全な座標に対しては `Maybe.None` を返します。ボタン押下なしの移動報告は `Moved` を生成します。パーサは `feed` 呼び出し間で不完全な入力を保持します。[XTerm マウストラッキング](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html#h2-Mouse-Tracking)
+| メソッド | シグネチャ |
+| --- | --- |
+| `kind` | `fn kind(&self) -> MouseEventKind` |
+| `position` | `fn position(&self) -> (Int, Int)` |
+| `modifiers` | `fn modifiers(&self) -> Modifiers` |
+
+SGR デコーダはボタンコードと 1 始まりの正の座標 2 つを受け取り、0 始まりの `(column, row)` 位置を返します。未対応のボタン報告、不正な終端バイト、または不完全な座標に対しては `Maybe.None` を返します。ボタン押下を伴わない移動報告は `MouseEventKind.Moved` を生成します。パーサは `feed` 呼び出し間で不完全な入力を保持します。[XTerm mouse tracking](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html#h2-Mouse-Tracking) を参照してください。
+
+## `ResizeEvent` {#resizeevent}
+
+```verum
+public type ResizeEvent is {
+    columns: Int,
+    rows: Int,
+};
+```
+
+`ResizeEvent.new(columns: Int, rows: Int) -> ResizeEvent` で構築します。
+
+## `InputParser` {#inputparser}
+
+`InputParser` は UTF-8 文字、制御キー、CSI/SS3 シーケンス、OSC ペイロード、および SGR マウス報告を処理する有限状態の ANSI 入力デコーダです。
+
+```text
+InputParser.new() -> InputParser
+InputParser.feed(&mut self, data: &[Byte]) -> Int
+InputParser.next_event(&mut self) -> Maybe<Event>
+InputParser.has_pending(&self) -> Bool
+InputParser.reset(&mut self)
+```
+
+`feed` はバイトスライスを処理し、認識したイベント数を返します。`next_event` はキュー済みのイベントを FIFO 順で取り出します。`reset` は不完全なシーケンスを破棄してステートマシンを初期状態へ戻します。
 
 ## `EventStream` {#eventstream}
 
-```verum
-public type EventStream is { ... };
-
+```text
 EventStream.new(fd: FileDesc) -> EventStream
 EventStream.stdin() -> EventStream
-    fn poll(&mut self, timeout: Duration) -> Maybe<Event>
-    fn poll_result(&mut self, timeout: Duration) -> IoResult<Maybe<Event>>
-    fn read(&mut self) -> IoResult<Event>
-    fn try_read(&mut self) -> Maybe<Event>
-    fn drain_pending(&mut self) -> List<Event>
-    fn reset(&mut self)
+EventStream.poll(&mut self, timeout: Duration) -> Maybe<Event>
+EventStream.poll_result(&mut self, timeout: Duration) -> IoResult<Maybe<Event>>
+EventStream.read(&mut self) -> IoResult<Event>
+EventStream.try_read(&mut self) -> Maybe<Event>
+EventStream.drain_pending(&mut self) -> List<Event>
+EventStream.reset(&mut self)
 ```
 
-ストリームは、記述子を再度読み取る前にキュー内のイベントを配信します。タイムアウト（`Ok(None)`）、デコード済みイベント（`Ok(Some(event))`）、および入力エラー（`Err(error)`）を区別するには `poll_result(timeout)` を使用してください。入力終端では、最後にキューに残っていたイベントを返した後に `UnexpectedEof` が報告されます。簡易メソッドの `poll` と `try_read` は、タイムアウト時または入力エラー時に `None` を返します。ストリームはその記述子の唯一の読み取り手である必要があります。
+ストリームはファイルディスクリプタを再度読み取る前に、キュー済みイベントを返します。タイムアウト（`Result.Ok(Maybe.None)`）、デコード済みイベント（`Result.Ok(Maybe.Some(event))`）、入力エラー（`Result.Err(error)`）を区別するには `poll_result(timeout)` を使用してください。入力終端は最後のキュー済みイベントの後に `IoErrorKind.UnexpectedEof` を報告します。簡易メソッドの `poll` と `try_read` はタイムアウトまたは入力エラー時に `Maybe.None` を返します。ストリームはそのディスクリプタの唯一のリーダーである必要があります。
 
-単独の ESC バイトは、Alt キーまたはターミナル制御シーケンスを判別するため 30 ミリ秒の待機を開始します。この待機時間が満了すると、ストリームは 1 つの Escape キーイベントを発行します。短い間隔でのポーリングもこの同じ期限を共有します。期限内に 2 バイト目を受信した場合、そのプレフィックスは矢印キーや Alt キーに変換されます。
+単独の ESC バイトを受信すると、Alt キーまたは端末制御シーケンスを待つ 30 ミリ秒の待機が開始されます。その間隔が過ぎると、ストリームは Escape キーイベントを 1 つ発行します。短いポーリングも同じ期限を共有します。期限内に 2 バイト目を受信すると、そのプレフィックスは矢印キーや Alt キーとして解釈されます。
 
 ## `AsyncEventStream` {#asynceventstream}
 
-```verum
-public type AsyncEventStream is { ... };
-
+```text
 AsyncEventStream.new(fd: FileDesc) -> AsyncEventStream
 AsyncEventStream.stdin() -> AsyncEventStream
+AsyncEventStream.next_event(&mut self) -> StreamNext<AsyncEventStream>
 
-implement AsyncIterator for AsyncEventStream {
-    type Item = Event;
-    async fn next(&mut self) -> Maybe<Event>
-}
+// Protocol implementations:
+//   AsyncIterator<Item = Event>  (async fn next(&mut self) -> Maybe<Event>)
+//   Stream<Item = Event>         (fn poll_next(&mut self, cx: &mut Context) -> Poll<Maybe<Event>>)
 ```
 
-Linux および macOS では、`events.next_event()` は `select` で使用するための `StreamNext<AsyncEventStream>` を返します。これはターンごとに 1 回記述子をポーリングし、不完全な入力をストリームのパーサ内に保持します。保留中の Future をドロップしても、次のイベントは後続のコンシューマから引き続き取得可能です。EOF または読み取りエラーが発生すると、`Maybe.None` を返して反復を終了します。
+Linux および macOS では、`events.next_event()` が `select` で使える `StreamNext<AsyncEventStream>` を返します。1 ターンにつき 1 回ディスクリプタをポーリングし、途中までの入力はストリームのパーサに保持されます。保留中の Future を破棄しても、次のイベントは後続のコンシューマから引き続き取得できます。EOF または読み取りエラーで反復は `Maybe.None` となり終了します。
 
 ```verum
 mount core.async.future.ready;
@@ -155,14 +187,14 @@ async fn event_if_ready(events: &mut AsyncEventStream) -> Maybe<Event> {
 }
 ```
 
-VBC（Verum バイトコード）インタプリタは macOS 上でこの記述子パスをサポートしています。macOS のネイティブコンパイルでは、固定サイズポーリングバッファに使用されるストレージの証明中に停止する場合があります。
+macOS では VBC インタプリタがこのディスクリプタ経路をサポートしています。ネイティブ macOS コンパイルは固定サイズポーリングバッファのストレージ証明途中で停止する場合があります。
 
-## マウスプロトコルヘルパー {#mouse-protocol-helpers}
+## マウスプロトコル補助関数 {#mouse-protocol-helpers}
 
-```verum
-mount core.term.event.mouse.*;
+`core.term.event` および `core.term.event.mouse` の両方から再エクスポートされています。
 
-fn parse_sgr_mouse(params: &List<Int>, final_byte: Byte) -> Maybe<MouseEvent>;
-fn mouse_enable_sequence()  -> Text;   // トラッキング有効化 (X10 + Any + SGR)
-fn mouse_disable_sequence() -> Text;
+```text
+parse_sgr_mouse(params: &List<Int>, final_byte: Byte) -> Maybe<MouseEvent>
+mouse_enable_sequence()  -> Text   // enable tracking (X10 + Any-event + SGR)
+mouse_disable_sequence() -> Text   // disable tracking in reverse order
 ```

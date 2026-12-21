@@ -14,10 +14,7 @@ type Iterator is protocol {
 };
 ```
 
-Everything else in this page — thirty-odd adapters, twenty terminators,
-`for` loops, comprehensions — is built on that one method. A type that
-implements it gets the whole surface for free through the protocol's
-default methods.
+Everything else on this page — adapters, terminators, `for` loops, comprehensions — is built on that one method. A type that implements it gets the whole surface for free through the protocol's default methods.
 
 ## Getting one
 
@@ -76,13 +73,15 @@ xs.iter().map(|x| x * x)      // 100, 225, 289
 ```
 
 **Predicates take a reference to the item**, one level deeper. `filter`,
-`any`, `all`, `find` and `position` are declared
-`fn(&Self.Item) -> Bool`, so their parameter is `&&Int` and a comparison
-needs both stars:
+`any`, `all`, `find`, and `position` are declared
+`fn(&Self.Item) -> Bool`. When called directly on `xs.iter()`, `Self.Item`
+is `&Int`, so their parameter is `&&Int` and a comparison needs both stars
+(whereas after `.map(|x| x + 1)`, `Self.Item` is owned `Int`, so `.filter(|x| *x > 12)`
+needs only one star):
 
 | | |
 |---|---|
-| `xs.iter().filter(\|n\| **n > 12)` | not *n, not n |
+| `xs.iter().filter(\|n\| **n > 12)` | not `*n`, not `n` |
 | `xs.iter().any(\|n\| **n > 16)` |  |
 | `xs.iter().position(\|n\| **n == 15)` |  |
 
@@ -120,7 +119,8 @@ and with any terminator.
 |---|---|
 | `map(f)` | `f` applied to each item |
 | `filter(p)` | items where `p` holds — `p` takes `&Item` |
-| `filter_map(f)` | items where `f` returned `Some` |
+| `filter_map(f)` | items where `f` returned `Maybe.Some` |
+| `flat_map(f)` / `flatten()` | each item mapped to an iterator and flattened |
 | `take(n)` | the first `n` |
 | `skip(n)` | everything after the first `n` |
 | `take_while(p)` | items until `p` first fails |
@@ -130,9 +130,10 @@ and with any terminator.
 | `zip(other)` | pairs, stopping at the shorter side |
 | `chain(other)` | this iterator, then the other |
 | `rev()` | back to front — needs `DoubleEndedIterator` |
-| `peekable()` | adds `peek()`, which looks without consuming |
+| `peekable()` | adds `peek()` / `peek_mut()`, looking without consuming |
 | `inspect(f)` | items unchanged, calling `f` on each |
 | `dedup()` | items with consecutive duplicates collapsed |
+| `copied()` / `cloned()` | owned values from an iterator of `&T` |
 
 ```verum
 xs.iter().take_while(|x| **x < 16).count()    // 2
@@ -147,19 +148,18 @@ Each consumes the iterator and produces a value.
 
 | Terminator | Returns |
 |---|---|
-| `count()` | how many items |
-| `sum()` / `product()` | the total |
+| `count()` | how many items (`Int`) |
+| `sum()` / `product()` | the total (`Self.Item`, no type argument; also `sum_by(f)` / `product_by(f)`) |
 | `fold(init, f)` | `f` folded left over the items |
-| `reduce(f)` | like `fold`, seeded with the first item — `Maybe` |
-| `collect()` | a container; annotate the binding or write `collect<List<Int>>()` |
+| `reduce(f)` | like `fold`, seeded with the first item — `Maybe<Self.Item>` |
+| `collect()` | a container implementing `FromIterator<Self.Item>` |
 | `any(p)` / `all(p)` | `Bool`, short-circuiting |
 | `find(p)` / `position(p)` | the first match / its index — `Maybe` |
 | `min()` / `max()` / `last()` / `nth(n)` | `Maybe` |
 | `partition(p)` | two containers — items where `p` holds, then the rest |
 | `for_each(f)` | nothing; calls `f` on each item |
 
-`collect` needs to know what to build. Either annotate the binding or say
-it at the call:
+`collect` needs to know what to build. Annotate the binding (`let doubled: List<Int> = ...collect();`) — or specify the container type at the call in an expression context such as `print(...)`:
 
 ```verum
 let doubled: List<Int> = xs.iter().map(|n| n * 2).collect();
@@ -224,13 +224,14 @@ That is what `rev()` requires.
 adapter's transformation:
 
 ```verum
-xs.iter().map(|x| x + 1).rev()   // yields 17, 15, 10 — the map is lost
+let dropped: List<Int> = xs.iter().map(|x| x + 1).rev().collect();  // [17, 15, 10] — map is lost
 ```
 
-`rev()` on an unadapted iterator is correct:
+`rev()` on an unadapted iterator (or applied **before** `map`) works as expected:
 
 ```verum
-xs.iter().rev().collect<List<Int>>()          // [17, 15, 10]
+let reversed: List<Int> = xs.iter().rev().collect();                // [17, 15, 10]
+let mapped: List<Int> = xs.iter().rev().map(|x| x + 1).collect();   // [18, 16, 11]
 ```
 
 The same shape affects any user-written `DoubleEndedIterator` whose

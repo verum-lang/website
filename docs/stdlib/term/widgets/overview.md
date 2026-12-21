@@ -6,9 +6,12 @@ description: Every built-in widget at a glance, with a minimal example for each.
 
 # Widget catalogue
 
-`core.term.widget` ships twenty composable widgets. Each implements
-`Widget` (stateless) or `StatefulWidget` (with an associated `State` type).
-Every widget accepts a `Style` and an optional `Block` wrapper.
+`core.term.widget` ships nineteen composable widgets. Eighteen implement
+`Widget` (stateless) or `StatefulWidget` (with an associated `State` type);
+`TermSplit` computes pane rectangles via `layout` and draws its divider via
+`render_divider`. Four types also carry shorter re-export aliases in
+`core.term.widget` and `core.term`: `TextSpan` (`Span`), `TableRow` (`Row`),
+`TermGauge` (`Gauge`), and `TermSplit` (`Split`).
 
 ## Containers & framing
 
@@ -29,10 +32,12 @@ edge (`top`, `bottom`, `left`, `right`) and each corner (`top_left`,
 `top_right`, `bottom_left`, `bottom_right`).
 
 ### `Split`
-Two panes with an interactive divider (horizontal or vertical).
+Two panes with an interactive divider (horizontal or vertical). Sizing lives on
+`SplitState` (`SplitState.ratio` or `SplitState.fixed`).
 
 ```verum
-let (left, div, right) = TermSplit.horizontal().ratio(0.3).layout(area, &state);
+let state = SplitState.ratio(0.3);
+let (left, div, right) = TermSplit.horizontal().layout(area, &state);
 TermSplit.horizontal().render_divider(div, buf, &state);
 ```
 
@@ -51,20 +56,21 @@ Paragraph.new()
 ## Lists & tables
 
 ### `SelectableList`
-Scrollable single-select list.
+Scrollable single-select list. `new` and `highlight_symbol` take owned values
+(`List<Line>` and `Text`).
 
 ```verum
-SelectableList.new(&items)
+SelectableList.new(items)
     .block(Block.new().title("Files"))
     .highlight_style(Style.new().reversed())
-    .highlight_symbol(&"> ")
+    .highlight_symbol("> ")
     .render(area, f.buffer, &mut state);
 ```
 
 ### `Table`
 Structured rows with per-column `LayoutConstraint` widths. The widths are
-a CONSTRUCTOR argument — there is no `.widths(…)` builder — and the row
-type is `TableRow`.
+a constructor argument — there is no `.widths(…)` builder — and the row
+type is `TableRow` (re-exported as `Row`).
 
 ```verum
 Table.new(rows, [LayoutConstraint.Percentage(40),
@@ -80,14 +86,14 @@ Nested items with expand/collapse, connectors, and path-based selection.
 ```verum
 Tree.new(items)
     .highlight_style(Style.new().bg(Color.Blue).fg(Color.White))
-    .highlight_symbol(&"> ")
+    .highlight_symbol("> ")
     .render(area, f.buffer, &mut state);
 ```
 
 ## Input
 
 ### `TextInput`
-Single-line editor with selection, undo/redo, clipboard, grapheme cursor,
+Single-line editor with selection, undo/redo, clipboard, grapheme cursor, and
 Emacs bindings.
 
 ```verum
@@ -98,7 +104,7 @@ TextInput.new()
 ```
 
 ### `TextArea`
-Multi-line editor with line-array storage, line numbers, tab expansion.
+Multi-line editor with line-array storage, line numbers, and tab expansion.
 
 ```verum
 TextArea.new()
@@ -118,7 +124,7 @@ Dropdown.new(items, |x| x.name.clone())
 ```
 
 ### `Menu`
-Vertical menu with submenus, shortcuts, disabled items, separators.
+Vertical menu with submenus, shortcuts, disabled items, and separators.
 
 ```verum
 Menu.new([
@@ -143,14 +149,16 @@ Dialog.new("Save changes?")
 ## Progress & feedback
 
 ### `Gauge`
-Smooth progress bar (8 sub-cell levels ▏▎▍▌▋▊▉█).
+Smooth progress bar (8 sub-cell levels ▏▎▍▌▋▊▉█). `TermGauge` is re-exported as
+`Gauge` and accepts either `.percent(Int)` or `.ratio(Float)`.
 
 ```verum
 TermGauge.new().percent(state.progress).style(Style.new().fg(Color.Green))
 ```
 
 ### `Spinner`
-Frame-based animation (`dots`, `line`, `moon`, `earth`, `arrows`, `blocks`).
+Frame-based animation (`dots`, `line`, `moon`, `earth`, `arrows`, `blocks`, plus
+`SpinnerFrames.dots_pulse()` via `Spinner.new`).
 
 ```verum
 Spinner.dots().label_text("Loading…").render(area, f.buffer, &mut state);
@@ -167,7 +175,7 @@ Notification.success("Saved!").title("IO").width(40).render(area, buf);
 Thin scroll indicator (vertical or horizontal).
 
 ```verum
-// Orientation picks the CONSTRUCTOR; there is no `Scrollbar.new`, and
+// Orientation picks the constructor; there is no `Scrollbar.new`, and
 // `ScrollbarOrientation` has two variants — Vertical and Horizontal.
 Scrollbar.vertical()
     .render(area, f.buffer, &mut state);
@@ -216,7 +224,5 @@ Tabs.new(["Overview", "Metrics", "Logs"]).select(1).divider(" | ")
 
 ---
 
-Every widget is documented in depth under `reference/` with the full API
-and at least one screenshot-style code example. Consult the individual
-pages for caveats (wide-grapheme handling, edge cases in resize, etc.)
-before shipping to production.
+For full constructor, builder, and state method signatures across every widget,
+see the [API reference — widgets](../reference/api-widgets).

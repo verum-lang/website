@@ -1,19 +1,16 @@
 ---
 sidebar_position: 12
 title: Сопоставление с образцом
-description: Создайте небольшой интерпретатор языка выражений, чтобы увидеть все формы паттернов в действии.
+description: "Постройте небольшой интерпретатор языка выражений, чтобы увидеть все формы шаблонов в действии."
 locale: "ru"
 canonicalId: "tutorials/pattern-matching"
-canonicalSha256: "49008b275a75c969"
+canonicalSha256: "8e19dc3a242f136e"
 slug: "/ru/docs/tutorials/pattern-matching"
 ---
 
 # Руководство: сопоставление с образцом {#tutorial-pattern-matching}
 
-Система паттернов в Verum — одна из самых выразительных возможностей языка. В этом
-руководстве мы **построим небольшой Scheme-подобный интерпретатор**
-— лексер, парсер и вычислитель — чтобы каждая форма паттерна появилась в
-контексте, а не как разрозненный пример.
+Система шаблонов Verum — одна из его самых выразительных возможностей. В этом руководстве мы **напишем небольшой интерпретатор в стиле Scheme** — лексер, парсер и вычислитель — чтобы каждая форма шаблона встретилась в реальном контексте, а не в отрыве от задачи.
 
 **Время: 30 минут.**
 
@@ -21,17 +18,16 @@ slug: "/ru/docs/tutorials/pattern-matching"
 
 ## Шаг 0 — Язык, который мы будем интерпретировать {#step-0-the-language-we-ll-interpret}
 
-```
+```text
 (+ 1 2 3)                         ; 6
-(if (< x 0) "neg" "pos")          ; "neg", если x < 0, иначе "pos"
+(if (< x 0) "neg" "pos")          ; "neg" if x < 0 else "pos"
 (let ((x 5) (y 10)) (* x y))      ; 50
-(lambda (n) (* n n))              ; функция
+(lambda (n) (* n n))              ; a function
 ```
 
-Крошечный язык S-выражений с целыми числами, строками, символами, списками
-и лямбдами.
+Небольшой язык S-выражений с целыми числами, строками, символами, списками и лямбдами.
 
-## Шаг 1 — Тип токена (или-паттерны, паттерны вариантов) {#step-1-the-token-type-or-patterns-variant-patterns}
+## Шаг 1 — Тип токена (ИЛИ-шаблоны, шаблоны вариантов) {#step-1-the-token-type-or-patterns-variant-patterns}
 
 ```verum
 type Token is
@@ -52,15 +48,11 @@ fn display_token(t: &Token) -> Text {
 }
 ```
 
-**Паттерны вариантов** деструктурируют суммы типов. `Token.IntTok(n)` сопоставляется
-с вариантом `IntTok` и связывает его целочисленное содержимое с `n`.
+**Шаблоны вариантов** деструктурируют типы-суммы. `Token.IntTok(n)` сопоставляется с вариантом `IntTok` и связывает его целочисленную нагрузку с `n`.
 
-Когда `match` выбирает значение, содержащее ссылку, ссылка сохраняет
-своё исходное время жизни. Функция может вернуть это значение, если каждая возвращающая
-ветвь берёт свои ссылки из данных, переживающих вызов. Ссылка на
-локальную переменную в любой из таких ветвей не позволяет значению ускользнуть наружу.
+Когда `match` выбирает значение, содержащее ссылку, ссылка сохраняет своё исходное время жизни. Функция может вернуть это значение, если каждая возвращающая ветвь берёт ссылки из данных, переживающих вызов. Ссылка на локальную переменную в любой такой ветви не позволяет значению покинуть функцию.
 
-## Шаг 2 — Лексер (диапазонные паттерны, охранные условия) {#step-2-the-lexer-range-patterns-guards}
+## Шаг 2 — Лексер (шаблоны диапазонов, охранные условия) {#step-2-the-lexer-range-patterns-guards}
 
 ```verum
 fn lex(input: &Text) -> List<Token> {
@@ -69,17 +61,17 @@ fn lex(input: &Text) -> List<Token> {
 
     while let Maybe.Some(c) = chars.next() {
         match c {
-            // Или-паттерн — любой пробельный символ:
-            ' ' | '\t' | '\n' => continue,
+            // Or-pattern — ASCII whitespace:
+            ' ' | '\t' | '\n' | '\r' => continue,
 
             '('  => tokens.push(Token.LParen),
             ')'  => tokens.push(Token.RParen),
 
-            // Охранное условие — начало числа:
-            c if c.is_digit() => {
+            // Range pattern — decimal digit start:
+            '0'..='9' => {
                 let mut num_text = c.to_text();
                 while let Maybe.Some(&d) = chars.peek() {
-                    if d.is_digit() { num_text.push(d); chars.next(); }
+                    if d.is_ascii_digit() { num_text.push(d); chars.next(); }
                     else { break; }
                 }
                 tokens.push(Token.IntTok(num_text.parse_int().unwrap()));
@@ -94,8 +86,8 @@ fn lex(input: &Text) -> List<Token> {
                 tokens.push(Token.StrTok(s));
             }
 
-            // Ветвь по умолчанию — символ:
-            _ => {
+            // Guard — any non-whitespace symbol character:
+            c if !c.is_whitespace() => {
                 let mut s = c.to_text();
                 while let Maybe.Some(&d) = chars.peek() {
                     if d.is_whitespace() || d == '(' || d == ')' { break; }
@@ -103,15 +95,16 @@ fn lex(input: &Text) -> List<Token> {
                 }
                 tokens.push(Token.SymTok(s));
             }
+
+            // Wildcard — skip any remaining Unicode whitespace:
+            _ => continue,
         }
     }
     tokens
 }
 ```
 
-**Или-паттерны** (`' ' | '\t' | '\n'`) сопоставляются с любым из нескольких литералов.
-**Охранные условия (guards)** (`c if c.is_digit()`) проверяют предикат на уже
-связанной переменной. **Подстановочный паттерн (wildcard)** (`_`) сопоставляется с чем угодно.
+**ИЛИ-шаблоны** (`' ' | '\t' | '\n' | '\r'`) совпадают с любым из нескольких литералов. **Шаблоны диапазонов** (`'0'..='9'`) совпадают с любым символом во включительном диапазоне. **Охранные условия (guards)** (`c if !c.is_whitespace()`) проверяют предикат на уже связанной переменной. **Подстановочный знак** (`_`) совпадает со всем остальным.
 
 ## Шаг 3 — AST (рекурсивный вариант) {#step-3-the-ast-recursive-variant}
 
@@ -120,14 +113,13 @@ type Expr is
     | IntLit(Int)
     | StrLit(Text)
     | Symbol(Text)
-    | List(List<Heap<Expr>>)                // рекурсия через Heap
+    | List(List<Heap<Expr>>)                // recursive via Heap
     | Lambda { params: List<Text>, body: Heap<Expr> };
 ```
 
-`List<Heap<Expr>>` рекурсивен; `Heap<T>` разрывает цикл для вычисления
-размера типа.
+`List<Heap<Expr>>` рекурсивен; `Heap<T>` разрывает цикл при вычислении размера.
 
-## Шаг 4 — Парсер (срезовые и вложенные паттерны) {#step-4-the-parser-slice-patterns-nested-patterns}
+## Шаг 4 — Парсер (шаблоны срезов, вложенные шаблоны) {#step-4-the-parser-slice-patterns-nested-patterns}
 
 ```verum
 fn parse(tokens: &mut TokenCursor) -> Maybe<Expr> {
@@ -136,7 +128,7 @@ fn parse(tokens: &mut TokenCursor) -> Maybe<Expr> {
         Token.IntTok(n) => Maybe.Some(Expr.IntLit(n)),
         Token.StrTok(s) => Maybe.Some(Expr.StrLit(s)),
         Token.SymTok(s) => Maybe.Some(Expr.Symbol(s)),
-        Token.RParen    => Maybe.None,       // неожиданный токен
+        Token.RParen    => Maybe.None,       // unexpected
     }
 }
 
@@ -150,45 +142,52 @@ fn parse_list(tokens: &mut TokenCursor) -> Maybe<Expr> {
 }
 ```
 
-**`match tokens.next()?`** — `?` пробрасывает `Maybe.None`.
+**`match tokens.next()?`** — оператор `?` пробрасывает `Maybe.None`.
 
-## Шаг 5 — Вычислитель (паттерны записей, связывание `@`) {#step-5-the-evaluator-record-patterns-binding}
+## Шаг 5 — Вычислитель (шаблоны записей, связывание `@`) {#step-5-the-evaluator-record-patterns-binding}
 
 ```verum
+fn is_symbol(expr: &Heap<Expr>, expected: &Text) -> Bool {
+    match &**expr {
+        Expr.Symbol(name) => name == expected,
+        _ => false,
+    }
+}
+
 fn eval(expr: &Expr, env: &mut Env) -> Value {
     match expr {
         Expr.IntLit(n)    => Value.Int(*n),
         Expr.StrLit(s)    => Value.Str(s.clone()),
         Expr.Symbol(name) => env.lookup(name).unwrap(),
 
-        // Срезовый паттерн — первый элемент определяет форму:
+        // Slice pattern — the first element chooses the form:
         Expr.List(items) => match items.as_slice() {
             [] => Value.Nil,
 
-            // Специальная форма: (+ a b c ...)
-            [op, rest @ ..] if op.as_symbol() == "+" => {
+            // Special form: (+ a b c ...)
+            [op, rest @ ..] if is_symbol(op, &"+") => {
                 rest.iter()
                     .map(|e| eval(&*e, env).as_int())
-                    .sum<Int>()
+                    .sum()
                     |> Value.Int
             }
 
-            // Специальная форма: (if cond then else)
-            [op, cond, t, f] if op.as_symbol() == "if" => {
+            // Special form: (if cond then else)
+            [op, cond, t, f] if is_symbol(op, &"if") => {
                 if eval(cond, env).is_truthy() { eval(t, env) }
                 else                           { eval(f, env) }
             }
 
-            // Специальная форма: (let ((x 1) (y 2)) body)
-            [op, bindings, body] if op.as_symbol() == "let" => {
+            // Special form: (let ((x 1) (y 2)) body)
+            [op, bindings, body] if is_symbol(op, &"let") => {
                 eval_let(bindings, body, env)
             }
 
-            // Вызов функции:
+            // Function call:
             [func, args @ ..] => eval_call(func, args, env),
         }
 
-        // Паттерн записи — сопоставление полей Lambda:
+        // Record pattern — match on Lambda fields:
         Expr.Lambda { params, body } => Value.Function {
             params: params.clone(),
             body: body.clone(),
@@ -198,17 +197,13 @@ fn eval(expr: &Expr, env: &mut Env) -> Value {
 }
 ```
 
-**Срезовые паттерны**: `[op, rest @ ..]` связывает первый элемент с `op`,
-а остаток — как срез с именем `rest`. **`rest @ ..`** — это форма
-`@`-связывания, дающая имя анонимному в противном случае остатку `..`.
+**Шаблоны срезов**: `[op, rest @ ..]` связывает первый элемент с `op`, а остаток — со срезом `rest`. **`rest @ ..`** — форма связывания с `@`, дающая имя анонимному остатку `..` (Verum также принимает сокращённую запись `[op, ..rest]`).
 
-**Паттерны записей**: `Expr.Lambda { params, body }` деструктурирует поля
-варианта-записи.
+**Шаблоны записей**: `Expr.Lambda { params, body }` деструктурирует поля варианта-записи.
 
-## Шаг 6 — Оператор `is` и паттерны проверки типа {#step-6-the-is-operator-and-type-test-patterns}
+## Шаг 6 — Оператор `is` и шаблоны проверки типа {#step-6-the-is-operator-and-type-test-patterns}
 
-Оператор `is` в Verum — это компактный способ проверить паттерн без
-полного `match`:
+Оператор `is` в Verum позволяет кратко проверить шаблон без полного `match`:
 
 ```verum
 fn is_special_form(e: &Expr) -> Bool {
@@ -220,12 +215,12 @@ fn is_special_form(e: &Expr) -> Bool {
 }
 ```
 
-И паттерны проверки типа:
+А также шаблоны проверки типа:
 
 ```verum
 fn describe(v: &Value) -> Text {
     match v {
-        v is Int         => f"int {v}",       // v сужается до &Int
+        v is Int         => f"int {v}",       // v narrowed to &Int
         v is Text        => f"str {v:?}",
         v is List<Value> => f"list of {v.len()}",
         _                => "unknown",
@@ -235,20 +230,20 @@ fn describe(v: &Value) -> Text {
 
 ## Шаг 7 — `if let` и `while let` {#step-7-if-let-and-while-let}
 
-Для проверок одного варианта:
+Для проверки одного варианта:
 
 ```verum
-// Деструктурировать при совпадении:
+// Destructure if a match:
 if let Expr.Symbol(name) = &first_item {
     print(f"got symbol: {name}");
 }
 
-// Цикл, пока есть совпадение:
+// Loop while a match:
 while let Maybe.Some(tok) = tokens.next() {
     process(tok);
 }
 
-// Цепочка с && для проверок с несколькими связываниями:
+// Chain with && for multi-binding checks:
 if let Expr.Symbol(op) = &head
    && let Expr.IntLit(n) = &arg
    && op == "double"
@@ -257,28 +252,27 @@ if let Expr.Symbol(op) = &head
 }
 ```
 
-Связывание `ref` заимствует выбранное содержимое для использования в успешной ветви. Используйте `ref mut`, когда объект сопоставления допускает запись. Каждое условие в цепочке видит связывания из предыдущих успешных условий. Если проверка не удаётся, выполнение переходит в `else` с внешними связываниями и всеми перемещениями, уже выполненными при вычислении условий.
+Связывание `ref` заимствует выбранную полезную нагрузку для использования в успешной ветви. Используйте `ref mut`, когда объект допускает запись. Каждое условие в цепочке видит связывания из предыдущих успешных условий. Если условие не срабатывает, выполнение переходит в `else` с внешними связываниями и любыми перемещениями, уже выполненными при вычислении условий.
 
 ## Шаг 8 — `let else` для опровержимых связываний {#step-8-let-else-for-refutable-bindings}
 
-Когда паттерн **обязан** совпасть, иначе функция не может продолжить:
+Когда шаблон **обязан** совпасть, иначе функция не может продолжать работу:
 
 ```verum
 fn eval_if(items: &[Heap<Expr>], env: &mut Env) -> Value {
     let [_, cond, t, f] = items else {
         panic("malformed if");
     };
-    // Ниже мы точно знаем, что элементов ровно 4, связанных с cond/t/f.
+    // Below, we know we have exactly 4 elements, bound as cond/t/f.
     if eval(cond, env).is_truthy() { eval(t, env) } else { eval(f, env) }
 }
 ```
 
-`let else` требует, чтобы блок `else` **расходился** (через `return`, `panic`,
-`continue`, `break`).
+`let else` требует, чтобы блок `else` **расходился** (`return`, `panic`, `continue`, `break`).
 
-## Шаг 9 — Активные паттерны {#step-9-active-patterns}
+## Шаг 9 — Активные шаблоны {#step-9-active-patterns}
 
-Пользовательские паттерны:
+Пользовательские шаблоны:
 
 ```verum
 pattern Even(n: Int) -> Bool = n % 2 == 0;
@@ -294,12 +288,11 @@ fn describe(v: Value) -> Text {
 }
 ```
 
-Полное описание активных паттернов см. в разделе
-[language/active-patterns](/ru/docs/language/active-patterns).
+Полное описание активных шаблонов см. в [language/active-patterns](/ru/docs/language/active-patterns).
 
-## Шаг 10 — Полнота сопоставления {#step-10-exhaustiveness}
+## Шаг 10 — Исчерпываемость {#step-10-exhaustiveness}
 
-Для этого суммарного типа компилятор проверяет, что `match` покрывает каждый вариант. Уберите одну ветвь:
+Для этого типа-суммы компилятор проверяет, что `match` покрывает все варианты. Удалите одну ветвь:
 
 ```verum
 fn description(t: &Token) -> Text {
@@ -308,46 +301,40 @@ fn description(t: &Token) -> Text {
         Token.RParen     => "right paren".to_text(),
         Token.IntTok(n)  => f"int {n}",
         Token.StrTok(s)  => f"str {s:?}",
-        // отсутствует Token.SymTok
+        // missing Token.SymTok
     }
 }
 ```
 
 ```bash
 $ verum check
-error[E0601]: non-exhaustive patterns
-  --> src/main.vr:3:11
-   |
- 3 |     match t {
-   |           ^ pattern `Token.SymTok(_)` not covered
-   |
-help: add an arm for `Token.SymTok`, or use `_ =>` to catch remaining variants.
+error<E0601>: non-exhaustive patterns: `SymTok(_)` not covered
+  --> src/main.vr:2:5
+   │
+ 2 │     match t {
+   │     ^
 ```
 
 ## Что вы построили {#what-you-built}
 
-Небольшой интерпретатор, задействующий каждую форму паттерна:
+Небольшой интерпретатор, задействующий каждую форму шаблонов:
 
-- **Паттерны вариантов**: `Token.IntTok(n)`.
-- **Или-паттерны**: `' ' | '\t' | '\n'`.
-- **Диапазонные паттерны**: сопоставление с диапазонами литералов.
-- **Охранные условия (guards)**: `c if c.is_digit()`.
-- **Подстановочные символы (wildcards)**: `_`.
-- **Срезовые паттерны**: `[head, tail @ ..]`.
-- **Паттерны записей**: `Expr.Lambda { params, body }`.
+- **Шаблоны вариантов**: `Token.IntTok(n)`.
+- **ИЛИ-шаблоны**: `' ' | '\t' | '\n' | '\r'`.
+- **Шаблоны диапазонов**: `'0'..='9'`.
+- **Охранные условия**: `c if !c.is_whitespace()`.
+- **Подстановочный знак**: `_`.
+- **Шаблоны срезов**: `[op, rest @ ..]`.
+- **Шаблоны записей**: `Expr.Lambda { params, body }`.
 - **Связывание `@`**: `rest @ ..`.
-- **Паттерны проверки типа**: `v is Int`.
+- **Шаблоны проверки типа**: `v is Int`.
 - **`if let` / `while let` / `let else`**.
 - **Цепочки `if let`**: `if let A = x && let B = y && …`.
-- **Активные паттерны**: `Even()`, `Even_Positive()`.
+- **Активные шаблоны**: `Even()`, `Even_Positive()`.
 
-## Что изучить дальше {#where-to-go-next}
+## Куда двигаться дальше {#where-to-go-next}
 
-- **[language/patterns](/ru/docs/language/patterns)** — нормативная
-  грамматика паттернов.
-- **[language/active-patterns](/ru/docs/language/active-patterns)** —
-  пользовательские сопоставители паттернов.
-- **[language/destructuring](/ru/docs/language/destructuring)** —
-  деструктуризация в `let`, присваиваниях, параметрах.
-- **[tutorials/parser](/ru/docs/tutorials/parser)** — более крупный комбинаторный
-  парсер (естественный следующий шаг).
+- **[language/patterns](/ru/docs/language/patterns)** — нормативная грамматика шаблонов.
+- **[language/active-patterns](/ru/docs/language/active-patterns)** — пользовательские сопоставители шаблонов.
+- **[language/destructuring](/ru/docs/language/destructuring)** — деструктуризация в `let`, присваиваниях и параметрах.
+- **[tutorials/parser](/ru/docs/tutorials/parser)** — более крупный комбинаторный парсер как следующий шаг.

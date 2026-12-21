@@ -4,16 +4,13 @@ title: Pattern Matching
 description: "Bauen Sie einen kleinen Interpreter für eine Ausdruckssprache, um jede Musterform in Aktion zu sehen."
 locale: "de"
 canonicalId: "tutorials/pattern-matching"
-canonicalSha256: "49008b275a75c969"
+canonicalSha256: "8e19dc3a242f136e"
 slug: "/de/docs/tutorials/pattern-matching"
 ---
 
 # Tutorial: Pattern Matching {#tutorial-pattern-matching}
 
-Das Mustersystem von Verum ist eines seiner ausdrucksstärksten Merkmale. Dieses
-Tutorial führt Sie durch den **Bau eines winzigen Scheme-ähnlichen Interpreters**
-— eines Lexers, Parsers und Evaluators — sodass jede Musterform im
-Kontext erscheint und nicht als isoliertes Beispiel.
+Das Mustersystem von Verum gehört zu seinen ausdrucksstärksten Merkmalen. Dieses Tutorial führt Sie Schritt für Schritt durch den **Bau eines kleinen Scheme-ähnlichen Interpreters** — bestehend aus Lexer, Parser und Evaluator —, sodass jede Musterform im Zusammenhang statt isoliert auftritt.
 
 **Zeitaufwand: 30 Minuten.**
 
@@ -21,15 +18,14 @@ Kontext erscheint und nicht als isoliertes Beispiel.
 
 ## Schritt 0 — Die Sprache, die wir interpretieren {#step-0-the-language-we-ll-interpret}
 
-```
+```text
 (+ 1 2 3)                         ; 6
-(if (< x 0) "neg" "pos")          ; "neg" wenn x < 0, sonst "pos"
+(if (< x 0) "neg" "pos")          ; "neg" if x < 0 else "pos"
 (let ((x 5) (y 10)) (* x y))      ; 50
-(lambda (n) (* n n))              ; eine Funktion
+(lambda (n) (* n n))              ; a function
 ```
 
-Eine winzige S-Expression-Sprache mit Ganzzahlen, Zeichenketten, Symbolen, Listen
-und Lambdas.
+Eine kleine S-Expression-Sprache mit Ganzzahlen, Zeichenketten, Symbolen, Listen und Lambdas.
 
 ## Schritt 1 — Der Token-Typ (Oder-Muster, Variantenmuster) {#step-1-the-token-type-or-patterns-variant-patterns}
 
@@ -52,13 +48,9 @@ fn display_token(t: &Token) -> Text {
 }
 ```
 
-**Variantenmuster** destrukturieren Summentypen. `Token.IntTok(n)` matcht
-die Variante `IntTok` und bindet ihre Ganzzahl-Nutzlast an `n`.
+**Variantenmuster** destrukturieren Summentypen. `Token.IntTok(n)` passt auf die Variante `IntTok` und bindet ihre Ganzzahl-Nutzlast an `n`.
 
-Wenn ein `match` einen Wert auswählt, der eine Referenz enthält, behält die Referenz
-ihre ursprüngliche Lebensdauer. Eine Funktion kann diesen Wert zurückgeben, wenn jeder
-zurückgebende Zweig seine Referenzen aus Daten bezieht, die den Aufruf überleben. Eine
-Referenz auf eine lokale Variable in einem solchen Zweig verhindert, dass der Wert entweichen kann.
+Wenn ein `match` einen Wert auswählt, der eine Referenz enthält, behält die Referenz ihre ursprüngliche Lebensdauer. Eine Funktion kann diesen Wert zurückgeben, wenn jeder zurückgebende Zweig seine Referenzen aus Daten bezieht, die den Aufruf überleben. Eine Referenz auf eine lokale Variable in einem dieser Zweige verhindert, dass der Wert entkommen darf.
 
 ## Schritt 2 — Der Lexer (Bereichsmuster, Guards) {#step-2-the-lexer-range-patterns-guards}
 
@@ -69,17 +61,17 @@ fn lex(input: &Text) -> List<Token> {
 
     while let Maybe.Some(c) = chars.next() {
         match c {
-            // Bereichsmuster — beliebiger Whitespace:
-            ' ' | '\t' | '\n' => continue,
+            // Or-pattern — ASCII whitespace:
+            ' ' | '\t' | '\n' | '\r' => continue,
 
             '('  => tokens.push(Token.LParen),
             ')'  => tokens.push(Token.RParen),
 
-            // Guard — numerischer Beginn:
-            c if c.is_digit() => {
+            // Range pattern — decimal digit start:
+            '0'..='9' => {
                 let mut num_text = c.to_text();
                 while let Maybe.Some(&d) = chars.peek() {
-                    if d.is_digit() { num_text.push(d); chars.next(); }
+                    if d.is_ascii_digit() { num_text.push(d); chars.next(); }
                     else { break; }
                 }
                 tokens.push(Token.IntTok(num_text.parse_int().unwrap()));
@@ -94,8 +86,8 @@ fn lex(input: &Text) -> List<Token> {
                 tokens.push(Token.StrTok(s));
             }
 
-            // Standardfall — ein Symbol:
-            _ => {
+            // Guard — any non-whitespace symbol character:
+            c if !c.is_whitespace() => {
                 let mut s = c.to_text();
                 while let Maybe.Some(&d) = chars.peek() {
                     if d.is_whitespace() || d == '(' || d == ')' { break; }
@@ -103,15 +95,16 @@ fn lex(input: &Text) -> List<Token> {
                 }
                 tokens.push(Token.SymTok(s));
             }
+
+            // Wildcard — skip any remaining Unicode whitespace:
+            _ => continue,
         }
     }
     tokens
 }
 ```
 
-**Oder-Muster** (`' ' | '\t' | '\n'`) matchen jedes aus mehreren Literalen.
-**Guards** (`c if c.is_digit()`) prüfen ein Prädikat auf der bereits
-gebundenen Variable. **Platzhalter** (`_`) matcht alles.
+**Oder-Muster** (`' ' | '\t' | '\n' | '\r'`) passen auf eines von mehreren Literalen. **Bereichsmuster** (`'0'..='9'`) passen auf jedes Zeichen in einem inklusiven Bereich. **Guards** (`c if !c.is_whitespace()`) prüfen ein Prädikat auf der bereits gebundenen Variablen. **Platzhalter** (`_`) fangen alles Übrige auf.
 
 ## Schritt 3 — Der AST (rekursive Variante) {#step-3-the-ast-recursive-variant}
 
@@ -120,12 +113,11 @@ type Expr is
     | IntLit(Int)
     | StrLit(Text)
     | Symbol(Text)
-    | List(List<Heap<Expr>>)                // rekursiv über Heap
+    | List(List<Heap<Expr>>)                // recursive via Heap
     | Lambda { params: List<Text>, body: Heap<Expr> };
 ```
 
-`List<Heap<Expr>>` ist rekursiv; `Heap<T>` bricht den Zyklus für die
-Größenberechnung auf.
+`List<Heap<Expr>>` ist rekursiv; `Heap<T>` durchbricht den Zyklus für die Größenberechnung.
 
 ## Schritt 4 — Der Parser (Slice-Muster, verschachtelte Muster) {#step-4-the-parser-slice-patterns-nested-patterns}
 
@@ -136,7 +128,7 @@ fn parse(tokens: &mut TokenCursor) -> Maybe<Expr> {
         Token.IntTok(n) => Maybe.Some(Expr.IntLit(n)),
         Token.StrTok(s) => Maybe.Some(Expr.StrLit(s)),
         Token.SymTok(s) => Maybe.Some(Expr.Symbol(s)),
-        Token.RParen    => Maybe.None,       // unerwartet
+        Token.RParen    => Maybe.None,       // unexpected
     }
 }
 
@@ -155,40 +147,47 @@ fn parse_list(tokens: &mut TokenCursor) -> Maybe<Expr> {
 ## Schritt 5 — Der Evaluator (Record-Muster, `@`-Bindung) {#step-5-the-evaluator-record-patterns-binding}
 
 ```verum
+fn is_symbol(expr: &Heap<Expr>, expected: &Text) -> Bool {
+    match &**expr {
+        Expr.Symbol(name) => name == expected,
+        _ => false,
+    }
+}
+
 fn eval(expr: &Expr, env: &mut Env) -> Value {
     match expr {
         Expr.IntLit(n)    => Value.Int(*n),
         Expr.StrLit(s)    => Value.Str(s.clone()),
         Expr.Symbol(name) => env.lookup(name).unwrap(),
 
-        // Slice-Muster — das erste Element bestimmt die Form:
+        // Slice pattern — the first element chooses the form:
         Expr.List(items) => match items.as_slice() {
             [] => Value.Nil,
 
-            // Spezialform: (+ a b c ...)
-            [op, rest @ ..] if op.as_symbol() == "+" => {
+            // Special form: (+ a b c ...)
+            [op, rest @ ..] if is_symbol(op, &"+") => {
                 rest.iter()
                     .map(|e| eval(&*e, env).as_int())
-                    .sum<Int>()
+                    .sum()
                     |> Value.Int
             }
 
-            // Spezialform: (if cond then else)
-            [op, cond, t, f] if op.as_symbol() == "if" => {
+            // Special form: (if cond then else)
+            [op, cond, t, f] if is_symbol(op, &"if") => {
                 if eval(cond, env).is_truthy() { eval(t, env) }
                 else                           { eval(f, env) }
             }
 
-            // Spezialform: (let ((x 1) (y 2)) body)
-            [op, bindings, body] if op.as_symbol() == "let" => {
+            // Special form: (let ((x 1) (y 2)) body)
+            [op, bindings, body] if is_symbol(op, &"let") => {
                 eval_let(bindings, body, env)
             }
 
-            // Funktionsaufruf:
+            // Function call:
             [func, args @ ..] => eval_call(func, args, env),
         }
 
-        // Record-Muster — auf Lambda-Felder matchen:
+        // Record pattern — match on Lambda fields:
         Expr.Lambda { params, body } => Value.Function {
             params: params.clone(),
             body: body.clone(),
@@ -198,17 +197,13 @@ fn eval(expr: &Expr, env: &mut Env) -> Value {
 }
 ```
 
-**Slice-Muster**: `[op, rest @ ..]` bindet das erste Element an `op`
-und den Rest als Slice namens `rest`. **`rest @ ..`** ist die `@`-Bindungsform —
-sie gibt dem sonst anonymen `..`-Rest einen Namen.
+**Slice-Muster**: `[op, rest @ ..]` bindet das erste Element an `op` und den Rest als Slice namens `rest`. **`rest @ ..`** ist die `@`-Bindungsform — sie gibt dem ansonsten anonymen Rest `..` einen Namen (Verum akzeptiert außerdem die Kurzform `[op, ..rest]`).
 
-**Record-Muster**: `Expr.Lambda { params, body }` destrukturiert die
-Felder der Record-Variante.
+**Record-Muster**: `Expr.Lambda { params, body }` destrukturiert die Felder der Record-Variante.
 
 ## Schritt 6 — Der `is`-Operator und Typtest-Muster {#step-6-the-is-operator-and-type-test-patterns}
 
-Der `is`-Operator von Verum ist eine kompakte Möglichkeit, ein Muster ohne ein
-vollständiges `match` zu prüfen:
+Verums `is`-Operator prüft ein Muster kompakt ohne vollständiges `match`:
 
 ```verum
 fn is_special_form(e: &Expr) -> Bool {
@@ -225,7 +220,7 @@ Und Typtest-Muster:
 ```verum
 fn describe(v: &Value) -> Text {
     match v {
-        v is Int         => f"int {v}",       // v eingeengt auf &Int
+        v is Int         => f"int {v}",       // v narrowed to &Int
         v is Text        => f"str {v:?}",
         v is List<Value> => f"list of {v.len()}",
         _                => "unknown",
@@ -235,20 +230,20 @@ fn describe(v: &Value) -> Text {
 
 ## Schritt 7 — `if let` und `while let` {#step-7-if-let-and-while-let}
 
-Für Tests einzelner Varianten:
+Für Prüfungen einzelner Varianten:
 
 ```verum
-// Destrukturieren bei Treffer:
+// Destructure if a match:
 if let Expr.Symbol(name) = &first_item {
     print(f"got symbol: {name}");
 }
 
-// Schleife solange ein Treffer vorliegt:
+// Loop while a match:
 while let Maybe.Some(tok) = tokens.next() {
     process(tok);
 }
 
-// Verkettung mit && für Prüfungen mehrerer Bindungen:
+// Chain with && for multi-binding checks:
 if let Expr.Symbol(op) = &head
    && let Expr.IntLit(n) = &arg
    && op == "double"
@@ -257,24 +252,23 @@ if let Expr.Symbol(op) = &head
 }
 ```
 
-Eine `ref`-Bindung leiht die ausgewählte Nutzlast zur Verwendung im Erfolgszweig aus. Verwenden Sie `ref mut`, wenn das Subjekt Schreibzugriffe erlaubt. Jeder Guard in einer Kette sieht die Bindungen aus den vorhergehenden erfolgreichen Guards. Schlägt ein Guard fehl, wechselt die Ausführung in `else` mit den äußeren Bindungen und allen Moves, die bereits bei der Auswertung der Guards durchgeführt wurden.
+Eine `ref`-Bindung leiht die ausgewählte Nutzlast für den Erfolgszweig aus. Verwenden Sie `ref mut`, wenn der Gegenstand Schreibzugriffe erlaubt. Jeder Guard in einer Kette sieht die Bindungen der vorangehenden erfolgreichen Guards. Schlägt ein Guard fehl, betritt die Ausführung den `else`-Zweig mit den äußeren Bindungen und allen Verschiebungen, die bei der Auswertung der Guards bereits stattgefunden haben.
 
 ## Schritt 8 — `let else` für widerlegbare Bindungen {#step-8-let-else-for-refutable-bindings}
 
-Wenn ein Muster matchen **muss**, da die Funktion sonst nicht fortfahren kann:
+Wenn ein Muster **passen muss** oder die Funktion nicht fortfahren kann:
 
 ```verum
 fn eval_if(items: &[Heap<Expr>], env: &mut Env) -> Value {
     let [_, cond, t, f] = items else {
         panic("malformed if");
     };
-    // Ab hier wissen wir, dass wir genau 4 Elemente haben, gebunden als cond/t/f.
+    // Below, we know we have exactly 4 elements, bound as cond/t/f.
     if eval(cond, env).is_truthy() { eval(t, env) } else { eval(f, env) }
 }
 ```
 
-`let else` verlangt, dass der `else`-Block **divergiert** (`return`, `panic`,
-`continue`, `break`).
+`let else` verlangt, dass der `else`-Block **divergiert** (`return`, `panic`, `continue`, `break`).
 
 ## Schritt 9 — Aktive Muster {#step-9-active-patterns}
 
@@ -294,12 +288,11 @@ fn describe(v: Value) -> Text {
 }
 ```
 
-Siehe [language/active-patterns](/de/docs/language/active-patterns) für die
-vollständige Beschreibung aktiver Muster.
+Siehe [language/active-patterns](/de/docs/language/active-patterns) für die vollständige Darstellung aktiver Muster.
 
 ## Schritt 10 — Vollständigkeit {#step-10-exhaustiveness}
 
-Bei diesem Summentyp prüft der Compiler, ob das `match` jede Variante abdeckt. Entfernen Sie einen Zweig:
+Für diesen Summentyp prüft der Compiler, ob das `match` jede Variante abdeckt. Entfernen Sie einen Zweig:
 
 ```verum
 fn description(t: &Token) -> Text {
@@ -308,32 +301,30 @@ fn description(t: &Token) -> Text {
         Token.RParen     => "right paren".to_text(),
         Token.IntTok(n)  => f"int {n}",
         Token.StrTok(s)  => f"str {s:?}",
-        // Token.SymTok fehlt
+        // missing Token.SymTok
     }
 }
 ```
 
 ```bash
 $ verum check
-error[E0601]: non-exhaustive patterns
-  --> src/main.vr:3:11
-   |
- 3 |     match t {
-   |           ^ pattern `Token.SymTok(_)` not covered
-   |
-help: add an arm for `Token.SymTok`, or use `_ =>` to catch remaining variants.
+error<E0601>: non-exhaustive patterns: `SymTok(_)` not covered
+  --> src/main.vr:2:5
+   │
+ 2 │     match t {
+   │     ^
 ```
 
 ## Was Sie gebaut haben {#what-you-built}
 
-Einen winzigen Interpreter, der jede Musterform einsetzt:
+Einen kleinen Interpreter, der jede Musterform einsetzt:
 
 - **Variantenmuster**: `Token.IntTok(n)`.
-- **Oder-Muster**: `' ' | '\t' | '\n'`.
-- **Bereichsmuster**: wörtliche Bereichs-Treffer.
-- **Guards**: `c if c.is_digit()`.
+- **Oder-Muster**: `' ' | '\t' | '\n' | '\r'`.
+- **Bereichsmuster**: `'0'..='9'`.
+- **Guards**: `c if !c.is_whitespace()`.
 - **Platzhalter**: `_`.
-- **Slice-Muster**: `[head, tail @ ..]`.
+- **Slice-Muster**: `[op, rest @ ..]`.
 - **Record-Muster**: `Expr.Lambda { params, body }`.
 - **`@`-Bindung**: `rest @ ..`.
 - **Typtest-Muster**: `v is Int`.
@@ -343,11 +334,7 @@ Einen winzigen Interpreter, der jede Musterform einsetzt:
 
 ## Wie es weitergeht {#where-to-go-next}
 
-- **[language/patterns](/de/docs/language/patterns)** — die normative
-  Mustergrammatik.
-- **[language/active-patterns](/de/docs/language/active-patterns)** —
-  benutzerdefinierte Muster-Matcher.
-- **[language/destructuring](/de/docs/language/destructuring)** —
-  Destrukturierung in `let`, Zuweisungen und Parametern.
-- **[tutorials/parser](/de/docs/tutorials/parser)** — größerer Kombinator-Parser
-  (der naheliegende nächste Schritt).
+- **[language/patterns](/de/docs/language/patterns)** — die normative Mustergrammatik.
+- **[language/active-patterns](/de/docs/language/active-patterns)** — benutzerdefinierte Muster-Matcher.
+- **[language/destructuring](/de/docs/language/destructuring)** — Destrukturierung in `let`, Zuweisungen und Parametern.
+- **[tutorials/parser](/de/docs/tutorials/parser)** — ein größerer Kombinator-Parser als nächster Schritt.

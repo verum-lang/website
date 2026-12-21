@@ -17,7 +17,7 @@ context, not as a standalone example.
 
 ## Step 0 — The language we'll interpret
 
-```
+```text
 (+ 1 2 3)                         ; 6
 (if (< x 0) "neg" "pos")          ; "neg" if x < 0 else "pos"
 (let ((x 5) (y 10)) (* x y))      ; 50
@@ -65,17 +65,17 @@ fn lex(input: &Text) -> List<Token> {
 
     while let Maybe.Some(c) = chars.next() {
         match c {
-            // Range pattern — any whitespace:
-            ' ' | '\t' | '\n' => continue,
+            // Or-pattern — ASCII whitespace:
+            ' ' | '\t' | '\n' | '\r' => continue,
 
             '('  => tokens.push(Token.LParen),
             ')'  => tokens.push(Token.RParen),
 
-            // Guard — numeric start:
-            c if c.is_digit() => {
+            // Range pattern — decimal digit start:
+            '0'..='9' => {
                 let mut num_text = c.to_text();
                 while let Maybe.Some(&d) = chars.peek() {
-                    if d.is_digit() { num_text.push(d); chars.next(); }
+                    if d.is_ascii_digit() { num_text.push(d); chars.next(); }
                     else { break; }
                 }
                 tokens.push(Token.IntTok(num_text.parse_int().unwrap()));
@@ -90,8 +90,8 @@ fn lex(input: &Text) -> List<Token> {
                 tokens.push(Token.StrTok(s));
             }
 
-            // Default case — a symbol:
-            _ => {
+            // Guard — any non-whitespace symbol character:
+            c if !c.is_whitespace() => {
                 let mut s = c.to_text();
                 while let Maybe.Some(&d) = chars.peek() {
                     if d.is_whitespace() || d == '(' || d == ')' { break; }
@@ -99,15 +99,19 @@ fn lex(input: &Text) -> List<Token> {
                 }
                 tokens.push(Token.SymTok(s));
             }
+
+            // Wildcard — skip any remaining Unicode whitespace:
+            _ => continue,
         }
     }
     tokens
 }
 ```
 
-**Or-patterns** (`' ' | '\t' | '\n'`) match any of several literals.
-**Guards** (`c if c.is_digit()`) test a predicate on the already-
-bound variable. **Wildcard** (`_`) matches anything.
+**Or-patterns** (`' ' | '\t' | '\n' | '\r'`) match any of several literals.
+**Range patterns** (`'0'..='9'`) match any character in an inclusive range.
+**Guards** (`c if !c.is_whitespace()`) test a predicate on the already-bound
+variable. **Wildcards** (`_`) match anything left over.
 
 ## Step 3 — The AST (recursive variant)
 
@@ -151,6 +155,13 @@ fn parse_list(tokens: &mut TokenCursor) -> Maybe<Expr> {
 ## Step 5 — The evaluator (record patterns, `@` binding)
 
 ```verum
+fn is_symbol(expr: &Heap<Expr>, expected: &Text) -> Bool {
+    match &**expr {
+        Expr.Symbol(name) => name == expected,
+        _ => false,
+    }
+}
+
 fn eval(expr: &Expr, env: &mut Env) -> Value {
     match expr {
         Expr.IntLit(n)    => Value.Int(*n),
@@ -162,21 +173,21 @@ fn eval(expr: &Expr, env: &mut Env) -> Value {
             [] => Value.Nil,
 
             // Special form: (+ a b c ...)
-            [op, rest @ ..] if op.as_symbol() == "+" => {
+            [op, rest @ ..] if is_symbol(op, &"+") => {
                 rest.iter()
                     .map(|e| eval(&*e, env).as_int())
-                    .sum<Int>()
+                    .sum()
                     |> Value.Int
             }
 
             // Special form: (if cond then else)
-            [op, cond, t, f] if op.as_symbol() == "if" => {
+            [op, cond, t, f] if is_symbol(op, &"if") => {
                 if eval(cond, env).is_truthy() { eval(t, env) }
                 else                           { eval(f, env) }
             }
 
             // Special form: (let ((x 1) (y 2)) body)
-            [op, bindings, body] if op.as_symbol() == "let" => {
+            [op, bindings, body] if is_symbol(op, &"let") => {
                 eval_let(bindings, body, env)
             }
 
@@ -195,8 +206,9 @@ fn eval(expr: &Expr, env: &mut Env) -> Value {
 ```
 
 **Slice patterns**: `[op, rest @ ..]` binds the first element to `op`
-and the rest as a slice named `rest`. **`rest @ ..`** is the `@`-
-binding form — it gives the otherwise-anonymous `..` rest a name.
+and the rest as a slice named `rest`. **`rest @ ..`** is the `@`-binding
+form — it gives the otherwise-anonymous `..` rest a name (Verum also
+accepts the shorthand `[op, ..rest]`).
 
 **Record patterns**: `Expr.Lambda { params, body }` destructures the
 record variant's fields.
@@ -311,13 +323,11 @@ fn description(t: &Token) -> Text {
 
 ```bash
 $ verum check
-error[E0601]: non-exhaustive patterns
-  --> src/main.vr:3:11
-   |
- 3 |     match t {
-   |           ^ pattern `Token.SymTok(_)` not covered
-   |
-help: add an arm for `Token.SymTok`, or use `_ =>` to catch remaining variants.
+error<E0601>: non-exhaustive patterns: `SymTok(_)` not covered
+  --> src/main.vr:2:5
+   │
+ 2 │     match t {
+   │     ^
 ```
 
 ## What you built
@@ -325,11 +335,11 @@ help: add an arm for `Token.SymTok`, or use `_ =>` to catch remaining variants.
 A tiny interpreter that exercises every pattern form:
 
 - **Variant patterns**: `Token.IntTok(n)`.
-- **Or-patterns**: `' ' | '\t' | '\n'`.
-- **Range patterns**: literal range matches.
-- **Guards**: `c if c.is_digit()`.
+- **Or-patterns**: `' ' | '\t' | '\n' | '\r'`.
+- **Range patterns**: `'0'..='9'`.
+- **Guards**: `c if !c.is_whitespace()`.
 - **Wildcards**: `_`.
-- **Slice patterns**: `[head, tail @ ..]`.
+- **Slice patterns**: `[op, rest @ ..]`.
 - **Record patterns**: `Expr.Lambda { params, body }`.
 - **`@` binding**: `rest @ ..`.
 - **Type-test patterns**: `v is Int`.

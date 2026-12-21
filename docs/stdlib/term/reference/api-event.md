@@ -1,7 +1,7 @@
 ---
 sidebar_position: 5
 title: API reference — events
-description: Event, KeyEvent, MouseEvent, EventStream, InputParser, Modifiers.
+description: Event, KeyEvent, MouseEvent, ResizeEvent, EventStream, AsyncEventStream, InputParser, Modifiers.
 ---
 
 # API reference — events
@@ -18,84 +18,87 @@ public type Event is
     | Paste(Text)
     | FocusGained
     | FocusLost;
-
-implement Event {
-    fn is_key(&self)    -> Bool;
-    fn is_mouse(&self)  -> Bool;
-    fn is_resize(&self) -> Bool;
-    fn as_key(&self)    -> Maybe<KeyEvent>;
-    fn as_mouse(&self)  -> Maybe<MouseEvent>;
-}
 ```
+
+| Method | Signature |
+| --- | --- |
+| `is_key` | `fn is_key(&self) -> Bool` |
+| `is_mouse` | `fn is_mouse(&self) -> Bool` |
+| `is_resize` | `fn is_resize(&self) -> Bool` |
+| `as_key` | `fn as_key(&self) -> Maybe<KeyEvent>` |
+| `as_mouse` | `fn as_mouse(&self) -> Maybe<MouseEvent>` |
 
 ## `KeyEvent`
 
 ```verum
 public type KeyEventKind is Press | Release | Repeat;
-
-implement KeyEvent {
-    fn code(&self) -> KeyCode;
-    fn modifiers(&self) -> Modifiers;
-    fn kind(&self) -> KeyEventKind;
-    fn press(code: KeyCode) -> KeyEvent;
-    fn with_mods(code: KeyCode, mods: Modifiers) -> KeyEvent;
-    fn is_ctrl_c(&self) -> Bool;
-    fn is_escape(&self) -> Bool;
-    fn is_enter(&self)  -> Bool;
-}
 ```
+
+| Method | Signature |
+| --- | --- |
+| `code` | `fn code(&self) -> KeyCode` |
+| `modifiers` | `fn modifiers(&self) -> Modifiers` |
+| `kind` | `fn kind(&self) -> KeyEventKind` |
+| `press` | `KeyEvent.press(code: KeyCode) -> KeyEvent` |
+| `with_mods` | `KeyEvent.with_mods(code: KeyCode, mods: Modifiers) -> KeyEvent` |
+| `is_ctrl_c` | `fn is_ctrl_c(&self) -> Bool` |
+| `is_escape` | `fn is_escape(&self) -> Bool` |
+| `is_enter` | `fn is_enter(&self) -> Bool` |
 
 ## `KeyCode`
 
 ```verum
 public type KeyCode is
     | Char(Char)
-    | Fn(Int)               // F1..F35 — the variant is `Fn`, not `F`
+    | Fn(Int)               // Function keys F1..F35
     | Backspace | Enter  | Tab  | BackTab
-    | Escape                // not `Esc`
+    | Escape
     | Space | Delete | Insert
     | Left | Right | Up | Down
     | Home | End  | PageUp | PageDown
     | CapsLock | NumLock | ScrollLock
     | PrintScreen | Pause  | Menu
-    | KeypadBegin           // keypad 5 with numlock off
+    | KeypadBegin           // Keypad 5 with numlock off
     | Null;                 // Ctrl+Space or a NUL byte
 ```
 
-There is no `Media(MediaKey)` and no `Modifier(ModifierKey)` — the
-media and modifier keys the Kitty protocol reports are not modelled
-here. `KeypadBegin` and `Null` are real and were missing.
+| Method | Signature |
+| --- | --- |
+| `is_char` | `fn is_char(&self) -> Bool` |
+| `as_char` | `fn as_char(&self) -> Maybe<Char>` |
+| `is_function_key` | `fn is_function_key(&self) -> Bool` |
+| `is_navigation` | `fn is_navigation(&self) -> Bool` |
+| `name` | `fn name(&self) -> Text` |
+
+Media and standalone modifier keys reported by the Kitty keyboard protocol are not modelled in `KeyCode`.
 
 ## `Modifiers`
 
 ```verum
 public type Modifiers is { bits: UInt8 };
-
-implement Modifiers {
-    fn contains(&self, flag: Modifiers) -> Bool;
-    fn union(self, other: Modifiers)      -> Modifiers;
-    fn difference(self, other: Modifiers) -> Modifiers;
-    fn is_empty(&self) -> Bool;           // `is_empty`, not `empty`
-    fn to_text(&self) -> Text;
-}
 ```
 
-| constant | | |
-|---|---|---|
-| `Modifiers.NONE` | | |
-| `Modifiers.SHIFT` | `Modifiers.CTRL` | |
-| `Modifiers.ALT` | `Modifiers.SUPER` | |
-| `Modifiers.HYPER` | `Modifiers.META` | |
+| Method | Signature |
+| --- | --- |
+| `contains` | `fn contains(&self, flag: Modifiers) -> Bool` |
+| `union` | `fn union(self, other: Modifiers) -> Modifiers` |
+| `difference` | `fn difference(self, other: Modifiers) -> Modifiers` |
+| `is_empty` | `fn is_empty(&self) -> Bool` |
+| `to_text` | `fn to_text(&self) -> Text` |
+
+| Constant | Bit |
+|---|---|
+| `Modifiers.NONE` | `0` |
+| `Modifiers.SHIFT` | `0b0000_0001` |
+| `Modifiers.CTRL` | `0b0000_0010` |
+| `Modifiers.ALT` | `0b0000_0100` |
+| `Modifiers.SUPER` | `0b0000_1000` |
+| `Modifiers.HYPER` | `0b0001_0000` |
+| `Modifiers.META` | `0b0010_0000` |
 
 ## `MouseEvent`
 
 ```verum
-implement MouseEvent {
-    fn kind(&self) -> MouseEventKind;
-    fn position(&self) -> (Int, Int);
-    fn modifiers(&self) -> Modifiers;
-}
-
 public type MouseEventKind is
     | Down(MouseButton) | Up(MouseButton) | Drag(MouseButton)
     | Moved
@@ -104,32 +107,58 @@ public type MouseEventKind is
 public type MouseButton is Left | Right | Middle;
 ```
 
-The SGR decoder takes a button code and two positive coordinates. It returns
-`Maybe.None` for unsupported button reports, an invalid final byte, or an
-incomplete position. A button-free motion report yields `Moved`. The parser
-retains partial input between `feed` calls. [XTerm mouse tracking](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html#h2-Mouse-Tracking)
+| Method | Signature |
+| --- | --- |
+| `kind` | `fn kind(&self) -> MouseEventKind` |
+| `position` | `fn position(&self) -> (Int, Int)` |
+| `modifiers` | `fn modifiers(&self) -> Modifiers` |
+
+The SGR decoder takes a button code and two positive 1-indexed coordinates, returning 0-indexed `(column, row)` positions. It returns `Maybe.None` for unsupported button reports, an invalid final byte, or an incomplete position. A button-free motion report yields `MouseEventKind.Moved`. The parser retains partial input between `feed` calls. See [XTerm mouse tracking](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html#h2-Mouse-Tracking).
+
+## `ResizeEvent`
+
+```verum
+public type ResizeEvent is {
+    columns: Int,
+    rows: Int,
+};
+```
+
+Construct with `ResizeEvent.new(columns: Int, rows: Int) -> ResizeEvent`.
+
+## `InputParser`
+
+`InputParser` is a finite-state ANSI input decoder handling UTF-8 characters, control keys, CSI/SS3 sequences, OSC payloads, and SGR mouse reports.
+
+```text
+InputParser.new() -> InputParser
+InputParser.feed(&mut self, data: &[Byte]) -> Int
+InputParser.next_event(&mut self) -> Maybe<Event>
+InputParser.has_pending(&self) -> Bool
+InputParser.reset(&mut self)
+```
+
+`feed` processes a byte slice and returns the number of events recognized. `next_event` pops queued events in FIFO order. `reset` returns the state machine to its ground state, discarding any partial sequence.
 
 ## `EventStream`
 
-```verum
-public type EventStream is { ... };
-
+```text
 EventStream.new(fd: FileDesc) -> EventStream
 EventStream.stdin() -> EventStream
-    fn poll(&mut self, timeout: Duration) -> Maybe<Event>
-    fn poll_result(&mut self, timeout: Duration) -> IoResult<Maybe<Event>>
-    fn read(&mut self) -> IoResult<Event>
-    fn try_read(&mut self) -> Maybe<Event>
-    fn drain_pending(&mut self) -> List<Event>
-    fn reset(&mut self)
+EventStream.poll(&mut self, timeout: Duration) -> Maybe<Event>
+EventStream.poll_result(&mut self, timeout: Duration) -> IoResult<Maybe<Event>>
+EventStream.read(&mut self) -> IoResult<Event>
+EventStream.try_read(&mut self) -> Maybe<Event>
+EventStream.drain_pending(&mut self) -> List<Event>
+EventStream.reset(&mut self)
 ```
 
 The stream delivers queued events before it reads the descriptor again.
-Use `poll_result(timeout)` to distinguish a timeout (`Ok(None)`), a
-decoded event (`Ok(Some(event))`), and an input error (`Err(error)`).
-End of input reports `UnexpectedEof` after the last queued event. The
-convenience methods `poll` and `try_read` return `None` on a timeout or
-input error. The stream must be the descriptor’s only reader.
+Use `poll_result(timeout)` to distinguish a timeout (`Result.Ok(Maybe.None)`), a
+decoded event (`Result.Ok(Maybe.Some(event))`), and an input error (`Result.Err(error)`).
+End of input reports `IoErrorKind.UnexpectedEof` after the last queued event. The
+convenience methods `poll` and `try_read` return `Maybe.None` on a timeout or
+input error. The stream must be the descriptor's only reader.
 
 A single ESC byte starts a 30-millisecond wait for an Alt key or
 terminal control sequence. If that interval expires, the stream emits
@@ -138,19 +167,17 @@ byte received in time can turn the prefix into an arrow key or Alt key.
 
 ## `AsyncEventStream`
 
-```verum
-public type AsyncEventStream is { ... };
-
+```text
 AsyncEventStream.new(fd: FileDesc) -> AsyncEventStream
 AsyncEventStream.stdin() -> AsyncEventStream
+AsyncEventStream.next_event(&mut self) -> StreamNext<AsyncEventStream>
 
-implement AsyncIterator for AsyncEventStream {
-    type Item = Event;
-    async fn next(&mut self) -> Maybe<Event>
-}
+// Protocol implementations:
+//   AsyncIterator<Item = Event>  (async fn next(&mut self) -> Maybe<Event>)
+//   Stream<Item = Event>         (fn poll_next(&mut self, cx: &mut Context) -> Poll<Maybe<Event>>)
 ```
 
-On Linux and macOS, `events.next_event()` returns a `StreamNext<AsyncEventStream>` for use in `select`. It polls the descriptor once per turn and retains partial input in the stream’s parser. Dropping a pending future leaves the next event available to a subsequent consumer. EOF or a read error ends iteration with `Maybe.None`.
+On Linux and macOS, `events.next_event()` returns a `StreamNext<AsyncEventStream>` for use in `select`. It polls the descriptor once per turn and retains partial input in the stream's parser. Dropping a pending future leaves the next event available to a subsequent consumer. EOF or a read error ends iteration with `Maybe.None`.
 
 ```verum
 mount core.async.future.ready;
@@ -168,10 +195,10 @@ The VBC interpreter supports this descriptor path on macOS. Native macOS compila
 
 ## Mouse protocol helpers
 
-```verum
-mount core.term.event.mouse.*;
+Re-exported from both `core.term.event` and `core.term.event.mouse`:
 
-fn parse_sgr_mouse(params: &List<Int>, final_byte: Byte) -> Maybe<MouseEvent>;
-fn mouse_enable_sequence()  -> Text;   // enable tracking (X10 + Any + SGR)
-fn mouse_disable_sequence() -> Text;
+```text
+parse_sgr_mouse(params: &List<Int>, final_byte: Byte) -> Maybe<MouseEvent>
+mouse_enable_sequence()  -> Text   // enable tracking (X10 + Any-event + SGR)
+mouse_disable_sequence() -> Text   // disable tracking in reverse order
 ```
