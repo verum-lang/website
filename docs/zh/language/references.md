@@ -4,7 +4,7 @@ title: 引用
 description: "Verum 文档：引用。"
 locale: "zh"
 canonicalId: "language/references"
-canonicalSha256: "e9679949248623aa"
+canonicalSha256: "a80a7e635e9b82a8"
 slug: "/zh/docs/language/references"
 ---
 
@@ -336,6 +336,8 @@ fn probe_scopes() -> Int {
 所选的子节点会保持被借用状态。当句柄离开作用域后，调用方即可更新相邻
 字段，例如 `bucket.keys`。通过该句柄追加到节点中的引用必须存活足够长
 的时间，以便节点安全持有它。
+
+原生 Tier 1 AOT 在可变与共享的方法和函数调用中均会保留被借用元组元素的存储位置。借用列表中存储的元组元素（`&mut rows[i].1` 或 `&rows[i].1`）、直接借用栈上元组、通过 `Maybe<&mut T>` 等变体返回可变元素引用，以及将可变借用透传给只读 `&self` 方法，都会保留槽位身份，从而支持就地字段更新、整体值替换以及降权后的共享读取。
 
 ## 内部可变性 {#interior-mutability}
 

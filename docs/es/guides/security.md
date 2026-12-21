@@ -4,7 +4,7 @@ title: Seguridad
 description: "Cómo construir programas seguros en Verum, y qué aspectos vigilar."
 locale: "es"
 canonicalId: "guides/security"
-canonicalSha256: "70dec21598ec16a2"
+canonicalSha256: "432391b2a3dc8a4f"
 slug: "/es/docs/guides/security"
 ---
 
@@ -20,11 +20,11 @@ La tabla enumera los niveles de ejecución disponibles para cada primitiva.
 
 | Recomendado aquí | Estado en esta compilación |
 |---|---|
-| Firmas ML-DSA, intercambio ML-KEM-768 | ❌ `verum.pq.*` no tiene implementación — produce trampa en ambos niveles |
+| Firmas ML-DSA, intercambio ML-KEM-768 | Implementaciones FIPS 203 / 204 / 205 en Verum puro en `core.security.pq` (verifica el nivel de ejecución objetivo por algoritmo). |
 | Intercambio de claves X25519 | La derivación de clave pública y el cálculo de secreto compartido se ejecutan en el intérprete. La compilación nativa de estas llamadas públicas puede detenerse durante el descenso de arreglos fijos. |
-| HKDF, HMAC, SHA-2 | ⚠️ correcto bajo el intérprete, falla bajo AOT (A147) |
-| Cifrado por bloques AES-128 / AES-256 | ✅ verificado contra los vectores FIPS-197 en ambos niveles |
-| ChaCha20, Poly1305, los AEAD | ⚠️ correcto bajo el intérprete, falla bajo AOT |
+| HKDF, HMAC, SHA-2 | Verum puro; verificado bajo el intérprete; la ejecución nativa en AOT tiene limitaciones en el descenso de arreglos fijos. |
+| Cifrado por bloques AES-128 / AES-256 | Verificado contra los vectores FIPS-197 tanto en Nivel 0 como en Nivel 1 AOT. |
+| ChaCha20, Poly1305, los AEAD | Verum puro; verificado bajo el intérprete; la ejecución nativa en AOT tiene limitaciones en el descenso de arreglos fijos. |
 
 Por ello, la recomendación sobre AEAD se mantiene en el diseño y, hoy por hoy, solo se ejecuta bajo
 `verum run`. Consulta [`security/overview`](/es/docs/stdlib/security/overview)
@@ -103,10 +103,8 @@ primitiva y se actualiza conforme se cierran los defectos.
 - Mantén los secretos fuera de los registros (*logs*) y las respuestas públicas. Las etiquetas
   `Labeled<T>` en tiempo de ejecución no hacen que el registrador rechace datos sensibles.
 - Para tipos que contienen material de claves, implementa `Drop` para poner a cero el
-  búfer antes de liberarlo — consulta
-  [`security.util.zeroise`](/es/docs/stdlib/subtle)
-  (envoltorio estable planificado; usa mientras tanto el intrínseco
-  `verum.mem.zeroise`).
+  búfer antes de liberarlo mediante [`core.subtle.zeroize`](/es/docs/stdlib/subtle)
+  (`secure_zero` para porciones de bytes, `secure_zero_text` para `Text`).
 - Obtén los secretos de un almacén dedicado, no de variables de entorno: HashiCorp
   Vault, AWS Secrets Manager o GCP Secret Manager mediante
   [`security.secrets`](/es/docs/stdlib/security/secrets).
@@ -119,8 +117,8 @@ primitiva y se actualiza conforme se cierran los defectos.
   [AES-128/256-GCM o ChaCha20-Poly1305](/es/docs/stdlib/security/aead).
   Nunca AES puro ni ChaCha20 puro: carecen de autenticación.
 - **Firmas** — [ML-DSA (poscuántico)](/es/docs/stdlib/security/pq)
-  para trabajo nuevo; Ed25519 (planificado P1) cuando esté disponible; ECDSA-P256
-  (planificado P1) para interoperabilidad heredada.
+  para firma poscuántica; [Ed25519 y ECDSA-P256](/es/docs/stdlib/security/ecc)
+  en Verum puro para interoperabilidad clásica y heredada.
 - **Intercambio de claves** — [X25519](/es/docs/stdlib/security/ecc) emparejado
   con [ML-KEM-768](/es/docs/stdlib/security/pq) para híbrido PQ es el valor predeterminado
   en TLS 1.3 / QUIC.
@@ -155,8 +153,7 @@ primitiva y se actualiza conforme se cierran los defectos.
   El respaldo por CN **no está soportado** (obsoleto).
 - [QUIC](/es/docs/stdlib/net/quic/) limita la antiamplificación a
   3× los bytes recibidos (§21.1) antes de completar la validación de ruta; no requiere
-  configuración — el límite se aplica en `path.vr` y
-  está verificado por V7.
+  configuración — el límite se aplica directamente en `path.vr`.
 - Limita la tasa de entrada: `Semaphore` para conexiones concurrentes y cubo con fugas
   (*leaky bucket*) para rendimiento por IP.
 

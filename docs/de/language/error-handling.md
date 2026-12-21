@@ -4,7 +4,7 @@ title: Fehlerbehandlung
 description: "Verum-Dokumentation: Fehlerbehandlung."
 locale: "de"
 canonicalId: "language/error-handling"
-canonicalSha256: "9932e2b9c3ecf5f3"
+canonicalSha256: "29c73e213663aea1"
 slug: "/de/docs/language/error-handling"
 ---
 
@@ -118,7 +118,7 @@ try { risky_op() } recover |e| {
 
 Jeder Wiederherstellungs-Handler besitzt seine eigenen Musterbindungen. Sie stehen in der Guard-Bedingung und im Rumpf dieses Handlers zur Verfügung und sind in Geschwister-Handlern oder nach `recover` nicht verfügbar. Eine Guard-Bedingung muss den Typ `Bool` haben, unabhängig davon, ob der Typ des umgebenden Ausdrucks inferiert oder annotiert ist. Ein Handler darf eine äußere Bindung verschatten, ohne sie nach dem Verlassen des Handlers zu ersetzen.
 
-Verlässt eine Ausnahme einen Gültigkeitsbereich, räumt die Bereinigung die lebenden Eigentümer ab, bevor der umschließende Handler die Ausnahme erhält. Löst eine `Drop`-Methode ebenfalls aus, meldet die Laufzeitumgebung deren Eigentümer und den sekundären Fehler auf der Standardfehlerausgabe. Die Bereinigung wird fortgesetzt, und `recover` erhält die ursprüngliche Ausnahme. Ein `Drop`-Fehler während einer regulären Rückkehr wird an den umschließenden Handler weitergereicht.
+Verlässt eine Ausnahme einen Gültigkeitsbereich, räumt die Bereinigung die lebenden Eigentümer ab, bevor der umschließende Handler die Ausnahme erhält. Löst ein synchroner `Drop.drop`-Destruktor beim regulären Verlassen eines Gültigkeitsbereichs ein explizites `throw` aus — ob als Skalarwert oder als einmalig besessener Record, einschließlich `Heap<T>`-Drops und Geschwister-Drops von Tupeln —, bleibt der geworfene Wert über `try ... recover` sowohl auf Quell- als auch auf serialisierten VBC-Images erhalten, getrennt von Laufzeit-`PanicInfo`-Paketen aus `panic(...)`. Benannte besessene lokale Variablen, die an `throw` übergeben werden, sowie besessene Bindungen, die von `recover` erfasst werden, werden jeweils genau einmal sauber verworfen. Löst eine `Drop`-Methode aus, während bereits eine frühere Ausnahme abgerollt wird, meldet die Laufzeitumgebung den sekundären Fehler auf der Standardfehlerausgabe, setzt die Bereinigung fort und liefert die ursprüngliche Ausnahme an `recover`.
 
 
 ### Verschachtelte aufrufbare Konstrukte und Wiederherstellung {#nested-callables-and-recovery}
@@ -221,7 +221,7 @@ Panics sind für „Das darf niemals passieren“ gedacht. Verwenden Sie `Result
 
 ## Fehler und `Drop` {#errors-and-drop}
 
-Die `drop`-Methode eines Werts kann nicht werfen. Wenn die Bereinigung fehlschlagen kann, stellen Sie eine fehlbare Methode `close()` bereit und dokumentieren Sie, dass ein Verwerfen (Dropping) ohne Schließen Fehler verbergen kann.
+Behandeln Sie `Drop.drop` im API-Design als unfehlbare Bereinigung. Obwohl ein explizites `throw` während eines regulären synchronen Drops an den umschließenden `recover`-Handler propagiert wird (und ein sekundärer Destruktorfehler beim Abrollen auf der Standardfehlerausgabe gemeldet wird, während die ursprüngliche Ausnahme primär bleibt), sollte eine Bereinigung, die legitim fehlschlagen kann, eine fehlbare Methode `close()` mit `Result`-Rückgabe bereitstellen, damit Aufrufer Fehler explizit behandeln.
 
 ## Ausgearbeitetes Beispiel — Komposition der fünf Ebenen {#worked-example-composing-the-five-layers}
 

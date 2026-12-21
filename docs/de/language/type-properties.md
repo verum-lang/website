@@ -4,7 +4,7 @@ title: Typeigenschaften
 description: "Typ-Metadaten zur Kompilierzeit über T.size, T.alignment, T.name und verwandte Eigenschaften."
 locale: "de"
 canonicalId: "language/type-properties"
-canonicalSha256: "2acbe463ef4e999a"
+canonicalSha256: "092052cd335f30e2"
 slug: "/de/docs/language/type-properties"
 ---
 
@@ -193,7 +193,7 @@ type ChunkBuffer is [Byte; 4096]
 fn pack(x: Int) -> [Byte; Int.size] { ... }
 
 type AlignedPtr<T> is &checked T
-    where ((self as usize) % T.alignment) == 0;
+    where ((self as USize) % T.alignment) == 0;
 ```
 
 Da die Eigenschaften konstant sind, behandelt der SMT-Solver sie während der Verifikation als konkrete numerische Literale.

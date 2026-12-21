@@ -5,7 +5,7 @@ description: "Codes d’authentification de message à clé secrète — famille
 status: unverified
 locale: "fr"
 canonicalId: "stdlib/mac"
-canonicalSha256: "a0971a9da5da4c8e"
+canonicalSha256: "1757ccaef6154c97"
 slug: "/fr/docs/stdlib/mac"
 ---
 
@@ -31,9 +31,9 @@ Les débutants confondent souvent ces notions. La différence est essentielle :
 
 | Schéma | Secret ? | Vérificateur public ? | Usage |
 |---|---|---|---|
-| Hachage (SHA-256) | ❌ Pas de clé | Tout le monde peut le calculer | Sommes de contrôle, identité de fichier |
-| MAC (HMAC) | ✅ Secret partagé | Uniquement les détenteurs de la clé | Intégrité des enregistrements TLS, cookies |
-| Signature (Ed25519) | ✅ Clé privée (signataire), clé publique (vérificateur) | Quiconque possède la clé publique | Signatures de certificats, signature logicielle |
+| Hachage (SHA-256) | Pas de clé | Tout le monde peut le calculer | Sommes de contrôle, identité de fichier |
+| MAC (HMAC) | Secret partagé | Uniquement les détenteurs de la clé | Intégrité des enregistrements TLS, cookies |
+| Signature (Ed25519) | Clé privée (signataire), clé publique (vérificateur) | Quiconque possède la clé publique | Signatures de certificats, signature logicielle |
 
 Utilisez un MAC lorsque les **deux** parties partagent un secret. Utilisez une signature lorsque **seul le signataire** doit pouvoir produire des étiquettes.
 

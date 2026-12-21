@@ -4,7 +4,7 @@ title: Активні патерни
 description: "Користувацькі патерни у стилі F# — тотальні, часткові та параметризовані."
 locale: "uk"
 canonicalId: "language/active-patterns"
-canonicalSha256: "2eda751be04b7ab7"
+canonicalSha256: "338e160592facad1"
 slug: "/uk/docs/language/active-patterns"
 ---
 
@@ -207,7 +207,7 @@ match n {
 
 ## Видимість {#visibility}
 
-`pub pattern` експортується так само, як і будь-який інший елемент. Приватні патерни є
+`public pattern` експортується так само, як і будь-який інший елемент. Приватні патерни є
 локальними для модуля. Патерни можна визначати у блоках реалізації, і вони
 успадковують узагальнені параметри реалізатора.
 
@@ -215,7 +215,7 @@ match n {
 // Патерн — це елемент верхнього рівня: `impl_item` у граматиці допускає
 // `fn`, псевдонім типу, константу та клаузу доведення — не `pattern` — тому
 // патерн, прив'язаний до типу, несе параметр типу самостійно.
-pub pattern Sorted<T: Ord>(xs: &List<T>) -> Bool =
+public pattern Sorted<T: Ord>(xs: &List<T>) -> Bool =
     forall i in 0..xs.len()-1. xs[i] <= xs[i+1];
 
 match numbers {

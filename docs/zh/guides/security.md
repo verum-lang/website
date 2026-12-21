@@ -4,7 +4,7 @@ title: 安全性
 description: 构建安全的 Verum 程序——以及需要注意的事项。
 locale: "zh"
 canonicalId: "guides/security"
-canonicalSha256: "70dec21598ec16a2"
+canonicalSha256: "432391b2a3dc8a4f"
 slug: "/zh/docs/guides/security"
 ---
 
@@ -18,11 +18,11 @@ Verum 的类型系统与验证管线在构造层面消除了整类安全漏洞�
 
 | 此处建议的特性 | 当前构建中的状态 |
 |---|---|
-| ML-DSA 签名、ML-KEM-768 密钥交换 | ❌ `verum.pq.*` 尚无实现 —— 在两个层级上均会陷入 trap |
+| ML-DSA 签名、ML-KEM-768 密钥交换 | `core.security.pq` 中的纯 Verum FIPS 203 / 204 / 205 实现（请按算法验证目标执行层级）。 |
 | X25519 密钥交换 | 公钥派生与共享密钥计算可在解释器中运行。这些公开调用的原生编译可能会在定长数组降级阶段中止。 |
-| HKDF、HMAC、SHA-2 | ⚠️ 在解释器下正确，在 AOT 下出错（A147） |
-| AES-128 / AES-256 分组密码 | ✅ 在两个层级上均已通过 FIPS-197 测试向量校验 |
-| ChaCha20、Poly1305 与各 AEAD 算法 | ⚠️ 在解释器下正确，在 AOT 下出错 |
+| HKDF、HMAC、SHA-2 | 纯 Verum；已在解释器下验证；原生 AOT 执行存在定长数组降级限制。 |
+| AES-128 / AES-256 分组密码 | 已在 Tier 0 与 Tier 1 AOT 下通过 FIPS-197 测试向量校验。 |
+| ChaCha20、Poly1305 与各 AEAD 算法 | 纯 Verum；已在解释器下验证；原生 AOT 执行存在定长数组降级限制。 |
 
 因此，关于 AEAD 的建议在设计层面成立，而当前仅能在 `verum run` 下运行。在针对此表中的任何一行制定规划前，请先查阅 [`security/overview`](/zh/docs/stdlib/security/overview)——该页记录了逐原语的实测状态，并随缺陷修复持续更新。
 
@@ -72,14 +72,14 @@ Verum 的类型系统与验证管线在构造层面消除了整类安全漏洞�
 ### 密钥与机密信息 {#secrets}
 
 - 切勿让机密信息进入日志与公开响应。运行时 `Labeled<T>` 标签并不会阻止日志器输出敏感数据。
-- 对于持有密钥材料的类型，实现 `Drop` 以在释放前将缓冲区清零——参见 [`security.util.zeroise`](/zh/docs/stdlib/subtle)（稳定封装已在计划中；在此之前请使用 `verum.mem.zeroise` 内建原语）。
+- 对于持有密钥材料的类型，实现 `Drop` 并通过 [`core.subtle.zeroize`](/zh/docs/stdlib/subtle)（字节切片使用 `secure_zero`，`Text` 使用 `secure_zero_text`）在释放前将缓冲区清零。
 - 从专用密钥库而非环境变量拉取机密信息：通过 [`security.secrets`](/zh/docs/stdlib/security/secrets) 接入 HashiCorp Vault、AWS Secrets Manager 或 GCP Secret Manager。
 - 当密钥库不可用时，优先使用容器机密（container secrets）而非环境变量，优先使用环境变量而非磁盘明文文件。
 
 ### 密码学 {#crypto}
 
 - **认证加密** —— 使用 AEAD 层：[AES-128/256-GCM 或 ChaCha20-Poly1305](/zh/docs/stdlib/security/aead)。切勿直接使用裸 AES 或裸 ChaCha20——它们缺乏认证保护。
-- **数字签名** —— 新项目使用 [ML-DSA（后量子）](/zh/docs/stdlib/security/pq)；待 Ed25519（规划 P1）落地后可用于常规签名；ECDSA-P256（规划 P1）用于兼容遗留系统。
+- **数字签名** —— 后量子签名使用 [ML-DSA（后量子）](/zh/docs/stdlib/security/pq)；经典与遗留系统互操作使用纯 Verum 的 [Ed25519 与 ECDSA-P256](/zh/docs/stdlib/security/ecc)。
 - **密钥交换** —— [X25519](/zh/docs/stdlib/security/ecc) 与 [ML-KEM-768](/zh/docs/stdlib/security/pq) 组成的后量子混合方案是 TLS 1.3 / QUIC 的默认配置。
 - **密钥派生函数（KDF）** —— 使用 [HKDF-SHA-256 / -SHA-384 / -SHA-512](/zh/docs/stdlib/security/kdf) 从高熵输入密钥材料（IKM）派生密钥。[Argon2id 接口](/zh/docs/stdlib/security/auth-primitives#argon2id-support)会校验配置参数，但其派生函数目前返回 `PasswordHashError.UnsupportedBackend`。
 - **消息认证码（MAC）** —— [HMAC-SHA-256](/zh/docs/stdlib/mac) 是 Cookie 签名与令牌 MAC 的合适默认选项。务必使用 `constant_time_eq` 校验标签，切勿使用 `==`。
@@ -91,7 +91,7 @@ Verum 的类型系统与验证管线在构造层面消除了整类安全漏洞�
 - 显式加载系统信任库：`ClientOptions.with_system_trust()`（H3）或 `QuicClientOptions.with_system_trust()`——两者均封装了 `TrustStore.system()`，并在 macOS / Windows 后端失败时确定性地回退为空信任库。
 - 证书固定（Pinning）：通过 `TrustStore.from_der(&[...])` 从固定的 DER 证书链构建 `TrustStore`，并将其传入 `opts.trust`。
 - 主机名校验 —— 默认开启（`opts.verify_hostname = true`），遵循 RFC 6125 §6.4 SAN 匹配规则。**不支持**（已废弃）回退到 CN 匹配。
-- [QUIC](/zh/docs/stdlib/net/quic/) 在路径验证完成前受限于 3× 已接收字节数的防放大上限（§21.1）；无需额外配置——该限制在 `path.vr` 中强制执行并已通过 V7 验证。
+- [QUIC](/zh/docs/stdlib/net/quic/) 在路径验证完成前受限于 3× 已接收字节数的防放大上限（§21.1）；无需额外配置——该限制直接在 `path.vr` 中强制执行。
 - 入站限流：使用 `Semaphore` 限制并发连接数，使用漏桶（leaky bucket）控制单 IP 吞吐量。
 
 ### 并发 {#concurrency}

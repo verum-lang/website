@@ -4,7 +4,7 @@ title: Свойства типов
 description: "Метаданные типов на этапе компиляции через T.size, T.alignment, T.name и родственные свойства."
 locale: "ru"
 canonicalId: "language/type-properties"
-canonicalSha256: "2acbe463ef4e999a"
+canonicalSha256: "092052cd335f30e2"
 slug: "/ru/docs/language/type-properties"
 ---
 
@@ -253,7 +253,7 @@ type ChunkBuffer is [Byte; 4096]
 fn pack(x: Int) -> [Byte; Int.size] { ... }
 
 type AlignedPtr<T> is &checked T
-    where ((self as usize) % T.alignment) == 0;
+    where ((self as USize) % T.alignment) == 0;
 ```
 
 Поскольку свойства являются константами, SMT-решатель трактует их как

@@ -202,7 +202,7 @@ multiple sites; prefer guards for one-off checks.
 
 ## Visibility
 
-A `pub pattern` is exported like any other item. Private patterns are
+A `public pattern` is exported like any other item. Private patterns are
 module-local. Patterns can be defined in implement blocks and inherit
 the implementer's generic parameters.
 
@@ -210,7 +210,7 @@ the implementer's generic parameters.
 // A pattern is a top-level item: `impl_item` in the grammar admits
 // `fn`, a type alias, a const and a proof clause — not `pattern` — so
 // a pattern scoped to a type carries its type parameter itself.
-pub pattern Sorted<T: Ord>(xs: &List<T>) -> Bool =
+public pattern Sorted<T: Ord>(xs: &List<T>) -> Bool =
     forall i in 0..xs.len()-1. xs[i] <= xs[i+1];
 
 match numbers {

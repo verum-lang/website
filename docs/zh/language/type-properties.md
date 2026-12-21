@@ -4,7 +4,7 @@ title: 类型属性
 description: "通过 T.size、T.alignment、T.name 等获取编译期类型元数据。"
 locale: "zh"
 canonicalId: "language/type-properties"
-canonicalSha256: "2acbe463ef4e999a"
+canonicalSha256: "092052cd335f30e2"
 slug: "/zh/docs/language/type-properties"
 ---
 
@@ -191,7 +191,7 @@ type ChunkBuffer is [Byte; 4096]
 fn pack(x: Int) -> [Byte; Int.size] { ... }
 
 type AlignedPtr<T> is &checked T
-    where ((self as usize) % T.alignment) == 0;
+    where ((self as USize) % T.alignment) == 0;
 ```
 
 由于属性是常量，SMT 求解器在验证期间会将其视为具体的数值字面量。

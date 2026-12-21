@@ -4,7 +4,7 @@ title: アクティブパターン
 description: "F# スタイルのユーザー定義パターン — 全域・部分・パラメータ化パターン。"
 locale: "ja"
 canonicalId: "language/active-patterns"
-canonicalSha256: "2eda751be04b7ab7"
+canonicalSha256: "338e160592facad1"
 slug: "/ja/docs/language/active-patterns"
 ---
 
@@ -188,13 +188,13 @@ match n {
 
 ## 可視性 {#visibility}
 
-`pub pattern` は他の要素と同様にエクスポートされます。非公開パターンはモジュール内に限定されます。パターンは `implement` ブロック内で定義でき、実装対象のジェネリックパラメータを継承します。
+`public pattern` は他の要素と同様にエクスポートされます。非公開パターンはモジュール内に限定されます。パターンは `implement` ブロック内で定義でき、実装対象のジェネリックパラメータを継承します。
 
 ```verum
 // パターンはトップレベル要素です。文法の `impl_item` が許容するのは
 // `fn`、型エイリアス、定数、証明節であり `pattern` ではないため、
 // 型にスコープされたパターンは自身の型パラメータを直接持ちます。
-pub pattern Sorted<T: Ord>(xs: &List<T>) -> Bool =
+public pattern Sorted<T: Ord>(xs: &List<T>) -> Bool =
     forall i in 0..xs.len()-1. xs[i] <= xs[i+1];
 
 match numbers {

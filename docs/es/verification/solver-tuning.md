@@ -4,7 +4,7 @@ title: "Ajuste del solucionador"
 description: "Referencia completa para ajustar el motor de verificación formal de Verum: presupuestos independientes del solucionador, estrategias, perfiles, anulaciones por módulo, parámetros de subsistemas y recetas de flujos de trabajo."
 locale: "es"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "01a9d55581c0591e"
+canonicalSha256: "2ee66789707f4041"
 slug: "/es/docs/verification/solver-tuning"
 ---
 
@@ -578,13 +578,13 @@ La ubicación verificada de ámbito por control de verificación:
 
 | Control | Global | Contexto | Consulta |
 |---------|:------:|:--------:|:--------:|
-| Techo de memoria (`memory_limit_mb`) | ✅ | ❌ ignorado | ❌ enruta mal las consultas |
-| Semilla de reproducibilidad | ✅ | parcial | ✅ |
-| Selección automática de tácticas (`auto_tactics`) | ✅ | ✅ | ❌ |
-| Generación de pruebas (`enable_proofs`) | ✅ | ✅ | ❌ |
-| Tiempo límite (`timeout_ms`) | parcial | ✅ | ✅ |
-| Extracción de núcleos insatisfacibles (`enable_unsat_cores`) | ❌ | ✅ | ✅ — debe integrarse en el mismo lote de parámetros que el tiempo límite |
-| Estrategia de cuantificadores | n/a | n/a | ✅ opción por consulta |
+| Techo de memoria (`memory_limit_mb`) | Soportado | Ignorado | Enruta mal las consultas |
+| Semilla de reproducibilidad | Soportado | Parcial | Soportado |
+| Selección automática de tácticas (`auto_tactics`) | Soportado | Soportado | No soportado |
+| Generación de pruebas (`enable_proofs`) | Soportado | Soportado | No soportado |
+| Tiempo límite (`timeout_ms`) | Parcial | Soportado | Soportado |
+| Extracción de núcleos insatisfacibles (`enable_unsat_cores`) | No soportado | Soportado | Soportado — debe integrarse en el mismo lote de parámetros que el tiempo límite |
+| Estrategia de cuantificadores | n/a | n/a | Soportado (opción por consulta) |
 
 :::warning{title="No confíes en tu intuición"}
 Un parámetro que parece configurable en cualquier alcance con frecuencia
@@ -596,7 +596,7 @@ adaptador ignora el límite; fijarlo en `Solver` hace que el adaptador enrute
 mal consultas sencillas).
 
 Si vas a añadir un nuevo parámetro al verificador, **verifícalo empíricamente**
-en cada alcance antes de hacer commit. La suite de auditoría del verificador
+en cada alcance antes de hacer commit. La suite de conformidad del verificador
 incluye pruebas de regresión para cada parámetro enlazado de este modo.
 :::
 
@@ -606,7 +606,7 @@ Un detalle sutil en la frontera del adaptador: aplicar un conjunto de parámetro
 a una instancia viva del solucionador *reemplaza* su estado de parámetros actual.
 El verificador combina cada parámetro configurable por solucionador en una sola
 aplicación por lotes por consulta, de modo que dos llamadas adyacentes no puedan
-borrar accidentalmente la configuración de la otra. La suite de auditoría tiene
+borrar accidentalmente la configuración de la otra. La suite de conformidad tiene
 una prueba de regresión que fija este comportamiento de combinación.
 
 ---

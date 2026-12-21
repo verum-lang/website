@@ -568,13 +568,13 @@ The verified scope placement per verification control:
 
 | Control | Global | Context | Query |
 |---------|:------:|:-------:|:-----:|
-| Memory ceiling (`memory_limit_mb`) | ✅ | ❌ ignored | ❌ mis-routes queries |
-| Reproducibility seed | ✅ | partial | ✅ |
-| Auto-tactic selection (`auto_tactics`) | ✅ | ✅ | ❌ |
-| Proof generation (`enable_proofs`) | ✅ | ✅ | ❌ |
-| Timeout (`timeout_ms`) | partial | ✅ | ✅ |
-| Unsat-core extraction (`enable_unsat_cores`) | ❌ | ✅ | ✅ — must fold into the same parameter batch as the timeout |
-| Quantifier strategy | n/a | n/a | ✅ per-query option |
+| Memory ceiling (`memory_limit_mb`) | Supported | Ignored | Mis-routes queries |
+| Reproducibility seed | Supported | Partial | Supported |
+| Auto-tactic selection (`auto_tactics`) | Supported | Supported | Unsupported |
+| Proof generation (`enable_proofs`) | Supported | Supported | Unsupported |
+| Timeout (`timeout_ms`) | Partial | Supported | Supported |
+| Unsat-core extraction (`enable_unsat_cores`) | Unsupported | Supported | Supported — must fold into the same parameter batch as the timeout |
+| Quantifier strategy | n/a | n/a | Supported (per-query option) |
 
 :::warning{title="Don't trust your intuition"}
 A parameter that looks settable at any scope frequently
@@ -587,7 +587,7 @@ makes the adapter mis-route easy queries).
 
 If you're adding a new param to the verifier, **empirically
 verify** at each scope before committing. The verifier's
-audit suite includes regression tests for every parameter
+conformance suite includes regression tests for every parameter
 that has been wired this way.
 :::
 
@@ -597,7 +597,7 @@ A subtle gotcha at the adapter boundary: applying a parameter
 set to a live solver instance *replaces* its current parameter
 state. The verifier folds every per-solver tunable into a single
 batched apply per query, so two adjacent calls cannot
-accidentally erase each other's settings. The audit suite has a
+accidentally erase each other's settings. The conformance suite has a
 regression test that pins this folding behaviour.
 
 ---

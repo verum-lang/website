@@ -5,7 +5,7 @@ description: "Portées, fournisseurs, couches, 10 contextes standard, propagatio
 status: partial
 locale: "fr"
 canonicalId: "stdlib/context"
-canonicalSha256: "eeaebb11b444f9c2"
+canonicalSha256: "16b674b070db8cad"
 slug: "/fr/docs/stdlib/context"
 ---
 
@@ -288,9 +288,9 @@ fn main() {
 `layer A = B + C;` sont des constructions du *compilateur* (grammaire
 `layer_def` / `layer_expr`), abaissées dans `crates/verum_compiler`. Il n'y a
 pas de type constructeur `Layer.new().with_singleton(...).run(...)` à
-l'exécution dans la bibliothèque standard. Un constructeur `Layer` au niveau des
-valeurs est suivi comme amélioration différée
-([core-tests/context/layer/audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/context/layer/audit.md) §4.1).
+l'exécution dans la bibliothèque standard ; aucun constructeur `Layer` au niveau des
+valeurs n'est fourni actuellement (voir
+[`core-tests/context/layer`](https://github.com/verum-lang/verum/tree/main/core-tests/context/layer)).
 :::
 
 ---

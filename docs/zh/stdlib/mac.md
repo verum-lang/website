@@ -5,7 +5,7 @@ description: "带密钥的消息认证码——HMAC-SHA-2 系列与 Poly1305 一
 status: unverified
 locale: "zh"
 canonicalId: "stdlib/mac"
-canonicalSha256: "a0971a9da5da4c8e"
+canonicalSha256: "1757ccaef6154c97"
 slug: "/zh/docs/stdlib/mac"
 ---
 
@@ -31,9 +31,9 @@ slug: "/zh/docs/stdlib/mac"
 
 | 方案 | 是否需要秘密？ | 公开验证者？ | 典型用途 |
 |---|---|---|---|
-| 哈希（SHA-256） | ❌ 无密钥 | 任何人均可计算 | 校验和、文件标识 |
-| MAC（HMAC） | ✅ 共享密钥 | 仅限密钥持有者 | TLS 记录完整性、Cookie |
-| 签名（Ed25519） | ✅ 私钥（签名方）、公钥（验证方） | 持有公钥的任何人 | 证书签名、软件签名 |
+| 哈希（SHA-256） | 无密钥 | 任何人均可计算 | 校验和、文件标识 |
+| MAC（HMAC） | 共享密钥 | 仅限密钥持有者 | TLS 记录完整性、Cookie |
+| 签名（Ed25519） | 私钥（签名方）、公钥（验证方） | 持有公钥的任何人 | 证书签名、软件签名 |
 
 当**双方**共享一个密钥时使用 MAC；当应当**只有签名方**能够生成标签时使用签名。
 

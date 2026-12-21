@@ -4,7 +4,7 @@ title: Referencias
 description: "Documentación de Verum: Referencias."
 locale: "es"
 canonicalId: "language/references"
-canonicalSha256: "e9679949248623aa"
+canonicalSha256: "a80a7e635e9b82a8"
 slug: "/es/docs/language/references"
 ---
 
@@ -403,6 +403,15 @@ mientras el identificador está vivo. Después de que el identificador sale de
 ámbito, el llamador puede actualizar un campo hermano como `bucket.keys`. Una
 referencia añadida al nodo a través del identificador debe vivir lo suficiente
 para que el nodo la conserve.
+
+El AOT nativo de Nivel 1 preserva el almacenamiento de elementos de tupla
+prestados tanto en llamadas a métodos y funciones mutables como compartidas.
+Tomar prestado un elemento de una tupla almacenada en una lista (`&mut rows[i].1`
+o `&rows[i].1`), tomar prestada una tupla directamente en la pila, devolver una
+referencia mutable a un elemento dentro de una variante como `Maybe<&mut T>` y
+pasar un préstamo mutable a través de un método de solo lectura `&self` conservan
+la identidad de la ranura para actualizaciones de campos, reemplazo de valor
+completo y lecturas compartidas atenuadas.
 
 ## Mutabilidad interior {#interior-mutability}
 

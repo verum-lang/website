@@ -4,7 +4,7 @@ title: Motifs actifs
 description: Motifs définis par l’utilisateur de style F# — totaux, partiels et paramétrés.
 locale: "fr"
 canonicalId: "language/active-patterns"
-canonicalSha256: "2eda751be04b7ab7"
+canonicalSha256: "338e160592facad1"
 slug: "/fr/docs/language/active-patterns"
 ---
 
@@ -206,7 +206,7 @@ plusieurs endroits ; privilégiez les gardes pour des vérifications ponctuelles
 
 ## Visibilité {#visibility}
 
-Un `pub pattern` est exporté comme n’importe quel autre élément. Les motifs privés sont
+Un `public pattern` est exporté comme n’importe quel autre élément. Les motifs privés sont
 locaux au module. Les motifs peuvent être définis dans des blocs `implement` et héritent
 des paramètres génériques du type implémenté.
 
@@ -214,7 +214,7 @@ des paramètres génériques du type implémenté.
 // Un motif est un élément de niveau supérieur : `impl_item` dans la grammaire
 // admet `fn`, un alias de type, un `const` et une clause de preuve — pas `pattern` —
 // donc un motif rattaché à un type porte lui-même son paramètre de type.
-pub pattern Sorted<T: Ord>(xs: &List<T>) -> Bool =
+public pattern Sorted<T: Ord>(xs: &List<T>) -> Bool =
     forall i in 0..xs.len()-1. xs[i] <= xs[i+1];
 
 match numbers {

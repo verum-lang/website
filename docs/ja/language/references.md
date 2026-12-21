@@ -4,7 +4,7 @@ title: 参照
 description: "Verum ドキュメント: 参照。"
 locale: "ja"
 canonicalId: "language/references"
-canonicalSha256: "e9679949248623aa"
+canonicalSha256: "a80a7e635e9b82a8"
 slug: "/ja/docs/language/references"
 ---
 
@@ -231,6 +231,8 @@ fn probe_scopes() -> Int {
 ```
 
 レコードはヒープ割り当てのリストを所有できます。フィールドが `children: List<Heap<Node<T>>>` の場合、`bucket.children[0].as_mut()` の呼び出しは格納されたノードを借用します。選択された子はハンドルが生存している間借用されたままになります。ハンドルがスコープを抜けた後、呼び出し側は `bucket.keys` のような兄弟フィールドを更新できます。ハンドルを通じてノードに追加される参照は、そのノードが保持できるだけの十分な期間生存していなければなりません。
+
+ネイティブ Tier 1 AOT は、可変および共有のメソッド・関数呼び出しをまたいで借用されたタプル要素のストレージを保持します。リスト内に格納されたタプルの要素借用（`&mut rows[i].1` や `&rows[i].1`）、スタック上の直接タプル借用、`Maybe<&mut T>` のようなバリアント内での可変要素参照の返却、および読み取り専用 `&self` メソッドを介した可変借用の受け渡しは、いずれもフィールド更新・値全体の置換・減衰された共有読み取りのためにスロットの同一性を維持します。
 
 ## 内部可変性 {#interior-mutability}
 

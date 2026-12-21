@@ -4,7 +4,7 @@ title: Властивості типів
 description: "Метадані типів на етапі компіляції через T.size, T.alignment, T.name та інші властивості."
 locale: "uk"
 canonicalId: "language/type-properties"
-canonicalSha256: "2acbe463ef4e999a"
+canonicalSha256: "092052cd335f30e2"
 slug: "/uk/docs/language/type-properties"
 ---
 
@@ -257,7 +257,7 @@ type ChunkBuffer is [Byte; 4096]
 fn pack(x: Int) -> [Byte; Int.size] { ... }
 
 type AlignedPtr<T> is &checked T
-    where ((self as usize) % T.alignment) == 0;
+    where ((self as USize) % T.alignment) == 0;
 ```
 
 Оскільки властивості є константами, SMT-розв'язувач під час верифікації

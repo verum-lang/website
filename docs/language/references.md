@@ -363,6 +363,8 @@ fn probe_scopes() -> Int {
 
 A record can own a list of heap allocations. If its field is `children: List<Heap<Node<T>>>`, a call to `bucket.children[0].as_mut()` borrows the stored node. The selected child stays borrowed while the handle is live. After the handle goes out of scope, the caller can update a sibling field such as `bucket.keys`. A reference appended to the node through the handle must live long enough for the node to keep it.
 
+Native Tier 1 AOT preserves borrowed tuple-element storage across both mutable and shared method and function calls. Borrowing an element of a list-stored tuple (`&mut rows[i].1` or `&rows[i].1`), borrowing a direct stack tuple, returning a mutable element reference inside a variant such as `Maybe<&mut T>`, and passing a mutable borrow through a read-only `&self` method all retain slot identity for field updates, whole-value replacement, and attenuated shared reads.
+
 ## Interior mutability
 
 Sometimes you need mutation through an immutable reference (caching,

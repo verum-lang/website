@@ -5,7 +5,7 @@ description: "Області видимості, провайдери, шари,
 status: partial
 locale: "uk"
 canonicalId: "stdlib/context"
-canonicalSha256: "eeaebb11b444f9c2"
+canonicalSha256: "16b674b070db8cad"
 slug: "/uk/docs/stdlib/context"
 ---
 
@@ -231,7 +231,7 @@ fn main() {
 ```
 
 :::note{title="Модуль лише для документації"}
-`core/context/layer.vr` не постачає **жодних типів Verum** — `layer { … }` і `layer A = B + C;` є конструкціями *компілятора* (правила граматики `layer_def` / `layer_expr`), що знижуються у `crates/verum_compiler`. У стандартній бібліотеці немає типу-будівника часу виконання `Layer.new().with_singleton(...).run(...)`. Побудова `Layer` на рівні значень відстежується як відкладене розширення ([core-tests/context/layer/audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/context/layer/audit.md) §4.1).
+`core/context/layer.vr` не постачає **жодних типів Verum** — `layer { … }` і `layer A = B + C;` є конструкціями *компілятора* (правила граматики `layer_def` / `layer_expr`), що знижуються у `crates/verum_compiler`. У стандартній бібліотеці немає типу-будівника часу виконання `Layer.new().with_singleton(...).run(...)`; побудова `Layer` на рівні значень наразі не надається (див. [`core-tests/context/layer`](https://github.com/verum-lang/verum/tree/main/core-tests/context/layer)).
 :::
 
 ---

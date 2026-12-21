@@ -4,7 +4,7 @@ title: Références
 description: "Documentation Verum : Références."
 locale: "fr"
 canonicalId: "language/references"
-canonicalSha256: "e9679949248623aa"
+canonicalSha256: "a80a7e635e9b82a8"
 slug: "/fr/docs/language/references"
 ---
 
@@ -367,6 +367,8 @@ fn probe_scopes() -> Int {
 ```
 
 Un enregistrement peut posséder une liste d'allocations sur le tas. Si son champ est `children: List<Heap<Node<T>>>`, un appel à `bucket.children[0].as_mut()` emprunte le nœud stocké. L'enfant sélectionné reste emprunté tant que le descripteur est vivant. Après la sortie de portée du descripteur, l'appelant peut mettre à jour un champ frère tel que `bucket.keys`. Une référence ajoutée au nœud via le descripteur doit vivre assez longtemps pour que le nœud puisse la conserver.
+
+L’AOT natif de Niveau 1 préserve le stockage des éléments de tuple empruntés lors des appels de méthodes et de fonctions mutables comme partagés. Emprunter un élément d’un tuple stocké dans une liste (`&mut rows[i].1` ou `&rows[i].1`), emprunter un tuple directement sur la pile, renvoyer une référence mutable vers un élément dans une variante telle que `Maybe<&mut T>` et transmettre un emprunt mutable via une méthode en lecture seule `&self` conservent tous l’identité de l’emplacement pour les mises à jour de champs, le remplacement de valeur complète et les lectures partagées atténuées.
 
 ## Mutabilité interne {#interior-mutability}
 

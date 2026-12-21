@@ -269,9 +269,9 @@ fn main() {
 `core/context/layer.vr` ships **no Verum types** — `layer { … }` and
 `layer A = B + C;` are *compiler* constructs (grammar `layer_def` /
 `layer_expr`), lowered in `crates/verum_compiler`. There is no runtime
-`Layer.new().with_singleton(...).run(...)` builder type in the stdlib. A
-value-level `Layer` builder is tracked as a deferred enhancement
-([core-tests/context/layer/audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/context/layer/audit.md) §4.1).
+`Layer.new().with_singleton(...).run(...)` builder type in the stdlib; a
+value-level `Layer` builder is not currently provided (see
+[`core-tests/context/layer`](https://github.com/verum-lang/verum/tree/main/core-tests/context/layer)).
 :::
 
 ---

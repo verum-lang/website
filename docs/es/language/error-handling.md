@@ -4,7 +4,7 @@ title: Manejo de errores
 description: "Documentación de Verum: Manejo de errores."
 locale: "es"
 canonicalId: "language/error-handling"
-canonicalSha256: "9932e2b9c3ecf5f3"
+canonicalSha256: "29c73e213663aea1"
 slug: "/es/docs/language/error-handling"
 ---
 
@@ -155,11 +155,17 @@ manejador puede sombrear un enlace exterior sin reemplazarlo cuando el manejador
 termina.
 
 Cuando una excepción sale de un ámbito, la limpieza retira a los propietarios
-vivos antes de que el manejador circundante reciba la excepción. Si un método
-`Drop` también lanza un error, el entorno de ejecución informa su propietario y
-el fallo secundario por la salida de error estándar. La limpieza continúa y
-`recover` recibe la excepción original. Un fallo de `Drop` durante un retorno
-ordinario se propaga al manejador circundante.
+vivos antes de que el manejador circundante reciba la excepción. Si un destructor
+síncrono `Drop.drop` lanza un `throw` explícito durante una salida ordinaria de
+ámbito — ya sea un valor escalar o un registro de propiedad única, incluidos los
+destinos `Heap<T>` y los elementos hermanos de tuplas — el valor lanzado se
+preserva a través de `try ... recover` tanto en imágenes VBC fuente como
+serializadas, de forma distinta a los paquetes `PanicInfo` del entorno de
+ejecución producidos por `panic(...)`. Las variables locales propias transferidas
+a `throw` y los enlaces propios capturados por `recover` se destruyen limpiamente
+una sola vez. Si un método `Drop` lanza mientras una excepción anterior ya está
+en desenrollado, el entorno de ejecución informa el fallo secundario por la salida
+de error estándar, continúa la limpieza y entrega la excepción original a `recover`.
 
 
 ### Invocables anidados y recuperación {#nested-callables-and-recovery}
@@ -283,9 +289,13 @@ Los pánicos son para «esto nunca debería ocurrir». Usa `Result` / `Maybe` pa
 
 ## Errores y `Drop` {#errors-and-drop}
 
-El método `drop` de un valor no puede lanzar errores. Si la limpieza puede
-fallar, expón un método falible `close()` y documenta que liberar mediante
-`drop` sin cerrar puede ocultar errores.
+Trata `Drop.drop` como limpieza infalible en el diseño de APIs. Aunque un `throw`
+explícito lanzado durante una destrucción síncrona ordinaria se propaga al
+manejador `recover` circundante (y un fallo secundario del destructor durante el
+desenrollado se informa por la salida de error estándar manteniendo como primaria
+la excepción original), la limpieza que pueda fallar legítimamente debe exponer un
+método falible `close()` que devuelva `Result` para que quien llama maneje los
+errores explícitamente.
 
 ## Ejemplo resuelto — composición de las cinco capas {#worked-example-composing-the-five-layers}
 

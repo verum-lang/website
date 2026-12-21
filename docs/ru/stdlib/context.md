@@ -5,7 +5,7 @@ description: "Области видимости, провайдеры, слои,
 status: partial
 locale: "ru"
 canonicalId: "stdlib/context"
-canonicalSha256: "eeaebb11b444f9c2"
+canonicalSha256: "16b674b070db8cad"
 slug: "/ru/docs/stdlib/context"
 ---
 
@@ -286,9 +286,9 @@ fn main() {
 `layer A = B + C;` являются конструкциями *компилятора* (продукции грамматики
 `layer_def` / `layer_expr`), понижаемыми в `crates/verum_compiler`. В
 стандартной библиотеке нет типа-строителя времени выполнения
-`Layer.new().with_singleton(...).run(...)`. Конструктор `Layer` на уровне
-значений запланирован как отложенное улучшение
-([core-tests/context/layer/audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/context/layer/audit.md) §4.1).
+`Layer.new().with_singleton(...).run(...)`; конструктор `Layer` на уровне
+значений в настоящее время не предоставляется (см.
+[`core-tests/context/layer`](https://github.com/verum-lang/verum/tree/main/core-tests/context/layer)).
 :::
 
 ---

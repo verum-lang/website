@@ -30,9 +30,9 @@ Beginners often confuse these. The difference matters:
 
 | Scheme | Secret? | Public verifier? | Use |
 |---|---|---|---|
-| Hash (SHA-256) | ❌ No key | Anyone can compute | Checksums, file identity |
-| MAC (HMAC) | ✅ Shared secret | Only key-holders | TLS record integrity, cookies |
-| Signature (Ed25519) | ✅ Private key (signer), public key (verifier) | Anyone with public key | Cert signatures, software signing |
+| Hash (SHA-256) | No key | Anyone can compute | Checksums, file identity |
+| MAC (HMAC) | Shared secret | Only key-holders | TLS record integrity, cookies |
+| Signature (Ed25519) | Private key (signer), public key (verifier) | Anyone with public key | Cert signatures, software signing |
 
 Use a MAC when **both** sides share a secret. Use a signature when
 **only the signer** should be able to produce tags.

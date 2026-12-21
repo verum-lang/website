@@ -5,7 +5,7 @@ description: "スコープ、プロバイダ、レイヤー、10 種類の標準
 status: partial
 locale: "ja"
 canonicalId: "stdlib/context"
-canonicalSha256: "eeaebb11b444f9c2"
+canonicalSha256: "16b674b070db8cad"
 slug: "/ja/docs/stdlib/context"
 ---
 
@@ -231,7 +231,7 @@ fn main() {
 ```
 
 :::note{title="ドキュメント専用モジュール"}
-`core/context/layer.vr` には **Verum の型が一切含まれていません** — `layer { … }` と `layer A = B + C;` は*コンパイラ*構文（文法の `layer_def` / `layer_expr`）であり、`crates/verum_compiler` 内でローワリングされます。標準ライブラリにランタイムの `Layer.new().with_singleton(...).run(...)` ビルダー型は存在しません。値レベルの `Layer` ビルダーは将来の拡張課題として追跡されています（[core-tests/context/layer/audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/context/layer/audit.md) §4.1）。
+`core/context/layer.vr` には **Verum の型が一切含まれていません** — `layer { … }` と `layer A = B + C;` は*コンパイラ*構文（文法の `layer_def` / `layer_expr`）であり、`crates/verum_compiler` 内でローワリングされます。標準ライブラリにランタイムの `Layer.new().with_singleton(...).run(...)` ビルダー型は存在せず、値レベルの `Layer` ビルダーは現在提供されていません（[`core-tests/context/layer`](https://github.com/verum-lang/verum/tree/main/core-tests/context/layer) を参照してください）。
 :::
 
 ---

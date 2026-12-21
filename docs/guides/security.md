@@ -16,11 +16,11 @@ The table lists the execution tiers available for each primitive.
 
 | Recommended here | State in this build |
 |---|---|
-| ML-DSA signatures, ML-KEM-768 exchange | ❌ `verum.pq.*` has no implementation — traps on both tiers |
+| ML-DSA signatures, ML-KEM-768 exchange | Pure-Verum FIPS 203 / 204 / 205 implementations in `core.security.pq` (verify target execution tier per algorithm). |
 | X25519 key exchange | Public-key derivation and shared-secret calculation run in the interpreter. Native compilation of these public calls can stop during fixed-array lowering. |
-| HKDF, HMAC, SHA-2 | ⚠️ correct under the interpreter, fault under AOT (A147) |
-| AES-128 / AES-256 block cipher | ✅ verified against the FIPS-197 vectors at both tiers |
-| ChaCha20, Poly1305, the AEADs | ⚠️ correct under the interpreter, fault under AOT |
+| HKDF, HMAC, SHA-2 | Pure Verum; verified under the interpreter; native AOT execution has fixed-array lowering limitations. |
+| AES-128 / AES-256 block cipher | Verified against the FIPS-197 vectors on both Tier 0 and Tier 1 AOT. |
+| ChaCha20, Poly1305, the AEADs | Pure Verum; verified under the interpreter; native AOT execution has fixed-array lowering limitations. |
 
 So the AEAD advice stands in design and, today, runs only under
 `verum run`. Check [`security/overview`](/docs/stdlib/security/overview)
@@ -99,10 +99,8 @@ measurement and is updated as the defects close.
 - Keep secrets out of logs and public responses. Runtime `Labeled<T>`
   tags do not make the logger refuse sensitive data.
 - For types holding key material, implement `Drop` to zero the
-  buffer before release — see
-  [`security.util.zeroise`](/docs/stdlib/subtle)
-  (stable wrapper planned; use the `verum.mem.zeroise` intrinsic
-  until then).
+  buffer before release using [`core.subtle.zeroize`](/docs/stdlib/subtle)
+  (`secure_zero` for byte slices, `secure_zero_text` for `Text`).
 - Pull secrets from a dedicated store, not env vars: HashiCorp
   Vault, AWS Secrets Manager, or GCP Secret Manager via
   [`security.secrets`](/docs/stdlib/security/secrets).
@@ -115,8 +113,8 @@ measurement and is updated as the defects close.
   [AES-128/256-GCM or ChaCha20-Poly1305](/docs/stdlib/security/aead).
   Never raw AES / raw ChaCha20 — those lack authentication.
 - **Signatures** — [ML-DSA (post-quantum)](/docs/stdlib/security/pq)
-  for new work; Ed25519 (planned P1) when it lands; ECDSA-P256
-  (planned P1) for legacy interop.
+  for post-quantum signing; pure-Verum [Ed25519 and ECDSA-P256](/docs/stdlib/security/ecc)
+  for classical and legacy interoperability.
 - **Key exchange** — [X25519](/docs/stdlib/security/ecc) paired
   with [ML-KEM-768](/docs/stdlib/security/pq) for PQ-hybrid is the
   TLS 1.3 / QUIC default.
@@ -151,8 +149,7 @@ measurement and is updated as the defects close.
   CN fallback is **not supported** (deprecated).
 - [QUIC](/docs/stdlib/net/quic/) is anti-amplification limited to
   3× received bytes (§21.1) before path validation completes; no
-  configuration required — the limit is enforced in `path.vr` and
-  verified by V7.
+  configuration required — the limit is enforced directly in `path.vr`.
 - Rate-limit inbound: `Semaphore` for concurrent connections, leaky
   bucket for per-IP throughput.
 

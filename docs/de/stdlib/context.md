@@ -5,7 +5,7 @@ description: "Scopes, Provider, Layer, 10 Standardkontexte, asynchrone Propagier
 status: partial
 locale: "de"
 canonicalId: "stdlib/context"
-canonicalSha256: "eeaebb11b444f9c2"
+canonicalSha256: "16b674b070db8cad"
 slug: "/de/docs/stdlib/context"
 ---
 
@@ -284,9 +284,9 @@ fn main() {
 `layer A = B + C;` sind *Compiler*-Konstrukte (Grammatik `layer_def` /
 `layer_expr`), die in `crates/verum_compiler` abgesenkt werden. Es gibt keinen
 Laufzeit-Builder-Typ `Layer.new().with_singleton(...).run(...)` in der
-Standardbibliothek. Ein wertebasierter `Layer`-Builder wird als zurückgestellte
-Erweiterung geführt
-([core-tests/context/layer/audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/context/layer/audit.md) §4.1).
+Standardbibliothek; ein wertebasierter `Layer`-Builder wird derzeit nicht
+bereitgestellt (siehe
+[`core-tests/context/layer`](https://github.com/verum-lang/verum/tree/main/core-tests/context/layer)).
 :::
 
 ---

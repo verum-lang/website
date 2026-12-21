@@ -4,7 +4,7 @@ title: Patrones activos
 description: Patrones definidos por el usuario al estilo de F# — totales, parciales y parametrizados.
 locale: "es"
 canonicalId: "language/active-patterns"
-canonicalSha256: "2eda751be04b7ab7"
+canonicalSha256: "338e160592facad1"
 slug: "/es/docs/language/active-patterns"
 ---
 
@@ -206,7 +206,7 @@ múltiples sitios; prefiere las guardas para comprobaciones puntuales.
 
 ## Visibilidad {#visibility}
 
-Un `pub pattern` se exporta como cualquier otro elemento. Los patrones privados son
+Un `public pattern` se exporta como cualquier otro elemento. Los patrones privados son
 locales al módulo. Los patrones pueden definirse en bloques `implement` y heredan
 los parámetros genéricos del implementador.
 
@@ -214,7 +214,7 @@ los parámetros genéricos del implementador.
 // Un patrón es un elemento de nivel superior: `impl_item` en la gramática admite
 // `fn`, un alias de tipo, una constante y una cláusula de prueba — no `pattern` — por lo que
 // un patrón asociado a un tipo lleva su propio parámetro de tipo.
-pub pattern Sorted<T: Ord>(xs: &List<T>) -> Bool =
+public pattern Sorted<T: Ord>(xs: &List<T>) -> Bool =
     forall i in 0..xs.len()-1. xs[i] <= xs[i+1];
 
 match numbers {

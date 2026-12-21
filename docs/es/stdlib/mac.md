@@ -5,7 +5,7 @@ description: Códigos de autenticación de mensajes con clave — familia HMAC-S
 status: unverified
 locale: "es"
 canonicalId: "stdlib/mac"
-canonicalSha256: "a0971a9da5da4c8e"
+canonicalSha256: "1757ccaef6154c97"
 slug: "/es/docs/stdlib/mac"
 ---
 
@@ -34,9 +34,9 @@ Quienes se inician suelen confundir estos conceptos. La diferencia importa:
 
 | Esquema | ¿Secreto? | ¿Verificador público? | Uso |
 |---|---|---|---|
-| Hash (SHA-256) | ❌ Sin clave | Cualquiera puede calcularlo | Sumas de verificación, identidad de archivos |
-| MAC (HMAC) | ✅ Secreto compartido | Solo quienes tienen la clave | Integridad de registros TLS, cookies |
-| Firma (Ed25519) | ✅ Clave privada (firmante), clave pública (verificador) | Cualquiera con la clave pública | Firmas de certificados, firma de software |
+| Hash (SHA-256) | Sin clave | Cualquiera puede calcularlo | Sumas de verificación, identidad de archivos |
+| MAC (HMAC) | Secreto compartido | Solo quienes tienen la clave | Integridad de registros TLS, cookies |
+| Firma (Ed25519) | Clave privada (firmante), clave pública (verificador) | Cualquiera con la clave pública | Firmas de certificados, firma de software |
 
 Usa un MAC cuando **ambas** partes compartan un secreto. Usa una firma cuando
 **solo el firmante** deba poder producir etiquetas.

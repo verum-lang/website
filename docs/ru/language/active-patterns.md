@@ -4,7 +4,7 @@ title: Активные паттерны
 description: Пользовательские паттерны в стиле F# — тотальные, частичные и параметризованные.
 locale: "ru"
 canonicalId: "language/active-patterns"
-canonicalSha256: "2eda751be04b7ab7"
+canonicalSha256: "338e160592facad1"
 slug: "/ru/docs/language/active-patterns"
 ---
 
@@ -206,7 +206,7 @@ match n {
 
 ## Видимость {#visibility}
 
-`pub pattern` экспортируется как и любое другое объявление. Приватные паттерны
+`public pattern` экспортируется как и любое другое объявление. Приватные паттерны
 локальны для модуля. Паттерны можно определять в блоках `implement`, и они наследуют
 параметры обобщения реализуемого типа.
 
@@ -214,7 +214,7 @@ match n {
 // Паттерн является объявлением верхнего уровня: `impl_item` в грамматике допускает
 // `fn`, псевдоним типа, константу и предложение доказательства — но не `pattern` — поэтому
 // паттерн, относящийся к типу, несёт параметр типа самостоятельно.
-pub pattern Sorted<T: Ord>(xs: &List<T>) -> Bool =
+public pattern Sorted<T: Ord>(xs: &List<T>) -> Bool =
     forall i in 0..xs.len()-1. xs[i] <= xs[i+1];
 
 match numbers {

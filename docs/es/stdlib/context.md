@@ -5,7 +5,7 @@ description: "Ámbitos, proveedores, capas, 10 contextos estándar y propagació
 status: partial
 locale: "es"
 canonicalId: "stdlib/context"
-canonicalSha256: "eeaebb11b444f9c2"
+canonicalSha256: "16b674b070db8cad"
 slug: "/es/docs/stdlib/context"
 ---
 
@@ -278,9 +278,9 @@ fn main() {
 `core/context/layer.vr` no incluye **ningún tipo Verum**: `layer { … }` y
 `layer A = B + C;` son construcciones del *compilador* (gramática `layer_def` /
 `layer_expr`), reducidas en `crates/verum_compiler`. No existe ningún tipo constructor
-en tiempo de ejecución `Layer.new().with_singleton(...).run(...)` en la biblioteca estándar.
-Un constructor `Layer` a nivel de valores figura como mejora diferida
-([core-tests/context/layer/audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/context/layer/audit.md) §4.1).
+en tiempo de ejecución `Layer.new().with_singleton(...).run(...)` en la biblioteca estándar;
+actualmente no se proporciona un constructor `Layer` a nivel de valores (véase
+[`core-tests/context/layer`](https://github.com/verum-lang/verum/tree/main/core-tests/context/layer)).
 :::
 
 ---

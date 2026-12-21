@@ -4,7 +4,7 @@ title: 主动模式
 description: F# 风格的用户自定义模式 —— 全模式、偏模式与参数化模式。
 locale: "zh"
 canonicalId: "language/active-patterns"
-canonicalSha256: "2eda751be04b7ab7"
+canonicalSha256: "338e160592facad1"
 slug: "/zh/docs/language/active-patterns"
 ---
 
@@ -188,13 +188,13 @@ match n {
 
 ## 可见性 {#visibility}
 
-`pub pattern` 会像其他项一样被导出。私有模式仅在当前模块内可见。模式可以在 `implement` 块中定义，并继承实现者的泛型参数。
+`public pattern` 会像其他项一样被导出。私有模式仅在当前模块内可见。模式可以在 `implement` 块中定义，并继承实现者的泛型参数。
 
 ```verum
 // 模式是顶层项：语法中的 `impl_item` 允许
 // `fn`、类型别名、const 与证明子句——不允许 `pattern`——因此
 // 作用域限定于某类型的模式需要自行携带类型参数。
-pub pattern Sorted<T: Ord>(xs: &List<T>) -> Bool =
+public pattern Sorted<T: Ord>(xs: &List<T>) -> Bool =
     forall i in 0..xs.len()-1. xs[i] <= xs[i+1];
 
 match numbers {

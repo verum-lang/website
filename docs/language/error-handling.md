@@ -149,11 +149,16 @@ expression's type is inferred or annotated. A handler may shadow an outer
 binding without replacing it after the handler exits.
 
 When an exception leaves a scope, cleanup retires the live owners before
-the enclosing handler receives the exception. If a `Drop` method also
-raises, the runtime reports its owner and the secondary failure on
-standard error. Cleanup continues, and `recover` receives the original
-exception. A `Drop` failure during an ordinary return propagates to the
-enclosing handler.
+the enclosing handler receives the exception. If a synchronous `Drop.drop`
+destructor raises an explicit `throw` during ordinary scope exit — whether a
+scalar value or a once-owned record, including `Heap<T>` drops and tuple
+sibling drops — the thrown value is preserved across `try ... recover` on both
+source and wire VBC images, distinct from runtime `PanicInfo` packets raised
+by `panic(...)`. Named owned locals transferred into `throw` and owned bindings
+captured by `recover` each drop cleanly once. If a `Drop` method raises while
+an earlier exception is already unwinding, the runtime reports the secondary
+failure on standard error, continues cleanup, and delivers the original
+exception to `recover`.
 
 
 ### Nested callables and recovery
@@ -275,9 +280,12 @@ Panics are for "this should never happen." Use `Result` / `Maybe` for
 
 ## Errors and `Drop`
 
-A value's `drop` method cannot throw. If cleanup can fail, expose a
-fallible `close()` method and document that dropping without closing
-may hide errors.
+Treat `Drop.drop` as infallible cleanup in API design. Although an explicit
+`throw` raised during an ordinary synchronous drop propagates to an enclosing
+`recover` handler (and a secondary destructor failure during unwind is reported
+on standard error while keeping the original exception primary), cleanup that
+can legitimately fail should expose a fallible `close()` method returning
+`Result` so callers handle errors explicitly.
 
 ## Worked example — composing the five layers
 

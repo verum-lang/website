@@ -4,7 +4,7 @@ title: Aktive Muster
 description: "Benutzerdefinierte Muster im F#-Stil — total, partiell und parametrisiert."
 locale: "de"
 canonicalId: "language/active-patterns"
-canonicalSha256: "2eda751be04b7ab7"
+canonicalSha256: "338e160592facad1"
 slug: "/de/docs/language/active-patterns"
 ---
 
@@ -188,13 +188,13 @@ Bevorzugen Sie aktive Muster, wenn die Bedingung wiederverwendbar ist oder an me
 
 ## Sichtbarkeit {#visibility}
 
-Ein `pub pattern` wird wie jedes andere Element exportiert. Private Muster sind modul-lokal. Muster können in `implement`-Blöcken definiert werden und erben die generischen Parameter des Implementierers.
+Ein `public pattern` wird wie jedes andere Element exportiert. Private Muster sind modul-lokal. Muster können in `implement`-Blöcken definiert werden und erben die generischen Parameter des Implementierers.
 
 ```verum
 // Ein Muster ist ein Top-Level-Element: `impl_item` in der Grammatik lässt
 // `fn`, einen Typalias, ein `const` und eine Proof-Klausel zu — nicht `pattern` —, daher
 // trägt ein einem Typ zugeordnetes Muster seinen Typparameter selbst.
-pub pattern Sorted<T: Ord>(xs: &List<T>) -> Bool =
+public pattern Sorted<T: Ord>(xs: &List<T>) -> Bool =
     forall i in 0..xs.len()-1. xs[i] <= xs[i+1];
 
 match numbers {

@@ -4,7 +4,7 @@ title: セキュリティ
 description: 安全な Verum プログラムの構築と、注意すべきポイント。
 locale: "ja"
 canonicalId: "guides/security"
-canonicalSha256: "70dec21598ec16a2"
+canonicalSha256: "432391b2a3dc8a4f"
 slug: "/ja/docs/guides/security"
 ---
 
@@ -18,11 +18,11 @@ Verum の型システムと検証パイプラインは、脆弱性のクラス�
 
 | 本ガイドでの推奨 | 現在のビルドでの状態 |
 |---|---|
-| ML-DSA 署名、ML-KEM-768 鍵交換 | ❌ `verum.pq.*` に実装がなく、両ティアでトラップします |
+| ML-DSA 署名、ML-KEM-768 鍵交換 | `core.security.pq` の純粋 Verum による FIPS 203 / 204 / 205 実装（アルゴリズムごとにターゲット実行ティアを検証してください）。 |
 | X25519 鍵交換 | 公開鍵導出および共有秘密計算はインタプリタで動作します。これらの公開呼び出しのネイティブコンパイルは、固定長配列のローワリング中に停止することがあります。 |
-| HKDF、HMAC、SHA-2 | ⚠️ インタプリタでは正しく動作しますが、AOT では障害が発生します（A147） |
-| AES-128 / AES-256 ブロック暗号 | ✅ 両ティアで FIPS-197 テストベクタに対して検証済み |
-| ChaCha20、Poly1305、各種 AEAD | ⚠️ インタプリタでは正しく動作しますが、AOT では障害が発生します |
+| HKDF、HMAC、SHA-2 | 純粋 Verum。インタプリタで検証済み。ネイティブ AOT 実行には固定長配列ローワリングの制限があります。 |
+| AES-128 / AES-256 ブロック暗号 | Tier 0 および Tier 1 AOT の両方で FIPS-197 テストベクタに対して検証済み。 |
+| ChaCha20、Poly1305、各種 AEAD | 純粋 Verum。インタプリタで検証済み。ネイティブ AOT 実行には固定長配列ローワリングの制限があります。 |
 
 そのため AEAD に関する推奨は設計上の方針であり、現時点では `verum run` 配下でのみ動作します。この表のいずれかの行を前提に計画を立てる前に [`security/overview`](/ja/docs/stdlib/security/overview) を確認してください。同ページにプリミティブごとの計測結果が掲載されており、不具合の解消に伴って更新されます。
 
@@ -73,14 +73,14 @@ Verum の型システムと検証パイプラインは、脆弱性のクラス�
 ### シークレット {#secrets}
 
 - ログや公開レスポンスにシークレットを含めないでください。実行時の `Labeled<T>` タグによってロガーが機密データの出力を拒否するわけではありません。
-- 鍵素材を保持する型には `Drop` を実装し、解放前にバッファをゼロクリアしてください。[`security.util.zeroise`](/ja/docs/stdlib/subtle) を参照してください（安定版ラッパーが計画されており、それまでは `verum.mem.zeroise` 組み込み関数を使用します）。
+- 鍵素材を保持する型には `Drop` を実装し、[`core.subtle.zeroize`](/ja/docs/stdlib/subtle)（バイトスライスには `secure_zero`、`Text` には `secure_zero_text`）を用いて解放前にバッファをゼロクリアしてください。
 - シークレットは環境変数ではなく専用のストアから取得してください（[`security.secrets`](/ja/docs/stdlib/security/secrets) 経由で HashiCorp Vault、AWS Secrets Manager、または GCP Secret Manager を利用）。
 - ストアを利用できない場合は、ディスク上の平文ファイルよりも環境変数を、環境変数よりもコンテナシークレットを優先してください。
 
 ### 暗号 {#crypto}
 
 - **認証付き暗号** — AEAD レイヤ（[AES-128/256-GCM または ChaCha20-Poly1305](/ja/docs/stdlib/security/aead)）を使用してください。生の AES や生の ChaCha20 は認証を欠くため決して使用しないでください。
-- **署名** — 新規開発には [ML-DSA（耐量子）](/ja/docs/stdlib/security/pq)、利用可能になれば Ed25519（P1 計画中）、レガシー相互運用には ECDSA-P256（P1 計画中）を使用します。
+- **署名** — 耐量子署名には [ML-DSA（耐量子）](/ja/docs/stdlib/security/pq)、古典暗号およびレガシー相互運用には純粋 Verum の [Ed25519 および ECDSA-P256](/ja/docs/stdlib/security/ecc) を使用します。
 - **鍵交換** — 耐量子ハイブリッド向けの [ML-KEM-768](/ja/docs/stdlib/security/pq) と組み合わせた [X25519](/ja/docs/stdlib/security/ecc) が TLS 1.3 / QUIC のデフォルトです。
 - **KDF** — 高エントロピーな IKM からの鍵導出には [HKDF-SHA-256 / -SHA-384 / -SHA-512](/ja/docs/stdlib/security/kdf) を使用します。[Argon2id インターフェース](/ja/docs/stdlib/security/auth-primitives#argon2id-support) はプロファイルを検証しますが、導出関数は `PasswordHashError.UnsupportedBackend` を返します。
 - **MAC** — クッキー署名やトークン MAC には [HMAC-SHA-256](/ja/docs/stdlib/mac) が適切なデフォルトです。タグの検証には必ず `==` ではなく `constant_time_eq` を使ってください。
@@ -92,7 +92,7 @@ Verum の型システムと検証パイプラインは、脆弱性のクラス�
 - システムトラストストアを明示的に読み込みます: `ClientOptions.with_system_trust()`（H3）または `QuicClientOptions.with_system_trust()` — いずれも `TrustStore.system()` をラップしており、macOS / Windows バックエンドが失敗した場合は決定的に空のストアへフォールバックします。
 - 証明書ピニング: ピニング対象の DER チェーンから `TrustStore.from_der(&[...])` で `TrustStore` を構築し、`opts.trust` として渡します。
 - ホスト名検証 — RFC 6125 §6.4 の SAN マッチングによりデフォルトで有効（`opts.verify_hostname = true`）です。CN フォールバックは**非対応**（廃止）です。
-- [QUIC](/ja/docs/stdlib/net/quic/) はパス検証が完了するまで受信バイト数の 3 倍までに増幅を制限（§21.1）します。設定は不要であり、制限は `path.vr` で強制され V7 によって検証されています。
+- [QUIC](/ja/docs/stdlib/net/quic/) はパス検証が完了するまで受信バイト数の 3 倍までに増幅を制限（§21.1）します。設定は不要であり、制限は `path.vr` で直接強制されます。
 - インバウンドのレート制限: 同時接続数には `Semaphore`、IP ごとのスループットにはリーキーバケットを使用してください。
 
 ### 並行性 {#concurrency}

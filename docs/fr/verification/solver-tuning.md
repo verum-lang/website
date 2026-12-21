@@ -4,7 +4,7 @@ title: "Réglage du solveur"
 description: "Référence complète pour le réglage du moteur de vérification formelle de Verum — budgets, stratégies, profils, surcharges par module, paramètres de sous-systèmes indépendants du solveur et recettes de flux de travail."
 locale: "fr"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "01a9d55581c0591e"
+canonicalSha256: "2ee66789707f4041"
 slug: "/fr/docs/verification/solver-tuning"
 ---
 
@@ -619,13 +619,13 @@ Le placement vérifié de la portée pour chaque contrôle de vérification :
 
 | Contrôle | Globale | Contexte | Requête |
 |----------|:-------:|:--------:|:-------:|
-| Plafond mémoire (`memory_limit_mb`) | ✅ | ❌ ignoré | ❌ achemine mal les requêtes |
-| Graine de reproductibilité | ✅ | partiel | ✅ |
-| Sélection automatique de tactiques (`auto_tactics`) | ✅ | ✅ | ❌ |
-| Génération de preuves (`enable_proofs`) | ✅ | ✅ | ❌ |
-| Délai d’expiration (`timeout_ms`) | partiel | ✅ | ✅ |
-| Extraction de noyaux insatisfiables (`enable_unsat_cores`) | ❌ | ✅ | ✅ — doit être regroupée dans le même lot de paramètres que le délai d’expiration |
-| Stratégie de quantificateurs | n/a | n/a | ✅ option par requête |
+| Plafond mémoire (`memory_limit_mb`) | Pris en charge | Ignoré | Achemine mal les requêtes |
+| Graine de reproductibilité | Pris en charge | Partiel | Pris en charge |
+| Sélection automatique de tactiques (`auto_tactics`) | Pris en charge | Pris en charge | Non pris en charge |
+| Génération de preuves (`enable_proofs`) | Pris en charge | Pris en charge | Non pris en charge |
+| Délai d’expiration (`timeout_ms`) | Partiel | Pris en charge | Pris en charge |
+| Extraction de noyaux insatisfiables (`enable_unsat_cores`) | Non pris en charge | Pris en charge | Pris en charge — doit être regroupée dans le même lot de paramètres que le délai d’expiration |
+| Stratégie de quantificateurs | n/a | n/a | Pris en charge (option par requête) |
 
 :::warning{title="Ne vous fiez pas à votre intuition"}
 Un paramètre qui semble définissable à n’importe quelle portée ne l’est
@@ -638,7 +638,7 @@ définir sur `Solver` pousse l’adaptateur à mal acheminer des requêtes
 simples).
 
 Si vous ajoutez un nouveau paramètre au vérificateur, **vérifiez-le
-empiriquement** à chaque portée avant de valider. La suite d’audit du
+empiriquement** à chaque portée avant de valider. La suite de conformité du
 vérificateur inclut des tests de régression pour chaque paramètre câblé de
 cette manière.
 :::
@@ -650,7 +650,7 @@ paramètres à une instance de solveur active *remplace* son état de
 paramètres actuel. Le vérificateur regroupe chaque paramètre réglable par
 solveur dans une seule application groupée par requête, afin que deux
 appels adjacents ne puissent pas effacer accidentellement leurs réglages
-mutuels. La suite d’audit comporte un test de régression qui fige ce
+mutuels. La suite de conformité comporte un test de régression qui fige ce
 comportement de regroupement.
 
 ---

@@ -4,7 +4,7 @@ title: Sécurité
 description: Construire des programmes Verum sûrs — et les points de vigilance.
 locale: "fr"
 canonicalId: "guides/security"
-canonicalSha256: "70dec21598ec16a2"
+canonicalSha256: "432391b2a3dc8a4f"
 slug: "/fr/docs/guides/security"
 ---
 
@@ -20,11 +20,11 @@ Le tableau ci-dessous liste les niveaux d'exécution disponibles pour chaque pri
 
 | Recommandé ici | État dans cette version |
 |---|---|
-| Signatures ML-DSA, échange ML-KEM-768 | ❌ `verum.pq.*` n'a pas d'implémentation — déclenche une trappe aux deux niveaux |
+| Signatures ML-DSA, échange ML-KEM-768 | Implémentations FIPS 203 / 204 / 205 en Verum pur dans `core.security.pq` (vérifiez le niveau d'exécution cible par algorithme). |
 | Échange de clés X25519 | La dérivation de clé publique et le calcul du secret partagé s'exécutent dans l'interpréteur. La compilation native de ces appels publics peut s'interrompre lors de l'abaissement des tableaux de taille fixe. |
-| HKDF, HMAC, SHA-2 | ⚠️ correct sous l'interpréteur, défaillance en AOT (A147) |
-| Chiffrement par blocs AES-128 / AES-256 | ✅ vérifié par rapport aux vecteurs FIPS-197 aux deux niveaux |
-| ChaCha20, Poly1305, les AEAD | ⚠️ correct sous l'interpréteur, défaillance en AOT |
+| HKDF, HMAC, SHA-2 | Verum pur ; vérifié sous l'interpréteur ; l'exécution native en AOT comporte des limitations d'abaissement des tableaux de taille fixe. |
+| Chiffrement par blocs AES-128 / AES-256 | Vérifié par rapport aux vecteurs FIPS-197 au Niveau 0 et en AOT de Niveau 1. |
+| ChaCha20, Poly1305, les AEAD | Verum pur ; vérifié sous l'interpréteur ; l'exécution native en AOT comporte des limitations d'abaissement des tableaux de taille fixe. |
 
 Ainsi, les recommandations relatives aux AEAD restent valables sur le plan de la conception et, aujourd'hui,
 ne s'exécutent que sous `verum run`. Consultez [`security/overview`](/fr/docs/stdlib/security/overview)
@@ -103,10 +103,8 @@ par primitive et est mise à jour à mesure que les défauts sont résolus.
 - Gardez les secrets hors des journaux et des réponses publiques. Les étiquettes `Labeled<T>`
   à l'exécution ne font pas refuser au journaliseur d'enregistrer des données sensibles.
 - Pour les types contenant du matériel cryptographique, implémentez `Drop` pour remettre à zéro le
-  tampon avant libération — voir
-  [`security.util.zeroise`](/fr/docs/stdlib/subtle)
-  (enveloppe stable prévue ; utilisez l'intrinsèque `verum.mem.zeroise`
-  d'ici là).
+  tampon avant libération à l'aide de [`core.subtle.zeroize`](/fr/docs/stdlib/subtle)
+  (`secure_zero` pour les tranches d'octets, `secure_zero_text` pour `Text`).
 - Récupérez les secrets depuis un coffre dédié, pas depuis les variables d'environnement : HashiCorp
   Vault, AWS Secrets Manager ou GCP Secret Manager via
   [`security.secrets`](/fr/docs/stdlib/security/secrets).
@@ -119,8 +117,8 @@ par primitive et est mise à jour à mesure que les défauts sont résolus.
   [AES-128/256-GCM ou ChaCha20-Poly1305](/fr/docs/stdlib/security/aead).
   Jamais d'AES brut ni de ChaCha20 brut — ils sont dépourvus d'authentification.
 - **Signatures** — [ML-DSA (post-quantique)](/fr/docs/stdlib/security/pq)
-  pour les nouveaux travaux ; Ed25519 (prévu en P1) à son arrivée ; ECDSA-P256
-  (prévu en P1) pour l'interopérabilité existante.
+  pour la signature post-quantique ; [Ed25519 et ECDSA-P256](/fr/docs/stdlib/security/ecc)
+  en Verum pur pour l'interopérabilité classique et existante.
 - **Échange de clés** — [X25519](/fr/docs/stdlib/security/ecc) couplé
   à [ML-KEM-768](/fr/docs/stdlib/security/pq) en mode hybride post-quantique est la
   valeur par défaut pour TLS 1.3 / QUIC.
@@ -154,8 +152,7 @@ par primitive et est mise à jour à mesure que les défauts sont résolus.
   Le repli sur le CN n'est **pas pris en charge** (obsolète).
 - [QUIC](/fr/docs/stdlib/net/quic/) applique une limitation anti-amplification à
   3× les octets reçus (§21.1) avant la fin de la validation de chemin ; aucune
-  configuration requise — la limite est appliquée dans `path.vr` et
-  vérifiée par V7.
+  configuration requise — la limite est appliquée directement dans `path.vr`.
 - Limitez le débit entrant : `Semaphore` pour les connexions simultanées, seau
   à fuites (leaky bucket) pour le débit par IP.
 

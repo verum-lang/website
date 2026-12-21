@@ -4,7 +4,7 @@ title: Solver-Tuning
 description: "Vollständige Referenz zum Tuning der formalen Verifikations-Engine von Verum — solver-agnostische Budgets, Strategien, Profile, modulbezogene Überschreibungen, Subsystem-Parameter und Arbeitsablauf-Rezepte."
 locale: "de"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "01a9d55581c0591e"
+canonicalSha256: "2ee66789707f4041"
 slug: "/de/docs/verification/solver-tuning"
 ---
 
@@ -575,13 +575,13 @@ Die verifizierte Bereichszuordnung pro Verifikationsregler:
 
 | Regler | Global | Kontext | Abfrage |
 |--------|:------:|:-------:|:-------:|
-| Speicherobergrenze (`memory_limit_mb`) | ✅ | ❌ ignoriert | ❌ leitet Anfragen falsch weiter |
-| Reproduzierbarkeits-Seed | ✅ | partiell | ✅ |
-| Automatische Taktikauswahl (`auto_tactics`) | ✅ | ✅ | ❌ |
-| Beweiserzeugung (`enable_proofs`) | ✅ | ✅ | ❌ |
-| Zeitlimit (`timeout_ms`) | partiell | ✅ | ✅ |
-| Unsat-Core-Extraktion (`enable_unsat_cores`) | ❌ | ✅ | ✅ — muss in denselben Parameterblock wie das Timeout gefaltet werden |
-| Quantorenstrategie | k. A. | k. A. | ✅ Option pro Abfrage |
+| Speicherobergrenze (`memory_limit_mb`) | Unterstützt | Ignoriert | Leitet Anfragen falsch weiter |
+| Reproduzierbarkeits-Seed | Unterstützt | Partiell | Unterstützt |
+| Automatische Taktikauswahl (`auto_tactics`) | Unterstützt | Unterstützt | Nicht unterstützt |
+| Beweiserzeugung (`enable_proofs`) | Unterstützt | Unterstützt | Nicht unterstützt |
+| Zeitlimit (`timeout_ms`) | Partiell | Unterstützt | Unterstützt |
+| Unsat-Core-Extraktion (`enable_unsat_cores`) | Nicht unterstützt | Unterstützt | Unterstützt — muss in denselben Parameterblock wie das Timeout gefaltet werden |
+| Quantorenstrategie | k. A. | k. A. | Unterstützt (Option pro Abfrage) |
 
 :::warning{title="Verlassen Sie sich nicht auf Ihre Intuition"}
 Ein Parameter, der so aussieht, als ließe er sich auf jeder Ebene setzen,
@@ -593,7 +593,7 @@ aber der Adapter ignoriert das Limit; auf `Solver` gesetzt leitet der
 Adapter einfache Anfragen falsch weiter).
 
 Wenn Sie dem Verifier einen neuen Parameter hinzufügen, **verifizieren Sie
-ihn empirisch** in jedem Bereich, bevor Sie committen. Die Audit-Suite des
+ihn empirisch** in jedem Bereich, bevor Sie committen. Die Konformitäts-Suite des
 Verifiers enthält Regressionstests für jeden auf diese Weise verdrahteten
 Parameter.
 :::
@@ -604,7 +604,7 @@ Eine subtile Falle an der Adaptergrenze: Das Anwenden eines Parametersatzes
 auf eine laufende Solver-Instanz *ersetzt* deren aktuellen Parameterzustand.
 Der Verifier faltet jede Solver-spezifische Stellschraube in ein einziges
 gebündeltes Anwenden pro Anfrage, sodass zwei aufeinanderfolgende Aufrufe
-nicht versehentlich gegenseitig ihre Einstellungen löschen können. Die Audit-Suite
+nicht versehentlich gegenseitig ihre Einstellungen löschen können. Die Konformitäts-Suite
 enthält einen Regressionstest, der dieses Faltverhalten festschreibt.
 
 ---

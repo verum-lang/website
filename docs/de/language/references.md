@@ -4,7 +4,7 @@ title: Referenzen
 description: "Verum-Dokumentation: Referenzen."
 locale: "de"
 canonicalId: "language/references"
-canonicalSha256: "e9679949248623aa"
+canonicalSha256: "a80a7e635e9b82a8"
 slug: "/de/docs/language/references"
 ---
 
@@ -408,6 +408,15 @@ das Handle lebt. Nachdem das Handle den Gültigkeitsbereich verlassen hat, kann
 der Aufrufer ein Geschwisterfeld wie `bucket.keys` aktualisieren. Eine über das
 Handle an den Knoten angehängte Referenz muss lange genug leben, damit der
 Knoten sie behalten kann.
+
+Natives Tier-1-AOT bewahrt entliehenen Tupel-Elementspeicher sowohl über
+veränderliche als auch über geteilte Methoden- und Funktionsaufrufe hinweg. Das
+Entleihen eines Elements aus einem in einer Liste gespeicherten Tupel
+(`&mut rows[i].1` oder `&rows[i].1`), das Entleihen eines direkten Stack-Tupels,
+die Rückgabe einer veränderlichen Elementreferenz innerhalb einer Variante wie
+`Maybe<&mut T>` sowie die Weitergabe einer veränderlichen Ausleihe durch eine
+Nur-Lese-Methode `&self` erhalten die Slot-Identität für Feldaktualisierungen,
+vollständigen Wertersatz und abgeschwächte gemeinsame Lesezugriffe.
 
 ## Innere Veränderlichkeit {#interior-mutability}
 

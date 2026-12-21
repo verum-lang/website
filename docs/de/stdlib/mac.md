@@ -5,7 +5,7 @@ description: "Schlüsselbasierte Nachrichtenauthentifizierungscodes — HMAC-SHA
 status: unverified
 locale: "de"
 canonicalId: "stdlib/mac"
-canonicalSha256: "a0971a9da5da4c8e"
+canonicalSha256: "1757ccaef6154c97"
 slug: "/de/docs/stdlib/mac"
 ---
 
@@ -34,9 +34,9 @@ Einsteiger verwechseln diese häufig. Der Unterschied ist entscheidend:
 
 | Verfahren | Geheimnis? | Öffentlicher Prüfer? | Einsatzbereich |
 |---|---|---|---|
-| Hash (SHA-256) | ❌ Kein Schlüssel | Jeder kann berechnen | Prüfsummen, Dateiidentität |
-| MAC (HMAC) | ✅ Geteiltes Geheimnis | Nur Schlüsselinhaber | TLS-Record-Integrität, Cookies |
-| Signatur (Ed25519) | ✅ Privater Schlüssel (Unterzeichner), öffentlicher Schlüssel (Prüfer) | Jeder mit öffentlichem Schlüssel | Zertifikatssignaturen, Softwaresignierung |
+| Hash (SHA-256) | Kein Schlüssel | Jeder kann berechnen | Prüfsummen, Dateiidentität |
+| MAC (HMAC) | Geteiltes Geheimnis | Nur Schlüsselinhaber | TLS-Record-Integrität, Cookies |
+| Signatur (Ed25519) | Privater Schlüssel (Unterzeichner), öffentlicher Schlüssel (Prüfer) | Jeder mit öffentlichem Schlüssel | Zertifikatssignaturen, Softwaresignierung |
 
 Verwenden Sie einen MAC, wenn **beide** Seiten ein Geheimnis teilen. Verwenden Sie eine Signatur, wenn
 **nur der Unterzeichner** in der Lage sein soll, Tags zu erzeugen.

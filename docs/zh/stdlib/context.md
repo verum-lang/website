@@ -5,7 +5,7 @@ description: "作用域、提供者、层、10 个标准上下文与异步传播
 status: partial
 locale: "zh"
 canonicalId: "stdlib/context"
-canonicalSha256: "eeaebb11b444f9c2"
+canonicalSha256: "16b674b070db8cad"
 slug: "/zh/docs/stdlib/context"
 ---
 
@@ -231,7 +231,7 @@ fn main() {
 ```
 
 :::note{title="仅作文档说明的模块"}
-`core/context/layer.vr` **不提供任何 Verum 类型**——`layer { … }` 与 `layer A = B + C;` 属于*编译器*结构（语法 `layer_def` / `layer_expr`），在 `crates/verum_compiler` 中完成降级。标准库中不存在运行时的 `Layer.new().with_singleton(...).run(...)` 构建器类型。值级别的 `Layer` 构建器作为延后增强特性记录在案（[core-tests/context/layer/audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/context/layer/audit.md) §4.1）。
+`core/context/layer.vr` **不提供任何 Verum 类型**——`layer { … }` 与 `layer A = B + C;` 属于*编译器*结构（语法 `layer_def` / `layer_expr`），在 `crates/verum_compiler` 中完成降级。标准库中不存在运行时的 `Layer.new().with_singleton(...).run(...)` 构建器类型；目前也未提供值级别的 `Layer` 构建器（参见 [`core-tests/context/layer`](https://github.com/verum-lang/verum/tree/main/core-tests/context/layer)）。
 :::
 
 ---

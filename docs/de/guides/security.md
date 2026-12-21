@@ -4,7 +4,7 @@ title: Sicherheit
 description: Sichere Verum-Programme entwickeln – und worauf Sie achten müssen.
 locale: "de"
 canonicalId: "guides/security"
-canonicalSha256: "70dec21598ec16a2"
+canonicalSha256: "432391b2a3dc8a4f"
 slug: "/de/docs/guides/security"
 ---
 
@@ -20,11 +20,11 @@ Die Tabelle listet die Ausführungsstufen auf, die für jedes Primitiv verfügba
 
 | Hier empfohlen | Status in diesem Build |
 |---|---|
-| ML-DSA-Signaturen, ML-KEM-768-Schlüsselaustausch | ❌ `verum.pq.*` hat keine Implementierung — läuft auf beiden Stufen in einen Trap |
+| ML-DSA-Signaturen, ML-KEM-768-Schlüsselaustausch | Reines-Verum-Implementierungen nach FIPS 203 / 204 / 205 in `core.security.pq` (Ziel-Ausführungsstufe pro Algorithmus prüfen). |
 | X25519-Schlüsselaustausch | Ableitung öffentlicher Schlüssel und Berechnung geteilter Geheimnisse laufen im Interpreter. Native Kompilierung dieser öffentlichen Aufrufe kann beim Lowering fester Arrays anhalten. |
-| HKDF, HMAC, SHA-2 | ⚠️ unter dem Interpreter korrekt, Fehler unter AOT (A147) |
-| Blockchiffre AES-128 / AES-256 | ✅ gegen die FIPS-197-Vektoren auf beiden Stufen verifiziert |
-| ChaCha20, Poly1305, die AEADs | ⚠️ unter dem Interpreter korrekt, Fehler unter AOT |
+| HKDF, HMAC, SHA-2 | Reines Verum; unter dem Interpreter verifiziert; native AOT-Ausführung unterliegt Einschränkungen beim Lowering fester Arrays. |
+| Blockchiffre AES-128 / AES-256 | Gegen die FIPS-197-Vektoren auf Tier 0 und im Tier-1-AOT verifiziert. |
+| ChaCha20, Poly1305, die AEADs | Reines Verum; unter dem Interpreter verifiziert; native AOT-Ausführung unterliegt Einschränkungen beim Lowering fester Arrays. |
 
 Die AEAD-Empfehlung gilt somit im Design und läuft heute nur unter
 `verum run`. Prüfen Sie [`security/overview`](/de/docs/stdlib/security/overview),
@@ -103,9 +103,8 @@ und wird aktualisiert, sobald die Defekte geschlossen sind.
 - Halten Sie Geheimnisse aus Logs und öffentlichen Antworten heraus. Laufzeit-`Labeled<T>`-Tags
   veranlassen den Logger nicht dazu, sensible Daten abzulehnen.
 - Implementieren Sie für Typen, die Schlüsselmaterial halten, `Drop`, um den
-  Puffer vor der Freigabe zu nullen — siehe
-  [`security.util.zeroise`](/de/docs/stdlib/subtle)
-  (ein stabiler Wrapper ist geplant; verwenden Sie bis dahin das `verum.mem.zeroise`-Intrinsic).
+  Puffer vor der Freigabe mit [`core.subtle.zeroize`](/de/docs/stdlib/subtle)
+  zu nullen (`secure_zero` für Byte-Slices, `secure_zero_text` für `Text`).
 - Beziehen Sie Geheimnisse aus einem dedizierten Store, nicht aus Umgebungsvariablen: HashiCorp
   Vault, AWS Secrets Manager oder GCP Secret Manager über
   [`security.secrets`](/de/docs/stdlib/security/secrets).
@@ -118,8 +117,8 @@ und wird aktualisiert, sobald die Defekte geschlossen sind.
   [AES-128/256-GCM oder ChaCha20-Poly1305](/de/docs/stdlib/security/aead).
   Niemals rohes AES / rohes ChaCha20 — diesen fehlt die Authentifizierung.
 - **Signaturen** — [ML-DSA (Post-Quantum)](/de/docs/stdlib/security/pq)
-  für neue Arbeiten; Ed25519 (geplant P1), sobald verfügbar; ECDSA-P256
-  (geplant P1) für Legacy-Interoperabilität.
+  für Post-Quantum-Signaturen; [Ed25519 und ECDSA-P256](/de/docs/stdlib/security/ecc)
+  in reinem Verum für klassische und Legacy-Interoperabilität.
 - **Schlüsselaustausch** — [X25519](/de/docs/stdlib/security/ecc) gepaart
   mit [ML-KEM-768](/de/docs/stdlib/security/pq) für PQ-Hybrid ist der
   Standard für TLS 1.3 / QUIC.
@@ -154,8 +153,7 @@ und wird aktualisiert, sobald die Defekte geschlossen sind.
   CN-Fallback wird **nicht unterstützt** (veraltet).
 - [QUIC](/de/docs/stdlib/net/quic/) ist zur Vermeidung von Verstärkungsangriffen (Anti-Amplification)
   auf das 3-Fache der empfangenen Bytes (§21.1) begrenzt, bevor die Pfadvalidierung abgeschlossen ist; keine
-  Konfiguration erforderlich — das Limit wird in `path.vr` erzwungen und
-  durch V7 verifiziert.
+  Konfiguration erforderlich — das Limit wird direkt in `path.vr` erzwungen.
 - Ratenbegrenzung eingehender Verbindungen: `Semaphore` für gleichzeitige Verbindungen,
   Leaky Bucket für den Durchsatz pro IP.
 

@@ -4,7 +4,7 @@ title: "Gestion des erreurs"
 description: "Documentation de Verum : Gestion des erreurs."
 locale: "fr"
 canonicalId: "language/error-handling"
-canonicalSha256: "9932e2b9c3ecf5f3"
+canonicalSha256: "29c73e213663aea1"
 slug: "/fr/docs/language/error-handling"
 ---
 
@@ -118,7 +118,7 @@ try { risky_op() } recover |e| {
 
 Chaque gestionnaire de récupération possède ses propres liaisons de motif. Elles sont disponibles dans la garde et le corps de ce gestionnaire, et indisponibles dans les gestionnaires frères ou après `recover`. Une garde doit être de type `Bool`, que le type de l'expression englobante soit inféré ou annoté. Un gestionnaire peut masquer une liaison externe sans la remplacer après la sortie du gestionnaire.
 
-Lorsqu'une exception quitte une portée, le nettoyage retire les propriétaires actifs avant que le gestionnaire englobant ne reçoive l'exception. Si une méthode `Drop` lève également une erreur, l'environnement d'exécution signale son propriétaire et l'échec secondaire sur la sortie d'erreur standard. Le nettoyage se poursuit, et `recover` reçoit l'exception d'origine. Une défaillance de `Drop` lors d'un retour ordinaire se propage vers le gestionnaire englobant.
+Lorsqu'une exception quitte une portée, le nettoyage retire les propriétaires actifs avant que le gestionnaire englobant ne reçoive l'exception. Si un destructeur synchrone `Drop.drop` émet un `throw` explicite lors d'une sortie de portée ordinaire — qu'il s'agisse d'une valeur scalaire ou d'un enregistrement à propriété unique, y compris les destructions de `Heap<T>` et des éléments frères de tuples — la valeur lancée est préservée à travers `try ... recover` sur les images VBC sources et sérialisées, distinctement des paquets `PanicInfo` d'exécution produits par `panic(...)`. Les variables locales propriétaires transférées dans `throw` et les liaisons propriétaires capturées par `recover` sont chacune détruites proprement une seule fois. Si une méthode `Drop` lève une exception alors qu'une exception antérieure est déjà en cours de déroulement, l'environnement d'exécution signale l'échec secondaire sur la sortie d'erreur standard, poursuit le nettoyage et remet l'exception d'origine à `recover`.
 
 
 ### Callables imbriqués et récupération {#nested-callables-and-recovery}
@@ -221,7 +221,7 @@ Les paniques sont réservées au cas « cela ne devrait jamais arriver ». Utili
 
 ## Erreurs et `Drop` {#errors-and-drop}
 
-La méthode `drop` d'une valeur ne peut pas lever d'erreur. Si le nettoyage peut échouer, exposez une méthode faillible `close()` et documentez le fait que libérer sans fermer peut masquer des erreurs.
+Traitez `Drop.drop` comme un nettoyage infaillible dans la conception d'API. Bien qu'un `throw` explicite émis lors d'une destruction synchrone ordinaire se propage vers le gestionnaire `recover` englobant (et qu'un échec secondaire du destructeur pendant le déroulement soit signalé sur la sortie d'erreur standard tout en conservant l'exception d'origine comme principale), un nettoyage pouvant légitimement échouer doit exposer une méthode faillible `close()` renvoyant un `Result` afin que l'appelant traite les erreurs explicitement.
 
 ## Exemple commenté — composer les cinq couches {#worked-example-composing-the-five-layers}
 

@@ -4,7 +4,7 @@ title: Propriétés des types
 description: "Métadonnées de type à la compilation via T.size, T.alignment, T.name et propriétés associées."
 locale: "fr"
 canonicalId: "language/type-properties"
-canonicalSha256: "2acbe463ef4e999a"
+canonicalSha256: "092052cd335f30e2"
 slug: "/fr/docs/language/type-properties"
 ---
 
@@ -191,7 +191,7 @@ type ChunkBuffer is [Byte; 4096]
 fn pack(x: Int) -> [Byte; Int.size] { ... }
 
 type AlignedPtr<T> is &checked T
-    where ((self as usize) % T.alignment) == 0;
+    where ((self as USize) % T.alignment) == 0;
 ```
 
 Comme les propriétés sont constantes, le solveur SMT les traite comme des littéraux numériques concrets lors de la vérification.
