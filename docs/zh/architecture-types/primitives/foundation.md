@@ -1,18 +1,18 @@
 ---
 sidebar_position: 6
-title: "Foundation — 元理论配置"
-description: "Foundation 原语：ZFC-2-inacc、HoTT、Cubical、CIC、MLTT、EFF、custom —— 每个 cog 均需声明其证明语料库所依托的基础理论配置。"
+title: "Foundation——元理论画像"
+description: "Foundation 原语：ZfcTwoInacc、Hott、Cubical、Cic、Mltt、Eff 与 CustomFoundation——每个 cog 均需声明其证明语料库所依托的基础理论画像。"
 slug: "/zh/docs/architecture-types/primitives/foundation"
 locale: "zh"
 canonicalId: "architecture-types/primitives/foundation"
-canonicalSha256: "5322644ce211488a"
+canonicalSha256: "81df84a1a60e7f99"
 ---
 
-# Foundation — 元理论配置 {#foundation-meta-theoretic-profile}
+# Foundation——元理论画像 {#foundation-meta-theoretic-profile}
 
-在 ATS-V 中，**基础理论（foundation）**是指 cog 的证明语料库所依托的元理论配置。Verum 的验证机制允许采用多种基础理论，但并非任意一对基础理论都能自动兼容——在没有显式函子桥接的情况下组合两个基础理论相互矛盾的 cog，会触发 [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005)。
+在 ATS-V 中，**基础理论（foundation）**是指 cog 的证明语料库所依托的元理论画像。Verum 的验证机制允许采用多种基础理论，但并非任意一对基础理论都能自动兼容——在没有显式函子桥接的情况下组合两个基础理论相互矛盾的 cog，会触发 [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005)。
 
-Foundation 原语回答的问题是：*“该 cog 的证明语料库处于哪个数学宇宙之中？”*，并且可通过 `verum audit --framework-axioms` 进行枚举。
+Foundation 原语回答的问题是：*“该 cog 的证明语料库处于哪个数学宇宙之中？”* 跨基础引文与基础理论画像可通过 `verum audit --framework-axioms`、`verum audit --foundation-profiles`、`verum audit --framework-conflicts` 与 `verum audit --arch-corpus` 进行审计。
 
 ## 1. Foundation 变体 {#1-the-foundation-variant}
 
@@ -24,147 +24,169 @@ public type Foundation is
     | Cic
     | Mltt
     | Eff
-    | CustomFoundation(Text, Text);   // (名称, 引文)
+    | CustomFoundation(Text, Text);   // (name, framework_corpus)
 ```
 
-共有六种规范配置外加一个自定义扩展出口：
+共有六种规范画像外加一个自定义扩展出口（在内核侧镜像为 `verum_kernel::arch::Foundation::Custom { name, framework_corpus }`）：
 
-| 基础理论 | 释义 | 典型用途 |
-|----------|------|----------|
-| **ZfcTwoInacc** | 策梅洛-弗兰克尔集合论 + 2 个强不可达基数 | 默认值。Verum 的内核规则在此配置下被证明是可靠的。 |
-| **Hott** | 同伦类型论（单价基础，Univalent Foundations） | 高阶归纳类型、等价即相等。 |
-| **Cubical** | 立方类型论（Cubical Type Theory） | HoTT 路径类型的计算性解释。 |
-| **Cic** | 归纳构造演算（Calculus of Inductive Constructions） | Coq 的基础理论。 |
-| **Mltt** | 马丁-洛夫类型论（Martin-Löf Type Theory） | 依赖类型论的直觉主义核心。 |
-| **Eff** | 效应类型论（Effectful type theory） | 带有代数效应风格的理论基础。 |
-| **CustomFoundation(name, citation)** | 项目特定基础理论 | 当六种规范理论无法满足需求时使用。 |
+| 基础理论 | 标签（`foundation_tag`） | 释义 | 典型用途 |
+|----------|--------------------------|------|----------|
+| **`ZfcTwoInacc`** | `"zfc_two_inacc"` | 策梅洛-弗兰克尔集合论 + 2 个强不可达基数 | 默认值。Verum 的内核规则在此画像下被证明是可靠的。 |
+| **`Hott`** | `"hott"` | 同伦类型论（单值基础，Univalent Foundations） | 高阶归纳类型、等价即相等。 |
+| **`Cubical`** | `"cubical"` | 立方类型论（Cubical Type Theory） | HoTT 路径类型的计算性解释。 |
+| **`Cic`** | `"cic"` | 归纳构造演算（Calculus of Inductive Constructions） | Coq/Rocq 风格的依赖归纳类型论。 |
+| **`Mltt`** | `"mltt"` | 马丁-洛夫类型论（Martin-Löf Type Theory） | 依赖类型论的直觉主义核心。 |
+| **`Eff`** | `"eff"` | 有效拓扑斯（Effective Topos） | Hyland 的可实现性拓扑斯（构造性可实现性语义）。 |
+| **`CustomFoundation(name, framework_corpus)`** | `"custom"` | 项目特定 | 引用已注册框架语料库的用户自定义基础理论。 |
 
-## 2. 默认值 —— `ZfcTwoInacc` {#2-the-default-zfctwoinacc}
+## 2. 默认值——`ZfcTwoInacc` {#2-the-default-zfctwoinacc}
 
 当 `@arch_module(...)` 未指定基础理论时，编译器默认采用 `Foundation.ZfcTwoInacc`。在此基础理论下：
 
-- Verum 的可信内核规则已被证明是可靠的（sound）。
+- Verum 的内核规则已被证明是可靠的（sound）。
 - 可信基内核的宇宙层级是可解释的。
-- 反射塔（reflection tower）的 REF^2 层能够完成证明卸载。
+- 反射塔（reflection tower）的有限反射诊断能够完成解除证明。
 
-因此，未显式声明基础理论的项目即处于 ZFC + 2-inacc 之中。大多数生产代码都停留于此。
+### 标签使用约定 {#tag-usage-convention}
+
+`Foundation` 变体类型包含七个构造器，而 `ZfcTwoInacc` 是整个 `core/` 中的标准标签——包括 `core/math/hott.vr` 与 `core/math/cubical.vr`。这些模块*暴露*了 HoTT 与立方类型论原语，但它们的 `.vr` 源码本身是以 Verum 的标准 ZFC 元理论实现的。
+
+非 ZFC 的规范变体（`Hott`、`Cubical`、`Cic`、`Mltt`、`Eff`）仅保留给其自身 `.vr` 语义需要该基础理论公理才能确保可靠性的 cog。若将基于 ZFC 实现的 cog 标记为 `Foundation.Hott`，同时却引用仅 ZFC 可用的公理，则会触发 [`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023)。
 
 ## 3. 基础理论兼容性表 {#3-foundation-compatibility-table}
 
-Verum 将一小部分基础理论对识别为无需显式桥接即可直接兼容：
+`foundation_directly_subsumed_by(src, target)`（镜像 `verum_kernel::arch::Foundation::directly_subsumed_by`）在无需显式桥接的情况下，仅识别恒等关系以及两条非对称的规范包含关系：
 
-| 来源（From） | 目标（To） | 引文（Citation） |
-|--------------|------------|------------------|
-| `Cic` | `ZfcTwoInacc` | 标准集合论解释 |
-| `Mltt` | `ZfcTwoInacc` | Aczel 1978 |
-| `Hott` | `Cubical` | Cohen, Coquand, Huber, Mörtberg 2018 |
-| `Cubical` | `Hott` | （同上 —— 双向） |
+| `src` | `target` | 依据 |
+|-------|----------|------|
+| `F` | `F`（任意规范 `F`） | 恒等性（自反性） |
+| `Mltt` | `Cic` | CIC 蕴涵马丁-洛夫类型论（MLTT + 归纳族） |
+| `Hott` | `Cubical` | 立方类型论蕴涵书本 HoTT（Book HoTT） |
 
-所有其他基础理论对都必须使用显式的 `@bridge_foundation(...)` 属性，并引用相应的解释定理。
+`foundation_directly_subsumed_by` 是刻意设计为**非对称**的：`foundation_directly_subsumed_by(Cic, Mltt)` 为 `false`，`foundation_directly_subsumed_by(Cubical, Hott)` 同样为 `false`（由 `core.architecture.types` 中的 `foundation_canonical_inclusions_hold()` 锚定）。
 
-## 4. `@bridge_foundation(...)` 属性 {#4-the-bridgefoundation-attribute}
+组合两个 cog `A` 与 `B` 时，`check_foundation_drift`（`AP-005`）、`compose(A, B)` 以及 `CorpusInvariant.FoundationConsistency` 接受该对当且仅当 `A.foundation == B.foundation` 或任一方向成立直接蕴涵关系（`Mltt ↔ Cic`、`Hott ↔ Cubical`）。所有跨范式组合对——例如 `ZfcTwoInacc ↔ Hott`、`ZfcTwoInacc ↔ Cic`、`ZfcTwoInacc ↔ Mltt`，或任何涉及 `CustomFoundation` 的组合对——都需要显式函子桥接。
 
-当两个处于不兼容基础理论下的 cog 需要组合时，负责桥接的 cog 需显式声明桥接：
+## 4. 桥接基础理论——`@framework(bridge_corpus, ...)` 与 `@arch_corpus` {#4-bridging-foundations-framework-bridgecorpus-and-archcorpus}
+
+当处于不兼容基础理论下的两个 cog 需要组合时，ATS-V 通过两种真实的属性表面记录跨基础理论桥接：
+
+1. **在桥接公理或定理上附加引文标记**，使用 `@framework(bridge_corpus, "...")`：
 
 ```verum
-@bridge_foundation(
-    from:     Foundation.Hott,
-    to:       Foundation.ZfcTwoInacc,
-    citation: "Voevodsky 2014 — simplicial set model of UF",
-)
-public fn lift_research_to_production(...) -> ...
+@framework(bridge_corpus, "Voevodsky 2014 — simplicial set model of UF (Hott → ZfcTwoInacc)")
+public axiom lift_hott_to_zfc() -> Bool;
 ```
 
-该桥接会产生三项效果：
+2. **语料库级桥接声明**，使用 `@arch_corpus(foundation_bridges: [...])`（由 `verum_kernel::arch_parse::parse_arch_corpus` 解析）：
 
-- 解除架构禁令（通过该桥接进行的组合不再触发 `AP-005 FoundationDrift`）。
-- 将引文加入项目的框架公理清单（`verum audit --framework-axioms` 会报告它）。
-- 成为承重假设——整个项目的可靠性现在依赖于所引用的解释定理。
+```verum
+@arch_corpus(
+    invariants: [
+        CorpusInvariant.NoCircularDependencies,
+        CorpusInvariant.FoundationConsistency,
+        CorpusInvariant.NoLAbsClaim,
+        CorpusInvariant.CapabilityClosure,
+    ],
+    foundation_bridges: [
+        ("my_app.research.eq_proofs", "hott_to_zfc_simplicial_bridge"),
+    ],
+)
+module my_app.root;
+```
 
-## 5. 为何基础理论至关重要 —— 可靠性影响 {#5-why-foundations-matter-soundness-consequences}
+该桥接会产生如下效果：
 
-一个朴素的问题：*“为什么不干脆无条件允许所有基础理论互通？”* 这有两个原因：
+- 为所命名的配对授权跨基础理论组合，使审计员能够看清 `AP-005 FoundationDrift` 是经过桥接而非被忽略。
+- 作为项目机器可读可信边界的一部分，呈现在 `verum audit --framework-axioms` 与 `verum audit --foundation-profiles` 中。
+- 将解释定理显式化——跨越该接缝的可靠性依托于所引用的解释。
 
-### 5.1 不同的基础理论具有不同的定理 {#5-1-different-foundations-have-different-theorems}
+## 5. 为何基础理论至关重要——可靠性影响 {#5-why-foundations-matter-soundness-consequences}
 
-Voevodsky 的单价公理（univalence axiom）是 HoTT 中的定理，但在普通 MLTT 中是*不被采纳*的。如果一个 cog 的证明依赖于单价公理，它就不能与拒绝单价公理的 cog 可靠地组合——除非存在一个桥接，能够使所引用的结论在接收方基础理论中同样可证。
+ATS-V 显式跟踪基础理论而非允许任意跨基础组合，出于两个原因：
 
-Foundation 原语正是为了防止这种静默组合，避免原本仅在 HoTT 中成立的定理暗中流入基于 MLTT 的证明语料库。
+### 5.1 不同的基础理论具有不兼容的公理 {#5-1-different-foundations-have-incompatible-axioms}
 
-### 5.2 不同的基础理论具有不同的宇宙（*universe*）层级 {#5-2-different-foundations-have-different-universe-hierarchies}
+Voevodsky 的单值公理（univalence axiom）在 `Hott` 与 `Cubical` 中成立，但与经典 `MlttUip` / `Cic` 设定中的 UIP（恒等证明唯一性）不兼容。在没有隔离或显式桥接的情况下，将依赖单值公理的 cog 与依赖 UIP 的 cog 组合会推导出矛盾。
 
-ZFC + 2-inacc 提供了一列由不可达基数建模的宇宙 `U_0 ⊆ U_1 ⊆ U_2`。CIC 则拥有自己的宇宙层级，该层级*无法*直接在普通 ZFC 中解释。在没有桥接的情况下混用不同基础理论下的宇宙类型，会导致宇宙层级检查静默出错。
+Foundation 原语防止静默的跨范式组合：直接边由 [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005) 捕获，多跳链条（`depth ≥ 2`）由 [`AP-019 FoundationDowngrade`](../anti-patterns/articulation.md#ap-019) 捕获。
 
-Foundation 原语的编译期检查正是用于防范此类偏移。
+### 5.2 不同的基础理论具有不同的宇宙层级 {#5-2-different-foundations-have-different-universe-hierarchies}
 
-## 6. `verum audit --framework-axioms` 集成 {#6-the-verum-audit-framework-axioms-integration}
+`ZfcTwoInacc` 通过两个强不可达基数（`κ₁ < κ₂`）对宇宙建模，而 `Cic`、`Mltt` 与 `Hott` 则各自携带不同的累积性（cumulativity）与宇宙多态（universe-polymorphism）规范。在缺乏显式解释的情况下跨基础混用宇宙假设会导致不可靠的宇宙层级推理。
 
-框架公理审计会枚举每个 cog 的 Foundation 声明，并按基础理论分组输出：
+## 6. 审计基础理论与框架引文 {#6-auditing-foundations-and-framework-citations}
+
+四个 `verum audit` 标志用于检视项目的基础理论表面：
+
+- **`verum audit --framework-axioms`** —— 枚举附加在 `axiom`、`theorem`、`lemma` 与 `corollary` 声明上的每一条 `@framework(name, "citation")` 标记，并按框架名称分组输出：
 
 ```text
 $ verum audit --framework-axioms
 
-Framework axiom inventory · 2026-05-02
+Framework-axiom trusted boundary
+────────────────────────────────────────
+  Parsed 42 .vr file(s), skipped 0 unparseable file(s).
 
-foundation: ZfcTwoInacc                     (default — implicit)
-  cogs: 256
-  axioms cited: 17
-    - K-Universe-Ascent           (verum_internal_meta)
-    - K-Norm                      (verum_internal_meta)
-    - separation_logic_alignment  (verum_internal)
-    ...
+  Found 4 marker(s) across 2 framework(s):
 
-foundation: Hott                            (declared in 8 cogs)
-  cogs: 8
-  axioms cited: 3
-    - voevodsky_univalence_axiom  (HoTT-Book 2.10.3)
-    - hott_function_extensionality (HoTT-Book 2.9.3)
-    ...
+  ▸ bridge_corpus (1 marker)
+    · axiom lift_hott_to_zfc  —  Voevodsky 2014 — simplicial set model of UF  (src/bridges/hott_to_zfc.vr)
 
-bridge_foundation: Hott → ZfcTwoInacc       (declared in 1 cog)
-  citation: "Voevodsky 2014 — simplicial set model of UF"
-  cogs using bridge: 8
+  ▸ lurie_htt (3 markers)
+    · axiom sheafification_is_topos  —  HTT 6.2.2.7  (src/category.vr)
+    · axiom adjoint_functor_thm      —  HTT 5.5.2.9  (src/category.vr)
+    · axiom accessible_inf_cat       —  HTT 5.4.2    (src/category.vr)
 ```
 
-该清单使项目的*完整*信任边界变为机器可读：每一个声明的基础理论、每一条引用的桥接、每一条特定于基础理论的公理都会被完整枚举。
+- **`verum audit --foundation-profiles`** —— 将每一条 `@framework(...)` 引文分类至其底层逻辑基础（`verum_kernel::foundation_profile` 中的 `FoundationProfile`），打印各基础理论的计数与未解析框架名称，标记不兼容对（例如 UIP ⊥ 单值公理），并写出 `target/audit-reports/foundation-profiles.json`。
+- **`verum audit --framework-conflicts`** —— 对照已知不兼容矩阵检查不同的已引用框架名称，并在存在冲突时以非零状态码退出。
+- **`verum audit --arch-corpus`** —— 在 `target/audit-reports/arch-corpus.json` 中报告每个带注解 cog 声明的 `@arch_module(foundation: ...)` 标签，连同跨 cog 的 `AP-005` / `AP-019` 违规一并输出。
 
 ## 7. 自定义基础理论 {#7-custom-foundations}
 
-若项目的基础理论需求超出了六种规范理论的范围，可使用 `CustomFoundation(name, citation)`：
+需要超出六种规范画像的基础理论的项目，可在 Verum 侧构造 `Foundation.CustomFoundation(name, framework_corpus)`（镜像 `verum_kernel::arch::Foundation::Custom { name, framework_corpus }`）：
 
 ```verum
-@arch_module(
-    foundation: Foundation.CustomFoundation(
+mount core.architecture.types.{Foundation, foundation_tag};
+
+public fn lambda_pi_foundation() -> Foundation {
+    Foundation.CustomFoundation(
         "lambda_pi_modulo",
-        "Cousineau-Dowek 2007 — λΠ-calculus modulo",
-    ),
-)
-module my_app.lambda_pi_dispatch;
+        "Cousineau-Dowek 2007 — lambda-Pi calculus modulo",
+    )
+}
 ```
 
-自定义基础理论具有以下约束：
+自定义基础理论具有以下特征：
 
-- 必须强制携带*引文*——若无已发表的文献来源，该基础理论不可采纳。
-- 对兼容性表而言是*不透明的*——与非自定义基础理论的每次组合都需要显式桥接。
-- 会在 `--framework-axioms` 中单独枚举。
+- 同时携带人类可读的 `name` 与 `framework_corpus` 引文，并通过 `foundation_tag` 渲染为标签 `"custom"`。
+- 对 `foundation_directly_subsumed_by` 而言是**不透明的**——与任何其他基础理论的每一次组合都需要显式桥接。
+- 当与 `Lifecycle.Theorem(...)` 配对却缺少显式 `declarations.anchoring` 字段时，会触发 [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)（因为自定义基础理论位于六个 CHL 域画像之外）。
 
-## 8. Foundation 与 CVE 生命周期的交互 {#8-foundation-and-cve-lifecycle-interaction}
+**解析器限制：** `verum_kernel::arch_parse::parse_foundation` 在 `@arch_module(foundation: ...)` 中接受六个规范单元变体（`ZfcTwoInacc`、`Hott`、`Cubical`、`Cic`、`Mltt`、`Eff`）。运行于自定义基础理论之下的 cog 应在使用编程式 `Foundation.CustomFoundation(...)` 值的同时，通过 `@framework(<corpus>, "<citation>")` 引用其外部语料库。
 
-存在一个微妙的交互：一个 cog 所能声明的最强 CVE 生命周期（Lifecycle）受限于其 Foundation。具体而言：
+## 8. 基础理论反模式 {#8-foundation-anti-patterns}
 
-- 在规范基础理论下的 `[T]` Theorem cog 是完全承重的。
-- 在 `CustomFoundation` 下的 `[T]` Theorem cog 需要其引文能够支持该定理；否则可采纳的最强状态仅为 `[P]` Postulate。
+四种反模式跨声明、函数体与跨 cog 图强制执行基础理论规范：
 
-该上界由 `verum audit --bundle` 的 L4 检查强制执行：若一个 cog 的 Lifecycle 超出了其 Foundation 所允许的强度，将被标记为 [`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023)。
+| 反模式 | 作用域 | 触发条件 |
+|--------|--------|----------|
+| [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005) | 直接组合 | 在没有桥接的情况下组合两个基础理论既不相同也不直接蕴涵（`Mltt → Cic`、`Hott → Cubical`）的 cog |
+| [`AP-019 FoundationDowngrade`](../anti-patterns/articulation.md#ap-019) | 多跳（`depth ≥ 2`） | 传递 `composes_with` 链在没有桥接的情况下到达不兼容的基础理论 |
+| [`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023) | 声明 ↔ 引文 | 声明的 `Shape.foundation` 与 `@framework(...)` 声明所引用的框架语料库相矛盾 |
+| [`AP-026 FoundationContentMismatch`](../anti-patterns/articulation.md#ap-026) | 声明 ↔ 函数体 | 函数体引用了来自外来基础理论的构造，且该基础未被 `Shape.foundation` 直接蕴涵 |
 
-## 9. 实践示例 —— 多基础理论项目 {#9-worked-example-multi-foundation-project}
+此外，[`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039) 要求任何位于六大 CHL 域基础理论之外的 `[T]` `Theorem` cog 显式声明 `declarations.anchoring`。
 
-一个偏重研究性的项目将基于 ZFC 的生产代码与基于 HoTT 的研究代码混合在一起：
+## 9. 实战示例——多基础理论项目 {#9-worked-example-multi-foundation-project}
+
+一个结合了基于 ZFC 的生产 cog、基于 HoTT 的研究 cog 以及显式语料库桥接的项目：
 
 ```verum
 // 生产 cog —— 基于 ZFC
 @arch_module(
-    lifecycle:  Lifecycle.Theorem("v3.2"),
+    lifecycle:  Lifecycle.Definition,
     foundation: Foundation.ZfcTwoInacc,
 )
 module my_app.production.payment;
@@ -176,29 +198,27 @@ module my_app.production.payment;
 )
 module my_app.research.eq_proofs;
 
-// 桥接 cog —— 显式解释
-@arch_module(lifecycle: Lifecycle.Postulate(
-    "Voevodsky 2014 · simplicial set model"
-))
-@bridge_foundation(from: Foundation.Hott, to: Foundation.ZfcTwoInacc,
-                   citation: "Voevodsky 2014")
+// 桥接 cog —— 显式框架引文
+@arch_module(
+    lifecycle:  Lifecycle.Postulate("Voevodsky 2014 · simplicial set model"),
+    foundation: Foundation.ZfcTwoInacc,
+)
 module my_app.bridges.hott_to_zfc;
+
+@framework(bridge_corpus, "Voevodsky 2014 — simplicial set model (Hott → ZfcTwoInacc)")
+public axiom interpret_hott_in_zfc() -> Bool;
 ```
 
-随后审计编年史（audit chronicle）将枚举如下信息：
-
-- 256 个位于 `ZfcTwoInacc` 下的 cog。
-- 8 个位于 `Hott` 下的 cog。
-- 1 个位于两者之间的显式桥接。
-- 将所引用的解释定理（Voevodsky 2014）作为框架公理。
-
-该组合在架构层是良类型的（well-typed）；而桥接则是其中的承重假设。
+与语料库根处的 `@arch_corpus(foundation_bridges: [("my_app.research.eq_proofs", "bridge_corpus")])` 配对后，审计流水线会通过 `verum audit --arch-corpus` 枚举每个 cog 声明的基础理论，并通过 `verum audit --framework-axioms` 与 `verum audit --foundation-profiles` 呈现起关键支撑作用的桥接引文。
 
 ## 10. 交叉引用 {#10-cross-references}
 
-- [Lifecycle 原语](./lifecycle.md) —— 与 Foundation 交互的 CVE 7 符号分类体系。
+- [Lifecycle 原语](./lifecycle.md) —— 与 Foundation 协同组合的 CVE 7 符号分类体系。
+- [Stratum 原语](./stratum.md) —— 与 Foundation 配对的逻辑可容许分层。
 - [Shape](./shape.md) —— 聚合载体。
 - [反模式 AP-005 FoundationDrift](../anti-patterns/classical.md#ap-005)。
+- [反模式 AP-019 FoundationDowngrade](../anti-patterns/articulation.md#ap-019)。
 - [反模式 AP-023 FoundationForgery](../anti-patterns/articulation.md#ap-023)。
-- [验证 → 框架公理（Verification → framework axioms）](../../verification/framework-axioms.md) —— 完整的清单机制。
-- [验证 → 反射塔（Verification → reflection tower）](../../verification/reflection-tower.md) —— Foundation 参与其中的元理论层级。
+- [反模式 AP-026 FoundationContentMismatch](../anti-patterns/articulation.md#ap-026)。
+- [验证 → 框架公理](../../verification/framework-axioms.md) —— `@framework(...)` 引文与清单机制。
+- [验证 → 反射塔](../../verification/reflection-tower.md) —— Foundation 参与其中的元理论层级。

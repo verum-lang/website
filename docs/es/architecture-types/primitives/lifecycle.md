@@ -5,25 +5,25 @@ description: "Cómo codifica Verum la madurez de cada artefacto arquitectónico:
 slug: "/es/docs/architecture-types/primitives/lifecycle"
 locale: "es"
 canonicalId: "architecture-types/primitives/lifecycle"
-canonicalSha256: "c7cc88da55b2c27d"
+canonicalSha256: "2662ccca7e4bbf1b"
 ---
 
 # Lifecycle — taxonomía de 7 símbolos CVE {#lifecycle-cve-7-symbol-taxonomy}
 
-Cada cog de Verum declara su `Shape.lifecycle` — la posición del
-artefacto en la
+Cada cog de Verum declara su `ModuleShape.lifecycle` (`Shape.lifecycle`
+del núcleo): la posición del artefacto en la
 [taxonomía CVE de siete símbolos](../cve/seven-symbols.md). La
 declaración es leída por la maquinaria de auditoría, por el *linter*,
-por el catálogo de antipatrones del compilador y por la superficie
-de doble audiencia que presenta vistas tanto orientadas al
-desarrollador como orientadas al auditor.
+por el catálogo de antipatrones del compilador y por la superficie de
+doble audiencia que presenta vistas tanto orientadas al desarrollador
+como orientadas al auditor.
 
-Esta página es la referencia operacional. Para la historia
-conceptual detrás de los siete símbolos, lee
+Esta página es la referencia operacional. Para la historia conceptual
+detrás de los siete símbolos, consulte
 [CVE — Constructivo / Verificable / Ejecutable](../cve/overview.md);
-para la tabla canónica de glifos, lee
-[CVE — siete símbolos canónicos](../cve/seven-symbols.md). Esta
-página presupone ambos.
+para la tabla canónica de glifos, consulte
+[CVE — siete símbolos canónicos](../cve/seven-symbols.md). Esta página
+presupone ambos.
 
 ## 1. La variante Lifecycle {#1-the-lifecycle-variant}
 
@@ -43,161 +43,189 @@ public type Lifecycle is
     | Obsolete(Text, Maybe<Text>);
 ```
 
-Nueve variantes: siete de ellas son los glifos canónicos de CVE; dos
-(`Plan` y `Obsolete`) son variantes heredadas de ATS-V conservadas
-por compatibilidad hacia atrás.
+Nueve variantes: siete de ellas corresponden a los glifos canónicos de
+CVE; dos (`Plan` y `Obsolete`) son variantes heredadas de ATS-V
+conservadas por compatibilidad hacia atrás.
 
-| Variante | Glifo CVE | Rango | ¿Admisible en corpus maduro? |
-|----------|-----------|-------|------------------------------|
-| `Theorem(since)` | `[T]` | 6 | sí |
-| `Definition` | `[D]` | 5 | sí |
-| `Conditional(conditions)` | `[C]` | 5 | sí |
-| `Postulate(citation)` | `[P]` | 4 | sí |
-| `Plan(target_completion)` | (heredada) | 3 | desaconsejada |
-| `Hypothesis(confidence)` | `[H]` | 2 | solo con `@plan(...)` |
-| `Interpretation(reason)` | `[I]` | 1 | no — marcada en modo estricto |
-| `Retracted(reason, repl)` | `[✗]` | 0 | no — citarla produce error |
-| `Obsolete(reason, repl)` | (heredada) | 0 | no — reemplazar antes de retirar |
+| Variante | Glifo CVE (`lifecycle_cve_glyph`) | Etiqueta (`lifecycle_tag`) | Rango (`lifecycle_rank`) | ¿Admisible en corpus maduro? |
+|----------|-----------------------------------|----------------------------|--------------------------|------------------------------|
+| `Theorem(since)` | `[T]` (`"T"`) | `"theorem"` | 6 | sí (requiere clausura CVE completa) |
+| `Definition` | `[D]` (`"D"`) | `"definition"` | 5 | sí |
+| `Conditional(conditions)` | `[C]` (`"C"`) | `"conditional"` | 5 | sí |
+| `Postulate(citation)` | `[P]` (`"P"`) | `"postulate"` | 4 | sí |
+| `Plan(target_completion)` | `"Plan"` (heredada) | `"plan"` | 3 | valor predeterminado heredado sin anotación |
+| `Hypothesis(confidence)` | `[H]` (`"H"`) | `"hypothesis"` | 2 | solo con `@plan(...)` (`AP-034`) |
+| `Interpretation(reason)` | `[I]` (`"I"`) | `"interpretation"` | 1 | no — prohibido en modo estricto / maduro (`AP-035`) |
+| `Retracted(reason, repl)` | `[✗]` (`"✗"`) | `"retracted"` | 0 | no — citarla produce `AP-033` |
+| `Obsolete(reason, repl)` | `[O]` (`"O"`, heredada) | `"obsolete"` | 0 | no — reemplazar antes de retirar |
 
-## 2. Lugares de declaración {#2-declaration-sites}
+## 2. Sitios de declaración {#2-declaration-sites}
 
-Un cog declara `Lifecycle` exactamente una vez, en el atributo
-`@arch_module(...)` sobre su sentencia `module …;`:
+Un cog declara Lifecycle una sola vez, en el atributo `@arch_module(...)`
+sobre su sentencia `module …;`:
 
 ```verum
 @arch_module(
     foundation: Foundation.ZfcTwoInacc,
     stratum:    MsfsStratum.LFnd,
-    lifecycle:  Lifecycle.Theorem("v1.0"),
+    lifecycle:  Lifecycle.Definition,
 )
 module my_app.checkout;
 ```
 
 Dos corolarios:
 
-1. **Un Lifecycle por cog.** `Lifecycle` no es un atributo por
-   función. La granularidad a nivel de función se expresa mediante
-   `@verify(strategy)` (la escala de verificación) y mediante macros
-   `@plan(...)` / `@retracted(...)` que envuelven declaraciones
-   dentro de un cog por lo demás maduro.
-2. **Lifecycle es obligatorio en cogs `strict: true`.** Un cog que
-   establece `strict: true` *debe* declarar un `Lifecycle`. El valor
-   predeterminado (cuando `strict` se omite o es `false`) trata un
-   `Lifecycle` ausente como `Lifecycle.Plan("unspecified")` — un
-   valor predeterminado permisivo adecuado para el desarrollo
-   exploratorio.
+1. **Un único Lifecycle por cog.** Lifecycle es una afirmación a nivel
+   de módulo, no un atributo por función. La granularidad de
+   verificación a nivel de función se expresa mediante `@verify(strategy)`
+   (la escalera de verificación), mientras que los calendarios de
+   maduración para hipótesis `[H]` emplean `@plan(...)`.
+2. **Valores predeterminados y modo estricto.** Cuando se omite
+   `lifecycle` en `@arch_module(...)`, `shape_default_for_unannotated()`
+   toma por defecto `Lifecycle.Plan("unspecified")`. Cuando se establece
+   `strict: true`, el analizador exige una clausura CVE completa
+   (`cve_closure` o los tres campos planos `cve_closure_*`), `AP-035`
+   rechaza `Lifecycle.Interpretation`, `AP-037` exige
+   `declarations.purpose` y, para `Lifecycle.Theorem(...)`, `AP-038`
+   exige `declarations.substrate`.
 
-## 3. Ordenación de Lifecycle y disciplina de citas {#3-lifecycle-ordering-and-citation-discipline}
+## 3. Ordenamiento de Lifecycle y disciplina de citas {#3-lifecycle-ordering-and-citation-discipline}
 
 El orden parcial (*poset*) sobre `Lifecycle` es *portante* en el
-sistema de tipos. El antipatrón
+verificador arquitectónico.
 [`AP-009 LifecycleRegression`](../anti-patterns/classical.md#ap-009)
-hace cumplir una única regla:
+hace cumplir una única desigualdad estricta de rango en toda cita
+directa:
 
-> Un cog con `Lifecycle` de rango R solo puede citar cogs con
-> `Lifecycle` de rango ≥ R.
+> Un cog con Lifecycle de rango `R` solo puede citar cogs con Lifecycle
+> de rango `≥ R` (la infracción se dispara siempre que
+> `citing.lifecycle.rank() > cited.lifecycle.rank()`).
 
-En otras palabras: un cog `[T]` `Theorem` puede citar cogs `[T]`,
-`[D]`, `[C]`, `[P]` — pero *no* cogs `[H]`, `[I]`, `[✗]`. La
-disciplina garantiza que «los artefactos maduros dependen de
-artefactos maduros»; un cog `[T]` que cita un `[H]` `Hypothesis` es
-de hecho tan fuerte como un `[H]`, pero el desarrollador afirma que
-es `[T]` — el comprobador de tipos rechaza la inconsistencia.
+El ordenamiento de rangos es:
 
-Un escollo frecuente: la regresión *transitiva* de ciclo de vida. Un
-cog `[T]` importa un cog `[D]` `Definition` que a su vez importa un
-cog `[H]` `Hypothesis`. La relación directa es válida (`[T] → [D]`,
-ambos de rango ≥ 5), pero la cadena transitiva revela que `[T]`
-descansa en última instancia sobre un `[H]`. El antipatrón
+```text
+Theorem(6) > {Definition, Conditional}(5) > Postulate(4) > Plan(3)
+  > Hypothesis(2) > Interpretation(1) > {Retracted, Obsolete}(0)
+```
+
+Consecuencias del orden parcial de rangos:
+
+- Un cog `[T]` `Theorem` (rango 6) puede citar cogs `[T]` (rango 6);
+  citar cualquier cog de rango estrictamente menor (como `[D]`/`[C]` en
+  5, `[P]` en 4 o `[H]` en 2) dispara `AP-009`.
+- Un cog `[D]` `Definition` o `[C]` `Conditional` (rango 5) puede citar
+  `[T]` (6), `[D]` (5) o `[C]` (5), pero no `[P]` (4), `Plan` (3),
+  `[H]` (2), `[I]` (1) ni `[✗]`/`[O]` (0).
+- Un cog `[P]` `Postulate` (rango 4) puede citar rango `≥ 4`, y así
+  sucesivamente descendiendo por el orden parcial.
+
+Un escollo habitual es la regresión *transitiva* de ciclo de vida: el
+cog `A` (rango 6) cita al cog `B` (rango 6), que a su vez cita al cog
+`C` (rango 2 `[H]`). La arista directa `A → B` satisface `AP-009`, pero
+la cadena de 2 saltos `A → B → C` dispara
 [`AP-024 TransitiveLifecycleRegression`](../anti-patterns/articulation.md#ap-024)
-recorre el grafo de importaciones y marca la cadena.
+mediante `verum_kernel::arch_transitive::resolve_transitive_lifecycle_regressions`.
 
 ## 4. Guía operacional variante por variante {#4-variant-by-variant-operational-guide}
 
-Cada variante tiene una disciplina recomendada sobre *cuándo
+Cada variante cuenta con una disciplina recomendada sobre *cuándo
 usarla*, *qué atributos adicionales añadir* y *cómo madurarla*.
 
 ### 4.1 `Theorem(since: Text)` — `[T]` {#4-1-theorem-since-text-t}
 
-**Cuándo:** el cog está completamente demostrado, cada función
-pública porta `@verify(certified)` (o más fuerte) y el corpus de
-pruebas ha sido recomprobado a través del núcleo confiable.
+**Cuándo:** el cog está completamente demostrado, sus afirmaciones de
+verificación se descargan en la `VerifyStrategy` declarada y los tres
+ejes CVE (Constructivo, Verificable, Ejecutable) están cerrados.
 
-**Atributos acompañantes:** `@verify(certified)` en cada función
-pública; opcionalmente marcadores `@framework(...)` para axiomas
-citados. En **modo estricto**, el cog DEBE declarar además:
+**Atributos complementarios:** `@verify(certified)` (u otra estrategia
+fuerte) en funciones públicas, `cve_closure` completa (ya sea el
+registro `cve_closure: CveClosure { ... }` o los campos planos
+`cve_closure_C` / `cve_closure_V_strategy` / `cve_closure_E`) y,
+opcionalmente, marcadores `@framework(...)` para resultados externos
+citados. En **modo estricto**, el cog también debe declarar:
 
-- `declarations.purpose: Some(Purpose { ... })` — umbrales
+- `declarations.purpose: Maybe.Some(Purpose { ... })` — umbrales
   declarados que acotan la auditoría
   ([`AP-037 BoundlessAudit`](../anti-patterns/articulation.md#ap-037)).
-- `declarations.substrate: Some(CognitiveSubstrate.AnalyticDecompositional)` —
-  divulgación del sustrato cognitivo
+- `declarations.substrate: Maybe.Some(CognitiveSubstrate.AnalyticDecompositional)` —
+  declaración del sustrato cognitivo
   ([`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038)).
-- `declarations.anchoring: Some(FormalAnchoring.CurryHowardLawvere)` —
-  requerido únicamente cuando `Foundation` está **fuera** del
-  dominio CHL `{ZfcTwoInacc, Cic, Mltt, Hott, Cubical, Eff}`
+- `declarations.anchoring: Maybe.Some(...)` — obligatorio siempre que
+  `Foundation` quede **fuera** de los seis perfiles del dominio CHL
+  `{ZfcTwoInacc, Cic, Mltt, Hott, Cubical, Eff}`
   ([`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)).
 
-**El sentido del eje E.** Un `[T]` `Theorem` requiere E en el
-sentido **`StructuralReadiness`**, según la
-[especificación cve-architecture §2.3.0](../cve/three-axes.md#three-senses).
-«Ejecutándose actualmente en producción» y «ejecutado en el pasado»
-son conceptos colocalizados pero distintos; confundirlos constituye
-una colisión de registros.
+**El sentido del eje E.** Un `[T]` Theorem requiere E en el sentido
+**`StructuralReadiness`**, conforme a
+[Tres ejes de CVE §3.0](../cve/three-axes.md#three-senses). «En
+ejecución actual en producción» (`CurrentExecution`) y «se ejecutó en el
+pasado» (`PostFactumChronicle`) son conceptos distintos; confundirlos
+con la disponibilidad estructural es una colisión de registros.
 
-**Aplicación.** Declarar `Theorem(…)` sin una terna CVE
-completamente cerrada es un **error de compilación independientemente
-del indicador `strict`** — [`AP-010
-CveIncomplete`](../anti-patterns/classical.md#ap-010) se dispara con
-severidad Error porque `[T]` es un compromiso incondicional CVE⁺. Por
-eso los propios encabezados de la biblioteca estándar toman
-`Definition` por defecto: un módulo que define su superficie y no
-reclama prueba alguna lo declara así, y asciende a `Postulate` /
-`Conditional` / `Theorem` únicamente junto con la evidencia que el
-estado nombra.
+**Aplicación.** Declarar `Lifecycle.Theorem(...)` sin una terna CVE
+completamente cerrada dispara
+[`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010) con
+severidad `Error` en `verum_kernel::arch_anti_pattern` **con
+independencia del indicador `strict`** (clausura AT-2
+`check_theorem_cve_required_v`). Dado que `CveIncomplete` se clasifica
+como una obligación insatisfecha
+(`AntiPatternCode::is_unmet_obligation()`), la compilación ordinaria lo
+presenta como advertencia portando `ATS-V-AP-010` para que la deuda de
+pruebas no se propague en cascada a los dependientes, mientras que
+`verum arch check --strict` y `verum audit` lo tratan como error de
+fallo (y `strict: true` exige los tres campos CVE en tiempo de análisis
+sintáctico). Por este motivo las cabeceras de la biblioteca estándar
+toman por defecto `Lifecycle.Definition`: un módulo que define su
+superficie sin reclamar un teorema lo declara con honestidad y asciende
+a `Theorem` junto con su clausura CVE.
 
 **Ruta de maduración:** ninguna — `[T]` es el estado terminal. Para
-*retractar* un `[T]`, transiciona a `Retracted("reason", Some(replacement))`.
+*retractar* un `[T]`, realice la transición a
+`Lifecycle.Retracted(reason, Maybe.Some(replacement))`.
 
 **Ejemplo:**
 
 ```verum
 @arch_module(
     lifecycle: Lifecycle.Theorem("v2.1"),
-    strict: true,
+    cve_closure: CveClosure {
+        constructive:        Maybe.Some("my_app.crypto.poly1305.mac"),
+        verifiable_strategy: Maybe.Some(VerifyStrategy.Certified),
+        executable:          Maybe.Some("verum build"),
+    },
     declarations: ShapeDeclarations {
-        purpose: Some(Purpose {
+        purpose: Maybe.Some(Purpose {
             role: "AEAD primitive: integrity + confidentiality for the payment cog graph",
             k_min: CveThresholdK.FullWitness,
             v_min: CveThresholdV.FullFormalProof,
             e_min: CveThresholdE.StructurallyReady,
         }),
-        substrate: Some(CognitiveSubstrate.AnalyticDecompositional),
-        anchoring: Some(FormalAnchoring.CurryHowardLawvere),
-        e_sense: Some(ExecutabilitySense.StructuralReadiness),
+        substrate:      Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
+        anchoring:      Maybe.Some(FormalAnchoring.CurryHowardLawvere),
+        e_sense:        Maybe.Some(ExecutabilitySense.StructuralReadiness),
+        self_reference: Maybe.None,
     },
+    strict: true,
 )
 module my_app.crypto.poly1305;
 
 @verify(certified)
 public fn mac(key: Key32, msg: &Bytes) -> Tag16
-    where ensures (verify_mac(key, msg, result) == true)
-{ … }
+    where ensures (verify_mac(key, msg, result) == true);
 ```
 
 ### 4.2 `Definition` — `[D]` {#4-2-definition-d}
 
-**Cuándo:** el cog establece una *frontera* — tipos, entradas de
+**Cuándo:** el cog establece una *frontera*: tipos, entradas de
 ontología de capacidades, constantes de configuración. No hay ningún
-teorema que demostrar; las definiciones SON el contenido.
+teorema que demostrar; las definiciones son el contenido.
 
-**Atributos acompañantes:** `@derive(...)` para derivaciones de
-protocolos, `@repr(C)` para registros relevantes de FFI.
+**Atributos complementarios:** `@derive(...)` para derivaciones de
+protocolo, `@repr(C)` para registros relevantes para FFI.
 
 **Ruta de maduración:** ninguna — `Definition` es terminal. Si la
-frontera necesita demostración (p. ej., satisfacibilidad de
-refinamientos), el cog asciende a `Theorem` una vez añadidas las
-pruebas.
+frontera adquiere teoremas que requieren descargo formal, ascienda a
+`Conditional` o `Theorem` junto con la clausura CVE completa.
 
 **Ejemplo:**
 
@@ -212,15 +240,13 @@ public type MaxRetries  is Int { 0 <= self && self <= 100 };
 
 ### 4.3 `Conditional(conditions: List<Text>)` — `[C]` {#4-3-conditional-conditions-list-c}
 
-**Cuándo:** el cog está completamente demostrado *bajo las
-suposiciones listadas*. Fuera de dichas suposiciones, el cog es
-indefinido. Útil cuando la prueba depende de invariantes externos
-(garantías del sistema operativo, comportamientos de hardware,
-estándares criptográficos).
+**Cuándo:** el cog está demostrado *bajo supuestos enumerados*. Fuera de
+esos supuestos, las afirmaciones del cog no se aplican. Resulta útil
+cuando las pruebas dependen de invariantes externos (garantías del SO,
+comportamientos de hardware o precondiciones explícitas de protocolo).
 
-**Atributos acompañantes:** `@verify(formal)` es lo habitual; los
-marcadores `@condition(...)` pueden fijar condiciones individuales en
-los sitios de llamada.
+**Atributos complementarios:** `@verify(formal)` (o superior) en las
+funciones que descargan las propiedades condicionales.
 
 **Ruta de maduración:** descargar las condiciones (pasar a `[T]`) o
 degradar a `[H]` si las condiciones no pueden satisfacerse.
@@ -240,17 +266,18 @@ module my_app.fs.canonical;
 
 ### 4.4 `Postulate(citation: Text)` — `[P]` {#4-4-postulate-citation-text-p}
 
-**Cuándo:** el cog se acepta *sin* prueba interna, apoyado en la
-fuerza de una cita externa: un artículo revisado por pares, un
-corpus de pruebas publicado o un axioma de descarga de núcleo.
+**Cuándo:** el cog se acepta *sin* prueba interna, apoyándose en una
+cita externa: un artículo revisado por pares, un corpus de pruebas
+publicado o un axioma de descargo del núcleo.
 
-**Atributos acompañantes:** `@framework(name, "citation")` o
-`@kernel_discharge` son obligatorios; la puerta de auditoría los
-enumera.
+**Atributos complementarios:** `@framework(name, "citation")` o
+`@kernel_discharge("...")` en los axiomas postulados para que
+`verum audit --framework-axioms` y `verum audit --arch-discharges` los
+enumeren.
 
-**Ruta de maduración:** normalmente terminal. Para «internalizar» un
-postulado (reemplazar la confianza externa por una prueba interna),
-asciende a `[C]` o `[T]` y elimina la cita de marco.
+**Ruta de maduración:** habitualmente terminal. Para internalizar un
+postulado (reemplazar confianza externa por prueba interna), gradúelo a
+`[C]` o `[T]` y retire la cita de axioma de marco.
 
 **Ejemplo:**
 
@@ -260,48 +287,52 @@ asciende a `[C]` o `[T]` y elimina la cita de marco.
         "Joux 2009 · 'Algorithmic Cryptanalysis' · Theorem 4.2"
     ),
 )
-@framework(joux_2009, "Theorem 4.2 — generic group lower bound")
 module my_app.crypto.security_arguments;
+
+@framework(joux_2009, "Theorem 4.2 — generic group lower bound")
+public axiom generic_group_lower_bound() -> Bool;
 ```
 
-### 4.5 `Plan(target_completion: Text)` — *(legado)* {#4-5-plan-targetcompletion-text-legacy}
+### 4.5 `Plan(target_completion: Text)` — *(heredada)* {#4-5-plan-targetcompletion-text-legacy}
 
-**Cuándo:** trabajo comprometido, aún no implementado. Distinto de
-`[P]` `Postulate` (que lleva respaldo mediante cita).
+**Cuándo:** trabajo comprometido, aún no implementado. Distinto de `[P]`
+Postulate (que porta el respaldo de una cita externa). También se usa
+como el `lifecycle` predeterminado en `shape_default_for_unannotated()`
+(`Lifecycle.Plan("unspecified")`).
 
-**Por qué se conserva.** Los cogs del corpus existente ya citan
-entradas de ciclo de vida `Plan(...)`; eliminar la variante rompería
-esas citas. Se conserva como forma heredada pendiente de un futuro
-RFC que integre `Plan` en `Hypothesis(...)` más el atributo
-`@plan(...)`.
+**Por qué se conserva.** Las declaraciones existentes
+`@arch_module(lifecycle: Lifecycle.Plan(...))` siguen siendo compatibles
+por retrocompatibilidad.
 
-**Guía de reemplazo.** El código nuevo DEBERÍA preferir
-`Hypothesis(ConfidenceLevel.X)` más `@plan(target: "...",
-milestones: [...])` — la misma intención («comprometido pero no
-implementado») expresada mediante el par de maduración canónico.
+**Guía de sustitución.** El código nuevo debería preferir
+`Lifecycle.Hypothesis(ConfidenceLevel.Medium)` emparejado con
+`@plan(target: "...", milestones: [...])` para intención todavía no
+formalizada, `Postulate` para supuestos citados y `Conditional` para
+pruebas condicionales.
 
-**Tratamiento en auditoría.** Advertencia de *lint*, no error. La
-puerta de auditoría marca las declaraciones `Plan(...)` como «legacy»
-en la salida del paquete de auditoría, pero no bloquea el
-lanzamiento. Existe una exclusión por cog `@suppress("legacy_lifecycle")`
-para cogs que cuenten con un plan de migración documentado.
-
-**Atributos acompañantes:** `@plan(target: "...", milestones: [...])`.
+**Tratamiento en auditoría.** `Plan` porta rango `3` (por encima de
+`Hypothesis` en 2 y por debajo de `Postulate` en 4) y etiqueta `"plan"` /
+glifo `"Plan"`. No dispara un error por sí mismo, aunque los cogs de
+rango superior (`Theorem`, `Definition`, `Conditional`, `Postulate`) no
+pueden citar un cog `Plan` sin disparar `AP-009 LifecycleRegression`.
 
 ### 4.6 `Hypothesis(confidence: ConfidenceLevel)` — `[H]` {#4-6-hypothesis-confidence-confidencelevel-h}
 
-**Cuándo:** especulación. El cog está en diseño activo, sin
-implementación, sin pruebas formales y sin tests. DEBE portar un
-plan de maduración; una hipótesis sin atributo `@plan(...)` es
-[`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034).
+**Cuándo:** especulación o diseño activo aún sin prueba ni pruebas
+automatizadas. Un cog `[H]` debe portar un atributo `@plan(...)`;
+omitirlo dispara
+[`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034)
+(`Error` en modo estricto, `Warning` en modo suave).
 
-**Atributos acompañantes:** `@plan(target: ..., milestones: [...])`.
+**Atributos complementarios:** `@plan(target: "...", milestones: [...])`.
 
-**Ruta de maduración:** a medida que el cog madura, transiciona a:
+**Ruta de maduración:** a medida que el cog madura, realice la
+transición hacia:
 
-- `Conditional(...)` una vez exista la prueba bajo hipótesis, o
-- `Theorem(...)` una vez exista la prueba de forma incondicional, o
-- `Retracted(...)` si la apuesta no prospera.
+- `Conditional(...)` una vez exista una prueba bajo hipótesis explícitas,
+- `Theorem(...)` una vez exista una prueba incondicional con clausura CVE
+  completa, o
+- `Retracted(...)` si la hipótesis se abandona o se refuta.
 
 **Ejemplo:**
 
@@ -316,34 +347,31 @@ module my_app.experimental.zk_proof;
 
 ### 4.7 `Interpretation(reason: Text)` — `[I]` {#4-7-interpretation-reason-text-i}
 
-**Cuándo:** el cog se ha redactado pero ni se ha realizado, ni se ha
-comprobado, ni se ha extraído. *Solo transitorio*. Un corpus maduro
-contiene cero entradas `[I]` — cada `Interpretation` debe madurar a
-un estado superior o eliminarse antes de que el corpus se publique.
+**Cuándo:** el cog se ha redactado con los tres ejes CVE ausentes y sin
+plan de maduración. *Únicamente transitorio*. Un corpus maduro contiene
+cero entradas `[I]`: toda `Interpretation` debe madurar a un estado
+superior o eliminarse antes de publicar.
 
-En modo `strict: true`, una anotación `Interpretation` es
-[`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035).
+En modo `strict: true` o dentro de un corpus maduro, declarar
+`Lifecycle.Interpretation(...)` dispara
+[`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035)
+(`Error`), y `lifecycle_is_mature_corpus_forbidden` devuelve `true`
+exclusivamente para `Interpretation`.
 
-**Ruta de maduración:** transicionar hacia afuera tan pronto como el
-artefacto adquiera contenido C, V o E.
-
-**Por qué existe siquiera:** durante la exploración, algunos
-artefactos se redactan antes de que cualquiera de C/V/E se realice.
-Nombrar el estado `[I]` en lugar de «todo» o «draft» fuerza una
-transición explícita en lugar de una degradación silenciosa.
+**Ruta de maduración:** demostrar (`→ [T]` / `[C]`), degradar con un
+plan (`→ [H]` + `@plan(...)`) o eliminar.
 
 ### 4.8 `Retracted(reason: Text, replacement: Maybe<Text>)` — `[✗]` {#4-8-retracted-reason-text-replacement-maybe}
 
-**Cuándo:** el artefacto se ha retirado deliberadamente — refutado,
-obsoleto, eliminado del alcance. El registro se conserva como un
-*ejemplo negativo* en la crónica de auditoría.
+**Cuándo:** el artefacto se ha retirado deliberadamente —refutado,
+obsoleto o eliminado del alcance—. El registro se conserva como *ejemplo
+negativo* en la crónica de auditoría.
 
-Citar un cog `[✗]` produce un error en tiempo de compilación
-([`AP-033 RetractedCitationUse`](../anti-patterns/articulation.md#ap-033)).
-
-**Atributos acompañantes:** `@retracted_as_of(date: "YYYY-MM-DD")`
-fija opcionalmente la fecha de retractación para la cronología de
-auditoría.
+Citar un cog `[✗]` desde cualquier ciclo de vida no retractado dispara
+[`AP-033 RetractedCitationUse`](../anti-patterns/articulation.md#ap-033)
+con severidad `Error` independientemente del rango del cog que cita. (Se
+permite que un cog `[✗]` cite a otro cog `[✗]` para el enlace en la
+crónica.)
 
 **Ejemplo:**
 
@@ -351,121 +379,112 @@ auditoría.
 @arch_module(
     lifecycle: Lifecycle.Retracted(
         "weak primitive — deprecated by NIST SP 800-131A",
-        Some("my_app.crypto.aes256_gcm"),
+        Maybe.Some("my_app.crypto.aes256_gcm"),
     ),
 )
-@retracted_as_of(date: "2024-03-15")
 module my_app.crypto.des_legacy;
 ```
 
-### 4.9 `Obsolete(reason: Text, replacement: Maybe<Text>)` — *(legado)* {#4-9-obsolete-reason-text-replacement-maybe-legacy}
+### 4.9 `Obsolete(reason: Text, replacement: Maybe<Text>)` — *(heredada)* {#4-9-obsolete-reason-text-replacement-maybe-legacy}
 
-**Cuándo:** programado para eliminación. *Menos* estricto que `[✗]`
-`Retracted`: el artefacto sigue funcionando pero se espera que sea
-reemplazado.
+**Cuándo:** obsoleto y programado para su retirada. Menos estricto que
+`[✗]` Retracted: el artefacto sigue funcionando mientras los llamadores
+migran, y citarlo no dispara `AP-033` (aunque los cogs de rango superior
+que citen un cog `Obsolete` de rango 0 siguen disparando
+`AP-009 LifecycleRegression`).
 
-**Por qué se conserva.** Una etapa de ciclo de vida de eliminación
-gradual es genuinamente útil: `Retracted` es «no citar», `Obsolete`
-es «todavía invocable, pero cita el reemplazo en adelante». Los cogs
-existentes usan `Obsolete` para rutas de migración graduales donde
-romper a los invocadores en una sola versión sería poco práctico. Se
-conserva pendiente de un futuro RFC que integre `Obsolete` en
-`Retracted` con una anotación `@migration_window(release: "...")`.
-
-**Guía de reemplazo.** El código nuevo DEBERÍA preferir
-`Retracted(reason, Some(replacement))` para retiradas explícitas. Para
-rutas de migración donde el artefacto deba seguir siendo invocable
-durante uno o más ciclos de lanzamiento antes de su eliminación
-definitiva, documenta la ventana explícitamente en el campo `reason` y
-usa `Retracted(...)` con el puntero de reemplazo — la mayoría de los
-consumidores leerán `reason` y migrarán.
-
-**Tratamiento en auditoría.** Advertencia de *lint*, no error. Los
-cogs que declaran `Obsolete(...)` se listan en la sección
-`legacy_status` del paquete de auditoría; la puerta de auditoría
-emite una advertencia pero no bloquea el lanzamiento. Citar un cog
-`Obsolete(...)` está permitido en tiempo de compilación (a diferencia
-de `Retracted`, que produce AP-033).
+**Guía de sustitución.** El código nuevo debería preferir
+`Lifecycle.Retracted(reason, Maybe.Some(replacement))` para retiradas
+explícitas y `Lifecycle.Definition` para módulos de frontera `[D]`.
 
 ## 5. Resumen de comprobaciones en tiempo de compilación {#5-compile-time-checks-summary}
 
-El compilador de Verum hace cumplir las siguientes comprobaciones
-relacionadas con `Lifecycle`:
+El verificador de tipos arquitectónicos hace cumplir las siguientes
+comprobaciones relacionadas con `Lifecycle` en
+`verum_kernel::arch_anti_pattern` y `verum_kernel::arch_parse`:
 
-| Comprobación | Antipatrón | Cuándo se dispara |
-|--------------|------------|-------------------|
-| El cog que cita tiene rango menor que el citado | [`AP-009 LifecycleRegression`](../anti-patterns/classical.md#ap-009) | cita directa |
-| La cadena de citas expone un enlace de rango bajo | [`AP-024 TransitiveLifecycleRegression`](../anti-patterns/articulation.md#ap-024) | recorrido transitivo |
-| Citar un cog `[✗]` | [`AP-033 RetractedCitationUse`](../anti-patterns/articulation.md#ap-033) | cita directa |
-| `[H]` `Hypothesis` sin `@plan` | [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034) | lugar de declaración |
-| `[I]` `Interpretation` en `strict: true` | [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035) | lugar de declaración |
-| `Lifecycle` ausente en cog `strict: true` | `ATS-V-LIFECYCLE-MISSING` (error de declaración) | lugar de declaración |
-| Cog `Lifecycle.Theorem` cuyo cuerpo carece de `@verify(...)` | `ATS-V-LIFECYCLE-UNDERSPECIFIED` | lugar de declaración |
+| Comprobación | Código / Error | Cuándo se dispara |
+|--------------|----------------|-------------------|
+| El cog citante tiene rango estrictamente mayor que el cog citado | [`AP-009 LifecycleRegression`](../anti-patterns/classical.md#ap-009) (`ATS-V-AP-009`) | cita directa |
+| Cadena transitiva (`profundidad ≥ 2`) alcanza un cog de menor rango | [`AP-024 TransitiveLifecycleRegression`](../anti-patterns/articulation.md#ap-024) (`ATS-V-AP-024`) | recorrido transitivo de pares |
+| `Lifecycle.Theorem(...)` sin clausura CVE completa (o `strict: true` con ejes CVE faltantes) | [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010) (`ATS-V-AP-010`) / `ArchParseError::MissingRequired` | declaración / arch-check |
+| Un cog activo cita un cog `[✗]` `Retracted` | [`AP-033 RetractedCitationUse`](../anti-patterns/articulation.md#ap-033) (`ATS-V-AP-033`) | cita directa |
+| `[H]` `Hypothesis` sin `@plan(...)` | [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034) (`ATS-V-AP-034`) | sitio de declaración |
+| `[I]` `Interpretation` en `strict: true` o corpus maduro | [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035) (`ATS-V-AP-035`) | sitio de declaración |
+| `[T]` `Theorem` estricto sin `declarations.substrate` | [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038) (`ATS-V-AP-038`) | sitio de declaración |
+| `[T]` `Theorem` bajo fundamento no CHL sin `declarations.anchoring` | [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039) (`ATS-V-AP-039`) | sitio de declaración |
 
-Todas estas se emiten en *tiempo de compilación*. No hay coste en
-tiempo de ejecución.
+Todas ellas se ejecutan estáticamente en tiempo de compilación o
+auditoría con sobrecarga cero en tiempo de ejecución.
 
 ## 6. Enumeración en tiempo de auditoría {#6-audit-time-enumeration}
 
-`verum audit --arch-corpus` enumera cada cog anotado con su glifo
-CVE, su rango y su grafo de citas. La salida es apta para archivarse
-en crónicas de auditoría:
+`verum audit --arch-corpus` recorre cada cog anotado, ejecuta las 46
+comprobaciones de antipatrones en todo el corpus, imprime una tabla por
+cog y escribe `target/audit-reports/arch-corpus.json` (que registra
+`lifecycle_tag`, `foundation`, `stratum`, `mount_count` y `violations`
+de cada cog):
 
-```
+```text
 $ verum audit --arch-corpus
 
-corpus: 267 annotated cogs
-  [T] Theorem        : 89   (33%)
-  [D] Definition     : 121  (45%)
-  [C] Conditional    : 31   (11%)
-  [P] Postulate      : 17   (6%)
-  Plan (legacy)      : 4    (1%)
-  [H] Hypothesis     : 4    (1%)
-  [I] Interpretation : 0    (0%)  ✓ mature corpus
-  [✗] Retracted      : 1    (0%)
-  Obsolete (legacy)  : 0    (0%)
+ATS-V whole-corpus cross-cog architectural analysis
+─────────────────────────────────────────────────────
+  N annotated cogs walked; 0 cross-cog violations.
 
-regression edges: 0   (✓ Lifecycle poset honoured)
-retracted citations: 0   (✓ no [✗] cited)
+  Cog                                       Foundation      Stratum   Mounts   Violations
+  ────────────────────────────────────────  ──────────────  ────────  ───────  ──────────
+  my_app.crypto.poly1305                    zfc_two_inacc   l_fnd     2        0
+  my_app.config.types                       zfc_two_inacc   l_fnd     1        0
+  ...
 
-audit duration: 1.4s
+✓ ATS-V whole-corpus analysis: 0 anti-pattern violations across N cogs.
+
+Report: target/audit-reports/arch-corpus.json
 ```
 
-La insignia «mature corpus» aparece cuando el conteo de `[I]` es
-cero. Un conteo distinto de cero de `[I]` en modo `strict` es un
-fallo de compilación; en modo permisivo es una indicación.
+Pase `--format json` para emitir la carga útil JSON estructurada
+directamente por salida estándar para archivado posterior o consultas de
+distribución de ciclo de vida.
 
 ## 7. Acceso programático {#7-programmatic-access}
 
-La variante `Lifecycle` expone tres métodos utilizados por la
-canalización de auditoría y por las herramientas:
+Ambos lados exponen accesores alineados de datos puros anclados por
+[`cross-side-pin`](../cross-side-pin.md):
 
-- `lifecycle.tag()` — devuelve una cadena estable de un único token
+**Lado de Verum (`core.architecture.types`):**
+
+- `lifecycle_tag(lc: Lifecycle) -> Text` — etiqueta de un solo token
   (`"theorem"`, `"definition"`, `"conditional"`, `"postulate"`,
   `"plan"`, `"hypothesis"`, `"interpretation"`, `"retracted"`,
   `"obsolete"`).
-- `lifecycle.cve_glyph()` — devuelve el glifo canónico como cadena
-  (`"T"`, `"D"`, `"C"`, `"P"`, `"Plan"`, `"H"`, `"I"`, `"✗"`,
-  `"O"`).
-- `lifecycle.rank()` — devuelve el rango entero utilizado por
-  `LifecycleRegression`.
+- `lifecycle_cve_glyph(lc: Lifecycle) -> Text` — glifo canónico
+  (`"T"`, `"D"`, `"C"`, `"P"`, `"Plan"`, `"H"`, `"I"`, `"✗"`, `"O"`).
+- `lifecycle_rank(lc: Lifecycle) -> Int` — rango entero `0..=6` usado
+  por `AP-009` y `AP-024`.
+- `lifecycle_is_mature_corpus_forbidden(lc: Lifecycle) -> Bool` —
+  `true` si y solo si es `Interpretation(_)`.
 
-Las herramientas que consumen la salida de auditoría deben preferir
-estos accesores en lugar de volver a derivar los valores a partir de
-la etiqueta de variante.
+**Lado del núcleo (`verum_kernel::arch::Lifecycle`):**
+
+- `lifecycle.meta() -> LifecycleMeta` — fuente única de verdad que
+  devuelve `{ tag, cve_glyph, rank }`.
+- `lifecycle.tag()`, `lifecycle.cve_glyph()`, `lifecycle.rank()` y
+  `lifecycle.is_mature_corpus_forbidden()` — proyecciones sobre `meta()`.
 
 ## 8. Referencias cruzadas {#8-cross-references}
 
-- [Resumen de CVE](../cve/overview.md) — el marco universal de
+- [Vista general de CVE](../cve/overview.md) — el marco universal de
   corrección.
 - [CVE — siete símbolos canónicos](../cve/seven-symbols.md) — la
   referencia de glifos.
-- [CVE — siete capas](../cve/seven-layers.md) — dónde se sitúa
-  Lifecycle en la aplicación por capas de CVE.
-- [Shape](./shape.md) — el portador agregado del cual Lifecycle es
-  un campo.
+- [CVE — siete capas](../cve/seven-layers.md) — dónde encaja Lifecycle
+  en la aplicación por capas de CVE.
+- [Shape](./shape.md) — el portador agregado del cual Lifecycle es un
+  campo.
 - [Antipatrón AP-009 LifecycleRegression](../anti-patterns/classical.md#ap-009)
+- [Antipatrón AP-010 CveIncomplete](../anti-patterns/classical.md#ap-010)
+- [Antipatrón AP-024 TransitiveLifecycleRegression](../anti-patterns/articulation.md#ap-024)
 - [Antipatrón AP-033 RetractedCitationUse](../anti-patterns/articulation.md#ap-033)
 - [Antipatrón AP-034 HypothesisWithoutMaturationPlan](../anti-patterns/articulation.md#ap-034)
 - [Antipatrón AP-035 InterpretationInMatureCorpus](../anti-patterns/articulation.md#ap-035)
-- [Antipatrón AP-024 TransitiveLifecycleRegression](../anti-patterns/articulation.md#ap-024)

@@ -1,7 +1,7 @@
 ---
 sidebar_position: 6
 title: "Foundation — meta-theoretic profile"
-description: "The Foundation primitive: ZFC-2-inacc, HoTT, Cubical, CIC, MLTT, EFF, custom — every cog declares the foundational profile its proof corpus rests on."
+description: "The Foundation primitive: ZfcTwoInacc, Hott, Cubical, Cic, Mltt, Eff, and CustomFoundation — every cog declares the foundational profile its proof corpus rests on."
 slug: /docs/architecture-types/primitives/foundation
 ---
 
@@ -15,8 +15,10 @@ without an explicit functor-bridge triggers
 [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005).
 
 The Foundation primitive answers *"under which mathematical
-universe does this cog's proof corpus live?"* and is enumerable
-via `verum audit --framework-axioms`.
+universe does this cog's proof corpus live?"*. Cross-foundation
+citations and foundation profiles are auditable via
+`verum audit --framework-axioms`, `verum audit --foundation-profiles`,
+`verum audit --framework-conflicts`, and `verum audit --arch-corpus`.
 
 ## 1. The Foundation variant
 
@@ -28,20 +30,22 @@ public type Foundation is
     | Cic
     | Mltt
     | Eff
-    | CustomFoundation(Text, Text);   // (name, citation)
+    | CustomFoundation(Text, Text);   // (name, framework_corpus)
 ```
 
-Six canonical profiles plus a custom escape hatch.
+Six canonical profiles plus a custom escape hatch (mirrored on the
+kernel side as `verum_kernel::arch::Foundation::Custom { name,
+framework_corpus }`):
 
-| Foundation | Reading | Typical use |
-|------------|---------|-------------|
-| **ZfcTwoInacc** | Zermelo-Fraenkel set theory + 2 strongly inaccessible cardinals | The default. Verum's kernel rules are sound under this profile. |
-| **Hott** | Homotopy Type Theory (Univalent Foundations) | Higher inductive types, equivalences-as-equality. |
-| **Cubical** | Cubical Type Theory | Computational interpretation of HoTT's path types. |
-| **Cic** | Calculus of Inductive Constructions | Coq's foundation. |
-| **Mltt** | Martin-Löf Type Theory | The intuitionistic core of dependent type theory. |
-| **Eff** | Effectful type theory | Algebraic-effects-flavoured foundation. |
-| **CustomFoundation(name, citation)** | Project-specific | When the canonical six don't capture the requirement. |
+| Foundation | Tag (`foundation_tag`) | Reading | Typical use |
+|------------|------------------------|---------|-------------|
+| **`ZfcTwoInacc`** | `"zfc_two_inacc"` | Zermelo-Fraenkel set theory + 2 strongly inaccessible cardinals | The default. Verum's kernel rules are sound under this profile. |
+| **`Hott`** | `"hott"` | Homotopy Type Theory (Univalent Foundations) | Higher inductive types, equivalences-as-equality. |
+| **`Cubical`** | `"cubical"` | Cubical Type Theory | Computational interpretation of HoTT's path types. |
+| **`Cic`** | `"cic"` | Calculus of Inductive Constructions | Coq/Rocq-style dependent inductive type theory. |
+| **`Mltt`** | `"mltt"` | Martin-Löf Type Theory | The intuitionistic core of dependent type theory. |
+| **`Eff`** | `"eff"` | Effective Topos | Hyland's realizability topos (constructive realizability semantics). |
+| **`CustomFoundation(name, framework_corpus)`** | `"custom"` | Project-specific | User-defined foundation citing a registered framework corpus. |
 
 ## 2. The default — `ZfcTwoInacc`
 
@@ -51,159 +55,220 @@ foundation under which:
 
 - Verum's kernel rules are proved sound.
 - The trusted-base kernel's universe hierarchy is interpretable.
-- The reflection tower's REF^2 level discharges.
+- The reflection tower's finite reflection diagnostics discharge.
 
-A project that declares no foundation is therefore living in
-ZFC + 2-inacc. Most production code stays here.
+### Tag-usage convention
+
+The `Foundation` variant type has seven constructors, while
+`ZfcTwoInacc` is the standard tag across `core/` — including
+`core/math/hott.vr` and `core/math/cubical.vr`. Those modules *expose*
+HoTT and cubical primitives, but their `.vr` source is itself
+implemented in Verum's standard ZFC meta-theory.
+
+The non-ZFC canonical variants (`Hott`, `Cubical`, `Cic`, `Mltt`,
+`Eff`) are reserved for cogs whose own `.vr` semantics require that
+foundation's axioms for soundness. Tagging a ZFC-implemented cog with
+`Foundation.Hott` while citing ZFC-only axioms triggers
+[`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023).
 
 ## 3. Foundation compatibility table
 
-Verum recognises a small set of foundation pairs as compatible
-without an explicit bridge:
+`foundation_directly_subsumed_by(src, target)` (mirroring
+`verum_kernel::arch::Foundation::directly_subsumed_by`) recognises
+only identity plus two asymmetric canonical inclusions without an
+explicit bridge:
 
-| From | To | Citation |
-|------|-----|----------|
-| `Cic` | `ZfcTwoInacc` | Standard set-theoretic interpretation |
-| `Mltt` | `ZfcTwoInacc` | Aczel 1978 |
-| `Hott` | `Cubical` | Cohen, Coquand, Huber, Mörtberg 2018 |
-| `Cubical` | `Hott` | (same — bidirectional) |
+| `src` | `target` | Justification |
+|-------|----------|---------------|
+| `F` | `F` (any canonical `F`) | Identity (reflexivity) |
+| `Mltt` | `Cic` | CIC subsumes Martin-Löf Type Theory (MLTT + inductive families) |
+| `Hott` | `Cubical` | Cubical Type Theory subsumes Book HoTT |
 
-All other pairs require an explicit `@bridge_foundation(...)`
-attribute citing the relevant interpretation theorem.
+`foundation_directly_subsumed_by` is deliberately **asymmetric**:
+`foundation_directly_subsumed_by(Cic, Mltt)` is `false`, and
+`foundation_directly_subsumed_by(Cubical, Hott)` is `false` (pinned by
+`foundation_canonical_inclusions_hold()` in `core.architecture.types`).
 
-## 4. The `@bridge_foundation(...)` attribute
+When composing two cogs `A` and `B`, `check_foundation_drift`
+(`AP-005`), `compose(A, B)`, and `CorpusInvariant.FoundationConsistency`
+accept the pair iff `A.foundation == B.foundation` or direct
+subsumption holds in either direction (`Mltt ↔ Cic`, `Hott ↔ Cubical`).
+All cross-paradigm pairs — such as `ZfcTwoInacc ↔ Hott`,
+`ZfcTwoInacc ↔ Cic`, `ZfcTwoInacc ↔ Mltt`, or any pair involving
+`CustomFoundation` — require an explicit functor-bridge.
 
-When two cogs at incompatible foundations need to compose, the
-bridging cog declares the bridge explicitly:
+## 4. Bridging foundations — `@framework(bridge_corpus, ...)` and `@arch_corpus`
+
+When two cogs in incompatible foundations need to compose, ATS-V
+records the cross-foundation bridge through two real attribute
+surfaces:
+
+1. **Citation marker on the bridging axiom or theorem** via
+   `@framework(bridge_corpus, "...")`:
 
 ```verum
-@bridge_foundation(
-    from:     Foundation.Hott,
-    to:       Foundation.ZfcTwoInacc,
-    citation: "Voevodsky 2014 — simplicial set model of UF",
+@framework(bridge_corpus, "Voevodsky 2014 — simplicial set model of UF (Hott → ZfcTwoInacc)")
+public axiom lift_hott_to_zfc() -> Bool;
+```
+
+2. **Corpus-level bridge declaration** via
+   `@arch_corpus(foundation_bridges: [...])` (parsed by
+   `verum_kernel::arch_parse::parse_arch_corpus`):
+
+```verum
+@arch_corpus(
+    invariants: [
+        CorpusInvariant.NoCircularDependencies,
+        CorpusInvariant.FoundationConsistency,
+        CorpusInvariant.NoLAbsClaim,
+        CorpusInvariant.CapabilityClosure,
+    ],
+    foundation_bridges: [
+        ("my_app.research.eq_proofs", "hott_to_zfc_simplicial_bridge"),
+    ],
 )
-public fn lift_research_to_production(...) -> ...
+module my_app.root;
 ```
 
 The bridge:
 
-- Lifts the architectural ban (`AP-005 FoundationDrift` no
-  longer fires for compositions through this bridge).
-- Adds the citation to the project's framework-axiom inventory
-  (`verum audit --framework-axioms` reports it).
-- Becomes load-bearing — the project's soundness now rests on
-  the cited interpretation theorem.
+- Authorises cross-foundation composition for the named pair so
+  auditors see why `AP-005 FoundationDrift` is bridged rather than
+  ignored.
+- Surfaces in `verum audit --framework-axioms` and
+  `verum audit --foundation-profiles` as part of the project's
+  machine-readable trusted boundary.
+- Makes the interpretation theorem explicit — soundness across the
+  seam rests on the cited interpretation.
 
 ## 5. Why foundations matter — soundness consequences
 
-A naïve question: *"why not just admit all foundations
-universally?"* Two reasons:
+Two reasons ATS-V tracks foundations explicitly rather than admitting
+arbitrary cross-foundation composition:
 
-### 5.1 Different foundations have different theorems
+### 5.1 Different foundations have incompatible axioms
 
-Voevodsky's univalence axiom is a theorem of HoTT but is *not*
-admissible in plain MLTT. A cog whose proof relies on
-univalence cannot be soundly composed with a cog that rejects
-univalence — unless there is a bridge that makes the cited
-result provable in the receiving foundation.
+Voevodsky's univalence axiom holds in `Hott` and `Cubical` but is
+incompatible with UIP (uniqueness of identity proofs) in classical
+`MlttUip` / `Cic` settings. Composing a univalence-dependent cog with a
+UIP-dependent cog without isolation or an explicit bridge derives a
+contradiction.
 
-The Foundation primitive prevents the silent composition that
-would otherwise allow a HoTT-only theorem to flow into an
-MLTT-grounded proof corpus.
+The Foundation primitive prevents silent cross-paradigm composition,
+catching direct edges via
+[`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005) and
+multi-hop chains (`depth ≥ 2`) via
+[`AP-019 FoundationDowngrade`](../anti-patterns/articulation.md#ap-019).
 
-### 5.2 Different foundations have different *universe* hierarchies
+### 5.2 Different foundations have different universe hierarchies
 
-ZFC + 2-inacc provides a sequence of universes `U_0 ⊆ U_1 ⊆ U_2`
-modelled by the inaccessible cardinals. CIC has its own
-universe hierarchy that is *not* directly interpretable in plain
-ZFC. Mixing universe types across foundations without a bridge
-produces silently-wrong universe-level checks.
+`ZfcTwoInacc` models universes via two strongly inaccessible cardinals
+(`κ₁ < κ₂`), whereas `Cic`, `Mltt`, and `Hott` carry distinct
+cumulativity and universe-polymorphism disciplines. Mixing universe
+assumptions across foundations without an explicit interpretation
+produces unsound universe-level reasoning.
 
-The Foundation primitive's compile-time check guards against
-this drift.
+## 6. Auditing foundations and framework citations
 
-## 6. The `verum audit --framework-axioms` integration
+Four `verum audit` flags inspect a project's foundational surface:
 
-Every cog's Foundation declaration is enumerated by the
-framework-axiom audit. The output groups by foundation:
+- **`verum audit --framework-axioms`** — enumerates every
+  `@framework(name, "citation")` marker attached to `axiom`, `theorem`,
+  `lemma`, and `corollary` declarations, grouped by framework name:
 
 ```text
 $ verum audit --framework-axioms
 
-Framework axiom inventory · 2026-05-02
+Framework-axiom trusted boundary
+────────────────────────────────────────
+  Parsed 42 .vr file(s), skipped 0 unparseable file(s).
 
-foundation: ZfcTwoInacc                     (default — implicit)
-  cogs: 256
-  axioms cited: 17
-    - K-Universe-Ascent           (verum_internal_meta)
-    - K-Norm                      (verum_internal_meta)
-    - separation_logic_alignment  (verum_internal)
-    ...
+  Found 4 marker(s) across 2 framework(s):
 
-foundation: Hott                            (declared in 8 cogs)
-  cogs: 8
-  axioms cited: 3
-    - voevodsky_univalence_axiom  (HoTT-Book 2.10.3)
-    - hott_function_extensionality (HoTT-Book 2.9.3)
-    ...
+  ▸ bridge_corpus (1 marker)
+    · axiom lift_hott_to_zfc  —  Voevodsky 2014 — simplicial set model of UF  (src/bridges/hott_to_zfc.vr)
 
-bridge_foundation: Hott → ZfcTwoInacc       (declared in 1 cog)
-  citation: "Voevodsky 2014 — simplicial set model of UF"
-  cogs using bridge: 8
+  ▸ lurie_htt (3 markers)
+    · axiom sheafification_is_topos  —  HTT 6.2.2.7  (src/category.vr)
+    · axiom adjoint_functor_thm      —  HTT 5.5.2.9  (src/category.vr)
+    · axiom accessible_inf_cat       —  HTT 5.4.2    (src/category.vr)
 ```
 
-The inventory makes the project's *complete* trust boundary
-machine-readable: every foundation declared, every bridge
-cited, every foundation-specific axiom enumerated.
+- **`verum audit --foundation-profiles`** — classifies every
+  `@framework(...)` citation into its underlying logical foundation
+  (`FoundationProfile` in `verum_kernel::foundation_profile`), prints
+  per-foundation counts and unresolved framework names, flags
+  incompatible pairs (such as UIP ⊥ univalence), and writes
+  `target/audit-reports/foundation-profiles.json`.
+- **`verum audit --framework-conflicts`** — checks distinct cited
+  framework names against the known incompatibility matrix and exits
+  non-zero on conflicts.
+- **`verum audit --arch-corpus`** — reports every annotated cog's
+  declared `@arch_module(foundation: ...)` tag alongside cross-cog
+  `AP-005` / `AP-019` violations in
+  `target/audit-reports/arch-corpus.json`.
 
 ## 7. Custom foundations
 
-Projects with foundation requirements outside the canonical six
-use `CustomFoundation(name, citation)`:
+Projects requiring a foundation outside the six canonical profiles
+construct `Foundation.CustomFoundation(name, framework_corpus)` on the
+Verum side (mirroring `verum_kernel::arch::Foundation::Custom { name,
+framework_corpus }`):
 
 ```verum
-@arch_module(
-    foundation: Foundation.CustomFoundation(
+mount core.architecture.types.{Foundation, foundation_tag};
+
+public fn lambda_pi_foundation() -> Foundation {
+    Foundation.CustomFoundation(
         "lambda_pi_modulo",
-        "Cousineau-Dowek 2007 — λΠ-calculus modulo",
-    ),
-)
-module my_app.lambda_pi_dispatch;
+        "Cousineau-Dowek 2007 — lambda-Pi calculus modulo",
+    )
+}
 ```
 
 Custom foundations:
 
-- Carry a *citation* mandatorily — without a published source,
-  the foundation is not admissible.
-- Are *opaque* to the compatibility table — every composition
-  with a non-custom foundation requires an explicit bridge.
-- Are enumerated separately in `--framework-axioms`.
+- Carry both a human-readable `name` and a `framework_corpus` citation
+  and render tag `"custom"` via `foundation_tag`.
+- Are **opaque** to `foundation_directly_subsumed_by` — every
+  composition with another foundation requires an explicit bridge.
+- Trigger [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)
+  when paired with `Lifecycle.Theorem(...)` without an explicit
+  `declarations.anchoring` field (since custom foundations lie outside
+  the six CHL-domain profiles).
 
-## 8. Foundation and CVE Lifecycle interaction
+**Parser limitation:** `verum_kernel::arch_parse::parse_foundation`
+accepts the six canonical bare variants (`ZfcTwoInacc`,
+`Hott`, `Cubical`, `Cic`, `Mltt`, `Eff`) in `@arch_module(foundation: ...)`.
+Cogs operating under a custom foundation cite their external corpus via
+`@framework(<corpus>, "<citation>")` alongside the programmatic
+`Foundation.CustomFoundation(...)` value.
 
-A subtle interaction: the strongest CVE Lifecycle a cog may
-declare is bounded by its Foundation. Specifically:
+## 8. Foundation anti-patterns
 
-- A `[T]` Theorem cog under a canonical foundation is fully
-  load-bearing.
-- A `[T]` Theorem cog under a `CustomFoundation` requires the
-  citation to admit the theorem; otherwise the strongest
-  admissible status is `[P]` Postulate.
+Four anti-patterns enforce foundation discipline across declarations,
+bodies, and cross-cog graphs:
 
-This bound is enforced by `verum audit --bundle`'s L4 check:
-a cog whose Lifecycle exceeds the strength its Foundation
-admits is flagged as
-[`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023).
+| Anti-pattern | Scope | Trigger |
+|--------------|-------|---------|
+| [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005) | Direct composition | Composing two cogs whose foundations are neither equal nor directly subsumed (`Mltt → Cic`, `Hott → Cubical`) without a bridge |
+| [`AP-019 FoundationDowngrade`](../anti-patterns/articulation.md#ap-019) | Multi-hop (`depth ≥ 2`) | Transitive `composes_with` chain reaches an incompatible foundation without a bridge |
+| [`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023) | Declaration ↔ citation | Declared `Shape.foundation` contradicts the framework corpus cited by `@framework(...)` declarations |
+| [`AP-026 FoundationContentMismatch`](../anti-patterns/articulation.md#ap-026) | Declaration ↔ body | Body cites constructs from a foreign foundation not directly subsumed by `Shape.foundation` |
+
+In addition, [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)
+requires any `[T]` `Theorem` cog outside the six CHL-domain foundations
+to declare `declarations.anchoring` explicitly.
 
 ## 9. Worked example — multi-foundation project
 
-A research-heavy project mixes ZFC-grounded production with
-HoTT-grounded research:
+A project combining a ZFC-grounded production cog, a HoTT-grounded
+research cog, and an explicit corpus bridge:
 
 ```verum
 // Production cog — ZFC-grounded
 @arch_module(
-    lifecycle:  Lifecycle.Theorem("v3.2"),
+    lifecycle:  Lifecycle.Definition,
     foundation: Foundation.ZfcTwoInacc,
 )
 module my_app.production.payment;
@@ -215,34 +280,36 @@ module my_app.production.payment;
 )
 module my_app.research.eq_proofs;
 
-// Bridge cog — explicit interpretation
-@arch_module(lifecycle: Lifecycle.Postulate(
-    "Voevodsky 2014 · simplicial set model"
-))
-@bridge_foundation(from: Foundation.Hott, to: Foundation.ZfcTwoInacc,
-                   citation: "Voevodsky 2014")
+// Bridge cog — explicit framework citation
+@arch_module(
+    lifecycle:  Lifecycle.Postulate("Voevodsky 2014 · simplicial set model"),
+    foundation: Foundation.ZfcTwoInacc,
+)
 module my_app.bridges.hott_to_zfc;
+
+@framework(bridge_corpus, "Voevodsky 2014 — simplicial set model (Hott → ZfcTwoInacc)")
+public axiom interpret_hott_in_zfc() -> Bool;
 ```
 
-The audit chronicle then enumerates:
-
-- 256 cogs under `ZfcTwoInacc`.
-- 8 cogs under `Hott`.
-- 1 explicit bridge between the two.
-- The cited interpretation theorem (Voevodsky 2014) as a
-  framework axiom.
-
-The composition is well-typed at the architectural layer; the
-bridge is the load-bearing assumption.
+Paired with `@arch_corpus(foundation_bridges: [("my_app.research.eq_proofs",
+"bridge_corpus")])` at the corpus root, the audit pipeline enumerates
+each cog's declared foundation via `verum audit --arch-corpus` and
+surfaces the load-bearing bridge citation via
+`verum audit --framework-axioms` and
+`verum audit --foundation-profiles`.
 
 ## 10. Cross-references
 
 - [Lifecycle primitive](./lifecycle.md) — the CVE 7-symbol
-  taxonomy that interacts with Foundation.
+  taxonomy that composes alongside Foundation.
+- [Stratum primitive](./stratum.md) — the logical-admissibility
+  stratum paired with Foundation.
 - [Shape](./shape.md) — the aggregate carrier.
 - [Anti-pattern AP-005 FoundationDrift](../anti-patterns/classical.md#ap-005).
+- [Anti-pattern AP-019 FoundationDowngrade](../anti-patterns/articulation.md#ap-019).
 - [Anti-pattern AP-023 FoundationForgery](../anti-patterns/articulation.md#ap-023).
+- [Anti-pattern AP-026 FoundationContentMismatch](../anti-patterns/articulation.md#ap-026).
 - [Verification → framework axioms](../../verification/framework-axioms.md)
-  — the full inventory machinery.
+  — the `@framework(...)` citation and inventory machinery.
 - [Verification → reflection tower](../../verification/reflection-tower.md)
   — the meta-theoretic hierarchy Foundation participates in.

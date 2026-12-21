@@ -5,29 +5,30 @@ description: "La primitive Composition : comment les cogs se composent, les lois
 slug: "/fr/docs/architecture-types/primitives/composition"
 locale: "fr"
 canonicalId: "architecture-types/primitives/composition"
-canonicalSha256: "4b4a72fa535e8623"
+canonicalSha256: "22470d98f813f024"
 ---
 
 # Composition — algèbre de composition des cogs {#composition-cog-composition-algebra}
 
-Une **composition** dans ATS-V est la relation entre deux cogs dans
-laquelle l'un monte (importe / utilise) l'autre. La primitive
-Composition est la plus simple des huit — elle apparaît comme un
-champ unique sur `Shape` :
+Une **composition** dans ATS-V est la relation typée entre deux cogs dans
+laquelle l’un se compose avec (monte / cite) l’autre. Sur la surface
+déclarative `ModuleShape`, `Composition` apparaît sous la forme d’un unique
+champ de liste :
 
 ```verum
-public composes_with: List<Text>,    // noms des cogs avec lesquels ce cog peut se composer
+composes_with: List<Text>,    // noms des cogs pairs avec lesquels ce cog se compose
 ```
 
-Derrière ce champ simple se cache une *algèbre* de la composition :
-quels cogs peuvent légalement se composer avec quels autres, ce qui
-circule à travers la composition et quelles lois de conservation la
-composition satisfait.
+Derrière ce champ repose une **algèbre de composition** typée `A ⊗ B`
+implémentée dans `verum_kernel::arch_composition` et reflétée dans
+`core.architecture.composition` : quels cogs peuvent légalement se composer,
+comment les capacités et les métadonnées se combinent à travers la frontière
+et quels invariants le graphe résultant doit satisfaire.
 
 ## 1. Le champ composes_with {#1-the-composeswith-field}
 
-Chaque cog déclare l'ensemble des cogs avec lesquels il *se compose
-légalement* :
+Chaque cog déclare les cogs pairs avec lesquels il se compose via
+`@arch_module(composes_with: [...])` :
 
 ```verum
 @arch_module(
@@ -36,241 +37,302 @@ légalement* :
 module my_app.payment.checkout;
 ```
 
-Trois régimes sémantiques :
+Deux régimes gouvernent `composes_with` :
 
-- **`composes_with: ["a", "b", "c"]`** — liste d'autorisation
-  explicite. Le cog ne peut importer que depuis `a`, `b`, `c`
-  (transitivement, via les réexportations).
-- **`composes_with: []`** — liste vide explicite. Le cog *ne peut
-  pas* entrer dans une composition avec un autre cog. Utilisé pour
-  les cogs qui sont des binaires finaux ou des feuilles
-  intentionnellement isolées.
-- **champ omis** — valeur par défaut permissive. Les importations
-  sont autorisées sous réserve des vérifications de capacité et de
-  frontière (`Boundary`).
-
-L'asymétrie : un `[]` explicite signifie « je refuse que l'on se
-compose avec moi » ; une liste d'autorisation explicite signifie
-« je refuse de me composer avec des cogs absents de la liste ».
-Ensemble, ils forment un filtre d'admissibilité précis.
+- **`composes_with: ["a", "b", "c"]`** — liste explicite de pairs. La phase
+  ATS-V et les vérificateurs inter-cogs résolvent `"a"`, `"b"` et `"c"` dans
+  le registre de formes de la session afin de contrôler la compatibilité de
+  fondation directe et transitive (`AP-005` / `AP-019`), l’ordre de cycle de
+  vie (`AP-009` / `AP-024`), la compatibilité de niveau d’exécution
+  (`AP-004`), les citations rétractées (`AP-033`) et l’acyclicité (`AP-003`
+  / `CorpusInvariant.NoCircularDependencies`).
+- **`composes_with: []` (ou omis)** — aucun pair de composition sortant
+  déclaré (`shape_default_for_unannotated()` initialise `composes_with` à
+  `[]`). Au niveau de l’audit du corpus, `verum audit --arch-corpus` agrège
+  également les arêtes `mount` résolues à travers les fichiers `.vr` afin
+  que les cycles non consignés et les incompatibilités de fondation restent
+  détectés.
 
 ## 2. Le graphe de composition {#2-the-composition-graph}
 
-À l'échelle du projet, les déclarations `composes_with` induisent un
-graphe orienté : une arête va du cog A vers le cog B si la liste
-d'autorisation de A contient B (ou si A omet le champ et que les
-vérifications de capacité et de frontière admettent l'importation).
+À l’échelle du projet, les déclarations `composes_with` (et les arêtes de
+cogs montés dans `verum audit --arch-corpus`) induisent un graphe orienté :
+une arête du cog `A` vers le cog `B` enregistre que `A` se compose avec `B`.
 
-Ce graphe constitue le *squelette architectural* du projet. Trois
-propriétés sont déterminantes :
+Ce graphe constitue le *squelette architectural* du projet. Trois propriétés
+importent :
 
-1. **Acyclicité.** Le graphe doit être un DAG. Un cycle déclenche
-   [`AP-003 DependencyCycle`](../anti-patterns/classical.md#ap-003).
-2. **Clôture par conservation des capacités.** Si A se compose avec
-   B, alors l'ensemble effectif de capacités de A acquiert
-   (transitivement) les capacités exposées par B — à moins que A ne
-   les encapsule explicitement. Voir
-   [la primitive Capability](./capability.md#3-capability-conservation-across-composition).
-3. **Clôture par ordre sur le cycle de vie.** Si A se compose avec
-   B et que le `Lifecycle` de A a le rang R, alors le `Lifecycle` de
-   B doit avoir un rang ≥ R. Voir
-   [la primitive Lifecycle](./lifecycle.md#3-lifecycle-ordering-and-citation-discipline).
+1. **Acyclicité.** Le graphe doit être un DAG. Un cog participant à un cycle
+   déclenche
+   [`AP-003 DependencyCycle`](../anti-patterns/classical.md#ap-003), et la
+   vérification au niveau du corpus
+   [`CorpusInvariant.NoCircularDependencies`](./corpus.md#2-1-nocirculardependencies)
+   intercepte les cycles multi-sauts sur l’ensemble du graphe.
+2. **Discipline de transfert de capacités.** Dans une composition par paires
+   `A ⊗ B`, chaque capacité de `B.requires` doit être satisfaite par
+   `A.exposes` (`B.requires ⊆ A.exposes`) ; toute capacité manquante
+   déclenche
+   [`AP-018 MissingHandoff`](../anti-patterns/articulation.md#ap-018). Voir
+   [Primitive Capability](./capability.md#3-capability-conservation-across-composition).
+3. **Clôture selon l’ordre de cycle de vie.** Si `A` cite `B` et que le
+   `Lifecycle` de `A` a le rang `R`, alors le `Lifecycle` de `B` doit avoir
+   un rang `≥ R` (direct : `AP-009` ; transitif : `AP-024`). Voir
+   [Primitive Lifecycle](./lifecycle.md#3-lifecycle-ordering-and-citation-discipline).
 
-Ces trois clôtures forment l'*algèbre de composition*.
+Ces vérifications forment la discipline structurelle de l’*algèbre de
+composition*.
 
 ## 3. Les quatre mouvements canoniques de composition {#3-the-four-canonical-composition-moves}
 
-L'[analyseur d'adjonctions](../adjunctions.md) reconnaît quatre
-mouvements sur le graphe de composition :
+L’[analyseur d’adjonctions](../adjunctions.md)
+(`core.architecture.adjunction`, reflétant `verum_kernel::arch_adjunction`)
+classe les refactorisations architecturales en quatre paires adjointes
+canoniques `F ⊣ G` (plus `CustomAdjunction(Text)`) :
 
-| Mouvement | Effet sur le graphe |
-|-----------|---------------------|
-| **Inline** | Supprimer un nœud ; fusionner les arêtes entrantes/sortantes dans l'appelant. |
-| **Extract** | Scinder un nœud en deux ; redistribuer les arêtes. |
-| **Compose** | Fusionner deux nœuds adjacents en un seul ; combiner leurs `Shape`. |
-| **Decompose** | Scinder un nœud le long d'une jointure ; produire deux nœuds dotés de `Shape` distinctes. |
+| Paire adjointe (`CanonicalAdjunction`) | Avant (`F`) / Arrière (`G`) | Détecteur de delta de forme |
+|----------------------------------------|-----------------------------|-----------------------------|
+| **`InlineExtract`** | `Inline ⊣ Extract` | Le degré de composition diminue / augmente |
+| **`SpecialiseGeneralise`** | `Specialise ⊣ Generalise` | La fondation et la strate restent stables lors de la spécialisation / généralisation |
+| **`DecomposeCompose`** | `Decompose ⊣ Compose` | `composes_with` croît / décroît lorsqu’un cog se scinde ou fusionne le long d’une couture |
+| **`StrengthenWeaken`** | `Strengthen ⊣ Weaken` | `preserves` croît / décroît |
 
-Chaque mouvement dispose d'un manifeste de préservation/gain
-documenté dans [adjonctions](../adjunctions.md).
+Chaque mouvement porte un manifeste de couverture de préservation/gain
+vérifié par `analyze_refactoring` et documenté dans
+[adjonctions](../adjunctions.md).
 
 ## 4. Flux de capacités inter-cogs {#4-cross-cog-capability-flow}
 
-Lorsque le cog A se compose avec le cog B, le système de types
-architectural impose le flux de données suivant :
+Lorsque `compose(A, B)` (`A ⊗ B`) évalue deux formes dans
+`verum_kernel::arch_composition`, elle impose le transfert de capacités et
+calcule les champs du `ModuleShape` composé de façon déterministe :
 
 ```text
-   B expose :    [Cap1, Cap2, Cap3]
-   B requiert :  [Cap_x]
-                    │
-                    │ A "composes_with B"
-                    ▼
-   Vue effective de A :
-     - Peut exercer Cap1, Cap2, Cap3 via B (contribue transitivement à A.exposes)
-     - Doit satisfaire Cap_x à l'exécution (A doit la fournir ou la requérir transitivement)
+   A exposes:  [Cap1, Cap2]         A requires: [Cap0]
+   B exposes:  [Cap3]               B requires: [Cap1]
+                        │
+                        │ A ⊗ B  (requires B.requires ⊆ A.exposes)
+                        ▼
+   Composed (A ⊗ B):
+     exposes  = (A.exposes ∪ B.exposes) \ (B.requires ∩ A.exposes) = [Cap2, Cap3]
+     requires = A.requires ∪ (B.requires \ A.exposes)              = [Cap0]
 ```
 
-La liste `requires` effective de A s'agrandit de `B.requires`. La
-liste `exposes` effective de A s'agrandit de `B.exposes`, *sauf si* A
-encapsule la capacité — c'est-à-dire confine son usage dans du code
-privé afin que la surface publique de A ne laisse pas la capacité
-s'échapper.
+Plus précisément, `compose(A, B)` applique les règles de fusion suivantes :
 
-[`AP-001 CapabilityEscalation`](../anti-patterns/classical.md#ap-001)
-et [`AP-022 CapabilityLaundering`](../anti-patterns/articulation.md#ap-022)
-vérifient conjointement que les capacités *déclarées* de A reflètent
-fidèlement ses capacités effectives.
+- **`exposes`** : union de `A.exposes` et `B.exposes`, moins les capacités
+  de `A.exposes` consommées par `B.requires` (celles-ci deviennent des
+  transferts internes et ne sont plus exposées vers l’extérieur).
+- **`requires`** : union de `A.requires` et de toute entrée de `B.requires`
+  non satisfaite par `A.exposes` (lorsque la règle 1 réussit, chaque entrée
+  de `B.requires` est satisfaite par `A.exposes`, de sorte que `requires`
+  vaut `A.requires`).
+- **`preserves`**, **`consumes`**, **`composes_with`** : union ensembliste
+  des deux côtés (les entrées fusionnées de `preserves` restent des
+  déclarations et ne prouvent pas à elles seules une préservation
+  comportementale).
+- **`foundation`** : la fondation la plus spécifique selon
+  `directly_subsumed_by` (`Mltt ⊑ Cic`, `Hott ⊑ Cubical`).
+- **`at_tier`** : intersection des niveaux (`compose_tiers`) ; un niveau
+  concret restreint un ensemble `MultiTier`, et deux ensembles `MultiTier`
+  s’intersectent.
+- **`stratum`** : borne inférieure sur `LFnd < LCls < LClsTop` (`LAbs` est
+  rejeté).
+- **`lifecycle`** : le cycle de vie de rang inférieur
+  (`min(A.rank, B.rank)` — une composition n’est jamais plus mature que son
+  membre le plus faible).
+- **`cve_closure`** : borne inférieure axe par axe (chaque axe n’est clos
+  que si les deux côtés le ferment ; `verifiable_strategy` retient la
+  stratégie de rang inférieur).
+- **`strict`** : ET logique (`A.strict && B.strict`).
+- **`capability_fields`** : `CapabilityFieldPresence { requires: false,
+  exposes: false }`, car la composition dérive des valeurs au lieu de
+  rédiger une nouvelle déclaration.
 
-## 5. La loi d'associativité {#5-the-associativity-law}
+Toute capacité dans `B.requires` absente de `A.exposes` rejette `A ⊗ B` avec
+[`AP-018 MissingHandoff`](../anti-patterns/articulation.md#ap-018). Aux
+niveaux du corps du cog et multi-sauts,
+[`AP-001 CapabilityEscalation`](../anti-patterns/classical.md#ap-001) et
+[`AP-022 CapabilityLaundering`](../anti-patterns/articulation.md#ap-022)
+protègent contre l’usage non déclaré dans le corps et l’élévation de
+privilèges multi-sauts.
 
-La composition architecturale doit être **associative** :
+## 5. La loi d’associativité {#5-the-associativity-law}
+
+La composition architecturale est conçue pour être **associative** pour les
+triplets compatibles deux à deux :
 
 ```text
-   (A ∘ B) ∘ C   ≡   A ∘ (B ∘ C)
+   (A ⊗ B) ⊗ C   ≡   A ⊗ (B ⊗ C)
 ```
 
-Deux compositions des mêmes cogs parenthésées différemment doivent
-produire des `Shape` équivalentes. Cela vaut trivialement pour les
-compositions écrites à la main ; la loi devient structurante pour les
-compositions *générées par macros*, où une macro `@derive(...)`
-pourrait injecter des dépendances synthétiques sensibles au
-parenthésage.
+Parenthéser différemment un triplet compatible doit aboutir aux mêmes champs
+de forme résultants (`foundation`, `stratum`, `tier`, `strict`,
+`lifecycle`). Cela compte tout particulièrement lorsque des macros ou des
+pipelines de construction multi-cogs assemblent mécaniquement des
+compositions.
 
-La loi d'associativité est appliquée par l'axiome de décharge du
-noyau
-[`kernel_arch_composition_associative`](../operationalisation.md)
-déclaré dans `core.architecture.composition`. Le harnais proptest du
-noyau, dans le module de composition architecturale du noyau,
-échantillonne des triplets de `Shape` valides et asserte
-repliement à gauche ≡ repliement à droite sur tout l'espace d'entrée.
-Une violation ne correspond pas à un code AP-NNN distinct dans le
-catalogue canonique à 40 motifs (AP-001..AP-040) — elle remonte
-directement comme un échec de broche de sûreté (*soundness-pin*) du
-moteur.
+Côté Verum, `core.architecture.composition` déclare le pont de décharge
+noyau `kernel_arch_composition_associative` ; côté noyau, des tests
+unitaires et de propriétés sur `verum_kernel::arch_composition` exercent
+directement l’algèbre des métadonnées (les tests de propriétés valident le
+comportement de l’algèbre de métadonnées plutôt que de prouver un raffinement
+comportemental des implémentations composées). Un échec ne correspond pas à
+un code `AP-NNN` distinct dans le catalogue canonique à 46 motifs
+(`AP-001`..`AP-046`) — il fait échouer directement la suite de tests de
+composition du noyau.
 
-## 6. L'élément neutre {#6-the-identity-element}
+## 6. L’élément neutre {#6-the-identity-element}
 
-L'algèbre de composition possède un élément neutre : un cog qui
-se compose avec n'importe quoi *à vide* — déclarant une `Shape` avec
-`exposes` vide, `requires` vide et `composes_with: ["*"]`. Un tel cog
-n'ajoute aucun contenu architectural ; se composer avec lui laisse
-la `Shape` environnante inchangée.
+La forme unitaire triviale est `shape_default_for_unannotated()`
+(`verum_kernel::arch::Shape::default_for_unannotated()`) :
 
-En pratique, l'élément neutre est rarement déclaré explicitement. Il
-est utile comme *test unitaire* — pour confirmer que le vérificateur
-de types architectural traite correctement l'identité.
-L'[analyseur d'adjonctions](../adjunctions.md) vérifie la loi
-d'identité dans le cadre de son manifeste de préservation.
+- `exposes: []`, `requires: []`, `preserves: []`, `consumes: []`,
+  `composes_with: []`
+- `at_tier: Tier.MultiTier([Tier.Interp, Tier.Aot])`
+- `foundation: Foundation.ZfcTwoInacc`
+- `stratum: MsfsStratum.LFnd`
+- `strict: false`, `declarations: Maybe.None`
 
-## 7. Composition de paquets de cogs vs composition dans l'arborescence source {#7-cog-package-composition-vs-source-tree-composition}
+La composition de deux formes par défaut réussit trivialement
+(`compose(u, u)` renvoie `CompositionResult.Composed(...)`), et composer un
+cog non annoté avec toute forme ZFC/LFnd compatible n’ajoute aucune nouvelle
+exigence ni exposition de capacité.
 
-Le champ `composes_with` est fondé sur le *nom du cog*, et non sur le
-chemin de fichier. Les mêmes règles compositionnelles s'appliquent,
-que le cog composé réside :
+## 7. Composition par paquets de cogs vs composition dans l’arbre des sources {#7-cog-package-composition-vs-source-tree-composition}
 
-- dans la même arborescence source (cog local) ;
-- dans une dépendance d'espace de travail (cog frère) ;
-- dans un paquet de cog récupéré depuis un registre (cog distant).
+Le champ `composes_with` est fondé sur le *nom de cog*, et non sur le chemin
+de fichier. Les mêmes règles de composition s’appliquent, que le cog composé
+réside dans :
 
-Le vérificateur de types architectural parcourt le graphe des noms
-de cogs indépendamment de leur emplacement physique. Cela rend
-l'algèbre de composition invariante par refactorisation (déplacement
-de cogs entre fichiers, paquets ou dépôts).
+- le même arbre de sources (cog local) ;
+- une dépendance de l’espace de travail (cog frère) ;
+- un paquet de cog récupéré depuis un registre (cog distant).
+
+Le vérificateur architectural parcourt le graphe des noms de cogs
+indépendamment de l’organisation physique des fichiers, rendant les
+déclarations de composition invariantes vis-à-vis des déplacements de
+fichiers ou de dépôts.
 
 ## 8. La discipline de composition transitive {#8-the-transitive-composition-discipline}
 
-Une question subtile : *si A se compose avec B, et que B se compose
-avec C, A se compose-t-il avec C ?*
+Une question subtile : *si `A` se compose avec `B`, et `B` se compose avec
+`C`, comment `C` affecte-t-il `A` ?*
 
-La réponse dépend de la discipline `Boundary` de B. Si la surface
-publique de B réexporte le contenu de C, alors A se compose
-*transitivement* avec C. Si B *encapsule* C — en n'exposant que sa
-propre surface publique — alors A ne se compose pas avec C au sens
-architectural ; il n'y a pas d'arête entre A et C.
+Deux mécanismes distincts s’appliquent :
 
-Les emplacements `messages_in` / `messages_out` de la primitive
-`Boundary` rendent ce transit explicite : une réexportation apparaît
-dans `messages_out` de B, tandis qu'une dépendance encapsulée n'y
-apparaît pas.
+- **Surface de capacités** : dans `A ⊗ B`, les capacités de `A.exposes`
+  consommées par `B.requires` deviennent des transferts internes et sortent
+  de la liste `exposes` composée ; les capacités que `B` ne ré-expose pas
+  restent encapsulées derrière la `Boundary` de `B` (`messages_in` /
+  `messages_out`).
+- **Discipline transitive des pairs** : le parcours transitif des pairs
+  (`verum_kernel::arch_transitive::for_each_transitive_peer`, borné à une
+  profondeur de `32`) parcourt tout de même `A → B → C` le long des arêtes
+  `composes_with` afin d’intercepter les régressions de cycle de vie
+  multi-sauts
+  ([`AP-024 TransitiveLifecycleRegression`](../anti-patterns/articulation.md#ap-024))
+  et les rétrogradations de fondation multi-sauts
+  ([`AP-019 FoundationDowngrade`](../anti-patterns/articulation.md#ap-019)).
 
-## 9. composes_with et cycle de vie CVE {#9-composeswith-and-cve-lifecycle}
+L’encapsulation masque les capacités internes aux appelants en amont, mais
+elle ne masque jamais des fondations plus faibles ou des cycles de vie non
+prouvés au parcours d’audit transitif.
 
-La déclaration `composes_with` *est* une citation au sens de
-[CVE](../cve/overview.md). Un cog qui se compose avec B *cite* le
-contenu de B comme élément structurant pour lui-même. Trois
-conséquences en découlent :
+## 9. composes_with et Lifecycle CVE {#9-composeswith-and-cve-lifecycle}
 
-1. **Ordre sur le cycle de vie** — le rang `Lifecycle` de B doit être
-   ≥ à celui de A (sinon `AP-009 LifecycleRegression`).
-2. **Compatibilité de fondation** — la `Foundation` de B doit se
-   composer avec celle de A (sinon `AP-005 FoundationDrift`).
-3. **Admissibilité de strate** — si B mentionne du contenu de strate
-   supérieure, A doit s'y adapter ou recourir à un pont.
+Déclarer un pair dans `composes_with` agit comme une citation au sens
+[CVE](../cve/overview.md). Trois conséquences directes et transitives en
+découlent :
 
-L'algèbre de composition n'est donc *pas* un monoïde libre — elle est
-contrainte par les règles d'admissibilité propres à chaque axe.
+1. **Ordre de cycle de vie** — le rang `Lifecycle` de chaque pair direct `B`
+   doit être `≥` au rang de `A` (sinon `AP-009 LifecycleRegression`), et
+   chaque pair atteignable transitivement à une profondeur `≥ 2` doit de
+   même satisfaire `rank ≥ A.rank` (sinon
+   `AP-024 TransitiveLifecycleRegression`). Citer un cog `Retracted` `[✗]`
+   depuis n’importe quel cycle de vie actif déclenche
+   `AP-033 RetractedCitationUse`.
+2. **Compatibilité de fondation** — la `Foundation` de `B` doit être égale à
+   celle de `A` ou directement subsumée avec elle (sinon
+   `AP-005 FoundationDrift` directement, ou `AP-019 FoundationDowngrade`
+   transitivement).
+3. **Admissibilité de strate** — aucun des deux côtés ne peut déclarer
+   `MsfsStratum.LAbs` (`AP-011 AbsoluteBoundaryAttempt`).
+
+L’algèbre de composition n’est donc *pas* un monoïde libre — elle est
+contrainte par les règles d’admissibilité propres à chaque axe.
 
 ## 10. Le moteur opérationnel — `core.architecture.composition` {#10-the-operational-engine-core-architecture-composition}
 
 La discussion ci-dessus couvre la surface *déclarative* — le champ
-`composes_with`, les règles d'admissibilité, les lois de
-conservation. ATS-V fournit également la surface *opérationnelle* sous
-la forme d'un cog distinct côté Verum,
-`core.architecture.composition`, qui reflète le module
-`verum_kernel::arch_composition` côté noyau.
+`composes_with`, les règles d’admissibilité et les lois de conservation.
+ATS-V expose également la surface *opérationnelle* sous la forme d’un cog
+côté Verum `core.architecture.composition`, qui reflète le module côté noyau
+`verum_kernel::arch_composition`.
 
 La surface opérationnelle expose :
 
 ```verum
 public type CompositionResult is
-    | Composed(Shape)
+    | Composed(ModuleShape)
     | Rejected(List<AntiPatternViolation>);
 
-public fn composition_result_is_composed(r: CompositionResult) -> Bool
-public fn composition_result_tag(r: CompositionResult) -> Text
-public fn composition_result_violation_count(r: CompositionResult) -> Int
+public fn composition_result_is_composed(r: CompositionResult) -> Bool;
+public fn composition_result_tag(r: CompositionResult) -> Text;
+public fn composition_result_violation_count(r: CompositionResult) -> Int;
 
 @kernel_discharge("kernel_arch_composition_engine")
-public axiom kernel_arch_composition_engine() -> Bool
+public axiom kernel_arch_composition_engine() -> Bool;
+
 @kernel_discharge("kernel_arch_composition_associative")
-public axiom kernel_arch_composition_associative() -> Bool
+public axiom kernel_arch_composition_associative() -> Bool;
 ```
 
-Le moteur est invoqué à la phase 6.5 d'ATS-V par le marcheur
-inter-modules (`verify_composition_chain` dans
+Le moteur côté noyau `verum_kernel::arch_composition::compose` est invoqué
+sur des chaînes multi-modules par `verify_composition_chain` dans
+`verum_kernel::arch_phase` (reflété par
 [`core.architecture.phase`](../operationalisation.md#2-6-core-architecture-phase)).
-Pour chaque paire `(A, B)` où le graphe de cogs monte B depuis A, le
-moteur évalue les cinq règles de composition — flux de capacités,
-compatibilité de fondation, compatibilité de niveau, admissibilité de
-strate, absence de cycle — et retourne soit une `Shape` fusionnée,
-soit une liste de violations structurées portant les codes RFC du
-catalogue canonique à 40 motifs (AP-001..AP-040).
+Pour chaque étape `(A, B)` d’une chaîne, `compose(A, B)` évalue quatre
+règles de métadonnées par paires :
 
-La broche d'associativité `kernel_arch_composition_associative`
-décharge la règle `(A ⊗ B) ⊗ C ≡ A ⊗ (B ⊗ C)` dès que le triplet est
-compatible deux à deux. Le harnais proptest côté noyau échantillonne
-des triplets de `Shape` valides et asserte repliement à gauche ≡
-repliement à droite sur tout l'espace d'entrée.
+1. Flux de capacités (`B.requires ⊆ A.exposes`, sinon `AP-018 MissingHandoff`).
+2. Compatibilité de fondation (`directly_subsumed_by`, sinon `AP-005 FoundationDrift`).
+3. Compatibilité de niveau (`tier_compatible_with`, sinon `AP-004 TierMixing`).
+4. Admissibilité de strate (aucun côté n’est `LAbs`, sinon `AP-011 AbsoluteBoundaryAttempt`).
+
+L’acyclicité (`AP-003 DependencyCycle` et
+`CorpusInvariant.NoCircularDependencies`) est imposée aux niveaux du graphe
+et du corpus là où le graphe complet `composes_with` est disponible. En cas
+de succès, `compose` renvoie `CompositionResult.Composed(merged_shape)` ; en
+cas d’échec, elle renvoie `CompositionResult.Rejected(violations)` portant
+des codes stables issus du catalogue canonique à 46 motifs
+(`AP-001`..`AP-046`).
+
+`compose` vérifie les métadonnées architecturales fournies ; elle n’inspecte
+pas les corps d’implémentation, ne prouve pas le raffinement comportemental
+et n’établit pas de correspondance de propriété à l’exécution.
 
 ## 11. Références croisées {#11-cross-references}
 
-- [Primitive Capability](./capability.md) — ce qui circule à travers
-  la composition.
+- [Primitive Capability](./capability.md) — ce qui circule à travers la
+  composition.
 - [Primitive Lifecycle](./lifecycle.md) — la discipline de rang que la
   composition doit respecter.
-- [Primitive Foundation](./foundation.md) — le profil métathéorique
-  que la composition doit respecter.
-- [Primitive Stratum](./stratum.md) — la strate MSFS que la
+- [Primitive Foundation](./foundation.md) — le profil métathéorique que la
   composition doit respecter.
-- [Primitive Boundary](./boundary.md) — la discipline du trafic aux
-  frontières, là où s'opère le transit de la composition.
+- [Primitive Stratum](./stratum.md) — la strate d’admissibilité logique que
+  la composition doit respecter.
+- [Primitive Boundary](./boundary.md) — la discipline du trafic aux bords,
+  où s’opère le transit de la composition.
 - [Shape](./shape.md) — le porteur agrégé.
-- [Adjonctions](../adjunctions.md) — les quatre mouvements canoniques
-  sur le graphe de composition.
-- [Surface d'opérationnalisation](../operationalisation.md) — catalogue
-  complet des auxiliaires à données pures et des broches de sûreté.
-- [Tests de broches croisées](../cross-side-pin.md) — discipline
-  d'alignement.
-- [Anti-motif AP-003 DependencyCycle](../anti-patterns/classical.md#ap-003).
-- [Anti-motif AP-008 ResourceStraddling](../anti-patterns/classical.md#ap-008).
-- [Anti-motif AP-009 LifecycleRegression](../anti-patterns/classical.md#ap-009).
-- [Anti-motif AP-018 MissingHandoff](../anti-patterns/articulation.md).
+- [Corpus](./corpus.md) — invariants inter-cogs et parcours transitif des
+  pairs.
+- [Adjonctions](../adjunctions.md) — les quatre paires adjointes canoniques
+  sur le graphe de refactorisation.
+- [Surface d’opérationnalisation](../operationalisation.md) — catalogue
+  complet des auxiliaires purement données et des verrous de sûreté.
+- [Tests de verrouillage inter-côtés](../cross-side-pin.md) — discipline
+  d’alignement.
+- [Anti-patron AP-003 DependencyCycle](../anti-patterns/classical.md#ap-003).
+- [Anti-patron AP-008 ResourceStraddling](../anti-patterns/classical.md#ap-008).
+- [Anti-patron AP-009 LifecycleRegression](../anti-patterns/classical.md#ap-009).
+- [Anti-patron AP-018 MissingHandoff](../anti-patterns/articulation.md#ap-018).

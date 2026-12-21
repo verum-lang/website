@@ -5,7 +5,7 @@ description: "Capability, Boundary, Composition, Lifecycle, Foundation, Tier, St
 slug: "/ru/docs/architecture-types/primitives"
 locale: "ru"
 canonicalId: "architecture-types/primitives/overview"
-canonicalSha256: "c24da45f2987ce5d"
+canonicalSha256: "614babe7a310a72f"
 ---
 
 # Архитектурные примитивы {#the-architectural-primitives}
@@ -18,8 +18,8 @@ canonicalSha256: "c24da45f2987ce5d"
 
 Первые восемь (примитивы уровня cog) описывают архитектурное
 намерение отдельного cog. Девятый (CVE) определяет способ, которым
-cog удостоверяет своё конструктивное / верифицируемое / исполняемое
-закрытие (Constructive / Verifiable / Executable). Десятый (Corpus)
+cog удостоверяет свою конструктивную / верифицируемую / исполняемую
+разрядку (Constructive / Verifiable / Executable). Десятый (Corpus)
 охватывает межкомпонентные свойства, которые ни один cog не может
 удостоверить в одиночку.
 
@@ -36,19 +36,19 @@ cog удостоверяет своё конструктивное / вериф�
 | № | Примитив | Поверхность Verum | На какой вопрос отвечает | Подробнее |
 |---|----------|-------------------|--------------------------|-----------|
 | 1 | **Capability** | `type Capability is …` (вариант) | Что этому cog разрешено *делать*? | [подробнее](./capability.md) |
-| 2 | **Boundary** | `type Boundary is { … }` (тип-запись) | Что пересекает границу cog и каким образом? | [подробнее](./boundary.md) |
-| 3 | **Composition** | `composes_with: List<Text>` | Какие другие cog могут законно компоноваться с этим? | [подробнее](./composition.md) |
+| 2 | **Boundary** | `type Boundary is { … }` (запись) | Что пересекает границу cog и каким образом? | [подробнее](./boundary.md) |
+| 3 | **Composition** | `composes_with: List<Text>` | С какими смежными cog компонуется данный cog? | [подробнее](./composition.md) |
 | 4 | **Lifecycle** | `type Lifecycle is …` (вариант) | На какой стадии CVE находится этот артефакт? | [подробнее](./lifecycle.md) |
 | 5 | **Foundation** | `type Foundation is …` (вариант) | Какой метатеоретический профиль несёт корпус доказательств? | [подробнее](./foundation.md) |
 | 6 | **Tier** | `type Tier is …` (вариант) | Где исполняется этот код? | [подробнее](./tier.md) |
-| 7 | **Stratum** | `type MsfsStratum is …` (вариант) | Какой уровень модульно-стратифицированного основания (MSFS)? | [подробнее](./stratum.md) |
-| 8 | **Shape** | `type Shape is { … }` (тип-запись) | Агрегатный носитель — `Shape` *и есть* архитектурный отпечаток. | [подробнее](./shape.md) |
+| 7 | **Stratum** | `type MsfsStratum is …` (вариант) | Какую страту логической допустимости он занимает? | [подробнее](./stratum.md) |
+| 8 | **Shape** | `type ModuleShape is { … }` (в ядре `Shape`) | Агрегатный носитель — `ModuleShape` *и есть* архитектурный отпечаток. | [подробнее](./shape.md) |
 
 ### Примитив аттестации разрядки {#discharge-attestation-primitive}
 
 | № | Примитив | Поверхность Verum | На какой вопрос отвечает | Подробнее |
 |---|----------|-------------------|--------------------------|-----------|
-| 9 | **CVE** | `type ShapeDeclarations is { … }` + `Purpose` / `CognitiveSubstrate` / `FormalAnchoring` / `ExecutabilitySense` / `SelfReferenceWitness` | Как cog удостоверяет своё конструктивное / верифицируемое / исполняемое закрытие? | [подробнее](./cve.md) |
+| 9 | **CVE** | `type ShapeDeclarations is { … }` + `Purpose` / `CognitiveSubstrate` / `FormalAnchoring` / `ExecutabilitySense` / `SelfReferenceWitness` | Как cog удостоверяет свою конструктивную / верифицируемую / исполняемую разрядку? | [подробнее](./cve.md) |
 
 ### Межкомпонентный примитив {#cross-cog-primitive}
 
@@ -59,45 +59,60 @@ cog удостоверяет своё конструктивное / вериф�
 ## 2. Агрегат — `Shape` {#2-the-aggregate-shape}
 
 Каждый cog объявляет своё архитектурное намерение с помощью атрибута
-`@arch_module(...)`. Компилятор считывает этот атрибут как значение
-типа `Shape` — запись, поля которой содержат семь из восьми примитивов,
-а также флаг строгости и тройку CVE-замыкания:
+`@arch_module(...)`. Компилятор считывает этот атрибут в носитель
+ядра `verum_kernel::arch::Shape`, зеркально отражённый в стандартной
+библиотеке как `core.architecture.types.ModuleShape` — запись из 13
+полей, объединяющую примитивы уровня cog, флаги явного задания полей
+возможностей, тройку замыкания CVE, опциональные объявления CVE и
+флаг строгости:
 
 ```verum
-public type Shape is {
-    exposes:        List<Capability>,
-    requires:       List<Capability>,
-    preserves:      List<BoundaryInvariant>,
-    consumes:       List<Text>,                  // список тегов ресурсов
-    at_tier:        Tier,
-    foundation:     Foundation,
-    stratum:        MsfsStratum,
-    cve_closure:    CveClosure,
-    lifecycle:      Lifecycle,
-    composes_with:  List<Text>,
-    strict:         Bool,
+public type CapabilityFieldPresence is {
+    requires: Bool,
+    exposes:  Bool,
+};
+
+public type ModuleShape is {
+    exposes:           List<Capability>,
+    requires:          List<Capability>,
+    capability_fields: CapabilityFieldPresence,
+    preserves:         List<BoundaryInvariant>,
+    consumes:          List<Text>,
+    at_tier:           Tier,
+    foundation:        Foundation,
+    stratum:           MsfsStratum,
+    cve_closure:       CveClosure,
+    lifecycle:         Lifecycle,
+    composes_with:     List<Text>,
+    strict:            Bool,
+    declarations:      Maybe<ShapeDeclarations>,
 };
 ```
 
-`Shape` — это архитектурный тип данного cog. Два cog с одинаковым
-`Shape` архитектурно взаимозаменяемы; два cog с разными `Shape`
-требуют явного функторного моста для композиции
-(см. [composition](./composition.md)).
+`ModuleShape` — это архитектурный тип cog. Два cog с совместимыми
+формами компонуются напрямую по `A ⊗ B`; cog с несовпадающими
+основаниями или уровнями исполнения требуют явного моста (см.
+[Composition](./composition.md)).
 
-## 3. Как `@arch_module` считывается в `Shape` {#3-how-archmodule-reads-onto-shape}
+## 3. Как `@arch_module` отображается на `Shape` {#3-how-archmodule-reads-onto-shape}
 
-Аннотация допускает произвольный порядок полей — каждое поле
-необязательно и по умолчанию получает разумное нейтральное значение.
-Минимальная аннотация выглядит так:
+Аннотация принимает именованные аргументы в любом порядке — каждое поле
+опционально в мягком режиме и получает значение по умолчанию из
+`shape_default_for_unannotated()`. Минимальная аннотация выглядит так:
 
 ```verum
-@arch_module(lifecycle: Lifecycle.Theorem("v1.0"))
+@arch_module(lifecycle: Lifecycle.Definition)
 module my_app.checkout;
 ```
 
-…что разворачивается в `Shape` с пустыми `exposes` / `requires`,
-`Tier.Aot`, `Foundation.ZfcTwoInacc` (по умолчанию), `MsfsStratum.LFnd`
-и `strict: false`. Полная развёрнутая форма выглядит так:
+…она порождает форму с опущенными ограничениями `exposes` / `requires`
+(`capability_fields: CapabilityFieldPresence { requires: false, exposes: false }`),
+`Tier.MultiTier([Tier.Interp, Tier.Aot])`, `Foundation.ZfcTwoInacc`
+(значение по умолчанию), `MsfsStratum.LFnd`, `strict: false` и
+`declarations: Maybe.None`.
+
+Полное объявление `Theorem` в строгом режиме задаёт замыкание CVE и
+`ShapeDeclarations`:
 
 ```verum
 @arch_module(
@@ -106,108 +121,125 @@ module my_app.checkout;
     lifecycle:     Lifecycle.Theorem("v1.0"),
     exposes:       [Capability.Read(ResourceTag.File("./config")),
                     Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)],
-    requires:      [Capability.Read(ResourceTag.Logger),
+    requires:      [Capability.Read(ResourceTag.File("./config")),
+                    Capability.Network(NetProtocol.Tcp, NetDirection.Outbound),
+                    Capability.Read(ResourceTag.Logger),
                     Capability.Read(ResourceTag.Random)],
     preserves:     [BoundaryInvariant.AllOrNothing,
                     BoundaryInvariant.AuthenticatedFirst],
     composes_with: ["my_app.crypto", "my_app.config"],
     at_tier:       Tier.Aot,
     cve_closure:   CveClosure {
-        constructive:        Some("explicit_constructor"),
-        verifiable_strategy: Some(VerifyStrategy.Certified),
-        executable:          Some("verum extract --target=rust"),
+        constructive:        Maybe.Some("my_app.fetcher.fetch"),
+        verifiable_strategy: Maybe.Some(VerifyStrategy.Certified),
+        executable:          Maybe.Some("verum build"),
+    },
+    declarations:  ShapeDeclarations {
+        purpose: Maybe.Some(Purpose {
+            role:  "Authenticated outbound configuration fetcher",
+            k_min: CveThresholdK.FullWitness,
+            v_min: CveThresholdV.FullFormalProof,
+            e_min: CveThresholdE.StructurallyReady,
+        }),
+        substrate:      Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
+        anchoring:      Maybe.Some(FormalAnchoring.CurryHowardLawvere),
+        e_sense:        Maybe.Some(ExecutabilitySense.StructuralReadiness),
+        self_reference: Maybe.None,
     },
     strict:        true,
 )
 module my_app.fetcher;
 ```
 
-Компилятор проверяет каждое поле по отдельности, а затем проверяет
-*сочетание* против тела cog. Заявление `Capability.Network(Tcp, Outbound)`,
-которое тело фактически не использует, допускается (избыточное объявление
-консервативно); обратная ситуация — тело выполняет сетевой вызов, а явный
-список `requires` его опускает — является дефектом
-[`AP-001 CapabilityEscalation`](../anti-patterns/classical.md#ap-001).
+Компилятор валидирует каждое поле по отдельности на этапе разбора, а
+затем сверяет форму с телом cog и реестром смежных модулей. Объявление
+в `requires` возможности, которую тело не использует, является
+консервативным (выводится как `dead_rights` в `verum arch query`, когда
+граф вызовов замкнут, или вызывает предупреждение `AP-017 OrphanCapability`
+для релевантных возможностей); обратная ситуация — когда тело использует
+распознанную возможность за пределами явно заданного списка `requires` —
+является [`AP-001 CapabilityEscalation`](../anti-patterns/classical.md#ap-001).
 
-## 4. Дисциплина «без новой грамматики» {#4-the-discipline-of-no-new-grammar}
+## 4. Дисциплина «никакой новой грамматики» {#4-the-discipline-of-no-new-grammar}
 
 Каждый примитив использует одну из трёх уже существующих грамматических
 форм Verum:
 
-- **Суммы типов (варианты)** (`type X is A | B(T) | …`) несут перечисления:
+- **Типы-варианты** (`type X is A | B(T) | …`) несут перечисления:
   `Capability`, `Lifecycle`, `Foundation`, `Tier`, `MsfsStratum`,
   `BoundaryInvariant`, `WireEncoding` и др.
 - **Типы-записи** (`type X is { … }`) несут агрегаты: `Boundary`,
-  `Shape`, `CveClosure`.
-- **Атрибуты** (`@arch_module(...)`, `@framework(...)`, `@verify(...)`)
-  несут аннотации, прикрепляемые к объявлениям.
+  `ModuleShape`, `CveClosure`, `ShapeDeclarations`, `Purpose`.
+- **Атрибуты** (`@arch_module(...)`, `@arch_corpus(...)`,
+  `@bridge_tier(...)`, `@deterministic`, `@mtac_decision(...)`,
+  `@framework(...)`, `@verify(...)`) несут аннотации, прикрепляемые к
+  объявлениям.
 
-Ключевого слова `architecture` нет. Ключевого слова `capability` нет.
-Особой формы объявления `module …` для архитектурных cog тоже нет.
-Дисциплина *строга*: любое расширение, требующее новой продукции
-грамматики, стало бы свидетельством того, что примитив не относится
-к каноническому набору.
+Нет ключевого слова `architecture`. Нет ключевого слова `capability`.
+Нет особой формы объявления `module …` для архитектурных cog. Эта
+дисциплина *строга*: расширение, требующее нового правила грамматики,
+стало бы свидетельством того, что примитив не относится к каноническому
+набору.
 
-Это окупается тремя способами:
+Такой подход даёт три преимущества:
 
-1. **Повторное использование инструментов.** LSP, форматер, парсер,
-   проверщик типов и расширитель макросов работают с кодом ATS-V без
-   какой-либо специальной логики.
-2. **Удобство постепенной миграции.** Кодовая база может внедрять ATS-V
-   инкрементально — аннотируя по одному cog за раз — без дней
-   массового переключения флагов, без расщепления версий парсера и
-   без обновлений языкового сервера.
-3. **Самоприменение.** Собственный cog `core.architecture.types`
-   системы ATS-V аннотирован с помощью `@arch_module(...)`. Тот же
-   проверщик типов, который проверяет прикладной код, проверяет и
-   собственные примитивы ATS-V. Привилегированного обходного пути не
-   существует.
+1. **Повторное использование инструментария.** LSP, форматтер, парсер,
+   проверщик типов и раскрыватель макросов работают с кодом ATS-V без
+   единого специального правила грамматики.
+2. **Эргономика миграции.** Кодовая база может внедрять ATS-V
+   инкрементально — аннотируя по одному cog за раз — без «дней флага»,
+   без разветвления версий парсера и без обновления языкового сервера.
+3. **Самоприменение.** Собственный cog ATS-V `core.architecture.types`
+   аннотирован с помощью `@arch_module(...)`. Тот же проверщик типов,
+   который проверяет прикладной код, проверяет и собственные примитивы
+   ATS-V. Привилегированного обходного пути не существует.
 
-## 5. Чтение примитивов без контекста {#5-reading-primitives-without-context}
+## 5. Чтение примитивов без предварительного контекста {#5-reading-primitives-without-context}
 
-Страница подробного разбора каждого примитива самодостаточна. Вы можете
-читать [capability](./capability.md), не читая предварительно
-[boundary](./boundary.md). Все перекрёстные ссылки внутри подробных
-разборов ведут на другие документы этого раздела и на связанные типы
-стандартной библиотеки `core/` — и никогда на внутренние спецификации.
+Подробная страница каждого примитива самодостаточна. Вы можете прочитать
+[Capability](./capability.md), не читая предварительно
+[Boundary](./boundary.md). Все перекрёстные ссылки внутри подробных
+разборов указывают на другие документы этого раздела и на связанные типы
+стандартной библиотеки `core/` — никогда на внутренние спецификации.
 
-Читатель, впервые входящий в систему без предварительного знакомства
-с архитектурной типизацией, получит наибольшую отдачу, читая в таком
-порядке:
+Читатель, впервые знакомящийся с системой без предварительного опыта
+архитектурной типизации, получит наибольшую пользу, читая в таком порядке:
 
-1. **[Lifecycle](./lifecycle.md)** — 7-символьная таксономия CVE.
-   Lifecycle — простейший примитив и тот, который чаще всего
-   всплывает при ревью кода.
-2. **[Capability](./capability.md)** — первоклассный тип «разрешения».
-   Возможности служат единицей архитектурных полномочий и
-   сохраняются при композиции.
-3. **[Shape](./shape.md)** — агрегат. Как только Lifecycle и
-   Capability станут привычными, остальные поля `Shape` читаются
-   легко.
+1. **[Lifecycle](./lifecycle.md)** — семисимвольная таксономия CVE.
+   `Lifecycle` — самый простой примитив, который чаще всего встречается
+   при ревью кода.
+2. **[Capability](./capability.md)** — «разрешение» первого класса.
+   Возможности являются единицей архитектурных полномочий и сохраняются
+   при композиции.
+3. **[Shape](./shape.md)** — агрегатный носитель. Как только `Lifecycle`
+   и `Capability` станут привычными, остальные поля `ModuleShape`
+   читаются легко.
 4. **[Foundation](./foundation.md)** — метатеоретический профиль.
-   Особенно важен для команд, смешивающих разные корпуса доказательств.
-5. **[Tier](./tier.md)** + **[Stratum](./stratum.md)** —
-   размещение исполнения и позиционирование в MSFS. Большинство cog
-   используют значения по умолчанию (`Aot`, `LFnd`); эти примитивы
-   становятся важны прежде всего при межъярусном FFI и миграции
-   корпусов доказательств.
+   Особенно важен для команд, комбинирующих разные корпуса доказательств.
+5. **[Tier](./tier.md)** + **[Stratum](./stratum.md)** — размещение
+   исполнения и позиционирование по логической допустимости. Большинство
+   cog используют значения по умолчанию (`MultiTier([Interp, Aot])` или
+   `Aot`, `LFnd`); эти примитивы наиболее значимы для межуровневых
+   мостов и стратификации корпусов доказательств.
 6. **[Boundary](./boundary.md)** + **[Composition](./composition.md)** —
-   дисциплина межкомпонентного обмена между cog. Большинство cog
-   используют разумные значения по умолчанию; эти примитивы становятся
-   опорными в проектах из множества cog.
+   дисциплина межмодульного трафика. Большинство cog обходятся разумными
+   значениями по умолчанию; эти примитивы становятся несущими в
+   многомодульных проектах.
 
 ## 6. Дисциплина на примере {#6-the-discipline-by-example}
 
-Небольшой разобранный пример показывает, как восемь примитивов
-сцепляются друг с другом. У нас есть cog обработки платежей, чьё
-архитектурное намерение таково:
+Небольшой разобранный пример показывает, как примитивы сцепляются друг с
+другом. Рассмотрим cog расчётов по платежам, чьё архитектурное намерение
+таково:
 
-- Артефакт класса *Theorem* (опорный, полностью доказанный).
-- Читает состояние реестра (ledger), записывает записи расчётов (settlement).
-- Общается по исходящему gRPC с детектором мошенничества.
-- Компонуется только с cog из того же контура безопасности.
-- Исполняется на уровне AOT (Уровень 1) в основании ZFC + 2-недостижимых
-  кардинала, страта MSFS `LFnd`.
+- Артефакт класса *Theorem* (несущий, с полным замыканием CVE и
+  объявленными `Purpose` / `CognitiveSubstrate`).
+- Требует чтения базы данных реестра (`ledger`), записи расчётов
+  (`settlement`), исходящего gRPC к детектору мошенничества и чтения
+  логгера/конфигурации, предоставляя вызывающим компонентам выше по
+  потоку запись расчётов.
+- Компонуется с `payment.fraud` и `payment.audit`.
+- Исполняется на уровне AOT Tier 1 в основании ZFC + 2-inacc, страта `LFnd`.
 
 ```verum
 @arch_module(
@@ -215,14 +247,15 @@ module my_app.fetcher;
     foundation:    Foundation.ZfcTwoInacc,
     stratum:       MsfsStratum.LFnd,
     at_tier:       Tier.Aot,
-    exposes:       [
+    requires:      [
         Capability.Read(ResourceTag.Database("ledger")),
         Capability.Write(ResourceTag.Database("settlement")),
         Capability.Network(NetProtocol.Grpc, NetDirection.Outbound),
-    ],
-    requires:      [
         Capability.Read(ResourceTag.Logger),
-        Capability.Read(ResourceTag.Clock),
+        Capability.Read(ResourceTag.Config("settlement")),
+    ],
+    exposes:       [
+        Capability.Write(ResourceTag.Database("settlement")),
     ],
     preserves:     [
         BoundaryInvariant.AllOrNothing,
@@ -230,89 +263,119 @@ module my_app.fetcher;
         BoundaryInvariant.BackpressureHonoured,
     ],
     composes_with: ["payment.fraud", "payment.audit"],
+    cve_closure:   CveClosure {
+        constructive:        Maybe.Some("payment.settlement.settle"),
+        verifiable_strategy: Maybe.Some(VerifyStrategy.Certified),
+        executable:          Maybe.Some("verum build"),
+    },
+    declarations:  ShapeDeclarations {
+        purpose: Maybe.Some(Purpose {
+            role:  "Payment settlement ledger commit and fraud-check coordinator",
+            k_min: CveThresholdK.FullWitness,
+            v_min: CveThresholdV.FullFormalProof,
+            e_min: CveThresholdE.StructurallyReady,
+        }),
+        substrate:      Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
+        anchoring:      Maybe.Some(FormalAnchoring.CurryHowardLawvere),
+        e_sense:        Maybe.Some(ExecutabilitySense.StructuralReadiness),
+        self_reference: Maybe.None,
+    },
     strict:        true,
 )
 module payment.settlement;
 ```
 
-Фаза ATS-V считывает это как восемь обязательств:
+Фаза ATS-V читает это объявление как восемь взаимосвязанных обязательств:
 
-1. **Lifecycle** — тело полностью доказано; на каждой публичной
-   функции ожидается `@verify(certified)`.
-2. **Foundation** — корпус доказательств использует ZFC + 2-inacc;
-   сторонние ссылки на HoTT или Cubical требуют функторного моста.
-3. **Stratum** — располагается в `LFnd`; cog *не может* упоминать
-   объекты с типом `LAbs` без проверки допустимости страты.
-4. **Tier** — тело порождает код, пригодный для AOT; точки вызова
-   со смешиванием уровней исполнения помечаются.
-5. **Capability exposes** — читает реестр, записывает расчёты,
-   использует исходящий gRPC. *Всё остальное*, что делает тело, —
-   нарушение AP-001.
-6. **Capability requires** — требует провайдеров Logger и Clock в
-   контексте времени исполнения.
-7. **Boundary invariants** — каждая публичная функция должна сохранять
-   семантику «всё или ничего», проходить аутентификацию до первого
-   байта и соблюдать сигналы обратного давления (back-pressure).
-8. **Composition** — только `payment.fraud` и `payment.audit` могут
-   импортировать из этого cog. Импорты из других cog являются
-   архитектурными ошибками, *даже если типы значений совпадают*.
+1. **Lifecycle** — объявляет `[T]` Theorem; полное замыкание CVE
+   обязательно (`AP-010`), а в строгом режиме требуются `Purpose`
+   (`AP-037`) и `CognitiveSubstrate` (`AP-038`).
+2. **Foundation** — корпус доказательств использует `ZfcTwoInacc`;
+   внешние ссылки на HoTT или Cubical требуют функтора-моста (`AP-005`,
+   `AP-026`).
+3. **Stratum** — располагается в `LFnd`; объявление `LAbs` безусловно
+   отклоняется (`AP-011 AbsoluteBoundaryAttempt`).
+4. **Tier** — тело нацелено на AOT Tier 1; межуровневые вызовы без
+   `@bridge_tier(...)` вызывают `AP-004 TierMixing`.
+5. **Capability `requires`** — фиксирует, что именно может использовать
+   тело (чтение реестра, запись расчётов, исходящий gRPC, логгер,
+   конфигурация). Любая распознанная возможность в теле за пределами
+   `requires` вызывает `AP-001 CapabilityEscalation`.
+6. **Capability `exposes`** — объявляет поверхность, предлагаемую
+   компонуемым смежным модулям (`B.requires ⊆ A.exposes`, проверяется
+   через `AP-018 MissingHandoff`); она не расширяет собственные права
+   тела.
+7. **Boundary invariants** — объявляет семантику «всё или ничего»,
+   обработку с предварительной аутентификацией и соблюдение обратного
+   давления (`AP-012 InvariantViolation`, `AP-014 UnauthenticatedCrossing`).
+8. **Composition** — объявляет исходящие рёбра к смежным модулям
+   `payment.fraud` и `payment.audit` для проверки ацикличности (`AP-003`),
+   упорядочения жизненных циклов (`AP-009` / `AP-024`) и совместимости
+   оснований смежных модулей (`AP-005` / `AP-019`).
 
-Эти восемь обязательств живут в системе типов. Проверщик типов
-выдаёт стабильные диагностики с RFC-кодами для каждого нарушения.
-Никакого отдельного шага «архитектурного ревью» не требуется.
+Эти обязательства живут в системе типов. Фаза ATS-V выдаёт стабильные
+диагностики `ATS-V-AP-NNN` для каждого нарушения наравне с обычными
+ошибками типов.
 
-## 7. Куда подключается каждый примитив в остальной системе {#7-where-each-primitive-plumbs-into-the-rest-of-the-system}
+## 7. Как каждый примитив связывается с остальной системой {#7-where-each-primitive-plumbs-into-the-rest-of-the-system}
 
-| Примитив | Подключается к … |
-|----------|------------------|
-| **Capability** | системе вычислительных свойств (`PropertySet`), системе контекстов (`using [...]`) и документу [ортогональность](../orthogonality.md). |
-| **Boundary** | сетевому кодированию (`stdlib/encoding`), обратному давлению (`stdlib/runtime`), аутентификации (`stdlib/security`). |
-| **Composition** | системе модулей (монтирование `mount`), реестру пакетов cog (`tooling/cog-packages`). |
-| **Lifecycle** | CVE ([семь символов](../cve/seven-symbols.md)), отчётам аудита, миграции корпусов доказательств. |
-| **Foundation** | инвентарю аксиом фреймворка (`verum audit --framework-axioms`), экспорту доказательств. |
-| **Tier** | конвейеру байткода VBC + LLVM AOT; `verum run --interp` против `--aot`. |
-| **Stratum** | дисциплине [координат MSFS](../../verification/msfs-coord.md). |
-| **Shape** | агрегатному носителю — на него опирается каждый рубеж аудита. |
+| Примитив | Связывается с … |
+|----------|-----------------|
+| **Capability** | системой свойств (`PropertySet`), системой контекстов (`using [...]`), выводом возможностей на основе строк (`verum arch query`) и разделом [Три ортогональные оси](../orthogonality.md). |
+| **Boundary** | сетевым кодированием (`core.encoding`), обратным давлением (`core.runtime`) и аутентификацией (`core.security`). |
+| **Composition** | модульной системой (`mount`), `core.architecture.composition` и пакетными зависимостями cog (`verum package`). |
+| **Lifecycle** | CVE ([семь символов](../cve/seven-symbols.md)), отчётами аудита и взрослением корпуса доказательств. |
+| **Foundation** | реестром аксиом фреймворков (`verum audit --framework-axioms`), классификацией оснований (`verum audit --foundation-profiles`) и экспортом доказательств. |
+| **Tier** | конвейером байткода VBC + LLVM AOT + GPU; `verum run --interp` против `--aot`. |
+| **Stratum** | логической допустимостью (`AP-011`) и дисциплиной [Координаты MSFS](../../verification/msfs-coord.md). |
+| **Shape** | агрегатным носителем — потребляется `verum arch check`, `verum arch query`, `verum inspect` и каждым рубежом аудита ATS-V. |
 
-Каждая связь задокументирована внутри соответствующего подробного
-разбора.
+Каждая связь задокументирована внутри соответствующего подробного разбора.
 
 ## 8. Чем аннотация ATS-V *не* является {#8-what-ats-v-annotation-is-not}
 
-Несколько уточнений, предотвращающих частые неверные прочтения.
+Несколько уточнений, предотвращающих распространённые неверные трактовки.
 
-- **`@arch_module(...)` — это не система разрешений.** Это *тип* —
-  статическое описание того, что cog утверждает о себе. Обеспечение
-  разрешений во время исполнения — задача
-  [системы контекстов](../../language/context-system.md).
-- **`Shape` — это не объект времени исполнения.** Компилятор стирает
-  `Shape` после архитектурной проверки типов. Рабочие бинарные файлы
-  не содержат архитектурных метаданных, если это явно не включено
-  через `@embed_shape(...)`.
-- **Избыточно объявленная возможность не является ошибкой.**
-  Консерватизм всегда допустим; ошибкой является *недообъявление*
-  (тело делает X, но в Shape X не указан). Эта асимметрия зеркально
-  отражает то, как работают `unsafe` и владение в ссылках Уровня 0.
-- **`composes_with: []` — это не то же самое, что отсутствие `composes_with`.**
-  Явный пустой список — максимально строгое объявление композиции:
-  *ни один другой cog не может импортировать этот*. Отсутствующая
-  композиция — это *разрешительное* значение по умолчанию: импорты
-  допускаются при соблюдении проверок возможностей и границ.
+- **`@arch_module(...)` — это не система прав времени исполнения.** Это
+  *тип* — статическая архитектурная спецификация, проверяемая по телу и
+  графу смежных модулей. Связывание зависимостей во время исполнения —
+  задача [системы контекстов](../../language/context-system.md).
+- **`ModuleShape` не имеет представления времени исполнения на каждый
+  вызов.** Компилятор проверяет `Shape` статически во время компиляции
+  с нулевыми накладными расходами на диспетчеризацию во время
+  исполнения. Для аудита цепочки поставок без исходного кода бинарные
+  файлы AOT встраивают доступный только для чтения JSON-манифест
+  `VERUM_SHAPE_MANIFEST_v1`, читаемый через `verum inspect <binary> [--json]`.
+- **Избыточное объявление `requires` консервативно и не является ошибкой
+  эскалации.** *Недостаточное объявление* (тело использует `X` за
+  пределами явно заданного списка `requires`) вызывает `AP-001`.
+  Избыточно объявленные неиспользуемые записи отображаются как
+  `dead_rights` в `verum arch query` при замкнутом графе вызовов (а
+  релевантные неиспользуемые возможности выдают предупреждение через
+  `AP-017`).
+- **`requires: []` — не то же самое, что пропуск `requires`.** Явный
+  пустой список ограничивает тело нулевым набором требуемых возможностей
+  (`capability_fields.requires == true`); пропуск `requires` оставляет
+  тело неограниченным (`capability_fields.requires == false`). Напротив,
+  `composes_with: []` просто объявляет отсутствие исходящих смежных
+  модулей композиции.
 
 ## 9. Перекрёстные ссылки {#9-cross-references}
 
-- [Capability — первоклассная возможность](./capability.md)
-- [Boundary — типизированный межкомпонентный трафик](./boundary.md)
+- [Capability — возможность первого класса](./capability.md)
+- [Boundary — типизированный межмодульный трафик](./boundary.md)
 - [Composition — алгебра композиции cog](./composition.md)
 - [Lifecycle — 7-символьная таксономия CVE](./lifecycle.md)
 - [Foundation — метатеоретический профиль](./foundation.md)
 - [Tier — размещение исполнения](./tier.md)
-- [Stratum — страта модулей MSFS](./stratum.md)
+- [Stratum — страта логической допустимости](./stratum.md)
 - [Shape — агрегатный носитель](./shape.md)
+- [CVE — примитивы Constructive / Verifiable / Executable](./cve.md)
+- [Corpus — межмодульные примитивы](./corpus.md)
 - [Три ортогональные оси](../orthogonality.md) — возможность против
-  вычислительного свойства против контекста.
-- [Обзор антипаттернов](../anti-patterns/overview.md) — сорок
-  канонических дефектов, обнаруживаемых ATS-V (32 базовых + 8
-  гигиены артикуляции CVE).
-- [Протокол аудита](../audit-protocol.md) — как запускать проверки
-  аудита, потребляющие формы Shape.
+  свойства и контекста.
+- [Обзор антипаттернов](../anti-patterns/overview.md) — сорок шесть
+  канонических дефектов, обнаруживаемых ATS-V в пяти полосах
+  (`AP-001`..`AP-046`).
+- [Протокол аудита](../audit-protocol.md) — как запускать рубежи аудита,
+  потребляющие формы `Shape`.

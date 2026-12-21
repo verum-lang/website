@@ -1,43 +1,44 @@
 ---
 sidebar_position: 9
-title: "Shape — 集約キャリア"
+title: "Shape — 集約担い手"
 description: "Shape レコード：cog が宣言するすべてのアーキテクチャプリミティブの集約。@arch_module を通じた Shape の読み書き。"
 slug: "/ja/docs/architecture-types/primitives/shape"
 locale: "ja"
 canonicalId: "architecture-types/primitives/shape"
-canonicalSha256: "cff9692f130384a9"
+canonicalSha256: "7214823b90675ed7"
 ---
 
-# Shape — 集約キャリア {#shape-aggregate-carrier}
+# Shape — 集約担い手 {#shape-aggregate-carrier}
 
-ATS-V における **Shape** は集約キャリアです。すなわち、cog が宣言する*すべて*のアーキテクチャプリミティブを保持し、単一の型付き値としてパッケージ化したレコードです。Shape はアーキテクチャ型チェッカーが読み取る対象であり、監査ゲートが消費する対象であり、プロジェクトの合成代数が推論を行う対象です。
+ATS-V における **Shape** は集約担い手です。すなわち、cog が宣言する*すべて*のアーキテクチャプリミティブを保持し、単一の型付き値としてパッケージ化した 13 フィールドのレコードです。Shape はアーキテクチャ型検査器が読み取る対象であり、監査ゲートが消費する対象であり、プロジェクトの合成代数が推論を行う対象です。
 
 ATS-V の詳細解説を 1 つだけ読んで他の知識をまとめるとすれば、これがその 1 本です。すべてのプリミティブを 1 つに結びつけます。
 
 ## 1. Shape レコード {#1-the-shape-record}
 
-標準ライブラリ側のキャリアは `core.architecture.types.ModuleShape` です。コンパイラは `verum_kernel::arch::Shape` を使用します。どちらも、格納されるリストとは別にケイパビリティフィールドの存在有無（presence）を保持します。フィールドには次のものが含まれます：
+標準ライブラリ側の担い手は `core.architecture.types.ModuleShape` です。コンパイラは `verum_kernel::arch::Shape` を使用します。どちらも、格納されるケイパビリティリストとは別にケイパビリティフィールドの存在有無（presence）を保持し、13 個のフィールドすべてを歩調を合わせて保持します。
 
 | フィールド | 型 | 保持する内容 |
 |------------|-----|--------------|
 | `exposes` | `List<Capability>` | 他のコンポーネントに提供されるケイパビリティ |
-| `requires` | `List<Capability>` | 本体の使用推論に対して制約される必須ケイパビリティ |
+| `requires` | `List<Capability>` | 本体使用推論に対して制約される必須ケイパビリティ |
 | `capability_fields` | `CapabilityFieldPresence` | 空リストを含め、`requires` および `exposes` が記述されたかどうか |
-| `preserves` | `List<BoundaryInvariant>` | cog が遵守する Boundary の不変条件 |
-| `consumes` | `List<Text>` | 更新可能 / 一回限りの実行時リソース |
+| `preserves` | `List<BoundaryInvariant>` | cog が遵守すると宣言する境界不変条件 |
+| `consumes` | `List<Text>` | 有界リソース消費エントリ（`<resource>/<positive_int> <unit>`） |
 | `at_tier` | `Tier` | 実行配置 |
 | `foundation` | `Foundation` | メタ理論プロファイル |
-| `stratum` | `MsfsStratum` | MSFS モジュライ階層 |
-| `cve_closure` | `CveClosure` | C / V / E トリプルのサマリ |
-| `lifecycle` | `Lifecycle` | CVE 7 シンボルステータス |
-| `composes_with` | `List<Text>` | 合成許可リスト |
-| `strict` | `Bool` | 厳格モードのアンチパターンを適用するかどうか |
+| `stratum` | `MsfsStratum` | 論理的許容性階層 |
+| `cve_closure` | `CveClosure` | C / V / E 証明履行トリプル |
+| `lifecycle` | `Lifecycle` | CVE 7 シンボル成熟ステータス |
+| `composes_with` | `List<Text>` | 外向きの合成ピア cog 名 |
+| `strict` | `Bool` | 厳格モードのパースおよびアンチパターン規則を適用するかどうか |
+| `declarations` | `Maybe<ShapeDeclarations>` | 任意の CVE 宣言（`purpose`、`substrate`、`anchoring`、`e_sense`、`self_reference`） |
 
-8 番目の ATS-V プリミティブである *Boundary* は、単一の Shape フィールドではありません。これは `preserves` + cog の公開関数シグネチャ + プロジェクト全体のワイヤエンコーディング + デプロイターゲットからデフォルト設定される `physical_layer` から*合成*されます。
+8 番目の ATS-V プリミティブである *Boundary*（`core.architecture.types.Boundary`）は、`ModuleShape` 上の `preserves` を cog のメッセージ型（`messages_in`、`messages_out`）、`capability_handoff`、`wire_encoding`、および `physical_layer` と組み合わせて表現します。
 
 ## 2. CveClosure トリプル {#2-the-cveclosure-triple}
 
-`Shape.cve_closure` は、cog の CVE 軸の姿勢をレコードとして要約します：
+`ModuleShape.cve_closure` は、cog の CVE 軸の証明履行出典をレコードとして要約します。
 
 ```verum
 public type CveClosure is {
@@ -47,26 +48,26 @@ public type CveClosure is {
 };
 ```
 
-3 つのフィールドはそれぞれ `Maybe` 型です：
+3 つのフィールドはそれぞれ `Maybe` 型です。
 
-- **`constructive`** — cog がコンストラクタを提供する場合は自由形式の説明を含む `Some(description)`、記述的（descriptive）であるだけの場合は `None`。
-- **`verifiable_strategy`** — cog の内容が[検証ラダー](../../verification/gradual-verification.md)の検証戦略を許容する場合は `Some(strategy)`、それ以外の場合は `None`。
-- **`executable`** — cog の内容がコード抽出可能である場合は `Some(extraction_command)`、紙面・仕様のみである場合は `None`。
+- **`constructive`** — 構成的ウィットネスを生成する関数またはコンストラクタを名指しする `Maybe.Some(path)`。不在の場合は `Maybe.None`。
+- **`verifiable_strategy`** — [検証ラダー](../../verification/gradual-verification.md)の順序付けられた 9 段階の `VerifyStrategy`（`Runtime`、`Static`、`Fast`、`Formal`、`Proof`、`Thorough`、`Reliable`、`Certified`、`Synthesize`）から 1 つを選択する `Maybe.Some(strategy)`。それ以外の場合は `Maybe.None`。
+- **`executable`** — 実行可能エントリポイントまたはビルド／監査コマンドを名指しする `Maybe.Some(entry_or_command)`。それ以外の場合は `Maybe.None`。
 
-CveClosure は（すでに C/V/E 状態を符号化している）Lifecycle に対して*冗長*ですが、監査レポート向けに、よりきめ細かい情報を提供します。両者は整合していなければならず、不一致は [`AP-015 DeclarationBodyDrift`](../anti-patterns/articulation.md#ap-015) を発火させます。
+`@arch_module(...)` の内部では、`verum_kernel::arch_parse::parse_arch_module` がレコード記法 `cve_closure: CveClosure { ... }` と 3 つのフラットフィールド `cve_closure_C`、`cve_closure_V_strategy`、`cve_closure_E` の両方を受け付けます。ヘルパー `cve_closure_degree(cve) -> Int`（0..=3）および `cve_closure_is_fully_closed(cve) -> Bool` はトリプルを直接検査します。`strict: true` モードまたは `Lifecycle.Theorem(...)` cog でいずれかの軸が欠落していると [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010) が発火します。
 
 ## 3. strict フラグ {#3-the-strict-flag}
 
-`Shape.strict: Bool` はアーキテクチャ型チェッカーの厳格さを制御します。デフォルトは `false` です。
+`ModuleShape.strict: Bool` は厳格なアーキテクチャ強制を制御します。デフォルトは `false` です。
 
-`strict: true` モードでは：
+`strict: true` モードでは以下が適用されます。
 
-- Lifecycle が必須になります。`lifecycle: ...` のない cog は拒否されます。
-- `Lifecycle.Interpretation` は禁止されます（[`AP-017`](../anti-patterns/articulation.md#ap-017)）。
-- すべての警告がエラーに昇格します。
-- ケイパビリティ推論のヒントが必須宣言に格上げされます。
+- **パース時の CVE 閉包**：`parse_arch_module` は 3 つの CVE 閉包フィールドすべて（`cve_closure_C`、`cve_closure_V_strategy`、`cve_closure_E`、または完全な `cve_closure: CveClosure { ... }`）を要求し、いずれかが欠落していると `ArchParseError::MissingRequired` を発生させます。
+- **過渡的ステータスの禁止**：`Lifecycle.Interpretation` は [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035) によって拒否されます。
+- **CVE 宣言の必須化**：`declarations.purpose` の省略は [`AP-037 BoundlessAudit`](../anti-patterns/articulation.md#ap-037) を発火させます。また `Lifecycle.Theorem(...)` では、`declarations.substrate` の省略が [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038) を発火させます。
+- **重大度の昇格**：ソフトモードでは `Warning` を発行する 4 つの検査 — `AP-001 CapabilityEscalation`、`AP-034 HypothesisWithoutMaturationPlan`、`AP-039 AnchoringOverextension`、および `AP-040 SelfReferenceWithoutOperator` — が `Error` に昇格します。
 
-本番用 cog には `strict: true` が推奨設定です。成熟したコードベースではアノテーションされたすべての cog で厳格モードを有効にします。この規律は段階的であり、cog が成熟するにつれて 1 つずつ厳格モードを有効にしていくことができます。
+成熟した本番用 cog には `strict: true` が推奨設定です。コードベースは cog を 1 つずつ段階的に有効化できます。
 
 ## 4. `@arch_module(...)` 属性 — 完全な構文表面 {#4-the-archmodule-attribute-full-surface}
 
@@ -77,134 +78,144 @@ CveClosure は（すでに C/V/E 状態を符号化している）Lifecycle に�
     lifecycle:     Lifecycle.Theorem("v3.2"),
     at_tier:       Tier.Aot,
     exposes:       [
+        Capability.Write(ResourceTag.Database("settlement")),
+    ],
+    requires:      [
         Capability.Read(ResourceTag.Database("ledger")),
         Capability.Write(ResourceTag.Database("settlement")),
         Capability.Network(NetProtocol.Grpc, NetDirection.Outbound),
-    ],
-    requires:      [
         Capability.Read(ResourceTag.Logger),
-        Capability.Read(ResourceTag.Clock),
     ],
     preserves:     [
         BoundaryInvariant.AllOrNothing,
         BoundaryInvariant.AuthenticatedFirst,
         BoundaryInvariant.BackpressureHonoured,
     ],
-    consumes:      ["randomness/16 bytes per call"],
+    consumes:      ["randomness/16 bytes"],
     composes_with: ["payment.fraud", "payment.audit"],
     cve_closure:   CveClosure {
-        constructive:        Some("explicit_settlement_constructor"),
-        verifiable_strategy: Some(VerifyStrategy.Certified),
-        executable:          Some("verum extract --target=rust"),
+        constructive:        Maybe.Some("payment.settlement.settle"),
+        verifiable_strategy: Maybe.Some(VerifyStrategy.Certified),
+        executable:          Maybe.Some("verum build"),
+    },
+    declarations:  ShapeDeclarations {
+        purpose: Maybe.Some(Purpose {
+            role:  "Payment settlement ledger commit and fraud-check coordinator",
+            k_min: CveThresholdK.FullWitness,
+            v_min: CveThresholdV.FullFormalProof,
+            e_min: CveThresholdE.StructurallyReady,
+        }),
+        substrate:      Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
+        anchoring:      Maybe.Some(FormalAnchoring.CurryHowardLawvere),
+        e_sense:        Maybe.Some(ExecutabilitySense.StructuralReadiness),
+        self_reference: Maybe.None,
     },
     strict:        true,
 )
 module payment.settlement;
 ```
 
-すべてのフィールドは省略可能です。デフォルト値は妥当に設定されています：
+ソフトモードではすべてのフィールドが省略可能であり、`shape_default_for_unannotated()`（`Shape::default_for_unannotated()`）にフォールバックします。
 
 | フィールド | デフォルト |
 |------------|------------|
 | `foundation` | `Foundation.ZfcTwoInacc` |
 | `stratum` | `MsfsStratum.LFnd` |
-| `lifecycle` | `Lifecycle.Plan("unspecified")`（非厳格モード時） |
-| `at_tier` | `Tier.Aot` |
-| `exposes` | 省略された制約；格納リストは空 |
-| `requires` | 省略された制約；格納リストは空 |
+| `lifecycle` | `Lifecycle.Plan("unspecified")` |
+| `at_tier` | `Tier.MultiTier([Tier.Interp, Tier.Aot])` |
+| `exposes` | 省略された制約（`capability_fields.exposes == false`）；格納リスト `[]` |
+| `requires` | 省略された制約（`capability_fields.requires == false`）；格納リスト `[]` |
 | `preserves` | `[]` |
 | `consumes` | `[]` |
-| `composes_with` | （許容的デフォルト — インポート許可） |
-| `cve_closure` | すべて `None` |
+| `composes_with` | `[]`（外向きの合成ピア未宣言） |
+| `cve_closure` | すべて `Maybe.None` |
 | `strict` | `false` |
+| `declarations` | `Maybe.None` |
 
-パーサは各ケイパビリティフィールドが記述されたかどうかを保持します。明示的な `requires: []` は必須ケイパビリティを空集合に制約しますが、フィールドを省略した場合はそのような主張を行いません。`exposes` にも独自の存在フラグがあります。Verum の `ModuleShape` キャリアは両方のフラグを `capability_fields` に保持しており、推論されたリストが記述者の意図として扱われることはありません。
+`core.architecture.parse.arch_module_canonical_fields()` は 13 個の基本属性フィールド名（`exposes`、`requires`、`preserves`、`consumes`、`at_tier`、`foundation`、`stratum`、`lifecycle`、`cve_closure_C`、`cve_closure_V_strategy`、`cve_closure_E`、`composes_with`、`strict`）を固定しており、`parse_arch_module` はさらにレコードフィールド `cve_closure` および `declarations` も受け付けます。フィールド名を重複させたり、1 つのモジュール境界に 2 つの `@arch_module` 属性を付与したりすると `ArchParseError::DuplicateDeclaration` で失敗します。
 
-すべてデフォルトの Shape を持つ cog は、その存在以上のアーキテクチャ情報を持ちません。コンパイラはそれを拒否しませんが、監査クロニクルでは `unannotated` として記録され、`verum audit --arch-coverage` はカバレッジギャップとして報告します。
+パーサは各ケイパビリティフィールドが存在したかどうかを保持します。明示的な `requires: []` は必須ケイパビリティを空集合に制約しますが、フィールドを省略した場合はそのような主張を行いません。`exposes` にも独自の存在フラグがあります。Verum の `ModuleShape` 担い手は両方のフラグを `capability_fields` に保持しており、推論されたリストが記述された意図に変わることはありません。
+
+`@arch_module(...)` を持たない cog はアーキテクチャ検査を空虚に（vacuously）通過し、`verum audit --arch-coverage` はそれを注釈カバレッジギャップとして報告します。
 
 ## 5. Shape の検査方法 {#5-how-the-shape-is-checked}
 
-アーキテクチャ型チェッカーは 5 つのフェーズで cog 本体に照らして Shape を検証します：
+ATS-V フェーズ（`verum_kernel::arch_phase::run_arch_phase_one_with` を呼び出す `crates/verum_compiler/src/pipeline/ats_v_phase.rs`）は、5 つの段階で cog 本体とピアレジストリに照らして Shape を検証します。
 
-1. **フィールド検証。** 各フィールドの型が独立して検査されます。不正な値（引用のない `Foundation.UnknownProfile(...)` など）は拒否されます。
-2. **本体対 Shape。** 推論された本体のケイパビリティが、明示的に宣言された `requires` 制約と比較されます。その制約外のケイパビリティは `AP-001` を発火させます。省略された要件は制約されないまま残ります。`exposes` は提供されるサーフェスを記述するものであり、本体の権限を広げることはできません。未解決の呼び出しは可視のまま残り、部分的な結果だけで未使用の宣言済みケイパビリティが不要であると結論づけることはできません。
-3. **cog 横断グラフ。** `composes_with` のエッジがプロジェクト全体で走査されます。循環は `AP-003` を発火させます。ライフサイクルの順序違反は `AP-009` / `AP-026` を発火させます。基礎の非互換性は `AP-005` を発火させます。
-4. **CVE 閉包の整合性。** Lifecycle と CveClosure が相互に整合性検査されます。不一致は `AP-015` を発火させます。
-5. **厳格性検査。** `strict: true` の場合、第 3 節のルールが適用されます。
+1. **属性パース。** `parse_arch_module` がすべてのフィールド名（綴りヒント付き `UnknownField`）、値の形状（`InvalidValue`）、バリアントの綴り（`UnknownVariant`）、一意性（`DuplicateDeclaration`）、および厳格モードの CVE 存在（`MissingRequired`）を検証します。
+2. **本体対 Shape。** 行ベースの推移的ケイパビリティ推論が、推論された本体ケイパビリティと明示的に記述された `requires` 制約を比較します（`AP-001 CapabilityEscalation`）。省略された `requires` は未制約のまま残り、`exposes` は提供されるサーフェスを記述するだけで本体の権限を広げることはありません。未解決の呼び出しは推測されるのではなく可視のまま残ります。AT-5 は `consumes` の書式（`unit ∈ {bytes, ops, ms, ns}` による `<resource>/<positive_int> <unit>`、違反すると `AP-025 DeclarationDrift`）を検証し、証明誠実性コレクタが `AP-041`..`AP-046` を検査します。
+3. **cog 横断ピアおよび推移的検査。** 解決済みの `composes_with` ピアとセッション形状レジストリが、`AP-003`（循環）、`AP-004`（ティア混在）、`AP-005` / `AP-019`（直接および推移的な基盤互換性）、`AP-009` / `AP-024`（直接および推移的なライフサイクル順序）、`AP-026`（外部基盤の本体構成要素）、および `AP-033`（撤回済み引用）に入力されます。
+4. **CVE 閉包と表現衛生。** `AP-010` が CVE 閉包の完全性を検査し（`Lifecycle.Theorem` では無条件、すべての `strict: true` cog でも実施）、`AP-034`..`AP-040` が `@plan`、`Interpretation`、観測者レジスタ整合、`Purpose`、`CognitiveSubstrate`、`FormalAnchoring`、および `SelfReferenceWitness` を検査します。
+5. **階層と証明誠実性。** `AP-011` が `MsfsStratum.LAbs` を拒否し、`AP-041`..`AP-046` が空虚な契約、暗黙の admit、裸の `Bool` ウィットネス、非空虚性ウィットネスの欠如、未認証公理、および負の対照群（negative controls）の欠如を拒否します。
 
-各フェーズは安定した RFC コード付きの独自の診断を出力します。
+各違反は安定した `ATS-V-AP-NNN` RFC コード、人間向けメッセージ、および推奨修正案を伴います。
 
 ## 6. プロジェクトの Shape を読み取る {#6-reading-a-project-s-shapes}
 
-`verum audit --arch-corpus` はアノテーションされたすべての cog を走査し、構造化されたインベントリを出力します：
+4 つの CLI サーフェスが個別のファイルおよびコーパス全体の Shape を検査します。
+
+- **`verum arch query --at FILE [--json]`** — 推論されたケイパビリティ行、記述された `requires` ピン、`exposes`、昇格、未使用権限（dead rights）、および未解決のローカル呼び出しを出力します。
+- **`verum arch check FILE [--strict] [--format json]`** — `.vr` ファイルに対して ATS-V フェーズを実行します。
+- **`verum audit --arch-coverage`** — `.vr` ファイル全体における `@arch_module(...)` 導入密度を `target/audit-reports/arch-coverage.json` へ報告します。
+- **`verum audit --arch-corpus [--format json]`** — 注釈付きのすべての cog を走査して cog 横断解析を実行し、`target/audit-reports/arch-corpus.json` に書き出します。
 
 ```text
 $ verum audit --arch-corpus
 
-corpus: 267 annotated cogs
+ATS-V whole-corpus cross-cog architectural analysis
+─────────────────────────────────────────────────────
+  N annotated cogs walked; 0 cross-cog violations.
 
-  by lifecycle:
-    Theorem        : 89
-    Definition     : 121
-    Conditional    : 31
-    Postulate      : 17
-    Plan           : 4
-    Hypothesis     : 4
-    Interpretation : 0
-    Retracted      : 1
-    Obsolete       : 0
+  Cog                                       Foundation      Stratum   Mounts   Violations
+  ────────────────────────────────────────  ──────────────  ────────  ───────  ──────────
+  payment.settlement                        zfc_two_inacc   l_fnd     3        0
+  payment.fraud                             zfc_two_inacc   l_fnd     1        0
+  ...
 
-  by tier:
-    Aot    : 213
-    Interp : 38
-    Gpu    : 12
-    Check  : 4
+✓ ATS-V whole-corpus analysis: 0 anti-pattern violations across N cogs.
 
-  by foundation:
-    ZfcTwoInacc       : 256
-    Hott              : 8
-    Cubical           : 1
-    CustomFoundation  : 2
-
-  by stratum:
-    LFnd     : 256
-    LCls     : 8
-    LClsTop  : 1
-
-  strict mode: 121 cogs (45%)
-  composes_with cycles: 0
-
-  audit duration: 1.4s
+Report: target/audit-reports/arch-corpus.json
 ```
-
-このインベントリはアーカイブ保存に適しています。あるリビジョンの `arch-corpus.json` は監査クロニクルの一部を構成します。
 
 ## 7. プログラムからのアクセス {#7-programmatic-access}
 
-`verum_kernel::arch::Shape` 型は、監査パイプラインで使用される次のアクセサを公開しています：
+両側で [`cross-side-pin`](../cross-side-pin.md) によって固定された整合済みアクセサが公開されています。
 
-- `Shape::lifecycle.cve_glyph()` — `&str` としての標準 CVE グリフ。
-- `Shape::lifecycle.tag()` — 単一トークンの Lifecycle タグ。
-- `Shape::lifecycle.rank()` — 整数ランク。
-- `Shape::lifecycle.is_mature_corpus_forbidden()` — その Lifecycle が成熟したコーパスで禁止されている場合（`Interpretation`）に限り true。
+**カーネル側（`verum_kernel::arch::Shape`）：**
 
-IDE やコードレビューボットなど、監査レポートを消費するツールは、値を独自に再導出するのではなく、これらのアクセサを使用する必要があります。
+- `Shape::default_for_unannotated()` — 未注釈時のベースライン形状を構築します。
+- `shape.required_capability_constraint() -> Maybe<&[Capability]>` — `requires: []` が明示的に記述された場合は `Some(&[])`、省略された場合は `None`。
+- `shape.exposed_capability_constraint() -> Maybe<&[Capability]>` — 記述された `exposes` 制約（本体の使用権限を付与することはありません）。
+- `shape.lifecycle.meta()`、`.cve_glyph()`、`.tag()`、`.rank()`、`.is_mature_corpus_forbidden()` — ライフサイクル射影。
 
-## 8. Shape の消去 {#8-shape-erasure}
+**Verum 側（`core.architecture.types`）：**
 
-`Shape` は*コンパイル時専用*です。ATS-V フェーズが完了すると、コンパイラは Shape を消去し、実行時メタデータを一切出力しません。アーキテクチャ情報は本番バイナリには*存在しません*。
+- `shape_default_for_unannotated() -> ModuleShape`
+- `lifecycle_tag`、`lifecycle_cve_glyph`、`lifecycle_rank`、`lifecycle_is_mature_corpus_forbidden`
+- `cve_closure_degree`、`cve_closure_is_fully_closed`
+- `capability_tag`、`foundation_tag`、`stratum_tag`、`tier_tag`
 
-例外が 2 つあります：
+監査レポートを消費するツールは、タグ文字列やランクを独自に再導出するのではなく、これらのアクセサを使用すべきです。
 
-1. **`@embed_shape(...)`** — 実行時のイントロスペクション（自己記述型サービスなど、まれな用途）のために、シリアライズされた形式の Shape を定数としてバイナリに埋め込むオプトイン属性。
-2. **ケイパビリティの受け渡し** — ネットワーク境界を越えて流れるケイパビリティは、ワイヤフォーマットの一部としてシリアライズされます。受信側の実行時チェックがケイパビリティの不変条件を強制します。これは Shape そのものではなく、Capability 値です。
+## 8. Shape の消去と AOT マニフェスト検査 {#8-shape-erasure-and-aot-manifest-inspection}
 
-デフォルトは完全消去です。本番バイナリは ATS-V アノテーションがない場合と比べて、サイズが増えず、遅くならず、メモリ消費も増えません。
+`ModuleShape` はコンパイル時に静的に検査されます。**呼び出しごとの実行時表現は存在せず**、関数呼び出し時の実行時ディスパッチオーバーヘッドはゼロです。
+
+ソースファイルなしでのサプライチェーン監査のために、AOT コード生成器（`verum_codegen`）は読み取り専用の `VERUM_SHAPE_MANIFEST_v1` JSON マニフェスト（`schema_version`、`tool_version`、固定されたモジュール、および推論されたケイパビリティサーフェス）をコンパイル済み AOT バイナリの専用セクションに埋め込みます。コンパイル済みの任意の AOT バイナリは次のコマンドで直接検査できます。
+
+```bash
+verum inspect ./target/release/my_app
+verum inspect ./target/release/my_app --json
+```
+
+これにより監査者は、元の `.vr` ソースを必要とせず、かつ呼び出しごとの実行オーバーヘッドを一切追加することなく、コンパイル済み成果物が何を宣言し、そこからどのケイパビリティが推論されたかを検証できます。
 
 ## 9. 相互参照 {#9-cross-references}
 
 - [Capability](./capability.md) · [Boundary](./boundary.md) · [Composition](./composition.md) · [Lifecycle](./lifecycle.md) · [Foundation](./foundation.md) · [Tier](./tier.md) · [Stratum](./stratum.md) — Shape が集約する 7 つの型付きプリミティブ。
+- [CVE プリミティブ](./cve.md) — `ShapeDeclarations` および `CveClosure`。
+- [Corpus プリミティブ](./corpus.md) — Shape 群にわたる cog 横断不変条件。
 - [CVE 概要](../cve/overview.md) — CveClosure トリプルの基盤となるフレーム。
-- [アンチパターン概要](../anti-patterns/overview.md) — Shape を消費する 32 のパターン。
+- [アンチパターン概要](../anti-patterns/overview.md) — Shape を消費する 46 個のパターン（`AP-001`..`AP-046`）。
 - [監査プロトコル](../audit-protocol.md) — ゲートランナー。
-- [3つの直交軸](../orthogonality.md) — ケイパビリティ対計算特性対コンテキスト。
+- [3 つの直交する軸](../orthogonality.md) — Capability・Property・Context の違い。

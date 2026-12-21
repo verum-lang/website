@@ -1,55 +1,56 @@
 ---
 sidebar_position: 9
 title: "Shape — агрегатный носитель"
-description: "Запись Shape: агрегат всех архитектурных примитивов, которые объявляет cog. Чтение и запись форм Shape через @arch_module."
+description: "Запись Shape: агрегат всех архитектурных примитивов, которые объявляет cog. Чтение и запись форм через @arch_module."
 slug: "/ru/docs/architecture-types/primitives/shape"
 locale: "ru"
 canonicalId: "architecture-types/primitives/shape"
-canonicalSha256: "cff9692f130384a9"
+canonicalSha256: "7214823b90675ed7"
 ---
 
 # Shape — агрегатный носитель {#shape-aggregate-carrier}
 
-**Shape** в ATS-V — это агрегатный носитель: тип-запись, содержащий
-*все* архитектурные примитивы, которые объявляет cog, упакованные в
-единое типизированное значение. Именно Shape читает архитектурный
-проверщик типов, именно его потребляют рубежи аудита, и именно о нём
-рассуждает проектно-уровневая алгебра композиции.
+**Shape** в ATS-V — это агрегатный носитель: запись из 13 полей,
+содержащая *каждый* архитектурный примитив, который объявляет cog,
+упакованный в единое типизированное значение. Именно `Shape` читает
+архитектурный проверщик типов, потребляют рубежи аудита и обрабатывает
+проектная алгебра композиции.
 
-Если вы читаете только один подробный разбор ATS-V, выберите этот,
-чтобы собрать воедино остальные — он связывает все примитивы вместе.
+Если вы читаете только один подробный разбор ATS-V, выберите этот, чтобы
+собрать воедино остальные — он связывает все примитивы вместе.
 
-## 1. Запись Shape {#1-the-shape-record}
+## 1. Запись `Shape` {#1-the-shape-record}
 
 Носитель в стандартной библиотеке — `core.architecture.types.ModuleShape`.
 Компилятор использует `verum_kernel::arch::Shape`. Оба хранят признак
-присутствия полей возможностей отдельно от сохранённых списков. Их
-поля включают:
+присутствия полей возможностей отдельно от сохранённых списков
+возможностей и синхронно несут все 13 полей:
 
 | Поле | Тип | Что переносит |
 |------|-----|---------------|
 | `exposes` | `List<Capability>` | Возможности, предоставляемые другим компонентам |
 | `requires` | `List<Capability>` | Требуемые возможности, сопоставляемые с выведенным использованием в теле |
-| `capability_fields` | `CapabilityFieldPresence` | Были ли `requires` и `exposes` явно написаны автором, включая пустые списки |
-| `preserves` | `List<BoundaryInvariant>` | Инварианты Boundary, которые соблюдает cog |
-| `consumes` | `List<Text>` | Возобновляемые / одноразовые ресурсы времени исполнения |
+| `capability_fields` | `CapabilityFieldPresence` | Были ли явно указаны `requires` и `exposes`, включая пустые списки |
+| `preserves` | `List<BoundaryInvariant>` | Граничные инварианты, соблюдение которых объявляет cog |
+| `consumes` | `List<Text>` | Записи ограниченного расхода ресурсов (`<resource>/<positive_int> <unit>`) |
 | `at_tier` | `Tier` | Размещение исполнения |
 | `foundation` | `Foundation` | Метатеоретический профиль |
-| `stratum` | `MsfsStratum` | Страта модулей MSFS |
-| `cve_closure` | `CveClosure` | Сводка тройки C / V / E |
-| `lifecycle` | `Lifecycle` | 7-символьный статус CVE |
-| `composes_with` | `List<Text>` | Белый список композиции |
-| `strict` | `Bool` | Применять ли антипаттерны строгого режима |
+| `stratum` | `MsfsStratum` | Страта логической допустимости |
+| `cve_closure` | `CveClosure` | Тройка разрядки C / V / E |
+| `lifecycle` | `Lifecycle` | 7-символьный статус зрелости CVE |
+| `composes_with` | `List<Text>` | Имена исходящих смежных cog композиции |
+| `strict` | `Bool` | Применяются ли правила разбора и антипаттерны строгого режима |
+| `declarations` | `Maybe<ShapeDeclarations>` | Опциональные объявления CVE (`purpose`, `substrate`, `anchoring`, `e_sense`, `self_reference`) |
 
-Восьмой примитив ATS-V — *Boundary* — не является отдельным полем
-Shape; он *синтезируется* из `preserves` + сигнатур публичных функций
-данного cog + общепроектного сетевого кодирования + `physical_layer`,
-заданного по умолчанию из цели развёртывания.
+Восьмой примитив ATS-V — *Boundary* (`core.architecture.types.Boundary`) —
+связывает поле `preserves` в `ModuleShape` с типами сообщений cog
+(`messages_in`, `messages_out`), `capability_handoff`, `wire_encoding` и
+`physical_layer`.
 
-## 2. Тройка CveClosure {#2-the-cveclosure-triple}
+## 2. Тройка `CveClosure` {#2-the-cveclosure-triple}
 
-`Shape.cve_closure` суммирует позицию данного cog по осям CVE в виде
-записи:
+`ModuleShape.cve_closure` суммирует цитирования разрядки осей CVE для
+cog в виде записи:
 
 ```verum
 public type CveClosure is {
@@ -59,41 +60,56 @@ public type CveClosure is {
 };
 ```
 
-Три поля, каждое с типом `Maybe`:
+Три поля, каждое имеет тип `Maybe`:
 
-- **`constructive`** — `Some(description)`, если cog поставляет
-  конструктор, со свободным текстовым описанием; `None`, если cog
-  является только описательным.
-- **`verifiable_strategy`** — `Some(strategy)`, если содержимое cog
-  допускает стратегию верификации из
+- **`constructive`** — `Maybe.Some(path)`, называющее функцию или
+  конструктор, порождающий конструктивное свидетельство; `Maybe.None`,
+  если отсутствует.
+- **`verifiable_strategy`** — `Maybe.Some(strategy)`, выбирающее одну из
+  девяти упорядоченных ступеней `VerifyStrategy` (`Runtime`, `Static`,
+  `Fast`, `Formal`, `Proof`, `Thorough`, `Reliable`, `Certified`,
+  `Synthesize`) из
   [лестницы верификации](../../verification/gradual-verification.md);
-  в противном случае `None`.
-- **`executable`** — `Some(extraction_command)`, если содержимое cog
-  подлежит извлечению; `None`, если cog существует только на бумаге.
+  иначе `Maybe.None`.
+- **`executable`** — `Maybe.Some(entry_or_command)`, называющее
+  исполняемую точку входа или команду сборки/аудита; иначе `Maybe.None`.
 
-`CveClosure` *избыточна* по отношению к `Lifecycle` (который уже
-кодирует состояние C/V/E), но предоставляет более детальную информацию
-для отчётов аудита. Оба представления должны быть согласованы;
-расхождение вызывает
-[`AP-015 DeclarationBodyDrift`](../anti-patterns/articulation.md#ap-015).
+Внутри `@arch_module(...)` функция
+`verum_kernel::arch_parse::parse_arch_module` принимает как запись
+`cve_closure: CveClosure { ... }`, так и три плоских поля
+`cve_closure_C`, `cve_closure_V_strategy` и `cve_closure_E`.
+Вспомогательные функции `cve_closure_degree(cve) -> Int` (0..=3) и
+`cve_closure_is_fully_closed(cve) -> Bool` проверяют тройку напрямую.
+Отсутствие любой оси в режиме `strict: true` или в cog с
+`Lifecycle.Theorem(...)` вызывает
+[`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010).
 
-## 3. Флаг strict {#3-the-strict-flag}
+## 3. Флаг `strict` {#3-the-strict-flag}
 
-`Shape.strict: Bool` управляет тем, насколько строг архитектурный
-проверщик типов. По умолчанию: `false`.
+Поле `ModuleShape.strict: Bool` управляет строгим архитектурным
+контролем. Значение по умолчанию: `false`.
 
 В режиме `strict: true`:
 
-- `Lifecycle` обязателен. Cog без `lifecycle: ...` отклоняется.
-- `Lifecycle.Interpretation` запрещён
-  ([`AP-017`](../anti-patterns/articulation.md#ap-017)).
-- Все предупреждения повышаются до ошибок.
-- Подсказки вывода возможностей повышаются до обязательных объявлений.
+- **Замыкание CVE на этапе разбора**: `parse_arch_module` требует все
+  три поля замыкания CVE (`cve_closure_C`, `cve_closure_V_strategy`,
+  `cve_closure_E` или полную запись `cve_closure: CveClosure { ... }`);
+  пропуск любого из них вызывает `ArchParseError::MissingRequired`.
+- **Запрет переходного статуса**: `Lifecycle.Interpretation` отклоняется
+  через
+  [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035).
+- **Обязательные объявления CVE**: пропуск `declarations.purpose`
+  вызывает [`AP-037 BoundlessAudit`](../anti-patterns/articulation.md#ap-037);
+  для `Lifecycle.Theorem(...)` пропуск `declarations.substrate` вызывает
+  [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038).
+- **Повышение серьёзности**: четыре проверки, выдающие `Warning` в
+  мягком режиме — `AP-001 CapabilityEscalation`,
+  `AP-034 HypothesisWithoutMaturationPlan`,
+  `AP-039 AnchoringOverextension` и `AP-040 SelfReferenceWithoutOperator` —
+  повышаются до `Error`.
 
-`strict: true` — рекомендуемая настройка для производственных cog.
-Зрелые кодовые базы включают строгий режим для каждого аннотированного
-cog; дисциплина внедряется пошагово — включайте строгий режим для
-одного cog за раз по мере его созревания.
+`strict: true` — рекомендуемая настройка для зрелых промышленных cog;
+кодовые базы могут включать её постепенно, по одному cog за раз.
 
 ## 4. Атрибут `@arch_module(...)` — полная поверхность {#4-the-archmodule-attribute-full-surface}
 
@@ -104,183 +120,222 @@ cog; дисциплина внедряется пошагово — включа
     lifecycle:     Lifecycle.Theorem("v3.2"),
     at_tier:       Tier.Aot,
     exposes:       [
+        Capability.Write(ResourceTag.Database("settlement")),
+    ],
+    requires:      [
         Capability.Read(ResourceTag.Database("ledger")),
         Capability.Write(ResourceTag.Database("settlement")),
         Capability.Network(NetProtocol.Grpc, NetDirection.Outbound),
-    ],
-    requires:      [
         Capability.Read(ResourceTag.Logger),
-        Capability.Read(ResourceTag.Clock),
     ],
     preserves:     [
         BoundaryInvariant.AllOrNothing,
         BoundaryInvariant.AuthenticatedFirst,
         BoundaryInvariant.BackpressureHonoured,
     ],
-    consumes:      ["randomness/16 bytes per call"],
+    consumes:      ["randomness/16 bytes"],
     composes_with: ["payment.fraud", "payment.audit"],
     cve_closure:   CveClosure {
-        constructive:        Some("explicit_settlement_constructor"),
-        verifiable_strategy: Some(VerifyStrategy.Certified),
-        executable:          Some("verum extract --target=rust"),
+        constructive:        Maybe.Some("payment.settlement.settle"),
+        verifiable_strategy: Maybe.Some(VerifyStrategy.Certified),
+        executable:          Maybe.Some("verum build"),
+    },
+    declarations:  ShapeDeclarations {
+        purpose: Maybe.Some(Purpose {
+            role:  "Payment settlement ledger commit and fraud-check coordinator",
+            k_min: CveThresholdK.FullWitness,
+            v_min: CveThresholdV.FullFormalProof,
+            e_min: CveThresholdE.StructurallyReady,
+        }),
+        substrate:      Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
+        anchoring:      Maybe.Some(FormalAnchoring.CurryHowardLawvere),
+        e_sense:        Maybe.Some(ExecutabilitySense.StructuralReadiness),
+        self_reference: Maybe.None,
     },
     strict:        true,
 )
 module payment.settlement;
 ```
 
-Каждое поле необязательно. Значения по умолчанию разумны:
+В мягком режиме каждое поле опционально и получает значение по умолчанию
+из `shape_default_for_unannotated()` (`Shape::default_for_unannotated()`):
 
-| Поле | По умолчанию |
-|------|--------------|
+| Поле | Значение по умолчанию |
+|------|-----------------------|
 | `foundation` | `Foundation.ZfcTwoInacc` |
 | `stratum` | `MsfsStratum.LFnd` |
-| `lifecycle` | `Lifecycle.Plan("unspecified")` (в нестрогом режиме) |
-| `at_tier` | `Tier.Aot` |
-| `exposes` | Ограничение опущено; сохранённый список пуст |
-| `requires` | Ограничение опущено; сохранённый список пуст |
+| `lifecycle` | `Lifecycle.Plan("unspecified")` |
+| `at_tier` | `Tier.MultiTier([Tier.Interp, Tier.Aot])` |
+| `exposes` | Опущенное ограничение (`capability_fields.exposes == false`); хранимый список `[]` |
+| `requires` | Опущенное ограничение (`capability_fields.requires == false`); хранимый список `[]` |
 | `preserves` | `[]` |
 | `consumes` | `[]` |
-| `composes_with` | (разрешительное умолчание — импорты разрешены) |
-| `cve_closure` | все `None` |
+| `composes_with` | `[]` (исходящие смежные модули композиции не объявлены) |
+| `cve_closure` | все `Maybe.None` |
 | `strict` | `false` |
+| `declarations` | `Maybe.None` |
 
-Парсер сохраняет сведения о том, присутствовало ли каждое поле
-возможностей. Явное `requires: []` ограничивает требуемые возможности
-пустым множеством; пропуск поля такого утверждения не делает. У
-`exposes` есть собственный флаг присутствия. Носитель Verum
-`ModuleShape` сохраняет оба флага в `capability_fields`; выведенный
-список не превращается в авторское намерение.
+`core.architecture.parse.arch_module_canonical_fields()` фиксирует 13
+базовых имён полей атрибута (`exposes`, `requires`, `preserves`,
+`consumes`, `at_tier`, `foundation`, `stratum`, `lifecycle`,
+`cve_closure_C`, `cve_closure_V_strategy`, `cve_closure_E`,
+`composes_with`, `strict`), а `parse_arch_module` дополнительно
+принимает поля-записи `cve_closure` и `declarations`. Повторение имени
+поля или прикрепление двух атрибутов `@arch_module` к одной границе
+модуля завершается ошибкой `ArchParseError::DuplicateDeclaration`.
 
-Cog с полностью дефолтной `Shape` не несёт никакой архитектурной
-информации сверх самого факта своего существования. Компилятор его
-не отклоняет, но хроника аудита помечает его как `unannotated`, а
-`verum audit --arch-coverage` сообщает о нём как о пробеле покрытия.
+Парсер сохраняет признак присутствия каждого поля возможностей. Явное
+`requires: []` ограничивает требуемые возможности пустым множеством;
+пропуск поля не делает такого утверждения. У `exposes` есть собственный
+флаг присутствия. Носитель Verum `ModuleShape` сохраняет оба флага в
+`capability_fields`; выведенный список не становится авторским
+намерением.
 
-## 5. Как проверяется Shape {#5-how-the-shape-is-checked}
+Cog без `@arch_module(...)` проходит архитектурные проверки тривиально,
+а `verum audit --arch-coverage` отмечает его как пробел в покрытии
+аннотациями.
 
-Архитектурный проверщик типов верифицирует `Shape` против тела cog
-в пять фаз:
+## 5. Как проверяется `Shape` {#5-how-the-shape-is-checked}
 
-1. **Валидация полей.** Тип каждого поля проверяется независимо.
-   Некорректные значения (`Foundation.UnknownProfile(...)` без
-   библиографической ссылки) отклоняются.
-2. **Тело против Shape.** Выведенные возможности тела сравниваются с
-   явно объявленным ограничением `requires`. Возможность за пределами
-   этого ограничения вызывает `AP-001`. Опущенное требование остаётся
-   неограниченным. `exposes` описывает предоставляемую поверхность и
-   не может расширять разрешения тела. Неразрешённые вызовы остаются
-   видимыми; частичный результат не может доказать, что неиспользуемые
-   объявленные возможности не нужны.
-3. **Межкомпонентный граф.** Рёбра `composes_with` обходятся по всему
-   проекту. Циклы вызывают `AP-003`. Нарушения порядка `Lifecycle`
-   вызывают `AP-009` / `AP-026`. Несовместимость `Foundation` вызывает
-   `AP-005`.
-4. **Согласованность замыкания CVE.** `Lifecycle` и `CveClosure`
-   перекрёстно проверяются на согласованность. Несовпадения вызывают
-   `AP-015`.
-5. **Проверки строгости.** Если `strict: true`, применяются правила
-   из §3.
+Фаза ATS-V (`crates/verum_compiler/src/pipeline/ats_v_phase.rs`,
+вызывающая `verum_kernel::arch_phase::run_arch_phase_one_with`)
+проверяет `Shape` относительно тела cog и реестра смежных модулей в пять
+этапов:
 
-Каждая фаза выдаёт собственные диагностики со стабильными RFC-кодами.
+1. **Разбор атрибута.** `parse_arch_module` валидирует каждое имя поля
+   (`UnknownField` с подсказкой написания), форму значения
+   (`InvalidValue`), написание варианта (`UnknownVariant`), уникальность
+   (`DuplicateDeclaration`) и наличие CVE в строгом режиме
+   (`MissingRequired`).
+2. **Тело против `Shape`.** Транзитивный вывод возможностей на основе
+   строк сопоставляет выведенные возможности тела с явно заданным
+   ограничением `requires` (`AP-001 CapabilityEscalation`). Опущенное
+   `requires` остаётся неограниченным; `exposes` описывает предлагаемую
+   поверхность и никогда не расширяет права тела. Неразрешённые вызовы
+   остаются видимыми, а не угадываются. AT-5 проверяет формат `consumes`
+   (`<resource>/<positive_int> <unit>`, где `unit ∈ {bytes, ops, ms, ns}`,
+   иначе `AP-025 DeclarationDrift`), а сборщики честности доказательств
+   проверяют `AP-041`..`AP-046`.
+3. **Межмодульные и транзитивные проверки.** Разрешённые смежные модули
+   `composes_with` и реестр форм сессии питают проверки `AP-003` (циклы),
+   `AP-004` (смешивание уровней исполнения), `AP-005` / `AP-019` (прямая
+   и транзитивная совместимость оснований), `AP-009` / `AP-024` (прямое и
+   транзитивное упорядочение жизненного цикла), `AP-026` (конструкции
+   чужого основания в теле) и `AP-033` (отозванные цитирования).
+4. **Замыкание CVE и гигиена артикуляции.** `AP-010` проверяет полноту
+   замыкания CVE (безусловно для `Lifecycle.Theorem` и для всех cog с
+   `strict: true`); `AP-034`..`AP-040` проверяют `@plan`,
+   `Interpretation`, согласование регистров наблюдателей, `Purpose`,
+   `CognitiveSubstrate`, `FormalAnchoring` и `SelfReferenceWitness`.
+5. **Страта и честность доказательств.** `AP-011` отклоняет
+   `MsfsStratum.LAbs`, а `AP-041`..`AP-046` отклоняют пустые контракты,
+   негласные допущения, «голые» `Bool`-свидетельства, отсутствующие
+   свидетельства непустоты, несертифицированные аксиомы и отсутствующие
+   отрицательные контроли.
 
-## 6. Чтение форм Shape проекта {#6-reading-a-project-s-shapes}
+Каждое нарушение несёт стабильный код `ATS-V-AP-NNN`, человекочитаемое
+сообщение и рекомендуемое исправление.
 
-`verum audit --arch-corpus` обходит каждый аннотированный cog и выводит
-структурированный инвентарь:
+## 6. Чтение форм `Shape` проекта {#6-reading-a-project-s-shapes}
+
+Четыре CLI-поверхности инспектируют `Shape` в отдельных файлах и по
+целым корпусам:
+
+- **`verum arch query --at FILE [--json]`** — выводит выведенные строки
+  возможностей, авторское закрепление `requires`, `exposes`, эскалации,
+  неиспользуемые права (`dead_rights`) и неразрешённые локальные вызовы.
+- **`verum arch check FILE [--strict] [--format json]`** — запускает
+  фазу ATS-V на файле `.vr`.
+- **`verum audit --arch-coverage`** — сообщает плотность внедрения
+  `@arch_module(...)` по файлам `.vr` в
+  `target/audit-reports/arch-coverage.json`.
+- **`verum audit --arch-corpus [--format json]`** — обходит каждый
+  аннотированный cog, выполняет межмодульный анализ и записывает
+  `target/audit-reports/arch-corpus.json`:
 
 ```text
 $ verum audit --arch-corpus
 
-corpus: 267 annotated cogs
+ATS-V whole-corpus cross-cog architectural analysis
+─────────────────────────────────────────────────────
+  N annotated cogs walked; 0 cross-cog violations.
 
-  by lifecycle:
-    Theorem        : 89
-    Definition     : 121
-    Conditional    : 31
-    Postulate      : 17
-    Plan           : 4
-    Hypothesis     : 4
-    Interpretation : 0
-    Retracted      : 1
-    Obsolete       : 0
+  Cog                                       Foundation      Stratum   Mounts   Violations
+  ────────────────────────────────────────  ──────────────  ────────  ───────  ──────────
+  payment.settlement                        zfc_two_inacc   l_fnd     3        0
+  payment.fraud                             zfc_two_inacc   l_fnd     1        0
+  ...
 
-  by tier:
-    Aot    : 213
-    Interp : 38
-    Gpu    : 12
-    Check  : 4
+✓ ATS-V whole-corpus analysis: 0 anti-pattern violations across N cogs.
 
-  by foundation:
-    ZfcTwoInacc       : 256
-    Hott              : 8
-    Cubical           : 1
-    CustomFoundation  : 2
-
-  by stratum:
-    LFnd     : 256
-    LCls     : 8
-    LClsTop  : 1
-
-  strict mode: 121 cogs (45%)
-  composes_with cycles: 0
-
-  audit duration: 1.4s
+Report: target/audit-reports/arch-corpus.json
 ```
-
-Этот инвентарь пригоден для архивирования. Файл `arch-corpus.json`
-конкретной ревизии становится частью хроники аудита.
 
 ## 7. Программный доступ {#7-programmatic-access}
 
-Тип `verum_kernel::arch::Shape` предоставляет следующие методы доступа,
-используемые конвейером аудита:
+Обе стороны предоставляют согласованные функции доступа (закреплённые
+через [`cross-side-pin`](../cross-side-pin.md)):
 
-- `Shape::lifecycle.cve_glyph()` — канонический глиф CVE в виде `&str`.
-- `Shape::lifecycle.tag()` — однотокенный тег Lifecycle.
-- `Shape::lifecycle.rank()` — целочисленный ранг.
-- `Shape::lifecycle.is_mature_corpus_forbidden()` — истинно тогда и
-  только тогда, когда данный Lifecycle запрещён в зрелых корпусах
-  (`Interpretation`).
+**Сторона ядра (`verum_kernel::arch::Shape`):**
 
-Инструментарий, потребляющий отчёты аудита — IDE, боты ревью кода, —
-должен использовать эти методы доступа вместо повторного вычисления
-значений.
+- `Shape::default_for_unannotated()` — конструирует базовую форму для
+  неаннотированного cog.
+- `shape.required_capability_constraint() -> Maybe<&[Capability]>` —
+  `Some(&[])`, когда `requires: []` было явно указано автором; `None`,
+  когда поле опущено.
+- `shape.exposed_capability_constraint() -> Maybe<&[Capability]>` —
+  заданное автором ограничение `exposes` (никогда не даёт разрешений на
+  использование в теле).
+- `shape.lifecycle.meta()`, `.cve_glyph()`, `.tag()`, `.rank()`,
+  `.is_mature_corpus_forbidden()` — проекции жизненного цикла.
 
-## 8. Стирание Shape {#8-shape-erasure}
+**Сторона Verum (`core.architecture.types`):**
 
-`Shape` существует *только на этапе компиляции*. После завершения
-фазы ATS-V компилятор стирает `Shape` и не порождает никаких метаданных
-времени исполнения. Архитектурная информация *отсутствует* в рабочих
-бинарных файлах.
+- `shape_default_for_unannotated() -> ModuleShape`
+- `lifecycle_tag`, `lifecycle_cve_glyph`, `lifecycle_rank`,
+  `lifecycle_is_mature_corpus_forbidden`
+- `cve_closure_degree`, `cve_closure_is_fully_closed`
+- `capability_tag`, `foundation_tag`, `stratum_tag`, `tier_tag`
 
-Два исключения:
+Инструменты, потребляющие отчёты аудита, должны использовать эти функции
+доступа, а не выводить строки тегов или ранги повторно.
 
-1. **`@embed_shape(...)`** — явно включаемый атрибут, который встраивает
-   сериализованную форму `Shape` как константу в бинарный файл для
-   интроспекции во время исполнения (редкий случай, используется для
-   самоописывающихся сервисов).
-2. **Передача возможностей (Capability handoffs)** — возможности,
-   перетекающие через сетевые границы, сериализуются как часть сетевого
-   формата; проверка времени исполнения на принимающей стороне
-   обеспечивает соблюдение инварианта возможности. Это *не* сама
-   `Shape`, а значение `Capability`.
+## 8. Стирание `Shape` и инспекция манифеста AOT {#8-shape-erasure-and-aot-manifest-inspection}
 
-По умолчанию выполняется полное стирание. Рабочие бинарные файлы не
-становятся ни больше, ни медленнее, ни требовательнее к памяти по
-сравнению с тем, какими они были бы без аннотаций ATS-V.
+`ModuleShape` проверяется статически во время компиляции —
+**представления времени исполнения на каждый вызов нет**, как нет и
+накладных расходов на диспетчеризацию при вызовах функций.
+
+Для аудита цепочки поставок без исходных файлов генератор AOT-кода
+(`verum_codegen`) встраивает доступный только для чтения JSON-манифест
+`VERUM_SHAPE_MANIFEST_v1` (`schema_version`, `tool_version`,
+закреплённые модули и выведенная поверхность возможностей) в отдельную
+секцию скомпилированных бинарных файлов AOT. Проинспектируйте любой
+скомпилированный бинарный файл AOT напрямую:
+
+```bash
+verum inspect ./target/release/my_app
+verum inspect ./target/release/my_app --json
+```
+
+Это позволяет аудиторам проверить, что именно объявил скомпилированный
+артефакт и какие возможности были выведены из него, без доступа к
+исходным файлам `.vr` и при нулевых накладных расходах на каждый вызов
+во время исполнения.
 
 ## 9. Перекрёстные ссылки {#9-cross-references}
 
 - [Capability](./capability.md) · [Boundary](./boundary.md) ·
   [Composition](./composition.md) · [Lifecycle](./lifecycle.md) ·
   [Foundation](./foundation.md) · [Tier](./tier.md) ·
-  [Stratum](./stratum.md) — семь типизированных примитивов, которые
-  агрегирует Shape.
-- [Обзор CVE](../cve/overview.md) — базовая система координат тройки
-  CveClosure.
-- [Обзор антипаттернов](../anti-patterns/overview.md) — 32 паттерна,
-  потребляющих формы Shape.
-- [Протокол аудита](../audit-protocol.md) — исполнитель проверок.
+  [Stratum](./stratum.md) — семь типизированных примитивов, агрегируемых
+  в `Shape`.
+- [Примитивы CVE](./cve.md) — `ShapeDeclarations` и `CveClosure`.
+- [Примитивы Corpus](./corpus.md) — межмодульные инварианты над формами
+  `Shape`.
+- [Обзор CVE](../cve/overview.md) — базовая рамка тройки `CveClosure`.
+- [Обзор антипаттернов](../anti-patterns/overview.md) — 46 паттернов
+  (`AP-001`..`AP-046`), потребляющих формы `Shape`.
+- [Протокол аудита](../audit-protocol.md) — исполнитель рубежей аудита.
 - [Три ортогональные оси](../orthogonality.md) — возможность против
-  вычислительного свойства против контекста.
+  свойства и контекста.

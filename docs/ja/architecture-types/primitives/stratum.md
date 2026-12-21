@@ -1,16 +1,16 @@
 ---
 sidebar_position: 8
 title: "Stratum — 論理的許容性階層"
-description: "MsfsStratum プリミティブ：cog の論理的許容性プロファイル（LFnd / LCls / LClsTop / LAbs — 構成的 / 古典的 / 古典的+反映 / 絶対的）。LAbs は AFN-T α により許容されません。"
+description: "MsfsStratum プリミティブ：cog の論理的許容性プロファイル（LFnd / LCls / LClsTop / LAbs — 構成的 / 古典的 / 古典的+反映 / 絶対的）。LAbs は AFN-T α により無条件に許容されません（AP-011）。"
 slug: "/ja/docs/architecture-types/primitives/stratum"
 locale: "ja"
 canonicalId: "architecture-types/primitives/stratum"
-canonicalSha256: "090e61af192a65d7"
+canonicalSha256: "7563d3a9b42faab4"
 ---
 
 # Stratum — 論理的許容性階層 {#stratum-logical-admissibility-stratum}
 
-ATS-V における **stratum**（階層）とは、cog の**論理的許容性プロファイル**です。すなわち、その内容がどの推論原理を使用することを許されており、したがってどの Foundation プロファイルの下で許容されるかを定めます。Stratum プリミティブは「*この cog はどれだけの論理的コミットメントを負っているか？*」という問いに答えます。
+ATS-V における **stratum（階層）** とは、cog の**論理的許容性プロファイル**です。すなわち、その内容がどの推論原理を使用することを許されており、階層束を跨いでどのように合成されるかを定めます。Stratum プリミティブは*「この cog はどれだけの論理的コミットメントを負っているか？」*という問いに答えます。
 
 :::info{title="名前の借用 — 𝔐 の MSFS 階層化そのものではない"}
 バリアント名 `LFnd` / `LCls` / `LClsTop` / `LAbs` は MSFS（[Sereda 2026, DOI 10.5281/zenodo.19755781](https://doi.org/10.5281/zenodo.19755781)）から借用していますが、ATS-V の stratum が測定するのは**異なるもの**です。本来の MSFS において階層はモジュライ空間 `𝔐` の対象を**役割によって**分類します — `L_Fnd` = 豊かな基礎（R1）–（R5）、`L_Cls` = *分類器*（M1）–（M5）（∞-コスモスや一価基礎などのメタフレームワークであり、「古典的体系」ではない）、`L_Cls^⊤` = 極大分類器 — 一方、ATS-V の stratum は cog の*推論上のコミットメント*を段階付けします：構成的 → 古典的 → 古典的 + 反映 → 絶対的。2 つのラダーが接するのは最上部のみです。ここで `LAbs` が許容されないのは、あちらで AFN-T が `L_Abs = ∅` を証明する*ため*です。定理の論文に忠実な MSFS 座標については、[MSFS 座標](../../verification/msfs-coord.md)を参照してください。
@@ -24,155 +24,133 @@ public type MsfsStratum is
     | LAbs;
 ```
 
-論理的コミットメントが増大する順に 4 つの階層があります：
+論理的コミットメントが増大する順に 4 つの階層があります。
 
-| 階層 | 読み方 | 許容性 |
-|------|--------|--------|
-| **LFnd** | 基礎レベル — 基底の内容 | 常に許容される |
-| **LCls** | 古典的レベル — 古典的推論 | 古典的基礎の下で許容される |
-| **LClsTop** | 古典的トップレベル — トップレベル反映を伴う古典的推論 | 反映タワーの証明履行の下で許容される |
-| **LAbs** | 絶対的レベル — 絶対的 / 反映的量化 | AFN-T α（MSFS 定理 5.1）により**許容されない** |
+| 階層 | タグ（`stratum_tag`） | 解釈 | 許容性（`stratum_is_admissible`） |
+|---------|---------------------|---------|-----------------------------------------|
+| **`LFnd`** | `"l_fnd"` | 基礎レベル — 構成的な基底内容 | `true`（デフォルト） |
+| **`LCls`** | `"l_cls"` | 古典的レベル — 古典的推論原理 | `true` |
+| **`LClsTop`** | `"l_cls_top"` | 古典的トップレベル — トップレベル反映を伴う古典的推論 | `true` |
+| **`LAbs`** | `"l_abs"` | 絶対的レベル — 絶対的 / 反映的量化 | `false` — AFN-T α（MSFS 定理 5.1）により**無条件に許容されない** |
 
 ## 1. なぜ階層化を行うのか？ {#1-why-a-stratification}
 
-MSFS 規律は、基礎数学におけるよく知られた問題に対処します。すなわち、証明論的強度を上げていくと、より強力な推論原理を得られる一方で、無矛盾性が損なわれるリスクも増大します。健全な階層化は、強力な内容を*アドレス可能*な状態に保ちつつ（それについて推論したり、階層をまたいで結果を輸送したりできる）、強力な内容がより弱い階層を*汚染*するのを防ぎます。
+MSFS 規律は、形式基盤における根本的な問題に対処します。すなわち、証明論的強度を上げていくと、より強力な推論原理を得られる一方で、より強いメタ理論的コミットメントも負うことになります。明示的な階層化により、強力な内容を*アドレス可能*な状態に保ちつつ、無制限な主張が到達不可能な絶対境界へ達するのを防ぎます。
 
-Verum の `MsfsStratum` はこの階層化をファーストクラスにします。cog の階層は明示的に宣言され、[`AP-007 StratumAdmissibility`](../anti-patterns/classical.md#ap-007) において基盤的な役割を果たします。
+Verum の `MsfsStratum` はこの階層化を第一級のものにします。cog の階層は `@arch_module(stratum: ...)` で宣言され、[`AP-011 AbsoluteBoundaryAttempt`](../anti-patterns/articulation.md#ap-011) およびコーパス不変条件 [`NoLAbsClaim`](./corpus.md#2-3-nolabsclaim) によって強制されます。
 
-## 2. 4つの階層の詳細 {#2-the-four-strata-in-detail}
+## 2. 4 つの階層の詳細 {#2-the-four-strata-in-detail}
 
 ### 2.1 `LFnd` — 基礎的 {#2-1-lfnd-foundational}
 
-基底レベルです。ここの内容は：
+基底レベルです。ここの内容は以下に従います。
 
-- 構成的推論のみを使用します。
-- 古典的原理（LEM、AC）を回避します。
-- すべての Foundation プロファイルの下で許容されます。
+- 古典的公理（LEM、AC）を用いずに構成的推論を使用する。
+- すべての `Foundation` プロファイルの下で許容される。
 
-これはアプリケーションコードのデフォルト階層です。明示的な階層宣言のないほとんどの cog はデフォルトで `LFnd` になります。
+これは `shape_default_for_unannotated()` におけるデフォルト階層です。ほとんどのアプリケーションおよび標準ライブラリ cog は `LFnd` に留まります。
 
 ### 2.2 `LCls` — 古典的 {#2-2-lcls-classical}
 
-古典的レベルです。ここの内容は：
+古典的レベルです。ここの内容は以下に従います。
 
-- 古典的原理（LEM、AC）を使用できます。
-- それらの原理を許容する基礎（`ZfcTwoInacc`、`Cic`）の下で許容されます。
-- 純粋に構成的な基礎（`Hott`、`Cubical`）の下では*許容されません*。
-
-`LCls` にある cog が `Hott` 基礎の cog とやり取りするには、明示的な推論ブリッジが必要です。
+- 古典的原理（LEM や AC など）を使用できる。
+- 古典的基盤（`ZfcTwoInacc`、`Cic`）と自然に組み合わされる。
+- 純粋に構成的な基盤（`Hott`、`Cubical`）の下では、古典的仮定を明示的な条件またはブリッジとして分離すべきである。
 
 ### 2.3 `LClsTop` — トップレベル反映を伴う古典的 {#2-3-lclstop-classical-with-top-level-reflection}
 
-古典的トップレベルは、トップレベル反映 — すなわちトップレベルでメタ理論自身の真理述語について推論する能力 — を追加します。ここの内容は：
+古典的トップレベルは、トップレベル反映 — すなわち許容可能なラダーの最上部において反映原理について推論すること — を追加します。
 
-- 古典的原理に加えて反映を使用します。
-- 必要な k に対してメタ理論が REF^k を満たす基礎の下で許容されます（[反映タワー](../../verification/reflection-tower.md)を参照）。
-
-`LClsTop` は、絶対的量化の異常を引き起こすリスクなしに許容される最も強い階層です。
+- 古典的原理と反映タワーの証明履行を組み合わせる（[反映タワー](../../verification/reflection-tower.md)を参照）。
+- ATS-V において最も高い許容可能階層である（`stratum_is_admissible(LClsTop) == true`）。
 
 ### 2.4 `LAbs` — 絶対的 {#2-4-labs-absolute}
 
-絶対的レベルです。ここの内容は：
+絶対的レベルは無制限な絶対的量化を表し、AFN-T α（MSFS 定理 5.1）によって一様に空（`L_Abs = ∅`）であることが証明されています。
 
-- 絶対的 / 反映的量化を使用します。
-- AFN-T α（MSFS 定理 5.1）により**許容されません**。
-- cog を `LAbs` として宣言すると階層許容性検査が発動します。この検査には明示的な強制拡大（forcing-extension）証明が必要です。
+- `stratum_is_admissible(MsfsStratum.LAbs)` は無条件に `false` を返します（`core.architecture.types` の `stratum_l_abs_unique_inadmissible()` および `verum_kernel::arch` の `msfs_stratum_l_abs_is_inadmissible` で固定）。
+- `stratum: MsfsStratum.LAbs` の宣言は、`Error` 重大度で [`AP-011 AbsoluteBoundaryAttempt`](../anti-patterns/articulation.md#ap-011) およびコーパス不変条件 [`CorpusInvariant.NoLAbsClaim`](./corpus.md#2-3-nolabsclaim) を無条件に失敗させます。
 
-実際には、本番コードが `LAbs` に置かれることはありません。このバリアントは、意図しないエスカレーションを*防ぐ*ために型システム内に存在します。`LAbs` の内容を参照する必要がある cog は、暗黙の継承ではなく、明示的な許容性証明書を通じてそれを行わなければなりません。
+このバリアントが `MsfsStratum` に存在するのは、まさに絶対境界を主張しようとする試みを表現可能かつパース可能にし、黙って無視するのではなく検査器によって決定論的に拒否するためです。
 
 ## 3. 階層許容性検査 {#3-the-stratum-admissibility-check}
 
-`AP-007 StratumAdmissibility` は、非 `LAbs` の cog が許容性証明書なしに `LAbs` 階層の内容を参照した場合に発火します：
+[`AP-011 AbsoluteBoundaryAttempt`](../anti-patterns/articulation.md#ap-011)（`verum_kernel::arch_anti_pattern::check_stratum_admissible`）は、cog が `stratum: MsfsStratum.LAbs` を宣言したときに常に `Error` 重大度で発火します。
 
 ```verum
-@arch_module(stratum: MsfsStratum.LFnd)
-module my_app.production;
-
-mount core.meta.absolute_reflective;     // <-- 例示用の名前；
-                                         //     LAbs 階層の内容
-
-// AP-007 が発火：LFnd の cog が LAbs の内容を参照している。
-```
-
-診断は次のいずれかを提案します：
-
-1. 強制拡大の議論を文書化した明示的な `@admissibility_certificate(...)` 属性とともに、その内容を `LAbs` cog へ移動する。
-2. その内容を削除する（通常、本番コードは絶対的反映を必要としません）。
-3. 明示的な反映の証明履行を伴う `LClsTop` の内容に置き換える。
-
-## 4. `@admissibility_certificate(...)` 属性 {#4-the-admissibilitycertificate-attribute}
-
-高度な証明コーパスなどで `LAbs` の内容が真に必要とされる場合、許容性証明書によってその許容を明示的にします：
-
-```verum
+// ERROR: triggers ATS-V-AP-011 AbsoluteBoundaryAttempt (stratum = l_abs)
 @arch_module(stratum: MsfsStratum.LAbs)
-@admissibility_certificate(
-    method:    "forcing extension",
-    citation:  "Shoenfield 1971 — absoluteness of forcing",
-    condition: "ground model is L (the constructible hierarchy)",
-)
-module my_app.advanced.absolute_proof;
+module my_app.invalid_absolute;
 ```
 
-この証明書は：
+診断サマリ：
 
-- この特定の cog に対して AFN-T α の許容不可制限を解除します。
-- 引用をフレームワーク公理インベントリに追加します。
-- プロジェクトの監査クロニクルにおいて基盤的な役割を担います — プロジェクトの健全性は引用された絶対性定理に依拠することになります。
+```text
+error: [ATS-V ATS-V-AP-011] AbsoluteBoundaryAttempt (in `my_app.invalid_absolute`): Inadmissible MSFS stratum: l_abs
+note: MSFS Theorem 5.1 (AFN-T α) proves L_Abs is empty. No cog can legitimately declare stratum = LAbs.
+note: Suggested fix: Choose stratum from {LFnd, LCls, LClsTop}.
+```
 
-## 5. MSFS 座標監査 {#5-the-msfs-coordinate-audit}
+対処は常に、cog の実際の推論規律に一致する許容可能階層を `{MsfsStratum.LFnd, MsfsStratum.LCls, MsfsStratum.LClsTop}` から選択することです。
 
-`verum audit --bundle` はアノテーションされたすべての cog を走査し、*座標* — すなわち (Foundation, Stratum) の組 — を検証します。座標は cog が主張する Lifecycle の下で許容されなければなりません：
+## 4. なぜ `LAbs` にはオーバーライドがないのか — ヘルパーと合成 {#4-why-labs-has-no-override-helpers-and-composition}
 
-| Foundation | Stratum | 許容される Lifecycle |
-|------------|---------|---------------------|
-| ZfcTwoInacc | LFnd | すべて |
-| ZfcTwoInacc | LCls | Definition / Conditional / Theorem（LEM/AC の引用付き） |
-| ZfcTwoInacc | LClsTop | Postulate / Conditional |
-| ZfcTwoInacc | LAbs | Postulate（許容性証明書付き） |
-| Hott | LFnd | すべて |
-| Hott | LCls | Conditional（古典的アドオンとして LEM を許容） |
-| Hott | LClsTop | Postulate |
-| Hott | LAbs | Postulate（許容性証明書付き） |
+ティア横断呼び出し（`@bridge_tier`）や基盤横断の継ぎ目（`@framework(bridge_corpus, ...)`）とは異なり、`MsfsStratum.LAbs` にはオーバーライド属性も証明書のエスケープハッチも**一切存在しません**。AFN-T α はその階層が空であることを証明しているため、単一 cog 検査（`AP-011`）とコーパス全体検査（`CorpusInvariant.NoLAbsClaim`）の両方が無条件に拒否します。
 
-この表にない座標は、cog が `LAbs` への所属を主張する場合は [`AP-011 AbsoluteBoundaryAttempt`](../anti-patterns/articulation.md#ap-011) を、本体が宣言されたものとは異なる基礎の構成要素を使用する場合は [`AP-026 FoundationContentMismatch`](../anti-patterns/articulation.md#ap-026) を発火させます。
+`verum_kernel::arch_composition` における対ごとの合成 `compose(A, B)` においては：
+
+- `A.stratum` または `B.stratum` のいずれかが `LAbs` である場合、合成は `AP-011 AbsoluteBoundaryAttempt` で拒否されます。
+- それ以外の場合、合成後の形状は許容可能連鎖 `LFnd < LCls < LClsTop` 上の**下限（meet / `min`）**を取ります。たとえば、`LFnd` cog と `LCls` cog を合成すると `LFnd` が得られます。
+
+`core.architecture.types` の純粋データヘルパー（`verum_kernel::arch::MsfsStratum` にミラーリング）：
+
+- `stratum_tag(s: MsfsStratum) -> Text` — `"l_fnd"`、`"l_cls"`、`"l_cls_top"`、`"l_abs"`。
+- `stratum_is_admissible(s: MsfsStratum) -> Bool` — `LAbs` では `false`、`LFnd`、`LCls`、`LClsTop` では `true`。
+- `stratum_l_abs_unique_inadmissible() -> Bool` — `LAbs` が唯一の許容不可バリアントであることを表明する健全性ピン。
+
+## 5. MSFS 座標監査と基盤整合性監査 {#5-the-msfs-coordinate-and-foundation-alignment-audits}
+
+ATS-V の cog 単位 `(Foundation, MsfsStratum)` 宣言は、Verum の定理レベル MSFS 座標機構と連携して機能します。
+
+- **`verum audit --arch-corpus`** は注釈付きのすべての cog を走査し、各 cog の `foundation` および `stratum` タグを報告した上で、46 個のアンチパターン検査すべてを実行します — これには [`AP-011 AbsoluteBoundaryAttempt`](../anti-patterns/articulation.md#ap-011)（許容不可な `LAbs`）、[`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005)（cog 横断の基盤不一致）、および [`AP-026 FoundationContentMismatch`](../anti-patterns/articulation.md#ap-026)（宣言された `Foundation` に直接包摂されない外部基盤を引用する本体構成要素）が含まれます。
+- **`verum audit --coord`**、**`--coord-consistency`**、および **`--no-coord`** は、証明項全体にわたる定理レベルの MSFS 座標 `(Framework, ν, τ)` を計算・検証します（[MSFS 座標](../../verification/msfs-coord.md)を参照）。
+
+推奨される `(Foundation, Stratum)` 組み合わせ規律：
+
+| Foundation | Stratum | 典型的な Lifecycle |
+|------------|---------|-------------------|
+| `ZfcTwoInacc` | `LFnd` | 任意の許容可能ステータス（`Definition`、`Conditional`、`Postulate`、CVE 閉包付き `Theorem`） |
+| `ZfcTwoInacc` | `LCls` | 明示的な古典的仮定を伴う `Definition` / `Conditional` / `Theorem` |
+| `ZfcTwoInacc` | `LClsTop` | 反映タワーの証明履行の下にある `Postulate` / `Conditional` |
+| `Hott` / `Cubical` | `LFnd` | 構成的な一価／キュービカル内容 |
+| 任意 | `LAbs` | **禁止**（`AP-011` および `CorpusInvariant.NoLAbsClaim`） |
 
 ## 6. Stratum とレジスタ混在パターン {#6-stratum-and-the-register-mixing-pattern}
 
-繊細な相互作用があります。`AP-006 RegisterMixing` アンチパターンは、単一の証明本体が明示的なレジスタブリッジタクティクなしに 2 つの MSFS *レジスタ*（α-直接、ε-間接、古典的、構成的）を混在させていないかを検査します。レジスタは階層よりも*細かい粒度*であり、単一の階層が複数のレジスタをサポートします。
+Stratum（`MsfsStratum`）と [`AP-006 RegisterMixing`](../anti-patterns/classical.md#ap-006) は別個かつ相補的な検査です。
 
-両者の関係は次のとおりです：
+- **`MsfsStratum`** は cog の*論理的推論コミットメント*（`LFnd` / `LCls` / `LClsTop` / 禁止された `LAbs`）を段階付けし、`AP-011` および `CorpusInvariant.NoLAbsClaim` によって強制されます。
+- **`AP-006 RegisterMixing`** は CVE L6 の反哲学的レジスタ禁止（`verum_kernel::arch_anti_pattern::check_register_mixing`）を強制します。すなわち、cog がどの許容可能階層に属しているかに関わらず、形式定理は禁止された認識レジスタ（`ForbiddenRegisterKind`：`AuthoritativeAppeal`、`Phenomenological`、`Traditional`、`Interpretive`、`OntologicalDeclaration`）を不可欠な（load-bearing）正当化根拠として引用してはなりません。
 
-| Stratum | 許容されるレジスタ |
-|---------|-------------------|
-| LFnd | α-構成的、ε-構成的 |
-| LCls | α-古典的、ε-古典的、および LFnd のレジスタ |
-| LClsTop | すべてのレジスタ |
-| LAbs | すべてのレジスタ、および絶対的レジスタ |
-
-複数のレジスタを許容する階層に属する cog はそれらの使用を許されますが、単一の証明本体内で混在させる場合には依然としてレジスタブリッジタクティクが必要です。
+`LCls` や `LClsTop` であっても、根拠を担う正当化は構造的、カーネル証明履行済み、あるいは `@framework(...)` を通じて形式的に引用されたものであり続けなければなりません。
 
 ## 7. デフォルトの Stratum の振る舞い {#7-default-stratum-behaviour}
 
-明示的な階層宣言のない cog はデフォルトで `LFnd` になります。これは*最も制限の厳しい*デフォルトであり、cog は次のいずれかを先に行わなければ古典的な内容を参照できません：
-
-1. `@arch_module(stratum: ...)` を通じてより高い階層を宣言する。
-2. ブリッジを介して古典的な内容をインポートする。
-
-このデフォルトにより、`LFnd` cog は構成上安全になります。
+明示的な `stratum:` フィールドを持たない cog は、`shape_default_for_unannotated()` によってデフォルトで `MsfsStratum.LFnd` になります。これは最も保守的な許容可能レベルであり、cog はデフォルトで構成的な状態に保たれ、必要な場合にのみ明示的に `LCls` または `LClsTop` へオプトインします。
 
 ## 8. 実例 — マルチ階層プロジェクト {#8-worked-example-multi-stratum-project}
 
 ```verum
-// LFnd 階層：本番コード、完全に構成的
+// LFnd 階層：本番コード、構成的基底
 @arch_module(
     foundation: Foundation.ZfcTwoInacc,
     stratum:    MsfsStratum.LFnd,
-    lifecycle:  Lifecycle.Theorem("v1.0"),
+    lifecycle:  Lifecycle.Definition,
 )
 module my_app.production.payment;
 
-// LCls 階層：よく知られた古典的定理で用いられる古典的内容
+// LCls 階層：古典的定理で用いられる古典的内容
 @arch_module(
     foundation: Foundation.ZfcTwoInacc,
     stratum:    MsfsStratum.LCls,
@@ -189,31 +167,34 @@ module my_app.classical.continuum_proof;
 module my_app.advanced.reflection_proofs;
 ```
 
-監査はコーパスを走査し、各 cog の階層を報告します：
+コーパス監査は注釈付きのすべての cog を走査し、その基盤、階層、マウント数、および違反数を出力します。
 
-```
+```text
 $ verum audit --arch-corpus
 
 ATS-V whole-corpus cross-cog architectural analysis
 ─────────────────────────────────────────────────────
-  N annotated cogs walked; M cross-cog violations.
+  N annotated cogs walked; 0 cross-cog violations.
 
-  Cog                     Foundation      Stratum   Modality
-  ──────────────────────  ──────────────  ────────  ────────
-  …
+  Cog                                       Foundation      Stratum    Mounts   Violations
+  ────────────────────────────────────────  ──────────────  ─────────  ───────  ──────────
+  my_app.production.payment                 zfc_two_inacc   l_fnd      0        0
+  my_app.classical.continuum_proof          zfc_two_inacc   l_cls      0        0
+  my_app.advanced.reflection_proofs         zfc_two_inacc   l_cls_top  0        0
 ```
 
-Stratum 列を持つ 1 cog あたり 1 行の表が出力されます。`--filter` や分布サマリはありませんので、集計したい場合は列をカウントしてください。
+1 cog あたり 1 行が出力され、`Stratum` 列に正準タグ（`l_fnd`、`l_cls`、`l_cls_top`）が表示されます。`target/audit-reports/arch-corpus.json` からプログラムで `stratum` フィールドを検査・集計するには `--format json` を指定してください。
 
-ほとんどの cog が `LFnd` にある状態が健全です。階層ラダーを登ることは許容されますが、意図的に行うべきです。
+大部分の cog を `LFnd` に保つことが健全なベースラインであり、`LCls` や `LClsTop` へ登ることは意図的かつ明示的であるべきです。
 
 ## 9. 相互参照 {#9-cross-references}
 
-- [Foundation プリミティブ](./foundation.md) — Stratum と相互作用するメタ理論プロファイル。
-- [Lifecycle プリミティブ](./lifecycle.md) — 階層の強度によって制約される CVE 7 シンボル分類。
-- [アンチパターン AP-006 RegisterMixing](../anti-patterns/classical.md#ap-006)。
-- [アンチパターン AP-007 StratumAdmissibility](../anti-patterns/classical.md#ap-007)。
-- [アンチパターン AP-011 AbsoluteBoundaryAttempt](../anti-patterns/articulation.md#ap-011) — 標準の階層許容性検査。
-- [アンチパターン AP-026 FoundationContentMismatch](../anti-patterns/articulation.md#ap-026) — 本体対宣言基礎の整合性。
-- [検証 → MSFS 座標](../../verification/msfs-coord.md) — 運用上の MSFS 座標メカニズム。
-- [検証 → 反映タワー](../../verification/reflection-tower.md) — 証明履行ラダー。
+- [Foundation プリミティブ](./foundation.md) — Stratum と組になるメタ理論プロファイル。
+- [Lifecycle プリミティブ](./lifecycle.md) — CVE 7 シンボル分類体系。
+- [Composition プリミティブ](./composition.md) — `LFnd < LCls < LClsTop` 上の下限セマンティクス。
+- [Corpus プリミティブ](./corpus.md) — `CorpusInvariant.NoLAbsClaim`。
+- [アンチパターン AP-006 RegisterMixing](../anti-patterns/classical.md#ap-006) — CVE L6 禁止認識レジスタの引用。
+- [アンチパターン AP-011 AbsoluteBoundaryAttempt](../anti-patterns/articulation.md#ap-011) — 正準の階層許容性検査（`stratum ≠ LAbs`）。
+- [アンチパターン AP-026 FoundationContentMismatch](../anti-patterns/articulation.md#ap-026) — 本体対宣言基盤の整合性。
+- [検証 → MSFS 座標](../../verification/msfs-coord.md) — 定理レベルの `(Framework, ν, τ)` MSFS 座標機構。
+- [検証 → 反映タワー](../../verification/reflection-tower.md) — 反映タワー診断。

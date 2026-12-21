@@ -1,7 +1,7 @@
 ---
 sidebar_position: 8
 title: "Stratum — logical admissibility stratum"
-description: "The MsfsStratum primitive: a cog's logical-admissibility profile (LFnd / LCls / LClsTop / LAbs — constructive / classical / classical+reflection / absolute). LAbs is inadmissible by AFN-T α."
+description: "The MsfsStratum primitive: a cog's logical-admissibility profile (LFnd / LCls / LClsTop / LAbs — constructive / classical / classical+reflection / absolute). LAbs is unconditionally inadmissible by AFN-T α (AP-011)."
 slug: /docs/architecture-types/primitives/stratum
 ---
 
@@ -9,9 +9,8 @@ slug: /docs/architecture-types/primitives/stratum
 
 A **stratum** in ATS-V is a cog's **logical-admissibility
 profile**: which reasoning principles its content is allowed to
-use, and under which Foundation profiles it is therefore
-admissible. The stratum primitive answers *"how much logical
-commitment does this cog carry?"*
+use, and how it composes across the stratum lattice. The stratum
+primitive answers *"how much logical commitment does this cog carry?"*
 
 :::info{title="Name borrowing — not the MSFS stratification of 𝔐"}
 The variant names `LFnd` / `LCls` / `LClsTop` / `LAbs` are
@@ -40,26 +39,26 @@ public type MsfsStratum is
 
 Four strata, in order of increasing logical commitment:
 
-| Stratum | Reading | Admissibility |
-|---------|---------|---------------|
-| **LFnd** | Foundational level — base content | always admissible |
-| **LCls** | Classical level — classical reasoning | admissible under classical foundations |
-| **LClsTop** | Classical-top level — classical with top-level reflection | admissible under reflection-tower discharge |
-| **LAbs** | Absolute level — absolute / reflective quantification | **inadmissible** by AFN-T α (MSFS Theorem 5.1) |
+| Stratum | Tag (`stratum_tag`) | Reading | Admissibility (`stratum_is_admissible`) |
+|---------|---------------------|---------|-----------------------------------------|
+| **`LFnd`** | `"l_fnd"` | Foundational level — constructive base content | `true` (default) |
+| **`LCls`** | `"l_cls"` | Classical level — classical reasoning principles | `true` |
+| **`LClsTop`** | `"l_cls_top"` | Classical-top level — classical reasoning with top-level reflection | `true` |
+| **`LAbs`** | `"l_abs"` | Absolute level — absolute / reflective quantification | `false` — **unconditionally inadmissible** by AFN-T α (MSFS Theorem 5.1) |
 
 ## 1. Why a stratification?
 
-The MSFS discipline addresses a well-known issue in foundational
-mathematics: as you climb in proof-theoretic strength, you
-acquire stronger reasoning principles but also acquire greater
-risk of inconsistency. Sound stratification keeps strong content
-*addressable* (you can reason about it, transport results across
-strata) while preventing strong content from *contaminating*
-weaker strata.
+The MSFS discipline addresses a fundamental issue in formal
+foundations: as you climb in proof-theoretic strength, you acquire
+stronger reasoning principles but also stronger meta-theoretic
+commitments. Explicit stratification keeps strong content
+*addressable* while preventing an unqualified claim from reaching the
+impossible absolute boundary.
 
-Verum's `MsfsStratum` makes the stratification first-class. A
-cog's stratum is declared, and load-bearing in
-[`AP-007 StratumAdmissibility`](../anti-patterns/classical.md#ap-007).
+Verum's `MsfsStratum` makes this stratification first-class. A cog's
+stratum is declared in `@arch_module(stratum: ...)` and enforced by
+[`AP-011 AbsoluteBoundaryAttempt`](../anti-patterns/articulation.md#ap-011)
+and corpus invariant [`NoLAbsClaim`](./corpus.md#2-3-nolabsclaim).
 
 ## 2. The four strata in detail
 
@@ -67,172 +66,170 @@ cog's stratum is declared, and load-bearing in
 
 The base level. Content here:
 
-- Uses only constructive reasoning.
-- Avoids classical principles (LEM, AC).
-- Is admissible under every Foundation profile.
+- Uses constructive reasoning without classical axioms (LEM, AC).
+- Is admissible under every `Foundation` profile.
 
-This is the default stratum for application code. Most cogs
-without explicit stratum declaration default to `LFnd`.
+This is the default stratum in `shape_default_for_unannotated()`. Most
+application and standard-library cogs stay at `LFnd`.
 
 ### 2.2 `LCls` — classical
 
 The classical level. Content here:
 
-- May use classical principles (LEM, AC).
-- Is admissible under foundations that admit those principles
-  (`ZfcTwoInacc`, `Cic`).
-- Is *not* admissible under purely-constructive foundations
-  (`Hott`, `Cubical`).
-
-A cog at `LCls` interacting with a `Hott`-foundation cog
-requires an explicit reasoning bridge.
+- May use classical principles (such as LEM or AC).
+- Pairs naturally with classical foundations (`ZfcTwoInacc`, `Cic`).
+- Under purely constructive foundations (`Hott`, `Cubical`), classical
+  assumptions should be isolated as explicit conditions or bridges.
 
 ### 2.3 `LClsTop` — classical with top-level reflection
 
-The classical-top level adds top-level reflection — the ability
-to reason about the meta-theory's own truth predicate at the
-top level. Content here:
+The classical-top level adds top-level reflection — reasoning over
+reflection principles at the top of the admissible ladder:
 
-- Uses classical principles plus reflection.
-- Is admissible under foundations whose meta-theory satisfies
-  REF^k for the required k (see [reflection tower](../../verification/reflection-tower.md)).
-
-`LClsTop` is the strongest stratum admissible without
-risking absolute-quantification anomalies.
+- Combines classical principles with reflection-tower discharge
+  (see [reflection tower](../../verification/reflection-tower.md)).
+- Is the highest admissible stratum in ATS-V (`stratum_is_admissible(LClsTop) == true`).
 
 ### 2.4 `LAbs` — absolute
 
-The absolute level. Content here:
+The absolute level represents unrestricted absolute quantification,
+which AFN-T α (MSFS Theorem 5.1) proves is uniformly empty
+(`L_Abs = ∅`):
 
-- Uses absolute / reflective quantification.
-- Is **inadmissible** by AFN-T α (MSFS Theorem 5.1).
-- Declaring a cog at `LAbs` triggers a stratum-admissibility
-  check; the check requires explicit forcing-extension
-  certification.
+- `stratum_is_admissible(MsfsStratum.LAbs)` returns `false`
+  unconditionally (pinned by `stratum_l_abs_unique_inadmissible()` in
+  `core.architecture.types` and `msfs_stratum_l_abs_is_inadmissible` in
+  `verum_kernel::arch`).
+- Declaring `stratum: MsfsStratum.LAbs` unconditionally fails
+  [`AP-011 AbsoluteBoundaryAttempt`](../anti-patterns/articulation.md#ap-011)
+  at `Error` severity and corpus invariant
+  [`CorpusInvariant.NoLAbsClaim`](./corpus.md#2-3-nolabsclaim).
 
-In practice, no production code lives at `LAbs`. The variant
-exists in the type system to *prevent* accidental escalation —
-a cog that needs to mention `LAbs` content must do so via an
-explicit admissibility certificate, not by silent inheritance.
+The variant exists in `MsfsStratum` precisely so that an attempt to
+claim the absolute boundary is representable, parseable, and
+deterministically rejected by the checker rather than silently ignored.
 
 ## 3. The stratum-admissibility check
 
-`AP-007 StratumAdmissibility` fires when a non-`LAbs` cog
-mentions `LAbs`-stratum content without an admissibility
-certificate:
-
-```verum
-@arch_module(stratum: MsfsStratum.LFnd)
-module my_app.production;
-
-mount core.meta.absolute_reflective;     // <-- illustrative name;
-                                         //     LAbs-stratum content
-
-// AP-007 fires: LFnd cog mentions LAbs content.
-```
-
-The diagnostic suggests one of:
-
-1. Move the content into an `LAbs` cog with an explicit
-   `@admissibility_certificate(...)` attribute documenting the
-   forcing-extension argument.
-2. Remove the content (production code typically does not need
-   absolute reflection).
-3. Replace with `LClsTop` content under explicit reflection
-   discharge.
-
-## 4. The `@admissibility_certificate(...)` attribute
-
-When `LAbs` content is genuinely needed — typically for advanced
-proof corpora — the admissibility certificate makes the
-admission explicit:
-
-```verum
-@arch_module(stratum: MsfsStratum.LAbs)
-@admissibility_certificate(
-    method:    "forcing extension",
-    citation:  "Shoenfield 1971 — absoluteness of forcing",
-    condition: "ground model is L (the constructible hierarchy)",
-)
-module my_app.advanced.absolute_proof;
-```
-
-The certificate:
-
-- Lifts the AFN-T α inadmissibility ban for this specific cog.
-- Adds the citation to the framework-axiom inventory.
-- Becomes load-bearing in the project's audit chronicle — the
-  project's soundness rests on the cited absoluteness theorem.
-
-## 5. The MSFS-coordinate audit
-
-`verum audit --bundle` walks every annotated cog and verifies
-the *coordinate* — the (Foundation, Stratum) pair. The
-coordinate must be admissible under the cog's claimed
-Lifecycle:
-
-| Foundation | Stratum | Admissible Lifecycle |
-|------------|---------|---------------------|
-| ZfcTwoInacc | LFnd | every |
-| ZfcTwoInacc | LCls | Definition / Conditional / Theorem (with cited LEM/AC) |
-| ZfcTwoInacc | LClsTop | Postulate / Conditional |
-| ZfcTwoInacc | LAbs | Postulate (with admissibility certificate) |
-| Hott | LFnd | every |
-| Hott | LCls | Conditional (LEM admitted as classical add-on) |
-| Hott | LClsTop | Postulate |
-| Hott | LAbs | Postulate (with admissibility certificate) |
-
-Coordinates outside this table trigger
 [`AP-011 AbsoluteBoundaryAttempt`](../anti-patterns/articulation.md#ap-011)
-when the cog claims `LAbs` membership, or
-[`AP-026 FoundationContentMismatch`](../anti-patterns/articulation.md#ap-026)
-when the body uses constructs from a different foundation than
-the declared one.
+(`verum_kernel::arch_anti_pattern::check_stratum_admissible`) fires at
+`Error` severity whenever a cog declares `stratum: MsfsStratum.LAbs`:
+
+```verum
+// ERROR: triggers ATS-V-AP-011 AbsoluteBoundaryAttempt (stratum = l_abs)
+@arch_module(stratum: MsfsStratum.LAbs)
+module my_app.invalid_absolute;
+```
+
+Diagnostic summary:
+
+```text
+error: [ATS-V ATS-V-AP-011] AbsoluteBoundaryAttempt (in `my_app.invalid_absolute`): Inadmissible MSFS stratum: l_abs
+note: MSFS Theorem 5.1 (AFN-T α) proves L_Abs is empty. No cog can legitimately declare stratum = LAbs.
+note: Suggested fix: Choose stratum from {LFnd, LCls, LClsTop}.
+```
+
+Remediation is always to select an admissible stratum from
+`{MsfsStratum.LFnd, MsfsStratum.LCls, MsfsStratum.LClsTop}` matching
+the cog's actual reasoning discipline.
+
+## 4. Why `LAbs` has no override — helpers and composition
+
+Unlike cross-tier calls (`@bridge_tier`) or cross-foundation seams
+(`@framework(bridge_corpus, ...)`), `MsfsStratum.LAbs` admits **no**
+override attribute or certificate escape hatch: AFN-T α proves the
+stratum is empty, so both single-cog checking (`AP-011`) and
+whole-corpus checking (`CorpusInvariant.NoLAbsClaim`) reject it
+unconditionally.
+
+Across pairwise composition `compose(A, B)` in
+`verum_kernel::arch_composition`:
+
+- If either `A.stratum` or `B.stratum` is `LAbs`, composition is
+  rejected with `AP-011 AbsoluteBoundaryAttempt`.
+- Otherwise, the composed shape takes the **meet** (`min`) on the
+  admissible chain `LFnd < LCls < LClsTop`: for example, composing an
+  `LFnd` cog with an `LCls` cog yields `LFnd`.
+
+Pure-data helpers in `core.architecture.types` (mirrored on
+`verum_kernel::arch::MsfsStratum`):
+
+- `stratum_tag(s: MsfsStratum) -> Text` — `"l_fnd"`, `"l_cls"`,
+  `"l_cls_top"`, `"l_abs"`.
+- `stratum_is_admissible(s: MsfsStratum) -> Bool` — `false` for `LAbs`,
+  `true` for `LFnd`, `LCls`, `LClsTop`.
+- `stratum_l_abs_unique_inadmissible() -> Bool` — soundness pin
+  asserting `LAbs` is the unique inadmissible variant.
+
+## 5. The MSFS-coordinate and foundation-alignment audits
+
+ATS-V's per-cog `(Foundation, MsfsStratum)` declaration works alongside
+Verum's theorem-level MSFS coordinate machinery:
+
+- **`verum audit --arch-corpus`** walks every annotated cog, reports
+  each cog's `foundation` and `stratum` tags, and runs all 46
+  anti-pattern checks — including
+  [`AP-011 AbsoluteBoundaryAttempt`](../anti-patterns/articulation.md#ap-011)
+  (inadmissible `LAbs`),
+  [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005)
+  (cross-cog foundation mismatch), and
+  [`AP-026 FoundationContentMismatch`](../anti-patterns/articulation.md#ap-026)
+  (body constructs citing a foreign foundation not directly subsumed by
+  the declared `Foundation`).
+- **`verum audit --coord`**, **`--coord-consistency`**, and
+  **`--no-coord`** compute and validate the theorem-level MSFS
+  coordinate `(Framework, ν, τ)` over proof terms (see
+  [MSFS Coordinate](../../verification/msfs-coord.md)).
+
+Recommended `(Foundation, Stratum)` pairing discipline:
+
+| Foundation | Stratum | Typical Lifecycle |
+|------------|---------|-------------------|
+| `ZfcTwoInacc` | `LFnd` | Any admissible status (`Definition`, `Conditional`, `Postulate`, `Theorem` with CVE closure) |
+| `ZfcTwoInacc` | `LCls` | `Definition` / `Conditional` / `Theorem` with explicit classical assumptions |
+| `ZfcTwoInacc` | `LClsTop` | `Postulate` / `Conditional` under reflection-tower discharge |
+| `Hott` / `Cubical` | `LFnd` | Constructive univalent/cubical content |
+| Any | `LAbs` | **Forbidden** (`AP-011` and `CorpusInvariant.NoLAbsClaim`) |
 
 ## 6. Stratum and the register-mixing pattern
 
-A subtle interaction: the `AP-006 RegisterMixing` anti-pattern
-checks that a single proof body does not mix two MSFS *registers*
-(α-direct, ε-indirect, classical, constructive) without an
-explicit register-bridge tactic. Registers are *finer* than
-strata — a single stratum supports multiple registers.
+Stratum (`MsfsStratum`) and
+[`AP-006 RegisterMixing`](../anti-patterns/classical.md#ap-006) are
+distinct, complementary checks:
 
-The relationship:
+- **`MsfsStratum`** grades the *logical-reasoning commitment* of a cog
+  (`LFnd` / `LCls` / `LClsTop` / forbidden `LAbs`), enforced by
+  `AP-011` and `CorpusInvariant.NoLAbsClaim`.
+- **`AP-006 RegisterMixing`** enforces the CVE L6 antiphilosophical
+  register prohibition (`verum_kernel::arch_anti_pattern::check_register_mixing`):
+  formal theorems must not cite forbidden epistemic registers
+  (`ForbiddenRegisterKind`: `AuthoritativeAppeal`, `Phenomenological`,
+  `Traditional`, `Interpretive`, `OntologicalDeclaration`) as
+  load-bearing justification, regardless of which admissible stratum
+  the cog occupies.
 
-| Stratum | Admissible registers |
-|---------|---------------------|
-| LFnd | α-constructive, ε-constructive |
-| LCls | α-classical, ε-classical, plus the LFnd registers |
-| LClsTop | every register |
-| LAbs | every register, plus the absolute register |
-
-A cog whose stratum admits multiple registers is permitted to
-use them, but mixing within a single proof body still requires
-the register-bridge tactic.
+Even at `LCls` or `LClsTop`, load-bearing justifications must remain
+structural, kernel-discharged, or formally cited via `@framework(...)`.
 
 ## 7. Default stratum behaviour
 
-Cogs without an explicit stratum declaration default to `LFnd`.
-This is the *most-restrictive* default — the cog cannot mention
-classical content without first either:
-
-1. Declaring a higher stratum via `@arch_module(stratum: ...)`, or
-2. Importing classical content via a bridge.
-
-The default makes `LFnd` cogs safe by construction.
+Cogs without an explicit `stratum:` field default to
+`MsfsStratum.LFnd` via `shape_default_for_unannotated()`. This is the
+most conservative admissible level — cogs stay constructive by default
+and opt into `LCls` or `LClsTop` explicitly when needed.
 
 ## 8. Worked example — multi-stratum project
 
 ```verum
-// LFnd-stratum: production code, fully constructive
+// LFnd-stratum: production code, constructive base
 @arch_module(
     foundation: Foundation.ZfcTwoInacc,
     stratum:    MsfsStratum.LFnd,
-    lifecycle:  Lifecycle.Theorem("v1.0"),
+    lifecycle:  Lifecycle.Definition,
 )
 module my_app.production.payment;
 
-// LCls-stratum: classical content used in well-known classical theorems
+// LCls-stratum: classical content used in classical theorems
 @arch_module(
     foundation: Foundation.ZfcTwoInacc,
     stratum:    MsfsStratum.LCls,
@@ -249,37 +246,47 @@ module my_app.classical.continuum_proof;
 module my_app.advanced.reflection_proofs;
 ```
 
-The audit walks the corpus and reports each cog's stratum:
+The corpus audit walks every annotated cog and prints its foundation,
+stratum, mounts, and violation count:
 
-```
+```text
 $ verum audit --arch-corpus
 
 ATS-V whole-corpus cross-cog architectural analysis
 ─────────────────────────────────────────────────────
-  N annotated cogs walked; M cross-cog violations.
+  N annotated cogs walked; 0 cross-cog violations.
 
-  Cog                     Foundation      Stratum   Modality
-  ──────────────────────  ──────────────  ────────  ────────
-  …
+  Cog                                       Foundation      Stratum    Mounts   Violations
+  ────────────────────────────────────────  ──────────────  ─────────  ───────  ──────────
+  my_app.production.payment                 zfc_two_inacc   l_fnd      0        0
+  my_app.classical.continuum_proof          zfc_two_inacc   l_cls      0        0
+  my_app.advanced.reflection_proofs         zfc_two_inacc   l_cls_top  0        0
 ```
 
-One row per cog, with a Stratum column — there is no `--filter` and no
-distribution summary; count the column if you want one.
+One row per cog, with the `Stratum` column showing the canonical tag
+(`l_fnd`, `l_cls`, `l_cls_top`). Pass `--format json` to inspect or
+aggregate the `stratum` field programmatically from
+`target/audit-reports/arch-corpus.json`.
 
-The bulk of cogs at `LFnd` is the healthy state. Climbing the
-stratum hierarchy is acceptable but should be deliberate.
+Keeping the bulk of cogs at `LFnd` is the healthy baseline; climbing to
+`LCls` or `LClsTop` should be deliberate and explicit.
 
 ## 9. Cross-references
 
 - [Foundation primitive](./foundation.md) — the meta-theoretic
-  profile that interacts with Stratum.
+  profile paired with Stratum.
 - [Lifecycle primitive](./lifecycle.md) — the CVE 7-symbol
-  taxonomy bounded by stratum strength.
-- [Anti-pattern AP-006 RegisterMixing](../anti-patterns/classical.md#ap-006).
-- [Anti-pattern AP-007 StratumAdmissibility](../anti-patterns/classical.md#ap-007).
-- [Anti-pattern AP-011 AbsoluteBoundaryAttempt](../anti-patterns/articulation.md#ap-011) — the canonical stratum-admissibility check.
-- [Anti-pattern AP-026 FoundationContentMismatch](../anti-patterns/articulation.md#ap-026) — body-vs-declared foundation alignment.
+  taxonomy.
+- [Composition primitive](./composition.md) — meet semantics on
+  `LFnd < LCls < LClsTop`.
+- [Corpus primitive](./corpus.md) — `CorpusInvariant.NoLAbsClaim`.
+- [Anti-pattern AP-006 RegisterMixing](../anti-patterns/classical.md#ap-006) —
+  CVE L6 forbidden epistemic register citations.
+- [Anti-pattern AP-011 AbsoluteBoundaryAttempt](../anti-patterns/articulation.md#ap-011) —
+  the canonical stratum-admissibility check (`stratum ≠ LAbs`).
+- [Anti-pattern AP-026 FoundationContentMismatch](../anti-patterns/articulation.md#ap-026) —
+  body-vs-declared foundation alignment.
 - [Verification → MSFS coord](../../verification/msfs-coord.md)
-  — the operational MSFS-coordinate machinery.
+  — the theorem-level `(Framework, ν, τ)` MSFS-coordinate machinery.
 - [Verification → reflection tower](../../verification/reflection-tower.md)
-  — the discharge ladder.
+  — the reflection-tower diagnostics.

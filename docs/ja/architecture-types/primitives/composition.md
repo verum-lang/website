@@ -1,26 +1,26 @@
 ---
 sidebar_position: 4
-title: "Composition — cog 合成の代数"
+title: "Composition — cog 合成代数"
 description: "Composition プリミティブ：cog がどのように合成されるか、保存則、および composes_with の規律。"
 slug: "/ja/docs/architecture-types/primitives/composition"
 locale: "ja"
 canonicalId: "architecture-types/primitives/composition"
-canonicalSha256: "4b4a72fa535e8623"
+canonicalSha256: "22470d98f813f024"
 ---
 
-# Composition — cog 合成の代数 {#composition-cog-composition-algebra}
+# Composition — cog 合成代数 {#composition-cog-composition-algebra}
 
-ATS-V における **composition（合成）** とは、一方の cog が他方をマウント（インポート／使用）する 2 つの cog 間の関係を指します。Composition プリミティブは 8 つのプリミティブの中で最も単純であり、`Shape` 上の単一のフィールドとして表れます。
+ATS-V における **composition（合成）** とは、一方の cog が他方と合成（マウント／引用）する 2 つの cog 間の型付き関係を指します。宣言的な `ModuleShape` の構文表面において、Composition は単一のリストフィールドとして現れます。
 
 ```verum
-public composes_with: List<Text>,    // この cog が合成を許可する cog 名のリスト
+composes_with: List<Text>,    // この cog が合成するピア cog 名のリスト
 ```
 
-この単純なフィールドの背後には、どの cog が他のどの cog と適法に合成できるか、合成を通じて何が流れるか、そして合成がどのような保存則を満たすかという**代数（algebra）**が存在します。
+このフィールドの背後には、`verum_kernel::arch_composition` に実装され `core.architecture.composition` にミラーリングされている型付き**合成代数（composition algebra）** `A ⊗ B` が存在します。すなわち、どの cog 同士が適法に合成できるか、境界を跨いでケイパビリティとメタデータがどのように結合されるか、そして結果として得られるグラフがどの不変条件を満たさなければならないかを定めます。
 
 ## 1. composes_with フィールド {#1-the-composeswith-field}
 
-各 cog は、自身が*適法に合成し得る* cog の集合を宣言します。
+すべての cog は `@arch_module(composes_with: [...])` を通じて自身が合成するピア cog を宣言します。
 
 ```verum
 @arch_module(
@@ -29,75 +29,89 @@ public composes_with: List<Text>,    // この cog が合成を許可する cog 
 module my_app.payment.checkout;
 ```
 
-3 つの意味論的レジームがあります。
+`composes_with` を規律する 2 つのレジームがあります。
 
-- **`composes_with: ["a", "b", "c"]`** — 明示的な許可リストです。この cog は `a`、`b`、`c` からのみ（再エクスポートを通じて推移的に）インポートできます。
-- **`composes_with: []`** — 明示的な空リストです。この cog は他のどの cog とも合成*できません*。エンドユーザー向けバイナリや、意図的に分離された末端（leaf）cog に対して使用します。
-- **フィールドの省略** — 許容的なデフォルトです。ケーパビリティおよび境界のチェックを満たす限り、インポートが許可されます。
-
-ここには非対称性があります。明示的な `[]` は「他の cog との合成を拒否する」ことを意味し、明示的な許可リストは「リストにない cog との合成を拒否する」ことを意味します。この 2 つが組み合わさることで、精密な許容性フィルタが形成されます。
+- **`composes_with: ["a", "b", "c"]`** — 明示的なピアリストです。ATS-V フェーズおよび cog 横断検査器はセッション形状レジストリ内で `"a"`、`"b"`、`"c"` を解決し、直接および推移的な基盤互換性（`AP-005` / `AP-019`）、ライフサイクル順序（`AP-009` / `AP-024`）、ティア互換性（`AP-004`）、撤回済み引用（`AP-033`）、および非巡回性（`AP-003` / `CorpusInvariant.NoCircularDependencies`）を検査します。
+- **`composes_with: []`（または省略）** — 外向きの合成ピアは宣言されていません（`shape_default_for_unannotated()` は `composes_with` を `[]` で初期化します）。コーパス監査レベルでは、`verum audit --arch-corpus` が `.vr` ファイル全体の解決済み `mount` 辺も集約するため、未記録の循環や基盤の不一致も引き続き検出されます。
 
 ## 2. 合成グラフ {#2-the-composition-graph}
 
-プロジェクト全体において、`composes_with` 宣言は有向グラフを誘導します。cog A の許可リストに B が含まれている場合（または A がフィールドを省略し、ケーパビリティ／境界チェックによってインポートが許容される場合）、cog A から cog B への辺が張られます。
+プロジェクト全体において、`composes_with` 宣言（および `verum audit --arch-corpus` におけるマウントされた cog の辺）は有向グラフを誘導します。cog `A` から cog `B` への辺は、`A` が `B` と合成することを記録します。
 
-このグラフはプロジェクトの*アーキテクチャ上の骨格（architectural skeleton）*です。次の 3 つの性質が重要となります。
+このグラフはプロジェクトの*アーキテクチャ上の骨格（architectural skeleton）*です。次の 3 つの性質が重要です。
 
-1. **非巡回性（Acyclicity）。** グラフは DAG（有向非巡回グラフ）でなければなりません。循環があると [`AP-003 DependencyCycle`](../anti-patterns/classical.md#ap-003) が発火します。
-2. **ケーパビリティ保存の下での閉性。** A が B と合成されるとき、A が明示的にカプセル化しない限り、A の実効ケーパビリティ集合は（推移的に）B の公開ケーパビリティを獲得します。[Capability プリミティブ](./capability.md#3-capability-conservation-across-composition)を参照してください。
-3. **ライフサイクル順序の下での閉性。** A が B と合成され、A の Lifecycle がランク R を持つ場合、B の Lifecycle はランク ≥ R を持たなければなりません。[Lifecycle プリミティブ](./lifecycle.md#3-lifecycle-ordering-and-citation-discipline)を参照してください。
+1. **非巡回性（Acyclicity）。** グラフは DAG でなければなりません。循環に関与する cog は [`AP-003 DependencyCycle`](../anti-patterns/classical.md#ap-003) を発火させ、コーパスレベルの検査 [`CorpusInvariant.NoCircularDependencies`](./corpus.md#2-1-nocirculardependencies) がグラフ全体にわたるマルチホップ循環を捕捉します。
+2. **ケイパビリティ受け渡し規律（Capability handoff discipline）。** 対ごとの合成 `A ⊗ B` において、`B.requires` 内のすべてのケイパビリティは `A.exposes` によって満たされなければなりません（`B.requires ⊆ A.exposes`）。不足しているケイパビリティがあれば [`AP-018 MissingHandoff`](../anti-patterns/articulation.md#ap-018) が発火します。[Capability プリミティブ](./capability.md#3-capability-conservation-across-composition)を参照してください。
+3. **ライフサイクル順序の下での閉性。** `A` が `B` を引用し、`A` の `Lifecycle` がランク `R` を持つ場合、`B` の `Lifecycle` はランク `≥ R` を持たなければなりません（直接：`AP-009`、推移的：`AP-024`）。[Lifecycle プリミティブ](./lifecycle.md#3-lifecycle-ordering-and-citation-discipline)を参照してください。
 
-これら 3 つの閉性が*合成代数（composition algebra）*を構成します。
+これらの検査が*合成代数*の構造的規律を形成します。
 
-## 3. 4 つの標準合成操作 {#3-the-four-canonical-composition-moves}
+## 3. 4 つの正準合成操作 {#3-the-four-canonical-composition-moves}
 
-[随伴解析器（adjunction analyzer）](../adjunctions.md)は、合成グラフ上の 4 つの操作を認識します。
+[随伴解析器（adjunction analyzer）](../adjunctions.md)（`core.architecture.adjunction`、`verum_kernel::arch_adjunction` をミラーリング）は、アーキテクチャ上のリファクタリングを 4 つの正準随伴対 `F ⊣ G`（および `CustomAdjunction(Text)`）に分類します。
 
-| 操作 | グラフへの効果 |
-|------|-----------------|
-| **Inline** | ノードを削除し、入出力の辺を呼び出し元にマージします。 |
-| **Extract** | 1 つのノードを 2 つに分割し、辺を再配分します。 |
-| **Compose** | 隣接する 2 つのノードを 1 つに統合し、それぞれの Shape を結合します。 |
-| **Decompose** | 1 つのノードを境界線に沿って分割し、別個の Shape を持つ 2 つのノードを生成します。 |
+| 随伴対（`CanonicalAdjunction`） | 順方向（`F`）/ 逆方向（`G`） | 形状差分認識器 |
+|--------------------------------------|--------------------------------|------------------------|
+| **`InlineExtract`** | `Inline ⊣ Extract` | 合成次数の減少 / 増加 |
+| **`SpecialiseGeneralise`** | `Specialise ⊣ Generalise` | 特殊化 / 一般化の間、基盤と階層が安定に保たれる |
+| **`DecomposeCompose`** | `Decompose ⊣ Compose` | 継ぎ目に沿って cog を分割・統合する際に `composes_with` が増加 / 減少する |
+| **`StrengthenWeaken`** | `Strengthen ⊣ Weaken` | `preserves` の増加 / 減少 |
 
-各操作には、[随伴（adjunctions）](../adjunctions.md)で文書化されている保存／利得マニフェスト（preservation/gain manifest）が定義されています。
+各操作は、`analyze_refactoring` によって検証され[随伴（adjunctions）](../adjunctions.md)に文書化された保存／利得カバレッジマニフェストを持ちます。
 
-## 4. cog を跨ぐケーパビリティの流れ {#4-cross-cog-capability-flow}
+## 4. cog を跨ぐケイパビリティの流れ {#4-cross-cog-capability-flow}
 
-cog A が cog B と合成されるとき、アーキテクチャ型システムは次のデータフローを強制します。
+`verum_kernel::arch_composition` 内で `compose(A, B)`（`A ⊗ B`）が 2 つの形状を評価するとき、ケイパビリティの受け渡しを強制し、合成後の `ModuleShape` フィールドを決定論的に計算します。
 
 ```text
-   B exposes:  [Cap1, Cap2, Cap3]
-   B requires: [Cap_x]
-                    │
-                    │ A "composes_with B"
-                    ▼
-   A の実効ビュー:
-     - B を通じて Cap1, Cap2, Cap3 を行使可能（推移的に A.exposes へ寄与）
-     - 実行時に Cap_x を満たす必要あり（A が提供するか、推移的に require する）
+   A exposes:  [Cap1, Cap2]         A requires: [Cap0]
+   B exposes:  [Cap3]               B requires: [Cap1]
+                        │
+                        │ A ⊗ B  (requires B.requires ⊆ A.exposes)
+                        ▼
+   Composed (A ⊗ B):
+     exposes  = (A.exposes ∪ B.exposes) \ (B.requires ∩ A.exposes) = [Cap2, Cap3]
+     requires = A.requires ∪ (B.requires \ A.exposes)              = [Cap0]
 ```
 
-A の実効 `requires` リストは `B.requires` の分だけ増えます。また、A がケーパビリティをカプセル化しない限り（すなわち、プライベートコード内に使用を閉じ込めて、A の公開サーフェスからケーパビリティが漏れ出ないようにしない限り）、A の実効 `exposes` リストは `B.exposes` の分だけ増えます。
+具体的には、`compose(A, B)` は以下のマージ規則を適用します。
 
-[`AP-001 CapabilityEscalation`](../anti-patterns/classical.md#ap-001) と [`AP-022 CapabilityLaundering`](../anti-patterns/articulation.md#ap-022) は協働して、A の*宣言された*ケーパビリティがその実効ケーパビリティを正確に反映しているかを検査します。
+- **`exposes`**：`A.exposes` と `B.exposes` の和集合から、`B.requires` によって消費された `A.exposes` のケイパビリティを差し引いたもの（消費されたものは内部ハンドオフとなり、外部には公開されなくなります）。
+- **`requires`**：`A.requires` と、`A.exposes` によって満たされなかった `B.requires` の和集合（規則 1 が成功するとき、`B.requires` はすべて `A.exposes` によって満たされるため、`requires` は `A.requires` と等しくなります）。
+- **`preserves`**、**`consumes`**、**`composes_with`**：両側の集合的な和集合（統合された `preserves` エントリは宣言のまま残り、それ自体で振る舞い上の保存を証明するものではありません）。
+- **`foundation`**：`directly_subsumed_by`（`Mltt ⊑ Cic`、`Hott ⊑ Cubical`）の下でより具体的な基盤。
+- **`at_tier`**：ティアの共通部分（`compose_tiers`）。具象ティアは `MultiTier` 集合を狭め、2 つの `MultiTier` 集合は共通部分を取ります。
+- **`stratum`**：`LFnd < LCls < LClsTop` 上の下限（meet）（`LAbs` は拒否されます）。
+- **`lifecycle`**：低い方のランクのライフサイクル（`min(A.rank, B.rank)` — 合成の成熟度は最も弱い構成要素に制約されます）。
+- **`cve_closure`**：各軸にわたる下限（各軸は両側が閉じている場合にのみ閉じます。`verifiable_strategy` は低い方のランクの戦略を取ります）。
+- **`strict`**：論理積（`A.strict && B.strict`）。
+- **`capability_fields`**：合成は新しい宣言を記述するのではなく値を導出するため、`CapabilityFieldPresence { requires: false, exposes: false }` となります。
+
+`B.requires` にあるケイパビリティが `A.exposes` に欠落している場合、`A ⊗ B` は [`AP-018 MissingHandoff`](../anti-patterns/articulation.md#ap-018) で拒否されます。cog 本体レベルおよびマルチホップレベルでは、[`AP-001 CapabilityEscalation`](../anti-patterns/classical.md#ap-001) および [`AP-022 CapabilityLaundering`](../anti-patterns/articulation.md#ap-022) が未宣言の本体使用とマルチホップの権限昇格を防ぎます。
 
 ## 5. 結合法則 {#5-the-associativity-law}
 
-アーキテクチャ上の合成は**結合的（associative）**でなければなりません。
+アーキテクチャ上の合成は、対ごとに互換性のある三つ組に対して**結合的（associative）**であることが意図されています。
 
 ```text
-   (A ∘ B) ∘ C   ≡   A ∘ (B ∘ C)
+   (A ⊗ B) ⊗ C   ≡   A ⊗ (B ⊗ C)
 ```
 
-同じ cog 群を異なる括弧付けで合成しても、等価な Shape が生成されなければなりません。手書きの合成ではこれは自明に成り立ちますが、この法則が真に重要になるのは*マクロ生成された*合成の場合です。`@derive(...)` マクロが括弧付けに依存する合成的依存関係を注入する可能性があるためです。
+互換性のある三つ組に対して異なる括弧付けを行っても、結果の形状フィールド（`foundation`、`stratum`、`tier`、`strict`、`lifecycle`）は一致しなければなりません。これは特に、マクロやマルチ cog ビルドパイプラインが機械的に合成を組み立てる場面で重要になります。
 
-結合法則は、`core.architecture.composition` で宣言されたカーネル解除公理 [`kernel_arch_composition_associative`](../operationalisation.md) によって強制されます。カーネルの architecture-composition モジュールにある proptest ハーネスは、有効な Shape の三つ組をサンプリングし、入力空間全体にわたって左畳み込み ≡ 右畳み込み（left-fold ≡ right-fold）が成り立つことをアサートします。違反は標準 40 パターンカタログ（AP-001..AP-040）内の独立した AP-NNN コードではなく、エンジンの健全性ピン（soundness-pin）の失敗として直接表面化します。
+Verum 側では `core.architecture.composition` がカーネル証明履行ブリッジ `kernel_arch_composition_associative` を宣言し、カーネル側では `verum_kernel::arch_composition` に対する単体テストおよびプロパティテストがメタデータ代数を直接検証します（プロパティテストは合成された実装の振る舞い上の詳細化を証明するのではなく、代数のメタデータ挙動を検証します）。この失敗は正準 46 パターンカタログ（`AP-001`..`AP-046`）内の独立した `AP-NNN` コードではなく、カーネル合成テストスイートの直接の失敗となります。
 
 ## 6. 単位元 {#6-the-identity-element}
 
-合成代数には単位元が存在します。すなわち、空の `exposes`、空の `requires`、および `composes_with: ["*"]` を持つ Shape を宣言することで、あらゆるものと*空虚に（vacuously）*合成する cog です。このような cog はアーキテクチャ上の内容を一切追加せず、これと合成しても周囲の Shape は変化しません。
+自明な単位形状は `shape_default_for_unannotated()`（`verum_kernel::arch::Shape::default_for_unannotated()`）です。
 
-実務上、単位元が明示的に宣言されることはほとんどありません。これは主に*単体テスト*として、アーキテクチャ型検査器が単位元を正しく扱うことを確認するために有用です。[随伴解析器](../adjunctions.md)は保存マニフェストの一部として単位元則を検証します。
+- `exposes: []`、`requires: []`、`preserves: []`、`consumes: []`、`composes_with: []`
+- `at_tier: Tier.MultiTier([Tier.Interp, Tier.Aot])`
+- `foundation: Foundation.ZfcTwoInacc`
+- `stratum: MsfsStratum.LFnd`
+- `strict: false`、`declarations: Maybe.None`
+
+2 つのデフォルト形状の合成は自明に成功し（`compose(u, u)` は `CompositionResult.Composed(...)` を返します）、注釈のない cog を互換性のある任意の ZFC/LFnd 形状と合成しても、新しいケイパビリティ要求や公開は追加されません。
 
 ## 7. cog パッケージ合成とソースツリー合成 {#7-cog-package-composition-vs-source-tree-composition}
 
@@ -107,63 +121,75 @@ A の実効 `requires` リストは `B.requires` の分だけ増えます。ま�
 - ワークスペース依存関係（兄弟 cog）。
 - レジストリから取得された cog パッケージ（リモート cog）。
 
-アーキテクチャ型検査器は物理的な配置に関わらず cog 名グラフを走査します。これにより、リファクタリング（ファイル間、パッケージ間、リポジトリ間での cog の移動）に対して合成代数が不変になります。
+アーキテクチャ検査器は物理的なファイル配置に関わらず cog 名グラフを走査するため、合成宣言はファイルやリポジトリの移動に対して不変に保たれます。
 
 ## 8. 推移的合成の規律 {#8-the-transitive-composition-discipline}
 
-ここで繊細な問いが生じます。*A が B と合成し、B が C と合成するとき、A は C と合成するのでしょうか？*
+ここで繊細な問いが生じます。*`A` が `B` と合成し、`B` が `C` と合成するとき、`C` は `A` にどう影響するのでしょうか？*
 
-答えは B の Boundary 規律に依存します。B の公開サーフェスが C の内容を再エクスポートする場合、A は C と*推移的に*合成します。一方、B が C を*カプセル化*して自身の公開サーフェスのみを公開している場合、アーキテクチャ的な意味において A は C と合成せず、A と C の間に辺はありません。
+2 つの異なる仕組みが適用されます。
 
-Boundary プリミティブの `messages_in` / `messages_out` スロットはこの通過を明示化します。再エクスポートは B の `messages_out` に現れますが、カプセル化された依存関係は現れません。
+- **ケイパビリティサーフェス**：`A ⊗ B` において、`B.requires` によって消費された `A.exposes` のケイパビリティは内部ハンドオフとなり、合成後の `exposes` リストから取り除かれます。`B` が再公開しないケイパビリティは `B` の `Boundary`（`messages_in` / `messages_out`）の背後にカプセル化されたまま残ります。
+- **推移的ピア規律**：推移的ピアウォーカー（`verum_kernel::arch_transitive::for_each_transitive_peer`、深さ上限 `32`）は引き続き `composes_with` 辺に沿って `A → B → C` を走査し、マルチホップのライフサイクル退行（[`AP-024 TransitiveLifecycleRegression`](../anti-patterns/articulation.md#ap-024)）およびマルチホップの基盤ダウングレード（[`AP-019 FoundationDowngrade`](../anti-patterns/articulation.md#ap-019)）を捕捉します。
+
+カプセル化は内部ケイパビリティを上流の呼び出し元から隠蔽しますが、より弱い基盤や未証明のライフサイクルを推移的監査ウォーカーから隠すことは決してありません。
 
 ## 9. composes_with と CVE Lifecycle {#9-composeswith-and-cve-lifecycle}
 
-`composes_with` 宣言は、[CVE](../cve/overview.md) の意味における引用（citation）*そのもの*です。B と合成する cog は、自身の基盤として B の内容を*引用*しています。これには 3 つの帰結があります。
+`composes_with` にピアを宣言することは、[CVE](../cve/overview.md) の意味における引用（citation）として機能します。これにより、直接および推移的な 3 つの帰結が生じます。
 
-1. **Lifecycle の順序** — B の Lifecycle ランクは A のランク以上でなければなりません（違反すると `AP-009 LifecycleRegression`）。
-2. **Foundation の互換性** — B の Foundation は A の Foundation と合成可能でなければなりません（違反すると `AP-005 FoundationDrift`）。
-3. **Stratum の許容性** — B がより上位の stratum の内容に言及している場合、A はそれを受け入れるかブリッジを使用する必要があります。
+1. **ライフサイクル順序** — すべての直接ピア `B` の `Lifecycle` ランクは `A` のランク以上でなければならず（違反すると `AP-009 LifecycleRegression`）、深さ `≥ 2` で推移的に到達可能なすべてのピアも同様に `rank ≥ A.rank` を満たさなければなりません（違反すると `AP-024 TransitiveLifecycleRegression`）。任意のアクティブなライフサイクルから `[✗]` `Retracted` cog を引用すると `AP-033 RetractedCitationUse` が発火します。
+2. **基盤互換性** — `B` の `Foundation` は `A` の基盤と等しいか直接包摂関係になければなりません（違反すると直接では `AP-005 FoundationDrift`、推移的では `AP-019 FoundationDowngrade`）。
+3. **階層許容性** — いずれの側も `MsfsStratum.LAbs` を宣言してはなりません（`AP-011 AbsoluteBoundaryAttempt`）。
 
 したがって、合成代数は自由モノイド（free monoid）では*なく*、軸ごとの許容性ルールによって制約されています。
 
 ## 10. 実行エンジン — `core.architecture.composition` {#10-the-operational-engine-core-architecture-composition}
 
-これまでの議論は*宣言的（declarative）*なサーフェス、すなわち `composes_with` フィールド、許容性ルール、保存則を扱ってきました。ATS-V はこれに加え、カーネル側の `verum_kernel::arch_composition` モジュールをミラーリングする独立した Verum 側 cog `core.architecture.composition` として*運用的（operational）*なサーフェスも提供しています。
+これまでの議論は*宣言的（declarative）*なサーフェス、すなわち `composes_with` フィールド、許容性ルール、保存則を扱ってきました。ATS-V はこれに加え、カーネル側の `verum_kernel::arch_composition` モジュールをミラーリングする Verum 側の cog `core.architecture.composition` として*運用的（operational）*なサーフェスも公開しています。
 
 運用的サーフェスは以下を公開します。
 
 ```verum
 public type CompositionResult is
-    | Composed(Shape)
+    | Composed(ModuleShape)
     | Rejected(List<AntiPatternViolation>);
 
-public fn composition_result_is_composed(r: CompositionResult) -> Bool
-public fn composition_result_tag(r: CompositionResult) -> Text
-public fn composition_result_violation_count(r: CompositionResult) -> Int
+public fn composition_result_is_composed(r: CompositionResult) -> Bool;
+public fn composition_result_tag(r: CompositionResult) -> Text;
+public fn composition_result_violation_count(r: CompositionResult) -> Int;
 
 @kernel_discharge("kernel_arch_composition_engine")
-public axiom kernel_arch_composition_engine() -> Bool
+public axiom kernel_arch_composition_engine() -> Bool;
+
 @kernel_discharge("kernel_arch_composition_associative")
-public axiom kernel_arch_composition_associative() -> Bool
+public axiom kernel_arch_composition_associative() -> Bool;
 ```
 
-このエンジンは、ATS-V フェーズ 6.5 においてモジュール横断ウォーカー（[`core.architecture.phase`](../operationalisation.md#2-6-core-architecture-phase) 内の `verify_composition_chain`）によって呼び出されます。cog グラフ上で A が B をマウントするすべてのペア `(A, B)` に対して、エンジンは 5 つの合成規則（ケーパビリティフロー、基盤互換性、ティア互換性、階層許容性、非循環性）を評価し、統合された `Shape`、または標準 40 パターン（AP-001..AP-040）の RFC コードを伴う構造化された違反リストのいずれかを返します。
+カーネルエンジン `verum_kernel::arch_composition::compose` は、`verum_kernel::arch_phase`（[`core.architecture.phase`](../operationalisation.md#2-6-core-architecture-phase) にミラーリング）内の `verify_composition_chain` によってマルチモジュール連鎖にわたり呼び出されます。連鎖内の各ステップ `(A, B)` に対して、`compose(A, B)` は 4 つの対ごとのメタデータ規則を評価します。
 
-結合性ピン `kernel_arch_composition_associative` は、三つ組が対ごとに互換である場合に常に規則 `(A ⊗ B) ⊗ C ≡ A ⊗ (B ⊗ C)` を解除します。カーネル側の proptest ハーネスは有効な Shape の三つ組をサンプリングし、入力空間全体にわたって左畳み込み ≡ 右畳み込みをアサートします。
+1. ケイパビリティフロー（`B.requires ⊆ A.exposes`、違反すると `AP-018 MissingHandoff`）。
+2. 基盤互換性（`directly_subsumed_by`、違反すると `AP-005 FoundationDrift`）。
+3. ティア互換性（`tier_compatible_with`、違反すると `AP-004 TierMixing`）。
+4. 階層許容性（いずれの側も `LAbs` でないこと、違反すると `AP-011 AbsoluteBoundaryAttempt`）。
+
+非巡回性（`AP-003 DependencyCycle` および `CorpusInvariant.NoCircularDependencies`）は、完全な `composes_with` グラフが利用可能なグラフおよびコーパスレベルで強制されます。成功時、`compose` は `CompositionResult.Composed(merged_shape)` を返し、失敗時には正準 46 パターンカタログ（`AP-001`..`AP-046`）からの安定したコードを伴う `CompositionResult.Rejected(violations)` を返します。
+
+`compose` は与えられたアーキテクチャメタデータを検査するものであり、実装本体の検査、振る舞い上の詳細化の証明、あるいは実行時所有権の対応関係の確立を行うものではありません。
 
 ## 11. 相互参照 {#11-cross-references}
 
 - [Capability プリミティブ](./capability.md) — 合成を通じて流れるもの。
 - [Lifecycle プリミティブ](./lifecycle.md) — 合成が尊重しなければならないランク規律。
 - [Foundation プリミティブ](./foundation.md) — 合成が尊重しなければならないメタ理論プロファイル。
-- [Stratum プリミティブ](./stratum.md) — 合成が尊重しなければならない MSFS 階層。
+- [Stratum プリミティブ](./stratum.md) — 合成が尊重しなければならない論理的許容性階層。
 - [Boundary プリミティブ](./boundary.md) — 合成の通過が起こるエッジトラフィックの規律。
-- [Shape](./shape.md) — 集約キャリア。
-- [随伴（Adjunctions）](../adjunctions.md) — 合成グラフ上の 4 つの標準操作。
+- [Shape](./shape.md) — 集約担い手。
+- [Corpus](./corpus.md) — cog 横断不変条件と推移的ピアウォーカー。
+- [随伴（Adjunctions）](../adjunctions.md) — リファクタリンググラフ上の 4 つの正準随伴対。
 - [運用サーフェス（Operationalisation surface）](../operationalisation.md) — 純粋データヘルパーと健全性ピンの完全なカタログ。
 - [クロスサイドピンテスト](../cross-side-pin.md) — 整合規律。
 - [アンチパターン AP-003 DependencyCycle](../anti-patterns/classical.md#ap-003)。
 - [アンチパターン AP-008 ResourceStraddling](../anti-patterns/classical.md#ap-008)。
 - [アンチパターン AP-009 LifecycleRegression](../anti-patterns/classical.md#ap-009)。
-- [アンチパターン AP-018 MissingHandoff](../anti-patterns/articulation.md)。
+- [アンチパターン AP-018 MissingHandoff](../anti-patterns/articulation.md#ap-018)。

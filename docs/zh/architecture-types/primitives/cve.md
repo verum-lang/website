@@ -1,22 +1,22 @@
 ---
 sidebar_position: 9
-title: "CVE — 构造性 / 可验证 / 可执行原语"
-description: "ATS-V 的 CVE 侧：带有 K/V/E 阈值的 Purpose 声明、ShapeDeclarations 载体、CognitiveSubstrate / FormalAnchoring / ExecutabilitySense 分类器、带有 FixpointClass 的 SelfReferenceWitness。cog 可放入 declarations: ShapeDeclarations { ... } 中的全部值。"
+title: "CVE——构造性 / 可验证 / 可执行原语"
+description: "ATS-V 的 CVE 侧：带有 K/V/E 阈值的 Purpose 声明、ShapeDeclarations 载体、CognitiveSubstrate / FormalAnchoring / ExecutabilitySense 分类器，以及带有 FixpointClass 的 SelfReferenceWitness。cog 可放入 declarations: ShapeDeclarations { ... } 中的全部值。"
 slug: "/zh/docs/architecture-types/primitives/cve"
 locale: "zh"
 canonicalId: "architecture-types/primitives/cve"
-canonicalSha256: "df0aba5500f1e070"
+canonicalSha256: "8b5f0c676236ff6e"
 ---
 
-# CVE — 构造性 / 可验证 / 可执行原语 {#cve-constructive-verifiable-executable-primitives}
+# CVE——构造性 / 可验证 / 可执行原语 {#cve-constructive-verifiable-executable-primitives}
 
-ATS-V 的八个单 cog 原语（[Capability](./capability.md) … [Shape](./shape.md)）描述的是**一个 cog 做什么**。本页介绍的 **CVE 原语**描述的则是**该 cog 如何证明自身已履行承诺**——即它声称什么是构造性地*存在*的、声称什么是可验证地*已检查*的，以及声称什么是可执行地*可演示*的。
+ATS-V 的八个单 cog 原语（[Capability](./capability.md) … [Shape](./shape.md)）描述的是**一个 cog 做什么**。本页介绍的 **CVE 原语**描述的则是**该 cog 如何自证其解除证明（discharge）**——即它声称什么是构造性地*存在*的、声称什么是可验证地*已检查*的，以及声称什么是可执行地*已就绪*的。
 
-CVE 机制将架构意图转化为可审计的义务。一个声明 `lifecycle: Theorem("v1.0")` 的 cog 正在做出一项断言；它的 `Purpose` 加上它的 `ShapeDeclarations` 精确记录了支撑这一断言的 K / V / E 卸载（discharge）阈值。
+CVE 机制将架构意图转化为可审计的义务。一个声明 `lifecycle: Lifecycle.Theorem("v1.0")` 的 cog 正在做出一项断言；其 `CveClosure` 加上其 `ShapeDeclarations` 记录了解除证明引文以及界定该断言审计边界的 K / V / E 阈值。
 
-本页是 CVE 的**原语入口点**——涵盖每一个变体、每一个智能构造器以及每一级阈值阶梯。如需了解更深层的理念（七符号 Lifecycle 分类体系、七层审计协议、三轴 CVE 闭包），请参阅 [`cve/`](../cve/overview.md) 子目录。
+本页是 CVE 的**原语入口点**——涵盖 `core.architecture.types`（镜像于 `verum_kernel::arch`）中的每一个变体、每一个智能构造器以及每一级阈值阶梯。如需了解概念框架（七符号 Lifecycle 分类体系、七层审计协议以及三轴 CVE 闭包），请参阅 [`cve/`](../cve/overview.md) 子目录。
 
-## 1. 载体 —— `ShapeDeclarations` {#1-the-carrier-shapedeclarations}
+## 1. 载体——`ShapeDeclarations` {#1-the-carrier-shapedeclarations}
 
 每个 `@arch_module(...)` 声明都可以包含一个顶层字段 `declarations: ShapeDeclarations { ... }`。该载体记录类型为：
 
@@ -30,19 +30,19 @@ public type ShapeDeclarations is {
 };
 ```
 
-全部五个字段的类型均为 `Maybe<...>` —— 每一项 CVE 声明都是**可选的**。处于早期 Lifecycle 阶段（Hypothesis、Postulate）的 cog 可以一项都不声明；处于 Theorem 阶段的 cog 通常至少声明 `purpose` 和 `substrate`。审计关卡将缺失的声明视为 K 轴上的降级信号（若无 `purpose`，K 轴默认降至 ReferenceImplBounded）。
+全部五个字段的类型均为 `Maybe<...>` —— 在宽松模式下，每一项 CVE 声明都是**可选的**（`shape_declarations_empty()` 会用 `Maybe.None` 填充每个槽位）。处于早期 Lifecycle 阶段（`Hypothesis`、`Postulate`）的 cog 可以省略 `declarations`；在 `strict: true` 模式下，省略 `purpose` 会触发 [`AP-037 BoundlessAudit`](../anti-patterns/articulation.md#ap-037)，而对于严格模式下的 `[T]` `Theorem` cog，省略 `substrate` 会触发 [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038)。
 
 五个字段对应五项彼此独立的关注点：
 
 | 字段 | 它回答的问题 |
 |---|---|
-| `purpose`        | 该 cog 的职责是什么，它承诺达到的最低 K/V/E 阈值是多少？ |
-| `substrate`      | 该 cog 采用哪种解释认知风格——分析分解式 / 整体关系式 / 行动中心式 / 传统传递式？ |
-| `anchoring`      | 支撑其证明的形式化数学工具是什么——Curry-Howard？自动机？控制论？分布式协议？ |
-| `e_sense`        | 适用哪种意义上的“可执行”——结构就绪、正在执行，还是事后纪年记录？ |
-| `self_reference` | 若该 cog 具有自指性，由哪个不动点算子命名该闭包，并由哪个规范不动点定理（Banach / Tarski / Adámek）解除其义务？ |
+| `purpose`        | 该 cog 的职责是什么，以及哪些最低 K/V/E 阈值能终止其审计？ |
+| `substrate`      | 该 cog 采用哪种表述认知模式——分析分解式、整体关系式、行动中心式还是传统传递式？ |
+| `anchoring`      | 哪一形式化传统支撑其三轴闭包——Curry-Howard-Lawvere、自动机理论、控制论、分布式协议、功能系统还是制度设计？ |
+| `e_sense`        | 适用哪种意义上的“可执行”——结构就绪（CVE-E 的规范语义）、当前执行，还是事后纪年记录？ |
+| `self_reference` | 若该 cog 呈现自指形态，由哪个算子 `T_X`、不动点 `Fix(T_X)` 以及不动点定理（`Banach` / `Tarski` / `Adamek` / `Custom`）解除其义务？ |
 
-## 2. `Purpose` —— 职责与 K/V/E 阈值 {#2-purpose-role-k-v-e-thresholds}
+## 2. `Purpose`——职责与 K/V/E 阈值 {#2-purpose-role-k-v-e-thresholds}
 
 ```verum
 public type Purpose is {
@@ -53,26 +53,26 @@ public type Purpose is {
 };
 ```
 
-`Purpose` 是 cog 与审计关卡之间的**声明式契约**。`role` 字段采用自然语言描述（例如“OCSP 客户端端到端流程：请求编码 + HTTP 获取 + 签名验证 + 新鲜度检查”），而三个阈值字段则表明：“审计关卡可以认为本 cog 至少满足这些 K/V/E 级别。”
+`Purpose` 是 cog 的**审计终止契约**。`role` 字段是简洁的人类可读职责标签，三个阈值字段则声明足以闭合该职责审计的最低 K / V / E 级别。在宽松模式下省略该字段时，`purpose_default()` 提供 `role: "unspecified"` 及阈值 `(FullWitness, TypecheckPlusTests, StructurallyReady)`。
 
-### 2.1 K 轴 —— 构造性（Constructive） {#2-1-the-k-axis-constructive}
+### 2.1 K 轴——构造性 {#2-1-the-k-axis-constructive}
 
 ```verum
 public type CveThresholdK is
-    | FullWitness            // 显式构造性证明产物
-    | TypedSchema            // 表面已定型但证明外置
-    | ReferenceImplBounded;  // 以参考实现作为见证
+    | FullWitness            // 显式、可计算的一等见证
+    | TypedSchema            // 带参数的类型化模式即已足够
+    | ReferenceImplBounded;  // 有界参考实现即已足够
 ```
 
-解读：该产物的*构造性呈现*程度如何？
+解读：针对其职责，该制品必须达到何种程度的*构造性呈现*？
 
 | K 阈值 | 解读 | 典型用途 |
 |---|---|---|
-| `FullWitness`            | 完整的构造性证明或可执行见证随 cog 一同交付。 | 带有形式化证明的 Theorem 级 cog |
-| `TypedSchema`            | 接口已完全定型，但构造性证明位于 cog 外部（例如在配套的 `verification/` 产物中）。 | 大多数生产级标准库 cog |
-| `ReferenceImplBounded`   | 以一个参考实现（可能不完整）作为见证；可能存在偏离该参考的其他实现。 | 早期阶段 cog、探索性工作 |
+| `FullWitness`            | 无空洞的显式、可计算的一等构造性见证。 | 带有形式见证的 Theorem 级 cog |
+| `TypedSchema`            | 带类型参数的模式即已足够（例如受类型约束的泛型接口）。 | 大多数生产级标准库 cog |
+| `ReferenceImplBounded`   | 限定在已声明域上的参考实现即已足够。 | 早期阶段或有界域 cog |
 
-### 2.2 V 轴 —— 可验证（Verifiable） {#2-2-the-v-axis-verifiable}
+### 2.2 V 轴——可验证 {#2-2-the-v-axis-verifiable}
 
 ```verum
 public type CveThresholdV is
@@ -81,15 +81,15 @@ public type CveThresholdV is
     | NamedCertification;
 ```
 
-解读：该 cog 通过何种手段*可验证*？
+解读：审计在 V 轴上凭借何种验证阈值闭合？
 
 | V 阈值 | 解读 | 典型用途 |
 |---|---|---|
-| `FullFormalProof`     | 由机器检查的证明产物（Lean / Coq / Isabelle）解除 cog 的断言义务。 | 密码学原语、内核可靠性 |
-| `TypecheckPlusTests`  | Verum 的类型检查器加上测试套件构成验证权威。 | 大多数标准库 cog |
-| `NamedCertification`  | 外部认证机构已对该 cog 完成审计（FIPS、Common Criteria）。 | 合规级原语 |
+| `FullFormalProof`     | 所选元理论中经内核检查的机器证明解除该 cog 的声明义务。 | 密码学原语、内核可靠性 |
+| `TypecheckPlusTests`  | Verum 的类型检查器加上具备已声明覆盖率的具名测试套件。 | 大多数标准库 cog |
+| `NamedCertification`  | 通过具名外部审计或一致性套件（例如 FIPS 或 Common Criteria）。 | 合规级原语 |
 
-### 2.3 E 轴 —— 可执行（Executable） {#2-3-the-e-axis-executable}
+### 2.3 E 轴——可执行 {#2-3-the-e-axis-executable}
 
 ```verum
 public type CveThresholdE is
@@ -98,29 +98,29 @@ public type CveThresholdE is
     | FunctorialOnly;
 ```
 
-解读：该 cog 在何种意义上*可执行*？
+解读：（在规范的 `StructuralReadiness` 框架内）该 cog 必须在何种可执行性意义上闭合 E 轴？
 
 | E 阈值 | 解读 | 典型用途 |
 |---|---|---|
-| `StructurallyReady`  | 该 cog 可干净编译且所有类型均可解析，但尚未部署到生产环境。 | 新建 cog、库代码 |
-| `DeployedInOneEnv`   | 该 cog 至少已在一种生产环境中完成部署。 | 经过实战检验的生产代码 |
-| `FunctorialOnly`     | 该 cog 仅作为范畴论函子存在；不声称具备执行语义。 | `verification/` 中的纯理论 cog |
+| `StructurallyReady`  | 可部署于所声明类别的任意环境中。 | 可移植库与生产级 cog |
+| `DeployedInOneEnv`   | 在某一个特定目标环境中可部署即已足够。 | 绑定特定环境的服务与集成 |
+| `FunctorialOnly`     | 范畴中的一个函子即已足够；不要求独立的运行时部署。 | 纯数学或元理论 cog |
 
 ### 2.4 组合三个阈值 {#2-4-composing-the-three-thresholds}
 
-三个阈值共同构成一个 **(K, V, E) 三元组**，审计关卡会将其与 cog 的实际卸载状态进行比对。声明了 `Purpose { k_min: FullWitness, v_min: FullFormalProof, e_min: DeployedInOneEnv }` 的 cog 承诺了最强的卸载级别——只要实际卸载在任一阈值上低于承诺，审计关卡就会将其标记出来。
+三个阈值共同构成一个界定审计边界的 **(K, V, E) 三元组**。声明 `Purpose { role: "...", k_min: FullWitness, v_min: FullFormalProof, e_min: StructurallyReady }` 的 cog 承诺了最强的可移植解除证明级别。
 
 常见组合如下：
 
 | cog 类别 | 典型 (K, V, E) |
 |---|---|
 | 标准库生产 cog | `(TypedSchema, TypecheckPlusTests, StructurallyReady)` |
-| 标准库实战检验 cog | `(TypedSchema, TypecheckPlusTests, DeployedInOneEnv)` |
-| 密码学原语 | `(FullWitness, FullFormalProof, DeployedInOneEnv)` |
+| 环境绑定服务 | `(TypedSchema, TypecheckPlusTests, DeployedInOneEnv)` |
+| 密码学原语 | `(FullWitness, FullFormalProof, StructurallyReady)` |
 | 纯理论 cog | `(FullWitness, FullFormalProof, FunctorialOnly)` |
 | 探索性 cog | `(ReferenceImplBounded, TypecheckPlusTests, StructurallyReady)` |
 
-## 3. `CognitiveSubstrate` —— 解释风格 {#3-cognitivesubstrate-explanation-style}
+## 3. `CognitiveSubstrate`——解释风格 {#3-cognitivesubstrate-explanation-style}
 
 ```verum
 public type CognitiveSubstrate is
@@ -130,14 +130,14 @@ public type CognitiveSubstrate is
     | TraditionTransmitting;
 ```
 
-四种规范基底（substrate）。这并非主观哲学——它是提供给审计包与 IDE 的*消费提示*：声明 `substrate: ActionCentric` 的 cog 是在请求审计员关注其可观测行为而非内部本体结构；声明 `substrate: AnalyticDecompositional` 的 cog 则是在请求对其组成部分进行结构化审查。
+四种规范认知基底（substrate）。CVE 本身运行于 `AnalyticDecompositional` 之下；其他基底在其各自的有效域内具有同等地位，而自我披露认知基底本身就是 CVE 操作卫生的一部分：
 
 | 基底 | 解读 | 审计焦点 |
 |---|---|---|
-| `AnalyticDecompositional` | “通过将其拆解为部件来理解它。” | 类型结构、分解规范 |
-| `HolisticRelational`      | “通过阅读元素之间的关系来理解它。” | 跨 cog 组合、观察者一致性 |
-| `ActionCentric`           | “通过它做什么来理解它。” | 能力规范、运行时行为 |
-| `TraditionTransmitting`   | “通过阅读它所引用的内容来理解它。” | 引用规范、框架对齐 |
+| `AnalyticDecompositional` | 将制品分解为独立的 K / V / E 投影，再汇总其判定结论。 | 类型结构、分解规范（CVE 默认值） |
+| `HolisticRelational`      | 将制品作为关系网络中的不可分解节点加以评估。 | 跨 cog 组合、观察者一致性 |
+| `ActionCentric`           | 行动本身即为主要对象（技艺精通、实践表现）。 | 能力规范、可观测运行时行为 |
+| `TraditionTransmitting`   | 身份通过跨谱系的多代复现得以保持。 | 引用规范、谱系对齐 |
 
 默认辅助函数：
 
@@ -147,9 +147,9 @@ public fn cognitive_substrate_default() -> CognitiveSubstrate {
 }
 ```
 
-……体现了 Verum 倾向于从分解出发阅读已定型表面的风格偏好。
+在严格模式下，未声明 `substrate` 的 `[T]` `Lifecycle.Theorem` cog 会触发 [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038)。
 
-## 4. `FormalAnchoring` —— 证明论基础 {#4-formalanchoring-proof-theoretic-foundation}
+## 4. `FormalAnchoring`——证明论基础 {#4-formalanchoring-proof-theoretic-foundation}
 
 ```verum
 public type FormalAnchoring is
@@ -158,21 +158,21 @@ public type FormalAnchoring is
     | ControlTheory
     | DistributedProtocols
     | FunctionalSystems
-    | ProcessAlgebra
+    | InstitutionalDesign
     | CustomAnchoring(Text);
 ```
 
-七种规范锚定（anchoring）。每一种都指明了 cog 的验证声明所依托的形式化工具。审计员据此选择恰当的证明检查规范。
+七种变体（六大具名传统外加一个开放逃逸出口）。每一种都指明了锚定该 cog 的 K / V / E 闭包的形式化三语域装置：
 
-| 锚定 | 形式化工具 |
+| 锚定 | 三语域装置 |
 |---|---|
-| `CurryHowardLawvere`  | Curry-Howard 同构 + Lawvere 泛性质——Verum 的规范基底 |
-| `AutomataTheory`      | 有限状态机 / 下推自动机 / 图灵机 |
-| `ControlTheory`       | 稳定性、可控性、可观性 |
-| `DistributedProtocols` | 法定人数（Quorum）、共识、全序、拜占庭容错 |
-| `FunctionalSystems`   | λ 演算、类型论、单子论 |
-| `ProcessAlgebra`      | π-演算、CSP、CCS —— 并发优先 |
-| `CustomAnchoring(...)` | 附带引文的自定义出口 |
+| `CurryHowardLawvere`   | 逻辑 ↔ 类型 ↔ 范畴——数学与软件工程制品的规范锚定 |
+| `AutomataTheory`       | 文法 ↔ 自动机 ↔ 语言——形式语言与解析器 |
+| `ControlTheory`        | 状态方程 ↔ 传递函数 ↔ 物理实现——动力系统 |
+| `DistributedProtocols` | 规范 ↔ 执行模型 ↔ 可观测轨迹——分布式系统 |
+| `FunctionalSystems`    | 传入综合 ↔ 行动程序 ↔ 结果接收器——行为与认知生理学系统 |
+| `InstitutionalDesign`  | 规范结构 ↔ 决策程序 ↔ 稳定实践——社会与治理制度 |
+| `CustomAnchoring(name)`| 六大具名传统之外由用户注册的锚定 |
 
 默认值：
 
@@ -182,7 +182,9 @@ public fn formal_anchoring_default() -> FormalAnchoring {
 }
 ```
 
-## 5. `ExecutabilitySense` —— “可执行”的含义 {#5-executabilitysense-what-executable-means}
+当一个 `[T]` `Lifecycle.Theorem` cog 使用的 `Foundation` 位于六大 CHL 域画像（`ZfcTwoInacc`、`Cic`、`Mltt`、`Hott`、`Cubical`、`Eff`）之外却未声明 `anchoring` 时，会触发 [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)（严格模式下为 `Error`，宽松模式下为 `Warning`）。注意 `@arch_module(declarations: ShapeDeclarations { anchoring: ... })` 会通过 serde 名称解析直接解析六个单元变体。
+
+## 5. `ExecutabilitySense`——“可执行”的含义 {#5-executabilitysense-what-executable-means}
 
 ```verum
 public type ExecutabilitySense is
@@ -191,19 +193,19 @@ public type ExecutabilitySense is
     | PostFactumChronicle;
 ```
 
-三种语义（sense）。这是 `Purpose` 中 E 阈值的更细粒度搭档：阈值表达的是“至少达到 DeployedInOneEnv”，而 `ExecutabilitySense` 表达的则是“该 cog 所*指代的*可执行方式是……”。
+三种语义用于消除 CVE-E 轴的歧义（参见 [CVE 三轴 §3.0](../cve/three-axes.md#three-senses)）：
 
 | 语义 | 解读 |
 |---|---|
-| `StructuralReadiness`  | 该 cog 在*结构上*已做好执行准备——类型可解析、依赖已满足。规范默认值。 |
-| `CurrentExecution`     | 该 cog 在声明之时*正在*生产环境中执行。 |
-| `PostFactumChronicle`  | 该 cog 在过去*曾被执行过*；当前声明是对此前那次运行的纪年记录。 |
+| `StructuralReadiness`  | 该制品容许一种可部署于合适环境中的可运行表示。它是 CVE-E 的**唯一规范语义**。 |
+| `CurrentExecution`     | 该制品在声明之时当前正在生产环境中运行。强于 E，但并不等价于结构上的可重新部署性。 |
+| `PostFactumChronicle`  | 过往执行的累积历史（反脆弱编年史的素材，而非 CVE-E 的证据）。 |
 
-辅助函数 `executability_sense_is_canonical_e(s) -> Bool` 仅对 `StructuralReadiness` 返回 `true` —— 可信内核将规范的 E 轴视为*结构就绪性*而非运行时在场性。`CurrentExecution` 声明仅具有弱可检查性（只是某个时间点上 `verum run` 的快照），而 `PostFactumChronicle` 则纯属描述性记录。
+辅助函数 `executability_sense_is_canonical_e(s: ExecutabilitySense) -> Bool`（由 `executability_sense_canonical_unique()` 锚定）仅对 `StructuralReadiness` 返回 `true`。
 
-## 6. `SelfReferenceWitness` —— 不动点卸载 {#6-selfreferencewitness-fixed-point-discharge}
+## 6. `SelfReferenceWitness`——不动点解除证明 {#6-selfreferencewitness-fixed-point-discharge}
 
-当一个 cog 在其功能承诺中*指涉自身*时（例如发布注册表的注册表自身、审计审计包的审计包自身），该 cog 必须声明用于解除该递归义务的不动点算子与规范定理。见证类型定义为：
+当一个 cog 的 `ModuleShape` 呈现自指模式——即其自身的模块路径出现在 `composes_with` 中，或其自身路径出现在 `exposes` / `requires` 的某个能力目标中——该 cog 必须声明一个 `SelfReferenceWitness`，指明用于解除该递归义务的算子 `T_X`、不动点 `Fix(T_X)` 以及不动点定理类：
 
 ```verum
 public type SelfReferenceWitness is {
@@ -219,7 +221,7 @@ public type FixpointClass is {
 };
 ```
 
-三个子分类器——构成任意不动点定理的泛性质三元组：
+三个子分类器编码了泛性质三元组 `(category, endomorphism_class, theorem)`：
 
 ```verum
 public type FixpointCategory is
@@ -241,21 +243,30 @@ public type FixpointTheorem is
     | Custom(Text);
 ```
 
+`core.architecture.types` 提供了四个镜像 `verum_kernel::arch::FixpointClass` 的智能构造器：
+
+- `fixpoint_class_banach()` → `(CompleteMetricSpace, Contracting, Banach)`
+- `fixpoint_class_tarski()` → `(CompleteLattice, Monotone, Tarski)`
+- `fixpoint_class_adamek()` → `(CocompleteCategory, ContinuousFunctor, Adamek)`
+- `fixpoint_class_custom_fixpoint(citation: Text)` → `(CustomCategory, CustomEndomorphismClass, Custom)`
+
+在 `@arch_module(declarations: ShapeDeclarations { self_reference: ... })` 内部，`verum_kernel::arch_parse::parse_fixpoint_class` 接受这四种智能构造器调用（例如 `fixpoint_class: fixpoint_class_banach()`）。
+
 ### 6.1 三大规范定理 {#6-1-the-three-canonical-theorems}
 
-| 范畴 | 自同态 | 定理 | 适用场景 |
-|---|---|---|---|
-| `CompleteMetricSpace` | `Contracting`        | `Banach`  | 递归在某种度量下是压缩映射（大多数工程递归：每次迭代均收敛） |
-| `CompleteLattice`     | `Monotone`           | `Tarski`  | 递归在格序中是单调的（逻辑风格递归：最小 / 最大不动点） |
-| `CocompleteCategory`  | `ContinuousFunctor`  | `Adamek`  | 递归是余完备范畴上的连续函子（作为初始代数的代数数据类型） |
+| 范畴 | 自同态 | 定理 | 智能构造器 | 适用场景 |
+|---|---|---|---|---|
+| `CompleteMetricSpace` | `Contracting`        | `Banach`  | `fixpoint_class_banach()` | 度量空间中的压缩自同态（唯一收敛不动点） |
+| `CompleteLattice`     | `Monotone`           | `Tarski`  | `fixpoint_class_tarski()` | 完备格上的单调算子（最小 / 最大不动点） |
+| `CocompleteCategory`  | `ContinuousFunctor`  | `Adamek`  | `fixpoint_class_adamek()` | 余完备范畴上的连续自函子（初始代数不动点） |
 
-当一个 cog 附带 `self_reference: Some(witness)` 时，审计关卡会验证所命名的定理是否确实适用于所命名的算子。例如，注册表的自发布闭包（“`registry.publish(registry-cog)` 重建 `registry-cog`”）应当声明 `FixpointClass { CompleteMetricSpace, Contracting, Banach }`，因为语义化版本（semver）的单调性使得每一次重新发布都成为一次压缩——版本号只会向前递增。
+对于自定义不动点定理（`fixpoint_class_custom_fixpoint("...")`），该引文必须出现在 `@framework(...)` 中，并可通过 `verum audit --framework-axioms` 枚举。由 `operator` 引用的算子 cog 必须具备 `≥ Conditional` 的生命周期。
 
 ### 6.2 非自指 cog {#6-2-non-self-referential-cogs}
 
-非自指 cog 将该字段留空为 `self_reference: None`。这是最常见的情况。当一个 cog *隐式地*形成自指（`composes_with` 传递到达自身或捕获其自身的发布表面）却未提供见证时，就会触发反模式 AP-040 `SelfReferenceWithoutOperator`。
+非自指 cog 将该字段留空为 `self_reference: Maybe.None`。每当一个 cog 的自身路径出现在 `composes_with` 或 `exposes` / `requires` 能力目标中却未声明 `SelfReferenceWitness` 时，反模式 [`AP-040 SelfReferenceWithoutOperator`](../anti-patterns/articulation.md#ap-040) 就会触发（严格模式下为 `Error`，宽松模式下为 `Warning`）。
 
-## 7. `CveAxisMode` —— 按轴的存在性标记 {#7-cveaxismode-per-axis-presence-flag}
+## 7. `CveAxisMode`——按轴的存在性标记 {#7-cveaxismode-per-axis-presence-flag}
 
 ```verum
 public type CveAxisMode is
@@ -264,9 +275,9 @@ public type CveAxisMode is
     | Absent;
 ```
 
-用于在审计包输出中汇总每个 cog 的卸载状态：K / V / E 三轴分别报告为完全卸载（`Positive`）、部分卸载（`Partial`）或缺失（`Absent`）。审计关卡读取每个 cog 的三个 `CveAxisMode` 值，并应用该 cog 所声明 `Purpose` 中的阈值阶梯。
+`CveAxisMode` 对 3³ = 27 个单元的配置空间 `CveAxisMode³` 中的三种按轴赋值进行建模。全覆盖的 27 分支辅助函数 `seven_configurations_closure_witness(c, v, e) -> Text`（由 `seven_configurations_closure_exhaustive()` 锚定）将每个单元映射到其规范生产性 CVE 符号（`"[T]"`、`"[D]"`、`"[C]"`、`"[P]"`、`"[H]"` 或 `"[I]"`；`"[✗]"` Retracted 是位于 `CveAxisMode³` 之外的撤回元状态）。
 
-## 8. `CveClosure` —— 对偶形式记录 {#8-cveclosure-the-dual-form-record}
+## 8. `CveClosure`——对偶形式记录 {#8-cveclosure-the-dual-form-record}
 
 ```verum
 public type CveClosure is {
@@ -276,98 +287,120 @@ public type CveClosure is {
 };
 ```
 
-三条 CVE 轴的卸载形式。每个字段均携带支撑对应轴的引文：
+三条 CVE 轴的解除证明三元组：
 
 | 字段 | 携带内容 |
 |---|---|
-| `constructive`          | 构造性见证的引文（例如证明产物路径） |
-| `verifiable_strategy`   | 指向用于解除 V 轴义务的 `VerifyStrategy` 分支的指针（九种之一：`BasicTypecheck`、`RefinementTypecheck`、`SmtBacked`、`KernelDischarge`、`MetaProgrammatic`、`RuntimeContract`、`ExternalProver`、`ManualReview`、`NoProof`） |
-| `executable`            | 运行时产物的引文（部署 URL、二进制哈希、回放日志） |
+| `constructive`          | 产生构造性见证的函数或构造器路径 |
+| `verifiable_strategy`   | 来自严格有序的九级 `VerifyStrategy` 阶梯的策略：`Runtime` (0) < `Static` (1) < `Fast` (2) < `Formal` (3) < `Proof` (4) < `Thorough` (5) < `Reliable` (6) < `Certified` (7) < `Synthesize` (8) |
+| `executable`            | 演示该见证的可执行入口点或构建/审计命令 |
 
-`verifiable_strategy: Maybe<VerifyStrategy>` 是通往 Verum 现有九策略验证阶梯的桥梁——参见[审计协议](../audit-protocol.md) §3。
+在 `@arch_module(...)` 内部，`verum_kernel::arch_parse::parse_arch_module` 同时接受记录写法 `cve_closure: CveClosure { ... }` 以及三个扁平字段 `cve_closure_C`、`cve_closure_V_strategy` 与 `cve_closure_E`。辅助函数 `cve_closure_degree(cve) -> Int`（0..=3）与 `cve_closure_is_fully_closed(cve) -> Bool` 可直接检查闭包完整性。验证阶梯的语义请参阅[渐进式验证](../../verification/gradual-verification.md)。
 
-## 9. 读写 CVE —— 完整示例 {#9-reading-and-writing-cve-full-example}
+## 9. 读写 CVE——完整示例 {#9-reading-and-writing-cve-full-example}
 
-一个用于发布包的注册表处理器 cog：
+一个同时声明 `cve_closure` 与完整 `ShapeDeclarations` 的注册表处理器 cog：
 
 ```verum
 @arch_module(
     foundation:    Foundation.ZfcTwoInacc,
     stratum:       MsfsStratum.LCls,
     lifecycle:     Lifecycle.Theorem("v3.0"),
+    cve_closure:   CveClosure {
+        constructive:        Maybe.Some("verum_registry.http.handlers.publish.handle"),
+        verifiable_strategy: Maybe.Some(VerifyStrategy.Formal),
+        executable:          Maybe.Some("verum build"),
+    },
     declarations:  ShapeDeclarations {
-        purpose: Some(Purpose {
-            role:   "Registry publish-flow handler — Sigstore keyless pathway".to_text(),
+        purpose: Maybe.Some(Purpose {
+            role:   "Registry publish-flow handler — Sigstore keyless pathway",
             k_min:  CveThresholdK.TypedSchema,
             v_min:  CveThresholdV.TypecheckPlusTests,
             e_min:  CveThresholdE.DeployedInOneEnv,
         }),
-        substrate:      Some(CognitiveSubstrate.ActionCentric),
-        anchoring:      Some(FormalAnchoring.DistributedProtocols),
-        e_sense:        Some(ExecutabilitySense.CurrentExecution),
-        self_reference: Some(SelfReferenceWitness {
-            operator:    "registry.publish(registry-cog)".to_text(),
-            fixed_point: "the registry republishing itself".to_text(),
-            fixpoint_class: FixpointClass {
-                category:           FixpointCategory.CompleteMetricSpace,
-                endomorphism_class: EndomorphismClass.Contracting,
-                theorem:            FixpointTheorem.Banach,
-            },
+        substrate:      Maybe.Some(CognitiveSubstrate.ActionCentric),
+        anchoring:      Maybe.Some(FormalAnchoring.DistributedProtocols),
+        e_sense:        Maybe.Some(ExecutabilitySense.StructuralReadiness),
+        self_reference: Maybe.Some(SelfReferenceWitness {
+            operator:       "verum_registry.publish_operator",
+            fixed_point:    "verum_registry.http.handlers.publish",
+            fixpoint_class: fixpoint_class_banach(),
         }),
     },
-    exposes:       [...],
-    requires:      [...],
+    exposes: [
+        Capability.Network(NetProtocol.Http2, NetDirection.Inbound),
+        Capability.Persist(PersistenceMedium.DatabaseMedium("registry")),
+    ],
+    requires: [
+        Capability.Network(NetProtocol.Http, NetDirection.Outbound),
+        Capability.Persist(PersistenceMedium.DatabaseMedium("registry")),
+    ],
+    strict: true,
 )
 module verum_registry.http.handlers.publish;
 ```
 
 解读该声明：
 
-- 该 cog 的职责是“发布流处理器”；它承诺达到 `(TypedSchema, TypecheckPlusTests, DeployedInOneEnv)` 阈值。
-- 其基底为 `ActionCentric` —— 审查重点在于它做什么，而非其内部类型。
-- 其锚定为 `DistributedProtocols` —— 证明依托于 Sigstore / OIDC 协议保证，而非 Curry-Howard。
-- 其 E 语义为 `CurrentExecution` —— 该 cog 在声明之时正在生产环境运行。
-- 其自指见证是“注册表发布注册表”的闭包，由 Banach 定理卸载，因为语义化版本单调性使该算子成为压缩映射。
+- 该 cog 携带完整的 `cve_closure`（`constructive`、`verifiable_strategy`、`executable`），满足 `AP-010` 与严格解析要求。
+- 其 `purpose` 承诺 `(TypedSchema, TypecheckPlusTests, DeployedInOneEnv)` 阈值，满足 `AP-037`。
+- 其 `substrate` 为 `ActionCentric`，满足 `AP-038`。
+- 其 `anchoring` 为 `DistributedProtocols`，指明协议轨迹验证规范。
+- 其 `e_sense` 为规范的 `StructuralReadiness`。
+- 其 `self_reference` 见证指明了算子 cog、不动点 cog 以及 `fixpoint_class_banach()`，满足 `AP-040`。
 
-## 10. 稳定诊断标签 {#10-stable-diagnostic-tags}
+## 10. 稳定诊断标签与辅助函数 {#10-stable-diagnostic-tags-and-helpers}
 
-每个 CVE 原语都附带一个用于审计包输出的 `_tag` 辅助函数：
+每个 CVE 原语都在 `core.architecture.types`（镜像于内核侧的 `verum_kernel::arch`）中附带纯数据标签与构造器辅助函数：
 
 ```verum
 public fn executability_sense_tag(s: ExecutabilitySense) -> Text;
-public fn cognitive_substrate_tag(s: CognitiveSubstrate)   -> Text;
-public fn formal_anchoring_tag(a: FormalAnchoring)         -> Text;
-public fn cve_threshold_k_tag(t: CveThresholdK)            -> Text;
-public fn cve_threshold_v_tag(t: CveThresholdV)            -> Text;
-public fn cve_threshold_e_tag(t: CveThresholdE)            -> Text;
-public fn cve_axis_mode_tag(m: CveAxisMode)                -> Text;
-public fn fixpoint_category_tag(f: FixpointCategory)       -> Text;
-public fn endomorphism_class_tag(e: EndomorphismClass)     -> Text;
-public fn fixpoint_theorem_tag(t: FixpointTheorem)         -> Text;
-public fn fixpoint_class_tag(f: FixpointClass)             -> Text;
+public fn executability_sense_is_canonical_e(s: ExecutabilitySense) -> Bool;
+public fn cognitive_substrate_tag(s: CognitiveSubstrate) -> Text;
+public fn cognitive_substrate_default() -> CognitiveSubstrate;
+public fn formal_anchoring_tag(a: FormalAnchoring) -> Text;
+public fn formal_anchoring_default() -> FormalAnchoring;
+public fn cve_threshold_k_tag(t: CveThresholdK) -> Text;
+public fn cve_threshold_v_tag(t: CveThresholdV) -> Text;
+public fn cve_threshold_e_tag(t: CveThresholdE) -> Text;
+public fn purpose_default() -> Purpose;
+public fn cve_axis_mode_tag(m: CveAxisMode) -> Text;
+public fn seven_configurations_closure_witness(c: CveAxisMode, v: CveAxisMode, e: CveAxisMode) -> Text;
+public fn fixpoint_class_banach() -> FixpointClass;
+public fn fixpoint_class_tarski() -> FixpointClass;
+public fn fixpoint_class_adamek() -> FixpointClass;
+public fn fixpoint_class_custom_fixpoint(citation: Text) -> FixpointClass;
+public fn fixpoint_class_tag(f: FixpointClass) -> Text;
+public fn fixpoint_class_is_canonical(f: FixpointClass) -> Bool;
+public fn self_reference_witness_unspecified() -> SelfReferenceWitness;
+public fn shape_declarations_empty() -> ShapeDeclarations;
+public fn cve_closure_degree(cve: CveClosure) -> Int;
+public fn cve_closure_is_fully_closed(cve: CveClosure) -> Bool;
+public fn verify_strategy_tag(s: VerifyStrategy) -> Text;
+public fn verify_strategy_rank(s: VerifyStrategy) -> Int;
+public fn defect_kind_tag(k: DefectKind) -> Text;
+public fn resolution_tag(r: Resolution) -> Text;
 ```
 
-每个标签在 Verum 各版本之间均保持稳定，并通过 [`cross-side-pin`](../cross-side-pin.md) 进行锚定测试。审计包 JSON 直接使用这些标签——添加新变体时必须同步更新对应的标签函数。
+每一个标签字符串都通过 [`cross-side-pin`](../cross-side-pin.md) 接受跨侧对齐锚定测试。
 
-## 11. 默认值 —— 省略 CVE 时的行为 {#11-defaults-what-happens-when-cve-is-omitted}
+## 11. 默认值——省略 CVE 时的行为 {#11-defaults-what-happens-when-cve-is-omitted}
 
-一个声明了 `@arch_module(...)` 但完全省略 `declarations:` 字段的 cog 将获得如下默认值：
+声明了 `@arch_module(...)` 但未提供 `declarations:` 字段的 cog 会获得 `declarations: Maybe.None`。在审计时，其默认值与严格模式规则如下：
 
-| 字段 | 默认值 |
-|---|---|
-| `purpose`        | `None`（审计关卡：K 轴按 ReferenceImplBounded 下限处理） |
-| `substrate`      | `None`（审计时按默认 AnalyticDecompositional 呈现） |
-| `anchoring`      | `None`（审计时按默认 CurryHowardLawvere 呈现） |
-| `e_sense`        | `None`（审计时按默认 StructuralReadiness 呈现） |
-| `self_reference` | `None`（审计关卡：仅当检测到隐式自指时才触发 AP-040） |
+| 字段 | 省略时的默认值 | 严格模式 / 检查行为 |
+|---|---|---|
+| `purpose`        | `Maybe.None`（回退为 `purpose_default()`：`FullWitness` / `TypecheckPlusTests` / `StructurallyReady`） | `strict: true` 且缺少 `purpose` 时触发 `AP-037 BoundlessAudit`（`Error`） |
+| `substrate`      | `Maybe.None`（默认 `AnalyticDecompositional`） | `strict: true` + `Lifecycle.Theorem` 且缺少 `substrate` 时触发 `AP-038 ImplicitSubstrate`（`Error`） |
+| `anchoring`      | `Maybe.None`（默认 `CurryHowardLawvere`） | 非 CHL 基础下的 `Lifecycle.Theorem` 缺少 `anchoring` 时触发 `AP-039 AnchoringOverextension`（严格模式下为 `Error`，宽松模式下为 `Warning`） |
+| `e_sense`        | `Maybe.None`（规范默认 `StructuralReadiness`） | 非规范语义由 `executability_sense_is_canonical_e` 与 CVE-E 区分开 |
+| `self_reference` | `Maybe.None`（非自指） | 呈现自指形态却缺少见证时触发 `AP-040 SelfReferenceWithoutOperator`（严格模式下为 `Error`，宽松模式下为 `Warning`） |
 
-这意味着一个极简的 `@arch_module(lifecycle: Theorem("v0.1"))` 声明虽然可审计但结果偏保守——每一条 CVE 轴都会回落到其最弱默认值。希望获得更强卸载等级的 cog 必须显式声明这些字段来选择加入。
+## 12. 自应用——CVE 机制对自身进行类型检查 {#12-self-application-the-cve-machinery-types-itself}
 
-## 12. 自应用 —— CVE 机制对自身进行类型检查 {#12-self-application-the-cve-machinery-types-itself}
+与每一个 ATS-V 原语一样，CVE 机制也会对自身进行类型检查：[`core.architecture.types`](https://github.com/verum-lang/verum/blob/main/core/architecture/types.vr) 声明了 `@arch_module(foundation: Foundation.ZfcTwoInacc, stratum: MsfsStratum.LFnd, lifecycle: Lifecycle.Definition)` —— 定义 `Purpose`、`CognitiveSubstrate`、`FormalAnchoring`、`ExecutabilitySense`、`SelfReferenceWitness` 与 `ShapeDeclarations` 的 cog 本身也受同一套架构类型检查器校验。
 
-正如每一个 ATS-V 原语一样，CVE 机制也会对自身进行类型检查：[`core.architecture.types`](https://github.com/verum-lang/verum/blob/main/core/architecture/types.vr) 声明了 `@arch_module(foundation: ZfcTwoInacc, stratum: LFnd, lifecycle: Theorem("v0.1"))` —— 定义 `Purpose` 的 cog 自身*拥有*一个 `Purpose`，定义 `CognitiveSubstrate` 的 cog 也声明了其自身的基底。见证规范与用于验证它的机制本身是同一套系统。
-
-有关允许验证器验证其自身的递归算子框架，请参阅[自应用（self-application）](../self-application.md)。
+关于 ATS-V 如何标注自身实现，请参阅[自应用（self-application）](../self-application.md)。
 
 ## 13. 交叉引用 {#13-cross-reference}
 
@@ -375,8 +408,8 @@ public fn fixpoint_class_tag(f: FixpointClass)             -> Text;
 - [CVE 七层审计协议](../cve/seven-layers.md)
 - [CVE 七种配置](../cve/seven-configurations.md)
 - [CVE 三轴闭包](../cve/three-axes.md)
-- [表述卫生 —— `FixpointClass` 深入解析](../cve/articulation-hygiene.md)
+- [表述卫生——`FixpointClass` 深入解析](../cve/articulation-hygiene.md)
 - [架构修订编年史](../cve/architectural-revisions.md)
-- [审计协议 —— V 轴验证阶梯](../audit-protocol.md)
+- [审计协议——终止与门禁](../audit-protocol.md)
 - [自应用](../self-application.md)
 - [跨侧锚定测试](../cross-side-pin.md)

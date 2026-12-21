@@ -1,37 +1,39 @@
 ---
 sidebar_position: 9
-title: "CVE — primitivas constructivas / verificables / ejecutables"
-description: "El lado CVE de ATS-V: declaraciones Purpose con umbrales K/V/E, portador ShapeDeclarations, clasificadores CognitiveSubstrate / FormalAnchoring / ExecutabilitySense, SelfReferenceWitness con FixpointClass. Cada valor que un cog puede poner bajo `declarations: ShapeDeclarations { ... }`."
+title: "CVE — primitivas Constructivo / Verificable / Ejecutable"
+description: "El lado CVE de ATS-V: declaraciones Purpose con umbrales K/V/E, portador ShapeDeclarations, clasificadores CognitiveSubstrate / FormalAnchoring / ExecutabilitySense y SelfReferenceWitness con FixpointClass. Todo valor que un cog puede incluir bajo `declarations: ShapeDeclarations { ... }`."
 slug: "/es/docs/architecture-types/primitives/cve"
 locale: "es"
 canonicalId: "architecture-types/primitives/cve"
-canonicalSha256: "df0aba5500f1e070"
+canonicalSha256: "8b5f0c676236ff6e"
 ---
 
 # CVE — primitivas Constructivo / Verificable / Ejecutable {#cve-constructive-verifiable-executable-primitives}
 
 Las ocho primitivas por cog de ATS-V ([Capability](./capability.md) …
-[Shape](./shape.md)) describen **qué hace un cog**. Las
-**primitivas CVE** descritas en esta página describen **cómo atestigua
-el cog su descarga**: qué afirma que está constructivamente
-*presente*, qué afirma que está verificablemente *comprobado* y qué
-afirma que es ejecutablemente *demostrable*.
+[Shape](./shape.md)) describen **qué hace un cog**. Las **primitivas
+CVE** descritas en esta página describen **cómo certifica el cog su
+descargo**: qué afirma que está constructivamente *presente*, qué afirma
+que está verificablemente *comprobado* y qué afirma que está
+ejecutablemente *listo*.
 
 La maquinaria CVE es lo que convierte la intención arquitectónica en
 obligación auditable. Un cog que declara
-`lifecycle: Theorem("v1.0")` está formulando una afirmación; su
-`Purpose` junto con sus `ShapeDeclarations` registran exactamente
-qué umbral de descarga K / V / E respalda esa afirmación.
+`lifecycle: Lifecycle.Theorem("v1.0")` está formulando una afirmación;
+su `CveClosure` junto con sus `ShapeDeclarations` registran las citas de
+descargo y los umbrales K / V / E que acotan la auditoría de esa
+afirmación.
 
 Esta página es el **punto de entrada de primitivas** para CVE: cada
-variante, cada constructor inteligente y cada escala de umbrales.
-Para la filosofía más profunda (la taxonomía `Lifecycle` de siete
-símbolos, el protocolo de auditoría de siete capas, la clausura CVE
-de tres ejes), véase el subdirectorio [`cve/`](../cve/overview.md).
+variante, cada constructor inteligente y cada escala de umbrales en
+`core.architecture.types` (reflejados en `verum_kernel::arch`). Para el
+marco conceptual (la taxonomía `Lifecycle` de siete símbolos, el
+protocolo de auditoría de siete capas y la clausura CVE de tres ejes),
+véase el subdirectorio [`cve/`](../cve/overview.md).
 
 ## 1. El portador — `ShapeDeclarations` {#1-the-carrier-shapedeclarations}
 
-Cada declaración `@arch_module(...)` puede incluir un campo de nivel
+Toda declaración `@arch_module(...)` puede incluir un campo de nivel
 superior `declarations: ShapeDeclarations { ... }`. El registro
 portador:
 
@@ -45,23 +47,24 @@ public type ShapeDeclarations is {
 };
 ```
 
-Los cinco campos son `Maybe<...>` — toda declaración CVE es
-**opcional**. Los cogs en etapas tempranas de `Lifecycle`
-(`Hypothesis`, `Postulate`) pueden no declarar ninguno de ellos; los
-cogs en `Theorem` suelen declarar al menos `purpose` y `substrate`.
-La puerta de auditoría trata las declaraciones faltantes como una
-señal de degradación en el eje K (sin `purpose` → el eje K toma por
-defecto `ReferenceImplBounded`).
+Los cinco campos son `Maybe<...>`: toda declaración CVE es **opcional**
+en modo suave (`shape_declarations_empty()` rellena cada ranura con
+`Maybe.None`). Los cogs en etapas tempranas de `Lifecycle` (`Hypothesis`,
+`Postulate`) pueden omitir `declarations`; en modo `strict: true`,
+omitir `purpose` dispara
+[`AP-037 BoundlessAudit`](../anti-patterns/articulation.md#ap-037), y
+para un cog estricto `[T]` `Theorem`, omitir `substrate` dispara
+[`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038).
 
 Cinco campos, cinco preocupaciones distintas:
 
 | Campo | Pregunta que responde |
 |---|---|
-| `purpose`        | ¿Cuál es el rol de este cog y con qué umbrales mínimos K/V/E se compromete? |
-| `substrate`      | ¿Qué estilo cognitivo de explicación adopta el cog — analítico / relacional / centrado en la acción / transmisor de tradición? |
-| `anchoring`      | ¿Qué aparato matemático formal respalda las pruebas — Curry-Howard? ¿Autómatas? ¿Teoría de control? ¿Protocolos distribuidos? |
-| `e_sense`        | ¿Qué sentido de «ejecutable» aplica — estructuralmente listo, ejecutándose actualmente o registrado a posteriori? |
-| `self_reference` | Si el cog es autorreferencial, ¿qué operador de punto fijo nombra la clausura y qué teorema canónico de punto fijo (Banach / Tarski / Adámek) la descarga? |
+| `purpose`        | ¿Cuál es el rol de este cog y qué umbrales mínimos K/V/E terminan su auditoría? |
+| `substrate`      | ¿Qué modo cognitivo de articulación adopta el cog: analítico-descomposicional, holístico-relacional, centrado en la acción o transmisor de tradición? |
+| `anchoring`      | ¿Qué tradición formal respalda la clausura tri-eje: Curry-Howard-Lawvere, teoría de autómatas, teoría de control, protocolos distribuidos, sistemas funcionales o diseño institucional? |
+| `e_sense`        | ¿Qué sentido de «ejecutable» se aplica: disponibilidad estructural (canónico para CVE-E), ejecución actual o crónica *post factum*? |
+| `self_reference` | Si el cog exhibe una forma autorreferencial, ¿qué operador `T_X`, punto fijo `Fix(T_X)` y teorema de punto fijo (`Banach` / `Tarski` / `Adamek` / `Custom`) la descargan? |
 
 ## 2. `Purpose` — rol + umbrales K/V/E {#2-purpose-role-k-v-e-thresholds}
 
@@ -74,29 +77,30 @@ public type Purpose is {
 };
 ```
 
-Un `Purpose` es el **contrato declarativo** del cog con la puerta de
-auditoría. El campo `role` es prosa humana («cliente OCSP de
-extremo a extremo: codificación de petición + obtención HTTP +
-verificación de firma + comprobación de frescura»), y los tres campos
-de umbral indican «la puerta de auditoría puede tratar este cog como
-que honra al menos estos niveles K/V/E».
+Un `Purpose` es el **contrato de terminación de auditoría** del cog. El
+campo `role` es una etiqueta concisa legible por humanos para el rol del
+cog, y los tres campos de umbral establecen los niveles mínimos K / V / E
+suficientes para cerrar la auditoría de ese rol. Cuando se omite en modo
+suave, `purpose_default()` suministra `role: "unspecified"` con umbrales
+`(FullWitness, TypecheckPlusTests, StructurallyReady)`.
 
 ### 2.1 El eje K — Constructivo {#2-1-the-k-axis-constructive}
 
 ```verum
 public type CveThresholdK is
-    | FullWitness            // artefacto de prueba constructiva explícito
-    | TypedSchema            // superficie tipada pero prueba externalizada
-    | ReferenceImplBounded;  // la implementación de referencia sirve de testigo
+    | FullWitness            // testigo explícito, computable y de primera clase
+    | TypedSchema            // basta un esquema tipado con parámetros
+    | ReferenceImplBounded;  // basta una implementación de referencia acotada
 ```
 
-Lectura: ¿qué tan *constructivamente presente* está el artefacto?
+Lectura: ¿cuán *constructivamente presente* debe estar el artefacto para
+su rol?
 
 | Umbral K | Lectura | Uso típico |
 |---|---|---|
-| `FullWitness`            | Una prueba constructiva completa o un testigo ejecutable se distribuye con el cog. | Cogs de grado Theorem con pruebas formales |
-| `TypedSchema`            | La interfaz está completamente tipada, pero la prueba constructiva reside fuera del cog (p. ej., en un artefacto hermano en `verification/`). | La mayoría de los cogs de stdlib en producción |
-| `ReferenceImplBounded`   | Una implementación de referencia (posiblemente parcial) sirve como testigo; pueden existir implementaciones que divergen. | Cogs en etapa temprana, trabajo exploratorio |
+| `FullWitness`            | Un testigo constructivo explícito, computable y de primera clase sin huecos. | Cogs de grado teorema con testigos formales |
+| `TypedSchema`            | Basta un esquema con parámetros tipados (por ejemplo, una interfaz genérica bajo restricciones de tipos). | La mayoría de los cogs de producción de la stdlib |
+| `ReferenceImplBounded`   | Basta una implementación de referencia acotada a un dominio declarado. | Cogs en fase temprana o de dominio acotado |
 
 ### 2.2 El eje V — Verificable {#2-2-the-v-axis-verifiable}
 
@@ -107,13 +111,14 @@ public type CveThresholdV is
     | NamedCertification;
 ```
 
-Lectura: ¿por qué medio es *verificable* el cog?
+Lectura: ¿mediante qué umbral de verificación se cierra la auditoría en
+V?
 
 | Umbral V | Lectura | Uso típico |
 |---|---|---|
-| `FullFormalProof`     | Un artefacto de prueba verificado por máquina (Lean / Coq / Isabelle) descarga las afirmaciones del cog. | Primitivas criptográficas, solidez del núcleo |
-| `TypecheckPlusTests`  | El comprobador de tipos de Verum más la suite de pruebas son la autoridad de verificación. | La mayoría de los cogs de stdlib |
-| `NamedCertification`  | Un organismo de certificación externo ha auditado el cog (FIPS, Common Criteria). | Primitivas de grado de cumplimiento normativo |
+| `FullFormalProof`     | Una prueba mecanizada comprobada por el núcleo en la metateoría elegida descarga las afirmaciones del cog. | Primitivas criptográficas, solidez del núcleo |
+| `TypecheckPlusTests`  | El verificador de tipos de Verum más una batería de pruebas nombrada con cobertura declarada. | La mayoría de los cogs de la stdlib |
+| `NamedCertification`  | Superación de una auditoría externa o conjunto de conformidad nombrado (como FIPS o Common Criteria). | Primitivas de grado cumplimiento normativo |
 
 ### 2.3 El eje E — Ejecutable {#2-3-the-e-axis-executable}
 
@@ -124,31 +129,29 @@ public type CveThresholdE is
     | FunctorialOnly;
 ```
 
-Lectura: ¿en qué sentido es *ejecutable* el cog?
+Lectura: ¿en qué sentido de ejecutabilidad (dentro del marco canónico
+`StructuralReadiness`) debe cerrarse el cog en E?
 
 | Umbral E | Lectura | Uso típico |
 |---|---|---|
-| `StructurallyReady`  | El cog compila limpiamente y sus tipos resuelven, pero no se ha desplegado en producción. | Cogs nuevos, código de biblioteca |
-| `DeployedInOneEnv`   | El cog se ha desplegado en al menos un entorno de producción. | Código de producción probado en batalla |
-| `FunctorialOnly`     | El cog existe solo como un funtor categórico; no se reclama ninguna semántica de ejecución. | Cogs de teoría pura en `verification/` |
+| `StructurallyReady`  | Desplegable en cualquier entorno de la clase declarada. | Bibliotecas portables y cogs de producción |
+| `DeployedInOneEnv`   | Basta la capacidad de despliegue en un entorno objetivo específico. | Servicios e integraciones ligados a un entorno |
+| `FunctorialOnly`     | Basta un funtor en una categoría; no se requiere despliegue autónomo en tiempo de ejecución. | Cogs puramente matemáticos o metateóricos |
 
 ### 2.4 Composición de los tres umbrales {#2-4-composing-the-three-thresholds}
 
-Los tres umbrales forman conjuntamente una **terna (K, V, E)** que
-la puerta de auditoría compara con el estado real de descarga del
-cog. Un cog que declara
-`Purpose { k_min: FullWitness, v_min: FullFormalProof, e_min: DeployedInOneEnv }`
-se ha comprometido con la descarga más fuerte — la puerta de
-auditoría lo marca si la descarga real cae por debajo de cualquier
-umbral individual.
+Los tres umbrales forman conjuntamente una **terna (K, V, E)** que acota
+la auditoría. Un cog que declara
+`Purpose { role: "...", k_min: FullWitness, v_min: FullFormalProof, e_min: StructurallyReady }`
+se compromete con el descargo portable más fuerte.
 
 Composiciones convencionales:
 
-| Tipo de cog | (K, V, E) típico |
+| Clase de cog | (K, V, E) típico |
 |---|---|
-| Cog de stdlib en producción | `(TypedSchema, TypecheckPlusTests, StructurallyReady)` |
-| Stdlib probado en batalla | `(TypedSchema, TypecheckPlusTests, DeployedInOneEnv)` |
-| Primitiva criptográfica | `(FullWitness, FullFormalProof, DeployedInOneEnv)` |
+| Cog de producción de la stdlib | `(TypedSchema, TypecheckPlusTests, StructurallyReady)` |
+| Servicio ligado a un entorno | `(TypedSchema, TypecheckPlusTests, DeployedInOneEnv)` |
+| Primitiva criptográfica | `(FullWitness, FullFormalProof, StructurallyReady)` |
 | Cog de teoría pura | `(FullWitness, FullFormalProof, FunctorialOnly)` |
 | Cog exploratorio | `(ReferenceImplBounded, TypecheckPlusTests, StructurallyReady)` |
 
@@ -162,21 +165,19 @@ public type CognitiveSubstrate is
     | TraditionTransmitting;
 ```
 
-Cuatro sustratos canónicos. Esto no es filosofía subjetiva — es una
-*indicación de consumo* para el paquete de auditoría y el IDE: un cog
-que declara `substrate: ActionCentric` pide al auditor que se centre
-en su comportamiento observable en lugar de en su ontología interna;
-un cog que declara `substrate: AnalyticDecompositional` pide una
-revisión estructural de sus partes.
+Cuatro sustratos canónicos. El propio CVE opera bajo
+`AnalyticDecompositional`; los sustratos alternativos son equivalentes
+en sus dominios propios de validez, y declarar explícitamente el
+sustrato forma parte de la higiene operacional de CVE:
 
-| Sustrato | Lectura | Enfoque de auditoría |
+| Sustrato | Lectura | Foco de auditoría |
 |---|---|---|
-| `AnalyticDecompositional` | «Comprende esto descomponiéndolo en partes.» | Estructura de tipos, disciplina de descomposición |
-| `HolisticRelational`      | «Comprende esto leyendo las relaciones entre elementos.» | Composición entre cogs, acuerdo entre observadores |
-| `ActionCentric`           | «Comprende esto por lo que hace.» | Disciplina de capacidades, comportamiento en tiempo de ejecución |
-| `TraditionTransmitting`   | «Comprende esto leyendo lo que cita.» | Disciplina de citas, alineación con el marco |
+| `AnalyticDecompositional` | Artefacto descompuesto en proyecciones K / V / E separadas cuyos veredictos se ensamblan. | Estructura de tipos, disciplina de descomposición (predeterminado en CVE) |
+| `HolisticRelational`      | Artefacto evaluado como un nodo no descomponible en una red de relaciones. | Composición entre cogs, acuerdo de observadores |
+| `ActionCentric`           | La acción misma es el objeto primario (dominio del oficio, desempeño). | Disciplina de capacidades, comportamiento observable en tiempo de ejecución |
+| `TraditionTransmitting`   | Identidad preservada mediante reproducción multigeneracional a lo largo de un linaje. | Disciplina de citas, alineación de linaje |
 
-La función auxiliar predeterminada:
+El auxiliar predeterminado:
 
 ```verum
 public fn cognitive_substrate_default() -> CognitiveSubstrate {
@@ -184,10 +185,11 @@ public fn cognitive_substrate_default() -> CognitiveSubstrate {
 }
 ```
 
-…reflejando el sesgo de Verum hacia la lectura orientada primero a la
-descomposición de la superficie tipada.
+En modo estricto, un cog `[T]` `Lifecycle.Theorem` sin un `substrate`
+declarado dispara
+[`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038).
 
-## 4. `FormalAnchoring` — fundamento de teoría de pruebas {#4-formalanchoring-proof-theoretic-foundation}
+## 4. `FormalAnchoring` — fundamento de teoría de la demostración {#4-formalanchoring-proof-theoretic-foundation}
 
 ```verum
 public type FormalAnchoring is
@@ -196,24 +198,23 @@ public type FormalAnchoring is
     | ControlTheory
     | DistributedProtocols
     | FunctionalSystems
-    | ProcessAlgebra
+    | InstitutionalDesign
     | CustomAnchoring(Text);
 ```
 
-Siete anclajes canónicos. Cada uno nombra el aparato formal sobre el
-que descansan las afirmaciones de verificación del cog. El auditor
-utiliza esto para elegir la disciplina adecuada de comprobación de
-pruebas.
+Siete variantes (seis tradiciones nombradas más una vía de escape
+abierta). Cada una nombra el anclaje formal de tres registros que
+sustenta la clausura K / V / E del cog:
 
-| Anclaje | Aparato |
+| Anclaje | Aparato de tres registros |
 |---|---|
-| `CurryHowardLawvere`  | Correspondencia de Curry-Howard + universales de Lawvere — el sustrato canónico de Verum |
-| `AutomataTheory`      | Máquinas de estados finitos / de pila / de Turing |
-| `ControlTheory`       | Estabilidad, controlabilidad, observabilidad |
-| `DistributedProtocols` | Quórum, consenso, orden total, resiliencia bizantina |
-| `FunctionalSystems`   | Cálculo lambda, teoría de tipos, teoría de mónadas |
-| `ProcessAlgebra`      | Cálculo π, CSP, CCS — concurrencia en primer plano |
-| `CustomAnchoring(...)`| Vía de escape con cita |
+| `CurryHowardLawvere`   | Lógica ↔ tipos ↔ categorías — el anclaje canónico para artefactos matemáticos y de ingeniería de software |
+| `AutomataTheory`       | Gramáticas ↔ autómatas ↔ lenguajes — lenguajes formales y analizadores sintácticos |
+| `ControlTheory`        | Ecuaciones de estado ↔ funciones de transferencia ↔ realizaciones — sistemas dinámicos |
+| `DistributedProtocols` | Especificaciones ↔ modelos de ejecución ↔ trazas observables — sistemas distribuidos |
+| `FunctionalSystems`    | Síntesis aferente ↔ programa de acción ↔ aceptor de resultados — sistemas conductuales y de fisiología cognitiva |
+| `InstitutionalDesign`  | Estructura normativa ↔ procedimiento de decisión ↔ prácticas estabilizadas — instituciones sociales y de gobernanza |
+| `CustomAnchoring(name)`| Anclaje registrado por el usuario fuera de las seis tradiciones nombradas |
 
 Valor predeterminado:
 
@@ -222,6 +223,15 @@ public fn formal_anchoring_default() -> FormalAnchoring {
     CurryHowardLawvere
 }
 ```
+
+Cuando un cog `[T]` `Lifecycle.Theorem` utiliza un `Foundation` fuera de
+los seis perfiles del dominio CHL (`ZfcTwoInacc`, `Cic`, `Mltt`, `Hott`,
+`Cubical`, `Eff`) sin declarar `anchoring`, se dispara
+[`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)
+(`Error` en modo estricto, `Warning` en modo suave). Tenga en cuenta que
+`@arch_module(declarations: ShapeDeclarations { anchoring: ... })`
+analiza las seis variantes unitarias directamente mediante resolución de
+nombres serde.
 
 ## 5. `ExecutabilitySense` — qué significa «ejecutable» {#5-executabilitysense-what-executable-means}
 
@@ -232,30 +242,27 @@ public type ExecutabilitySense is
     | PostFactumChronicle;
 ```
 
-Tres sentidos. Es un acompañante más granular del umbral E en
-`Purpose`: el umbral dice «al menos DeployedInOneEnv»; el
-`ExecutabilitySense` dice «y la manera en que este cog *entiende*
-ejecutable es …».
+Tres sentidos que desambiguan el eje CVE-E (véase
+[Tres ejes de CVE §3.0](../cve/three-axes.md#three-senses)):
 
 | Sentido | Lectura |
 |---|---|
-| `StructuralReadiness`  | El cog está *estructuralmente* listo para ejecutarse: los tipos resuelven, las dependencias se satisfacen. El valor predeterminado canónico. |
-| `CurrentExecution`     | El cog *se está ejecutando actualmente* en producción en el momento de la declaración. |
-| `PostFactumChronicle`  | El cog *se ha ejecutado* en el pasado; la declaración actual es una crónica de esa ejecución previa. |
+| `StructuralReadiness`  | El artefacto admite una representación funcional desplegable en un entorno adecuado. El **único sentido canónico** de CVE-E. |
+| `CurrentExecution`     | El artefacto está ejecutándose actualmente en producción en el momento de la declaración. Más fuerte que E, pero no equivalente a redesplegabilidad estructural. |
+| `PostFactumChronicle`  | Historia acumulada de ejecuciones pasadas (material para la crónica de antifragilidad, no evidencia de CVE-E). |
 
-La función auxiliar `executability_sense_is_canonical_e(s) -> Bool`
-devuelve `true` únicamente para `StructuralReadiness` — el núcleo
-trata el eje E canónico como *disponibilidad estructural* en lugar de
-presencia en tiempo de ejecución. Una afirmación `CurrentExecution`
-solo es débilmente comprobable (una instantánea de `verum run` en un
-instante dado), y `PostFactumChronicle` es puramente descriptivo.
+El auxiliar `executability_sense_is_canonical_e(s: ExecutabilitySense) -> Bool`
+(anclado por `executability_sense_canonical_unique()`) devuelve `true`
+exclusivamente para `StructuralReadiness`.
 
-## 6. `SelfReferenceWitness` — descarga de punto fijo {#6-selfreferencewitness-fixed-point-discharge}
+## 6. `SelfReferenceWitness` — descargo de punto fijo {#6-selfreferencewitness-fixed-point-discharge}
 
-Cuando un cog *se refiere a sí mismo* en su compromiso funcional (el
-registro que publica el registro, el paquete de auditoría que audita
-el paquete de auditoría), el cog debe declarar el operador de punto
-fijo y el teorema canónico que descarga la recursión. El testigo:
+Cuando el `ModuleShape` de un cog exhibe un patrón autorreferencial —su
+propia ruta de módulo aparece en `composes_with`, o su propia ruta
+aparece en un objetivo de capacidad en `exposes` o `requires`—, el cog
+debe declarar un `SelfReferenceWitness` que nombre el operador `T_X`, el
+punto fijo `Fix(T_X)` y la clase de teorema de punto fijo que descargan
+la recursión:
 
 ```verum
 public type SelfReferenceWitness is {
@@ -271,8 +278,8 @@ public type FixpointClass is {
 };
 ```
 
-Tres subclasificadores — la terna de propiedad universal de todo
-teorema de punto fijo:
+Tres subclasificadores codifican la terna de propiedad universal
+`(category, endomorphism_class, theorem)`:
 
 ```verum
 public type FixpointCategory is
@@ -294,30 +301,43 @@ public type FixpointTheorem is
     | Custom(Text);
 ```
 
+`core.architecture.types` proporciona cuatro constructores inteligentes
+que reflejan `verum_kernel::arch::FixpointClass`:
+
+- `fixpoint_class_banach()` → `(CompleteMetricSpace, Contracting, Banach)`
+- `fixpoint_class_tarski()` → `(CompleteLattice, Monotone, Tarski)`
+- `fixpoint_class_adamek()` → `(CocompleteCategory, ContinuousFunctor, Adamek)`
+- `fixpoint_class_custom_fixpoint(citation: Text)` → `(CustomCategory, CustomEndomorphismClass, Custom)`
+
+Dentro de
+`@arch_module(declarations: ShapeDeclarations { self_reference: ... })`,
+`verum_kernel::arch_parse::parse_fixpoint_class` acepta estas cuatro
+llamadas de constructor inteligente (por ejemplo
+`fixpoint_class: fixpoint_class_banach()`).
+
 ### 6.1 Los tres teoremas canónicos {#6-1-the-three-canonical-theorems}
 
-| Categoría | Endomorfismo | Teorema | Cuándo usarlo |
-|---|---|---|---|
-| `CompleteMetricSpace` | `Contracting`        | `Banach`  | La recursión es una contracción en alguna métrica (la mayoría de las recursiones de ingeniería: cada iteración converge) |
-| `CompleteLattice`     | `Monotone`           | `Tarski`  | La recursión es monótona en un orden de retículo (recursiones de estilo lógico: punto fijo mínimo / máximo) |
-| `CocompleteCategory`  | `ContinuousFunctor`  | `Adamek`  | La recursión es un funtor continuo sobre una categoría cocompleta (tipos de datos algebraicos como álgebras iniciales) |
+| Categoría | Endomorfismo | Teorema | Constructor inteligente | Cuándo usarlo |
+|---|---|---|---|---|
+| `CompleteMetricSpace` | `Contracting`        | `Banach`  | `fixpoint_class_banach()` | Endomorfismo contractivo en un espacio métrico (punto fijo único convergente) |
+| `CompleteLattice`     | `Monotone`           | `Tarski`  | `fixpoint_class_tarski()` | Operador monótono en un retículo completo (punto fijo mínimo / máximo) |
+| `CocompleteCategory`  | `ContinuousFunctor`  | `Adamek`  | `fixpoint_class_adamek()` | Endofuntor continuo en una categoría cocompleta (punto fijo de álgebra inicial) |
 
-Cuando un cog distribuye `self_reference: Some(witness)`, la puerta
-de auditoría verifica que el teorema nombrado realmente aplique al
-operador nombrado. Por ejemplo, la clausura de autopublicación del
-registro («`registry.publish(registry-cog)` reconstruye
-`registry-cog`») debe declarar `FixpointClass { CompleteMetricSpace,
-Contracting, Banach }` porque la monotonía de semver convierte cada
-republicación en una contracción — las versiones solo crecen hacia
-adelante.
+Para teoremas de punto fijo personalizados
+(`fixpoint_class_custom_fixpoint("...")`), la cita debe aparecer en
+`@framework(...)` y ser enumerable mediante
+`verum audit --framework-axioms`. El cog operador referenciado por
+`operator` debe tener ciclo de vida `≥ Conditional`.
 
 ### 6.2 Cogs no autorreferenciales {#6-2-non-self-referential-cogs}
 
-Los cogs no autorreferenciales dejan `self_reference: None`. Este es
-el caso habitual. El antipatrón AP-040 `SelfReferenceWithoutOperator`
-se dispara cuando un cog se autorreferencia *implícitamente*
-(`composes_with` se alcanza a sí mismo transitivamente o captura su
-propia superficie de publicación) sin proporcionar el testigo.
+Los cogs no autorreferenciales dejan `self_reference: Maybe.None`. El
+antipatrón
+[`AP-040 SelfReferenceWithoutOperator`](../anti-patterns/articulation.md#ap-040)
+se dispara (`Error` en modo estricto, `Warning` en modo suave) siempre
+que la propia ruta de un cog aparece en `composes_with` o en un objetivo
+de capacidad de `exposes` / `requires` sin un `SelfReferenceWitness`
+declarado.
 
 ## 7. `CveAxisMode` — indicador de presencia por eje {#7-cveaxismode-per-axis-presence-flag}
 
@@ -328,13 +348,15 @@ public type CveAxisMode is
     | Absent;
 ```
 
-Se utiliza en la salida del paquete de auditoría para resumir el
-estado de descarga por cog: cada uno de K / V / E se informa como
-positivamente descargado, parcialmente descargado o ausente. La
-puerta de auditoría lee tres valores `CveAxisMode` por cog y aplica
-la escala de umbrales a partir del `Purpose` declarado del cog.
+`CveAxisMode` modela las tres valoraciones por eje sobre el espacio de
+configuraciones de 3³ = 27 celdas `CveAxisMode³`. El auxiliar total de
+27 ramas `seven_configurations_closure_witness(c, v, e) -> Text`
+(anclado por `seven_configurations_closure_exhaustive()`) proyecta cada
+celda sobre su glifo CVE productivo canónico (`"[T]"`, `"[D]"`, `"[C]"`,
+`"[P]"`, `"[H]"` o `"[I]"`; `"[✗]"` Retracted es un metaestado de
+retirada fuera de `CveAxisMode³`).
 
-## 8. `CveClosure` — el registro de forma dual {#8-cveclosure-the-dual-form-record}
+## 8. `CveClosure` — el registro de doble forma {#8-cveclosure-the-dual-form-record}
 
 ```verum
 public type CveClosure is {
@@ -344,135 +366,155 @@ public type CveClosure is {
 };
 ```
 
-La forma de descarga para los tres ejes CVE. Cada campo porta la
-cita que respalda ese eje:
+La terna de descargo para los tres ejes CVE:
 
 | Campo | Porta |
 |---|---|
-| `constructive`          | Cita del testigo constructivo (p. ej., ruta del artefacto de prueba) |
-| `verifiable_strategy`   | Puntero a la rama de `VerifyStrategy` que descarga V (una de nueve: `BasicTypecheck`, `RefinementTypecheck`, `SmtBacked`, `KernelDischarge`, `MetaProgrammatic`, `RuntimeContract`, `ExternalProver`, `ManualReview`, `NoProof`) |
-| `executable`            | Cita del artefacto de tiempo de ejecución (URL de despliegue, hash de binario, registro de reproducción) |
+| `constructive`          | Ruta de función o constructor que produce el testigo constructivo |
+| `verifiable_strategy`   | Estrategia de la escalera estrictamente ordenada de nueve peldaños `VerifyStrategy`: `Runtime` (0) < `Static` (1) < `Fast` (2) < `Formal` (3) < `Proof` (4) < `Thorough` (5) < `Reliable` (6) < `Certified` (7) < `Synthesize` (8) |
+| `executable`            | Punto de entrada ejecutable o comando de compilación/auditoría que demuestra el testigo |
 
-El campo `verifiable_strategy: Maybe<VerifyStrategy>` es el puente
-hacia la escala de verificación de nueve estrategias existente en
-Verum — véase [Protocolo de auditoría](../audit-protocol.md) §3.
+Dentro de `@arch_module(...)`, `verum_kernel::arch_parse::parse_arch_module`
+acepta tanto la escritura como registro `cve_closure: CveClosure { ... }`
+como los tres campos planos `cve_closure_C`, `cve_closure_V_strategy` y
+`cve_closure_E`. Los auxiliares `cve_closure_degree(cve) -> Int` (0..=3)
+y `cve_closure_is_fully_closed(cve) -> Bool` inspeccionan directamente
+la completitud de la clausura. Véase
+[verificación gradual](../../verification/gradual-verification.md) para
+la semántica de la escalera de verificación.
 
 ## 9. Lectura y escritura de CVE — ejemplo completo {#9-reading-and-writing-cve-full-example}
 
-Un cog gestor del registro que publica paquetes:
+Un cog manejador del registro que declara tanto `cve_closure` como
+`ShapeDeclarations` completas:
 
 ```verum
 @arch_module(
     foundation:    Foundation.ZfcTwoInacc,
     stratum:       MsfsStratum.LCls,
     lifecycle:     Lifecycle.Theorem("v3.0"),
+    cve_closure:   CveClosure {
+        constructive:        Maybe.Some("verum_registry.http.handlers.publish.handle"),
+        verifiable_strategy: Maybe.Some(VerifyStrategy.Formal),
+        executable:          Maybe.Some("verum build"),
+    },
     declarations:  ShapeDeclarations {
-        purpose: Some(Purpose {
-            role:   "Registry publish-flow handler — Sigstore keyless pathway".to_text(),
+        purpose: Maybe.Some(Purpose {
+            role:   "Registry publish-flow handler — Sigstore keyless pathway",
             k_min:  CveThresholdK.TypedSchema,
             v_min:  CveThresholdV.TypecheckPlusTests,
             e_min:  CveThresholdE.DeployedInOneEnv,
         }),
-        substrate:      Some(CognitiveSubstrate.ActionCentric),
-        anchoring:      Some(FormalAnchoring.DistributedProtocols),
-        e_sense:        Some(ExecutabilitySense.CurrentExecution),
-        self_reference: Some(SelfReferenceWitness {
-            operator:    "registry.publish(registry-cog)".to_text(),
-            fixed_point: "the registry republishing itself".to_text(),
-            fixpoint_class: FixpointClass {
-                category:           FixpointCategory.CompleteMetricSpace,
-                endomorphism_class: EndomorphismClass.Contracting,
-                theorem:            FixpointTheorem.Banach,
-            },
+        substrate:      Maybe.Some(CognitiveSubstrate.ActionCentric),
+        anchoring:      Maybe.Some(FormalAnchoring.DistributedProtocols),
+        e_sense:        Maybe.Some(ExecutabilitySense.StructuralReadiness),
+        self_reference: Maybe.Some(SelfReferenceWitness {
+            operator:       "verum_registry.publish_operator",
+            fixed_point:    "verum_registry.http.handlers.publish",
+            fixpoint_class: fixpoint_class_banach(),
         }),
     },
-    exposes:       [...],
-    requires:      [...],
+    exposes: [
+        Capability.Network(NetProtocol.Http2, NetDirection.Inbound),
+        Capability.Persist(PersistenceMedium.DatabaseMedium("registry")),
+    ],
+    requires: [
+        Capability.Network(NetProtocol.Http, NetDirection.Outbound),
+        Capability.Persist(PersistenceMedium.DatabaseMedium("registry")),
+    ],
+    strict: true,
 )
 module verum_registry.http.handlers.publish;
 ```
 
 Lectura de la declaración:
 
-- El rol del cog es «gestor de flujo de publicación»; se compromete
-  con los umbrales `(TypedSchema, TypecheckPlusTests,
-  DeployedInOneEnv)`.
-- Su sustrato es `ActionCentric` — la revisión se centra en lo que
-  hace, no en sus tipos internos.
-- Su anclaje es `DistributedProtocols` — las pruebas se apoyan en
-  garantías de protocolo Sigstore / OIDC, no en Curry-Howard.
-- Su sentido E es `CurrentExecution` — el cog está en producción en
-  el momento de la declaración.
-- Su testigo de autorreferencia es la clausura «registro publica
-  registro», descargada por Banach porque la monotonía de semver
-  hace contractivo al operador.
+- El cog porta una `cve_closure` completa (`constructive`,
+  `verifiable_strategy`, `executable`), satisfaciendo `AP-010` y los
+  requisitos de análisis en modo estricto.
+- Su `purpose` se compromete con los umbrales `(TypedSchema,
+  TypecheckPlusTests, DeployedInOneEnv)`, satisfaciendo `AP-037`.
+- Su `substrate` es `ActionCentric`, satisfaciendo `AP-038`.
+- Su `anchoring` es `DistributedProtocols`, nombrando la disciplina de
+  verificación por trazas de protocolo.
+- Su `e_sense` es el canónico `StructuralReadiness`.
+- Su testigo `self_reference` nombra el cog operador, el cog de punto
+  fijo y `fixpoint_class_banach()`, satisfaciendo `AP-040`.
 
-## 10. Etiquetas de diagnóstico estables {#10-stable-diagnostic-tags}
+## 10. Etiquetas estables de diagnóstico y auxiliares {#10-stable-diagnostic-tags-and-helpers}
 
-Cada primitiva CVE incluye una función auxiliar `_tag` para la
-emisión del paquete de auditoría:
+Toda primitiva CVE incluye auxiliares de etiquetas y constructores de
+datos puros en `core.architecture.types` (reflejados en el lado del
+núcleo en `verum_kernel::arch`):
 
 ```verum
 public fn executability_sense_tag(s: ExecutabilitySense) -> Text;
-public fn cognitive_substrate_tag(s: CognitiveSubstrate)   -> Text;
-public fn formal_anchoring_tag(a: FormalAnchoring)         -> Text;
-public fn cve_threshold_k_tag(t: CveThresholdK)            -> Text;
-public fn cve_threshold_v_tag(t: CveThresholdV)            -> Text;
-public fn cve_threshold_e_tag(t: CveThresholdE)            -> Text;
-public fn cve_axis_mode_tag(m: CveAxisMode)                -> Text;
-public fn fixpoint_category_tag(f: FixpointCategory)       -> Text;
-public fn endomorphism_class_tag(e: EndomorphismClass)     -> Text;
-public fn fixpoint_theorem_tag(t: FixpointTheorem)         -> Text;
-public fn fixpoint_class_tag(f: FixpointClass)             -> Text;
+public fn executability_sense_is_canonical_e(s: ExecutabilitySense) -> Bool;
+public fn cognitive_substrate_tag(s: CognitiveSubstrate) -> Text;
+public fn cognitive_substrate_default() -> CognitiveSubstrate;
+public fn formal_anchoring_tag(a: FormalAnchoring) -> Text;
+public fn formal_anchoring_default() -> FormalAnchoring;
+public fn cve_threshold_k_tag(t: CveThresholdK) -> Text;
+public fn cve_threshold_v_tag(t: CveThresholdV) -> Text;
+public fn cve_threshold_e_tag(t: CveThresholdE) -> Text;
+public fn purpose_default() -> Purpose;
+public fn cve_axis_mode_tag(m: CveAxisMode) -> Text;
+public fn seven_configurations_closure_witness(c: CveAxisMode, v: CveAxisMode, e: CveAxisMode) -> Text;
+public fn fixpoint_class_banach() -> FixpointClass;
+public fn fixpoint_class_tarski() -> FixpointClass;
+public fn fixpoint_class_adamek() -> FixpointClass;
+public fn fixpoint_class_custom_fixpoint(citation: Text) -> FixpointClass;
+public fn fixpoint_class_tag(f: FixpointClass) -> Text;
+public fn fixpoint_class_is_canonical(f: FixpointClass) -> Bool;
+public fn self_reference_witness_unspecified() -> SelfReferenceWitness;
+public fn shape_declarations_empty() -> ShapeDeclarations;
+public fn cve_closure_degree(cve: CveClosure) -> Int;
+public fn cve_closure_is_fully_closed(cve: CveClosure) -> Bool;
+public fn verify_strategy_tag(s: VerifyStrategy) -> Text;
+public fn verify_strategy_rank(s: VerifyStrategy) -> Int;
+public fn defect_kind_tag(k: DefectKind) -> Text;
+public fn resolution_tag(r: Resolution) -> Text;
 ```
 
-Cada etiqueta es estable entre versiones de Verum y se verifica
-mediante pruebas de pin en [`cross-side-pin`](../cross-side-pin.md).
-El JSON del paquete de auditoría utiliza estas etiquetas directamente
-— añadir una nueva variante requiere actualizar la función de
-etiqueta al unísono.
+Cada cadena de etiqueta se verifica mediante pruebas de anclaje para la
+alineación entre lados a través de
+[`cross-side-pin`](../cross-side-pin.md).
 
 ## 11. Valores predeterminados — qué ocurre cuando se omite CVE {#11-defaults-what-happens-when-cve-is-omitted}
 
-Un cog que declara `@arch_module(...)` sin ningún campo
-`declarations:` recibe:
+Un cog que declara `@arch_module(...)` sin un campo `declarations:`
+recibe `declarations: Maybe.None`. En tiempo de auditoría, los valores
+predeterminados y las reglas de modo estricto son:
 
-| Campo | Valor predeterminado |
-|---|---|
-| `purpose`        | `None` (puerta de auditoría: eje K = piso `ReferenceImplBounded`) |
-| `substrate`      | `None` (se presenta como valor predeterminado `AnalyticDecompositional` en tiempo de auditoría) |
-| `anchoring`      | `None` (se presenta como valor predeterminado `CurryHowardLawvere` en tiempo de auditoría) |
-| `e_sense`        | `None` (se presenta como valor predeterminado `StructuralReadiness` en tiempo de auditoría) |
-| `self_reference` | `None` (puerta de auditoría: AP-040 solo se dispara si se detecta autorreferencia implícita) |
-
-Esto significa que una declaración mínima
-`@arch_module(lifecycle: Theorem("v0.1"))` es auditable pero
-conservadora: cada eje CVE cae a su valor predeterminado más débil.
-Los cogs que deseen una descarga más fuerte deben optar
-explícitamente declarando los campos.
+| Campo | Valor predeterminado cuando se omite | Comportamiento en modo estricto / comprobación |
+|---|---|---|
+| `purpose`        | `Maybe.None` (respaldo `purpose_default()`: `FullWitness` / `TypecheckPlusTests` / `StructurallyReady`) | `strict: true` sin `purpose` dispara `AP-037 BoundlessAudit` (`Error`) |
+| `substrate`      | `Maybe.None` (predeterminado `AnalyticDecompositional`) | `strict: true` + `Lifecycle.Theorem` sin `substrate` dispara `AP-038 ImplicitSubstrate` (`Error`) |
+| `anchoring`      | `Maybe.None` (predeterminado `CurryHowardLawvere`) | `Lifecycle.Theorem` bajo fundamento no CHL sin `anchoring` dispara `AP-039 AnchoringOverextension` (`Error` en estricto, `Warning` en suave) |
+| `e_sense`        | `Maybe.None` (predeterminado canónico `StructuralReadiness`) | Los sentidos no canónicos se distinguen de CVE-E mediante `executability_sense_is_canonical_e` |
+| `self_reference` | `Maybe.None` (no autorreferencial) | Un shape autorreferencial sin testigo dispara `AP-040 SelfReferenceWithoutOperator` (`Error` en estricto, `Warning` en suave) |
 
 ## 12. Autoaplicación — la maquinaria CVE se tipa a sí misma {#12-self-application-the-cve-machinery-types-itself}
 
 Como toda primitiva de ATS-V, la maquinaria CVE se tipa a sí misma:
 [`core.architecture.types`](https://github.com/verum-lang/verum/blob/main/core/architecture/types.vr)
-declara `@arch_module(foundation: ZfcTwoInacc, stratum: LFnd,
-lifecycle: Theorem("v0.1"))` — el cog que define `Purpose` *tiene*
-su propio `Purpose`, el cog que define `CognitiveSubstrate` declara
-su propio sustrato. La disciplina de testigos es la misma maquinaria
-utilizada para verificarla.
+declara `@arch_module(foundation: Foundation.ZfcTwoInacc, stratum:
+MsfsStratum.LFnd, lifecycle: Lifecycle.Definition)`: el cog que define
+`Purpose`, `CognitiveSubstrate`, `FormalAnchoring`,
+`ExecutabilitySense`, `SelfReferenceWitness` y `ShapeDeclarations` es
+comprobado él mismo por el mismo verificador de tipos arquitectónicos.
 
-Véase [autoaplicación](../self-application.md) para el marco de
-operadores recursivos que permite que el verificador se verifique a
-sí mismo.
+Véase [autoaplicación](../self-application.md) para saber cómo ATS-V
+anota su propia implementación.
 
 ## 13. Referencias cruzadas {#13-cross-reference}
 
-- [Taxonomía de siete símbolos CVE de Lifecycle](../cve/seven-symbols.md)
-- [Protocolo de auditoría de siete capas CVE](../cve/seven-layers.md)
+- [Taxonomía Lifecycle de siete símbolos CVE](../cve/seven-symbols.md)
+- [Protocolo de auditoría CVE de siete capas](../cve/seven-layers.md)
 - [Siete configuraciones CVE](../cve/seven-configurations.md)
-- [Clausura de tres ejes CVE](../cve/three-axes.md)
-- [Higiene de articulación — análisis profundo de `FixpointClass`](../cve/articulation-hygiene.md)
+- [Clausura CVE de tres ejes](../cve/three-axes.md)
+- [Higiene de articulación — análisis en profundidad de `FixpointClass`](../cve/articulation-hygiene.md)
 - [Crónica de revisiones arquitectónicas](../cve/architectural-revisions.md)
-- [Protocolo de auditoría — escala de verificación del eje V](../audit-protocol.md)
+- [Protocolo de auditoría — terminación y puertas](../audit-protocol.md)
 - [Autoaplicación](../self-application.md)
-- [Pruebas de pin entre lados](../cross-side-pin.md)
+- [Pruebas de anclaje entre lados](../cross-side-pin.md)

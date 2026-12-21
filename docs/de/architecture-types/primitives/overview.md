@@ -1,103 +1,117 @@
 ---
 sidebar_position: 1
-title: "Die acht Architektur-Primitive"
-description: "Capability, Boundary, Composition, Lifecycle, Foundation, Tier, Stratum, Shape – die acht Verum-nativen Primitive, aus denen ATS-V aufgebaut ist."
+title: "Die acht Architekturprimitive"
+description: "Capability, Boundary, Composition, Lifecycle, Foundation, Tier, Stratum, Shape — die acht Verum-nativen Primitive, aus denen ATS-V aufgebaut ist."
 slug: "/de/docs/architecture-types/primitives"
 locale: "de"
 canonicalId: "architecture-types/primitives/overview"
-canonicalSha256: "c24da45f2987ce5d"
+canonicalSha256: "614babe7a310a72f"
 ---
 
-# Die Architektur-Primitive {#the-architectural-primitives}
+# Die architektonischen Primitive {#the-architectural-primitives}
 
-Das Architektur-Typsystem für Verum (ATS-V) importiert keine fremden
-Konzepte. Jede architektonische Aussage – Capability, Boundary, Lifecycle,
-Kompositionsdisziplin – wird in *bestehender Verum-Syntax* ausgedrückt:
-Varianten, Records, Attribute, Protokolle. Die nachstehend aufgeführten
-Primitive bilden das kanonische Vokabular.
+Das Architectural Type System for Verum (ATS-V) importiert keine fremden
+Konzepte. Jede architektonische Aussage — Capability, Boundary, Lifecycle,
+Kompositionsdisziplin — wird in *bestehender Verum-Syntax* ausgedrückt:
+Varianten, Records, Attribute, Protokolle. Die unten aufgeführten Primitive
+bilden das kanonische Vokabular.
 
 Die ersten acht (Cog-bezogene Primitive) beschreiben die architektonische
-Absicht eines einzelnen Cogs. Das neunte (CVE) beschreibt, wie ein Cog
-seine konstruktive / verifizierbare / ausführbare Entladung
-(Constructive / Verifiable / Executable) testiert. Das zehnte (Corpus)
-erfasst Cog-übergreifende Eigenschaften, die kein einzelnes Cog allein
-testieren kann.
+Absicht eines einzelnen Cogs. Das neunte (CVE) bestimmt, wie ein Cog seine
+eigene Entladung nach Constructive / Verifiable / Executable bezeugt. Das
+zehnte (Corpus) deckt Cog-übergreifende Eigenschaften ab, die kein
+einzelnes Cog für sich allein bezeugen kann.
 
 Diese Seite ist ein Rundgang. Jedes Primitiv verfügt über ein eigenes
-Vertiefungsdokument, das aus der Tabelle verlinkt ist; Leser, die neu bei
-ATS-V sind, sollten diese Seite der Reihe nach lesen und den Vertiefungen
-anschließend in der Reihenfolge folgen, in der sie in der eigenen Arbeit
-auftreten.
+Vertiefungsdokument, das aus der Tabelle verlinkt ist; Leserinnen und Leser,
+die neu bei ATS-V sind, sollten diese Seite der Reihe nach lesen und
+anschließend den Vertiefungen in der Reihenfolge folgen, in der sie in der
+eigenen Arbeit auftreten.
 
 ## 1. Die Primitive im Überblick {#1-the-primitives-at-a-glance}
 
 ### Cog-bezogene Primitive {#per-cog-primitives}
 
-| # | Primitiv | Verum-Oberfläche | Beantwortete Frage | Vertiefung |
-|---|-----------|---------------|---------------------|-----------|
+| # | Primitiv | Verum-Oberfläche | Frage, die es beantwortet | Vertiefung |
+|---|----------|------------------|---------------------------|------------|
 | 1 | **Capability** | `type Capability is …` (Variante) | Was darf dieses Cog *tun*? | [Details](./capability.md) |
-| 2 | **Boundary** | `type Boundary is { … }` (Record) | Was überschreitet den Rand des Cogs und wie? | [Details](./boundary.md) |
-| 3 | **Composition** | `composes_with: List<Text>` | Welche anderen Cogs dürfen legal mit diesem komponiert werden? | [Details](./composition.md) |
+| 2 | **Boundary** | `type Boundary is { … }` (Record) | Was überquert die Grenze des Cogs, und wie? | [Details](./boundary.md) |
+| 3 | **Composition** | `composes_with: List<Text>` | Mit welchen Peer-Cogs komponiert dieses Cog? | [Details](./composition.md) |
 | 4 | **Lifecycle** | `type Lifecycle is …` (Variante) | Auf welcher CVE-Stufe befindet sich dieses Artefakt? | [Details](./lifecycle.md) |
-| 5 | **Foundation** | `type Foundation is …` (Variante) | Welches metatheoretische Profil trägt den Beweiskorpus? | [Details](./foundation.md) |
+| 5 | **Foundation** | `type Foundation is …` (Variante) | Welches metatheoretische Profil trägt das Beweiskorpus? | [Details](./foundation.md) |
 | 6 | **Tier** | `type Tier is …` (Variante) | Wo wird dieser Code ausgeführt? | [Details](./tier.md) |
-| 7 | **Stratum** | `type MsfsStratum is …` (Variante) | Welche Modular-Stratified-Foundation-Ebene? | [Details](./stratum.md) |
-| 8 | **Shape** | `type Shape is { … }` (Record) | Der Aggregatträger – ein `Shape` *ist* der architektonische Fingerabdruck. | [Details](./shape.md) |
+| 7 | **Stratum** | `type MsfsStratum is …` (Variante) | Welches logische Zulässigkeitsstratum belegt es? | [Details](./stratum.md) |
+| 8 | **Shape** | `type ModuleShape is { … }` (Kernel `Shape`) | Der aggregierende Träger — eine `ModuleShape` *ist* der architektonische Fingerabdruck. | [Details](./shape.md) |
 
-### Entladungs-Testierungsprimitiv {#discharge-attestation-primitive}
+### Entladungs-Bezeugungsprimitiv {#discharge-attestation-primitive}
 
-| # | Primitiv | Verum-Oberfläche | Beantwortete Frage | Vertiefung |
-|---|-----------|---------------|---------------------|-----------|
-| 9 | **CVE** | `type ShapeDeclarations is { … }` + `Purpose` / `CognitiveSubstrate` / `FormalAnchoring` / `ExecutabilitySense` / `SelfReferenceWitness` | Wie testiert das Cog seine konstruktive / verifizierbare / ausführbare Entladung? | [Details](./cve.md) |
+| # | Primitiv | Verum-Oberfläche | Frage, die es beantwortet | Vertiefung |
+|---|----------|------------------|---------------------------|------------|
+| 9 | **CVE** | `type ShapeDeclarations is { … }` + `Purpose` / `CognitiveSubstrate` / `FormalAnchoring` / `ExecutabilitySense` / `SelfReferenceWitness` | Wie bezeugt das Cog seine Constructive-/Verifiable-/Executable-Entladung? | [Details](./cve.md) |
 
 ### Cog-übergreifendes Primitiv {#cross-cog-primitive}
 
-| # | Primitiv | Verum-Oberfläche | Beantwortete Frage | Vertiefung |
-|---|-----------|---------------|---------------------|-----------|
-| 10 | **Corpus** | `type CorpusInvariant is …` + `@arch_corpus(...)` | Wie sieht der *gesamte Graph aus Cogs* zusammengenommen aus? | [Details](./corpus.md) |
+| # | Primitiv | Verum-Oberfläche | Frage, die es beantwortet | Vertiefung |
+|---|----------|------------------|---------------------------|------------|
+| 10 | **Corpus** | `type CorpusInvariant is …` + `@arch_corpus(...)` | Wie sieht der *gesamte Graph aus Cogs* im Zusammenspiel aus? | [Details](./corpus.md) |
 
-## 2. Das Aggregat – `Shape` {#2-the-aggregate-shape}
+## 2. Das Aggregat — `Shape` {#2-the-aggregate-shape}
 
 Jedes Cog deklariert seine architektonische Absicht über das Attribut
-`@arch_module(...)`. Der Compiler liest das Attribut als `Shape`-Wert –
-einen Record, dessen Felder aus sieben der acht Primitive sowie einem
-Strengheits-Flag und einem CVE-Abschluss-Tripel bestehen:
+`@arch_module(...)`. Der Compiler liest das Attribut in den Kernel-Träger
+`verum_kernel::arch::Shape` ein, gespiegelt in der Standardbibliothek als
+`core.architecture.types.ModuleShape` — ein Record mit 13 Feldern, der die
+Cog-bezogenen Primitive, verfasste Capability-Präsenzflags, das
+CVE-Closure-Tripel, optionale CVE-Deklarationen und ein Strictness-Flag
+vereint:
 
 ```verum
-public type Shape is {
-    exposes:        List<Capability>,
-    requires:       List<Capability>,
-    preserves:      List<BoundaryInvariant>,
-    consumes:       List<Text>,                  // Liste der Ressourcen-Tags
-    at_tier:        Tier,
-    foundation:     Foundation,
-    stratum:        MsfsStratum,
-    cve_closure:    CveClosure,
-    lifecycle:      Lifecycle,
-    composes_with:  List<Text>,
-    strict:         Bool,
+public type CapabilityFieldPresence is {
+    requires: Bool,
+    exposes:  Bool,
+};
+
+public type ModuleShape is {
+    exposes:           List<Capability>,
+    requires:          List<Capability>,
+    capability_fields: CapabilityFieldPresence,
+    preserves:         List<BoundaryInvariant>,
+    consumes:          List<Text>,
+    at_tier:           Tier,
+    foundation:        Foundation,
+    stratum:           MsfsStratum,
+    cve_closure:       CveClosure,
+    lifecycle:         Lifecycle,
+    composes_with:     List<Text>,
+    strict:            Bool,
+    declarations:      Maybe<ShapeDeclarations>,
 };
 ```
 
-Der `Shape` ist der Architekturtyp des Cogs. Zwei Cogs mit demselben
-`Shape` sind architektonisch austauschbar; zwei Cogs mit unterschiedlichen
-`Shape`s benötigen für die Komposition eine explizite Funktor-Brücke
-(siehe [Komposition](./composition.md)).
+`ModuleShape` ist der architektonische Typ des Cogs. Zwei Cogs mit
+kompatiblen Shapes komponieren direkt unter `A ⊗ B`; Cogs, deren
+Foundations oder Ausführungsstufen auseinanderfallen, erfordern eine
+explizite Brücke (siehe [Composition](./composition.md)).
 
 ## 3. Wie `@arch_module` auf `Shape` abgebildet wird {#3-how-archmodule-reads-onto-shape}
 
-Die Annotation besitzt eine flexible Feldreihenfolge – jedes Feld ist
-optional und fällt auf einen sinnvollen No-Op-Standardwert zurück. Eine
-minimale Annotation lautet:
+Die Annotation akzeptiert benannte Argumente in beliebiger Reihenfolge — im
+Soft-Modus ist jedes Feld optional und fällt auf
+`shape_default_for_unannotated()` zurück. Eine minimale Annotation lautet:
 
 ```verum
-@arch_module(lifecycle: Lifecycle.Theorem("v1.0"))
+@arch_module(lifecycle: Lifecycle.Definition)
 module my_app.checkout;
 ```
 
-…was zu einem `Shape` mit leerem `exposes` / `requires`,
-`Tier.Aot`, `Foundation.ZfcTwoInacc` (dem Standardwert), `MsfsStratum.LFnd`
-und `strict: false` expandiert. Die vollständige Langform lautet:
+…was ein Shape mit ausgelassenen `exposes`-/`requires`-Einschränkungen
+(`capability_fields: CapabilityFieldPresence { requires: false, exposes: false }`),
+`Tier.MultiTier([Tier.Interp, Tier.Aot])`, `Foundation.ZfcTwoInacc` (der
+Standard), `MsfsStratum.LFnd`, `strict: false` und `declarations: Maybe.None`
+erzeugt.
+
+Eine vollständige `Theorem`-Deklaration im Strict-Modus liefert die
+CVE-Closure und `ShapeDeclarations`:
 
 ```verum
 @arch_module(
@@ -106,102 +120,123 @@ und `strict: false` expandiert. Die vollständige Langform lautet:
     lifecycle:     Lifecycle.Theorem("v1.0"),
     exposes:       [Capability.Read(ResourceTag.File("./config")),
                     Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)],
-    requires:      [Capability.Read(ResourceTag.Logger),
+    requires:      [Capability.Read(ResourceTag.File("./config")),
+                    Capability.Network(NetProtocol.Tcp, NetDirection.Outbound),
+                    Capability.Read(ResourceTag.Logger),
                     Capability.Read(ResourceTag.Random)],
     preserves:     [BoundaryInvariant.AllOrNothing,
                     BoundaryInvariant.AuthenticatedFirst],
     composes_with: ["my_app.crypto", "my_app.config"],
     at_tier:       Tier.Aot,
     cve_closure:   CveClosure {
-        constructive:        Some("explicit_constructor"),
-        verifiable_strategy: Some(VerifyStrategy.Certified),
-        executable:          Some("verum extract --target=rust"),
+        constructive:        Maybe.Some("my_app.fetcher.fetch"),
+        verifiable_strategy: Maybe.Some(VerifyStrategy.Certified),
+        executable:          Maybe.Some("verum build"),
+    },
+    declarations:  ShapeDeclarations {
+        purpose: Maybe.Some(Purpose {
+            role:  "Authenticated outbound configuration fetcher",
+            k_min: CveThresholdK.FullWitness,
+            v_min: CveThresholdV.FullFormalProof,
+            e_min: CveThresholdE.StructurallyReady,
+        }),
+        substrate:      Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
+        anchoring:      Maybe.Some(FormalAnchoring.CurryHowardLawvere),
+        e_sense:        Maybe.Some(ExecutabilitySense.StructuralReadiness),
+        self_reference: Maybe.None,
     },
     strict:        true,
 )
 module my_app.fetcher;
 ```
 
-Der Compiler validiert jedes Feld einzeln und anschließend die *Kombination*
-gegen den Rumpf des Cogs. Die Angabe von
-`Capability.Network(Tcp, Outbound)`, die der Rumpf tatsächlich nicht
-ausübt, ist zulässig (Überdeklaration ist konservativ); das Gegenteil –
-der Rumpf führt einen Netzwerkaufruf aus, doch eine explizite `requires`-Liste
-lässt ihn aus – ist [`AP-001 CapabilityEscalation`](../anti-patterns/classical.md#ap-001).
+Der Compiler validiert jedes Feld einzeln während des Parsens und prüft
+das Shape anschließend gegen den Cog-Rumpf und die Peer-Registry. Eine
+Capability in `requires` zu deklarieren, die der Rumpf nicht ausübt, ist
+konservativ (bei geschlossenem Aufrufgraphen von `verum arch query` als
+`dead_rights` ausgewiesen oder für relevante Capabilities über
+`AP-017 OrphanCapability` gewarnt); das Gegenteil — der Rumpf übt eine
+erkannte Capability außerhalb einer verfassten `requires`-Liste aus — ist
+[`AP-001 CapabilityEscalation`](../anti-patterns/classical.md#ap-001).
 
 ## 4. Die Disziplin „keine neue Grammatik“ {#4-the-discipline-of-no-new-grammar}
 
-Jedes Primitiv verwendet eine von drei bereits vorhandenen Verum-Grammatikformen:
+Jedes Primitiv nutzt eine von drei bereits bestehenden Verum-Grammatikformen:
 
 - **Variantentypen** (`type X is A | B(T) | …`) tragen Aufzählungen:
   `Capability`, `Lifecycle`, `Foundation`, `Tier`, `MsfsStratum`,
   `BoundaryInvariant`, `WireEncoding` usw.
 - **Record-Typen** (`type X is { … }`) tragen Aggregate: `Boundary`,
-  `Shape`, `CveClosure`.
-- **Attribute** (`@arch_module(...)`, `@framework(...)`, `@verify(...)`)
-  tragen Annotationen, die an Deklarationen geheftet sind.
+  `ModuleShape`, `CveClosure`, `ShapeDeclarations`, `Purpose`.
+- **Attribute** (`@arch_module(...)`, `@arch_corpus(...)`,
+  `@bridge_tier(...)`, `@deterministic`, `@mtac_decision(...)`,
+  `@framework(...)`, `@verify(...)`) tragen Annotationen an Deklarationen.
 
 Es gibt kein Schlüsselwort `architecture`. Es gibt kein Schlüsselwort
-`capability`. Es gibt keine spezielle `module …`-Deklarationsform für
-Architektur-Cogs. Die Disziplin ist *strikt*: Eine Erweiterung, die eine
-neue Grammatikproduktion erfordern würde, wäre ein Beleg dafür, dass das
-Primitiv nicht in die kanonische Menge gehört.
+`capability`. Es gibt keine besondere `module …`-Deklarationsform für
+architektonische Cogs. Die Disziplin ist *strikt*: Eine Erweiterung, die
+eine neue Grammatikproduktion erfordern würde, wäre ein Hinweis darauf,
+dass das Primitiv nicht in die kanonische Menge gehört.
 
-Das zahlt sich in dreierlei Hinsicht aus:
+Das zahlt sich auf drei Weisen aus:
 
-1. **Wiederverwendung der Werkzeuge.** Der LSP, der Formatter, der Parser,
-   der Typechecker und der Makro-Expander funktionieren auf ATS-V-Code ohne
-   jede Sonderfalllogik.
+1. **Wiederverwendung des Toolings.** LSP, Formatter, Parser, Typprüfer und
+   Makro-Expander arbeiten auf ATS-V-Code mit null Sonderfall-Grammatikregeln.
 2. **Migrations-Ergonomie.** Eine Codebasis kann ATS-V schrittweise
-   einführen – ein Cog nach dem anderen annotieren –, ohne Stichtage, ohne
+   einführen — ein Cog nach dem anderen annotieren — ohne Stichtage, ohne
    Parser-Versionsspaltungen und ohne Language-Server-Upgrades.
-3. **Selbstanwendung.** Das eigene `core.architecture.types`-Cog von ATS-V
-   ist mit `@arch_module(...)` annotiert. Derselbe Typechecker, der
+3. **Selbstanwendung.** Das eigene Cog `core.architecture.types` von ATS-V
+   ist mit `@arch_module(...)` annotiert. Derselbe Typprüfer, der
    Anwendungscode validiert, validiert auch die eigenen Primitive von
-   ATS-V. Es gibt kein privilegiertes Schlupfloch.
+   ATS-V. Es gibt keine privilegierte Hintertür.
 
 ## 5. Primitive ohne Kontext lesen {#5-reading-primitives-without-context}
 
-Jede Vertiefungsseite zu einem Primitiv ist in sich abgeschlossen. Sie
-können [Capability](./capability.md) lesen, ohne zuvor
-[Boundary](./boundary.md) gelesen zu haben. Die Querverweise innerhalb
-der Vertiefungen verweisen ausschließlich auf andere Dokumente in dieser
-Kategorie und auf zugehörige Typen der Standardbibliothek `core/` – niemals
-auf interne Spezifikationen.
+Jede Vertiefungsseite eines Primitivs ist in sich geschlossen. Sie können
+[Capability](./capability.md) lesen, ohne vorher [Boundary](./boundary.md)
+gelesen zu haben. Die Querverweise innerhalb der Vertiefungen zeigen
+ausschließlich auf andere Dokumente dieser Kategorie sowie auf verwandte
+Standardbibliothekstypen unter `core/` — niemals auf interne
+Spezifikationen.
 
-Leser, die ohne vorherige Berührung mit architektonischer Typisierung in
-das System einsteigen, erzielen den größten Nutzen in dieser Reihenfolge:
+Wer ohne Vorkenntnisse in architektonischer Typisierung einsteigt, erzielt
+den größten Nutzen mit folgender Lesereihenfolge:
 
-1. **[Lifecycle](./lifecycle.md)** – die 7-Symbol-Taxonomie von CVE.
-   Lifecycle ist das einfachste Primitiv und jenes, das in Code-Reviews am
+1. **[Lifecycle](./lifecycle.md)** — die CVE-7-Symbol-Taxonomie. Lifecycle
+   ist das einfachste Primitiv und dasjenige, das in Code-Reviews am
    häufigsten auftaucht.
-2. **[Capability](./capability.md)** – der erstklassige
+2. **[Capability](./capability.md)** — der erstklassige
    „Berechtigungs“-Typ. Capabilities sind die Einheit architektonischer
-   Autorität und bleiben über Kompositionen hinweg erhalten.
-3. **[Shape](./shape.md)** – das Aggregat. Sobald Lifecycle und Capability
-   vertraut sind, lassen sich die übrigen Felder von `Shape` mühelos lesen.
-4. **[Foundation](./foundation.md)** – das metatheoretische Profil.
-   Besonders wichtig für Teams, die Beweiskorpora mischen.
-5. **[Tier](./tier.md)** + **[Stratum](./stratum.md)** –
-   Ausführungsplatzierung und MSFS-Positionierung. Die meisten Cogs nutzen
-   Standardwerte (`Aot`, `LFnd`); diese sind vor allem für ebenenübergreifende
-   FFI und für die Migration von Beweiskorpora relevant.
-6. **[Boundary](./boundary.md)** + **[Composition](./composition.md)** –
-   die Disziplin des Cog-übergreifenden Verkehrs. Die meisten Cogs verwenden
-   sinnvolle Standardwerte; tragend werden diese in Projekten mit vielen Cogs.
+   Autorität und bleiben über die Komposition hinweg erhalten.
+3. **[Shape](./shape.md)** — das Aggregat. Sobald Lifecycle und Capability
+   vertraut sind, erschließen sich die übrigen Felder von `ModuleShape`
+   mühelos.
+4. **[Foundation](./foundation.md)** — das metatheoretische Profil.
+   Besonders wichtig für Teams, die mehrere Beweiskorpora mischen.
+5. **[Tier](./tier.md)** + **[Stratum](./stratum.md)** —
+   Ausführungsplatzierung und Positionierung zur logischen Zulässigkeit.
+   Die meisten Cogs nutzen die Standardwerte (`MultiTier([Interp, Aot])`
+   oder `Aot`, `LFnd`); relevant werden diese vor allem bei
+   stufenübergreifenden Brücken und der Stratifizierung von Beweiskorpora.
+6. **[Boundary](./boundary.md)** + **[Composition](./composition.md)** —
+   die Disziplin des Cog-übergreifenden Datenverkehrs. Die meisten Cogs
+   nutzen sinnvolle Standardwerte; tragend werden diese in Projekten mit
+   mehreren Cogs.
 
 ## 6. Die Disziplin am Beispiel {#6-the-discipline-by-example}
 
-Ein kleines ausgearbeitetes Beispiel zeigt, wie die acht Primitive
-ineinandergreifen. Wir haben ein Zahlungsabwicklungs-Cog, dessen
+Ein kleines ausgearbeitetes Beispiel zeigt, wie die Primitive
+ineinandergreifen. Wir haben ein Cog für Zahlungsabwicklungen, dessen
 architektonische Absicht lautet:
 
-- Artefakt der *Theorem-Klasse* (tragend, vollständig bewiesen).
-- Liest Ledger-Zustand, schreibt Abwicklungsdatensätze.
-- Spricht ausgehendes gRPC mit einem Betrugsdetektor.
-- Komponiert ausschließlich mit Cogs derselben Sicherheitsgrenze.
-- Läuft auf AOT Stufe 1 in einer ZFC + 2-inacc-Fundierung, MSFS-Stratum
-  `LFnd`.
+- Artefakt der *Theorem*-Klasse (tragend, mit vollständiger CVE-Closure
+  und deklariertem `Purpose` / `CognitiveSubstrate`).
+- Erfordert Lesezugriffe auf die Ledger-Datenbank, Schreibzugriffe für die
+  Abwicklung, ausgehendes gRPC an eine Betrugserkennung sowie
+  Logger-/Konfigurations-Lesezugriffe und bietet vorgelagerten Aufrufern
+  Abwicklungspersistenz an.
+- Komponiert mit `payment.fraud` und `payment.audit`.
+- Läuft auf AOT-Stufe 1 in einer ZFC + 2-inacc-Foundation, Stratum `LFnd`.
 
 ```verum
 @arch_module(
@@ -209,14 +244,15 @@ architektonische Absicht lautet:
     foundation:    Foundation.ZfcTwoInacc,
     stratum:       MsfsStratum.LFnd,
     at_tier:       Tier.Aot,
-    exposes:       [
+    requires:      [
         Capability.Read(ResourceTag.Database("ledger")),
         Capability.Write(ResourceTag.Database("settlement")),
         Capability.Network(NetProtocol.Grpc, NetDirection.Outbound),
-    ],
-    requires:      [
         Capability.Read(ResourceTag.Logger),
-        Capability.Read(ResourceTag.Clock),
+        Capability.Read(ResourceTag.Config("settlement")),
+    ],
+    exposes:       [
+        Capability.Write(ResourceTag.Database("settlement")),
     ],
     preserves:     [
         BoundaryInvariant.AllOrNothing,
@@ -224,88 +260,116 @@ architektonische Absicht lautet:
         BoundaryInvariant.BackpressureHonoured,
     ],
     composes_with: ["payment.fraud", "payment.audit"],
+    cve_closure:   CveClosure {
+        constructive:        Maybe.Some("payment.settlement.settle"),
+        verifiable_strategy: Maybe.Some(VerifyStrategy.Certified),
+        executable:          Maybe.Some("verum build"),
+    },
+    declarations:  ShapeDeclarations {
+        purpose: Maybe.Some(Purpose {
+            role:  "Payment settlement ledger commit and fraud-check coordinator",
+            k_min: CveThresholdK.FullWitness,
+            v_min: CveThresholdV.FullFormalProof,
+            e_min: CveThresholdE.StructurallyReady,
+        }),
+        substrate:      Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
+        anchoring:      Maybe.Some(FormalAnchoring.CurryHowardLawvere),
+        e_sense:        Maybe.Some(ExecutabilitySense.StructuralReadiness),
+        self_reference: Maybe.None,
+    },
     strict:        true,
 )
 module payment.settlement;
 ```
 
-Die ATS-V-Phase liest dies als acht Verpflichtungen:
+Die ATS-V-Phase liest dies als acht ineinandergreifende Verpflichtungen:
 
-1. **Lifecycle** – Der Rumpf ist vollständig bewiesen; `@verify(certified)`
-   wird für jede öffentliche Funktion erwartet.
-2. **Foundation** – Der Beweiskorpus nutzt ZFC + 2-inacc; fremde Zitate
-   auf HoTT oder Cubical erfordern eine Funktor-Brücke.
-3. **Stratum** – Verortung in `LFnd`; das Cog *darf* keine mit `LAbs`
-   typisierten Objekte ohne Stratum-Zulässigkeitsprüfung erwähnen.
-4. **Tier** – Der Rumpf emittiert AOT-freundlichen Code; Aufrufstellen mit
-   Ebenenmischung werden markiert.
-5. **Capability exposes** – Liest Ledger, schreibt Abwicklungen, spricht
-   ausgehendes gRPC. *Alles andere*, was der Rumpf tut, ist ein
-   AP-001-Verstoß.
-6. **Capability requires** – Benötigt Logger- und Clock-Provider im
-   Laufzeitkontext.
-7. **Boundary invariants** – Jede öffentliche Funktion muss Alles-oder-Nichts-Semantik
-   wahren, vor dem ersten Byte authentifizieren und Gegendruck-Signale
-   (Backpressure) achten.
-8. **Composition** – Nur `payment.fraud` und `payment.audit` dürfen aus
-   diesem Cog importieren. Importe aus anderen Cogs sind Architekturfehler,
-   *selbst wenn die Werttypen übereinstimmen*.
+1. **Lifecycle** — deklariert `[T]` Theorem; eine vollständige CVE-Closure
+   ist verpflichtend (`AP-010`), und im Strict-Modus sind `Purpose`
+   (`AP-037`) und `CognitiveSubstrate` (`AP-038`) erforderlich.
+2. **Foundation** — das Beweiskorpus nutzt `ZfcTwoInacc`; fremde Zitate auf
+   HoTT oder Cubical erfordern eine Funktor-Brücke (`AP-005`, `AP-026`).
+3. **Stratum** — ordnet sich in `LFnd` ein; die Deklaration von `LAbs` wird
+   bedingungslos zurückgewiesen (`AP-011 AbsoluteBoundaryAttempt`).
+4. **Tier** — der Rumpf zielt auf AOT-Stufe 1; stufenübergreifende Aufrufe
+   ohne `@bridge_tier(...)` lösen `AP-004 TierMixing` aus.
+5. **Capability `requires`** — fixiert, was der Rumpf ausüben darf
+   (Ledger-Lesezugriffe, Abwicklungs-Schreibzugriffe, ausgehendes gRPC,
+   Logger, Konfiguration). Jede erkannte Rumpf-Capability außerhalb von
+   `requires` löst `AP-001 CapabilityEscalation` aus.
+6. **Capability `exposes`** — deklariert die Oberfläche, die komponierenden
+   Peers angeboten wird (`B.requires ⊆ A.exposes`, geprüft durch
+   `AP-018 MissingHandoff`); sie erweitert nicht die eigenen Berechtigungen
+   des Rumpfs.
+7. **Boundary-Invarianten** — deklariert Alles-oder-nichts-Semantik,
+   Authentifizierung-zuerst-Verarbeitung und Einhaltung von Backpressure
+   (`AP-012 InvariantViolation`, `AP-014 UnauthenticatedCrossing`).
+8. **Composition** — deklariert ausgehende Peer-Kanten zu `payment.fraud`
+   und `payment.audit` für Azyklizität (`AP-003`), Peer-Lifecycle-Ordnung
+   (`AP-009` / `AP-024`) und Peer-Foundation-Kompatibilität
+   (`AP-005` / `AP-019`).
 
-Diese acht Verpflichtungen leben im Typsystem. Der Typechecker gibt für
-jeden Verstoß stabile, RFC-kodierte Diagnosen aus. Es gibt keinen
-separaten Schritt für ein „Architektur-Review“.
+Diese Verpflichtungen leben im Typsystem. Die ATS-V-Phase gibt für jeden
+Verstoß stabile `ATS-V-AP-NNN`-Diagnosen neben regulären Typfehlern aus.
 
-## 7. Wo jedes Primitiv in das restliche System greift {#7-where-each-primitive-plumbs-into-the-rest-of-the-system}
+## 7. Wo sich jedes Primitiv in das übrige System einfügt {#7-where-each-primitive-plumbs-into-the-rest-of-the-system}
 
 | Primitiv | Verbindet sich mit … |
-|-----------|---------------|
-| **Capability** | dem Eigenschaftssystem (`PropertySet`), dem Kontextsystem (`using [...]`) und dem Dokument [Orthogonalität](../orthogonality.md). |
-| **Boundary** | Wire-Kodierung (`stdlib/encoding`), Backpressure (`stdlib/runtime`), Authentifizierung (`stdlib/security`). |
-| **Composition** | dem Modulsystem (Einbinden via `mount`), der Cog-Paketregistry (`tooling/cog-packages`). |
-| **Lifecycle** | CVE (den [sieben Symbolen](../cve/seven-symbols.md)), Audit-Berichten, Migration von Beweiskorpora. |
-| **Foundation** | dem Framework-Axiom-Inventar (`verum audit --framework-axioms`), Beweisexport. |
-| **Tier** | der VBC-Bytecode- + LLVM-AOT-Pipeline; `verum run --interp` vs. `--aot`. |
-| **Stratum** | der Disziplin der [MSFS-Koordinate](../../verification/msfs-coord.md). |
-| **Shape** | dem Aggregatträger – referenziert von jedem Audit-Gate. |
+|----------|----------------------|
+| **Capability** | dem Eigenschaftssystem (`PropertySet`), dem Kontextsystem (`using [...]`), zeilenbasierter Capability-Inferenz (`verum arch query`) und [Drei orthogonale Achsen](../orthogonality.md). |
+| **Boundary** | Wire-Encoding (`core.encoding`), Backpressure (`core.runtime`) und Authentifizierung (`core.security`). |
+| **Composition** | dem Modulsystem (`mount`), `core.architecture.composition` und Cog-Paketabhängigkeiten (`verum package`). |
+| **Lifecycle** | CVE (den [sieben Symbolen](../cve/seven-symbols.md)), Auditberichten und der Reifung von Beweiskorpora. |
+| **Foundation** | dem Framework-Axiom-Inventar (`verum audit --framework-axioms`), der Foundation-Klassifikation (`verum audit --foundation-profiles`) und dem Beweisexport. |
+| **Tier** | der VBC-Bytecode- + LLVM-AOT- + GPU-Pipeline; `verum run --interp` vs. `--aot`. |
+| **Stratum** | logischer Zulässigkeit (`AP-011`) und der Disziplin der [MSFS-Koordinate](../../verification/msfs-coord.md). |
+| **Shape** | dem aggregierenden Träger — konsumiert von `verum arch check`, `verum arch query`, `verum inspect` und jedem ATS-V-Audit-Gate. |
 
 Jede Verbindung ist in der jeweiligen Vertiefung dokumentiert.
 
 ## 8. Was eine ATS-V-Annotation *nicht* ist {#8-what-ats-v-annotation-is-not}
 
-Eine Reihe von Klarstellungen, die häufigen Fehlinterpretationen vorbeugen.
+Eine Handvoll Klarstellungen, die häufige Missverständnisse verhindern:
 
-- **`@arch_module(...)` ist kein Berechtigungssystem.** Es ist ein *Typ* –
-  eine statische Beschreibung dessen, was das Cog über sich selbst behauptet.
-  Die Durchsetzung von Berechtigungen zur Laufzeit ist Aufgabe des
-  [Kontextsystems](../../language/context-system.md).
-- **Ein `Shape` ist kein Laufzeitobjekt.** Der Compiler löscht `Shape`
-  nach der Architektur-Typprüfung. Produktions-Binaries tragen keine
-  Architektur-Metadaten, sofern dies nicht explizit über `@embed_shape(...)`
-  gewählt wird.
-- **Eine überdeklarierte Capability ist kein Fehler.** Konservatismus ist
-  stets zulässig; *Unterdeklaration* (der Rumpf tut X, aber der Shape
-  führt X nicht auf) ist der Fehler. Diese Asymmetrie spiegelt wider,
-  wie `unsafe` und Eigentümerschaft bei Stufe-0-Referenzen funktionieren.
-- **`composes_with: []` ist nicht dasselbe wie ein fehlendes `composes_with`.**
-  Eine explizit leere Liste ist die strengstmögliche Kompositionsdeklaration:
-  *kein anderes Cog darf dieses importieren*. Eine fehlende Komposition
-  ist der *permissive* Standard: Importe sind vorbehaltlich der
-  Capability-/Boundary-Prüfungen erlaubt.
+- **`@arch_module(...)` ist kein Laufzeit-Berechtigungssystem.** Es ist ein
+  *Typ* — eine statische Architekturspezifikation, die gegen Rumpf und
+  Peer-Graph geprüft wird. Die Verdrahtung von Laufzeitabhängigkeiten ist
+  Aufgabe des [Kontextsystems](../../language/context-system.md).
+- **Eine `ModuleShape` besitzt keine Laufzeitrepräsentation pro Aufruf.**
+  Der Compiler prüft `Shape` statisch zur Kompilierzeit mit null
+  Laufzeit-Dispatch-Overhead. Für Lieferketten-Audits ohne Quellcode betten
+  AOT-Binaries ein schreibgeschütztes JSON-Manifest
+  `VERUM_SHAPE_MANIFEST_v1` ein, das über `verum inspect <binary> [--json]`
+  auslesbar ist.
+- **Überdeklaration in `requires` ist konservativ, kein Eskalationsfehler.**
+  *Unterdeklaration* (der Rumpf nutzt X außerhalb einer verfassten
+  `requires`-Liste) löst `AP-001` aus. Überdeklarierte ungenutzte Einträge
+  erscheinen als `dead_rights` in `verum arch query`, sobald der
+  Aufrufgraph geschlossen ist (und relevante ungenutzte Capabilities geben
+  über `AP-017` eine Warnung aus).
+- **`requires: []` ist nicht dasselbe wie das Auslassen von `requires`.**
+  Eine explizit leere Liste beschränkt den Rumpf auf null erforderliche
+  Capabilities (`capability_fields.requires == true`); das Auslassen von
+  `requires` lässt den Rumpf uneingeschränkt
+  (`capability_fields.requires == false`). Im Gegensatz dazu deklariert
+  `composes_with: []` lediglich keine ausgehenden Kompositions-Peers.
 
 ## 9. Querverweise {#9-cross-references}
 
-- [Capability – Erstklassige Möglichkeit](./capability.md)
-- [Boundary – Typisierter Cog-übergreifender Verkehr](./boundary.md)
-- [Composition – Die Cog-Kompositionsalgebra](./composition.md)
-- [Lifecycle – CVE-7-Symbol-Taxonomie](./lifecycle.md)
-- [Foundation – Metatheoretisches Profil](./foundation.md)
-- [Tier – Ausführungsplatzierung](./tier.md)
-- [Stratum – MSFS-Moduli-Stratum](./stratum.md)
-- [Shape – Aggregatträger](./shape.md)
-- [Drei orthogonale Achsen](../orthogonality.md) – Capability vs.
+- [Capability — erstklassige Möglichkeit](./capability.md)
+- [Boundary — typisierter Cog-übergreifender Datenverkehr](./boundary.md)
+- [Composition — Cog-Kompositionsalgebra](./composition.md)
+- [Lifecycle — CVE-7-Symbol-Taxonomie](./lifecycle.md)
+- [Foundation — metatheoretisches Profil](./foundation.md)
+- [Tier — Ausführungsplatzierung](./tier.md)
+- [Stratum — logisches Zulässigkeitsstratum](./stratum.md)
+- [Shape — aggregierender Träger](./shape.md)
+- [CVE — Constructive-/Verifiable-/Executable-Primitive](./cve.md)
+- [Corpus — Cog-übergreifende Primitive](./corpus.md)
+- [Drei orthogonale Achsen](../orthogonality.md) — Capability vs.
   Eigenschaft vs. Kontext.
-- [Anti-Pattern-Übersicht](../anti-patterns/overview.md) – die vierzig
-  kanonischen Defekte, die ATS-V erkennt (32 Basis-Defekte + 8 im
-  CVE-Artikulationshygiene-Band).
-- [Audit-Protokoll](../audit-protocol.md) – wie die Audit-Gates ausgeführt
+- [Anti-Patterns-Überblick](../anti-patterns/overview.md) — die
+  sechsundvierzig kanonischen Defekte, die ATS-V über fünf Bänder hinweg
+  erkennt (`AP-001`..`AP-046`).
+- [Audit-Protokoll](../audit-protocol.md) — wie die Audit-Gates ausgeführt
   werden, die Shapes konsumieren.

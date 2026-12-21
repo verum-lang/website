@@ -5,27 +5,26 @@ description: "Как Verum кодирует зрелость каждого ар
 slug: "/ru/docs/architecture-types/primitives/lifecycle"
 locale: "ru"
 canonicalId: "architecture-types/primitives/lifecycle"
-canonicalSha256: "c7cc88da55b2c27d"
+canonicalSha256: "2662ccca7e4bbf1b"
 ---
 
 # Lifecycle — 7-символьная таксономия CVE {#lifecycle-cve-7-symbol-taxonomy}
 
-Каждый cog Verum объявляет своё поле `Shape.lifecycle` — позицию
-артефакта в
-[семисимвольной таксономии CVE](../cve/seven-symbols.md). Это
-объявление считывается механизмом аудита, линтером, каталогом
-антипаттернов компилятора и интерфейсной поверхностью для двух
-аудиторий, формирующей представления как для разработчиков, так и
-для аудиторов.
+Каждый cog Verum объявляет своё поле `ModuleShape.lifecycle` (в ядре
+`Shape.lifecycle`) — позицию артефакта в
+[семисимвольной таксономии CVE](../cve/seven-symbols.md). Это объявление
+считывается механизмом аудита, линтером, каталогом антипаттернов
+компилятора и двухаудиторной поверхностью, формирующей представления
+как для разработчиков, так и для аудиторов.
 
-Эта страница представляет собой операционный справочник. За
-концептуальной историей, стоящей за семью символами, обратитесь к
-разделу [CVE — Constructive / Verifiable / Executable](../cve/overview.md);
-за канонической таблицей глифов — к разделу
+Эта страница является операционным справочником. Концептуальную историю
+семи символов см. в разделе
+[CVE — Constructive / Verifiable / Executable](../cve/overview.md);
+каноническую таблицу глифов — в разделе
 [CVE — семь канонических символов](../cve/seven-symbols.md). Настоящая
-страница опирается на оба эти документа.
+страница предполагает знакомство с обоими документами.
 
-## 1. Вариант Lifecycle {#1-the-lifecycle-variant}
+## 1. Вариант `Lifecycle` {#1-the-lifecycle-variant}
 
 ```verum
 public type ConfidenceLevel is
@@ -43,165 +42,189 @@ public type Lifecycle is
     | Obsolete(Text, Maybe<Text>);
 ```
 
-Девять вариантов — семь из них являются каноническими глифами CVE;
-два (`Plan` и `Obsolete`) — унаследованные (legacy) варианты ATS-V,
-сохранённые для обратной совместимости.
+Девять вариантов — семь из них соответствуют каноническим глифам CVE;
+два (`Plan` и `Obsolete`) являются унаследованными вариантами ATS-V,
+сохранёнными для обратной совместимости.
 
-| Вариант | Глиф CVE | Ранг | Допустимо в зрелом корпусе? |
-|---------|----------|------|-----------------------------|
-| `Theorem(since)` | `[T]` | 6 | да |
-| `Definition` | `[D]` | 5 | да |
-| `Conditional(conditions)` | `[C]` | 5 | да |
-| `Postulate(citation)` | `[P]` | 4 | да |
-| `Plan(target_completion)` | (legacy) | 3 | не рекомендуется |
-| `Hypothesis(confidence)` | `[H]` | 2 | только с `@plan(...)` |
-| `Interpretation(reason)` | `[I]` | 1 | нет — отмечается в режиме `strict` |
-| `Retracted(reason, repl)` | `[✗]` | 0 | нет — цитирование вызывает ошибку |
-| `Obsolete(reason, repl)` | (legacy) | 0 | нет — заменить перед удалением |
+| Вариант | Глиф CVE (`lifecycle_cve_glyph`) | Тег (`lifecycle_tag`) | Ранг (`lifecycle_rank`) | Допустимо в зрелом корпусе? |
+|---------|----------------------------------|-----------------------|-------------------------|-----------------------------|
+| `Theorem(since)` | `[T]` (`"T"`) | `"theorem"` | 6 | да (требует полного замыкания CVE) |
+| `Definition` | `[D]` (`"D"`) | `"definition"` | 5 | да |
+| `Conditional(conditions)` | `[C]` (`"C"`) | `"conditional"` | 5 | да |
+| `Postulate(citation)` | `[P]` (`"P"`) | `"postulate"` | 4 | да |
+| `Plan(target_completion)` | `"Plan"` (legacy) | `"plan"` | 3 | унаследованное значение по умолчанию без аннотации |
+| `Hypothesis(confidence)` | `[H]` (`"H"`) | `"hypothesis"` | 2 | только с `@plan(...)` (`AP-034`) |
+| `Interpretation(reason)` | `[I]` (`"I"`) | `"interpretation"` | 1 | нет — запрещено в строгом / зрелом корпусе (`AP-035`) |
+| `Retracted(reason, repl)` | `[✗]` (`"✗"`) | `"retracted"` | 0 | нет — цитирование вызывает `AP-033` |
+| `Obsolete(reason, repl)` | `[O]` (`"O"`, legacy) | `"obsolete"` | 0 | нет — заменить перед удалением |
 
 ## 2. Места объявления {#2-declaration-sites}
 
-Cog объявляет `Lifecycle` ровно один раз — в атрибуте
-`@arch_module(...)` на своём операторе `module …;`:
+Cog объявляет `Lifecycle` один раз — в атрибуте `@arch_module(...)` на
+своём операторе `module …;`:
 
 ```verum
 @arch_module(
     foundation: Foundation.ZfcTwoInacc,
     stratum:    MsfsStratum.LFnd,
-    lifecycle:  Lifecycle.Theorem("v1.0"),
+    lifecycle:  Lifecycle.Definition,
 )
 module my_app.checkout;
 ```
 
 Два следствия:
 
-1. **Один `Lifecycle` на cog.** `Lifecycle` не является атрибутом
-   уровня отдельной функции. Детализация на уровне функций
-   выражается через `@verify(strategy)` (лестницу верификации) и
-   через макросы `@plan(...)` / `@retracted(...)`, оборачивающие
-   объявления внутри в остальном зрелого cog.
-2. **`Lifecycle` обязателен в cog с `strict: true`.** Cog,
-   устанавливающий `strict: true`, *обязан* объявить `Lifecycle`.
-   Поведение по умолчанию (когда `strict` опущен или равен `false`)
-   трактует отсутствующий `Lifecycle` как
-   `Lifecycle.Plan("unspecified")` — разрешительное значение по
-   умолчанию, подходящее для текущей разработки.
+1. **Один `Lifecycle` на cog.** `Lifecycle` — это утверждение уровня
+   модуля, а не атрибут отдельной функции. Детализация верификации на
+   уровне функций выражается через `@verify(strategy)` (лестницу
+   верификации), а планы взросления для гипотез `[H]` — через
+   `@plan(...)`.
+2. **Значения по умолчанию и строгость.** Когда `lifecycle` опущено в
+   `@arch_module(...)`, `shape_default_for_unannotated()` устанавливает
+   его в `Lifecycle.Plan("unspecified")`. Когда задано `strict: true`,
+   парсер требует полного замыкания CVE (`cve_closure` или три плоских
+   поля `cve_closure_*`), `AP-035` отклоняет `Lifecycle.Interpretation`,
+   `AP-037` требует `declarations.purpose`, а для `Lifecycle.Theorem(...)`
+   `AP-038` требует `declarations.substrate`.
 
 ## 3. Упорядочение жизненного цикла и дисциплина цитирования {#3-lifecycle-ordering-and-citation-discipline}
 
-Частичный порядок (poset) на `Lifecycle` является *несущей опорой* в
-системе типов. Антипаттерн
+Частичный порядок на `Lifecycle` является *несущим* в архитектурном
+проверщике.
 [`AP-009 LifecycleRegression`](../anti-patterns/classical.md#ap-009)
-принудительно обеспечивает одно простое правило:
+обеспечивает единственное строгое неравенство рангов для каждого прямого
+цитирования:
 
-> Cog с `Lifecycle` ранга R может цитировать только cog с
-> `Lifecycle` ранга ≥ R.
+> Cog с `Lifecycle` ранга `R` может цитировать только cog с `Lifecycle`
+> ранга `≥ R` (нарушение срабатывает всякий раз, когда
+> `citing.lifecycle.rank() > cited.lifecycle.rank()`).
 
-Иными словами: cog со статусом `[T]` (`Theorem`) может цитировать cog
-со статусами `[T]`, `[D]`, `[C]`, `[P]` — но *не* `[H]`, `[I]`,
-`[✗]`. Эта дисциплина гарантирует, что «зрелые артефакты зависят от
-зрелых артефактов»; cog со статусом `[T]`, цитирующий гипотезу `[H]`,
-на самом деле надёжен лишь настолько, насколько надёжна `[H]`, но
-разработчик утверждает, будто это `[T]` — проверщик типов отвергает
-такое несоответствие.
+Упорядочение рангов:
 
-Распространённая ловушка: *транзитивная* регрессия жизненного цикла.
-Cog `[T]` импортирует cog `[D]` (`Definition`), который, в свою
-очередь, импортирует cog `[H]` (`Hypothesis`). Прямое отношение в
-порядке (`[T] → [D]`, у обоих ранг ≥ 5), но транзитивная цепочка
-выявляет, что `[T]` в конечном счёте опирается на `[H]`. Антипаттерн
+```text
+Theorem(6) > {Definition, Conditional}(5) > Postulate(4) > Plan(3)
+  > Hypothesis(2) > Interpretation(1) > {Retracted, Obsolete}(0)
+```
+
+Следствия частичного порядка рангов:
+
+- Cog `[T]` `Theorem` (ранг 6) может цитировать cog `[T]` (ранг 6);
+  цитирование любого cog со строго меньшим рангом (например, `[D]`/`[C]`
+  с рангом 5, `[P]` с рангом 4 или `[H]` с рангом 2) вызывает `AP-009`.
+- Cog `[D]` `Definition` или `[C]` `Conditional` (ранг 5) может
+  цитировать `[T]` (6), `[D]` (5) или `[C]` (5), но не `[P]` (4), `Plan`
+  (3), `[H]` (2), `[I]` (1) или `[✗]`/`[O]` (0).
+- Cog `[P]` `Postulate` (ранг 4) может цитировать ранг `≥ 4`, и так
+  далее вниз по порядку.
+
+Частая ловушка — *транзитивная* регрессия жизненного цикла: cog `A`
+(ранг 6) цитирует cog `B` (ранг 6), который в свою очередь цитирует
+cog `C` (ранг 2 `[H]`). Прямое ребро `A → B` удовлетворяет `AP-009`, но
+двухшаговая цепочка `A → B → C` вызывает
 [`AP-024 TransitiveLifecycleRegression`](../anti-patterns/articulation.md#ap-024)
-обходит граф импорта и помечает такую цепочку.
+через `verum_kernel::arch_transitive::resolve_transitive_lifecycle_regressions`.
 
 ## 4. Операционное руководство по вариантам {#4-variant-by-variant-operational-guide}
 
-У каждого варианта есть рекомендуемая дисциплина: *когда его
-использовать*, *какие дополнительные атрибуты добавлять* и *как
-доводить его до зрелости*.
+Для каждого варианта определена рекомендуемая дисциплина: *когда его
+использовать*, *какие сопутствующие атрибуты добавлять* и *как переводить
+его на более зрелую стадию*.
 
 ### 4.1 `Theorem(since: Text)` — `[T]` {#4-1-theorem-since-text-t}
 
-**Когда:** cog полностью доказан, каждая публичная функция снабжена
-`@verify(certified)` (или строже), а корпус доказательств
-перепроверен через доверенное ядро.
+**Когда:** cog полностью доказан, его верификационные утверждения
+разряжаются на объявленном уровне `VerifyStrategy`, и все три оси CVE
+(Constructive, Verifiable, Executable) замкнуты.
 
-**Сопутствующие атрибуты:** `@verify(certified)` на каждой публичной
-функции; опционально маркеры `@framework(...)` для цитируемых аксиом.
-В **строгом режиме (`strict`)** cog ТАКЖЕ ОБЯЗАН объявить:
+**Сопутствующие атрибуты:** `@verify(certified)` (или другая сильная
+стратегия) на публичных функциях, полное `cve_closure` (либо запись
+`cve_closure: CveClosure { ... }`, либо плоские поля `cve_closure_C` /
+`cve_closure_V_strategy` / `cve_closure_E`) и опционально маркеры
+`@framework(...)` для цитируемых внешних результатов. В **строгом
+режиме** cog также обязан объявить:
 
-- `declarations.purpose: Some(Purpose { ... })` — объявленные
+- `declarations.purpose: Maybe.Some(Purpose { ... })` — объявленные
   пороги, ограничивающие аудит
   ([`AP-037 BoundlessAudit`](../anti-patterns/articulation.md#ap-037)).
-- `declarations.substrate: Some(CognitiveSubstrate.AnalyticDecompositional)` —
+- `declarations.substrate: Maybe.Some(CognitiveSubstrate.AnalyticDecompositional)` —
   раскрытие когнитивного субстрата
   ([`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038)).
-- `declarations.anchoring: Some(FormalAnchoring.CurryHowardLawvere)` —
-  требуется только тогда, когда `Foundation` находится **вне**
-  области CHL `{ZfcTwoInacc, Cic, Mltt, Hott, Cubical, Eff}`
+- `declarations.anchoring: Maybe.Some(...)` — требуется всякий раз,
+  когда `Foundation` лежит **вне** шести профилей области CHL
+  `{ZfcTwoInacc, Cic, Mltt, Hott, Cubical, Eff}`
   ([`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)).
 
-**Смысл оси E.** Статус `[T]` (`Theorem`) требует E в смысле
+**Смысл оси E.** Теорема `[T]` требует E в смысле
 **`StructuralReadiness`** согласно
-[спецификации архитектуры CVE §2.3.0](../cve/three-axes.md#three-senses).
-«Исполняется в промышленной среде прямо сейчас» и «исполнялся в
-прошлом» — это смежные, но различные понятия; их смешение является
-коллизией регистров.
+[трём осям CVE §3.0](../cve/three-axes.md#three-senses). «Работает в
+промышленной среде прямо сейчас» (`CurrentExecution`) и «работало в
+прошлом» (`PostFactumChronicle`) — различные понятия; их смешивание со
+структурной готовностью является коллизией регистров.
 
-**Принудительная проверка.** Объявление `Theorem(…)` без полностью
-замкнутой тройки CVE является **ошибкой компиляции независимо от
-флага `strict`** — [`AP-010
-CveIncomplete`](../anti-patterns/classical.md#ap-010) срабатывает с
-уровнем серьёзности Error, поскольку `[T]` представляет собой
-безусловное обязательство CVE⁺. Именно поэтому собственные заголовки
-стандартной библиотеки по умолчанию используют `Definition`: модуль,
-который определяет свою поверхность и не заявляет доказательств,
-говорит об этом прямо и повышается до `Postulate` / `Conditional` /
-`Theorem` лишь вместе со свидетельствами, на которые указывает этот
-статус.
+**Обеспечение соблюдения.** Объявление `Lifecycle.Theorem(...)` без
+полностью замкнутой тройки CVE вызывает
+[`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010) на уровне
+серьёзности `Error` в `verum_kernel::arch_anti_pattern` **независимо от
+флага `strict`** (замыкание AT-2 `check_theorem_cve_required_v`).
+Поскольку `CveIncomplete` классифицируется как невыполненное
+обязательство (`AntiPatternCode::is_unmet_obligation()`), обычная
+компиляция выводит его как предупреждение с кодом `ATS-V-AP-010`, чтобы
+долг по доказательствам не вызывал каскад ошибок в зависимых модулях,
+тогда как `verum arch check --strict` и `verum audit` трактуют его как
+блокирующую ошибку (а `strict: true` требует все три поля CVE на этапе
+разбора). Именно поэтому заголовки стандартной библиотеки по умолчанию
+используют `Lifecycle.Definition`: модуль, определяющий свою поверхность
+без претензии на теорему, честно заявляет об этом и переходит к
+`Theorem` вместе с замыканием CVE.
 
-**Путь к зрелости:** отсутствует — `[T]` является терминальным
-статусом. Чтобы *отозвать* `[T]`, перейдите к
-`Retracted("reason", Some(replacement))`.
+**Путь взросления:** отсутствует — `[T]` является терминальным статусом.
+Чтобы *отозвать* `[T]`, выполните переход к
+`Lifecycle.Retracted(reason, Maybe.Some(replacement))`.
 
 **Пример:**
 
 ```verum
 @arch_module(
     lifecycle: Lifecycle.Theorem("v2.1"),
-    strict: true,
+    cve_closure: CveClosure {
+        constructive:        Maybe.Some("my_app.crypto.poly1305.mac"),
+        verifiable_strategy: Maybe.Some(VerifyStrategy.Certified),
+        executable:          Maybe.Some("verum build"),
+    },
     declarations: ShapeDeclarations {
-        purpose: Some(Purpose {
+        purpose: Maybe.Some(Purpose {
             role: "AEAD primitive: integrity + confidentiality for the payment cog graph",
             k_min: CveThresholdK.FullWitness,
             v_min: CveThresholdV.FullFormalProof,
             e_min: CveThresholdE.StructurallyReady,
         }),
-        substrate: Some(CognitiveSubstrate.AnalyticDecompositional),
-        anchoring: Some(FormalAnchoring.CurryHowardLawvere),
-        e_sense: Some(ExecutabilitySense.StructuralReadiness),
+        substrate:      Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
+        anchoring:      Maybe.Some(FormalAnchoring.CurryHowardLawvere),
+        e_sense:        Maybe.Some(ExecutabilitySense.StructuralReadiness),
+        self_reference: Maybe.None,
     },
+    strict: true,
 )
 module my_app.crypto.poly1305;
 
 @verify(certified)
 public fn mac(key: Key32, msg: &Bytes) -> Tag16
-    where ensures (verify_mac(key, msg, result) == true)
-{ … }
+    where ensures (verify_mac(key, msg, result) == true);
 ```
 
 ### 4.2 `Definition` — `[D]` {#4-2-definition-d}
 
-**Когда:** cog задаёт *границу* — типы, записи онтологии
-возможностей, константы конфигурации. Здесь нет теоремы для
-доказательства; сами определения И ЕСТЬ содержание.
+**Когда:** cog устанавливает *границу* — типы, записи онтологии
+возможностей, конфигурационные константы. Доказываемой теоремы здесь
+нет; сами определения и составляют содержание.
 
-**Сопутствующие атрибуты:** `@derive(...)` для выведения
-протоколов, `@repr(C)` для записей, участвующих в FFI.
+**Сопутствующие атрибуты:** `@derive(...)` для выведения протоколов,
+`@repr(C)` для записей, участвующих в FFI.
 
-**Путь к зрелости:** отсутствует — `Definition` является
-терминальным. Если граница нуждается в доказательстве (например,
-выполнимости уточнений), cog переходит к `Theorem` после добавления
-доказательств.
+**Путь взросления:** отсутствует — `Definition` является терминальным
+статусом. Если граница обзаводится теоремами, требующими формальной
+разрядки, перейдите к `Conditional` или `Theorem` вместе с полным
+замыканием CVE.
 
 **Пример:**
 
@@ -216,17 +239,16 @@ public type MaxRetries  is Int { 0 <= self && self <= 100 };
 
 ### 4.3 `Conditional(conditions: List<Text>)` — `[C]` {#4-3-conditional-conditions-list-c}
 
-**Когда:** cog полностью доказан *при перечисленных допущениях*.
-За пределами этих допущений cog не определён. Полезно, когда
-доказательство опирается на внешние инварианты (гарантии ОС,
-поведение оборудования, криптографические стандарты).
+**Когда:** cog доказан *при перечисленных предположениях*. Вне этих
+предположений утверждения cog не действуют. Полезно, когда
+доказательства опираются на внешние инварианты (гарантии ОС, поведение
+аппаратуры или явные предусловия протокола).
 
-**Сопутствующие атрибуты:** типичен `@verify(formal)`; маркеры
-`@condition(...)` позволяют привязать отдельные условия к точкам
-вызова.
+**Сопутствующие атрибуты:** `@verify(formal)` (или сильнее) на функциях,
+разряжающих условные свойства.
 
-**Путь к зрелости:** снять (разгрузить) условия и перейти к `[T]`
-или понизить статус до `[H]`, если условия не могут быть выполнены.
+**Путь взросления:** разрядить условия (перейти к `[T]`) или понизить
+до `[H]`, если условия невыполнимы.
 
 **Пример:**
 
@@ -243,17 +265,19 @@ module my_app.fs.canonical;
 
 ### 4.4 `Postulate(citation: Text)` — `[P]` {#4-4-postulate-citation-text-p}
 
-**Когда:** cog принимается *без* внутреннего доказательства, на
-основании внешней ссылки: рецензируемой статьи, опубликованного
-корпуса доказательств или аксиомы разгрузки ядра.
+**Когда:** cog принят *без* внутреннего доказательства, на основании
+внешнего цитирования: рецензируемой статьи, опубликованного корпуса
+доказательств или аксиомы разрядки ядра.
 
 **Сопутствующие атрибуты:** `@framework(name, "citation")` или
-`@kernel_discharge` обязательны; аудиторский шлюз их перечисляет.
+`@kernel_discharge("...")` на постулируемых аксиомах, чтобы
+`verum audit --framework-axioms` и `verum audit --arch-discharges` их
+перечисляли.
 
-**Путь к зрелости:** обычно терминальный статус. Чтобы
-«интернализовать» постулат (заменить внешнее доверие внутренним
-доказательством), перейдите к `[C]` или `[T]` и удалите ссылку на
-фреймворк.
+**Путь взросления:** как правило, терминальный. Чтобы интернализовать
+постулат (заменить внешнее доверие внутренним доказательством),
+переведите его в `[C]` или `[T]` и удалите цитирование аксиомы
+фреймворка.
 
 **Пример:**
 
@@ -263,48 +287,52 @@ module my_app.fs.canonical;
         "Joux 2009 · 'Algorithmic Cryptanalysis' · Theorem 4.2"
     ),
 )
-@framework(joux_2009, "Theorem 4.2 — generic group lower bound")
 module my_app.crypto.security_arguments;
+
+@framework(joux_2009, "Theorem 4.2 — generic group lower bound")
+public axiom generic_group_lower_bound() -> Bool;
 ```
 
 ### 4.5 `Plan(target_completion: Text)` — *(legacy)* {#4-5-plan-targetcompletion-text-legacy}
 
-**Когда:** принятая в план работа, ещё не реализованная. Отличается
-от постулата `[P]` (который подкреплён ссылкой на внешний источник).
+**Когда:** запланированная работа, ещё не реализованная. Отличается от
+`[P]` Postulate (которое несёт опору на внешнее цитирование). Также
+используется как значение `lifecycle` по умолчанию в
+`shape_default_for_unannotated()` (`Lifecycle.Plan("unspecified")`).
 
-**Почему сохранён.** Cog в существующем корпусе уже ссылаются на
-записи жизненного цикла `Plan(...)`; удаление варианта сломало бы
-эти ссылки. Сохранён как унаследованная форма в ожидании будущего
-RFC, который объединит `Plan` с `Hypothesis(...)` и атрибутом
-`@plan(...)`.
+**Почему сохранено.** Существующие объявления
+`@arch_module(lifecycle: Lifecycle.Plan(...))` продолжают поддерживаться
+для обратной совместимости.
 
-**Рекомендация по замене.** Новый код ДОЛЖЕН предпочитать
-`Hypothesis(ConfidenceLevel.X)` вместе с `@plan(target: "...",
-milestones: [...])` — то же самое намерение («запланировано, но не
-реализовано»), выраженное через каноническую пару дозревания.
+**Рекомендация по замене.** Новый код должен предпочитать
+`Lifecycle.Hypothesis(ConfidenceLevel.Medium)` в паре с
+`@plan(target: "...", milestones: [...])` для ещё не формализованного
+намерения, `Postulate` для цитируемых предположений и `Conditional` для
+условных доказательств.
 
-**Обработка при аудите.** Предупреждение линтера, не ошибка.
-Аудиторский шлюз помечает объявления `Plan(...)` как «legacy» в
-выводе пакета аудита, но не блокирует выпуск. Для cog с
-документированным планом миграции существует покомпонентное
-исключение `@suppress("legacy_lifecycle")`.
-
-**Сопутствующие атрибуты:** `@plan(target: "...", milestones: [...])`.
+**Обработка при аудите.** `Plan` несёт ранг `3` (выше `Hypothesis` с
+рангом 2 и ниже `Postulate` с рангом 4), тег `"plan"` и глиф `"Plan"`.
+Само по себе оно не вызывает ошибку, хотя cog более высокого ранга
+(`Theorem`, `Definition`, `Conditional`, `Postulate`) не могут
+цитировать cog со статусом `Plan` без срабатывания
+`AP-009 LifecycleRegression`.
 
 ### 4.6 `Hypothesis(confidence: ConfidenceLevel)` — `[H]` {#4-6-hypothesis-confidence-confidencelevel-h}
 
-**Когда:** гипотеза / проработка замысла. Cog находится в активной
-проработке: без реализации, без доказательств и без тестов. ОБЯЗАН
-нести план дозревания; гипотеза без атрибута `@plan(...)` вызывает
-[`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034).
+**Когда:** гипотеза или активное проектирование, пока без доказательств
+и тестов. Cog `[H]` обязан нести атрибут `@plan(...)`; его отсутствие
+вызывает
+[`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034)
+(`Error` в строгом режиме, `Warning` в мягком).
 
-**Сопутствующие атрибуты:** `@plan(target: ..., milestones: [...])`.
+**Сопутствующие атрибуты:** `@plan(target: "...", milestones: [...])`.
 
-**Путь к зрелости:** по мере созревания cog переходите к:
+**Путь взросления:** по мере взросления cog переходит в:
 
-- `Conditional(...)`, как только появится доказательство при гипотезах, или
-- `Theorem(...)`, как только появится безусловное доказательство, или
-- `Retracted(...)`, если ставка не оправдалась.
+- `Conditional(...)`, когда появляется доказательство при явных гипотезах,
+- `Theorem(...)`, когда появляется безусловное доказательство с полным
+  замыканием CVE, или
+- `Retracted(...)`, если гипотеза отвергнута или опровергнута.
 
 **Пример:**
 
@@ -319,35 +347,31 @@ module my_app.experimental.zk_proof;
 
 ### 4.7 `Interpretation(reason: Text)` — `[I]` {#4-7-interpretation-reason-text-i}
 
-**Когда:** cog был зафиксирован в тексте, но ещё не реализован, не
-проверен и не извлечён. *Только переходный статус*. Зрелый корпус
-содержит ноль записей `[I]` — каждая `Interpretation` должна либо
-дозреть до более высокого статуса, либо быть удалена до выпуска
-корпуса.
+**Когда:** cog записан при отсутствии всех трёх осей CVE и без плана
+взросления. *Только переходный статус*. Зрелый корпус содержит ноль
+записей `[I]` — каждая интерпретация должна либо вырасти до более
+высокого статуса, либо быть удалена перед выпуском.
 
-В режиме `strict: true` аннотация `Interpretation` вызывает
-[`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035).
+В режиме `strict: true` или внутри зрелого корпуса объявление
+`Lifecycle.Interpretation(...)` вызывает
+[`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035)
+(`Error`), а функция `lifecycle_is_mature_corpus_forbidden` возвращает
+`true` исключительно для `Interpretation`.
 
-**Путь к зрелости:** перейдите в другой статус, как только артефакт
-обретёт содержание по осям C, V или E.
-
-**Зачем он вообще существует:** на этапе разведки некоторые
-артефакты записываются ещё до реализации любого из C/V/E.
-Наименование статуса `[I]` вместо «todo» или «draft» принуждает к
-явному переходу вместо молчаливого протухания.
+**Путь взросления:** доказать (`→ [T]` / `[C]`), понизить с планом
+(`→ [H]` + `@plan(...)`) или удалить.
 
 ### 4.8 `Retracted(reason: Text, replacement: Maybe<Text>)` — `[✗]` {#4-8-retracted-reason-text-replacement-maybe}
 
-**Когда:** артефакт был намеренно отозван — опровергнут, объявлен
-устаревшим или исключён из области охвата. Запись сохраняется как
-*отрицательный пример* в хронике аудита.
+**Когда:** артефакт намеренно отозван — опровергнут, признан устаревшим
+или выведен из области применения. Запись сохраняется как *отрицательный
+пример* в хронике аудита.
 
-Цитирование cog со статусом `[✗]` порождает ошибку времени
-компиляции
-([`AP-033 RetractedCitationUse`](../anti-patterns/articulation.md#ap-033)).
-
-**Сопутствующие атрибуты:** `@retracted_as_of(date: "YYYY-MM-DD")`
-опционально фиксирует дату отзыва для хронологии аудита.
+Цитирование cog `[✗]` из любого неотозванного жизненного цикла вызывает
+[`AP-033 RetractedCitationUse`](../anti-patterns/articulation.md#ap-033)
+на уровне серьёзности `Error` независимо от ранга цитирующего cog.
+(Цитирование одного `[✗]` cog из другого `[✗]` cog разрешено для связи в
+хронике.)
 
 **Пример:**
 
@@ -355,121 +379,111 @@ module my_app.experimental.zk_proof;
 @arch_module(
     lifecycle: Lifecycle.Retracted(
         "weak primitive — deprecated by NIST SP 800-131A",
-        Some("my_app.crypto.aes256_gcm"),
+        Maybe.Some("my_app.crypto.aes256_gcm"),
     ),
 )
-@retracted_as_of(date: "2024-03-15")
 module my_app.crypto.des_legacy;
 ```
 
 ### 4.9 `Obsolete(reason: Text, replacement: Maybe<Text>)` — *(legacy)* {#4-9-obsolete-reason-text-replacement-maybe-legacy}
 
-**Когда:** запланирован к удалению. *Менее* строгий, чем `[✗]`
-(`Retracted`): артефакт всё ещё функционирует, но ожидается его
-замена.
+**Когда:** устарел и запланирован к удалению. Менее строгий, чем `[✗]`
+Retracted: артефакт продолжает работать на время миграции вызывающих
+сторон, а его цитирование не вызывает `AP-033` (хотя cog более высокого
+ранга, цитирующие cog ранга 0 со статусом `Obsolete`, по-прежнему
+вызывают `AP-009 LifecycleRegression`).
 
-**Почему сохранён.** Стадия жизненного цикла для поэтапного
-удаления действительно полезна: `Retracted` означает «не цитировать»,
-`Obsolete` — «пока ещё можно вызывать, но в дальнейшем ссылайтесь на
-замену». Существующие cog используют `Obsolete` для плавных путей
-миграции, где одномоментно сломать вызывающую сторону в одном релизе
-было бы непрактично. Сохранён в ожидании будущего RFC, который
-объединит `Obsolete` с `Retracted` при помощи аннотации
-`@migration_window(release: "...")`.
-
-**Рекомендация по замене.** Новый код ДОЛЖЕН предпочитать
-`Retracted(reason, Some(replacement))` для явных отзывов. Для путей
-миграции, где артефакт должен оставаться вызываемым в течение одного
-или нескольких циклов релиза до окончательного удаления, явно
-задокументируйте окно миграции в поле `reason` и используйте
-`Retracted(...)` с указателем на замену — большинство потребителей
-прочитают `reason` и выполнят миграцию.
-
-**Обработка при аудите.** Предупреждение линтера, не ошибка. Cog,
-объявляющие `Obsolete(...)`, перечисляются в секции `legacy_status`
-пакета аудита; аудиторский шлюз выдаёт предупреждение, но не
-блокирует выпуск. Цитирование cog со статусом `Obsolete(...)`
-разрешено во время компиляции (в отличие от `Retracted`, который
-порождает `AP-033`).
+**Рекомендация по замене.** Новый код должен предпочитать
+`Lifecycle.Retracted(reason, Maybe.Some(replacement))` для явных отзывов
+и `Lifecycle.Definition` для граничных модулей `[D]`.
 
 ## 5. Сводка проверок времени компиляции {#5-compile-time-checks-summary}
 
-Компилятор Verum принудительно выполняет следующие проверки,
-связанные с `Lifecycle`:
+Архитектурный проверщик типов обеспечивает следующие проверки, связанные
+с `Lifecycle`, в `verum_kernel::arch_anti_pattern` и
+`verum_kernel::arch_parse`:
 
-| Проверка | Антипаттерн | Когда срабатывает |
-|----------|-------------|-------------------|
-| Цитирующий cog имеет меньший ранг, чем цитируемый | [`AP-009 LifecycleRegression`](../anti-patterns/classical.md#ap-009) | прямое цитирование |
-| Цепочка цитирования вскрывает звено с низким рангом | [`AP-024 TransitiveLifecycleRegression`](../anti-patterns/articulation.md#ap-024) | транзитивный обход |
-| Цитирование cog со статусом `[✗]` | [`AP-033 RetractedCitationUse`](../anti-patterns/articulation.md#ap-033) | прямое цитирование |
-| Гипотеза `[H]` без `@plan` | [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034) | место объявления |
-| Интерпретация `[I]` при `strict: true` | [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035) | место объявления |
-| Отсутствует `Lifecycle` в cog с `strict: true` | `ATS-V-LIFECYCLE-MISSING` (ошибка объявления) | место объявления |
-| Cog с `Lifecycle.Theorem`, чьё тело не содержит `@verify(...)` | `ATS-V-LIFECYCLE-UNDERSPECIFIED` | место объявления |
+| Проверка | Код / ошибка | Когда срабатывает |
+|----------|--------------|-------------------|
+| Цитирующий cog имеет строго более высокий ранг, чем цитируемый cog | [`AP-009 LifecycleRegression`](../anti-patterns/classical.md#ap-009) (`ATS-V-AP-009`) | прямое цитирование |
+| Транзитивная цепочка (`depth ≥ 2`) достигает cog более низкого ранга | [`AP-024 TransitiveLifecycleRegression`](../anti-patterns/articulation.md#ap-024) (`ATS-V-AP-024`) | транзитивный обход смежных модулей |
+| `Lifecycle.Theorem(...)` без полного замыкания CVE (или `strict: true` без осей CVE) | [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010) (`ATS-V-AP-010`) / `ArchParseError::MissingRequired` | объявление / arch-check |
+| Активный cog цитирует отозванный cog `[✗]` `Retracted` | [`AP-033 RetractedCitationUse`](../anti-patterns/articulation.md#ap-033) (`ATS-V-AP-033`) | прямое цитирование |
+| `[H]` `Hypothesis` без `@plan(...)` | [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034) (`ATS-V-AP-034`) | место объявления |
+| `[I]` `Interpretation` в режиме `strict: true` или в зрелом корпусе | [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035) (`ATS-V-AP-035`) | место объявления |
+| Строгий `[T]` `Theorem` без `declarations.substrate` | [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038) (`ATS-V-AP-038`) | место объявления |
+| `[T]` `Theorem` под не-CHL основанием без `declarations.anchoring` | [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039) (`ATS-V-AP-039`) | место объявления |
 
-Все эти проверки выдаются во *время компиляции*. Накладных расходов
-во время выполнения нет.
+Все эти проверки выполняются статически во время компиляции или аудита с
+нулевыми накладными расходами во время исполнения.
 
-## 6. Перечисление во время аудита {#6-audit-time-enumeration}
+## 6. Перечисление на этапе аудита {#6-audit-time-enumeration}
 
-`verum audit --arch-corpus` перечисляет каждый аннотированный cog
-вместе с его глифом CVE, рангом и графом цитирований. Вывод пригоден
-для архивирования в хрониках аудита:
+Команда `verum audit --arch-corpus` обходит каждый аннотированный cog,
+выполняет все 46 проверок антипаттернов по корпусу, печатает таблицу по
+cog и записывает `target/audit-reports/arch-corpus.json` (где для
+каждого cog фиксируются `lifecycle_tag`, `foundation`, `stratum`,
+`mount_count` и `violations`):
 
-```
+```text
 $ verum audit --arch-corpus
 
-corpus: 267 annotated cogs
-  [T] Theorem        : 89   (33%)
-  [D] Definition     : 121  (45%)
-  [C] Conditional    : 31   (11%)
-  [P] Postulate      : 17   (6%)
-  Plan (legacy)      : 4    (1%)
-  [H] Hypothesis     : 4    (1%)
-  [I] Interpretation : 0    (0%)  ✓ mature corpus
-  [✗] Retracted      : 1    (0%)
-  Obsolete (legacy)  : 0    (0%)
+ATS-V whole-corpus cross-cog architectural analysis
+─────────────────────────────────────────────────────
+  N annotated cogs walked; 0 cross-cog violations.
 
-regression edges: 0   (✓ Lifecycle poset honoured)
-retracted citations: 0   (✓ no [✗] cited)
+  Cog                                       Foundation      Stratum   Mounts   Violations
+  ────────────────────────────────────────  ──────────────  ────────  ───────  ──────────
+  my_app.crypto.poly1305                    zfc_two_inacc   l_fnd     2        0
+  my_app.config.types                       zfc_two_inacc   l_fnd     1        0
+  ...
 
-audit duration: 1.4s
+✓ ATS-V whole-corpus analysis: 0 anti-pattern violations across N cogs.
+
+Report: target/audit-reports/arch-corpus.json
 ```
 
-Значок «mature corpus» появляется, когда количество `[I]` равно нулю.
-Ненулевое количество `[I]` в режиме `strict` приводит к сбою сборки;
-в разрешающем режиме это подсказка.
+Передайте `--format json`, чтобы вывести структурированный JSON напрямую
+в stdout для последующего архивирования или запросов распределения
+жизненных циклов.
 
 ## 7. Программный доступ {#7-programmatic-access}
 
-Вариант `Lifecycle` предоставляет методы, используемые конвейером
-аудита и инструментарием:
+Обе стороны предоставляют согласованные функции доступа к чистым данным,
+закреплённые через [`cross-side-pin`](../cross-side-pin.md):
 
-- `lifecycle.tag()` — возвращает стабильную однотокенную строку
+**Сторона Verum (`core.architecture.types`):**
+
+- `lifecycle_tag(lc: Lifecycle) -> Text` — однотокенный тег
   (`"theorem"`, `"definition"`, `"conditional"`, `"postulate"`,
   `"plan"`, `"hypothesis"`, `"interpretation"`, `"retracted"`,
   `"obsolete"`).
-- `lifecycle.cve_glyph()` — возвращает канонический глиф в виде
-  строки (`"T"`, `"D"`, `"C"`, `"P"`, `"Plan"`, `"H"`, `"I"`,
-  `"✗"`, `"O"`).
-- `lifecycle.rank()` — возвращает целочисленный ранг, используемый
-  `LifecycleRegression`.
+- `lifecycle_cve_glyph(lc: Lifecycle) -> Text` — канонический глиф
+  (`"T"`, `"D"`, `"C"`, `"P"`, `"Plan"`, `"H"`, `"I"`, `"✗"`, `"O"`).
+- `lifecycle_rank(lc: Lifecycle) -> Int` — целочисленный ранг `0..=6`,
+  используемый в `AP-009` и `AP-024`.
+- `lifecycle_is_mature_corpus_forbidden(lc: Lifecycle) -> Bool` —
+  `true` тогда и только тогда, когда это `Interpretation(_)`.
 
-Инструментам, потребляющим вывод аудита, следует предпочитать эти
-аксессоры повторному выведению значений из тега варианта.
+**Сторона ядра (`verum_kernel::arch::Lifecycle`):**
+
+- `lifecycle.meta() -> LifecycleMeta` — единый источник истины,
+  возвращающий `{ tag, cve_glyph, rank }`.
+- `lifecycle.tag()`, `lifecycle.cve_glyph()`, `lifecycle.rank()` и
+  `lifecycle.is_mature_corpus_forbidden()` — проекции поверх `meta()`.
 
 ## 8. Перекрёстные ссылки {#8-cross-references}
 
-- [Обзор CVE](../cve/overview.md) — универсальная рамка
-  корректности.
+- [Обзор CVE](../cve/overview.md) — универсальная рамка корректности.
 - [CVE — семь канонических символов](../cve/seven-symbols.md) —
   справочник глифов.
 - [CVE — семь уровней](../cve/seven-layers.md) — место `Lifecycle` в
-  послойном применении CVE.
+  поуровневом применении CVE.
 - [Shape](./shape.md) — агрегатный носитель, одним из полей которого
   является `Lifecycle`.
 - [Антипаттерн AP-009 LifecycleRegression](../anti-patterns/classical.md#ap-009)
+- [Антипаттерн AP-010 CveIncomplete](../anti-patterns/classical.md#ap-010)
+- [Антипаттерн AP-024 TransitiveLifecycleRegression](../anti-patterns/articulation.md#ap-024)
 - [Антипаттерн AP-033 RetractedCitationUse](../anti-patterns/articulation.md#ap-033)
 - [Антипаттерн AP-034 HypothesisWithoutMaturationPlan](../anti-patterns/articulation.md#ap-034)
 - [Антипаттерн AP-035 InterpretationInMatureCorpus](../anti-patterns/articulation.md#ap-035)
-- [Антипаттерн AP-024 TransitiveLifecycleRegression](../anti-patterns/articulation.md#ap-024)

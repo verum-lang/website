@@ -1,18 +1,18 @@
 ---
 sidebar_position: 5
-title: "Lifecycle — CVE 7 符号分类体系"
-description: "Verum 如何编码每个架构产物的成熟度：映射到七个规范 CVE 符号的九个变体。"
+title: "Lifecycle——CVE 7 符号分类体系"
+description: "Verum 如何编码每个架构制品的成熟度：映射到七个规范 CVE 符号的九个变体。"
 slug: "/zh/docs/architecture-types/primitives/lifecycle"
 locale: "zh"
 canonicalId: "architecture-types/primitives/lifecycle"
-canonicalSha256: "c7cc88da55b2c27d"
+canonicalSha256: "2662ccca7e4bbf1b"
 ---
 
-# Lifecycle — CVE 7 符号分类体系 {#lifecycle-cve-7-symbol-taxonomy}
+# Lifecycle——CVE 7 符号分类体系 {#lifecycle-cve-7-symbol-taxonomy}
 
-每个 Verum cog 都要声明其 `Shape.lifecycle` —— 即该产物在 [CVE 七符号分类体系](../cve/seven-symbols.md)中所处的位置。该声明会被审计机制、静态检查器（linter）、编译器的反模式目录，以及同时渲染开发者视图与审计员视图的双受众表面所读取。
+每个 Verum cog 都要声明其 `ModuleShape.lifecycle`（内核 `Shape.lifecycle`）——即该制品在 [CVE 七符号分类体系](../cve/seven-symbols.md)中所处的位置。该声明会被审计机制、静态检查器（linter）、编译器的反模式目录，以及同时渲染开发者视图与审计员视图的双受众表面所读取。
 
-本页是操作参考手册。若想了解七个符号背后的概念背景，请阅读 [CVE —— 构造性 / 可验证 / 可执行](../cve/overview.md)；若想查阅规范符号表，请阅读 [CVE —— 七个规范符号](../cve/seven-symbols.md)。本页内容假设读者已熟悉上述两篇文档。
+本页是操作参考手册。若想了解七个符号背后的概念背景，请阅读 [CVE——构造性 / 可验证 / 可执行](../cve/overview.md)；若想查阅规范符号表，请阅读 [CVE——七个规范符号](../cve/seven-symbols.md)。本页内容假设读者已熟悉上述两篇文档。
 
 ## 1. Lifecycle 变体 {#1-the-lifecycle-variant}
 
@@ -32,19 +32,19 @@ public type Lifecycle is
     | Obsolete(Text, Maybe<Text>);
 ```
 
-共有九个变体——其中七个是规范 CVE 符号；另外两个（`Plan` 与 `Obsolete`）是为了向后兼容而保留的 ATS-V 遗留变体。
+共有九个变体——其中七个对应规范 CVE 符号；另外两个（`Plan` 与 `Obsolete`）是为了向后兼容而保留的 ATS-V 遗留变体。
 
-| 变体 | CVE 符号 | 秩（Rank） | 成熟语料库是否可采纳？ |
-|------|----------|------------|------------------------|
-| `Theorem(since)` | `[T]` | 6 | 是 |
-| `Definition` | `[D]` | 5 | 是 |
-| `Conditional(conditions)` | `[C]` | 5 | 是 |
-| `Postulate(citation)` | `[P]` | 4 | 是 |
-| `Plan(target_completion)` | （遗留） | 3 | 不鼓励 |
-| `Hypothesis(confidence)` | `[H]` | 2 | 仅当附带 `@plan(...)` 时 |
-| `Interpretation(reason)` | `[I]` | 1 | 否 —— 在 strict 模式下会被标记 |
-| `Retracted(reason, repl)` | `[✗]` | 0 | 否 —— 引用会产生编译错误 |
-| `Obsolete(reason, repl)` | （遗留） | 0 | 否 —— 应在移除前完成替换 |
+| 变体 | CVE 符号（`lifecycle_cve_glyph`） | 标签（`lifecycle_tag`） | 秩（`lifecycle_rank`） | 成熟语料库是否可容许？ |
+|------|-----------------------------------|-------------------------|------------------------|------------------------|
+| `Theorem(since)` | `[T]`（`"T"`） | `"theorem"` | 6 | 是（要求完整 CVE 闭包） |
+| `Definition` | `[D]`（`"D"`） | `"definition"` | 5 | 是 |
+| `Conditional(conditions)` | `[C]`（`"C"`） | `"conditional"` | 5 | 是 |
+| `Postulate(citation)` | `[P]`（`"P"`） | `"postulate"` | 4 | 是 |
+| `Plan(target_completion)` | `"Plan"`（遗留） | `"plan"` | 3 | 未注解时的遗留默认值 |
+| `Hypothesis(confidence)` | `[H]`（`"H"`） | `"hypothesis"` | 2 | 仅当附带 `@plan(...)` 时（`AP-034`） |
+| `Interpretation(reason)` | `[I]`（`"I"`） | `"interpretation"` | 1 | 否——在严格模式 / 成熟语料库中被禁止（`AP-035`） |
+| `Retracted(reason, repl)` | `[✗]`（`"✗"`） | `"retracted"` | 0 | 否——引用会触发 `AP-033` |
+| `Obsolete(reason, repl)` | `[O]`（`"O"`，遗留） | `"obsolete"` | 0 | 否——应在移除前完成替换 |
 
 ## 2. 声明位置 {#2-declaration-sites}
 
@@ -54,79 +54,95 @@ public type Lifecycle is
 @arch_module(
     foundation: Foundation.ZfcTwoInacc,
     stratum:    MsfsStratum.LFnd,
-    lifecycle:  Lifecycle.Theorem("v1.0"),
+    lifecycle:  Lifecycle.Definition,
 )
 module my_app.checkout;
 ```
 
 由此得出两条推论：
 
-1. **每个 cog 对应一个 Lifecycle。** Lifecycle 不是逐函数的属性。函数粒度的表达通过 `@verify(strategy)`（验证阶梯）以及包裹在成熟 cog 内部声明上的 `@plan(...)` / `@retracted(...)` 宏来实现。
-2. **在 `strict: true` 的 cog 中 Lifecycle 为必填项。** 设置了 `strict: true` 的 cog *必须*声明 Lifecycle。默认值（当省略 `strict` 或设为 `false` 时）会将缺失的 Lifecycle 视为 `Lifecycle.Plan("unspecified")` —— 这是一个适合早期探索开发的宽松默认值。
+1. **每个 cog 对应一个 Lifecycle。** Lifecycle 是模块级声明，而非逐函数的属性。函数粒度的验证通过 `@verify(strategy)`（验证阶梯）表达，而 `[H]` 假设的成熟计划则使用 `@plan(...)`。
+2. **默认值与严格性。** 当 `@arch_module(...)` 省略 `lifecycle` 时，`shape_default_for_unannotated()` 将其默认设为 `Lifecycle.Plan("unspecified")`。当设置 `strict: true` 时，解析器要求提供完整的 CVE 闭包（`cve_closure` 或三个扁平 `cve_closure_*` 字段），`AP-035` 拒绝 `Lifecycle.Interpretation`，`AP-037` 要求 `declarations.purpose`，而对于 `Lifecycle.Theorem(...)`，`AP-038` 还要求 `declarations.substrate`。
 
 ## 3. 生命周期序关系与引用规范 {#3-lifecycle-ordering-and-citation-discipline}
 
-Lifecycle 上的偏序关系在类型系统中是*承重的*。反模式 [`AP-009 LifecycleRegression`](../anti-patterns/classical.md#ap-009) 强制执行一条规则：
+`Lifecycle` 上的偏序集在架构检查器中起着*关键支撑*作用。[`AP-009 LifecycleRegression`](../anti-patterns/classical.md#ap-009) 在每一条直接引用上强制执行单一严格秩不等式：
 
-> 具有秩 R 的 Lifecycle 的 cog 只能引用 Lifecycle 秩 ≥ R 的 cog。
+> 具有秩 `R` 的 Lifecycle 的 cog 只能引用 Lifecycle 秩 `≥ R` 的 cog（每当 `citing.lifecycle.rank() > cited.lifecycle.rank()` 时即触发违规）。
 
-换言之：一个 `[T]` Theorem cog 可以引用 `[T]`、`[D]`、`[C]`、`[P]` 级的 cog —— 但*绝不能*引用 `[H]`、`[I]`、`[✗]` 级的 cog。该规范确保“成熟产物只能依赖于成熟产物”；一个引用了 `[H]` Hypothesis 的 `[T]` cog 实际上只和 `[H]` 一样可靠，而开发者却断言它是 `[T]` —— 类型检查器会拒绝这种自相矛盾。
+秩序关系如下：
 
-一个常见陷阱是*传递性*生命周期退化：一个 `[T]` cog 导入了一个 `[D]` Definition cog，而该 `[D]` cog 自身又导入了一个 `[H]` Hypothesis cog。直接关系看似正常（`[T] → [D]`，两者秩均 ≥ 5），但传递链暴露出 `[T]` 最终竟依托于一个 `[H]`。反模式 [`AP-024 TransitiveLifecycleRegression`](../anti-patterns/articulation.md#ap-024) 会遍历导入图并标记该链条。
+```text
+Theorem(6) > {Definition, Conditional}(5) > Postulate(4) > Plan(3)
+  > Hypothesis(2) > Interpretation(1) > {Retracted, Obsolete}(0)
+```
+
+该秩偏序集的推论如下：
+
+- `[T]` `Theorem` cog（秩 6）可以引用 `[T]` cog（秩 6）；引用任何严格更低秩的 cog（例如秩 5 的 `[D]`/`[C]`、秩 4 的 `[P]` 或秩 2 的 `[H]`）都会触发 `AP-009`。
+- `[D]` `Definition` 或 `[C]` `Conditional` cog（秩 5）可以引用 `[T]`（6）、`[D]`（5）或 `[C]`（5），但不能引用 `[P]`（4）、`Plan`（3）、`[H]`（2）、`[I]`（1）或 `[✗]`/`[O]`（0）。
+- `[P]` `Postulate` cog（秩 4）可以引用秩 `≥ 4` 的 cog，依此类推沿偏序集向下递减。
+
+一个常见陷阱是*传递性*生命周期退化：cog `A`（秩 6）引用 cog `B`（秩 6），而 `B` 又引用 cog `C`（秩 2 `[H]`）。直接边 `A → B` 满足 `AP-009`，但 2 跳链条 `A → B → C` 会通过 `verum_kernel::arch_transitive::resolve_transitive_lifecycle_regressions` 触发 [`AP-024 TransitiveLifecycleRegression`](../anti-patterns/articulation.md#ap-024)。
 
 ## 4. 逐变体操作指南 {#4-variant-by-variant-operational-guide}
 
 每个变体都有一套关于*何时使用*、*应添加哪些配套属性*以及*如何使其演进成熟*的推荐规范。
 
-### 4.1 `Theorem(since: Text)` — `[T]` {#4-1-theorem-since-text-t}
+### 4.1 `Theorem(since: Text)`——`[T]` {#4-1-theorem-since-text-t}
 
-**适用时机：** 当该 cog 已完全证明，每个公共函数均带有 `@verify(certified)`（或更强级别），且其证明语料库已通过可信内核完成复核时。
+**适用时机：** 当该 cog 已完整证明、其验证主张在所声明的 `VerifyStrategy` 下完成解除证明，且全部三条 CVE 轴（构造性、可验证、可执行）均已闭合时。
 
-**配套属性：** 每个公共函数上标注 `@verify(certified)`；可选地为引用的公理添加 `@framework(...)` 标记。在 **strict 模式**下，该 cog 还必须声明：
+**配套属性：** 公开函数上标注 `@verify(certified)`（或其他强策略），提供完整 `cve_closure`（记录形式 `cve_closure: CveClosure { ... }` 或扁平字段 `cve_closure_C` / `cve_closure_V_strategy` / `cve_closure_E`），并可选地为引用的外部结果添加 `@framework(...)` 标记。在**严格模式**下，该 cog 还必须声明：
 
-- `declarations.purpose: Some(Purpose { ... })` —— 限定审计边界的已声明阈值（[`AP-037 BoundlessAudit`](../anti-patterns/articulation.md#ap-037)）。
-- `declarations.substrate: Some(CognitiveSubstrate.AnalyticDecompositional)` —— 认知基底披露（[`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038)）。
-- `declarations.anchoring: Some(FormalAnchoring.CurryHowardLawvere)` —— 仅当 `Foundation` **不在** CHL 域 `{ZfcTwoInacc, Cic, Mltt, Hott, Cubical, Eff}` 内时必须显式声明（[`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)）。
+- `declarations.purpose: Maybe.Some(Purpose { ... })` —— 界定审计边界的已声明阈值（[`AP-037 BoundlessAudit`](../anti-patterns/articulation.md#ap-037)）。
+- `declarations.substrate: Maybe.Some(CognitiveSubstrate.AnalyticDecompositional)` —— 认知基底披露（[`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038)）。
+- `declarations.anchoring: Maybe.Some(...)` —— 每当 `Foundation` 位于六个 CHL 域画像 `{ZfcTwoInacc, Cic, Mltt, Hott, Cubical, Eff}` **之外**时必须声明（[`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)）。
 
-**E 轴语义。** 根据 [cve-architecture 规范 §2.3.0](../cve/three-axes.md#three-senses)，`[T]` Theorem 要求 E 轴处于 **`StructuralReadiness`** 语义下。“当前正在生产环境运行”和“过去曾经运行过”是共处一处但彼此不同的概念；将两者混淆属于语域冲突（register collision）。
+**E 轴语义。** 根据 [CVE 三轴 §3.0](../cve/three-axes.md#three-senses)，`[T]` Theorem 要求 E 轴处于 **`StructuralReadiness`** 语义下。“当前正在生产环境运行”（`CurrentExecution`）与“过去曾经运行过”（`PostFactumChronicle`）是彼此不同的概念；将其与结构就绪性混淆属于语域冲突（register collision）。
 
-**强制力度。** 无论是否开启 `strict` 标志，在没有完全闭合的 CVE 三元组的情况下声明 `Theorem(…)` 都将直接导致**编译错误** —— [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010) 会以 Error 严重级别触发，因为 `[T]` 是一项无条件的 CVE⁺ 承诺。这也是为什么标准库自身的模块头默认使用 `Definition`：仅定义自身接口表面而不声称拥有证明的模块会如实声明这一点，并且只有当与状态相匹配的证据一并就位时，才会升级为 `Postulate` / `Conditional` / `Theorem`。
+**强制力度。** **无论 `strict` 标志如何**，在没有完全闭合的 CVE 三元组的情况下声明 `Lifecycle.Theorem(...)` 都会在 `verum_kernel::arch_anti_pattern` 中以 `Error` 严重级别触发 [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010)（AT-2 闭包 `check_theorem_cve_required_v`）。由于 `CveIncomplete` 被归类为未履行义务（`AntiPatternCode::is_unmet_obligation()`），普通编译会将其呈现为携带 `ATS-V-AP-010` 的警告，以免证明债务在依赖方之间级联扩散；而 `verum arch check --strict` 与 `verum audit` 会将其视为失败错误（且 `strict: true` 在解析期即要求全部三个 CVE 字段）。这也是为什么标准库模块头默认采用 `Lifecycle.Definition`：仅定义接口表面而不声称定理的模块会如实表明这一点，并在齐备 CVE 闭包时一并升级为 `Theorem`。
 
-**成熟路径：** 无 —— `[T]` 是终态。若要*撤回*一个 `[T]`，需转换至 `Retracted("reason", Some(replacement))`。
+**成熟路径：** 无——`[T]` 是终态。若要*撤回*一个 `[T]`，请转换至 `Lifecycle.Retracted(reason, Maybe.Some(replacement))`。
 
 **示例：**
 
 ```verum
 @arch_module(
     lifecycle: Lifecycle.Theorem("v2.1"),
-    strict: true,
+    cve_closure: CveClosure {
+        constructive:        Maybe.Some("my_app.crypto.poly1305.mac"),
+        verifiable_strategy: Maybe.Some(VerifyStrategy.Certified),
+        executable:          Maybe.Some("verum build"),
+    },
     declarations: ShapeDeclarations {
-        purpose: Some(Purpose {
+        purpose: Maybe.Some(Purpose {
             role: "AEAD primitive: integrity + confidentiality for the payment cog graph",
             k_min: CveThresholdK.FullWitness,
             v_min: CveThresholdV.FullFormalProof,
             e_min: CveThresholdE.StructurallyReady,
         }),
-        substrate: Some(CognitiveSubstrate.AnalyticDecompositional),
-        anchoring: Some(FormalAnchoring.CurryHowardLawvere),
-        e_sense: Some(ExecutabilitySense.StructuralReadiness),
+        substrate:      Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
+        anchoring:      Maybe.Some(FormalAnchoring.CurryHowardLawvere),
+        e_sense:        Maybe.Some(ExecutabilitySense.StructuralReadiness),
+        self_reference: Maybe.None,
     },
+    strict: true,
 )
 module my_app.crypto.poly1305;
 
 @verify(certified)
 public fn mac(key: Key32, msg: &Bytes) -> Tag16
-    where ensures (verify_mac(key, msg, result) == true)
-{ … }
+    where ensures (verify_mac(key, msg, result) == true);
 ```
 
-### 4.2 `Definition` — `[D]` {#4-2-definition-d}
+### 4.2 `Definition`——`[D]` {#4-2-definition-d}
 
-**适用时机：** 当该 cog 建立一个*边界*时——例如类型定义、能力本体条目、配置常量。这里没有需要证明的定理；这些定义本身就是内容。
+**适用时机：** 当该 cog 建立一个*边界*时——类型、能力本体条目、配置常量。这里没有需要证明的定理；这些定义本身就是内容。
 
-**配套属性：** 用于协议/特征派生的 `@derive(...)`，以及用于 FFI 相关记录的 `@repr(C)`。
+**配套属性：** 用于协议派生的 `@derive(...)`，以及用于 FFI 相关记录的 `@repr(C)`。
 
-**成熟路径：** 无 —— Definition 为终态。如果该边界需要证明（例如精化的可满足性），则可在添加证明后将该 cog 升级为 `Theorem`。
+**成熟路径：** 无——`Definition` 是终态。如果该边界新增了需要形式解除证明的定理，请随完整 CVE 闭包一并升级为 `Conditional` 或 `Theorem`。
 
 **示例：**
 
@@ -139,13 +155,13 @@ public type Port        is Int { 1 <= self && self <= 65535 };
 public type MaxRetries  is Int { 0 <= self && self <= 100 };
 ```
 
-### 4.3 `Conditional(conditions: List<Text>)` — `[C]` {#4-3-conditional-conditions-list-c}
+### 4.3 `Conditional(conditions: List<Text>)`——`[C]` {#4-3-conditional-conditions-list-c}
 
-**适用时机：** 当该 cog 在*列出的假设条件下*已完全证明时。在假设之外，该 cog 的行为未定义。当证明依赖于外部不变量（操作系统保证、硬件行为、密码学标准）时非常有用。
+**适用时机：** 当该 cog 在*列出的假设条件下*得以证明时。在假设之外，该 cog 的主张不适用。当证明依赖外部不变量（操作系统保证、硬件行为或显式协议前置条件）时尤为有用。
 
-**配套属性：** 通常使用 `@verify(formal)`；`@condition(...)` 标记可将单个条件锚定到具体调用点。
+**配套属性：** 在解除条件性质的函数上标注 `@verify(formal)`（或更强级别）。
 
-**成熟路径：** 解除这些条件的假设（升格为 `[T]`），或者若条件无法满足则降级为 `[H]`。
+**成熟路径：** 解除这些条件（晋级为 `[T]`），或者若条件无法满足则降级为 `[H]`。
 
 **示例：**
 
@@ -160,13 +176,13 @@ public type MaxRetries  is Int { 0 <= self && self <= 100 };
 module my_app.fs.canonical;
 ```
 
-### 4.4 `Postulate(citation: Text)` — `[P]` {#4-4-postulate-citation-text-p}
+### 4.4 `Postulate(citation: Text)`——`[P]` {#4-4-postulate-citation-text-p}
 
-**适用时机：** 当该 cog 在*没有*内部证明的情况下，凭借外部引文被采纳时——例如同行评审论文、已发表的证明语料库，或内核卸载公理。
+**适用时机：** 当该 cog 在*没有*内部证明的情况下，凭借外部引文被采纳时：同行评审论文、已发表的证明语料库，或内核解除证明公理。
 
-**配套属性：** `@framework(name, "citation")` 或 `@kernel_discharge` 为必填项；审计关卡会枚举它们。
+**配套属性：** 在所设公理上标注 `@framework(name, "citation")` 或 `@kernel_discharge("...")`，以便 `verum audit --framework-axioms` 与 `verum audit --arch-discharges` 对其进行枚举。
 
-**成熟路径：** 通常为终态。若要“内化”一条公设（用内部证明替代外部信任），可升级为 `[C]` 或 `[T]` 并移除框架引文。
+**成熟路径：** 通常为终态。若要内化一条公设（以内部证明取代外部信任），可晋级为 `[C]` 或 `[T]` 并移除框架公理引文。
 
 **示例：**
 
@@ -176,33 +192,33 @@ module my_app.fs.canonical;
         "Joux 2009 · 'Algorithmic Cryptanalysis' · Theorem 4.2"
     ),
 )
-@framework(joux_2009, "Theorem 4.2 — generic group lower bound")
 module my_app.crypto.security_arguments;
+
+@framework(joux_2009, "Theorem 4.2 — generic group lower bound")
+public axiom generic_group_lower_bound() -> Bool;
 ```
 
-### 4.5 `Plan(target_completion: Text)` — *(遗留)* {#4-5-plan-targetcompletion-text-legacy}
+### 4.5 `Plan(target_completion: Text)`——*(遗留)* {#4-5-plan-targetcompletion-text-legacy}
 
-**适用时机：** 已承诺但尚未实现的工作。区别于 `[P]` Postulate（后者附带引文支撑）。
+**适用时机：** 已承诺但尚未实现的工作。区别于 `[P]` Postulate（后者带有外部引文支撑）。同时也用作 `shape_default_for_unannotated()` 中的默认 `lifecycle`（`Lifecycle.Plan("unspecified")`）。
 
-**保留原因。** 现有语料库中的部分 cog 已经引用了 `Plan(...)` 生命周期条目；直接移除该变体会破坏这些引用。现作为遗留形式保留，等待未来通过 RFC 将 `Plan` 归并入 `Hypothesis(...)` 与 `@plan(...)` 属性的组合中。
+**保留原因。** 现有的 `@arch_module(lifecycle: Lifecycle.Plan(...))` 声明因向后兼容而继续获得支持。
 
-**替代建议。** 新代码应当优先使用 `Hypothesis(ConfidenceLevel.X)` 加上 `@plan(target: "...", milestones: [...])` —— 用规范的演进配对来表达相同的意图（“已承诺但尚未实现”）。
+**替代指南。** 对于尚未形式化的意图，新代码应优先使用 `Lifecycle.Hypothesis(ConfidenceLevel.Medium)` 并搭配 `@plan(target: "...", milestones: [...])`；对于已引用的假设应使用 `Postulate`；对于条件证明应使用 `Conditional`。
 
-**审计处理。** 仅作 lint 警告，而非错误。审计关卡会在审计包输出中将 `Plan(...)` 声明标记为“legacy”，但不会阻塞发布。对于已有文档化迁移计划的 cog，还可以使用单 cog 级别的 `@suppress("legacy_lifecycle")` 选择忽略该提示。
+**审计处理。** `Plan` 的秩为 `3`（高于秩 2 的 `Hypothesis`，低于秩 4 的 `Postulate`），标签为 `"plan"`，符号为 `"Plan"`。它本身不会触发错误，但更高秩的 cog（`Theorem`、`Definition`、`Conditional`、`Postulate`）不能引用 `Plan` cog，否则会触发 `AP-009 LifecycleRegression`。
+
+### 4.6 `Hypothesis(confidence: ConfidenceLevel)`——`[H]` {#4-6-hypothesis-confidence-confidencelevel-h}
+
+**适用时机：** 尚无证明或测试的探索猜想或积极设计阶段。`[H]` cog 必须携带 `@plan(...)` 属性；省略该属性会触发 [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034)（严格模式下为 `Error`，宽松模式下为 `Warning`）。
 
 **配套属性：** `@plan(target: "...", milestones: [...])`。
 
-### 4.6 `Hypothesis(confidence: ConfidenceLevel)` — `[H]` {#4-6-hypothesis-confidence-confidencelevel-h}
+**成熟路径：** 随着 cog 演进成熟，转换至：
 
-**适用时机：** 处于探索猜想阶段。该 cog 正处于积极设计中，尚无实现、无证明、无测试。必须附带一份成熟计划；不带 `@plan(...)` 属性的假设将触发 [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034)。
-
-**配套属性：** `@plan(target: ..., milestones: [...])`。
-
-**成熟路径：** 随着 cog 逐渐成熟，可转换至：
-
-- 一旦在假设前提下完成证明，转至 `Conditional(...)`；或
-- 一旦完成无条件证明，转至 `Theorem(...)`；或
-- 若该技术路线未能走通，转至 `Retracted(...)`。
+- `Conditional(...)`（一旦在显式假设下完成证明），
+- `Theorem(...)`（一旦完成无条件证明并具备完整 CVE 闭包），或
+- `Retracted(...)`（若该假设被放弃或被证伪）。
 
 **示例：**
 
@@ -215,23 +231,19 @@ module my_app.crypto.security_arguments;
 module my_app.experimental.zk_proof;
 ```
 
-### 4.7 `Interpretation(reason: Text)` — `[I]` {#4-7-interpretation-reason-text-i}
+### 4.7 `Interpretation(reason: Text)`——`[I]` {#4-7-interpretation-reason-text-i}
 
-**适用时机：** 该 cog 已被写下，但既未实现、未检查，也未提取。*仅作过渡使用*。成熟的语料库中包含零个 `[I]` 条目——每一项 Interpretation 都必须在语料库发布前演进至更高状态或被移除。
+**适用时机：** 该 cog 已被写下，但全部三条 CVE 轴均缺失且没有成熟计划。*仅作过渡使用*。成熟的语料库中包含零个 `[I]` 条目——每一项 Interpretation 都必须在发布前成熟为更高状态或被移除。
 
-在 `strict: true` 模式下，`Interpretation` 注解会触发 [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035)。
+在 `strict: true` 模式下或成熟语料库中，声明 `Lifecycle.Interpretation(...)` 会触发 [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035)（`Error`），且 `lifecycle_is_mature_corpus_forbidden` 仅对 `Interpretation` 返回 `true`。
 
-**成熟路径：** 一旦产物获得 C、V 或 E 任一维度的内容，立即转出此状态。
+**成熟路径：** 证明（`→ [T]` / `[C]`）、附带计划降级（`→ [H]` + `@plan(...)`），或删除。
 
-**为何需要这一状态：** 在探索阶段，某些产物会在 C/V/E 任何一项兑现之前就被先行记下。将该状态明确命名为 `[I]` 而非“todo”或“draft”，可以迫使开发者进行显式的状态转换，而不是任由其静默腐化。
+### 4.8 `Retracted(reason: Text, replacement: Maybe<Text>)`——`[✗]` {#4-8-retracted-reason-text-replacement-maybe}
 
-### 4.8 `Retracted(reason: Text, replacement: Maybe<Text>)` — `[✗]` {#4-8-retracted-reason-text-replacement-maybe}
+**适用时机：** 该制品已被刻意撤回——被证伪、已弃用或移出范围。该记录会作为*反面示例*保留在审计编年史中。
 
-**适用时机：** 该产物已被刻意撤回——包括被证伪、已弃用或移出范围。该记录会作为*反面示例*保留在审计编年史中。
-
-引用一个 `[✗]` cog 会导致编译期错误（[`AP-033 RetractedCitationUse`](../anti-patterns/articulation.md#ap-033)）。
-
-**配套属性：** `@retracted_as_of(date: "YYYY-MM-DD")` 可选地固定撤回日期以供审计编年史记录。
+从任何非撤回生命周期引用 `[✗]` cog 都会以 `Error` 严重级别触发 [`AP-033 RetractedCitationUse`](../anti-patterns/articulation.md#ap-033)，无论引用方 cog 的秩如何。（允许 `[✗]` cog 引用另一个 `[✗]` cog 以维持编年史关联。）
 
 **示例：**
 
@@ -239,83 +251,84 @@ module my_app.experimental.zk_proof;
 @arch_module(
     lifecycle: Lifecycle.Retracted(
         "weak primitive — deprecated by NIST SP 800-131A",
-        Some("my_app.crypto.aes256_gcm"),
+        Maybe.Some("my_app.crypto.aes256_gcm"),
     ),
 )
-@retracted_as_of(date: "2024-03-15")
 module my_app.crypto.des_legacy;
 ```
 
-### 4.9 `Obsolete(reason: Text, replacement: Maybe<Text>)` — *(遗留)* {#4-9-obsolete-reason-text-replacement-maybe-legacy}
+### 4.9 `Obsolete(reason: Text, replacement: Maybe<Text>)`——*(遗留)* {#4-9-obsolete-reason-text-replacement-maybe-legacy}
 
-**适用时机：** 已计划移除。严格程度*低于* `[✗]` Retracted：该产物当前仍可工作，但预期将被替换。
+**适用时机：** 已弃用并计划移除。严格程度低于 `[✗]` Retracted：该制品在调用方迁移期间仍可运行，且引用它不会触发 `AP-033`（但更高秩的 cog 引用秩 0 的 `Obsolete` cog 仍会触发 `AP-009 LifecycleRegression`）。
 
-**保留原因。** 带有分阶段移除窗口的生命周期阶段在实践中确实有用——`Retracted` 表示“禁止引用”，而 `Obsolete` 表示“仍可调用，但后续请引用替代品”。现有 cog 使用 `Obsolete` 来实现平滑迁移路径，避免在单个版本中直接破坏所有调用方。现保留该变体，等待未来通过 RFC 将 `Obsolete` 与 `@migration_window(release: "...")` 注解合并至 `Retracted`。
-
-**替代建议。** 对于明确撤回的情况，新代码应当优先使用 `Retracted(reason, Some(replacement))`。对于在最终移除前必须保留一个或多个发布周期的迁移路径，请在 `reason` 字段中明确记录窗口期，并使用带有替代品指针的 `Retracted(...)` —— 大多数消费方都会读取 `reason` 并完成迁移。
-
-**审计处理。** 仅作 lint 警告，而非错误。声明 `Obsolete(...)` 的 cog 会被列在审计包的 `legacy_status` 章节中；审计关卡会发出警告，但不会阻塞发布。在编译期仍允许引用 `Obsolete(...)` cog（不同于会直接产生 AP-033 的 `Retracted`）。
+**替代指南。** 新代码对于显式撤回应优先使用 `Lifecycle.Retracted(reason, Maybe.Some(replacement))`，对于 `[D]` 边界模块应使用 `Lifecycle.Definition`。
 
 ## 5. 编译期检查汇总 {#5-compile-time-checks-summary}
 
-Verum 编译器强制执行以下与 Lifecycle 相关的检查：
+架构类型检查器在 `verum_kernel::arch_anti_pattern` 与 `verum_kernel::arch_parse` 中强制执行以下与 Lifecycle 相关的检查：
 
-| 检查项 | 反模式 | 触发时机 |
-|--------|--------|----------|
-| 引用方 cog 的秩低于被引用方 | [`AP-009 LifecycleRegression`](../anti-patterns/classical.md#ap-009) | 直接引用时 |
-| 引用链暴露出低秩环节 | [`AP-024 TransitiveLifecycleRegression`](../anti-patterns/articulation.md#ap-024) | 传递遍历时 |
-| 引用 `[✗]` cog | [`AP-033 RetractedCitationUse`](../anti-patterns/articulation.md#ap-033) | 直接引用时 |
-| 不带 `@plan` 的 `[H]` Hypothesis | [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034) | 声明位置 |
-| 在 `strict: true` 下出现 `[I]` Interpretation | [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035) | 声明位置 |
-| `strict: true` 的 cog 缺失 Lifecycle | `ATS-V-LIFECYCLE-MISSING`（声明错误） | 声明位置 |
-| `Lifecycle.Theorem` cog 的函数体缺乏 `@verify(...)` | `ATS-V-LIFECYCLE-UNDERSPECIFIED` | 声明位置 |
+| 检查项 | 编码 / 错误 | 触发时机 |
+|--------|-------------|----------|
+| 引用方 cog 的秩严格高于被引用方 cog | [`AP-009 LifecycleRegression`](../anti-patterns/classical.md#ap-009)（`ATS-V-AP-009`） | 直接引用 |
+| 传递链（`depth ≥ 2`）到达较低秩 cog | [`AP-024 TransitiveLifecycleRegression`](../anti-patterns/articulation.md#ap-024)（`ATS-V-AP-024`） | 传递同级遍历 |
+| `Lifecycle.Theorem(...)` 缺少完整 CVE 闭包（或 `strict: true` 缺失 CVE 轴） | [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010)（`ATS-V-AP-010`）/ `ArchParseError::MissingRequired` | 声明 / 架构检查 |
+| 活跃 cog 引用 `[✗]` `Retracted` cog | [`AP-033 RetractedCitationUse`](../anti-patterns/articulation.md#ap-033)（`ATS-V-AP-033`） | 直接引用 |
+| 不带 `@plan(...)` 的 `[H]` `Hypothesis` | [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034)（`ATS-V-AP-034`） | 声明位置 |
+| `strict: true` 或成熟语料库中的 `[I]` `Interpretation` | [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035)（`ATS-V-AP-035`） | 声明位置 |
+| 严格模式下缺少 `declarations.substrate` 的 `[T]` `Theorem` | [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038)（`ATS-V-AP-038`） | 声明位置 |
+| 非 CHL 基础下缺少 `declarations.anchoring` 的 `[T]` `Theorem` | [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)（`ATS-V-AP-039`） | 声明位置 |
 
-所有这些检查均在*编译期*触发，不存在任何运行时开销。
+以上所有检查均在编译期或审计期静态运行，零运行时开销。
 
 ## 6. 审计期枚举 {#6-audit-time-enumeration}
 
-`verum audit --arch-corpus` 会枚举每一个带有注解的 cog，列出其 CVE 符号、秩以及引用图。其输出格式适合直接归档至审计编年史：
+`verum audit --arch-corpus` 遍历每个带注解的 cog，在整个语料库上运行全部 46 项反模式检查，打印逐 cog 汇总表，并写出 `target/audit-reports/arch-corpus.json`（记录每个 cog 的 `lifecycle_tag`、`foundation`、`stratum`、`mount_count` 与 `violations`）：
 
-```
+```text
 $ verum audit --arch-corpus
 
-corpus: 267 annotated cogs
-  [T] Theorem        : 89   (33%)
-  [D] Definition     : 121  (45%)
-  [C] Conditional    : 31   (11%)
-  [P] Postulate      : 17   (6%)
-  Plan (legacy)      : 4    (1%)
-  [H] Hypothesis     : 4    (1%)
-  [I] Interpretation : 0    (0%)  ✓ mature corpus
-  [✗] Retracted      : 1    (0%)
-  Obsolete (legacy)  : 0    (0%)
+ATS-V whole-corpus cross-cog architectural analysis
+─────────────────────────────────────────────────────
+  N annotated cogs walked; 0 cross-cog violations.
 
-regression edges: 0   (✓ Lifecycle poset honoured)
-retracted citations: 0   (✓ no [✗] cited)
+  Cog                                       Foundation      Stratum   Mounts   Violations
+  ────────────────────────────────────────  ──────────────  ────────  ───────  ──────────
+  my_app.crypto.poly1305                    zfc_two_inacc   l_fnd     2        0
+  my_app.config.types                       zfc_two_inacc   l_fnd     1        0
+  ...
 
-audit duration: 1.4s
+✓ ATS-V whole-corpus analysis: 0 anti-pattern violations across N cogs.
+
+Report: target/audit-reports/arch-corpus.json
 ```
 
-当 `[I]` 的计数为零时，将显示“mature corpus”徽标。在 `strict` 模式下，非零的 `[I]` 计数会导致构建失败；在宽松模式下则会给出提示。
+传入 `--format json` 可直接向标准输出打印结构化 JSON 负载，以便下游归档或执行生命周期分布查询。
 
 ## 7. 编程接口访问 {#7-programmatic-access}
 
-Lifecycle 变体暴露了供审计管线与工具链使用的访问方法：
+两侧均暴露由 [`cross-side-pin`](../cross-side-pin.md) 锚定的对齐纯数据访问器：
 
-- `lifecycle.tag()` —— 返回稳定的单词字符串（`"theorem"`、`"definition"`、`"conditional"`、`"postulate"`、`"plan"`、`"hypothesis"`、`"interpretation"`、`"retracted"`、`"obsolete"`）。
-- `lifecycle.cve_glyph()` —— 以字符串形式返回规范符号（`"T"`、`"D"`、`"C"`、`"P"`、`"Plan"`、`"H"`、`"I"`、`"✗"`、`"O"`）。
-- `lifecycle.rank()` —— 返回供 `LifecycleRegression` 使用的整数秩。
+**Verum 侧（`core.architecture.types`）：**
 
-消费审计输出的工具链应当优先调用这些访问器，而非自行从变体标签重新推导这些值。
+- `lifecycle_tag(lc: Lifecycle) -> Text` —— 单词标签（`"theorem"`、`"definition"`、`"conditional"`、`"postulate"`、`"plan"`、`"hypothesis"`、`"interpretation"`、`"retracted"`、`"obsolete"`）。
+- `lifecycle_cve_glyph(lc: Lifecycle) -> Text` —— 规范符号（`"T"`、`"D"`、`"C"`、`"P"`、`"Plan"`、`"H"`、`"I"`、`"✗"`、`"O"`）。
+- `lifecycle_rank(lc: Lifecycle) -> Int` —— 供 `AP-009` 与 `AP-024` 使用的整数秩 `0..=6`。
+- `lifecycle_is_mature_corpus_forbidden(lc: Lifecycle) -> Bool` —— 当且仅当为 `Interpretation(_)` 时返回 `true`。
+
+**内核侧（`verum_kernel::arch::Lifecycle`）：**
+
+- `lifecycle.meta() -> LifecycleMeta` —— 单一真源，返回 `{ tag, cve_glyph, rank }`。
+- `lifecycle.tag()`、`lifecycle.cve_glyph()`、`lifecycle.rank()` 与 `lifecycle.is_mature_corpus_forbidden()` —— 对 `meta()` 的投影访问。
 
 ## 8. 交叉引用 {#8-cross-references}
 
 - [CVE 概览](../cve/overview.md) —— 通用正确性框架。
-- [CVE —— 七个规范符号](../cve/seven-symbols.md) —— 符号参考。
-- [CVE —— 七层结构](../cve/seven-layers.md) —— Lifecycle 在 CVE 分层应用中所处的位置。
+- [CVE——七个规范符号](../cve/seven-symbols.md) —— 符号参考。
+- [CVE——七层结构](../cve/seven-layers.md) —— Lifecycle 在 CVE 分层应用中所处的位置。
 - [Shape](./shape.md) —— Lifecycle 作为其中字段之一的聚合载体。
 - [反模式 AP-009 LifecycleRegression](../anti-patterns/classical.md#ap-009)
+- [反模式 AP-010 CveIncomplete](../anti-patterns/classical.md#ap-010)
+- [反模式 AP-024 TransitiveLifecycleRegression](../anti-patterns/articulation.md#ap-024)
 - [反模式 AP-033 RetractedCitationUse](../anti-patterns/articulation.md#ap-033)
 - [反模式 AP-034 HypothesisWithoutMaturationPlan](../anti-patterns/articulation.md#ap-034)
 - [反模式 AP-035 InterpretationInMatureCorpus](../anti-patterns/articulation.md#ap-035)
-- [反模式 AP-024 TransitiveLifecycleRegression](../anti-patterns/articulation.md#ap-024)

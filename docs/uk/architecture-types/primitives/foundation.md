@@ -1,27 +1,29 @@
 ---
 sidebar_position: 6
-title: "Foundation — метатеоретичний профіль"
-description: "Примітив Foundation: ZFC-2-inacc, HoTT, Cubical, CIC, MLTT, EFF, власний (custom) — кожен cog оголошує фундаментальний профіль, на який спирається його корпус доведень."
+title: "Фундамент (Foundation) — метатеоретичний профіль"
+description: "Примітив Foundation: ZfcTwoInacc, Hott, Cubical, Cic, Mltt, Eff та CustomFoundation — кожен ког оголошує фундаментальний профіль, на який спирається його корпус доведень."
 slug: "/uk/docs/architecture-types/primitives/foundation"
 locale: "uk"
 canonicalId: "architecture-types/primitives/foundation"
-canonicalSha256: "5322644ce211488a"
+canonicalSha256: "81df84a1a60e7f99"
 ---
 
-# Foundation — метатеоретичний профіль {#foundation-meta-theoretic-profile}
+# Фундамент (Foundation) — метатеоретичний профіль {#foundation-meta-theoretic-profile}
 
 **Фундамент (foundation)** в ATS-V — це метатеоретичний профіль, на
-який спирається корпус доведень cog. Механізм верифікації Verum
-допускає кілька фундаментів, і не кожна пара автоматично сумісна —
-композиція двох cog, чиї фундаменти суперечать один одному, без
-явного функтора-мосту запускає
+який спирається корпус доведень кога. Механізм верифікації Verum
+допускає кілька фундаментів, і не кожна пара є автоматично сумісною —
+композиція двох когів, чиї фундаменти суперечать один одному, без
+явного функтора-мосту спричиняє
 [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005).
 
-Примітив Foundation відповідає на питання *«у якому математичному
-універсумі живе корпус доведень цього cog?»* і перелічується через
-`verum audit --framework-axioms`.
+Примітив Foundation відповідає на запитання *«у якому математичному
+універсумі живе корпус доведень цього кога?»* Міжфундаментні цитування
+та профілі фундаментів підлягають аудиту через
+`verum audit --framework-axioms`, `verum audit --foundation-profiles`,
+`verum audit --framework-conflicts` та `verum audit --arch-corpus`.
 
-## 1. Варіант Foundation {#1-the-foundation-variant}
+## 1. Варіант `Foundation` {#1-the-foundation-variant}
 
 ```verum
 public type Foundation is
@@ -31,21 +33,22 @@ public type Foundation is
     | Cic
     | Mltt
     | Eff
-    | CustomFoundation(Text, Text);   // (назва, цитування)
+    | CustomFoundation(Text, Text);   // (name, framework_corpus)
 ```
 
-Шість канонічних профілів плюс механізм розширення (escape hatch) для
-власного профілю.
+Шість канонічних профілів плюс механізм розширення для користувацького
+профілю (дзеркально відтворений на боці ядра як
+`verum_kernel::arch::Foundation::Custom { name, framework_corpus }`):
 
-| Фундамент | Тлумачення | Типове застосування |
-|-----------|------------|---------------------|
-| **ZfcTwoInacc** | Теорія множин Цермело — Френкеля + 2 сильно недосяжні кардинали | За замовчуванням. Правила ядра Verum доведено коректними за цим профілем. |
-| **Hott** | Гомотопічна теорія типів (унівалентні основи) | Вищі індуктивні типи, еквівалентність як рівність. |
-| **Cubical** | Кубічна теорія типів | Обчислювальна інтерпретація типів шляхів у HoTT. |
-| **Cic** | Числення індуктивних конструкцій | Фундамент Coq. |
-| **Mltt** | Теорія типів Мартіна — Льофа | Інтуїціоністське ядро залежної теорії типів. |
-| **Eff** | Теорія типів з ефектами | Фундамент у стилі алгебраїчних ефектів. |
-| **CustomFoundation(name, citation)** | Специфічний для проєкту | Коли канонічна шістка не охоплює вимог. |
+| Фундамент | Тег (`foundation_tag`) | Тлумачення | Типове застосування |
+|-----------|------------------------|------------|---------------------|
+| **`ZfcTwoInacc`** | `"zfc_two_inacc"` | Теорія множин Цермело — Френкеля + 2 сильно недосяжні кардинали | За замовчуванням. Правила ядра Verum доведено коректними за цим профілем. |
+| **`Hott`** | `"hott"` | Гомотопічна теорія типів (Унівалентні основи) | Вищі індуктивні типи, еквівалентність як рівність. |
+| **`Cubical`** | `"cubical"` | Кубічна теорія типів | Обчислювальна інтерпретація типів шляхів у HoTT. |
+| **`Cic`** | `"cic"` | Числення індуктивних конструкцій | Залежна індуктивна теорія типів у стилі Coq/Rocq. |
+| **`Mltt`** | `"mltt"` | Теорія типів Мартіна — Льофа | Інтуїціоністське ядро залежної теорії типів. |
+| **`Eff`** | `"eff"` | Ефективний топос | Топос реалізовності Хайленда (конструктивна семантика реалізовності). |
+| **`CustomFoundation(name, framework_corpus)`** | `"custom"` | Специфічний для проєкту | Визначений користувачем фундамент із цитуванням зареєстрованого корпусу фреймворку. |
 
 ## 2. Значення за замовчуванням — `ZfcTwoInacc` {#2-the-default-zfctwoinacc}
 
@@ -54,198 +57,264 @@ public type Foundation is
 
 - Правила ядра Verum доведено коректними.
 - Ієрархія універсумів довіреного базового ядра є інтерпретованою.
-- Рівень `REF^2` вежі рефлексії підтверджується (discharges).
+- Скінченні діагностики рефлексії вежі рефлексії розряджаються.
 
-Отже, проєкт, який не оголошує фундаменту, живе в ZFC + 2-inacc.
-Більшість продакшен-коду залишається саме тут.
+### Конвенція використання тегів {#tag-usage-convention}
+
+Тип-варіант `Foundation` має сім конструкторів, проте `ZfcTwoInacc` є
+стандартним тегом у всьому `core/` — включно з `core/math/hott.vr` та
+`core/math/cubical.vr`. Ці модулі *відкривають* примітиви HoTT і
+кубічної теорії типів, але їхній власний сирцевий код `.vr`
+реалізовано в стандартній ZFC-метатеорії Verum.
+
+Не-ZFC канонічні варіанти (`Hott`, `Cubical`, `Cic`, `Mltt`, `Eff`)
+зарезервовані для когів, власна семантика `.vr` яких вимагає аксіом
+цього фундаменту для коректності. Позначення реалізованого в ZFC кога
+тегом `Foundation.Hott` при одночасному цитуванні аксіом виключно ZFC
+спричиняє [`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023).
 
 ## 3. Таблиця сумісності фундаментів {#3-foundation-compatibility-table}
 
-Verum визнає невеликий набір пар фундаментів сумісними без явного
-мосту:
+Функція `foundation_directly_subsumed_by(src, target)` (дзеркально
+відтворює `verum_kernel::arch::Foundation::directly_subsumed_by`)
+визнає без явного мосту лише тотожність і два асиметричні канонічні
+включення:
 
-| З | До | Цитування |
-|---|---|-----------|
-| `Cic` | `ZfcTwoInacc` | Стандартна теоретико-множинна інтерпретація |
-| `Mltt` | `ZfcTwoInacc` | Aczel 1978 |
-| `Hott` | `Cubical` | Cohen, Coquand, Huber, Mörtberg 2018 |
-| `Cubical` | `Hott` | (те саме — двосторонній) |
+| `src` | `target` | Обґрунтування |
+|-------|----------|---------------|
+| `F` | `F` (будь-який канонічний `F`) | Тотожність (рефлексивність) |
+| `Mltt` | `Cic` | CIC поглинає теорію типів Мартіна — Льофа (MLTT + індуктивні сімейства) |
+| `Hott` | `Cubical` | Кубічна теорія типів поглинає книжкову HoTT |
 
-Усі інші пари потребують явного атрибута `@bridge_foundation(...)`,
-який цитує відповідну теорему інтерпретації.
+`foundation_directly_subsumed_by` є навмисно **асиметричною**:
+`foundation_directly_subsumed_by(Cic, Mltt)` дорівнює `false`, і
+`foundation_directly_subsumed_by(Cubical, Hott)` дорівнює `false`
+(зафіксовано функцією `foundation_canonical_inclusions_hold()` у
+`core.architecture.types`).
 
-## 4. Атрибут `@bridge_foundation(...)` {#4-the-bridgefoundation-attribute}
+Під час композиції двох когів `A` і `B` перевірки
+`check_foundation_drift` (`AP-005`), `compose(A, B)` і
+`CorpusInvariant.FoundationConsistency` приймають пару тоді й лише
+тоді, коли `A.foundation == B.foundation` або пряме поглинання
+виконується в одному з напрямків (`Mltt ↔ Cic`, `Hott ↔ Cubical`). Усі
+міжпарадигмальні пари — такі як `ZfcTwoInacc ↔ Hott`,
+`ZfcTwoInacc ↔ Cic`, `ZfcTwoInacc ↔ Mltt` або будь-яка пара за участі
+`CustomFoundation` — потребують явного функтора-мосту.
 
-Коли двом cog із несумісними фундаментами потрібно поєднатися,
-зв'язувальний cog оголошує міст явно:
+## 4. Мости між фундаментами — `@framework(bridge_corpus, ...)` та `@arch_corpus` {#4-bridging-foundations-framework-bridgecorpus-and-archcorpus}
+
+Коли двом когам із несумісними фундаментами потрібно скомпонуватися,
+ATS-V фіксує міжфундаментний міст через дві наявні поверхні атрибутів:
+
+1. **Маркер цитування на мостовій аксіомі чи теоремі** через
+   `@framework(bridge_corpus, "...")`:
 
 ```verum
-@bridge_foundation(
-    from:     Foundation.Hott,
-    to:       Foundation.ZfcTwoInacc,
-    citation: "Voevodsky 2014 — simplicial set model of UF",
+@framework(bridge_corpus, "Voevodsky 2014 — simplicial set model of UF (Hott → ZfcTwoInacc)")
+public axiom lift_hott_to_zfc() -> Bool;
+```
+
+2. **Оголошення мосту на рівні корпусу** через
+   `@arch_corpus(foundation_bridges: [...])` (розбирається функцією
+   `verum_kernel::arch_parse::parse_arch_corpus`):
+
+```verum
+@arch_corpus(
+    invariants: [
+        CorpusInvariant.NoCircularDependencies,
+        CorpusInvariant.FoundationConsistency,
+        CorpusInvariant.NoLAbsClaim,
+        CorpusInvariant.CapabilityClosure,
+    ],
+    foundation_bridges: [
+        ("my_app.research.eq_proofs", "hott_to_zfc_simplicial_bridge"),
+    ],
 )
-public fn lift_research_to_production(...) -> ...
+module my_app.root;
 ```
 
 Цей міст:
 
-- Знімає архітектурну заборону (`AP-005 FoundationDrift` більше не
-  спрацьовує для композицій крізь цей міст).
-- Додає цитування до реєстру аксіом фреймворку проєкту
-  (`verum audit --framework-axioms` звітує про нього).
-- Стає опорним — коректність проєкту тепер спирається на процитовану
-  теорему інтерпретації.
+- Дозволяє міжфундаментну композицію для названої пари, щоб аудитори
+  бачили, чому `AP-005 FoundationDrift` перекрито мостом, а не
+  проігноровано.
+- Відображається в `verum audit --framework-axioms` та
+  `verum audit --foundation-profiles` як частина машиночитаної
+  довіреної межі проєкту.
+- Робить теорему інтерпретації явною — коректність через шов спирається
+  на процитовану інтерпретацію.
 
 ## 5. Чому фундаменти мають значення — наслідки для коректності {#5-why-foundations-matter-soundness-consequences}
 
-Наївне питання: *«чому б просто не допустити всі фундаменти
-універсально?»* Дві причини:
+Дві причини, чому ATS-V відстежує фундаменти явно замість допускати
+довільну міжфундаментну композицію:
 
-### 5.1 Різні фундаменти мають різні теореми {#5-1-different-foundations-have-different-theorems}
+### 5.1 Різні фундаменти мають несумісні аксіоми {#5-1-different-foundations-have-incompatible-axioms}
 
-Аксіома унівалентності Воєводського є теоремою HoTT, але *не є*
-допустимою у звичайній MLTT. Cog, доведення якого спирається на
-унівалентність, не може бути коректно поєднаний із cog, що відкидає
-унівалентність — якщо тільки немає мосту, який робить процитований
-результат довідним у приймаючому фундаменті.
+Аксіома унівалентності Воєводського виконується в `Hott` і `Cubical`,
+але несумісна з UIP (єдиністю доведень тотожності) у класичних
+контекстах `MlttUip` / `Cic`. Композиція кога, залежного від
+унівалентності, з когом, залежним від UIP, без ізоляції або явного
+мосту виводить суперечність.
 
-Примітив Foundation запобігає мовчазній композиції, яка інакше
-дозволила б теоремі, дійсній лише в HoTT, проникнути до корпусу
-доведень, заснованого на MLTT.
+Примітив Foundation запобігає мовчазній міжпарадигмальній композиції,
+виявляючи прямі ребра через
+[`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005), а
+багатоперехідні ланцюги (`depth ≥ 2`) — через
+[`AP-019 FoundationDowngrade`](../anti-patterns/articulation.md#ap-019).
 
-### 5.2 Різні фундаменти мають різні ієрархії *універсумів* {#5-2-different-foundations-have-different-universe-hierarchies}
+### 5.2 Різні фундаменти мають різні ієрархії універсумів {#5-2-different-foundations-have-different-universe-hierarchies}
 
-ZFC + 2-inacc надає послідовність універсумів `U_0 ⊆ U_1 ⊆ U_2`,
-змодельовану недосяжними кардиналами. CIC має власну ієрархію
-універсумів, яка *не* інтерпретується напряму у звичайній ZFC.
-Змішування типів універсумів між фундаментами без мосту призводить до
-мовчазно хибних перевірок рівнів універсумів.
+`ZfcTwoInacc` моделює універсуми через два сильно недосяжні кардинали
+(`κ₁ < κ₂`), тоді як `Cic`, `Mltt` та `Hott` несуть відмінні дисципліни
+кумулятивності та поліморфізму універсумів. Змішування припущень щодо
+універсумів між фундаментами без явної інтерпретації породжує некоректні
+міркування на рівнях універсумів.
 
-Перевірка примітиву Foundation на етапі компіляції захищає від
-такого дрейфу.
+## 6. Аудит фундаментів і цитувань фреймворків {#6-auditing-foundations-and-framework-citations}
 
-## 6. Інтеграція з `verum audit --framework-axioms` {#6-the-verum-audit-framework-axioms-integration}
+Чотири прапорці `verum audit` інспектують фундаментальну поверхню
+проєкту:
 
-Оголошення `Foundation` кожного cog перелічується аудитом аксіом
-фреймворку. Вивід групується за фундаментом:
+- **`verum audit --framework-axioms`** — перелічує кожен маркер
+  `@framework(name, "citation")`, прикріплений до оголошень `axiom`,
+  `theorem`, `lemma` та `corollary`, згрупований за назвою фреймворку:
 
 ```text
 $ verum audit --framework-axioms
 
-Framework axiom inventory · 2026-05-02
+Framework-axiom trusted boundary
+────────────────────────────────────────
+  Parsed 42 .vr file(s), skipped 0 unparseable file(s).
 
-foundation: ZfcTwoInacc                     (default — implicit)
-  cogs: 256
-  axioms cited: 17
-    - K-Universe-Ascent           (verum_internal_meta)
-    - K-Norm                      (verum_internal_meta)
-    - separation_logic_alignment  (verum_internal)
-    ...
+  Found 4 marker(s) across 2 framework(s):
 
-foundation: Hott                            (declared in 8 cogs)
-  cogs: 8
-  axioms cited: 3
-    - voevodsky_univalence_axiom  (HoTT-Book 2.10.3)
-    - hott_function_extensionality (HoTT-Book 2.9.3)
-    ...
+  ▸ bridge_corpus (1 marker)
+    · axiom lift_hott_to_zfc  —  Voevodsky 2014 — simplicial set model of UF  (src/bridges/hott_to_zfc.vr)
 
-bridge_foundation: Hott → ZfcTwoInacc       (declared in 1 cog)
-  citation: "Voevodsky 2014 — simplicial set model of UF"
-  cogs using bridge: 8
+  ▸ lurie_htt (3 markers)
+    · axiom sheafification_is_topos  —  HTT 6.2.2.7  (src/category.vr)
+    · axiom adjoint_functor_thm      —  HTT 5.5.2.9  (src/category.vr)
+    · axiom accessible_inf_cat       —  HTT 5.4.2    (src/category.vr)
 ```
 
-Такий реєстр робить *повну* межу довіри проєкту машиночитаною: кожен
-оголошений фундамент, кожен процитований міст, кожна специфічна для
-фундаменту аксіома перелічені явно.
+- **`verum audit --foundation-profiles`** — класифікує кожне цитування
+  `@framework(...)` у відповідний базовий логічний фундамент
+  (`FoundationProfile` у `verum_kernel::foundation_profile`), виводить
+  лічильники за фундаментами та нерозв'язані імена фреймворків, позначає
+  несумісні пари (такі як UIP ⊥ унівалентність) і записує
+  `target/audit-reports/foundation-profiles.json`.
+- **`verum audit --framework-conflicts`** — перевіряє різні процитовані
+  імена фреймворків за відомою матрицею несумісностей і завершується з
+  ненульовим кодом у разі конфліктів.
+- **`verum audit --arch-corpus`** — звітує про оголошений тег
+  `@arch_module(foundation: ...)` кожного анотованого кога поруч із
+  міжкоговими порушеннями `AP-005` / `AP-019` у файлі
+  `target/audit-reports/arch-corpus.json`.
 
-## 7. Власні фундаменти {#7-custom-foundations}
+## 7. Користувацькі фундаменти {#7-custom-foundations}
 
-Проєкти з вимогами до фундаменту поза межами канонічної шістки
-використовують `CustomFoundation(name, citation)`:
+Проєкти, які потребують фундаменту поза шістьма канонічними профілями,
+конструюють `Foundation.CustomFoundation(name, framework_corpus)` на
+боці Verum (що дзеркально відтворює
+`verum_kernel::arch::Foundation::Custom { name, framework_corpus }`):
 
 ```verum
-@arch_module(
-    foundation: Foundation.CustomFoundation(
+mount core.architecture.types.{Foundation, foundation_tag};
+
+public fn lambda_pi_foundation() -> Foundation {
+    Foundation.CustomFoundation(
         "lambda_pi_modulo",
-        "Cousineau-Dowek 2007 — λΠ-calculus modulo",
-    ),
-)
-module my_app.lambda_pi_dispatch;
+        "Cousineau-Dowek 2007 — lambda-Pi calculus modulo",
+    )
+}
 ```
 
-Власні фундаменти:
+Користувацькі фундаменти:
 
-- Обов'язково несуть *цитування* — без опублікованого джерела
-  фундамент не є допустимим.
-- Є *непрозорими* для таблиці сумісності — кожна композиція з
-  не-власним фундаментом вимагає явного мосту.
-- Перелічуються окремо в `--framework-axioms`.
+- Несуть як людиночитане ім'я `name`, так і цитування `framework_corpus`,
+  і повертають тег `"custom"` через `foundation_tag`.
+- Є **непрозорими** для `foundation_directly_subsumed_by` — кожна
+  композиція з іншим фундаментом вимагає явного мосту.
+- Спричиняють
+  [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)
+  у парі з `Lifecycle.Theorem(...)` без явного поля
+  `declarations.anchoring` (оскільки користувацькі фундаменти лежать
+  поза шістьма профілями домену CHL).
 
-## 8. Взаємодія Foundation та CVE Lifecycle {#8-foundation-and-cve-lifecycle-interaction}
+**Обмеження парсера:** `verum_kernel::arch_parse::parse_foundation`
+приймає шість канонічних голих варіантів (`ZfcTwoInacc`, `Hott`,
+`Cubical`, `Cic`, `Mltt`, `Eff`) у `@arch_module(foundation: ...)`.
+Коги, що працюють під користувацьким фундаментом, цитують свій
+зовнішній корпус через `@framework(<corpus>, "<citation>")` поруч із
+програмним значенням `Foundation.CustomFoundation(...)`.
 
-Тонка взаємодія: найсильніший CVE `Lifecycle`, який може оголосити
-cog, обмежений його `Foundation`. Зокрема:
+## 8. Антипатерни фундаментів {#8-foundation-anti-patterns}
 
-- Cog рівня `[T]` Theorem під канонічним фундаментом є повністю
-  опорним (load-bearing).
-- Cog рівня `[T]` Theorem під `CustomFoundation` вимагає, щоб
-  цитування допускало цю теорему; інакше найсильніший допустимий
-  статус — `[P]` Postulate.
+Чотири антипатерни забезпечують дисципліну фундаментів у межах
+оголошень, тіл і міжкогових графів:
 
-Це обмеження примусово перевіряється перевіркою L4 у команді
-`verum audit --bundle`: cog, чий `Lifecycle` перевищує силу, яку
-допускає його `Foundation`, позначається як
-[`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023).
+| Антипатерн | Область дії | Тригер |
+|------------|-------------|--------|
+| [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005) | Пряма композиція | Композиція двох когів, фундаменти яких не є рівними й не перебувають у прямому поглинанні (`Mltt → Cic`, `Hott → Cubical`), без мосту |
+| [`AP-019 FoundationDowngrade`](../anti-patterns/articulation.md#ap-019) | Багатоперехідна (`depth ≥ 2`) | Транзитивний ланцюг `composes_with` досягає несумісного фундаменту без мосту |
+| [`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023) | Оголошення ↔ цитування | Оголошений `Shape.foundation` суперечить корпусу фреймворку, процитованому в оголошеннях `@framework(...)` |
+| [`AP-026 FoundationContentMismatch`](../anti-patterns/articulation.md#ap-026) | Оголошення ↔ тіло | Тіло цитує конструкції зі стороннього фундаменту, що не поглинається прямо `Shape.foundation` |
 
-## 9. Робочий приклад — багатофундаментний проєкт {#9-worked-example-multi-foundation-project}
+Крім того,
+[`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)
+вимагає від будь-якого `[T]` `Theorem`-кога поза шістьма фундаментами
+домену CHL явно оголошувати `declarations.anchoring`.
 
-Дослідницько-насичений проєкт поєднує продакшен на базі ZFC із
-дослідженнями на базі HoTT:
+## 9. Розібраний приклад — багатофундаментний проєкт {#9-worked-example-multi-foundation-project}
+
+Проєкт, який поєднує продакшн-ког на основі ZFC, дослідницький ког на
+основі HoTT та явний міст корпусу:
 
 ```verum
-// Продакшен-cog — на основі ZFC
+// Продакшн-ког — на основі ZFC
 @arch_module(
-    lifecycle:  Lifecycle.Theorem("v3.2"),
+    lifecycle:  Lifecycle.Definition,
     foundation: Foundation.ZfcTwoInacc,
 )
 module my_app.production.payment;
 
-// Дослідницький cog — на основі HoTT
+// Дослідницький ког — на основі HoTT
 @arch_module(
     lifecycle:  Lifecycle.Conditional(["univalence axiom admitted"]),
     foundation: Foundation.Hott,
 )
 module my_app.research.eq_proofs;
 
-// Cog-міст — явна інтерпретація
-@arch_module(lifecycle: Lifecycle.Postulate(
-    "Voevodsky 2014 · simplicial set model"
-))
-@bridge_foundation(from: Foundation.Hott, to: Foundation.ZfcTwoInacc,
-                   citation: "Voevodsky 2014")
+// Ког-міст — явне цитування фреймворку
+@arch_module(
+    lifecycle:  Lifecycle.Postulate("Voevodsky 2014 · simplicial set model"),
+    foundation: Foundation.ZfcTwoInacc,
+)
 module my_app.bridges.hott_to_zfc;
+
+@framework(bridge_corpus, "Voevodsky 2014 — simplicial set model (Hott → ZfcTwoInacc)")
+public axiom interpret_hott_in_zfc() -> Bool;
 ```
 
-Тоді хроніка аудиту перелічує:
-
-- 256 cog під `ZfcTwoInacc`.
-- 8 cog під `Hott`.
-- 1 явний міст між ними.
-- Процитовану теорему інтерпретації (Voevodsky 2014) як аксіому
-  фреймворку.
-
-Композиція є коректно типізованою на архітектурному рівні; міст є
-опорним припущенням.
+У парі з `@arch_corpus(foundation_bridges: [("my_app.research.eq_proofs",
+"bridge_corpus")])` у корені корпусу конвеєр аудиту перелічує
+оголошений фундамент кожного кога через `verum audit --arch-corpus` і
+виводить опорне цитування мосту через `verum audit --framework-axioms`
+та `verum audit --foundation-profiles`.
 
 ## 10. Перехресні посилання {#10-cross-references}
 
 - [Примітив Lifecycle](./lifecycle.md) — семисимвольна таксономія CVE,
-  що взаємодіє з `Foundation`.
+  що компонується поруч із `Foundation`.
+- [Примітив Stratum](./stratum.md) — страта логічної допустимості в
+  парі з `Foundation`.
 - [Shape](./shape.md) — агрегований носій.
 - [Антипатерн AP-005 FoundationDrift](../anti-patterns/classical.md#ap-005).
+- [Антипатерн AP-019 FoundationDowngrade](../anti-patterns/articulation.md#ap-019).
 - [Антипатерн AP-023 FoundationForgery](../anti-patterns/articulation.md#ap-023).
+- [Антипатерн AP-026 FoundationContentMismatch](../anti-patterns/articulation.md#ap-026).
 - [Верифікація → аксіоми фреймворку](../../verification/framework-axioms.md)
-  — повний механізм інвентаризації.
+  — механізм цитування `@framework(...)` та інвентаризації.
 - [Верифікація → вежа рефлексії](../../verification/reflection-tower.md)
-  — метатеоретична ієрархія, у якій бере участь `Foundation`.
+  — метатеоретична ієрархія, в якій бере участь `Foundation`.

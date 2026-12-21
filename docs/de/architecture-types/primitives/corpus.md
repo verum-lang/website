@@ -1,11 +1,11 @@
 ---
 sidebar_position: 10
 title: "Corpus — Cog-übergreifende Primitive"
-description: "Die Korpus-Seite von ATS-V: CorpusInvariant-Varianten, @arch_corpus- / @framework-Deklarationen, transitiver Peer-Walker (AP-019 / AP-024), bridge_corpus- + bridge_tier-Framework-Zitationen. Das Architektur-Primitiv eine Ebene über dem einzelnen Cog-Shape."
+description: "Die Korpus-Seite von ATS-V: CorpusInvariant-Varianten, @arch_corpus-Deklarationen, transitiver Peer-Walker (AP-019 / AP-024) und Foundation-übergreifende Brücken. Das Architekturprimitiv eine Ebene über dem einzelnen Cog-Shape."
 slug: "/de/docs/architecture-types/primitives/corpus"
 locale: "de"
 canonicalId: "architecture-types/primitives/corpus"
-canonicalSha256: "b31e69b2e5a6a3b0"
+canonicalSha256: "2a1e3004ccda16be"
 ---
 
 # Corpus — Cog-übergreifende Primitive {#corpus-cross-cog-primitives}
@@ -14,37 +14,37 @@ Die acht Cog-bezogenen Primitive ([Capability](./capability.md),
 [Boundary](./boundary.md), [Composition](./composition.md),
 [Lifecycle](./lifecycle.md), [Foundation](./foundation.md),
 [Tier](./tier.md), [Stratum](./stratum.md), [Shape](./shape.md))
-beschreiben die architektonische Absicht eines *einzelnen Cogs*.
-Manche Architekturdefekte sind nicht auf ein einzelnes Cog beschränkt:
-Sie manifestieren sich erst, wenn zwei oder mehr Cogs miteinander
-komponiert werden. Die **Corpus-Primitive** bilden die Maschinerie
-für diese Cog-übergreifenden Prüfungen.
+beschreiben die architektonische Absicht eines *einzelnen Cogs*. Manche
+Architekturdefekte sind jedoch nicht auf ein einzelnes Cog beschränkt: Sie
+manifestieren sich erst, wenn zwei oder mehr Cogs komponieren. Die
+**Corpus-Primitive** bilden die Maschinerie für diese Cog-übergreifenden
+Prüfungen.
 
-Diese Seite vervollständigt den Katalog der Primitive. Während die
-Cog-bezogenen Primitive beantworten: „Wie sieht *dieses* Cog aus?“,
-beantworten die Corpus-Primitive: „Wie sieht der *gesamte Graph der
-Cogs* zusammen aus?“
+Diese Seite vervollständigt den Primitiv-Katalog. Während die
+Cog-bezogenen Primitive beantworten „Wie sieht *dieses* Cog aus?“,
+beantworten die Corpus-Primitive „Wie sieht der *gesamte Graph aus Cogs* im
+Zusammenspiel aus?“
 
-## 1. Warum ein separates Primitiv {#1-why-a-separate-primitive}
+## 1. Warum ein eigenes Primitiv {#1-why-a-separate-primitive}
 
-Cog-bezogene `@arch_module(...)`-Prüfungen greifen während der
-eigenen Kompilierung des Cogs — Capability-Disziplin,
-Lifecycle-Integrität, der 40-Muster-Katalog für Einzel-Cog-Defekte.
-Ein Cog kann jedoch von sich aus Dinge nicht wissen wie:
+Cog-bezogene `@arch_module(...)`-Prüfungen greifen während der eigenen
+Kompilierung des Cogs — Capability-Disziplin, Lifecycle-Integrität und der
+46-Muster-Katalog (`AP-001`..`AP-046`) architektonischer Defekte. Doch ein
+Cog kann für sich allein nicht wissen:
 
-- Ob seine `composes_with`-Kette einen Zyklus bildet.
-- Ob die Foundation, die es beansprucht, mit jedem Cog *konsistent*
-  ist, das es transitiv erreicht.
-- Ob die Privilegien, die es über `requires` anfordert, von einem
-  anderen Cog irgendwo im Korpus *bereitgestellt* werden können.
-- Ob ein drei Hops entferntes Cog den Lifecycle unter den Rang
+- ob seine `composes_with`-Kette einen mehrstufigen Zyklus bildet,
+- ob die von ihm beanspruchte Foundation mit jedem transitiv erreichbaren
+  Cog *konsistent* ist,
+- ob die Capabilities in `requires` irgendwo im Korpus von einem Cog
+  *exponiert* werden (oder als extern registriert sind),
+- ob ein zwei oder mehr Hops entferntes Cog den Lifecycle unter den Rang
   herabstuft, den dieses Cog beansprucht.
 
 Jede dieser Fragen betrifft eine emergente Eigenschaft des gesamten
-Kompositionsgraphen. ATS-V behandelt sie mit einer separaten
-Annotation `@arch_corpus(...)`, die am Cog-Wurzelmodul `mod.vr` der
-obersten Binärdatei oder Bibliothek angebracht wird. Die Verum-seitige
-Oberfläche liegt in
+Kompositionsgraphen. ATS-V behandelt sie mit einem eigenen Bereichsattribut,
+`@arch_corpus(...)`, angebracht an der Wurzel-Moduldeklaration eines
+Binaries oder einer Bibliothek, gepaart mit korpusweiten Auditprüfungen
+(`verum audit --arch-corpus`). Die Verum-seitige Oberfläche liegt in
 [`core.architecture.corpus`](https://github.com/verum-lang/verum/blob/main/core/architecture/corpus.vr);
 die Kernel-seitige Implementierung liegt in
 [`crates/verum_kernel/src/arch_corpus.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/src/arch_corpus.rs).
@@ -59,80 +59,80 @@ public type CorpusInvariant is
     | CapabilityClosure;
 ```
 
-Die Größe des Katalogs ist fest auf exakt **4** gepinnt. Das
-Hinzufügen einer fünften Variante erfordert RFC ATS-V-008 + eine
-Erhöhung des Kernel-seitigen Enums + eine Anpassung des Pin-Tests
-(siehe [Cross-Side-Pin](../cross-side-pin.md)).
+Die Größe des Registers ist auf exakt **4** fixiert (durchgesetzt durch
+`corpus_invariant_roster_size_invariant()` auf Verum-Seite und
+`architectural_pin_4_invariants_in_canonical_list` im Kernel; siehe
+[Seitenübergreifender Pin](../cross-side-pin.md)).
 
 ### 2.1 `NoCircularDependencies` {#2-1-nocirculardependencies}
 
-Der transitive Abschluss der `composes_with`-Kanten ist ein DAG.
-Dies ist eine Korpus- und keine Einzel-Cog-Eigenschaft, weil die
-Zykluserkennung den vollständigen Graphen erfordert: Die lokale
-Deklaration von Cog A, dass es mit B komponiert, enthält keine
-Information darüber, ob B (oder der transitive Abschluss von B)
-wieder A erreicht.
+Der transitive Abschluss der `composes_with`-Kanten ist ein DAG. Diese
+Invariante ist korpusbezogen statt Cog-bezogen, weil Zykluserkennung den
+vollständigen Graphen erfordert: Die lokale Deklaration von Cog `A`, mit
+`B` zu komponieren, enthält keine Information darüber, ob `B` (oder der
+transitive Abschluss von `B`) wieder `A` erreicht.
 
-Der Kernel berechnet die starken Zusammenhangskomponenten (SCCs) des
-Kompositionsgraphen und meldet für jede SCC der Größe ≥ 2 eine
-`CorpusViolation`. Jede Verletzung führt den vollständigen Zyklus in
-`affected_cogs` auf.
+Der Kernel führt eine Tiefensuche zur Zykluserkennung
+(`check_no_circular_dependencies`) über den `composes_with`-Graphen
+ausgehend von jedem Cog durch und meldet eine `CorpusViolation`, die jedes
+an einem Zyklus beteiligte Cog in `affected_cogs` aufführt (sowohl direkte
+Selbstschleifen als auch mehrstufige Ringe).
 
-**Hinweis**: Der Einzel-Cog-Defekt AP-003 `DependencyCycle` greift,
-wenn die *direkten* Peers eines einzelnen Cogs einen Zyklus bilden
-(a → b → a, beide Kanten aus a's Deklaration sichtbar). Diese
-Korpus-Invariante erfasst den Mehrsprung-Fall (a → b → c → a), bei
-dem keine einzelne Cog-Deklaration den vollständigen Ring sieht.
+**Hinweis:** Der Cog-bezogene Defekt
+[`AP-003 DependencyCycle`](../anti-patterns/classical.md#ap-003) prüft die
+Zyklusbeteiligung eines einzelnen Cogs gegen den übergebenen
+`composes_graph`; `NoCircularDependencies` aggregiert alle zyklischen Cogs
+des gesamten Korpus in einen einzigen Bericht auf Korpusebene.
 
 ### 2.2 `FoundationConsistency` {#2-2-foundationconsistency}
 
-Für jedes Paar von Cogs `(A, B)`, das durch eine `composes_with`-Kante
-verbunden ist:
+Jedes Paar von Cogs `(A, B)` im Korpus muss kompatible Foundations
+bewohnen:
 
-- Wenn `A.foundation == B.foundation`, ist das Paar trivial
-  konsistent.
-- Wenn `A.foundation ≠ B.foundation`, muss irgendwo im Korpus eine
-  explizite `@framework(bridge_corpus, "A → B", ...)`-Deklaration
-  existieren, die einen Funktor benennt, der die Wahrheitswerte von
-  Verfeinerungsprädikaten erhält.
+- Gilt `A.foundation == B.foundation`, ist das Paar trivial konsistent.
+- Wird `A.foundation` direkt von `B.foundation` subsumiert (oder umgekehrt)
+  gemäß den kanonischen Inklusionen `Mltt → Cic` und `Hott → Cubical`, ist
+  das Paar ohne Brücke konsistent.
+- Andernfalls mischt das Korpus inkompatible Foundations und erfordert eine
+  explizite Brücke (`@framework(bridge_corpus, ...)` oder
+  `@arch_corpus(foundation_bridges: [...])`).
 
-Ohne diese Brücke ist der Korpus *kein* kohärentes Beweisuniversum —
-Verfeinerungen, die in `A`'s Foundation gültig sind, können sich in
-`B`'s Foundation unsinnig auswerten. Der Einzel-Cog-Defekt AP-005
-`FoundationDrift` erfasst direkte Kanten; die Korpus-Invariante
-erfasst den transitiven Fall über den Peer-Walker (§5).
+Ohne Brücke können Verfeinerungen, die in der Foundation von `A` gültig
+sind, in der Foundation von `B` inkompatibel ausgewertet werden. Direkte
+Peer-Abweichungen lösen
+[`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005) aus;
+mehrstufige Ketten lösen
+[`AP-019 FoundationDowngrade`](../anti-patterns/articulation.md#ap-019) über
+den transitiven Peer-Walker (§5) aus.
 
 ### 2.3 `NoLAbsClaim` {#2-3-nolabsclaim}
 
-Kein Cog im Korpus darf `stratum = LAbs` deklarieren. `LAbs` ist die
-absolute Grenze des Moduli-Raums der Modular-Stratified Foundation —
-ein Stratum, das der AFN-T-α-Grenze selbst vorbehalten ist und
-niemals von einem produktiven Cog beansprucht werden darf. Der
-Einzel-Cog-Defekt AP-011 `AbsoluteBoundaryAttempt` erfasst die lokale
-Deklaration; diese Korpus-Invariante ist ihr Sicherheitsnetz-Spiegel
-am Korpus-Gate und stellt sicher, dass kein künftiges Refactoring ein
-solches Stratum einführen kann, ohne beide Alarme auszulösen.
+Kein Cog im Korpus darf `stratum: MsfsStratum.LAbs` deklarieren. `LAbs` ist
+die leere absolute Grenze, die durch AFN-T α (MSFS-Theorem 5.1)
+ausgeschlossen wird — niemals beanspruchbar durch ein produktives Cog. Der
+Cog-bezogene Defekt
+[`AP-011 AbsoluteBoundaryAttempt`](../anti-patterns/articulation.md#ap-011)
+fängt die lokale Deklaration ab; `NoLAbsClaim` ist sein Sicherheitsnetz als
+Korpus-Gate über jedes Cog in der Registry hinweg.
 
 ### 2.4 `CapabilityClosure` {#2-4-capabilityclosure}
 
-Für jedes Cog `A` im Korpus muss jeder Eintrag in `A.requires`
-mindestens eine der folgenden Bedingungen erfüllen:
+Für jedes Cog `A` im Korpus muss jeder Eintrag in `A.requires` mindestens
+eine der folgenden Bedingungen erfüllen:
 
-- Ein anderes Cog `B` exponiert die passende Capability (`B.exposes`
+- Ein Cog `B` im Korpus exponiert die passende Capability (`B.exposes`
   enthält sie).
-- Die Capability ist in
+- Die Capability ist eine benutzerdefinierte Capability, deren Tag in der
+  kanonischen Basis-Capability-Ontologie
   [`core.architecture.capability_ontology`](https://github.com/verum-lang/verum/blob/main/core/architecture/capability_ontology.vr)
-  mit `transfers_privilege: true` registriert (die
-  AT-1-Abschluss-Registry — derzeit 7 kanonische Einträge: `logger`,
-  `metrics`, `tracing`, `config_read`, `config_admin`,
-  `supervisor_spawn`, `kernel_intrinsic`).
+  erscheint (`ATS_V_CANONICAL_CAPABILITIES`, 7 Basiseinträge: `logger`,
+  `metrics`, `tracing`, `config_read`, `config_admin`, `supervisor_spawn`,
+  `kernel_intrinsic`, wovon `config_admin` und `kernel_intrinsic`
+  `transfers_privilege: true` setzen).
 
-Ohne Abschluss weist der Korpus *unerfüllte requires* auf — ein Cog
-fordert etwas an, das ihm niemand bereitstellt, sodass keine
-Ausführung zur Laufzeit tatsächlich die Vorbedingungen von `A`
-erfüllt. Die Einzel-Cog-AT-1-Abschlussprüfung sieht nur A's eigene
-`requires`; die Korpus-Invariante verifiziert die Cog-übergreifende
-Erzeugerseite.
+Ohne Abschluss besitzt das Korpus *unerfüllte Anforderungen* — ein Cog
+verlangt eine Capability, die weder ein Peer-Cog exponiert noch die
+Basis-Ontologie als extern registriert.
 
 ## 3. Die strukturierten Diagnosetypen {#3-the-structured-diagnostic-types}
 
@@ -150,12 +150,10 @@ public type CorpusReport is {
 };
 ```
 
-`CorpusReport` ist das aggregierte Ergebnis. Eine leere
-`violations`-Liste bedeutet, dass der Korpus jede Invariante bestanden
-hat; das Audit-Gate wertet `corpus_report_is_load_bearing(r) == true`
-als grünes Licht für die Freigabe eines Release-Builds.
-
-Die einzige Hilfsfunktion:
+Auf Rust-Kernel-Seite (`verum_kernel::arch_corpus::CorpusViolation`) heißt
+das erste Feld `invariant: CorpusInvariant`. `CorpusReport` ist das
+aggregierte Ergebnis. Eine leere `violations`-Liste bedeutet, dass das
+Korpus alle vier Invarianten bestanden hat:
 
 ```verum
 public fn corpus_report_is_load_bearing(r: CorpusReport) -> Bool {
@@ -163,179 +161,177 @@ public fn corpus_report_is_load_bearing(r: CorpusReport) -> Bool {
 }
 ```
 
-ist das, was `verum audit --gate` prüft, bevor eine
-Produktivbereitstellung zugelassen wird.
+Begleitende reine Datenhelfer in `core.architecture.corpus` umfassen
+`corpus_invariant_tag`, `corpus_invariant_name`,
+`corpus_invariant_full_list`, `corpus_invariant_roster_size_invariant` und
+`corpus_report_empty`. Auf der CLI führt `verum audit --arch-corpus` die
+korpusweite Cog-übergreifende Analyse aus und beendet sich mit einem
+Exit-Code ungleich null, wenn Verstöße gefunden werden.
 
 ## 4. Die Annotation — `@arch_corpus(...)` {#4-the-annotation-archcorpus}
 
-Wo `@arch_module(...)` ein einzelnes Cog annotiert, annotiert
-`@arch_corpus(...)` die *Wurzel* einer aus mehreren Cogs bestehenden
-Binärdatei oder Bibliothek. Die Annotation steht an der
-Einstiegs-Deklaration `module ...;` am Kopf der Cog-Wurzel `mod.vr`:
+Während `@arch_module(...)` ein einzelnes Cog annotiert, annotiert
+`@arch_corpus(...)` die Wurzel eines Multi-Cog-Binaries oder einer
+Multi-Cog-Bibliothek. Der Kernel-Parser
+(`verum_kernel::arch_parse::parse_arch_corpus`) parst zwei optionale
+benannte Felder in `verum_kernel::arch::ArchCorpusAttr`:
+
+- **`invariants`** — `List<CorpusInvariant>` zur Auswahl der zu prüfenden
+  Invarianten (das Auslassen oder die Angabe von `[]` wählt standardmäßig
+  alle vier Basis-Invarianten).
+- **`foundation_bridges`** — Liste zweielementiger Tupel
+  `(peer_cog, framework_corpus_label)`, welche Foundation-übergreifende
+  Komposition für den benannten Peer autorisieren.
 
 ```verum
 @arch_corpus(
-    bridge_tier:   [],                   // BridgeTier-Liste — siehe §6
-    bridge_corpus: ["app → external_oidc"],   // Foundation-Brücken
-    invariants:    [
+    invariants: [
         CorpusInvariant.NoCircularDependencies,
         CorpusInvariant.FoundationConsistency,
         CorpusInvariant.NoLAbsClaim,
         CorpusInvariant.CapabilityClosure,
     ],
+    foundation_bridges: [
+        ("my_app.external_oidc", "zfc_to_cic_bridge"),
+    ],
 )
 module my_app.root;
 ```
 
-Wird sie weggelassen, wendet der Kernel den vollständigen kanonischen
-Katalog von 4 Invarianten auf jedes Cog im Korpus an — dies ist der
-empfohlene Standardwert. Das explizite Auflisten der Invarianten ist
-nur dann sinnvoll, wenn der Korpus bewusst auf eine Invariante
-*verzichtet* (z. B. ein Korpus in früher Exploration, der noch nicht
-zur Foundation-Konsistenz konvergiert ist); das Audit-Bundle
-protokolliert den Verzicht und weist ihn als explizite Warnung aus.
+Die Übergabe nicht erkannter Feldnamen an `@arch_corpus(...)` erzeugt
+`ArchParseError::UnknownField`. Wird `invariants` ausgelassen, gilt
+standardmäßig das vollständige kanonische 4-Invarianten-Register.
 
 ## 5. Transitiver Peer-Walker (AP-019 / AP-024) {#5-transitive-peer-walker-ap-019-ap-024}
 
-Zwei der 40 Anti-Patterns erfordern eine **Mehrsprung**-Korpusanalyse
-— sie greifen nur, wenn eine Kette der Länge ≥ 2 ein Cog erreicht,
-das das Prädikat verletzt, nicht bei direkten Peers (diese werden von
-den Einsprung-Mustern AP-005 / AP-009 abgedeckt).
+Zwei Anti-Patterns im 46-Muster-Katalog führen eine **mehrstufige**
+Korpusanalyse durch — sie lösen aus, wenn eine `composes_with`-Kette der
+Länge `≥ 2` ein Cog erreicht, das das Prädikat verletzt, und ergänzen so
+die einstufigen Prüfungen `AP-005` und `AP-009`:
 
 | Anti-Pattern | Prädikat (Tiefe ≥ 2) | Resolver |
 |---|---|---|
-| AP-019 `FoundationDowngrade` | `self.foundation > terminal.foundation` entlang der Kette | `resolve_transitive_foundation_downgrades` |
-| AP-024 `TransitiveLifecycleRegression` | `self.lifecycle.rank > terminal.lifecycle.rank` entlang der Kette | `resolve_transitive_lifecycle_regressions` |
-
+| AP-019 `FoundationDowngrade` | `start.foundation ≠ peer.foundation` und keine Seite subsumiert die andere direkt | `resolve_transitive_foundation_downgrades` |
+| AP-024 `TransitiveLifecycleRegression` | `peer.lifecycle.rank() < start.lifecycle.rank()` entlang der Kette | `resolve_transitive_lifecycle_regressions` |
 
 Das gemeinsame graphentheoretische Primitiv liegt in
 [`crates/verum_kernel/src/arch_transitive.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/src/arch_transitive.rs)
-als Tiefensuch-Walker:
-
-Der Walker stellt einen einzigen Einstiegspunkt
-`for_each_transitive_peer` bereit. Eingaben:
+als Tiefensuch-Walker mit `for_each_transitive_peer`:
 
 | Parameter | Rolle |
 |-----------|-------|
-| `registry`| Die vollständige Cog-Registry, nach Namen geschlüsselt. |
-| `start`   | Das Start-Cog. |
-| `visit`   | Ein Callback, der einmal pro erreichbarem Peer aufgerufen wird. |
+| `start`    | Der Name des Start-Cogs (`&str`). |
+| `registry` | Die Cog-Shape-Registry (`&BTreeMap<String, Shape>`), indiziert nach Namen. |
+| `visit`    | Ein Callback, der einmal pro erreichbarem Peer aufgerufen wird und `ControlFlow<()>` zurückgibt. |
 
-Der Walker verwendet eine feste maximale transitive Tiefe von `32`,
-entsprechend der an anderer Stelle dieses Abschnitts dokumentierten
-Tiefengrenze des Audit-Korpus.
-
-Der Walker emittiert `PeerVisit { path, shape }` für jedes
-erreichbare Cog in Tiefe `≥ 1`, wobei `path` die vollständige Kette
-aufzeichnet. Die jeweiligen AP-Resolver konsumieren den
-Besuchs-Stream und wenden ihr eigenes Prädikat an, wobei sie nach
-`path.len() ≥ 3` filtern (= Tiefe ≥ 2 zwischen Start und Endpunkt, da
-`path` beide Endpunkte einschließt).
+Der Walker liefert `PeerVisit { path, shape }` für jedes erreichbare Cog
+ab Tiefe `≥ 1` (`start` selbst wird nicht ausgegeben), wobei `path` die
+Kette von `start` bis einschließlich zum besuchten Cog aufzeichnet. Die
+AP-spezifischen Resolver filtern auf `visit.depth() >= 2` (äquivalent zu
+`path.len() >= 3`, da Tiefe 1 bereits durch `AP-005` und `AP-009`
+abgedeckt ist).
 
 ### 5.1 Warum ein gemeinsamer Walker {#5-1-why-a-shared-walker}
 
-Vor dem Walker hätte jedes transitive AP seine eigene Tiefensuche mit
-eigener Zyklenvermeidung und Tiefengrenze neu implementiert. Das
-schuf drei Probleme:
+Die Bündelung von DFS-Traversierung, Zyklus-Deduplizierung und
+Tiefenbegrenzung in einem einzigen Kernel-Modul verhindert Drift zwischen
+mehrstufigen Prüfungen:
 
-- **Quadratischer Aufwand** — N transitive APs durchlaufen denselben
-  Graphen N-mal.
-- **Drift-Risiko** — verschiedene Walker könnten sich über
-  Zyklensemantik oder Tiefengrenzen uneinig sein.
-- **Korrektheitslücken** — Neuimplementierungen könnten Randfälle
-  übersehen, die der kanonische Walker abdeckt.
+- **Konsistente Zyklussemantik** — jeder transitive Prüfer teilt dieselbe
+  Besuchtenmengen-Deduplizierung.
+- **Gemeinsame Tiefenschranke** — eine einzige Konstante
+  `MAX_TRANSITIVE_DEPTH` begrenzt alle transitiven Durchläufe.
+- **Einziger Wiederverwendungspunkt** — weitere mehrstufige Prüfungen
+  (wie die mehrstufige Analyse von `AP-022 CapabilityLaundering`) bauen auf
+  `for_each_transitive_peer` auf, statt DFS-Logik zu duplizieren.
 
-Das einmalige Bereitstellen des Primitivs bedeutet, dass jedes
-künftige transitive AP (z. B. AP-018 `CompositionPathDeception`,
-geplant, Tiefe ≥ 2) auf `for_each_transitive_peer` aufbaut, statt
-eine eigene Suche zu implementieren.
+### 5.2 Zyklusvermeidung {#5-2-cycle-prevention}
 
-### 5.2 Zyklenvermeidung {#5-2-cycle-prevention}
+`composes_with`-Graphen sollten azyklisch sein (`AP-003` und
+`NoCircularDependencies` erzwingen Azyklizität). Der Walker schützt sich
+dennoch gegen Zyklen, wenn `AP-003` noch nicht ausgelöst wurde oder die
+Registry nur teilweise befüllt ist: Jeder besuchte Cog-Name wird in einem
+`BTreeSet<String>` verzeichnet, und das erneute Betreten eines bereits
+gesehenen Cogs bricht sofort ab.
 
-`composes_with`-Graphen SOLLTEN azyklisch sein (AP-003 erzwingt
-direkte Zyklen, die Korpus-Invariante `NoCircularDependencies`
-erzwingt transitive Zyklen). Dennoch schützt sich der Walker gegen
-Zyklen für den Fall, dass AP-003 noch nicht gegriffen hat oder die
-Registry gerade befüllt wird. Jeder besuchte Cog-Name wird zu einem
-`BTreeSet<&str>` hinzugefügt; ein erneuter Besuch bricht sofort ab.
+### 5.3 Tiefenschranke {#5-3-depth-bound}
 
-### 5.3 Tiefengrenze {#5-3-depth-bound}
-
-`MAX_TRANSITIVE_DEPTH = 32` — ein Cog-Graph mit 32 Hops Tiefe ist
-entweder pathologisch oder befindet sich mitten im Ladevorgang. Die
-Grenze verhindert einen Stack-Überlauf bei adversariellen Eingaben;
-legitime Korpora haben eine Tiefe `≪ 32` (typisch: Tiefe 4–8 für
-mittelgroße Bibliotheken, Tiefe 1–3 für Anwendungen). Wenn der Walker
-an der Tiefengrenze abschneidet, wird die Kappung im Besuchs-Stream
-gemeldet, sodass Aufrufer sie kennzeichnen können (typischerweise als
-Warnung).
+`MAX_TRANSITIVE_DEPTH = 32` begrenzt die Rekursionstiefe auf feindlichen
+oder degenerierten Graphen. Sobald `path.len() >= MAX_TRANSITIVE_DEPTH`
+erreicht ist, steigt der Walker entlang dieses Zweigs nicht weiter ab und
+setzt den restlichen Durchlauf fort, ohne tiefere Besuche auszugeben.
 
 ## 6. Foundation-übergreifende Brücken — `@framework(...)` {#6-cross-foundation-bridges-framework}
 
-Wenn ein Korpus tatsächlich Foundations mischen muss (z. B. eine
-Anwendung, die gegen `Foundation.ZfcTwoInacc` geschrieben ist und ein
-kryptographisches Primitiv an ein gegen `Foundation.Cic` geschriebenes
-Cog delegiert), wird die Brücke über das Attribut `@framework(...)`
-deklariert. Drei Varianten:
+Wenn ein Korpus Foundations mischt, die nicht in einer kanonischen
+Subsumtionsbeziehung stehen (beispielsweise `Foundation.ZfcTwoInacc` und
+`Foundation.Cic`), wird das Brückenzitat an der überbrückenden Deklaration
+mit `@framework(bridge_corpus, "...")` festgehalten, während
+stufenübergreifende Übergänge das dedizierte Attribut
+`@bridge_tier(from: ..., to: ...)` nutzen:
 
 ```verum
-@framework(bridge_corpus, "ZfcTwoInacc → Cic via Curry-Howard")
-@framework(bridge_tier,   "Aot → Interp via thin-wrapper FFI")
-@framework(ats_v,         "<descriptive citation for AT-discharge>")
+@framework(bridge_corpus, "ZfcTwoInacc → Cic via Curry-Howard interpretation")
+public axiom bridge_zfc_to_cic() -> Bool;
+
+@framework(ats_v, "ATS-V kernel discharge citation for corpus verification")
+@kernel_discharge("kernel_arch_corpus_verify")
+public axiom kernel_arch_corpus_verify() -> Bool;
+
+@bridge_tier(from: Tier.Aot, to: Tier.Interp)
+public fn inspect_in_interpreter() -> ();
 ```
 
-| Variante | Entlastet | Hinweise |
+| Attribut / Variante | Entlädt / markiert | Hinweise |
 |---|---|---|
-| `bridge_corpus` | `FoundationConsistency` für die benannte Kante | Benennt den Funktor; der Kernel prüft nicht die Korrektheit des Funktors — er prüft nur, dass die Zitation existiert |
-| `bridge_tier`   | Tier-übergreifende Komposition (Aot ↔ Interp ↔ Gpu) | Unterscheidet sich von einer Foundation-Brücke — gleiche Foundation, andere Laufzeit |
-| `ats_v`         | Das eigene AT-N-Kernel-Entlastungsaxiom des Cogs | Opaker Text — der Prüfer liest ihn |
+| `@framework(bridge_corpus, "...")` | Foundation-Brückenzitat (`AP-005` / `FoundationConsistency`) | Aufgezählt von `verum audit --framework-axioms`; benennt den zitierten Interpretationsfunktor, ohne ihn im Kernel neu zu beweisen |
+| `@arch_corpus(foundation_bridges: [...])` | Korpusweite Brückenliste `(peer_cog, corpus_label)` | Geparst von `verum_kernel::arch_parse::parse_arch_corpus` |
+| `@bridge_tier(from: Tier.X, to: Tier.Y)` | Stufenübergreifender Aufruf (`AP-004 TierMixing`) | Geparst von `verum_kernel::arch_parse::parse_bridge_tier` |
+| `@framework(ats_v, "...")` | ATS-V-Kernel-Entladungszitat | Dokumentiert den Kernel-seitigen Entladungsvertrag |
 
-Der Kernel zeichnet die Zitation auf, verifiziert die Brücke jedoch
-nicht mathematisch — diese Verantwortung liegt beim Prüfer (oder bei
-einem eigenen Beweisartefakt in
-[`verification/external/`](https://github.com/verum-lang/verum/blob/main/verification/external/)).
-Die Annotation ist ein *Verpflichtungsmarker*: Der Korpus-Autor hat
-sich auf eine bestimmte Brücke festgelegt, und das Audit-Bundle
-protokolliert, welche Brücken deklariert wurden und welche Funktoren
-sie entlasten.
+`@framework(...)`-Marker zeichnen die Vertrauensgrenze transparent auf,
+sodass Auditoren (oder externe Beweisartefakte unter
+[`verification/external/`](https://github.com/verum-lang/verum/blob/main/verification/external/))
+jede Foundation-übergreifende Festlegung über
+`verum audit --framework-axioms` und `verum audit --foundation-profiles`
+überprüfen können.
 
-## 7. Cog-bezogene Disziplin, die den Korpus abschließt {#7-per-cog-discipline-that-closes-the-corpus}
+## 7. Cog-bezogene Disziplin, die das Korpus schließt {#7-per-cog-discipline-that-closes-the-corpus}
 
-Mehrere Cog-bezogene ATS-V-Annotationen sind für Korpus-Prüfungen
-tragend, obwohl sie Cog-bezogene Fakten deklarieren:
+Mehrere Cog-bezogene ATS-V-Annotationen sind für Korpusprüfungen tragend,
+obwohl sie zunächst lokale Fakten eines Cogs deklarieren:
 
 | Cog-bezogene Deklaration | Korpus-Abschluss, der sie konsumiert |
 |---|---|
-| `composes_with: [...]` | `NoCircularDependencies`-Graphkante |
-| `foundation: F` | `FoundationConsistency`-Paarprüfung |
-| `stratum: S` | `NoLAbsClaim`-Filter (muss `LAbs` ablehnen) |
-| `requires: [...]` / `exposes: [...]` | `CapabilityClosure`-Erzeuger/Verbraucher-Paarung |
-| `lifecycle: L` | AP-024 transitive Regressionskettenanalyse |
+| `composes_with: [...]` | Graphkante für `NoCircularDependencies` + transitiver Peer-Walker |
+| `foundation: F` | Paarweise Prüfung für `FoundationConsistency` + `AP-019` |
+| `stratum: S` | Filter für `NoLAbsClaim` (weist `LAbs` zurück) |
+| `requires: [...]` / `exposes: [...]` | Produzenten-/Konsumenten-Paarung für `CapabilityClosure` |
+| `lifecycle: L` | Kettenanalyse für transitive Lifecycle-Regression (`AP-024`) |
 
-Dies ist die „Hebelwirkung“ von ATS-V: Jede Cog-bezogene Behauptung
-fließt direkt in eine Korpus-Invariante ein. Kein Cog muss den Korpus
-kennen — der Korpus-Prüfer leitet alles aus der Registry der
-Cog-bezogenen `Shape`s ab.
+Genau darin liegt die Hebelwirkung von ATS-V: Jede lokale Cog-Aussage
+speist direkt die Invarianten auf Korpusebene. Einzelne Cogs deklarieren
+nur ihre lokale `ModuleShape`; der Korpusprüfer leitet die
+Cog-übergreifenden Eigenschaften aus der Registry ab.
 
-## 8. Komposition mit @arch_module {#8-composition-with-archmodule}
+## 8. Komposition mit `@arch_module` {#8-composition-with-archmodule}
 
-Ein Cog, das an einem Multi-Cog-Korpus teilnimmt, deklariert seine
-Cog-bezogene Absicht über `@arch_module(...)`; die Korpus-Wurzel
-deklariert die Cog-übergreifende Disziplin über `@arch_corpus(...)`.
-Beide komponieren *durch Aggregation*, nicht durch Vererbung:
+Jedes Cog in einem Multi-Cog-Korpus deklariert seine lokale Absicht über
+`@arch_module(...)`; die Korpuswurzel deklariert die Cog-übergreifende
+Disziplin über `@arch_corpus(...)`. Beide komponieren *durch Aggregation*:
 
 ```verum
-// pro Cog (jedes Cog im Korpus besitzt eines)
+// Cog-bezogen (jedes Cog im Korpus besitzt eine)
 @arch_module(
     foundation: Foundation.ZfcTwoInacc,
     stratum:    MsfsStratum.LCls,
-    lifecycle:  Lifecycle.Theorem("v0.1"),
+    lifecycle:  Lifecycle.Definition,
     exposes:    [Capability.Read(ResourceTag.Database("postgres"))],
     requires:   [],
 )
 module my_app.persistence.users;
 
-// Korpus-Wurzel (exakt einmal pro Binärdatei/Bibliothek)
+// Korpuswurzel (eine pro Binary/Bibliothek)
 @arch_corpus(
     invariants: [
         CorpusInvariant.NoCircularDependencies,
@@ -347,60 +343,59 @@ module my_app.persistence.users;
 module my_app.root;
 ```
 
-Wenn der Kernel `arch_phase_one_with(...)` ausführt, durchläuft er
-jedes `@arch_module(...)`, um ein Cog-bezogenes `Shape` aufzubauen,
-und lässt dann die Korpus-Invarianten über die vollständige Registry
-laufen. Ein Fehler in einer der beiden Phasen erzeugt einen
-strukturierten `ArchitecturalDefect` mit stabilem RFC-Code (pro Cog:
-`ATS-V-AP-NNN`; Korpus: `ATS-V-CORPUS-<name>`).
+Während der Kompilierung führt die ATS-V-Phase pro Modul
+`verum_kernel::arch_phase::run_arch_phase_one_with(...)` aus und erzeugt
+`AntiPatternViolation`-Diagnosen mit stabilen `ATS-V-AP-NNN`-Codes. Auf
+Korpusebene wertet `verum_kernel::arch_corpus::verify_corpus(...)` alle
+vier `CorpusInvariant`-Prüfungen über die Registry aus und emittiert
+strukturierte `CorpusViolation`-Records mit dem Invarianten-Tag
+(`"no_circular_dependencies"`, `"foundation_consistency"`,
+`"no_l_abs_claim"` oder `"capability_closure"`).
 
-## 9. Integration in das Audit-Bundle {#9-audit-bundle-integration}
+## 9. Integration ins Audit-Bundle {#9-audit-bundle-integration}
 
-Sowohl Cog-bezogene als auch Korpus-bezogene Prüfungen fließen in den
-Aggregator `verum audit --bundle` ein. Das Bundle-JSON enthält:
+Sowohl Cog-bezogene als auch Cog-übergreifende Prüfungen werden über
+`verum audit` zugänglich gemacht:
 
-- Pro Cog: jeden durch AP-001..AP-040 erzeugten
-  `ArchitecturalDefect`
-- Pro Korpus: jede `CorpusViolation` aus den vier kanonischen
-  Invarianten
-- Katalogzusammenfassungen: Lifecycle-Verteilung, AP-Häufigkeit,
-  Framework-Zitationsgraph
-- Entlastungsbeweise: das Verdikt jedes `kernel_arch_*`-Axioms pro
-  Cog und insgesamt
+- **`verum audit --arch-corpus`** durchläuft jede annotierte `.vr`-Datei,
+  aggregiert aufgelöste `mount`-Kanten in `composes_graph`, führt alle 46
+  Anti-Pattern-Prüfungen (`AP-001`..`AP-046`) mit Cog-übergreifendem
+  Kontext aus und schreibt `target/audit-reports/arch-corpus.json`.
+- **`verum audit --arch-discharges`** führt die ATS-V-Kernel-Entladungs-Intrinsics
+  (einschließlich `kernel_arch_corpus_verify`) aus und schreibt
+  `target/audit-reports/arch-discharges.json`.
+- **`verum audit --bundle`** führt die Audit-Gate-Suite aus und zeichnet
+  laufgebundene Diagnosen in `target/audit-reports/bundle.json` auf.
 
-Der Korpus-Teil des Bundles ist das, was das Audit-Gate bei der
-Freigabe eines Releases inspiziert. Eine leere
-`CorpusReport.violations`-Liste ist das tragende Prädikat — siehe die
-Hilfsfunktion in §3.
+Ein sauberer `CorpusReport` (`corpus_report_is_load_bearing(r) == true`)
+und null Verstöße in `verum audit --arch-corpus` etablieren
+Cog-übergreifende architektonische Korrektheit.
 
-## 10. Selbstanwendung — der Korpus typisiert sich selbst {#10-self-application-the-corpus-types-itself}
+## 10. Selbstanwendung — das Korpus typisiert sich selbst {#10-self-application-the-corpus-types-itself}
 
 Das Cog `core.architecture.corpus` deklariert *selbst*
-`@arch_module(foundation: ZfcTwoInacc, stratum: LFnd, lifecycle:
-Theorem("v0.1"))`. Der Korpus, der den Korpus-Prüfer enthält, wird vom
-Korpus-Prüfer geprüft. Dies ist die Disziplin der
-[Selbstanwendung](../self-application.md): ATS-V typisiert seine
-eigene Implementierung mit derselben Maschinerie, die es dem
-Benutzercode anbietet. Die vier kanonischen Invarianten gelten für
+`@arch_module(foundation: Foundation.ZfcTwoInacc, stratum:
+MsfsStratum.LFnd, lifecycle: Lifecycle.Definition)`. Das Korpus, das den
+Korpusprüfer enthält, wird vom Korpusprüfer selbst geprüft. Dies ist die
+Disziplin der [Selbstanwendung](../self-application.md): ATS-V typisiert
+seine eigene Implementierung mit derselben Maschinerie, die es
+Anwendungscode anbietet. Die vier kanonischen Invarianten gelten für
 `core.architecture.corpus` ebenso wie für jedes Benutzer-Cog:
 
-- **NoCircularDependencies** — `core.architecture.corpus` komponiert
-  mit nichts, was es transitiv re-importiert.
-- **FoundationConsistency** — jeder transitive Peer von
-  `core.architecture.corpus` ist `ZfcTwoInacc`.
-- **NoLAbsClaim** — `core.architecture.corpus` deklariert `LFnd`,
-  nicht `LAbs`.
-- **CapabilityClosure** — `core.architecture.corpus` benötigt kein
-  Privileg jenseits des standardmäßigen Kernel-Entlastungs-Intrinsics.
-
-Dieser Abschluss macht die Korpus-Seite von ATS-V vertrauenswürdig:
-Der Verifier des Verifiers ist derselbe wie der Verifier.
+- **`NoCircularDependencies`** — `core.architecture.corpus` komponiert mit
+  nichts, das es transitiv wieder importiert.
+- **`FoundationConsistency`** — jeder transitive Peer von
+  `core.architecture.corpus` nutzt `ZfcTwoInacc`.
+- **`NoLAbsClaim`** — `core.architecture.corpus` deklariert `LFnd`, nicht
+  `LAbs`.
+- **`CapabilityClosure`** — `core.architecture.corpus` erfordert keine
+  unproduzierte Capability.
 
 ## 11. Querverweise {#11-cross-reference}
 
-- [Überblick über den Anti-Pattern-Katalog](../anti-patterns/overview.md)
-- [Capability-Ontologie — AT-1-Abschluss](../primitives/capability.md)
-- [Cross-Side-Pin-Tests](../cross-side-pin.md)
+- [Anti-Pattern-Katalog — Überblick](../anti-patterns/overview.md)
+- [Capability-Primitiv — AT-1-Ontologie](./capability.md)
+- [Seitenübergreifende Pin-Tests](../cross-side-pin.md)
 - [Operationalisierungsoberfläche](../operationalisation.md)
 - [Selbstanwendung](../self-application.md)
-- [Adversarielle Bedrohungsmodellierung](../red-team.md)
+- [Adversariale Bedrohungsmodellierung](../red-team.md)

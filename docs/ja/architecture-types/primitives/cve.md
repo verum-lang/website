@@ -1,24 +1,24 @@
 ---
 sidebar_position: 9
 title: "CVE — 構成的 / 検証可能 / 実行可能プリミティブ"
-description: "ATS-V の CVE 側：K/V/E 閾値を持つ Purpose 宣言、ShapeDeclarations キャリア、CognitiveSubstrate / FormalAnchoring / ExecutabilitySense 分類器、FixpointClass を伴う SelfReferenceWitness。cog が `declarations: ShapeDeclarations { ... }` の下に記述できるすべての値。"
+description: "ATS-V の CVE 側：K/V/E 閾値を持つ Purpose 宣言、ShapeDeclarations 担い手、CognitiveSubstrate / FormalAnchoring / ExecutabilitySense 分類器、FixpointClass を伴う SelfReferenceWitness。cog が `declarations: ShapeDeclarations { ... }` の下に記述できるすべての値。"
 slug: "/ja/docs/architecture-types/primitives/cve"
 locale: "ja"
 canonicalId: "architecture-types/primitives/cve"
-canonicalSha256: "df0aba5500f1e070"
+canonicalSha256: "8b5f0c676236ff6e"
 ---
 
 # CVE — 構成的 / 検証可能 / 実行可能プリミティブ {#cve-constructive-verifiable-executable-primitives}
 
-ATS-V の 8 つの cog ごとのプリミティブ（[Capability](./capability.md) … [Shape](./shape.md)）は、**cog が何をするか**を記述します。本ページで説明する **CVE プリミティブ**は、**cog が自身の解除（discharge）をどのように証言するか** — 何が構成的に*存在する*と主張し、何が検証可能に*検査された*と主張し、何が実行可能に*実証できる*と主張するか — を記述します。
+ATS-V の 8 つの cog 単位プリミティブ（[Capability](./capability.md) … [Shape](./shape.md)）は、**cog が何を行うか**を記述します。本ページで説明する **CVE プリミティブ**は、**cog が自身の証明履行（discharge）をどのように証言するか** — 何が構成的に*存在する*と主張し、何が検証可能に*検査された*と主張し、何が実行可能に*準備完了している*と主張するか — を記述します。
 
-CVE の仕組みこそが、アーキテクチャ上の意図を監査可能な義務へと変えるものです。`lifecycle: Theorem("v1.0")` を宣言する cog は 1 つの主張を行っており、その `Purpose` と `ShapeDeclarations` が、その主張を裏付ける K / V / E 解除の正確な閾値を記録します。
+CVE の仕組みこそが、アーキテクチャ上の意図を監査可能な義務へと変えるものです。`lifecycle: Lifecycle.Theorem("v1.0")` を宣言する cog は 1 つの主張を行っており、その `CveClosure` と `ShapeDeclarations` が、その主張の監査を境界付ける証明履行出典と K / V / E 閾値を記録します。
 
-このページは CVE の**プリミティブ入門点**であり、すべてのバリアント、すべてのスマートコンストラクタ、すべての閾値ラダーを網羅します。より深い思想（7 シンボルの Lifecycle 分類体系、7 層の監査プロトコル、3 軸 CVE 閉包）については、[`cve/`](../cve/overview.md) サブディレクトリを参照してください。
+このページは CVE の**プリミティブ入門点**であり、`core.architecture.types`（`verum_kernel::arch` にミラーリング）にあるすべてのバリアント、すべてのスマートコンストラクタ、およびすべての閾値ラダーを網羅します。概念的枠組み（7 シンボルの Lifecycle 分類体系、7 層の監査プロトコル、および 3 軸 CVE 閉包）については、[`cve/`](../cve/overview.md) サブディレクトリを参照してください。
 
-## 1. キャリア — `ShapeDeclarations` {#1-the-carrier-shapedeclarations}
+## 1. 担い手 — `ShapeDeclarations` {#1-the-carrier-shapedeclarations}
 
-すべての `@arch_module(...)` 宣言は、トップレベルの `declarations: ShapeDeclarations { ... }` フィールドを含むことができます。キャリアレコードは次のとおりです。
+すべての `@arch_module(...)` 宣言は、トップレベルの `declarations: ShapeDeclarations { ... }` フィールドを含むことができます。担い手レコードは次のとおりです。
 
 ```verum
 public type ShapeDeclarations is {
@@ -30,17 +30,17 @@ public type ShapeDeclarations is {
 };
 ```
 
-5 つのフィールドはすべて `Maybe<...>` であり、どの CVE 宣言も**任意（オプション）**です。初期の Lifecycle 段階（Hypothesis、Postulate）にある cog はいずれも宣言しない場合があります。一方、Theorem 段階の cog は通常、少なくとも `purpose` と `substrate` を宣言します。監査ゲートは欠落した宣言を K 軸におけるダウングレード信号として扱います（`purpose` がない場合 → K 軸はデフォルトで `ReferenceImplBounded` になります）。
+5 つのフィールドはすべて `Maybe<...>` であり、ソフトモードではどの CVE 宣言も**任意（オプション）**です（`shape_declarations_empty()` はすべてのスロットを `Maybe.None` で埋めます）。初期の Lifecycle 段階（`Hypothesis`、`Postulate`）にある cog は `declarations` を省略できます。一方、`strict: true` モードで `purpose` を省略すると [`AP-037 BoundlessAudit`](../anti-patterns/articulation.md#ap-037) が発火し、厳格な `[T]` `Theorem` cog で `substrate` を省略すると [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038) が発火します。
 
 5 つのフィールドは、5 つの異なる関心事に対応しています。
 
 | フィールド | 答える問い |
 |---|---|
-| `purpose`        | この cog の役割は何か、またどの最小 K/V/E 閾値にコミットするか？ |
-| `substrate`      | この cog はどの説明上の認知スタイルを採用しているか — 分析的（analytic） / 関係論的（relational） / 行為中心的（action-centric） / 伝統伝達的（tradition-transmitting）か？ |
-| `anchoring`      | どの形式数学的装置が証明を裏付けているか — Curry-Howard か？ オートマトンか？ 制御理論か？ 分散プロトコルか？ |
-| `e_sense`        | どの意味の「実行可能（executable）」が適用されるか — 構造的に準備完了か、現在実行中か、事後的記録か？ |
-| `self_reference` | cog が自己参照的である場合、どの不動点演算子が閉包を名指しし、どの標準不動点定理（Banach / Tarski / Adámek）がそれを解除するか？ |
+| `purpose`        | この cog の役割は何か、またどの最小 K/V/E 閾値でその監査が終了するか？ |
+| `substrate`      | この cog はどの認知的表現様式を採用しているか — 分析分解的（analytic-decompositional）、全体関係的（holistic-relational）、行為中心的（action-centric）、または伝統伝達的（tradition-transmitting）か？ |
+| `anchoring`      | どの形式伝統が 3 軸閉包を裏付けているか — Curry-Howard-Lawvere、オートマトン理論、制御理論、分散プロトコル、機能システム、または制度設計か？ |
+| `e_sense`        | どの意味の「実行可能（executable）」が適用されるか — 構造的準備完了（CVE-E の正準）、現在実行中、または事後クロニクルか？ |
+| `self_reference` | cog が自己参照的形状を示す場合、どの演算子 `T_X`、不動点 `Fix(T_X)`、および不動点定理（`Banach` / `Tarski` / `Adamek` / `Custom`）がそれを証明履行するか？ |
 
 ## 2. `Purpose` — 役割 + K/V/E 閾値 {#2-purpose-role-k-v-e-thresholds}
 
@@ -53,24 +53,24 @@ public type Purpose is {
 };
 ```
 
-`Purpose` は、監査ゲートに対する cog の**宣言的契約**です。`role` フィールドは人間向けの散文（「OCSP client end-to-end: request encode + HTTP fetch + signature verify + freshness check」など）であり、3 つの閾値フィールドは「監査ゲートはこの cog が少なくともこれらの K/V/E レベルを遵守しているものとして扱ってよい」ことを示します。
+`Purpose` は、cog の**監査終了契約（audit-termination contract）**です。`role` フィールドはその cog の役割を表す簡潔な人間向けラベルであり、3 つの閾値フィールドはその役割の監査を閉じるために十分な最小 K / V / E レベルを示します。ソフトモードで省略された場合、`purpose_default()` が `role: "unspecified"` と閾値 `(FullWitness, TypecheckPlusTests, StructurallyReady)` を供給します。
 
 ### 2.1 K 軸 — 構成的（Constructive） {#2-1-the-k-axis-constructive}
 
 ```verum
 public type CveThresholdK is
-    | FullWitness            // 明示的な構成的証明アーティファクト
-    | TypedSchema            // 型付きサーフェスだが証明は外部化
-    | ReferenceImplBounded;  // 参照実装がウィットネスとして機能
+    | FullWitness            // 明示的で計算可能な第一級のウィットネス
+    | TypedSchema            // パラメータ付きの型付きスキーマで十分
+    | ReferenceImplBounded;  // 有界な参照実装で十分
 ```
 
-読み方：そのアーティファクトはどの程度*構成的に存在している*か？
+読み方：その成果物は役割に対してどの程度*構成的に存在して*いなければならないか？
 
 | K 閾値 | 解釈 | 典型的な用途 |
 |---|---|---|
-| `FullWitness`            | 完全な構成的証明または実行可能なウィットネスが cog と共に提供される。 | 形式証明を伴う Theorem グレードの cog |
-| `TypedSchema`            | インターフェースは完全に型付けされているが、構成的証明は cog の外部（例：姉妹となる `verification/` アーティファクト内）に存在する。 | ほとんどの本番用標準ライブラリ cog |
-| `ReferenceImplBounded`   | （場合によっては部分的な）参照実装がウィットネスとして機能する。逸脱する実装が存在し得る。 | 初期段階の cog、探索的な作業 |
+| `FullWitness`            | 穴のない、明示的で計算可能な第一級の構成的ウィットネス。 | 形式ウィットネスを伴う Theorem グレードの cog |
+| `TypedSchema`            | 型付きパラメータを持つスキーマで十分（例：型制約の下にあるジェネリックインターフェース）。 | ほとんどの本番用標準ライブラリ cog |
+| `ReferenceImplBounded`   | 明示されたドメインに有界な参照実装で十分。 | 初期段階またはドメイン有界な cog |
 
 ### 2.2 V 軸 — 検証可能（Verifiable） {#2-2-the-v-axis-verifiable}
 
@@ -81,13 +81,13 @@ public type CveThresholdV is
     | NamedCertification;
 ```
 
-読み方：cog はどのような手段によって*検証可能*であるか？
+読み方：どの検証閾値によって V 軸の監査が閉じるか？
 
 | V 閾値 | 解釈 | 典型的な用途 |
 |---|---|---|
-| `FullFormalProof`     | 機械検査された証明アーティファクト（Lean / Coq / Isabelle）が cog の主張を解除する。 | 暗号プリミティブ、カーネル健全性 |
-| `TypecheckPlusTests`  | Verum の型検査器とテストスイートが検証の根拠となる。 | ほとんどの標準ライブラリ cog |
-| `NamedCertification`  | 外部の認証機関が cog を監査済み（FIPS、Common Criteria など）。 | コンプライアンスグレードのプリミティブ |
+| `FullFormalProof`     | 選択したメタ理論におけるカーネル検査済みの機械証明が cog の主張を証明履行する。 | 暗号プリミティブ、カーネル健全性 |
+| `TypecheckPlusTests`  | Verum の型検査器に加え、カバレッジが宣言された名前付きテストバッテリー。 | ほとんどの標準ライブラリ cog |
+| `NamedCertification`  | 名前付きの外部監査または適合性スイート（FIPS や Common Criteria など）の通過。 | コンプライアンスグレードのプリミティブ |
 
 ### 2.3 E 軸 — 実行可能（Executable） {#2-3-the-e-axis-executable}
 
@@ -98,25 +98,25 @@ public type CveThresholdE is
     | FunctorialOnly;
 ```
 
-読み方：cog はどのような意味で*実行可能*であるか？
+読み方：（正準の `StructuralReadiness` フレーム内で）どの実行可能性の意味によって cog が E 軸を閉じる必要があるか？
 
 | E 閾値 | 解釈 | 典型的な用途 |
 |---|---|---|
-| `StructurallyReady`  | cog はクリーンにコンパイルでき型も解決されるが、まだ本番環境にデプロイされていない。 | 新規の cog、ライブラリコード |
-| `DeployedInOneEnv`   | cog は少なくとも 1 つの本番環境にデプロイされている。 | 実戦で検証済みの本番コード |
-| `FunctorialOnly`     | cog は圏論的関手としてのみ存在し、実行セマンティクスは主張されない。 | `verification/` 内の純粋理論 cog |
+| `StructurallyReady`  | 宣言されたクラスの任意の環境にデプロイ可能。 | ポータブルなライブラリおよび本番用 cog |
+| `DeployedInOneEnv`   | 特定の 1 つのターゲット環境へのデプロイ可能性で十分。 | 環境に紐づくサービスおよび統合 |
+| `FunctorialOnly`     | 圏における関手で十分であり、独立した実行時デプロイは不要。 | 純粋数学またはメタ理論の cog |
 
 ### 2.4 3 つの閾値の合成 {#2-4-composing-the-three-thresholds}
 
-3 つの閾値は合わせて **(K, V, E) の三つ組**を形成し、監査ゲートはこれを cog の実際の解除状態と比較します。`Purpose { k_min: FullWitness, v_min: FullFormalProof, e_min: DeployedInOneEnv }` を宣言した cog は最強の解除にコミットしたことになります — 実際の解除がいずれか 1 つの閾値でも下回ると、監査ゲートがフラグを立てます。
+3 つの閾値は合わせて、監査を境界付ける **(K, V, E) の三つ組**を形成します。`Purpose { role: "...", k_min: FullWitness, v_min: FullFormalProof, e_min: StructurallyReady }` を宣言する cog は、最も強力なポータブル証明履行にコミットしたことになります。
 
 慣例的な組み合わせ：
 
 | cog の種類 | 典型的な (K, V, E) |
 |---|---|
 | 標準ライブラリの本番用 cog | `(TypedSchema, TypecheckPlusTests, StructurallyReady)` |
-| 標準ライブラリの実戦検証済み cog | `(TypedSchema, TypecheckPlusTests, DeployedInOneEnv)` |
-| 暗号プリミティブ | `(FullWitness, FullFormalProof, DeployedInOneEnv)` |
+| 環境に紐づくサービス | `(TypedSchema, TypecheckPlusTests, DeployedInOneEnv)` |
+| 暗号プリミティブ | `(FullWitness, FullFormalProof, StructurallyReady)` |
 | 純粋理論 cog | `(FullWitness, FullFormalProof, FunctorialOnly)` |
 | 探索的 cog | `(ReferenceImplBounded, TypecheckPlusTests, StructurallyReady)` |
 
@@ -130,14 +130,14 @@ public type CognitiveSubstrate is
     | TraditionTransmitting;
 ```
 
-4 つの標準基質（substrate）。これは主観的な哲学ではなく、監査バンドルと IDE のための*読解ヒント（consumption hint）*です。`substrate: ActionCentric` を宣言する cog は、内部オントロジーよりも観察可能な振る舞いに焦点を当てるよう監査者に求め、一方 `substrate: AnalyticDecompositional` を宣言する cog は、その構成要素の構造的なレビューを求めます。
+4 つの正準基質（substrate）。CVE 自体は `AnalyticDecompositional` の下で動作します。代替基質もそれぞれの固有の妥当領域において対等であり、基質を自己開示することは CVE の運用衛生規律の一部です。
 
 | 基質 | 解釈 | 監査の焦点 |
 |---|---|---|
-| `AnalyticDecompositional` | 「構成要素に分解することで理解せよ。」 | 型構造、分解の規律 |
-| `HolisticRelational`      | 「要素間の関係を読むことで理解せよ。」 | cog 横断合成、観測者間の合意 |
-| `ActionCentric`           | 「何をするかによって理解せよ。」 | ケーパビリティ規律、実行時の振る舞い |
-| `TraditionTransmitting`   | 「何を引用しているかを読むことで理解せよ。」 | 引用規律、フレームワーク整合性 |
+| `AnalyticDecompositional` | 成果物を個別の K / V / E 射影に分解し、それらの判定を統合する。 | 型構造、分解の規律（CVE デフォルト） |
+| `HolisticRelational`      | 成果物を関係のネットワーク内の分解不可能なノードとして評価する。 | cog 横断合成、観測者間の合意 |
+| `ActionCentric`           | 行為そのものが一次対象である（熟達、パフォーマンス）。 | ケイパビリティ規律、観察可能な実行時挙動 |
+| `TraditionTransmitting`   | 系譜にわたる多世代の再現を通じて同一性が保存される。 | 引用規律、系譜の整合 |
 
 デフォルトヘルパー：
 
@@ -147,7 +147,7 @@ public fn cognitive_substrate_default() -> CognitiveSubstrate {
 }
 ```
 
-…これは型付きサーフェスの分解優先の読解という Verum の指向を反映しています。
+厳格モードでは、`substrate` を宣言していない `[T]` `Lifecycle.Theorem` cog は [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038) を発火させます。
 
 ## 4. `FormalAnchoring` — 証明論的基盤 {#4-formalanchoring-proof-theoretic-foundation}
 
@@ -158,21 +158,21 @@ public type FormalAnchoring is
     | ControlTheory
     | DistributedProtocols
     | FunctionalSystems
-    | ProcessAlgebra
+    | InstitutionalDesign
     | CustomAnchoring(Text);
 ```
 
-7 つの標準アンカリング。それぞれが cog の検証上の主張が依拠する形式装置を名指しします。監査者はこれを用いて適切な証明検査規律を選択します。
+7 つのバリアント（6 つの名前付き伝統と 1 つの開いたエスケープハッチ）。それぞれが cog の K / V / E 閉包を支える形式的 3 レジスタアンカリングを名指しします。
 
-| アンカリング | 形式装置 |
+| アンカリング | 3 レジスタ装置 |
 |---|---|
-| `CurryHowardLawvere`   | Curry-Howard 対応 + Lawvere 普遍性 — 標準の Verum 基質 |
-| `AutomataTheory`       | 有限状態 / プッシュダウン / チューリング機械 |
-| `ControlTheory`        | 安定性、可制御性、可観測性 |
-| `DistributedProtocols` | クォーラム、合意形成、全順序、ビザンチン耐性 |
-| `FunctionalSystems`    | ラムダ計算、型理論、モナド理論 |
-| `ProcessAlgebra`       | π 計算、CSP、CCS — 並行性ファースト |
-| `CustomAnchoring(...)` | 出典付きのエスケープハッチ |
+| `CurryHowardLawvere`   | 論理 ↔ 型 ↔ 圏 — 数学およびソフトウェア工学成果物の正準アンカリング |
+| `AutomataTheory`       | 文法 ↔ オートマトン ↔ 言語 — 形式言語とパーサ |
+| `ControlTheory`        | 状態方程式 ↔ 伝達関数 ↔ 実現 — 動的システム |
+| `DistributedProtocols` | 仕様 ↔ 実行モデル ↔ 観察可能なトレース — 分散システム |
+| `FunctionalSystems`    | 求心性統合 ↔ 行動プログラム ↔ 結果受容器 — 行動・認知生理システム |
+| `InstitutionalDesign`  | 規範構造 ↔ 決定手続き ↔ 安定化した慣行 — 社会およびガバナンス制度 |
+| `CustomAnchoring(name)`| 6 つの名前付き伝統の外側にあるユーザー登録アンカリング |
 
 デフォルト：
 
@@ -181,6 +181,8 @@ public fn formal_anchoring_default() -> FormalAnchoring {
     CurryHowardLawvere
 }
 ```
+
+`[T]` `Lifecycle.Theorem` cog が 6 つの CHL ドメインプロファイル（`ZfcTwoInacc`、`Cic`、`Mltt`、`Hott`、`Cubical`、`Eff`）の外側にある `Foundation` を使用し、かつ `anchoring` を宣言していない場合、[`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039) が発火します（厳格モードでは `Error`、ソフトモードでは `Warning`）。なお、`@arch_module(declarations: ShapeDeclarations { anchoring: ... })` は serde の名前解決を通じて 6 つのユニットバリアントを直接パースします。
 
 ## 5. `ExecutabilitySense` — 「実行可能」が意味するもの {#5-executabilitysense-what-executable-means}
 
@@ -191,19 +193,19 @@ public type ExecutabilitySense is
     | PostFactumChronicle;
 ```
 
-3 つの意味（sense）。これは `Purpose` の E 閾値に対するよりきめ細かい相棒です。閾値が「少なくとも `DeployedInOneEnv`」と述べるのに対し、`ExecutabilitySense` は「そしてこの cog が実行可能を*意味する*流儀は … である」と述べます。
+CVE-E 軸の曖昧さを解消する 3 つの意味（[CVE 3 つの軸 §3.0](../cve/three-axes.md#three-senses)を参照）：
 
 | 意味 | 解釈 |
 |---|---|
-| `StructuralReadiness`  | cog は実行に向けて*構造的に*準備が整っている — 型が解決し、依存関係が満たされている。標準のデフォルト。 |
-| `CurrentExecution`     | cog は宣言時点で本番環境において*現在実行中*である。 |
-| `PostFactumChronicle`  | cog は過去に*実行されたことがある*。現在の宣言はその過去の実行の記録（クロニクル）である。 |
+| `StructuralReadiness`  | 成果物が適切な環境にデプロイ可能な動作表現を許容する。CVE-E の**唯一の正準な意味**。 |
+| `CurrentExecution`     | 成果物が宣言時点で本番環境において現在稼働している。E より強いが、構造的な再デプロイ可能性とは同値ではない。 |
+| `PostFactumChronicle`  | 過去の実行の蓄積された履歴（反脆弱性クロニクルの材料であり、CVE-E の証拠ではない）。 |
 
-ヘルパー `executability_sense_is_canonical_e(s) -> Bool` は `StructuralReadiness` に対してのみ `true` を返します — カーネルは標準の E 軸を実行時の存在ではなく*構造的準備完了（structural readiness）*として扱います。`CurrentExecution` の主張は（ある時点での `verum run` のスナップショットとして）弱くしか検査できず、`PostFactumChronicle` は純粋に記述的です。
+ヘルパー `executability_sense_is_canonical_e(s: ExecutabilitySense) -> Bool`（`executability_sense_canonical_unique()` で固定）は、`StructuralReadiness` に対してのみ `true` を返します。
 
-## 6. `SelfReferenceWitness` — 不動点解除 {#6-selfreferencewitness-fixed-point-discharge}
+## 6. `SelfReferenceWitness` — 不動点証明履行 {#6-selfreferencewitness-fixed-point-discharge}
 
-cog が自身の機能的コミットメントの中で*自身を参照する*とき（レジストリ自体を公開するレジストリ、監査バンドル自体を監査する監査バンドルなど）、cog はその再帰を解除する不動点演算子と標準定理を宣言しなければなりません。ウィットネスは次のとおりです。
+cog の `ModuleShape` が自己参照的パターンを示すとき — すなわち自身のモジュールパスが `composes_with` に現れるか、自身のパスが `exposes` または `requires` 上のケイパビリティ対象に現れるとき — その cog は再帰を証明履行する演算子 `T_X`、不動点 `Fix(T_X)`、および不動点定理クラスを名指しする `SelfReferenceWitness` を宣言しなければなりません。
 
 ```verum
 public type SelfReferenceWitness is {
@@ -219,7 +221,7 @@ public type FixpointClass is {
 };
 ```
 
-3 つの下位分類器 — 任意の不動点定理における普遍性の三つ組です。
+3 つの下位分類器が普遍性の三つ組 `(category, endomorphism_class, theorem)` を符号化します。
 
 ```verum
 public type FixpointCategory is
@@ -241,19 +243,28 @@ public type FixpointTheorem is
     | Custom(Text);
 ```
 
-### 6.1 3 つの標準定理 {#6-1-the-three-canonical-theorems}
+`core.architecture.types` は `verum_kernel::arch::FixpointClass` をミラーリングする 4 つのスマートコンストラクタを提供します。
 
-| 圏（Category） | 自己準同型（Endomorphism） | 定理（Theorem） | 使用する場面 |
-|---|---|---|---|
-| `CompleteMetricSpace` | `Contracting`        | `Banach`  | 再帰がある距離空間における縮小写像である場合（ほとんどの工学的再帰：反復ごとに収束する） |
-| `CompleteLattice`     | `Monotone`           | `Tarski`  | 再帰が束順序において単調である場合（論理スタイルの再帰：最小／最大不動点） |
-| `CocompleteCategory`  | `ContinuousFunctor`  | `Adamek`  | 再帰が余完備圏上の連続関手である場合（始代数としての代数的データ型） |
+- `fixpoint_class_banach()` → `(CompleteMetricSpace, Contracting, Banach)`
+- `fixpoint_class_tarski()` → `(CompleteLattice, Monotone, Tarski)`
+- `fixpoint_class_adamek()` → `(CocompleteCategory, ContinuousFunctor, Adamek)`
+- `fixpoint_class_custom_fixpoint(citation: Text)` → `(CustomCategory, CustomEndomorphismClass, Custom)`
 
-cog が `self_reference: Some(witness)` を提供するとき、監査ゲートは名指しされた定理が名指しされた演算子に実際に適用可能であることを検証します。例えば、レジストリの自己公開閉包（"`registry.publish(registry-cog)` rebuilds `registry-cog`"）は、semver の単調性によってすべての再公開が縮小写像となる（バージョンは前方へしか進まない）ため、`FixpointClass { CompleteMetricSpace, Contracting, Banach }` を宣言すべきです。
+`@arch_module(declarations: ShapeDeclarations { self_reference: ... })` の内部では、`verum_kernel::arch_parse::parse_fixpoint_class` がこれら 4 つのスマートコンストラクタ呼び出し（例：`fixpoint_class: fixpoint_class_banach()`）を受け付けます。
+
+### 6.1 3 つの正準定理 {#6-1-the-three-canonical-theorems}
+
+| 圏（Category） | 自己準同型（Endomorphism） | 定理（Theorem） | スマートコンストラクタ | 使用する場面 |
+|---|---|---|---|---|
+| `CompleteMetricSpace` | `Contracting`        | `Banach`  | `fixpoint_class_banach()` | 距離空間における縮小自己準同型（一意に収束する不動点） |
+| `CompleteLattice`     | `Monotone`           | `Tarski`  | `fixpoint_class_tarski()` | 完備束上の単調演算子（最小／最大不動点） |
+| `CocompleteCategory`  | `ContinuousFunctor`  | `Adamek`  | `fixpoint_class_adamek()` | 余完備圏上の連続自己関手（始代数不動点） |
+
+カスタム不動点定理（`fixpoint_class_custom_fixpoint("...")`）については、出典が `@framework(...)` に現れ、`verum audit --framework-axioms` で列挙可能でなければなりません。また `operator` が参照する演算子 cog はライフサイクル `≥ Conditional` を持つ必要があります。
 
 ### 6.2 非自己参照的な cog {#6-2-non-self-referential-cogs}
 
-自己参照的でない cog は `self_reference: None` のままにします。これが一般的なケースです。アンチパターン AP-040 `SelfReferenceWithoutOperator` は、cog がウィットネスを提供せずに*暗黙的に*自己参照している場合（`composes_with` が推移的に自身に到達する、または自身の公開サーフェスを捕捉している場合）に発火します。
+非自己参照的な cog は `self_reference: Maybe.None` のままにします。アンチパターン [`AP-040 SelfReferenceWithoutOperator`](../anti-patterns/articulation.md#ap-040) は、宣言された `SelfReferenceWitness` なしに cog 自身のパスが `composes_with` または `exposes` / `requires` のケイパビリティ対象に現れたときに発火します（厳格モードでは `Error`、ソフトモードでは `Warning`）。
 
 ## 7. `CveAxisMode` — 軸ごとの存在フラグ {#7-cveaxismode-per-axis-presence-flag}
 
@@ -264,7 +275,7 @@ public type CveAxisMode is
     | Absent;
 ```
 
-監査バンドル出力において cog ごとの解除ステータスを要約するために使用されます。K / V / E のそれぞれが、完全に解除済み（`Positive`）、部分的に解除済み（`Partial`）、または不在（`Absent`）として報告されます。監査ゲートは cog ごとに 3 つの `CveAxisMode` 値を読み取り、その cog が宣言した `Purpose` の閾値ラダーを適用します。
+`CveAxisMode` は、3³ = 27 セルの構成空間 `CveAxisMode³` 全体にわたる軸ごとの 3 つの評価値をモデル化します。全 27 アームのヘルパー `seven_configurations_closure_witness(c, v, e) -> Text`（`seven_configurations_closure_exhaustive()` で固定）は、すべてのセルを正準の生産的 CVE グリフ（`"[T]"`、`"[D]"`、`"[C]"`、`"[P]"`、`"[H]"`、または `"[I]"`；`"[✗]"` Retracted は `CveAxisMode³` の外側にある撤回メタ状態）にマッピングします。
 
 ## 8. `CveClosure` — 二重形式レコード {#8-cveclosure-the-dual-form-record}
 
@@ -276,98 +287,120 @@ public type CveClosure is {
 };
 ```
 
-3 つの CVE 軸に対する解除形式です。各フィールドはその軸を裏付ける出典を保持します。
+3 つの CVE 軸に対する証明履行三つ組です。
 
 | フィールド | 保持する内容 |
 |---|---|
-| `constructive`          | 構成的ウィットネスの出典（例：証明アーティファクトのパス） |
-| `verifiable_strategy`   | V を解除する `VerifyStrategy` アームへのポインタ（9 種類のうちの 1 つ：`BasicTypecheck`、`RefinementTypecheck`、`SmtBacked`、`KernelDischarge`、`MetaProgrammatic`、`RuntimeContract`、`ExternalProver`、`ManualReview`、`NoProof`） |
-| `executable`            | 実行時アーティファクトの出典（デプロイ URL、バイナリハッシュ、リプレイログ） |
+| `constructive`          | 構成的ウィットネスを生成する関数またはコンストラクタのパス |
+| `verifiable_strategy`   | 厳密に順序付けられた 9 段階の `VerifyStrategy` ラダーから選択された戦略：`Runtime` (0) < `Static` (1) < `Fast` (2) < `Formal` (3) < `Proof` (4) < `Thorough` (5) < `Reliable` (6) < `Certified` (7) < `Synthesize` (8) |
+| `executable`            | ウィットネスを実証する実行可能エントリポイント、またはビルド／監査コマンド |
 
-`verifiable_strategy: Maybe<VerifyStrategy>` は、Verum 既存の 9 戦略検証ラダーへのブリッジです — [監査プロトコル](../audit-protocol.md) §3 を参照してください。
+`@arch_module(...)` の内部では、`verum_kernel::arch_parse::parse_arch_module` がレコード記法 `cve_closure: CveClosure { ... }` と 3 つのフラットフィールド `cve_closure_C`、`cve_closure_V_strategy`、`cve_closure_E` の両方を受け付けます。ヘルパー `cve_closure_degree(cve) -> Int`（0..=3）および `cve_closure_is_fully_closed(cve) -> Bool` は閉包の完全性を直接検査します。検証ラダーのセマンティクスについては[段階的検証](../../verification/gradual-verification.md)を参照してください。
 
 ## 9. CVE の読み書き — 完全な例 {#9-reading-and-writing-cve-full-example}
 
-パッケージを公開するレジストリハンドラ cog の例です。
+`cve_closure` と完全な `ShapeDeclarations` の両方を宣言するレジストリハンドラ cog の例です。
 
 ```verum
 @arch_module(
     foundation:    Foundation.ZfcTwoInacc,
     stratum:       MsfsStratum.LCls,
     lifecycle:     Lifecycle.Theorem("v3.0"),
+    cve_closure:   CveClosure {
+        constructive:        Maybe.Some("verum_registry.http.handlers.publish.handle"),
+        verifiable_strategy: Maybe.Some(VerifyStrategy.Formal),
+        executable:          Maybe.Some("verum build"),
+    },
     declarations:  ShapeDeclarations {
-        purpose: Some(Purpose {
-            role:   "Registry publish-flow handler — Sigstore keyless pathway".to_text(),
+        purpose: Maybe.Some(Purpose {
+            role:   "Registry publish-flow handler — Sigstore keyless pathway",
             k_min:  CveThresholdK.TypedSchema,
             v_min:  CveThresholdV.TypecheckPlusTests,
             e_min:  CveThresholdE.DeployedInOneEnv,
         }),
-        substrate:      Some(CognitiveSubstrate.ActionCentric),
-        anchoring:      Some(FormalAnchoring.DistributedProtocols),
-        e_sense:        Some(ExecutabilitySense.CurrentExecution),
-        self_reference: Some(SelfReferenceWitness {
-            operator:    "registry.publish(registry-cog)".to_text(),
-            fixed_point: "the registry republishing itself".to_text(),
-            fixpoint_class: FixpointClass {
-                category:           FixpointCategory.CompleteMetricSpace,
-                endomorphism_class: EndomorphismClass.Contracting,
-                theorem:            FixpointTheorem.Banach,
-            },
+        substrate:      Maybe.Some(CognitiveSubstrate.ActionCentric),
+        anchoring:      Maybe.Some(FormalAnchoring.DistributedProtocols),
+        e_sense:        Maybe.Some(ExecutabilitySense.StructuralReadiness),
+        self_reference: Maybe.Some(SelfReferenceWitness {
+            operator:       "verum_registry.publish_operator",
+            fixed_point:    "verum_registry.http.handlers.publish",
+            fixpoint_class: fixpoint_class_banach(),
         }),
     },
-    exposes:       [...],
-    requires:      [...],
+    exposes: [
+        Capability.Network(NetProtocol.Http2, NetDirection.Inbound),
+        Capability.Persist(PersistenceMedium.DatabaseMedium("registry")),
+    ],
+    requires: [
+        Capability.Network(NetProtocol.Http, NetDirection.Outbound),
+        Capability.Persist(PersistenceMedium.DatabaseMedium("registry")),
+    ],
+    strict: true,
 )
 module verum_registry.http.handlers.publish;
 ```
 
 この宣言の読み方：
 
-- この cog の役割は「publish-flow handler」であり、`(TypedSchema, TypecheckPlusTests, DeployedInOneEnv)` の閾値にコミットしています。
-- 基質は `ActionCentric` です — レビューは内部の型ではなく、何を行うかに焦点を当てます。
-- アンカリングは `DistributedProtocols` です — 証明は Curry-Howard ではなく Sigstore / OIDC プロトコル保証に依拠します。
-- E センスは `CurrentExecution` です — この cog は宣言時点で本番運用中です。
-- 自己参照ウィットネスは「レジストリがレジストリを公開する」閉包であり、semver の単調性によって演算子が縮小写像になるため Banach によって解除されます。
+- この cog は完全な `cve_closure`（`constructive`、`verifiable_strategy`、`executable`）を備えており、`AP-010` と厳格パース要件を満たしています。
+- `purpose` は `(TypedSchema, TypecheckPlusTests, DeployedInOneEnv)` の閾値にコミットしており、`AP-037` を満たしています。
+- `substrate` は `ActionCentric` であり、`AP-038` を満たしています。
+- `anchoring` は `DistributedProtocols` であり、プロトコルトレース検証規律を名指ししています。
+- `e_sense` は正準の `StructuralReadiness` です。
+- `self_reference` ウィットネスは演算子 cog、不動点 cog、および `fixpoint_class_banach()` を名指ししており、`AP-040` を満たしています。
 
-## 10. 安定した診断タグ {#10-stable-diagnostic-tags}
+## 10. 安定した診断タグとヘルパー {#10-stable-diagnostic-tags-and-helpers}
 
-すべての CVE プリミティブは、監査バンドル出力用の `_tag` ヘルパーを提供しています。
+すべての CVE プリミティブは、`core.architecture.types` に純粋データのタグおよびコンストラクタヘルパーを備えています（カーネル側の `verum_kernel::arch` にミラーリング）。
 
 ```verum
 public fn executability_sense_tag(s: ExecutabilitySense) -> Text;
-public fn cognitive_substrate_tag(s: CognitiveSubstrate)   -> Text;
-public fn formal_anchoring_tag(a: FormalAnchoring)         -> Text;
-public fn cve_threshold_k_tag(t: CveThresholdK)            -> Text;
-public fn cve_threshold_v_tag(t: CveThresholdV)            -> Text;
-public fn cve_threshold_e_tag(t: CveThresholdE)            -> Text;
-public fn cve_axis_mode_tag(m: CveAxisMode)                -> Text;
-public fn fixpoint_category_tag(f: FixpointCategory)       -> Text;
-public fn endomorphism_class_tag(e: EndomorphismClass)     -> Text;
-public fn fixpoint_theorem_tag(t: FixpointTheorem)         -> Text;
-public fn fixpoint_class_tag(f: FixpointClass)             -> Text;
+public fn executability_sense_is_canonical_e(s: ExecutabilitySense) -> Bool;
+public fn cognitive_substrate_tag(s: CognitiveSubstrate) -> Text;
+public fn cognitive_substrate_default() -> CognitiveSubstrate;
+public fn formal_anchoring_tag(a: FormalAnchoring) -> Text;
+public fn formal_anchoring_default() -> FormalAnchoring;
+public fn cve_threshold_k_tag(t: CveThresholdK) -> Text;
+public fn cve_threshold_v_tag(t: CveThresholdV) -> Text;
+public fn cve_threshold_e_tag(t: CveThresholdE) -> Text;
+public fn purpose_default() -> Purpose;
+public fn cve_axis_mode_tag(m: CveAxisMode) -> Text;
+public fn seven_configurations_closure_witness(c: CveAxisMode, v: CveAxisMode, e: CveAxisMode) -> Text;
+public fn fixpoint_class_banach() -> FixpointClass;
+public fn fixpoint_class_tarski() -> FixpointClass;
+public fn fixpoint_class_adamek() -> FixpointClass;
+public fn fixpoint_class_custom_fixpoint(citation: Text) -> FixpointClass;
+public fn fixpoint_class_tag(f: FixpointClass) -> Text;
+public fn fixpoint_class_is_canonical(f: FixpointClass) -> Bool;
+public fn self_reference_witness_unspecified() -> SelfReferenceWitness;
+public fn shape_declarations_empty() -> ShapeDeclarations;
+public fn cve_closure_degree(cve: CveClosure) -> Int;
+public fn cve_closure_is_fully_closed(cve: CveClosure) -> Bool;
+public fn verify_strategy_tag(s: VerifyStrategy) -> Text;
+public fn verify_strategy_rank(s: VerifyStrategy) -> Int;
+public fn defect_kind_tag(k: DefectKind) -> Text;
+public fn resolution_tag(r: Resolution) -> Text;
 ```
 
-すべてのタグは Verum のバージョン間で安定しており、[`cross-side-pin`](../cross-side-pin.md) によってピンテストされています。監査バンドルの JSON はこれらのタグを直接使用するため、新しいバリアントを追加する際にはタグ関数も歩調を合わせて更新する必要があります。
+すべてのタグ文字列は [`cross-side-pin`](../cross-side-pin.md) によってクロスサイド整合のピンテストが行われています。
 
 ## 11. デフォルト — CVE が省略された場合に何が起こるか {#11-defaults-what-happens-when-cve-is-omitted}
 
-`declarations:` フィールドをまったく持たない `@arch_module(...)` を宣言した cog は、以下のデフォルト値を受け取ります。
+`declarations:` フィールドなしで `@arch_module(...)` を宣言した cog は `declarations: Maybe.None` を受け取ります。監査時のデフォルトおよび厳格モードのルールは次のとおりです。
 
-| フィールド | デフォルト |
-|---|---|
-| `purpose`        | `None`（監査ゲート：K 軸 = `ReferenceImplBounded` 下限） |
-| `substrate`      | `None`（監査時にデフォルトの `AnalyticDecompositional` として描画） |
-| `anchoring`      | `None`（監査時にデフォルトの `CurryHowardLawvere` として描画） |
-| `e_sense`        | `None`（監査時にデフォルトの `StructuralReadiness` として描画） |
-| `self_reference` | `None`（監査ゲート：暗黙の自己参照が検出された場合にのみ AP-040 が発火） |
-
-これは、最小限の `@arch_module(lifecycle: Theorem("v0.1"))` 宣言であっても監査可能ではあるものの保守的に扱われ、すべての CVE 軸が最も弱いデフォルトにフォールバックすることを意味します。より強力な解除を望む cog は、各フィールドを明示的に宣言してオプトインしなければなりません。
+| フィールド | 省略時のデフォルト | 厳格モード / 検査の挙動 |
+|---|---|---|
+| `purpose`        | `Maybe.None`（フォールバック `purpose_default()`：`FullWitness` / `TypecheckPlusTests` / `StructurallyReady`） | `purpose` のない `strict: true` は `AP-037 BoundlessAudit`（`Error`）を発火 |
+| `substrate`      | `Maybe.None`（デフォルト `AnalyticDecompositional`） | `substrate` のない `strict: true` + `Lifecycle.Theorem` は `AP-038 ImplicitSubstrate`（`Error`）を発火 |
+| `anchoring`      | `Maybe.None`（デフォルト `CurryHowardLawvere`） | `anchoring` のない非 CHL 基盤下の `Lifecycle.Theorem` は `AP-039 AnchoringOverextension`（厳格で `Error`、ソフトで `Warning`）を発火 |
+| `e_sense`        | `Maybe.None`（正準デフォルト `StructuralReadiness`） | 非正準の意味は `executability_sense_is_canonical_e` によって CVE-E から区別される |
+| `self_reference` | `Maybe.None`（非自己参照） | ウィットネスのない自己参照形状は `AP-040 SelfReferenceWithoutOperator`（厳格で `Error`、ソフトで `Warning`）を発火 |
 
 ## 12. 自己適用 — CVE 機構は自身を型付けする {#12-self-application-the-cve-machinery-types-itself}
 
-あらゆる ATS-V プリミティブと同様に、CVE 機構も自身を型付けします。[`core.architecture.types`](https://github.com/verum-lang/verum/blob/main/core/architecture/types.vr) は `@arch_module(foundation: ZfcTwoInacc, stratum: LFnd, lifecycle: Theorem("v0.1"))` を宣言しています — `Purpose` を定義する cog が自身の `Purpose` を*持ち*、`CognitiveSubstrate` を定義する cog が自身の基質を宣言します。ウィットネスの規律は、それを検証するために使われる仕組みそのものです。
+あらゆる ATS-V プリミティブと同様に、CVE 機構も自身を型付けします。[`core.architecture.types`](https://github.com/verum-lang/verum/blob/main/core/architecture/types.vr) は `@arch_module(foundation: Foundation.ZfcTwoInacc, stratum: MsfsStratum.LFnd, lifecycle: Lifecycle.Definition)` を宣言しています — `Purpose`、`CognitiveSubstrate`、`FormalAnchoring`、`ExecutabilitySense`、`SelfReferenceWitness`、および `ShapeDeclarations` を定義する cog 自身が、同じアーキテクチャ型検査器によって検査されます。
 
-検証器が自身を検証することを可能にする再帰演算子フレームワークについては、[自己適用](../self-application.md)を参照してください。
+ATS-V が自身の実装をどのように注釈しているかについては、[自己適用](../self-application.md)を参照してください。
 
 ## 13. 相互参照 {#13-cross-reference}
 
@@ -377,6 +410,6 @@ public fn fixpoint_class_tag(f: FixpointClass)             -> Text;
 - [CVE 3 軸閉包](../cve/three-axes.md)
 - [表現の衛生規律 — `FixpointClass` 深掘り](../cve/articulation-hygiene.md)
 - [アーキテクチャ改訂クロニクル](../cve/architectural-revisions.md)
-- [監査プロトコル — V 軸検証ラダー](../audit-protocol.md)
+- [監査プロトコル — 終了条件とゲート](../audit-protocol.md)
 - [自己適用](../self-application.md)
 - [クロスサイドピンテスト](../cross-side-pin.md)
