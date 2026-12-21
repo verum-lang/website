@@ -4,20 +4,20 @@ title: Architecture
 description: "L’architecture en sept couches du framework TUI de Verum et les raisons de cette organisation."
 locale: "fr"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "cc13e5c9a2acb32b"
+canonicalSha256: "532ec3e7e4e35eb8"
 slug: "/fr/docs/stdlib/term/concepts/architecture"
 ---
 
 # Architecture {#architecture}
 
-`core.term` est décomposé en sept couches. Chaque couche a une responsabilité
-unique et ne dépend que des couches situées en dessous d’elle, ce qui vous
-permet d’intervenir exactement au niveau d’abstraction dont votre programme a
-besoin.
+`core.term` est décomposé en sept couches. Chaque couche possède une
+responsabilité unique et ne dépend que des couches inférieures, ce qui vous
+permet d'intervenir exactement au niveau d'abstraction requis par votre
+programme.
 
 ```mermaid
 flowchart TB
-    subgraph L6["Couche 6 — Framework applicatif"]
+    subgraph L6["Couche 6 — Framework d’application"]
       direction LR
       M["Model"] --> U["update"]
       U --> V["view"]
@@ -26,12 +26,12 @@ flowchart TB
     end
     subgraph L5["Couche 5 — Widgets"]
       W1["Block · Paragraph"]
-      W2["List · Table · Tree"]
-      W3["Canvas · Chart"]
-      W4["Input · TextArea · Dropdown · Split"]
+      W2["SelectableList · Table · Tree"]
+      W3["Canvas · Sparkline · BarChart"]
+      W4["TextInput · TextArea · Dropdown · Split"]
     end
     subgraph L4["Couche 4 — Mise en page"]
-      Rect --> Constraint --> Flex --> Grid
+      Rect --> Constraint --> FlexLayout --> GridLayout
     end
     subgraph L3["Couche 3 — Rendu"]
       Cell --> Buffer --> Frame --> Diff
@@ -43,7 +43,7 @@ flowchart TB
       Parser["InputParser FSM"] --> Stream["EventStream / AsyncEventStream"]
     end
     subgraph L0["Couche 0 — E/S brutes"]
-      Termios --> Escape["EscapeWriter"]
+      Raw["RawTerminal"] --> Escape["EscapeWriter"]
       Escape --> Caps["TermCapabilities"]
     end
     L6 --> L5 --> L4 --> L3 --> L2 --> L1 --> L0
@@ -51,11 +51,11 @@ flowchart TB
 
 ## Principes de conception {#design-principles}
 
-1. **Réification plutôt que magie.** Les effets de bord sont des valeurs (`Command`, `Subscription`) interprétées par le runtime — `update` reste pur.
-2. **Utiliser le langage.** Le framework est un consommateur de `core.async` (canaux, spawn, temporisateurs, annulation) et de `core.sync` (atomiques, futex), et non une réimplémentation.
-3. **Composable plutôt que monolithique.** Les widgets sont de simples types dotés d’une méthode `render` ; les mises en page sont des fonctions pures allant de `Rect` + enfants vers `List<Rect>`.
-4. **Les protocoles plutôt que l’héritage.** `Widget`, `StatefulWidget`, `Styled`, `Shape` sont de petits protocoles ; la composition remplace les hiérarchies de classes profondes.
-5. **Unicode de qualité industrielle, toujours.** Les grappes de graphèmes constituent partout l’unité de navigation du curseur et de largeur d’affichage, jamais les octets UTF-8.
+1. **Réification plutôt que magie.** Les effets de bord sont des valeurs (`Command`, `Subscription`) interprétées par l'environnement d'exécution — `update` reste pur.
+2. **S'appuyer sur le langage.** Le framework consomme `core.async` (canaux, spawn, temporisateurs, annulation) et `core.sync` (atomiques, futex), au lieu de les réimplémenter.
+3. **Composable, pas monolithique.** Les widgets sont de simples types dotés d'une méthode `render` ; les mises en page sont des fonctions pures associant un `Rect` et des contraintes ou pistes enfants à `List<Rect>` (ou `List<List<Rect>>` pour `GridLayout`).
+4. **Protocoles plutôt qu'héritage.** `Widget`, `StatefulWidget`, `Styled` et `Shape` sont de petits protocoles ; la composition remplace les hiérarchies profondes de classes.
+5. **Unicode de qualité industrielle, partout.** Les grappes de graphèmes constituent partout l'unité de navigation du curseur et de largeur d'affichage, et non les octets UTF-8.
 
 ## Couche 0 — E/S brutes {#layer-0-raw-i-o}
 
@@ -63,55 +63,65 @@ Module : `core.term.raw`
 
 | Fichier | Responsabilité |
 |---|---|
-| `termios.vr` | Sauvegarde et restauration de l’état du terminal POSIX via libSystem sur macOS et des ioctl directs sur Linux |
-| `wincon.vr` | Console Host Windows / activation VT (`@ffi("kernel32")`) |
-| `escape.vr` | `EscapeWriter` — assistants CSI / OSC / DCS / SS3 |
-| `screen.vr` | Entrée/sortie de l’écran alternatif |
-| `cursor.vr` | Forme et visibilité du curseur |
-| `capabilities.vr` | `$TERM`/`$COLORTERM`/`$TERM_PROGRAM` → `TermCapabilities` |
-| `clipboard.vr` | Lecture/écriture du presse-papiers OSC 52 |
+| `termios.vr` | `PosixTerminal` — sauvegarde et restauration de l'état terminal POSIX via `core.sys.darwin.libsystem` sous macOS et appels système directs `ioctl` (`TCGETS`/`TCSETSF`) sous Linux |
+| `wincon.vr` | `WindowsTerminal` — Windows Console API / Virtual Terminal Processing via `core.sys.windows.kernel32` |
+| `escape.vr` | `EscapeWriter`, `ClearMode` — utilitaires et constructeurs de séquences CSI / OSC / DCS |
+| `screen.vr` | Entrée/sortie d'écran alternatif, requêtes de taille du terminal (`get_terminal_size`) et requête de position du curseur (`query_cursor_position`) |
+| `cursor.vr` | Déplacement du curseur, sauvegarde/restauration, visibilité, forme (`CursorShape`) et requête DSR de position |
+| `capabilities.vr` | `$TERM`/`$COLORTERM`/`$TERM_PROGRAM` → `TermCapabilities`, plus requête de couleur de fond OSC 11 (`query_background_color`) |
+| `clipboard.vr` | Écriture/lecture du presse-papiers OSC 52 (`clipboard_set`, `clipboard_get`) |
 
-La déclaration libc de `termios.vr` est une dépendance d’implémentation
-actuelle ; `core/term/event/source.vr` déclare également `poll` de libc. Les
-gestionnaires de l’interpréteur hôte peuvent utiliser la libc, mais le code
-terminal AOT généré doit respecter la [frontière stricte de cible](/fr/docs/architecture/no-libc-architecture) :
-appels système directs sur Linux et points d’entrée libSystem autorisés sur
-macOS. Ce tableau ne constitue pas une preuve qu’un programme terminal généré
-est déjà conforme.
+Ni `core.term.raw` ni `core.term.event.source` ne déclarent directement la
+libc : sous Linux, le contrôle de mode terminal, les lectures, écritures et
+l'attente passent par des appels directs `core.sys.linux.syscall` (`ioctl`,
+`read`, `write`, `ppoll`) ; sous macOS, ils passent par la frontière
+documentée `core.sys.darwin.libsystem` ; sous Windows, ils emploient
+`core.sys.windows.kernel32`. Consultez la
+[frontière cible stricte](/fr/docs/architecture/no-libc-architecture) pour les
+règles de plateforme régissant les programmes AOT générés.
 
-La couche brute n’alloue jamais et ne lit jamais l’entrée du terminal — elle se
-contente d’écrire des octets. La lecture relève de la couche 1.
+`RawTerminal` étend `Read + Write` : les backends mettent en tampon les
+séquences d'échappement sortantes et fournissent des lectures d'octets bruts
+ainsi que des assistants de réponse bornée dans le temps (`blocking_read`,
+`poll_read`, `query_cursor_position`, `query_background_color`), tandis que le
+décodage des flux d'octets en événements structurés relève de la couche 1.
 
 ## Couche 1 — Événements {#layer-1-events}
 
 Module : `core.term.event`
 
-Un petit analyseur d’entrée à automate fini à pile traduit les flux d’octets en
-événements structurés (`Event.Key`, `Event.Mouse`, `Event.Resize`,
-`Event.Paste`, `Event.FocusGained`, `Event.FocusLost`). Deux interfaces
-frontales existent :
+Un analyseur d'entrée à automate fini (`InputParser`) traduit les flux
+d'octets en événements structurés (`Event.Key`, `Event.Mouse`, `Event.Resize`,
+`Event.Paste`, `Event.FocusGained`, `Event.FocusLost`). Deux interfaces sont
+proposées :
 
-* `EventStream` — synchrone, interrogation bloquante ou temporisée.
-* `AsyncEventStream` implémente `AsyncIterator` pour `for await`. Sur Linux et macOS, il fournit également `next_event()` pour une branche de `select`.
+* `EventStream` — synchrone, lecture bloquante (`read`) ou interrogation avec délai (`poll`, `poll_result`).
+* `AsyncEventStream` — implémente `AsyncIterator` (pour `for await`) et `Stream`, et fournit `next_event()` pour une branche `select` sous Linux, macOS et Windows.
 
-Les événements souris sont analysés au format SGR étendu (1006) par défaut.
-L’analyseur comprend aussi les encodages X10, Xterm normal et urxvt.
+Les événements souris sont décodés au format SGR Extended (Mode 1006,
+`CSI < ... M/m`) via `parse_sgr_mouse`. `RawTerminal.set_mouse_capture(true)`
+active le suivi normal, le suivi de tous les événements et l'encodage SGR
+Extended (`?1000h`, `?1003h`, `?1006h`) afin que les terminaux rapportent les
+entrées souris au format SGR.
 
 ## Couche 2 — Style et couleur {#layer-2-style-color}
 
 Module : `core.term.style`
 
-`Color` est une somme de `Base16 | Ansi256 | Rgb | Hsl | Lab`. Le `ColorProfile`
-du terminal cible est détecté une fois au démarrage ; `adapt_color()` abaisse
-une `Color` vers la meilleure approximation du terminal à l’aide de la distance
-perceptuelle CIELAB plutôt qu’avec une distance euclidienne RVB naïve, ce qui
-préserve la luminosité apparente et la teinte sur les shells 16 couleurs.
+`Color` est un type somme couvrant `Reset`, les 16 couleurs ANSI de base
+nommées (`Black` à `White`, plus `DarkGrey` et `Grey`), `Ansi256(Int)`,
+`TrueColor(Rgb)` et `FromHsl(Hsl)`. Le `ColorProfile` du terminal cible est
+détecté au démarrage ; `adapt_color()` abaisse une `Color` vers la meilleure
+approximation du terminal selon la distance perceptuelle CIELAB (`Lab`, via
+`Rgb.to_lab()`) plutôt que par distance euclidienne RGB naïve, préservant la
+luminosité apparente et la teinte sur les terminaux 16 couleurs.
 
-Les thèmes sont de première classe : un `Theme` attribue des rôles sémantiques
-(`surface`, `primary`, `accent`, `error`, `success`, `muted`) plutôt que des
-couleurs brutes, de sorte qu’une application puisse basculer entre sombre et
-clair à l’exécution en remplaçant le thème plutôt qu’en modifiant chaque
-widget.
+Les thèmes sont de première classe : un `Theme` associe des rôles stylistiques
+sémantiques (`surface`, `surface_dim`, `primary`, `secondary`, `error`,
+`warning`, `success`, `info`, `text`, `text_muted`, `selection`, `cursor` et
+rôles de bordure) plutôt que des couleurs brutes, permettant à une application
+de basculer entre mode sombre et clair à l'exécution en remplaçant le thème
+sans retoucher chaque widget.
 
 ## Couche 3 — Rendu {#layer-3-rendering}
 
@@ -119,50 +129,61 @@ Module : `core.term.render`
 
 Le moteur de rendu utilise un double tampon. À chaque image :
 
-1. L’application dessine les widgets dans `next: Buffer`.
-2. `flush_diff(prev, next)` émet les séquences d’échappement minimales pour
-   faire passer le terminal de `prev` à `next`.
-3. Les tampons sont échangés ; l’ancien `next` devient `prev`.
+1. L'application dessine les widgets dans `next: Buffer`.
+2. `flush_diff(writer, prev, next, profile)` émet les séquences d'échappement
+   minimales pour faire passer le terminal de `prev` à `next`.
+3. Les tampons permutent ; l'ancien `next` devient `prev`.
 
-L’algorithme de diff possède trois chemins rapides :
+L'algorithme de différence dispose de trois chemins rapides :
 
-* **Saut par ligne** — une ligne identique dans les deux tampons n’émet aucun octet.
-* **Avancement naturel** — des cellules consécutives sur la même ligne ne nécessitent aucun déplacement du curseur.
+* **Saut par ligne** — une ligne identique dans les deux tampons n'émet aucun octet.
+* **Avancement naturel** — des cellules consécutives sur une même ligne ne requièrent aucun déplacement du curseur.
 * **Fusion CUF/CUB** — tout saut horizontal du curseur devient un unique `ESC [ n C` / `ESC [ n D`.
 
-L’ensemble de l’image est enveloppé dans une sortie synchronisée Mode 2026 afin
-que le terminal affiche soit la nouvelle image complète, soit la précédente
-complète — jamais un état intermédiaire déchiré.
+L'image entière est encadrée par la sortie synchronisée Mode 2026
+(`begin_sync` / `end_sync`) afin que le terminal affiche soit la nouvelle
+image complète, soit la précédente complète — jamais un état intermédiaire
+déchiré.
 
 ## Couche 4 — Mise en page {#layer-4-layout}
 
 Module : `core.term.layout`
 
-Trois moteurs de mise en page, chacun adapté à un problème différent :
+Trois moteurs de mise en page, chacun adapté à un besoin précis :
 
-* **`Constraint`** — solveur linéaire pour découper un rectangle selon `Length`, `Percentage`, `Ratio`, `Min`, `Max`, `Fill`. Le plus rapide.
-* **`Flex`** — CSS Flexbox Level 1 complet, y compris le retour à la ligne multi-lignes, `flex-grow`, `flex-shrink`, et toutes les variantes de `justify-content` / `align-items` / `align-content`.
-* **`Grid`** — CSS Grid Level 1 avec les unités `fr`, `minmax()` et les pistes `auto`.
+* **`TermLayout` (`Layout`)** — solveur de contraintes en 5 passes découpant un rectangle selon `LayoutConstraint` (`Constraint`) : `Length`, `Min`, `Max`, `Percentage`, `Ratio`, `Fill`. Le plus rapide.
+* **`FlexLayout`** — CSS Flexbox Niveau 1, avec retour à la ligne multi-lignes (`FlexWrap`), `grow`, `shrink` et les modes d'alignement `JustifyContent` / `AlignItems` / `AlignContent`.
+* **`GridLayout`** — CSS Grid Niveau 1 avec les variantes `GridTrack` `Fixed(Int)`, `Fr(Float)`, `MinMax(Int, Int)` et `Auto` (dimensionné comme `Fr(1.0)`), plus les espacements entre colonnes et lignes.
 
-Tous trois retournent `List<Rect>` — le moteur choisi est un détail
-d’implémentation qui ne fuit pas dans les widgets.
+`TermLayout.split` et `FlexLayout.compute` retournent `List<Rect>`, tandis que
+`GridLayout.compute` retourne une grille 2D `List<List<Rect>>` indexée par
+`cells[row][col]` — les widgets consomment de simples zones `Rect` quel que
+soit le moteur qui les a calculées.
 
 ## Couche 5 — Widgets {#layer-5-widgets}
 
 Module : `core.term.widget`
 
-Chaque widget implémente soit `Widget` (sans état — fonction pure de
-`(self, Rect, Buffer)`), soit `StatefulWidget` (avec un type associé `State`).
-La bibliothèque fournit actuellement vingt widgets ; consultez l’[index des
-widgets](../widgets/overview.md) pour la liste complète.
+Chaque widget implémente soit `Widget` (sans état —
+`render(&self, area: Rect, buf: &mut Buffer)`), soit `StatefulWidget` (avec un
+type associé `type State` et
+`render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`). La
+bibliothèque comprend vingt widgets ; consultez
+[l'index des widgets](../widgets/overview.md) pour la liste complète.
 
-## Couche 6 — Framework applicatif {#layer-6-app-framework}
+## Couche 6 — Framework d’application {#layer-6-app-framework}
 
 Module : `core.term.app`
 
-L’architecture Elm : `Model`, `update(msg) -> Command`, `view(frame)`,
-`subscriptions() -> Subscription`. Le runtime interprète `Command` et
-`Subscription` comme des valeurs — `update` est pur, tous les effets de bord
-sont réifiés et exécutés sur le runtime asynchrone avec annulation structurée.
+L'architecture Elm : `Model` (`type Msg`,
+`update(&mut self, msg) -> Command<Self.Msg>`,
+`view(&self, frame: &mut Frame)`, plus les méthodes par défaut optionnelles
+`init`, `handle_event`, `subscriptions` et `on_quit`), piloté par `run` ou
+`run_async`. L'environnement interprète `Command` et `Subscription` comme des
+valeurs — `update` demeure pur tandis que les effets de bord s'exécutent sur
+le runtime asynchrone avec annulation structurée. `core.term.app` fournit
+également des invites interactives (`confirm`, `select`, `input`,
+`multi_select`, `password`) ainsi que les zones sémantiques OSC 133
+(`SemanticZone`, `write_semantic_zone`).
 
-Voir [Le motif Elm dans Verum](./elm-pattern.md) pour un traitement complet.
+Voir [Le motif Elm en Verum](./elm-pattern.md) pour une présentation complète.

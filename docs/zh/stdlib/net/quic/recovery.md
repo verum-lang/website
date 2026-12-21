@@ -4,97 +4,117 @@ title: QUIC 恢复 (RFC 9002)
 description: 丢包检测、RTT 估算、PTO 退避以及 NewReno / CUBIC / BBR 拥塞控制器。
 locale: "zh"
 canonicalId: "stdlib/net/quic/recovery"
-canonicalSha256: "46a141128593e827"
+canonicalSha256: "562b54aa64236d7d"
 slug: "/zh/docs/stdlib/net/quic/recovery"
 ---
 
 # QUIC 恢复 — RFC 9002 {#quic-recovery-rfc-9002}
 
-`core.net.quic.recovery` 实现了 QUIC 的丢包检测与拥塞控制规程。它拆分为三个关注点：
+`core.net.quic.recovery` 实现了 QUIC 的丢包检测与拥塞控制机制。它划分为三个关注点：
 
-- **丢包检测** — 判定哪些已发送的数据包已丢失。
-- **RTT 估算** — 平滑 RTT + 方差 + 最小 RTT。
-- **拥塞控制** — 可用字节预算与起搏发送（pacing）。
+- **丢包检测** — 判断哪些已发送数据包已经丢失。
+- **RTT 估算** — 平滑 RTT、方差以及最小 RTT。
+- **拥塞控制** — 可用字节预算与发送节奏控制（pacing）。
 
-模块结构与规范对应：
+模块结构与规范一一对应：
 
 | 文件 | 规范 | 职责 |
 |------|------|------|
-| `recovery/pn_space.vr` | §2-§3 | 逐空间 PN 状态、可用集合 |
+| `recovery/pn_space.vr` | §2-§3 | 各编号空间的 `PnSpace` 状态、发送与 ACK 跟踪 |
 | `recovery/rtt.vr` | §5.3 | 指数加权 RTT 估算器 |
-| `recovery/loss_detection.vr` | §6 | PTO 定时器 + 丢包检测 |
-| `recovery/cc/mod.vr` | §7 | `CongestionCtrl` 协议 |
-| `recovery/cc/new_reno.vr` | §7 | RFC 9002 强制算法 |
+| `recovery/loss_detection.vr` | §6 | PTO 定时器与丢包检测 |
+| `recovery/cc/mod.vr` | §7 | `CongestionCtrl` 协议与窗口常量 |
+| `recovery/cc/new_reno.vr` | §7 | RFC 9002 强制实现的算法 |
 | `recovery/cc/cubic.vr` | RFC 9438 | 可选控制器 |
 | `recovery/cc/bbr.vr` | draft-ietf-ccwg-bbr | 可选控制器 |
 
-## 包编号空间 {#packet-number-space}
+## 数据包编号空间 {#packet-number-space}
 
-每个 PN 空间（Initial、Handshake、Application）运行独立的丢包检测与拥塞控制状态：
+每个数据包编号空间（`PnSpaceKind.Initial`、`PnSpaceKind.Handshake`、`PnSpaceKind.Application`）都在 `PnSpace`（`core.net.quic.recovery.pn_space`）中独立执行编号分配与 ACK 跟踪：
 
 ```verum
-public type PnSpaceState is {
-    largest_acked: Maybe<UInt64>,
-    sent_packets:  Map<UInt64, SentPacketInfo>,
-    ack_ranges:    AckRanges,
-    next_pn:       UInt64,
-    keys:          Maybe<AeadKeys>,
-    discarded:     Bool,
+public type PnSpaceKind is Initial | Handshake | Application;
+
+public type PnSpace is {
+    kind:                   PnSpaceKind,
+    next_pn:                UInt64,
+    largest_acked_received: Maybe<UInt64>,
+    ack_ranges:             AckRanges,
+    ecn_ect0:               UInt64,
+    ecn_ect1:               UInt64,
+    ecn_ce:                 UInt64,
+    largest_acked_sent:     Maybe<UInt64>,
+    sent_packets:           List<SentPacketInfo>,
+    discarded:              Bool,
 };
 ```
 
-V4 定理 ([`v4_pn_monotonic_theorem`](#references)) 证明了 `next_pn > largest_acked`，且按空间严格每次递增 1。
+`PnSpace.next_packet_number()` 分配严格递增的数据包编号，并检查 `pn_monotonic_ok()`（`next_pn > largest_acked_sent`）。V4 定理（[`v4_pn_monotonic_theorem`](#references)）验证了递增 `next_pn` 在每个编号空间内保持严格单调性。
 
-当一个阶段结束时（收到 ServerHello 时 Initial → Handshake，完成 Finished / HANDSHAKE_DONE 时 Handshake → Application），旧空间会被*丢弃*：其密钥会被清零，未确认数据包映射会被销毁，此后带有其 PN 的数据包都会被静默忽略。
+当某个握手阶段完成（Initial → Handshake、Handshake → Application）时，`LossDetection.on_keys_discarded(kind)` 会调用 `PnSpace.discard()`——将 `discarded` 置为 `true`、清空 `sent_packets`、将 `ack_ranges` 重置为 `AckRanges.empty()` 并清除该空间的定时器状态——同时连接状态机丢弃对应的数据包保护密钥。
 
 ## RTT 估算器 (§5.3) {#rtt-estimator-5-3}
 
 ```verum
 public type RttEstimator is {
-    latest_us:     UInt64,
-    smoothed_us:   UInt64,
-    rttvar_us:     UInt64,
-    min_rtt_us:    UInt64,
-    has_sample:    Bool,
+    latest_us:   UInt64,
+    smoothed_us: UInt64,
+    rttvar_us:   UInt64,
+    min_rtt_us:  UInt64,
+    has_sample:  Bool,
 };
 ```
 
-初始状态 (`kInitialRtt`)：smoothed = 333 ms，rttvar = 166 ms。第一个样本会直接覆盖两者。后续样本应用标准 EWMA：
+初始状态（`RttEstimator.new()`）：`smoothed_us = 333_000`（333 ms）且 `rttvar_us = 166_500`（166.5 ms）。首次调用 `on_rtt_sample(latest_us, ack_delay_us)` 会将 `smoothed_us` 设为 `latest_us`、`rttvar_us` 设为 `latest_us >> 1`、`min_rtt_us` 设为 `latest_us`。后续样本会更新 `min_rtt_us` 并应用标准 EWMA：
 
 ```
-rttvar  = 3/4 * rttvar  + 1/4 * |smoothed - adjusted|
+adjusted = if latest >= min_rtt + ack_delay then latest - ack_delay else latest
+rttvar   = 3/4 * rttvar   + 1/4 * |smoothed - adjusted|
 smoothed = 7/8 * smoothed + 1/8 * adjusted
 ```
 
-其中 `adjusted = max(min_rtt, latest - ack_delay)`。参见 [`rtt_ewma_progression`](#references)。
+读取方法 `smoothed()`、`rttvar()`、`min_rtt()` 和 `latest()` 将微秒字段转换为 `Duration`；`has_first_sample()` 报告是否已记录过样本。参见 [`rtt_ewma_progression`](#references)。
 
 ## 丢包检测 (§6) {#loss-detection-6}
 
-两个信号会将数据包标记为丢失：
+满足 `packet_number <= largest_acked` 的未确认数据包会通过两个信号被判定为丢失：
 
-1. **包数阈值：** 某个编号更大的数据包（PN ≥ `pkt.pn + kPacketThreshold`）已被确认（默认 `kPacketThreshold = 3`）。
-2. **时间阈值：** `now - pkt.time_sent > max(kTimeThreshold * max(smoothed_rtt, latest_rtt), kGranularity)`，其中 `kTimeThreshold = 9/8`。
+1. **数据包阈值：** `largest_acked - packet.packet_number >= K_PACKET_THRESHOLD`（`K_PACKET_THRESHOLD = 3`）。
+2. **时间阈值：** 自 `packet.time_sent` 以来经过的时间不少于 `max((max(smoothed_rtt, latest_rtt) * K_TIME_THRESHOLD_NUM) / K_TIME_THRESHOLD_DEN, K_GRANULARITY_US)`，其中 `K_TIME_THRESHOLD_NUM = 9`、`K_TIME_THRESHOLD_DEN = 8`、`K_GRANULARITY_US = 1_000`（1 ms）。
 
-当预期 RTT 窗口内未收到任何 ACK 时，PTO（探测超时）触发：
+当在预期 RTT 窗口内未收到 ACK 时，PTO（探测超时）会触发：
 
 ```
-pto_timeout = smoothed_rtt + max(4 * rttvar, kGranularity) + max_ack_delay
+pto_timeout  = smoothed_rtt + max(4 * rttvar, K_GRANULARITY_US) + max_ack_delay
 pto_deadline = time_of_last_ack_eliciting + pto_timeout * 2^pto_count
 ```
 
-触发时，发送端发出一个或两个探测包（至少包含一个 `PING` 帧以诱发 ACK），递增 `pto_count`，并重新布防定时器。收到任意 ACK 时，`pto_count = 0`。
+定时器到期时，`on_timer` 递增 `pto_count`（上限为 `MAX_PTO_BACKOFF = 8`），通过 `cc.on_pto(now)` 通知拥塞控制器，重新设置定时器，并返回 `Maybe.Some(kind)` 指示应当发送探测包（例如 `PING` 帧）的编号空间。任何新确认了触发 ACK 数据包的 ACK 都会将 `pto_count` 重置为 `0`。
 
-API：
+API（外部调用方通过 `AckRanges.empty().insert_pn(...)` 构造 ACK 范围列表并将 `ranges.as_list()` 传给 `on_ack_received`；`SentPacketInfo` 的字段对 `core.net.quic.recovery.pn_space` 私有，`on_packet_sent` 由 `core.net.quic` 通过 `SentPacketInfo.from_sent_frames` 驱动）：
 
 ```verum
+mount core.time.instant.{Instant};
+mount core.net.quic.ack_ranges.{AckRanges};
 mount core.net.quic.recovery.loss_detection.{LossDetection};
-mount core.net.quic.recovery.pn_space.{SentPacketInfo};
+mount core.net.quic.recovery.pn_space.{PnSpaceKind};
+mount core.net.quic.recovery.cc.new_reno.{NewReno};
 
 let mut ld = LossDetection.new();
-ld.on_packet_sent(PnSpace.Application, pn, SentPacketInfo { ... });
-let processed = ld.on_ack_received(PnSpace.Application, &ack_frame)?;
-if let Some(probe) = ld.on_timer(now) {
-    // 发送探测包
+let mut cc = NewReno.new();
+let now = Instant.now();
+
+let ranges = AckRanges.empty().insert_pn(1_u64);
+let retransmit = ld.on_ack_received(
+    PnSpaceKind.Application,
+    1_u64,
+    ranges.as_list(),
+    0_u64,
+    now.clone(),
+    &mut cc,
+);
+if let Maybe.Some(space) = ld.on_timer(now, &mut cc) {
+    // send probe packet(s) in `space`
 }
 ```
 
@@ -102,7 +122,7 @@ if let Some(probe) = ld.on_timer(now) {
 
 ## 拥塞控制协议 {#congestion-control-protocol}
 
-三种实现均满足同一通用接口：
+三种实现均满足 `core.net.quic.recovery.cc` 中的 `CongestionCtrl` 协议：
 
 ```verum
 public type CongestionCtrl is protocol {
@@ -111,73 +131,80 @@ public type CongestionCtrl is protocol {
                        rtt: Duration, now: Instant);
     fn on_packets_lost(&mut self, lost_bytes: UInt32, now: Instant);
     fn on_pto(&mut self, now: Instant);
-    fn window(&self) -> UInt32;          // 可用字节预算
-    fn should_pace(&self) -> Bool;
-    fn pacing_rate(&self) -> UInt64;     // 字节/秒
+    fn window(&self) -> UInt32;          // bytes-available budget
     fn bytes_in_flight(&self) -> UInt32;
+    fn should_pace(&self) -> Bool;
+    fn pacing_rate(&self) -> UInt64;     // bytes/sec; 0 = unlimited
 };
 ```
 
-通过 `QuicConfig.with_new_reno()` / `with_cubic()` / `with_bbr()` 进行选择；NewReno 为默认值。
+`core.net.quic.connection_sm` 默认实例化 `NewReno`。`NewReno.new()`、`Cubic.new()` 与 `Bbr.new()` 均实现了 `CongestionCtrl`，可直接作为 `&mut dyn CongestionCtrl` 传入 `LossDetection` 和 `AssemblyBudget.from_caps`。
 
 ### NewReno (§7) {#newreno-7}
 
-常量：
+`core.net.quic.recovery.cc` 中的常量：
 
 ```
-MAX_DATAGRAM_SIZE   = 1200
-kInitialWindow      = 10 * MAX_DATAGRAM_SIZE = 12000
-kMinimumWindow      = 2 * MAX_DATAGRAM_SIZE = 2400
-kLossReductionFactor = 0.5
+MAX_DATAGRAM_SIZE         = 1200
+INITIAL_WINDOW_BYTES      = 10 * MAX_DATAGRAM_SIZE = 12000
+MIN_WINDOW_BYTES          = 2 * MAX_DATAGRAM_SIZE  = 2400
+LOSS_REDUCTION_FACTOR_NUM = 1
+LOSS_REDUCTION_FACTOR_DEN = 2
 ```
 
-状态：**慢启动（slow start）** 在每次收到 ACK 时按 `cwnd += acked_bytes` 增长，直到第一次发生丢包或 PTO，随后切换为**拥塞避免（congestion avoidance）**，按 `cwnd += acked_bytes * max_datagram_size / cwnd` 增长。在任何状态下发生丢包都会将 `cwnd` 减半，且下限为 `kMinimumWindow`。
+状态：**慢启动（slow start）**阶段在 `cwnd < ssthresh` 时每次收到 ACK 增长 `cwnd += acked_bytes`。发生丢包时将 `cwnd` 减半（下限为 `MIN_WINDOW_BYTES`），置 `ssthresh = cwnd`，并进入**恢复（recovery）**状态（忽略重复的丢包缩减，直到外层恢复循环调用 `exit_recovery_if_appropriate(acked_time_sent)`）。退出恢复后，**拥塞避免（congestion avoidance）**阶段每次收到 ACK 使 `cwnd` 增加 `max(1, MAX_DATAGRAM_SIZE * acked_bytes / cwnd)`。`on_pto` 不会修改 `cwnd`；持续拥塞通过 `on_packets_lost` 处理。
 
-V5 定理 ([`v5_newreno_window_theorem`](#references)) 证明了 `cwnd ≥ kMinimumWindow` 在每一次状态转换中均成立。追踪 KAT（[`new_reno_state_machine`](#references)、[`rfc9002_newreno_traces`](#references)）逐字节重放 RFC 9002 附录 A 场景。
+`NewReno.window_min_ok()` 检查 `cwnd >= MIN_WINDOW_BYTES`。V5 定理（[`v5_newreno_window_theorem`](#references)）验证了 `cwnd >= MIN_WINDOW_BYTES` 在构造和减半操作中始终成立。追踪 KAT（[`new_reno_state_machine`](#references)、[`rfc9002_newreno_traces`](#references)）演练了 RFC 9002 附录 A 的场景。
 
 ### CUBIC (RFC 9438) {#cubic-rfc-9438}
 
-β = 0.7 的三次方增长函数。`W_cubic(t) = C*(t-K)^3 + W_max`，其中 `K = cbrt(W_max * (1-β) / C)` 且 `C = 0.4`。参见 [`cubic_surface`](#references)、[`cubic_typecheck`](#references)、[`rfc9438_cubic_traces`](#references)。
+`Cubic`（`core.net.quic.recovery.cc.cubic`）使用 `CUBIC_C = 0.4`、`CUBIC_BETA = 0.7` 以及快速收敛系数 `CUBIC_FAST_CONV_FACTOR = 0.85` 实现三次增长函数：`W_cubic(t) = C*(t-K)^3 + W_max`，其中 `K = cbrt(W_max * (1 - β) / C)`。参见 [`cubic_surface`](#references)、[`cubic_typecheck`](#references) 与 [`rfc9438_cubic_traces`](#references)。
 
 ### BBRv2 (draft-ietf-ccwg-bbr) {#bbrv2-draft-ietf-ccwg-bbr}
 
-由交付速率测量驱动的 Probe-BW / Probe-RTT / Startup 状态机。参见 [`bbr_state_machine`](#references)、[`bbr_surface`](#references)、[`bbr_typecheck`](#references)。
+`Bbr`（`core.net.quic.recovery.cc.bbr`）实现了 `Startup` / `Drain` / `ProbeBw(ProbeBwPhase)` / `ProbeRtt` 状态机，由窗口化交付速率（`BandwidthFilter`）与最小 RTT（`RttFilter`）估算驱动，并结合按 RTT 周期统计的丢包率（`LOSS_THRESH_NUM / LOSS_THRESH_DEN = 2%`）限制 `inflight_hi`。参见 [`bbr_state_machine`](#references)、[`bbr_surface`](#references) 与 [`bbr_typecheck`](#references)。
 
-`Bbr.phase()` 返回一个拥有所有权的快照。在 `ProbeBw` 期间，增益周期会访问六个巡航位置（cruise）、一个上升位置（up）和一个下降位置（down）。当带宽探测进入 `ProbeRtt` 时，控制器会将该阶段保持至少 200 毫秒。在该时间间隔到达或之后收到的确认会使其返回第一个巡航位置。
+`Bbr.phase()` 返回拥有的 `BbrPhase` 快照；`estimated_bandwidth()` 与 `estimated_min_rtt()` 公开当前滤波值。在 `ProbeBw` 期间，8 步增益周期依次经过六个 `Cruise(0..=5)` 位置、一个 `Up` 位置和一个 `Down` 位置。当带宽探测进入 `ProbeRtt` 时，控制器至少保持该阶段 200 毫秒（`PROBE_RTT_DURATION`）。达到或超过该时长后的确认会将其切换回 `ProbeBw(ProbeBwPhase.Cruise(0))`。
 
-独立的 `PmtuTracker` 在两次丢包内保留提议的数据报大小。第三次丢包会结束搜索。在该上限之前收到未决探测包的确认，则会提升已确认的路径 MTU。
+位于 `core.net.quic.path_mtu` 的独立类型 `PmtuTracker` 实现了 RFC 8899 DPLPMTUD（`BASE_PLPMTU = 1200`、`MAX_PROBES = 3`、`RAISE_TIMER_SECS = 600`）。它在前两次探测丢包期间保持提议的数据报大小，并在第三次丢包时转换到 `PmtuState.ErrorDown`；在达到该限制前确认探测包会提升已确认的 `plpmtu()`。`PmtuTracker` 是一个独立状态机，目前尚未直接接入连接发送循环。
 
-## 起搏器 (§7.7) {#pacer-7-7}
+## 发送节奏器 (§7.7) {#pacer-7-7}
 
-令牌桶速率限制器将“cwnd 允许发送”与“立即发送”解耦，防止突发流量在瓶颈处造成排队。
+`core.net.quic.pacer`（由 `core.net.quic` 重新导出）提供基于令牌桶的速率限制器，将“cwnd 允许发送”与“立即发送”解耦，以避免突发流量在瓶颈处引发排队。
 
 ```verum
 public type Pacer is {
     rate_bps:    UInt64,
     tokens:      UInt64,
-    capacity:    UInt64,        // 突发上限，同时也是初始令牌数
+    capacity:    UInt64,        // burst ceiling and initial tokens
     last_refill: Instant,
 };
 
 public type PacerDecision is Send | NotYet(Duration);
 ```
 
-接口与参数**顺序**——字节数在前，时刻在后。没有 `next_send`：
+方法（注意参数顺序——字节数在前，`Instant` 在后；`check` 不消耗令牌，`on_packet_sent` 扣减令牌）：
 
 ```text
-Pacer.new(capacity_bytes: UInt64) -> Pacer      // 初始满桶，速率为 0
+Pacer.new(capacity_bytes: UInt64) -> Pacer       // starts full, rate 0 (unbounded)
+Pacer.with_mss(mss_bytes: UInt64) -> Pacer       // capacity = 2 * mss_bytes
+pacer.set_rate(rate_bps: UInt64)
 pacer.check(bytes_requested: UInt64, now: Instant) -> PacerDecision
+pacer.on_packet_sent(bytes_sent: UInt64, now: Instant)
+pacer.tokens() -> UInt64
+pacer.rate_bps() -> UInt64
 ```
 
 参见 [`pacer_surface`](#references) 与 [`pacer_refill_progression`](#references)。
 
 ## ACK 范围 (§19.3.1) {#ack-ranges-19-3-1}
 
-`AckRanges.empty()` 创建一个空的包编号集合。消耗型操作 `insert_pn(pn)` 按降序维护范围，并合并相邻条目。插入重复项会保持集合不变。例如，依次插入 9、5、6、4 和 5 会生成闭区间 [9, 9] 和 [4, 6]。
+`core.net.quic.ack_ranges` 提供 `AckRanges`。`AckRanges.empty()` 创建一个空的数据包编号集合。消费型操作 `insert_pn(pn)` 保持各范围按降序排列并合并相邻区间。插入重复编号保持集合不变。例如，依次插入 9、5、6、4 和 5 会得到闭区间 `[9, 9]` 和 `[4, 6]`。
 
-`contains(pn)` 测试成员关系。`is_valid()` 检查端点顺序、区间的降序排列以及相邻区间之间的间隔。`PnSpace.build_ack_frame(delay)` 获取已接收区间的快照以供传输。空集合会产出 `Maybe.None`。[RFC 9000 §19.3.1](https://www.rfc-editor.org/rfc/rfc9000.html#section-19.3.1)
+`contains(pn)` 检测成员归属，`largest()` 返回 `Maybe<UInt64>`，`is_valid()` 检查端点顺序、严格降序的区间顺序以及相邻区间之间至少为 2 的间隙。`PnSpace.build_ack_frame(delay)` 获取已接收区间的快照用于发送；空集合会返回 `Maybe.None`。
+[RFC 9000 §19.3.1](https://www.rfc-editor.org/rfc/rfc9000.html#section-19.3.1)
 
-## 参考资料 {#references}
+## 参考 {#references}
 
 - `vcs/specs/L2-standard/net/quic/recovery_typecheck.vr`
 - `vcs/specs/L2-standard/net/quic/rtt_ewma_progression.vr`

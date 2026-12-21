@@ -4,29 +4,38 @@ title: "QUIC-Frames (RFC 9000 §19)"
 description: "Byte-exaktes Wire-Layout und Klassifizierung jedes QUIC-Frame-Typs in core.net.quic.frame."
 locale: "de"
 canonicalId: "stdlib/net/quic/frames"
-canonicalSha256: "9d927c0af3db9d76"
+canonicalSha256: "52b2e5475d33ba7b"
 slug: "/de/docs/stdlib/net/quic/frames"
 ---
 
 # QUIC-Frames — RFC 9000 §19 {#quic-frames-rfc-9000-19}
 
 Jedes QUIC-Paket transportiert eine Folge von Frames. Die Frame-Schicht liegt
-in `core.net.quic.frame` und stellt einen einzigen Summentyp `QuicFrame` mit 24
-Varianten bereit (`core/net/quic/frame.vr:169`). Die Anzahl entspricht nicht der
-Anzahl der RFC-Typcodes: Mehrere Codes teilen sich eine Variante (`AckFrame`
-deckt `0x02`/`0x03` ab) und mehrere Varianten unterteilen ein Konzept
-(`MaxStreamsBidi` / `MaxStreamsUni`, `ConnectionCloseTransport` /
-`ConnectionCloseApplication`). Die letzte Variante ist `Datagram` aus RFC 9221.
-Jeder Frame wird serialisiert als:
+in `core.net.quic.frame` (`core/net/quic/frame.vr`) und stellt einen einzigen
+Summentyp `QuicFrame` mit 24 Varianten bereit. Die Variantenanzahl weicht von
+der Anzahl der RFC-Typcodes ab, da mehrere Wire-Codes eine Variante teilen
+(`AckFrame` deckt `0x02`/`0x03` ab, `StreamFrame` deckt `0x08`–`0x0F` ab,
+`Datagram` deckt `0x30`/`0x31` ab), während einzelne Konzepte in mehrere
+Varianten aufgeteilt sind (`MaxStreamsBidi` / `MaxStreamsUni`,
+`StreamsBlockedBidi` / `StreamsBlockedUni`, `ConnectionCloseTransport` /
+`ConnectionCloseApplication`). Die letzte Variante ist `Datagram` aus
+RFC 9221. Jeder Frame wird serialisiert als:
 
 ```
-Type (QUIC varint) || [frame-spezifische Felder]
+Type (QUIC varint) || [frame-specific fields]
 ```
+
+`encode_frame(&QuicFrame, &mut List<Byte>) -> Int`,
+`decode_frame(&[Byte], Int) -> Result<(QuicFrame, Int), FrameError>` und
+`decode_all_frames(&[Byte]) -> Result<List<QuicFrame>, FrameError>` übernehmen
+Serialisierung und Dekodierung; Dekodierungsfehler werden als `FrameError`
+(`Truncated`, `InvalidType(UInt64)`, `InvalidValue(Text)` oder
+`VarintFailure`) gemeldet.
 
 ## Frame-Katalog {#frame-catalogue}
 
-| Typ | Name | Ack-auslösend | Probing | Modul | KAT |
-|----:|------|:---:|:---:|-------|-----|
+| Typ | Name | ACK-auslösend | Probing | Abschnitt | KAT |
+|-----:|------|:---:|:---:|--------|-----|
 | 0x00 | `PADDING` | — | ✓ | §19.1 | [`misc_frames_kat`](#references) |
 | 0x01 | `PING` | ✓ | — | §19.2 | [`misc_frames_kat`](#references) |
 | 0x02/03 | `ACK` / `ACK_ECN` | — | — | §19.3 | [`ack_frame_encode_kat`](#references), [`ack_frame_large_values_kat`](#references) |
@@ -46,51 +55,54 @@ Type (QUIC varint) || [frame-spezifische Felder]
 | 0x1A | `PATH_CHALLENGE` | ✓ | ✓ | §19.17 | [`misc_frames_kat`](#references) |
 | 0x1B | `PATH_RESPONSE` | ✓ | ✓ | §19.18 | [`misc_frames_kat`](#references) |
 | 0x1C | `CONNECTION_CLOSE` (Transport) | — | — | §19.19 | [`connection_close_datagram_kat`](#references) |
-| 0x1D | `CONNECTION_CLOSE` (App) | — | — | §19.20 | [`connection_close_datagram_kat`](#references) |
+| 0x1D | `CONNECTION_CLOSE` (Anwendung) | — | — | §19.20 | [`connection_close_datagram_kat`](#references) |
 | 0x1E | `HANDSHAKE_DONE` | ✓ | — | §19.21 | [`misc_frames_kat`](#references) |
-| 0x30/31 | `DATAGRAM` (ohne Länge / mit Länge) | ✓ | — | RFC 9221 | [`connection_close_datagram_kat`](#references) |
+| 0x30/31 | `DATAGRAM` (ohne/mit Länge) | ✓ | — | RFC 9221 | [`connection_close_datagram_kat`](#references) |
 
-Die Spalte „Ack-auslösend“ steuert, ob die Gegenstelle innerhalb von
-`max_ack_delay` ein ACK senden muss. „Probing“ markiert Frames, die über einen
-Pfad laufen DÜRFEN, der noch nicht validiert wurde (RFC 9000 §9.1). Beide
-Attribute sind öffentliche Prädikate auf `QuicFrame`:
-`QuicFrame.is_ack_eliciting()` und `QuicFrame.is_probing()`
-(`core/net/quic/frame.vr:205`, `:216`).
+Die Spalte „ACK-auslösend“ steuert, ob die Gegenstelle innerhalb von
+`max_ack_delay` ein ACK senden muss. „Probing“ kennzeichnet Frames, die über
+einen noch nicht validierten Pfad übertragen werden DÜRFEN (RFC 9000 §9.1).
+`QuicFrame` stellt in `core/net/quic/frame.vr` drei öffentliche Prädikate
+bereit: `is_ack_eliciting()`, `is_probing()` und `is_flow_controlled()` (`true`
+nur für `StreamFrame`).
 
 ## Kodierung von Ganzzahlen variabler Länge {#variable-length-integer-encoding}
 
-Jedes in RFC 9000 mit `(i)` gekennzeichnete Frame-Feld ist ein QUIC-Varint
-(§16). Die oberen 2 Bits des ersten Bytes kodieren die Gesamtlänge:
+Jedes in RFC 9000 mit `(i)` markierte Frame-Feld ist ein QUIC-Varint (§16).
+Die obersten 2 Bits des ersten Bytes kodieren die Gesamtlänge:
 
 | Präfix | Länge | Wertebereich |
-|:------:|:-----:|--------------|
+|:------:|:------:|-------------|
 | `00` | 1 Byte | 0 ..= 63 |
 | `01` | 2 Bytes | 0 ..= 16.383 |
 | `10` | 4 Bytes | 0 ..= 2³⁰ − 1 |
 | `11` | 8 Bytes | 0 ..= 2⁶² − 1 |
 
-Das Primitiv liegt in `core.encoding.varint` als `quic_encode` / `quic_decode`.
-Jedes ausgearbeitete Beispiel aus RFC 9000 §A.1 ist in
-[`varint_examples_errors_kat`](#references) byte-exakt festgeschrieben:
+Das Primitiv liegt in `core.encoding.varint` als `quic_encode`,
+`quic_encode_into` und `quic_decode`. Alle durchgerechneten Beispiele aus
+RFC 9000 §A.1 sind in [`varint_examples_errors_kat`](#references) abgedeckt:
 
 ```verum
+mount core.collections.List;
 mount core.encoding.varint.{quic_decode};
 
 // RFC 9000 §A.1: 0x25 → 37
-let (v, _) = quic_decode(&[0x25_u8], 0).unwrap();
-assert(v == 37_u64);
+let b1: List<Byte> = [0x25_u8];
+let (v1, _) = quic_decode(b1.as_slice(), 0).unwrap();
+assert(v1 == 37_u64);
 
-// 0x7b 0xbd → 15293
-let (v, _) = quic_decode(&[0x7B_u8, 0xBD_u8], 0).unwrap();
-assert(v == 15_293_u64);
+// 0x7b 0xbd → 15_293
+let b2: List<Byte> = [0x7B_u8, 0xBD_u8];
+let (v2, _) = quic_decode(b2.as_slice(), 0).unwrap();
+assert(v2 == 15_293_u64);
 
 // 0xc2 0x19 0x7c 0x5e 0xff 0x14 0xe8 0x8c → 151_288_809_941_952_652
-let wire: List<Byte> = [
+let b8: List<Byte> = [
     0xC2_u8, 0x19_u8, 0x7C_u8, 0x5E_u8,
     0xFF_u8, 0x14_u8, 0xE8_u8, 0x8C_u8,
 ];
-let (v, _) = quic_decode(wire.as_slice(), 0).unwrap();
-assert(v == 151_288_809_941_952_652_u64);
+let (v8, _) = quic_decode(b8.as_slice(), 0).unwrap();
+assert(v8 == 151_288_809_941_952_652_u64);
 ```
 
 ## STREAM-Frame-Typbyte {#stream-frame-type-byte}
@@ -104,29 +116,31 @@ Type = 0b00001OLF   wobei
   F = FIN-Bit (abschließender Frame auf diesem Stream)
 ```
 
-`core.net.quic.frame.encode_frame` setzt stets `L`, setzt `O` genau dann, wenn
-`offset > 0`, und setzt `F` entsprechend dem `fin`-Feld des Frames. Daraus
-ergeben sich die folgenden Typbyte-Werte:
+`core.net.quic.frame.encode_frame` setzt `L` immer, setzt `O` genau dann, wenn
+`offset > 0`, und setzt `F` gemäß dem Feld `fin` des Frames. Daraus ergeben
+sich folgende Typbyte-Werte:
 
 | Typ | Bedingung |
-|:---:|-----------|
+|:----:|-----------|
 | 0x0A | offset = 0, fin = false |
 | 0x0B | offset = 0, fin = true |
 | 0x0E | offset > 0, fin = false |
 | 0x0F | offset > 0, fin = true |
 
-Die Werte `0x08`, `0x09`, `0x0C`, `0x0D` sind auf der Leitung gültig (LEN-Bit
-gelöscht — die Länge wird aus dem umschließenden Paket abgeleitet). `warp` gibt
-nur die Formen mit gesetztem `L` aus, da es mehrere Frames pro Paket
-zusammenführt.
+Die Werte `0x08`, `0x09`, `0x0C` und `0x0D` sind auf der Leitung gültig
+(`LEN`-Bit gelöscht — Länge ergibt sich aus dem umschließenden Paket) und
+werden von `decode_frame` akzeptiert. `encode_frame` gibt ausschließlich die
+Formen mit gesetztem `L`-Bit aus, damit mehrere Frames in einem Paket
+zusammengeführt werden können.
 
-`assemble_stream_frames` rechnet den vollständig kodierten Frame gegen den
-Paketplatz und das Überlastungsfenster (Congestion Window) ab. Nur neue
-Anwendungsbytes verbrauchen das Flusssteuerungs-Guthaben der Verbindung. Ein
-geschlossener Stream kann genau ein leeres `FIN` senden, sofern dessen Header
-passt — selbst bei null Datenguthaben. Neue Frames beginnen am nächsten
-ungesendeten Offset. Der zurückgegebene Cursor wählt den Stream nach demjenigen
-aus, der zuletzt einen Frame ausgegeben hat.
+In `core.net.quic.connection_sm.stream_assembler` verrechnet
+`assemble_stream_frames` (zusammen mit `AssemblyBudget.from_caps`) den
+vollständig kodierten Frame gegen den Paketplatz und das Überlastungsfenster.
+Nur neu ausgegebene Anwendungsbytes verbrauchen Flusssteuerungskredit der
+Verbindung. Ein geschlossener Stream kann ein leeres `FIN` senden, wenn sein
+Header hineinpasst — selbst bei null Datenkredit. Neue Frames beginnen am
+nächsten noch ungesendeten Offset, und der zurückgegebene Cursor wählt den
+Stream nach dem zuletzt sendenden aus.
 
 ## ACK-Frame-Layout {#ack-frame-layout}
 
@@ -137,55 +151,56 @@ ACK Frame {
     ACK Delay (i),
     ACK Range Count (i),
     First ACK Range (i),       ← Länge des ersten Bereichs
-    ACK Range (..) ... ,       ← (gap, range_length)-Paare
+    ACK Range (..) ... ,       ← (Gap, Range-Länge)-Paare
     [ECN Counts (..)],         ← drei Varints bei Type = 0x03
 }
 ```
 
 Bereiche werden in absteigender PN-Reihenfolge gespeichert. Die Lücke zwischen
-Bereich `i` und Bereich `i+1` erfüllt `prev.smallest = curr.largest + gap + 2`
-(§19.3.1). Der `ECN Counts`-Anhang ist genau dann vorhanden, wenn Type = `0x03`,
-und trägt drei Varints für die Zähler ECT(0), ECT(1) und CE.
+Bereich `i` und Bereich `i + 1` erfüllt `prev.smallest = curr.largest + gap + 2`
+(§19.3.1). Der Nachsatz `ECN Counts` ist genau dann vorhanden, wenn
+Type = `0x03`, und enthält drei Varints für die Zähler ECT(0), ECT(1) und CE.
 
-`AckRanges` ist ein Verfeinerungs-typisiertes `List<AckRange>`, bei dem für jede
-Folge von `insert_pn`-Aufrufen durch die SMT-Schicht bewiesen ist, dass
-Überlappungsfreiheit + streng absteigende Sortierung + Lücke ≥ 2 erhalten
-bleiben (Theorem V3).
+`AckRanges` (`core.net.quic.ack_ranges`) kapselt `List<AckRange>`, sodass
+jeder Aufruf von `insert_pn` nicht überlappende, streng absteigende Intervalle
+mit einer Lücke ≥ 2 erhält (zur Laufzeit geprüft über `is_valid()`, während
+paarweise Ordnung, Singleton- und Nachbarschafts-Verschmelzungsschritte
+statisch über `verum verify` in `v3_ackranges_theorem.vr` verifiziert sind).
 
 ## CONNECTION_CLOSE {#connectionclose}
 
-Zwei unterschiedliche Typbytes kodieren Transport- bzw. Anwendungsfehler
-(§19.19 / §19.20):
+Zwei unterschiedliche Typbytes trennen Fehler auf Transport- und
+Anwendungsebene (§19.19 / §19.20):
 
 ```
-Transport (0x1C):  type(i) | error_code(i) | frame_type(i) | reason_len(i) | reason_bytes
+Transport (0x1C):   type(i) | error_code(i) | frame_type(i) | reason_len(i) | reason_bytes
 Application (0x1D): type(i) | error_code(i) | reason_len(i) | reason_bytes
 ```
 
-Das Feld `frame_type` auf Transport-Varianten identifiziert den auslösenden
-Quell-Frame (0 = allgemein). Keine der beiden Varianten ist ack-auslösend
-(§13.2.1) — die Gegenstelle DARF ein `CONNECTION_CLOSE` NICHT mit einem ACK
-bestätigen. `core.net.quic.error.TransportErrorCode` katalogisiert die 17
-registrierten Transportfehler sowie den Bereich `CRYPTO_ERROR_BASE = 0x0100`,
-der für die Weiterleitung von TLS-Alerts verwendet wird.
+Das Feld `frame_type` bei Transportvarianten benennt den auslösenden Frame-Typ
+(`0` = allgemein). Keine der beiden Varianten ist ACK-auslösend (§13.2.1) —
+die Gegenstelle DARF ein `CONNECTION_CLOSE` NICHT bestätigen.
+`core.net.quic.error.TransportErrorCode` katalogisiert die 17 registrierten
+Transportfehler (`0x00` bis `0x10`) sowie `CRYPTO_ERROR_BASE = 0x0100` für die
+Weiterleitung von TLS-Alerts.
 
 ## DATAGRAM (RFC 9221) {#datagram-rfc-9221}
 
-Zwei Typbytes unterscheiden Datagramme ohne bzw. mit Längenpräfix:
+Zwei Typbytes unterscheiden längenlose von längenpräfigierten Datagrammen:
 
 ```
 0x30: type | data (verbraucht den Rest des Pakets)
 0x31: type | length(i) | data
 ```
 
-Verwenden Sie die Form mit Länge, wenn das Datagramm nicht der letzte Frame im
-Paket ist; die Form ohne Länge ist kompakter, muss aber am Ende stehen.
-`max_datagram_frame_size` (Transportparameter `0x20`) kündigt die Unterstützung
-durch die Gegenstelle an.
+Verwenden Sie die längenpräfigierte Form (`with_length: true`), wenn das
+Datagramm nicht der letzte Frame im Paket ist; die längenlose Form ist
+kompakter, muss aber am Ende stehen. `max_datagram_frame_size`
+(Transportparameter `0x20`) signalisiert Unterstützung durch die Gegenstelle.
 
 ## Referenzen {#references}
 
-KAT-Dateien, alle bestehen den Typecheck:
+Referenz-KAT- und Spezifikationsdateien:
 
 - `vcs/specs/L2-standard/net/quic/ack_frame_encode_kat.vr`
 - `vcs/specs/L2-standard/net/quic/ack_frame_large_values_kat.vr`

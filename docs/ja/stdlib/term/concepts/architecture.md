@@ -4,43 +4,43 @@ title: "アーキテクチャ"
 description: "Verum TUI フレームワークの 7 層アーキテクチャと、その構成理由。"
 locale: "ja"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "cc13e5c9a2acb32b"
+canonicalSha256: "532ec3e7e4e35eb8"
 slug: "/ja/docs/stdlib/term/concepts/architecture"
 ---
 
 # アーキテクチャ {#architecture}
 
-`core.term` は 7 つの層に分割されています。各層は単一の責務を持ち、下位の層のみに依存するため、プログラムに必要な抽象レベルから直接利用できます。
+`core.term` は 7 つのレイヤーに分解されています。各レイヤーは単一の責務を持ち、下位のレイヤーにのみ依存するため、プログラムに必要な抽象レベルから直接利用できます。
 
 ```mermaid
 flowchart TB
-    subgraph L6["Layer 6 — アプリケーションフレームワーク"]
+    subgraph L6["レイヤー 6 — アプリケーションフレームワーク"]
       direction LR
       M["Model"] --> U["update"]
       U --> V["view"]
       V --> S["Subscriptions"]
       S --> M
     end
-    subgraph L5["Layer 5 — ウィジェット"]
+    subgraph L5["レイヤー 5 — ウィジェット"]
       W1["Block · Paragraph"]
-      W2["List · Table · Tree"]
-      W3["Canvas · Chart"]
-      W4["Input · TextArea · Dropdown · Split"]
+      W2["SelectableList · Table · Tree"]
+      W3["Canvas · Sparkline · BarChart"]
+      W4["TextInput · TextArea · Dropdown · Split"]
     end
-    subgraph L4["Layer 4 — レイアウト"]
-      Rect --> Constraint --> Flex --> Grid
+    subgraph L4["レイヤー 4 — レイアウト"]
+      Rect --> Constraint --> FlexLayout --> GridLayout
     end
-    subgraph L3["Layer 3 — レンダリング"]
+    subgraph L3["レイヤー 3 — レンダリング"]
       Cell --> Buffer --> Frame --> Diff
     end
-    subgraph L2["Layer 2 — スタイル"]
+    subgraph L2["レイヤー 2 — スタイル"]
       Color --> Style --> Theme
     end
-    subgraph L1["Layer 1 — イベント"]
+    subgraph L1["レイヤー 1 — イベント"]
       Parser["InputParser FSM"] --> Stream["EventStream / AsyncEventStream"]
     end
-    subgraph L0["Layer 0 — Raw I/O"]
-      Termios --> Escape["EscapeWriter"]
+    subgraph L0["レイヤー 0 — Raw I/O"]
+      Raw["RawTerminal"] --> Escape["EscapeWriter"]
       Escape --> Caps["TermCapabilities"]
     end
     L6 --> L5 --> L4 --> L3 --> L2 --> L1 --> L0
@@ -48,89 +48,89 @@ flowchart TB
 
 ## 設計原則 {#design-principles}
 
-1. **暗黙より具象化（Reification over magic）。** 副作用はランタイムによって解釈される値（`Command`、`Subscription`）として表現し、`update` を純粋に保ちます。
-2. **言語機能を活用する。** フレームワークは `core.async`（チャネル、spawn、タイマー、キャンセル）および `core.sync`（アトミック、futex）の利用者であり、独自に再実装しません。
-3. **一枚岩ではなく構成可能に。** ウィジェットは `render` メソッドを持つ素朴な型であり、レイアウトは `Rect` + 子要素から `List<Rect>` への純粋関数です。
-4. **継承よりプロトコル。** `Widget`、`StatefulWidget`、`Styled`、`Shape` は小さなプロトコルであり、深いクラス階層をコンポジションで置き換えます。
-5. **常に産業グレードの Unicode 対応。** カーソル移動と表示幅の単位には、UTF-8 バイトではなくあらゆる箇所で書記素クラスタを使用します。
+1. **魔法よりも具象化。** 副作用はランタイムが解釈する値（`Command`、`Subscription`）として表現され、`update` は純粋なまま保たれます。
+2. **言語機能をそのまま使う。** フレームワークは `core.async`（チャネル、spawn、タイマー、キャンセル）と `core.sync`（アトミック、futex）を利用する側であり、独自に再実装しません。
+3. **一枚岩ではなく合成可能。** ウィジェットは `render` メソッドを持つ通常の型であり、レイアウトは `Rect` と子要素の制約またはトラックから `List<Rect>`（`GridLayout` では `List<List<Rect>>`）を計算する純粋関数です。
+4. **継承よりもプロトコル。** `Widget`、`StatefulWidget`、`Styled`、`Shape` は小さなプロトコルであり、深いクラス階層の代わりに合成を用います。
+5. **常に実用水準の Unicode 対応。** カーソル移動と表示幅の単位は UTF-8 バイトではなく、全体を通して書記素クラスタです。
 
-## Layer 0 — Raw I/O {#layer-0-raw-i-o}
+## レイヤー 0 — Raw I/O {#layer-0-raw-i-o}
 
 モジュール: `core.term.raw`
 
 | ファイル | 責務 |
 |---|---|
-| `termios.vr` | macOS では libSystem、Linux では直接の端末 ioctl を通じた POSIX 端末状態の保存と復元 |
-| `wincon.vr` | Windows Console Host / VT 有効化（`@ffi("kernel32")`） |
-| `escape.vr` | `EscapeWriter` — CSI / OSC / DCS / SS3 ヘルパー |
-| `screen.vr` | 代替スクリーンの開始・終了 |
-| `cursor.vr` | カーソル形状 + 可視性 |
-| `capabilities.vr` | `$TERM`/`$COLORTERM`/`$TERM_PROGRAM` → `TermCapabilities` |
-| `clipboard.vr` | OSC 52 設定・取得 |
+| `termios.vr` | `PosixTerminal` — macOS では `core.sys.darwin.libsystem`、Linux では直接の `ioctl`（`TCGETS`/`TCSETSF`）システムコールによる POSIX 端末状態の保存・復元 |
+| `wincon.vr` | `WindowsTerminal` — `core.sys.windows.kernel32` 経由の Windows Console API / Virtual Terminal Processing |
+| `escape.vr` | `EscapeWriter`、`ClearMode` — CSI / OSC / DCS ヘルパーおよびエスケープビルダー |
+| `screen.vr` | 代替画面の入退出、端末サイズ取得（`get_terminal_size`）、カーソル位置問い合わせ（`query_cursor_position`） |
+| `cursor.vr` | カーソル移動、位置の保存・復元、可視性、形状（`CursorShape`）、および DSR 位置問い合わせ |
+| `capabilities.vr` | `$TERM`/`$COLORTERM`/`$TERM_PROGRAM` → `TermCapabilities`、および OSC 11 背景色問い合わせ（`query_background_color`） |
+| `clipboard.vr` | OSC 52 クリップボード設定・取得（`clipboard_set`、`clipboard_get`） |
 
-`termios.vr` の libc 宣言は現在の実装上の依存です。`core/term/event/source.vr` でも libc の `poll` を宣言しています。ホストインタープリタのハンドラでは libc を使用できますが、生成される AOT 端末コードは[厳格なターゲット境界](/ja/docs/architecture/no-libc-architecture)（Linux では直接システムコール、macOS では許可された libSystem エントリポイント）に従う必要があります。この表は、生成された端末プログラムがすでに適合していることを証明するものではありません。
+`core.term.raw` と `core.term.event.source` のいずれも libc を直接宣言していません。Linux では端末モード制御・読み書き・ポーリングが `core.sys.linux.syscall` の直接システムコール（`ioctl`、`read`、`write`、`ppoll`）を経由し、macOS では文書化された `core.sys.darwin.libsystem` 境界を経由し、Windows では `core.sys.windows.kernel32` を使用します。生成される AOT プログラムのプラットフォーム規則については [厳格なターゲット境界](/ja/docs/architecture/no-libc-architecture) を参照してください。
 
-raw 層はメモリ割り当てを行わず、端末入力も読み取りません — バイト列を書き込むだけです。読み取りは Layer 1 の役割です。
+`RawTerminal` は `Read + Write` を拡張します。バックエンドは出力エスケープシーケンスをバッファリングするとともに、生のバイト読み取りやタイムアウト付き応答ヘルパー（`blocking_read`、`poll_read`、`query_cursor_position`、`query_background_color`）を提供します。バイト列を構造化された入力イベントへデコードする処理はレイヤー 1 の役割です。
 
-## Layer 1 — イベント {#layer-1-events}
+## レイヤー 1 — イベント {#layer-1-events}
 
 モジュール: `core.term.event`
 
-小型のプッシュダウン FSM 入力パーサーが、バイトストリームを構造化イベント（`Event.Key`、`Event.Mouse`、`Event.Resize`、`Event.Paste`、`Event.FocusGained`、`Event.FocusLost`）へ変換します。フロントエンドは 2 つ用意されています。
+有限状態機械ベースの入力パーサ（`InputParser`）がバイト列を構造化イベント（`Event.Key`、`Event.Mouse`、`Event.Resize`、`Event.Paste`、`Event.FocusGained`、`Event.FocusLost`）へ変換します。2 つのフロントエンドが提供されます。
 
-* `EventStream` — 同期的、ブロッキングまたはタイムアウト付きポーリング。
-* `AsyncEventStream` — `for await` 向けに `AsyncIterator` を実装。Linux と macOS では `select` アーム用の `next_event()` も提供します。
+* `EventStream` — 同期型。ブロッキング読み取り（`read`）またはタイムアウト付きポーリング（`poll`、`poll_result`）。
+* `AsyncEventStream` — `AsyncIterator`（`for await` 用）と `Stream` を実装し、Linux・macOS・Windows のすべてで `select` アーム用の `next_event()` を提供します。
 
-マウスイベントは既定で SGR Extended (1006) 形式で解析されます。パーサーは X10、Xterm normal、urxvt エンコーディングも解釈できます。
+マウスイベントは `parse_sgr_mouse` によって SGR Extended（Mode 1006、`CSI < ... M/m`）形式でデコードされます。`RawTerminal.set_mouse_capture(true)` は通常トラッキング、全イベントトラッキング、および SGR Extended エンコーディング（`?1000h`、`?1003h`、`?1006h`）を有効化し、端末が SGR 形式でマウス入力を報告するようにします。
 
-## Layer 2 — スタイルと色 {#layer-2-style-color}
+## レイヤー 2 — スタイルと色 {#layer-2-style-color}
 
 モジュール: `core.term.style`
 
-`Color` は `Base16 | Ansi256 | Rgb | Hsl | Lab` の直和型です。ターゲット端末の `ColorProfile` は起動時に一度検出され、`adapt_color()` は素朴な RGB ユークリッド距離ではなく CIELAB 知覚距離を用いて `Color` を端末の最良近似色へ変換するため、16 色シェルでも見かけの明るさと色相が保たれます。
+`Color` は `Reset`、16 色の名前付き ANSI 基本色（`Black`〜`White` および `DarkGrey`・`Grey`）、`Ansi256(Int)`、`TrueColor(Rgb)`、`FromHsl(Hsl)` から成る直和型です。対象端末の `ColorProfile` を起動時に検出し、`adapt_color()` は単純な RGB ユークリッド距離ではなく CIELAB（`Rgb.to_lab()` による `Lab`）知覚色差を用いて端末の最良近似へ変換するため、16 色シェルでも見かけの明るさと色相が保たれます。
 
-テーマはファーストクラスです。`Theme` は生の色ではなく意味的ロール（`surface`、`primary`、`accent`、`error`、`success`、`muted`）を割り当てるため、アプリケーションは各ウィジェットに触れることなくテーマを差し替えるだけで実行時にダーク↔ライトを切り替えられます。
+テーマはファーストクラスの値です。`Theme` は生の色ではなく意味的スタイルロール（`surface`、`surface_dim`、`primary`、`secondary`、`error`、`warning`、`success`、`info`、`text`、`text_muted`、`selection`、`cursor`、各種ボーダーロール）を割り当てるため、各ウィジェットを変更せずにテーマを差し替えるだけで実行時にダーク↔ライトを切り替えられます。
 
-## Layer 3 — レンダリング {#layer-3-rendering}
+## レイヤー 3 — レンダリング {#layer-3-rendering}
 
 モジュール: `core.term.render`
 
-レンダリングエンジンはダブルバッファ方式です。各フレームでは次の処理を行います。
+レンダリングエンジンはダブルバッファ方式です。フレームごとに次の手順を実行します。
 
-1. アプリケーションがウィジェットを `next: Buffer` に描画する。
-2. `flush_diff(prev, next)` が、端末を `prev` から `next` へ遷移させる最小限のエスケープシーケンスを出力する。
-3. バッファをスワップし、前の `next` が新しい `prev` になる。
+1. アプリケーションがウィジェットを `next: Buffer` へ描画します。
+2. `flush_diff(writer, prev, next, profile)` が端末を `prev` から `next` へ遷移させる最小限のエスケープシーケンスを出力します。
+3. バッファを入れ替え、直前の `next` が次の `prev` になります。
 
 差分アルゴリズムには 3 つの高速パスがあります。
 
-* **行単位スキップ** — 両バッファで同一の行はバイトを一切出力しない。
-* **自然進行** — 同じ行内の連続セルではカーソル移動コマンドが不要。
-* **CUF/CUB 集約** — 水平方向のカーソルジャンプは単一の `ESC [ n C` / `ESC [ n D` にまとめられる。
+* **行単位スキップ** — 両バッファで一致する行には 1 バイトも出力しません。
+* **自然前進** — 同一行の連続セルではカーソル移動シーケンスを省略します。
+* **CUF/CUB 集約** — 水平方向のカーソル移動は単一の `ESC [ n C` / `ESC [ n D` にまとめます。
 
-フレーム全体は Mode 2026 同期出力で囲まれるため、端末には完全な新フレームまたは完全な旧フレームのいずれかが表示され、途切れた中間状態は決して表示されません。
+フレーム全体が Mode 2026 同期出力（`begin_sync` / `end_sync`）で囲まれるため、端末は新しいフレーム全体か直前のフレーム全体のどちらかを表示し、途中のちぎれた描画状態を見せません。
 
-## Layer 4 — レイアウト {#layer-4-layout}
+## レイヤー 4 — レイアウト {#layer-4-layout}
 
 モジュール: `core.term.layout`
 
-用途に応じて 3 つのレイアウトエンジンを備えています。
+用途に応じた 3 つのレイアウトエンジンを備えます。
 
-* **`Constraint`** — `Length`、`Percentage`、`Ratio`、`Min`、`Max`、`Fill` によって矩形を分割する線形ソルバー。最速です。
-* **`Flex`** — 複数行折り返し、`flex-grow`、`flex-shrink`、およびすべての `justify-content` / `align-items` / `align-content` バリアントを含む完全な CSS Flexbox Level 1。
-* **`Grid`** — `fr` 単位、`minmax()`、自動トラックを備えた CSS Grid Level 1。
+* **`TermLayout` (`Layout`)** — `LayoutConstraint`（`Constraint`：`Length`、`Min`、`Max`、`Percentage`、`Ratio`、`Fill`）で矩形を分割する 5 パス制約ソルバ。最も高速です。
+* **`FlexLayout`** — 複数行折り返し（`FlexWrap`）、`grow`、`shrink`、および `JustifyContent` / `AlignItems` / `AlignContent` の各配置モードを備えた CSS Flexbox Level 1。
+* **`GridLayout`** — `GridTrack` バリアント `Fixed(Int)`、`Fr(Float)`、`MinMax(Int, Int)`、`Auto`（`Fr(1.0)` として計算）および行・列ギャップを備えた CSS Grid Level 1。
 
-3 つとも `List<Rect>` を返すため、どのエンジンを選ぶかという実装詳細はウィジェット側に漏れません。
+`TermLayout.split` と `FlexLayout.compute` は `List<Rect>` を返し、`GridLayout.compute` は `cells[row][col]` で添字付けされる 2 次元の `List<List<Rect>>` を返します。ウィジェット側はどのエンジンで計算されたかに関係なく通常の `Rect` 領域を受け取ります。
 
-## Layer 5 — ウィジェット {#layer-5-widgets}
+## レイヤー 5 — ウィジェット {#layer-5-widgets}
 
 モジュール: `core.term.widget`
 
-すべてのウィジェットは `Widget`（ステートレス — `(self, Rect, Buffer)` の純粋関数）または `StatefulWidget`（関連型 `State` を持つ）のいずれかを実装します。現在ライブラリは 20 種類のウィジェットを提供しています。全一覧は[ウィジェット一覧](../widgets/overview.md)を参照してください。
+すべてのウィジェットは `Widget`（状態なし — `render(&self, area: Rect, buf: &mut Buffer)`）または `StatefulWidget`（関連型 `type State` と `render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`）のいずれかを実装します。ライブラリには 20 種類のウィジェットが含まれます。一覧は [ウィジェットカタログ](../widgets/overview.md) を参照してください。
 
-## Layer 6 — アプリケーションフレームワーク {#layer-6-app-framework}
+## レイヤー 6 — アプリケーションフレームワーク {#layer-6-app-framework}
 
 モジュール: `core.term.app`
 
-Elm アーキテクチャを採用しています：`Model`、`update(msg) -> Command`、`view(frame)`、`subscriptions() -> Subscription`。ランタイムは `Command` と `Subscription` を値として解釈します — `update` は純粋であり、すべての副作用は具象化されて構造化キャンセル付きの非同期ランタイム上で実行されます。
+Elm アーキテクチャに基づきます。`Model`（`type Msg`、`update(&mut self, msg) -> Command<Self.Msg>`、`view(&self, frame: &mut Frame)`、および任意のデフォルトメソッド `init`、`handle_event`、`subscriptions`、`on_quit`）を `run` または `run_async` で駆動します。ランタイムは `Command` と `Subscription` を値として解釈し、`update` を純粋に保ちつつ構造化キャンセル付きの非同期ランタイム上で副作用を実行します。`core.term.app` は対話プロンプト（`confirm`、`select`、`input`、`multi_select`、`password`）と OSC 133 セマンティックゾーン（`SemanticZone`、`write_semantic_zone`）も提供します。
 
-詳細は [Verum における Elm パターン](./elm-pattern.md)を参照してください。
+詳細は [Verum における Elm パターン](./elm-pattern.md) を参照してください。

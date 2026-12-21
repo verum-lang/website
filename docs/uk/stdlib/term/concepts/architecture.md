@@ -4,19 +4,19 @@ title: "Архітектура"
 description: "Семирівнева архітектура TUI-фреймворку Verum і чому вона організована саме так."
 locale: "uk"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "cc13e5c9a2acb32b"
+canonicalSha256: "532ec3e7e4e35eb8"
 slug: "/uk/docs/stdlib/term/concepts/architecture"
 ---
 
 # Архітектура {#architecture}
 
 `core.term` декомпозовано на сім рівнів. Кожен рівень має єдину зону
-відповідальності й залежить лише від рівнів під ним, тож ви можете
-підключитися саме на тому рівні абстракції, який потрібен вашій програмі.
+відповідальності й залежить лише від рівнів під ним, тож ви можете підключитися
+саме на тому рівні абстракції, який потрібен вашій програмі.
 
 ```mermaid
 flowchart TB
-    subgraph L6["Рівень 6 — Каркас застосунків"]
+    subgraph L6["Рівень 6 — Каркас застосунку"]
       direction LR
       M["Model"] --> U["update"]
       U --> V["view"]
@@ -25,24 +25,24 @@ flowchart TB
     end
     subgraph L5["Рівень 5 — Віджети"]
       W1["Block · Paragraph"]
-      W2["List · Table · Tree"]
-      W3["Canvas · Chart"]
-      W4["Input · TextArea · Dropdown · Split"]
+      W2["SelectableList · Table · Tree"]
+      W3["Canvas · Sparkline · BarChart"]
+      W4["TextInput · TextArea · Dropdown · Split"]
     end
     subgraph L4["Рівень 4 — Компонування"]
-      Rect --> Constraint --> Flex --> Grid
+      Rect --> Constraint --> FlexLayout --> GridLayout
     end
     subgraph L3["Рівень 3 — Рендеринг"]
       Cell --> Buffer --> Frame --> Diff
     end
-    subgraph L2["Рівень 2 — Стиль"]
+    subgraph L2["Рівень 2 — Стилі"]
       Color --> Style --> Theme
     end
     subgraph L1["Рівень 1 — Події"]
-      Parser["Автомат InputParser"] --> Stream["EventStream / AsyncEventStream"]
+      Parser["InputParser FSM"] --> Stream["EventStream / AsyncEventStream"]
     end
     subgraph L0["Рівень 0 — Сирий ввід-вивід"]
-      Termios --> Escape["EscapeWriter"]
+      Raw["RawTerminal"] --> Escape["EscapeWriter"]
       Escape --> Caps["TermCapabilities"]
     end
     L6 --> L5 --> L4 --> L3 --> L2 --> L1 --> L0
@@ -50,11 +50,11 @@ flowchart TB
 
 ## Принципи проєктування {#design-principles}
 
-1. **Реїфікація замість магії.** Побічні ефекти є значеннями (`Command`, `Subscription`), які інтерпретує середовище виконання — `update` залишається чистою.
-2. **Використання мови.** Фреймворк є споживачем `core.async` (канали, spawn, таймери, скасування) та `core.sync` (атоміки, futex), а не їх повторною реалізацією.
-3. **Композиційність замість моноліту.** Віджети — це прості типи з методом `render`; компонування — це чисті функції з `Rect` + дочірніх елементів у `List<Rect>`.
-4. **Протоколи замість успадкування.** `Widget`, `StatefulWidget`, `Styled`, `Shape` — це компактні протоколи; композиція замінює глибокі ієрархії класів.
-5. **Промислова підтримка Unicode — завжди.** Кластери графем всюди є одиницею навігації курсора й ширини відображення, а не байти UTF-8.
+1. **Упредметнення замість магії.** Побічні ефекти є значеннями (`Command`, `Subscription`), які інтерпретує рантайм — функція `update` залишається чистою.
+2. **Використання можливостей мови.** Фреймворк споживає `core.async` (канали, запуск задач, таймери, скасування) і `core.sync` (атомарні операції, futex), а не перереалізовує їх.
+3. **Композиція, а не моноліт.** Віджети — це прості типи з методом `render`; рушії компонування — чисті функції, що відображають `Rect` і дочірні обмеження чи доріжки в `List<Rect>` (або `List<List<Rect>>` для `GridLayout`).
+4. **Протоколи замість успадкування.** `Widget`, `StatefulWidget`, `Styled`, `Shape` — компактні протоколи; композиція замінює глибокі ієрархії класів.
+5. **Повноцінний Unicode всюди.** Одиницею навігації курсора та ширини відображення повсюди є графемні кластери, а не байти UTF-8.
 
 ## Рівень 0 — Сирий ввід-вивід {#layer-0-raw-i-o}
 
@@ -62,54 +62,61 @@ flowchart TB
 
 | Файл | Відповідальність |
 |---|---|
-| `termios.vr` | Збереження й відновлення стану термінала POSIX через libSystem на macOS та прямі ioctl термінала на Linux |
-| `wincon.vr` | Консоль Windows / увімкнення VT (`@ffi("kernel32")`) |
-| `escape.vr` | `EscapeWriter` — допоміжні засоби для CSI / OSC / DCS / SS3 |
-| `screen.vr` | Вхід/вихід з альтернативного екрана |
-| `cursor.vr` | Форма та видимість курсора |
-| `capabilities.vr` | `$TERM`/`$COLORTERM`/`$TERM_PROGRAM` → `TermCapabilities` |
-| `clipboard.vr` | Запис/читання буфера обміну OSC 52 |
+| `termios.vr` | `PosixTerminal` — збереження й відновлення стану POSIX-термінала через `core.sys.darwin.libsystem` на macOS і прямі системні виклики `ioctl` (`TCGETS`/`TCSETSF`) на Linux |
+| `wincon.vr` | `WindowsTerminal` — Windows Console API / Virtual Terminal Processing через `core.sys.windows.kernel32` |
+| `escape.vr` | `EscapeWriter`, `ClearMode` — допоміжні засоби CSI / OSC / DCS та конструктори escape-послідовностей |
+| `screen.vr` | Вхід і вихід з альтернативного екрана, запити розміру термінала (`get_terminal_size`) та позиції курсора (`query_cursor_position`) |
+| `cursor.vr` | Переміщення курсора, збереження/відновлення, видимість, форма (`CursorShape`) і DSR-запит позиції |
+| `capabilities.vr` | `$TERM`/`$COLORTERM`/`$TERM_PROGRAM` → `TermCapabilities`, а також OSC 11-запит кольору фону (`query_background_color`) |
+| `clipboard.vr` | Запис і читання OSC 52 (`clipboard_set`, `clipboard_get`) |
 
-Оголошення libc у `termios.vr` є поточною залежністю реалізації;
-`core/term/event/source.vr` також оголошує `poll` із libc. Обробники
-хост-інтерпретатора можуть використовувати libc, але згенерований AOT-код
-термінала має дотримуватися [суворої цільової межі](/uk/docs/architecture/no-libc-architecture):
-прямі системні виклики на Linux та дозволені точки входу libSystem на
-macOS. Таблиця не є доказом того, що згенерована термінальна програма
-вже відповідає цій вимозі.
+Ані `core.term.raw`, ані `core.term.event.source` не оголошують libc напряму: на
+Linux керування режимами термінала, читання, запис і опитування проходять через
+прямі виклики `core.sys.linux.syscall` (`ioctl`, `read`, `write`, `ppoll`); на
+macOS — через задокументовану межу `core.sys.darwin.libsystem`; на Windows —
+через `core.sys.windows.kernel32`. Докладніше про платформні правила для
+згенерованих AOT-програм див. у розділі
+[сувора межа цільової платформи](/uk/docs/architecture/no-libc-architecture).
 
-Сирий рівень ніколи не алокує пам'ять і ніколи не читає ввід термінала —
-він лише записує байти. Читання є завданням Рівня 1.
+`RawTerminal` розширює `Read + Write`: бекенди буферизують вихідні
+escape-послідовності й надають читання сирих байтів і допоміжні запити відповідей
+із тайм-аутом (`blocking_read`, `poll_read`, `query_cursor_position`,
+`query_background_color`), тоді як декодування потоків байтів у структуровані
+вхідні події є завданням рівня 1.
 
 ## Рівень 1 — Події {#layer-1-events}
 
 Модуль: `core.term.event`
 
-Компактний парсер вводу на основі магазинного автомата (pushdown-FSM)
-перетворює потоки байтів у структуровані події (`Event.Key`, `Event.Mouse`,
-`Event.Resize`, `Event.Paste`, `Event.FocusGained`, `Event.FocusLost`).
-Існують два фронтенди:
+Скінченний автомат розбору вводу (`InputParser`) перетворює потоки байтів на
+структуровані події (`Event.Key`, `Event.Mouse`, `Event.Resize`, `Event.Paste`,
+`Event.FocusGained`, `Event.FocusLost`). Існують два інтерфейси:
 
-* `EventStream` — синхронний, із блокуючим або обмеженим за часом опитуванням.
-* `AsyncEventStream` реалізує `AsyncIterator` для `for await`. На Linux і macOS він також надає `next_event()` для гілки `select`.
+* `EventStream` — синхронний, із блокуючим читанням (`read`) або опитуванням із тайм-аутом (`poll`, `poll_result`).
+* `AsyncEventStream` — реалізує `AsyncIterator` (для `for await`) і `Stream`, а також надає `next_event()` для гілки `select` на Linux, macOS і Windows.
 
-Події миші за замовчуванням розбираються у розширеному форматі SGR (1006).
-Парсер також розуміє кодування X10, звичайний Xterm і urxvt.
+Події миші декодуються у форматі SGR Extended (Mode 1006, `CSI < ... M/m`) через
+`parse_sgr_mouse`. `RawTerminal.set_mouse_capture(true)` вмикає звичайне
+відстеження, відстеження будь-яких подій і кодування SGR Extended (`?1000h`,
+`?1003h`, `?1006h`), щоб термінали передавали ввід миші у форматі SGR.
 
-## Рівень 2 — Стиль і колір {#layer-2-style-color}
+## Рівень 2 — Стилі та колір {#layer-2-style-color}
 
 Модуль: `core.term.style`
 
-`Color` — це сума типів `Base16 | Ansi256 | Rgb | Hsl | Lab`. `ColorProfile`
-цільового термінала визначається один раз при запуску; `adapt_color()`
-знижує `Color` до найкращого наближення термінала за допомогою
-перцептивної відстані CIELAB замість наївної евклідової відстані в RGB,
-що зберігає видиму яскравість і відтінок на 16-колірних оболонках.
+`Color` — це тип-сума, що охоплює `Reset`, 16 іменованих базових кольорів ANSI
+(від `Black` до `White`, плюс `DarkGrey` і `Grey`), `Ansi256(Int)`,
+`TrueColor(Rgb)` та `FromHsl(Hsl)`. Профіль `ColorProfile` цільового термінала
+визначається під час запуску; `adapt_color()` знижує `Color` до найкращого
+наближення термінала за перцептивною відстанню CIELAB (`Lab`, через
+`Rgb.to_lab()`) замість наївної евклідової відстані в RGB, зберігаючи видиму
+яскравість і відтінок у 16-колірних оболонках.
 
-Теми є сутностями першого класу: `Theme` призначає семантичні ролі
-(`surface`, `primary`, `accent`, `error`, `success`, `muted`) замість
-сирих кольорів, тож застосунок може перемикатися між темною і світлою
-темою під час виконання просто заміною теми, не змінюючи кожен віджет.
+Теми є першокласними значеннями: `Theme` призначає семантичні ролі стилів
+(`surface`, `surface_dim`, `primary`, `secondary`, `error`, `warning`, `success`,
+`info`, `text`, `text_muted`, `selection`, `cursor` та ролі рамок) замість сирих
+кольорів, тож застосунок може перемикатися між темною та світлою темою під час
+виконання простою заміною теми без змін у кожному віджеті.
 
 ## Рівень 3 — Рендеринг {#layer-3-rendering}
 
@@ -117,51 +124,58 @@ macOS. Таблиця не є доказом того, що згенерован
 
 Рушій рендерингу використовує подвійну буферизацію. На кожному кадрі:
 
-1. Застосунок малює віджети у `next: Buffer`.
-2. `flush_diff(prev, next)` видає мінімальні escape-послідовності для
-   переходу термінала від `prev` до `next`.
+1. Застосунок рендерить віджети в `next: Buffer`.
+2. `flush_diff(writer, prev, next, profile)` видає мінімальні
+   escape-послідовності для переходу термінала з `prev` у `next`.
 3. Буфери міняються місцями; попередній `next` стає `prev`.
 
-Алгоритм diff має три швидкі шляхи:
+Алгоритм обчислення різниці має три швидкі шляхи:
 
-* **Пропуск на рівні рядків** — рядок, однаковий в обох буферах, не виводить жодного байта.
-* **Природне просування** — послідовні комірки в одному рядку не потребують переміщення курсора.
-* **Згортання CUF/CUB** — будь-який горизонтальний стрибок курсора стає однією послідовністю `ESC [ n C` / `ESC [ n D`.
+* **Пропуск рядків** — рядок, однаковий в обох буферах, не виводить жодного байта.
+* **Природне просування** — сусідні комірки в одному рядку не потребують команд переміщення курсора.
+* **Згортання CUF/CUB** — будь-який горизонтальний стрибок курсора стискається в одну послідовність `ESC [ n C` / `ESC [ n D`.
 
-Увесь кадр обгортається у синхронізований вивід Mode 2026, тож термінал
-показує або повний новий кадр, або повний попередній — ніколи не
-розірваний проміжний стан.
+Увесь кадр обгортається в синхронізований вивід Mode 2026 (`begin_sync` /
+`end_sync`), тому термінал показує або повний новий кадр, або повний
+попередній — ніколи не розірваний проміжний стан.
 
 ## Рівень 4 — Компонування {#layer-4-layout}
 
 Модуль: `core.term.layout`
 
-Три рушії компонування, кожен із яких придатний для своєї задачі:
+Три рушії компонування, кожен пристосований до свого завдання:
 
-* **`Constraint`** — лінійний розв'язувач для поділу прямокутника за `Length`, `Percentage`, `Ratio`, `Min`, `Max`, `Fill`. Найшвидший.
-* **`Flex`** — повний CSS Flexbox Level 1, включно з багаторядковим перенесенням, `flex-grow`, `flex-shrink` та всіма варіантами `justify-content` / `align-items` / `align-content`.
-* **`Grid`** — CSS Grid Level 1 з одиницями `fr`, `minmax()` та автоматичними треками.
+* **`TermLayout` (`Layout`)** — 5-прохідний розв'язувач обмежень, що розбиває прямокутник за `LayoutConstraint` (`Constraint`): `Length`, `Min`, `Max`, `Percentage`, `Ratio`, `Fill`. Найшвидший.
+* **`FlexLayout`** — CSS Flexbox Level 1, включно з багаторядковим перенесенням (`FlexWrap`), `grow`, `shrink` і режимами вирівнювання `JustifyContent` / `AlignItems` / `AlignContent`.
+* **`GridLayout`** — CSS Grid Level 1 із варіантами `GridTrack` `Fixed(Int)`, `Fr(Float)`, `MinMax(Int, Int)` і `Auto` (розмір обчислюється як `Fr(1.0)`), плюс проміжки між стовпцями й рядками.
 
-Усі три повертають `List<Rect>` — вибір рушія є деталлю реалізації, яка
-не просочується у віджети.
+`TermLayout.split` і `FlexLayout.compute` повертають `List<Rect>`, тоді як
+`GridLayout.compute` повертає двовимірний `List<List<Rect>>`, що індексується як
+`cells[row][col]` — віджети споживають звичайні області `Rect` незалежно від
+того, який рушій їх обчислив.
 
 ## Рівень 5 — Віджети {#layer-5-widgets}
 
 Модуль: `core.term.widget`
 
-Кожен віджет реалізує або `Widget` (без стану — чиста функція від
-`(self, Rect, Buffer)`), або `StatefulWidget` (з асоційованим типом
-`State`). Бібліотека наразі містить двадцять віджетів; повний перелік див.
-в [огляді віджетів](../widgets/overview.md).
+Кожен віджет реалізує або `Widget` (без стану —
+`render(&self, area: Rect, buf: &mut Buffer)`), або `StatefulWidget` (із
+пов'язаним `type State` та
+`render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`).
+Бібліотека постачається з двадцятьма віджетами; повний перелік див. у
+[покажчику віджетів](../widgets/overview.md).
 
-## Рівень 6 — Каркас застосунків {#layer-6-app-framework}
+## Рівень 6 — Каркас застосунку {#layer-6-app-framework}
 
 Модуль: `core.term.app`
 
-Архітектура Elm: `Model`, `update(msg) -> Command`, `view(frame)`,
-`subscriptions() -> Subscription`. Середовище виконання інтерпретує `Command`
-і `Subscription` як значення — `update` є чистою, усі побічні ефекти
-реїфікуються і запускаються на асинхронному середовищі виконання зі
-структурованим скасуванням.
+Архітектура Elm: `Model` (`type Msg`, `update(&mut self, msg) -> Command<Self.Msg>`,
+`view(&self, frame: &mut Frame)`, а також необов'язкові методи за замовчуванням
+`init`, `handle_event`, `subscriptions` та `on_quit`), якою керує `run` або
+`run_async`. Рантайм інтерпретує `Command` і `Subscription` як значення —
+`update` залишається чистим, тоді як побічні ефекти виконуються на асинхронному
+рантаймі зі структурованим скасуванням. `core.term.app` також надає інтерактивні
+запити (`confirm`, `select`, `input`, `multi_select`, `password`) і семантичні
+зони OSC 133 (`SemanticZone`, `write_semantic_zone`).
 
-Повний виклад див. у [Шаблон Elm у Verum](./elm-pattern.md).
+Повний розгляд див. у [патерні Elm у Verum](./elm-pattern.md).

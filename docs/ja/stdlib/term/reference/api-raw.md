@@ -4,21 +4,19 @@ title: "API リファレンス — raw ターミナル"
 description: "RawTerminal、EscapeWriter、TermCapabilities、CursorShape、クリップボード。"
 locale: "ja"
 canonicalId: "stdlib/term/reference/api-raw"
-canonicalSha256: "f44869f49c157e3e"
+canonicalSha256: "78c52bb79142897d"
 slug: "/ja/docs/stdlib/term/reference/api-raw"
 ---
 
 # API リファレンス — raw ターミナル {#api-reference-raw-terminal}
 
-すべての型は `core.term.raw` に定義されています。これは最下層であり、フレームワークの各種保証（終了時の状態復元、Mode 2026、ケーパビリティ検出）は必要だが Elm ループは不要という場合に利用するレイヤです。
+すべての型は `core.term.raw` にあります。これは最下層であり、フレームワークの保証（終了時復元、Mode 2026、機能検出）は必要だが Elm ループは不要な場合に選択するレベルです。
 
 ## `RawTerminal` {#rawterminal}
 
-`TerminalMode` は raw ターミナルバックエンドが使用する保存済みモードを保持します。そのフィールドは `core.term.raw` に限定されており、アプリケーションは `RawTerminal` のメソッドを通じてモードを変更します。`TerminalSize` は `size()` によって返される公開データであり、呼び出し元はセルグリッドおよびオプションのピクセル寸法を読み取ることができます。
+`TerminalMode` は raw ターミナルバックエンドが使用する保存済みモードを保持します。そのフィールドは `core.term.raw` に制限されており、アプリケーションは `RawTerminal` のメソッドを通じてモードを変更します。`TerminalSize` は `size()` が返す公開データであり、呼び出し元はセルグリッドと任意のピクセル寸法を読み取れます。
 
 ```verum
-public type RawTerminal is protocol extends Read + Write { ... };
-
 public type TerminalSize is {
     public columns: Int,
     public rows: Int,
@@ -26,7 +24,7 @@ public type TerminalSize is {
     public pixel_height: Maybe<Int>,
 };
 
-// 各形状は BLINKING / STEADY のペアです。3 つ目のペアは `Bar` です。
+// Each shape is a BLINKING/STEADY pair; the third pair is `Bar`.
 public type CursorShape is
     | BlinkingBlock     | SteadyBlock
     | BlinkingUnderline | SteadyUnderline
@@ -37,37 +35,42 @@ public type ClearMode is
     | AfterCursor  | BeforeCursor
     | CurrentLine  | UntilNewLine;
 
-// モードごとに Bool を受け取る単一のセッターを用意しています — マウスキャプチャ、
-// ブラケットペースト、フォーカスイベントに対して enable_/disable_ のペアはありません。
-implement RawTerminal {
-    fn enable_raw_mode(&mut self) -> IoResult<()>
-    fn disable_raw_mode(&mut self) -> IoResult<()>
-    fn enter_alternate_screen(&mut self) -> IoResult<()>
-    fn leave_alternate_screen(&mut self) -> IoResult<()>
-    fn size(&self) -> IoResult<TerminalSize>
-    fn is_tty(&self) -> Bool
-    fn set_mouse_capture(&mut self, enable: Bool) -> IoResult<()>
-    fn set_focus_events(&mut self, enable: Bool) -> IoResult<()>
-    fn set_bracketed_paste(&mut self, enable: Bool) -> IoResult<()>
-    fn set_cursor_shape(&mut self, shape: CursorShape) -> IoResult<()>
-    fn set_cursor_visible(&mut self, visible: Bool) -> IoResult<()>
-}
+// One setter per mode taking a Bool — there is no enable_/disable_
+// pair for mouse capture, bracketed paste, or focus events.
+public type RawTerminal is protocol extends Read + Write {
+    fn enable_raw_mode(&mut self) -> IoResult<()>;
+    fn disable_raw_mode(&mut self) -> IoResult<()>;
+    fn enter_alternate_screen(&mut self) -> IoResult<()>;
+    fn leave_alternate_screen(&mut self) -> IoResult<()>;
+    fn size(&self) -> IoResult<TerminalSize>;
+    fn is_tty(&self) -> Bool;
+    fn set_mouse_capture(&mut self, enable: Bool) -> IoResult<()>;
+    fn set_focus_events(&mut self, enable: Bool) -> IoResult<()>;
+    fn set_bracketed_paste(&mut self, enable: Bool) -> IoResult<()>;
+    fn set_cursor_shape(&mut self, shape: CursorShape) -> IoResult<()>;
+    fn set_cursor_visible(&mut self, visible: Bool) -> IoResult<()>;
+};
 ```
 
 ## `PosixTerminal` {#posixterminal}
 
-```verum
+```text
 PosixTerminal.new()                 -> IoResult<PosixTerminal>
 PosixTerminal.from_fd(fd: FileDesc) -> IoResult<PosixTerminal>
+PosixTerminal.flush(&mut self)      -> IoResult<()>
+PosixTerminal.write_bytes(&mut self, data: &[Byte]) -> IoResult<Int>
+PosixTerminal.write_str(&mut self, s: &Text)        -> IoResult<()>
 
-implement RawTerminal for PosixTerminal { /* ... */ }
+// Protocol implementations: RawTerminal, EscapeWriter, Read, Write, Drop
 ```
 
-macOS および Linux では、`new()` は標準入力の現在の属性を保存します。`from_fd(fd)` は指定された記述子の属性を保存します。どちらのコンストラクタも、無効な記述子または非ターミナルに対しては I/O エラーを返します。`enable_raw_mode()` はカノニカル入力、エコー、シグナル処理、および出力後処理を無効化します。これによりブロッキング読み取りで 1 バイト単位の取得が可能になります。`disable_raw_mode()` は保存されていた属性を復元します。raw モードが有効なままターミナルをドロップした場合にも復元が試行されます。復元エラーを確実に検知する必要がある場合は、明示的に `disable_raw_mode()` を呼び出してください。
+macOS および Linux（`@cfg(any(target_os = "linux", target_os = "macos"))`）では、`PosixTerminal.new()` が標準入力（`fd 0`）の現在の属性を保存し、`PosixTerminal.from_fd(fd)` が指定されたファイル記述子の属性を保存します。いずれのコンストラクタも無効な記述子や非端末に対しては I/O エラーを返します。`enable_raw_mode()` はカノニカル入力、エコー、シグナル処理、および出力後処理を無効化し、ブロッキング読み取りで 1 バイト単位の取得を可能にします。`disable_raw_mode()` は保存した属性を復元します。代替画面や raw モードが有効なままドロップされた場合も復元を試みますが、復元時のエラーを観測する必要がある場合は明示的に `disable_raw_mode()` を呼び出してください。
+
+Windows（`@cfg(target_os = "windows")`）では、`WindowsTerminal.new() -> IoResult<WindowsTerminal>` が Virtual Terminal Processing を有効化した Windows Console API 上で同じ `RawTerminal`、`EscapeWriter`、`Read`、`Write`、`Drop` インターフェースを実装します。
 
 ## `EscapeWriter` {#escapewriter}
 
-完全な UTF-8 制御シーケンスには `write_sequence` を使用します。CSI パラメータ、あるいは OSC や DCS のペイロードには型付きメソッドを使用します。各呼び出しはバックエンドに所有権を渡し、バックエンドはデータをバッファリングする場合があります。継承元の `Write.write_all` は借用されたバイトスライスを受け取ります。
+完全な UTF-8 制御シーケンスには `write_sequence` を使用します。CSI パラメータや OSC / DCS ペイロードには型付きメソッドを使用します。各呼び出しは所有権をバックエンドへ渡し、バックエンドはデータをバッファリングできます。継承された `Write.write_all` は借用バイトスライスを受け取ります。
 
 ```verum
 public type EscapeWriter is protocol extends Write {
@@ -81,6 +84,8 @@ public type EscapeWriter is protocol extends Write {
     fn end_sync(&mut self) -> IoResult<()>;
 };
 ```
+
+`core.term.raw` は代替画面、サイズ取得、カーソル制御、記述子読み取りのための独立ヘルパー（`enter_alternate_screen`、`leave_alternate_screen`、`get_terminal_size`、`save_position`、`restore_position`、`move_to`、`move_up`、`move_down`、`move_right`、`move_left`、`set_shape`、`query_position`、`poll_read`、`blocking_read`）も再エクスポートします。
 
 ## `TermCapabilities` {#termcapabilities}
 
@@ -106,19 +111,29 @@ public type TermCapabilities is {
     is_screen: Bool,
 };
 
-public fn detect_capabilities(fd: FileDesc) -> TermCapabilities;
-public fn query_background_color(fd: FileDesc) -> Maybe<Rgb>;  // ブロッキング、100 ms タイムアウト
+public type QueryRgb is {
+    public r: UInt8,
+    public g: UInt8,
+    public b: UInt8,
+};
 ```
 
-`$TERM`、`$COLORTERM`、`$TERM_PROGRAM`、`$TMUX`、`$STY`、`$NO_COLOR`、`$LANG` / `$LC_ALL` のヒューリスティック、および既知の対応プログラムリスト（`iTerm.app`、`kitty`、`WezTerm`、`Alacritty`、`foot`、`ghostty` など）から構築されます。
+```text
+detect_capabilities(fd: FileDesc)    -> TermCapabilities
+query_background_color(fd: FileDesc) -> Maybe<QueryRgb>   // blocking OSC 11 query, 100 ms timeout
+```
+
+`core.term.raw` は `TermCapabilities`、`ColorSupportLevel as ColorProfile`、`UnicodeSupport`、`MouseProtocol`、`detect_capabilities`、`query_background_color` を再エクスポートします（レイヤー 0 がレイヤー 2 の `core.term.style.color.Rgb` に依存しないよう、`QueryRgb` と `ColorSupportLevel` は `core.term.raw.capabilities` に配置されています）。
+
+`$TERM`、`$COLORTERM`、`$TERM_PROGRAM`、`$TMUX`、`$STY`、`$NO_COLOR`、`$LANG` のヒューリスティクスと既知の端末エミュレータ一覧（`iTerm.app`、`iTerm2.app`、`kitty`、`WezTerm`、`Alacritty`、`Rio`、`ghostty`、`foot`、`contour`、`warp`、`vscode`）から構築されます。
 
 ## クリップボード (OSC 52) {#clipboard-osc-52}
 
-```verum
+```text
 mount core.term.raw.clipboard.*;
 
-fn clipboard_set(writer: &mut (dyn EscapeWriter), text: &Text) -> IoResult<()>;
-fn clipboard_get(writer: &mut (dyn EscapeWriter))              -> IoResult<()>;
+clipboard_set(writer: &mut (dyn EscapeWriter), text: &Text) -> IoResult<()>
+clipboard_get(writer: &mut (dyn EscapeWriter))              -> IoResult<()>
 ```
 
-`clipboard_get` は読み取りリクエストを送信します。応答は入力イベントとして到着するため、`InputParser` で解析する必要があります。ほとんどのモダンなターミナル（Kitty、iTerm2、foot、WezTerm）は、アプリごとの許可設定付きでこれをサポートしています。
+`clipboard_set` は `text` を Base64 エンコードして `OSC 52 ; c ; <base64> ST` を送出します。`clipboard_get` は `OSC 52 ; c ; ? ST` を送出し、その応答は入力イベントとして到着するため `InputParser` でパースします。多くのモダン端末（Kitty、iTerm2、foot、WezTerm）がアプリ単位の許可付きで対応しています。

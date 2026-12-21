@@ -4,7 +4,7 @@ title: 架构
 description: "Verum TUI 框架的七层架构及其设计原因。"
 locale: "zh"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "cc13e5c9a2acb32b"
+canonicalSha256: "532ec3e7e4e35eb8"
 slug: "/zh/docs/stdlib/term/concepts/architecture"
 ---
 
@@ -21,14 +21,14 @@ flowchart TB
       V --> S["Subscriptions"]
       S --> M
     end
-    subgraph L5["第 5 层 — 组件"]
+    subgraph L5["第 5 层 — 控件"]
       W1["Block · Paragraph"]
-      W2["List · Table · Tree"]
-      W3["Canvas · Chart"]
-      W4["Input · TextArea · Dropdown · Split"]
+      W2["SelectableList · Table · Tree"]
+      W3["Canvas · Sparkline · BarChart"]
+      W4["TextInput · TextArea · Dropdown · Split"]
     end
     subgraph L4["第 4 层 — 布局"]
-      Rect --> Constraint --> Flex --> Grid
+      Rect --> Constraint --> FlexLayout --> GridLayout
     end
     subgraph L3["第 3 层 — 渲染"]
       Cell --> Buffer --> Frame --> Diff
@@ -37,10 +37,10 @@ flowchart TB
       Color --> Style --> Theme
     end
     subgraph L1["第 1 层 — 事件"]
-      Parser["InputParser 状态机"] --> Stream["EventStream / AsyncEventStream"]
+      Parser["InputParser FSM"] --> Stream["EventStream / AsyncEventStream"]
     end
     subgraph L0["第 0 层 — 原始 I/O"]
-      Termios --> Escape["EscapeWriter"]
+      Raw["RawTerminal"] --> Escape["EscapeWriter"]
       Escape --> Caps["TermCapabilities"]
     end
     L6 --> L5 --> L4 --> L3 --> L2 --> L1 --> L0
@@ -49,10 +49,10 @@ flowchart TB
 ## 设计原则 {#design-principles}
 
 1. **具象化而非魔法。** 副作用表现为由运行时解释的值（`Command`、`Subscription`）——`update` 保持纯粹。
-2. **复用语言生态。** 该框架直接作为 `core.async`（通道、spawn、定时器、取消）和 `core.sync`（原子操作、futex）的使用方构建，而非重新实现一遍。
-3. **可组合，而非单体。** 组件只是带有 `render` 方法的普通类型；布局则是从 `Rect` 和子元素映射到 `List<Rect>` 的纯函数。
-4. **协议优于继承。** `Widget`、`StatefulWidget`、`Styled`、`Shape` 都是小巧的协议；通过组合替代深层的类继承体系。
-5. **始终采用工业级 Unicode。** 光标导航与显示宽度在各处均以字素簇（grapheme cluster）为单位，而非 UTF-8 字节。
+2. **复用语言能力。** 框架直接消费 `core.async`（通道、任务派发、定时器、取消）和 `core.sync`（原子操作、futex），而不是重复造轮子。
+3. **可组合而非单体化。** 控件是带 `render` 方法的普通类型；布局是把 `Rect` 及子项约束或轨道映射为 `List<Rect>`（`GridLayout` 为 `List<List<Rect>>`）的纯函数。
+4. **协议优于继承。** `Widget`、`StatefulWidget`、`Styled`、`Shape` 都是小巧的协议；以组合替代深层类继承层次。
+5. **始终遵循工业级 Unicode。** 光标导航与显示宽度在各处均以字素簇（grapheme cluster）为单位，而非 UTF-8 字节。
 
 ## 第 0 层 — 原始 I/O {#layer-0-raw-i-o}
 
@@ -60,54 +60,54 @@ flowchart TB
 
 | 文件 | 职责 |
 |---|---|
-| `termios.vr` | 在 macOS 上通过 libSystem、在 Linux 上通过直接终端 ioctl 保存和恢复 POSIX 终端状态 |
-| `wincon.vr` | 启用 Windows 控制台宿主 / VT（`@ffi("kernel32")`） |
-| `escape.vr` | `EscapeWriter` — CSI / OSC / DCS / SS3 辅助工具 |
-| `screen.vr` | 进入/退出备用屏幕 |
-| `cursor.vr` | 光标形状与可见性 |
-| `capabilities.vr` | `$TERM`/`$COLORTERM`/`$TERM_PROGRAM` → `TermCapabilities` |
-| `clipboard.vr` | OSC 52 剪贴板读写 |
+| `termios.vr` | `PosixTerminal` — 在 macOS 上通过 `core.sys.darwin.libsystem`、在 Linux 上通过直接 `ioctl`（`TCGETS`/`TCSETSF`）系统调用保存和恢复 POSIX 终端状态 |
+| `wincon.vr` | `WindowsTerminal` — 通过 `core.sys.windows.kernel32` 访问 Windows Console API / Virtual Terminal Processing |
+| `escape.vr` | `EscapeWriter`、`ClearMode` — CSI / OSC / DCS 辅助方法与转义序列构建器 |
+| `screen.vr` | 进入/退出备用屏幕、终端尺寸查询（`get_terminal_size`）与光标位置查询（`query_cursor_position`） |
+| `cursor.vr` | 光标移动、保存/恢复、可见性、形状（`CursorShape`）与 DSR 位置查询 |
+| `capabilities.vr` | `$TERM`/`$COLORTERM`/`$TERM_PROGRAM` → `TermCapabilities`，以及 OSC 11 背景色查询（`query_background_color`） |
+| `clipboard.vr` | OSC 52 写入/读取（`clipboard_set`、`clipboard_get`） |
 
-`termios.vr` 中的 libc 声明是当前实现中的一项依赖；`core/term/event/source.vr` 也声明了 libc 的 `poll`。宿主解释器的处理器可以使用 libc，但生成的 AOT 终端代码必须遵循[严格目标边界](/zh/docs/architecture/no-libc-architecture)：在 Linux 上使用直接系统调用，在 macOS 上仅使用允许的 libSystem 入口点。此表并不证明生成的终端程序已完全符合该边界。
+`core.term.raw` 与 `core.term.event.source` 均不直接声明 libc：在 Linux 上，终端模式控制、读取、写入与轮询均经由直接 `core.sys.linux.syscall` 调用（`ioctl`、`read`、`write`、`ppoll`）；在 macOS 上经由规范的 `core.sys.darwin.libsystem` 边界；在 Windows 上使用 `core.sys.windows.kernel32`。有关生成的 AOT 程序的平台规则，请参阅[严格目标边界](/zh/docs/architecture/no-libc-architecture)。
 
-原始层从不分配内存，也从不读取终端输入——它只负责写入字节。读取输入是第 1 层的职责。
+`RawTerminal` 扩展自 `Read + Write`：后端会缓冲出站转义序列，并公开原始字节读取与带超时的应答辅助方法（`blocking_read`、`poll_read`、`query_cursor_position`、`query_background_color`），而将字节流解码为结构化输入事件则是第 1 层的职责。
 
 ## 第 1 层 — 事件 {#layer-1-events}
 
 模块：`core.term.event`
 
-一个精简的下推有限状态机（pushdown-FSM）输入解析器会将字节流转换为结构化事件（`Event.Key`、`Event.Mouse`、`Event.Resize`、`Event.Paste`、`Event.FocusGained`、`Event.FocusLost`）。它提供两个前端接口：
+有限状态机输入解析器（`InputParser`）将字节流转换为结构化事件（`Event.Key`、`Event.Mouse`、`Event.Resize`、`Event.Paste`、`Event.FocusGained`、`Event.FocusLost`）。提供两种前端：
 
-* `EventStream` — 同步接口，支持阻塞或带超时的轮询。
-* `AsyncEventStream` 实现了 `AsyncIterator`，可用于 `for await`。在 Linux 和 macOS 上，它还提供可用于 `select` 分支的 `next_event()`。
+* `EventStream` — 同步接口，支持阻塞读取（`read`）或限时轮询（`poll`、`poll_result`）。
+* `AsyncEventStream` — 实现 `AsyncIterator`（用于 `for await`）和 `Stream`，并在 Linux、macOS 和 Windows 上为 `select` 分支提供 `next_event()`。
 
-默认情况下，鼠标事件按 SGR Extended (1006) 格式解析。解析器同样能够识别 X10、Xterm 普通格式以及 urxvt 编码。
+鼠标事件通过 `parse_sgr_mouse` 按 SGR 扩展格式（Mode 1006，`CSI < ... M/m`）解码。`RawTerminal.set_mouse_capture(true)` 会启用常规跟踪、任意事件跟踪以及 SGR 扩展编码（`?1000h`、`?1003h`、`?1006h`），使终端以 SGR 格式上报鼠标输入。
 
 ## 第 2 层 — 样式与色彩 {#layer-2-style-color}
 
 模块：`core.term.style`
 
-`Color` 是由 `Base16 | Ansi256 | Rgb | Hsl | Lab` 构成的和类型。目标终端的 `ColorProfile` 会在启动时检测一次；`adapt_color()` 使用 CIELAB 感知距离而非朴素的 RGB 欧氏距离将 `Color` 降级为终端最接近的近似色，从而在 16 色终端上保留视觉亮度与色相。
+`Color` 是一个和类型，涵盖 `Reset`、16 种命名 ANSI 基础色（`Black` 至 `White`，外加 `DarkGrey` 和 `Grey`）、`Ansi256(Int)`、`TrueColor(Rgb)` 以及 `FromHsl(Hsl)`。目标终端的 `ColorProfile` 在启动时检测；`adapt_color()` 使用 CIELAB（`Lab`，经由 `Rgb.to_lab()`）感知距离而非朴素的 RGB 欧氏距离将 `Color` 降级为终端的最佳近似色，从而在 16 色终端中保持表观亮度与色相。
 
-主题是一等公民：`Theme` 分配的是语义角色（`surface`、`primary`、`accent`、`error`、`success`、`muted`），而不是原始颜色值，因此应用可以在运行时通过替换主题在深色和浅色模式之间切换，而无需逐个修改组件。
+主题是一等公民：`Theme` 分配语义样式角色（`surface`、`surface_dim`、`primary`、`secondary`、`error`、`warning`、`success`、`info`、`text`、`text_muted`、`selection`、`cursor` 及边框角色）而非原始颜色，因此应用只需替换主题即可在运行时切换深色/浅色模式，无需改动任何控件。
 
 ## 第 3 层 — 渲染 {#layer-3-rendering}
 
 模块：`core.term.render`
 
-渲染引擎采用双缓冲机制。每一帧的流程如下：
+渲染引擎采用双缓冲机制。每一帧执行如下步骤：
 
-1. 应用程序将组件渲染到 `next: Buffer` 中。
-2. `flush_diff(prev, next)` 发出将终端从 `prev` 过渡到 `next` 所需的最小转义序列。
-3. 交换缓冲区；之前的 `next` 变为新的 `prev`。
+1. 应用将控件渲染到 `next: Buffer`。
+2. `flush_diff(writer, prev, next, profile)` 发出最少量的转义序列，使终端从 `prev` 过渡到 `next`。
+3. 交换缓冲区；先前的 `next` 成为新的 `prev`。
 
-差分算法包含三条快速路径：
+差分算法具备三条快速路径：
 
-* **行级跳过** — 两个缓冲区中完全相同的行不会输出任何字节。
-* **自然推进** — 同一行中的连续单元格无需移动光标。
-* **CUF/CUB 折叠** — 任意水平光标跳转都会合并为单条 `ESC [ n C` / `ESC [ n D`。
+* **行级跳过** — 两个缓冲区中完全相同的行不输出任何字节。
+* **自然推进** — 同一行中连续的单元格无需光标移动指令。
+* **CUF/CUB 折叠** — 任意水平光标跳转合并为单条 `ESC [ n C` / `ESC [ n D`。
 
-整帧内容会包裹在 Mode 2026 同步输出中，使终端要么显示完整的新帧，要么显示完整的上一帧——绝不会出现撕裂的中间状态。
+整帧包裹在 Mode 2026 同步输出（`begin_sync` / `end_sync`）之中，确保终端要么显示完整的新帧，要么显示完整的旧帧——绝不出现撕裂的中间画面。
 
 ## 第 4 层 — 布局 {#layer-4-layout}
 
@@ -115,22 +115,22 @@ flowchart TB
 
 提供三种布局引擎，各自适用于不同场景：
 
-* **`Constraint`** — 线性求解器，按 `Length`、`Percentage`、`Ratio`、`Min`、`Max`、`Fill` 切分矩形区域。速度最快。
-* **`Flex`** — 完整的 CSS Flexbox Level 1，包括多行换行、`flex-grow`、`flex-shrink`，以及所有 `justify-content` / `align-items` / `align-content` 变体。
-* **`Grid`** — 支持 `fr` 单位、`minmax()` 和自动轨道的 CSS Grid Level 1。
+* **`TermLayout`（`Layout`）** — 5 趟约束求解器，按 `LayoutConstraint`（`Constraint`）拆分矩形：`Length`、`Min`、`Max`、`Percentage`、`Ratio`、`Fill`。速度最快。
+* **`FlexLayout`** — CSS Flexbox Level 1，包含多行换行（`FlexWrap`）、`grow`、`shrink` 以及 `JustifyContent` / `AlignItems` / `AlignContent` 对齐模式。
+* **`GridLayout`** — CSS Grid Level 1，支持 `GridTrack` 变体 `Fixed(Int)`、`Fr(Float)`、`MinMax(Int, Int)` 与 `Auto`（按 `Fr(1.0)` 计算尺寸），以及列间距和行间距。
 
-三者均返回 `List<Rect>`——具体选用哪种引擎属于实现细节，不会泄露到组件层。
+`TermLayout.split` 和 `FlexLayout.compute` 返回 `List<Rect>`，而 `GridLayout.compute` 返回按 `cells[row][col]` 索引的二维 `List<List<Rect>>`——无论由哪个引擎计算，控件都直接消费普通的 `Rect` 区域。
 
-## 第 5 层 — 组件 {#layer-5-widgets}
+## 第 5 层 — 控件 {#layer-5-widgets}
 
 模块：`core.term.widget`
 
-每个组件都实现 `Widget`（无状态——关于 `(self, Rect, Buffer)` 的纯函数）或 `StatefulWidget`（带有 `State` 关联类型）。目前标准库内置了二十个组件；完整列表参见[组件索引](../widgets/overview.md)。
+每个控件都实现 `Widget`（无状态 —— `render(&self, area: Rect, buf: &mut Buffer)`）或 `StatefulWidget`（带关联 `type State` 与 `render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`）。标准库内置二十个控件；完整列表见[控件索引](../widgets/overview.md)。
 
 ## 第 6 层 — 应用框架 {#layer-6-app-framework}
 
 模块：`core.term.app`
 
-即 Elm 架构：`Model`、`update(msg) -> Command`、`view(frame)`、`subscriptions() -> Subscription`。运行时将 `Command` 和 `Subscription` 作为值进行解释——`update` 保持纯粹，所有副作用都被具象化并在带有结构化取消机制的异步运行时上启动执行。
+Elm 架构：`Model`（`type Msg`、`update(&mut self, msg) -> Command<Self.Msg>`、`view(&self, frame: &mut Frame)`，外加可选默认方法 `init`、`handle_event`、`subscriptions` 和 `on_quit`），由 `run` 或 `run_async` 驱动。运行时将 `Command` 和 `Subscription` 作为值进行解释——`update` 保持纯粹，而副作用在异步运行时中以结构化取消的方式执行。`core.term.app` 还提供交互式提示（`confirm`、`select`、`input`、`multi_select`、`password`）以及 OSC 133 语义区域（`SemanticZone`、`write_semantic_zone`）。
 
-完整介绍参见 [Verum 中的 Elm 模式](./elm-pattern.md)。
+完整介绍请参阅 [Verum 中的 Elm 模式](./elm-pattern.md)。

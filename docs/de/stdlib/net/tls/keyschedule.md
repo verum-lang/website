@@ -4,15 +4,16 @@ title: "TLS 1.3-Schlüsselplan (RFC 8446 §7)"
 description: "HKDF-Expand-Label, Derive-Secret und die Early- → Handshake- → Master- → Traffic-Secret-Kette."
 locale: "de"
 canonicalId: "stdlib/net/tls/keyschedule"
-canonicalSha256: "61f112ef4db2be3b"
+canonicalSha256: "987d812ed35cfcee"
 slug: "/de/docs/stdlib/net/tls/keyschedule"
 ---
 
 # TLS 1.3-Schlüsselplan — RFC 8446 §7 {#tls-1-3-key-schedule-rfc-8446-7}
 
-`core.net.tls13.keyschedule` implementiert die vollständige Early- → Handshake- →
-Application-Secret-Kette mit typisierten Phasen. Der Schlüsselplan durchläuft
-vier Arten von Secrets:
+`core.net.tls13.keyschedule` implementiert die vollständige
+Early- → Handshake- → Anwendungs-Secret-Kette mit typisierten Stufen. Der Plan
+durchläuft vier Secret-Typen (`EarlySecret`, `HandshakeSecret`, `MasterSecret`,
+`TrafficSecret`) und speichert Rohmaterial in `SecretBytes`:
 
 ```
 PSK?                           DHE?
@@ -26,9 +27,13 @@ EarlySecret ──────► HandshakeSecret ──────► MasterSe
   │ e_exp_master                │                │ resumption_master
 ```
 
-Jeder Übergang ist eine Methode auf dem Typ der aktuellen Phase; Sie können
-`HandshakeSecret.client_traffic()` nicht aufrufen, ohne zuvor
-`EarlySecret.to_handshake_input()` durchlaufen zu haben.
+Jeder Stufenübergang ist eine Methode auf dem Typ der aktuellen Stufe: Sie
+leiten den Salt für `HandshakeSecret.derive(...)` über
+`EarlySecret.to_handshake_input()` und den Salt für `MasterSecret.derive(...)`
+über `HandshakeSecret.to_master_input()` ab. `SecretBytes` kapselt
+`List<Byte>` als typisierten Secret-Träger; automatisches Ausnullen beim Drop
+wird noch nicht emittiert, sodass Aufrufer sensible Puffer bei Bedarf explizit
+freigeben oder überschreiben.
 
 ## HKDF-Expand-Label (§7.1) {#hkdf-expand-label-7-1}
 
@@ -45,6 +50,8 @@ HKDF-Expand-Label(Secret, Label, Context, Length) =
 API:
 
 ```verum
+mount core.net.tls13.cipher_suite.{HashKind};
+mount core.net.tls13.keyschedule.derive_secret.{LABEL_CLIENT_HS_TRAFFIC};
 mount core.net.tls13.keyschedule.hkdf_label.{hkdf_expand_label};
 
 let derived = hkdf_expand_label(
@@ -59,11 +66,11 @@ let derived = hkdf_expand_label(
 Bytegenaues `HkdfLabel`-Wire-Format nach RFC 8446 §7.1 für `"c hs traffic"`:
 
 ```
-[0x00 0x20]                                    ← length = 32
-[0x12]                                         ← "tls13 " ++ Labellänge (0x12 = 18)
+[0x00 0x20]                                    ← Länge = 32
+[0x12]                                         ← "tls13 " ++ Label-Länge (0x12 = 18)
 ["tls13 c hs traffic"]                         ← 18 Bytes
 [0x20]                                         ← Kontextlänge = 32
-[Hash(ClientHello || ServerHello)]             ← Kontextbytes
+[Hash(ClientHello || ServerHello)]             ← Kontext-Bytes
 ```
 
 Siehe [`hkdf_expand_label_kat`](#references) und
@@ -79,20 +86,20 @@ Derive-Secret(Secret, Label, Messages) =
 Label-Katalog (`core.net.tls13.keyschedule.derive_secret`):
 
 | Label | Zweck |
-|-------|-------|
+|-------|---------|
 | `"ext binder"` | Externer PSK-Binder-Schlüssel |
 | `"res binder"` | Wiederaufnahme-PSK-Binder-Schlüssel |
 | `"c e traffic"` | Client-Early-Traffic (0-RTT) |
 | `"e exp master"` | Early Exporter Master |
 | `"c hs traffic"` | Client-Handshake-Traffic |
 | `"s hs traffic"` | Server-Handshake-Traffic |
-| `"c ap traffic"` | Client-Application-Traffic |
-| `"s ap traffic"` | Server-Application-Traffic |
-| `"exp master"` | Exporter Master Secret |
-| `"res master"` | Resumption Master Secret |
-| `"derived"` | Weiterleitungs-Label zwischen Phasen |
+| `"c ap traffic"` | Client-Anwendungs-Traffic |
+| `"s ap traffic"` | Server-Anwendungs-Traffic |
+| `"exp master"` | Exporter-Master-Secret |
+| `"res master"` | Resumption-Master-Secret |
+| `"derived"` | Weiterleitungs-Label zwischen Stufen |
 | `"finished"` | Ableitung des Finished-MAC-Schlüssels |
-| `"key"` / `"iv"` | AEAD-Schlüssel / IV je Record |
+| `"key"` / `"iv"` | Pro-Record-AEAD-Schlüssel / IV |
 | `"traffic upd"` | KeyUpdate-Rotation |
 | `"resumption"` | NST → PSK-Ableitung |
 
@@ -101,7 +108,7 @@ Siehe [`derive_secret_label_distinct`](#references) (V1-Unterstützung).
 ## Early Secret (§7.1) {#early-secret-7-1}
 
 ```
-EarlySecret = HKDF-Extract(0x00.., PSK?)         (PSK = 32/48 Nullen falls kein PSK)
+EarlySecret = HKDF-Extract(0x00.., PSK?)         (PSK = 32/48 Nullen ohne PSK)
 binder_key    = Derive-Secret(EarlySecret, "{res|ext} binder", "")
 c_e_traffic   = Derive-Secret(EarlySecret, "c e traffic", ClientHello)
 e_exp_master  = Derive-Secret(EarlySecret, "e exp master", ClientHello)
@@ -109,20 +116,22 @@ derived_es    = Derive-Secret(EarlySecret, "derived", "")
 ```
 
 `early.early_exporter_master(&client_hello_hash)` nimmt den Transkript-Digest
-bis einschließlich des vollständigen ClientHello samt PSK-Bindern entgegen und gibt
-`Result<SecretBytes, HkdfError>` zurück. Die Ausgabe umfasst 32 Bytes für SHA-256 und
-48 Bytes für SHA-384. Der Early-Data-Handshake ruft diese Methode auf und leitet
-das Client-Traffic-Secret getrennt ab.
+über das vollständige `ClientHello` einschließlich PSK-Bindern entgegen und
+liefert `Result<SecretBytes, HkdfError>`. Die Ausgabe ist 32 Bytes lang für
+SHA-256 und 48 Bytes für SHA-384. Der Early-Data-Helfer
+(`core.net.tls13.handshake.early_data.derive`) ruft diese Methode auf und
+leitet daneben `client_early_traffic` ab.
 
-Wählen Sie einen PSK-Binder-Schlüssel mit `derive_binder_key(&early, flavor)` aus
-`core.net.tls13.handshake.psk`. Verwenden Sie `BinderFlavor.ResumptionBinder` für ein
-Sitzungsticket und `BinderFlavor.ExternalBinder` für einen extern bereitgestellten
-PSK. Die Wahl bestimmt das vom Schlüsselplan verwendete HKDF-Label und trennt
-die beiden Binder-MACs für denselben PSK und dasselbe Transkript.
+Wählen Sie einen PSK-Binder-Schlüssel mit `derive_binder_key(&early, flavor)`
+aus `core.net.tls13.handshake.psk`. Verwenden Sie
+`BinderFlavor.ResumptionBinder` für ein Session-Ticket und
+`BinderFlavor.ExternalBinder` für einen extern bereitgestellten PSK. Diese
+Wahl bestimmt das verwendete HKDF-Label und trennt die beiden Binder-MACs für
+denselben PSK und dasselbe Transkript.
 
-`EarlySecret.derive_no_psk(hash)` erzeugt die Variante ohne PSK, bei der die
-PSK-Eingabe der Nullvektor ist. Siehe
-[`early_secret_paths`](#references) und
+`EarlySecret.derive_no_psk(hash)` erzeugt die Variante ohne PSK mit dem
+Nullvektor als PSK-Eingabe; `EarlySecret.derive_with_psk(hash, psk)` extrahiert
+aus einem gegebenen PSK. Siehe [`early_secret_paths`](#references) und
 [`early_data_budget`](#references).
 
 ## Handshake Secret (§7.1) {#handshake-secret-7-1}
@@ -146,37 +155,42 @@ resumption_master  = Derive-Secret(MasterSecret, "res master", CH..CF)
 
 ## Traffic Secret → AEAD-Schlüssel {#traffic-secret-aead-keys}
 
-Schlüssel und IV je Record, abgeleitet durch HKDF-Expand-Label auf dem
-Traffic-Secret der jeweiligen Phase:
+Pro-Record-Schlüssel und IV werden durch `TrafficSecret.derive_keys(key_len, 12)`
+über `HKDF-Expand-Label` abgeleitet:
 
 ```
 key = HKDF-Expand-Label(traffic_secret, "key", "", key_len)
 iv  = HKDF-Expand-Label(traffic_secret, "iv",  "", 12)
 ```
 
-`key_len` beträgt 16 für AES-128-GCM / AES-128-CCM und 32 für AES-256-GCM /
-ChaCha20-Poly1305.
+`AeadKind.key_len()` liefert 16 Bytes für AES-128-GCM / AES-128-CCM und 32
+Bytes für AES-256-GCM / ChaCha20-Poly1305. `CipherSuite.is_supported()`
+handelt aktiv `TlsAes128GcmSha256`, `TlsAes256GcmSha384` und
+`TlsChaCha20Poly1305Sha256` aus.
 
 ## KeyUpdate-Rotation (§4.6.3 + §7.1) {#keyupdate-rotation-4-6-3-7-1}
+
+`TrafficSecret.next_generation()` schaltet das Anwendungs-Traffic-Secret weiter:
 
 ```
 next_traffic_secret = HKDF-Expand-Label(current_traffic_secret,
                                         "traffic upd", "", Hash.len)
 ```
 
-Das V2-Theorem ([`v2_key_update_theorem`](#references)) beweist:
+Das V2-Theorem ([`v2_key_update_theorem`](#references)) verifiziert:
 
-- Zählermonotonie: `generation_{N+1} = generation_N + 1` je
-  Richtung.
-- Begrenzung der Peer-Differenz: `|generation_tx - generation_rx| ≤ 1` zu jedem Zeitpunkt.
-- Rücksetzen der Sequenz je Record: `record_seq = 0` bei jeder neuen Generation.
+- Zählermonotonie: `generation_{N+1} = generation_N + 1` je Richtung.
+- Begrenzte Peer-Differenz: `|generation_tx - generation_rx| ≤ 1` zu jedem Zeitpunkt.
+- Zurücksetzen der Record-Sequenz: `record_seq = 0` bei jeder neuen Generation.
 
 ## Finished-MAC-Schlüssel {#finished-mac-key}
+
+`TrafficSecret.finished_key()` leitet den MAC-Schlüssel für `Finished`-Nachrichten ab:
 
 ```
 finished_key = HKDF-Expand-Label(handshake_traffic_secret,
                                  "finished", "", Hash.len)
-verify_data  = HMAC-Hash(finished_key, Transcript-Hash(alles))
+verify_data  = HMAC-Hash(finished_key, Transcript-Hash(everything))
 ```
 
 ## Exporter (RFC 5705 + §7.5) {#exporter-rfc-5705-7-5}
@@ -189,16 +203,24 @@ exporter(label, context, length) =
     )
 ```
 
-Wird von QUIC verwendet, um QUIC-Traffic-Secrets nach dem Handshake abzuleiten
-(Labels `"quic key"`, `"quic iv"`, `"quic hp"`).
+`MasterSecret.exporter_master(&transcript_after_server_fin)` und
+`EarlySecret.early_exporter_master(&transcript_after_ch)` stellen die
+Exporter-Master-Secrets nach RFC 8446 §7.5 bereit. Aufrufer, die eigene
+RFC-5705-Exporter implementieren, kombinieren sie mit
+`derive_secret_with_empty_transcript` und `hkdf_expand_label`.
+
+QUIC verwendet für den Paketschutz **nicht** den RFC-5705-Exporter: Gemäß
+RFC 9001 §5.1 expandiert `core.net.quic.connection_sm.keys.derive_space_keys`
+das TLS-1.3-`TrafficSecret` direkt mit `HKDF-Expand-Label` unter den Labels
+`"quic key"`, `"quic iv"`, `"quic hp"` und `"quic ku"` (für Schlüsselwechsel).
 
 ## V1-Theorem {#v1-theorem}
 
-`derive_secret` ist label-injektiv: verschiedene Labels erzeugen unter der
-üblichen HMAC-Annahme mit überwältigender Wahrscheinlichkeit verschiedene Ausgabebytes.
-V1 ([`v1_derive_secret_theorem`](#references))
-entlädt den Vertrag über die paarweise Verschiedenheit des Label-Katalogs + die Ausgabelänge
-durch die SMT-Schicht.
+`derive_secret` ist label-injektiv: unterschiedliche Labels erzeugen unter der
+üblichen HMAC-Annahme unterschiedliche Ausgabebytes. V1
+([`v1_derive_secret_theorem`](#references)) verifiziert die paarweise
+Unterscheidbarkeit des Label-Katalogs und den Ausgabelängen-Vertrag statisch
+über `verum verify`.
 
 ## Referenzen {#references}
 
@@ -206,6 +228,7 @@ durch die SMT-Schicht.
 - `vcs/specs/L2-standard/net/tls13/derive_secret_label_bytes.vr`
 - `vcs/specs/L2-standard/net/tls13/derive_secret_label_distinct.vr`
 - `vcs/specs/L2-standard/net/tls13/early_secret_paths.vr`
+- `vcs/specs/L2-standard/net/tls13/early_exporter_master_kat.vr`
 - `vcs/specs/L2-standard/net/tls13/keyschedule_typecheck.vr`
 - `vcs/specs/L2-standard/net/tls13/early_data_budget.vr`
 - `vcs/specs/L2-standard/net/tls13/traffic_directional_separation.vr`

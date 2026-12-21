@@ -6,20 +6,18 @@ description: RawTerminal, EscapeWriter, TermCapabilities, CursorShape, clipboard
 
 # API reference — raw terminal
 
-All types live in `core.term.raw`. This is the lowest layer: if you need
-the framework's guarantees (restore-on-exit, Mode 2026, capability
-detection) but not its Elm loop, this is your level.
+All types live in `core.term.raw`. This is the lowest layer: if you need the
+framework's guarantees (restore-on-exit, Mode 2026, capability detection) but
+not its Elm loop, this is your level.
 
 ## `RawTerminal`
 
-`TerminalMode` holds the saved mode used by the raw terminal backends.
-Its fields are restricted to `core.term.raw`. Applications change modes
-through `RawTerminal` methods. `TerminalSize` is public data returned by
-`size()`; callers can read its cell grid and optional pixel dimensions.
+`TerminalMode` holds the saved mode used by the raw terminal backends. Its
+fields are restricted to `core.term.raw`. Applications change modes through
+`RawTerminal` methods. `TerminalSize` is public data returned by `size()`;
+callers can read its cell grid and optional pixel dimensions.
 
 ```verum
-public type RawTerminal is protocol extends Read + Write { ... };
-
 public type TerminalSize is {
     public columns: Int,
     public rows: Int,
@@ -38,46 +36,57 @@ public type ClearMode is
     | AfterCursor  | BeforeCursor
     | CurrentLine  | UntilNewLine;
 
-// ONE setter per mode, taking a Bool — there is no enable_/disable_
-// pair for mouse capture, bracketed paste or focus events.
-implement RawTerminal {
-    fn enable_raw_mode(&mut self) -> IoResult<()>
-    fn disable_raw_mode(&mut self) -> IoResult<()>
-    fn enter_alternate_screen(&mut self) -> IoResult<()>
-    fn leave_alternate_screen(&mut self) -> IoResult<()>
-    fn size(&self) -> IoResult<TerminalSize>
-    fn is_tty(&self) -> Bool
-    fn set_mouse_capture(&mut self, enable: Bool) -> IoResult<()>
-    fn set_focus_events(&mut self, enable: Bool) -> IoResult<()>
-    fn set_bracketed_paste(&mut self, enable: Bool) -> IoResult<()>
-    fn set_cursor_shape(&mut self, shape: CursorShape) -> IoResult<()>
-    fn set_cursor_visible(&mut self, visible: Bool) -> IoResult<()>
-}
+// One setter per mode taking a Bool — there is no enable_/disable_
+// pair for mouse capture, bracketed paste, or focus events.
+public type RawTerminal is protocol extends Read + Write {
+    fn enable_raw_mode(&mut self) -> IoResult<()>;
+    fn disable_raw_mode(&mut self) -> IoResult<()>;
+    fn enter_alternate_screen(&mut self) -> IoResult<()>;
+    fn leave_alternate_screen(&mut self) -> IoResult<()>;
+    fn size(&self) -> IoResult<TerminalSize>;
+    fn is_tty(&self) -> Bool;
+    fn set_mouse_capture(&mut self, enable: Bool) -> IoResult<()>;
+    fn set_focus_events(&mut self, enable: Bool) -> IoResult<()>;
+    fn set_bracketed_paste(&mut self, enable: Bool) -> IoResult<()>;
+    fn set_cursor_shape(&mut self, shape: CursorShape) -> IoResult<()>;
+    fn set_cursor_visible(&mut self, visible: Bool) -> IoResult<()>;
+};
 ```
 
 ## `PosixTerminal`
 
-```verum
+```text
 PosixTerminal.new()                 -> IoResult<PosixTerminal>
 PosixTerminal.from_fd(fd: FileDesc) -> IoResult<PosixTerminal>
+PosixTerminal.flush(&mut self)      -> IoResult<()>
+PosixTerminal.write_bytes(&mut self, data: &[Byte]) -> IoResult<Int>
+PosixTerminal.write_str(&mut self, s: &Text)        -> IoResult<()>
 
-implement RawTerminal for PosixTerminal { /* ... */ }
+// Protocol implementations: RawTerminal, EscapeWriter, Read, Write, Drop
 ```
 
-On macOS and Linux, `new()` saves the current attributes of standard input.
-`from_fd(fd)` saves the attributes of the supplied descriptor. Both constructors return an I/O error for an invalid descriptor or a non-terminal.
-`enable_raw_mode()` disables canonical input, echo, signal processing and
-output post-processing. A blocking read can then return a single byte.
-`disable_raw_mode()` restores the saved attributes. Dropping a terminal that
-still has raw mode enabled also attempts restoration. Call `disable_raw_mode()`
-explicitly when the caller needs to observe a restoration error.
+On macOS and Linux (`@cfg(any(target_os = "linux", target_os = "macos"))`),
+`PosixTerminal.new()` saves the current attributes of standard input (`fd 0`).
+`PosixTerminal.from_fd(fd)` saves the attributes of the supplied descriptor.
+Both constructors return an I/O error for an invalid descriptor or a
+non-terminal. `enable_raw_mode()` disables canonical input, echo, signal
+processing, and output post-processing so a blocking read can return a single
+byte. `disable_raw_mode()` restores the saved attributes. Dropping a terminal
+that still has alternate screen or raw mode enabled also attempts restoration.
+Call `disable_raw_mode()` explicitly when the caller needs to observe a
+restoration error.
+
+On Windows (`@cfg(target_os = "windows")`), `WindowsTerminal.new() ->
+IoResult<WindowsTerminal>` implements the same `RawTerminal`, `EscapeWriter`,
+`Read`, `Write`, and `Drop` surface over the Windows Console API with Virtual
+Terminal Processing enabled.
 
 ## `EscapeWriter`
 
 Use `write_sequence` for a complete UTF-8 control sequence. Use the typed
-methods for CSI parameters or OSC and DCS payloads. Each call passes
-ownership to the backend, which may buffer the data. The inherited
-`Write.write_all` accepts a borrowed byte slice.
+methods for CSI parameters or OSC and DCS payloads. Each call passes ownership
+to the backend, which may buffer the data. The inherited `Write.write_all`
+accepts a borrowed byte slice.
 
 ```verum
 public type EscapeWriter is protocol extends Write {
@@ -91,6 +100,12 @@ public type EscapeWriter is protocol extends Write {
     fn end_sync(&mut self) -> IoResult<()>;
 };
 ```
+
+`core.term.raw` also re-exports standalone helpers for alternate screen,
+size, cursor control, and descriptor reads (`enter_alternate_screen`,
+`leave_alternate_screen`, `get_terminal_size`, `save_position`,
+`restore_position`, `move_to`, `move_up`, `move_down`, `move_right`,
+`move_left`, `set_shape`, `query_position`, `poll_read`, `blocking_read`).
 
 ## `TermCapabilities`
 
@@ -116,23 +131,39 @@ public type TermCapabilities is {
     is_screen: Bool,
 };
 
-public fn detect_capabilities(fd: FileDesc) -> TermCapabilities;
-public fn query_background_color(fd: FileDesc) -> Maybe<Rgb>;  // blocking, 100 ms timeout
+public type QueryRgb is {
+    public r: UInt8,
+    public g: UInt8,
+    public b: UInt8,
+};
 ```
 
+```text
+detect_capabilities(fd: FileDesc)    -> TermCapabilities
+query_background_color(fd: FileDesc) -> Maybe<QueryRgb>   // blocking OSC 11 query, 100 ms timeout
+```
+
+`core.term.raw` re-exports `TermCapabilities`, `ColorSupportLevel as
+ColorProfile`, `UnicodeSupport`, `MouseProtocol`, `detect_capabilities`, and
+`query_background_color` (`QueryRgb` and `ColorSupportLevel` live in
+`core.term.raw.capabilities` so Layer 0 does not depend on Layer 2's
+`core.term.style.color.Rgb`).
+
 Built from `$TERM`, `$COLORTERM`, `$TERM_PROGRAM`, `$TMUX`, `$STY`,
-`$NO_COLOR`, `$LANG` / `$LC_ALL` heuristics and known-good-program lists
-(`iTerm.app`, `kitty`, `WezTerm`, `Alacritty`, `foot`, `ghostty`, ...).
+`$NO_COLOR`, `$LANG` heuristics, and known-good terminal lists
+(`iTerm.app`, `iTerm2.app`, `kitty`, `WezTerm`, `Alacritty`, `Rio`, `ghostty`,
+`foot`, `contour`, `warp`, `vscode`).
 
 ## Clipboard (OSC 52)
 
-```verum
+```text
 mount core.term.raw.clipboard.*;
 
-fn clipboard_set(writer: &mut (dyn EscapeWriter), text: &Text) -> IoResult<()>;
-fn clipboard_get(writer: &mut (dyn EscapeWriter))              -> IoResult<()>;
+clipboard_set(writer: &mut (dyn EscapeWriter), text: &Text) -> IoResult<()>
+clipboard_get(writer: &mut (dyn EscapeWriter))              -> IoResult<()>
 ```
 
-`clipboard_get` emits a read request; the response arrives as an input
-event and must be parsed by the `InputParser`. Most modern terminals
-support this with per-app permission (Kitty, iTerm2, foot, WezTerm).
+`clipboard_set` base64-encodes `text` and emits `OSC 52 ; c ; <base64> ST`.
+`clipboard_get` emits `OSC 52 ; c ; ? ST`; the response arrives as an input
+event to be parsed by `InputParser`. Most modern terminals support this with
+per-app permission (Kitty, iTerm2, foot, WezTerm).

@@ -4,26 +4,26 @@ title: "Référence API — terminal brut"
 description: "RawTerminal, EscapeWriter, TermCapabilities, CursorShape, presse-papiers."
 locale: "fr"
 canonicalId: "stdlib/term/reference/api-raw"
-canonicalSha256: "f44869f49c157e3e"
+canonicalSha256: "78c52bb79142897d"
 slug: "/fr/docs/stdlib/term/reference/api-raw"
 ---
 
 # Référence API — terminal brut {#api-reference-raw-terminal}
 
-Tous les types vivent dans `core.term.raw`. Il s’agit de la couche la plus basse : si vous avez besoin
-des garanties du framework (restauration à la sortie, Mode 2026, détection des
-capacités) mais pas de sa boucle Elm, c’est votre niveau.
+Tous les types résident dans `core.term.raw`. Il s'agit de la couche la plus
+basse : si vous avez besoin des garanties du framework (restauration à la
+sortie, Mode 2026, détection de capacités) sans sa boucle Elm, c'est votre
+niveau.
 
 ## `RawTerminal` {#rawterminal}
 
-`TerminalMode` contient le mode sauvegardé utilisé par les moteurs d’exécution de terminal brut.
-Ses champs sont restreints à `core.term.raw`. Les applications changent de mode
-via les méthodes de `RawTerminal`. `TerminalSize` représente les données publiques retournées par
-`size()` ; les appelants peuvent lire sa grille de cellules et ses dimensions optionnelles en pixels.
+`TerminalMode` conserve le mode sauvegardé utilisé par les backends de
+terminal brut. Ses champs sont restreints à `core.term.raw`. Les applications
+modifient les modes au moyen des méthodes de `RawTerminal`. `TerminalSize` est
+une structure publique retournée par `size()` ; les appelants peuvent lire sa
+grille de cellules ainsi que ses dimensions optionnelles en pixels.
 
 ```verum
-public type RawTerminal is protocol extends Read + Write { ... };
-
 public type TerminalSize is {
     public columns: Int,
     public rows: Int,
@@ -31,7 +31,7 @@ public type TerminalSize is {
     public pixel_height: Maybe<Int>,
 };
 
-// Chaque forme est une paire BLINKING/STEADY ; la troisième paire est `Bar`.
+// Each shape is a BLINKING/STEADY pair; the third pair is `Bar`.
 public type CursorShape is
     | BlinkingBlock     | SteadyBlock
     | BlinkingUnderline | SteadyUnderline
@@ -42,46 +42,59 @@ public type ClearMode is
     | AfterCursor  | BeforeCursor
     | CurrentLine  | UntilNewLine;
 
-// UN seul modificateur par mode, prenant un Bool — il n’y a pas de paire
-// enable_/disable_ pour la capture souris, le collage encadré ou les événements de focus.
-implement RawTerminal {
-    fn enable_raw_mode(&mut self) -> IoResult<()>
-    fn disable_raw_mode(&mut self) -> IoResult<()>
-    fn enter_alternate_screen(&mut self) -> IoResult<()>
-    fn leave_alternate_screen(&mut self) -> IoResult<()>
-    fn size(&self) -> IoResult<TerminalSize>
-    fn is_tty(&self) -> Bool
-    fn set_mouse_capture(&mut self, enable: Bool) -> IoResult<()>
-    fn set_focus_events(&mut self, enable: Bool) -> IoResult<()>
-    fn set_bracketed_paste(&mut self, enable: Bool) -> IoResult<()>
-    fn set_cursor_shape(&mut self, shape: CursorShape) -> IoResult<()>
-    fn set_cursor_visible(&mut self, visible: Bool) -> IoResult<()>
-}
+// One setter per mode taking a Bool — there is no enable_/disable_
+// pair for mouse capture, bracketed paste, or focus events.
+public type RawTerminal is protocol extends Read + Write {
+    fn enable_raw_mode(&mut self) -> IoResult<()>;
+    fn disable_raw_mode(&mut self) -> IoResult<()>;
+    fn enter_alternate_screen(&mut self) -> IoResult<()>;
+    fn leave_alternate_screen(&mut self) -> IoResult<()>;
+    fn size(&self) -> IoResult<TerminalSize>;
+    fn is_tty(&self) -> Bool;
+    fn set_mouse_capture(&mut self, enable: Bool) -> IoResult<()>;
+    fn set_focus_events(&mut self, enable: Bool) -> IoResult<()>;
+    fn set_bracketed_paste(&mut self, enable: Bool) -> IoResult<()>;
+    fn set_cursor_shape(&mut self, shape: CursorShape) -> IoResult<()>;
+    fn set_cursor_visible(&mut self, visible: Bool) -> IoResult<()>;
+};
 ```
 
 ## `PosixTerminal` {#posixterminal}
 
-```verum
+```text
 PosixTerminal.new()                 -> IoResult<PosixTerminal>
 PosixTerminal.from_fd(fd: FileDesc) -> IoResult<PosixTerminal>
+PosixTerminal.flush(&mut self)      -> IoResult<()>
+PosixTerminal.write_bytes(&mut self, data: &[Byte]) -> IoResult<Int>
+PosixTerminal.write_str(&mut self, s: &Text)        -> IoResult<()>
 
-implement RawTerminal for PosixTerminal { /* ... */ }
+// Protocol implementations: RawTerminal, EscapeWriter, Read, Write, Drop
 ```
 
-Sous macOS et Linux, `new()` sauvegarde les attributs actuels de l’entrée standard.
-`from_fd(fd)` sauvegarde les attributs du descripteur fourni. Les deux constructeurs retournent une erreur d’E/S pour un descripteur invalide ou non rattaché à un terminal.
-`enable_raw_mode()` désactive l’entrée canonique, l’écho, le traitement des signaux et le
-post-traitement de sortie. Une lecture bloquante peut alors retourner un seul octet.
-`disable_raw_mode()` restaure les attributs sauvegardés. La destruction d’un terminal dont
-le mode brut est encore activé tente également la restauration. Appelez `disable_raw_mode()`
-explicitement lorsque l’appelant doit observer une erreur de restauration.
+Sous macOS et Linux (`@cfg(any(target_os = "linux", target_os = "macos"))`),
+`PosixTerminal.new()` sauvegarde les attributs courants de l'entrée standard
+(`fd 0`). `PosixTerminal.from_fd(fd)` sauvegarde les attributs du descripteur
+fourni. Les deux constructeurs retournent une erreur d'E/S pour un descripteur
+invalide ou qui n'est pas un terminal. `enable_raw_mode()` désactive l'entrée
+canonique, l'écho, le traitement des signaux et le post-traitement de sortie
+afin qu'une lecture bloquante puisse retourner un seul octet.
+`disable_raw_mode()` restaure les attributs sauvegardés. La destruction d'un
+terminal dont l'écran alternatif ou le mode brut reste actif tente également
+la restauration. Appelez explicitement `disable_raw_mode()` lorsque l'appelant
+doit observer une éventuelle erreur de restauration.
+
+Sous Windows (`@cfg(target_os = "windows")`), `WindowsTerminal.new() ->
+IoResult<WindowsTerminal>` implémente la même surface `RawTerminal`,
+`EscapeWriter`, `Read`, `Write` et `Drop` sur l'API Windows Console avec
+Virtual Terminal Processing activé.
 
 ## `EscapeWriter` {#escapewriter}
 
-Utilisez `write_sequence` pour une séquence de contrôle UTF-8 complète. Utilisez les méthodes
-typées pour les paramètres CSI ou les charges utiles OSC et DCS. Chaque appel transfère
-la propriété au moteur sous-jacent, qui peut mettre les données en tampon. La méthode héritée
-`Write.write_all` accepte une tranche d’octets empruntée.
+Utilisez `write_sequence` pour une séquence de contrôle UTF-8 complète.
+Utilisez les méthodes typées pour les paramètres CSI ou les charges utiles OSC
+et DCS. Chaque appel transfère la propriété au backend, qui peut mettre les
+données en tampon. La méthode héritée `Write.write_all` accepte une tranche
+d'octets empruntée.
 
 ```verum
 public type EscapeWriter is protocol extends Write {
@@ -95,6 +108,13 @@ public type EscapeWriter is protocol extends Write {
     fn end_sync(&mut self) -> IoResult<()>;
 };
 ```
+
+`core.term.raw` réexporte également des assistants autonomes pour l'écran
+alternatif, la taille, le contrôle du curseur et les lectures sur descripteur
+(`enter_alternate_screen`, `leave_alternate_screen`, `get_terminal_size`,
+`save_position`, `restore_position`, `move_to`, `move_up`, `move_down`,
+`move_right`, `move_left`, `set_shape`, `query_position`, `poll_read`,
+`blocking_read`).
 
 ## `TermCapabilities` {#termcapabilities}
 
@@ -120,23 +140,40 @@ public type TermCapabilities is {
     is_screen: Bool,
 };
 
-public fn detect_capabilities(fd: FileDesc) -> TermCapabilities;
-public fn query_background_color(fd: FileDesc) -> Maybe<Rgb>;  // bloquant, délai d’expiration de 100 ms
+public type QueryRgb is {
+    public r: UInt8,
+    public g: UInt8,
+    public b: UInt8,
+};
 ```
 
-Construit à partir de `$TERM`, `$COLORTERM`, `$TERM_PROGRAM`, `$TMUX`, `$STY`,
-`$NO_COLOR`, des heuristiques `$LANG` / `$LC_ALL` et de listes de programmes connus
-(`iTerm.app`, `kitty`, `WezTerm`, `Alacritty`, `foot`, `ghostty`, ...).
+```text
+detect_capabilities(fd: FileDesc)    -> TermCapabilities
+query_background_color(fd: FileDesc) -> Maybe<QueryRgb>   // blocking OSC 11 query, 100 ms timeout
+```
+
+`core.term.raw` réexporte `TermCapabilities`,
+`ColorSupportLevel as ColorProfile`, `UnicodeSupport`, `MouseProtocol`,
+`detect_capabilities` et `query_background_color` (`QueryRgb` et
+`ColorSupportLevel` résident dans `core.term.raw.capabilities` afin que la
+couche 0 ne dépende pas de `core.term.style.color.Rgb` de la couche 2).
+
+Construit à partir d'heuristiques sur `$TERM`, `$COLORTERM`, `$TERM_PROGRAM`,
+`$TMUX`, `$STY`, `$NO_COLOR`, `$LANG` et de listes de terminaux connus
+(`iTerm.app`, `iTerm2.app`, `kitty`, `WezTerm`, `Alacritty`, `Rio`, `ghostty`,
+`foot`, `contour`, `warp`, `vscode`).
 
 ## Presse-papiers (OSC 52) {#clipboard-osc-52}
 
-```verum
+```text
 mount core.term.raw.clipboard.*;
 
-fn clipboard_set(writer: &mut (dyn EscapeWriter), text: &Text) -> IoResult<()>;
-fn clipboard_get(writer: &mut (dyn EscapeWriter))              -> IoResult<()>;
+clipboard_set(writer: &mut (dyn EscapeWriter), text: &Text) -> IoResult<()>
+clipboard_get(writer: &mut (dyn EscapeWriter))              -> IoResult<()>
 ```
 
-`clipboard_get` émet une requête de lecture ; la réponse arrive sous forme d’événement
-d’entrée et doit être analysée par `InputParser`. La plupart des terminaux modernes
-prennent en charge cette fonctionnalité avec une autorisation par application (Kitty, iTerm2, foot, WezTerm).
+`clipboard_set` encode `text` en Base64 et émet `OSC 52 ; c ; <base64> ST`.
+`clipboard_get` émet `OSC 52 ; c ; ? ST` ; la réponse arrive comme événement
+d'entrée et doit être analysée par `InputParser`. La plupart des terminaux
+modernes le prennent en charge avec une autorisation par application (Kitty,
+iTerm2, foot, WezTerm).

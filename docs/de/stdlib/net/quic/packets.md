@@ -4,16 +4,20 @@ title: "QUIC-Pakete (RFC 9000 §17)"
 description: "Long-Header- und Short-Header-Paketlayouts, Version Negotiation, Retry sowie die Parse-/Build-Pipeline."
 locale: "de"
 canonicalId: "stdlib/net/quic/packets"
-canonicalSha256: "e15a4cf96bf42324"
+canonicalSha256: "edebf42889a2bdb9"
 slug: "/de/docs/stdlib/net/quic/packets"
 ---
 
 # QUIC-Pakete — RFC 9000 §17 {#quic-packets-rfc-9000-17}
 
-Die Paketschicht liegt in `core.net.quic.packet`. Sie stellt einen
-`Packet`-Summentyp mit drei Varianten bereit — `Long(LongPacket)`,
-`Short(ShortHeader)`, `VersionNegotiation { dcid, scid, versions }` — sowie die
-Parse- und Build-Funktionen zwischen dem UDP-Transport und dem Frame-Decoder.
+Die Klartext-Paketschicht liegt in `core.net.quic.packet`. Sie stellt den
+Summentyp `Packet` mit drei Varianten — `Long(LongPacket)`,
+`Short(ShortHeader)`, `VersionNegotiation { dcid, scid, versions }` — sowie
+die Klartext-Header- und Paketnummern-Codecs (`parse_long`, `parse_short`,
+`encode_packet_number_len`, `decode_packet_number`) bereit. Die geschützten
+Build-, Empfangs-, Koaleszierungs- und Retry-Pipelines mit AEAD-Versiegelung
+und Header-Schutz liegen in
+`core.net.quic.connection_sm.{tx, rx, coalesce, retry}`.
 
 ## Long-Header-Pakete (§17.2) {#long-header-packets-17-2}
 
@@ -28,7 +32,7 @@ Parse- und Build-Funktionen zwischen dem UDP-Transport und dem Frame-Decoder.
 | SCID Length (8)    |
 | SCID (0..160)      |
 +-------------------+
-| [nur Initial]      |
+| [Initial only]     |
 |   Token Length (i) |
 |   Token (..)       |
 +-------------------+
@@ -38,25 +42,25 @@ Parse- und Build-Funktionen zwischen dem UDP-Transport und dem Frame-Decoder.
 +-------------------+
 ```
 
-Die Long-Typ-Bits `TT` wählen den Untertyp:
+Die Long-Typbits `TT` wählen den Untertyp (`LongPacketType`):
 
-| Typ-Bits | Untertyp | Erstes Byte (nach HP) |
-|:--------:|----------|-----------------------|
+| Typbits | Untertyp | Erstes Byte (nach HP) |
+|:---------:|---------|----------------------|
 | `00` | Initial | `0xC0 \| pn_len−1` |
 | `01` | 0-RTT | `0xD0 \| pn_len−1` |
 | `10` | Handshake | `0xE0 \| pn_len−1` |
 | `11` | Retry | `0xF0` (keine PN) |
 
-Die reservierten Bits `RR` MÜSSEN nach Entfernen des Header-Schutzes 0 sein;
-sind sie gesetzt, MUSS der Empfänger die Verbindung mit `PROTOCOL_VIOLATION`
-schließen.
+Die reservierten Bits `RR` MÜSSEN nach dem Entfernen des Header-Schutzes 0
+sein; sind sie gesetzt, MUSS der Empfänger die Verbindung mit
+`TransportErrorCode.PROTOCOL_VIOLATION` schließen.
 
 ### Initial-Paket (§17.2.2) {#initial-packet-17-2-2}
 
-Initial-Pakete tragen den ersten CRYPTO-Frame des Handshakes
+Initial-Pakete tragen den ersten `CRYPTO`-Frame des Handshakes
 (`ClientHello` / `ServerHello`) sowie ACKs. Das Token-Feld spiegelt ein
 Server-Retry-Token (nach Retry) oder ein `NEW_TOKEN`-Token (bei
-wiederaufgenommenen Verbindungen) wider; andernfalls ist es leer.
+wiederaufgenommenen Verbindungen) wider und ist ansonsten leer.
 
 Wire-Layout für ein Initial-Paket mit leerem Token und minimaler DCID:
 
@@ -71,53 +75,54 @@ Wire-Layout für ein Initial-Paket mit leerem Token und minimaler DCID:
 0x01 0x02 0x03                             ← Nutzdaten
 ```
 
-[`initial_handshake_parse_kat`](#references) testet genau dieses Layout sowie
-eine Variante mit 4-Byte-Token (`"tokn"`) und die Zurückweisung eines
-abgeschnittenen Tokens.
+[`initial_handshake_parse_kat`](#references) prüft exakt dieses Layout sowie
+eine Variante mit 4-Byte-Token (`"tokn"`) und die Zurückweisung abgeschnittener
+Tokens.
 
 ### Handshake und 0-RTT (§17.2.3 / §17.2.4) {#handshake-and-0-rtt-17-2-3-17-2-4}
 
-Identisch zu Initial ohne die Token-Felder; es ändern sich lediglich die
-Typ-Bits. Handshake-Pakete werden mit den aus `handshake_secret` abgeleiteten
-Handshake-AEAD-Schlüsseln verschlüsselt; 0-RTT verwendet die bei der
+Identisch zu Initial abzüglich der Token-Felder; es ändern sich nur die
+Typbits. Handshake-Pakete werden mit den aus `handshake_secret` abgeleiteten
+AEAD-Schlüsseln der Handshake-Stufe verschlüsselt; 0-RTT nutzt die während der
 Wiederaufnahme abgeleiteten Early-Data-Schlüssel.
 
 ### Retry (§17.2.5) {#retry-17-2-5}
 
-Ein QUIC-v1-Retry trägt die vom Server gewählte Quell-Verbindungs-ID, ein Token
-und ein 16-Byte-Integritäts-Tag. Die Ziel-ID gibt die Quell-ID des Clients aus
-dessen Initial-Paket zurück.
+Ein QUIC-v1-Retry enthält die vom Server gewählte Quell-Verbindungs-ID, ein
+Token und ein 16-Byte-Integritäts-Tag. Die Ziel-ID spiegelt die Quell-ID des
+Clients aus dessen Initial-Paket wider.
 
 ```
-0xF0–0xFF                                  ← erstes Byte, type=11 (Retry)
+0xF0–0xFF                                  ← erstes Byte, Typ=11 (Retry)
 0x00 0x00 0x00 0x01                        ← VERSION_1
 [DCID-Länge + DCID]
 [SCID-Länge + SCID]
 [Retry-Token (variabel)]
-[Integritäts-Tag (fest 16 Bytes)]
+[Integrity Tag (16 Bytes fest)]
 ```
 
-Das Tag ist `AEAD_AES_128_GCM` mit festem Schlüssel und Nonce gemäß
-RFC 9001 §5.8:
+Das Tag wird mit `AEAD_AES_128_GCM` und dem festen Schlüssel bzw. der festen
+Nonce aus RFC 9001 §5.8 berechnet (`core.net.quic.crypto.retry`):
 
 ```
 RETRY_INTEGRITY_KEY_V1   = 0xbe0c690b9f66575a1d766b54e368c84e
 RETRY_INTEGRITY_NONCE_V1 = 0x461599d35d632bf2239825bb
 ```
 
-Die AAD ist die längenpräfixierte ursprüngliche Ziel-ID, gefolgt von allen
-empfangenen Bytes des Retry vor dem Tag. Um ein Paket zu konstruieren,
-übergeben Sie die Version, die ursprüngliche Ziel-ID, die Client-Quell-ID, die
-Server-Retry-Quell-ID und das Token an `build_server_retry` in
-`core.net.quic.connection_sm.retry`. Die Retry-Quell-ID des Servers ist das
-HKDF-Eingangsschlüsselmaterial für die nächsten Initial-Schlüssel.
+Die AAD besteht aus der längenpräfigierten ursprünglichen Ziel-ID gefolgt von
+allen empfangenen Bytes des Retry vor dem Tag. Um ein Server-Retry zu
+erstellen, übergeben Sie Version, ursprüngliche Ziel-ID, Client-Quell-ID,
+Server-Retry-Quell-ID und Token an `build_server_retry` in
+`core.net.quic.connection_sm.retry`. Clientseitig verifiziert `accept_retry`
+das Integritäts-Tag und leitet die nächsten Initial-Paketschutzschlüssel mit
+der Server-Retry-Quell-ID als HKDF-Eingabematerial ab.
 [RFC 9001 §5.2](https://www.rfc-editor.org/rfc/rfc9001#section-5.2)
 
 ### Version Negotiation (§17.2.1) {#version-negotiation-17-2-1}
 
-Spezielle Form des ersten Bytes — das Versionsfeld `0x00000000` wählt
-unabhängig von den Typ-Bits den VN-Zweig. Der Rumpf ist eine Liste von 4 Bytes
-großen unterstützten Versionen:
+Spezielle Form des ersten Bytes — das Versionsfeld `0x00000000`
+(`VERSION_NEGOTIATION`) wählt unabhängig von den Typbits den VN-Zweig. Der
+Rumpf ist eine Liste von 4-Byte-Versionen:
 
 ```
 [erstes Byte: beliebig]
@@ -127,49 +132,53 @@ großen unterstützten Versionen:
 [Unterstützte Versionen: je 4 Bytes, N ≥ 1]
 ```
 
-`parse_long` verzweigt zum VN-Parsing, sobald es `version == 0` sieht.
-RFC 9369 QUIC v2 (`0x6B3343CF`) erscheint neben v1 (`0x00000001`) sowie
-GREASE-Versionen nach RFC 8701 (jedes Byte hat das untere Nibble `0xA` — z. B.
-ist `0xAABAAAAA` gemäß Spezifikation gegreased). Siehe
-[`version_greased_predicate`](#references) und [`retry_vn_parse_kat`](#references).
+`parse_long` verzweigt zur VN-Analyse, sobald es `version == 0` beobachtet.
+`core.net.quic.version` definiert `VERSION_1` (`0x00000001`), `VERSION_2`
+(`0x6B3343CF`, RFC 9369) und `VERSION_NEGOTIATION` (`0x00000000`).
+`is_supported(v)` akzeptiert aktuell `VERSION_1`; `VERSION_2` ist für das
+Parsen von Version Negotiation definiert. `is_greased(v)` erkennt nach RFC 8701
+gegreaste Versionen mit dem Muster `0x?A?A?A?A` (jedes Byte hat das niedrige
+Nibble `0xA` — z. B. `0xAABAAAAA`). Siehe
+[`version_greased_predicate`](#references) und
+[`retry_vn_parse_kat`](#references).
 
 ## Short-Header-Pakete (§17.3) {#short-header-packets-17-3}
 
-1-RTT-Pakete verwenden einen kompakten Header, bei dem die DCID-Länge *nicht auf
-der Leitung* steht — der Empfänger kennt sie aus dem Kontext der CID-Vergabe.
+1-RTT-Pakete nutzen einen kompakten Header, bei dem die DCID-Länge *nicht auf
+der Leitung steht* — der Empfänger kennt sie aus dem CID-Ausgabekontext.
 
 ```
 +-+-+-+-+-+-+-+-+
 |0|1|S|R R|K|P P|    ← form(0) | fixed(1) | spin | reserved(2) | key_phase | pn_len-1(2)
 +-+-+-+-+-+-+-+-+
-| Ziel-CID (dcid_len Bytes)             |
-| Packet Number (1..4 Bytes)            |
-| Payload (..)                          |
+| Destination CID (dcid_len bytes)      |
+| Packet Number (1..4 bytes)            |
+| Payload (..)                           |
 ```
 
-Bit-Semantik:
+Bit-Bedeutung:
 
 - **Bit 7 (form)** = 0 für Short-Header.
-- **Bit 6 (fixed)** = 1; wird ohne GREASE-Aushandlung eine 0 empfangen, MUSS der
-  Empfänger mit `PROTOCOL_VIOLATION` schließen.
-- **Bit 5 (spin)** — Latency-Spin-Bit nach RFC 9000 §17.4; optionales passives
+- **Bit 6 (fixed)** = 1; wird 0 ohne GREASE-Aushandlung empfangen, MUSS der
+  Empfänger mit `TransportErrorCode.PROTOCOL_VIOLATION` schließen.
+- **Bit 5 (spin)** — Latenz-Spin-Bit nach RFC 9000 §17.4; optionales passives
   RTT-Signal.
-- **Bits 4-3 (reserved)** — MÜSSEN nach Entfernen des Header-Schutzes 0 sein.
-- **Bit 2 (key phase)** — Signal für die Schlüsselaktualisierung nach
-  RFC 9001 §6 (kippt bei jeder Rotation).
+- **Bits 4-3 (reserved)** — MÜSSEN nach HP-Entfernung 0 sein.
+- **Bit 2 (key phase)** — Schlüsselwechsel-Signal nach RFC 9001 §6 (wechselt
+  bei jeder Rotation).
 - **Bits 1-0 (pn_len-1)** — `00`→1B, `01`→2B, `10`→3B, `11`→4B.
 
-Der Header-Schutz maskiert die Bits 0-4 (untere 5 Bits) und die PN-Bytes; die
-Bits 5-7 (spin / fixed / form) bleiben sichtbar. Siehe
+Der Header-Schutz maskiert die Bits 0–4 (die unteren 5 Bits) sowie die
+PN-Bytes; die Bits 5–7 (spin / fixed / form) bleiben sichtbar. Siehe
 [`short_header_fields`](#references) und
 [`short_header_parse_roundtrip`](#references).
 
 ## Paketnummer-Kodierung (§17.1) {#packet-number-encoding-17-1}
 
-Paketnummern sind vollständige 62-Bit-Werte, die Wire-Darstellung wird jedoch je
-nach Flag-Bits auf 1–4 Bytes gekürzt.
-`encode_packet_number_len(pn, largest_acked)` wählt die minimale Breite, die
-die gekürzte Form eindeutig hält:
+Paketnummern sind vollständige 62-Bit-Werte, werden auf der Leitung jedoch
+gemäß den Flag-Bits auf 1–4 Bytes gekürzt.
+`encode_packet_number_len(pn: UInt64, largest_acked: Maybe<UInt64>) -> (UInt32, UInt8)`
+wählt die minimale Breite, bei der die gekürzte Form eindeutig bleibt:
 
 ```
 range_of_interest = 2 × (pn - largest_acked)
@@ -177,10 +186,9 @@ pn_nbits = ceil(log2(range_of_interest))
 pn_len = (pn_nbits + 7) / 8
 ```
 
-Der Decoder kehrt dies über
-`decode_packet_number(largest_pn, truncated_pn, pn_nbits)` mithilfe des
-Standardalgorithmus zur Fenster-Wiederherstellung (RFC 9000 §A.3) um. Siehe
-[`pn_encoding_kat`](#references).
+Der Decoder kehrt dies über `decode_packet_number(largest_pn, truncated_pn,
+pn_nbits)` mithilfe des Standard-Fenster-Rekonstruktionsalgorithmus um
+(RFC 9000 §A.3). Siehe [`pn_encoding_kat`](#references).
 
 ## Build-Pipeline {#build-pipeline}
 
@@ -189,48 +197,56 @@ frames: List<QuicFrame>
   → encode_frame für jeden Frame (→ Nutzdaten-Bytes)
   → Header bauen (erstes Byte | Version | CIDs | [Token] | Länge | PN)
   → AEAD-seal(aead_key, nonce = iv XOR pn, aad = header, payload)
-  → HP-Maske aus Sample = ciphertext[4..20] anwenden
+  → HP-Maske aus sample = wire[pn_offset+4..pn_offset+20] anwenden
   → Wire-Datagramm
 ```
 
-Die Paket-Builder in `core.net.quic.connection_sm.tx` akzeptieren geliehene
-Eingaben. `LongPacketInput.new` übernimmt den Long-Pakettyp, die Version, Ziel-
-und Quell-Verbindungs-IDs, das Token, die Paketnummer, die größte bestätigte
-Nummer, die Frames und die gerichteten Schlüssel. `ShortPacketInput.new`
-übernimmt die Ziel-ID, das Spin-Bit, die Key-Phase, die Paketnummer, die größte
-bestätigte Nummer, die Frames und die gerichteten Schlüssel. Übergeben Sie die
+Die Paket-Builder in `core.net.quic.connection_sm.tx` akzeptieren entliehene
+Eingaben. `LongPacketInput.new` nimmt den Long-Pakettyp, die Version, Ziel-
+und Quell-Verbindungs-IDs, Token, Paketnummer, größte bestätigte Nummer,
+Frames und Richtungsschlüssel (`QuicSpaceKeys`) entgegen.
+`ShortPacketInput.new` nimmt Ziel-ID, Spin-Bit, Key-Phase, Paketnummer, größte
+bestätigte Nummer, Frames und Richtungsschlüssel entgegen. Übergeben Sie die
 Eingabe an `build_long_packet` oder `build_short_packet`. Beispielsweise
-benötigen eine ein Byte lange Paketnummer und ein ein Byte langes `PING` zwei
-`PADDING`-Bytes, um das Sample für den Header-Schutz bereitzustellen.
-Paketnummern müssen kleiner als 2⁶² sein. Retry-Pakete verwenden ihr eigenes
-Integritäts-Tag-Format.
+erfordern eine Ein-Byte-Paketnummer und ein Ein-Byte-`PING` zwei
+`PADDING`-Bytes, damit das 16-Byte-Header-Schutz-Sample ab 4 Bytes nach dem
+PN-Feldoffset verfügbar ist. Paketnummern müssen kleiner als 2⁶² sein
+(`TxError.InvalidPacketNumber`), und `LongPacketType.Retry` wird mit
+`TxError.InvalidLongPacketType` abgelehnt, da Retry-Pakete ihr eigenes
+Integritäts-Tag-Format nutzen.
 
-[`build_long_packet_integration_kat`](#references) treibt die gesamte Pipeline
-mit den Initial-Schlüsseln aus RFC 9001 §A.1 und prüft die strukturellen
-Invarianten nach dem Header-Schutz (Form-/Fixed-Bits, Version in Big-Endian,
-DCID erhalten, AEAD-Expansion begrenzt).
-[`build_short_packet_integration_kat`](#references) ist das 1-RTT-Gegenstück.
+[`build_long_packet_integration_kat`](#references) durchläuft die gesamte
+Pipeline mit den Initial-Schlüsseln aus RFC 9001 §A.1 und prüft die
+Strukturinvarianten nach Header-Schutz (Form-/Fixed-Bits, Version Big-Endian,
+DCID unverändert, begrenzte AEAD-Erweiterung).
+[`build_short_packet_integration_kat`](#references) ist das 1-RTT-Pendant.
 
-Um Pakete zusammenzuführen (Coalescing), übergeben Sie eine Liste aus
-`CoalescedPacket.initial`, `.zero_rtt`, `.handshake` oder `.one_rtt`-Werten an
+Zum Koaleszieren von Paketen verwenden Sie
+`core.net.quic.connection_sm.coalesce`: Übergeben Sie eine Liste aus
+`CoalescedPacket.initial`, `.zero_rtt`, `.handshake` oder `.one_rtt` an
 `CoalescePlan.new(version, dcid, scid, packets, pad_to)` und rufen Sie
-`assemble(&plan)` auf. Geben Sie die Paketnummer, die größte bestätigte Nummer
-und die gerichteten Schlüssel für jeden Paketnummernraum an. Ein
-Short-Header-Paket darf höchstens einmal am Ende des Datagramms erscheinen.
+`assemble(&plan)` auf. Geben Sie Paketnummer, größte bestätigte Nummer und
+Richtungsschlüssel für den jeweiligen Nummernraum an. Ein Short-Header-Paket
+darf höchstens einmal und nur am Ende des Datagramms erscheinen
+(`CoalesceError.MultipleShortHeaders` / `CoalesceError.ShortHeaderNotLast`).
 
-`pad_to` legt die Mindestgröße des Datagramms in Bytes fest. Das letzte Paket
-trägt die zusätzlichen `PADDING`-Frames innerhalb seiner authentifizierten
-Nutzdaten. Das `Length`-Feld eines Long-Pakets schließt dieses Padding mit ein,
-und das Überschreiten einer Kodierungsgrenze von `Length` kann das Datagramm
-geringfügig größer als das geforderte Minimum machen. Ein leerer Plan kann bei
-`pad_to` gleich null ein leeres Datagramm erzeugen.
+`pad_to` legt die Mindestgröße des Datagramms in Bytes fest (begrenzt durch
+`MAX_PLPMTU`). Das letzte Paket trägt eventuelle zusätzliche `PADDING`-Frames
+in seinen authentifizierten Nutzdaten. Das Length-Feld eines Long-Pakets
+schließt dieses Padding ein, und das Überschreiten einer
+Length-Kodierungsgrenze kann das Datagramm geringfügig größer machen als das
+angeforderte Minimum. Ein leerer Plan erzeugt ein leeres Datagramm bei
+`pad_to == 0` und liefert `CoalesceError.InvalidDatagramSize` bei
+`pad_to > 0`.
 
-Die Empfangsfunktionen `parse_long_packet` und `parse_short_packet` liefern
-`InboundPacket` zurück. Dessen Methode `consumed()` gibt die Anzahl der
-Wire-Bytes des Pakets zurück, einschließlich bei einem
-Version-Negotiation-Paket. Für die Varianten `Long` und `Short` liefert
-`packet_number()` die rekonstruierte Nummer, und `payload()` leiht die
-authentifizierten Frame-Bytes aus. Ein Tag-Fehler liefert `RxError.AeadFailure`.
+In `core.net.quic.connection_sm.rx` liefern `parse_long_packet` und
+`parse_short_packet` `Result<InboundPacket, RxError>`.
+`InboundPacket.consumed()` liefert die Anzahl verbrauchter Wire-Bytes über
+alle Varianten hinweg (einschließlich `VersionNegotiation`). Das Matchen auf
+`InboundPacket.Long(packet)` oder `InboundPacket.Short(packet)` ergibt
+`InboundLongPacket` bzw. `InboundShortPacket`, deren `packet_number()` die
+rekonstruierte Paketnummer liefert und deren `payload()` die authentifizierten
+Frame-Bytes entleiht. Ein AEAD-Tag-Fehler liefert `RxError.AeadFailure`.
 
 ## Referenzen {#references}
 
