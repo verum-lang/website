@@ -1,27 +1,35 @@
 ---
 title: Файловый ввод-вывод
-description: Чтение, запись, потоковая обработка и отображение файлов в память — синхронно и асинхронно.
+description: Чтение, запись, потоковая обработка, проверка метаданных и обход файлов — синхронно и асинхронно.
 locale: "ru"
 canonicalId: "cookbook/file-io"
-canonicalSha256: "fcc023fcd1b01cbf"
+canonicalSha256: "c38a4ee25d0b48b6"
 slug: "/ru/docs/cookbook/file-io"
 ---
 
 # Файловый ввод-вывод {#file-i-o}
 
-Каждый рецепт ниже использует `core.io.fs` и предполагает, что функция
-находится в области видимости с `using [FileSystem, IO]`. Полный API
-смотрите в разделе [`stdlib/io`](/ru/docs/stdlib/io).
+Verum разделяет файловые операции между двумя сопутствующими модулями в `core.io`:
+
+- `core.io.file` (`File`, `OpenOptions`, `AsyncFile` и вспомогательные
+  функции, такие как `read`, `read_to_string`, `write`, `write_bytes`,
+  `read_async`, `read_to_string_async`, `write_async`,
+  `write_bytes_async`) принимает пути как `&Text`.
+- `core.io.fs` (`read`, `read_to_string`, `write`, `write_str`,
+  `copy`, `rename`, `remove_file`, `remove_dir`, `remove_dir_all`,
+  `read_dir`, `walk_dir`, `metadata`, `symlink`, `symlink_metadata`,
+  `read_link`, `set_permissions`) принимает пути как `&Path`.
+
+Полный справочник API смотрите в разделе [`stdlib/io`](/ru/docs/stdlib/io).
 
 ## Построчное чтение файла {#read-a-file-line-by-line}
 
 ```verum
-mount core.io.fs;
-mount core.io.{BufReader};
+mount core.io.file.File;
+mount core.io.buffer.BufReader;
+mount core.io.IoResult;
 
-fn count_errors(path: &Path) -> IoResult<Int>
-    using [FileSystem]
-{
+fn count_errors(path: &Text) -> IoResult<Int> {
     let file = File.open(path)?;
     let mut reader = BufReader.new(file);
     let mut count = 0;
@@ -33,55 +41,73 @@ fn count_errors(path: &Path) -> IoResult<Int>
 }
 ```
 
-> **Известное ограничение — этот цикл аварийно завершается при AOT.** Интерпретатор выводит каждую строку; AOT-бинарник корректно читает
-> файл, а затем даёт сбой внутри `BufReader.read_until` на первой же
-> итерации, разыменовывая ЗНАЧЕНИЕ элемента там, где ожидается
-> ссылка. Построчное чтение работает только в интерпретаторе, пока эта
-> проблема не будет устранена. Функция `read_to_string` ниже не затронута
-> на обоих уровнях, как и `Text.lines()` для уже прочитанной строки —
-> дефект связан с итерацией `BufReader`, а не с разбиением на строки.
+:::caution{title="Известное ограничение — `BufReader.lines()` при AOT"}
+Интерпретатор читает каждую строку, тогда как AOT-бинарник даёт сбой
+внутри `BufReader.read_until` на первой же итерации при обходе
+`reader.lines()`. Построчная итерация через `BufReader.lines()` в
+настоящее время работает только в интерпретаторе. Вызов
+`fs.read_to_string` с последующим `Text.lines()` работает на обоих
+уровнях, а `reader.next_line()` обходит путь итерации по срезу в
+`BufRead.read_until`.
+:::
 
-`BufReader.new(file)` оборачивает файл в буфер размером 8 КиБ по умолчанию;
-для последовательных нагрузок, когда заранее известно, что файл большой,
-выделите буфер заранее:
+`BufReader.new(file)` оборачивает читатель в буфер размером 8 КиБ по
+умолчанию; для больших последовательных нагрузок выделите буфер большего
+размера:
 
 ```verum
-let reader = BufReader.with_capacity(64 * 1024, file);
+mount core.io.file.File;
+mount core.io.buffer.BufReader;
+mount core.io.IoResult;
+
+fn open_large_reader(path: &Text) -> IoResult<BufReader<File>> {
+    let file = File.open(path)?;
+    Result.Ok(BufReader.with_capacity(64 * 1024, file))
+}
 ```
 
 ## Чтение всего файла целиком {#read-the-whole-file-at-once}
 
-Когда файл свободно помещается в памяти (скажем, менее 10 МиБ) и вам
-нужно всё его содержимое, отдавайте предпочтение однократным API:
+Когда файл свободно помещается в памяти, используйте однократные
+вспомогательные функции в `core.io.fs` (принимающие `&Path`) или
+`core.io.file` (принимающие `&Text`):
 
 ```verum
-// Байты:
-let bytes: List<Byte> = fs.read(path)?;
+mount core.io.fs;
+mount core.io.path.Path;
+mount core.io.IoResult;
 
-// Текст (проверяет UTF-8 — возвращает ошибку при некорректных данных):
-let text: Text = fs.read_to_string(path)?;
+fn read_all_forms(path: &Path) -> IoResult<List<Text>> {
+    // Байты:
+    let _bytes: List<Byte> = fs.read(path)?;
 
-// Строки — материализуются сразу:
-let lines: List<Text> = fs.read_to_string(path)?
-    .lines()
-    .collect();
+    // Текст (проверяет UTF-8 — возвращает InvalidData при некорректных данных):
+    let text: Text = fs.read_to_string(path)?;
+
+    // Строки — материализуются сразу:
+    let lines: List<Text> = text.lines().collect();
+    Result.Ok(lines)
+}
 ```
 
-Для файлов, превышающих объём доступной памяти, **никогда** не используйте `read_to_string` —
-применяйте потоковое чтение через `BufReader`, как показано выше.
+Для файлов, превышающих объём доступной памяти, считывайте фрагменты
+потоково через `BufReader`, вместо того чтобы загружать весь файл в
+память.
 
 ## Запись в файл {#write-a-file}
 
 ```verum
-fn write_summary(path: &Path, summary: &Summary) -> IoResult<()>
-    using [FileSystem]
-{
+mount core.io.file.File;
+mount core.io.buffer.BufWriter;
+mount core.io.IoResult;
+
+fn write_lines(path: &Text, records: &List<Text>) -> IoResult<()> {
     let mut w = BufWriter.new(File.create(path)?);
-    for record in &summary.records {
-        w.write_all(record.to_text().as_bytes())?;
+    for record in records {
+        w.write_all(record.as_bytes())?;
         w.write_all(b"\n")?;
     }
-    w.flush()?;                                         // не забудьте!
+    w.flush()?;                                         // сбросить буфер явно
     Result.Ok(())
 }
 ```
@@ -89,200 +115,236 @@ fn write_summary(path: &Path, summary: &Summary) -> IoResult<()>
 ### Атомарная запись {#atomic-writes}
 
 Сбой между `File.create` и `flush` оставляет неполный файл. Для
-критически важных данных записывайте в соседний временный файл и **переименовывайте**
-его на место целевого — POSIX гарантирует атомарность переименования в пределах одной файловой системы:
+критически важных данных записывайте в соседний файл, сбрасывайте и
+синхронизируйте его с диском и переименовывайте на целевое место —
+POSIX гарантирует атомарность переименования в пределах одной файловой
+системы:
 
 ```verum
-fn write_atomic(path: &Path, contents: &[Byte]) -> IoResult<()>
-    using [FileSystem]
-{
-    let tmp = path.with_extension("tmp");
+mount core.io.fs;
+mount core.io.file.File;
+mount core.io.buffer.BufWriter;
+mount core.io.path.Path;
+mount core.io.IoResult;
+
+fn write_atomic(path: &Path, contents: &[Byte]) -> IoResult<()> {
+    let tmp = path.with_extension(&"tmp");
+    let tmp_text = tmp.to_text();
     {
-        let mut w = BufWriter.new(File.create(&tmp)?);
+        let mut w = BufWriter.new(File.create(&tmp_text)?);
         w.write_all(contents)?;
         w.flush()?;                                     // буфер -> File
         w.get_ref().sync_data()?;                       // File -> диск
     }
-    fs.rename(&tmp, path)?;                            // атомарно
+    fs.rename(&tmp.as_path(), path)?;                   // атомарно
     Result.Ok(())
 }
 ```
 
-`sync_data` принудительно заставляет ОС сбросить данные на энергонезависимый носитель; без
-этого вызова данные могут ещё некоторое время оставаться только в страничном кэше после
-возврата из `flush`.
+`sync_data` запрашивает у ОС сброс данных файла на энергонезависимый
+носитель; без этого вызова байты после возврата из `flush` могут
+оставаться только в страничном кэше ОС.
 
 ## Добавление в конец файла {#append-to-a-file}
 
 ```verum
-let mut f = File.options()
-    .append(true)
-    .create(true)
-    .open(path)?;
-f.write_all(line.as_bytes())?;
+mount core.io.file.File;
+mount core.io.IoResult;
+
+fn append_line(path: &Text, line: &Text) -> IoResult<()> {
+    let mut f = File.options()
+        .append(true)
+        .create(true)
+        .open(path)?;
+    f.write_all(line.as_bytes())
+}
 ```
 
 ## Частая ошибка — забытый сброс буфера (flush) {#pitfall-forgetting-to-flush}
 
-При удалении (drop) `BufWriter` сброс буфера *происходит*, но **ошибка при этом подавляется**. Для критически важных
-записей вызывайте `.flush()?` явно, чтобы распространить возможный сбой:
+Реализация `Drop` для `BufWriter` выполняет сброс буфера по принципу
+«наилучших усилий», отбрасывая любые ошибки ввода-вывода
+(`let _ = self.flush_buf()`). Для критически важных записей всегда
+вызывайте `.flush()?` до выхода писателя из области видимости, чтобы
+ошибки распространялись:
 
 ```verum
-{
+mount core.io.file.File;
+mount core.io.buffer.BufWriter;
+mount core.io.IoResult;
+
+fn write_checked(path: &Text, data: &[Byte]) -> IoResult<()> {
     let mut w = BufWriter.new(File.create(path)?);
     w.write_all(data)?;
     w.flush()?;                                         // распространяет ошибки
-}  // здесь drop: тихая повторная попытка flush, любая ошибка теряется
+    Result.Ok(())
+}
 ```
 
 ## Копирование, переименование, удаление {#copy-rename-remove}
 
 ```verum
-fs.copy(src, dst)?;                                   // возвращает число скопированных байтов
-fs.rename(old_path, new_path)?;                       // атомарно в пределах ФС
-fs.remove_file(path)?;
-fs.remove_dir(path)?;                                 // завершается ошибкой, если каталог не пуст
-fs.remove_dir_all(path)?;                             // рекурсивно
+mount core.io.fs;
+mount core.io.path.Path;
+mount core.io.IoResult;
+
+fn manage_files(src: &Path, dst: &Path, dir: &Path) -> IoResult<()> {
+    let _copied_bytes = fs.copy(src, dst)?;
+    fs.rename(src, dst)?;                               // атомарно в пределах ФС
+    fs.remove_file(dst)?;
+    fs.remove_dir(dir)?;                                // завершается ошибкой, если каталог не пуст
+    fs.remove_dir_all(dir)?;                            // рекурсивно
+    Result.Ok(())
+}
 ```
 
 ## Просмотр содержимого каталога {#list-a-directory}
 
 ```verum
-for entry in fs.read_dir(path)? {
-    let entry = entry?;                                 // IoResult<DirEntry>
-    print(f"{entry.path}  {entry.metadata()?.len()}B");
+mount core.io.fs;
+mount core.io.path.Path;
+mount core.io.IoResult;
+
+fn list_dir(path: &Path) -> IoResult<()> {
+    for entry in fs.read_dir(path)? {
+        let entry = entry?;                             // IoResult<DirEntry>
+        print(f"{entry.path()}  {entry.metadata()?.len()}B");
+    }
+    Result.Ok(())
 }
 ```
 
-`read_dir` возвращает потоковый итератор; он не материализует список в памяти.
-Для получения полного списка целиком оберните результат в `.collect<List<_>>()`.
+`read_dir` возвращает потоковый итератор `ReadDir`, не материализуя
+`List`. Вызывайте `entry.path()` для получения `Path`,
+`entry.file_name()` для `&Text`, `entry.file_type()` для `FileType` и
+`entry.metadata()?` для `Metadata`.
 
 ### Рекурсивный обход {#recursive-walk}
 
 ```verum
-for entry in fs.walk_dir(path)? {
-    let entry = entry?;
-    if entry.file_type()?.is_file() {
-        process_file(&entry.path).await?;
+mount core.io.fs;
+mount core.io.path.Path;
+mount core.io.IoResult;
+
+fn count_regular_files(path: &Path) -> IoResult<Int> {
+    let mut count = 0;
+    for entry in fs.walk_dir(path)? {
+        let entry = entry?;
+        if entry.file_type().is_file() {
+            count += 1;
+        }
     }
+    Result.Ok(count)
 }
 ```
 
+`DirEntry.file_type()` возвращает `FileType` напрямую (не `IoResult`).
+
 ## Метаданные файла {#file-metadata}
 
-:::note{title="Раньше для `md.len()` требовался `Metadata` в области видимости — больше нет"}
-
-Эта ошибка исправлена, но примечание оставлено, поскольку описанный в нём
-обходной путь присутствовал на этой странице, и читатели всё ещё могут им пользоваться.
-
-Если импортировать только `mount core.io.fs;` — как в начале этой страницы —
-`md.len()` не доходил до `Metadata.len`. Тип получателя не
-разрешался в точке вызова, поэтому вызов компилировался во встроенный
-опкод длины контейнера: он возвращал **1** — количество полей в
-`Metadata` (`{ raw: FsMetadataRaw }`) — без какой-либо ошибки.
-
-Проверено на пересобранном компиляторе, оба варианта написания, на одном и
-том же файле:
-
-```
-verum run bare.vr     # mount core.io.fs;                    -> size=10
-verum run named.vr    # mount core.io.fs.{metadata, Metadata} -> size=10
-```
-
-а при перезаписи тестового файла тремя байтами оба варианта выдают `size=3`,
-то есть число соответствует размеру файла, а не структуре записи.
-
-Отсутствие регрессии зафиксировано тестом
-`vcs/specs/L2-standard/stdlib/io/metadata/metadata_len_without_naming_the_type.vr`,
-который проверяет оба варианта написания на десятибайтовом файле. Десять байтов выбрано
-намеренно: при однобайтовом файле правильный ответ и старый
-ошибочный совпали бы, и тест проходил бы в обоих случаях.
-
-Вы всё так же можете явно указывать тип в `mount` — это документирует, что
-использует файл — но больше ничего от этого не зависит.
-
-:::
-
 ```verum
-let md = fs.metadata(path)?;
-// `modified_secs` / `accessed_secs` / `created_secs` возвращают секунды как
-// `Int` — метода `modified()` нет. `permissions()` возвращает
-// `Permissions`, а не число, поэтому перед восьмеричным форматированием запросите `mode()`.
-print(f"size={md.len()} modified={md.modified_secs()} mode={md.permissions().mode():o}");
+mount core.io.fs;
+mount core.io.path.Path;
+mount core.io.IoResult;
 
-let t = md.file_type();
-if t.is_file()    { ... }
-if t.is_dir()     { ... }
-if t.is_symlink() { ... }
+fn inspect_file(path: &Path) -> IoResult<()> {
+    let md = fs.metadata(path)?;
+    // `modified_secs` / `accessed_secs` / `created_secs` возвращают Unix-секунды как `Int`.
+    // `permissions()` возвращает `Permissions`; вызовите `.mode()` для числовых битов прав.
+    print(f"size={md.len()} modified={md.modified_secs()} mode={md.permissions().mode():o}");
+
+    let t = md.file_type();
+    if t.is_file()    { print("regular file"); }
+    if t.is_dir()     { print("directory"); }
+    if t.is_symlink() { print("symlink"); }
+    Result.Ok(())
+}
 ```
 
 ## Символические ссылки {#symbolic-links}
 
 ```verum
-fs.symlink(target, link_path)?;                       // создать
+mount core.io.fs;
+mount core.io.path.{Path, PathBuf};
+mount core.io.IoResult;
 
-let metadata = fs.symlink_metadata(path)?;           // не переходит по ссылке
-let target   = fs.read_link(path)?;                  // -> Path
+fn inspect_symlink(target: &Path, link_path: &Path) -> IoResult<PathBuf> {
+    fs.symlink(target, link_path)?;                     // создать символическую ссылку
+    let _meta = fs.symlink_metadata(link_path)?;        // не переходит по ссылке
+    fs.read_link(link_path)                             // возвращает IoResult<PathBuf>
+}
 ```
 
 ## Права доступа {#permissions}
 
 ```verum
-// `Permissions` строится ИЗ режима доступа, а не изменяется в него: его поверхность —
-// `from_mode`, `mode`, `readonly`, `set_readonly`. Метода
-// `set_mode` у него нет, как и вспомогательной функции `fs.set_mode`.
-fs.set_permissions(path, Permissions.from_mode(0o644))?;
+mount core.io.fs;
+mount core.io.fs.Permissions;
+mount core.io.path.Path;
+mount core.io.IoResult;
 
-// Прочитать текущий режим, изменить бит, записать обратно:
-let mode = fs.metadata(path)?.permissions().mode();
-fs.set_permissions(path, Permissions.from_mode(mode | 0o111))?;   // +x
+fn make_executable(path: &Path) -> IoResult<()> {
+    // Создать `Permissions` через `Permissions.from_mode(mode)`.
+    fs.set_permissions(path, Permissions.from_mode(0o644))?;
+
+    // Прочитать текущий режим, установить биты исполнения и записать обратно:
+    let mode = fs.metadata(path)?.permissions().mode();
+    fs.set_permissions(path, Permissions.from_mode(mode | 0o111))
+}
 ```
 
 ## Файлы, отображённые в память (memory-mapped) {#memory-mapped-files}
 
 :::caution{title="Недоступно"}
-Модуля `core.io.mmap` не существует. `core/io/` включает `buffer`, `engine`, `file`,
-`fs`, `mod`, `path`, `process`, `protocols` и `stdio` — модуль, который
-раньше предлагалось импортировать в этом разделе, никогда не существовал, как и типы
-`Mmap` и `MmapMut`. Единственный код, связанный с отображением, в дереве исходников — это
-`MmapPolicy` в SQLite VFS, который лишь выбирает размер и ничего не отображает в память.
-
-Пока API отображения в память не реализован, читайте большие файлы через `BufReader` в
-цикле по фрагментам. Это добавляет системные вызовы `read`, от которых избавило бы отображение,
-зато работает уже сегодня:
+`core.io` не включает модуль отображения файлов в память
+(`core.io.mmap`, `Mmap` и `MmapMut` не существуют). Чтобы сканировать
+большие файлы без загрузки их целиком, читайте фрагменты фиксированного
+размера через `BufReader`:
 
 ```verum
-fn scan_chunks(path: &Path) -> IoResult<()> using [FileSystem] {
+mount core.io.file.File;
+mount core.io.buffer.BufReader;
+mount core.io.IoResult;
+
+fn scan_chunks(path: &Text) -> IoResult<Int> {
     let file = File.open(path)?;
     let mut reader = BufReader.with_capacity(64 * 1024, file);
     let mut chunk: [Byte; 4096] = [0; 4096];
+    let mut total = 0;
     loop {
-        // `&mut chunk[..]`, а не `&mut chunk` — `read` принимает срез,
-        // а голый массив приводится к пустому срезу.
+        // Передавайте в `read` байтовый подсрез `&mut chunk[..]`.
         let n = reader.read(&mut chunk[..])?;
         if n == 0 { break; }
-        process(&chunk[..n]);
+        total += n;
     }
-    Result.Ok(())
+    Result.Ok(total)
 }
 ```
 :::
 
 ## Асинхронный ввод-вывод {#async-i-o}
 
-Для высоконагруженных серверов используйте асинхронные варианты:
-
-Асинхронный интерфейс — это ОТДЕЛЬНЫЙ ТИП `AsyncFile`, а не методы с суффиксом `_async`,
-добавленные к `File`:
+`core.io.file` предоставляет `AsyncFile` в качестве выделенного типа
+дескриптора наряду с четырьмя однократными асинхронными свободными
+функциями (`read_to_string_async`, `read_async`, `write_async`,
+`write_bytes_async`), каждая из которых принимает `&Text`:
 
 ```verum
-mount core.io.file.{AsyncFile};
-mount core.io.buffer.{BufReader};
+mount core.io.file.{AsyncFile, File};
+mount core.io.buffer.BufReader;
+mount core.io.IoResult;
 
-async fn count_errors_async(path: &Text) -> IoResult<Int>
-    using [FileSystem]
-{
-    let file = AsyncFile.open(path).await?;
+async fn read_whole_async(path: &Text) -> IoResult<Text> {
+    let mut file = AsyncFile.open(path).await?;
+    let mut content = Text.new();
+    file.read_to_string(&mut content).await?;
+    Result.Ok(content)
+}
+
+async fn count_errors_async(path: &Text) -> IoResult<Int> {
+    // `BufReader<R: Read>` оборачивает дескриптор `Read`, такой как `File`,
+    // и предоставляет `next_line_async()`.
+    let file = File.open(path)?;
     let mut reader = BufReader.new(file);
     let mut count = 0;
     while let Maybe.Some(line) = reader.next_line_async().await? {
@@ -292,65 +354,91 @@ async fn count_errors_async(path: &Text) -> IoResult<Int>
 }
 ```
 
-`AsyncFile.open` / `.create` / `.open_with_options` планируют системный вызов
-в пуле ввода-вывода; методы экземпляра `.read`, `.write`, `.read_to_end`,
-`.read_to_string`, `.write_all`, `.flush`, `.sync_all` и `.seek`
-являются `async` и приостанавливают задачу, когда данные не готовы. Для чтения или записи целого файла одним
-вызовом есть четыре свободные функции, которые вообще не требуют работы с дескриптором:
+:::note{title="Модель исполнения для `AsyncFile` и `next_line_async`"}
+`AsyncFile` (`open`, `create`, `open_with_options`, `read`, `write`,
+`read_to_end`, `read_to_string`, `write_all`, `flush`, `sync_all`,
+`seek`) и `BufReader.next_line_async` оборачивают синхронные операции
+`File` и выполняются на опрашивающем потоке. `AsyncFile` не реализует
+`Read`, поэтому передавайте в `BufReader.new` значение `File` (или
+`FdReader`). Для платформенного неблокирующего опроса ввода-вывода
+(`io_uring` на Linux, `kqueue` на macOS, `IOCP` на Windows) используйте
+`core.io.engine` напрямую.
+:::
+
+Однократные асинхронные свободные функции в `core.io.file`:
 
 ```verum
-public async fn read_to_string_async(path: &Text) -> IoResult<Text>;
-public async fn read_async(path: &Text)           -> IoResult<List<Byte>>;
-public async fn write_async(path: &Text, contents: &Text)      -> IoResult<()>;
-public async fn write_bytes_async(path: &Text, contents: &[Byte]) -> IoResult<()>;
+mount core.io.file.{
+    read_to_string_async,
+    read_async,
+    write_async,
+    write_bytes_async,
+};
 ```
 
-Метода `File.open_async` не существует — у синхронного
-`File` есть `open` / `create` / `create_new` / `options` и
-ничего асинхронного — а асинхронное открытие принимает `&Text`, а не `&Path`.
+- `read_to_string_async(path: &Text) -> IoResult<Text>`
+- `read_async(path: &Text) -> IoResult<List<Byte>>`
+- `write_async(path: &Text, contents: &Text) -> IoResult<()>`
+- `write_bytes_async(path: &Text, contents: &[Byte]) -> IoResult<()>`
 
 ## Обработка ошибок {#error-handling}
 
-Частые варианты `IoError` при файловом вводе-выводе:
+`IoError` — это псевдоним типа для
+`StreamError { kind: IoErrorKind, message: Maybe<Text> }`. Проверяйте
+`e.kind()` по значениям `core.io.IoErrorKind`:
 
-| Вариант                 | Причина                                                |
-|-------------------------|--------------------------------------------------------|
-| `NotFound`              | Путь не существует.                                    |
-| `PermissionDenied`      | Отсутствует бит чтения/записи/исполнения.              |
-| `AlreadyExists`         | `File.create` с `create_new(true)` для существующего пути.|
-| `InvalidData`           | Проверка UTF-8 завершилась ошибкой в `read_to_string`. |
-| `IsADirectory`          | Вызов `File.open` для каталога.                        |
-| `NotADirectory`         | Системный вызов для каталога применён к файлу.         |
-| `StorageFull`           | На устройстве закончилось место.                       |
-| `QuotaExceeded`         | Превышена квота пользователя.                          |
-| `InvalidFilename`       | Недопустимая последовательность байтов в пути.         |
-| `Interrupted`           | Сигнал прервал системный вызов.                        |
+| Вариант `IoErrorKind` | Типичная причина при файловом вводе-выводе |
+|---|---|
+| `NotFound` | Путь не существует (`ENOENT`). |
+| `PermissionDenied` | Отсутствуют права на чтение, запись или исполнение (`EACCES`). |
+| `AlreadyExists` | `create_new(true)` для существующего пути (`EEXIST`). |
+| `InvalidInput` | Недопустимый путь, флаг или аргумент (`EINVAL`). |
+| `InvalidData` | Обнаружен некорректный UTF-8 в `read_to_string` или `next_line`. |
+| `Interrupted` | Сигнал прервал системный вызов (`EINTR`). |
+| `UnexpectedEof` | Достигнут конец файла до завершения чтения. |
+| `WriteZero` | Вызов записи завершился с нулём записанных байтов. |
+| `OutOfMemory` | Исчерпание памяти при выделении или в ядре (`ENOMEM`). |
+| `Unsupported` | Операция не поддерживается на текущей целевой платформе. |
+| `Other` | Неклассифицированная ошибка ОС или ввода-вывода (проверьте `e.message()`). |
 
-`IoError` реализует протокол `Display`, поэтому `f"{e}"` даёт читаемое сообщение.
-Полную иерархию смотрите в [language/error-handling](/ru/docs/language/error-handling).
+`IoError` реализует протокол `Display`, поэтому `f"{e}"` формирует
+читаемую диагностику. Паттерны распространения ошибок смотрите в
+[language/error-handling](/ru/docs/language/error-handling).
 
 ## Тестирование с виртуальной файловой системой {#testing-with-a-virtual-filesystem}
 
-Имитация `MemoryFs` подменяет реальный контекст `FileSystem` в тестах:
+`core.io.fs` и `core.io.file` вызывают системные вызовы файловой системы
+ОС напрямую. Когда нужно изолировать доступ к файловой системе в
+модульных тестах, не касаясь диска, программируйте против стандартного
+контекста `FileSystem` из `core.context.standard` (`read_text`,
+`read_bytes`, `write_text`, `write_bytes`, `exists`, `remove`,
+`list_dir`, `create_dir`). Стандартная библиотека не поставляет
+встроенного провайдера в памяти, поэтому тесты предоставляют собственную
+легковесную реализацию на основе `Map`:
 
 ```verum
-let fs = MemoryFs.new()
-    .with_file("/etc/config.toml", b"key = 1")
-    .with_dir("/var/log");
+mount core.context.standard.FileSystem;
 
-provide FileSystem = fs in {
-    let text = fs.read_to_string(path#"/etc/config.toml")?;
-    assert_eq(text, "key = 1");
+type InMemoryFs is {
+    files: Map<Text, Text>,
+};
+
+fn load_config() -> Result<Text, Text> using [FileSystem] {
+    FileSystem.read_text("/etc/config.toml")
 }
 ```
+
+Привяжите свою тестовую реализацию через
+`provide FileSystem = ... in { ... }`, чтобы вызывающий код с
+`using [FileSystem]` читал из памяти, а не из файловой системы хоста.
 
 ## Смотрите также {#see-also}
 
 - **[`stdlib/io`](/ru/docs/stdlib/io)** — `Read`, `Write`, `BufRead`,
-  асинхронные файловые дескрипторы, mmap.
+  `BufReader`, `BufWriter` и `AsyncFile`.
 - **[`stdlib/text`](/ru/docs/stdlib/text)** — `Text.from_utf8`, построчная
-  итерация, вспомогательные функции кодирования.
-- **[`stdlib/sys`](/ru/docs/stdlib/sys)** — пути, окружение, файловые
+  итерация и вспомогательные функции кодирования.
+- **[`stdlib/sys`](/ru/docs/stdlib/sys)** — пути, окружение и файловые
   дескрипторы.
 - **[Руководство по CLI-утилите](/ru/docs/tutorials/cli-tool)** — проект,
   объединяющий файловый ввод-вывод с конфигурацией и отчётностью.

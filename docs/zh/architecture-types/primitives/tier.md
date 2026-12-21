@@ -5,12 +5,12 @@ description: "Tier 原语：cog 代码的运行位置（Interp、Aot、Gpu、Che
 slug: "/zh/docs/architecture-types/primitives/tier"
 locale: "zh"
 canonicalId: "architecture-types/primitives/tier"
-canonicalSha256: "2ec516298c0110b1"
+canonicalSha256: "b3ecf7ebb457b5ef"
 ---
 
 # Tier——执行位置 {#tier-execution-placement}
 
-ATS-V 中的 **tier（层级）** 指 cog 代码的执行位置：运行时究竟在何处执行字节码？Verum 的执行模型包含多个执行层级，它们共享同一份 VBC（Verum 字节码），但在编译与派发方式上有所不同：
+ATS-V 中的 **tier（层级）** 指 cog 代码的执行位置：运行时究竟在何处执行字节码？Verum 的执行模型包含多个执行层级，它们共享 VBC 字节码作为规范中间表示（IR），但在编译与派发方式上各不相同：
 
 ```verum
 public type Tier is
@@ -25,19 +25,19 @@ public type Tier is
 
 - **Interp**——Tier 0 解释器。即时启动，无需编译。
 - **Aot**——Tier 1 经由 LLVM 生成的预先编译（AOT）原生二进制文件。
-- **Gpu**——经由 MLIR 降级（lowering）生成的 GPU 目标代码。
-- **Check**——仅进行抽象解释；不生成代码。
-- **MultiTier(...)**——同时面向多个执行层级的代码。
+- **Gpu**——经由 GPU 降级后端（GPU lowering backend）实现的 GPU 目标编译。
+- **Check**——仅进行类型检查与静态分析；不生成可执行代码。
+- **MultiTier(...)**——同时面向所列多个执行层级的代码。
 
-cog 通过 `@arch_module(at_tier: Tier.Aot)` 声明其执行层级。未经显式桥接的层级不匹配会触发 [`AP-004 TierMixing`](../anti-patterns/classical.md#ap-004)。
+cog 通过 `@arch_module(at_tier: Tier.Aot)` 声明其执行层级。不兼容的层级组合与跨层级调用会触发 [`AP-004 TierMixing`](../anti-patterns/classical.md#ap-004)。
 
-:::note{title="重命名锁定"}
-早期草案曾将仅类型检查的变体命名为 `TierCheck`。如今规范名称为 `Check`——与内核侧的 `verum_kernel::arch::Tier::Check` 以及 `arch_parse::parse_tier` 解析器所接受的名称保持一致。现有源码若仍声明 `Tier.TierCheck`，将因 `UnknownVariant{kind:"Tier", value:"TierCheck"}` 而失败，必须重命名。有关对齐规范，请参阅[跨侧锁定测试](../cross-side-pin.md)。
+:::note{title="跨侧对齐"}
+仅检查变体在 `core.architecture.types.Tier` 与 `verum_kernel::arch::Tier::Check` 中均拼写为 `Tier.Check`，并由 `arch_parse::parse_tier` 解析。任何无法识别的变体名称都会以 `ArchParseError.UnknownVariant` 解析失败。有关对齐规范，请参阅[跨侧锁定测试](../cross-side-pin.md)。
 :::
 
 ## 1. 执行层级概览 {#1-the-execution-tier-landscape}
 
-Verum 的运行时拥有三条主要执行路径，全部共享同一份 VBC 字节码：
+Verum 的运行时路径共享 VBC 字节码作为规范中间表示：
 
 ```text
    .vr 源码
@@ -50,118 +50,112 @@ Verum 的运行时拥有三条主要执行路径，全部共享同一份 VBC 字
    │         │         │          │
    ▼         ▼         ▼          ▼
  Interp    Aot       Gpu        Check
- (tier 0)  (tier 1)  (tier 1g)  (无执行)
+ (tier 0)  (tier 1)  (GPU)      (无执行)
 ```
 
-字节码相同；派发方式不同。各路径上的正确性完全一致——一个返回 `42` 的函数在任何层级上都返回 `42`——但性能、启动时间与内存特征差异显著。
+字节码表示是共享的，但派发方式、启动延迟与运行时特征因后端而异。有关当前各后端的执行边界以及已知的解释器/AOT 对等性差异，请参阅[运行时层级与配置档](../../architecture/runtime-tiers.md)。
 
 ## 2. `Tier.Interp`——解释器 {#2-tier-interp-the-interpreter}
 
 Tier 0 解释器直接执行 VBC 字节码：
 
-- **启动：** 即时——无需编译步骤。
-- **稳态速度：** 约为原生代码的 10–30%（典型解释器水平）。
-- **使用场景：** 开发迭代、REPL、脚本、热重载。
+- **启动：** 即时启动，无需 LLVM 编译步骤。
+- **稳态速度：** 解释器吞吐量，适合交互式工作。
+- **使用场景：** 开发迭代、REPL、脚本以及快速反馈循环。
 
-声明为 `Tier.Interp` 的 cog *预期*通过解释器运行。它们仍可在 AOT 下编译（因为字节码相同），但该 cog 的架构意图是解释执行。
+声明为 `Tier.Interp` 的 cog 明确表明解释执行是其架构上的执行位置。
 
 ## 3. `Tier.Aot`——AOT 编译器 {#3-tier-aot-the-aot-compiler}
 
 Tier 1 路径将 VBC 字节码降级为 LLVM IR 并生成原生二进制文件：
 
-- **启动：** LLVM 编译耗时（大型项目需数秒至数分钟）；增量编译可摊销此开销。
-- **稳态速度：** 与原生 C 持平（1× 基准线）。
-- **使用场景：** 生产二进制文件、长期运行的服务、性能敏感代码。
+- **启动：** 预先进行 LLVM 编译，可通过增量构建摊销开销。
+- **稳态速度：** 以与原生 C 持平（1× 基准线）为目标。
+- **使用场景：** 生产二进制文件、长期运行的服务以及性能敏感代码。
 
-声明为 `Tier.Aot` 的 cog 是生产代码的默认选择。AOT 运行时必须遵守[无 libc 契约](/zh/docs/architecture/no-libc-architecture)：在 Linux/FreeBSD 上使用直接系统调用，在 macOS 上使用 libSystem，在 Windows 上使用 kernel32/ntdll，在嵌入式目标上使用裸机设施。选择 `Tier.Aot` 本身并不证明符合该契约：运行时与链接器层面仍可能存在缺口，生成的制品仍需接受检查。
+未注解的 cog 默认采用 `Tier.MultiTier([Tier.Interp, Tier.Aot])`（与 `shape_default_for_unannotated()` 一致），而绝不可回退至解释执行的生产模块则会显式锁定为 `Tier.Aot`。AOT 运行时必须遵守[无 libc 契约](/zh/docs/architecture/no-libc-architecture)：在 Linux/FreeBSD 上使用直接系统调用，在 macOS 上使用 `libSystem`，在 Windows 上使用 `kernel32`/`ntdll`，在嵌入式目标上使用裸机设施。选择 `Tier.Aot` 本身并不证明符合该契约：运行时与链接器层面仍存在缺口，生成的制品仍需接受检查。
 
 ## 4. `Tier.Gpu`——GPU 降级 {#4-tier-gpu-gpu-lowering}
 
-GPU 层级将 VBC 字节码的一个子集降级为 MLIR 以在 GPU 上执行：
+GPU 层级指定面向 GPU 的编译与执行：
 
-- **启动：** MLIR 编译耗时。
+- **启动：** GPU 后端编译耗时。
 - **稳态：** 并行、向量化、GPU 原生执行。
-- **使用场景：** 张量运算、并行仿真、受益于并行化的密码学原语。
+- **使用场景：** 张量运算、并行仿真以及数据并行工作负载。
 
-GPU 层级仅支持 VBC 操作码的*子集*。声明为 `Tier.Gpu` 的 cog 只能使用受支持的子集；不支持的操作会在 GPU 降级阶段被诊断报错。
+GPU 层级支持 VBC 操作的一个子集。Tier 0 解释器对 GPU 内核派发返回 `NotImplemented`；GPU 工作负载需通过 AOT/GPU 后端路径（`verum run --aot --gpu` 或 `verum build`）进行编译。
 
 ## 5. `Tier.Check`——仅抽象解释 {#5-tier-check-abstract-interpretation-only}
 
-Check 层级仅对 cog 运行抽象解释而不生成代码。适用于：
+Check 层级仅对 cog 进行静态检查而不生成可执行代码。适用于：
 
-- 仅用于记录接口的规范 cog。
-- 等待实现的桩（stub）cog。
-- 通过静态方式检查行为的测试脚手架。
+- 职责为记录接口或理论的规范 cog。
+- 等待运行时实现的桩（stub）cog。
+- 从不在运行时执行的静态验证脚手架。
 
-`Tier.Check` cog 在审计阶段是可容许的，但不会产出运行时制品。未经桥接而将其与 `Tier.Aot` cog 组合会触发 `AP-004`。
+`Tier.Check` cog 在检查与审计阶段是可容许的，但不会产出运行时制品。由于 `tier_compatible_with(Tier.Check, other)` 对所有可执行层级（`Interp`、`Aot`、`Gpu`）均返回 `false`，将 `Tier.Check` cog 与可执行 cog 组合会触发 `AP-004`。
 
 ## 6. `Tier.MultiTier([...])`——多层级目标 {#6-tier-multitier-multi-tier-targets}
 
-对于合理面向多个执行层级的 cog——例如同时用于 Tier 0（REPL 求值）与 Tier 1（生产环境）的数学库——可声明 `MultiTier([Tier.Interp, Tier.Aot])`。编译器会校验该 cog 主体在所列出的每一个层级下均是可容许的。
+合理面向多个执行层级的 cog——例如同时用于 Tier 0（REPL 求值）与 Tier 1（生产环境）的数学库——可声明 `Tier.MultiTier([Tier.Interp, Tier.Aot])`。
 
-带有 `MultiTier(...)` 的 cog 可以无需桥接属性而与任何所列层级的 cog 组合。
+根据 `tier_compatible_with`（以及内核侧的 `Tier::compatible_with`），`MultiTier` cog 可以直接与任意位于其允许列表中的层级 cog 组合，而不会触发 `AP-004`。当两个 `MultiTier` Shape 在 `A ⊗ B` 下组合时，它们的允许层级列表取交集。
 
 ## 7. 层级混用检查 {#7-the-tier-mixing-check}
 
-当处于层级 T1 的 cog 在没有显式 `@bridge_tier(...)` 属性的情况下调用处于不同层级 T2 的 cog 时，会触发 `AP-004 TierMixing`：
+当处于层级 `T1` 的 cog 依赖或组合了处于不兼容层级 `T2` 的 cog（即 `!tier_compatible_with(T1, T2)`）时，会触发 `AP-004 TierMixing`（`ATS-V-AP-004`）：
 
 ```verum
 @arch_module(at_tier: Tier.Aot)
 module my_app.production;
 
-@arch_module(at_tier: Tier.Interp)
-module my_app.repl_helpers;
-
-// 在 production.vr 中：
 mount my_app.repl_helpers;
-fn process(tx: Tx) -> ... {
-    repl_helpers.dump(tx)              // <-- 此处触发 AP-004
+
+fn process(tx: Text) -> () {
+    repl_helpers.dump(tx);    // 当 repl_helpers 为 Tier.Interp 时触发 AP-004
 }
 ```
 
-诊断信息会定位跨层级调用点，并建议采取以下措施之一：
+当 `AP-004` 触发时，可通过以下方式解决不匹配：
 
-1. 移除该调用（生产代码不应依赖 REPL 辅助函数）。
-2. 在被调用函数上添加 `@bridge_tier(from: Tier.Aot, to: Tier.Interp)` 属性。
-3. 将被调用 cog 提升为 `Tier.MultiTier([Tier.Interp, Tier.Aot])`。
+1. 移除跨层级依赖（生产代码不应依赖仅限解释器使用的辅助模块）。
+2. 当两个层级均确实受支持时，将被调用的 cog 提升为 `Tier.MultiTier([Tier.Interp, Tier.Aot])`。
+3. 当跨层级边界是刻意为之时，使用 `@bridge_tier(...)` 声明显式桥接边界。
 
 ## 8. `@bridge_tier(...)` 属性 {#8-the-bridgetier-attribute}
 
-当跨层级调用是刻意为之时，桥接属性使其成为显式受控的边界：
+当跨层级边界是刻意为之时，Verum 识别带类型的属性 `@bridge_tier(from: ..., to: ...)`：
 
 ```verum
 @bridge_tier(from: Tier.Aot, to: Tier.Interp)
-public fn dump(tx: Tx) -> ()
+public fn dump(tx: Text) -> () {
+    print(tx);
+}
 ```
 
-该桥接的作用包括：
+属性解析器（`verum_kernel::arch_parse::parse_bridge_tier`）会对照 `Tier` 校验两个必填命名参数（`from` 与 `to`），并生成 `verum_kernel::arch::BridgeTier` 值。
 
-- 为*当前特定函数*解除架构禁令。
-- 在调用点插入运行时层级转换（AOT 调用方通过解释器调用被调用函数）。
-- 在审计编年史中记录一次性能边界开销。
-
-审计编年史会记录每一个层级桥接以供审查。
+:::caution{title="当前限制"}
+`@bridge_tier(...)` 会作为架构元数据被解析与校验，但编译器不会在调用点自动合成运行时的 AOT 到解释器转换跳板（thunk），并且 `check_tier_mixing` 会基于声明的模块 Shape 与解析出的对端 `callee_tiers` 执行 `Tier::compatible_with` 检查。对于需要在解释器与原生构建间共享的代码，建议优先使用 `Tier.MultiTier([Tier.Interp, Tier.Aot])`。
+:::
 
 ## 9. Tier 与 CVE Lifecycle 的交互 {#9-tier-and-cve-lifecycle-interaction}
 
-`Tier.Check` cog 不能声明 `Lifecycle.Theorem(...)`——由于不生成代码，E 轴缺失，而 Theorem 要求 E 为正。此类 cog 必须声明为 `Lifecycle.Definition` 或 `Lifecycle.Postulate(...)`。
+`Tier.Check` 不生成可执行代码，而 `Lifecycle.Theorem(...)` 承诺在全部三个维度——可构造性（`C`）、可验证性（`V`）与可执行性（`E`）——上达成完整的 CVE+ 闭包。
 
-`verum audit --bundle` 的 L4 检查强制执行此规则：
+两项独立检查共同强制维护这一边界：
 
-```text
-warning[ATS-V-LIFECYCLE-TIER-MISMATCH]: lifecycle exceeds tier strength
-  --> src/spec_only.vr:1:1
-   |
- 1 | @arch_module(
- 2 |     at_tier:  Tier.Check,
- 3 |     lifecycle: Lifecycle.Theorem("v1.0"),
- 4 | )
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Theorem requires
-   |                                          executable code,
-   |                                          but tier is Check.
-   |
-help: change lifecycle to Definition or Postulate, or
-      change tier to Interp / Aot / Gpu.
+- **`AP-004 TierMixing`：** `Tier.Check` 与 `Tier.Interp`、`Tier.Aot` 及 `Tier.Gpu` 均不兼容，从而防止仅检查规范模块静默进入可执行组合中。
+- **`AP-010 CveIncomplete`（`check_theorem_cve_required_v`）：** 无论 `strict` 标志为何，任何声明 `Lifecycle.Theorem(...)` 的 cog 都必须提供全部三个 CVE 维度（`constructive`、`verifiable_strategy` 与 `executable`）。
+
+因此，不含可执行制品的仅检查规范模块应使用 `Lifecycle.Definition` 或 `Lifecycle.Postulate(...)`：
+
+```verum
+@arch_module(
+    at_tier:   Tier.Check,
+    lifecycle: Lifecycle.Definition,
+)
+module my_app.spec_only;
 ```
 
 ## 10. Tier 与 Foundation 的正交性 {#10-tier-and-foundation-orthogonality}
@@ -173,7 +167,7 @@ Tier 与 [Foundation](./foundation.md) 彼此正交——任意组合均可容�
 | ZfcTwoInacc | Aot | 生产代码 |
 | ZfcTwoInacc | Interp | 开发脚本 |
 | Hott | Check | 纯定理研究 |
-| Cic | Aot | 经 Coq 验证的生产代码 |
+| Cic | Aot | 经验证的生产代码 |
 | Cubical | Interp | Cubical 求值器 REPL |
 
 Foundation 与 Tier 的兼容性表彼此独立。位于 `(Foundation.Hott, Tier.Aot)` 的 cog 受 HoTT 的 AOT 提取限制约束（构造性片段支持提取）。生成的 AOT 运行时所需满足的无 libc 契约是一项额外的实现与制品要求；仅靠类型检查本身并不能证明链接后的输出满足该契约。

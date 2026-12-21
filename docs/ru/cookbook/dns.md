@@ -1,9 +1,9 @@
 ---
 title: DNS-запросы
-description: Разрешение имён хостов — A, AAAA, MX, TXT, SRV, CNAME, PTR — с кэшированием и пользовательскими резолверами.
+description: Разрешение имён хостов — A, AAAA, MX, TXT, SRV, CNAME, PTR — с асинхронными запросами и пользовательскими резолверами.
 locale: "ru"
 canonicalId: "cookbook/dns"
-canonicalSha256: "e794260b973e16bd"
+canonicalSha256: "a634f6c8c0c0f31b"
 slug: "/ru/docs/cookbook/dns"
 ---
 
@@ -13,7 +13,7 @@ Verum поставляется с DNS-клиентом на чистом Verum (
 реализация протокола которого не требует вызова `getaddrinfo` из libc.
 Сокетный путь хостового интерпретатора может использовать libc; сгенерированный AOT-транспорт
 должен соблюдать [строгую границу целевой платформы](/ru/docs/architecture/no-libc-architecture).
-Клиент интегрирован в асинхронную среду выполнения и учитывает отмену,
+Асинхронные свободные функции участвуют в асинхронной среде выполнения и учитывают
 таймауты и структурированную конкурентность.
 
 ## Прямое разрешение {#forward-resolution}
@@ -21,7 +21,7 @@ Verum поставляется с DNS-клиентом на чистом Verum (
 ```verum
 mount core.net.*;
 
-async fn print_ips(host: &Text) using [Network] {
+async fn print_ips(host: &Text) {
     match lookup_host_async(host).await {
         Result.Ok(addrs) => {
             for a in &addrs { print(f"{host} -> {a}"); }
@@ -33,31 +33,38 @@ async fn print_ips(host: &Text) using [Network] {
 
 Вывод:
 
-```
+```text
 example.com -> 93.184.216.34
 example.com -> 2606:2800:220:1:248:1893:25c8:1946
 ```
 
-`lookup_host_async(host)` возвращает **все** записи A и AAAA в виде
-`List<IpAddr>`. Варианты для конкретного семейства адресов СИНХРОННЫ — функций
-`lookup_host_v4_async` / `lookup_host_v6_async` нет:
+`lookup_host_async(host)` возвращает записи A и AAAA в виде
+`List<IpAddr>`. Функции для конкретного семейства адресов синхронны —
+функций `lookup_host_v4_async` и `lookup_host_v6_async` нет:
 
 ```verum
-lookup_host_v4(host)      // Result<List<Ipv4Addr>, DnsError>
-lookup_host_v6(host)      // Result<List<Ipv6Addr>, DnsError>
+fn lookup_families(host: &Text) -> Result<(List<Ipv4Addr>, List<Ipv6Addr>), DnsError> {
+    let v4 = lookup_host_v4(host)?;
+    let v6 = lookup_host_v6(host)?;
+    Result.Ok((v4, v6))
+}
 ```
 
-Весь асинхронный интерфейс `core.net.dns` состоит из трёх свободных функций —
-`lookup_host_async`, `lookup_addr_async`, `resolve_async`. Всё остальное,
-включая каждый метод `Resolver`, синхронно.
+Асинхронный интерфейс `core.net.dns` состоит из трёх свободных функций —
+`lookup_host_async`, `lookup_addr_async` и `resolve_async`. Все
+остальные функции модуля, включая каждый метод `Resolver`, синхронны.
 
 ## Обратное разрешение (PTR) {#reverse-resolution-ptr}
 
 ```verum
-let addr = IpAddress.V4(Ipv4Addr.new(1, 1, 1, 1));
-match lookup_addr_async(&addr).await {
-    Result.Ok(name) => print(f"{addr} -> {name}"),
-    Result.Err(e)   => eprint(f"dns: {e:?}"),
+mount core.net.{IpAddr, Ipv4Addr, lookup_addr_async};
+
+async fn print_ptr() {
+    let addr = IpAddr.V4(Ipv4Addr.new(1, 1, 1, 1));
+    match lookup_addr_async(&addr).await {
+        Result.Ok(name) => print(f"{addr} -> {name}"),
+        Result.Err(e)   => eprint(f"dns: {e:?}"),
+    }
 }
 // Вывод: 1.1.1.1 -> one.one.one.one
 ```
@@ -69,46 +76,58 @@ PTR-запросы ограничиваются по частоте больши
 ## Разрешение для `connect()` {#resolve-for-connect}
 
 ```verum
-let addrs: List<SocketAddr> =
-    resolve_async("example.com", 443).await?;
+mount core.net.{SocketAddr, TcpStream, resolve_async};
 
-let stream = TcpStream.connect_addr_async(&addrs[0]).await?;
+async fn connect_first() -> Result<TcpStream, Text> {
+    let addrs: List<SocketAddr> = resolve_async(&"example.com", 443)
+        .await
+        .map_err(|e| f"{e}")?;
+
+    TcpStream.connect_async(addrs[0])
+        .await
+        .map_err(|e| f"{e}")
+}
 ```
 
-`TcpStream.connect_async` уже обобщён по любому типу,
-реализующему `ToSocketAddrs`, поэтому в большинстве случаев вам не нужно вызывать
-`resolve_async` напрямую:
+`TcpStream.connect_async` обобщён по любой цели `ToSocketAddrs`,
+поэтому в большинстве случаев вам не нужно вызывать `resolve_async` напрямую:
 
 ```verum
-// Неявный DNS + connect:
-let stream = TcpStream.connect_async("example.com:443").await?;
+mount core.net.TcpStream;
+
+async fn connect_direct() -> Result<TcpStream, core.io.IoError> {
+    // Неявное разрешение DNS + подключение:
+    TcpStream.connect_async("example.com:443").await
+}
 ```
 
-Под капотом `ToSocketAddrs` разрешает имя, пробует каждый полученный
-адрес по порядку (по умолчанию сначала IPv6) и возвращает первый
-успешно подключённый сокет.
+Под капотом `ToSocketAddrs` разрешает имя хоста, пробует каждый
+полученный адрес по порядку и возвращает первый успешно подключённый сокет.
 
 ### Подключение Happy Eyeballs {#happy-eyeballs-connect}
 
-:::caution{title="Не реализовано"}
-Happy Eyeballs (RFC 8305 — гонка IPv4 и IPv6 с форой для v6)
-**не реализован**. Ни `TcpStream.connect_happy_eyeballs_async`, ни `HappyEyeballsOptions`
-в `core/` не существуют.
+:::caution{title="Недоступно"}
+Happy Eyeballs (RFC 8305 — гонка IPv4 и IPv6 с форой для IPv6) не реализован.
+Ни `TcpStream.connect_happy_eyeballs_async`, ни `HappyEyeballsOptions`
+в `core.net` не существуют.
 
-Текущая реализация перебирает разрешённые адреса **по порядку**, начиная с IPv6,
-и возвращает первый сокет, которому удалось подключиться:
+`TcpStream.connect` и `TcpStream.connect_async` выполняют разрешение через
+`ToSocketAddrs` и пробуют возвращённые адреса последовательно:
 
 ```verum
-// Синхронный и асинхронный варианты; оба разрешают имя через `ToSocketAddrs`
-// и обходят список адресов последовательно.
-let stream = TcpStream.connect(("example.com", 443))?;
-let stream = TcpStream.connect_async(("example.com", 443)).await?;
+mount core.net.TcpStream;
+
+async fn connect_examples() -> Result<(), core.io.IoError> {
+    let _sync_stream = TcpStream.connect(("example.com", 443))?;
+    let _async_stream = TcpStream.connect_async(("example.com", 443)).await?;
+    Result.Ok(())
+}
 ```
 
-Практическое отличие проявляется при сбое: последовательный обход тратит
-полный таймаут подключения на недоступный IPv6-адрес, прежде чем попробовать
-IPv4 — именно эту задержку и призван устранять Happy Eyeballs. Если вам
-нужна гонка уже сейчас, запустите два подключения под `select` самостоятельно.
+Поскольку обход последовательный, недоступный адрес тратит весь свой
+таймаут подключения до того, как будет предпринята попытка подключиться к
+следующему адресу. Если вам нужна параллельная гонка адресов, запустите
+попытки подключения к кандидатам явно с помощью `select`.
 :::
 
 ## Пользовательский резолвер {#custom-resolver}
@@ -116,239 +135,250 @@ IPv4 — именно эту задержку и призван устранят
 Используйте `Resolver`, когда вам нужно:
 
 - Задать конкретный набор серверов имён.
-- Настроить нестандартный таймаут или число повторов.
-- Использовать отдельный кэш от остальной части процесса.
-- Запрашивать типы записей помимо A/AAAA.
+- Настроить нестандартный таймаут или бюджет повторных попыток.
+- Запрашивать типы записей помимо A и AAAA.
 
 ```verum
-let resolver = Resolver.new()
-    .nameserver_ip(Ipv4Addr.new(1, 1, 1, 1))   // Cloudflare
-    .nameserver_ip(Ipv4Addr.new(8, 8, 8, 8))   // Google
-    .timeout_ms(3_000)
-    .retries(2)
-    .use_tcp(false)          // сначала UDP, переход на TCP при усечении ответа
-    .search_domain("corp.internal")
-    .ndots(1);
+mount core.net.{Ipv4Addr, Resolver};
+
+fn build_resolver() -> Resolver {
+    Resolver.new()
+        .nameserver_ip(Ipv4Addr.new(1, 1, 1, 1))   // Cloudflare
+        .nameserver_ip(Ipv4Addr.new(8, 8, 8, 8))   // Google
+        .timeout_ms(3_000)
+        .retries(2)
+        .use_tcp(false)          // сначала UDP, переход на TCP при усечении ответа
+        .search_domain("corp.internal")
+        .ndots(1)
+}
 ```
 
-Полный набор методов построителя: `new`, `system`, `nameserver`, `nameserver_ip`,
-`timeout_ms`, `retries`, `search_domain`, `ndots`, `use_tcp` — это
-весь список. Проверки DNSSEC и кэша на уровне резолвера нет.
+Интерфейс построителя `Resolver` включает `new`, `system`, `nameserver`,
+`nameserver_ip`, `timeout_ms`, `retries`, `search_domain`, `ndots` и
+`use_tcp`. Проверка DNSSEC и кэширование на уровне резолвера не
+включены.
 
 ### Типы записей {#record-types}
 
-**Методы запросов `Resolver` СИНХРОННЫ.** Весь асинхронный
-интерфейс модуля — это три свободные функции: `lookup_host_async`,
-`lookup_addr_async`, `resolve_async`, и ни одна из них не принимает
-`Resolver`. Вызывайте методы ниже напрямую или выносите вызов за пределы
-исполнителя самостоятельно.
+Все методы запросов `Resolver` **синхронны**. Ни одна из трёх
+асинхронных свободных функций (`lookup_host_async`, `lookup_addr_async`,
+`resolve_async`) не принимает `Resolver`. Вызывайте эти методы напрямую
+или выносите их из асинхронного исполнителя с помощью `spawn_blocking`:
 
 ```verum
-// A + AAAA вместе — отдельных lookup_a / lookup_aaaa нет
-let ips = resolver.lookup("example.com")?;              // List<IpAddr>
+mount core.net.{DnsError, IpAddr, Resolver};
 
-// MX — приоритет в паре с именем почтового хоста
-let mxs = resolver.lookup_mx("example.com")?;           // List<(Int, Text)>
-for (priority, exchange) in &mxs { print(f"{priority} {exchange}"); }
+fn query_records(resolver: &Resolver, addr: &IpAddr) -> Result<(), DnsError> {
+    // A + AAAA вместе
+    let _ips: List<IpAddr> = resolver.lookup(&"example.com")?;
 
-// TXT
-let txts = resolver.lookup_txt("_dmarc.example.com")?;  // List<Text>
+    // MX — (priority, exchange)
+    let mxs: List<(Int, Text)> = resolver.lookup_mx(&"example.com")?;
+    for (priority, exchange) in &mxs {
+        print(f"{priority} {exchange}");
+    }
 
-// SRV — ОДНО имя, уже собранное целиком; не (service, proto, domain)
-let srv = resolver.lookup_srv("_imap._tcp.example.com")?;
-// List<(Int, Int, Int, Text)> — priority, weight, port, target
+    // TXT
+    let _txts: List<Text> = resolver.lookup_txt(&"_dmarc.example.com")?;
 
-// NS
-let ns = resolver.lookup_ns("example.com")?;            // List<Text>
+    // SRV — полное собранное имя службы; возвращает (priority, weight, port, target)
+    let _srv: List<(Int, Int, Int, Text)> = resolver.lookup_srv(&"_imap._tcp.example.com")?;
 
-// PTR — обратный запрос
-let name = resolver.lookup_ptr(&addr)?;                 // Text
+    // NS
+    let _ns: List<Text> = resolver.lookup_ns(&"example.com")?;
+
+    // PTR — обратный запрос
+    let _name: Text = resolver.lookup_ptr(addr)?;
+    Result.Ok(())
+}
 ```
 
-У CNAME и SOA нет отдельных методов. Обращайтесь к ним через `query` —
-обобщённую форму запроса:
+Для CNAME и SOA нет отдельных удобных методов; запрашивайте их через
+общий метод `query`.
 
 ### Произвольный тип запроса {#arbitrary-query-type}
 
 ```verum
-let entries = resolver.query("example.com", DnsRecordType.A)?;
-// List<DnsRecordEntry> — каждый элемент: { record: DnsRecord, ttl: Int }
+mount core.net.{DnsError, DnsRecord, DnsRecordEntry, DnsRecordType, Resolver};
 
-for entry in &entries {
-    print(f"ttl={entry.ttl}");
-    match entry.record {
-        DnsRecord.A(addr)                    => print(f"A {addr}"),
-        DnsRecord.AAAA(addr)                 => print(f"AAAA {addr}"),
-        DnsRecord.CNAME(name)                => print(f"CNAME {name}"),
-        DnsRecord.MX { priority, exchange }  => print(f"MX {priority} {exchange}"),
-        DnsRecord.TXT(text)                  => print(f"TXT {text}"),
-        DnsRecord.NS(host)                   => print(f"NS {host}"),
-        DnsRecord.PTR(name)                  => print(f"PTR {name}"),
-        DnsRecord.SRV { priority, weight, port, target }
-                                             => print(f"SRV {target}:{port}"),
-        DnsRecord.SOA { mname, serial, .. }  => print(f"SOA {mname} {serial}"),
+fn dump_records(resolver: &Resolver) -> Result<(), DnsError> {
+    let entries: List<DnsRecordEntry> = resolver.query(&"example.com", DnsRecordType.A)?;
+
+    for entry in &entries {
+        print(f"ttl={entry.ttl}");
+        match &entry.record {
+            DnsRecord.A(addr)                    => print(f"A {addr}"),
+            DnsRecord.AAAA(addr)                 => print(f"AAAA {addr}"),
+            DnsRecord.CNAME(name)                => print(f"CNAME {name}"),
+            DnsRecord.MX { priority, exchange }  => print(f"MX {priority} {exchange}"),
+            DnsRecord.TXT(text)                  => print(f"TXT {text}"),
+            DnsRecord.NS(host)                   => print(f"NS {host}"),
+            DnsRecord.PTR(name)                  => print(f"PTR {name}"),
+            DnsRecord.SRV { priority, weight, port, target } => {
+                print(f"SRV {priority} {weight} {target}:{port}");
+            }
+            DnsRecord.SOA { mname, serial, .. }  => print(f"SOA {mname} {serial}"),
+        }
     }
+    Result.Ok(())
 }
 ```
 
-`DnsRecordType` — это `A | AAAA | CNAME | MX | TXT | NS | PTR | SRV | SOA |
-ANY`. Обратите внимание, что рядом с записью передаётся TTL — элемент списка представляет собой пару,
-а не одну только запись.
+`DnsRecordType` имеет десять вариантов: `A`, `AAAA`, `CNAME`, `MX`, `TXT`,
+`NS`, `PTR`, `SRV`, `SOA` и `ANY`. Каждый `DnsRecordEntry` связывает
+`record: DnsRecord` с его временем жизни `ttl: Int` в секундах.
 
 ## Кэширование {#caching}
 
-:::danger{title="Кэша нет"}
+:::caution{title="Встроенного DNS-кэша нет"}
+`core.net.dns` не поддерживает внутренний кэш ответов. Каждый вызов
+`lookup`, `query` или свободных функций разрешения обращается к серверу
+имён напрямую.
 
-`grep -ci cache core/net/dns.vr` → **0**. Каждый
-запрос отправляется к серверу имён.
-
-Ранее в этом разделе описывались `cache_clear()`,
-`cache_invalidate(host)`, `cache_stats()` с полем `hit_rate`, метод построителя
-`Resolver.new().cache_capacity(0)` для детерминированных тестов и
-цифра «~50 нс (поиск в хэш-таблице)» для попадания в кэш. Ни одного из этих
-имён не существует, поэтому ничего из этого не измерялось — оценка производительности,
-привязанная к отсутствующему механизму, является самым верным признаком того, что страница
-разошлась со своей библиотекой.
-
-Если вам нужно кэширование, храните результаты самостоятельно: `lookup` возвращает
-`List<IpAddr>`, а `query` возвращает `List<DnsRecordEntry>`, чьё поле `ttl`
-служит значением, по которому кэш отсчитывает срок действия.
-
+Если вашему приложению требуется кэширование DNS, сохраняйте результаты
+в собственном кэше (например, с ключом `(hostname, DnsRecordType)` и
+истечением срока действия по полю `ttl`, возвращаемому в каждом
+`DnsRecordEntry`).
 :::
 
 ## DNS-over-HTTPS (DoH) {#dns-over-https-doh}
 
-:::caution{title="Не реализовано"}
-`DnsTransport` и `with_transport` не существуют, и в файле вообще нет
-поддержки HTTPS:
-
-```
-grep -rlE 'DnsTransport|with_transport' core/ --include='*.vr' | wc -l  # 0
-grep -cEi 'doh|dns-query|https' core/net/dns.vr                         # 0
-```
-
-`Resolver` реален (`grep -n 'type Resolver' core/net/dns.vr`); его
-построитель содержит `nameserver`, `nameserver_ip`,
-`timeout_ms`, `retries`, `search_domain`, `ndots` и `use_tcp` — обычный
-UDP с переходом на TCP. Ниже показана предполагаемая форма DoH-транспорта.
+:::caution{title="Недоступно"}
+`core.net.dns` не включает транспорт DNS-over-HTTPS (DoH).
+`Resolver` взаимодействует по обычному UDP с переходом на TCP (или
+напрямую по TCP через `.use_tcp(true)`). Если вам требуется DoH,
+кодируйте сетевые сообщения и отправляйте HTTPS-запросы с помощью
+[`Http1Client`](/ru/docs/cookbook/http-client) к выбранной конечной точке DoH.
 :::
-
-Транспорт DoH выглядел бы так, как показано ниже. Этот код нельзя вызвать:
-ни `DnsTransport`, ни `with_transport` не существуют, а стоявшее под ним прежде
-утверждение — что DoH переиспользует пул HTTPS процесса
-для аутентификации на уровне соединения — описывало механизм,
-за которым не было никакого кода.
-
-```verum
-// ТОЛЬКО СХЕМА — не компилируется. Здесь ничего не объявлено.
-let resolver = Resolver.new()
-    .with_transport(DnsTransport.Https {
-        endpoint: url#"https://cloudflare-dns.com/dns-query",
-        ech: true,                       // Encrypted Client Hello
-    });
-```
-
-То, что `Resolver` действительно предоставляет — это обычный UDP с переходом на TCP:
-`.nameserver(&addr)`, `.nameserver_ip(ip)`, `.timeout_ms(ms)`,
-`.retries(n)`, `.search_domain(d)`, `.ndots(n)`, `.use_tcp(bool)`.
 
 ## Вспомогательные функции валидации {#validation-helpers}
 
-Избегайте отправки DNS-запроса для строки, которая уже является IP-литералом
-или заведомо некорректным именем:
+`core.net.dns` экспортирует `is_ip_address(&Text) -> Bool` и
+`is_valid_domain(&Text) -> Bool`, чтобы вы могли не отправлять DNS-запросы
+для IP-литералов или некорректных имён хостов:
 
 ```verum
-fn should_resolve(input: &Text) -> Bool {
-    !is_ip_address(input) &&
-    is_valid_domain(input) &&
-    input.len() <= 253                     // макс. длина FQDN
+mount core.net.{
+    DnsError, IpAddr, Ipv4Addr, Ipv6Addr,
+    is_ip_address, is_valid_domain, lookup_host_async,
+};
+
+fn parse_ip_literal(input: &Text) -> Maybe<IpAddr> {
+    if let Result.Ok(v4) = Ipv4Addr.parse(input) {
+        return Maybe.Some(IpAddr.V4(v4));
+    }
+    if let Result.Ok(v6) = Ipv6Addr.parse(input) {
+        return Maybe.Some(IpAddr.V6(v6));
+    }
+    Maybe.None
 }
 
-if should_resolve(host) {
-    lookup_host_async(host).await
-} else if is_ip_address(host) {
-    Result.Ok([parse_ip(host)?])    // уже является IP-адресом
-} else {
-    Result.Err(DnsError.InvalidName)
+fn should_resolve(input: &Text) -> Bool {
+    !is_ip_address(input) && is_valid_domain(input) && input.len() <= 253
+}
+
+async fn resolve_or_parse(host: &Text) -> Result<List<IpAddr>, DnsError> {
+    if should_resolve(host) {
+        lookup_host_async(host).await
+    } else if let Maybe.Some(ip) = parse_ip_literal(host) {
+        Result.Ok([ip])
+    } else {
+        Result.Err(DnsError.InvalidName)
+    }
 }
 ```
 
 ## Массовое разрешение с противодавлением {#bulk-resolution-with-backpressure}
 
-Разрешаете тысячи имён хостов? Ограничьте конкурентность с помощью
-`Semaphore` и `nursery`:
+Чтобы разрешать множество имён хостов конкурентно, не перегружая сервер
+имён, ограничьте конкурентность с помощью
+`core.async.semaphore.AsyncSemaphore` внутри `nursery` и защитите общую
+карту результатов с помощью `Mutex`:
 
 ```verum
-async fn resolve_many(hosts: &List<Text>, concurrency: Int)
-    -> Map<Text, List<IpAddress>>
-    using [Network, IO]
-{
-    let sem = Semaphore.new(concurrency);
-    let mut out = Map.new();
+mount core.async.semaphore.AsyncSemaphore;
+mount core.net.{IpAddr, lookup_host_async};
+mount core.sync.Mutex;
+
+async fn resolve_many(hosts: &List<Text>, concurrency: Int) -> Map<Text, List<IpAddr>> {
+    let sem = Shared.new(AsyncSemaphore.new(concurrency));
+    let out: Shared<Mutex<Map<Text, List<IpAddr>>>> = Shared.new(Mutex.new(Map.new()));
 
     nursery(on_error: wait_all) {
         for host in hosts {
-            let sem2 = sem.clone();
-            let host2 = host.clone();
-            spawn async move {
-                let _permit = sem2.acquire().await;
-                let ips = lookup_host_async(&host2).await
-                    .unwrap_or_else(|_| List.new());
-                out.insert(host2, ips);
+            let sem_ref = sem.clone();
+            let out_ref = out.clone();
+            let host_owned = host.clone();
+            spawn {
+                let _permit = sem_ref.acquire().await;
+                let ips = match lookup_host_async(&host_owned).await {
+                    Result.Ok(found) => found,
+                    Result.Err(_) => List.new(),
+                };
+                let mut guard = out_ref.lock().unwrap();
+                guard.insert(host_owned, ips);
             };
         }
     }
-    out
+
+    let guard = out.lock().unwrap();
+    guard.clone()
 }
 ```
 
 ## Ошибки DNS {#dns-errors}
 
-| Вариант `DnsError`      | Значение                                      |
-|-------------------------|-----------------------------------------------|
-| `NoRecords`             | Запрос выполнен успешно, но записей не найдено. |
-| `NxDomain`              | Сервер имён сообщает, что домен не существует. |
-| `ServFail`              | Временный сбой сервера имён. Повторите запрос. |
-| `Refused`               | Сервер имён отказался отвечать (политика).    |
-| `Timeout`               | Нет ответа в пределах заданного таймаута.     |
-| `InvalidName`           | Синтаксически некорректное имя хоста.         |
-| `InvalidResponse`       | Некорректный формат ответа от сервера.        |
-| `DnssecValidationFailed`| Включён DNSSEC, и проверка подписи не прошла. |
-| `Transport(e)`          | Ошибка нижележащего ввода-вывода.             |
+`core.net.dns.DnsError` определяет 13 вариантов:
+
+| Вариант `DnsError` | Значение |
+|---|---|
+| `NotFound` | Домен не существует (`NXDOMAIN`). |
+| `HostNotFound` | Хост не найден. |
+| `TryAgain` | Временный сбой разрешения; запрос можно безопасно повторить. |
+| `NoRecovery` | Невосстановимая ошибка резолвера. |
+| `NoData` | Допустимое доменное имя, но записей запрошенного типа нет. |
+| `Timeout` | Ответ не получен в пределах настроенного таймаута. |
+| `ServerError` | Ошибка сервера имён (`SERVFAIL` / `NOTIMP`). |
+| `InvalidName` | Синтаксически некорректное доменное имя. |
+| `InvalidResponse` | Некорректный DNS-ответ (`FORMERR` или сбой декодирования). |
+| `NetworkError(Text)` | Сбой нижележащего сокета или сети. |
+| `Truncated` | UDP-ответ был усечён (флаг `TC`) и требует перехода на TCP. |
+| `Refused` | Сервер имён отклонил запрос (`REFUSED`). |
+| `Other(Text)` | Любой другой сбой DNS с описательным сообщением. |
 
 ## Тестирование {#testing}
 
-:::caution{title="Не реализовано"}
-`MockResolver` не существует — ноль объявлений в `core/` — и
-`Resolver` не является контекстом, поэтому конструкция `provide Resolver = mock in { … }`,
-которую ранее показывал этот раздел, также не могла быть написана. Обе
-половины примера упоминали механизмы, за которыми не было кода.
+:::caution{title="Нет встроенного mock-контекста"}
+`core.net.dns` не поставляет `MockResolver`, а `Resolver` является
+обычным значением, а не `context` для внедрения зависимостей.
 :::
 
-`Resolver` — это значение, поэтому тест направляет его на подконтрольный сервер имён,
-вместо того чтобы подменять тип:
+Направьте `Resolver` на тестовый сервер имён на loopback для автономного
+тестирования:
 
 ```verum
-// Резолвер, направленный на тестовый сервер имён на loopback. `retries`
-// и `timeout_ms` не дают тесту зависнуть, когда тестовый сервер выключен.
-let resolver = Resolver.new()
-    .nameserver_ip(Ipv4Addr.new(127, 0, 0, 1))
-    .timeout_ms(200)
-    .retries(0)
-    .use_tcp(false);
+mount core.net.{Ipv4Addr, Resolver};
 
-match resolver.lookup(&"example.com") {
-    Result.Ok(ips)  => assert(ips.len() > 0),
-    // При запуске против loopback без слушающего сокета ошибка — НЕ `Timeout`
-    // (проверено). Сопоставляйте именно с тем вариантом, который ожидаете,
-    // а не предполагайте, что мёртвый порт вернёт таймаут.
-    Result.Err(err) => print(f"lookup failed: {err}"),
+fn test_loopback_resolver() {
+    let resolver = Resolver.new()
+        .nameserver_ip(Ipv4Addr.new(127, 0, 0, 1))
+        .timeout_ms(200)
+        .retries(0)
+        .use_tcp(false);
+
+    match resolver.lookup(&"example.com") {
+        Result.Ok(ips) => assert(ips.len() > 0),
+        // При обращении к несвязанному порту loopback ОС может вернуть
+        // сетевую ошибку, а не `Timeout`; обрабатывайте фактический вариант ошибки.
+        Result.Err(err) => print(f"lookup failed: {err}"),
+    }
 }
 ```
 
-Свободные функции (`lookup_host`, `lookup_addr`, `resolve`) читают
-системную конфигурацию и не могут быть перенаправлены, поэтому тест, который
-не должен обращаться к сети, использует `Resolver` и его методы.
+Свободные функции (`lookup_host`, `lookup_addr`, `resolve` и их
+асинхронные аналоги `_async`) читают системную конфигурацию резолвера и
+не могут быть перенаправлены на тестовый сервер имён; используйте
+настроенный `Resolver`, когда тесты не должны обращаться к публичной сети.
 
 ## См. также {#see-also}
 
@@ -356,7 +386,7 @@ match resolver.lookup(&"example.com") {
   записей.
 - **[TCP эхо-сервер](/ru/docs/cookbook/tcp)** — использует разрешение
   `ToSocketAddrs`.
-- **[HTTP-клиент](/ru/docs/cookbook/http-client)** — использует DNS
-  под капотом.
-- **[Отказоустойчивость](/ru/docs/cookbook/resilience)** — повторы и
-  автоматические выключатели вокруг вызовов DNS.
+- **[HTTP-клиент](/ru/docs/cookbook/http-client)** — использует разрешение
+  DNS под капотом.
+- **[Отказоустойчивость](/ru/docs/cookbook/resilience)** — паттерны
+  повторов и автоматических выключателей вокруг сетевых вызовов.

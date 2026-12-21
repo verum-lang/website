@@ -5,7 +5,7 @@ description: "La primitiva Tier: dónde se ejecuta el código de un cog (Interp,
 slug: "/es/docs/architecture-types/primitives/tier"
 locale: "es"
 canonicalId: "architecture-types/primitives/tier"
-canonicalSha256: "2ec516298c0110b1"
+canonicalSha256: "b3ecf7ebb457b5ef"
 ---
 
 # Tier — ubicación de ejecución {#tier-execution-placement}
@@ -13,8 +13,7 @@ canonicalSha256: "2ec516298c0110b1"
 Un **tier** (nivel de ejecución) en ATS-V es la ubicación de ejecución del
 código de un cog: ¿dónde ejecuta realmente el entorno de ejecución el bytecode?
 El modelo de ejecución de Verum incluye múltiples niveles que comparten el
-mismo bytecode VBC (Verum Bytecode), pero difieren en su compilación y
-despacho:
+bytecode VBC como IR canónica, pero difieren en su compilación y despacho:
 
 ```verum
 public type Tier is
@@ -29,29 +28,27 @@ Cinco variantes:
 
 - **Interp** — Intérprete de Nivel 0. Arranque instantáneo, sin compilación.
 - **Aot** — Binario nativo ahead-of-time de Nivel 1 mediante LLVM.
-- **Gpu** — Código dirigido a GPU mediante bajada (*lowering*) a MLIR.
-- **Check** — Únicamente interpretación abstracta; no se emite código.
-- **MultiTier(...)** — Código que apunta simultáneamente a múltiples niveles.
+- **Gpu** — Compilación dirigida a GPU mediante el backend de bajada (*lowering*) a GPU.
+- **Check** — Únicamente verificación de tipos y análisis estático; no se emite código ejecutable.
+- **MultiTier(...)** — Código que apunta simultáneamente a múltiples niveles listados.
 
 Un cog declara su nivel mediante `@arch_module(at_tier: Tier.Aot)`. Las
-incompatibilidades sin un puente explícito disparan
+composiciones de niveles incompatibles y las llamadas entre niveles disparan
 [`AP-004 TierMixing`](../anti-patterns/classical.md#ap-004).
 
-:::note{title="Anclaje de cambio de nombre"}
-Los borradores anteriores denominaban `TierCheck` a la variante de solo
-verificación de tipos. El nombre canónico es ahora `Check`, en consonancia con
-`verum_kernel::arch::Tier::Check` en el núcleo y con lo que acepta el analizador
-en `arch_parse::parse_tier`. El código fuente existente que declare
-`Tier.TierCheck` fallará con `UnknownVariant{kind:"Tier", value:"TierCheck"}` y
-debe renombrarse. Véase la
-[prueba de anclaje entre lados](../cross-side-pin.md) para conocer la
+:::note{title="Alineación entre lados"}
+La variante de solo verificación se escribe `Tier.Check` tanto en
+`core.architecture.types.Tier` como en `verum_kernel::arch::Tier::Check`,
+y se analiza mediante `arch_parse::parse_tier`. Cualquier nombre de variante
+no reconocido falla al analizarse con `ArchParseError.UnknownVariant`. Véase
+la [prueba de anclaje entre lados](../cross-side-pin.md) para conocer la
 disciplina de alineación.
 :::
 
 ## 1. El panorama de niveles de ejecución {#1-the-execution-tier-landscape}
 
-El entorno de ejecución de Verum cuenta con tres rutas de ejecución principales
-que comparten el mismo bytecode VBC (Verum Bytecode):
+Las rutas de ejecución de Verum comparten el bytecode VBC como representación
+intermedia canónica:
 
 ```text
    .vr source
@@ -63,153 +60,167 @@ que comparten el mismo bytecode VBC (Verum Bytecode):
    ┌────┴────┬─────────┬──────────┐
    │         │         │          │
    ▼         ▼         ▼          ▼
- Interp   Aot       Gpu        Check
- (nivel 0) (nivel 1) (nivel 1g) (sin ejec.)
+ Interp    Aot       Gpu        Check
+ (nivel 0) (nivel 1) (GPU)      (sin ejec.)
 ```
 
-El bytecode es el mismo; el despacho difiere. La corrección es idéntica en
-todas las rutas —una función que devuelve `42` devuelve `42` con independencia
-del nivel—, pero el rendimiento, el tiempo de arranque y las características de
-memoria varían sustancialmente.
+La representación en bytecode es compartida, mientras que el despacho, la
+latencia de arranque y las características en tiempo de ejecución difieren
+según el backend. Véase
+[Niveles y perfiles de ejecución](../../architecture/runtime-tiers.md) para
+conocer las fronteras de ejecución actuales de los backends y las brechas
+conocidas de paridad entre el intérprete y AOT.
 
 ## 2. `Tier.Interp` — el intérprete {#2-tier-interp-the-interpreter}
 
 El intérprete de Nivel 0 ejecuta el bytecode VBC directamente:
 
-- **Arranque:** instantáneo, sin paso de compilación.
-- **Velocidad en estado estacionario:** ~10-30 % del código nativo (intérprete
-  típico).
-- **Casos de uso:** iteración de desarrollo, REPL, scripts, recarga en
-  caliente.
+- **Arranque:** inmediato, sin un paso de compilación con LLVM.
+- **Velocidad en estado estacionario:** rendimiento de intérprete, adecuado para
+  trabajo interactivo.
+- **Casos de uso:** iteración de desarrollo, REPL, scripts y ciclos rápidos de
+  retroalimentación.
 
-Se *espera* que los cogs declarados como `Tier.Interp` se ejerciten a través
-del intérprete. Pueden compilarse también bajo AOT (el bytecode es el mismo),
-pero la intención arquitectónica del cog es la ejecución interpretada.
+Los cogs declarados como `Tier.Interp` comunican la ejecución interpretada como
+su ubicación arquitectónica.
 
 ## 3. `Tier.Aot` — el compilador AOT {#3-tier-aot-the-aot-compiler}
 
 La ruta de Nivel 1 baja el bytecode VBC a LLVM IR y emite un binario nativo:
 
-- **Arranque:** tiempo de compilación de LLVM (segundos a minutos en proyectos
-  grandes); la compilación incremental amortiza esto.
-- **Velocidad en estado estacionario:** paridad con C nativo (el listón 1×).
-- **Casos de uso:** binarios de producción, servicios de larga duración, código
+- **Arranque:** compilación ahead-of-time con LLVM, amortizada mediante
+  compilaciones incrementales.
+- **Velocidad en estado estacionario:** objetivo de paridad con C nativo
+  (el listón 1×).
+- **Casos de uso:** binarios de producción, servicios de larga duración y código
   sensible al rendimiento.
 
-Los cogs declarados como `Tier.Aot` son el valor por defecto para código de
-producción. El entorno de ejecución AOT debe obedecer el
+Los cogs sin anotación usan por defecto `Tier.MultiTier([Tier.Interp, Tier.Aot])`
+(en correspondencia con `shape_default_for_unannotated()`), mientras que los
+módulos de producción que nunca deben recurrir a la ejecución interpretada fijan
+`Tier.Aot` explícitamente. El entorno de ejecución AOT debe obedecer el
 [contrato sin libc](/es/docs/architecture/no-libc-architecture): llamadas al
-sistema directas en Linux/FreeBSD, libSystem en macOS, kernel32/ntdll en
+sistema directas en Linux/FreeBSD, `libSystem` en macOS, `kernel32`/`ntdll` en
 Windows e instalaciones bare-metal en destinos embebidos. Seleccionar `Tier.Aot`
-no demuestra conformidad: persisten brechas en el entorno de ejecución y en el
-enlazador, y el artefacto resultante requiere inspección.
+no demuestra conformidad por sí solo: persisten brechas en el entorno de
+ejecución y en el enlazador, y el artefacto resultante requiere inspección.
 
 ## 4. `Tier.Gpu` — bajada a GPU {#4-tier-gpu-gpu-lowering}
 
-El nivel GPU baja un subconjunto del bytecode VBC a MLIR para su ejecución en
-GPU:
+El nivel GPU designa la compilación y ejecución dirigidas a GPU:
 
-- **Arranque:** tiempo de compilación de MLIR.
-- **Estado estacionario:** paralelo, vectorizado, nativo de GPU.
-- **Casos de uso:** operaciones tensoriales, simulaciones paralelas, primitivas
-  criptográficas que se benefician del paralelismo.
+- **Arranque:** tiempo de compilación del backend de GPU.
+- **Estado estacionario:** ejecución paralela, vectorizada y nativa de GPU.
+- **Casos de uso:** operaciones tensoriales, simulaciones paralelas y cargas de
+  trabajo paralelas de datos.
 
-El nivel GPU admite un *subconjunto* de códigos de operación VBC. Los cogs
-declarados como `Tier.Gpu` deben utilizar únicamente el subconjunto soportado;
-las operaciones no soportadas se diagnostican en el momento de la bajada a GPU.
+El nivel GPU admite un subconjunto de operaciones VBC. El intérprete de Nivel 0
+devuelve `NotImplemented` para el despacho de núcleos GPU; las cargas de trabajo
+GPU se compilan a través de la ruta del backend AOT/GPU (`verum run --aot --gpu`
+o `verum build`).
 
 ## 5. `Tier.Check` — solo interpretación abstracta {#5-tier-check-abstract-interpretation-only}
 
-El nivel `Check` pasa el cog por interpretación abstracta sin emitir código.
+El nivel `Check` comprueba el cog estáticamente sin emitir código ejecutable.
 Se utiliza para:
 
-- Cogs de especificación cuya única función es documentar una interfaz.
-- Cogs provisionales (*stubs*) a la espera de implementación.
-- Andamiaje de pruebas cuyo comportamiento se comprueba estáticamente.
+- Cogs de especificación cuya función es documentar una interfaz o teoría.
+- Cogs provisionales (*stubs*) a la espera de implementación en tiempo de ejecución.
+- Andamiaje de verificación estática que nunca se ejecuta en tiempo de ejecución.
 
-Un cog `Tier.Check` es admisible en tiempo de auditoría, pero no produce un
-artefacto en tiempo de ejecución. Componerlo con un cog `Tier.Aot` sin un puente
-dispara `AP-004`.
+Un cog `Tier.Check` es admisible en tiempo de verificación y auditoría, pero no
+produce ningún artefacto en tiempo de ejecución. Debido a que
+`tier_compatible_with(Tier.Check, other)` devuelve `false` para todo nivel
+ejecutable (`Interp`, `Aot`, `Gpu`), componer un cog `Tier.Check` con un cog
+ejecutable dispara `AP-004`.
 
 ## 6. `Tier.MultiTier([...])` — destinos multinivel {#6-tier-multitier-multi-tier-targets}
 
 Un cog que legítimamente apunta a múltiples niveles —por ejemplo, una
 biblioteca matemática usada tanto en Nivel 0 (para evaluación en el REPL) como
-en Nivel 1 (para producción)— declara `MultiTier([Tier.Interp, Tier.Aot])`. El
-compilador verifica que el cuerpo del cog sea admisible en cada nivel listado.
+en Nivel 1 (para producción)— declara `Tier.MultiTier([Tier.Interp, Tier.Aot])`.
 
-Un cog con `MultiTier(...)` puede componerse con cogs en cualquiera de sus
-niveles listados sin atributos de puente.
+Bajo `tier_compatible_with` (y `Tier::compatible_with` en el núcleo), un cog
+`MultiTier` se compone directamente con cualquier cog cuyo nivel aparezca en su
+lista permitida sin disparar `AP-004`. Cuando dos formas `MultiTier` se componen
+bajo `A ⊗ B`, sus listas de niveles permitidos se intersecan.
 
 ## 7. La comprobación de mezcla de niveles {#7-the-tier-mixing-check}
 
-`AP-004 TierMixing` se dispara cuando un cog en el nivel T1 llama a un cog en
-el nivel T2 (distinto) sin un atributo `@bridge_tier(...)` explícito:
+`AP-004 TierMixing` (`ATS-V-AP-004`) se dispara cuando un cog en el nivel `T1`
+depende de o se compone con un cog en un nivel incompatible `T2` (es decir,
+`!tier_compatible_with(T1, T2)`):
 
 ```verum
 @arch_module(at_tier: Tier.Aot)
 module my_app.production;
 
-@arch_module(at_tier: Tier.Interp)
-module my_app.repl_helpers;
-
-// En production.vr:
 mount my_app.repl_helpers;
-fn process(tx: Tx) -> ... {
-    repl_helpers.dump(tx)              // <-- aquí se dispara AP-004
+
+fn process(tx: Text) -> () {
+    repl_helpers.dump(tx);    // dispara AP-004 cuando repl_helpers es Tier.Interp
 }
 ```
 
-El diagnóstico identifica el punto de llamada entre niveles y sugiere una de
-estas opciones:
+Cuando se dispara `AP-004`, resuelve la incompatibilidad mediante:
 
-1. Eliminar la llamada (el código de producción no debería depender de
-   utilidades del REPL).
-2. Añadir un atributo `@bridge_tier(from: Tier.Aot, to: Tier.Interp)` a la
-   función receptora.
-3. Promover el cog llamado a `Tier.MultiTier([Tier.Interp, Tier.Aot])`.
+1. Eliminar la dependencia entre niveles (el código de producción no debería
+   depender de utilidades exclusivas del intérprete).
+2. Promover el cog llamado a `Tier.MultiTier([Tier.Interp, Tier.Aot])` cuando
+   ambos niveles estén genuinamente soportados.
+3. Declarar una frontera de puente explícita con `@bridge_tier(...)` cuando la
+   frontera entre niveles sea intencional.
 
 ## 8. El atributo `@bridge_tier(...)` {#8-the-bridgetier-attribute}
 
-Cuando una llamada entre niveles es intencional, el atributo de puente la hace
-explícita y auditable:
+Cuando una frontera entre niveles es intencional, Verum reconoce el atributo
+tipado `@bridge_tier(from: ..., to: ...)`:
 
 ```verum
 @bridge_tier(from: Tier.Aot, to: Tier.Interp)
-public fn dump(tx: Tx) -> ()
+public fn dump(tx: Text) -> () {
+    print(tx);
+}
 ```
 
-El puente:
+El analizador de atributos (`verum_kernel::arch_parse::parse_bridge_tier`)
+valida ambos argumentos nombrados obligatorios (`from` y `to`) contra `Tier` y
+produce un valor `verum_kernel::arch::BridgeTier`.
 
-- Levanta la prohibición arquitectónica para *esta función específica*.
-- Inserta una transición de nivel en tiempo de ejecución en el punto de llamada
-  (el invocador AOT invoca al intérprete para la función llamada).
-- Añade un coste de frontera de rendimiento a la crónica de auditoría.
-
-La crónica de auditoría registra cada puente de nivel para su revisión.
+:::caution{title="Limitación actual"}
+`@bridge_tier(...)` se analiza y valida como metadatos arquitectónicos, pero el
+compilador no sintetiza automáticamente un *thunk* de transición en tiempo de
+ejecución de AOT a intérprete en el punto de llamada, y `check_tier_mixing`
+comprueba `Tier::compatible_with` sobre las formas de módulo declaradas y los
+`callee_tiers` resueltos de los pares. Para código compartido entre el intérprete
+y compilaciones nativas, prefiere `Tier.MultiTier([Tier.Interp, Tier.Aot])`.
+:::
 
 ## 9. Interacción entre Tier y CVE Lifecycle {#9-tier-and-cve-lifecycle-interaction}
 
-Un cog `Tier.Check` no puede declarar `Lifecycle.Theorem(...)`: sin emisión de
-código, el eje E está ausente, y un `Theorem` requiere positividad en E. Un cog
-así debe ser `Lifecycle.Definition` o `Lifecycle.Postulate(...)`.
+`Tier.Check` no emite código ejecutable, mientras que `Lifecycle.Theorem(...)`
+compromete al cierre CVE+ completo en los tres ejes — Constructivo (`C`),
+Verificable (`V`) y Ejecutable (`E`).
 
-La comprobación L4 de `verum audit --bundle` hace cumplir esto:
+Dos comprobaciones independientes hacen cumplir esta frontera:
 
-```text
-warning[ATS-V-LIFECYCLE-TIER-MISMATCH]: lifecycle exceeds tier strength
-  --> src/spec_only.vr:1:1
-   |
- 1 | @arch_module(
- 2 |     at_tier:  Tier.Check,
- 3 |     lifecycle: Lifecycle.Theorem("v1.0"),
- 4 | )
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Theorem requires
-   |                                          executable code,
-   |                                          but tier is Check.
-   |
-help: change lifecycle to Definition or Postulate, or
-      change tier to Interp / Aot / Gpu.
+- **`AP-004 TierMixing`:** `Tier.Check` es incompatible con `Tier.Interp`,
+  `Tier.Aot` y `Tier.Gpu`, lo que impide que un módulo de especificación de solo
+  verificación entre silenciosamente en una composición ejecutable.
+- **`AP-010 CveIncomplete` (`check_theorem_cve_required_v`):** todo cog que
+  declare `Lifecycle.Theorem(...)` debe suministrar los tres ejes CVE
+  (`constructive`, `verifiable_strategy` y `executable`) con independencia del
+  indicador `strict`.
+
+Por tanto, un módulo de especificación de solo verificación sin artefacto
+ejecutable utiliza `Lifecycle.Definition` o `Lifecycle.Postulate(...)`:
+
+```verum
+@arch_module(
+    at_tier:   Tier.Check,
+    lifecycle: Lifecycle.Definition,
+)
+module my_app.spec_only;
 ```
 
 ## 10. Ortogonalidad entre Tier y Foundation {#10-tier-and-foundation-orthogonality}
@@ -222,7 +233,7 @@ es admisible:
 | ZfcTwoInacc | Aot | Código de producción |
 | ZfcTwoInacc | Interp | Scripts de desarrollo |
 | Hott | Check | Investigación solo de teoremas |
-| Cic | Aot | Código de producción verificado en Coq |
+| Cic | Aot | Código de producción verificado |
 | Cubical | Interp | REPL con evaluador cúbico |
 
 Las tablas de compatibilidad para `Foundation` y `Tier` son independientes. Un

@@ -1,52 +1,47 @@
 ---
 sidebar_position: 15
 title: "Auto-application — ATS-V annoté par ATS-V"
-description: "ATS-V se type lui-même. Chaque primitive du système de types architecturaux est déclarée dans un cog Verum dont la propre Shape est vérifiée par ce même vérificateur de types architecturaux."
+description: "ATS-V se type lui-même. Chaque primitive du système de types architecturaux est déclarée dans un cog Verum dont la propre ModuleShape est vérifiée par ce même vérificateur de types architecturaux."
 slug: "/fr/docs/architecture-types/self-application"
 locale: "fr"
 canonicalId: "architecture-types/self-application"
-canonicalSha256: "12837c3db477460e"
+canonicalSha256: "7d20239788255388"
 ---
 
 # Auto-application — ATS-V annoté par ATS-V {#self-application-ats-v-annotated-by-ats-v}
 
-Une revendication de correction dans un système qui en classe d'autres
-n'est porteuse que lorsque *le système survit à sa propre classification*.
-Un système de types incapable de se typer lui-même ; un cadre de
-vérification incapable de vérifier sa propre correction ; un système de
-types architecturaux incapable d'annoter ses propres primitives — chacun
-est, par construction, plus faible que les artefacts qu'il prétend régir.
+Une revendication de correction dans un système qui en classe d'autres est
+plus forte lorsque *le système survit à sa propre classification*. Un système
+de types architecturaux incapable d'annoter ses propres primitives est plus
+faible que les artefacts qu'il prétend régir.
 
 ATS-V est **auto-applicable**. Chaque primitive du système de types
 architecturaux — `Capability`, `Boundary`, `Composition`, `Lifecycle`,
-`Foundation`, `Tier`, `Stratum`, `Shape` — est déclarée dans un cog Verum
-dont la propre `Shape` est vérifiée par ce même vérificateur de types
-architecturaux.
+`Foundation`, `Tier`, `MsfsStratum` et `CveClosure`, agrégées dans
+`ModuleShape` (miroir de `verum_kernel::arch::Shape` côté noyau) — est
+déclarée dans des modules Verum dont les propres formes `@arch_module(...)`
+sont vérifiées par ce même vérificateur de types architecturaux.
 
-Cette page documente l'auto-application : quel cog déclare les types
-d'ATS-V, ce que sa `Shape` revendique et pourquoi l'auto-application
-dépasse l'esthétique — elle constitue le *test* que les primitives d'ATS-V
-sont suffisantes.
+Cette page documente l'auto-application : quel cog déclare les types d'ATS-V,
+ce que sa forme revendique, comment la récursion est ancrée sans circularité
+et ce que `verum audit --arch-corpus` consigne.
 
 ## 1. Le cog qui déclare ATS-V {#1-the-cog-that-declares-ats-v}
 
-Les primitives d'ATS-V résident dans `core.architecture.types`. La propre
-annotation `@arch_module(...)` du cog est la suivante :
+Les primitives d'ATS-V résident dans `core.architecture.types`. Sa véritable
+déclaration `@arch_module(...)` et ses montages dans `core/architecture/types.vr`
+sont les suivants :
 
 ```verum
 @arch_module(
     foundation: Foundation.ZfcTwoInacc,
-    stratum:    MsfsStratum.LFnd,
-    lifecycle:  Lifecycle.Theorem("v0.1"),
+    stratum: MsfsStratum.LFnd,
+    lifecycle: Lifecycle.Definition
 )
 module core.architecture.types;
 
-// `Bool`, `Int`, `Maybe`, `List` et `Text` sont intégrés — il n'y a
-// aucun `core.prelude` depuis lequel les monter, et aucun `mount` n'est nécessaire.
-
-// =====================================================================
-// Les huit primitives architecturales — déclarées ici, vérifiées par ATS-V
-// =====================================================================
+// `Bool`, `Int`, `Maybe`, `List` et `Text` sont des types intégrés du prélude.
+mount core.io.{File};
 
 public type Capability is
     | Read(ResourceTag)
@@ -59,7 +54,14 @@ public type Capability is
     | Network(NetProtocol, NetDirection)
     | CustomCapability(Text);
 
-public type Boundary is { ... };
+public type Boundary is {
+    messages_in: List<MessageType>,
+    messages_out: List<MessageType>,
+    capability_handoff: List<Capability>,
+    invariants: List<BoundaryInvariant>,
+    wire_encoding: WireEncoding,
+    physical_layer: BoundaryPhysicalLayer,
+};
 
 public type Lifecycle is
     | Hypothesis(ConfidenceLevel)
@@ -71,170 +73,172 @@ public type Lifecycle is
     | Interpretation(Text)
     | Retracted(Text, Maybe<Text>)
     | Obsolete(Text, Maybe<Text>);
-
-// ... les primitives restantes ...
 ```
 
-Le cog se déclare comme un théorème `[T]`, fondation ZFC + 2-inacc,
-strate `LFnd`. Le compilateur vérifie ces revendications par rapport au
-corps, exactement comme il le ferait pour tout autre cog annoté.
+`core.architecture.types` — comme chaque module sous `core/architecture/`
+(`mod`, `types`, `capability_ontology`, `anti_patterns`, `mtac`,
+`counterfactual`, `adjunction`, `yoneda`, `composition`, `corpus`, `phase`,
+`parse`) — se déclare en `Lifecycle.Definition`, `Foundation.ZfcTwoInacc` et
+`MsfsStratum.LFnd`. Le compilateur vérifie ces revendications par rapport au
+module exactement comme il vérifie tout autre cog annoté.
 
 ## 2. La discipline — aucune échappatoire privilégiée {#2-the-discipline-no-privileged-escape}
 
-La discipline cruciale : il n'existe **aucune issue de secours
-privilégiée**. Le vérificateur de types architecturaux qui valide le code
-applicatif *valide également* `core.architecture.types`. Si le système de
-types architecturaux rejette une `Shape`, cela inclut les `Shape`
-appartenant à sa propre implémentation.
+Il n'existe **aucune issue de secours privilégiée**. Le vérificateur de types
+architecturaux qui valide le code applicatif valide également
+`core.architecture.types` et les modules voisins `core.architecture.*`. Toute
+violation de forme dans les modules ATS-V de la bibliothèque standard remonte
+par le même pipeline de diagnostic que le code utilisateur.
 
 Trois conséquences concrètes :
 
-1. **Le `Lifecycle` `[T]` du cog exige que chaque fonction publique porte
-   `@verify(...)`.** Et c'est le cas — les définitions de types sont des
-   déclarations de classe `Definition` dont la décharge est triviale.
-2. **La déclaration `Foundation.ZfcTwoInacc` du cog est vérifiée par
-   rapport à ses imports.** Il ne monte que `core.prelude` (qui est
-   lui-même fondé sur ZFC), de sorte que la discipline de fondation est
-   respectée.
-3. **La discipline `composes_with` du cog est vérifiée.** Le cog est
-   monté par `core.architecture.checks` et par de nombreux autres cogs ;
-   le graphe inter-cogs respecte l'ordonnancement de cycle de vie et la
-   discipline des capacités.
+1. **Honnêteté de cycle de vie au niveau Definition.** Parce que
+   `core.architecture.types` définit des types et des fonctions auxiliaires sur
+   données pures plutôt que de revendiquer un théorème autonome appuyé sur un
+   corps de preuve externe, il déclare `Lifecycle.Definition` (`[D]`) — en
+   accord avec la taxonomie CVE où les définitions sont constructibles et
+   exécutables avec une vérification triviale.
+2. **Cohérence de fondation par rapport aux montages.** Sa déclaration
+   `Foundation.ZfcTwoInacc` est vérifiée par rapport à son pair monté
+   (`core.io`), qui occupe également `ZfcTwoInacc`.
+3. **Discipline du graphe inter-cogs.** Les modules en aval dans
+   `core.architecture` — dont `anti_patterns`, `composition`, `corpus`,
+   `phase`, `mtac`, `counterfactual`, `adjunction` et `yoneda` — montent
+   proprement `core.architecture.types` sans cycles (`AP-003`) ni régressions
+   de cycle de vie (`AP-009`).
 
 ## 3. Pourquoi l'auto-application dépasse l'esthétique {#3-why-self-application-is-more-than-aesthetics}
 
 Une primitive dont ATS-V lui-même a besoin mais qu'il ne peut pas exprimer
-dans sa propre surface est, par construction, une primitive qui
-*n'appartient pas* à l'ensemble canonique. L'auto-application est le *test*
-que les primitives sont suffisantes.
+dans sa propre surface signalerait un vocabulaire incomplet. L'auto-application
+vérifie que les primitives canoniques suffisent pour décrire les propres
+modules d'ATS-V.
 
-Trois exemples de tests :
+Trois vérifications concrètes :
 
 ### 3.1 Test : ATS-V peut-il exprimer son propre caractère fondationnel ? {#3-1-test-can-ats-v-express-its-own-foundational-character}
 
-Le cog déclare `Foundation.ZfcTwoInacc` et `MsfsStratum.LFnd`. Ces
-primitives suffisent — aucune extension des variantes de `Foundation` ou
-de `Stratum` n'est nécessaire pour typer le cog. ✓
+`core.architecture.types` déclare `Foundation.ZfcTwoInacc` et
+`MsfsStratum.LFnd`. Aucune variante spéciale de fondation ou de strate n'est
+nécessaire pour typer les propres modules d'ATS-V.
 
 ### 3.2 Test : ATS-V peut-il exprimer sa propre discipline de capacités ? {#3-2-test-can-ats-v-express-its-own-capability-discipline}
 
-Le cog possède un `exposes` vide et un `requires` vide — il ne fournit que
-des définitions de types et n'*effectue* rien. La valeur `[]` (liste
-vide) de la primitive `Capability` suffit pour ce cas. ✓
+`core.architecture.types` définit des types de données purs et des fonctions
+auxiliaires totales (`tier_tag`, `tier_compatible_with`, `lifecycle_rank`,
+`stratum_is_admissible`, `foundation_directly_subsumed_by` et des ancrages de
+correction) sans exposer ni exiger de capacités ambiantes. Omettre `exposes` et
+`requires` (qui prennent par défaut des listes vides avec des indicateurs de
+présence non renseignés dans `CapabilityFieldPresence`) l'exprime directement.
 
 ### 3.3 Test : ATS-V peut-il exprimer ses propres règles de composition ? {#3-3-test-can-ats-v-express-its-own-composition-rules}
 
-Le cog monte `core.prelude` et est monté par de nombreux cogs en aval.
-La primitive `composes_with` (avec ses règles de conservation des
-capacités et du cycle de vie) suffit pour typer le graphe d'imports du
-cog. ✓
+`core.architecture.types` monte `core.io` et est monté par les autres
+sous-modules `core.architecture.*`. Le graphe de composition acyclique standard,
+la compatibilité des fondations et les règles d'ordonnancement de cycle de vie
+typent ces relations sans exemption.
 
-Si l'un quelconque de ces tests *échouait* — si le cog ne pouvait pas être
-typé par ses propres primitives — cela signalerait une primitive
-manquante. Les primitives de Verum ont évolué au fil du temps précisément
-grâce à de tels tests ; les huit primitives actuelles constituent
-l'*ensemble minimal suffisant*.
+## 4. Ancrer la récursion sans circularité {#4-the-recursion-grounded-by-lifecycle-theorem}
 
-## 4. La récursion ancrée par Lifecycle.Theorem {#4-the-recursion-grounded-by-lifecycle-theorem}
+L'auto-application serait circulaire si la correction du vérificateur dépendait
+de l'exécution des définitions Verum mêmes qu'il est en train de vérifier. La
+récursion est ancrée par deux frontières structurelles :
 
-Un anti-patron potentiel : une régression infinie où la correction du
-système de types dépendrait de sa propre correction. Une auto-application
-sans ancrage serait circulaire — la revendication `Lifecycle.Theorem` du
-cog dépend de la correction du système de types architecturaux, qui est
-précisément ce que définit le cog.
+1. **`Lifecycle.Definition` évite les revendications de preuve circulaires.**
+   `core.architecture.types` déclare `[D]` Definition plutôt qu'un théorème
+   `[T]` autoréférentiel non ancré. Ses ancrages de correction sur données
+   pures (`lifecycle_rank_strict_order_holds`,
+   `stratum_l_abs_unique_inadmissible`,
+   `foundation_canonical_inclusions_hold`, `tier_check_runs_nothing`) sont des
+   fonctions totales décidables sur ces définitions.
+2. **La base de vérification de confiance est indépendante.** Les types de
+   surface d'ATS-V résident en Verum (`core/architecture/*.vr`), tandis que
+   l'analyseur architectural, l'algèbre de composition et le vérificateur
+   d'anti-patrons sont implémentés en Rust dans
+   `crates/verum_kernel/src/arch*.rs`. Le noyau Rust est auditable
+   indépendamment, et les modules Verum reflètent ses types.
 
-La récursion est *ancrée* par deux facteurs :
-
-1. **Le `Lifecycle` est `Theorem("v0.1")`** — une version *précise*. Les
-   versions futures pourront être `Theorem("v0.2")`, etc., mais la
-   correction de la version actuelle ne dépend pas des versions futures.
-2. **La base de confiance est indépendante.** Les primitives d'ATS-V sont
-   définies en Verum, mais le *vérificateur* est implémenté en Rust dans
-   `verum_kernel::arch`. L'implémentation Rust est auditable
-   indépendamment ; les primitives côté Verum forment un *miroir* dont
-   l'alignement est verrouillé par des tests côté noyau.
-
-La récursion relève donc de l'*attestation* (le cog atteste de sa propre
-`Shape`), et non de l'*auto-amorçage* (le vérificateur ne s'exécute pas
-dans le code Verum même qu'il est en train de vérifier).
+La récursion relève donc de l'*autodescription* (les modules de surface d'ATS-V
+portent des annotations ATS-V valides vérifiées par le compilateur) plutôt que
+d'un *auto-amorçage* circulaire (le noyau ne s'appuie pas sur le miroir Verum
+pour se valider lui-même).
 
 ## 5. La perspective des sept couches CVE {#5-the-cve-seven-layer-perspective}
 
-L'auto-application est une question de niveau CVE-L6 : *le cadre est-il
-C-V-E lorsqu'il s'applique à lui-même ?* Voir
+L'auto-application est une question de niveau CVE-L6 : *le cadre satisfait-il
+la discipline C-V-E lorsqu'il s'applique à lui-même ?* Voir
 [CVE — hygiène d'articulation](./cve/articulation-hygiene.md)
-pour la discipline d'interdiction de registre L6.
+pour les règles d'interdiction de registre L6.
 
-L'auto-application d'ATS-V répond positivement à L6 :
+Pour `core.architecture.types` au niveau `[D]` Definition :
 
-- **C :** les primitives sont réalisées comme des types Verum — ✓.
-- **V :** le cog est vérifié par le système de types architecturaux — ✓.
-- **E :** les définitions de types s'extraient trivialement — ✓.
-
-Tous trois à L6. Le cadre survit à l'auto-application.
+- **C (Constructible) :** les primitives et les fonctions auxiliaires sur
+  données pures sont réalisées directement en tant que types et fonctions Verum.
+- **V (Vérifiable) :** le module est vérifié par ATS-V lors de la compilation
+  et verrouillé face au noyau Rust par des tests d'alignement.
+- **E (Exécutable) :** les types et les fonctions auxiliaires sur données pures
+  se compilent et s'exécutent comme du code standard de la bibliothèque Verum.
 
 ## 6. L'enregistrement dans la chronique d'audit {#6-the-audit-chronicle-s-record}
 
-`verum audit --arch-corpus` inclut `core.architecture.types` dans son
-inventaire. L'entrée du cog est la suivante :
+`verum audit --arch-corpus` parcourt chaque fichier `.vr` annoté du projet et
+de `core/`, construit le graphe global des montages inter-cogs, exécute
+`check_all_anti_patterns` par cog et écrit
+`target/audit-reports/arch-corpus.json`. Chaque entrée de cog dans `cogs` suit
+le schéma émis par `audit_arch_corpus_with_format` :
 
 ```json
 {
-  "cog":         "core.architecture.types",
-  "lifecycle":   { "variant": "Theorem", "since": "v0.1", "rank": 6 },
-  "foundation":  "ZfcTwoInacc",
-  "stratum":     "LFnd",
-  "at_tier":     "Aot",
-  "exposes":     [],
-  "requires":    [],
-  "composes_with": [],   // valeur par défaut permissive
-  "self_attesting": true
+  "cog": "core.architecture.types",
+  "foundation": "zfc_two_inacc",
+  "stratum": "l_fnd",
+  "lifecycle_tag": "definition",
+  "mount_count": 2,
+  "annotated_mount_count": 1,
+  "violation_count": 0,
+  "violations": []
 }
 ```
 
-Le champ `self_attesting: true` est informatif — il signale les cogs qui
-contribuent à la propre implémentation d'ATS-V. Les auditeurs inspectent
-ces cogs avec une attention particulière parce que leurs `Shape` sont
-porteuses pour le reste de l'audit.
+Le rapport englobant consigne `schema_version`, `kernel_version`, `discipline`
+(`"ats_v_arch_corpus"`), `load_bearing` (`true` ssi
+`total_violation_count == 0`), `annotated_cog_count`, `total_violation_count`,
+`violations_by_code` et `cogs`. Le rapport de corpus applique à
+`core.architecture.types` exactement le même schéma et les mêmes contrôles de
+violation qu'à tout autre cog annoté — il n'existe aucun drapeau d'exemption
+spécial.
 
 ## 7. Le miroir côté noyau {#7-the-kernel-side-mirror}
 
-Le module `core.architecture.types` côté Verum dispose d'un miroir côté
-noyau dans le module `arch` du noyau de confiance. Les deux sont maintenus
-synchronisés par la suite de tests du noyau — chaque variante ajoutée d'un
-côté possède une variante correspondante de l'autre.
+Les modules `core.architecture.*` côté Verum reflètent les modules Rust situés
+sous `crates/verum_kernel/src/arch*.rs` (`arch`, `arch_parse`,
+`arch_anti_pattern`, `arch_composition`, `arch_corpus`, `arch_phase`,
+`arch_mtac`, `arch_counterfactual`, `arch_adjunction`, `arch_yoneda`). La suite
+d'alignement inter-côtés dans `crates/verum_kernel/tests/k_arch_v_alignment.rs`
+vérifie les listes de variantes, les fonctions auxiliaires, les entrées de
+l'ontologie des capacités et les noms d'axiomes de décharge du noyau sur les
+deux côtés.
 
-Ce miroir constitue lui-même un artefact architectural. Le côté noyau
-représente la *base de confiance* (le noyau qui exécute les contrôles) ;
-le côté Verum représente la *surface d'auto-application* (les définitions
-de types que le noyau examine). Toute dérive entre les deux se manifeste
-par un échec de test dans la suite de tests du noyau.
-
-Cette discipline a été maintenue sans dérive à travers de multiples
-révisions. Les nouvelles primitives — lorsque ATS-V est passé de six à
-huit primitives — ont été ajoutées des deux côtés de manière synchrone, la
-suite de tests garantissant la parité.
+Le côté noyau est la *base de confiance* qui exécute la vérification
+architecturale ; le côté Verum est la *surface d'auto-application* accessible
+aux bibliothèques Verum et à l'outillage d'audit. Toute divergence entre les
+deux se manifeste par un échec dans `k_arch_v_alignment`.
 
 ## 8. La clôture finale {#8-the-final-closure}
 
-L'auto-application referme le cadre. ATS-V affirme : *chaque cog déclare
-sa Shape ; la Shape est vérifiée ; les défauts remontent sous forme de
-diagnostics codés RFC*. Le cadre s'inclut lui-même dans « chaque cog » —
-et il survit à la vérification.
-
-Cette clôture est ce qui rend ATS-V apte à servir de fondation plutôt que
-de simple convention. Un cadre exempté de sa propre discipline est, par
-construction, plus faible que sa propre discipline. ATS-V n'en est pas
-exempté.
+L'auto-application referme la discipline du cadre : chaque cog annoté déclare
+sa `ModuleShape`, le noyau vérifie cette forme par rapport au catalogue des
+anti-patrons, et les violations remontent sous forme de diagnostics codés RFC
+(`ATS-V-AP-NNN`). ATS-V inclut ses propres modules de la bibliothèque standard
+dans ce contrôle plutôt que de les en exempter.
 
 ## 9. Références croisées {#9-cross-references}
 
-- [Aperçu de l'architecture comme types](./index.md) — le cadre appliqué
-  au code utilisateur.
-- [Les huit primitives architecturales](./primitives/overview.md) —
-  l'ensemble canonique mis à l'épreuve par l'auto-application.
-- [CVE — hygiène d'articulation](./cve/articulation-hygiene.md) — la
-  discipline d'interdiction de registre L6 à laquelle satisfait
-  l'auto-application.
-- [Protocole d'audit](./audit-protocol.md) — la chronique d'audit qui
-  consigne l'auto-attestation.
+- [Aperçu de l'architecture comme types](./index.md) — le cadre appliqué au
+  code utilisateur.
+- [Les huit primitives architecturales](./primitives/overview.md) — l'ensemble
+  canonique mis à l'épreuve par l'auto-application.
+- [CVE — hygiène d'articulation](./cve/articulation-hygiene.md) — la discipline
+  d'interdiction de registre L6 à laquelle satisfait l'auto-application.
+- [Protocole d'audit](./audit-protocol.md) — le flux de travail d'audit et les
+  rapports de corpus.

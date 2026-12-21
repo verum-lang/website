@@ -4,7 +4,7 @@ title: Verificación con demostradores externos
 description: "Alcance, supuestos y cobertura de backends de los esquemas de reglas exportados del núcleo."
 locale: "es"
 canonicalId: "architecture/external-prover-verification"
-canonicalSha256: "d2cfdf7742fca82f"
+canonicalSha256: "e04be019e496b724"
 slug: "/es/docs/architecture/external-prover-verification"
 ---
 
@@ -97,12 +97,17 @@ verum audit --kernel-soundness --format json
 verum audit --trust-extension-report --format json
 ```
 
-`--external-prover-replay` invoca a Lean mediante `lake build`, a Coq mediante
-`coqc` y a Isabelle mediante `isabelle build`. La configuración predeterminada
-selecciona los tres. Instale la versión de Lean indicada en
-`verification/external/lean/lean-toolchain`. El inventario de Agda en
-`verification/external/agda/KernelSoundness.agda` queda fuera de esta
-reproducción por CLI.
+`--external-prover-replay` regenera los archivos de Lean
+(`KernelSoundness.lean`), Coq (`kernel_soundness.v`) e Isabelle
+(`KernelSoundness.thy`) bajo `target/audit-reports/kernel-soundness/`, y luego
+invoca a Lean mediante `lake build`, a Coq mediante `coqc` y a Isabelle mediante
+`isabelle build`. `--backend` acepta `lean`, `coq`, `isabelle` o `all`, y por
+defecto ejecuta los tres backends reproducibles. Con `--format json`, el
+controlador también escribe
+`target/audit-reports/kernel-soundness/external-prover-replay.json`. Instale la
+versión de Lean indicada en `verification/external/lean/lean-toolchain`. El
+inventario de Agda en `verification/external/agda/KernelSoundness.agda` queda
+fuera de esta reproducción por CLI.
 
 ```bash
 verum audit --external-prover-replay --backend lean

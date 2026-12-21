@@ -1,16 +1,16 @@
 ---
 title: HTTP 客户端
-description: 使用 TLS、首部与重试发起类型化的 GET/POST 请求。
+description: 使用 Http1Client、TLS、首部与重试发起类型化的 GET/POST 请求。
 locale: "zh"
 canonicalId: "cookbook/http-client"
-canonicalSha256: "19711976a65f2270"
+canonicalSha256: "6dd0d6bcf90ef462"
 slug: "/zh/docs/cookbook/http-client"
 ---
 
 # HTTP 客户端 {#http-client}
 
-:::info{title="`Http` 是你的上下文，而非标准库的上下文"}
-`core.net.http` 为你提供基础词汇类型——`Request`、`Response`、`Headers`、`Method`、`StatusCode`、`HttpUrl`、`Cookie`——以及扩展接缝：
+:::info{title="内置 HTTP/1.1 客户端与可替换的 `HttpClient` 扩展接缝"}
+`core.net.http` 定义了 HTTP 基础词汇类型——`Request`、`Response`、`Headers`、`Method`、`StatusCode`、`Version`、`HttpUrl`、`Cookie`、`ClientConfig`、`HttpPoolConfig`、`HttpError`——以及客户端协议：
 
 ```verum
 public type HttpClient is protocol {
@@ -18,72 +18,72 @@ public type HttpClient is protocol {
 };
 ```
 
-它**不附带任何传输实现**，源码树中也没有任何类型实现该协议。因此，下文的 `Http` 是由你自己声明并 `provide` 的上下文，这也是本站所有示例使用它的方式：
+`core.net.http1_client.Http1Client`（重新导出为 `core.net.Http1Client`）使用纯 Verum 实现了 `HttpClient`，底层基于 `TcpStream`（`http://`）以及通过 `TlsStream` 实现的纯 Verum TLS 1.3（`https://`），支持 `Content-Length`、分块传输解码、1xx 临时响应、超时以及可配置的重定向（跨源时会自动剥离 `Authorization`、`X-Vault-Token` 与 `Cookie` 首部）。
 
-```verum
-mount core.net.http.{Request, Response, HttpError};
-
-context Http {
-    async fn get(url: &Text) -> Result<Response, HttpError>;
-    async fn post(url: &Text) -> RequestBuilder;
-}
-```
-
-这正是该接缝的设计初衷，而非缺失：传输层可以自由替换，测试时无需触碰任何套接字即可注入录制的模拟实现。
+`Http1Client` 当前在每次请求中发送 `Connection: close`（尚不支持跨请求连接复用）。如需依赖注入与离线测试，你也可以声明一个应用级 `context Http`，在生产环境由 `Http1Client` 支撑，在测试中替换为模拟实现。HTTP/2（`core.net.http2`）与 HTTP/3（`core.net.http3` / `core.net.h3`）则是独立的线路协议层。
 :::
 
 ### 简单 GET 请求 {#simple-get}
 
 ```verum
-async fn fetch(url: &Text) -> Result<Text, HttpError>
-    using [Http]
-{
-    let resp = Http.get(url).await?;
-    Result.Ok(resp.body_text())      // 同步操作：响应体已在此处
+mount core.net.{Http1Client, HttpError};
+
+async fn fetch(url: Text) -> Result<Text, HttpError> {
+    let client = Http1Client.new();
+    let resp = client.get(url).await?;
+    Result.Ok(resp.body_text())      // 同步操作：响应体已完成缓冲
 }
 
-async fn main() using [Http] {
-    let body = fetch(&"https://example.com/").await.unwrap();
-    println(&body);
+async fn main() {
+    let body = fetch("https://example.com/").await.unwrap();
+    print(body);
 }
 ```
 
 ### POST JSON {#post-json}
 
+`core.net.http.HttpError` 描述的是**传输层**失败（`ConnectionFailed`、`DnsError`、`Timeout`、`InvalidUrl`、`InvalidResponse`、`IoFailure`、`TlsError`、`TooManyRedirects`、`BodyTooLarge`）。诸如 `401` 或 `429` 之类的 HTTP 状态码属于有效的 HTTP 报文交换，因此需要根据状态码分支处理的调用方应将 `HttpError` 包装在应用错误类型中：
+
 ```verum
-// `core.net.http.HttpError` 描述的是传输层（TRANSPORT）失败 ——
-// ConnectionFailed / DnsError / Timeout / InvalidUrl / InvalidResponse /
-// IoFailure / TlsError / TooManyRedirects / BodyTooLarge。它不包含
-// HTTP 状态码变体，因为收到 401 本身是一次成功的报文交换。
-// 因此，希望针对状态码作出响应的调用方应声明自己的错误类型，
-// 并将传输错误包装在其中。
+mount core.base.env;
+mount core.encoding.json;
+mount core.encoding.json.JsonValue;
+mount core.net.{Http1Client, HttpClient, HttpError, Request};
+
 type ApiError is
+    | MissingToken
     | Transport(HttpError)
     | Unauthorized
     | RateLimited { retry_after_secs: Int }
     | Status(Int)
     | BadPayload(Text);
 
-async fn create_user(name: &Text, email: &Text) -> Result<User, ApiError>
-    using [Http]
-{
-    let body = json#"""{"name": "${name}", "email": "${email}"}""";
-    let resp = Http.post(&"https://api.example.com/users")
-        .header(&"Content-Type", &"application/json")
-        .header(&"Authorization", &f"Bearer {env.var(&\"API_TOKEN\")?}")
-        .body(body.to_bytes())
-        .send().await
+async fn create_user(
+    client: &Http1Client,
+    name: &Text,
+    email: &Text,
+) -> Result<JsonValue, ApiError> {
+    let token = env.var(&"API_TOKEN").map_err(|_| ApiError.MissingToken)?;
+    let auth = f"Bearer {token}";
+    let payload = f"{\"name\": \"{name}\", \"email\": \"{email}\"}";
+
+    let req = Request.post("https://api.example.com/users")
+        .header(&"Authorization", &auth)
+        .body_json(payload);
+
+    let resp = client.send(req)
+        .await
         .map_err(|e| ApiError.Transport(e))?;
 
     match resp.status_code().code() {
         200..=299 => {
             let text = resp.body_text();
-            json.parse<User>(&text).map_err(|e| ApiError.BadPayload(f"{e}"))
+            json.parse(&text).map_err(|e| ApiError.BadPayload(f"{e}"))
         }
         401 => Result.Err(ApiError.Unauthorized),
         429 => {
-            // `Headers.get` 已经以 `Maybe<&Text>` 返回第一个值；
-            // `get_all` 则返回全部出现的值。不存在 `get_first`。
+            // `Headers.get` 以 `Maybe<&Text>` 返回第一个值；
+            // `get_all` 返回全部出现的值。
             let retry = resp.headers().get(&"Retry-After")
                 .and_then(|s| s.parse_int().ok())
                 .unwrap_or(60);
@@ -96,118 +96,147 @@ async fn create_user(name: &Text, email: &Text) -> Result<User, ApiError>
 
 ### 客户端配置 {#client-configuration}
 
-不存在 `HttpClient.builder()`。`HttpClient` 就是本页开头引用的那个协议——仅有一个 `send` 方法，别无其他——因此超时时间、重定向次数上限、User-Agent 以及连接池都是**你自己的传输实现**上的配置项，而不是标准库交给你的某个构建器。只需为你的实现提供所需的配置记录并 `provide` 它即可：
+使用 `core.net.http.ClientConfig` 配置超时时间、重定向次数上限、默认首部以及 `User-Agent` 首部，并将其传入 `Http1Client.with_config`：
 
 ```verum
-mount core.net.http.{Request, Response, HttpError};
+mount core.net.{ClientConfig, Http1Client, HttpPoolConfig};
 
-type ClientConfig is {
-    timeout_ms: Int,
-    max_redirects: Int,
-    user_agent: Text,
-    max_connections: Int,
-};
+fn build_client() -> Http1Client {
+    let pool = HttpPoolConfig.new()
+        .with_max_idle(32)
+        .with_max_per_host(8)
+        .with_idle_timeout_ms(60_000);
 
-type MyClient is { config: ClientConfig };
+    let config = ClientConfig.new()
+        .with_timeout_ms(10_000)
+        .with_connect_timeout_ms(5_000)
+        .with_max_redirects(3)
+        .with_follow_redirects(true)
+        .with_user_agent("my-tool/1.0")
+        .with_default_header(&"Accept", &"application/json")
+        .with_pool(pool);
 
-implement HttpClient for MyClient {
-    async fn send(&self, request: Request) -> Result<Response, HttpError> {
-        // 你的传输实现，遵循 self.config
-    }
-}
-
-let client = MyClient {
-    config: ClientConfig {
-        timeout_ms: 10_000,
-        max_redirects: 3,
-        user_agent: "my-tool/1.0",
-        max_connections: 16,
-    },
-};
-
-provide Http = client in {
-    do_work().await
+    Http1Client.with_config(config)
 }
 ```
 
+`HttpPoolConfig` 挂载在 `ClientConfig` 上，供实现了连接池的自定义 `HttpClient` 传输层使用；`Http1Client` 本身当前在每次请求中发送 `Connection: close`。
+
 ### TLS 客户端 {#tls-client}
 
-```verum
-let tls = TlsConfig.client()
-    .with_root_certs(SystemCerts.load())
-    .with_min_version(TlsVersion.Tls12)
-    .with_alpn(&[&"h2", &"http/1.1"]);
+使用 `core.net.tls.{TlsConfig, TlsVersion, TlsConnector, SystemCerts}` 自定义根证书、最低 TLS 版本与 ALPN 协议。可以通过 `.with_tls_config(tls)` 将 `TlsConfig` 直接附加到 `Http1Client`，或者通过 `TlsConnector.from_config(tls)` 手动包装 `TcpStream`：
 
-// TLS 部分是真实存在且已发布的；消费它的客户端则由你自己提供。
-// 传输层使用 `TlsConnector.from_config(tls)` 来包装 `TcpStream`。
-let connector = TlsConnector.from_config(tls);
+```verum
+mount core.net.Http1Client;
+mount core.net.tls.{SystemCerts, TlsConfig, TlsConnector, TlsVersion};
+
+fn build_tls_client() -> (Http1Client, TlsConnector) {
+    let tls = TlsConfig.client()
+        .with_root_certs(SystemCerts.load())
+        .with_min_version(TlsVersion.Tls12)
+        .with_alpn(["http/1.1"]);
+
+    let client = Http1Client.new().with_tls_config(tls.clone());
+    let connector = TlsConnector.from_config(tls);
+    (client, connector)
+}
 ```
 
 ### 指数退避重试 {#retries-with-exponential-backoff}
 
-```verum
-async fn robust_get(url: &Text) -> Result<Text, HttpError>
-    using [Http]
-{
-    execute_with_retry_config(|| fetch_once(url),
-        RetryConfig {
-            max_attempts: 5,
-            initial_backoff_ms: 200,
-            max_backoff_ms: 5_000,
-            backoff_factor: 2.0,
-            jitter: true,
-        }).await
-}
+对于瞬时异步 HTTP 故障，可以使用 `core.async.timer.sleep_ms` 按有界指数延迟进行重试：
 
-async fn fetch_once(url: &Text) -> Result<Text, HttpError> using [Http] {
-    Http.get(url).await?.body_text()
+```verum
+mount core.async.timer.sleep_ms;
+mount core.net.{Http1Client, HttpError};
+
+async fn robust_get(client: &Http1Client, url: Text) -> Result<Text, HttpError> {
+    let max_attempts = 5;
+    let mut delay_ms = 200;
+    let max_delay_ms = 5_000;
+    let mut attempt = 0;
+
+    loop {
+        match client.get(url.clone()).await {
+            Result.Ok(resp) => return Result.Ok(resp.body_text()),
+            Result.Err(err) => {
+                attempt += 1;
+                if attempt >= max_attempts {
+                    return Result.Err(err);
+                }
+                sleep_ms(delay_ms).await;
+                delay_ms = (delay_ms * 2).min(max_delay_ms);
+            }
+        }
+    }
 }
 ```
+
+对于返回 `Result<T, Text>` 的同步重试循环，`core.async.spawn_with.execute_with_retry_config(f, RetryConfig.new(5, 200, 5_000, 2))` 提供了内置的整数 `backoff_factor` 指数退避辅助函数。
 
 ### 下载 {#download}
 
 :::caution{title="下载内容是整体缓冲的"}
-
-完整的响应体已经读入内存中。使用 `resp.body_bytes()` 借用其字节，使用 `resp.body_text()` 将其解码为文本，或使用 `resp.into_body()` 消费响应并取得其 `List<Byte>`。如果你还需要响应首部，请在消费响应之前先用 `resp.headers()` 借用它们。请在服务端限制下载大小。
-
+`Response` 会将完整响应体缓冲在内存中。使用 `resp.body_bytes()` 借用 `&[Byte]`，使用 `resp.body_text()` 解码为 `Text`，或使用 `resp.into_body()` 取得 `List<Byte>` 的所有权。如需读取首部，请在调用 `into_body()` 之前先调用 `resp.headers()`。`Http1Client` 强制限制响应体上限为 32 MiB，超出该限制时返回 `HttpError.BodyTooLarge`。
 :::
 
 ```verum
-async fn download(url: &Text, dst: &Path) -> Result<(), Error>
-    using [Http, IO]
-{
-    let resp = Http.get(url).await?;
+mount core.io.file;
+mount core.io.path.Path;
+mount core.net.Http1Client;
+
+async fn download(client: &Http1Client, url: Text, dst: &Path) -> Result<(), Text> {
+    let resp = client.get(url).await.map_err(|e| f"{e}")?;
     if !resp.is_success() {
-        return Result.Err(Error.new(&f"HTTP {resp.status_code().code()}"));
+        return Result.Err(f"HTTP {resp.status_code().code()}");
     }
-    // 完整的响应体已在内存中。`write_bytes` 是 `core.io.file` 中的自由函数，
-    // 接收 `&Text` 形式的路径，而不是 `File` 上的方法。
-    file.write_bytes(&dst.to_text(), resp.body_bytes())?;
+    // `core.io.file.write_bytes` 是接收 `&Text` 的自由函数。
+    file.write_bytes(&dst.to_text(), resp.body_bytes()).map_err(|e| f"{e}")?;
     Result.Ok(())
 }
 ```
 
 ### 测试 — 注入模拟实现 {#testing-inject-a-mock}
 
-```verum
-type MockHttp is { responses: Map<Text, Response> };
+由于 `HttpClient` 是一个协议，任何泛型调用方（或应用级 `context`）都可以在测试中接受内存中的模拟实现，无需打开套接字：
 
-implement Http for MockHttp { ... }
+```verum
+mount core.net.{HttpClient, HttpError, Request, Response};
+mount core.net.weft.response_ext.resp_text;
+
+type MockHttp is {
+    responses: Map<Text, Response>,
+};
+
+implement HttpClient for MockHttp {
+    async fn send(&self, request: Request) -> Result<Response, HttpError> {
+        let (_method, url, _ver, _headers, _body) = request.into_parts();
+        match self.responses.get(&url) {
+            Maybe.Some(resp) => Result.Ok(resp.clone()),
+            Maybe.None => Result.Err(HttpError.InvalidResponse(f"unmocked URL: {url}")),
+        }
+    }
+}
+
+async fn fetch_text<C: HttpClient>(client: &C, url: Text) -> Result<Text, HttpError> {
+    let resp = client.send(Request.get(url)).await?;
+    Result.Ok(resp.body_text())
+}
 
 @test
-async fn uses_cached_response() {
-    let mock = MockHttp {
-        responses: Map.from([
-            ("https://a", resp_text("A"))   // core.net.weft.response_ext
-        ]),
-    };
-    provide Http = mock;
-    assert_eq(fetch(&"https://a").await.unwrap(), "A".to_string());
+async fn uses_mock_response() {
+    let mut responses: Map<Text, Response> = Map.new();
+    responses.insert("https://example.test/a", resp_text("A"));
+    let mock = MockHttp { responses: responses };
+
+    let body = fetch_text(&mock, "https://example.test/a").await.unwrap();
+    assert_eq(body, "A");
 }
 ```
 
 ### 延伸阅读 {#see-also}
 
-- **[net → HTTP](/zh/docs/stdlib/http2)** — 完整的 `Request`/`Response` API。
+- **[`stdlib/net`](/zh/docs/stdlib/net)** — `Http1Client`、`Request`、`Response`、`ClientConfig` 与 TLS 配置。
+- **[`stdlib/http2`](/zh/docs/stdlib/http2)** — HTTP/2 帧协议与 HPACK。
 - **[弹性（Resilience）](/zh/docs/cookbook/resilience)** — 重试、断路器、超时。
 - **[HTTP 服务端](/zh/docs/cookbook/http-server)** — 服务端一侧的实现。

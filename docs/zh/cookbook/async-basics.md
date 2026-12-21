@@ -3,7 +3,7 @@ title: Async / await 基础
 description: 及早求值的 async 调用、显式 Future、派生任务以及正确处理完成状态。
 locale: "zh"
 canonicalId: "cookbook/async-basics"
-canonicalSha256: "44ed780d8c207d3c"
+canonicalSha256: "bf631415de345f69"
 slug: "/zh/docs/cookbook/async-basics"
 ---
 
@@ -52,9 +52,9 @@ async-basics: ok
 
 显式 future 实现了 `core.async.future.Future`。当工作仍在进行时，其 `poll` 方法返回 `Poll.Pending`；完成时返回 `Poll.Ready(output)`。`.await` 会产出其关联类型 `Output`，而该输出本身也可以是一个 `Result`。
 
-这与将及早求值的 async 调用结果赋值给变量完全不同。添加 `Future<T>` 类型标注并不会推迟调用的执行。
+这与将及早求值的 async 调用结果赋值给变量完全不同。添加 `Future` 协议标注并不会推迟及早求值的 `async fn` 调用。
 
-`block_on` 是用于驱动显式 future 的执行器（executor）API。不要把已经计算完毕的异步结果传给它并指望执行器再去执行早先的副作用。在选择该路径前，请先查阅[执行器限制](/zh/docs/stdlib/async#localexecutor)；`block_on` 与显式执行器 API 尚未具备与上方关键字示例同等的已验证覆盖度。
+`block_on`（`core.async.executor.block_on`）是用于驱动显式 future 的执行器（executor）API。不要把已经计算完毕的异步结果传给它并指望执行器再去执行早先的副作用。在选择该路径前，请先查阅[执行器限制](/zh/docs/stdlib/async#localexecutor)；`block_on` 与显式执行器 API 尚未具备与上方关键字示例同等的已验证覆盖度。
 
 ## 任务结果与 join 错误 {#task-results-and-join-errors}
 
@@ -65,11 +65,11 @@ async-basics: ok
 | 从 `spawn` 关键字推断出的句柄 | 在当前关键字路径下为任务体的结果 `T`。若任务体返回 `Result<T, E>`，则收到的就是该结果。 |
 | 标准库 `core.async.task.JoinHandle<T>`（通过其声明的 `Future` 实现） | `Result<T, JoinError>`。如果 `T` 本身已经是 `Result<Value, WorkError>`，则完成值会包含两层 `Result`。 |
 
-标准库中的 `core.async.task.spawn` 目前仅构造一个处于挂起状态的任务，而不会调度所传入的 future。其声明的 `Future` 输出并不意味着它已建立可运行的执行路径。上方可执行的示例使用的是 `spawn` 关键字；标准库的任务 API 仍需集成调度器支持。
+标准库中的 `core.async.task.spawn(future)` 会将传入的 `Future + Send` 值调度到当前活跃的 `AsyncRuntime`（`current_runtime()`）上，并返回 `JoinHandle<F.Output>`。在没有活跃 `AsyncRuntime` 的情况下调用 `core.async.task.spawn` 会显式触发 panic。相比之下，上方可执行的示例使用的是 `spawn { ... }` 关键字，它运行在编译器的关键字任务路径上并直接产出 `T`。
 
-就标准库契约而言，`Ok(Ok(value))` 表示应用层成功，`Ok(Err(error))` 表示应用层拒绝/错误，而 `Err(JoinError.Cancelled)` 或 `Err(JoinError.Panicked)` 则表示 join 失败。`JoinError` 的这两个变体均不携带负载。其取消方法为 `cancel()`。
+就标准库 `JoinHandle<T>` 契约而言，`Result.Ok(Result.Ok(value))` 表示应用层成功，`Result.Ok(Result.Err(error))` 表示应用层拒绝/错误，而 `Result.Err(JoinError.Cancelled)` 或 `Result.Err(JoinError.Panicked)` 则表示 join 失败。`JoinError` 的这两个变体均不携带负载。其取消方法为 `cancel()`。
 
-**已知限制：** 关键字任务表示与标准库中的记录类型并不能互换。显式类型标注、记录字段以及导入的泛型包装类型可能会选择不同的类型检查或 await 路径。请勿向关键字任务添加标准库句柄标注以试图获取取消能力或额外的错误层。特别需要指出的是，不能仅仅因为标准库声明了 `JoinError` 变体，就认为关键字任务的失败一定会以 `JoinError` 的形式返回。这一差异可在[检查器 await 规则](https://github.com/verum-lang/verum/blob/main/crates/verum_types/src/infer/expr.rs)、[await 降级实现](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/codegen/expressions.rs)以及[标准库任务实现](https://github.com/verum-lang/verum/blob/main/core/async/task.vr)中看到。
+**已知限制：** 关键字任务表示与标准库中的 `JoinHandle<T>` 记录类型并不能互换。显式类型标注、记录字段以及导入的泛型包装类型可能会选择不同的类型检查或 await 路径。请勿向关键字任务添加标准库句柄标注以试图获取取消能力或额外的错误层。特别需要指出的是，不能仅仅因为标准库声明了 `JoinError` 变体，就认为关键字任务的失败一定会以 `JoinError` 的形式返回。这一差异可在[检查器 await 规则](https://github.com/verum-lang/verum/blob/main/crates/verum_types/src/infer/expr.rs)、[await 降级实现](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/codegen/expressions.rs)以及[标准库任务实现](https://github.com/verum-lang/verum/blob/main/core/async/task.vr)中看到。
 
 关键字句柄可以收集到推断类型的列表中，例如使用 `let mut pending = List.new()` 初始化的列表。请保留推断出的句柄类型，不要将该集合标注为毫不相干的标准库记录类型。
 

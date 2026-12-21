@@ -1,23 +1,31 @@
 ---
 title: File I/O
-description: Read, write, stream, and memory-map files — sync and async.
+description: Read, write, stream, inspect metadata, and traverse files — sync and async.
 ---
 
 # File I/O
 
-Every recipe below uses `core.io.fs` and assumes the function is
-in scope for `using [FileSystem, IO]`. See
-[`stdlib/io`](/docs/stdlib/io) for the full API.
+Verum splits file operations across two companion modules under `core.io`:
+
+- `core.io.file` (`File`, `OpenOptions`, `AsyncFile`, and convenience
+  functions such as `read`, `read_to_string`, `write`, `write_bytes`,
+  `read_async`, `read_to_string_async`, `write_async`,
+  `write_bytes_async`) accepts paths as `&Text`.
+- `core.io.fs` (`read`, `read_to_string`, `write`, `write_str`,
+  `copy`, `rename`, `remove_file`, `remove_dir`, `remove_dir_all`,
+  `read_dir`, `walk_dir`, `metadata`, `symlink`, `symlink_metadata`,
+  `read_link`, `set_permissions`) accepts paths as `&Path`.
+
+See [`stdlib/io`](/docs/stdlib/io) for the full API reference.
 
 ## Read a file line by line
 
 ```verum
-mount core.io.fs;
-mount core.io.{BufReader};
+mount core.io.file.File;
+mount core.io.buffer.BufReader;
+mount core.io.IoResult;
 
-fn count_errors(path: &Path) -> IoResult<Int>
-    using [FileSystem]
-{
+fn count_errors(path: &Text) -> IoResult<Int> {
     let file = File.open(path)?;
     let mut reader = BufReader.new(file);
     let mut count = 0;
@@ -29,54 +37,69 @@ fn count_errors(path: &Path) -> IoResult<Int>
 }
 ```
 
-> **Known limitation — this loop crashes under AOT.** The interpreter prints every line; the AOT binary reads
-> the file correctly and then faults inside `BufReader.read_until` on
-> the first iteration, dereferencing the element VALUE where it expects
-> a reference. Line-oriented reading is interpreter-only until that
-> closes. `read_to_string` below is unaffected at both tiers, and so is
-> `Text.lines()` on an already-read string — the defect is in the
-> BufReader iteration, not in line splitting.
+:::caution{title="Known limitation — `BufReader.lines()` under AOT"}
+The interpreter reads every line, while an AOT binary faults inside
+`BufReader.read_until` on the first iteration when iterating
+`reader.lines()`. Line-oriented `BufReader.lines()` iteration is
+currently interpreter-only. `fs.read_to_string` followed by
+`Text.lines()` works in both tiers, and `reader.next_line()` avoids the
+`BufRead.read_until` slice-iteration path.
+:::
 
-`BufReader.new(file)` wraps the file in an 8 KiB buffer by default;
-for sequential workloads where you know the file is large, preallocate:
+`BufReader.new(file)` wraps the reader in an 8 KiB buffer by default;
+for large sequential workloads, allocate a larger buffer:
 
 ```verum
-let reader = BufReader.with_capacity(64 * 1024, file);
+mount core.io.file.File;
+mount core.io.buffer.BufReader;
+mount core.io.IoResult;
+
+fn open_large_reader(path: &Text) -> IoResult<BufReader<File>> {
+    let file = File.open(path)?;
+    Result.Ok(BufReader.with_capacity(64 * 1024, file))
+}
 ```
 
 ## Read the whole file at once
 
-When the file fits comfortably in memory (say, under 10 MiB) and you
-need all of it, prefer the one-shot APIs:
+When a file fits comfortably in memory, use the one-shot helpers in
+`core.io.fs` (taking `&Path`) or `core.io.file` (taking `&Text`):
 
 ```verum
-// Bytes:
-let bytes: List<Byte> = fs.read(path)?;
+mount core.io.fs;
+mount core.io.path.Path;
+mount core.io.IoResult;
 
-// Text (validates UTF-8 — errors if invalid):
-let text: Text = fs.read_to_string(path)?;
+fn read_all_forms(path: &Path) -> IoResult<List<Text>> {
+    // Bytes:
+    let _bytes: List<Byte> = fs.read(path)?;
 
-// Lines — eagerly materialised:
-let lines: List<Text> = fs.read_to_string(path)?
-    .lines()
-    .collect();
+    // Text (validates UTF-8 — returns InvalidData if invalid):
+    let text: Text = fs.read_to_string(path)?;
+
+    // Lines — eagerly materialized:
+    let lines: List<Text> = text.lines().collect();
+    Result.Ok(lines)
+}
 ```
 
-For files bigger than available memory, **never** use `read_to_string` —
-use `BufReader`-based streaming as above.
+For files larger than available memory, stream chunks with `BufReader`
+rather than loading the entire file into memory.
 
 ## Write a file
 
 ```verum
-fn write_summary(path: &Path, summary: &Summary) -> IoResult<()>
-    using [FileSystem]
-{
+mount core.io.file.File;
+mount core.io.buffer.BufWriter;
+mount core.io.IoResult;
+
+fn write_lines(path: &Text, records: &List<Text>) -> IoResult<()> {
     let mut w = BufWriter.new(File.create(path)?);
-    for record in &summary.records {
-        w.write_all(record.to_text().as_bytes())?;
+    for record in records {
+        w.write_all(record.as_bytes())?;
         w.write_all(b"\n")?;
     }
-    w.flush()?;                                         // don't forget!
+    w.flush()?;                                         // flush explicitly
     Result.Ok(())
 }
 ```
@@ -84,202 +107,231 @@ fn write_summary(path: &Path, summary: &Summary) -> IoResult<()>
 ### Atomic writes
 
 A crash between `File.create` and `flush` leaves a partial file. For
-critical data, write to a sibling file and **rename** it into place —
-POSIX guarantees rename is atomic within a filesystem:
+critical data, write to a sibling file, flush and sync it to disk, and
+rename it into place — POSIX guarantees rename is atomic within the same
+filesystem:
 
 ```verum
-fn write_atomic(path: &Path, contents: &[Byte]) -> IoResult<()>
-    using [FileSystem]
-{
-    let tmp = path.with_extension("tmp");
+mount core.io.fs;
+mount core.io.file.File;
+mount core.io.buffer.BufWriter;
+mount core.io.path.Path;
+mount core.io.IoResult;
+
+fn write_atomic(path: &Path, contents: &[Byte]) -> IoResult<()> {
+    let tmp = path.with_extension(&"tmp");
+    let tmp_text = tmp.to_text();
     {
-        let mut w = BufWriter.new(File.create(&tmp)?);
+        let mut w = BufWriter.new(File.create(&tmp_text)?);
         w.write_all(contents)?;
         w.flush()?;                                     // buffer -> File
         w.get_ref().sync_data()?;                       // File -> disk
     }
-    fs.rename(&tmp, path)?;                            // atomic
+    fs.rename(&tmp.as_path(), path)?;                   // atomic
     Result.Ok(())
 }
 ```
 
-`sync_data` forces the OS to push the data to stable storage; without
-it the data may live only in the page cache for some time after
-`flush` returns.
+`sync_data` asks the OS to flush file data to stable storage; without
+it, bytes may remain only in the OS page cache after `flush` returns.
 
 ## Append to a file
 
 ```verum
-let mut f = File.options()
-    .append(true)
-    .create(true)
-    .open(path)?;
-f.write_all(line.as_bytes())?;
+mount core.io.file.File;
+mount core.io.IoResult;
+
+fn append_line(path: &Text, line: &Text) -> IoResult<()> {
+    let mut f = File.options()
+        .append(true)
+        .create(true)
+        .open(path)?;
+    f.write_all(line.as_bytes())
+}
 ```
 
 ## Pitfall — forgetting to flush
 
-`BufWriter` drops *do* flush, but **swallow the error**. For critical
-writes, call `.flush()?` explicitly so a failure propagates:
+`BufWriter`'s `Drop` implementation performs a best-effort flush,
+discarding any I/O error (`let _ = self.flush_buf()`). For critical
+writes, always call `.flush()?` before the writer goes out of scope so
+errors propagate:
 
 ```verum
-{
+mount core.io.file.File;
+mount core.io.buffer.BufWriter;
+mount core.io.IoResult;
+
+fn write_checked(path: &Text, data: &[Byte]) -> IoResult<()> {
     let mut w = BufWriter.new(File.create(path)?);
     w.write_all(data)?;
     w.flush()?;                                         // propagates errors
-}  // drop here: silent flush retry, any error is lost
+    Result.Ok(())
+}
 ```
 
 ## Copy, rename, remove
 
 ```verum
-fs.copy(src, dst)?;                                   // returns bytes copied
-fs.rename(old_path, new_path)?;                       // atomic within fs
-fs.remove_file(path)?;
-fs.remove_dir(path)?;                                 // fails if not empty
-fs.remove_dir_all(path)?;                             // recursive
+mount core.io.fs;
+mount core.io.path.Path;
+mount core.io.IoResult;
+
+fn manage_files(src: &Path, dst: &Path, dir: &Path) -> IoResult<()> {
+    let _copied_bytes = fs.copy(src, dst)?;
+    fs.rename(src, dst)?;                               // atomic within fs
+    fs.remove_file(dst)?;
+    fs.remove_dir(dir)?;                                // fails if not empty
+    fs.remove_dir_all(dir)?;                            // recursive
+    Result.Ok(())
+}
 ```
 
 ## List a directory
 
 ```verum
-for entry in fs.read_dir(path)? {
-    let entry = entry?;                                 // IoResult<DirEntry>
-    print(f"{entry.path}  {entry.metadata()?.len()}B");
+mount core.io.fs;
+mount core.io.path.Path;
+mount core.io.IoResult;
+
+fn list_dir(path: &Path) -> IoResult<()> {
+    for entry in fs.read_dir(path)? {
+        let entry = entry?;                             // IoResult<DirEntry>
+        print(f"{entry.path()}  {entry.metadata()?.len()}B");
+    }
+    Result.Ok(())
 }
 ```
 
-`read_dir` returns a streaming iterator; it does not materialise a
-list. For bulk listings, wrap in `.collect<List<_>>()`.
+`read_dir` returns a streaming `ReadDir` iterator rather than
+materializing a `List`. Call `entry.path()` for its `Path`,
+`entry.file_name()` for `&Text`, `entry.file_type()` for `FileType`, and
+`entry.metadata()?` for `Metadata`.
 
 ### Recursive walk
 
 ```verum
-for entry in fs.walk_dir(path)? {
-    let entry = entry?;
-    if entry.file_type()?.is_file() {
-        process_file(&entry.path).await?;
+mount core.io.fs;
+mount core.io.path.Path;
+mount core.io.IoResult;
+
+fn count_regular_files(path: &Path) -> IoResult<Int> {
+    let mut count = 0;
+    for entry in fs.walk_dir(path)? {
+        let entry = entry?;
+        if entry.file_type().is_file() {
+            count += 1;
+        }
     }
+    Result.Ok(count)
 }
 ```
 
+`DirEntry.file_type()` returns `FileType` directly (not an `IoResult`).
+
 ## File metadata
 
-:::note{title="`md.len()` used to need `Metadata` in scope — it no longer does"}
-
-This is fixed, and the note stays because the workaround it describes
-was on this page and readers may still be carrying it.
-
-With only `mount core.io.fs;` — the mount this page opens with —
-`md.len()` did not reach `Metadata.len`. The receiver's type was not
-resolvable at the call site, so the call compiled to the builtin
-container-length opcode: it answered **1**, the number of fields on
-`Metadata` (`{ raw: FsMetadataRaw }`), with no error at all.
-
-Checked on a rebuilt compiler, both spellings, on the
-same file:
-
-```
-verum run bare.vr     # mount core.io.fs;                    -> size=10
-verum run named.vr    # mount core.io.fs.{metadata, Metadata} -> size=10
-```
-
-and with the fixture rewritten to three bytes, both answer `size=3`,
-so the number follows the file rather than the shape of the record.
-
-The regression is pinned by
-`vcs/specs/L2-standard/stdlib/io/metadata/metadata_len_without_naming_the_type.vr`,
-which asserts both spellings against a ten-byte file. Ten is chosen
-deliberately: a one-byte fixture would make the correct answer and the
-old wrong one identical, and the spec would pass in both worlds.
-
-You may still prefer to name the type in the mount — it documents what
-the file uses — but nothing depends on it any more.
-
-:::
-
 ```verum
-let md = fs.metadata(path)?;
-// `modified_secs` / `accessed_secs` / `created_secs` answer seconds as
-// an Int — there is no `modified()`. `permissions()` answers a
-// `Permissions`, not a number, so ask it for its `mode()` before
-// formatting it octal.
-print(f"size={md.len()} modified={md.modified_secs()} mode={md.permissions().mode():o}");
+mount core.io.fs;
+mount core.io.path.Path;
+mount core.io.IoResult;
 
-let t = md.file_type();
-if t.is_file()    { ... }
-if t.is_dir()     { ... }
-if t.is_symlink() { ... }
+fn inspect_file(path: &Path) -> IoResult<()> {
+    let md = fs.metadata(path)?;
+    // `modified_secs` / `accessed_secs` / `created_secs` return Unix seconds as `Int`.
+    // `permissions()` returns `Permissions`; call `.mode()` for the numeric mode bits.
+    print(f"size={md.len()} modified={md.modified_secs()} mode={md.permissions().mode():o}");
+
+    let t = md.file_type();
+    if t.is_file()    { print("regular file"); }
+    if t.is_dir()     { print("directory"); }
+    if t.is_symlink() { print("symlink"); }
+    Result.Ok(())
+}
 ```
 
 ## Symbolic links
 
 ```verum
-fs.symlink(target, link_path)?;                       // create
+mount core.io.fs;
+mount core.io.path.{Path, PathBuf};
+mount core.io.IoResult;
 
-let metadata = fs.symlink_metadata(path)?;           // does not follow
-let target   = fs.read_link(path)?;                  // → Path
+fn inspect_symlink(target: &Path, link_path: &Path) -> IoResult<PathBuf> {
+    fs.symlink(target, link_path)?;                     // create symlink
+    let _meta = fs.symlink_metadata(link_path)?;        // does not follow link
+    fs.read_link(link_path)                             // returns IoResult<PathBuf>
+}
 ```
 
 ## Permissions
 
 ```verum
-// `Permissions` is built FROM a mode, not mutated into one: its surface
-// is `from_mode`, `mode`, `readonly`, `set_readonly`. There is no
-// `set_mode` on it, and no `fs.set_mode` helper either.
-fs.set_permissions(path, Permissions.from_mode(0o644))?;
+mount core.io.fs;
+mount core.io.fs.Permissions;
+mount core.io.path.Path;
+mount core.io.IoResult;
 
-// Read the current mode, flip a bit, write it back:
-let mode = fs.metadata(path)?.permissions().mode();
-fs.set_permissions(path, Permissions.from_mode(mode | 0o111))?;   // +x
+fn make_executable(path: &Path) -> IoResult<()> {
+    // Construct `Permissions` via `Permissions.from_mode(mode)`.
+    fs.set_permissions(path, Permissions.from_mode(0o644))?;
+
+    // Read the current mode, set execute bits, and write it back:
+    let mode = fs.metadata(path)?.permissions().mode();
+    fs.set_permissions(path, Permissions.from_mode(mode | 0o111))
+}
 ```
 
 ## Memory-mapped files
 
 :::caution{title="Not available"}
-There is no `core.io.mmap`. `core/io/` is `buffer`, `engine`, `file`,
-`fs`, `mod`, `path`, `process`, `protocols` and `stdio` — the module
-this section used to tell you to mount has never existed, and neither
-have `Mmap` and `MmapMut`. The only mapping code in the tree is the
-SQLite VFS's `MmapPolicy`, which decides a size and does not map
-anything.
-
-Until a mapping API lands, read large files through `BufReader` and a
-chunk loop. It costs the `read` calls that mapping would have saved,
-and it works today:
+`core.io` does not include a memory-mapping module (`core.io.mmap`,
+`Mmap`, and `MmapMut` do not exist). To scan large files without loading
+them all at once, read fixed-size chunks through `BufReader`:
 
 ```verum
-fn scan_chunks(path: &Path) -> IoResult<()> using [FileSystem] {
+mount core.io.file.File;
+mount core.io.buffer.BufReader;
+mount core.io.IoResult;
+
+fn scan_chunks(path: &Text) -> IoResult<Int> {
     let file = File.open(path)?;
     let mut reader = BufReader.with_capacity(64 * 1024, file);
     let mut chunk: [Byte; 4096] = [0; 4096];
+    let mut total = 0;
     loop {
-        // `&mut chunk[..]`, not `&mut chunk` — the slice is what `read`
-        // takes, and the bare array coerces to an empty one.
+        // Pass a byte subslice `&mut chunk[..]` to `read`.
         let n = reader.read(&mut chunk[..])?;
         if n == 0 { break; }
-        process(&chunk[..n]);
+        total += n;
     }
-    Result.Ok(())
+    Result.Ok(total)
 }
 ```
 :::
 
 ## Async I/O
 
-For high-throughput servers, use the `_async` variants:
-
-The async surface is a SEPARATE TYPE — `AsyncFile` — not `_async`
-methods bolted onto `File`:
+`core.io.file` exposes `AsyncFile` as a dedicated handle type alongside
+four one-shot async free functions (`read_to_string_async`,
+`read_async`, `write_async`, `write_bytes_async`), all taking `&Text`:
 
 ```verum
-mount core.io.file.{AsyncFile};
-mount core.io.buffer.{BufReader};
+mount core.io.file.{AsyncFile, File};
+mount core.io.buffer.BufReader;
+mount core.io.IoResult;
 
-async fn count_errors_async(path: &Text) -> IoResult<Int>
-    using [FileSystem]
-{
-    let file = AsyncFile.open(path).await?;
+async fn read_whole_async(path: &Text) -> IoResult<Text> {
+    let mut file = AsyncFile.open(path).await?;
+    let mut content = Text.new();
+    file.read_to_string(&mut content).await?;
+    Result.Ok(content)
+}
+
+async fn count_errors_async(path: &Text) -> IoResult<Int> {
+    // `BufReader<R: Read>` wraps a `Read` handle such as `File` and
+    // provides `next_line_async()`.
+    let file = File.open(path)?;
     let mut reader = BufReader.new(file);
     let mut count = 0;
     while let Maybe.Some(line) = reader.next_line_async().await? {
@@ -289,66 +341,88 @@ async fn count_errors_async(path: &Text) -> IoResult<Int>
 }
 ```
 
-`AsyncFile.open` / `.create` / `.open_with_options` schedule the syscall
-on the IO pool; the instance methods `.read`, `.write`, `.read_to_end`,
-`.read_to_string`, `.write_all`, `.flush`, `.sync_all` and `.seek` are
-all `async` and yield when data is not ready. For a whole file in one
-call there are four free functions that skip the handle entirely:
+:::note{title="Execution model for `AsyncFile` and `next_line_async`"}
+`AsyncFile` (`open`, `create`, `open_with_options`, `read`, `write`,
+`read_to_end`, `read_to_string`, `write_all`, `flush`, `sync_all`,
+`seek`) and `BufReader.next_line_async` wrap synchronous `File`
+operations and execute on the polling thread. `AsyncFile` does not
+implement `Read`, so pass `File` (or `FdReader`) to `BufReader.new`. For
+platform non-blocking I/O polling (`io_uring` on Linux, `kqueue` on
+macOS, `IOCP` on Windows), use `core.io.engine` directly.
+:::
+
+One-shot async free functions in `core.io.file`:
 
 ```verum
-public async fn read_to_string_async(path: &Text) -> IoResult<Text>;
-public async fn read_async(path: &Text)           -> IoResult<List<Byte>>;
-public async fn write_async(path: &Text, contents: &Text)      -> IoResult<()>;
-public async fn write_bytes_async(path: &Text, contents: &[Byte]) -> IoResult<()>;
+mount core.io.file.{
+    read_to_string_async,
+    read_async,
+    write_async,
+    write_bytes_async,
+};
 ```
 
-There is no `File.open_async` — the
-synchronous `File` has `open` / `create` / `create_new` / `options` and
-nothing async — and the async open takes a `&Text`, not a `&Path`.
+- `read_to_string_async(path: &Text) -> IoResult<Text>`
+- `read_async(path: &Text) -> IoResult<List<Byte>>`
+- `write_async(path: &Text, contents: &Text) -> IoResult<()>`
+- `write_bytes_async(path: &Text, contents: &[Byte]) -> IoResult<()>`
 
 ## Error handling
 
-Common `IoError` variants for file I/O:
+`IoError` is a type alias for `StreamError { kind: IoErrorKind, message: Maybe<Text> }`.
+Inspect `e.kind()` against `core.io.IoErrorKind`:
 
-| Variant                 | Cause                                                  |
-|-------------------------|--------------------------------------------------------|
-| `NotFound`              | Path does not exist.                                   |
-| `PermissionDenied`      | Missing read/write/execute bit.                        |
-| `AlreadyExists`         | `File.create` with `create_new(true)` on existing path.|
-| `InvalidData`           | UTF-8 check failed in `read_to_string`.                |
-| `IsADirectory`          | `File.open` on a directory.                            |
-| `NotADirectory`         | Directory syscall on a file.                           |
-| `StorageFull`           | No space left on device.                               |
-| `QuotaExceeded`         | User quota.                                            |
-| `InvalidFilename`       | Illegal byte sequence in the path.                     |
-| `Interrupted`           | A signal interrupted the syscall.                      |
+| `IoErrorKind` variant | Typical file I/O cause |
+|---|---|
+| `NotFound` | Path does not exist (`ENOENT`). |
+| `PermissionDenied` | Missing read, write, or execute permission (`EACCES`). |
+| `AlreadyExists` | `create_new(true)` on an existing path (`EEXIST`). |
+| `InvalidInput` | Invalid path, flag, or argument (`EINVAL`). |
+| `InvalidData` | Invalid UTF-8 encountered in `read_to_string` or `next_line`. |
+| `Interrupted` | Signal interrupted the syscall (`EINTR`). |
+| `UnexpectedEof` | End of file reached before completing a read. |
+| `WriteZero` | Write call completed with zero bytes written. |
+| `OutOfMemory` | Allocation or kernel memory exhaustion (`ENOMEM`). |
+| `Unsupported` | Operation not supported on the current target. |
+| `Other` | Unclassified OS or I/O error (check `e.message()`). |
 
-`IoError` implements `Display`, so `f"{e}"` gives a readable message.
-See [language/error-handling](/docs/language/error-handling) for the
-full ladder.
+`IoError` implements `Display`, so `f"{e}"` produces a readable
+diagnostic. See [language/error-handling](/docs/language/error-handling)
+for error propagation patterns.
 
 ## Testing with a virtual filesystem
 
-The `MemoryFs` mock replaces the real `FileSystem` context in tests:
+`core.io.fs` and `core.io.file` invoke OS filesystem calls directly.
+When you want unit tests to isolate filesystem access without touching
+disk, program against the standard `FileSystem` context in
+`core.context.standard` (`read_text`, `read_bytes`, `write_text`,
+`write_bytes`, `exists`, `remove`, `list_dir`, `create_dir`). The
+standard library does not ship a built-in in-memory provider, so tests
+provide their own lightweight map-backed implementation:
 
 ```verum
-let fs = MemoryFs.new()
-    .with_file("/etc/config.toml", b"key = 1")
-    .with_dir("/var/log");
+mount core.context.standard.FileSystem;
 
-provide FileSystem = fs in {
-    let text = fs.read_to_string(path#"/etc/config.toml")?;
-    assert_eq(text, "key = 1");
+type InMemoryFs is {
+    files: Map<Text, Text>,
+};
+
+fn load_config() -> Result<Text, Text> using [FileSystem] {
+    FileSystem.read_text("/etc/config.toml")
 }
 ```
+
+Bind your test implementation with `provide FileSystem = ... in { ... }`
+so callers typed with `using [FileSystem]` read from memory instead of
+the host filesystem.
 
 ## See also
 
 - **[`stdlib/io`](/docs/stdlib/io)** — `Read`, `Write`, `BufRead`,
-  async file handles, mmap.
+  `BufReader`, `BufWriter`, and `AsyncFile`.
 - **[`stdlib/text`](/docs/stdlib/text)** — `Text.from_utf8`, line
-  iteration, encoding helpers.
-- **[`stdlib/sys`](/docs/stdlib/sys)** — paths, environment, file
+  iteration, and encoding helpers.
+- **[`stdlib/sys`](/docs/stdlib/sys)** — paths, environment, and file
   descriptors.
 - **[CLI tool tutorial](/docs/tutorials/cli-tool)** — a project that
   puts file I/O together with configuration and reporting.

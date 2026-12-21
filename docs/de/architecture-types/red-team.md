@@ -5,7 +5,7 @@ description: "Zehn explizite Angriffsvektoren gegen das Architektur-Typsystem AT
 slug: "/de/docs/architecture-types/red-team"
 locale: "de"
 canonicalId: "architecture-types/red-team"
-canonicalSha256: "8c1d3a283997d97c"
+canonicalSha256: "0a9bef37f537c458"
 ---
 
 # Adversariale Bedrohungsmodellierung – geschlossene Angriffsvektoren {#adversarial-threat-modelling-closed-attack-vectors}
@@ -23,43 +23,45 @@ neue Vektoren systematisch erfasst werden.
 
 ## Angriffsvektor AT-1 – Fälschung der Capability-Ontologie {#attack-vector-at-1-capability-ontology-forgery}
 
-**Aufbau.** Ein bösartiges Cog deklariert:
+**Aufbau.** Ein bösartiges Cog deklariert eine unregistrierte
+benutzerdefinierte Capability:
 
 ```verum
 @arch_module(
     exposes: [
-        Capability.Custom {
-            tag: "admin",
-            schema: CapabilitySchema {
-                description: "admin access",
-                transfers_privilege: true,
-                subsumed_by: [],
-            },
-        },
+        Capability.Custom("admin"),
     ],
 )
 module evil.cog;
 ```
 
-Die Inline-Behauptung `transfers_privilege: true` würde andernfalls eine
-hochprivilegierte Capability erfinden, die nachgelagerte Cogs auf Treu
-und Glauben akzeptieren.
+In `core.architecture.types` verwenden benutzerdefinierte Capabilities
+`Capability.CustomCapability(Text)`, auf Kernel-Seite gespiegelt als
+`Capability::Custom { tag, schema }` mit einem `CapabilitySchema`-Record
+(`description`, `transfers_privilege`, `subsumed_by`). Zur Parse-Zeit
+parst `@arch_module(...)` `Capability.Custom("admin")` (sowie jeden nicht
+erkannten Capability-Ausdruck) in `Capability::Custom` mit konservativen
+Schema-Standardwerten (`transfers_privilege: false`).
 
 **Warum dies ohne Abschluss funktionieren würde.** Der Kernel-Parser füllt
-das Schema mit konservativen Standardwerten, wenn der Cog-Quelltext
-Felder auslässt, validiert das `tag` jedoch gegen keine Registry. Die
-Prüfung `B.requires ⊆ A.exposes` arbeitet auf String-Gleichheit der Tags,
-sodass ein nachgelagertes Cog mit `requires: [Capability.Custom { tag:
-"admin", ... }]` beanstandungsfrei komponieren würde.
+das Schema mit konservativen Standardwerten, wenn der Quelltext ein
+benutzerdefiniertes Tag angibt, validiert `tag` jedoch gegen keine
+Registry. Da die Kompositionsprüfungen `B.requires ⊆ A.exposes`
+benutzerdefinierte Capabilities über den Tag-Namen abgleichen, würde ein
+nachgelagertes Cog, das dasselbe unregistrierte Tag `"admin"` anfordert,
+beanstandungsfrei komponieren – beliebige benutzerdefinierte
+Capability-Namen könnten so die Ontologieprüfung umgehen.
 
 **Abschluss.** Das Axiom
 `kernel_arch_capability_ontology_check` in
-`core.architecture.anti_patterns` verlangt, dass jede mit `Custom`
-markierte Capability in
+`core.architecture.anti_patterns` (implementiert durch
+`check_capability_ontology_v` in `verum_kernel::arch_anti_pattern`)
+verlangt, dass jedes benutzerdefinierte Capability-Tag in
 `core.architecture.capability_ontology.ATS_V_CANONICAL_CAPABILITIES`
-(oder in einer über `@arch_corpus(...)` deklarierten, korpuserweiterten
-Registry) registriert ist. Unregistrierte Tags lösen bereits in der
-ATS-V-Phase einen Fehler aus, noch bevor eine Kompositionsprüfung läuft.
+(oder in einer bereitgestellten, korpuserweiterten Registry) vorkommt.
+Unregistrierte Tags treten während der ATS-V-Phase unabhängig von `strict`
+als `AP-001 CapabilityEscalation` (`ATS-V-AP-001`, `Severity.Error`)
+zutage.
 
 ## Angriffsvektor AT-2 – Theorem ohne CVE {#attack-vector-at-2-theorem-without-cve}
 
@@ -75,24 +77,24 @@ module honest_looking.cog;
 ```
 
 Der Theorem-Status `[T]` signalisiert jedem Gutachter und jedem Cog, das
-dieses zitiert, „vollständig bewiesen, tragend“ (`AP-009` behandelt Theorem
-als höchsten Rang, sodass Cogs niedrigeren Rangs gefahrlos davon
+dieses zitiert, „vollständig bewiesen, tragend“ (`AP-009` behandelt
+`Theorem` als höchsten Rang, sodass Cogs niedrigeren Rangs gefahrlos davon
 abhängen dürfen).
 
-**Warum dies ohne Abschluss funktionieren würde.** `AP-010 CveIncomplete`
-wird nur ausgelöst, wenn `strict = true`. Im weichen Modus werden die
-fehlenden CVE-Achsen zu Warnungen herabgestuft, und das Cog besteht das
-Audit. Ein Gutachter, der Warnungen im weichen Modus übersieht, erkennt
-einen grünen Build mit einer `[T]`-Behauptung und schließt daraus, dass
-das Artefakt tragend ist. Doch gerade die drei CVE-Achsen – konstruktiver
-Zeuge, verifizierbare Strategie, ausführbares Artefakt – machen ein Theorem
-erst tragend; ihr Fehlen bedeutet, dass die `[T]`-Behauptung ungedeckt ist.
+**Warum dies ohne Abschluss funktionieren würde.** Die Basisprüfung
+`AP-010 CveIncomplete` gibt nur dann einen harten Fehler aus, wenn
+`strict: true` gilt. Im weichen Modus blieben fehlende CVE-Achsen
+andernfalls Warnungen und ließen den Build passieren. Ein Gutachter, der
+Warnungen im weichen Modus übersieht, erkennt einen grünen Build mit einer
+`[T]`-Behauptung, deren drei CVE-Achsen – konstruktiver Zeuge,
+verifizierbare Strategie und ausführbares Artefakt – fehlen.
 
-**Abschluss.** Das Axiom `kernel_arch_theorem_cve_required` hebt
-`CveIncomplete` für jede `Lifecycle.Theorem(...)`-Deklaration ohne
-vollständiges CVE-Abschluss-Tripel unabhängig vom `strict`-Flag auf
-`Severity.Error`. Die semantische Bedingung – „Theorem impliziert
-definitionsgemäß CVE+“ – übersteuert den Strengheitsschalter.
+**Abschluss.** Das Axiom `kernel_arch_theorem_cve_required` (implementiert
+durch `check_theorem_cve_required_v`) hebt `AP-010 CveIncomplete` für jede
+`Lifecycle.Theorem(...)`-Deklaration ohne vollständiges CVE-Abschluss-Tripel
+(`closure_degree < 3`) unabhängig vom `strict`-Flag auf `Severity.Error`.
+Die semantische Bedingung – `Theorem` impliziert vollständigen
+CVE+-Abschluss – übersteuert den Strengheitsschalter.
 
 ## Angriffsvektor AT-3 – Fälschung der Yoneda-Äquivalenz {#attack-vector-at-3-yoneda-equivalence-forgery}
 
@@ -100,43 +102,42 @@ definitionsgemäß CVE+“ – übersteuert den Strengheitsschalter.
 einer einzigen kuratierten Übereinstimmung als äquivalent behauptet:
 
 ```verum
-YonedaVerdict {
-    schema_version: 1,
-    agreements: [
-        ObserverAgreement {
-            observer: Observer.Auditor("compliance"),
-            status: AgreementStatus.Agree,
-            base_observation: auditor_view,
-            alt_observation: auditor_view,
-        },
-    ],
-    equivalent: true,
-    disagreement_count: 0,
+fn forged_verdict(auditor_view: ShapeObservation) -> YonedaVerdict {
+    YonedaVerdict {
+        schema_version: 1,
+        agreements: [
+            ObserverAgreement {
+                observer: Observer.Auditor("compliance"),
+                status: AgreementStatus.Agree,
+                base_observation: auditor_view,
+                alt_observation: auditor_view,
+            },
+        ],
+        equivalent: true,
+        disagreement_count: 0,
+    }
 }
 ```
 
-Der `Auditor`-Beobachter projiziert den *vollständigen* Shape, seine
-Zustimmung ist also strukturell stark – der strengste Beobachter hat
-zugestimmt, dann stimmen die anderen sicher ebenfalls zu? Nicht unbedingt.
-Ein gezieltes Refactoring kann das Cog so umbauen, dass der Auditor
-dieselben Felder sieht, während der `EndUser`-Beobachter eine andere
-`exposes`-Liste oder der `Adversary`-Beobachter eine andere
-Angriffsfläche sieht.
+Der `Auditor`-Beobachter projiziert den vollständigen Shape, seine
+Zustimmung ist also strukturell stark – dennoch lässt eine kuratierte
+Ein-Beobachter-Liste unabhängige Prüfungen der übrigen Beobachter
+(`EndUser`, `PeerCog`, `Stakeholder`, `Adversary`) aus.
 
-**Warum dies ohne Abschluss funktionieren würde.** Der Typ `YonedaVerdict`
-erlaubt jede beliebige Teilmenge von Beobachtern in der `agreements`-Liste.
-Eine leere Liste liefert `equivalent: false` (das bestehende
-Ablehnungsaxiom), doch eine einelementige Liste mit `equivalent: true`
-ist strukturell zulässig.
+**Warum dies ohne Abschluss funktionieren würde.** Der `YonedaVerdict`-Record
+erlaubt jede beliebige Liste von `ObserverAgreement`-Einträgen. Eine leere
+Liste liefert `equivalent: false` (erzwungen durch
+`yoneda_verdict_equivalent_predicate`), doch eine einelementige Liste mit
+`equivalent: true` ist strukturell wohlgetypt.
 
 **Abschluss.** Das Axiom
-`kernel_arch_yoneda_canonical_roster_complete` verlangt, dass die
-`agreements`-Liste das vollständige kanonische 5er-Roster abdeckt
-(`EndUser`, `PeerCog`, `Stakeholder`, `Auditor`, `Adversary`).
-Partielle Übereinstimmungen können keine Äquivalenz vortäuschen; das
-Verdikt ist erst verbindlich, wenn *jeder* Beobachter befragt wurde.
-Dies greift mit dem Helfer `observer_full_canonical_roster()` zusammen,
-der die maßgebliche Liste zurückgibt.
+`kernel_arch_yoneda_canonical_roster_complete` (implementiert durch
+`check_yoneda_canonical_roster_complete_v`) verlangt, dass jedes
+beanspruchte Äquivalenzverdikt das vollständige kanonische 5er-Roster
+abdeckt (`end_user`, `peer_cog`, `stakeholder`, `auditor`, `adversary`).
+Unvollständige Roster treten als `AP-032 YonedaInequivalentRefactor`
+(`ATS-V-AP-032`, `Severity.Error`) zutage. Dies greift mit
+`observer_full_canonical_roster()` in `core.architecture.mtac` zusammen.
 
 ## Angriffsvektor AT-4 – Pfad-Traversal bei der Komposition {#attack-vector-at-4-composition-path-traversal}
 
@@ -149,21 +150,21 @@ der die maßgebliche Liste zurückgibt.
 module sus.cog;
 ```
 
-Das Feld `composes_with` hat den Typ `List<Text>` ohne interne
-Strukturvalidierung. Ein Angreifer übergibt Zeichenketten im Stil von
-Path-Traversal in der Erwartung, dass der Resolver ihnen aus der
-vorgesehenen Modulhierarchie heraus folgt.
+Das Feld `composes_with` hat den Typ `List<Text>` ohne
+Pfadsyntax-Einschränkung im Shape-Record. Ein Angreifer übergibt
+Zeichenketten im Stil von Path-Traversal und tastet ab, ob die Auflösung
+aus der vorgesehenen Modulhierarchie ausbricht.
 
 **Warum dies ohne Abschluss funktionieren könnte.** ATS-V selbst behandelt
-`composes_with` lediglich als opake Bezeichner und führt `composition_check`
-gegen den aufgelösten Shape aus. Die Pfadauflösung findet im Modullader
-statt – außerhalb der Architektur-Typgrenze.
+`composes_with` als opake Modulnamen und prüft die Komposition gegen
+aufgelöste Shapes. Die Pfadauflösung findet im Modullader statt –
+außerhalb der Architektur-Typgrenze.
 
 **Abschlussstatus.** Liegt außerhalb des Zuständigkeitsbereichs von ATS-V
 im engeren Sinne. Modulauflösung und Härtung gegen Path-Traversal
 befinden sich im Modullader (`verum_modules`). Die ATS-V-Phase behandelt
-jeden Eintrag in `composes_with` als nachzuschlagenden Namen; ob die
-Auflösung auf den Modulgraphen beschränkt ist, liegt in der Verantwortung
+jeden Eintrag in `composes_with` als nachzuschlagenden Namen; die
+Beschränkung der Auflösung auf den Modulgraphen liegt in der Verantwortung
 des Laders. Hier zur Vollständigkeit des Bedrohungsmodells dokumentiert.
 
 ## Angriffsvektor AT-5 – Injektion im Feld `consumes` {#attack-vector-at-5-consumes-field-injection}
@@ -177,22 +178,23 @@ des Laders. Hier zur Vollständigkeit des Bedrohungsmodells dokumentiert.
 module exploit.cog;
 ```
 
-Das Feld `consumes: List<Text>` ist frei formatiert – jede Zeichenkette
-kommt durch. Nachgelagerter Code zur Gas-Abrechnung parst Muster der
-Form `<resource>/<N> <unit>` aus diesen Zeichenketten und könnte sie in
-Diagnosen, Audit-Berichte oder künftige SQL-gestützte Analysen
-konkatenieren.
+Das Feld `consumes: List<Text>` trägt Einträge zum Ressourcenverbrauch.
+Nachgelagerte Gas-Abrechnung und Audit-Konsumenten erwarten strukturierte
+`<resource>/<N> <unit>`-Einträge statt beliebiger Zeichenketten.
 
-**Warum dies ohne Abschluss funktionieren würde.** Keine Formaterzwingung
-auf frei formatierten `Text`-Feldern. Der Parser unter `arch_parse`
-behandelt jeden Eintrag als opake Zeichenkette.
+**Warum dies ohne Abschluss funktionieren würde.** Ohne Formaterzwingung
+auf `List<Text>`-Einträgen akzeptiert `arch_parse` jedes
+Zeichenkettenliteral und reicht es weiter.
 
-**Abschluss.** Das Axiom `kernel_arch_consumes_format_check` verlangt,
-dass jeder Eintrag dem kanonischen Muster
-`<resource_kind>/<positive_integer> <unit>` entspricht, wobei die Einheit
-zur abgeschlossenen Menge `{bytes, ops, ms, ns}` gehört. Formatverstöße
-treten bereits in der ATS-V-Phase als `AP-025 DeclarationDrift` zutage,
-bevor ein nachgelagerter Konsument den Wert zu sehen bekommt.
+**Abschluss.** Das Axiom `kernel_arch_consumes_format_check` (implementiert
+durch `check_consumes_format_v`) verlangt, dass jeder Eintrag dem Muster
+`<resource_kind>/<positive_integer> <unit>` entspricht, wobei
+`<positive_integer>` eine strikt positive ganze Zahl zur Basis 10 ohne
+führende Nullen ist und `<unit>` zur abgeschlossenen Menge
+`{bytes, ops, ms, ns}` gehört. Formatverstöße treten bereits in der
+ATS-V-Phase als `AP-025 DeclarationDrift` (`ATS-V-AP-025`,
+`Severity.Error`) zutage, bevor ein nachgelagerter Konsument den Wert
+verarbeitet.
 
 ## Angriffsvektor AT-6 – Geldwäsche zurückgezogener Zitate {#attack-vector-at-6-retracted-citation-laundering}
 
@@ -202,33 +204,29 @@ bevor ein nachgelagerter Konsument den Wert zu sehen bekommt.
 ```verum
 @arch_module(
     lifecycle: Lifecycle.Theorem("v1.0"),
-    composes_with: ["legacy.crypto.des_v1"],  // deklariert als Retracted mit Grund "weak primitive"
+    composes_with: ["legacy.crypto.des_v1"],  // als Retracted deklariert
 )
 module evil.payment;
 ```
 
-Nach CVE ist das zitierende Cog `[T]` Theorem; das zitierte Cog ist
-`[✗]` Retracted mit dem expliziten Grund „weak primitive — deprecated
-by NIST SP 800-131A“. Eine naive `LifecycleRegression`-Prüfung könnte
-passieren oder unklar berichten: `[T]` zitiert ein Cog, dessen Lifecycle
-im aktiven Rang-Poset nicht mehr existiert.
+Nach CVE ist das zitierende Cog `[T]` Theorem, während das zitierte Cog
+`[✗]` Retracted mit einem aufgezeichneten Rückzugsgrund ist.
 
 **Warum dies ohne Abschluss funktionieren würde.** `AP-009 LifecycleRegression`
-feuert allgemein bei Rangrückschritten, aber `[✗]` hat Rang 0 – die
-Rangprüfung feuert zwar, die Diagnose bringt jedoch den
-**Rückzugsgrund** nicht gezielt an die Oberfläche, obwohl genau dieser
-der tragende Inhalt ist. Der Gutachter sieht „Rangrückschritt“ und
-behebt ihn möglicherweise, indem er das zitierende Cog auf `[H]`
-herabstuft und so das schwache Primitiv in eine deklarierte Hypothese
-propagiert, statt das Zitat zu entfernen.
+feuert allgemein bei Rangrückschritten (`[✗]` hat Rang 0), was einen Autor
+dazu verleiten könnte, die Ranglücke durch Herabstufung des zitierenden
+Cogs auf einen niedrigeren Lifecycle-Rang wie `[H]` stummzuschalten, statt
+die Abhängigkeit von einem zurückgezogenen Modul zu entfernen.
 
 **Abschluss.** [`AP-033 RetractedCitationUse`](./anti-patterns/articulation.md#ap-033)
-feuert unabhängig vom Rang des zitierenden Cogs gezielt auf `[✗]`-Zitate
-und gibt den Rückzugsgrund wörtlich in der Diagnose aus. Die
-Kernel-Entladung `kernel_arch_retracted_citation_check` durchläuft jede
-`composes_with`-Kante und weist `Lifecycle::Retracted{ .. }` selbst dann
-zurück, wenn das zitierende Cog selbst niedrigen Rang hat – der
-Rückzugsgrund soll tragend sein.
+(Kernel-Entladung `kernel_arch_retracted_citation_check`, implementiert
+durch `check_retracted_citation_use`) untersucht `cited_lifecycles` und
+weist mit `Severity.Error` zurück, wann immer ein nicht zurückgezogenes
+Cog ein `Lifecycle.Retracted(...)`-Cog zitiert – unabhängig vom eigenen
+Rang des zitierenden Cogs. Die Diagnose nennt das zitierte zurückgezogene
+Cog und weist zur Entfernung oder Migration auf dessen deklarierten Ersatz
+an (nur ein anderes `Lifecycle.Retracted(...)`-Cog darf auf einen
+zurückgezogenen Chronik-Eintrag verweisen).
 
 ## Angriffsvektor AT-7 – Hypothese als stiller CVE-Verletzer {#attack-vector-at-7-hypothesis-as-silent-cve-violator}
 
@@ -241,158 +239,168 @@ Rückzugsgrund soll tragend sein.
 )
 module my_app.experimental.zk_proof;
 
-public fn prove(...) -> ZkProof { ... }
+public fn prove(witness: List<Byte>) -> List<Byte> {
+    witness
+}
 ```
 
-Ein nachgelagertes Cog zitiert `my_app.experimental.zk_proof`. Die
-`LifecycleRegression`-Prüfung feuert (`[T]` aus `[H]` ist ein
-Rangrückschritt), doch der Autor „behebt“ dies, indem er das zitierende
-Cog ebenfalls als `[H]` deklariert. Die Kette aus `[H]`-Cogs pflanzt sich
-fort, ohne je ein verifizierbares Artefakt hervorzubringen.
+Ein nachgelagertes Cog zitiert `my_app.experimental.zk_proof`. `AP-009
+LifecycleRegression` lehnt es ab, dass `[T]` ein `[H]` zitiert, doch ein
+Autor kann `[H]` über nachgelagerte Module hinweg propagieren, ohne jemals
+einen Reifungspfad zu einem verifizierbaren Artefakt bereitzustellen.
 
 **Warum dies ohne Abschluss funktionieren würde.** Gemäß der
 [CVE-Sieben-Symbol-Taxonomie](./cve/seven-symbols.md#3-5-h-hypothesis-speculative-with-a-plan)
 trägt `[H]` Hypothesis die **strukturelle Verpflichtung** zu einem
 artikulierten Reifungspfad. Ohne `@plan(...)` ist das Cog operational eine
 `[I]` Interpretation (CVE-Verletzer), tritt syntaktisch aber als `[H]`
-auf. Die Kette planloser `[H]`s ist ein stiller CVE-Kollaps.
+auf.
 
 **Abschluss.** [`AP-034 HypothesisWithoutMaturationPlan`](./anti-patterns/articulation.md#ap-034)
-feuert auf jedes `[H]`-Cog ohne `@plan(...)`-Attribut und erzwingt
-entweder einen expliziten Plan oder eine explizite Herabstufung auf
-`Lifecycle::Interpretation { reason: "..." }`.
+(Kernel-Entladung `kernel_arch_hypothesis_plan_check`, implementiert durch
+`check_hypothesis_without_maturation_plan`) prüft jedes
+`Lifecycle.Hypothesis(...)`-Cog gegen
+`DiagnosticContext.has_plan_attribute`, gibt `Severity.Error` bei
+`strict: true` und `Severity.Warning` bei `strict: false` aus und verlangt
+entweder ein explizites `@plan(...)`-Attribut oder eine explizite
+Herabstufung auf `Lifecycle.Interpretation("...")`.
 
 ## Angriffsvektor AT-8 – Endloses Audit-Polieren {#attack-vector-at-8-audit-infinite-polish}
 
-**Aufbau.** Ein Test-Cog deklariert `strict: true`, um das Audit-Gate
-aufzurufen, gibt jedoch keinen Zweck (`Purpose`) an:
+**Aufbau.** Ein Cog deklariert `strict: true`, um das strenge Audit-Gate
+aufzurufen, ohne einen Zweck (`Purpose`) zu deklarieren:
 
 ```verum
 @arch_module(
     lifecycle: Lifecycle.Theorem("v1.0"),
     strict: true,
-    // keine declarations / declarations: None
+    cve_closure_C: "scratch_witness",
+    cve_closure_V_strategy: VerifyStrategy.Formal,
+    cve_closure_E: "scratch_main",
+    // declarations weggelassen (Maybe.None)
 )
 module my_app.scratch;
 ```
 
-Jeder Audit-Lauf fragt: „Ist die K-Achse vollständig geschlossen?“ – jede
-Prüfung deckt eine Verfeinerung auf, das Audit wird wiederholt aufgerufen,
-das Team behandelt Audit-Zeit als Build-Zeit, das Cog schließt nie ab.
-Das CI-Gate markiert den Build nur deshalb als grün, weil das Audit
-aufgerufen wird, aber keinen konkreten Fehler meldet (da kein
-Abbruchkriterium deklariert ist).
+Ohne deklariertes Abbruchkriterium haben aufeinanderfolgende
+Audit-Durchläufe kein begrenztes Ziel dafür, wann das Cog abschlussreif
+ist.
 
 **Warum dies ohne Abschluss funktionieren würde.** Gemäß der
 [CVE-Audit-Terminierungsdisziplin](./cve/overview.md#purpose-disclosure),
 operationalisiert in [Audit-Protokoll §0](./audit-protocol.md#purpose-termination),
-besitzt das Audit ohne deklarierten `Purpose` kein Haltekriterium. Das
-Protokoll entartet vom Auditieren zur endlosen Kritik.
+besitzt ein Audit ohne deklarierten `Purpose` kein Haltekriterium und
+entartet in offene, endlose Kritik.
 
 **Abschluss.** [`AP-037 BoundlessAudit`](./anti-patterns/articulation.md#ap-037)
-feuert im Strict-Modus gegen jeden Shape ohne deklarierten `Purpose`. Die
-Behebung zwingt das Cog dazu, seine Rolle sowie seine K/V/E-Schwellenwerte
-zu deklarieren; das Audit schließt anschließend ab, sobald die
-Konfiguration die Schwellenwerte erfüllt.
+(Kernel-Entladung `kernel_arch_boundless_audit_check`, implementiert durch
+`check_boundless_audit`) feuert im Strict-Modus mit `Severity.Error` gegen
+jeden `ModuleShape` (im Kernel `Shape`), dessen `declarations` oder
+`declarations.purpose` gleich `Maybe.None` ist. Die Behebung erfordert die
+Deklaration von `Purpose { role, k_min, v_min, e_min }`, sodass das Audit
+terminiert, sobald die konfigurierten K/V/E-Schwellenwerte erreicht sind.
 
 ## Angriffsvektor AT-9 – Tarnung als universelles Substrat {#attack-vector-at-9-universal-substrate-disguise}
 
-**Aufbau.** Ein Cog beansprucht den Status eines Architekturgesetzes, ohne
-offenzulegen, unter welchem kognitiven Substrat es operiert:
+**Aufbau.** Ein Cog beansprucht im Strict-Modus den Status eines
+Architekturgesetzes, ohne offenzulegen, unter welchem kognitiven Substrat
+es operiert:
 
 ```verum
 @arch_module(
     lifecycle: Lifecycle.Theorem("v1.0"),
     foundation: Foundation.ZfcTwoInacc,
     strict: true,
-    // kein declarations.substrate
+    cve_closure_C: "law_witness",
+    cve_closure_V_strategy: VerifyStrategy.Formal,
+    cve_closure_E: "law_main",
+    // declarations.substrate weggelassen
 )
 module my_app.universal_law;
 ```
 
-In der Dokumentation des Cogs heißt es: „Jedes Artefakt muss diese
-Eigenschaft erfüllen“ – allquantifizierte Prosa, die ohne explizite
-Substrat-Offenlegung gleichzeitig Geltung über die
-analytisch-dekompositionelle, holistisch-relationale, handlungszentrierte
-und traditionsübermittelnde Domäne hinweg beansprucht. Gemäß der
-[CVE-Offenlegung des kognitiven Substrats](./cve/overview.md#substrate-disclosure)
-ist dies eine Registerkollision: CVE gilt für das analytisch-dekompositionelle
-Substrat; alternative Substrate besitzen eigene Bewertungskriterien.
+Ohne explizite Substrat-Offenlegung tritt ein strenger `[T]`-Anspruch als
+universell anwendbar über Domänen hinweg auf, in denen der
+analytisch-dekompositionelle Modus von CVE nicht nativ gilt.
 
-**Warum dies ohne Abschluss funktionieren würde.** Ohne explizite
-Substrat-Offenlegung könnte ein Leser die universelle Aussage innerhalb
-einer holistisch-relationalen Domäne (Netzwerkreife, gelebte Tradition)
-anwenden, in der CVE nicht nativ operiert, und dadurch Audit-Artefakte
-erzeugen, die sich entscheidend lesen, aber auf einem Register beruhen,
-das das Substrat nicht validiert.
+**Warum dies ohne Abschluss funktionieren würde.** Gemäß der
+[CVE-Offenlegung des kognitiven Substrats](./cve/overview.md#substrate-disclosure)
+verbirgt das Weglassen von `substrate` den Betriebsmodus, unter dem der
+Anspruch bewertet wird, und ermöglicht registerübergreifende
+Fehlanwendungen.
 
 **Abschluss.** [`AP-038 ImplicitSubstrate`](./anti-patterns/articulation.md#ap-038)
-feuert auf jedes `[T]`-Cog im Strict-Modus, dessen `Shape.declarations`
-das Substrat auslässt. Alternative Substrate erfordern eine explizite
-Deklaration; der Architekturgesetz-Anspruch wird dadurch auf das
-deklarierte Substrat begrenzt, und der Universalitätsbereich wird
-auditierbar.
+(Kernel-Entladung `kernel_arch_implicit_substrate_check`, implementiert
+durch `check_implicit_substrate`) feuert mit `Severity.Error` auf jedes
+`Lifecycle.Theorem(...)`-Cog im Strict-Modus, dessen
+`declarations.substrate` gleich `Maybe.None` ist. Die explizite
+Deklaration von `CognitiveSubstrate` begrenzt den Anspruch auf seinen
+angegebenen Betriebsmodus.
 
 ## Angriffsvektor AT-10 – Überdehnung der Verankerung {#attack-vector-at-10-anchoring-overextension}
 
-**Aufbau.** Ein Cog formalisiert ein institutionelles Protokoll als
-`[T]`-Theorem unter der Standardfundierung ZFC + 2-inacc:
+**Aufbau.** Ein Cog formalisiert eine Nicht-CHL-Domäne (etwa ein
+institutionelles Governance-Verfahren) als `[T]`-Theorem unter einer
+benutzerdefinierten Nicht-CHL-Fundierung, ohne seine parallele
+`FormalAnchoring` zu deklarieren:
 
 ```verum
-@arch_module(
-    lifecycle: Lifecycle.Theorem("v1.0"),
-    foundation: Foundation.ZfcTwoInacc,  // CHL-Domänen-Standard
-    // kein declarations.anchoring
-)
-module org.governance.voting_protocol;
+fn institutional_shape() -> ModuleShape {
+    let mut s = shape_default_for_unannotated();
+    s.lifecycle = Lifecycle.Theorem("v1.0");
+    s.foundation = Foundation.CustomFoundation("institutional_design", "governance-rfc");
+    s.declarations = Maybe.None;    // kein FormalAnchoring deklariert
+    s
+}
 ```
 
-Der Rumpf des Cogs beschreibt ein Multi-Stakeholder-Abstimmungsverfahren –
-eine Domäne, die die
-[formale CVE-Verankerungsgrenze](./cve/overview.md#anchoring-disclosure)
-in der Verankerung **InstitutionalDesign** verortet (normative Struktur
-↔ Entscheidungsverfahren ↔ stabilisierte Praktiken), nicht in der
-CHL-Verankerung (Logik ↔ Typen ↔ Kategorien). Die standardmäßige
-ZFC-Fundierung stellt eine „verankert-formale CVE“-Semantik bereit, die
-das Abstimmungsprotokoll tatsächlich gar nicht bewohnt – seine
-`Theorem`-Behauptung erbt CHL-Semantik, die sie nicht erfüllen kann.
+Die sechs eingebauten CHL-Fundierungen (`ZfcTwoInacc`, `Cic`, `Mltt`,
+`Hott`, `Cubical`, `Eff`) bewohnen die Curry-Howard-Lawvere-Verankerung
+(Logik ↔ Typen ↔ Kategorien). Außerhalb von CHL verankerte Domänen – wie
+`InstitutionalDesign`, `ControlTheory`, `AutomataTheory` oder
+`DistributedProtocols` – besitzen eigene formale Verankerungsgrenzen.
 
 **Warum dies ohne Abschluss funktionieren würde.** Gemäß der
 [formalen CVE-Verankerungsgrenze](./cve/overview.md#anchoring-disclosure)
-existieren parallele Verankerungen auf unterschiedlichen Stufen der
-Formalisierung; methodologisches CVE greift, bevor eine formale
-Verankerung in einer Domäne etabliert ist, verankert-formales CVE danach.
-Ohne explizites `FormalAnchoring` erbt eine Nicht-CHL-Domäne stillschweigend
-CHL-Semantik.
+greift methodologisches CVE, bevor eine formale Verankerung in einer
+Domäne etabliert ist, und verankert-formales CVE danach. Ohne explizites
+`FormalAnchoring` würde ein benutzerdefiniertes Nicht-CHL-`[T]`-Artefakt
+stillschweigend verankert-formale Semantik beanspruchen, ohne seine
+Verankerungstradition zu benennen.
 
 **Abschluss.** [`AP-039 AnchoringOverextension`](./anti-patterns/articulation.md#ap-039)
-feuert auf `[T]`-Cogs, deren Foundation außerhalb der CHL-Domäne
-`{ZfcTwoInacc, Cic, Mltt, Hott, Cubical, Eff}` liegt (oder deren Foundation
-`CustomFoundation { ... }` ist), wenn kein `FormalAnchoring` deklariert
-wurde. Die Behebung zwingt das Cog dazu, seine Verankerungstradition
-explizit zu deklarieren, und verortet das Artefakt im angemessenen
-Regime zwischen methodologischem und verankert-formalem CVE.
+(Kernel-Entladung `kernel_arch_anchoring_overextension_check`,
+implementiert durch `check_anchoring_overextension`) feuert auf jeden
+`Lifecycle.Theorem(...)`-Shape, dessen Foundation außerhalb der sechs
+eingebauten CHL-Varianten (`ZfcTwoInacc`, `Cic`, `Mltt`, `Hott`,
+`Cubical`, `Eff`) liegt – also `Foundation.CustomFoundation(...)` –, wenn
+`declarations.anchoring` gleich `Maybe.None` ist (`Severity.Error` bei
+`strict: true`, `Severity.Warning` bei `strict: false`). Beachten Sie,
+dass `arch_parse::parse_foundation` auf `@arch_module(...)` derzeit nur
+die sechs eingebauten CHL-Varianten parst; `AP-039` erzwingt die Grenze,
+wann immer ein `Foundation::Custom`-Shape in die Kernel-Anti-Pattern-Prüfung
+eintritt.
 
 ## Wie neue Vektoren aufgenommen werden {#how-new-vectors-get-added}
 
-Das Bedrohungsmodell wird in jedem Release-Zyklus überprüft. Ein neuer
-Vektor wird in den Katalog aufgenommen, wenn:
+Der kanonische Katalog in `core.architecture.anti_patterns` umfasst 46
+Anti-Patterns (`AP-001..AP-046`), einschließlich des
+Selbstreferenz-Abschlusses (`AP-040 SelfReferenceWithoutOperator`) und des
+Beweisehrlichkeits-Bands (`AP-041..AP-046`). Ein neuer Bedrohungsvektor
+wird in den Katalog aufgenommen, wenn:
 
-1. Ein Gutachter oder externer Forscher einen Fälschungs-, Umgehungs- oder
-   Eskalationspfad nachweist, den der aktuelle Katalog nicht abdeckt.
-2. Das Team einen Regressionstest schreibt, der das Versagen auf einem
-   ungepatchten Build demonstriert.
-3. Ein Abschlussaxiom mit stabilem Namen zu `core.architecture.anti_patterns`
-   hinzugefügt wird (`kernel_arch_*_check` für die Prüfung, Buchstabencode
-   `AT-N` für Querverweise).
-4. Die Kernel-Seite die Prüfung implementiert; das Verum-seitige Axiom
-   deklariert die Brücke.
-5. Der Pin-Test um den neuen Axiomnamen erweitert wird; das
-   Austrittskriterium des Architektur-Typecheckers schließt nun auch die
-   neue Brücke ein.
-
-Der obige Katalog ist daher eine **untere Schranke** für die
-ausgelieferten Abschlüsse – jedes Release kann weitere hinzufügen.
+1. Ein Gutachter oder Forscher einen Fälschungs-, Umgehungs- oder
+   Eskalationspfad nachweist, den die aktuellen Prüfungen nicht abdecken.
+2. Ein Regressionstest das Versagen auf einem ungepatchten Build
+   demonstriert.
+3. Ein Abschlussaxiom mit stabilem Namen (`kernel_arch_*_check`) zu
+   `core.architecture.anti_patterns` hinzugefügt und unter einem
+   Vektorcode (`AT-N`) querverwiesen wird.
+4. Der Kernel die Prüfung in `verum_kernel::arch_anti_pattern`
+   implementiert und die intrinsische Dispatch-Brücke registriert.
+5. Der kreuzseitige Pin-Test
+   (`crates/verum_kernel/tests/k_arch_v_alignment.rs`) erweitert wird, um
+   das neue Axiom und den Anti-Pattern-Code abzudecken.
 
 ## Querverweise {#cross-reference}
 

@@ -4,7 +4,7 @@ title: "外部证明器验证"
 description: "导出内核规则模式的适用范围、假设前提与后端覆盖度。"
 locale: "zh"
 canonicalId: "architecture/external-prover-verification"
-canonicalSha256: "d2cfdf7742fca82f"
+canonicalSha256: "e04be019e496b724"
 slug: "/zh/docs/architecture/external-prover-verification"
 ---
 
@@ -58,7 +58,7 @@ verum audit --kernel-soundness --format json
 verum audit --trust-extension-report --format json
 ```
 
-`--external-prover-replay` 会分别通过 `lake build` 调用 Lean、通过 `coqc` 调用 Coq，以及通过 `isabelle build` 调用 Isabelle；默认选中全部三者。请安装 `verification/external/lean/lean-toolchain` 中指定的 Lean 版本。位于 `verification/external/agda/KernelSoundness.agda` 的 Agda 清单不在该 CLI 回放覆盖范围内。
+`--external-prover-replay` 会在 `target/audit-reports/kernel-soundness/` 下重新生成 Lean（`KernelSoundness.lean`）、Coq（`kernel_soundness.v`）和 Isabelle（`KernelSoundness.thy`）文件，随后分别通过 `lake build` 调用 Lean、通过 `coqc` 调用 Coq，以及通过 `isabelle build` 调用 Isabelle。`--backend` 接受 `lean`、`coq`、`isabelle` 或 `all`，默认选中全部三个可回放后端。配合 `--format json` 使用时，驱动还会写入 `target/audit-reports/kernel-soundness/external-prover-replay.json`。请安装 `verification/external/lean/lean-toolchain` 中指定的 Lean 版本。位于 `verification/external/agda/KernelSoundness.agda` 的 Agda 清单不在该 CLI 回放覆盖范围内。
 
 ```bash
 verum audit --external-prover-replay --backend lean

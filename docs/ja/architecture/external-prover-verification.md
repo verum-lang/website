@@ -4,7 +4,7 @@ title: "外部証明器による検証"
 description: "エクスポートされたカーネル規則スキーマの適用範囲、前提条件、およびバックエンドのカバレッジ。"
 locale: "ja"
 canonicalId: "architecture/external-prover-verification"
-canonicalSha256: "d2cfdf7742fca82f"
+canonicalSha256: "e04be019e496b724"
 slug: "/ja/docs/architecture/external-prover-verification"
 ---
 
@@ -58,7 +58,7 @@ verum audit --kernel-soundness --format json
 verum audit --trust-extension-report --format json
 ```
 
-`--external-prover-replay` は Lean を `lake build`、Coq を `coqc`、Isabelle を `isabelle build` 経由で呼び出します。デフォルトでは 3つすべてが選択されます。`verification/external/lean/lean-toolchain` に記載された Lean バージョンをインストールしてください。`verification/external/agda/KernelSoundness.agda` にある Agda インベントリは、この CLI リプレイの対象外です。
+`--external-prover-replay` は `target/audit-reports/kernel-soundness/` 配下に Lean（`KernelSoundness.lean`）、Coq（`kernel_soundness.v`）、および Isabelle（`KernelSoundness.thy`）のファイルを再生成したうえで、Lean を `lake build`、Coq を `coqc`、Isabelle を `isabelle build` 経由で呼び出します。`--backend` は `lean`、`coq`、`isabelle`、または `all` を受け付け、デフォルトではリプレイ可能な 3つすべてのバックエンドが選択されます。`--format json` を指定すると、ドライバは `target/audit-reports/kernel-soundness/external-prover-replay.json` も出力します。`verification/external/lean/lean-toolchain` に記載された Lean バージョンをインストールしてください。`verification/external/agda/KernelSoundness.agda` にある Agda インベントリは、この CLI リプレイの対象外です。
 
 ```bash
 verum audit --external-prover-replay --backend lean

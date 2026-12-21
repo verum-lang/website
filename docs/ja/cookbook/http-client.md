@@ -1,16 +1,16 @@
 ---
 title: HTTP クライアント
-description: TLS、ヘッダ、リトライを備えた型付き GET/POST リクエストを実行します。
+description: Http1Client、TLS、ヘッダ、リトライを用いて型付き GET/POST リクエストを実行します。
 locale: "ja"
 canonicalId: "cookbook/http-client"
-canonicalSha256: "19711976a65f2270"
+canonicalSha256: "6dd0d6bcf90ef462"
 slug: "/ja/docs/cookbook/http-client"
 ---
 
 # HTTP クライアント {#http-client}
 
-:::info{title="`Http` はライブラリ側ではなく、ユーザー側が用意するコンテキストです"}
-`core.net.http` が提供するのは語彙（`Request`、`Response`、`Headers`、`Method`、`StatusCode`、`HttpUrl`、`Cookie`）と、その接合点となるプロトコルです：
+:::info{title="同梱の HTTP/1.1 クライアントと差し替え可能な `HttpClient` の接合点"}
+`core.net.http` は HTTP の語彙 — `Request`、`Response`、`Headers`、`Method`、`StatusCode`、`Version`、`HttpUrl`、`Cookie`、`ClientConfig`、`HttpPoolConfig`、`HttpError` — と、クライアントプロトコルを定義しています：
 
 ```verum
 public type HttpClient is protocol {
@@ -18,72 +18,72 @@ public type HttpClient is protocol {
 };
 ```
 
-ライブラリ自体には**トランスポートは同梱されておらず**、ソースツリー内でこのプロトコルを実装するものもありません。そのため、以下の例における `Http` はユーザー自身が宣言して `provide` するコンテキストであり、このサイト上のすべての例で同じ方式を採っています：
+`core.net.http1_client.Http1Client`（`core.net.Http1Client` として再エクスポート）は、`TcpStream`（`http://`）および `TlsStream` 経由のピュア Verum TLS 1.3（`https://`）上で `HttpClient` をピュア Verum で実装しており、`Content-Length`、チャンク転送デコード、1xx 中間レスポンス、タイムアウト、および設定可能なリダイレクト（オリジンをまたぐ際に `Authorization`、`X-Vault-Token`、`Cookie` ヘッダを除去）をサポートしています。
 
-```verum
-mount core.net.http.{Request, Response, HttpError};
-
-context Http {
-    async fn get(url: &Text) -> Result<Response, HttpError>;
-    async fn post(url: &Text) -> RequestBuilder;
-}
-```
-
-これは機能欠落ではなく、接合点としての設計意図そのものです。トランスポートを差し替え可能にすることで、テスト時にはソケットに一切触れずに記録済みのレスポンスを注入できます。
+`Http1Client` は現在、リクエストごとに `Connection: close` を送信します（リクエストをまたいだコネクション再利用はまだありません）。依存性注入やオフラインテストのために、本番では `Http1Client`、テストではモックを裏付けとするアプリケーション用の `context Http` を宣言することもできます。HTTP/2（`core.net.http2`）および HTTP/3（`core.net.http3` / `core.net.h3`）は別個のワイヤプロトコル層です。
 :::
 
 ### シンプルな GET {#simple-get}
 
 ```verum
-async fn fetch(url: &Text) -> Result<Text, HttpError>
-    using [Http]
-{
-    let resp = Http.get(url).await?;
-    Result.Ok(resp.body_text())      // 同期処理：ボディはすでにメモリ上にある
+mount core.net.{Http1Client, HttpError};
+
+async fn fetch(url: Text) -> Result<Text, HttpError> {
+    let client = Http1Client.new();
+    let resp = client.get(url).await?;
+    Result.Ok(resp.body_text())      // 同期処理：ボディはすでにバッファリング済み
 }
 
-async fn main() using [Http] {
-    let body = fetch(&"https://example.com/").await.unwrap();
-    println(&body);
+async fn main() {
+    let body = fetch("https://example.com/").await.unwrap();
+    print(body);
 }
 ```
 
 ### JSON の POST {#post-json}
 
+`core.net.http.HttpError` は**トランスポート層**の失敗（`ConnectionFailed`、`DnsError`、`Timeout`、`InvalidUrl`、`InvalidResponse`、`IoFailure`、`TlsError`、`TooManyRedirects`、`BodyTooLarge`）を表します。`401` や `429` のような HTTP ステータスコードは有効な HTTP 通信交換であるため、ステータスコードに応じて分岐する呼び出し側は、`HttpError` をアプリケーション独自のエラー型でラップします：
+
 ```verum
-// `core.net.http.HttpError` はトランスポート層の失敗を表します —
-// ConnectionFailed / DnsError / Timeout / InvalidUrl / InvalidResponse /
-// IoFailure / TlsError / TooManyRedirects / BodyTooLarge。
-// 401 であっても通信交換自体は成功しているため、HTTP ステータス用のバリアントは
-// 持ちません。ステータスコードに応じて分岐したい呼び出し側は独自のエラー型を宣言し、
-// その内側にトランスポートエラーを保持します。
+mount core.base.env;
+mount core.encoding.json;
+mount core.encoding.json.JsonValue;
+mount core.net.{Http1Client, HttpClient, HttpError, Request};
+
 type ApiError is
+    | MissingToken
     | Transport(HttpError)
     | Unauthorized
     | RateLimited { retry_after_secs: Int }
     | Status(Int)
     | BadPayload(Text);
 
-async fn create_user(name: &Text, email: &Text) -> Result<User, ApiError>
-    using [Http]
-{
-    let body = json#"""{"name": "${name}", "email": "${email}"}""";
-    let resp = Http.post(&"https://api.example.com/users")
-        .header(&"Content-Type", &"application/json")
-        .header(&"Authorization", &f"Bearer {env.var(&\"API_TOKEN\")?}")
-        .body(body.to_bytes())
-        .send().await
+async fn create_user(
+    client: &Http1Client,
+    name: &Text,
+    email: &Text,
+) -> Result<JsonValue, ApiError> {
+    let token = env.var(&"API_TOKEN").map_err(|_| ApiError.MissingToken)?;
+    let auth = f"Bearer {token}";
+    let payload = f"{\"name\": \"{name}\", \"email\": \"{email}\"}";
+
+    let req = Request.post("https://api.example.com/users")
+        .header(&"Authorization", &auth)
+        .body_json(payload);
+
+    let resp = client.send(req)
+        .await
         .map_err(|e| ApiError.Transport(e))?;
 
     match resp.status_code().code() {
         200..=299 => {
             let text = resp.body_text();
-            json.parse<User>(&text).map_err(|e| ApiError.BadPayload(f"{e}"))
+            json.parse(&text).map_err(|e| ApiError.BadPayload(f"{e}"))
         }
         401 => Result.Err(ApiError.Unauthorized),
         429 => {
-            // `Headers.get` はすでに最初の値を `Maybe<&Text>` として返します。
-            // すべての出現箇所を返すのは `get_all` です。`get_first` はありません。
+            // `Headers.get` は最初の値を `Maybe<&Text>` として返す。
+            // `get_all` はすべての出現箇所を返す。
             let retry = resp.headers().get(&"Retry-After")
                 .and_then(|s| s.parse_int().ok())
                 .unwrap_or(60);
@@ -96,118 +96,147 @@ async fn create_user(name: &Text, email: &Text) -> Result<User, ApiError>
 
 ### クライアント設定 {#client-configuration}
 
-`HttpClient.builder()` は存在しません。`HttpClient` はこのページの冒頭で引用したとおり `send` メソッド 1 つだけを持つプロトコルであるため、タイムアウト、リダイレクト上限、User-Agent、コネクションプールといった設定項目はライブラリが用意するビルダーではなく、**ユーザー自身の**トランスポート側のパラメータになります。実装に必要な設定レコードを持たせて `provide` してください：
+`core.net.http.ClientConfig` を使ってタイムアウト、リダイレクト上限、デフォルトヘッダ、`User-Agent` ヘッダを設定し、`Http1Client.with_config` へ渡します：
 
 ```verum
-mount core.net.http.{Request, Response, HttpError};
+mount core.net.{ClientConfig, Http1Client, HttpPoolConfig};
 
-type ClientConfig is {
-    timeout_ms: Int,
-    max_redirects: Int,
-    user_agent: Text,
-    max_connections: Int,
-};
+fn build_client() -> Http1Client {
+    let pool = HttpPoolConfig.new()
+        .with_max_idle(32)
+        .with_max_per_host(8)
+        .with_idle_timeout_ms(60_000);
 
-type MyClient is { config: ClientConfig };
+    let config = ClientConfig.new()
+        .with_timeout_ms(10_000)
+        .with_connect_timeout_ms(5_000)
+        .with_max_redirects(3)
+        .with_follow_redirects(true)
+        .with_user_agent("my-tool/1.0")
+        .with_default_header(&"Accept", &"application/json")
+        .with_pool(pool);
 
-implement HttpClient for MyClient {
-    async fn send(&self, request: Request) -> Result<Response, HttpError> {
-        // self.config に従う独自のトランスポート実装
-    }
-}
-
-let client = MyClient {
-    config: ClientConfig {
-        timeout_ms: 10_000,
-        max_redirects: 3,
-        user_agent: "my-tool/1.0",
-        max_connections: 16,
-    },
-};
-
-provide Http = client in {
-    do_work().await
+    Http1Client.with_config(config)
 }
 ```
 
+`HttpPoolConfig` はプーリングを実装するカスタム `HttpClient` トランスポートのために `ClientConfig` 上に保持されています。`Http1Client` 自体は現在、リクエストごとに `Connection: close` を送信します。
+
 ### TLS クライアント {#tls-client}
 
-```verum
-let tls = TlsConfig.client()
-    .with_root_certs(SystemCerts.load())
-    .with_min_version(TlsVersion.Tls12)
-    .with_alpn(&[&"h2", &"http/1.1"]);
+`core.net.tls.{TlsConfig, TlsVersion, TlsConnector, SystemCerts}` を使ってルート証明書、最小 TLS バージョン、ALPN プロトコルをカスタマイズします。`.with_tls_config(tls)` で `TlsConfig` を `Http1Client` に直接アタッチするか、`TlsConnector.from_config(tls)` で `TcpStream` を手動でラップします：
 
-// TLS 側は実際に同梱・提供されています。それを消費するクライアントはユーザー側で用意します。
-// `TlsConnector.from_config(tls)` は、トランスポートが `TcpStream` をラップするために使う型です。
-let connector = TlsConnector.from_config(tls);
+```verum
+mount core.net.Http1Client;
+mount core.net.tls.{SystemCerts, TlsConfig, TlsConnector, TlsVersion};
+
+fn build_tls_client() -> (Http1Client, TlsConnector) {
+    let tls = TlsConfig.client()
+        .with_root_certs(SystemCerts.load())
+        .with_min_version(TlsVersion.Tls12)
+        .with_alpn(["http/1.1"]);
+
+    let client = Http1Client.new().with_tls_config(tls.clone());
+    let connector = TlsConnector.from_config(tls);
+    (client, connector)
+}
 ```
 
 ### 指数バックオフによるリトライ {#retries-with-exponential-backoff}
 
-```verum
-async fn robust_get(url: &Text) -> Result<Text, HttpError>
-    using [Http]
-{
-    execute_with_retry_config(|| fetch_once(url),
-        RetryConfig {
-            max_attempts: 5,
-            initial_backoff_ms: 200,
-            max_backoff_ms: 5_000,
-            backoff_factor: 2.0,
-            jitter: true,
-        }).await
-}
+一時的な非同期 HTTP 障害に対しては、`core.async.timer.sleep_ms` を用いて上限付きの指数遅延リトライを行います：
 
-async fn fetch_once(url: &Text) -> Result<Text, HttpError> using [Http] {
-    Http.get(url).await?.body_text()
+```verum
+mount core.async.timer.sleep_ms;
+mount core.net.{Http1Client, HttpError};
+
+async fn robust_get(client: &Http1Client, url: Text) -> Result<Text, HttpError> {
+    let max_attempts = 5;
+    let mut delay_ms = 200;
+    let max_delay_ms = 5_000;
+    let mut attempt = 0;
+
+    loop {
+        match client.get(url.clone()).await {
+            Result.Ok(resp) => return Result.Ok(resp.body_text()),
+            Result.Err(err) => {
+                attempt += 1;
+                if attempt >= max_attempts {
+                    return Result.Err(err);
+                }
+                sleep_ms(delay_ms).await;
+                delay_ms = (delay_ms * 2).min(max_delay_ms);
+            }
+        }
+    }
 }
 ```
+
+`Result<T, Text>` を返す同期リトライループについては、`core.async.spawn_with.execute_with_retry_config(f, RetryConfig.new(5, 200, 5_000, 2))` が整数の `backoff_factor` を持つ組み込みの指数バックオフヘルパを提供しています。
 
 ### ダウンロード {#download}
 
 :::caution{title="ダウンロードはバッファリングされます"}
-
-レスポンスボディ全体はすでにメモリ上に読み込まれています。バイト列を借用するには `resp.body_bytes()`、テキストとしてデコードするには `resp.body_text()`、レスポンスを消費して所有権のある `List<Byte>` を取り出すには `resp.into_body()` を使用してください。ヘッダが必要な場合は、レスポンスを消費する前に `resp.headers()` で借用してください。ダウンロードサイズの上限はサーバー側で制限してください。
-
+`Response` はレスポンスボディ全体をメモリ上にバッファリングします。`&[Byte]` を借用するには `resp.body_bytes()`、`Text` としてデコードするには `resp.body_text()`、`List<Byte>` の所有権を取得するには `resp.into_body()` を使用してください。`into_body()` を呼び出す前に `resp.headers()` を読み取ってください。`Http1Client` は 32 MiB のレスポンスボディ上限を強制し、その上限を超えると `HttpError.BodyTooLarge` を返します。
 :::
 
 ```verum
-async fn download(url: &Text, dst: &Path) -> Result<(), Error>
-    using [Http, IO]
-{
-    let resp = Http.get(url).await?;
+mount core.io.file;
+mount core.io.path.Path;
+mount core.net.Http1Client;
+
+async fn download(client: &Http1Client, url: Text, dst: &Path) -> Result<(), Text> {
+    let resp = client.get(url).await.map_err(|e| f"{e}")?;
     if !resp.is_success() {
-        return Result.Err(Error.new(&f"HTTP {resp.status_code().code()}"));
+        return Result.Err(f"HTTP {resp.status_code().code()}");
     }
-    // すでに受信済みのボディ全体。`write_bytes` は `File` のメソッドではなく、
-    // `&Text` としてパスを受け取る `core.io.file` の自由関数です。
-    file.write_bytes(&dst.to_text(), resp.body_bytes())?;
+    // `core.io.file.write_bytes` は `&Text` を受け取る自由関数。
+    file.write_bytes(&dst.to_text(), resp.body_bytes()).map_err(|e| f"{e}")?;
     Result.Ok(())
 }
 ```
 
 ### テスト — モックの注入 {#testing-inject-a-mock}
 
-```verum
-type MockHttp is { responses: Map<Text, Response> };
+`HttpClient` はプロトコルであるため、任意のジェネリックな呼び出し元（またはアプリケーションの `context`）は、テスト時にソケットを開くことなくインメモリのモック実装を受け取ることができます：
 
-implement Http for MockHttp { ... }
+```verum
+mount core.net.{HttpClient, HttpError, Request, Response};
+mount core.net.weft.response_ext.resp_text;
+
+type MockHttp is {
+    responses: Map<Text, Response>,
+};
+
+implement HttpClient for MockHttp {
+    async fn send(&self, request: Request) -> Result<Response, HttpError> {
+        let (_method, url, _ver, _headers, _body) = request.into_parts();
+        match self.responses.get(&url) {
+            Maybe.Some(resp) => Result.Ok(resp.clone()),
+            Maybe.None => Result.Err(HttpError.InvalidResponse(f"unmocked URL: {url}")),
+        }
+    }
+}
+
+async fn fetch_text<C: HttpClient>(client: &C, url: Text) -> Result<Text, HttpError> {
+    let resp = client.send(Request.get(url)).await?;
+    Result.Ok(resp.body_text())
+}
 
 @test
-async fn uses_cached_response() {
-    let mock = MockHttp {
-        responses: Map.from([
-            ("https://a", resp_text("A"))   // core.net.weft.response_ext
-        ]),
-    };
-    provide Http = mock;
-    assert_eq(fetch(&"https://a").await.unwrap(), "A".to_string());
+async fn uses_mock_response() {
+    let mut responses: Map<Text, Response> = Map.new();
+    responses.insert("https://example.test/a", resp_text("A"));
+    let mock = MockHttp { responses: responses };
+
+    let body = fetch_text(&mock, "https://example.test/a").await.unwrap();
+    assert_eq(body, "A");
 }
 ```
 
 ### 関連項目 {#see-also}
 
-- **[net → HTTP](/ja/docs/stdlib/http2)** — `Request`/`Response` の完全な API。
-- **[レジリエンス](/ja/docs/cookbook/resilience)** — リトライ、サーキットブレーカ、タイムアウト。
-- **[HTTP サーバー](/ja/docs/cookbook/http-server)** — サーバー側の実装。
+- **[`stdlib/net`](/ja/docs/stdlib/net)** — `Http1Client`、`Request`、`Response`、`ClientConfig`、および TLS 設定。
+- **[`stdlib/http2`](/ja/docs/stdlib/http2)** — HTTP/2 フレーミングおよび HPACK。
+- **[レジリエンス](/ja/docs/cookbook/resilience)** — リトライ、サーキットブレーカー、タイムアウト。
+- **[HTTP サーバー](/ja/docs/cookbook/http-server)** — サーバー側。

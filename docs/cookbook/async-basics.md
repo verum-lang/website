@@ -65,11 +65,12 @@ when it completes. `.await` yields the associated `Output` type; that
 output can itself be a `Result`.
 
 This is different from assigning the result of an eager async call to a
-variable. Adding a `Future<T>` annotation does not defer the call.
+variable. Adding a `Future` protocol annotation does not defer an eager
+`async fn` call.
 
-`block_on` is an executor API for an explicit future. Do not pass an
-already computed async result expecting the executor to run its earlier
-side effects. Consult the
+`block_on` (`core.async.executor.block_on`) is an executor API for an
+explicit future. Do not pass an already computed async result expecting
+the executor to run its earlier side effects. Consult the
 [executor limitations](/docs/stdlib/async#localexecutor) before choosing
 that path; `block_on` and the explicit executor APIs do not have the same
 validated coverage as the keyword example above.
@@ -83,23 +84,27 @@ The current implementation exposes two different completion paths:
 | A handle inferred from the `spawn` keyword | The task body's result `T` on the current keyword path. If the body returns `Result<T, E>`, that is the result you receive. |
 | The library `core.async.task.JoinHandle<T>` through its declared `Future` implementation | `Result<T, JoinError>`. If `T` is already `Result<Value, WorkError>`, completion has two `Result` layers. |
 
-The library `core.async.task.spawn` currently constructs a pending task
-without scheduling its supplied future. Its declared `Future` output does not
-establish a working execution path. The executable example above uses the
-`spawn` keyword; the library task API still requires scheduler integration.
+The library `core.async.task.spawn(future)` schedules the supplied
+`Future + Send` value onto the active `AsyncRuntime` (`current_runtime()`)
+and returns `JoinHandle<F.Output>`. Calling `core.async.task.spawn`
+outside an active `AsyncRuntime` panics explicitly. By contrast, the
+executable example above uses the `spawn { ... }` keyword, which runs on
+the compiler's keyword task path and yields `T` directly.
 
-For the library contract, `Ok(Ok(value))` is application success,
-`Ok(Err(error))` is application refusal, and `Err(JoinError.Cancelled)`
-or `Err(JoinError.Panicked)` is a join failure. The two `JoinError`
+For the library `JoinHandle<T>` contract, `Result.Ok(Result.Ok(value))`
+is application success, `Result.Ok(Result.Err(error))` is application
+refusal, and `Result.Err(JoinError.Cancelled)` or
+`Result.Err(JoinError.Panicked)` is a join failure. The two `JoinError`
 variants have no payload. Its cancellation method is `cancel()`.
 
 **Known limitation:** the keyword task representation and the library
-record are not interchangeable. Explicit annotations, record fields and
-imported generic wrappers can select a different checking or await path.
-Do not add a library handle annotation to a keyword task to obtain
-cancellation or an extra error layer. In particular, a keyword task
-failure is not established to arrive as `JoinError` simply because that
-variant is declared in the library. The distinction is visible in the
+`JoinHandle<T>` record are not interchangeable. Explicit annotations,
+record fields and imported generic wrappers can select a different
+checking or await path. Do not add a library handle annotation to a
+keyword task to obtain cancellation or an extra error layer. In
+particular, a keyword task failure is not established to arrive as
+`JoinError` simply because that variant is declared in the library. The
+distinction is visible in the
 [checker await rules](https://github.com/verum-lang/verum/blob/main/crates/verum_types/src/infer/expr.rs),
 [await lowering](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/codegen/expressions.rs)
 and [library task implementation](https://github.com/verum-lang/verum/blob/main/core/async/task.vr).

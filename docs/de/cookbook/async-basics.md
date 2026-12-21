@@ -3,7 +3,7 @@ title: Grundlagen von Async / Await
 description: Eagere Async-Aufrufe, explizite Futures, gespawnte Tasks und die korrekte Behandlung des Abschlusses.
 locale: "de"
 canonicalId: "cookbook/async-basics"
-canonicalSha256: "44ed780d8c207d3c"
+canonicalSha256: "bf631415de345f69"
 slug: "/de/docs/cookbook/async-basics"
 ---
 
@@ -68,11 +68,12 @@ sobald es abgeschlossen ist. `.await` liefert den zugehörigen `Output`-Typ; die
 Ausgabe kann selbst ein `Result` sein.
 
 Das unterscheidet sich von der Zuweisung des Ergebnisses eines eageren Async-Aufrufs an eine
-Variable. Eine `Future<T>`-Annotation verzögert den Aufruf nicht.
+Variable. Das Hinzufügen einer `Future`-Protokollannotation verzögert einen eageren
+`async fn`-Aufruf nicht.
 
-`block_on` ist eine Executor-API für ein explizites Future. Übergeben Sie kein
-bereits berechnetes Async-Ergebnis in der Erwartung, dass der Executor dessen frühere
-Seiteneffekte ausführt. Konsultieren Sie die
+`block_on` (`core.async.executor.block_on`) ist eine Executor-API für ein explizites Future.
+Übergeben Sie kein bereits berechnetes Async-Ergebnis in der Erwartung, dass der Executor
+dessen frühere Seiteneffekte ausführt. Konsultieren Sie die
 [Executor-Einschränkungen](/de/docs/stdlib/async#localexecutor), bevor Sie diesen Pfad wählen;
 `block_on` und die expliziten Executor-APIs haben nicht dieselbe validierte Abdeckung
 wie das Schlüsselwort-Beispiel oben.
@@ -86,23 +87,30 @@ Die aktuelle Implementierung legt zwei unterschiedliche Abschlusspfade offen:
 | Ein vom Schlüsselwort `spawn` abgeleitetes Handle | Das Ergebnis `T` des Task-Rumpfs auf dem aktuellen Schlüsselwort-Pfad. Gibt der Rumpf `Result<T, E>` zurück, ist genau das Ihr Ergebnis. |
 | Das Bibliotheks-`core.async.task.JoinHandle<T>` über seine deklarierte `Future`-Implementierung | `Result<T, JoinError>`. Ist `T` bereits `Result<Value, WorkError>`, besitzt der Abschluss zwei `Result`-Schichten. |
 
-Das Bibliotheks-`core.async.task.spawn` konstruiert derzeit eine ausstehende Task,
-ohne das übergebene Future einzuplanen. Sein deklarierter `Future`-Output begründet keinen
-funktionierenden Ausführungspfad. Das ausführbare Beispiel oben nutzt das Schlüsselwort
-`spawn`; die Bibliotheks-Task-API erfordert noch Scheduler-Integration.
+Die Bibliotheksfunktion `core.async.task.spawn(future)` plant den
+übergebenen `Future + Send`-Wert auf der aktiven `AsyncRuntime`
+(`current_runtime()`) ein und gibt `JoinHandle<F.Output>` zurück. Der
+Aufruf von `core.async.task.spawn` außerhalb einer aktiven `AsyncRuntime`
+führt explizit zu einer Panic. Im Gegensatz dazu verwendet das ausführbare
+Beispiel oben das Schlüsselwort `spawn { ... }`, das über den
+Schlüsselwort-Task-Pfad des Compilers läuft und `T` direkt liefert.
 
-Für den Bibliotheksvertrag gilt: `Ok(Ok(value))` ist Anwendungserfolg,
-`Ok(Err(error))` ist Anwendungsablehnung, und `Err(JoinError.Cancelled)`
-oder `Err(JoinError.Panicked)` ist ein Join-Fehler. Die beiden Varianten von `JoinError`
-haben keine Nutzlast. Die Abbruchmethode heißt `cancel()`.
+Für den Bibliotheksvertrag von `JoinHandle<T>` gilt:
+`Result.Ok(Result.Ok(value))` ist Anwendungserfolg,
+`Result.Ok(Result.Err(error))` ist Anwendungsablehnung, und
+`Result.Err(JoinError.Cancelled)` oder `Result.Err(JoinError.Panicked)`
+ist ein Join-Fehler. Die beiden Varianten von `JoinError` haben keine
+Nutzlast. Die Abbruchmethode heißt `cancel()`.
 
-**Bekannte Einschränkung:** Die Schlüsselwort-Task-Repräsentation und der Bibliotheks-Record
-sind nicht austauschbar. Explizite Annotationen, Record-Felder und
-importierte generische Wrapper können einen anderen Prüf- oder Await-Pfad wählen.
-Fügen Sie einer Schlüsselwort-Task keine Bibliotheks-Handle-Annotation hinzu, um
-Abbruchmöglichkeit oder eine zusätzliche Fehlerschicht zu erhalten. Insbesondere ist nicht
-belegt, dass ein Fehler einer Schlüsselwort-Task als `JoinError` ankommt, nur weil diese
-Variante in der Bibliothek deklariert ist. Der Unterschied ist sichtbar in den
+**Bekannte Einschränkung:** Die Schlüsselwort-Task-Repräsentation und der
+Bibliotheks-Record `JoinHandle<T>` sind nicht austauschbar. Explizite
+Annotationen, Record-Felder und importierte generische Wrapper können
+einen anderen Prüf- oder Await-Pfad wählen. Fügen Sie einer
+Schlüsselwort-Task keine Bibliotheks-Handle-Annotation hinzu, um
+Abbruchmöglichkeit oder eine zusätzliche Fehlerschicht zu erhalten.
+Insbesondere ist nicht belegt, dass ein Fehler einer Schlüsselwort-Task
+als `JoinError` ankommt, nur weil diese Variante in der Bibliothek
+deklariert ist. Der Unterschied ist sichtbar in den
 [Await-Regeln der Typprüfung](https://github.com/verum-lang/verum/blob/main/crates/verum_types/src/infer/expr.rs),
 dem [Await-Lowering](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/codegen/expressions.rs)
 und der [Bibliotheks-Task-Implementierung](https://github.com/verum-lang/verum/blob/main/core/async/task.vr).

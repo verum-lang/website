@@ -1,23 +1,23 @@
 ---
 title: DNS lookup
-description: Resolve hostnames — A, AAAA, MX, TXT, SRV, CNAME, PTR — with caching and custom resolvers.
+description: Resolve hostnames — A, AAAA, MX, TXT, SRV, CNAME, PTR — with async lookups and custom resolvers.
 ---
 
 # DNS lookup
 
-Verum ships a pure-Verum DNS client (RFC 1035 over UDP + TCP fallback)
+Verum ships a pure-Verum DNS client (RFC 1035 over UDP with TCP fallback)
 whose protocol implementation does not require libc `getaddrinfo`.
 The underlying host interpreter socket path may use libc; generated AOT
 transport must obey the [strict target boundary](/docs/architecture/no-libc-architecture).
-The client participates in the async runtime and respects cancellation,
-timeouts, and structured concurrency.
+The async free functions participate in the async runtime and respect
+timeouts and structured concurrency.
 
 ## Forward resolution
 
 ```verum
 mount core.net.*;
 
-async fn print_ips(host: &Text) using [Network] {
+async fn print_ips(host: &Text) {
     match lookup_host_async(host).await {
         Result.Ok(addrs) => {
             for a in &addrs { print(f"{host} -> {a}"); }
@@ -29,31 +29,39 @@ async fn print_ips(host: &Text) using [Network] {
 
 Output:
 
-```
+```text
 example.com -> 93.184.216.34
 example.com -> 2606:2800:220:1:248:1893:25c8:1946
 ```
 
-`lookup_host_async(host)` returns **all** A + AAAA records as a
-`List<IpAddr>`. The family-specific forms are SYNCHRONOUS — there is no
-`lookup_host_v4_async` / `lookup_host_v6_async`:
+`lookup_host_async(host)` returns both A and AAAA records as a
+`List<IpAddr>`. The family-specific functions are synchronous — there is
+no `lookup_host_v4_async` or `lookup_host_v6_async`:
 
 ```verum
-lookup_host_v4(host)      // Result<List<Ipv4Addr>, DnsError>
-lookup_host_v6(host)      // Result<List<Ipv6Addr>, DnsError>
+fn lookup_families(host: &Text) -> Result<(List<Ipv4Addr>, List<Ipv6Addr>), DnsError> {
+    let v4 = lookup_host_v4(host)?;
+    let v6 = lookup_host_v6(host)?;
+    Result.Ok((v4, v6))
+}
 ```
 
-The whole async surface of `core.net.dns` is three free functions —
-`lookup_host_async`, `lookup_addr_async`, `resolve_async`. Everything
-else, including every `Resolver` method, is synchronous.
+The async surface of `core.net.dns` consists of three free functions —
+`lookup_host_async`, `lookup_addr_async`, and `resolve_async`. Every
+other function in the module, including every `Resolver` method, is
+synchronous.
 
 ## Reverse resolution (PTR)
 
 ```verum
-let addr = IpAddress.V4(Ipv4Addr.new(1, 1, 1, 1));
-match lookup_addr_async(&addr).await {
-    Result.Ok(name) => print(f"{addr} -> {name}"),
-    Result.Err(e)   => eprint(f"dns: {e:?}"),
+mount core.net.{IpAddr, Ipv4Addr, lookup_addr_async};
+
+async fn print_ptr() {
+    let addr = IpAddr.V4(Ipv4Addr.new(1, 1, 1, 1));
+    match lookup_addr_async(&addr).await {
+        Result.Ok(name) => print(f"{addr} -> {name}"),
+        Result.Err(e)   => eprint(f"dns: {e:?}"),
+    }
 }
 // Output: 1.1.1.1 -> one.one.one.one
 ```
@@ -65,47 +73,58 @@ backoff if you need bulk reverse resolution — see
 ## Resolve for `connect()`
 
 ```verum
-let addrs: List<SocketAddr> =
-    resolve_async("example.com", 443).await?;
+mount core.net.{SocketAddr, TcpStream, resolve_async};
 
-let stream = TcpStream.connect_addr_async(&addrs[0]).await?;
+async fn connect_first() -> Result<TcpStream, Text> {
+    let addrs: List<SocketAddr> = resolve_async(&"example.com", 443)
+        .await
+        .map_err(|e| f"{e}")?;
+
+    TcpStream.connect_async(addrs[0])
+        .await
+        .map_err(|e| f"{e}")
+}
 ```
 
-`TcpStream.connect_async` is already generic over anything
-implementing `ToSocketAddrs`, so in most code you never call
-`resolve_async` directly:
+`TcpStream.connect_async` is generic over any `ToSocketAddrs` target,
+so in most code you do not need to call `resolve_async` directly:
 
 ```verum
-// Implicit DNS + connect:
-let stream = TcpStream.connect_async("example.com:443").await?;
+mount core.net.TcpStream;
+
+async fn connect_direct() -> Result<TcpStream, core.io.IoError> {
+    // Implicit DNS resolution + connect:
+    TcpStream.connect_async("example.com:443").await
+}
 ```
 
-Behind the scenes, `ToSocketAddrs` resolves the name, tries each
-resulting address in order (IPv6 first by default), and returns the
-first successful socket.
+Behind the scenes, `ToSocketAddrs` resolves the hostname, tries each
+resulting address in order, and returns the first successful socket.
 
 ### Happy-eyeballs connect
 
-:::caution{title="Not shipped"}
+:::caution{title="Not available"}
 Happy-eyeballs (RFC 8305 — racing IPv4 and IPv6 with a head start for
-v6) is **not implemented**. Neither
-`TcpStream.connect_happy_eyeballs_async` nor `HappyEyeballsOptions`
-exists in `core/`.
+IPv6) is not implemented. Neither `TcpStream.connect_happy_eyeballs_async`
+nor `HappyEyeballsOptions` exists in `core.net`.
 
-What ships today tries the resolved addresses **in order**, IPv6 first,
-and returns the first socket that connects:
+`TcpStream.connect` and `TcpStream.connect_async` resolve through
+`ToSocketAddrs` and try the returned addresses sequentially:
 
 ```verum
-// Synchronous, and async; both resolve through `ToSocketAddrs`
-// and walk the address list sequentially.
-let stream = TcpStream.connect(("example.com", 443))?;
-let stream = TcpStream.connect_async(("example.com", 443)).await?;
+mount core.net.TcpStream;
+
+async fn connect_examples() -> Result<(), core.io.IoError> {
+    let _sync_stream = TcpStream.connect(("example.com", 443))?;
+    let _async_stream = TcpStream.connect_async(("example.com", 443)).await?;
+    Result.Ok(())
+}
 ```
 
-The practical difference is the failure case: a sequential walk pays the
-full connect timeout on an unreachable IPv6 address before it tries
-IPv4, which is the latency happy-eyeballs exists to remove. If you need
-the racing behaviour now, run the two connects under `select` yourself.
+Because the walk is sequential, an unreachable address incurs its full
+connect timeout before the next address is attempted. If you need
+parallel address racing, race the candidate connects explicitly with
+`select`.
 :::
 
 ## Custom resolver
@@ -114,239 +133,247 @@ Use a `Resolver` when you need:
 
 - A specific set of nameservers.
 - A non-default timeout or retry budget.
-- A separate cache from the rest of your process.
-- Record types beyond A/AAAA.
+- Record types beyond A and AAAA.
 
 ```verum
-let resolver = Resolver.new()
-    .nameserver_ip(Ipv4Addr.new(1, 1, 1, 1))   // Cloudflare
-    .nameserver_ip(Ipv4Addr.new(8, 8, 8, 8))   // Google
-    .timeout_ms(3_000)
-    .retries(2)
-    .use_tcp(false)          // UDP first, TCP fallback on truncation
-    .search_domain("corp.internal")
-    .ndots(1);
+mount core.net.{Ipv4Addr, Resolver};
+
+fn build_resolver() -> Resolver {
+    Resolver.new()
+        .nameserver_ip(Ipv4Addr.new(1, 1, 1, 1))   // Cloudflare
+        .nameserver_ip(Ipv4Addr.new(8, 8, 8, 8))   // Google
+        .timeout_ms(3_000)
+        .retries(2)
+        .use_tcp(false)          // UDP first, TCP fallback on truncation
+        .search_domain("corp.internal")
+        .ndots(1)
+}
 ```
 
-The full builder is `new`, `system`, `nameserver`, `nameserver_ip`,
-`timeout_ms`, `retries`, `search_domain`, `ndots`, `use_tcp` — that is
-all of it. There is no DNSSEC validation and no per-resolver cache.
+The builder surface on `Resolver` is `new`, `system`, `nameserver`,
+`nameserver_ip`, `timeout_ms`, `retries`, `search_domain`, `ndots`,
+and `use_tcp`. DNSSEC validation and per-resolver caching are not
+included.
 
 ### Record types
 
-**`Resolver`'s query methods are SYNCHRONOUS.** The module's entire
-async surface is three free functions — `lookup_host_async`,
-`lookup_addr_async`, `resolve_async` — and none of them takes a
-`Resolver`. Call the methods below directly, or move the call off the
-executor yourself.
+All query methods on `Resolver` are **synchronous**. None of the three
+async free functions (`lookup_host_async`, `lookup_addr_async`,
+`resolve_async`) takes a `Resolver`. Call these methods directly or
+offload them from an async executor with `spawn_blocking`:
 
 ```verum
-// A + AAAA together — there is no separate lookup_a / lookup_aaaa
-let ips = resolver.lookup("example.com")?;              // List<IpAddr>
+mount core.net.{DnsError, IpAddr, Resolver};
 
-// MX — priority paired with the exchange host
-let mxs = resolver.lookup_mx("example.com")?;           // List<(Int, Text)>
-for (priority, exchange) in &mxs { print(f"{priority} {exchange}"); }
+fn query_records(resolver: &Resolver, addr: &IpAddr) -> Result<(), DnsError> {
+    // A + AAAA together
+    let _ips: List<IpAddr> = resolver.lookup(&"example.com")?;
 
-// TXT
-let txts = resolver.lookup_txt("_dmarc.example.com")?;  // List<Text>
+    // MX — (priority, exchange)
+    let mxs: List<(Int, Text)> = resolver.lookup_mx(&"example.com")?;
+    for (priority, exchange) in &mxs {
+        print(f"{priority} {exchange}");
+    }
 
-// SRV — ONE name, already assembled; not (service, proto, domain)
-let srv = resolver.lookup_srv("_imap._tcp.example.com")?;
-// List<(Int, Int, Int, Text)> — priority, weight, port, target
+    // TXT
+    let _txts: List<Text> = resolver.lookup_txt(&"_dmarc.example.com")?;
 
-// NS
-let ns = resolver.lookup_ns("example.com")?;            // List<Text>
+    // SRV — full assembled service name; returns (priority, weight, port, target)
+    let _srv: List<(Int, Int, Int, Text)> = resolver.lookup_srv(&"_imap._tcp.example.com")?;
 
-// PTR — reverse
-let name = resolver.lookup_ptr(&addr)?;                 // Text
+    // NS
+    let _ns: List<Text> = resolver.lookup_ns(&"example.com")?;
+
+    // PTR — reverse lookup
+    let _name: Text = resolver.lookup_ptr(addr)?;
+    Result.Ok(())
+}
 ```
 
-CNAME and SOA have no dedicated method. Reach them through `query`,
-which is the general form:
+CNAME and SOA have no dedicated convenience method; request them through
+the general `query` method.
 
 ### Arbitrary query type
 
 ```verum
-let entries = resolver.query("example.com", DnsRecordType.A)?;
-// List<DnsRecordEntry> — each is { record: DnsRecord, ttl: Int }
+mount core.net.{DnsError, DnsRecord, DnsRecordEntry, DnsRecordType, Resolver};
 
-for entry in &entries {
-    print(f"ttl={entry.ttl}");
-    match entry.record {
-        DnsRecord.A(addr)                    => print(f"A {addr}"),
-        DnsRecord.AAAA(addr)                 => print(f"AAAA {addr}"),
-        DnsRecord.CNAME(name)                => print(f"CNAME {name}"),
-        DnsRecord.MX { priority, exchange }  => print(f"MX {priority} {exchange}"),
-        DnsRecord.TXT(text)                  => print(f"TXT {text}"),
-        DnsRecord.NS(host)                   => print(f"NS {host}"),
-        DnsRecord.PTR(name)                  => print(f"PTR {name}"),
-        DnsRecord.SRV { priority, weight, port, target }
-                                             => print(f"SRV {target}:{port}"),
-        DnsRecord.SOA { mname, serial, .. }  => print(f"SOA {mname} {serial}"),
+fn dump_records(resolver: &Resolver) -> Result<(), DnsError> {
+    let entries: List<DnsRecordEntry> = resolver.query(&"example.com", DnsRecordType.A)?;
+
+    for entry in &entries {
+        print(f"ttl={entry.ttl}");
+        match &entry.record {
+            DnsRecord.A(addr)                    => print(f"A {addr}"),
+            DnsRecord.AAAA(addr)                 => print(f"AAAA {addr}"),
+            DnsRecord.CNAME(name)                => print(f"CNAME {name}"),
+            DnsRecord.MX { priority, exchange }  => print(f"MX {priority} {exchange}"),
+            DnsRecord.TXT(text)                  => print(f"TXT {text}"),
+            DnsRecord.NS(host)                   => print(f"NS {host}"),
+            DnsRecord.PTR(name)                  => print(f"PTR {name}"),
+            DnsRecord.SRV { priority, weight, port, target } => {
+                print(f"SRV {priority} {weight} {target}:{port}");
+            }
+            DnsRecord.SOA { mname, serial, .. }  => print(f"SOA {mname} {serial}"),
+        }
     }
+    Result.Ok(())
 }
 ```
 
-`DnsRecordType` is `A | AAAA | CNAME | MX | TXT | NS | PTR | SRV | SOA |
-ANY`. Note the record carries a TTL beside it — the entry is the pair,
-not the record alone.
+`DnsRecordType` has ten variants: `A`, `AAAA`, `CNAME`, `MX`, `TXT`,
+`NS`, `PTR`, `SRV`, `SOA`, and `ANY`. Each `DnsRecordEntry` pairs a
+`record: DnsRecord` with its `ttl: Int` in seconds.
 
 ## Caching
 
-:::danger{title="There is no cache"}
+:::caution{title="No built-in DNS cache"}
+`core.net.dns` does not maintain an internal response cache. Every call
+to `lookup`, `query`, or the free lookup functions queries a nameserver
+directly.
 
-`grep -ci cache core/net/dns.vr` → **0**. Every
-query goes to a nameserver.
-
-This section previously documented `cache_clear()`,
-`cache_invalidate(host)`, `cache_stats()` with a `hit_rate`, a
-`Resolver.new().cache_capacity(0)` builder for deterministic tests, and
-a "~50 ns (a hash-map lookup)" figure for a cache hit. None of those
-names exists, so none of that was measured — a performance number
-attached to an absent mechanism is the clearest possible sign a page has
-drifted from its library.
-
-If you need caching, hold the results yourself: `lookup` returns a
-`List<IpAddr>` and `query` returns `List<DnsRecordEntry>` whose `ttl`
-field is the value a cache would key its expiry on.
-
+If your application needs DNS caching, store results in your own cache
+(for example, keyed by `(hostname, DnsRecordType)` and expired using the
+`ttl` field returned on each `DnsRecordEntry`).
 :::
 
 ## DNS-over-HTTPS (DoH)
 
-:::caution{title="Not shipped"}
-`DnsTransport` and `with_transport` do not exist, and the file has no
-HTTPS side at all:
-
-```
-grep -rlE 'DnsTransport|with_transport' core/ --include='*.vr' | wc -l  # 0
-grep -cEi 'doh|dns-query|https' core/net/dns.vr                         # 0
-```
-
-`Resolver` is real (`grep -n 'type Resolver' core/net/dns.vr`); its
-builder is `nameserver`, `nameserver_ip`,
-`timeout_ms`, `retries`, `search_domain`, `ndots` and `use_tcp` — plain
-UDP with a TCP fallback.  The shape below is what a DoH transport would
-look like.
+:::caution{title="Not available"}
+`core.net.dns` does not include a DNS-over-HTTPS (DoH) transport.
+`Resolver` communicates over plain UDP with TCP fallback (or TCP directly
+via `.use_tcp(true)`). If you need DoH, encode wire messages and issue
+HTTPS requests using [`Http1Client`](/docs/cookbook/http-client) against
+your chosen DoH endpoint.
 :::
-
-A DoH transport would look like the shape below. It is not callable:
-neither `DnsTransport` nor `with_transport` exists, and the sentence
-that used to stand under it — that DoH reuses the process's HTTPS pool
-for connection-level authentication — was a claim about a mechanism
-with no code behind it.
-
-```verum
-// SHAPE ONLY — does not compile. Nothing here is declared.
-let resolver = Resolver.new()
-    .with_transport(DnsTransport.Https {
-        endpoint: url#"https://cloudflare-dns.com/dns-query",
-        ech: true,                       // Encrypted Client Hello
-    });
-```
-
-What `Resolver` does offer is plain UDP with a TCP fallback:
-`.nameserver(&addr)`, `.nameserver_ip(ip)`, `.timeout_ms(ms)`,
-`.retries(n)`, `.search_domain(d)`, `.ndots(n)`, `.use_tcp(bool)`.
 
 ## Validation helpers
 
-Avoid firing a DNS query for something that is already an IP literal
-or an obviously invalid name:
+`core.net.dns` exports `is_ip_address(&Text) -> Bool` and
+`is_valid_domain(&Text) -> Bool` so you can avoid issuing DNS queries
+for IP literals or malformed hostnames:
 
 ```verum
-fn should_resolve(input: &Text) -> Bool {
-    !is_ip_address(input) &&
-    is_valid_domain(input) &&
-    input.len() <= 253                     // max FQDN length
+mount core.net.{
+    DnsError, IpAddr, Ipv4Addr, Ipv6Addr,
+    is_ip_address, is_valid_domain, lookup_host_async,
+};
+
+fn parse_ip_literal(input: &Text) -> Maybe<IpAddr> {
+    if let Result.Ok(v4) = Ipv4Addr.parse(input) {
+        return Maybe.Some(IpAddr.V4(v4));
+    }
+    if let Result.Ok(v6) = Ipv6Addr.parse(input) {
+        return Maybe.Some(IpAddr.V6(v6));
+    }
+    Maybe.None
 }
 
-if should_resolve(host) {
-    lookup_host_async(host).await
-} else if is_ip_address(host) {
-    Result.Ok([parse_ip(host)?])    // already an IP
-} else {
-    Result.Err(DnsError.InvalidName)
+fn should_resolve(input: &Text) -> Bool {
+    !is_ip_address(input) && is_valid_domain(input) && input.len() <= 253
+}
+
+async fn resolve_or_parse(host: &Text) -> Result<List<IpAddr>, DnsError> {
+    if should_resolve(host) {
+        lookup_host_async(host).await
+    } else if let Maybe.Some(ip) = parse_ip_literal(host) {
+        Result.Ok([ip])
+    } else {
+        Result.Err(DnsError.InvalidName)
+    }
 }
 ```
 
 ## Bulk resolution with backpressure
 
-Resolving thousands of hostnames? Bound concurrency with a
-`Semaphore` and a `nursery`:
+To resolve many hostnames concurrently without overwhelming the
+nameserver, bound concurrency with `core.async.semaphore.AsyncSemaphore`
+inside a `nursery` and guard the shared output map with `Mutex`:
 
 ```verum
-async fn resolve_many(hosts: &List<Text>, concurrency: Int)
-    -> Map<Text, List<IpAddress>>
-    using [Network, IO]
-{
-    let sem = Semaphore.new(concurrency);
-    let mut out = Map.new();
+mount core.async.semaphore.AsyncSemaphore;
+mount core.net.{IpAddr, lookup_host_async};
+mount core.sync.Mutex;
+
+async fn resolve_many(hosts: &List<Text>, concurrency: Int) -> Map<Text, List<IpAddr>> {
+    let sem = Shared.new(AsyncSemaphore.new(concurrency));
+    let out: Shared<Mutex<Map<Text, List<IpAddr>>>> = Shared.new(Mutex.new(Map.new()));
 
     nursery(on_error: wait_all) {
         for host in hosts {
-            let sem2 = sem.clone();
-            let host2 = host.clone();
-            spawn async move {
-                let _permit = sem2.acquire().await;
-                let ips = lookup_host_async(&host2).await
-                    .unwrap_or_else(|_| List.new());
-                out.insert(host2, ips);
+            let sem_ref = sem.clone();
+            let out_ref = out.clone();
+            let host_owned = host.clone();
+            spawn {
+                let _permit = sem_ref.acquire().await;
+                let ips = match lookup_host_async(&host_owned).await {
+                    Result.Ok(found) => found,
+                    Result.Err(_) => List.new(),
+                };
+                let mut guard = out_ref.lock().unwrap();
+                guard.insert(host_owned, ips);
             };
         }
     }
-    out
+
+    let guard = out.lock().unwrap();
+    guard.clone()
 }
 ```
 
 ## DNS errors
 
-| `DnsError` variant      | Meaning                                       |
-|-------------------------|-----------------------------------------------|
-| `NoRecords`             | The query succeeded but returned no records. |
-| `NxDomain`              | The nameserver says the domain does not exist. |
-| `ServFail`              | Nameserver transient failure. Retry.          |
-| `Refused`               | Nameserver refused to answer (policy).        |
-| `Timeout`               | No answer within the configured timeout.      |
-| `InvalidName`           | Syntactically invalid hostname.               |
-| `InvalidResponse`       | Malformed response from the server.           |
-| `DnssecValidationFailed`| DNSSEC enabled and validation failed.         |
-| `Transport(e)`          | Underlying I/O error.                         |
+`core.net.dns.DnsError` defines 13 variants:
+
+| `DnsError` variant | Meaning |
+|---|---|
+| `NotFound` | Domain does not exist (`NXDOMAIN`). |
+| `HostNotFound` | Host could not be found. |
+| `TryAgain` | Temporary lookup failure; safe to retry. |
+| `NoRecovery` | Non-recoverable resolver error. |
+| `NoData` | Valid domain name, but no records of the requested type. |
+| `Timeout` | No response received within the configured timeout. |
+| `ServerError` | Nameserver error (`SERVFAIL` / `NOTIMP`). |
+| `InvalidName` | Syntactically invalid domain name. |
+| `InvalidResponse` | Malformed DNS response (`FORMERR` or decode failure). |
+| `NetworkError(Text)` | Underlying socket or network failure. |
+| `Truncated` | UDP response was truncated (`TC` flag) and requires TCP. |
+| `Refused` | Nameserver refused the query (`REFUSED`). |
+| `Other(Text)` | Any other DNS failure with a descriptive message. |
 
 ## Testing
 
-:::caution{title="Not shipped"}
-`MockResolver` does not exist — zero declarations in `core/` — and
-`Resolver` is not a context, so the `provide Resolver = mock in { … }`
-this section used to show could not have been written either. Both
-halves of the example named machinery with no code behind it.
+:::caution{title="No built-in mock context"}
+`core.net.dns` does not ship a `MockResolver`, and `Resolver` is a plain
+value rather than a dependency-injection `context`.
 :::
 
-`Resolver` is a value, so a test points one at a nameserver it
-controls rather than substituting the type:
+Point a `Resolver` at a fixture nameserver on loopback for offline
+testing:
 
 ```verum
-// A resolver aimed at a fixture nameserver on the loopback. `retries`
-// and `timeout_ms` keep a test from hanging when the fixture is down.
-let resolver = Resolver.new()
-    .nameserver_ip(Ipv4Addr.new(127, 0, 0, 1))
-    .timeout_ms(200)
-    .retries(0)
-    .use_tcp(false);
+mount core.net.{Ipv4Addr, Resolver};
 
-match resolver.lookup(&"example.com") {
-    Result.Ok(ips)  => assert(ips.len() > 0),
-    // Run against a loopback with nothing listening and the error is
-    // NOT `Timeout` — measured. Match the variant you actually expect
-    // rather than assuming the timeout is what a dead port produces.
-    Result.Err(err) => print(f"lookup failed: {err}"),
+fn test_loopback_resolver() {
+    let resolver = Resolver.new()
+        .nameserver_ip(Ipv4Addr.new(127, 0, 0, 1))
+        .timeout_ms(200)
+        .retries(0)
+        .use_tcp(false);
+
+    match resolver.lookup(&"example.com") {
+        Result.Ok(ips) => assert(ips.len() > 0),
+        // Against an unbound loopback port, the OS may return a network
+        // error rather than `Timeout`; handle the actual error variant.
+        Result.Err(err) => print(f"lookup failed: {err}"),
+    }
 }
 ```
 
-The free functions (`lookup_host`, `lookup_addr`, `resolve`) read the
-system configuration and cannot be pointed anywhere, so a test that
-must not touch the network uses a `Resolver` and its methods.
+The free functions (`lookup_host`, `lookup_addr`, `resolve`, and their
+`_async` counterparts) read the system resolver configuration and cannot
+be redirected to a fixture nameserver; use a configured `Resolver` when
+tests must stay off the public network.
 
 ## See also
 
@@ -354,7 +381,7 @@ must not touch the network uses a `Resolver` and its methods.
   types.
 - **[TCP echo server](/docs/cookbook/tcp)** — uses `ToSocketAddrs`
   resolution.
-- **[HTTP client](/docs/cookbook/http-client)** — which uses DNS
+- **[HTTP client](/docs/cookbook/http-client)** — uses DNS resolution
   under the hood.
-- **[Resilience](/docs/cookbook/resilience)** — retry / circuit
-  breaker around DNS calls.
+- **[Resilience](/docs/cookbook/resilience)** — retry and circuit
+  breaker patterns around network calls.

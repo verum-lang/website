@@ -3,7 +3,7 @@ title: Fundamentos de async / await
 description: Llamadas async inmediatas, futuros explícitos, tareas lanzadas con spawn y manejo correcto de su finalización.
 locale: "es"
 canonicalId: "cookbook/async-basics"
-canonicalSha256: "44ed780d8c207d3c"
+canonicalSha256: "bf631415de345f69"
 slug: "/es/docs/cookbook/async-basics"
 ---
 
@@ -69,11 +69,12 @@ cuando finaliza. `.await` produce el tipo asociado `Output`; esa
 salida puede ser a su vez un `Result`.
 
 Esto es distinto de asignar el resultado de una llamada async inmediata a una
-variable. Añadir una anotación `Future<T>` no difiere la llamada.
+variable. Añadir una anotación de protocolo `Future` no difiere una llamada
+`async fn` inmediata.
 
-`block_on` es una API de ejecutor para un futuro explícito. No le pases un
-resultado async ya calculado esperando que el ejecutor ejecute sus efectos
-secundarios previos. Consulta las
+`block_on` (`core.async.executor.block_on`) es una API de ejecutor para un futuro
+explícito. No le pases un resultado async ya calculado esperando que el ejecutor
+ejecute sus efectos secundarios previos. Consulta las
 [limitaciones del ejecutor](/es/docs/stdlib/async#localexecutor) antes de elegir
 esa ruta; `block_on` y las API explícitas del ejecutor no tienen la misma
 cobertura validada que el ejemplo con la palabra clave de arriba.
@@ -87,18 +88,21 @@ La implementación actual expone dos rutas de finalización diferentes:
 | Un manejador inferido a partir de la palabra clave `spawn` | El resultado `T` del cuerpo de la tarea en la ruta actual de la palabra clave. Si el cuerpo devuelve `Result<T, E>`, ese es el resultado que recibes. |
 | La biblioteca `core.async.task.JoinHandle<T>` mediante su implementación declarada de `Future` | `Result<T, JoinError>`. Si `T` ya es `Result<Value, WorkError>`, la finalización tiene dos capas de `Result`. |
 
-La función de biblioteca `core.async.task.spawn` actualmente construye una tarea pendiente
-sin planificar el futuro suministrado. Su salida `Future` declarada no
-establece una ruta de ejecución funcional. El ejemplo ejecutable de arriba usa la
-palabra clave `spawn`; la API de tareas de la biblioteca aún requiere integración con el planificador.
+La función de biblioteca `core.async.task.spawn(future)` planifica el valor
+`Future + Send` suministrado en el `AsyncRuntime` activo (`current_runtime()`) y
+devuelve `JoinHandle<F.Output>`. Llamar a `core.async.task.spawn` fuera de un
+`AsyncRuntime` activo entra en pánico explícitamente. En contraste, el ejemplo
+ejecutable de arriba usa la palabra clave `spawn { ... }`, que se ejecuta en la
+ruta de tareas de palabra clave del compilador y devuelve `T` directamente.
 
-Para el contrato de la biblioteca, `Ok(Ok(value))` es éxito de aplicación,
-`Ok(Err(error))` es rechazo de aplicación y `Err(JoinError.Cancelled)`
-o `Err(JoinError.Panicked)` es un fallo de unión. Las dos variantes de `JoinError`
-no tienen carga útil. Su método de cancelación es `cancel()`.
+Para el contrato de biblioteca `JoinHandle<T>`, `Result.Ok(Result.Ok(value))` es
+éxito de aplicación, `Result.Ok(Result.Err(error))` es rechazo de aplicación y
+`Result.Err(JoinError.Cancelled)` o `Result.Err(JoinError.Panicked)` es un fallo
+de unión. Las dos variantes de `JoinError` no tienen carga útil. Su método de
+cancelación es `cancel()`.
 
-**Limitación conocida:** la representación de tarea de la palabra clave y el registro de la
-biblioteca no son intercambiables. Anotaciones explícitas, campos de registro y
+**Limitación conocida:** la representación de tarea de la palabra clave y el
+registro `JoinHandle<T>` de la biblioteca no son intercambiables. Anotaciones explícitas, campos de registro y
 envoltorios genéricos importados pueden seleccionar una ruta de comprobación o de await distinta.
 No añadas una anotación de manejador de biblioteca a una tarea de palabra clave para obtener
 cancelación o una capa extra de error. En particular, no está establecido que el fallo

@@ -3,7 +3,7 @@ title: async / await の基礎
 description: 先行評価される async 呼び出し、明示的な Future、spawn されたタスク、および完了の正しい処理方法。
 locale: "ja"
 canonicalId: "cookbook/async-basics"
-canonicalSha256: "44ed780d8c207d3c"
+canonicalSha256: "bf631415de345f69"
 slug: "/ja/docs/cookbook/async-basics"
 ---
 
@@ -52,9 +52,9 @@ async-basics: ok
 
 明示的な Future は `core.async.future.Future` を実装します。その `poll` メソッドは処理が残っている間は `Poll.Pending` を返し、完了すると `Poll.Ready(output)` を返します。`.await` は関連型 `Output` の値を返し、その出力自体が `Result` である場合もあります。
 
-これは、先行評価される async 呼び出しの結果を変数に代入するのとは異なります。`Future<T>` の型注釈を付けても呼び出しが遅延されるわけではありません。
+これは、先行評価される async 呼び出しの結果を変数に代入するのとは異なります。`Future` プロトコルの型注釈を付けても、先行評価される `async fn` 呼び出しが遅延されるわけではありません。
 
-`block_on` は明示的な Future のためのエグゼキュータ API です。すでに計算済みの async 呼び出し結果を渡して、以前の副作用がエグゼキュータ上で遅延実行されると期待しないでください。そのパスを選択する前に[エグゼキュータの制約](/ja/docs/stdlib/async#localexecutor)を確認してください。`block_on` や明示的なエグゼキュータ API は、上記のキーワードを使った例と同等の検証済みカバレッジを備えていません。
+`block_on`（`core.async.executor.block_on`）は明示的な Future のためのエグゼキュータ API です。すでに計算済みの async 呼び出し結果を渡して、以前の副作用がエグゼキュータ上で遅延実行されると期待しないでください。そのパスを選択する前に[エグゼキュータの制約](/ja/docs/stdlib/async#localexecutor)を確認してください。`block_on` や明示的なエグゼキュータ API は、上記のキーワードを使った例と同等の検証済みカバレッジを備えていません。
 
 ## タスクの結果とジョインエラー {#task-results-and-join-errors}
 
@@ -65,11 +65,11 @@ async-basics: ok
 | `spawn` キーワードから推論されたハンドル | 現在のキーワードパスにおけるタスク本体の結果 `T`。本体が `Result<T, E>` を返す場合、受け取る結果もそれになります。 |
 | 宣言された `Future` 実装を通じたライブラリ型 `core.async.task.JoinHandle<T>` | `Result<T, JoinError>`。`T` がすでに `Result<Value, WorkError>` である場合、完了値は `Result` が二重にネストします。 |
 
-ライブラリの `core.async.task.spawn` は現在、渡された Future をスケジュールせずに保留状態のタスクを構築するだけです。宣言されている `Future` 出力は、動作する実行パスを構成していません。上記の実行可能な例では `spawn` キーワードを使用しており、ライブラリ側のタスク API には依然としてスケジューラとの統合が必要です。
+ライブラリの `core.async.task.spawn(future)` は、渡された `Future + Send` の値をアクティブな `AsyncRuntime`（`current_runtime()`）上にスケジュールし、`JoinHandle<F.Output>` を返します。アクティブな `AsyncRuntime` の外で `core.async.task.spawn` を呼び出すと、明示的にパニックします。これに対し、上記の実行可能な例では `spawn { ... }` キーワードを使用しており、コンパイラのキーワードタスクパス上で実行され、`T` を直接返します。
 
-ライブラリの契約では、`Ok(Ok(value))` がアプリケーションの成功、`Ok(Err(error))` がアプリケーションの拒否（エラー）、`Err(JoinError.Cancelled)` または `Err(JoinError.Panicked)` がジョインの失敗を表します。`JoinError` の 2 つのバリアントはペイロードを持ちません。キャンセル用のメソッドは `cancel()` です。
+ライブラリの `JoinHandle<T>` の契約では、`Result.Ok(Result.Ok(value))` がアプリケーションの成功、`Result.Ok(Result.Err(error))` がアプリケーションの拒否（エラー）、`Result.Err(JoinError.Cancelled)` または `Result.Err(JoinError.Panicked)` がジョインの失敗を表します。`JoinError` の 2 つのバリアントはペイロードを持ちません。キャンセル用のメソッドは `cancel()` です。
 
-**既知の制約:** キーワードのタスク表現とライブラリのレコード型には互換性がありません。明示的な型注釈、レコードフィールド、あるいはインポートしたジェネリックラッパーによって、異なる型検査パスや await パスが選択されることがあります。キャンセル機能や追加のエラー層を得る目的で、キーワードタスクにライブラリハンドルの型注釈を付けないでください。特に、ライブラリ側に `JoinError` が宣言されているからといって、キーワードタスクの失敗が `JoinError` として届くことが保証されているわけではありません。この違いは、[チェッカの await ルール](https://github.com/verum-lang/verum/blob/main/crates/verum_types/src/infer/expr.rs)、[await のローワリング](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/codegen/expressions.rs)、および[ライブラリ側のタスク実装](https://github.com/verum-lang/verum/blob/main/core/async/task.vr)で確認できます。
+**既知の制約:** キーワードのタスク表現とライブラリの `JoinHandle<T>` レコード型には互換性がありません。明示的な型注釈、レコードフィールド、あるいはインポートしたジェネリックラッパーによって、異なる型検査パスや await パスが選択されることがあります。キャンセル機能や追加のエラー層を得る目的で、キーワードタスクにライブラリハンドルの型注釈を付けないでください。特に、ライブラリ側に `JoinError` が宣言されているからといって、キーワードタスクの失敗が `JoinError` として届くことが保証されているわけではありません。この違いは、[チェッカの await ルール](https://github.com/verum-lang/verum/blob/main/crates/verum_types/src/infer/expr.rs)、[await のローワリング](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/codegen/expressions.rs)、および[ライブラリ側のタスク実装](https://github.com/verum-lang/verum/blob/main/core/async/task.vr)で確認できます。
 
 キーワードハンドルは、`let mut pending = List.new()` のように推論されたリストに収集できます。コレクションに無関係なライブラリレコード型の注釈を付けるのではなく、推論されたハンドル型をそのまま維持してください。
 

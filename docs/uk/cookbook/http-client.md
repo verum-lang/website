@@ -1,17 +1,18 @@
 ---
-title: HTTP-клієнт
-description: Виконання типізованих GET/POST-запитів із TLS, заголовками та повторними спробами.
+title: "HTTP-клієнт"
+description: "Виконання типізованих GET/POST-запитів із Http1Client, TLS, заголовками та повторними спробами."
 locale: "uk"
 canonicalId: "cookbook/http-client"
-canonicalSha256: "19711976a65f2270"
+canonicalSha256: "6dd0d6bcf90ef462"
 slug: "/uk/docs/cookbook/http-client"
 ---
 
 # HTTP-клієнт {#http-client}
 
-:::info{title="`Http` — це ваш контекст, а не бібліотеки"}
-`core.net.http` надає вам словник — `Request`, `Response`,
-`Headers`, `Method`, `StatusCode`, `HttpUrl`, `Cookie` — і точку стику (seam):
+:::info{title="Постачуваний клієнт HTTP/1.1 і замінна точка стику `HttpClient`"}
+`core.net.http` визначає словник HTTP — `Request`, `Response`,
+`Headers`, `Method`, `StatusCode`, `Version`, `HttpUrl`, `Cookie`,
+`ClientConfig`, `HttpPoolConfig`, `HttpError` — і клієнтський протокол:
 
 ```verum
 public type HttpClient is protocol {
@@ -19,76 +20,87 @@ public type HttpClient is protocol {
 };
 ```
 
-Він постачається **без транспорту**, і ніщо в дереві вихідного коду не реалізує цей
-протокол. Тож `Http` нижче — це контекст, який ви оголошуєте і передаєте через `provide`, так
-само, як його використовує кожен приклад на цьому сайті:
+`core.net.http1_client.Http1Client` (переекспортований як
+`core.net.Http1Client`) реалізує `HttpClient` чистим Verum поверх
+`TcpStream` (`http://`) і чистої реалізації TLS 1.3 на Verum через `TlsStream`
+(`https://`), підтримуючи `Content-Length`, декодування chunked-передавання,
+проміжні відповіді 1xx, тайм-аути й налаштовувані перенаправлення (з видаленням
+заголовків `Authorization`, `X-Vault-Token` та `Cookie` між різними джерелами).
 
-```verum
-mount core.net.http.{Request, Response, HttpError};
-
-context Http {
-    async fn get(url: &Text) -> Result<Response, HttpError>;
-    async fn post(url: &Text) -> RequestBuilder;
-}
-```
-
-Саме в цьому полягає сенс точки стику, а не її прогалина: транспорт
-можна підмінити, і тест надає записаний транспорт без звернення до сокета.
+`Http1Client` наразі надсилає `Connection: close` для кожного запиту (повторного
+використання з'єднань між запитами ще немає). Для впровадження залежностей і
+офлайн-тестів ви також можете оголосити прикладний контекст `context Http`,
+підкріплений `Http1Client` у продакшні та імітацією в тестах. HTTP/2
+(`core.net.http2`) і HTTP/3 (`core.net.http3` / `core.net.h3`) — це
+окремі рівні мережевих протоколів.
 :::
 
 ### Простий GET {#simple-get}
 
 ```verum
-async fn fetch(url: &Text) -> Result<Text, HttpError>
-    using [Http]
-{
-    let resp = Http.get(url).await?;
-    Result.Ok(resp.body_text())      // синхронно: тіло вже тут
+mount core.net.{Http1Client, HttpError};
+
+async fn fetch(url: Text) -> Result<Text, HttpError> {
+    let client = Http1Client.new();
+    let resp = client.get(url).await?;
+    Result.Ok(resp.body_text())      // синхронно: тіло вже буферизоване
 }
 
-async fn main() using [Http] {
-    let body = fetch(&"https://example.com/").await.unwrap();
-    println(&body);
+async fn main() {
+    let body = fetch("https://example.com/").await.unwrap();
+    print(body);
 }
 ```
 
 ### POST JSON {#post-json}
 
+`core.net.http.HttpError` описує **транспортні** збої
+(`ConnectionFailed`, `DnsError`, `Timeout`, `InvalidUrl`,
+`InvalidResponse`, `IoFailure`, `TlsError`, `TooManyRedirects`,
+`BodyTooLarge`). Коди статусу HTTP, як-от `401` або `429`, є валідними
+HTTP-обмінами, тому викликачі, які розгалужуються за кодами статусу, обгортають
+`HttpError` у прикладний тип помилки:
+
 ```verum
-// `core.net.http.HttpError` описує ТРАНСПОРТНІ збої —
-// ConnectionFailed / DnsError / Timeout / InvalidUrl / InvalidResponse /
-// IoFailure / TlsError / TooManyRedirects / BodyTooLarge. Він не містить
-// варіанта для HTTP-СТАТУСУ, оскільки 401 — це успішний обмін.
-// Тож викликач, який хоче реагувати на коди статусу, оголошує власну
-// помилку і зберігає транспортну всередині неї.
+mount core.base.env;
+mount core.encoding.json;
+mount core.encoding.json.JsonValue;
+mount core.net.{Http1Client, HttpClient, HttpError, Request};
+
 type ApiError is
+    | MissingToken
     | Transport(HttpError)
     | Unauthorized
     | RateLimited { retry_after_secs: Int }
     | Status(Int)
     | BadPayload(Text);
 
-async fn create_user(name: &Text, email: &Text) -> Result<User, ApiError>
-    using [Http]
-{
-    let body = json#"""{"name": "${name}", "email": "${email}"}""";
-    let resp = Http.post(&"https://api.example.com/users")
-        .header(&"Content-Type", &"application/json")
-        .header(&"Authorization", &f"Bearer {env.var(&\"API_TOKEN\")?}")
-        .body(body.to_bytes())
-        .send().await
+async fn create_user(
+    client: &Http1Client,
+    name: &Text,
+    email: &Text,
+) -> Result<JsonValue, ApiError> {
+    let token = env.var(&"API_TOKEN").map_err(|_| ApiError.MissingToken)?;
+    let auth = f"Bearer {token}";
+    let payload = f"{\"name\": \"{name}\", \"email\": \"{email}\"}";
+
+    let req = Request.post("https://api.example.com/users")
+        .header(&"Authorization", &auth)
+        .body_json(payload);
+
+    let resp = client.send(req)
+        .await
         .map_err(|e| ApiError.Transport(e))?;
 
     match resp.status_code().code() {
         200..=299 => {
             let text = resp.body_text();
-            json.parse<User>(&text).map_err(|e| ApiError.BadPayload(f"{e}"))
+            json.parse(&text).map_err(|e| ApiError.BadPayload(f"{e}"))
         }
         401 => Result.Err(ApiError.Unauthorized),
         429 => {
-            // `Headers.get` уже повертає ПЕРШЕ значення як
-            // `Maybe<&Text>`; `get_all` повертає всі
-            // входження. Методу `get_first` немає.
+            // `Headers.get` повертає перше значення як `Maybe<&Text>`;
+            // `get_all` повертає всі входження.
             let retry = resp.headers().get(&"Retry-After")
                 .and_then(|s| s.parse_int().ok())
                 .unwrap_or(60);
@@ -101,128 +113,167 @@ async fn create_user(name: &Text, email: &Text) -> Result<User, ApiError>
 
 ### Конфігурація клієнта {#client-configuration}
 
-`HttpClient.builder()` не існує. `HttpClient` — це протокол, наведений
-угорі цієї сторінки — один метод `send` і нічого більше — тому
-тайм-аути, обмеження перенаправлень, user-agent і пул з'єднань є параметрами
-**вашого** транспорту, а не конструктора, який надає бібліотека. Передайте вашій
-реалізації будь-який запис конфігурації, який їй потрібен, і надайте його через `provide`:
+Налаштовуйте тайм-аути, ліміти перенаправлень, типові заголовки та заголовок
+`User-Agent` за допомогою `core.net.http.ClientConfig` і передавайте його до
+`Http1Client.with_config`:
 
 ```verum
-mount core.net.http.{Request, Response, HttpError};
+mount core.net.{ClientConfig, Http1Client, HttpPoolConfig};
 
-type ClientConfig is {
-    timeout_ms: Int,
-    max_redirects: Int,
-    user_agent: Text,
-    max_connections: Int,
-};
+fn build_client() -> Http1Client {
+    let pool = HttpPoolConfig.new()
+        .with_max_idle(32)
+        .with_max_per_host(8)
+        .with_idle_timeout_ms(60_000);
 
-type MyClient is { config: ClientConfig };
+    let config = ClientConfig.new()
+        .with_timeout_ms(10_000)
+        .with_connect_timeout_ms(5_000)
+        .with_max_redirects(3)
+        .with_follow_redirects(true)
+        .with_user_agent("my-tool/1.0")
+        .with_default_header(&"Accept", &"application/json")
+        .with_pool(pool);
 
-implement HttpClient for MyClient {
-    async fn send(&self, request: Request) -> Result<Response, HttpError> {
-        // ваш транспорт, що враховує self.config
-    }
-}
-
-let client = MyClient {
-    config: ClientConfig {
-        timeout_ms: 10_000,
-        max_redirects: 3,
-        user_agent: "my-tool/1.0",
-        max_connections: 16,
-    },
-};
-
-provide Http = client in {
-    do_work().await
+    Http1Client.with_config(config)
 }
 ```
 
+`HttpPoolConfig` переноситься у `ClientConfig` для користувацьких транспортів `HttpClient`,
+що реалізують пулінг; сам `Http1Client` наразі надсилає
+`Connection: close` для кожного запиту.
+
 ### TLS-клієнт {#tls-client}
 
-```verum
-let tls = TlsConfig.client()
-    .with_root_certs(SystemCerts.load())
-    .with_min_version(TlsVersion.Tls12)
-    .with_alpn(&[&"h2", &"http/1.1"]);
+Налаштовуйте кореневі сертифікати, мінімальну версію TLS і протоколи ALPN
+за допомогою `core.net.tls.{TlsConfig, TlsVersion, TlsConnector, SystemCerts}`.
+Прикріплюйте `TlsConfig` безпосередньо до `Http1Client` через
+`.with_tls_config(tls)` або обгортайте `TcpStream` вручну за допомогою
+`TlsConnector.from_config(tls)`:
 
-// Сторона TLS реальна й уже постачається; клієнт, який її споживає —
-// ваш. `TlsConnector.from_config(tls)` — це те, чим транспорт обгортає
-// `TcpStream`.
-let connector = TlsConnector.from_config(tls);
+```verum
+mount core.net.Http1Client;
+mount core.net.tls.{SystemCerts, TlsConfig, TlsConnector, TlsVersion};
+
+fn build_tls_client() -> (Http1Client, TlsConnector) {
+    let tls = TlsConfig.client()
+        .with_root_certs(SystemCerts.load())
+        .with_min_version(TlsVersion.Tls12)
+        .with_alpn(["http/1.1"]);
+
+    let client = Http1Client.new().with_tls_config(tls.clone());
+    let connector = TlsConnector.from_config(tls);
+    (client, connector)
+}
 ```
 
 ### Повторні спроби з експоненційною затримкою {#retries-with-exponential-backoff}
 
-```verum
-async fn robust_get(url: &Text) -> Result<Text, HttpError>
-    using [Http]
-{
-    execute_with_retry_config(|| fetch_once(url),
-        RetryConfig {
-            max_attempts: 5,
-            initial_backoff_ms: 200,
-            max_backoff_ms: 5_000,
-            backoff_factor: 2.0,
-            jitter: true,
-        }).await
-}
+Для тимчасових збоїв асинхронного HTTP повторюйте спроби з обмеженою експоненційною затримкою
+за допомогою `core.async.timer.sleep_ms`:
 
-async fn fetch_once(url: &Text) -> Result<Text, HttpError> using [Http] {
-    Http.get(url).await?.body_text()
+```verum
+mount core.async.timer.sleep_ms;
+mount core.net.{Http1Client, HttpError};
+
+async fn robust_get(client: &Http1Client, url: Text) -> Result<Text, HttpError> {
+    let max_attempts = 5;
+    let mut delay_ms = 200;
+    let max_delay_ms = 5_000;
+    let mut attempt = 0;
+
+    loop {
+        match client.get(url.clone()).await {
+            Result.Ok(resp) => return Result.Ok(resp.body_text()),
+            Result.Err(err) => {
+                attempt += 1;
+                if attempt >= max_attempts {
+                    return Result.Err(err);
+                }
+                sleep_ms(delay_ms).await;
+                delay_ms = (delay_ms * 2).min(max_delay_ms);
+            }
+        }
+    }
 }
 ```
+
+Для синхронних циклів повторних спроб, що повертають `Result<T, Text>`,
+`core.async.spawn_with.execute_with_retry_config(f, RetryConfig.new(5, 200, 5_000, 2))`
+надає вбудований помічник експоненційної затримки з цілочисельним
+`backoff_factor`.
 
 ### Завантаження {#download}
 
 :::caution{title="Завантаження буферизуються"}
-
-Повне тіло відповіді вже перебуває в пам'яті. Використовуйте `resp.body_bytes()`,
-щоб позичити його байти, `resp.body_text()`, щоб декодувати їх як текст, або
-`resp.into_body()`, щоб спожити відповідь і забрати її `List<Byte>`.
-Якщо вам потрібні заголовки, позичте їх через `resp.headers()` до
-споживання відповіді. Обмежуйте розмір завантаження на сервері.
-
+`Response` буферизує повне тіло відповіді в пам'яті. Використовуйте `resp.body_bytes()`,
+щоб позичити `&[Byte]`, `resp.body_text()`, щоб декодувати як `Text`, або
+`resp.into_body()`, щоб отримати володіння `List<Byte>`. Читайте
+`resp.headers()` до виклику `into_body()`. `Http1Client` встановлює
+обмеження тіла відповіді в 32 МіБ і повертає `HttpError.BodyTooLarge` у разі перевищення цього
+ліміту.
 :::
 
 ```verum
-async fn download(url: &Text, dst: &Path) -> Result<(), Error>
-    using [Http, IO]
-{
-    let resp = Http.get(url).await?;
+mount core.io.file;
+mount core.io.path.Path;
+mount core.net.Http1Client;
+
+async fn download(client: &Http1Client, url: Text, dst: &Path) -> Result<(), Text> {
+    let resp = client.get(url).await.map_err(|e| f"{e}")?;
     if !resp.is_success() {
-        return Result.Err(Error.new(&f"HTTP {resp.status_code().code()}"));
+        return Result.Err(f"HTTP {resp.status_code().code()}");
     }
-    // Усе тіло вже отримане. `write_bytes` — це ВІЛЬНА
-    // функція в `core.io.file`, яка приймає шлях як `&Text`, а не
-    // метод на `File`.
-    file.write_bytes(&dst.to_text(), resp.body_bytes())?;
+    // `core.io.file.write_bytes` — вільна функція, що приймає `&Text`.
+    file.write_bytes(&dst.to_text(), resp.body_bytes()).map_err(|e| f"{e}")?;
     Result.Ok(())
 }
 ```
 
 ### Тестування — підстановка імітації {#testing-inject-a-mock}
 
-```verum
-type MockHttp is { responses: Map<Text, Response> };
+Оскільки `HttpClient` є протоколом, будь-який узагальнений викликач (або прикладний
+`context`) може приймати в тестах імітаційну реалізацію в пам'яті без
+відкриття сокета:
 
-implement Http for MockHttp { ... }
+```verum
+mount core.net.{HttpClient, HttpError, Request, Response};
+mount core.net.weft.response_ext.resp_text;
+
+type MockHttp is {
+    responses: Map<Text, Response>,
+};
+
+implement HttpClient for MockHttp {
+    async fn send(&self, request: Request) -> Result<Response, HttpError> {
+        let (_method, url, _ver, _headers, _body) = request.into_parts();
+        match self.responses.get(&url) {
+            Maybe.Some(resp) => Result.Ok(resp.clone()),
+            Maybe.None => Result.Err(HttpError.InvalidResponse(f"unmocked URL: {url}")),
+        }
+    }
+}
+
+async fn fetch_text<C: HttpClient>(client: &C, url: Text) -> Result<Text, HttpError> {
+    let resp = client.send(Request.get(url)).await?;
+    Result.Ok(resp.body_text())
+}
 
 @test
-async fn uses_cached_response() {
-    let mock = MockHttp {
-        responses: Map.from([
-            ("https://a", resp_text("A"))   // core.net.weft.response_ext
-        ]),
-    };
-    provide Http = mock;
-    assert_eq(fetch(&"https://a").await.unwrap(), "A".to_string());
+async fn uses_mock_response() {
+    let mut responses: Map<Text, Response> = Map.new();
+    responses.insert("https://example.test/a", resp_text("A"));
+    let mock = MockHttp { responses: responses };
+
+    let body = fetch_text(&mock, "https://example.test/a").await.unwrap();
+    assert_eq(body, "A");
 }
 ```
 
 ### Див. також {#see-also}
 
-- **[net → HTTP](/uk/docs/stdlib/http2)** — повний API `Request`/`Response`.
+- **[`stdlib/net`](/uk/docs/stdlib/net)** — `Http1Client`, `Request`,
+  `Response`, `ClientConfig` і конфігурація TLS.
+- **[`stdlib/http2`](/uk/docs/stdlib/http2)** — фреймінг HTTP/2 та HPACK.
 - **[Відмовостійкість](/uk/docs/cookbook/resilience)** — повторні спроби, запобіжники (circuit breakers), тайм-аути.
-- **[HTTP-сервер](/uk/docs/cookbook/http-server)** — інша сторона взаємодії.
+- **[HTTP-сервер](/uk/docs/cookbook/http-server)** — серверна сторона.

@@ -3,7 +3,7 @@ title: "Bases de async / await"
 description: "Appels async immédiats, futures explicites, tâches lancées avec spawn et gestion correcte de la complétion."
 locale: "fr"
 canonicalId: "cookbook/async-basics"
-canonicalSha256: "44ed780d8c207d3c"
+canonicalSha256: "bf631415de345f69"
 slug: "/fr/docs/cookbook/async-basics"
 ---
 
@@ -69,9 +69,11 @@ lorsqu'il se termine. `.await` produit le type associé `Output` ; cette
 sortie peut elle-même être un `Result`.
 
 C'est différent du fait d'affecter le résultat d'un appel async immédiat à une
-variable. Ajouter une annotation `Future<T>` ne diffère pas l'appel.
+variable. Ajouter une annotation de protocole `Future` ne diffère pas un appel
+`async fn` immédiat.
 
-`block_on` est une API d'exécuteur destinée à un future explicite. Ne passez pas un
+`block_on` (`core.async.executor.block_on`) est une API d'exécuteur destinée à un
+future explicite. Ne passez pas un
 résultat asynchrone déjà calculé en attendant que l'exécuteur rejoue ses effets de bord
 antérieurs. Consultez les
 [limitations de l'exécuteur](/fr/docs/stdlib/async#localexecutor) avant de choisir
@@ -87,18 +89,21 @@ L'implémentation actuelle expose deux chemins de complétion différents :
 | Un handle inféré depuis le mot-clé `spawn` | Le résultat `T` du corps de la tâche sur le chemin actuel du mot-clé. Si le corps renvoie `Result<T, E>`, c'est ce résultat que vous recevez. |
 | Le type de bibliothèque `core.async.task.JoinHandle<T>` via son implémentation déclarée de `Future` | `Result<T, JoinError>`. Si `T` est déjà `Result<Value, WorkError>`, la complétion comporte deux couches de `Result`. |
 
-La fonction de bibliothèque `core.async.task.spawn` construit actuellement une tâche en attente
-sans ordonnancer le future fourni. Sa sortie `Future` déclarée n'établit pas
-de chemin d'exécution fonctionnel. L'exemple exécutable ci-dessus utilise le
-mot-clé `spawn` ; l'API de tâche de bibliothèque nécessite encore une intégration avec l'ordonnanceur.
+La fonction de bibliothèque `core.async.task.spawn(future)` ordonnance la valeur
+`Future + Send` fournie sur l'`AsyncRuntime` actif (`current_runtime()`)
+et renvoie `JoinHandle<F.Output>`. Appeler `core.async.task.spawn`
+en dehors d'un `AsyncRuntime` actif déclenche explicitement une panique. À l'inverse,
+l'exemple exécutable ci-dessus utilise le mot-clé `spawn { ... }`, qui s'exécute sur
+le chemin de tâche du mot-clé du compilateur et renvoie `T` directement.
 
-Pour le contrat de bibliothèque, `Ok(Ok(value))` correspond à un succès applicatif,
-`Ok(Err(error))` à un refus applicatif, et `Err(JoinError.Cancelled)`
-ou `Err(JoinError.Panicked)` à un échec de jonction. Les deux variantes de `JoinError`
-n'ont pas de charge utile. Sa méthode d'annulation est `cancel()`.
+Pour le contrat de bibliothèque `JoinHandle<T>`, `Result.Ok(Result.Ok(value))`
+correspond à un succès applicatif, `Result.Ok(Result.Err(error))` à un refus applicatif,
+et `Result.Err(JoinError.Cancelled)` ou `Result.Err(JoinError.Panicked)` à un échec de
+jonction. Les deux variantes de `JoinError` n'ont pas de charge utile. Sa méthode
+d'annulation est `cancel()`.
 
-**Limitation connue :** la représentation de tâche du mot-clé et l'enregistrement de la bibliothèque
-ne sont pas interchangeables. Les annotations explicites, les champs d'enregistrement et
+**Limitation connue :** la représentation de tâche du mot-clé et l'enregistrement
+`JoinHandle<T>` de la bibliothèque ne sont pas interchangeables. Les annotations explicites, les champs d'enregistrement et
 les enveloppes génériques importées peuvent sélectionner un chemin de vérification ou d'await différent.
 N'ajoutez pas une annotation de handle de bibliothèque à une tâche créée par le mot-clé pour obtenir
 l'annulation ou une couche d'erreur supplémentaire. En particulier, il n'est pas établi que l'échec

@@ -4,7 +4,7 @@ title: Верификация внешними пруверами
 description: Область действия, допущения и покрытие бэкендов для экспортируемых схем правил ядра.
 locale: "ru"
 canonicalId: "architecture/external-prover-verification"
-canonicalSha256: "d2cfdf7742fca82f"
+canonicalSha256: "e04be019e496b724"
 slug: "/ru/docs/architecture/external-prover-verification"
 ---
 
@@ -91,8 +91,13 @@ verum audit --kernel-soundness --format json
 verum audit --trust-extension-report --format json
 ```
 
-`--external-prover-replay` вызывает Lean через `lake build`, Coq через
-`coqc` и Isabelle через `isabelle build`. По умолчанию выбраны все три.
+`--external-prover-replay` заново генерирует файлы Lean (`KernelSoundness.lean`),
+Coq (`kernel_soundness.v`) и Isabelle (`KernelSoundness.thy`)
+в `target/audit-reports/kernel-soundness/`, а затем вызывает Lean через
+`lake build`, Coq через `coqc` и Isabelle через `isabelle build`.
+Параметр `--backend` принимает `lean`, `coq`, `isabelle` или `all` и по умолчанию
+выбирает все три воспроизводимых бэкенда. При указании `--format json` драйвер также записывает
+`target/audit-reports/kernel-soundness/external-prover-replay.json`.
 Установите версию Lean, указанную в `verification/external/lean/lean-toolchain`.
 Опись на Agda в `verification/external/agda/KernelSoundness.agda`
 находится вне этого реплея из CLI.
