@@ -4,7 +4,7 @@ title: Die Event-Loop
 description: "Wie Ereignisse von termios bis zu `update` fließen und wie asynchrone Commands wieder zurückkehren."
 locale: "de"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "dc0932bb5ec5c7fd"
+canonicalSha256: "c6562c5a7d4bab36"
 slug: "/de/docs/stdlib/term/concepts/event-loop"
 ---
 
@@ -117,15 +117,12 @@ Alle Tasks prüfen `cancel.is_cancelled()` rund um jedes `try_send`, sodass ein
 Unabhängig von `handle_event` fängt die Laufzeitumgebung Folgendes ab:
 
 * `Ctrl+C` → kontrolliertes Beenden (wie das Senden von SIGINT).
-* (Geplant) `Ctrl+Z` → Anhalten / Fortsetzen in Zusammenarbeit mit
-  SIGTSTP/SIGCONT.
+* Anhalten / Fortsetzen per `Ctrl+Z` in Zusammenarbeit mit `SIGTSTP`/`SIGCONT`
+  ist noch nicht implementiert.
 
-Sie können dies nicht deaktivieren, indem Sie `handle_event` überschreiben, um
-`Ctrl+C` zuerst zu matchen und zu verschlucken — die Prüfungen der
-Laufzeitumgebung finden *vor* `handle_event` statt, sodass es *nicht* möglich
-ist, das Beenden durch Ctrl+C allein über `handle_event` zu verhindern. Eine
-zukünftige Option `AppOptions { intercept_ctrl_c: false }` wird dies
-konfigurierbar machen.
+Die Prüfungen der Laufzeitumgebung finden *vor* `handle_event` statt, sodass es
+*nicht* möglich ist, das Beenden durch `Ctrl+C` allein über `handle_event` zu
+verhindern; das Abfangen von `Ctrl+C` ist derzeit immer aktiviert.
 
 ## Backpressure {#backpressure}
 

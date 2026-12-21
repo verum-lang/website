@@ -4,7 +4,7 @@ title: Listener — Accept-Schleife, zweiphasiges Herunterfahren, SO_REUSEPORT
 description: TCP-Listener mit gemeinsamer Accept-Schleife, ConnectionRunner-Protokoll für einfaches HTTP/1.1 und TLS-Varianten, geordnetes Leerlaufen (Drain) plus harter Stopp, Aufgabenisolation pro Verbindung, Durchsetzung von Nebenläufigkeitsbudgets.
 locale: "de"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "efa714020ca79097"
+canonicalSha256: "4b7addbc1768e2bd"
 slug: "/de/docs/stdlib/net/weft/listener"
 ---
 
@@ -67,7 +67,7 @@ Implementierer entscheiden:
 - welches Protokoll gesprochen wird (HTTP/1.1, HTTP/2 über ALPN, WebSocket),
 - was einem wegen Überlastung abgewiesenen Client geantwortet wird.
 
-Zwei Phase-3-Implementierer werden in der Stdlib mitgeliefert:
+Zwei HTTP/1.1-Implementierer werden in der Standardbibliothek mitgeliefert:
 
 - `PlainHttp1Runner<H>` — Klartext-HTTP/1.1, weist Überlastung mit einem
   minimalen `503 Service Unavailable` ab.
@@ -213,8 +213,8 @@ Keine fallengelassenen Verbindungen, keine Listener-Lücke.
 
 Bei QUIC / UDP nutzt das analoge Muster einen eBPF-Verbindungs-ID-Router, sodass
 bestehende QUIC-Verbindungen weiterhin beim alten Prozess landen, während neue
-an den neuen Prozess gehen. Dieser Baustein ist ein Folgeschritt beim
-QUIC-Server.
+an den neuen Prozess gehen. Diese eBPF-Verbindungs-ID-Routing-Unterstützung für
+QUIC ist noch nicht implementiert.
 
 ## Abbruchpropagierung {#cancellation-propagation}
 

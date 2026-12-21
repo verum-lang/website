@@ -4,7 +4,7 @@ title: "Weft — 検証可能なサーバフレームワーク"
 description: "Service / Layer / Handler / Router、トランスポート、篩型ルート、スーパーバイザ統合、決定論的シミュレーション、WASM フィルタ、SPIFFE アイデンティティを備えたプロダクショングレードの Verum Web フレームワーク。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "05e7678e1bdbfe9f"
+canonicalSha256: "0253589144028864"
 slug: "/ja/docs/stdlib/net/weft/overview"
 ---
 
@@ -69,7 +69,7 @@ Weft（織り手の緯糸 *weft* — 経糸を織物に結びつける横糸に�
 | `websocket` | `core/net/weft/websocket.vr` | RFC 6455 完全ハンドシェイク、CONT 再構成、自動 PONG、Close エコー、`WsServer<H>`。 |
 | `rpc` | `core/net/weft/rpc.vr` | Connect-RPC（gRPC とワイヤ互換） — 17個のステータスコードおよび HTTP マッピング、`Router.rpc_unary()`。 |
 | `arena_pool` | `core/net/weft/arena_pool.vr` | ドロップ時リセットの RAII を備えたリクエスト単位のアリーナリース、CBGR（ケイパビリティ付き世代参照）による O(1) 世代無効化。 |
-| `bufpool` | `core/net/weft/bufpool.vr` | io_uring 登録済みバッファ最適化向けに設計されたバッファプール（ランタイム組込み関数はフォローアップ）。 |
+| `bufpool` | `core/net/weft/bufpool.vr` | io_uring 登録済みバッファ最適化向けに設計されたバッファプール（ランタイムの登録済みバッファ組込み関数は未実装）。 |
 | `backpressure` | `core/net/weft/backpressure.vr` | `ConcurrencyLimitLayer`、`RateLimitLayer`、`LoadShedLayer`、`CoDelLayer`（滞在時間アドミッション）、テナント公平な WFQ。 |
 | `adaptive` | `core/net/weft/adaptive.vr` | `AdaptiveConcurrencyLayer` — Vegas アルゴリズムの移植。 |
 | `timeout` | `core/net/weft/timeout.vr` | `TimeoutLayer.ms(N)` によるリクエスト単位のデッドライン伝播。 |
@@ -367,7 +367,7 @@ fn main() {
 }
 ```
 
-`core/net/tcp.vr` と io-engine 非同期レイヤーを経由する完全な Weft スタックは、現在 AOT のみを経由します。Tier-0 のシステムコールエミュレーション（`syscall_raw` を介した `accept4`、`read`、`write`）はロードマップ上にあります。
+`core/net/tcp.vr` と io-engine 非同期レイヤーを経由する完全な Weft スタックは、現在 AOT のみを経由します。Tier-0 のシステムコールエミュレーション（`syscall_raw` を介した `accept4`、`read`、`write`）は未実装です。
 
 ## 関連ドキュメント {#related-documentation}
 

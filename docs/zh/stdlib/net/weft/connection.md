@@ -4,7 +4,7 @@ title: "连接 —— HTTP/1.1 流水线"
 description: "单连接 HTTP/1.1 保活循环，支持分块传输编码、载荷大小上限、感知排空的连接关闭协商以及贯穿每次读取的取消传播。"
 locale: "zh"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "a66b8fe7b0078ffc"
+canonicalSha256: "76458da1830d7462"
 slug: "/zh/docs/stdlib/net/weft/connection"
 ---
 
@@ -130,10 +130,9 @@ fn decide_keep_alive(
 
 ## 状态 {#status}
 
-- **实现**：已完成（keep-alive、分块输入、感知排空、413 强制限制、全链路取消传播）。
+- **实现**：keep-alive、分块输入、感知排空、413 强制限制、全链路取消传播。
 - **一致性**：已由 `hello_world`、`slow_loris_pool_exhaustion` 和 `graceful_shutdown` 测试覆盖。
-- **阶段**：第 1 + 2 阶段已关闭。
-- **当前版本范围之外**：分块输出（服务端流式传输）、HTTP/1.1 管线化（单个连接上同时存在多个在途请求）、HTTP 升级带外机制（例如 WebSocket 升级由独立的 `WsRunner` 处理）。
+- **当前限制**：分块输出（服务端流式传输）、HTTP/1.1 管线化（单个连接上同时存在多个在途请求）、HTTP 升级带外机制（例如 WebSocket 升级由独立的 `WsRunner` 处理）。
 
 ## 相关文档 {#related-documentation}
 

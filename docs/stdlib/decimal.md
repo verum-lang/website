@@ -172,10 +172,10 @@ decimal     = [sign] digit+ ['.' digit+]
 sign        = '+' | '-'
 ```
 
-No scientific notation in V0 — exponential parsing is a V1
-follow-up.  Trailing zeros in the fractional part are
-**preserved**: `parse_decimal("1.50")` produces
-`(coefficient: 150, scale: 2)`, `to_text` emits `"1.50"`.
+Scientific notation is not currently accepted by `parse_decimal`.
+Trailing zeros in the fractional part are **preserved**:
+`parse_decimal("1.50")` produces `(coefficient: 150, scale: 2)`, and
+`to_text` emits `"1.50"`.
 
 `to_text` is byte-exact relative to the canonical text format.
 Round-trip property:
@@ -188,14 +188,14 @@ The PG wire codec at `core.db.postgres.codec` exposes two
 encoders that both bridge through `Decimal`:
 
 ```verum
-// Integer fast-path (no Decimal allocation, V0).
+// Integer fast-path (no Decimal allocation).
 public fn encode_numeric_from_int(
     buf:   &mut WireBuf,
     arena: &Arena,
     n:     Int,
 ) -> Bool;
 
-// Decimal-backed encoder (V1; non-integer values).
+// Decimal-backed encoder (non-integer values).
 public fn encode_numeric_from_decimal(
     buf:   &mut WireBuf,
     arena: &Arena,
@@ -210,20 +210,19 @@ public fn encode_numeric_from_text(
 ) -> Bool;
 ```
 
-Before V1, non-integer NUMERIC parameter binding fell back to
-`FmtText` mode.  After V1 every NUMERIC binding takes the
-binary path with full PG-side fidelity.
+Every `NUMERIC` parameter binding uses the binary wire path with full
+PostgreSQL-side fidelity.
 
-## V0 boundaries and V1 follow-ups
+## Current boundaries {#v0-boundaries-and-v1-follow-ups}
 
-| Surface                  | V0                              | V1 plan |
-|--------------------------|---------------------------------|---------|
-| Coefficient precision    | `Int` (i64, ~18 sig digits)     | BigInt coefficient |
-| Scale range              | `[0, 18]`                       | Tracked together with BigInt |
-| Scientific-notation parse| **out of scope**                | `1.5e3` → Decimal |
-| Square root, transcendentals | **out of scope**            | Needs extended-precision intermediate |
-| Division                 | **shipped** (HalfEven default)  | — |
-| Banker's rounding        | **shipped** (`RoundingMode.HalfEven`) | — |
+| Surface | Current behaviour | Notes |
+|---|---|---|
+| Coefficient precision | `Int` (i64, ~18 significant digits) | Arbitrary-precision `BigInt` coefficients are not implemented |
+| Scale range | `[0, 18]` | Bounded by 64-bit coefficient range |
+| Scientific-notation parsing | Not supported | Use decimal form (e.g. `"1500"` rather than `"1.5e3"`) |
+| Square root, transcendentals | Not supported | Requires extended-precision intermediate representation |
+| Division | Supported (`RoundingMode.HalfEven` default) | Explicit rounding modes via `div_rounded` |
+| Banker's rounding | Supported (`RoundingMode.HalfEven`) | Default tie-breaking mode |
 
 ## Testing
 

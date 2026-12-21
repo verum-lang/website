@@ -4,7 +4,7 @@ title: "Connection — конвейер HTTP/1.1"
 description: "Посоединенный цикл keep-alive HTTP/1.1 с декодированием chunked transfer encoding, ограничением размера полезной нагрузки, согласованием закрытия соединения при дренировании и отменой на каждом чтении."
 locale: "ru"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "a66b8fe7b0078ffc"
+canonicalSha256: "76458da1830d7462"
 slug: "/ru/docs/stdlib/net/weft/connection"
 ---
 
@@ -175,12 +175,11 @@ fn decide_keep_alive(
 
 ## Статус {#status}
 
-- **Реализация**: завершена (keep-alive, входящий chunked, учёт дренирования,
-  контроль 413, сквозная отмена).
+- **Реализация**: keep-alive, входящий chunked, учёт дренирования,
+  контроль 413, сквозная отмена.
 - **Соответствие**: покрывается тестами `hello_world`, `slow_loris_pool_exhaustion`
   и `graceful_shutdown`.
-- **Фаза**: 1 + 2 закрыты.
-- **Вне рамок текущего релиза**: исходящий chunked (потоковая отдача сервером),
+- **Текущие ограничения**: исходящий chunked (потоковая отдача сервером),
   конвейеризация HTTP/1.1 (несколько запросов в полёте на одном
   соединении), побочный механизм HTTP upgrade (например, обновление до WebSocket
   обрабатывается отдельным `WsRunner`).

@@ -5,7 +5,7 @@ description: Початкове завантаження ядра V-LLSI — п�
 status: partial
 locale: "uk"
 canonicalId: "stdlib/sys"
-canonicalSha256: "b96d47e8f6af325f"
+canonicalSha256: "ee6bac3f018702ff"
 slug: "/uk/docs/stdlib/sys"
 ---
 
@@ -1087,8 +1087,8 @@ mount core.sys.durability.{full_fsync, sync_directory};
   маршрутизатор дозволів без жодної користі для безпеки (немає
   керованих викликачем цільових ресурсів).
 
-Вставка перевірки на боці кодогенерації (із кешуванням за `(scope, target)`
-для накладних витрат ≤ 2 нс у прогрітому стані) є наступним етапом.
+Вставка перевірки прав доступу на боці кодогенерації (із кешуванням за
+`(scope, target)`) ще не реалізована.
 
 ## Платформозалежні модулі {#platform-specific-modules}
 

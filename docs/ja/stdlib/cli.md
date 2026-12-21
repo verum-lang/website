@@ -6,7 +6,7 @@ status: regression-only
 slug: "/ja/docs/stdlib/cli"
 locale: "ja"
 canonicalId: "stdlib/cli"
-canonicalSha256: "d8f296fb2ace661d"
+canonicalSha256: "73af86bb4a117376"
 ---
 
 # `core.cli` — 宣言的 CLI フレームワーク {#core-cli-declarative-cli-framework}
@@ -58,7 +58,7 @@ assert(is_unsat(&opposite));
 
 `find_model(&formula)` は充足割り当てが存在する場合にそれを返します。`is_valid(&formula)` は反例を探索し、すべての割り当てが制約を満たす場合に true を返します。
 
-## 2. 宣言的 API — `@command` derive（Phase 1） {#2-declarative-api-command-derive-phase-1}
+## 2. 宣言的 API — `@command` derive {#2-declarative-api-command-derive-phase-1}
 
 :::caution{title="宣言的構文"}
 コンパイラは `@command` からコマンドパーサーを生成しません。
@@ -100,7 +100,7 @@ fn main(args: Args) -> ExitCode {
 }
 ```
 
-`@command` 属性は計画されている宣言的サーフェスを示すものであり、`core.cli.runtime` 向けに `CommandSpec` と `App` を生成する `AppBuilder` チェーンに対応します。
+`@command` 属性は宣言的サーフェスの設計を示すものであり、`core.cli.runtime` 向けに `CommandSpec` と `App` を生成する `AppBuilder` チェーンに対応します。
 
 ## 3. ビルダー API — `AppBuilder.new` {#3-builder-api-app-new-phase-0}
 

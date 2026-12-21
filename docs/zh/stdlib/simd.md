@@ -5,7 +5,7 @@ description: "可移植 SIMD —— Vec<T,N>、Mask<N>、算术运算、归约�
 status: regression-only
 locale: "zh"
 canonicalId: "stdlib/simd"
-canonicalSha256: "2046e37a664a6a20"
+canonicalSha256: "7aaa373b8b4ad343"
 slug: "/zh/docs/stdlib/simd"
 ---
 
@@ -378,16 +378,15 @@ hex_decode(input: &[Byte], out: &mut List<Byte>) -> Result<Int, Int>
 
 ## 实现状态 {#implementation-status}
 
-| 层级 | 状态 |
+| 层级 | 当前状态 |
 |---|---|
-| `Vec<T, N>` / `Mask<N>` 类型 | 已完成（69 个公共操作） |
-| 面向所有整数/浮点基元的 `SimdElement` `implement` 块 | 已完成 |
-| `@intrinsic("simd_*")` 声明 | 已完成 |
-| **LLVM 后端降级至 `<N x T>` 向量操作** | **进行中（编译器层面）** |
-| `@multiversion` 运行时 CPU 特性调度 | 进行中（编译器层面） |
-| 面向非 SIMD 目标的 SWAR 回退方案 | 计划中 |
-| 高层字节扫描辅助函数（`simd.bytes`） | 已完成（声明） |
-| 与手写 C 的基准对比测试 | 计划中（待后端完成后） |
+| `Vec<T, N>` / `Mask<N>` 类型 | 已声明（69 个公共操作） |
+| 面向所有整数/浮点基元的 `SimdElement` `implement` 块 | 已实现 |
+| `@intrinsic("simd_*")` 声明 | 已声明 |
+| **LLVM 后端降级至 `<N x T>` 向量操作** | **单通道标量回退** — 由于 VBC 线缆格式不携带元素类型 `T` 和通道数 `N`，`SimdExtended` 会降级为标量 `f64` 回退操作；多通道向量存储会直接中止，而非静默丢弃写入 |
+| `@multiversion` 运行时 CPU 特性调度 | 尚未实现 |
+| 面向非 SIMD 目标的 SWAR 回退方案 | 尚未实现 |
+| 高层字节扫描辅助函数（`simd.bytes`） | 已声明 |
 
 ## 交叉引用 {#cross-references}
 

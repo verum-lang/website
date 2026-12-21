@@ -174,12 +174,11 @@ slow client can keep a connection alive past shutdown.
 
 ## Status
 
-- **Implementation**: complete (keep-alive, chunked input, drain-aware,
-  413 enforcement, cancellation throughout).
+- **Implementation**: keep-alive, chunked input, drain-aware,
+  413 enforcement, cancellation throughout.
 - **Conformance**: covered by `hello_world`, `slow_loris_pool_exhaustion`,
   and `graceful_shutdown` tests.
-- **Phase**: 1 + 2 closed.
-- **Out of scope for current release**: chunked output (server-side
+- **Current limitations**: chunked output (server-side
   streaming), HTTP/1.1 pipelining (multiple requests in flight on a
   single connection), HTTP upgrade sideband mechanism (e.g. WebSocket
   upgrade is handled by a separate `WsRunner`).

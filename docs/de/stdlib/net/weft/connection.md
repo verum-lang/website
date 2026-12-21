@@ -4,7 +4,7 @@ title: "Connection — HTTP/1.1-Pipeline"
 description: "Verbindungsbezogene HTTP/1.1-Keep-Alive-Schleife mit Chunked Transfer Encoding, Nutzlast-Obergrenze, Drain-bewusster Connection-Close-Aushandlung und Abbruchprüfung bei jedem Lesevorgang."
 locale: "de"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "a66b8fe7b0078ffc"
+canonicalSha256: "76458da1830d7462"
 slug: "/de/docs/stdlib/net/weft/connection"
 ---
 
@@ -177,12 +177,11 @@ langsamer Client eine Verbindung nach dem Shutdown-Signal offenhalten kann.
 
 ## Status {#status}
 
-- **Implementierung**: vollständig (Keep-Alive, Chunked-Eingabe, Drain-bewusst,
-  413-Durchsetzung, durchgängiger Abbruch).
+- **Implementierung**: Keep-Alive, Chunked-Eingabe, Drain-bewusst,
+  413-Durchsetzung, durchgängiger Abbruch.
 - **Konformität**: abgedeckt durch die Tests `hello_world`, `slow_loris_pool_exhaustion`
   und `graceful_shutdown`.
-- **Phase**: 1 + 2 abgeschlossen.
-- **Nicht im Umfang des aktuellen Releases**: Chunked-Ausgabe (serverseitiges
+- **Aktuelle Einschränkungen**: Chunked-Ausgabe (serverseitiges
   Streaming), HTTP/1.1-Pipelining (mehrere Anfragen gleichzeitig auf einer
   einzelnen Verbindung), HTTP-Upgrade-Sideband-Mechanismus (z. B. wird ein WebSocket-Upgrade
   von einem separaten `WsRunner` behandelt).

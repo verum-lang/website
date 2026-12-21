@@ -5,7 +5,7 @@ description: "Amorçage du noyau V-LLSI — appels système directs, moteur d'E/
 status: partial
 locale: "fr"
 canonicalId: "stdlib/sys"
-canonicalSha256: "b96d47e8f6af325f"
+canonicalSha256: "ee6bac3f018702ff"
 slug: "/fr/docs/stdlib/sys"
 ---
 
@@ -1258,9 +1258,8 @@ vérifications de garde-fou :
   permissions sans aucun bénéfice de sécurité (aucune cible de ressource
   contrôlée par l'appelant).
 
-L'insertion de la vérification côté génération de code (avec mise en cache par
-paire `(scope, target)` pour un surcoût à chaud ≤ 2 ns) constitue la phase
-suivante.
+L'insertion de la vérification des permissions côté génération de code (avec mise
+en cache par paire `(scope, target)`) n'est pas encore implémentée.
 
 ## Modules spécifiques à chaque plateforme {#platform-specific-modules}
 

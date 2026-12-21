@@ -6,7 +6,7 @@ status: partial
 slug: "/ja/docs/stdlib/decimal"
 locale: "ja"
 canonicalId: "stdlib/decimal"
-canonicalSha256: "7f13afb4221cb327"
+canonicalSha256: "d8e2af3e56f2a031"
 ---
 
 # `core.text.numeric.decimal` {#core-text-numeric-decimal}
@@ -150,7 +150,7 @@ decimal     = [sign] digit+ ['.' digit+]
 sign        = '+' | '-'
 ```
 
-V0 では指数表記（科学技術表記）に対応していません。指数表記のパースは V1 での拡張予定です。小数部の末尾のゼロは**保持**されます。たとえば `parse_decimal("1.50")` は `(coefficient: 150, scale: 2)` を生成し、`to_text` は `"1.50"` を出力します。
+`parse_decimal` は現在指数表記（科学技術表記）を受理しません。小数部の末尾のゼロは**保持**されます。たとえば `parse_decimal("1.50")` は `(coefficient: 150, scale: 2)` を生成し、`to_text` は `"1.50"` を出力します。
 
 `to_text` は正規テキスト形式に対してバイト単位で厳密です。任意の整形された `Decimal d` に対して、往復特性 `parse_decimal(d.to_text()) = Ok(d)` が成り立ちます。
 
@@ -159,14 +159,14 @@ V0 では指数表記（科学技術表記）に対応していません。指�
 `core.db.postgres.codec` にある PG ワイヤコーデックは、どちらも `Decimal` を介して連携するエンコーダを公開しています。
 
 ```verum
-// 整数高速パス（Decimal の割り当てなし、V0）
+// 整数高速パス（Decimal の割り当てなし）
 public fn encode_numeric_from_int(
     buf:   &mut WireBuf,
     arena: &Arena,
     n:     Int,
 ) -> Bool;
 
-// Decimal ベースのエンコーダ（V1; 非整数値向け）
+// Decimal ベースのエンコーダ（非整数値向け）
 public fn encode_numeric_from_decimal(
     buf:   &mut WireBuf,
     arena: &Arena,
@@ -181,18 +181,18 @@ public fn encode_numeric_from_text(
 ) -> Bool;
 ```
 
-V1 以前は、非整数の `NUMERIC` パラメータバインディングは `FmtText` モードにフォールバックしていました。V1 以降は、すべての `NUMERIC` バインディングが PG 側の精度を完全に保ったままバイナリパスを通ります。
+すべての `NUMERIC` パラメータバインディングは、PostgreSQL 側の精度を完全に保ったままバイナリワイヤパスを通ります。
 
-## V0 の境界と V1 での拡張予定 {#v0-boundaries-and-v1-follow-ups}
+## 現在の境界 {#v0-boundaries-and-v1-follow-ups}
 
-| 機能領域 | V0 | V1 計画 |
+| 機能領域 | 現在の挙動 | 備考 |
 |---|---|---|
-| 仮数精度 | `Int`（i64、約 18 桁の有効数字） | `BigInt` 仮数 |
-| スケール範囲 | `[0, 18]` | `BigInt` とあわせて追跡 |
-| 指数表記のパース | **対象外** | `1.5e3` → `Decimal` |
-| 平方根・超越関数 | **対象外** | 拡張精度の中間値が必要 |
-| 除算 | **実装済み**（既定は `HalfEven`） | — |
-| 銀行丸め | **実装済み**（`RoundingMode.HalfEven`） | — |
+| 仮数精度 | `Int`（i64、約 18 桁の有効数字） | 任意精度の `BigInt` 仮数は未実装 |
+| スケール範囲 | `[0, 18]` | 64 ビット仮数の範囲により上限が決定 |
+| 指数表記のパース | 未対応 | 十進表記を使用してください（例：`"1.5e3"` ではなく `"1500"`） |
+| 平方根・超越関数 | 未対応 | 拡張精度の中間表現が必要 |
+| 除算 | 対応（既定は `RoundingMode.HalfEven`） | `div_rounded` で丸めモードを明示指定可能 |
+| 銀行丸め | 対応（`RoundingMode.HalfEven`） | 既定のタイブレーク丸めモード |
 
 ## テスト {#testing}
 

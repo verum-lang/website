@@ -5,7 +5,7 @@ description: V-LLSI-Kernel-Bootstrap – direkte Systemaufrufe, I/O-Engine, Plat
 status: partial
 locale: "de"
 canonicalId: "stdlib/sys"
-canonicalSha256: "b96d47e8f6af325f"
+canonicalSha256: "ee6bac3f018702ff"
 slug: "/de/docs/stdlib/sys"
 ---
 
@@ -1022,7 +1022,7 @@ Der Marker wird auf Ebene der Intrinsic-Registry durch zwei Pin-Prüfungen durch
 - Jedes Intrinsic der Kategorie `Syscall` trägt den Hinweis; neu hinzugefügte ohne ihn schlagen beim Bau der Registry lautstark fehl.
 - `Time`-, `Platform`- und `Logging`-Intrinsics, die zufällig `IoEffect` tragen, DÜRFEN `RequiresPermission` NICHT tragen. Diese zu prüfen würde jedes `print()` und `monotonic_nanos()` ohne Sicherheitsgewinn (keine durch den Aufrufer gesteuerten Ressourcenzielpfade) durch den Berechtigungs-Router zwingen.
 
-Das codegen-seitige Einfügen der Prüfung (mit Caching pro `(scope, target)` für ≤ 2 ns Warm-Overhead) ist die nächste Ausbaustufe.
+Das codegen-seitige Einfügen der Berechtigungsprüfung (mit Caching pro `(scope, target)`) ist noch nicht implementiert.
 
 ## Plattformspezifische Module {#platform-specific-modules}
 

@@ -401,16 +401,15 @@ Use cases:
 
 ## Implementation status
 
-| Layer | Status |
+| Layer | Current state |
 |---|---|
-| `Vec<T, N>` / `Mask<N>` types | Complete (69 public ops) |
-| `SimdElement` implement blocks for all int/float primitives | Complete |
-| `@intrinsic("simd_*")` declarations | Complete |
-| **LLVM backend lowering to `<N x T>` vector ops** | **In progress (compiler-level)** |
-| `@multiversion` runtime CPU-feature dispatch | In progress (compiler-level) |
-| SWAR fallback for non-SIMD targets | Planned |
-| High-level byte-scan helpers (`simd.bytes`) | Complete (declarations) |
-| Benchmarks vs hand-written C | Planned (after backend) |
+| `Vec<T, N>` / `Mask<N>` types | Declared with 69 public operations |
+| `SimdElement` implement blocks for all int/float primitives | Implemented |
+| `@intrinsic("simd_*")` declarations | Declared |
+| **LLVM backend lowering to `<N x T>` vector ops** | **Single-lane scalar fallback** — `SimdExtended` lowers to scalar `f64` fallback operations because the VBC wire format does not carry element type `T` or lane count `N`; multi-lane vector stores abort rather than silently dropping writes |
+| `@multiversion` runtime CPU-feature dispatch | Not yet implemented |
+| SWAR fallback for non-SIMD targets | Not yet implemented |
+| High-level byte-scan helpers (`simd.bytes`) | Declared |
 
 ## Cross-references
 

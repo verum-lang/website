@@ -4,7 +4,7 @@ title: Цикл событий
 description: Как события проходят путь от termios до `update` и как асинхронные команды возвращаются обратно.
 locale: "ru"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "dc0932bb5ec5c7fd"
+canonicalSha256: "c6562c5a7d4bab36"
 slug: "/ru/docs/stdlib/term/concepts/event-loop"
 ---
 
@@ -95,9 +95,9 @@ flowchart LR
 Независимо от `handle_event`, среда выполнения перехватывает:
 
 * `Ctrl+C` → корректный выход (аналогично сигналу SIGINT).
-* (Планируется) `Ctrl+Z` → приостановка / возобновление при взаимодействии с SIGTSTP/SIGCONT.
+* Приостановка / возобновление по `Ctrl+Z` с поддержкой `SIGTSTP`/`SIGCONT` пока не реализованы.
 
-Вы можете попытаться отключить это, переопределив `handle_event` для раннего перехвата и поглощения `Ctrl+C` — однако проверки среды выполнения выполняются *до* `handle_event`, поэтому предотвратить выход по `Ctrl+C` только средствами `handle_event` *невозможно*. В будущем это откроет опция `AppOptions { intercept_ctrl_c: false }`.
+Проверки среды выполнения выполняются *до* `handle_event`, поэтому предотвратить выход по `Ctrl+C` только средствами `handle_event` *невозможно*; перехват `Ctrl+C` в настоящее время всегда включён.
 
 ## Обратное давление {#backpressure}
 

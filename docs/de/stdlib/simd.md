@@ -5,7 +5,7 @@ description: "Portables SIMD — Vec<T,N>, Mask<N>, Arithmetik, Reduktion, Shuff
 status: regression-only
 locale: "de"
 canonicalId: "stdlib/simd"
-canonicalSha256: "2046e37a664a6a20"
+canonicalSha256: "7aaa373b8b4ad343"
 slug: "/de/docs/stdlib/simd"
 ---
 
@@ -409,16 +409,15 @@ Anwendungsfälle:
 
 ## Implementierungsstatus {#implementation-status}
 
-| Schicht | Status |
+| Schicht | Aktueller Stand |
 |---|---|
-| `Vec<T, N>`- / `Mask<N>`-Typen | Vollständig (69 öffentliche Operationen) |
-| `SimdElement`-`implement`-Blöcke für alle Int-/Float-Primitive | Vollständig |
-| `@intrinsic("simd_*")`-Deklarationen | Vollständig |
-| **LLVM-Backend-Lowering auf `<N x T>`-Vektoroperationen** | **In Arbeit (Compiler-Ebene)** |
-| `@multiversion`-Laufzeit-CPU-Feature-Dispatch | In Arbeit (Compiler-Ebene) |
-| SWAR-Fallback für Nicht-SIMD-Ziele | Geplant |
-| High-Level-Byte-Scan-Helfer (`simd.bytes`) | Vollständig (Deklarationen) |
-| Benchmarks gegen handgeschriebenes C | Geplant (nach Backend) |
+| `Vec<T, N>`- / `Mask<N>`-Typen | Deklariert (69 öffentliche Operationen) |
+| `SimdElement`-`implement`-Blöcke für alle Int-/Float-Primitive | Implementiert |
+| `@intrinsic("simd_*")`-Deklarationen | Deklariert |
+| **LLVM-Backend-Lowering auf `<N x T>`-Vektoroperationen** | **Einspuriger Skalar-Fallback** — `SimdExtended` wird auf skalare `f64`-Fallback-Operationen abgesenkt, da das VBC-Wire-Format weder Elementtyp `T` noch Spuranzahl `N` trägt; mehrspurige Vektor-Stores brechen ab, statt Schreibvorgänge still zu verwerfen |
+| `@multiversion`-Laufzeit-CPU-Feature-Dispatch | Noch nicht implementiert |
+| SWAR-Fallback für Nicht-SIMD-Ziele | Noch nicht implementiert |
+| High-Level-Byte-Scan-Helfer (`simd.bytes`) | Deklariert |
 
 ## Querverweise {#cross-references}
 

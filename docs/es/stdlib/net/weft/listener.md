@@ -4,7 +4,7 @@ title: "Oyente — bucle de aceptación, apagado en dos fases, SO_REUSEPORT"
 description: "Oyente TCP con bucle de aceptación compartido, protocolo ConnectionRunner para HTTP/1.1 plano y variantes TLS, drenaje ordenado más detención forzosa, aislamiento de tareas por conexión y cumplimiento de presupuesto de concurrencia."
 locale: "es"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "efa714020ca79097"
+canonicalSha256: "4b7addbc1768e2bd"
 slug: "/es/docs/stdlib/net/weft/listener"
 ---
 
@@ -65,7 +65,7 @@ Los implementadores deciden:
 - qué protocolo hablar (HTTP/1.1, HTTP/2 mediante ALPN, WebSocket),
 - qué responder a un cliente rechazado por sobrecarga.
 
-Dos implementadores de la fase 3 vienen incluidos en la stdlib:
+Dos implementadores HTTP/1.1 vienen incluidos en la biblioteca estándar:
 
 - `PlainHttp1Runner<H>` — HTTP/1.1 en texto plano, rechaza la sobrecarga con
   un `503 Service Unavailable` mínimo.
@@ -207,8 +207,8 @@ Cero conexiones perdidas, sin brecha en el oyente.
 
 Para QUIC / UDP, el patrón análogo utiliza un enrutador de ID de conexión eBPF
 para que las conexiones QUIC existentes sigan llegando al proceso antiguo
-mientras las nuevas van al proceso nuevo. Esta pieza es un
-seguimiento en el servidor QUIC.
+mientras las nuevas van al proceso nuevo. Este soporte de enrutamiento de ID
+de conexión eBPF para QUIC aún no está implementado.
 
 ## Propagación de cancelación {#cancellation-propagation}
 

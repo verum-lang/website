@@ -5,7 +5,7 @@ description: "V-LLSI カーネルブートストラップ — 直接システム
 status: partial
 locale: "ja"
 canonicalId: "stdlib/sys"
-canonicalSha256: "b96d47e8f6af325f"
+canonicalSha256: "ee6bac3f018702ff"
 slug: "/ja/docs/stdlib/sys"
 ---
 
@@ -1020,7 +1020,7 @@ mount core.sys.durability.{full_fsync, sync_directory};
 - すべての `Syscall` カテゴリ組み込み関数はこのヒントを持ちます。ヒントなしで新しく追加されたものはレジストリ構築時に明確に失敗します。
 - たまたま `IoEffect` を持つ `Time`、`Platform`、`Logging` の組み込み関数は、`RequiresPermission` を持っては**なりません**。これらをゲートすると、セキュリティ上の利点がないにもかかわらず（呼び出し側制御のリソースターゲットが存在しないため）、すべての `print()` と `monotonic_nanos()` が権限ルータを通過することになってしまいます。
 
-コード生成側のチェック挿入（ウォーム時オーバーヘッド ≤2 ns のための `(scope, target)` ごとのキャッシング付き）は後続フェーズとなります。
+コード生成側の権限チェック挿入（`(scope, target)` ごとのキャッシングを含む）は未実装です。
 
 ## プラットフォーム固有モジュール {#platform-specific-modules}
 

@@ -4,7 +4,7 @@ title: "リスナー — accept ループ、2フェーズシャットダウン�
 description: "共有 accept ループを備えた TCP リスナー、プレーン HTTP/1.1 および TLS バリアント向けの ConnectionRunner プロトコル、グレースフルドレインとハードストップ、コネクション単位のタスク分離、同時接続数バジェットの強制。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "efa714020ca79097"
+canonicalSha256: "4b7addbc1768e2bd"
 slug: "/ja/docs/stdlib/net/weft/listener"
 ---
 
@@ -47,7 +47,7 @@ public type ConnectionRunner is protocol {
 - どのプロトコルを使用するか（HTTP/1.1、ALPN 経由の HTTP/2、WebSocket）、
 - 過負荷により拒否されたクライアントに何を返すか。
 
-標準ライブラリにはフェーズ 3 の2つの実装型が含まれています。
+標準ライブラリには HTTP/1.1 の 2 つの実装型が含まれています。
 
 - `PlainHttp1Runner<H>` — 平文 HTTP/1.1。最小限の `503 Service Unavailable` を返して過負荷接続を拒否します。
 - `TlsHttp1Runner<H>` — HTTP/1.1 の前にストリームを TLS でラップします。過負荷ソケットは平文を話せないため、静かにドロップします。
@@ -164,7 +164,7 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
 
 コネクションのドロップもリスナーの空白時間もゼロです。
 
-QUIC / UDP の場合、類似のパターンでは eBPF コネクション ID ルータを使用して、既存の QUIC コネクションが旧プロセスに着地し続ける一方で、新規コネクションが新プロセスに向かうようにします。この機能は QUIC サーバ側のフォローアップです。
+QUIC / UDP の場合、類似のパターンでは eBPF コネクション ID ルータを使用して、既存の QUIC コネクションが旧プロセスに着地し続ける一方で、新規コネクションが新プロセスに向かうようにします。QUIC 向けのこの eBPF コネクション ID ルーティング支援は未実装です。
 
 ## キャンセル伝播 {#cancellation-propagation}
 

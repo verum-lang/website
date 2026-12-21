@@ -4,7 +4,7 @@ title: El bucle de eventos
 description: Cómo fluyen los eventos desde termios hasta `update`, y cómo regresan los comandos asíncronos.
 locale: "es"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "dc0932bb5ec5c7fd"
+canonicalSha256: "c6562c5a7d4bab36"
 slug: "/es/docs/stdlib/term/concepts/event-loop"
 ---
 
@@ -110,12 +110,11 @@ o `Ctrl+C` las detiene limpiamente.
 Con independencia de `handle_event`, el runtime intercepta:
 
 * `Ctrl+C` → salida ordenada (como recibir SIGINT).
-* (Planificado) `Ctrl+Z` → suspender / reanudar en cooperación con SIGTSTP/SIGCONT.
+* La suspensión / reanudación con `Ctrl+Z` en cooperación con `SIGTSTP`/`SIGCONT` aún no está implementada.
 
-No es posible deshabilitar esto sobrescribiendo `handle_event` para capturar primero `Ctrl+C`
-y descartarlo: las comprobaciones del runtime ocurren *antes* de `handle_event`, por lo que
-*no* es posible evitar que Ctrl+C cierre la aplicación únicamente mediante `handle_event`. Una futura
-opción `AppOptions { intercept_ctrl_c: false }` expondrá este control.
+Las comprobaciones del runtime ocurren *antes* de `handle_event`, por lo que
+*no* es posible evitar que `Ctrl+C` cierre la aplicación únicamente mediante
+`handle_event`; la interceptación de `Ctrl+C` está actualmente siempre activa.
 
 ## Contrapresión {#backpressure}
 

@@ -4,7 +4,7 @@ title: イベントループ
 description: termios から `update` へのイベントの流れと、非同期コマンドの往復処理の仕組み。
 locale: "ja"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "dc0932bb5ec5c7fd"
+canonicalSha256: "c6562c5a7d4bab36"
 slug: "/ja/docs/stdlib/term/concepts/event-loop"
 ---
 
@@ -95,9 +95,9 @@ flowchart LR
 `handle_event` に関わらず、ランタイムは次のキーをインターセプトします：
 
 * `Ctrl+C` → グレースフル終了（SIGINT 入力と同等）。
-* （予定）`Ctrl+Z` → SIGTSTP / SIGCONT と連携したサスペンド / 再開。
+* `SIGTSTP`/`SIGCONT` と連携した `Ctrl+Z` によるサスペンド / 再開は未実装です。
 
-`handle_event` をオーバーライドして先に `Ctrl+C` にマッチさせて握りつぶすことでこれを無効化しようとしても、ランタイムのチェックは `handle_event` より**前**に行われるため、`handle_event` だけでは Ctrl+C による終了を防ぐことは*できません*。将来のオプション `AppOptions { intercept_ctrl_c: false }` でこれを設定可能にする予定です。
+ランタイムのチェックは `handle_event` より**前**に行われるため、`handle_event` だけでは `Ctrl+C` による終了を防ぐことは*できません*。現在、`Ctrl+C` のインターセプトは常に有効です。
 
 ## バックプレッシャ {#backpressure}
 

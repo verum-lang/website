@@ -4,7 +4,7 @@ title: Listener — boucle d’acceptation, arrêt en deux phases, SO_REUSEPORT
 description: Écouteur TCP avec boucle d’acceptation partagée, protocole ConnectionRunner pour HTTP/1.1 en clair et variantes TLS, drainage progressif et arrêt brutal, isolation des tâches par connexion, application du budget de concurrence.
 locale: "fr"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "efa714020ca79097"
+canonicalSha256: "4b7addbc1768e2bd"
 slug: "/fr/docs/stdlib/net/weft/listener"
 ---
 
@@ -68,7 +68,7 @@ Les implémenteurs décident :
 - quel protocole parler (HTTP/1.1, HTTP/2 via ALPN, WebSocket),
 - quoi répondre à un client refusé pour surcharge.
 
-Deux implémenteurs de phase 3 sont fournis dans la stdlib :
+Deux implémenteurs HTTP/1.1 sont fournis dans la bibliothèque standard :
 
 - `PlainHttp1Runner<H>` — HTTP/1.1 en texte clair, refuse la surcharge avec
   une réponse minimale `503 Service Unavailable`.
@@ -214,8 +214,8 @@ Aucune connexion perdue, aucune interruption de l’écouteur.
 
 Pour QUIC / UDP, le schéma analogue utilise un routeur d’identifiants de
 connexion eBPF afin que les connexions QUIC existantes continuent d’atterrir
-sur l’ancien processus tandis que les nouvelles vont vers le nouveau. Cet
-élément est une suite prévue sur le serveur QUIC.
+sur l’ancien processus tandis que les nouvelles vont vers le nouveau. Ce
+routage d’identifiants de connexion eBPF pour QUIC n’est pas encore implémenté.
 
 ## Propagation de l’annulation {#cancellation-propagation}
 

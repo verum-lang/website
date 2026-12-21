@@ -4,7 +4,7 @@ title: "Цикл подій"
 description: "Як події проходять від termios до `update` і як асинхронні команди повертаються назад."
 locale: "uk"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "dc0932bb5ec5c7fd"
+canonicalSha256: "c6562c5a7d4bab36"
 slug: "/uk/docs/stdlib/term/concepts/event-loop"
 ---
 
@@ -95,9 +95,9 @@ flowchart LR
 Незалежно від `handle_event`, середовище виконання перехоплює:
 
 * `Ctrl+C` → коректний вихід (подібно до сигналу SIGINT).
-* (Заплановано) `Ctrl+Z` → призупинення / відновлення у взаємодії з SIGTSTP/SIGCONT.
+* Призупинення / відновлення за `Ctrl+Z` із підтримкою `SIGTSTP`/`SIGCONT` ще не реалізовано.
 
-Ви можете спробувати вимкнути це, перевизначивши `handle_event`, щоб першим перехопити `Ctrl+C` і поглинути його — однак перевірки середовища виконання відбуваються *до* `handle_event`, тому *неможливо* запобігти виходу за `Ctrl+C` лише через `handle_event`. Майбутній параметр `AppOptions { intercept_ctrl_c: false }` надасть таку можливість.
+Перевірки середовища виконання відбуваються *до* `handle_event`, тому *неможливо* запобігти виходу за `Ctrl+C` лише через `handle_event`; перехоплення `Ctrl+C` наразі завжди увімкнене.
 
 ## Зворотний тиск (backpressure) {#backpressure}
 

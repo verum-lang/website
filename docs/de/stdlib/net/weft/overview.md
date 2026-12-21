@@ -4,7 +4,7 @@ title: Weft — verifizierbares Server-Framework
 description: Service / Layer / Handler / Router, Transporte, Routen mit Verfeinerungstypen, Supervisor-Integration, deterministische Simulation, WASM-Filter, SPIFFE-Identität. Produktionstaugliches Verum-Web-Framework.
 locale: "de"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "05e7678e1bdbfe9f"
+canonicalSha256: "0253589144028864"
 slug: "/de/docs/stdlib/net/weft/overview"
 ---
 
@@ -87,7 +87,7 @@ und zur Kompilierzeit über Typen validiert.
 | `websocket` | `core/net/weft/websocket.vr` | Vollständiger RFC-6455-Handshake, CONT-Reassemblierung, Auto-PONG, Close-Echo, `WsServer<H>`. |
 | `rpc` | `core/net/weft/rpc.vr` | Connect-RPC (wire-kompatibel mit gRPC) — 17 Statuscodes plus HTTP-Mapping plus `Router.rpc_unary()`. |
 | `arena_pool` | `core/net/weft/arena_pool.vr` | Arena-Lease pro Anfrage mit RAII-Reset-on-Drop; CBGR-gestützte O(1)-Generationen-Invalidierung. |
-| `bufpool` | `core/net/weft/bufpool.vr` | Pufferpool ausgelegt für io_uring-Optimierung mit registrierten Puffern (Laufzeit-Intrinsic folgt). |
+| `bufpool` | `core/net/weft/bufpool.vr` | Pufferpool ausgelegt für io_uring-Optimierung mit registrierten Puffern (Laufzeit-Intrinsic für registrierte Puffer ist noch nicht implementiert). |
 | `backpressure` | `core/net/weft/backpressure.vr` | `ConcurrencyLimitLayer`, `RateLimitLayer`, `LoadShedLayer`, `CoDelLayer` (Verweilzeit-Zulassung), Tenant-faires WFQ. |
 | `adaptive` | `core/net/weft/adaptive.vr` | `AdaptiveConcurrencyLayer` — Portierung des Vegas-Algorithmus. |
 | `timeout` | `core/net/weft/timeout.vr` | `TimeoutLayer.ms(N)` Fristpropagierung pro Anfrage. |
@@ -463,7 +463,7 @@ fn main() {
 
 Der vollständige Weft-Stack — über `core/net/tcp.vr` plus die asynchrone
 IO-Engine-Schicht — läuft derzeit nur über AOT; eine Stufe-0-Syscall-Emulation
-(`accept4`, `read`, `write` über `syscall_raw`) steht auf der Roadmap.
+(`accept4`, `read`, `write` über `syscall_raw`) ist noch nicht implementiert.
 
 ## Weiterführende Dokumentation {#related-documentation}
 

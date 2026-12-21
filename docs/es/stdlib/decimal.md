@@ -6,7 +6,7 @@ status: partial
 slug: "/es/docs/stdlib/decimal"
 locale: "es"
 canonicalId: "stdlib/decimal"
-canonicalSha256: "7f13afb4221cb327"
+canonicalSha256: "d8e2af3e56f2a031"
 ---
 
 # `core.text.numeric.decimal` {#core-text-numeric-decimal}
@@ -171,8 +171,8 @@ decimal     = [sign] digit+ ['.' digit+]
 sign        = '+' | '-'
 ```
 
-No hay notación científica en V0 — el análisis exponencial está previsto como
-continuación en V1. Los ceros finales en la parte fraccionaria se **conservan**:
+La notación científica no es aceptada actualmente por `parse_decimal`.
+Los ceros finales en la parte fraccionaria se **conservan**:
 `parse_decimal("1.50")` produce `(coefficient: 150, scale: 2)` y `to_text` emite `"1.50"`.
 
 `to_text` es exacto byte a byte respecto al formato textual canónico.
@@ -185,14 +185,14 @@ El códec de cable de PG en `core.db.postgres.codec` expone dos
 codificadores que enlazan a través de `Decimal`:
 
 ```verum
-// Ruta rápida para enteros (sin asignación de Decimal, V0).
+// Ruta rápida para enteros (sin asignación de Decimal).
 public fn encode_numeric_from_int(
     buf:   &mut WireBuf,
     arena: &Arena,
     n:     Int,
 ) -> Bool;
 
-// Codificador respaldado por Decimal (V1; valores no enteros).
+// Codificador respaldado por Decimal (valores no enteros).
 public fn encode_numeric_from_decimal(
     buf:   &mut WireBuf,
     arena: &Arena,
@@ -207,20 +207,19 @@ public fn encode_numeric_from_text(
 ) -> Bool;
 ```
 
-Antes de V1, el enlace de parámetros `NUMERIC` no enteros recurría al modo
-`FmtText`. A partir de V1, todo enlace `NUMERIC` toma la ruta binaria con
-fidelidad total en el lado de PG.
+Todo enlace de parámetros `NUMERIC` utiliza la ruta binaria con fidelidad total
+en el lado de PostgreSQL.
 
-## Límites de V0 y planes para V1 {#v0-boundaries-and-v1-follow-ups}
+## Límites actuales {#v0-boundaries-and-v1-follow-ups}
 
-| Superficie                   | V0                                  | Plan V1 |
-|------------------------------|-------------------------------------|---------|
-| Precisión del coeficiente    | `Int` (i64, ~18 dígitos sig.)       | Coeficiente `BigInt` |
-| Rango de escala              | `[0, 18]`                           | Seguimiento conjunto con `BigInt` |
-| Análisis de notación científica | **fuera de alcance**             | `1.5e3` → `Decimal` |
-| Raíz cuadrada, trascendentes | **fuera de alcance**                | Requiere intermedios de precisión extendida |
-| División                     | **incluida** (`HalfEven` por defecto) | — |
-| Redondeo bancario            | **incluido** (`RoundingMode.HalfEven`) | — |
+| Superficie | Comportamiento actual | Notas |
+|---|---|---|
+| Precisión del coeficiente | `Int` (i64, ~18 dígitos significativos) | Los coeficientes `BigInt` de precisión arbitraria no están implementados |
+| Rango de escala | `[0, 18]` | Limitado por el rango de coeficientes de 64 bits |
+| Análisis de notación científica | No soportado | Use forma decimal (p. ej. `"1500"` en lugar de `"1.5e3"`) |
+| Raíz cuadrada, trascendentes | No soportado | Requiere representación intermedia de precisión extendida |
+| División | Soportada (`RoundingMode.HalfEven` por defecto) | Modos de redondeo explícitos mediante `div_rounded` |
+| Redondeo bancario | Soportado (`RoundingMode.HalfEven`) | Modo predeterminado de desempate |
 
 ## Pruebas {#testing}
 

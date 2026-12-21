@@ -5,7 +5,7 @@ description: "Arranque del núcleo V-LLSI: llamadas al sistema directas, motor d
 status: partial
 locale: "es"
 canonicalId: "stdlib/sys"
-canonicalSha256: "b96d47e8f6af325f"
+canonicalSha256: "ee6bac3f018702ff"
 slug: "/es/docs/stdlib/sys"
 ---
 
@@ -1228,8 +1228,8 @@ fijadas:
   `monotonic_nanos()` a pasar por el enrutador de permisos sin ningún beneficio de
   seguridad (sin destinos de recursos controlados por el llamador).
 
-La inserción de comprobaciones en el lado de la generación de código (con caché por
-`(scope, target)` para una sobrecarga en caliente de ≤2 ns) es la fase siguiente.
+La inserción de comprobaciones de permisos en el lado de la generación de código
+(con caché por `(scope, target)`) aún no está implementada.
 
 ## Módulos específicos de plataforma {#platform-specific-modules}
 

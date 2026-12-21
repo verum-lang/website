@@ -4,7 +4,7 @@ title: Weft — framework serveur vérifiable
 description: Service / Layer / Handler / Router, transports, routes à types de raffinement, intégration au superviseur, simulation déterministe, filtres WASM, identité SPIFFE. Framework web Verum de niveau production.
 locale: "fr"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "05e7678e1bdbfe9f"
+canonicalSha256: "0253589144028864"
 slug: "/fr/docs/stdlib/net/weft/overview"
 ---
 
@@ -69,7 +69,7 @@ La couche `S` n’est pas une strate supplémentaire mais un axe orthogonal : to
 | `websocket` | `core/net/weft/websocket.vr` | Négociation complète RFC 6455, réassemblage CONT, PONG automatique, écho Close, `WsServer<H>`. |
 | `rpc` | `core/net/weft/rpc.vr` | Connect-RPC (compatible au niveau filaire avec gRPC) — 17 codes d’état, correspondance HTTP et `Router.rpc_unary()`. |
 | `arena_pool` | `core/net/weft/arena_pool.vr` | Bail d’arène par requête avec réinitialisation RAII à la libération ; invalidation générationnelle en O(1) adossée au CBGR. |
-| `bufpool` | `core/net/weft/bufpool.vr` | Pool de tampons conçu pour l’optimisation des tampons enregistrés `io_uring` (l’intrinsèque d’exécution viendra dans une suite). |
+| `bufpool` | `core/net/weft/bufpool.vr` | Pool de tampons conçu pour l’optimisation des tampons enregistrés `io_uring` (l’intrinsèque de tampons enregistrés d’exécution n’est pas encore implémenté). |
 | `backpressure` | `core/net/weft/backpressure.vr` | `ConcurrencyLimitLayer`, `RateLimitLayer`, `LoadShedLayer`, `CoDelLayer` (admission par temps de séjour), WFQ équitable par locataire. |
 | `adaptive` | `core/net/weft/adaptive.vr` | `AdaptiveConcurrencyLayer` — portage de l’algorithme Vegas. |
 | `timeout` | `core/net/weft/timeout.vr` | `TimeoutLayer.ms(N)` pour la propagation de l’échéance par requête. |
@@ -368,7 +368,7 @@ fn main() {
 }
 ```
 
-La pile Weft complète — via `core/net/tcp.vr` plus la couche asynchrone du moteur d’entrées/sorties — passe actuellement uniquement par la compilation AOT ; l’émulation d’appels système de Niveau 0 (`accept4`, `read`, `write` via `syscall_raw`) figure sur la feuille de route.
+La pile Weft complète — via `core/net/tcp.vr` plus la couche asynchrone du moteur d’entrées/sorties — passe actuellement uniquement par la compilation AOT ; l’émulation d’appels système de Niveau 0 (`accept4`, `read`, `write` via `syscall_raw`) n’est pas encore implémentée.
 
 ## Documentation connexe {#related-documentation}
 

@@ -5,7 +5,7 @@ description: "SIMD portable — Vec<T,N>, Mask<N>, arithmétique, réduction, br
 status: regression-only
 locale: "fr"
 canonicalId: "stdlib/simd"
-canonicalSha256: "2046e37a664a6a20"
+canonicalSha256: "7aaa373b8b4ad343"
 slug: "/fr/docs/stdlib/simd"
 ---
 
@@ -381,16 +381,15 @@ Cas d’usage :
 
 ## Statut d’implémentation {#implementation-status}
 
-| Couche | Statut |
+| Couche | État actuel |
 |---|---|
-| Types `Vec<T, N>` / `Mask<N>` | Complet (69 opérations publiques) |
-| Blocs `implement` de `SimdElement` pour toutes les primitives entières/flottantes | Complet |
-| Déclarations `@intrinsic("simd_*")` | Complet |
-| **Abaissement du backend LLVM vers les opérations vectorielles `<N x T>`** | **En cours (niveau compilateur)** |
-| Aiguillage à l’exécution par fonctionnalités CPU `@multiversion` | En cours (niveau compilateur) |
-| Repli SWAR pour les cibles sans SIMD | Prévu |
-| Assistants de balayage d’octets de haut niveau (`simd.bytes`) | Complet (déclarations) |
-| Benchmarks par rapport au C écrit à la main | Prévu (après le backend) |
+| Types `Vec<T, N>` / `Mask<N>` | Déclarés (69 opérations publiques) |
+| Blocs `implement` de `SimdElement` pour toutes les primitives entières/flottantes | Implémenté |
+| Déclarations `@intrinsic("simd_*")` | Déclaré |
+| **Abaissement du backend LLVM vers les opérations vectorielles `<N x T>`** | **Repli scalaire mono-voie** — `SimdExtended` s'abaisse en opérations scalaires `f64` car le format binaire VBC ne transporte ni le type d'élément `T` ni le nombre de voies `N` ; les écritures vectorielles multi-voies interrompent l'exécution plutôt que d'ignorer silencieusement l'écriture |
+| Aiguillage à l’exécution par fonctionnalités CPU `@multiversion` | Pas encore implémenté |
+| Repli SWAR pour les cibles sans SIMD | Pas encore implémenté |
+| Assistants de balayage d’octets de haut niveau (`simd.bytes`) | Déclaré |
 
 ## Références croisées {#cross-references}
 

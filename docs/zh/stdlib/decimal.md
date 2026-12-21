@@ -6,7 +6,7 @@ status: partial
 slug: "/zh/docs/stdlib/decimal"
 locale: "zh"
 canonicalId: "stdlib/decimal"
-canonicalSha256: "7f13afb4221cb327"
+canonicalSha256: "d8e2af3e56f2a031"
 ---
 
 # `core.text.numeric.decimal` {#core-text-numeric-decimal}
@@ -150,7 +150,7 @@ decimal     = [sign] digit+ ['.' digit+]
 sign        = '+' | '-'
 ```
 
-V0 版本暂不支持科学计数法——指数形式解析属于 V1 后续计划。小数部分的尾随零会被**保留**：`parse_decimal("1.50")` 生成 `(coefficient: 150, scale: 2)`，`to_text` 输出 `"1.50"`。
+`parse_decimal` 当前不接受科学计数法。小数部分的尾随零会被**保留**：`parse_decimal("1.50")` 生成 `(coefficient: 150, scale: 2)`，`to_text` 输出 `"1.50"`。
 
 `to_text` 与规范文本格式保持逐字节精确对应。往返性质：对每个格式良好的 `Decimal d`，均有 `parse_decimal(d.to_text()) = Ok(d)`。
 
@@ -159,14 +159,14 @@ V0 版本暂不支持科学计数法——指数形式解析属于 V1 后续计�
 位于 `core.db.postgres.codec` 的 PG 线协议编解码器暴露了两个编码器，均通过 `Decimal` 桥接：
 
 ```verum
-// 整数快速路径（无 Decimal 分配，V0）。
+// 整数快速路径（无 Decimal 分配）。
 public fn encode_numeric_from_int(
     buf:   &mut WireBuf,
     arena: &Arena,
     n:     Int,
 ) -> Bool;
 
-// 基于 Decimal 的编码器（V1；非整数值）。
+// 基于 Decimal 的编码器（非整数值）。
 public fn encode_numeric_from_decimal(
     buf:   &mut WireBuf,
     arena: &Arena,
@@ -181,18 +181,18 @@ public fn encode_numeric_from_text(
 ) -> Bool;
 ```
 
-在 V1 之前，非整数的 `NUMERIC` 参数绑定会回退到 `FmtText` 模式。在 V1 之后，每次 `NUMERIC` 绑定都走二进制路径，并与 PG 端保持完全一致的保真度。
+每次 `NUMERIC` 参数绑定都使用二进制线缆路径，并在 PostgreSQL 端保持完全保真。
 
-## V0 边界与 V1 后续计划 {#v0-boundaries-and-v1-follow-ups}
+## 当前边界 {#v0-boundaries-and-v1-follow-ups}
 
-| 接口面 | V0 | V1 计划 |
+| 接口面 | 当前行为 | 说明 |
 |---|---|---|
-| 系数精度 | `Int`（i64，约 18 位有效数字） | `BigInt` 系数 |
-| 标度范围 | `[0, 18]` | 与 `BigInt` 一同扩展 |
-| 科学计数法解析 | **超出当前范围** | `1.5e3` → `Decimal` |
-| 平方根与超越函数 | **超出当前范围** | 需要扩展精度中间表示 |
-| 除法 | **已交付**（默认 `HalfEven`） | — |
-| 银行家舍入 | **已交付**（`RoundingMode.HalfEven`） | — |
+| 系数精度 | `Int`（i64，约 18 位有效数字） | 任意精度的 `BigInt` 系数尚未实现 |
+| 标度范围 | `[0, 18]` | 受 64 位系数范围限制 |
+| 科学计数法解析 | 不支持 | 请使用十进制形式（如 `"1500"` 而非 `"1.5e3"`） |
+| 平方根与超越函数 | 不支持 | 需要扩展精度中间表示 |
+| 除法 | 支持（默认 `RoundingMode.HalfEven`） | 可通过 `div_rounded` 显式指定舍入模式 |
+| 银行家舍入 | 支持（`RoundingMode.HalfEven`） | 默认半值舍入模式 |
 
 ## 测试 {#testing}
 

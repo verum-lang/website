@@ -106,13 +106,12 @@ or `Ctrl+C` tears them down cleanly.
 Regardless of `handle_event`, the runtime intercepts:
 
 * `Ctrl+C` → graceful quit (like typing SIGINT).
-* (Planned) `Ctrl+Z` → suspend / resume with SIGTSTP/SIGCONT cooperation.
+* `Ctrl+Z` suspend / resume with `SIGTSTP`/`SIGCONT` cooperation is not yet
+  implemented.
 
-You can disable this by overriding `handle_event` to match `Ctrl+C` first
-and swallow it — the runtime checks happen *before* `handle_event`, so it
-is *not* possible to prevent Ctrl+C from quitting through `handle_event`
-alone. A future option `AppOptions { intercept_ctrl_c: false }` will
-expose this.
+The runtime checks happen *before* `handle_event`, so it is *not* possible to
+prevent `Ctrl+C` from quitting through `handle_event` alone; intercepting
+`Ctrl+C` is currently always enabled.
 
 ## Backpressure
 

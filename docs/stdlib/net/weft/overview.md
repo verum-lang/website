@@ -82,7 +82,7 @@ and validated by types at compile time.
 | `websocket` | `core/net/weft/websocket.vr` | RFC 6455 full handshake, CONT re-assembly, auto-PONG, Close-echo, `WsServer<H>`. |
 | `rpc` | `core/net/weft/rpc.vr` | Connect-RPC (wire-compatible with gRPC) — 17 status codes plus HTTP mapping plus `Router.rpc_unary()`. |
 | `arena_pool` | `core/net/weft/arena_pool.vr` | Per-request arena lease with RAII reset-on-drop; CBGR-backed O(1) generational invalidation. |
-| `bufpool` | `core/net/weft/bufpool.vr` | Buffer pool shaped for io_uring registered-buffer optimisation (runtime intrinsic is a follow-up). |
+| `bufpool` | `core/net/weft/bufpool.vr` | Buffer pool shaped for io_uring registered-buffer optimisation (runtime registered-buffer intrinsic is not yet implemented). |
 | `backpressure` | `core/net/weft/backpressure.vr` | `ConcurrencyLimitLayer`, `RateLimitLayer`, `LoadShedLayer`, `CoDelLayer` (sojourn-time admission), tenant-fair WFQ. |
 | `adaptive` | `core/net/weft/adaptive.vr` | `AdaptiveConcurrencyLayer` — Vegas algorithm port. |
 | `timeout` | `core/net/weft/timeout.vr` | `TimeoutLayer.ms(N)` per-request deadline propagation. |
@@ -437,7 +437,7 @@ fn main() {
 The full Weft stack — through `core/net/tcp.vr` plus the io-engine
 async layer — currently goes through AOT only; Tier-0 syscall
 emulation (`accept4`, `read`, `write` through `syscall_raw`) is
-on the roadmap.
+not yet implemented.
 
 ## Related documentation
 

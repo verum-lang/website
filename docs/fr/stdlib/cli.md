@@ -6,7 +6,7 @@ status: regression-only
 slug: "/fr/docs/stdlib/cli"
 locale: "fr"
 canonicalId: "stdlib/cli"
-canonicalSha256: "d8f296fb2ace661d"
+canonicalSha256: "73af86bb4a117376"
 ---
 
 # `core.cli` — framework CLI déclaratif {#core-cli-declarative-cli-framework}
@@ -89,7 +89,7 @@ assert(is_unsat(&opposite));
 `is_valid(&formula)` recherche un contre-exemple et renvoie vrai
 lorsque chaque affectation satisfait la contrainte.
 
-## 2. API déclarative — dérivation `@command` (Phase 1) {#2-declarative-api-command-derive-phase-1}
+## 2. API déclarative — dérivation `@command` {#2-declarative-api-command-derive-phase-1}
 
 :::caution{title="Syntaxe déclarative"}
 Le compilateur ne génère pas d’analyseur de commande à partir de `@command`.
@@ -133,7 +133,7 @@ fn main(args: Args) -> ExitCode {
 }
 ```
 
-L’attribut `@command` illustre la surface déclarative envisagée, qui reflète
+L’attribut `@command` illustre la conception de la surface déclarative, qui reflète
 une chaîne `AppBuilder` produisant un `CommandSpec` et une `App` pour
 `core.cli.runtime`.
 

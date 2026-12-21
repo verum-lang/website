@@ -6,7 +6,7 @@ status: partial
 slug: "/fr/docs/stdlib/decimal"
 locale: "fr"
 canonicalId: "stdlib/decimal"
-canonicalSha256: "7f13afb4221cb327"
+canonicalSha256: "d8e2af3e56f2a031"
 ---
 
 # `core.text.numeric.decimal` {#core-text-numeric-decimal}
@@ -150,7 +150,7 @@ decimal     = [sign] digit+ ['.' digit+]
 sign        = '+' | '-'
 ```
 
-Pas de notation scientifique en V0 — l'analyse exponentielle est prévue pour la V1. Les zéros finaux dans la partie fractionnaire sont **préservés** : `parse_decimal("1.50")` produit `(coefficient: 150, scale: 2)`, et `to_text` émet `"1.50"`.
+La notation scientifique n'est actuellement pas acceptée par `parse_decimal`. Les zéros finaux dans la partie fractionnaire sont **préservés** : `parse_decimal("1.50")` produit `(coefficient: 150, scale: 2)`, et `to_text` émet `"1.50"`.
 
 `to_text` est exact au niveau des octets par rapport au format textuel canonique. Propriété d'aller-retour : `parse_decimal(d.to_text()) = Ok(d)` pour tout `Decimal d` bien formé.
 
@@ -159,14 +159,14 @@ Pas de notation scientifique en V0 — l'analyse exponentielle est prévue pour 
 Le codec réseau PG dans `core.db.postgres.codec` expose deux encodeurs qui passent tous deux par `Decimal` :
 
 ```verum
-// Chemin rapide entier (aucune allocation Decimal, V0).
+// Chemin rapide entier (aucune allocation Decimal).
 public fn encode_numeric_from_int(
     buf:   &mut WireBuf,
     arena: &Arena,
     n:     Int,
 ) -> Bool;
 
-// Encodeur adossé à Decimal (V1 ; valeurs non entières).
+// Encodeur adossé à Decimal (valeurs non entières).
 public fn encode_numeric_from_decimal(
     buf:   &mut WireBuf,
     arena: &Arena,
@@ -181,18 +181,18 @@ public fn encode_numeric_from_text(
 ) -> Bool;
 ```
 
-Avant la V1, la liaison de paramètres `NUMERIC` non entiers se rabattait sur le mode `FmtText`. Depuis la V1, toute liaison `NUMERIC` emprunte le chemin binaire avec une fidélité complète côté PG.
+Toute liaison de paramètre `NUMERIC` emprunte le chemin binaire avec une fidélité complète côté PostgreSQL.
 
-## Limites de la V0 et suites V1 {#v0-boundaries-and-v1-follow-ups}
+## Limites actuelles {#v0-boundaries-and-v1-follow-ups}
 
-| Surface                      | V0                                      | Plan V1 |
-|------------------------------|-----------------------------------------|---------|
-| Précision du coefficient     | `Int` (i64, ~18 chiffres significatifs) | Coefficient `BigInt` |
-| Plage d'échelle              | `[0, 18]`                               | Suivi conjointement avec `BigInt` |
-| Analyse en notation scientifique | **hors périmètre**                  | `1.5e3` → `Decimal` |
-| Racine carrée, transcendantales | **hors périmètre**                   | Nécessite un intermédiaire à précision étendue |
-| Division                     | **livrée** (`HalfEven` par défaut)      | — |
-| Arrondi bancaire             | **livré** (`RoundingMode.HalfEven`)     | — |
+| Surface | Comportement actuel | Notes |
+|---|---|---|
+| Précision du coefficient | `Int` (i64, ~18 chiffres significatifs) | Les coefficients `BigInt` à précision arbitraire ne sont pas implémentés |
+| Plage d'échelle | `[0, 18]` | Bornée par la plage des coefficients 64 bits |
+| Analyse en notation scientifique | Non prise en charge | Utilisez la forme décimale (ex. `"1500"` plutôt que `"1.5e3"`) |
+| Racine carrée, transcendantales | Non prises en charge | Nécessite une représentation intermédiaire à précision étendue |
+| Division | Prise en charge (`RoundingMode.HalfEven` par défaut) | Modes d'arrondi explicites via `div_rounded` |
+| Arrondi bancaire | Pris en charge (`RoundingMode.HalfEven`) | Mode de départage par défaut |
 
 ## Tests {#testing}
 

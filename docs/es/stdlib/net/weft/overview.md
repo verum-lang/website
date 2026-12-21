@@ -4,7 +4,7 @@ title: "Weft — framework de servidor verificable"
 description: "Service / Layer / Handler / Router, transportes, rutas con tipos de refinamiento, integración con supervisores, simulación determinista, filtros WASM, identidad SPIFFE. Framework web de Verum preparado para producción."
 locale: "es"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "05e7678e1bdbfe9f"
+canonicalSha256: "0253589144028864"
 slug: "/es/docs/stdlib/net/weft/overview"
 ---
 
@@ -86,7 +86,7 @@ y el compilador lo valida mediante tipos en tiempo de compilación.
 | `websocket` | `core/net/weft/websocket.vr` | Negociación completa RFC 6455, reensamblado CONT, PONG automático, eco Close, `WsServer<H>`. |
 | `rpc` | `core/net/weft/rpc.vr` | Connect-RPC (compatible a nivel de cable con gRPC) — 17 códigos de estado más correspondencia HTTP más `Router.rpc_unary()`. |
 | `arena_pool` | `core/net/weft/arena_pool.vr` | Concesión de arena por petición con reinicio RAII al descartar; invalidación generacional en O(1) respaldada por CBGR. |
-| `bufpool` | `core/net/weft/bufpool.vr` | Grupo de búferes diseñado para optimización de búferes registrados con io_uring (el intrínseco en tiempo de ejecución es un seguimiento). |
+| `bufpool` | `core/net/weft/bufpool.vr` | Grupo de búferes diseñado para optimización de búferes registrados con io_uring (el intrínseco de búferes registrados en tiempo de ejecución aún no está implementado). |
 | `backpressure` | `core/net/weft/backpressure.vr` | `ConcurrencyLimitLayer`, `RateLimitLayer`, `LoadShedLayer`, `CoDelLayer` (admisión por tiempo de permanencia), WFQ equitativo por inquilino. |
 | `adaptive` | `core/net/weft/adaptive.vr` | `AdaptiveConcurrencyLayer` — adaptación del algoritmo Vegas. |
 | `timeout` | `core/net/weft/timeout.vr` | `TimeoutLayer.ms(N)` propagación de plazo límite por petición. |
@@ -440,8 +440,8 @@ fn main() {
 
 La pila completa de Weft — a través de `core/net/tcp.vr` más la capa asíncrona
 de io-engine — pasa actualmente solo por AOT; la emulación de llamadas al sistema en Nivel 0
-(`accept4`, `read`, `write` mediante `syscall_raw`) está
-en la hoja de ruta.
+(`accept4`, `read`, `write` mediante `syscall_raw`) aún no
+está implementada.
 
 ## Documentación relacionada {#related-documentation}
 

@@ -6,7 +6,7 @@ status: regression-only
 slug: "/uk/docs/stdlib/cli"
 locale: "uk"
 canonicalId: "stdlib/cli"
-canonicalSha256: "d8f296fb2ace661d"
+canonicalSha256: "73af86bb4a117376"
 ---
 
 # `core.cli` — декларативний фреймворк CLI {#core-cli-declarative-cli-framework}
@@ -89,7 +89,7 @@ assert(is_unsat(&opposite));
 `is_valid(&formula)` шукає контрприклад і повертає `true`,
 коли кожне присвоювання задовольняє обмеження.
 
-## 2. Декларативний API — виведення `@command` (Фаза 1) {#2-declarative-api-command-derive-phase-1}
+## 2. Декларативний API — виведення `@command` {#2-declarative-api-command-derive-phase-1}
 
 :::caution{title="Декларативний синтаксис"}
 Компілятор не генерує парсер команд із `@command`.
@@ -133,7 +133,7 @@ fn main(args: Args) -> ExitCode {
 }
 ```
 
-Атрибут `@command` ілюструє плановану декларативну поверхню, що відповідає
+Атрибут `@command` ілюструє проєкт декларативної поверхні, що відповідає
 ланцюжку `AppBuilder`, який створює `CommandSpec` і `App` для
 `core.cli.runtime`.
 

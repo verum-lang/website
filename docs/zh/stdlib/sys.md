@@ -5,7 +5,7 @@ description: V-LLSI 内核引导 — 直接系统调用、I/O 引擎与平台抽
 status: partial
 locale: "zh"
 canonicalId: "stdlib/sys"
-canonicalSha256: "b96d47e8f6af325f"
+canonicalSha256: "ee6bac3f018702ff"
 slug: "/zh/docs/stdlib/sys"
 ---
 
@@ -1014,7 +1014,7 @@ mount core.sys.durability.{full_fsync, sync_directory};
 - 每个 `Syscall` 类别的内建函数都必须携带该提示；新增却未携带此提示的内建函数将在注册表构建时明确报错失败。
 - 恰好带有 `IoEffect` 的 `Time`、`Platform` 和 `Logging` 内建函数**绝对不能**携带 `RequiresPermission`。对它们进行门控会导致每次 `print()` 和 `monotonic_nanos()` 都经过权限路由器，却没有任何安全收益（没有受调用方控制的资源目标）。
 
-代码生成侧的检查插入（结合每 `(scope, target)` 缓存以实现 ≤2 ns 的热路径开销）为下一阶段工作。
+代码生成侧的权限检查插入（包含每 `(scope, target)` 缓存）尚未实现。
 
 ## 平台特定模块 {#platform-specific-modules}
 

@@ -4,7 +4,7 @@ title: "事件循环"
 description: "事件如何从 termios 向上传递至 `update`，以及异步命令如何往返传回。"
 locale: "zh"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "dc0932bb5ec5c7fd"
+canonicalSha256: "c6562c5a7d4bab36"
 slug: "/zh/docs/stdlib/term/concepts/event-loop"
 ---
 
@@ -95,9 +95,9 @@ flowchart LR
 无论 `handle_event` 如何实现，运行时都会拦截以下热键：
 
 * `Ctrl+C` → 优雅退出（类似于发送 SIGINT）。
-* （计划中）`Ctrl+Z` → 配合 SIGTSTP/SIGCONT 挂起 / 恢复。
+* 配合 `SIGTSTP`/`SIGCONT` 的 `Ctrl+Z` 挂起 / 恢复尚未实现。
 
-你无法通过重写 `handle_event` 先匹配 `Ctrl+C` 并吞掉它来禁用该行为——运行时的检查发生在 `handle_event` *之前*，因此仅靠 `handle_event` **无法**阻止 `Ctrl+C` 退出应用。未来的 `AppOptions { intercept_ctrl_c: false }` 选项将公开此控制能力。
+运行时的检查发生在 `handle_event` *之前*，因此仅靠 `handle_event` **无法**阻止 `Ctrl+C` 退出应用；目前始终启用 `Ctrl+C` 拦截。
 
 ## 背压 {#backpressure}
 

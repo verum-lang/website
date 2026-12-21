@@ -4,7 +4,7 @@ title: "Conexión — tubería HTTP/1.1"
 description: "Bucle keep-alive HTTP/1.1 por conexión con codificación de transferencia fragmentada, límite de tamaño de carga útil, negociación de cierre de conexión consciente del drenado y cancelación en cada lectura."
 locale: "es"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "a66b8fe7b0078ffc"
+canonicalSha256: "76458da1830d7462"
 slug: "/es/docs/stdlib/net/weft/connection"
 ---
 
@@ -176,12 +176,11 @@ pueda mantener viva una conexión más allá del apagado.
 
 ## Estado {#status}
 
-- **Implementación**: completa (keep-alive, entrada fragmentada, consciente del
-  drenado, aplicación de 413, cancelación en todo el recorrido).
+- **Implementación**: keep-alive, entrada fragmentada, consciente del
+  drenado, aplicación de 413, cancelación en todo el recorrido.
 - **Conformidad**: cubierta por las pruebas `hello_world`,
   `slow_loris_pool_exhaustion` y `graceful_shutdown`.
-- **Fase**: 1 + 2 cerradas.
-- **Fuera de alcance para la versión actual**: salida fragmentada (transmisión
+- **Limitaciones actuales**: salida fragmentada (transmisión
   en flujo del lado del servidor), pipelining HTTP/1.1 (múltiples solicitudes en
   vuelo sobre una misma conexión), mecanismo de banda lateral para actualización
   HTTP (p. ej., la actualización a WebSocket la gestiona un `WsRunner`

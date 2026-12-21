@@ -5,7 +5,7 @@ description: "Начальная загрузка ядра V-LLSI: прямые 
 status: partial
 locale: "ru"
 canonicalId: "stdlib/sys"
-canonicalSha256: "b96d47e8f6af325f"
+canonicalSha256: "ee6bac3f018702ff"
 slug: "/ru/docs/stdlib/sys"
 ---
 
@@ -1257,9 +1257,8 @@ mount core.sys.durability.{full_fsync, sync_directory};
   разрешений без какой-либо пользы для безопасности (нет целей ресурсов,
   контролируемых вызывающим).
 
-Вставка проверки на стороне кодогенерации (с кэшированием по парам
-`(scope, target)` для тёплых накладных расходов ≤ 2 нс) относится к
-следующему этапу.
+Вставка проверки прав доступа на стороне кодогенерации (с кэшированием по
+парам `(scope, target)`) пока не реализована.
 
 ## Платформенно-зависимые модули {#platform-specific-modules}
 

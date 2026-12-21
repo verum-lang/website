@@ -86,7 +86,7 @@ assert(is_unsat(&opposite));
 `is_valid(&formula)` searches for a counterexample and returns true
 when every assignment satisfies the constraint.
 
-## 2. Declarative API — `@command` derive (Phase 1)
+## 2. Declarative API — `@command` derive {#2-declarative-api-command-derive-phase-1}
 
 :::caution{title="Declarative syntax"}
 The compiler does not generate a command parser from `@command`.
@@ -130,7 +130,7 @@ fn main(args: Args) -> ExitCode {
 }
 ```
 
-The `@command` attribute illustrates the planned declarative surface, which
+The `@command` attribute illustrates the declarative surface design, which
 mirrors an `AppBuilder` chain producing a `CommandSpec` and `App` for
 `core.cli.runtime`.
 

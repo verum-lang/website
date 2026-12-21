@@ -6,7 +6,7 @@ status: regression-only
 slug: "/zh/docs/stdlib/cli"
 locale: "zh"
 canonicalId: "stdlib/cli"
-canonicalSha256: "d8f296fb2ace661d"
+canonicalSha256: "73af86bb4a117376"
 ---
 
 # `core.cli` — 声明式 CLI 框架 {#core-cli-declarative-cli-framework}
@@ -58,7 +58,7 @@ assert(is_unsat(&opposite));
 
 `find_model(&formula)` 在存在可满足赋值时返回该赋值。`is_valid(&formula)` 搜索反例，并在每个赋值都满足约束时返回 `true`。
 
-## 2. 声明式 API —— `@command` 派生（第一阶段） {#2-declarative-api-command-derive-phase-1}
+## 2. 声明式 API —— `@command` 派生 {#2-declarative-api-command-derive-phase-1}
 
 :::caution{title="声明式语法"}
 编译器不会根据 `@command` 生成命令解析器。下方示例仅用于演示语法。接收自定义 `Args` 记录的处理函数不能作为程序入口点。
@@ -99,7 +99,7 @@ fn main(args: Args) -> ExitCode {
 }
 ```
 
-`@command` 属性展示了规划中的声明式语法界面，对应生成 `CommandSpec` 与 `App` 以驱动 `core.cli.runtime` 的 `AppBuilder` 构建链。
+`@command` 属性展示了声明式语法界面的设计，对应生成 `CommandSpec` 与 `App` 以驱动 `core.cli.runtime` 的 `AppBuilder` 构建链。
 
 ## 3. 构建器 API —— `AppBuilder.new` {#3-builder-api-app-new-phase-0}
 

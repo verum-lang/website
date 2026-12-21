@@ -4,7 +4,7 @@ title: "Weft — верифікований серверний фреймвор�
 description: "Service / Layer / Handler / Router, транспорти, маршрути з типами-уточненнями, інтеграція з супервізором, детерміністичне симулювання, фільтри WASM, ідентичність SPIFFE. Виробничий вебфреймворк Verum."
 locale: "uk"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "05e7678e1bdbfe9f"
+canonicalSha256: "0253589144028864"
 slug: "/uk/docs/stdlib/net/weft/overview"
 ---
 
@@ -86,7 +86,7 @@ HTTP-тести інтерпретатора охоплюють бінарні �
 | `websocket` | `core/net/weft/websocket.vr` | Повне рукостискання RFC 6455, повторне складання CONT, auto-PONG, Close-echo, `WsServer<H>`. |
 | `rpc` | `core/net/weft/rpc.vr` | Connect-RPC (бінарно сумісний із gRPC) — 17 кодів статусу плюс відображення на HTTP плюс `Router.rpc_unary()`. |
 | `arena_pool` | `core/net/weft/arena_pool.vr` | Оренда арени на запит із RAII скиданням при звільненні; інвалідація за O(1) через покоління CBGR. |
-| `bufpool` | `core/net/weft/bufpool.vr` | Пул буферів, спроєктований під оптимізацію реєстрованих буферів `io_uring` (інтринсик часу виконання заплановано далі). |
+| `bufpool` | `core/net/weft/bufpool.vr` | Пул буферів, спроєктований під оптимізацію реєстрованих буферів `io_uring` (інтринсик реєстрованих буферів часу виконання ще не реалізовано). |
 | `backpressure` | `core/net/weft/backpressure.vr` | `ConcurrencyLimitLayer`, `RateLimitLayer`, `LoadShedLayer`, `CoDelLayer` (допуск за часом перебування), справедливе для орендарів планування WFQ. |
 | `adaptive` | `core/net/weft/adaptive.vr` | `AdaptiveConcurrencyLayer` — порт алгоритму Vegas. |
 | `timeout` | `core/net/weft/timeout.vr` | `TimeoutLayer.ms(N)` — поширення дедлайнів на кожен запит. |
@@ -440,8 +440,8 @@ fn main() {
 
 Повний стек Weft — через `core/net/tcp.vr` разом із асинхронним
 шаром io-engine — наразі працює лише через AOT; емуляція системних викликів Рівня 0
-(`accept4`, `read`, `write` через `syscall_raw`) запланована
-в дорожній карті.
+(`accept4`, `read`, `write` через `syscall_raw`) ще не
+реалізована.
 
 ## Пов'язана документація {#related-documentation}
 

@@ -4,7 +4,7 @@ title: "Weft — верифицируемый серверный фреймво�
 description: "Service / Layer / Handler / Router, транспорты, маршруты с типами-уточнениями, интеграция с супервизором, детерминированное симуляционное тестирование, WASM-фильтры, идентичность SPIFFE. Серверный веб-фреймворк Verum промышленного уровня."
 locale: "ru"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "05e7678e1bdbfe9f"
+canonicalSha256: "0253589144028864"
 slug: "/ru/docs/stdlib/net/weft/overview"
 ---
 
@@ -86,7 +86,7 @@ OTP-дерева. Дерево описывается декларативно �
 | `websocket` | `core/net/weft/websocket.vr` | Полное рукопожатие RFC 6455, сборка CONT, авто-PONG, эхо Close, `WsServer<H>`. |
 | `rpc` | `core/net/weft/rpc.vr` | Connect-RPC (совместимый по формату передачи с gRPC) — 17 кодов состояния, отображение на HTTP и `Router.rpc_unary()`. |
 | `arena_pool` | `core/net/weft/arena_pool.vr` | Аренда по-запросной арены с RAII-сбросом при удалении; поколенческая инвалидация за O(1) на базе CBGR (ссылок с поколениями и возможностями). |
-| `bufpool` | `core/net/weft/bufpool.vr` | Пул буферов, спроектированный для оптимизации зарегистрированных буферов io_uring (интринсик среды выполнения — задача последующих этапов). |
+| `bufpool` | `core/net/weft/bufpool.vr` | Пул буферов, спроектированный для оптимизации зарегистрированных буферов io_uring (интринсик зарегистрированных буферов среды выполнения пока не реализован). |
 | `backpressure` | `core/net/weft/backpressure.vr` | `ConcurrencyLimitLayer`, `RateLimitLayer`, `LoadShedLayer`, `CoDelLayer` (допуск по времени пребывания), справедливое для арендаторов WFQ. |
 | `adaptive` | `core/net/weft/adaptive.vr` | `AdaptiveConcurrencyLayer` — порт алгоритма Vegas. |
 | `timeout` | `core/net/weft/timeout.vr` | `TimeoutLayer.ms(N)` — по-запросное распространение дедлайнов. |
@@ -439,8 +439,8 @@ fn main() {
 
 Полный стек Weft — через `core/net/tcp.vr` и асинхронный уровень
 io-engine — в настоящее время работает только через AOT; эмуляция системных вызовов Уровня 0
-(`accept4`, `read`, `write` через `syscall_raw`) находится в
-дорожной карте.
+(`accept4`, `read`, `write` через `syscall_raw`) пока не
+реализована.
 
 ## Связанная документация {#related-documentation}
 

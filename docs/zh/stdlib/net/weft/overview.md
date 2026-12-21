@@ -4,7 +4,7 @@ title: Weft — 可验证服务器框架
 description: Service / Layer / Handler / Router、传输层、精化类型化路由、监督树集成、确定性仿真、WASM 过滤器、SPIFFE 身份。生产级 Verum Web 框架。
 locale: "zh"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "05e7678e1bdbfe9f"
+canonicalSha256: "0253589144028864"
 slug: "/zh/docs/stdlib/net/weft/overview"
 ---
 
@@ -69,7 +69,7 @@ Weft（取自织布工的 *weft*（纬线）——将经线编织成织物的横
 | `websocket` | `core/net/weft/websocket.vr` | 完整 RFC 6455 握手、CONT 重组、自动 PONG、Close 回显、`WsServer<H>`。 |
 | `rpc` | `core/net/weft/rpc.vr` | Connect-RPC（线缆格式兼容 gRPC）— 17 个状态码、HTTP 映射以及 `Router.rpc_unary()`。 |
 | `arena_pool` | `core/net/weft/arena_pool.vr` | 支持 RAII 丢弃时重置的单请求 arena 租约；由 CBGR（基于能力与代际的引用）支持的 O(1) 代际失效。 |
-| `bufpool` | `core/net/weft/bufpool.vr` | 面向 io_uring 注册缓冲区优化设计的缓冲池（运行时内建原语为后续工作）。 |
+| `bufpool` | `core/net/weft/bufpool.vr` | 面向 io_uring 注册缓冲区优化设计的缓冲池（运行时注册缓冲区内建原语尚未实现）。 |
 | `backpressure` | `core/net/weft/backpressure.vr` | `ConcurrencyLimitLayer`、`RateLimitLayer`、`LoadShedLayer`、`CoDelLayer`（驻留时间准入）、租户公平 WFQ。 |
 | `adaptive` | `core/net/weft/adaptive.vr` | `AdaptiveConcurrencyLayer` — Vegas 算法移植。 |
 | `timeout` | `core/net/weft/timeout.vr` | `TimeoutLayer.ms(N)` 单请求截止时间传播。 |
@@ -366,7 +366,7 @@ fn main() {
 }
 ```
 
-完整的 Weft 技术栈——通过 `core/net/tcp.vr` 加 io-engine 异步层——目前仅通过 AOT 运行；Tier-0 系统调用仿真（通过 `syscall_raw` 实现 `accept4`、`read`、`write`）已列入路线图。
+完整的 Weft 技术栈——通过 `core/net/tcp.vr` 加 io-engine 异步层——目前仅通过 AOT 运行；Tier-0 系统调用仿真（通过 `syscall_raw` 实现 `accept4`、`read`、`write`）尚未实现。
 
 ## 相关文档 {#related-documentation}
 

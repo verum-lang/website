@@ -4,7 +4,7 @@ title: La boucle d'événements
 description: "Comment les événements circulent depuis termios jusqu'à `update`, et comment les commandes asynchrones effectuent le trajet retour."
 locale: "fr"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "dc0932bb5ec5c7fd"
+canonicalSha256: "c6562c5a7d4bab36"
 slug: "/fr/docs/stdlib/term/concepts/event-loop"
 ---
 
@@ -110,12 +110,11 @@ ou un `Ctrl+C` les arrête proprement.
 Indépendamment de `handle_event`, le moteur d'exécution intercepte :
 
 * `Ctrl+C` → arrêt gracieux (comme la réception de SIGINT).
-* (Prévu) `Ctrl+Z` → suspension / reprise en coopération avec SIGTSTP/SIGCONT.
+* La suspension / reprise par `Ctrl+Z` en coopération avec `SIGTSTP`/`SIGCONT` n'est pas encore implémentée.
 
-Vous ne pouvez pas désactiver cela en surchargeant `handle_event` pour capturer `Ctrl+C` en premier
-et l'absorber — les vérifications du moteur d'exécution ont lieu *avant* `handle_event`, il n'est donc
-*pas* possible d'empêcher `Ctrl+C` de quitter uniquement via `handle_event`. Une future option `AppOptions { intercept_ctrl_c: false }`
-permettra de le configurer.
+Les vérifications du moteur d'exécution ont lieu *avant* `handle_event`, il n'est donc
+*pas* possible d'empêcher `Ctrl+C` de quitter uniquement via `handle_event` ;
+l'interception de `Ctrl+C` est actuellement toujours activée.
 
 ## Contre-pression {#backpressure}
 

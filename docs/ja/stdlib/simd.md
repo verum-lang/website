@@ -5,7 +5,7 @@ description: "ポータブル SIMD — Vec<T,N>、Mask<N>、算術演算、リ�
 status: regression-only
 locale: "ja"
 canonicalId: "stdlib/simd"
-canonicalSha256: "2046e37a664a6a20"
+canonicalSha256: "7aaa373b8b4ad343"
 slug: "/ja/docs/stdlib/simd"
 ---
 
@@ -380,16 +380,15 @@ hex_decode(input: &[Byte], out: &mut List<Byte>) -> Result<Int, Int>
 
 ## 実装ステータス {#implementation-status}
 
-| レイヤー | ステータス |
+| レイヤー | 現在の状態 |
 |---|---|
-| `Vec<T, N>` / `Mask<N>` 型 | 完了（公開演算 69 種） |
-| すべての整数 / 浮動小数点プリミティブに対する `SimdElement` の implement ブロック | 完了 |
-| `@intrinsic("simd_*")` 宣言 | 完了 |
-| **LLVM バックエンドの `<N x T>` ベクトル演算へのロワーリング** | **進行中（コンパイラレベル）** |
-| `@multiversion` 実行時 CPU 機能ディスパッチ | 進行中（コンパイラレベル） |
-| 非 SIMD ターゲット向け SWAR フォールバック | 計画中 |
-| 高レベルバイトスキャンヘルパー（`simd.bytes`） | 完了（宣言） |
-| 手書き C とのベンチマーク比較 | 計画中（バックエンド完了後） |
+| `Vec<T, N>` / `Mask<N>` 型 | 宣言済み（公開演算 69 種） |
+| すべての整数 / 浮動小数点プリミティブに対する `SimdElement` の implement ブロック | 実装済み |
+| `@intrinsic("simd_*")` 宣言 | 宣言済み |
+| **LLVM バックエンドの `<N x T>` ベクトル演算へのロワーリング** | **単一レーンのスカラーフォールバック** — VBC ワイヤ形式が要素型 `T` やレーン数 `N` を保持しないため、`SimdExtended` はスカラー `f64` のフォールバック演算に降格され、複数レーンのベクトルストアは書き込みを黙って破棄する代わりにアボートします |
+| `@multiversion` 実行時 CPU 機能ディスパッチ | 未実装 |
+| 非 SIMD ターゲット向け SWAR フォールバック | 未実装 |
+| 高レベルバイトスキャンヘルパー（`simd.bytes`） | 宣言済み |
 
 ## 相互参照 {#cross-references}
 

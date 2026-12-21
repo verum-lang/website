@@ -61,7 +61,7 @@ Implementors decide:
 - which protocol to speak (HTTP/1.1, HTTP/2 via ALPN, WebSocket),
 - what to say to a client refused for overload.
 
-Two phase-3 implementors ship in stdlib:
+Two HTTP/1.1 implementors ship in the standard library:
 
 - `PlainHttp1Runner<H>` — plaintext HTTP/1.1, refuses overload with
   a minimal `503 Service Unavailable`.
@@ -205,8 +205,8 @@ Zero connections dropped, no listener gap.
 
 For QUIC / UDP, the analogous pattern uses an eBPF connection-ID
 router so existing QUIC connections continue to land on the old
-process while new ones go to the new process. This piece is a
-follow-up on the QUIC server.
+process while new ones go to the new process. This eBPF connection-ID
+routing support for QUIC is not yet implemented.
 
 ## Cancellation propagation
 

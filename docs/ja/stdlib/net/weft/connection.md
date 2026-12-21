@@ -4,7 +4,7 @@ title: "Connection — HTTP/1.1 パイプライン"
 description: "チャンク転送エンコーディング、ペイロードサイズ上限、ドレイン対応の connection-close ネゴシエーション、およびすべての読み取りにおけるキャンセル伝播を備えた、接続単位の HTTP/1.1 keep-alive ループ。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "a66b8fe7b0078ffc"
+canonicalSha256: "76458da1830d7462"
 slug: "/ja/docs/stdlib/net/weft/connection"
 ---
 
@@ -130,10 +130,9 @@ fn decide_keep_alive(
 
 ## ステータス {#status}
 
-- **実装**: 完了（keep-alive、チャンク入力、ドレイン対応、413 強制、全体を通じたキャンセル対応）。
+- **実装**: keep-alive、チャンク入力、ドレイン対応、413 強制、全体を通じたキャンセル対応。
 - **適合性**: `hello_world`、`slow_loris_pool_exhaustion`、および `graceful_shutdown` テストでカバーされています。
-- **フェーズ**: Phase 1 + 2 完了。
-- **現行リリースの範囲外**: チャンク出力（サーバー側ストリーミング）、HTTP/1.1 パイプライン処理（単一接続上での複数リクエストのインフライト）、HTTP アップグレードのサイドバンド機構（例：WebSocket アップグレードは独立した `WsRunner` で処理されます）。
+- **現在の制限事項**: チャンク出力（サーバー側ストリーミング）、HTTP/1.1 パイプライン処理（単一接続上での複数リクエストのインフライト）、HTTP アップグレードのサイドバンド機構（例：WebSocket アップグレードは独立した `WsRunner` で処理されます）。
 
 ## 関連ドキュメント {#related-documentation}
 

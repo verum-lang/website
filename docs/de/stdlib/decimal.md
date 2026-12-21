@@ -6,7 +6,7 @@ status: partial
 slug: "/de/docs/stdlib/decimal"
 locale: "de"
 canonicalId: "stdlib/decimal"
-canonicalSha256: "7f13afb4221cb327"
+canonicalSha256: "d8e2af3e56f2a031"
 ---
 
 # `core.text.numeric.decimal` {#core-text-numeric-decimal}
@@ -175,10 +175,10 @@ decimal     = [sign] digit+ ['.' digit+]
 sign        = '+' | '-'
 ```
 
-Keine wissenschaftliche Notation in V0 — das Parsen von Exponenten ist
-eine V1-Erweiterung. Nachfolgende Nullen im Nachkommateil bleiben
-**erhalten**: `parse_decimal("1.50")` erzeugt `(coefficient: 150, scale: 2)`,
-`to_text` gibt `"1.50"` aus.
+Wissenschaftliche Notation wird von `parse_decimal` derzeit nicht akzeptiert.
+Nachfolgende Nullen im Nachkommateil bleiben **erhalten**:
+`parse_decimal("1.50")` erzeugt `(coefficient: 150, scale: 2)`, und `to_text`
+gibt `"1.50"` aus.
 
 `to_text` ist byte-exakt relativ zum kanonischen Textformat.
 Round-Trip-Eigenschaft:
@@ -190,14 +190,14 @@ Der PG-Wire-Codec unter `core.db.postgres.codec` stellt zwei Encoder
 bereit, die beide über `Decimal` vermitteln:
 
 ```verum
-// Ganzzahl-Schnellpfad (keine Decimal-Allokation, V0).
+// Ganzzahl-Schnellpfad (keine Decimal-Allokation).
 public fn encode_numeric_from_int(
     buf:   &mut WireBuf,
     arena: &Arena,
     n:     Int,
 ) -> Bool;
 
-// Decimal-gestützter Encoder (V1; Nicht-Ganzzahl-Werte).
+// Decimal-gestützter Encoder (Nicht-Ganzzahl-Werte).
 public fn encode_numeric_from_decimal(
     buf:   &mut WireBuf,
     arena: &Arena,
@@ -212,20 +212,19 @@ public fn encode_numeric_from_text(
 ) -> Bool;
 ```
 
-Vor V1 fiel die Bindung von Nicht-Ganzzahl-`NUMERIC`-Parametern auf den
-`FmtText`-Modus zurück. Nach V1 nimmt jede `NUMERIC`-Bindung den binären
-Pfad mit voller PG-seitiger Genauigkeit.
+Jede `NUMERIC`-Parameterbindung nutzt den binären Wire-Pfad mit voller
+PostgreSQL-seitiger Genauigkeit.
 
-## V0-Grenzen und V1-Erweiterungen {#v0-boundaries-and-v1-follow-ups}
+## Aktuelle Grenzen {#v0-boundaries-and-v1-follow-ups}
 
-| Bereich                      | V0                                      | V1-Plan |
-|------------------------------|-----------------------------------------|---------|
-| Koeffizienten-Präzision      | `Int` (i64, ~18 signifikante Stellen)   | BigInt-Koeffizient |
-| Skalenbereich                | `[0, 18]`                               | Gemeinsam mit BigInt nachgeführt |
-| Wissenschaftliche Notation   | **außerhalb des Umfangs**               | `1.5e3` → Decimal |
-| Quadratwurzel, Transzendente | **außerhalb des Umfangs**               | Benötigt Zwischenwert mit erweiterter Präzision |
-| Division                     | **ausgeliefert** (HalfEven-Standard)    | — |
-| Kaufmännisches Runden        | **ausgeliefert** (`RoundingMode.HalfEven`) | — |
+| Bereich | Aktuelles Verhalten | Hinweise |
+|---|---|---|
+| Koeffizienten-Präzision | `Int` (i64, ~18 signifikante Stellen) | `BigInt`-Koeffizienten beliebiger Genauigkeit sind nicht implementiert |
+| Skalenbereich | `[0, 18]` | Begrenzt durch den 64-Bit-Koeffizientenbereich |
+| Wissenschaftliche Notation | Nicht unterstützt | Dezimalform verwenden (z. B. `"1500"` statt `"1.5e3"`) |
+| Quadratwurzel, Transzendente | Nicht unterstützt | Erfordert Zwischendarstellung mit erweiterter Präzision |
+| Division | Unterstützt (`RoundingMode.HalfEven` als Standard) | Explizite Rundungsmodi über `div_rounded` |
+| Kaufmännisches Runden | Unterstützt (`RoundingMode.HalfEven`) | Standardmodus bei exakter Mitte |
 
 ## Tests {#testing}
 

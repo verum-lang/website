@@ -1211,8 +1211,8 @@ pin checks:
   the permission router for no security benefit (no caller-
   controlled resource targets).
 
-The codegen-side check insertion (with per-(scope, target)
-caching for ≤2 ns warm overhead) is the follow-up phase.
+Codegen-side permission-check insertion (with per-(scope, target)
+caching) is not yet implemented.
 
 ## Platform-specific modules
 

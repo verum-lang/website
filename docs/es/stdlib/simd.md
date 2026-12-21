@@ -5,7 +5,7 @@ description: "SIMD portable — Vec<T,N>, Mask<N>, aritmética, reducción, perm
 status: regression-only
 locale: "es"
 canonicalId: "stdlib/simd"
-canonicalSha256: "2046e37a664a6a20"
+canonicalSha256: "7aaa373b8b4ad343"
 slug: "/es/docs/stdlib/simd"
 ---
 
@@ -381,16 +381,15 @@ Casos de uso:
 
 ## Estado de implementación {#implementation-status}
 
-| Capa | Estado |
+| Capa | Estado actual |
 |---|---|
-| Tipos `Vec<T, N>` / `Mask<N>` | Completo (69 operaciones públicas) |
-| Bloques implement de `SimdElement` para todos los primitivos enteros/flotantes | Completo |
-| Declaraciones `@intrinsic("simd_*")` | Completo |
-| **Reducción en el backend LLVM a operaciones vectoriales `<N x T>`** | **En progreso (nivel de compilador)** |
-| Despacho de características de CPU en tiempo de ejecución `@multiversion` | En progreso (nivel de compilador) |
-| Respaldo SWAR para objetivos sin SIMD | Planificado |
-| Auxiliares de escaneo de bytes de alto nivel (`simd.bytes`) | Completo (declaraciones) |
-| Benchmarks frente a C escrito a mano | Planificado (tras el backend) |
+| Tipos `Vec<T, N>` / `Mask<N>` | Declarados (69 operaciones públicas) |
+| Bloques implement de `SimdElement` para todos los primitivos enteros/flotantes | Implementado |
+| Declaraciones `@intrinsic("simd_*")` | Declarado |
+| **Reducción en el backend LLVM a operaciones vectoriales `<N x T>`** | **Respaldo escalar de un solo carril** — `SimdExtended` desciende a operaciones escalares `f64` porque el formato de cable VBC no transporta el tipo de elemento `T` ni el número de carriles `N`; las escrituras vectoriales de varios carriles abortan en lugar de descartarse silenciosamente |
+| Despacho de características de CPU en tiempo de ejecución `@multiversion` | Aún no implementado |
+| Respaldo SWAR para objetivos sin SIMD | Aún no implementado |
+| Auxiliares de escaneo de bytes de alto nivel (`simd.bytes`) | Declarado |
 
 ## Referencias cruzadas {#cross-references}
 

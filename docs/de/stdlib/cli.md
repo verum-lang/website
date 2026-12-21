@@ -6,7 +6,7 @@ status: regression-only
 slug: "/de/docs/stdlib/cli"
 locale: "de"
 canonicalId: "stdlib/cli"
-canonicalSha256: "d8f296fb2ace661d"
+canonicalSha256: "73af86bb4a117376"
 ---
 
 # `core.cli` — deklaratives CLI-Framework {#core-cli-declarative-cli-framework}
@@ -91,7 +91,7 @@ assert(is_unsat(&opposite));
 existiert. `is_valid(&formula)` sucht nach einem Gegenbeispiel und liefert
 `true`, wenn jede Belegung die Einschränkung erfüllt.
 
-## 2. Deklarative API — `@command`-Derive (Phase 1) {#2-declarative-api-command-derive-phase-1}
+## 2. Deklarative API — `@command`-Derive {#2-declarative-api-command-derive-phase-1}
 
 :::caution{title="Deklarative Syntax"}
 Der Compiler generiert aus `@command` keinen Kommandoparser.
@@ -137,7 +137,7 @@ fn main(args: Args) -> ExitCode {
 }
 ```
 
-Das Attribut `@command` veranschaulicht die geplante deklarative Oberfläche,
+Das Attribut `@command` veranschaulicht den Entwurf der deklarativen Oberfläche,
 die einer `AppBuilder`-Kette entspricht und `CommandSpec` sowie `App` für
 `core.cli.runtime` erzeugt.
 

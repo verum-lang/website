@@ -4,7 +4,7 @@ title: Connexion — pipeline HTTP/1.1
 description: Boucle keep-alive HTTP/1.1 par connexion avec encodage de transfert en morceaux, plafond de taille de charge utile, négociation de fermeture sensible à la vidange et annulation à chaque lecture.
 locale: "fr"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "a66b8fe7b0078ffc"
+canonicalSha256: "76458da1830d7462"
 slug: "/fr/docs/stdlib/net/weft/connection"
 ---
 
@@ -179,12 +179,11 @@ client lent de maintenir une connexion en vie après l'arrêt.
 
 ## Statut {#status}
 
-- **Implémentation** : complète (keep-alive, entrée en morceaux, sensible à la
-  vidange, application du 413, annulation de bout en bout).
+- **Implémentation** : keep-alive, entrée en morceaux, sensible à la
+  vidange, application du 413, annulation de bout en bout.
 - **Conformité** : couverte par les tests `hello_world`,
   `slow_loris_pool_exhaustion` et `graceful_shutdown`.
-- **Phase** : 1 + 2 closes.
-- **Hors périmètre pour la version actuelle** : sortie en morceaux (streaming
+- **Limitations actuelles** : sortie en morceaux (streaming
   côté serveur), pipelining HTTP/1.1 (plusieurs requêtes en vol sur une même
   connexion), mécanisme hors bande de mise à niveau HTTP (par ex., la mise à
   niveau WebSocket est gérée par un `WsRunner` distinct).

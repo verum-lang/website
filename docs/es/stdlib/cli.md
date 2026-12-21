@@ -6,7 +6,7 @@ status: regression-only
 slug: "/es/docs/stdlib/cli"
 locale: "es"
 canonicalId: "stdlib/cli"
-canonicalSha256: "d8f296fb2ace661d"
+canonicalSha256: "73af86bb4a117376"
 ---
 
 # `core.cli` — marco declarativo de CLI {#core-cli-declarative-cli-framework}
@@ -88,7 +88,7 @@ assert(is_unsat(&opposite));
 `is_valid(&formula)` busca un contraejemplo y devuelve verdadero
 cuando toda asignación satisface la restricción.
 
-## 2. API declarativa — derive `@command` (Fase 1) {#2-declarative-api-command-derive-phase-1}
+## 2. API declarativa — derive `@command` {#2-declarative-api-command-derive-phase-1}
 
 :::caution{title="Sintaxis declarativa"}
 El compilador no genera un analizador de comandos a partir de `@command`.
@@ -132,7 +132,7 @@ fn main(args: Args) -> ExitCode {
 }
 ```
 
-El atributo `@command` ilustra la superficie declarativa planificada, que
+El atributo `@command` ilustra el diseño de la superficie declarativa, que
 corresponde a una cadena `AppBuilder` productora de `CommandSpec` y `App` para
 `core.cli.runtime`.
 

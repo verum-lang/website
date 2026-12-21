@@ -4,7 +4,7 @@ title: Listener — 接收循环、两阶段关闭、SO_REUSEPORT
 description: 具有共享接收循环的 TCP 监听器、面向纯 HTTP/1.1 与 TLS 变体的 ConnectionRunner 协议、优雅排空加硬停止、单连接任务隔离以及并发预算强制执行。
 locale: "zh"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "efa714020ca79097"
+canonicalSha256: "4b7addbc1768e2bd"
 slug: "/zh/docs/stdlib/net/weft/listener"
 ---
 
@@ -46,7 +46,7 @@ public type ConnectionRunner is protocol {
 - 使用哪种协议通信（HTTP/1.1、通过 ALPN 协商的 HTTP/2、WebSocket），
 - 对因过载而被拒绝的客户端返回什么响应。
 
-标准库随附两个第 3 阶段实现者：
+标准库随附两个 HTTP/1.1 实现者：
 
 - `PlainHttp1Runner<H>` — 明文 HTTP/1.1，以极简的 `503 Service Unavailable` 拒绝过载连接。
 - `TlsHttp1Runner<H>` — 在 HTTP/1.1 之前将流包装为 TLS，静默丢弃过载套接字（无法使用明文响应）。
@@ -163,7 +163,7 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
 
 零连接丢失，无监听器空窗期。
 
-对于 QUIC / UDP，类似模式使用 eBPF 连接 ID 路由器，使现有 QUIC 连接继续落到旧进程上，而新连接导向新进程。这一部分是 QUIC 服务器的后续工作。
+对于 QUIC / UDP，类似模式使用 eBPF 连接 ID 路由器，使现有 QUIC 连接继续落到旧进程上，而新连接导向新进程。QUIC 的这一 eBPF 连接 ID 路由支持尚未实现。
 
 ## 取消传播 {#cancellation-propagation}
 
