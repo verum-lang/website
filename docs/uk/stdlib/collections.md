@@ -5,7 +5,7 @@ description: "List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — усі �
 status: partial
 locale: "uk"
 canonicalId: "stdlib/collections"
-canonicalSha256: "bedd856e12065983"
+canonicalSha256: "4259d5632c34ed27"
 slug: "/uk/docs/stdlib/collections"
 ---
 
@@ -269,7 +269,7 @@ let mut packed: List<Byte> = List.with_capacity(xs.len());
 for i in 0..xs.len() { packed.push(xs[i]); }
 ```
 
-Для інших типів елементів зовнішній API так само вимагає власного скалярного чи записового кодування. Вказівник у виділену пам'ять комірок значень Verum відкриває саме це представлення.
+Для виділень `List<Int>` і `Deque<Int>`, що зберігаються в комірках значень (Value-slot), 8-байтові сирі читання й записи (`ptr_read`, `ptr_write`) через `as_ptr()` та `as_mut_ptr()` відстежують експортований буфер купи на Рівні 0 і Рівні 1, забезпечуючи узгоджене декодування/кодування комірок значень і відкликання проєкцій перед звільненням буфера. Сирі виділення пам’яті, упаковані `List<Byte>` та зовнішні буфери зберігають звичайну семантику машинних слів; зовнішні API й надалі потребують власного явного компонування скалярів чи записів.
 
 ### Мутація {#mutation}
 

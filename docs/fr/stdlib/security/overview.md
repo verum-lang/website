@@ -4,7 +4,7 @@ title: "security — vue d'ensemble"
 description: "Primitives de sécurité de Verum — cryptographie, étiquettes de classification à l'exécution, régions, capacités, identité, secrets. Bibliothèque unifiée de niveau industriel."
 locale: "fr"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "3caaa60273ceff8b"
+canonicalSha256: "14cbac91e2f63278"
 slug: "/fr/docs/stdlib/security/overview"
 ---
 
@@ -24,16 +24,16 @@ Si vous ressentez le besoin d’envelopper une autre bibliothèque cryptographiq
 
 Tous les types de clés et de nonces sont des tableaux d’octets de taille fixe. `AesKey128` est `[Byte; 16]`, `AesKey256` est `[Byte; 32]`, `ChaChaKey` est `[Byte; 32]`, et chaque nonce AEAD est `[Byte; 12]` (convention RFC 8446 / RFC 9001). Des clés ou nonces mal dimensionnés constituent une **erreur de type**, et non une condition à l’exécution. Les bogues de réutilisation de nonce qui hantent les API de chiffrement dans d’autres écosystèmes deviennent structurellement plus difficiles à écrire.
 
-### 3. Temps constant par construction — avec accélération matérielle pour les performances {#3-constant-time-by-construction-with-hardware-accel-for-perf}
+### 3. Temps constant par construction {#3-constant-time-by-construction-with-hardware-accel-for-perf}
 
-Chaque primitive de cette couche est à temps constant au niveau algorithmique. Les implémentations de référence n’utilisent :
+Chaque primitive de cette couche est implémentée en Verum pur et conçue pour une exécution à temps constant au niveau algorithmique :
 
 - aucun branchement dépendant des données sur des données secrètes ;
 - aucun accès mémoire indexé par des octets secrets (à l’exception notable d’AES, qui utilise des recherches dans une S-box — voir [`cipher`](/fr/docs/stdlib/security/cipher#side-channels)) ;
 - uniquement des itérations à nombre fixe ;
 - des comparaisons à temps constant via [`core.subtle.constant_time.constant_time_eq`](/fr/docs/stdlib/subtle).
 
-Pour le débit en production, chaque chemin critique dispose d’un point de substitution `@cfg(feature = "crypto-accel")` qui se lie aux primitives matérielles (AES-NI, VAES-512, SHA-NI, PCLMULQDQ, ARMv8 Crypto Extensions). Le code de référence reste disponible et fait l’objet de tests différentiels contre le chemin accéléré via des tests basés sur les propriétés dans `vcs/specs/L1-core/security/`.
+Tous les algorithmes cryptographiques se compilent directement via VBC et l’abaissement natif LLVM sans bibliothèques C externes ni couches intermédiaires d’accélération matérielle.
 
 ### 4. Orientée production, alignée sur les standards {#4-production-first-standards-aligned}
 
@@ -185,27 +185,28 @@ le tableau ci-dessous pour le statut actuel par primitive et par niveau.
 
 | Primitive | Statut | Notes |
 |---|---|---|
-| SHA-256, SHA-384, SHA-512 | ⚠️ Partiel | La finalisation sous l’interpréteur de SHA-256 échoue lors de l’indexation d’un résultat d’octets gros-boutiste inféré. L’exécution native des condensats présente également des limitations liées à la représentation des tableaux. Chaque algorithme et chaque backend nécessite une validation séparée ; voir les [limitations d’exécution du hachage](/fr/docs/stdlib/hash#core-hash-crypto-the-collision-resistant-digests). |
-| SHA-1 (hérité) | ⚠️ Interpréteur uniquement | Même profil et même défaut : `abc` donne `a9993e36…` sous l’interpréteur, `0x0` dans `Sha1.update` en AOT. |
-| BLAKE3 | ⚠️ Interpréteur uniquement | Même profil et même défaut : `abc` donne `6437b3ac…` sous l’interpréteur, `0x0` dans `Blake3.update` en AOT. |
-| HMAC-SHA-{256,384,512} | ⚠️ Partiel | HMAC-SHA-256 finalise les états SHA-256 affectés. Cette dépendance empêche toute garantie générale de prise en charge par l’interpréteur ; l’exécution native présente également des limitations d’accès aux tableaux. Voir [HMAC](/fr/docs/stdlib/mac#hmac) pour le périmètre exact. |
-| HKDF-SHA-{256,384,512} | ⚠️ Partiel | HKDF-SHA-256 dépend de HMAC-SHA-256 et du finaliseur SHA-256 affecté. Une dérivation réussie nécessite des vérifications d’exécution distinctes pour chaque variante et chaque backend ; voir [HKDF](/fr/docs/stdlib/security/kdf). |
-| AES-128 (chiffrement par blocs) | ✅ Production | Référence + point de raccordement AES-NI / ARMv8. Vérifié par rapport au vecteur FIPS-197 C.1 aux DEUX niveaux, octet par octet : clé `2b7e151628aed2a6abf7158809cf4f3c`, texte en clair `3243f6a8885a308d313198a2e0370734`, texte chiffré `3925841d02dc09fbdc118597196a0b32`. Vérifié contre le vecteur publié plutôt que sur le critère « ne plante plus » — un chiffrement par blocs résolu mais erroné produit une étiquette nulle et ne plante jamais. |
-| AES-256 (chiffrement par blocs) | ✅ Production | Vérifié par rapport au vecteur FIPS-197 C.3 aux DEUX niveaux, octet par octet : clé `000102…1f`, texte en clair `00112233445566778899aabbccddeeff`, texte chiffré `8ea2b7ca516745bfeafc49904b496089`. Mesuré séparément d’AES-128 — la dérivation de clé à 60 mots suit son propre chemin de code et le vecteur 128 bits ne permet pas d’en préjuger. |
-| AES-GCM | ⚠️ Interpréteur uniquement | Le chemin IV de 12 octets utilisé par TLS/QUIC possède un témoin sous l’interpréteur avec un texte chiffré de 4 octets et une étiquette de 16 octets. Le témoin AOT enregistré termine `Aes128Gcm.new` mais déclenche une erreur dans `gcm_encrypt_common` lors de la lecture de la sous-clé GHASH via `h: &[Byte; 16]`, une référence vers un champ d’octets compacté. |
-| ChaCha20 | ⚠️ Interpréteur uniquement | RFC 8439. Exact sous l’interpréteur — `chacha20_xor` sur 8 octets nuls retourne 8 octets de suite chiffrante non nuls — tandis que le binaire AOT plante à l’adresse `0x7a385155bee7079f`. Cette adresse est la suite chiffrante elle-même utilisée comme pointeur : `chacha20_block` RETOURNE un `[Byte; 64]` compacté, et son indexation sollicite le même classifieur de conteneur à l’exécution décrit pour les condensats. Vérifié aussi bien via la fonction de bloc bas niveau que via l’API `chacha20_xor`, qui plantent à l’adresse identique. |
-| Poly1305 | ⚠️ Interpréteur uniquement | 5 membres de 26 bits. Exact sous l’interpréteur — `poly1305_mac` retourne une étiquette de 16 octets tous non nuls — tandis que le binaire AOT plante à `0x0` dans `Poly1305.update`, même profil que les condensats : un champ tampon `[Byte; N]` lu via le classifieur de conteneur à l’exécution. Vérifié. |
-| ChaCha20-Poly1305 AEAD | ⚠️ Interpréteur uniquement | RFC 8439. Exact sous l’interpréteur : un texte en clair de 4 octets produit un texte chiffré de 4 octets et une étiquette de 16 octets tous non nuls. Le binaire AOT plante à `0x0` dans `chacha20_block` — les deux moitiés de cette construction sont affectées individuellement (voir les deux lignes ci-dessus), et l’exécution échoue d’abord dans la moitié chiffrement. Vérifié. |
-| X25519 | Interpréteur | La dérivation de clé publique et l’accord de clé reproduisent les vecteurs RFC 7748 à partir du code source et du bytecode sérialisé. L’opération scalaire native implémente l’échelle de Montgomery. Une compilation native des méthodes publiques peut s’arrêter lors de l’abaissement des tableaux de taille fixe. |
-| ML-KEM | ✅ Verum pur | FIPS 203 ML-KEM-512 / 768 / 1024 implémenté en Verum pur (`core/security/pq/ml_kem.vr`) sur SHA-3 / SHAKE avec arithmétique NTT et décapsulation à rejet implicite. |
-| ML-DSA | ✅ Verum pur | FIPS 204 ML-DSA-44 / 65 / 87 implémenté en Verum pur (`core/security/pq/ml_dsa.vr`) avec signature sécurisée (hedged) et vérification. |
-| SLH-DSA (SPHINCS+) | ✅ Verum pur | FIPS 205, les 12 jeux de paramètres (SHA-2 et SHAKE, `s`/`f`) implémentés en Verum pur (`core/security/pq/sphincs_plus.vr`) avec `treehash` itératif. |
-| BLS12-381 | ✅ Verum pur | Arithmétique de Montgomery CIOS en membres de 32 bits, tour `F_{p^2} -> F_{p^6} -> F_{p^12}`, décompression de points, couplage d’Ate optimal, multi-couplage, bilinéarité, hachage vers la courbe SSWU RFC 9380, signatures IETF draft-05, agrégation et combinaison à seuil de Shamir (`core/security/ecc/bls12_381.vr`) ; s’exécute nativement en Niveau 1 AOT et Niveau 0 sans libc en dehors de l’ABI système documentée. |
-| Halo2 + KZG10 & STARK + FRI | ✅ Verum pur | Moteur Plonkish + KZG10 en Verum pur sur BLS12-381 (`core/security/zk/halo2/engine.vr`) et moteur STARK + FRI sur Goldilocks/BabyBear/Mersenne31/corps personnalisés (`core/security/zk/stark/engine.vr`). |
-| Ed25519 | ✅ Verum pur | Signatures RFC 8032 dans `core/security/ecc/ed25519.vr` (partagé avec ECVRF). |
-| P-256 (ECDSA + ECDHE) | ✅ Verum pur | Arithmétique de courbe NIST P-256 FIPS 186-4, ECDH et ECDSA dans `core/security/ecc/p256.vr`. |
-| RSA-PSS (vérification uniquement) | ⚠️ Partiel | Chaînes de certificats héritées |
-| AES-GCM-SIV | ⚠️ Partiel | Résistant au mauvais usage de nonce |
+| SHA-256, SHA-384, SHA-512 | Partiel | Implémentations en Verum pur ; `Sha256.digest` correspond aux vecteurs de test FIPS 180-4 sous l’interpréteur. L’exécution native des condensats en AOT présente encore des limitations de représentation des tableaux de taille fixe et nécessite une validation séparée par algorithme ; voir [`core.hash`](/fr/docs/stdlib/hash#core-hash-crypto-the-collision-resistant-digests). |
+| SHA-3 / SHAKE | Verum pur | Éponge Keccak-f[1600] en Verum pur prenant en charge SHA3-256/384/512 et SHAKE128/256 (partagée avec ML-KEM, ML-DSA et SLH-DSA). |
+| SHA-1 (hérité) | Interpréteur | Verum pur ; correspond aux vecteurs de réponse connue (`abc` → `a9993e36…`) sous l’interpréteur ; l’exécution native en AOT reste limitée par l’abaissement des champs de tableaux d’octets de taille fixe. |
+| BLAKE3 | Interpréteur | Verum pur ; correspond aux vecteurs de réponse connue (`abc` → `6437b3ac…`) sous l’interpréteur ; l’exécution native en AOT reste limitée par l’abaissement des champs de tableaux d’octets de taille fixe. |
+| HMAC-SHA-{256,384,512} | Partiel | Verum pur ; `hmac_sha256` passe les vecteurs de test RFC 4231 sous l’interpréteur ; l’exécution native en AOT nécessite une validation séparée. Voir [HMAC](/fr/docs/stdlib/mac#hmac). |
+| HKDF-SHA-{256,384,512} | Partiel | Verum pur ; `hkdf_sha256` s’exécute de bout en bout sous l’interpréteur ; l’exécution native en AOT nécessite une validation séparée. Voir [HKDF](/fr/docs/stdlib/security/kdf). |
+| AES-128 (chiffrement par blocs) | Deux niveaux | Implémentation de référence en Verum pur vérifiée contre le vecteur FIPS-197 C.1 au Niveau 0 et en AOT de Niveau 1 (clé `2b7e151628aed2a6abf7158809cf4f3c`, texte en clair `3243f6a8885a308d313198a2e0370734`, texte chiffré `3925841d02dc09fbdc118597196a0b32`). |
+| AES-256 (chiffrement par blocs) | Deux niveaux | Implémentation en Verum pur vérifiée contre le vecteur FIPS-197 C.3 au Niveau 0 et en AOT de Niveau 1 (clé `000102…1f`, texte en clair `00112233445566778899aabbccddeeff`, texte chiffré `8ea2b7ca516745bfeafc49904b496089`). |
+| AES-GCM | Interpréteur | Le chemin IV de 12 octets utilisé par TLS/QUIC passe sous l’interpréteur. L’AOT natif échoue actuellement dans `gcm_encrypt_common` lors de la lecture de la sous-clé GHASH via une référence vers un champ de tableau d’octets compacté. |
+| ChaCha20 | Interpréteur | Chiffrement RFC 8439 en Verum pur vérifié sous l’interpréteur ; l’AOT natif échoue actuellement lors de l’indexation du bloc compacté `[Byte; 64]` renvoyé. |
+| Poly1305 | Interpréteur | 5 membres de 26 bits vérifiés sous l’interpréteur ; l’AOT natif échoue actuellement lors de la lecture du champ tampon compacté `[Byte; N]` dans `Poly1305.update`. |
+| ChaCha20-Poly1305 AEAD | Interpréteur | AEAD RFC 8439 en Verum pur vérifié sous l’interpréteur ; l’AOT natif partage la limitation d’abaissement des tableaux compactés de ChaCha20 et Poly1305 ci-dessus. |
+| X25519 | Interpréteur | La dérivation de clé publique et l’accord de clé reproduisent les vecteurs RFC 7748 à partir du code source et du bytecode sérialisé. L’opération scalaire native implémente l’échelle de Montgomery ; les compilations natives des méthodes publiques peuvent encore rencontrer des limites d’abaissement des tableaux de taille fixe. |
+| ML-KEM | Verum pur | FIPS 203 ML-KEM-512 / 768 / 1024 implémenté en Verum pur (`core/security/pq/ml_kem.vr`) sur SHA-3 / SHAKE avec arithmétique NTT et décapsulation à rejet implicite. |
+| ML-DSA | Verum pur | FIPS 204 ML-DSA-44 / 65 / 87 implémenté en Verum pur (`core/security/pq/ml_dsa.vr`) avec signature sécurisée (hedged) et vérification. |
+| SLH-DSA (SPHINCS+) | Verum pur | FIPS 205, les 12 jeux de paramètres (SHA-2 et SHAKE, `s`/`f`) implémentés en Verum pur (`core/security/pq/sphincs_plus.vr`) avec `treehash` itératif. |
+| BLS12-381 | Verum pur | Arithmétique de Montgomery CIOS en membres de 32 bits, tour `F_{p^2} -> F_{p^6} -> F_{p^12}`, décompression de points, couplage d’Ate optimal, multi-couplage, bilinéarité, hachage vers la courbe SSWU RFC 9380, signatures IETF draft-05, agrégation et combinaison à seuil de Shamir (`core/security/ecc/bls12_381.vr`) ; s’exécute nativement en Niveau 1 AOT et Niveau 0 sans libc en dehors de l’ABI système documentée. |
+| Halo2 + KZG10 & STARK + FRI | Verum pur | Moteur Plonkish + KZG10 en Verum pur sur BLS12-381 (`core/security/zk/halo2/engine.vr`) et moteur STARK + FRI sur Goldilocks/BabyBear/Mersenne31/corps personnalisés (`core/security/zk/stark/engine.vr`). |
+| Ed25519 | Verum pur | Signatures RFC 8032 dans `core/security/ecc/ed25519.vr` (partagé avec ECVRF). |
+| P-256 (ECDSA + ECDHE) | Verum pur | Arithmétique de courbe NIST P-256 FIPS 186-4, ECDH et ECDSA dans `core/security/ecc/p256.vr`. |
+| RSA (PKCS#1 v1.5 / PSS / OAEP) | Verum pur | Vérification (`core/security/sig/rsa.vr`) et chiffrement OAEP (`core/security/encrypt/rsa_oaep.vr`) en Verum pur. |
+| AES-GCM-SIV | Partiel | AEAD résistant au mauvais usage de nonce. |
 
 ## Citations {#citations}
 

@@ -5,7 +5,7 @@ description: V-LLSI 内核引导 — 直接系统调用、I/O 引擎与平台抽
 status: partial
 locale: "zh"
 canonicalId: "stdlib/sys"
-canonicalSha256: "4988767741d9c7e8"
+canonicalSha256: "b96d47e8f6af325f"
 slug: "/zh/docs/stdlib/sys"
 ---
 
@@ -232,7 +232,7 @@ public fn defer_run_to(depth: Int)                     // 将栈截断至 depth
 | `defer_register` / `defer_run_to` / `defer_depth` | 维护 `(fn_id, arg)` 栈 — 深度追踪准确 | 维护栈 + 清理回调分派 |
 | `defer_execute`（回调调用） | **不触发回调** — 解释器无法合成间接 `fn(Int) -> Int` 分派 | 通过调用帧机制触发调用 |
 
-解释器接线已经在该分支中闭环 — 修复前上述每个原始内建函数都返回常量 0/nil，导致 V-LLSI 上下文区域在 Tier 0 下完全无效。一致性报告请参阅 `core-tests/sys/context_ops/audit.md`。
+在 Tier 0 下，V-LLSI 的 TLS、上下文与 `defer` 栈追踪内建函数经由解释器上下文栈执行；`defer_execute` 回调分派在 Tier 1 AOT 中原生执行。一致性测试套件请参阅 `core-tests/sys/context_ops/`。
 
 ---
 

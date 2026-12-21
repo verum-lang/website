@@ -19,7 +19,7 @@ status_defects:
     summary: "Асинхронне опитування введення-виведення через IoEngine.poll залишається частковим на різних платформах"
 locale: "uk"
 canonicalId: "stdlib/io"
-canonicalSha256: "fcb91b212c28c80d"
+canonicalSha256: "90814bbb817c424b"
 slug: "/uk/docs/stdlib/io"
 ---
 
@@ -38,14 +38,14 @@ slug: "/uk/docs/stdlib/io"
 | `file.vr` | **partial** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) — константи `O_*`, текучий будівник `OpenOptions` і фабрика `File.options`; обгортки відкриття/читання/запису файлів для Windows ще не реалізовано. |
 | `fs.vr` | **partial** | [core-tests/io/fs](https://github.com/verum-lang/verum/tree/main/core-tests/io/fs) — `FileType` (4 варіанти), двостороннє перетворення режиму `Permissions`, а також операції каталогів, метаданих і `ReadDir` для POSIX і Windows. |
 | `process.vr` | **partial** | [core-tests/io/process](https://github.com/verum-lang/verum/tree/main/core-tests/io/process) — `Stdio` (3 варіанти), `ExitStatus` поверх кодування POSIX `waitpid` і текучий будівник `Command`. |
-| `async_protocols.vr` | **partial** | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — конструювання майбутніх значень читання, запису та скидання буфера. Опитування запису покриває стани очікування, часткового прогресу, завершення та помилок введення-виведення. |
+| `core.async.io_protocols` | **partial** | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — конструювання майбутніх значень читання, запису та скидання буфера, а також опитування `WriteFuture<W>.await` у володінні для станів очікування, часткового прогресу, порожніх буферів, `WriteZero` і помилок введення-виведення. |
 | `engine.vr` | **partial** | [core-tests/io/engine](https://github.com/verum-lang/verum/tree/main/core-tests/io/engine) — константи місткості та закони прапорців `IoEvent` `Read`/`Write`/`ReadWrite`. |
 | `mod.vr` | **partial** | [core-tests/io/mod](https://github.com/verum-lang/verum/tree/main/core-tests/io/mod) — псевдонім `IoError` для `StreamError` і досяжність `IoErrorKind` / `SeekFrom` / `IoResult` / `print` через `core.io.*`. |
 
 | Вихідний файл | Що в ньому |
 |---|---|
 | `protocols.vr` | протоколи `Read`, `Write`, `Seek`, `BufRead`; `StreamError`, `IoErrorKind` (20 варіантів), `IoResult<T>`, `SeekFrom`; `EmptyReader`, `ByteRepeat`, `Sink`, `Chain`, `Take`; `BytesIter`, `LinesIter`, `SplitIter` |
-| `async_protocols.vr` | `AsyncRead`, `AsyncWrite`, `AsyncBufRead`; `ReadFuture<R>`, `WriteFuture<W>`, `FlushFuture<W>`; `read_async`, `write_async`, `flush_async` |
+| `core/async/io_protocols.vr` | `AsyncRead`, `AsyncWrite`, `AsyncBufRead`; `ReadFuture<R>`, `WriteFuture<W>`, `FlushFuture<W>`; `read_async`, `write_async`, `flush_async` |
 | `file.vr` | `File`, `OpenOptions`, `BufReader`, `BufWriter`; `O_RDONLY`/`O_WRONLY`/`O_RDWR`/`O_CREAT`/`O_EXCL`/`O_TRUNC`/`O_APPEND`; `read`, `read_to_string`, `write`, `write_bytes` |
 | `stdio.vr` | `Stdin`, `Stdout`, `Stderr` (та блокування); `print`/`println`/`eprint`/`eprintln`; `read_line`, `read_int`, `read_float` |
 | `path.vr` | `Path`, `PathBuf`, `Component` (5 варіантів: Prefix, RootDir, CurDir, ParentDir, Normal); `MAIN_SEPARATOR`; `normalize`, `join`, `file_name`, `file_stem`, `extension`, `parent` |
@@ -215,6 +215,8 @@ public type AsyncBufRead is protocol {
 
 Кожен виклик `poll_write` передає записувачу список у володінні, який містить незаписані байти. Записувач може залишити цей список собі. Коли він повертає `Poll.Pending`, він повідомляє про нульовий прогрес. Наступне опитування повторює те саме вікно. Коли записувач повідомляє додатну часткову кількість, майбутнє значення пробуджує задачу й надсилає решту суфікса на наступному опитуванні. Порожній ввід завершується нулем. Для непорожнього вводу нульова кількість породжує `WriteZero`. Від’ємна кількість або кількість, більша за запропоноване вікно, породжує `InvalidData`.
 
+Очікування `WriteFuture<W>` у володінні — зокрема `WriteFuture<TcpStream>.await` — безпосередньо розв’язує її вихідний тип `IoResult<Int>` крізь узагальнені та перейменовані псевдоніми типів під час компіляції із вбудованим архівом стандартної бібліотеки. Майбутні значення, які запозичують локальний потік або буфер замість володіння записувачем і буфером, відхиляються перевіркою позик (`E312`).
+
 :::caution{title="Зручні імена належать ТИПАМ, а не протоколам"}
 
 `read_to_end_async`, `write_all_async`, `shutdown_async`, `read_line_async` і `lines_async` не трапляються ніде в `core/`, а цей блок раніше оголошував усі п’ять як методи протоколу. На його основі було написано ще три сторінки, тож якщо ви скопіювали `reader.read_line_async(&mut line).await` із цього сайту, вона походила саме звідти.
@@ -234,7 +236,7 @@ public type AsyncBufRead is protocol {
 
 :::
 
-Поточна реалізація асинхронного введення-виведення виконує синхронне введення-виведення в робочому потоці («sync-under-async») — справжня маршрутизація `io_uring` / `kqueue` / IOCP через `core.io.engine.IoEngine.poll` є в планах (задача #io-15).
+Поточна реалізація асинхронного введення-виведення виконує синхронне введення-виведення в робочому потоці («sync-under-async») — пряма маршрутизація `io_uring` / `kqueue` / IOCP через `core.io.engine.IoEngine.poll` залишається частковою.
 
 ---
 
@@ -577,7 +579,7 @@ type FileType is
 | `ft.is_symlink() -> Bool` |  |
 
 
-> **Примітка** (#io-10): 4-варіантний `FileType` зводить 8 типів POSIX (блокові / символьні пристрої / fifo / сокети потрапляють до `Unknown`). Споживачам, яким потрібен повний набір, слід інспектувати біти режиму файлу платформи через її низькорівневий інтерфейс `stat`. Тести POSIX `S_IS*` описують класифікацію за бітами; самі по собі вони не вимагають компонування з libc.
+> **Примітка:** 4-варіантний `FileType` зводить 8 типів POSIX (блокові / символьні пристрої / fifo / сокети потрапляють до `Unknown`). Споживачам, яким потрібен повний набір, слід інспектувати біти режиму файлу платформи через її низькорівневий інтерфейс `stat`. Тести POSIX `S_IS*` описують класифікацію за бітами; самі по собі вони не вимагають компонування з libc.
 
 ### `Permissions` (Unix) {#permissions-unix}
 
@@ -590,7 +592,7 @@ p.readonly() -> Bool                     // жоден біт запису не 
 p.set_readonly(readonly: Bool)
 ```
 
-> **Примітка** (#io-11): Еквівалента для Windows поки що немає.
+> **Примітка:** Еквівалента для Windows поки що немає.
 
 ### `DirEntry` {#direntry}
 

@@ -5,7 +5,7 @@ description: Capability-basierte Generationenreferenzen — Heap, Shared, Alloka
 status: partial
 locale: "de"
 canonicalId: "stdlib/mem"
-canonicalSha256: "4c2b578d91e22857"
+canonicalSha256: "056adac76ac4ec38"
 slug: "/de/docs/stdlib/mem"
 ---
 
@@ -19,52 +19,37 @@ für Systemprogrammierer.
 
 ## Modulstatus {#module-status}
 
-Jedes Stdlib-Modul deklariert seinen Reifegrad über die Direktive `@arch_module(...,
-lifecycle: Lifecycle.X("vN.M"))` am Anfang seines Quellcodes.
-Die vier Lebenszykluszustände sind:
-
-| Status | Bedeutung | API-Stabilität |
-|---|---|---|
-| **Theorem** | Implementierung vollständig, mechanisierter Beweis beigefügt, stufenabgeglichene Testsuite sowohl unter `--interp` als auch unter `--aot` grün. | Stabil — nur Ergänzungen, keine Breaking Changes innerhalb der Hauptversion. |
-| **Conjecture** | Implementierung vollständig; Beweis in Arbeit; Tests in mindestens einer Stufe bestanden. | Im Grundsatz stabil — kann Bugfix-bedingte Inkompatibilitäten erhalten, falls ein Defekt eine Umbenennung erzwingt. |
-| **Draft** | Implementierung unvollständig oder teilweise hinter Feature-Flags verborgen; API kann sich noch ändern. | Instabil — eine bestimmte Verum-Version festpinnen. |
-| **Deprecated** | Durch ein anderes Modul ersetzt; zur Quellcode-Kompatibilität bis zur nächsten Hauptversion beibehalten. | Wird entfernt — gemäß dem Deprecation-Hinweis migrieren. |
-
-Orthogonale Abdeckungsachsen:
+Jedes Quelldateimodul von `core.mem` trägt eine `@arch_module(..., lifecycle: Lifecycle.Definition)`-Deklaration im Quellcode sowie seine Konformitätsabdeckung unter `core-tests/mem/`. Die folgende Tabelle dokumentiert den deklarierten Lebenszyklus jedes Submoduls und die aktuelle Laufzeitkonformität auf Tier 0 (`--interp`) und Tier 1 (`--aot`).
 
 | Achse | Symbole | Bedeutung |
 |---|---|---|
-| **Stufe** | `--interp` ✓ / `--aot` ✓ | Beide Stufen prüfen die öffentliche Oberfläche des Moduls; `--interp` ist verpflichtend, `--aot` ist das „stufenabgeglichene“ Gate. |
+| **Stufe** | `--interp` ✓ / `--aot` ✓ | Beide Stufen prüfen die öffentliche Oberfläche des Moduls; `--interp` ist verpflichtend, `--aot` verfolgt native Parität. |
 | **Testabdeckung** | full / partial / none | „Full“ erfordert Unit-, Property-, Integrations- und Regressions-Suites unter `core-tests/<x>/<y>/`. |
 
 ### Modulstatus von `core.mem` im Detail {#core-mem-per-module-status}
 
-Die Tabelle spiegelt das in jeder Quelldatei deklarierte `@arch_module(... lifecycle: ...)`
-SOWIE den Testabdeckungsstand in `core-tests/mem/` wider.
+Die Tabelle spiegelt den in jeder Quelldatei deklarierten `@arch_module`-Lebenszyklus sowie den Testabdeckungsstand in `core-tests/mem/` wider.
 
 | Datei | Lebenszyklus | Stufe | Tests | Hinweise |
 |---|---|---|---|---|
-| `capability.vr` | Theorem | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/capability/` — Capability-Bits, Masken und Abschwächungsgesetze |
-| `header.vr` | Theorem | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/header/` — 32-Byte-`AllocationHeader`-Layout sowie Generations- und Epochen-Zugriffsfunktionen |
-| `size_class.vr` | Theorem | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/size_class/` — Größenklassen-Lookup, Ausrichtung und Seitenkopf-Dimensionierung |
-| `thin_ref.vr` | Theorem | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/thin_ref/` — Konstruktor-Feld-Roundtrips, `.message()` und `.eq()` sind unter dem Interpreter abgedeckt |
-| `fat_ref.vr` | Theorem | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/fat_ref/` — 32-Byte-Fat-Reference-Layout und Metadaten-Zugriffsfunktionen |
-| `hazard.vr` | Theorem | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/hazard/` — Live-Aufrufe von `hazard_stats()`, `force_reclaim_all()` und `cleanup_thread_hazards()` bestehen unter dem Interpreter |
-| `epoch.vr` | Theorem | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/epoch/` — die Lese- und Schreiboberfläche ist abgedeckt; das Vorrücken der Epoche teilt dieselbe Skalarzelle und dieselben atomaren Operationen wie `current_epoch` und der Reset-Helfer |
-| `allocator.vr` | Theorem | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/allocator/` — statische Formen und Live-`cbgr_alloc`-Roundtrips über `Heap<T>` / `Shared<T>`; grenzüberschreitendes `realloc`, Kontext-Allokator und vollständige AOT-Läufe bleiben teilweise |
-| `arena.vr` | Theorem | partial | full | `core-tests/mem/arena/` — Konstanten, `ArenaConfig`-Konstruktoren (`default`, `fixed`, `custom`), `ArenaError`-Varianten-Nutzlasten und Live-Allokationslebenszyklus |
-| `segment.vr` | Theorem | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/segment/` — 32-MiB-Blöcke im Mimalloc-Stil |
-| `heap.vr` | Theorem | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/heap/` — Thread-lokaler Fast-Path, Live-`Heap.new`, `HeapError`-Varianten, `HeapStats`-Felder und `From<SegmentError>`-Konvertierung |
-| `diagnostics.vr` | Theorem | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/diagnostics/` — schreibgeschützte Beobachteroberfläche |
-| `cap_audit.vr` | Theorem | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/cap_audit/` — Capability-Übergangsereignisse |
-| `cap_audit_ring.vr` | Theorem | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/cap_audit_ring/` — sperrfreier SPMC-Ring |
-| `mem_raw.vr` (in `core.intrinsics.runtime`) | Theorem | `--interp` ✓ · `--aot` ✓ | full | `memcpy_addr`/`memmove_addr`/`memset_addr`/`memcmp_addr`/`strlen`/`strcmp` sowie rohe Lade-/Speicherprimitive — siehe `core-tests/intrinsics/` |
-| `mod.vr` (Modulwurzel) | Theorem | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/mod/` — Modulwurzel-Typen (`UseAfterFreeError`, `RevocationError`, `CbgrTier`), Ausführungsstufen-Zugriffsfunktionen und Sammel-Reexporte über `mount core.mem.{Name}` |
+| `capability.vr` | Definition | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/capability/` — Capability-Bits, Masken und Abschwächungsgesetze |
+| `header.vr` | Definition | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/header/` — 32-Byte-`AllocationHeader`-Layout sowie Generations- und Epochen-Zugriffsfunktionen |
+| `size_class.vr` | Definition | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/size_class/` — Größenklassen-Lookup, Ausrichtung und Seitenkopf-Dimensionierung |
+| `thin_ref.vr` | Definition | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/thin_ref/` — Konstruktor-Feld-Roundtrips, `.message()` und `.eq()` sind unter dem Interpreter abgedeckt |
+| `fat_ref.vr` | Definition | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/fat_ref/` — 32-Byte-Fat-Reference-Layout und Metadaten-Zugriffsfunktionen |
+| `hazard.vr` | Definition | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/hazard/` — Live-Aufrufe von `hazard_stats()`, `force_reclaim_all()` und `cleanup_thread_hazards()` bestehen unter dem Interpreter |
+| `epoch.vr` | Definition | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/epoch/` — die Lese- und Schreiboberfläche ist abgedeckt; das Vorrücken der Epoche teilt dieselbe Skalarzelle und dieselben atomaren Operationen wie `current_epoch` und der Reset-Helfer |
+| `allocator.vr` | Definition | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/allocator/` — statische Formen und Live-`cbgr_alloc`-Roundtrips über `Heap<T>` / `Shared<T>`; grenzüberschreitendes `realloc`, Kontext-Allokator und vollständige AOT-Läufe bleiben teilweise |
+| `arena.vr` | Definition | partial | full | `core-tests/mem/arena/` — Konstanten, `ArenaConfig`-Konstruktoren (`default`, `fixed`, `custom`), `ArenaError`-Varianten-Nutzlasten und Live-Allokationslebenszyklus |
+| `segment.vr` | Definition | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/segment/` — 32-MiB-Blöcke im Mimalloc-Stil |
+| `heap.vr` | Definition | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/heap/` — Thread-lokaler Fast-Path, Live-`Heap.new`, `HeapError`-Varianten, `HeapStats`-Felder und `From<SegmentError>`-Konvertierung |
+| `diagnostics.vr` | Definition | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/diagnostics/` — schreibgeschützte Beobachteroberfläche |
+| `cap_audit.vr` | Definition | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/cap_audit/` — Capability-Übergangsereignisse |
+| `cap_audit_ring.vr` | Definition | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/cap_audit_ring/` — sperrfreier SPMC-Ring |
+| `mem_raw.vr` (in `core.intrinsics.runtime`) | Definition | `--interp` ✓ · `--aot` ✓ | full | `memcpy_addr`/`memmove_addr`/`memset_addr`/`memcmp_addr`/`strlen`/`strcmp` sowie rohe Lade-/Speicherprimitive — siehe `core-tests/intrinsics/` |
+| `mod.vr` (Modulwurzel) | Definition | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/mod/` — Modulwurzel-Typen (`UseAfterFreeError`, `RevocationError`, `CbgrTier`), Ausführungsstufen-Zugriffsfunktionen und Sammel-Reexporte über `mount core.mem.{Name}` |
 
-Die Module mit noch ausstehenden dedizierten Suites werden in
-`core-tests/INVENTORY.md` nachgeführt; neue Module steigen zu `--interp` ✓ · `--aot` ✓
-auf, sobald alle vier Testdateien vorliegen **und** alle Audit-Zurückstellungen auf beiden
-Stufen geschlossen sind.
+Module steigen zu `--interp` ✓ · `--aot` ✓ auf, sobald Unit-, Property-, Integrations- und Regressions-Suites auf beiden Stufen bestehen.
 
 ### Abdeckungsgrenzen {#coverage-boundaries}
 
@@ -78,7 +63,7 @@ for x in xs.iter() { s = s + *x; }
 Damit sind jedoch nicht sämtliche Iterator-Adapter- oder Konstruktorpfade nachgewiesen. Die
 Referenzstufen, `Heap<T>`, Arena- und Epochenoberflächen verfügen über Interpreter-Konformitätssuites;
 die native Abdeckung muss für die jeweils verwendete API gesondert
-nachgewiesen werden. Den jeweiligen Testumfang entnehmen Sie den verlinkten Einzelmodul-Audits.
+nachgewiesen werden. Den genauen Umfang entnehmen Sie der jeweiligen Konformitätssuite unter `core-tests/mem/`.
 
 ## API-Oberfläche nach Datei {#file-by-file-api-surface}
 
@@ -1057,6 +1042,14 @@ fn strcmp(a: Int, b: Int) -> Int
 
 Beide umgehen CBGR. Verwenden Sie sie nur in Allokator-Implementierungen, an
 FFI-Grenzen oder wenn Sie die Sicherheit anderweitig beweisen können.
+
+Wenn 8-Byte-Rohwortoperationen (`ptr_read`, `ptr_write`) auf einen aus
+`List<Int>.as_ptr()` / `as_mut_ptr()` oder aus dem Value-Slot-Heap-Speicher eines
+`Deque<Int>` exportierten Zeiger zugreifen, verfolgt die Laufzeit den exportierten
+Speicherbereich auf Tier 0 und Tier 1 (mit konsistenter Value-Slot-Kodierung und
+-Dekodierung sowie Widerruf der Projektionen vor der Freigabe), ohne die gewöhnliche
+Maschinenwort-Semantik für rohen `cbgr_alloc`-Speicher, gepackte `List<Byte>` oder
+fremde Puffer zu verändern.
 
 `core.base.memory.zero(&mut first, count)` erfordert einen `unsafe`-Bereich. Der
 Aufrufer stellt eine exklusiv beschreibbare Allokation bereit, die `count` aufeinanderfolgende

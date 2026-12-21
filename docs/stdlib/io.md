@@ -36,14 +36,14 @@ variants are provided.
 | `file.vr` | **partial** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) — `O_*` constants, `OpenOptions` fluent builder, and `File.options` factory; Windows file open/read/write wrappers are not yet implemented. |
 | `fs.vr` | **partial** | [core-tests/io/fs](https://github.com/verum-lang/verum/tree/main/core-tests/io/fs) — `FileType` (4 variants), `Permissions` mode round-trip, and POSIX plus Windows directory/metadata/`ReadDir` operations. |
 | `process.vr` | **partial** | [core-tests/io/process](https://github.com/verum-lang/verum/tree/main/core-tests/io/process) — `Stdio` (3 variants), `ExitStatus` over POSIX `waitpid` encoding, and `Command` fluent builder. |
-| `async_protocols.vr` | **partial** | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — Read, write and flush future construction. Write polling covers pending, partial progress, completion and I/O errors. |
+| `core.async.io_protocols` | **partial** | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — Read, write and flush future construction, plus owned `WriteFuture<W>.await` polling across pending, partial progress, empty buffers, `WriteZero`, and I/O errors. |
 | `engine.vr` | **partial** | [core-tests/io/engine](https://github.com/verum-lang/verum/tree/main/core-tests/io/engine) — capacity constants and `IoEvent` `Read`/`Write`/`ReadWrite` flag laws. |
 | `mod.vr` | **partial** | [core-tests/io/mod](https://github.com/verum-lang/verum/tree/main/core-tests/io/mod) — `IoError` alias for `StreamError` and `IoErrorKind` / `SeekFrom` / `IoResult` / `print` reachability through `core.io.*`. |
 
 | Source File | What's in it |
 |---|---|
 | `protocols.vr` | `Read`, `Write`, `Seek`, `BufRead` protocols; `StreamError`, `IoErrorKind` (20 variants), `IoResult<T>`, `SeekFrom`; `EmptyReader`, `ByteRepeat`, `Sink`, `Chain`, `Take`; `BytesIter`, `LinesIter`, `SplitIter` |
-| `async_protocols.vr` | `AsyncRead`, `AsyncWrite`, `AsyncBufRead`; `ReadFuture<R>`, `WriteFuture<W>`, `FlushFuture<W>`; `read_async`, `write_async`, `flush_async` |
+| `core/async/io_protocols.vr` | `AsyncRead`, `AsyncWrite`, `AsyncBufRead`; `ReadFuture<R>`, `WriteFuture<W>`, `FlushFuture<W>`; `read_async`, `write_async`, `flush_async` |
 | `file.vr` | `File`, `OpenOptions`, `BufReader`, `BufWriter`; `O_RDONLY`/`O_WRONLY`/`O_RDWR`/`O_CREAT`/`O_EXCL`/`O_TRUNC`/`O_APPEND`; `read`, `read_to_string`, `write`, `write_bytes` |
 | `stdio.vr` | `Stdin`, `Stdout`, `Stderr` (and locks); `print`/`println`/`eprint`/`eprintln`; `read_line`, `read_int`, `read_float` |
 | `path.vr` | `Path`, `PathBuf`, `Component` (5 variants: Prefix, RootDir, CurDir, ParentDir, Normal); `MAIN_SEPARATOR`; `normalize`, `join`, `file_name`, `file_stem`, `extension`, `parent` |
@@ -233,6 +233,12 @@ and sends the remaining suffix on its next poll. An empty input completes
 with zero. For nonempty input, a zero count produces `WriteZero`. A negative
 count or a count larger than the offered window produces `InvalidData`.
 
+Awaiting an owned `WriteFuture<W>` — such as `WriteFuture<TcpStream>.await` —
+resolves its `IoResult<Int>` output directly across generic and renamed type
+aliases when compiled against the embedded standard-library archive. Futures
+that borrow a local stream or buffer instead of owning their writer and buffer
+are rejected by loan checking (`E312`).
+
 :::caution{title="The convenience names are on the TYPES, not the protocols"}
 
 `read_to_end_async`, `write_all_async`, `shutdown_async`,
@@ -264,8 +270,8 @@ caveat as the paragraph below.
 :::
 
 The current async I/O implementation runs sync I/O on a worker thread
-("sync-under-async") — real `io_uring` / `kqueue` / IOCP routing through
-`core.io.engine.IoEngine.poll` is on the roadmap (task #io-15).
+("sync-under-async") — direct `io_uring` / `kqueue` / IOCP routing through
+`core.io.engine.IoEngine.poll` remains partial.
 
 ---
 
@@ -630,8 +636,8 @@ type FileType is
 | `ft.is_symlink() -> Bool` |  |
 
 
-> **Note** (#io-10): The 4-variant FileType collapses POSIX's 8 types
-> (block / char device / fifo / socket dropped into Unknown). Consumers
+> **Note:** The 4-variant `FileType` collapses POSIX's 8 types
+> (block / char device / fifo / socket dropped into `Unknown`). Consumers
 > needing the full set must inspect the platform's file mode bits through
 > its low-level stat interface. The POSIX `S_IS*` tests describe bit
 > classifications; they do not themselves require linking libc.
@@ -647,7 +653,7 @@ p.readonly() -> Bool                     // no write bits set
 p.set_readonly(readonly: Bool)
 ```
 
-> **Note** (#io-11): No Windows equivalent yet.
+> **Note:** No Windows equivalent yet.
 
 ### `DirEntry`
 

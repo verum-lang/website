@@ -5,7 +5,7 @@ description: "V-LLSI カーネルブートストラップ — 直接システム
 status: partial
 locale: "ja"
 canonicalId: "stdlib/sys"
-canonicalSha256: "4988767741d9c7e8"
+canonicalSha256: "b96d47e8f6af325f"
 slug: "/ja/docs/stdlib/sys"
 ---
 
@@ -232,7 +232,7 @@ public fn defer_run_to(depth: Int)                     // スタックを depth 
 | `defer_register` / `defer_run_to` / `defer_depth` | `(fn_id, arg)` スタックを維持 — 深さ追跡は正確 | スタック維持＋クリーンアップコールバックのディスパッチ |
 | `defer_execute`（コールバック呼び出し） | **呼び出されない** — インタプリタは間接的な `fn(Int) -> Int` ディスパッチを合成できない | コールフレーム機構を介して呼び出される |
 
-インタプリタの配線はこのブランチで完了しました — 修正前は上記のすべての生組み込み関数が定数 0 / nil を返し、Tier 0 下では V-LLSI コンテキストアリーナが完全に動作していませんでした。適合性レポートについては `core-tests/sys/context_ops/audit.md` を参照してください。
+Tier 0 では、V-LLSI の TLS、コンテキスト、および `defer` スタック追跡組み込み関数はインタプリタのコンテキストスタックを経由します。`defer_execute` のコールバック呼び出しは Tier 1 AOT でネイティブに実行されます。適合性テストスイートについては `core-tests/sys/context_ops/` を参照してください。
 
 ---
 

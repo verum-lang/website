@@ -4,7 +4,7 @@ title: 非同期と並行性
 description: "Verum ドキュメント: 非同期と並行性。"
 locale: "ja"
 canonicalId: "language/async-concurrency"
-canonicalSha256: "8c5d6fc7c2ae2e5d"
+canonicalSha256: "1b2bd5a558c6d991"
 slug: "/ja/docs/language/async-concurrency"
 ---
 
@@ -48,7 +48,9 @@ fn main() {
 
 明示的なプロトコルは `core.async.future` で宣言されています。その `Output` は関連型であるため、Future はスカラー、レコード、あるいは `Result<T, E>` を返すことができます。`Poll.Ready(Result.Err(error))` は Future がエラーで完了したことを意味し、`Poll.Pending` とは区別されます。
 
-**既知の制限事項:** インポートされたジェネリック Future の出力とネストされたレコードペイロードには、コンパイラの型伝播に未対応箇所が残っています。直接の Future が動作しても、インポートされたジェネリックラッパーを介したすべての関連型の組み合わせが動作するとは限りません。アプリケーションで使用する実行モードで、そのパスを検証してください。
+ジェネリックまたは別名化された型エイリアスを介して `Output` が展開されるアーカイブ済みの所有型 Future（たとえば `IoResult<Int>` を生成する `WriteFuture<TcpStream>`）は、`.await` 時点で所有出力レイアウトを直接解決します。一方、中断や返却の境界をまたいで借用参照を保持する Future は借用検査（`E312`）によって拒否されます。
+
+**既知の制限事項:** 検証済みの所有ラッパー以外の任意のネストされたジェネリック Future 出力やカスタム関連型の組み合わせについては、引き続きアプリケーションで使用する実行モードでの検証が必要です。
 
 ## `spawn` {#spawn}
 

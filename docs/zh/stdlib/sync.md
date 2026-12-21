@@ -13,7 +13,7 @@ status_defects:
     summary: "原生编译可能会拒绝通过泛型初始化器发起的调用。当调用方读取字段时，转发指向已存储记录的引用的包装器可能会失败。"
 locale: "zh"
 canonicalId: "stdlib/sync"
-canonicalSha256: "c5285a6d2cc74a21"
+canonicalSha256: "a176fa34c670d77b"
 slug: "/zh/docs/stdlib/sync"
 ---
 
@@ -43,7 +43,7 @@ slug: "/zh/docs/stdlib/sync"
 |---|---|---|
 | `atomic.vr`    | **stable** | [core-tests/sync/atomic](https://github.com/verum-lang/verum/tree/main/core-tests/sync/atomic) —— `MemoryOrdering` 变体互斥性、`name()` 规范令牌单射性及 `Eq` 定律；单线程 `AtomicInt`/`AtomicBool` 的 load/store/fetch_add 往返测试。真实原子竞争测试位于 `vcs/specs/L2-standard/sync/atomic/`。 |
 | `mutex.vr` | **partial** | [core-tests/sync/mutex](https://github.com/verum-lang/verum/tree/main/core-tests/sync/mutex) —— 构造与中毒状态检查尚未验证守卫生命周期。请参阅下方的后端限制。 |
-| `rwlock.vr` | **partial** | 源码定义了写者优先策略、中毒恢复及独立等待队列。并发守卫交接仍需端到端运行时验证。[RwLock 审计](https://github.com/verum-lang/verum/tree/main/core-tests/sync/rwlock) |
+| `rwlock.vr` | **partial** | [core-tests/sync/rwlock](https://github.com/verum-lang/verum/tree/main/core-tests/sync/rwlock) —— 源码定义了写者优先策略、中毒恢复及独立等待队列；并发守卫交接仍需端到端运行时验证。 |
 | `semaphore.vr` | **stable** | [core-tests/sync/semaphore](https://github.com/verum-lang/verum/tree/main/core-tests/sync/semaphore) —— 顺序 `try_acquire`/`release`/`try_acquire_many`/`release_many` 循环、`add_permits` 容量与可用计数更新、`forget_permit`，以及 `binary()` 与 `new(1)` 的等价性。真实竞争测试位于 L2 规范测试中。 |
 | `condvar.vr` | **partial** | [core-tests/sync/condvar](https://github.com/verum-lang/verum/tree/main/core-tests/sync/condvar) —— 公开 API 支持谓词等待、超时等待及守卫恢复。阻塞唤醒投递在解释器与原生后端中存在下文所述的限制。[条件变量](#condvar-condition-variable) |
 | `barrier.vr`   | **stable** | [core-tests/sync/barrier](https://github.com/verum-lang/verum/tree/main/core-tests/sync/barrier) —— `Barrier.new`、访问器、`BarrierWaitResult`、`Default`、`Phaser.new`、原子访问器以及 `CountDownLatch.new` 零计数快速路径均已通过；依赖 futex 的等待路径由 L2 覆盖。 |
@@ -51,7 +51,7 @@ slug: "/zh/docs/stdlib/sync"
 | `once.vr`      | **stable** | [core-tests/sync/once](https://github.com/verum-lang/verum/tree/main/core-tests/sync/once) —— `OnceState` 变体互斥性、`name()` 规范令牌（`New` / `InProgress` / `Done` / `Poisoned`）及 `Eq` 定律。多线程 `Once.call_once` / `call_once_force` 覆盖位于 L2。 |
 | `mod.vr`       | **stable** | [core-tests/sync/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sync/mod) —— 顶层重导出解析、子模块直接引用等价性，以及精选预导入解析（`Mutex`、`MutexGuard`、`RwLock`、`AtomicInt`、`AtomicBool`、`Send`、`Sync`）。 |
 
-该状态表才是运行时的真实依据，而非文件中的 `lifecycle` 注解：`lifecycle: Lifecycle.Theorem("v0.1")` 表示的是*规范*生命周期（契约所承诺的能力）；上方表格表示的是*实现*生命周期（运行时当前实际提供的能力）。当两者出现分歧时，调用方应以状态表作为权威依据。
+上方状态表独立于各源文件中的 `@arch_module(..., lifecycle: Lifecycle.Definition)` 声明，记录当前的运行时一致性状态。在评估某一后端当前实际提供的能力时，请以上方表格及所链接的一致性测试套件为准。
 
 ---
 
@@ -118,7 +118,7 @@ let owner: Heap<Int> = Heap.new(42);
 assert_eq(*owner, 42);
 ```
 
-`AtomicPtr.compare_exchange` 接收一个期望地址与一个替换地址，两者类型均为 `&unsafe T`。成功的交换会发布新地址。调用方必须在所有读者完成访问前保持该内存分配存活。在解释器中，即使 `raw` 直接来自 `Heap.new(42).into_raw()`，通过 `Heap.from_raw(raw)` 回收内存分配也可能会在 `AllocationHeader.load_generation` 中因空指针解引用而失败。
+`AtomicPtr.compare_exchange` 接收一个期望地址与一个替换地址，两者类型均为 `&unsafe T`。成功的交换会发布新地址。调用方必须在所有读者完成访问前保持该内存分配存活，并对其通过 `Heap.into_raw()` 转出的每个分配，使用其原始元素类型恰好通过 `unsafe { Heap.from_raw(raw) }` 回收一次。
 
 ---
 
@@ -131,7 +131,7 @@ let r = m.lock();                        // -> LockResult<MutexGuard<T>>
 let r = m.try_lock();                    // -> TryLockResult<MutexGuard<T>>
 
 m.is_poisoned() -> Bool
-m.poison()           // 建议性标记 — 需显式调用（不由 panic 触发；参见审计 §3.2）
+m.poison()           // 建议性标记 — 需显式调用，不由 panic 触发
 m.clear_poison()
 m.is_locked() -> Bool                    // 尽力而为（best-effort）
 

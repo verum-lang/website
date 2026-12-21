@@ -5,7 +5,7 @@ description: List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — toutes le
 status: partial
 locale: "fr"
 canonicalId: "stdlib/collections"
-canonicalSha256: "bedd856e12065983"
+canonicalSha256: "4259d5632c34ed27"
 slug: "/fr/docs/stdlib/collections"
 ---
 
@@ -201,7 +201,7 @@ let mut packed: List<Byte> = List.with_capacity(xs.len());
 for i in 0..xs.len() { packed.push(xs[i]); }
 ```
 
-Pour d’autres types d’éléments, une API étrangère exige également son propre encodage scalaire ou d’enregistrement. Un pointeur dans une allocation d’emplacements de valeurs Verum expose la représentation de cette allocation.
+Pour les allocations `List<Int>` et `Deque<Int>` adossées à des emplacements de valeur (Value-slot), les lectures et écritures brutes de 8 octets (`ptr_read`, `ptr_write`) via `as_ptr()` et `as_mut_ptr()` suivent le stockage sur le tas exporté aux Niveaux 0 et 1 afin que la représentation d’emplacements de valeur de Verum soit décodée et encodée de manière cohérente puis révoquée avant la libération du stockage. Les allocations brutes, les `List<Byte>` compacts et les tampons étrangers conservent la sémantique de mots machine simples ; les API étrangères exigent toujours leur propre disposition explicite de scalaires ou d’enregistrements.
 
 ### Mutation {#mutation}
 

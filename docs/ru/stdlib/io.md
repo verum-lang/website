@@ -19,7 +19,7 @@ status_defects:
     summary: "Асинхронный опрос ввода-вывода через IoEngine.poll остаётся частичным на разных платформах"
 locale: "ru"
 canonicalId: "stdlib/io"
-canonicalSha256: "fcb91b212c28c80d"
+canonicalSha256: "90814bbb817c424b"
 slug: "/ru/docs/stdlib/io"
 ---
 
@@ -40,14 +40,14 @@ slug: "/ru/docs/stdlib/io"
 | `file.vr` | **partial** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) — константы `O_*`, текучий построитель `OpenOptions` и фабрика `File.options`; обёртки открытия/чтения/записи файлов для Windows ещё не реализованы. |
 | `fs.vr` | **partial** | [core-tests/io/fs](https://github.com/verum-lang/verum/tree/main/core-tests/io/fs) — `FileType` (4 варианта), обратимое преобразование режима `Permissions`, а также операции каталогов, метаданных и `ReadDir` для POSIX и Windows. |
 | `process.vr` | **partial** | [core-tests/io/process](https://github.com/verum-lang/verum/tree/main/core-tests/io/process) — `Stdio` (3 варианта), `ExitStatus` поверх POSIX-кодирования `waitpid` и текучий построитель `Command`. |
-| `async_protocols.vr` | **partial** | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — конструирование футур чтения, записи и сброса буфера. Опрос записи покрывает состояние ожидания (`Pending`), частичный прогресс, завершение и ошибки ввода-вывода. |
+| `core.async.io_protocols` | **partial** | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — конструирование футур чтения, записи и сброса буфера, а также опрос владеющей `WriteFuture<W>.await` для ожидания (`Pending`), частичного прогресса, пустых буферов, `WriteZero` и ошибок ввода-вывода. |
 | `engine.vr` | **partial** | [core-tests/io/engine](https://github.com/verum-lang/verum/tree/main/core-tests/io/engine) — константы ёмкости и законы флагов `IoEvent` `Read`/`Write`/`ReadWrite`. |
 | `mod.vr` | **partial** | [core-tests/io/mod](https://github.com/verum-lang/verum/tree/main/core-tests/io/mod) — псевдоним `IoError` для `StreamError` и достижимость `IoErrorKind` / `SeekFrom` / `IoResult` / `print` через `core.io.*`. |
 
 | Исходный файл | Что в нём находится |
 |---|---|
 | `protocols.vr` | Протоколы `Read`, `Write`, `Seek`, `BufRead`; `StreamError`, `IoErrorKind` (20 вариантов), `IoResult<T>`, `SeekFrom`; `EmptyReader`, `ByteRepeat`, `Sink`, `Chain`, `Take`; `BytesIter`, `LinesIter`, `SplitIter` |
-| `async_protocols.vr` | `AsyncRead`, `AsyncWrite`, `AsyncBufRead`; `ReadFuture<R>`, `WriteFuture<W>`, `FlushFuture<W>`; `read_async`, `write_async`, `flush_async` |
+| `core/async/io_protocols.vr` | `AsyncRead`, `AsyncWrite`, `AsyncBufRead`; `ReadFuture<R>`, `WriteFuture<W>`, `FlushFuture<W>`; `read_async`, `write_async`, `flush_async` |
 | `file.vr` | `File`, `OpenOptions`, `BufReader`, `BufWriter`; `O_RDONLY`/`O_WRONLY`/`O_RDWR`/`O_CREAT`/`O_EXCL`/`O_TRUNC`/`O_APPEND`; `read`, `read_to_string`, `write`, `write_bytes` |
 | `stdio.vr` | `Stdin`, `Stdout`, `Stderr` (и их блокировки); `print`/`println`/`eprint`/`eprintln`; `read_line`, `read_int`, `read_float` |
 | `path.vr` | `Path`, `PathBuf`, `Component` (5 вариантов: `Prefix`, `RootDir`, `CurDir`, `ParentDir`, `Normal`); `MAIN_SEPARATOR`; `normalize`, `join`, `file_name`, `file_stem`, `extension`, `parent` |
@@ -237,6 +237,12 @@ public type AsyncBufRead is protocol {
 нулём. Для непустого входа нулевое количество порождает `WriteZero`. Отрицательное
 количество или количество, превышающее предложенное окно, порождает `InvalidData`.
 
+Ожидание владеющей `WriteFuture<W>` — например `WriteFuture<TcpStream>.await` —
+напрямую разрешает её выходной тип `IoResult<Int>` через обобщённые и переименованные
+псевдонимы типов при компиляции со встроенным архивом стандартной библиотеки. Футуры,
+которые заимствуют локальный поток или буфер вместо владения писателем и буфером,
+отклоняются проверкой заимствований (`E312`).
+
 :::caution{title="Удобные имена находятся на ТИПАХ, а не в протоколах"}
 
 `read_to_end_async`, `write_all_async`, `shutdown_async`,
@@ -268,8 +274,8 @@ sync-under-async (`next_line_async` — это буквально `self.next_lin
 :::
 
 Текущая реализация асинхронного ввода-вывода выполняет синхронный ввод-вывод в рабочем потоке
-(«sync-under-async») — настоящая маршрутизация `io_uring` / `kqueue` / `IOCP` через
-`core.io.engine.IoEngine.poll` находится в плане работ (задача #io-15).
+(«sync-under-async») — прямая маршрутизация `io_uring` / `kqueue` / `IOCP` через
+`core.io.engine.IoEngine.poll` остаётся частичной.
 
 ---
 
@@ -633,7 +639,7 @@ type FileType is
 | `ft.is_symlink() -> Bool` |  |
 
 
-> **Примечание** (#io-10): 4-вариантный `FileType` сворачивает 8 типов POSIX
+> **Примечание:** 4-вариантный `FileType` сворачивает 8 типов POSIX
 > (блочное / символьное устройство / FIFO / сокет попадают в `Unknown`). Потребители,
 > которым нужен полный набор, должны проверять биты режима файла платформы через
 > её низкоуровневый интерфейс `stat`. Тесты POSIX `S_IS*` описывают битовые
@@ -650,7 +656,7 @@ p.readonly() -> Bool                     // ни один бит записи н
 p.set_readonly(readonly: Bool)
 ```
 
-> **Примечание** (#io-11): Для Windows эквивалента пока нет.
+> **Примечание:** Для Windows эквивалента пока нет.
 
 ### `DirEntry` {#direntry}
 

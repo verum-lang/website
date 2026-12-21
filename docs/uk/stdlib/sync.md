@@ -13,7 +13,7 @@ status_defects:
     summary: "Нативна компіляція може відхиляти виклики через узагальнений ініціалізатор. Обгортка, що передає посилання на збережений запис, може зазнати невдачі, коли її викликач читає поле."
 locale: "uk"
 canonicalId: "stdlib/sync"
-canonicalSha256: "c5285a6d2cc74a21"
+canonicalSha256: "a176fa34c670d77b"
 slug: "/uk/docs/stdlib/sync"
 ---
 
@@ -53,7 +53,7 @@ slug: "/uk/docs/stdlib/sync"
 |---|---|---|
 | `atomic.vr`    | **stable** | [core-tests/sync/atomic](https://github.com/verum-lang/verum/tree/main/core-tests/sync/atomic) — неперетинність варіантів `MemoryOrdering`, ін'єктивність канонічних токенів `name()` та закони `Eq`; однопотокові цикли читання/запису/атомарного додавання (`load`/`store`/`fetch_add`) для `AtomicInt`/`AtomicBool`. Конкуренція атомарних операцій наживо покрита у `vcs/specs/L2-standard/sync/atomic/`. |
 | `mutex.vr` | **partial** | [core-tests/sync/mutex](https://github.com/verum-lang/verum/tree/main/core-tests/sync/mutex) — перевірки створення та стану отруєння не підтверджують час життя охоронця. Див. обмеження бекендів нижче. |
-| `rwlock.vr` | **partial** | Початковий код визначає пріоритет письменника, відновлення після отруєння та окремі черги очікування. Конкурентна передача охоронців усе ще потребує наскрізної перевірки під час виконання. [Аудит RwLock](https://github.com/verum-lang/verum/tree/main/core-tests/sync/rwlock) |
+| `rwlock.vr` | **partial** | [core-tests/sync/rwlock](https://github.com/verum-lang/verum/tree/main/core-tests/sync/rwlock) — початковий код визначає пріоритет письменника, відновлення після отруєння та окремі черги очікування; конкурентна передача охоронців усе ще потребує наскрізної перевірки під час виконання. |
 | `semaphore.vr` | **stable** | [core-tests/sync/semaphore](https://github.com/verum-lang/verum/tree/main/core-tests/sync/semaphore) — послідовні цикли `try_acquire`/`release`/`try_acquire_many`/`release_many`, оновлення місткості та доступності через `add_permits`, `forget_permit` та еквівалентність `binary()` до `new(1)`. Конкуренція наживо перевіряється у специфікаціях L2. |
 | `condvar.vr` | **partial** | [core-tests/sync/condvar](https://github.com/verum-lang/verum/tree/main/core-tests/sync/condvar) — публічний API підтримує очікування за предикатом, тайм-аути та відновлення охоронця. Доставлення блокувальних сповіщень має описані нижче обмеження інтерпретатора та нативного бекенду. [Умовна змінна](#condvar-condition-variable) |
 | `barrier.vr`   | **stable** | [core-tests/sync/barrier](https://github.com/verum-lang/verum/tree/main/core-tests/sync/barrier) — проходять `Barrier.new`, методи доступу, `BarrierWaitResult`, `Default`, `Phaser.new`, атомарні методи доступу та швидкий шлях нульового лічильника `CountDownLatch.new`; залежні від futex шляхи очікування покрито на рівні L2. |
@@ -61,11 +61,7 @@ slug: "/uk/docs/stdlib/sync"
 | `once.vr`      | **stable** | [core-tests/sync/once](https://github.com/verum-lang/verum/tree/main/core-tests/sync/once) — неперетинність варіантів `OnceState`, канонічні токени `name()` (`New` / `InProgress` / `Done` / `Poisoned`) та закони `Eq`. Багатопотокове покриття `Once.call_once` / `call_once_force` міститься на рівні L2. |
 | `mod.vr`       | **stable** | [core-tests/sync/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sync/mod) — розв'язання реекспортів верхнього рівня, еквівалентність прямих підмодулів та розв'язання курованої прелюдії (`Mutex`, `MutexGuard`, `RwLock`, `AtomicInt`, `AtomicBool`, `Send`, `Sync`). |
 
-Таблиця статусів є фактичним станом середовища виконання, а не анотацією `lifecycle`
-у файлі: `lifecycle: Lifecycle.Theorem("v0.1")` — це життєвий цикл *специфікації*
-(те, що обіцяє контракт); наведена вище таблиця — це життєвий цикл
-*реалізації* (те, що середовище виконання забезпечує зараз).
-Коли вони розходяться, джерелом істини для викликачів є таблиця.
+Таблиця статусів вище фіксує поточну відповідність середовища виконання незалежно від оголошення `@arch_module(..., lifecycle: Lifecycle.Definition)` у вихідному файлі. Оцінюючи можливості бекенда на сьогодні, покладайтеся на наведену вище таблицю та пов’язані набори тестів відповідності.
 
 ---
 
@@ -142,10 +138,9 @@ assert_eq(*owner, 42);
 
 `AtomicPtr.compare_exchange` приймає очікувану адресу та адресу заміни,
 обидві типу `&unsafe T`. Успішний обмін публікує
-адресу. Викликач повинен підтримувати алокацію живою, доки не завершать роботу всі читачі.
-Повернення алокації через `Heap.from_raw(raw)` може завершитися в інтерпретаторі
-збоєм із розіменуванням null в `AllocationHeader.load_generation`,
-навіть коли `raw` походить безпосередньо з `Heap.new(42).into_raw()`.
+адресу. Викликач повинен підтримувати алокацію живою, доки не завершать роботу всі
+читачі, та повернути кожну алокацію, видану через `Heap.into_raw()`, рівно один раз
+за допомогою `unsafe { Heap.from_raw(raw) }` з її початковим типом елемента.
 
 ---
 
@@ -158,7 +153,7 @@ let r = m.lock();                        // -> LockResult<MutexGuard<T>>
 let r = m.try_lock();                    // -> TryLockResult<MutexGuard<T>>
 
 m.is_poisoned() -> Bool
-m.poison()           // рекомендаційний — явний (не через паніку; див. аудит §3.2)
+m.poison()           // рекомендаційний — явний, не через паніку
 m.clear_poison()
 m.is_locked() -> Bool                    // за найкращим зусиллям
 

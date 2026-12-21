@@ -5,7 +5,7 @@ description: "List、Map、Set、Deque、BinaryHeap、BTreeMap、BTreeSet ——
 status: partial
 locale: "zh"
 canonicalId: "stdlib/collections"
-canonicalSha256: "bedd856e12065983"
+canonicalSha256: "4259d5632c34ed27"
 slug: "/zh/docs/stdlib/collections"
 ---
 
@@ -238,7 +238,7 @@ let mut packed: List<Byte> = List.with_capacity(xs.len());
 for i in 0..xs.len() { packed.push(xs[i]); }
 ```
 
-对于其他元素类型，外部 API 也需要其自身的标量或记录编码格式。指向 Verum 值槽分配的指针暴露的是该分配的内部表示。
+对于由值槽（Value-slot）支持的 `List<Int>` 与 `Deque<Int>` 分配，通过 `as_ptr()` 和 `as_mut_ptr()` 进行的 8 字节原始读写（`ptr_read`、`ptr_write`）会在 Tier 0 和 Tier 1 中追踪导出的堆底层存储区域，使 Verum 的值槽表示得到一致的编解码，并在底层存储释放前撤销映射。原始内存分配、紧凑存储的 `List<Byte>` 以及外部缓冲区仍保持普通机器字语义；外部 API 仍然需要其自身显式的标量或记录布局。
 
 ### 变更操作 {#mutation}
 

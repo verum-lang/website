@@ -4,7 +4,7 @@ title: "security — 概要"
 description: "Verum のセキュリティプリミティブ — 暗号技術、実行時分類タグ、リージョン、ケイパビリティ、アイデンティティ、シークレット。統一された産業標準ライブラリ。"
 locale: "ja"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "3caaa60273ceff8b"
+canonicalSha256: "14cbac91e2f63278"
 slug: "/ja/docs/stdlib/security/overview"
 ---
 
@@ -24,16 +24,16 @@ slug: "/ja/docs/stdlib/security/overview"
 
 すべての鍵型とナンス型は固定長バイト配列です。`AesKey128` は `[Byte; 16]`、`AesKey256` は `[Byte; 32]`、`ChaChaKey` は `[Byte; 32]` であり、すべての AEAD ナンスは `[Byte; 12]`（RFC 8446 / RFC 9001 規約）です。サイズの誤った鍵やナンスは実行時条件ではなく**型エラー**となります。他のエコシステムで暗号 API を悩ませてきたナンス再利用バグを構造的に書きにくくしています。
 
-### 3. 構造による定数時間実行 — パフォーマンスのためのハードウェアアクセラレーション付き {#3-constant-time-by-construction-with-hardware-accel-for-perf}
+### 3. 構造による定数時間実行 {#3-constant-time-by-construction-with-hardware-accel-for-perf}
 
-このレイヤーのすべてのプリミティブは、アルゴリズムレベルで定数時間実行です。リファレンス実装では次を採用しています。
+このレイヤーのすべてのプリミティブは純粋 Verum で実装されており、アルゴリズムレベルで定数時間実行となるよう設計されています。
 
 - 秘密データに依存するデータ依存分岐を行わない。
 - 秘密バイトでインデックス付けされたメモリアクセスを行わない（S-box ルックアップを使用する AES を除く — [`cipher`](/ja/docs/stdlib/security/cipher#side-channels) を参照）。
 - 固定回数の反復。
 - [`core.subtle.constant_time.constant_time_eq`](/ja/docs/stdlib/subtle) による定数時間比較。
 
-本番環境のスループットのために、すべてのホットパスにはハードウェアプリミティブ（AES-NI、VAES-512、SHA-NI、PCLMULQDQ、ARMv8 Crypto Extensions）にバインドする `@cfg(feature = "crypto-accel")` 置換ポイントがあります。リファレンスコードは引き続き利用可能であり、`vcs/specs/L1-core/security/` のプロパティテストを通じてアクセラレーションパスとの差分テストが行われます。
+すべての暗号アルゴリズムは、外部 C ライブラリや別個のハードウェアアクセラレーション用シムを使用せず、VBC およびネイティブ LLVM ローワリングを通じて直接コンパイルされます。
 
 ### 4. 本番環境優先、標準準拠 {#4-production-first-standards-aligned}
 
@@ -180,27 +180,28 @@ core/security/
 
 | プリミティブ | ステータス | 備考 |
 |---|---|---|
-| SHA-256, SHA-384, SHA-512 | ⚠️ 部分的 | SHA-256 のインタープリターファイナライズは、推論されたビッグエンディアンバイト結果のインデックス参照中に失敗します。ネイティブダイジェスト実行にも配列表現の制限があります。各アルゴリズムとバックエンドには個別の検証が必要です。[ハッシュのランタイム制限事項](/ja/docs/stdlib/hash#core-hash-crypto-the-collision-resistant-digests)を参照してください。 |
-| SHA-1（レガシー） | ⚠️ インタープリターのみ | 同じ形状および同じ障害：`abc` はインタープリター下では `a9993e36…` を返しますが、AOT 下では `Sha1.update` 内部で `0x0` になります。 |
-| BLAKE3 | ⚠️ インタープリターのみ | 同じ形状および同じ障害：`abc` はインタープリター下では `6437b3ac…` を返しますが、AOT 下では `Blake3.update` 内部で `0x0` になります。 |
-| HMAC-SHA-{256,384,512} | ⚠️ 部分的 | HMAC-SHA-256 は影響を受ける SHA-256 状態をファイナライズします。この依存関係により、汎用的なインタープリターサポートを主張できません。ネイティブ実行にも配列アクセスの制限があります。範囲については [HMAC](/ja/docs/stdlib/mac#hmac) を参照してください。 |
-| HKDF-SHA-{256,384,512} | ⚠️ 部分的 | HKDF-SHA-256 は HMAC-SHA-256 および影響を受ける SHA-256 ファイナライザーに依存しています。正常な導出には、各バリアントとバックエンドごとの個別実行チェックが必要です。[HKDF](/ja/docs/stdlib/security/kdf) を参照してください。 |
-| AES-128（ブロック暗号） | ✅ 本番対応 | リファレンス + AES-NI / ARMv8 フック。両方の Tier で FIPS-197 C.1 ベクターに対してバイト単位で検証済み：鍵 `2b7e151628aed2a6abf7158809cf4f3c`、平文 `3243f6a8885a308d313198a2e0370734`、暗号文 `3925841d02dc09fbdc118597196a0b32`。「クラッシュしなくなった」ではなく公開されたベクターと照合して確認済み — 解決されたが誤ったブロック暗号はゼロタグを生成し、まったくクラッシュしません。 |
-| AES-256（ブロック暗号） | ✅ 本番対応 | 両方の Tier で FIPS-197 C.3 ベクターに対してバイト単位で検証済み：鍵 `000102…1f`、平文 `00112233445566778899aabbccddeeff`、暗号文 `8ea2b7ca516745bfeafc49904b496089`。AES-128 とは別に計測済み — 60 ワードの鍵スケジュールは独自のコードパスであり、128 ビットベクターはそれを代弁しません。 |
-| AES-GCM | ⚠️ インタープリターのみ | TLS/QUIC で使用される 12 バイト IV パスには、4 バイトの暗号文と 16 バイトのタグを持つインタープリターのコントロールがあります。記録された AOT コントロールは `Aes128Gcm.new` を完了しますが、パックされたバイトフィールドへの参照である `h: &[Byte; 16]` を通じて GHASH サブキーを読み取る際に `gcm_encrypt_common` でフォールトします。 |
-| ChaCha20 | ⚠️ インタープリターのみ | RFC 8439。インタープリター下では正常に動作し（8 バイトのゼロに対する `chacha20_xor` は 8 バイトの非ゼロ鍵ストリームを返します）、AOT バイナリは `0x7a385155bee7079f` でフォールトします。そのアドレスは鍵ストリーム自体がポインターとして使用されたものです：`chacha20_block` はパックされた `[Byte; 64]` を**返し**、それをインデックス参照するとダイジェストの項で説明したのと同じランタイムコンテナ分類器にヒットします。低レベルブロック関数と `chacha20_xor` API の両方で確認済みで、同一アドレスでフォールトします。 |
-| Poly1305 | ⚠️ インタープリターのみ | 5 × 26 ビットリム。インタープリター下では正常に動作し（`poly1305_mac` は 16 バイトのすべて非ゼロのタグを返します）、AOT バイナリは `Poly1305.update` 内部の `0x0` でフォールトします。ダイジェストと同じ形状です：ランタイムコンテナ分類器を通じて読み取られる `[Byte; N]` バッファフィールド。確認済み。 |
-| ChaCha20-Poly1305 AEAD | ⚠️ インタープリターのみ | RFC 8439。インタープリター下では正常に動作し、4 バイトの平文に対して 4 バイトの暗号文と 16 バイトのすべて非ゼロのタグを返します。AOT バイナリは `chacha20_block` 内部の `0x0` でフォールトします。この構成の両半分がそれぞれ影響を受けており（上の 2 行を参照）、最初に暗号側で停止します。確認済み。 |
-| X25519 | インタープリター | 公開鍵導出および鍵共有は、ソースおよびシリアライズされたバイトコードから RFC 7748 ベクターを再現します。ネイティブスカラー演算はモンゴメリラダーを実装しています。パブリックメソッドのネイティブビルドは固定長配列のローワリング中に停止する場合があります。 |
-| ML-KEM | ✅ 純粋 Verum | FIPS 203 ML-KEM-512 / 768 / 1024。SHA-3 / SHAKE 上で NTT 演算および暗黙的拒否カプセル化解除を備えた純粋 Verum 実装（`core/security/pq/ml_kem.vr`）。 |
-| ML-DSA | ✅ 純粋 Verum | FIPS 204 ML-DSA-44 / 65 / 87。ヘッジ付き署名および検証を備えた純粋 Verum 実装（`core/security/pq/ml_dsa.vr`）。 |
-| SLH-DSA (SPHINCS+) | ✅ 純粋 Verum | FIPS 205 全 12 パラメータセット（SHA-2 および SHAKE、`s`/`f`）。反復 treehash を用いた純粋 Verum 実装（`core/security/pq/sphincs_plus.vr`）。 |
-| BLS12-381 | ✅ 純粋 Verum | 32 ビットリム CIOS モンゴメリ算術、タワー `F_{p^2} -> F_{p^6} -> F_{p^12}`、点解凍、最適 Ate ペアリング、マルチペアリング、双線形性、RFC 9380 SSWU hash-to-curve、IETF draft-05 署名、集約、およびしきい値 Shamir 結合（`core/security/ecc/bls12_381.vr`）。ドキュメント化された OS ABI の外側で libc を使用せず、Tier 1 AOT および Tier 0 でネイティブに実行されます。 |
-| Halo2 + KZG10 & STARK + FRI | ✅ 純粋 Verum | BLS12-381 上の純粋 Verum Plonkish + KZG10 エンジン（`core/security/zk/halo2/engine.vr`）および Goldilocks / BabyBear / Mersenne31 / カスタム体上の STARK + FRI エンジン（`core/security/zk/stark/engine.vr`）。 |
-| Ed25519 | ✅ 純粋 Verum | `core/security/ecc/ed25519.vr` における RFC 8032 署名（ECVRF と共有）。 |
-| P-256（ECDSA + ECDHE） | ✅ 純粋 Verum | `core/security/ecc/p256.vr` における FIPS 186-4 NIST P-256 曲線演算、ECDH、および ECDSA。 |
-| RSA-PSS（検証のみ） | ⚠️ 部分的 | レガシー証明書チェーン |
-| AES-GCM-SIV | ⚠️ 部分的 | ナンス誤用耐性 |
+| SHA-256, SHA-384, SHA-512 | 部分的 | 純粋 Verum 実装。`Sha256.digest` はインタプリタ上で FIPS 180-4 テストベクターに一致します。ネイティブ AOT でのダイジェスト実行には固定長配列表現の制限が残っており、アルゴリズムごとの個別検証が必要です。[`core.hash`](/ja/docs/stdlib/hash#core-hash-crypto-the-collision-resistant-digests) を参照してください。 |
+| SHA-3 / SHAKE | 純粋 Verum | SHA3-256/384/512 および SHAKE128/256 をサポートする純粋 Verum Keccak-f[1600] スポンジ（ML-KEM、ML-DSA、SLH-DSA と共有）。 |
+| SHA-1（レガシー） | インタープリター | 純粋 Verum。インタプリタ上で既知回答ベクター（`abc` → `a9993e36…`）に一致します。ネイティブ AOT 実行は固定長バイト配列フィールドのローワリングによる制限を受けます。 |
+| BLAKE3 | インタープリター | 純粋 Verum。インタプリタ上で既知回答ベクター（`abc` → `6437b3ac…`）に一致します。ネイティブ AOT 実行は固定長バイト配列フィールドのローワリングによる制限を受けます。 |
+| HMAC-SHA-{256,384,512} | 部分的 | 純粋 Verum。`hmac_sha256` はインタプリタ上で RFC 4231 テストベクターを通過します。ネイティブ AOT 実行は個別検証が必要です。[HMAC](/ja/docs/stdlib/mac#hmac) を参照してください。 |
+| HKDF-SHA-{256,384,512} | 部分的 | 純粋 Verum。`hkdf_sha256` はインタプリタ上でエンドツーエンド実行できます。ネイティブ AOT 実行は個別検証が必要です。[HKDF](/ja/docs/stdlib/security/kdf) を参照してください。 |
+| AES-128（ブロック暗号） | 両ティア | Tier 0 および Tier 1 AOT の両方で FIPS-197 C.1 ベクターに対して検証済みの純粋 Verum リファレンス実装（鍵 `2b7e151628aed2a6abf7158809cf4f3c`、平文 `3243f6a8885a308d313198a2e0370734`、暗号文 `3925841d02dc09fbdc118597196a0b32`）。 |
+| AES-256（ブロック暗号） | 両ティア | Tier 0 および Tier 1 AOT の両方で FIPS-197 C.3 ベクターに対して検証済みの純粋 Verum 実装（鍵 `000102…1f`、平文 `00112233445566778899aabbccddeeff`、暗号文 `8ea2b7ca516745bfeafc49904b496089`）。 |
+| AES-GCM | インタープリター | TLS/QUIC で使用される 12 バイト IV パスはインタプリタ上で通過します。ネイティブ AOT は現在、パックされたバイト配列フィールド参照経由で GHASH サブキーを読み取る際に `gcm_encrypt_common` 内でフォールトします。 |
+| ChaCha20 | インタープリター | インタプリタ上で検証済みの純粋 Verum RFC 8439 暗号。ネイティブ AOT は現在、返されたパック済み `[Byte; 64]` ブロックのインデックス参照でフォールトします。 |
+| Poly1305 | インタープリター | インタプリタ上で検証済みの 5 × 26 ビットリム実装。ネイティブ AOT は現在、`Poly1305.update` 内でパック済み `[Byte; N]` バッファフィールドを読み取る際にフォールトします。 |
+| ChaCha20-Poly1305 AEAD | インタープリター | インタプリタ上で検証済みの純粋 Verum RFC 8439 AEAD。ネイティブ AOT は上記の ChaCha20 および Poly1305 のパック配列ローワリング制限を共有しています。 |
+| X25519 | インタープリター | 公開鍵導出および鍵共有は、ソースおよびシリアライズされたバイトコードから RFC 7748 ベクターを再現します。ネイティブスカラー演算はモンゴメリラダーを実装しています。パブリックメソッドのネイティブビルドは固定長配列のローワリング制限に達する場合があります。 |
+| ML-KEM | 純粋 Verum | FIPS 203 ML-KEM-512 / 768 / 1024。SHA-3 / SHAKE 上で NTT 演算および暗黙的拒否カプセル化解除を備えた純粋 Verum 実装（`core/security/pq/ml_kem.vr`）。 |
+| ML-DSA | 純粋 Verum | FIPS 204 ML-DSA-44 / 65 / 87。ヘッジ付き署名および検証を備えた純粋 Verum 実装（`core/security/pq/ml_dsa.vr`）。 |
+| SLH-DSA (SPHINCS+) | 純粋 Verum | FIPS 205 全 12 パラメータセット（SHA-2 および SHAKE、`s`/`f`）。反復 treehash を用いた純粋 Verum 実装（`core/security/pq/sphincs_plus.vr`）。 |
+| BLS12-381 | 純粋 Verum | 32 ビットリム CIOS モンゴメリ算術、タワー `F_{p^2} -> F_{p^6} -> F_{p^12}`、点解凍、最適 Ate ペアリング、マルチペアリング、双線形性、RFC 9380 SSWU hash-to-curve、IETF draft-05 署名、集約、およびしきい値 Shamir 結合（`core/security/ecc/bls12_381.vr`）。ドキュメント化された OS ABI の外側で libc を使用せず、Tier 1 AOT および Tier 0 でネイティブに実行されます。 |
+| Halo2 + KZG10 & STARK + FRI | 純粋 Verum | BLS12-381 上の純粋 Verum Plonkish + KZG10 エンジン（`core/security/zk/halo2/engine.vr`）および Goldilocks / BabyBear / Mersenne31 / カスタム体上の STARK + FRI エンジン（`core/security/zk/stark/engine.vr`）。 |
+| Ed25519 | 純粋 Verum | `core/security/ecc/ed25519.vr` における RFC 8032 署名（ECVRF と共有）。 |
+| P-256（ECDSA + ECDHE） | 純粋 Verum | `core/security/ecc/p256.vr` における FIPS 186-4 NIST P-256 曲線演算、ECDH、および ECDSA。 |
+| RSA（PKCS#1 v1.5 / PSS / OAEP） | 純粋 Verum | 純粋 Verum による検証（`core/security/sig/rsa.vr`）および OAEP 暗号化（`core/security/encrypt/rsa_oaep.vr`）。 |
+| AES-GCM-SIV | 部分的 | ナンス誤用耐性 AEAD。 |
 
 ## 引用 {#citations}
 

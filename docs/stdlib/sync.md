@@ -49,7 +49,7 @@ is not a native-parity guarantee. Status names follow the
 |---|---|---|
 | `atomic.vr`    | **stable** | [core-tests/sync/atomic](https://github.com/verum-lang/verum/tree/main/core-tests/sync/atomic) — `MemoryOrdering` variant disjointness, `name()` canonical-token injectivity, and `Eq` laws; single-threaded `AtomicInt`/`AtomicBool` load/store/fetch_add round-trips. Live atomic contention is covered in `vcs/specs/L2-standard/sync/atomic/`. |
 | `mutex.vr` | **partial** | [core-tests/sync/mutex](https://github.com/verum-lang/verum/tree/main/core-tests/sync/mutex) — construction and poison-state checks do not establish guard lifetime. See the backend limitations below. |
-| `rwlock.vr` | **partial** | The source defines writer preference, poison recovery and separate wait queues. Concurrent guard handoff still needs end-to-end runtime validation. [RwLock audit](https://github.com/verum-lang/verum/tree/main/core-tests/sync/rwlock) |
+| `rwlock.vr` | **partial** | [core-tests/sync/rwlock](https://github.com/verum-lang/verum/tree/main/core-tests/sync/rwlock) — the source defines writer preference, poison recovery and separate wait queues; concurrent guard handoff still needs end-to-end runtime validation. |
 | `semaphore.vr` | **stable** | [core-tests/sync/semaphore](https://github.com/verum-lang/verum/tree/main/core-tests/sync/semaphore) — sequential `try_acquire`/`release`/`try_acquire_many`/`release_many` cycles, `add_permits` capacity and availability updates, `forget_permit`, and `binary()` equivalence to `new(1)`. Live contention is in L2 specs. |
 | `condvar.vr` | **partial** | [core-tests/sync/condvar](https://github.com/verum-lang/verum/tree/main/core-tests/sync/condvar) — the public API supports predicate waits, timeouts and guard recovery. Blocking delivery has interpreter and native limitations described below. [Condition variable](#condvar-condition-variable) |
 | `barrier.vr`   | **stable** | [core-tests/sync/barrier](https://github.com/verum-lang/verum/tree/main/core-tests/sync/barrier) — `Barrier.new`, accessors, `BarrierWaitResult`, `Default`, `Phaser.new`, atomic accessors, and `CountDownLatch.new` zero-counter fast path pass; futex-dependent wait paths are covered at L2. |
@@ -57,11 +57,10 @@ is not a native-parity guarantee. Status names follow the
 | `once.vr`      | **stable** | [core-tests/sync/once](https://github.com/verum-lang/verum/tree/main/core-tests/sync/once) — `OnceState` variant disjointness, `name()` canonical tokens (`New` / `InProgress` / `Done` / `Poisoned`), and `Eq` laws. Multi-threaded `Once.call_once` / `call_once_force` coverage is at L2. |
 | `mod.vr`       | **stable** | [core-tests/sync/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sync/mod) — top-level re-export resolution, submodule-direct equivalence, and curated prelude resolution (`Mutex`, `MutexGuard`, `RwLock`, `AtomicInt`, `AtomicBool`, `Send`, `Sync`). |
 
-The status table is the runtime truth, not the file's `lifecycle`
-annotation: `lifecycle: Lifecycle.Theorem("v0.1")` is the *spec*
-lifecycle (what the contract promises); the table above is the
-*implementation* lifecycle (what the runtime currently delivers).
-When the two diverge, the table is the source of truth for callers.
+The status table above records current runtime conformance independently of each
+file's `@arch_module(..., lifecycle: Lifecycle.Definition)` source declaration.
+When evaluating what a backend delivers today, rely on the table above and the
+linked conformance suites.
 
 ---
 
@@ -138,10 +137,9 @@ assert_eq(*owner, 42);
 
 `AtomicPtr.compare_exchange` takes an expected address and a replacement
 address, both of type `&unsafe T`. A successful exchange publishes the
-address. The caller must keep the allocation alive until all readers finish.
-Reclaiming an allocation through `Heap.from_raw(raw)` can fail in the
-interpreter with a null dereference in `AllocationHeader.load_generation`,
-even when `raw` comes directly from `Heap.new(42).into_raw()`.
+address. The caller must keep the allocation alive until all readers finish,
+and reclaim each allocation handed out via `Heap.into_raw()` exactly once
+through `unsafe { Heap.from_raw(raw) }` with its original element type.
 
 ---
 
@@ -154,7 +152,7 @@ let r = m.lock();                        // -> LockResult<MutexGuard<T>>
 let r = m.try_lock();                    // -> TryLockResult<MutexGuard<T>>
 
 m.is_poisoned() -> Bool
-m.poison()           // advisory — explicit (not panic-driven; see audit §3.2)
+m.poison()           // advisory — explicit, not panic-driven
 m.clear_poison()
 m.is_locked() -> Bool                    // best-effort
 

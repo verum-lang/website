@@ -87,6 +87,13 @@ For `T: Neg<Output = Int>`, `-value` returns an `Int` even when `value`
 is a record of type `T`. An inherited `Neg` bound supplies the same result
 type. A separate protocol on `T` may declare its own `Output`.
 
+Imported nominal binary operators (`==`, `!=`, `<`, `<=`, `>`, `>=`, `-`, and
+`Ord.cmp` — including bare and applied sum constructors such as
+`Device.CPU == Device.CPU`, `GPUBackend.Metal`, and generic variant wrappers)
+resolve through the operand's canonical declaring nominal owner across both
+Tier 0 and Tier 1 AOT. An identically named type in another module cannot
+hijack a sibling module's operator implementation.
+
 ## Closure protocols
 
 Function types come in three flavours:
@@ -208,8 +215,8 @@ See [language/patterns](/docs/language/patterns) and
 ```verum
 let n: Int = 3.7 as Int;        // truncates to 3 (via Float.to_int)
 let s: Int = "42" as Int;       // parses — error at compile time if impossible
-let p: *mut Byte = slice.as_ptr();
-let b: Byte = (n as u8);
+let p: &unsafe Byte = slice.as_ptr();
+let b: Byte = n as Byte;
 ```
 
 `as` dispatches to the `From`/`Into` protocol when implemented, or

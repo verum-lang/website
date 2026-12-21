@@ -4,7 +4,7 @@ title: Asynchronisme et concurrence
 description: "Documentation Verum : Asynchronisme et concurrence."
 locale: "fr"
 canonicalId: "language/async-concurrency"
-canonicalSha256: "8c5d6fc7c2ae2e5d"
+canonicalSha256: "1b2bd5a558c6d991"
 slug: "/fr/docs/language/async-concurrency"
 ---
 
@@ -71,11 +71,17 @@ est un type associé, de sorte qu’une future peut produire un scalaire, un enr
 `Result<T, E>`. `Poll.Ready(Result.Err(error))` signifie que la future s’est
 achevée avec une erreur ; c’est distinct de `Poll.Pending`.
 
-**Limitation connue :** les sorties génériques importées de futures
-et les charges utiles d’enregistrements imbriqués présentent encore des lacunes dans la propagation
-de types du compilateur. Une future directe qui fonctionne ne garantit pas que toute
-combinaison de types associés fonctionne à travers une enveloppe générique importée.
-Vérifiez ce chemin dans le mode d’exécution utilisé par votre application.
+Les futures propriétaires issues d’archives dont le `Output` se développe à
+travers des alias de types génériques ou renommés — telles que
+`WriteFuture<TcpStream>` produisant `IoResult<Int>` — résolvent directement la
+disposition de leur résultat propriétaire lors de `.await`, tandis que les
+futures transportant des références empruntées au-delà des frontières de
+suspension ou de retour sont rejetées par la vérification d’emprunts (`E312`).
+
+**Limitation connue :** les sorties arbitraires de futures génériques imbriquées
+et les combinaisons personnalisées de types associés en dehors des enveloppes
+propriétaires vérifiées nécessitent encore une vérification dans le mode
+d’exécution utilisé par votre application.
 
 ## `spawn` {#spawn}
 

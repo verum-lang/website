@@ -4,7 +4,7 @@ title: 演算子
 description: 完全な演算子一覧 — 優先順位、結合性、オーバーロードプロトコル。
 locale: "ja"
 canonicalId: "reference/operators"
-canonicalSha256: "24bf53a3ac664b35"
+canonicalSha256: "bebc81aaae2a6599"
 slug: "/ja/docs/reference/operators"
 ---
 
@@ -76,6 +76,8 @@ Verum のすべての演算子をカテゴリ別に整理し、優先順位、�
 | `a()`          | `FnOnce` / `FnMut` / `Fn`| （クロージャプロトコル — 下記参照）                   |
 
 `T: Neg<Output = Int>` の場合、`value` が型 `T` のレコードであっても `-value` は `Int` を返します。継承された `Neg` 境界も同じ結果型を提供します。`T` 上の別のプロトコルでは独自の `Output` を宣言できます。
+
+インポートされた公称型の二項演算子（`==`、`!=`、`<`、`<=`、`>`、`>=`、`-`、および `Ord.cmp`。`Device.CPU == Device.CPU`、`GPUBackend.Metal`、ジェネリックバリアントラッパーなどの単純・適用済み直和型コンストラクタを含む）は、Tier 0 と Tier 1 AOT の両方でオペランドの正規の宣言元公称型所有者を通じて解決されます。別モジュール内の同名型が兄弟モジュールの演算子実装を乗っ取ることはありません。
 
 ## クロージャプロトコル {#closure-protocols}
 
@@ -183,8 +185,8 @@ if x is not None             { use(x); }             // 否定
 ```verum
 let n: Int = 3.7 as Int;        // 3 に切り捨て（Float.to_int 経由）
 let s: Int = "42" as Int;       // パース — 不可能な場合はコンパイル時エラー
-let p: *mut Byte = slice.as_ptr();
-let b: Byte = (n as u8);
+let p: &unsafe Byte = slice.as_ptr();
+let b: Byte = n as Byte;
 ```
 
 `as` は実装されている場合は `From`/`Into` プロトコルへ、プリミティブの場合はコンパイラ組み込みの変換へディスパッチします。

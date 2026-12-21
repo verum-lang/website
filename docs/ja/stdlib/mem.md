@@ -5,7 +5,7 @@ description: "CBGR（ケイパビリティ付き世代参照） — Heap、Share
 status: partial
 locale: "ja"
 canonicalId: "stdlib/mem"
-canonicalSha256: "4c2b578d91e22857"
+canonicalSha256: "056adac76ac4ec38"
 slug: "/ja/docs/stdlib/mem"
 ---
 
@@ -15,46 +15,37 @@ CBGR（ケイパビリティ付き世代参照）、3 ティア参照モデル�
 
 ## モジュールステータス {#module-status}
 
-各標準ライブラリモジュールは、ソースの先頭にある `@arch_module(..., lifecycle: Lifecycle.X("vN.M"))` ディレクティブによって成熟度を宣言します。ライフサイクルには次の 4 つの状態があります。
-
-| ステータス | 意味 | API 安定性 |
-|---|---|---|
-| **Theorem** | 実装が完了し、機械化証明が付属しており、ティア整合テストスイートが `--interp` と `--aot` の両方で成功しています。 | 安定 — メジャーバージョン内では追加のみ行われ、破壊的変更はありません。 |
-| **Conjecture** | 実装は完了しています。証明は進行中で、少なくとも 1 つのティアでテストが成功しています。 | 方針として安定 — 欠陥の露出によりリネームが必要になった場合、バグ修正に伴う破壊的変更が入ることがあります。 |
-| **Draft** | 実装が未完了であるか、一部が機能フラグの背後にあります。API はまだ変更される可能性があります。 | 不安定 — 特定の Verum バージョンに固定してください。 |
-| **Deprecated** | 別のモジュールに置き換えられました。次のメジャーバージョンまでソースレベルの互換性のために維持されます。 | 削除予定 — 非推奨注記に従って移行してください。 |
-
-直交するカバレッジ軸:
+各 `core.mem` ソースモジュールは、ソースコード内の `@arch_module(..., lifecycle: Lifecycle.Definition)` 宣言とともに `core-tests/mem/` 下の適合性カバレッジを持ちます。以下の表は、各サブモジュールの宣言済みライフサイクルと、Tier 0（`--interp`）および Tier 1（`--aot`）における現在のランタイム適合性カバレッジを記録しています。
 
 | 軸 | 記号 | 意味 |
 |---|---|---|
-| **ティア** | `--interp` ✓ / `--aot` ✓ | 両方のティアでモジュールの公開サーフェスが検証されています。`--interp` は必須であり、`--aot` は「ティア整合」ゲートです。 |
+| **ティア** | `--interp` ✓ / `--aot` ✓ | 両方のティアでモジュールの公開サーフェスが検証されています。`--interp` は必須であり、`--aot` はネイティブパリティを追跡します。 |
 | **テストカバレッジ** | full / partial / none | 「full」には `core-tests/<x>/<y>/` 配下のユニット・プロパティ・統合・回帰の各スイートが必要です。 |
 
 ### `core.mem` モジュール別ステータス {#core-mem-per-module-status}
 
-この表は、各ソースファイルで宣言された `@arch_module(... lifecycle: ...)` **および** `core-tests/mem/` のテストカバレッジ状態を反映しています。
+この表は、各ソースファイルで宣言された `@arch_module` ライフサイクルと、`core-tests/mem/` のテストカバレッジ状態を反映しています。
 
 | ファイル | ライフサイクル | ティア | テスト | 注記 |
 |---|---|---|---|---|
-| `capability.vr` | Theorem | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/capability/` — ケイパビリティビット、マスク、および減衰則 |
-| `header.vr` | Theorem | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/header/` — 32 バイトの `AllocationHeader` レイアウトと世代・エポックアクセサ |
-| `size_class.vr` | Theorem | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/size_class/` — サイズクラス検索、アライメント、およびページヘッダサイズ算出 |
-| `thin_ref.vr` | Theorem | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/thin_ref/` — コンストラクタフィールドの往復変換、`.message()`、および `.eq()` がインタプリタでカバーされています |
-| `fat_ref.vr` | Theorem | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/fat_ref/` — 32 バイトのファット参照レイアウトとメタデータアクセサ |
-| `hazard.vr` | Theorem | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/hazard/` — ライブな `hazard_stats()`、`force_reclaim_all()`、`cleanup_thread_hazards()` はインタプリタ上で通過します |
-| `epoch.vr` | Theorem | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/epoch/` — 読み取りおよび書き込みサーフェスがカバーされています。エポック進行は `current_epoch` およびリセットヘルパーと同一のスカラーセルとアトミック操作を共有します |
-| `allocator.vr` | Theorem | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/allocator/` — 静的形状と `Heap<T>` / `Shared<T>` を介したライブな `cbgr_alloc` 往復。境界をまたぐ `realloc`、コンテキストアロケータ、および完全な AOT スイープは引き続き部分的です |
-| `arena.vr` | Theorem | partial | full | `core-tests/mem/arena/` — 定数、`ArenaConfig` コンストラクタ（`default`、`fixed`、`custom`）、`ArenaError` バリアントペイロード、およびライブ割り当てライフサイクル |
-| `segment.vr` | Theorem | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/segment/` — Mimalloc 風の 32 MiB チャンク |
-| `heap.vr` | Theorem | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/heap/` — スレッドローカル高速パス、ライブな `Heap.new`、`HeapError` バリアント、`HeapStats` フィールド、および `From<SegmentError>` 変換 |
-| `diagnostics.vr` | Theorem | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/diagnostics/` — 読み取り専用の観測サーフェス |
-| `cap_audit.vr` | Theorem | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/cap_audit/` — ケイパビリティ遷移イベント |
-| `cap_audit_ring.vr` | Theorem | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/cap_audit_ring/` — ロックフリー SPMC リング |
-| `mem_raw.vr`（`core.intrinsics.runtime` 内） | Theorem | `--interp` ✓ · `--aot` ✓ | full | `memcpy_addr`/`memmove_addr`/`memset_addr`/`memcmp_addr`/`strlen`/`strcmp` および生ロード・ストアプリミティブ — `core-tests/intrinsics/` を参照してください |
-| `mod.vr`（モジュールルート） | Theorem | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/mod/` — モジュールルート型（`UseAfterFreeError`、`RevocationError`、`CbgrTier`）、実行ティアアクセサ、および `mount core.mem.{Name}` によるアンブレラ再エクスポート |
+| `capability.vr` | Definition | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/capability/` — ケイパビリティビット、マスク、および減衰則 |
+| `header.vr` | Definition | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/header/` — 32 バイトの `AllocationHeader` レイアウトと世代・エポックアクセサ |
+| `size_class.vr` | Definition | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/size_class/` — サイズクラス検索、アライメント、およびページヘッダサイズ算出 |
+| `thin_ref.vr` | Definition | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/thin_ref/` — コンストラクタフィールドの往復変換、`.message()`、および `.eq()` がインタプリタでカバーされています |
+| `fat_ref.vr` | Definition | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/fat_ref/` — 32 バイトのファット参照レイアウトとメタデータアクセサ |
+| `hazard.vr` | Definition | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/hazard/` — ライブな `hazard_stats()`、`force_reclaim_all()`、`cleanup_thread_hazards()` はインタプリタ上で通過します |
+| `epoch.vr` | Definition | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/epoch/` — 読み取りおよび書き込みサーフェスがカバーされています。エポック進行は `current_epoch` およびリセットヘルパーと同一のスカラーセルとアトミック操作を共有します |
+| `allocator.vr` | Definition | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/allocator/` — 静的形状と `Heap<T>` / `Shared<T>` を介したライブな `cbgr_alloc` 往復。境界をまたぐ `realloc`、コンテキストアロケータ、および完全な AOT スイープは引き続き部分的です |
+| `arena.vr` | Definition | partial | full | `core-tests/mem/arena/` — 定数、`ArenaConfig` コンストラクタ（`default`、`fixed`、`custom`）、`ArenaError` バリアントペイロード、およびライブ割り当てライフサイクル |
+| `segment.vr` | Definition | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/segment/` — Mimalloc 風の 32 MiB チャンク |
+| `heap.vr` | Definition | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/heap/` — スレッドローカル高速パス、ライブな `Heap.new`、`HeapError` バリアント、`HeapStats` フィールド、および `From<SegmentError>` 変換 |
+| `diagnostics.vr` | Definition | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/diagnostics/` — 読み取り専用の観測サーフェス |
+| `cap_audit.vr` | Definition | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/cap_audit/` — ケイパビリティ遷移イベント |
+| `cap_audit_ring.vr` | Definition | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/cap_audit_ring/` — ロックフリー SPMC リング |
+| `mem_raw.vr`（`core.intrinsics.runtime` 内） | Definition | `--interp` ✓ · `--aot` ✓ | full | `memcpy_addr`/`memmove_addr`/`memset_addr`/`memcmp_addr`/`strlen`/`strcmp` および生ロード・ストアプリミティブ — `core-tests/intrinsics/` を参照してください |
+| `mod.vr`（モジュールルート） | Definition | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/mod/` — モジュールルート型（`UseAfterFreeError`、`RevocationError`、`CbgrTier`）、実行ティアアクセサ、および `mount core.mem.{Name}` によるアンブレラ再エクスポート |
 
-専用スイートが保留中のモジュールは `core-tests/INVENTORY.md` で追跡されています。新しいモジュールは、4 つのテストファイルすべてが揃い、**かつ**監査の保留事項が両方のティアですべてクローズされた時点で `--interp` ✓ · `--aot` ✓ に昇格します。
+ユニット・プロパティ・統合・回帰の各スイートが両方のティアで通過した時点で、モジュールは `--interp` ✓ · `--aot` ✓ に昇格します。
 
 ### カバレッジの境界 {#coverage-boundaries}
 
@@ -65,7 +56,7 @@ let mut s: Int = 0;
 for x in xs.iter() { s = s + *x; }
 ```
 
-これはすべてのイテレータアダプタやコンストラクタ経路を証明するものではありません。参照ティア、`Heap<T>`、アリーナ、およびエポックの各サーフェスにはインタプリタの適合性スイートがあります。ネイティブのカバレッジは、使用する特定の API ごとに確立する必要があります。各テストの範囲については、リンクされているモジュールごとの監査を参照してください。
+これはすべてのイテレータアダプタやコンストラクタ経路を証明するものではありません。参照ティア、`Heap<T>`、アリーナ、およびエポックの各サーフェスにはインタプリタの適合性スイートがあります。ネイティブのカバレッジは、使用する特定の API ごとに確立する必要があります。正確な範囲については、`core-tests/mem/` 配下の各モジュールの適合性スイートを参照してください。
 
 ## ファイル別 API サーフェス {#file-by-file-api-surface}
 
@@ -921,6 +912,8 @@ fn strcmp(a: Int, b: Int) -> Int
 ```
 
 どちらも CBGR をバイパスします。アロケータの実装、FFI 境界、または他の手段で安全性を証明できる場合にのみ使用してください。
+
+8 バイトの生ワード操作（`ptr_read`、`ptr_write`）が `List<Int>.as_ptr()` / `as_mut_ptr()` や `Deque<Int>` の Value スロットヒープ領域からエクスポートされたポインタにアクセスする場合、ランタイムは Tier 0 と Tier 1 の両方でエクスポート済み範囲を追跡し（Verum の Value スロット表現を一貫してデコード・エンコードし、解放前に射影を取り消す）、生の `cbgr_alloc` メモリ、パックされた `List<Byte>`、または外部バッファに対する通常のマシンワード意味論は変更しません。
 
 `core.base.memory.zero(&mut first, count)` には unsafe スコープが必要です。呼び出し側は `count` 個の連続する値を覆う排他的に書き込み可能な割り当てを提供し、ゼロバイト列が各値の有効な表現になることを保証する必要があります。`count` は非負でなければならず、合計バイト数は `Int` に収まらなければなりません。この操作はデストラクタを実行せずに以前の値を上書きします。
 

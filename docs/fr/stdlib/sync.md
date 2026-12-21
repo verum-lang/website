@@ -13,7 +13,7 @@ status_defects:
     summary: "La compilation native peut rejeter les appels passant par un initialiseur générique. Un wrapper qui transmet une référence vers un enregistrement stocké peut échouer lorsque son appelant lit un champ."
 locale: "fr"
 canonicalId: "stdlib/sync"
-canonicalSha256: "c5285a6d2cc74a21"
+canonicalSha256: "a176fa34c670d77b"
 slug: "/fr/docs/stdlib/sync"
 ---
 
@@ -53,7 +53,7 @@ ne garantit pas la parité native. Les noms de statut suivent la
 |---|---|---|
 | `atomic.vr`    | **stable** | [core-tests/sync/atomic](https://github.com/verum-lang/verum/tree/main/core-tests/sync/atomic) — disjonction des variantes de `MemoryOrdering`, injectivité du jeton canonique de `name()`, et lois de `Eq` ; allers-retours load/store/fetch_add mono-thread de `AtomicInt`/`AtomicBool`. La contention atomique en conditions réelles est couverte dans `vcs/specs/L2-standard/sync/atomic/`. |
 | `mutex.vr` | **partial** | [core-tests/sync/mutex](https://github.com/verum-lang/verum/tree/main/core-tests/sync/mutex) — la construction et les vérifications d'état d'empoisonnement n'établissent pas la durée de vie du garde. Voir les limitations des backends ci-dessous. |
-| `rwlock.vr` | **partial** | Le code source définit la priorité aux rédacteurs, la récupération après empoisonnement et des files d'attente distinctes. Le transfert concurrent des gardes nécessite encore une validation d'exécution de bout en bout. [Audit RwLock](https://github.com/verum-lang/verum/tree/main/core-tests/sync/rwlock) |
+| `rwlock.vr` | **partial** | [core-tests/sync/rwlock](https://github.com/verum-lang/verum/tree/main/core-tests/sync/rwlock) — le code source définit la priorité aux rédacteurs, la récupération après empoisonnement et des files d'attente distinctes ; le transfert concurrent des gardes nécessite encore une validation d'exécution de bout en bout. |
 | `semaphore.vr` | **stable** | [core-tests/sync/semaphore](https://github.com/verum-lang/verum/tree/main/core-tests/sync/semaphore) — cycles séquentiels `try_acquire`/`release`/`try_acquire_many`/`release_many`, mises à jour de capacité et de disponibilité de `add_permits`, `forget_permit`, et équivalence de `binary()` avec `new(1)`. La contention en conditions réelles figure dans les spécifications L2. |
 | `condvar.vr` | **partial** | [core-tests/sync/condvar](https://github.com/verum-lang/verum/tree/main/core-tests/sync/condvar) — l'API publique prend en charge les attentes sur prédicat, les délais d'expiration et la récupération du garde. La livraison bloquante présente des limitations dans l'interpréteur et en natif décrites ci-dessous. [Variable de condition](#condvar-condition-variable) |
 | `barrier.vr`   | **stable** | [core-tests/sync/barrier](https://github.com/verum-lang/verum/tree/main/core-tests/sync/barrier) — `Barrier.new`, accesseurs, `BarrierWaitResult`, `Default`, `Phaser.new`, accesseurs atomiques et chemin rapide à compteur nul de `CountDownLatch.new` réussissent ; les chemins d'attente dépendant de futex sont couverts en L2. |
@@ -61,11 +61,10 @@ ne garantit pas la parité native. Les noms de statut suivent la
 | `once.vr`      | **stable** | [core-tests/sync/once](https://github.com/verum-lang/verum/tree/main/core-tests/sync/once) — disjonction des variantes de `OnceState`, jetons canoniques de `name()` (`New` / `InProgress` / `Done` / `Poisoned`), et lois de `Eq`. La couverture multi-thread de `Once.call_once` / `call_once_force` est en L2. |
 | `mod.vr`       | **stable** | [core-tests/sync/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sync/mod) — résolution des réexportations de haut niveau, équivalence directe des sous-modules et résolution du prélude curé (`Mutex`, `MutexGuard`, `RwLock`, `AtomicInt`, `AtomicBool`, `Send`, `Sync`). |
 
-Le tableau de statut fait foi pour l'exécution, et non l'annotation `lifecycle`
-du fichier : `lifecycle: Lifecycle.Theorem("v0.1")` correspond au cycle de vie
-de la *spécification* (ce que le contrat promet) ; le tableau ci-dessus correspond au
-cycle de vie de l'*implémentation* (ce que le moteur d'exécution fournit actuellement).
-Lorsque les deux divergent, le tableau fait autorité pour les appelants.
+Le tableau de statut ci-dessus consigne la conformité d'exécution actuelle indépendamment
+de la déclaration source `@arch_module(..., lifecycle: Lifecycle.Definition)` de chaque
+fichier. Pour évaluer ce que fournit un backend aujourd'hui, appuyez-vous sur le tableau
+ci-dessus et sur les suites de conformité liées.
 
 ---
 
@@ -142,10 +141,9 @@ assert_eq(*owner, 42);
 
 `AtomicPtr.compare_exchange` prend une adresse attendue et une adresse de remplacement,
 toutes deux de type `&unsafe T`. Un échange réussi publie l'adresse.
-L'appelant doit maintenir l'allocation en vie jusqu'à ce que tous les lecteurs aient terminé.
-Récupérer une allocation via `Heap.from_raw(raw)` peut échouer dans
-l'interpréteur par un déréférencement nul dans `AllocationHeader.load_generation`,
-même lorsque `raw` provient directement de `Heap.new(42).into_raw()`.
+L'appelant doit maintenir l'allocation en vie jusqu'à ce que tous les lecteurs aient terminé,
+et récupérer chaque allocation cédée via `Heap.into_raw()` exactement une fois au moyen de
+`unsafe { Heap.from_raw(raw) }` avec son type d'élément d'origine.
 
 ---
 
@@ -158,7 +156,7 @@ let r = m.lock();                        // -> LockResult<MutexGuard<T>>
 let r = m.try_lock();                    // -> TryLockResult<MutexGuard<T>>
 
 m.is_poisoned() -> Bool
-m.poison()           // consultatif — explicite (non déclenché par panique ; voir audit §3.2)
+m.poison()           // consultatif — explicite, non déclenché par panique
 m.clear_poison()
 m.is_locked() -> Bool                    // au mieux
 m.get_mut() -> LockResult<&mut T>        // emprunt unique, sans verrou

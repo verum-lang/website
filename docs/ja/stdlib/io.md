@@ -19,7 +19,7 @@ status_defects:
     summary: "IoEngine.poll による非同期 I/O ポーリングはプラットフォーム間で引き続き部分的"
 locale: "ja"
 canonicalId: "stdlib/io"
-canonicalSha256: "fcb91b212c28c80d"
+canonicalSha256: "90814bbb817c424b"
 slug: "/ja/docs/stdlib/io"
 ---
 
@@ -38,14 +38,14 @@ slug: "/ja/docs/stdlib/io"
 | `file.vr` | **partial** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) — `O_*` 定数、`OpenOptions` 流暢ビルダー、および `File.options` ファクトリ。Windows 向けファイルのオープン／読み書きラッパーは未実装です。 |
 | `fs.vr` | **partial** | [core-tests/io/fs](https://github.com/verum-lang/verum/tree/main/core-tests/io/fs) — `FileType`（4 バリアント）、`Permissions` モードのラウンドトリップ、ならびに POSIX および Windows のディレクトリ・メタデータ・`ReadDir` 操作。 |
 | `process.vr` | **partial** | [core-tests/io/process](https://github.com/verum-lang/verum/tree/main/core-tests/io/process) — `Stdio`（3 バリアント）、POSIX `waitpid` エンコーディングに基づく `ExitStatus`、および `Command` 流暢ビルダー。 |
-| `async_protocols.vr` | **partial** | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — read、write、flush フューチャーの構築。書き込みポーリングでは保留、部分進捗、完了、および I/O エラーをカバー。 |
+| `core.async.io_protocols` | **partial** | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — read、write、flush フューチャーの構築、および所有型 `WriteFuture<W>.await` の保留・部分進捗・空バッファ・`WriteZero`・I/O エラーにわたるポーリング。 |
 | `engine.vr` | **partial** | [core-tests/io/engine](https://github.com/verum-lang/verum/tree/main/core-tests/io/engine) — 容量定数および `IoEvent` の `Read`/`Write`/`ReadWrite` フラグ則。 |
 | `mod.vr` | **partial** | [core-tests/io/mod](https://github.com/verum-lang/verum/tree/main/core-tests/io/mod) — `StreamError` のエイリアス `IoError`、および `core.io.*` 経由での `IoErrorKind` / `SeekFrom` / `IoResult` / `print` の到達性。 |
 
 | ソースファイル | 内容 |
 |---|---|
 | `protocols.vr` | `Read`、`Write`、`Seek`、`BufRead` プロトコル。`StreamError`、`IoErrorKind`（20 バリアント）、`IoResult<T>`、`SeekFrom`、`EmptyReader`、`ByteRepeat`、`Sink`、`Chain`、`Take`、`BytesIter`、`LinesIter`、`SplitIter` |
-| `async_protocols.vr` | `AsyncRead`、`AsyncWrite`、`AsyncBufRead`、`ReadFuture<R>`、`WriteFuture<W>`、`FlushFuture<W>`、`read_async`、`write_async`、`flush_async` |
+| `core/async/io_protocols.vr` | `AsyncRead`、`AsyncWrite`、`AsyncBufRead`、`ReadFuture<R>`、`WriteFuture<W>`、`FlushFuture<W>`、`read_async`、`write_async`、`flush_async` |
 | `file.vr` | `File`、`OpenOptions`、`BufReader`、`BufWriter`、`O_RDONLY`/`O_WRONLY`/`O_RDWR`/`O_CREAT`/`O_EXCL`/`O_TRUNC`/`O_APPEND`、`read`、`read_to_string`、`write`、`write_bytes` |
 | `stdio.vr` | `Stdin`、`Stdout`、`Stderr`（およびロック）、`print`/`println`/`eprint`/`eprintln`、`read_line`、`read_int`、`read_float` |
 | `path.vr` | `Path`、`PathBuf`、`Component`（5 バリアント: Prefix, RootDir, CurDir, ParentDir, Normal）、`MAIN_SEPARATOR`、`normalize`、`join`、`file_name`、`file_stem`、`extension`、`parent` |
@@ -215,6 +215,8 @@ public type AsyncBufRead is protocol {
 
 `poll_write` の各呼び出しは、未書き込みバイト列を含む所有権付きのリストをライターに渡します。ライターはそのリストを保持できます。`Poll.Pending` を返した場合、進捗は 0 として報告され、次のポーリングでは同じウィンドウが再試行されます。ライターが正の部分カウントを返すと、フューチャーはタスクを起床させ、次のポーリングで残りのサフィックスを送信します。空の入力は 0 で完了します。非空の入力に対して 0 カウントを返した場合は `WriteZero` が発生します。負のカウント、または提示されたウィンドウより大きいカウントを返した場合は `InvalidData` が発生します。
 
+所有型の `WriteFuture<W>`（たとえば `WriteFuture<TcpStream>.await`）を await すると、埋め込み標準ライブラリアーカイブに対してコンパイルされる際に、ジェネリックおよび別名化された型エイリアス越しに `IoResult<Int>` の出力が直接解決されます。ライターやバッファを所有せずローカルのストリームやバッファを借用するフューチャーは、借用検査（`E312`）により拒否されます。
+
 :::caution{title="利便性メソッド名はプロトコルではなく具体的な型に存在します"}
 
 `read_to_end_async`、`write_all_async`、`shutdown_async`、`read_line_async`、および `lines_async` は `core/` 内のどこにも存在しませんが、以前は本ブロックでこれら 5 つすべてをプロトコルメソッドとして宣言していました。他の 3 つのページもそれを前提に書かれていたため、本サイトから `reader.read_line_async(&mut line).await` をコピーした場合は、それが原因です。
@@ -234,7 +236,7 @@ public type AsyncBufRead is protocol {
 
 :::
 
-現在の非同期 I/O 実装はワーカースレッド上で同期 I/O を実行しています（"sync-under-async"）— `core.io.engine.IoEngine.poll` を経由する真の `io_uring` / `kqueue` / IOCP ルーティングはロードマップ上にあります（タスク #io-15）。
+現在の非同期 I/O 実装はワーカースレッド上で同期 I/O を実行しています（"sync-under-async"）— `core.io.engine.IoEngine.poll` を経由する直接の `io_uring` / `kqueue` / IOCP ルーティングは引き続き部分的です。
 
 ---
 
@@ -565,7 +567,7 @@ type FileType is
 | `ft.is_dir() -> Bool` |  |
 | `ft.is_symlink() -> Bool` |  |
 
-> **注記** (#io-10): 4 バリアントの FileType は、POSIX の 8 種類（ブロック/キャラクタデバイス/FIFO/ソケットは Unknown に集約）を統合しています。完全なセットを必要とするコンシューマは、低レベル stat インターフェースを通じてプラットフォームのファイルモードビットを検査する必要があります。POSIX の `S_IS*` テストはビット分類を記述するものであり、それ自体は libc のリンクを必要としません。
+> **注記:** 4 バリアントの `FileType` は、POSIX の 8 種類（ブロック/キャラクタデバイス/FIFO/ソケットは `Unknown` に集約）を統合しています。完全なセットを必要とするコンシューマは、低レベル stat インターフェースを通じてプラットフォームのファイルモードビットを検査する必要があります。POSIX の `S_IS*` テストはビット分類を記述するものであり、それ自体は libc のリンクを必要としません。
 
 ### `Permissions` (Unix) {#permissions-unix}
 
@@ -578,7 +580,7 @@ p.readonly() -> Bool                     // 書き込みビットが一切セッ
 p.set_readonly(readonly: Bool)
 ```
 
-> **注記** (#io-11): Windows 相当の実装はまだありません。
+> **注記:** Windows 相当の実装はまだありません。
 
 ### `DirEntry` {#direntry}
 

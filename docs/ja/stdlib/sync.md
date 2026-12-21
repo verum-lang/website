@@ -13,7 +13,7 @@ status_defects:
     summary: "ネイティブコンパイルがジェネリック初期化子を介した呼び出しを拒否する場合があります。格納されたレコードへの参照を転送するラッパーでは、呼び出し元がフィールドを読み取る際に失敗することがあります。"
 locale: "ja"
 canonicalId: "stdlib/sync"
-canonicalSha256: "c5285a6d2cc74a21"
+canonicalSha256: "a176fa34c670d77b"
 slug: "/ja/docs/stdlib/sync"
 ---
 
@@ -43,7 +43,7 @@ slug: "/ja/docs/stdlib/sync"
 |---|---|---|
 | `atomic.vr`    | **stable** | [core-tests/sync/atomic](https://github.com/verum-lang/verum/tree/main/core-tests/sync/atomic) — `MemoryOrdering` バリアントの排他性、`name()` 正規トークンの単射性、および `Eq` 法則。シングルスレッドの `AtomicInt`/`AtomicBool` による load/store/fetch_add ラウンドトリップ。実際の並列アトミック競合は `vcs/specs/L2-standard/sync/atomic/` で検証されています。 |
 | `mutex.vr` | **partial** | [core-tests/sync/mutex](https://github.com/verum-lang/verum/tree/main/core-tests/sync/mutex) — 構築およびポイズン状態のチェックはガードのライフタイムを保証しません。後述のバックエンド制限を参照してください。 |
-| `rwlock.vr` | **partial** | ソースコードではライター優先、ポイズン回復、および分離された待機キューが定義されています。並行ガードのハンドオフについては、エンドツーエンドのランタイム検証が引き続き必要です。[RwLock 監査](https://github.com/verum-lang/verum/tree/main/core-tests/sync/rwlock) |
+| `rwlock.vr` | **partial** | [core-tests/sync/rwlock](https://github.com/verum-lang/verum/tree/main/core-tests/sync/rwlock) — ソースコードではライター優先、ポイズン回復、および分離された待機キューが定義されています。並行ガードのハンドオフについては、エンドツーエンドのランタイム検証が引き続き必要です。 |
 | `semaphore.vr` | **stable** | [core-tests/sync/semaphore](https://github.com/verum-lang/verum/tree/main/core-tests/sync/semaphore) — 逐次的な `try_acquire`/`release`/`try_acquire_many`/`release_many` サイクル、`add_permits` による容量と利用可能数の更新、`forget_permit`、および `binary()` と `new(1)` の等価性。実際の競合は L2 仕様で検証されています。 |
 | `condvar.vr` | **partial** | [core-tests/sync/condvar](https://github.com/verum-lang/verum/tree/main/core-tests/sync/condvar) — 公開 API は述語待機、タイムアウト、およびガード回復をサポートしています。ブロッキング通知の配信には後述のインタープリタおよびネイティブ側の制限があります。[条件変数](#condvar-condition-variable) |
 | `barrier.vr`   | **stable** | [core-tests/sync/barrier](https://github.com/verum-lang/verum/tree/main/core-tests/sync/barrier) — `Barrier.new`、アクセサ、`BarrierWaitResult`、`Default`、`Phaser.new`、アトミックアクセサ、および `CountDownLatch.new` のゼロカウンタ高速パスが合格しています。futex に依存する待機パスは L2 で検証されています。 |
@@ -51,7 +51,7 @@ slug: "/ja/docs/stdlib/sync"
 | `once.vr`      | **stable** | [core-tests/sync/once](https://github.com/verum-lang/verum/tree/main/core-tests/sync/once) — `OnceState` バリアントの排他性、`name()` 正規トークン（`New` / `InProgress` / `Done` / `Poisoned`）、および `Eq` 法則。マルチスレッドの `Once.call_once` / `call_once_force` のカバレッジは L2 にあります。 |
 | `mod.vr`       | **stable** | [core-tests/sync/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sync/mod) — トップレベル再エクスポート解決、サブモジュール直接参照との等価性、および厳選プレリュード解決（`Mutex`、`MutexGuard`、`RwLock`、`AtomicInt`、`AtomicBool`、`Send`、`Sync`）。 |
 
-このステータス表はランタイムにおける実態であり、ファイル内の `lifecycle` アノテーションではありません。`lifecycle: Lifecycle.Theorem("v0.1")` は*仕様上の*ライフサイクル（契約が約束するもの）であり、上記の表は*実装上の*ライフサイクル（ランタイムが現在提供しているもの）です。両者が乖離している場合、呼び出し元にとっては上記の表が信頼すべき情報源となります。
+上記のステータス表は、各ファイルのソース宣言 `@arch_module(..., lifecycle: Lifecycle.Definition)` とは独立に現在のランタイム適合状況を記録しています。各バックエンドが現在提供する機能を評価する際は、上記の表とリンクされた適合性スイートを参照してください。
 
 ---
 
@@ -118,7 +118,7 @@ let owner: Heap<Int> = Heap.new(42);
 assert_eq(*owner, 42);
 ```
 
-`AtomicPtr.compare_exchange` は期待されるアドレスと置換用アドレスを受け取り、どちらも型は `&unsafe T` です。交換に成功するとそのアドレスが公開されます。呼び出し元は、すべてのリーダーが読み取りを終えるまでその割り当てを生存させ続ける必要があります。`Heap.from_raw(raw)` を介して割り当てを回収しようとすると、たとえ `raw` が `Heap.new(42).into_raw()` から直接取得したものであっても、インタープリタでは `AllocationHeader.load_generation` におけるヌル参照外しで失敗する可能性があります。
+`AtomicPtr.compare_exchange` は期待されるアドレスと置換用アドレスを受け取り、どちらも型は `&unsafe T` です。交換に成功するとそのアドレスが公開されます。呼び出し元はすべてのリーダーが読み取りを終えるまでその割り当てを生存させ続け、`Heap.into_raw()` で渡された各割り当てを元の要素型のまま `unsafe { Heap.from_raw(raw) }` によってちょうど 1 回だけ回収する必要があります。
 
 ---
 
@@ -131,7 +131,7 @@ let r = m.lock();                        // -> LockResult<MutexGuard<T>>
 let r = m.try_lock();                    // -> TryLockResult<MutexGuard<T>>
 
 m.is_poisoned() -> Bool
-m.poison()           // 推奨的（advisory） — 明示的（パニック駆動ではない。監査 §3.2 参照）
+m.poison()           // 推奨的（advisory） — 明示的、パニック駆動ではない
 m.clear_poison()
 m.is_locked() -> Bool                    // ベストエフォート
 

@@ -5,7 +5,7 @@ description: "List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — todas la
 status: partial
 locale: "es"
 canonicalId: "stdlib/collections"
-canonicalSha256: "bedd856e12065983"
+canonicalSha256: "4259d5632c34ed27"
 slug: "/es/docs/stdlib/collections"
 ---
 
@@ -268,7 +268,7 @@ let mut packed: List<Byte> = List.with_capacity(xs.len());
 for i in 0..xs.len() { packed.push(xs[i]); }
 ```
 
-Para otros tipos de elementos, una API externa también requiere su propia codificación escalar o de registro. Un puntero a una asignación de ranuras de valor de Verum expone la representación de esa asignación.
+Para las asignaciones de `List<Int>` y `Deque<Int>` respaldadas por ranuras de valor (Value-slot), las lecturas y escrituras sin procesar de 8 bytes (`ptr_read`, `ptr_write`) a través de `as_ptr()` y `as_mut_ptr()` rastrean el almacenamiento en el montón exportado en el Nivel 0 y el Nivel 1, de modo que la representación de ranuras de valor de Verum se decodifique y codifique de manera coherente y se revoque antes de liberar el respaldo. Las asignaciones sin procesar, los `List<Byte>` empaquetados y los búferes externos conservan la semántica de palabra máquina simple; las API externas siguen requiriendo su propia disposición explícita de escalares o registros.
 
 ### Mutación {#mutation}
 

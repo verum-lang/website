@@ -19,7 +19,7 @@ status_defects:
     summary: "通过 IoEngine.poll 进行的异步 I/O 轮询在各平台上仍为部分支持"
 locale: "zh"
 canonicalId: "stdlib/io"
-canonicalSha256: "fcb91b212c28c80d"
+canonicalSha256: "90814bbb817c424b"
 slug: "/zh/docs/stdlib/io"
 ---
 
@@ -38,14 +38,14 @@ slug: "/zh/docs/stdlib/io"
 | `file.vr` | **部分实现（partial）** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) —— `O_*` 常量、`OpenOptions` 流式构造器与 `File.options` 工厂函数；Windows 文件打开/读/写包装器尚未实现。 |
 | `fs.vr` | **部分实现（partial）** | [core-tests/io/fs](https://github.com/verum-lang/verum/tree/main/core-tests/io/fs) —— `FileType`（4 个变体）、`Permissions` 模式往返转换，以及 POSIX 与 Windows 下的目录、元数据与 `ReadDir` 操作。 |
 | `process.vr` | **部分实现（partial）** | [core-tests/io/process](https://github.com/verum-lang/verum/tree/main/core-tests/io/process) —— `Stdio`（3 个变体）、基于 POSIX `waitpid` 编码的 `ExitStatus` 及 `Command` 流式构造器。 |
-| `async_protocols.vr` | **部分实现（partial）** | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) —— 读、写与刷新 Future 的构造。写轮询测试覆盖了挂起、部分进展、完成以及 I/O 错误。 |
+| `core.async.io_protocols` | **部分实现（partial）** | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) —— 读、写与刷新 Future 的构造，以及所有权型 `WriteFuture<W>.await` 在挂起、部分进展、空缓冲区、`WriteZero` 与 I/O 错误上的轮询。 |
 | `engine.vr` | **部分实现（partial）** | [core-tests/io/engine](https://github.com/verum-lang/verum/tree/main/core-tests/io/engine) —— 容量常量与 `IoEvent` 的 `Read`/`Write`/`ReadWrite` 标志定律。 |
 | `mod.vr` | **部分实现（partial）** | [core-tests/io/mod](https://github.com/verum-lang/verum/tree/main/core-tests/io/mod) —— `StreamError` 的 `IoError` 别名，以及 `IoErrorKind` / `SeekFrom` / `IoResult` / `print` 通过 `core.io.*` 的可达性。 |
 
 | 源文件 | 内容说明 |
 |---|---|
 | `protocols.vr` | `Read`、`Write`、`Seek`、`BufRead` 协议；`StreamError`、`IoErrorKind`（20 个变体）、`IoResult<T>`、`SeekFrom`；`EmptyReader`、`ByteRepeat`、`Sink`、`Chain`、`Take`；`BytesIter`、`LinesIter`、`SplitIter` |
-| `async_protocols.vr` | `AsyncRead`、`AsyncWrite`、`AsyncBufRead`；`ReadFuture<R>`、`WriteFuture<W>`、`FlushFuture<W>`；`read_async`、`write_async`、`flush_async` |
+| `core/async/io_protocols.vr` | `AsyncRead`、`AsyncWrite`、`AsyncBufRead`；`ReadFuture<R>`、`WriteFuture<W>`、`FlushFuture<W>`；`read_async`、`write_async`、`flush_async` |
 | `file.vr` | `File`、`OpenOptions`、`BufReader`、`BufWriter`；`O_RDONLY`/`O_WRONLY`/`O_RDWR`/`O_CREAT`/`O_EXCL`/`O_TRUNC`/`O_APPEND`；`read`、`read_to_string`、`write`、`write_bytes` |
 | `stdio.vr` | `Stdin`、`Stdout`、`Stderr`（及各自的锁）；`print`/`println`/`eprint`/`eprintln`；`read_line`、`read_int`、`read_float` |
 | `path.vr` | `Path`、`PathBuf`、`Component`（5 个变体：Prefix、RootDir、CurDir、ParentDir、Normal）；`MAIN_SEPARATOR`；`normalize`、`join`、`file_name`、`file_stem`、`extension`、`parent` |
@@ -215,6 +215,8 @@ public type AsyncBufRead is protocol {
 
 每次调用 `poll_write` 都会向写入器提供包含未写入字节的所有权列表。写入器可以保留该列表。当它返回 `Poll.Pending` 时，表示零进展，下一次轮询会重试同一窗口。当写入器报告一个正的部分计数时，Future 会唤醒任务，并在下一次轮询时发送剩余的后缀。空输入直接以 0 完成。对于非空输入，返回 0 计数会产生 `WriteZero`；返回负数或大于所提供窗口的计数会产生 `InvalidData`。
 
+等待所有权型 `WriteFuture<W>`（例如 `WriteFuture<TcpStream>.await`）在使用内嵌标准库归档编译时，会跨泛型和重命名类型别名直接解析其 `IoResult<Int>` 输出。未拥有写入器和缓冲区、而是借用局部流或缓冲区的 Future 会被借用检查（`E312`）拒绝。
+
 :::caution{title="这些便利名称位于具体类型上，而非协议上"}
 
 `read_to_end_async`、`write_all_async`、`shutdown_async`、`read_line_async` 和 `lines_async` 在 `core/` 中并不存在，而本节过去曾将这五个方法全部列为协议方法。另外还有三个页面是照此编写的，因此如果你曾从本站复制过 `reader.read_line_async(&mut line).await`，它正是源自这里。
@@ -234,7 +236,7 @@ public type AsyncBufRead is protocol {
 
 :::
 
-当前的异步 I/O 实现是在工作线程上运行同步 I/O（“sync-under-async”）—— 通过 `core.io.engine.IoEngine.poll` 进行真正的 `io_uring` / `kqueue` / IOCP 路由仍在路线图中（任务 #io-15）。
+当前的异步 I/O 实现是在工作线程上运行同步 I/O（“sync-under-async”）—— 通过 `core.io.engine.IoEngine.poll` 进行直接的 `io_uring` / `kqueue` / IOCP 路由仍为部分实现。
 
 ---
 
@@ -577,7 +579,7 @@ type FileType is
 | `ft.is_symlink() -> Bool` |  |
 
 
-> **说明** (#io-10)：4 个变体的 FileType 将 POSIX 的 8 种类型进行了合并
+> **说明：** 4 个变体的 `FileType` 将 POSIX 的 8 种类型进行了合并
 > （块设备 / 字符设备 / FIFO / 套接字均归入 Unknown）。需要完整类型集合的
 > 消费方必须通过底层 stat 接口检查平台的文件模式位。POSIX `S_IS*` 测试
 > 描述的是位分类逻辑；它们本身并不要求链接 libc。
@@ -593,7 +595,7 @@ p.readonly() -> Bool                     // 未设置任何写权限位
 p.set_readonly(readonly: Bool)
 ```
 
-> **说明** (#io-11)：尚无 Windows 等价实现。
+> **说明：** 尚无 Windows 等价实现。
 
 ### `DirEntry` {#direntry}
 

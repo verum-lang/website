@@ -5,7 +5,7 @@ description: "List、Map、Set、Deque、BinaryHeap、BTreeMap、BTreeSet — �
 status: partial
 locale: "ja"
 canonicalId: "stdlib/collections"
-canonicalSha256: "bedd856e12065983"
+canonicalSha256: "4259d5632c34ed27"
 slug: "/ja/docs/stdlib/collections"
 ---
 
@@ -201,7 +201,7 @@ let mut packed: List<Byte> = List.with_capacity(xs.len());
 for i in 0..xs.len() { packed.push(xs[i]); }
 ```
 
-他の要素型では、外部 API 側でも独自のスカラーまたはレコードのエンコーディングが必要になります。Verum の値スロット割り当てへのポインタは、その割り当ての内部表現をそのまま公開します。
+Value スロットで裏打ちされた `List<Int>` および `Deque<Int>` の割り当てでは、`as_ptr()` と `as_mut_ptr()` を介した 8 バイトの生読み書き（`ptr_read`、`ptr_write`）が Tier 0 と Tier 1 の両方でエクスポート済みヒープ領域を追跡し、Verum の Value スロット表現を一貫してデコード・エンコードしたうえで解放前に射影を取り消します。生の割り当て、パックされた `List<Byte>`、および外部バッファは通常のマシンワード意味論を維持します。外部 API には引き続き明示的なスカラーまたはレコードのレイアウトが必要です。
 
 ### 変更 {#mutation}
 

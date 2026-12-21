@@ -19,7 +19,7 @@ status_defects:
     summary: "Asynchrones I/O-Polling über IoEngine.poll bleibt plattformübergreifend teilweise"
 locale: "de"
 canonicalId: "stdlib/io"
-canonicalSha256: "fcb91b212c28c80d"
+canonicalSha256: "90814bbb817c424b"
 slug: "/de/docs/stdlib/io"
 ---
 
@@ -40,14 +40,14 @@ Varianten werden bereitgestellt.
 | `file.vr` | **partial** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) — `O_*`-Konstanten, Fluent-Builder `OpenOptions` und Factory `File.options`; Windows-Wrapper zum Öffnen/Lesen/Schreiben von Dateien sind noch nicht implementiert. |
 | `fs.vr` | **partial** | [core-tests/io/fs](https://github.com/verum-lang/verum/tree/main/core-tests/io/fs) — `FileType` (4 Varianten), `Permissions`-Modus-Roundtrip sowie POSIX- und Windows-Operationen für Verzeichnisse, Metadaten und `ReadDir`. |
 | `process.vr` | **partial** | [core-tests/io/process](https://github.com/verum-lang/verum/tree/main/core-tests/io/process) — `Stdio` (3 Varianten), `ExitStatus` über POSIX-`waitpid`-Kodierung und Fluent-Builder `Command`. |
-| `async_protocols.vr` | **partial** | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — Konstruktion von Read-, Write- und Flush-Futures. Write-Polling deckt Pending, Teilfortschritt, Abschluss und I/O-Fehler ab. |
+| `core.async.io_protocols` | **partial** | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — Konstruktion von Read-, Write- und Flush-Futures sowie Polling besitzender `WriteFuture<W>.await` für Pending, Teilfortschritt, leere Puffer, `WriteZero` und I/O-Fehler. |
 | `engine.vr` | **partial** | [core-tests/io/engine](https://github.com/verum-lang/verum/tree/main/core-tests/io/engine) — Kapazitätskonstanten und `IoEvent`-Flag-Gesetze für `Read`/`Write`/`ReadWrite`. |
 | `mod.vr` | **partial** | [core-tests/io/mod](https://github.com/verum-lang/verum/tree/main/core-tests/io/mod) — `IoError`-Alias für `StreamError` sowie Erreichbarkeit von `IoErrorKind` / `SeekFrom` / `IoResult` / `print` über `core.io.*`. |
 
 | Quelldatei | Inhalt |
 |---|---|
 | `protocols.vr` | Protokolle `Read`, `Write`, `Seek`, `BufRead`; `StreamError`, `IoErrorKind` (20 Varianten), `IoResult<T>`, `SeekFrom`; `EmptyReader`, `ByteRepeat`, `Sink`, `Chain`, `Take`; `BytesIter`, `LinesIter`, `SplitIter` |
-| `async_protocols.vr` | `AsyncRead`, `AsyncWrite`, `AsyncBufRead`; `ReadFuture<R>`, `WriteFuture<W>`, `FlushFuture<W>`; `read_async`, `write_async`, `flush_async` |
+| `core/async/io_protocols.vr` | `AsyncRead`, `AsyncWrite`, `AsyncBufRead`; `ReadFuture<R>`, `WriteFuture<W>`, `FlushFuture<W>`; `read_async`, `write_async`, `flush_async` |
 | `file.vr` | `File`, `OpenOptions`, `BufReader`, `BufWriter`; `O_RDONLY`/`O_WRONLY`/`O_RDWR`/`O_CREAT`/`O_EXCL`/`O_TRUNC`/`O_APPEND`; `read`, `read_to_string`, `write`, `write_bytes` |
 | `stdio.vr` | `Stdin`, `Stdout`, `Stderr` (und Locks); `print`/`println`/`eprint`/`eprintln`; `read_line`, `read_int`, `read_float` |
 | `path.vr` | `Path`, `PathBuf`, `Component` (5 Varianten: Prefix, RootDir, CurDir, ParentDir, Normal); `MAIN_SEPARATOR`; `normalize`, `join`, `file_name`, `file_stem`, `extension`, `parent` |
@@ -237,6 +237,12 @@ und sendet beim nächsten Poll das verbleibende Suffix. Eine leere Eingabe schli
 mit null ab. Bei nicht-leerer Eingabe führt eine Anzahl von null zu `WriteZero`. Eine negative
 Anzahl oder eine Anzahl größer als das angebotene Fenster führt zu `InvalidData`.
 
+Das Warten auf ein besitzendes `WriteFuture<W>` — etwa `WriteFuture<TcpStream>.await` —
+löst seine Ausgabe `IoResult<Int>` beim Kompilieren gegen das eingebettete
+Standardbibliotheks-Archiv direkt über generische und umbenannte Typaliase auf.
+Futures, die einen lokalen Stream oder Puffer nur entleihen, statt Writer und Puffer
+zu besitzen, werden durch die Ausleihprüfung (`E312`) abgewiesen.
+
 :::caution{title="Die Komfort-Namen liegen auf den TYPEN, nicht auf den Protokollen"}
 
 `read_to_end_async`, `write_all_async`, `shutdown_async`,
@@ -268,8 +274,8 @@ Vorbehalt ist wie im Absatz unten.
 :::
 
 Die aktuelle Implementierung für asynchrones I/O führt synchrones I/O auf einem Worker-Thread aus
-(„Sync-under-Async“) — echtes `io_uring`- / `kqueue`- / IOCP-Routing über
-`core.io.engine.IoEngine.poll` steht auf der Roadmap (Task #io-15).
+(„Sync-under-Async“) — direktes `io_uring`- / `kqueue`- / IOCP-Routing über
+`core.io.engine.IoEngine.poll` ist weiterhin teilweise umgesetzt.
 
 ---
 
@@ -635,7 +641,7 @@ type FileType is
 | `ft.is_symlink() -> Bool` |  |
 
 
-> **Hinweis** (#io-10): Das 4-variantige FileType fasst die 8 POSIX-Typen zusammen
+> **Hinweis:** Das 4-variantige `FileType` fasst die 8 POSIX-Typen zusammen
 > (Block-/Zeichengerät/FIFO/Socket fallen unter Unknown). Konsumenten,
 > die den vollständigen Satz benötigen, müssen die Dateimodus-Bits der Plattform über
 > ihre Low-Level-Stat-Schnittstelle prüfen. Die POSIX-Tests `S_IS*` beschreiben Bit-Klassifikationen;
@@ -652,7 +658,7 @@ p.readonly() -> Bool                     // keine Schreib-Bits gesetzt
 p.set_readonly(readonly: Bool)
 ```
 
-> **Hinweis** (#io-11): Noch kein Windows-Gegenstück.
+> **Hinweis:** Noch kein Windows-Gegenstück.
 
 ### `DirEntry` {#direntry}
 

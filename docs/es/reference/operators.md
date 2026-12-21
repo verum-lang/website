@@ -4,7 +4,7 @@ title: Operadores
 description: "Tabla completa de operadores — precedencia, asociatividad y protocolo de sobrecarga."
 locale: "es"
 canonicalId: "reference/operators"
-canonicalSha256: "24bf53a3ac664b35"
+canonicalSha256: "bebc81aaae2a6599"
 slug: "/es/docs/reference/operators"
 ---
 
@@ -90,6 +90,13 @@ Implemente el protocolo indicado para que un operador funcione en su tipo.
 Para `T: Neg<Output = Int>`, `-value` devuelve un `Int` incluso cuando `value`
 es un registro de tipo `T`. Una cota heredada de `Neg` proporciona el mismo tipo de
 resultado. Un protocolo independiente en `T` puede declarar su propio `Output`.
+
+Los operadores binarios nominales importados (`==`, `!=`, `<`, `<=`, `>`, `>=`, `-`
+y `Ord.cmp` — incluidos los constructores de suma simples y aplicados como
+`Device.CPU == Device.CPU`, `GPUBackend.Metal` y los envoltorios genéricos de
+variantes) se resuelven a través del propietario nominal declarante canónico del
+operando tanto en el Nivel 0 como en AOT de Nivel 1. Un tipo con el mismo nombre en
+otro módulo no puede secuestrar la implementación de operador de un módulo hermano.
 
 ## Protocolos de clausura {#closure-protocols}
 
@@ -212,8 +219,8 @@ Véase [language/patterns](/es/docs/language/patterns) y
 ```verum
 let n: Int = 3.7 as Int;        // trunca a 3 (mediante Float.to_int)
 let s: Int = "42" as Int;       // analiza — error en tiempo de compilación si es imposible
-let p: *mut Byte = slice.as_ptr();
-let b: Byte = (n as u8);
+let p: &unsafe Byte = slice.as_ptr();
+let b: Byte = n as Byte;
 ```
 
 `as` despacha al protocolo `From`/`Into` cuando está implementado, o

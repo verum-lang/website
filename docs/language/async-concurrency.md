@@ -67,11 +67,15 @@ is an associated type, so a future may yield a scalar, record, or
 `Result<T, E>`. `Poll.Ready(Result.Err(error))` means the future has
 completed with an error; it is distinct from `Poll.Pending`.
 
-**Known limitation:** imported generic future
-outputs and nested record payloads still have gaps in compiler type
-propagation. A working direct future does not establish that every
-associated-type combination works through an imported generic wrapper.
-Verify that path in the execution mode your application uses.
+Owned archived futures whose `Output` expands through generic or renamed type
+aliases — such as `WriteFuture<TcpStream>` yielding `IoResult<Int>` — resolve
+their owned output layout directly at `.await`, while futures carrying borrowed
+references across suspension or return boundaries are rejected by loan checking
+(`E312`).
+
+**Known limitation:** arbitrary nested generic future outputs and custom
+associated-type combinations outside verified owned wrappers still require
+verification in the execution mode your application uses.
 
 ## `spawn`
 

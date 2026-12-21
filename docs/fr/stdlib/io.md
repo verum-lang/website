@@ -19,7 +19,7 @@ status_defects:
     summary: "Le sondage d’E/S asynchrones via IoEngine.poll reste partiel selon les plateformes"
 locale: "fr"
 canonicalId: "stdlib/io"
-canonicalSha256: "fcb91b212c28c80d"
+canonicalSha256: "90814bbb817c424b"
 slug: "/fr/docs/stdlib/io"
 ---
 
@@ -40,14 +40,14 @@ et asynchrones sont toutes deux fournies.
 | `file.vr` | **partiel** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) — constantes `O_*`, constructeur fluide `OpenOptions` et fabrique `File.options` ; les enveloppes Windows d’ouverture/lecture/écriture de fichiers ne sont pas encore implémentées. |
 | `fs.vr` | **partiel** | [core-tests/io/fs](https://github.com/verum-lang/verum/tree/main/core-tests/io/fs) — `FileType` (4 variantes), aller-retour de mode `Permissions`, et opérations POSIX ainsi que Windows sur les répertoires, métadonnées et `ReadDir`. |
 | `process.vr` | **partiel** | [core-tests/io/process](https://github.com/verum-lang/verum/tree/main/core-tests/io/process) — `Stdio` (3 variantes), `ExitStatus` sur l’encodage `waitpid` POSIX et constructeur fluide `Command`. |
-| `async_protocols.vr` | **partiel** | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — construction des futures de lecture, d’écriture et de vidage (*flush*). Le sondage d’écriture couvre l’attente, la progression partielle, l’achèvement et les erreurs d’E/S. |
+| `core.async.io_protocols` | **partiel** | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — construction des futures de lecture, d’écriture et de vidage (*flush*), ainsi que le sondage de `WriteFuture<W>.await` propriétaire sur l’attente, la progression partielle, les tampons vides, `WriteZero` et les erreurs d’E/S. |
 | `engine.vr` | **partiel** | [core-tests/io/engine](https://github.com/verum-lang/verum/tree/main/core-tests/io/engine) — constantes de capacité et lois des drapeaux `Read`/`Write`/`ReadWrite` de `IoEvent`. |
 | `mod.vr` | **partiel** | [core-tests/io/mod](https://github.com/verum-lang/verum/tree/main/core-tests/io/mod) — alias `IoError` pour `StreamError` et accessibilité de `IoErrorKind` / `SeekFrom` / `IoResult` / `print` via `core.io.*`. |
 
 | Fichier source | Contenu |
 |---|---|
 | `protocols.vr` | Protocoles `Read`, `Write`, `Seek`, `BufRead` ; `StreamError`, `IoErrorKind` (20 variantes), `IoResult<T>`, `SeekFrom` ; `EmptyReader`, `ByteRepeat`, `Sink`, `Chain`, `Take` ; `BytesIter`, `LinesIter`, `SplitIter` |
-| `async_protocols.vr` | `AsyncRead`, `AsyncWrite`, `AsyncBufRead` ; `ReadFuture<R>`, `WriteFuture<W>`, `FlushFuture<W>` ; `read_async`, `write_async`, `flush_async` |
+| `core/async/io_protocols.vr` | `AsyncRead`, `AsyncWrite`, `AsyncBufRead` ; `ReadFuture<R>`, `WriteFuture<W>`, `FlushFuture<W>` ; `read_async`, `write_async`, `flush_async` |
 | `file.vr` | `File`, `OpenOptions`, `BufReader`, `BufWriter` ; `O_RDONLY`/`O_WRONLY`/`O_RDWR`/`O_CREAT`/`O_EXCL`/`O_TRUNC`/`O_APPEND` ; `read`, `read_to_string`, `write`, `write_bytes` |
 | `stdio.vr` | `Stdin`, `Stdout`, `Stderr` (et verrous) ; `print`/`println`/`eprint`/`eprintln` ; `read_line`, `read_int`, `read_float` |
 | `path.vr` | `Path`, `PathBuf`, `Component` (5 variantes : Prefix, RootDir, CurDir, ParentDir, Normal) ; `MAIN_SEPARATOR` ; `normalize`, `join`, `file_name`, `file_stem`, `extension`, `parent` |
@@ -237,6 +237,12 @@ et envoie le suffixe restant lors du sondage suivant. Une entrée vide s’achè
 avec zéro. Pour une entrée non vide, un décompte nul produit `WriteZero`. Un décompte
 négatif ou supérieur à la fenêtre proposée produit `InvalidData`.
 
+Attendre un `WriteFuture<W>` propriétaire — comme `WriteFuture<TcpStream>.await` —
+résout directement sa sortie `IoResult<Int>` à travers des alias de types génériques
+et renommés lors de la compilation avec l’archive embarquée de la bibliothèque
+standard. Les futures qui empruntent un flux ou un tampon local au lieu de posséder
+leur écrivain et leur tampon sont rejetées par la vérification d’emprunts (`E312`).
+
 :::caution{title="Les noms de commodité se trouvent sur les TYPES, pas sur les protocoles"}
 
 `read_to_end_async`, `write_all_async`, `shutdown_async`,
@@ -268,8 +274,8 @@ réserve que le paragraphe ci-dessous.
 :::
 
 L’implémentation actuelle des E/S asynchrones exécute des E/S synchrones sur un thread de travail
-(« synchrone-sous-asynchrone ») — le véritable routage `io_uring` / `kqueue` / IOCP via
-`core.io.engine.IoEngine.poll` figure sur la feuille de route (tâche #io-15).
+(« synchrone-sous-asynchrone ») — le routage direct `io_uring` / `kqueue` / IOCP via
+`core.io.engine.IoEngine.poll` reste partiel.
 
 ---
 
@@ -634,7 +640,7 @@ type FileType is
 | `ft.is_symlink() -> Bool` |  |
 
 
-> **Note** (#io-10) : Le type `FileType` à 4 variantes regroupe les 8 types POSIX
+> **Note :** Le type `FileType` à 4 variantes regroupe les 8 types POSIX
 > (les périphériques bloc / caractère, fifo et socket tombent dans `Unknown`). Les consommateurs
 > ayant besoin de l’ensemble complet doivent inspecter les bits de mode du fichier de la plateforme via
 > son interface `stat` bas niveau. Les tests POSIX `S_IS*` décrivent des classifications
@@ -651,7 +657,7 @@ p.readonly() -> Bool                     // aucun bit d’écriture positionné
 p.set_readonly(readonly: Bool)
 ```
 
-> **Note** (#io-11) : Pas encore d’équivalent Windows.
+> **Note :** Pas encore d’équivalent Windows.
 
 ### `DirEntry` {#direntry}
 

@@ -272,10 +272,10 @@ public fn defer_run_to(depth: Int)                     // truncate stack to dept
 | `defer_register` / `defer_run_to` / `defer_depth` | maintains `(fn_id, arg)` stack — depth tracking accurate | maintains stack + cleanup-callback dispatch |
 | `defer_execute` (callback invocation) | **not invoked** — interpreter cannot synthesise indirect `fn(Int) -> Int` dispatch | invoked via call-frame machinery |
 
-The interpreter wiring closed in this branch — pre-fix every raw
-intrinsic above returned constant 0/nil, leaving the V-LLSI context
-arena entirely inert under Tier 0. See
-`core-tests/sys/context_ops/audit.md` for the conformance report.
+Under Tier 0, the V-LLSI TLS, context, and defer-stack tracking intrinsics
+route through the interpreter context stack; `defer_execute` callback dispatch
+executes natively in Tier 1 AOT. See `core-tests/sys/context_ops/` for the
+conformance suite.
 
 ---
 

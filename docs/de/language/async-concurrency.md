@@ -4,7 +4,7 @@ title: Asynchronität & Nebenläufigkeit
 description: "Verum-Dokumentation: Asynchronität & Nebenläufigkeit."
 locale: "de"
 canonicalId: "language/async-concurrency"
-canonicalSha256: "8c5d6fc7c2ae2e5d"
+canonicalSha256: "1b2bd5a558c6d991"
 slug: "/de/docs/language/async-concurrency"
 ---
 
@@ -48,7 +48,9 @@ Es gibt drei verschiedene Fälle:
 
 Das explizite Protokoll ist in `core.async.future` deklariert. Sein `Output` ist ein assoziierter Typ, sodass ein Future einen Skalar, einen Record oder `Result<T, E>` liefern kann. `Poll.Ready(Result.Err(error))` bedeutet, dass das Future mit einem Fehler abgeschlossen wurde; dies unterscheidet sich von `Poll.Pending`.
 
-**Bekannte Einschränkung:** Importierte generische Future-Ausgaben und verschachtelte Record-Nutzlasten weisen noch Lücken in der Typ-Propagierung des Compilers auf. Ein funktionierendes direktes Future beweist nicht, dass jede Kombination assoziierter Typen über einen importierten generischen Wrapper funktioniert. Überprüfen Sie diesen Pfad in dem von Ihrer Anwendung genutzten Ausführungsmodus.
+Eigentumsbesitzende archivierte Futures, deren `Output` über generische oder umbenannte Typaliase expandiert — wie `WriteFuture<TcpStream>` mit dem Ergebnis `IoResult<Int>` — lösen ihr eigenes Ausgabelayout direkt bei `.await` auf, während Futures, die entliehene Referenzen über Aussetzungs- oder Rückgabegrenzen hinweg tragen, durch die Ausleihprüfung (`E312`) abgewiesen werden.
+
+**Bekannte Einschränkung:** Beliebige verschachtelte generische Future-Ausgaben und benutzerdefinierte Kombinationen assoziierter Typen außerhalb geprüfter besitzender Wrapper erfordern weiterhin eine Überprüfung in dem von Ihrer Anwendung genutzten Ausführungsmodus.
 
 ## `spawn` {#spawn}
 

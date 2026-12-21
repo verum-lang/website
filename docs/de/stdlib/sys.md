@@ -5,7 +5,7 @@ description: V-LLSI-Kernel-Bootstrap – direkte Systemaufrufe, I/O-Engine, Plat
 status: partial
 locale: "de"
 canonicalId: "stdlib/sys"
-canonicalSha256: "4988767741d9c7e8"
+canonicalSha256: "b96d47e8f6af325f"
 slug: "/de/docs/stdlib/sys"
 ---
 
@@ -236,7 +236,7 @@ public fn defer_run_to(depth: Int)                     // Stack auf depth kürze
 | `defer_register` / `defer_run_to` / `defer_depth` | verwaltet `(fn_id, arg)`-Stack – Tiefenverfolgung exakt | verwaltet Stack + Cleanup-Callback-Dispatch |
 | `defer_execute` (Callback-Aufruf) | **nicht aufgerufen** – der Interpreter kann keinen indirekten `fn(Int) -> Int`-Dispatch synthetisieren | Aufruf über Call-Frame-Mechanismus |
 
-Die Interpreter-Anbindung wurde in diesem Zweig geschlossen – vor der Korrektur lieferte jedes der obigen rohen Intrinsics konstant `0`/`nil`, wodurch die V-LLSI-Kontext-Arena unter Stufe 0 völlig wirkungslos blieb. Den Konformitätsbericht finden Sie in `core-tests/sys/context_ops/audit.md`.
+Unter Stufe 0 laufen die V-LLSI-Intrinsics für TLS, Kontext und `defer`-Stack-Verfolgung über den Kontext-Stack des Interpreters; die Callback-Ausführung von `defer_execute` läuft nativ im Tier-1-AOT. Die Konformitätssuite befindet sich unter `core-tests/sys/context_ops/`.
 
 ---
 

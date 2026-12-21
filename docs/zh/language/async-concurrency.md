@@ -4,7 +4,7 @@ title: 异步与并发
 description: "Verum 文档：异步与并发。"
 locale: "zh"
 canonicalId: "language/async-concurrency"
-canonicalSha256: "8c5d6fc7c2ae2e5d"
+canonicalSha256: "1b2bd5a558c6d991"
 slug: "/zh/docs/language/async-concurrency"
 ---
 
@@ -48,7 +48,9 @@ fn main() {
 
 显式协议声明在 `core.async.future` 中。其 `Output` 是一个关联类型，因此 future 可以产出标量、记录类型或 `Result<T, E>`。`Poll.Ready(Result.Err(error))` 表示该 future 已完成并带有错误；它与 `Poll.Pending` 不同。
 
-**已知限制：** 跨模块导入的泛型 future 输出与嵌套记录负载在编译器类型传播中仍存在缺口。一个能正常工作的直接 future，并不能证明每一种关联类型组合都能通过导入的泛型包装器正常运作。请在你的应用程序所使用的执行模式下验证对应路径。
+来自归档模块且其 `Output` 经由泛型或重命名类型别名展开的所有权型 future（例如产出 `IoResult<Int>` 的 `WriteFuture<TcpStream>`）会在 `.await` 处直接解析其所有权输出布局；而跨挂起或返回边界携带借用引用的 future 会被借用检查（`E312`）拒绝。
+
+**已知限制：** 在已验证的所有权包装器之外，任意嵌套泛型 future 输出和自定义关联类型组合仍需在你的应用程序所使用的执行模式下验证。
 
 ## `spawn` {#spawn}
 

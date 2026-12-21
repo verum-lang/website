@@ -4,7 +4,7 @@ title: Operatoren
 description: Vollständige Operatortabelle — Präzedenz, Assoziativität, Überladungsprotokoll.
 locale: "de"
 canonicalId: "reference/operators"
-canonicalSha256: "24bf53a3ac664b35"
+canonicalSha256: "bebc81aaae2a6599"
 slug: "/de/docs/reference/operators"
 ---
 
@@ -90,6 +90,14 @@ Implementieren Sie das aufgeführte Protokoll, damit ein Operator für Ihren Typ
 Für `T: Neg<Output = Int>` liefert `-value` einen `Int`, selbst wenn `value`
 ein Record vom Typ `T` ist. Eine geerbte `Neg`-Schranke liefert denselben Ergebnistyp.
 Ein separates Protokoll auf `T` kann sein eigenes `Output` deklarieren.
+
+Importierte nominale Binäroperatoren (`==`, `!=`, `<`, `<=`, `>`, `>=`, `-` und
+`Ord.cmp` — einschließlich einfacher und angewandter Summentyp-Konstruktoren wie
+`Device.CPU == Device.CPU`, `GPUBackend.Metal` und generischer Varianten-Wrapper)
+werden sowohl auf Tier 0 als auch im Tier-1-AOT über den kanonischen deklarierenden
+nominalen Eigentümer des Operanden aufgelöst. Ein gleichnamiger Typ in einem
+anderen Modul kann die Operator-Implementierung eines Geschwistermoduls nicht
+kapern.
 
 ## Closure-Protokolle {#closure-protocols}
 
@@ -212,8 +220,8 @@ Siehe [language/patterns](/de/docs/language/patterns) und
 ```verum
 let n: Int = 3.7 as Int;        // schneidet auf 3 ab (über Float.to_int)
 let s: Int = "42" as Int;       // parst — Fehler zur Kompilierzeit, falls unmöglich
-let p: *mut Byte = slice.as_ptr();
-let b: Byte = (n as u8);
+let p: &unsafe Byte = slice.as_ptr();
+let b: Byte = n as Byte;
 ```
 
 `as` delegiert an das `From`/`Into`-Protokoll, sofern implementiert, oder

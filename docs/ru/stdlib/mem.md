@@ -5,7 +5,7 @@ description: "CBGR (ссылки с поколениями и возможнос
 status: partial
 locale: "ru"
 canonicalId: "stdlib/mem"
-canonicalSha256: "4c2b578d91e22857"
+canonicalSha256: "056adac76ac4ec38"
 slug: "/ru/docs/stdlib/mem"
 ---
 
@@ -15,46 +15,37 @@ slug: "/ru/docs/stdlib/mem"
 
 ## Статус модуля {#module-status}
 
-Каждый модуль стандартной библиотеки объявляет свою зрелость с помощью директивы `@arch_module(..., lifecycle: Lifecycle.X("vN.M"))` в начале своего исходного файла. Существует четыре состояния жизненного цикла:
-
-| Статус | Значение | Стабильность API |
-|---|---|---|
-| **Theorem** | Реализация завершена, приложено механизированное доказательство, согласованный по уровням набор тестов проходит и на `--interp`, и на `--aot`. | Стабильный — только добавления, без критических изменений в пределах мажорной версии. |
-| **Conjecture** | Реализация завершена; доказательство в работе; тесты проходят как минимум на одном уровне. | По сути стабильный — возможны несовместимые изменения при исправлении ошибок, если дефект вынуждает переименовать сущность. |
-| **Draft** | Реализация не завершена или частично скрыта за флагами возможностей; API ещё может измениться. | Нестабильный — фиксируйте конкретную версию Verum. |
-| **Deprecated** | Заменён другим модулем; сохранён для совместимости на уровне исходного кода до следующей мажорной версии. | Будет удалён — выполните миграцию согласно примечанию об устаревании. |
-
-Ортогональные оси покрытия:
+Каждый исходный модуль `core.mem` содержит объявление `@arch_module(..., lifecycle: Lifecycle.Definition)` наряду с покрытием тестами соответствия в `core-tests/mem/`. В таблице ниже приведены объявленный жизненный цикл каждого подмодуля и текущее покрытие тестами соответствия во время выполнения на Уровне 0 (`--interp`) и Уровне 1 (`--aot`).
 
 | Ось | Обозначения | Значение |
 |---|---|---|
-| **Уровень** | `--interp` ✓ / `--aot` ✓ | Оба уровня задействуют публичный интерфейс модуля; `--interp` обязателен, `--aot` — «согласованная по уровням» проверка. |
+| **Уровень** | `--interp` ✓ / `--aot` ✓ | Оба уровня задействуют публичный интерфейс модуля; `--interp` обязателен, `--aot` отслеживает нативный паритет. |
 | **Покрытие тестами** | full / partial / none | Статус «Full» требует наличия наборов unit-, property-, integration- и regression-тестов в `core-tests/<x>/<y>/`. |
 
 ### Статус по подмодулям `core.mem` {#core-mem-per-module-status}
 
-Таблица отражает директиву `@arch_module(... lifecycle: ...)`, объявленную в каждом исходном файле, ПЛЮС состояние тестового покрытия в `core-tests/mem/`.
+Таблица отражает жизненный цикл `@arch_module`, объявленный в каждом исходном файле, плюс состояние тестового покрытия в `core-tests/mem/`.
 
 | Файл | Жизненный цикл | Уровень | Тесты | Примечания |
 |---|---|---|---|---|
-| `capability.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/capability/` — биты полномочий, маски и законы ослабления |
-| `header.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/header/` — 32-байтовая раскладка `AllocationHeader` и методы доступа к поколению и эпохе |
-| `size_class.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/size_class/` — поиск класса размера, выравнивание и размер заголовка страницы |
-| `thin_ref.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/thin_ref/` — передача полей в конструктор и обратно, `.message()` и `.eq()` покрыты под интерпретатором |
-| `fat_ref.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/fat_ref/` — 32-байтовая раскладка широкой ссылки и методы доступа к метаданным |
-| `hazard.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/hazard/` — реальные вызовы `hazard_stats()`, `force_reclaim_all()` и `cleanup_thread_hazards()` проходят под интерпретатором |
-| `epoch.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/epoch/` — поверхность чтения и записи покрыта; продвижение эпохи использует ту же скалярную ячейку и атомарные операции, что `current_epoch` и вспомогательная функция сброса |
-| `allocator.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/allocator/` — статические формы и реальный цикл `cbgr_alloc` через `Heap<T>` / `Shared<T>`; межграничный `realloc`, контекстный аллокатор и полные AOT-прогоны остаются частичными |
-| `arena.vr` | Theorem | partial | full | `core-tests/mem/arena/` — константы, конструкторы `ArenaConfig` (`default`, `fixed`, `custom`), полезная нагрузка вариантов `ArenaError` и реальный жизненный цикл аллокации |
-| `segment.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/segment/` — фрагменты по 32 МиБ в стиле Mimalloc |
-| `heap.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/heap/` — локальный для потока быстрый путь, реальный `Heap.new`, варианты `HeapError`, поля `HeapStats` и преобразование `From<SegmentError>` |
-| `diagnostics.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/diagnostics/` — интерфейс наблюдателя только для чтения |
-| `cap_audit.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/cap_audit/` — события переходов возможностей |
-| `cap_audit_ring.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/cap_audit_ring/` — неблокирующий SPMC-кольцевой буфер |
-| `mem_raw.vr` (в `core.intrinsics.runtime`) | Theorem | `--interp` ✓ · `--aot` ✓ | full | `memcpy_addr`/`memmove_addr`/`memset_addr`/`memcmp_addr`/`strlen`/`strcmp` и сырые примитивы чтения/записи — см. `core-tests/intrinsics/` |
-| `mod.vr` (корень модуля) | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/mod/` — типы корня модуля (`UseAfterFreeError`, `RevocationError`, `CbgrTier`), методы доступа к уровню исполнения и зонтичные реэкспорты через `mount core.mem.{Name}` |
+| `capability.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/capability/` — биты полномочий, маски и законы ослабления |
+| `header.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/header/` — 32-байтовая раскладка `AllocationHeader` и методы доступа к поколению и эпохе |
+| `size_class.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/size_class/` — поиск класса размера, выравнивание и размер заголовка страницы |
+| `thin_ref.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/thin_ref/` — передача полей в конструктор и обратно, `.message()` и `.eq()` покрыты под интерпретатором |
+| `fat_ref.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/fat_ref/` — 32-байтовая раскладка широкой ссылки и методы доступа к метаданным |
+| `hazard.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/hazard/` — реальные вызовы `hazard_stats()`, `force_reclaim_all()` и `cleanup_thread_hazards()` проходят под интерпретатором |
+| `epoch.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/epoch/` — поверхность чтения и записи покрыта; продвижение эпохи использует ту же скалярную ячейку и атомарные операции, что `current_epoch` и вспомогательная функция сброса |
+| `allocator.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/allocator/` — статические формы и реальный цикл `cbgr_alloc` через `Heap<T>` / `Shared<T>`; межграничный `realloc`, контекстный аллокатор и полные AOT-прогоны остаются частичными |
+| `arena.vr` | Definition | partial | full | `core-tests/mem/arena/` — константы, конструкторы `ArenaConfig` (`default`, `fixed`, `custom`), полезная нагрузка вариантов `ArenaError` и реальный жизненный цикл аллокации |
+| `segment.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/segment/` — фрагменты по 32 МиБ в стиле Mimalloc |
+| `heap.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/heap/` — локальный для потока быстрый путь, реальный `Heap.new`, варианты `HeapError`, поля `HeapStats` и преобразование `From<SegmentError>` |
+| `diagnostics.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/diagnostics/` — интерфейс наблюдателя только для чтения |
+| `cap_audit.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/cap_audit/` — события переходов возможностей |
+| `cap_audit_ring.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/cap_audit_ring/` — неблокирующий SPMC-кольцевой буфер |
+| `mem_raw.vr` (в `core.intrinsics.runtime`) | Definition | `--interp` ✓ · `--aot` ✓ | full | `memcpy_addr`/`memmove_addr`/`memset_addr`/`memcmp_addr`/`strlen`/`strcmp` и сырые примитивы чтения/записи — см. `core-tests/intrinsics/` |
+| `mod.vr` (корень модуля) | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/mod/` — типы корня модуля (`UseAfterFreeError`, `RevocationError`, `CbgrTier`), методы доступа к уровню исполнения и зонтичные реэкспорты через `mount core.mem.{Name}` |
 
-Модули, для которых ожидаются отдельные наборы тестов, отслеживаются в `core-tests/INVENTORY.md`; новые модули переходят в статус `--interp` ✓ · `--aot` ✓ после добавления всех четырёх тестовых файлов **и** закрытия всех отложенных пунктов аудита на обоих уровнях.
+Модули переходят в статус `--interp` ✓ · `--aot` ✓ после того, как наборы unit-, property-, integration- и regression-тестов проходят на обоих уровнях.
 
 ### Границы покрытия {#coverage-boundaries}
 
@@ -65,7 +56,7 @@ let mut s: Int = 0;
 for x in xs.iter() { s = s + *x; }
 ```
 
-Это не доказывает корректность каждого адаптера итератора или пути конструктора. Уровни ссылок, `Heap<T>`, арены и эпохи имеют наборы тестов соответствия для интерпретатора; нативное покрытие должно быть подтверждено для конкретного используемого API. См. связанные аудиты по каждому модулю для уточнения области тестирования.
+Это не доказывает корректность каждого адаптера итератора или пути конструктора. Уровни ссылок, `Heap<T>`, арены и эпохи имеют наборы тестов соответствия для интерпретатора; нативное покрытие должно быть подтверждено для конкретного используемого API. Точную область покрытия смотрите в наборе тестов соответствия каждого модуля в `core-tests/mem/`.
 
 ## Структура API по файлам {#file-by-file-api-surface}
 
@@ -920,6 +911,8 @@ fn strcmp(a: Int, b: Int) -> Int
 ```
 
 Оба семейства обходят CBGR. Используйте их только в реализациях аллокаторов, на границах FFI или там, где безопасность можно доказать иными средствами.
+
+Когда 8-байтовые сырые операции со словами (`ptr_read`, `ptr_write`) обращаются к указателю, экспортированному из `List<Int>.as_ptr()` / `as_mut_ptr()` или буфера ячеек значений `Deque<Int>`, среда выполнения отслеживает экспортированный диапазон на Уровне 0 и Уровне 1 (сохраняя кодирование/декодирование ячеек значений Verum и отзывая проекции до освобождения буфера), не меняя обычную семантику машинных слов для сырой памяти `cbgr_alloc`, упакованных `List<Byte>` или внешних буферов.
 
 `core.base.memory.zero(&mut first, count)` требует области `unsafe`. Вызывающая сторона предоставляет аллокацию с эксклюзивным правом записи, покрывающую `count` последовательных значений, и гарантирует, что нулевые байты образуют корректное представление каждого значения. Значение `count` должно быть неотрицательным, а суммарное количество байтов должно помещаться в `Int`. Операция перезаписывает предыдущие значения без запуска их деструкторов.
 

@@ -4,7 +4,7 @@ title: Opérateurs
 description: Tableau complet des opérateurs — précédence, associativité et protocole de surcharge.
 locale: "fr"
 canonicalId: "reference/operators"
-canonicalSha256: "24bf53a3ac664b35"
+canonicalSha256: "bebc81aaae2a6599"
 slug: "/fr/docs/reference/operators"
 ---
 
@@ -89,6 +89,14 @@ Implémentez le protocole indiqué pour qu’un opérateur fonctionne sur votre 
 Pour `T: Neg<Output = Int>`, `-value` renvoie un `Int` même lorsque `value`
 est un enregistrement de type `T`. Une contrainte `Neg` héritée fournit le même type de
 résultat. Un autre protocole sur `T` peut déclarer son propre `Output`.
+
+Les opérateurs binaires nominaux importés (`==`, `!=`, `<`, `<=`, `>`, `>=`, `-`
+et `Ord.cmp` — y compris les constructeurs de types sommes nus et appliqués tels
+que `Device.CPU == Device.CPU`, `GPUBackend.Metal` et les enveloppes génériques de
+variantes) se résolvent via le propriétaire nominal déclarant canonique de
+l’opérande aussi bien au Niveau 0 qu’en AOT de Niveau 1. Un type portant le même
+nom dans un autre module ne peut pas détourner l’implémentation d’opérateur d’un
+module frère.
 
 ## Protocoles de fermeture {#closure-protocols}
 
@@ -211,8 +219,8 @@ Voir [language/patterns](/fr/docs/language/patterns) et
 ```verum
 let n: Int = 3.7 as Int;        // tronque à 3 (via Float.to_int)
 let s: Int = "42" as Int;       // analyse — erreur à la compilation si impossible
-let p: *mut Byte = slice.as_ptr();
-let b: Byte = (n as u8);
+let p: &unsafe Byte = slice.as_ptr();
+let b: Byte = n as Byte;
 ```
 
 `as` délègue au protocole `From`/`Into` lorsqu’il est implémenté, ou

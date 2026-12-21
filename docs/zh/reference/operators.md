@@ -4,7 +4,7 @@ title: 运算符
 description: 完整运算符表——优先级、结合性与可重载协议。
 locale: "zh"
 canonicalId: "reference/operators"
-canonicalSha256: "24bf53a3ac664b35"
+canonicalSha256: "bebc81aaae2a6599"
 slug: "/zh/docs/reference/operators"
 ---
 
@@ -76,6 +76,8 @@ Verum 中的每一个运算符，按类别列出，附带优先级、结合性�
 | `a()`          | `FnOnce` / `FnMut` / `Fn`| （闭包协议——见下文）                                  |
 
 对于 `T: Neg<Output = Int>`，即使 `value` 是类型为 `T` 的记录，`-value` 也会返回 `Int`。继承的 `Neg` 约束提供相同的结果类型。`T` 上的另一独立协议可以声明其自身的 `Output`。
+
+导入的名义类型二元运算符（`==`、`!=`、`<`、`<=`、`>`、`>=`、`-` 以及 `Ord.cmp`，包括 `Device.CPU == Device.CPU`、`GPUBackend.Metal` 等裸和类型及带参和类型构造子以及泛型变体包装器）在 Tier 0 和 Tier 1 AOT 中均通过操作数的规范声明名义所有者进行解析。其他模块中的同名类型不会劫持兄弟模块的运算符实现。
 
 ## 闭包协议 {#closure-protocols}
 
@@ -183,8 +185,8 @@ if x is not None             { use(x); }             // 取反
 ```verum
 let n: Int = 3.7 as Int;        // 截断为 3（通过 Float.to_int）
 let s: Int = "42" as Int;       // 解析——若无法解析则在编译期报错
-let p: *mut Byte = slice.as_ptr();
-let b: Byte = (n as u8);
+let p: &unsafe Byte = slice.as_ptr();
+let b: Byte = n as Byte;
 ```
 
 `as` 在实现了 `From`/`Into` 协议时分派给对应协议，对原生类型则分派给编译器内置转换。

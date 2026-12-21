@@ -5,7 +5,7 @@ description: "Amorçage du noyau V-LLSI — appels système directs, moteur d'E/
 status: partial
 locale: "fr"
 canonicalId: "stdlib/sys"
-canonicalSha256: "4988767741d9c7e8"
+canonicalSha256: "b96d47e8f6af325f"
 slug: "/fr/docs/stdlib/sys"
 ---
 
@@ -282,10 +282,10 @@ public fn defer_run_to(depth: Int)                     // tronque la pile à dep
 | `defer_register` / `defer_run_to` / `defer_depth` | maintient la pile `(fn_id, arg)` — suivi de profondeur exact | maintient la pile + répartition des rappels de nettoyage |
 | `defer_execute` (invocation du rappel) | **non invoqué** — l'interpréteur ne peut pas synthétiser de répartition indirecte `fn(Int) -> Int` | invoqué via la mécanique de trame d'appel |
 
-Le câblage de l'interpréteur a été finalisé dans cette branche — avant
-correction, chaque intrinsèque brut ci-dessus renvoyait une constante `0`/`nil`,
-laissant l'arène de contextes V-LLSI entièrement inerte sous le Niveau 0. Voir
-`core-tests/sys/context_ops/audit.md` pour le rapport de conformité.
+Sous le Niveau 0, les intrinsèques TLS, de contexte et de suivi de la pile `defer`
+V-LLSI passent par la pile de contextes de l'interpréteur ; la répartition des rappels
+`defer_execute` s'exécute nativement en AOT de Niveau 1. Voir `core-tests/sys/context_ops/`
+pour la suite de conformité.
 
 ---
 

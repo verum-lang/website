@@ -5,7 +5,7 @@ description: List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — jede sema
 status: partial
 locale: "de"
 canonicalId: "stdlib/collections"
-canonicalSha256: "bedd856e12065983"
+canonicalSha256: "4259d5632c34ed27"
 slug: "/de/docs/stdlib/collections"
 ---
 
@@ -269,7 +269,7 @@ let mut packed: List<Byte> = List.with_capacity(xs.len());
 for i in 0..xs.len() { packed.push(xs[i]); }
 ```
 
-Für andere Elementtypen erfordert eine fremde API zudem ihre eigene Skalar- oder Record-Kodierung. Ein Zeiger in eine Verum-Wert-Slot-Allokation legt die Repräsentation dieser Allokation offen.
+Bei Value-Slot-basierten `List<Int>`- und `Deque<Int>`-Allokationen verfolgen 8-Byte-Rohlese- und -schreibzugriffe (`ptr_read`, `ptr_write`) über `as_ptr()` und `as_mut_ptr()` den exportierten Heap-Speicher über Tier 0 und Tier 1 hinweg, sodass die Value-Slot-Repräsentation von Verum konsistent dekodiert und kodiert sowie vor der Freigabe widerrufen wird. Rohallokationen, gepackte `List<Byte>`-Instanzen und fremde Puffer behalten die gewöhnliche Maschinenwort-Semantik; fremde APIs erfordern weiterhin ihr eigenes explizites Skalar- oder Record-Layout.
 
 ### Mutation {#mutation}
 

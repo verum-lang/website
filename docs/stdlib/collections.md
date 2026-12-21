@@ -265,7 +265,13 @@ let mut packed: List<Byte> = List.with_capacity(xs.len());
 for i in 0..xs.len() { packed.push(xs[i]); }
 ```
 
-For other element types, a foreign API also requires its own scalar or record encoding. A pointer into a Verum value-slot allocation exposes that allocation's representation.
+For Value-slot-backed `List<Int>` and `Deque<Int>` allocations, 8-byte raw
+reads and writes (`ptr_read`, `ptr_write`) through `as_ptr()` and `as_mut_ptr()`
+track the exported heap backing across Tier 0 and Tier 1 so Verum's Value-slot
+representation is decoded and encoded consistently and revoked before the
+backing is freed. Raw allocations, packed `List<Byte>`, and foreign buffers
+retain plain machine-word semantics; foreign APIs still require their own
+explicit scalar or record layout.
 
 ### Mutation
 

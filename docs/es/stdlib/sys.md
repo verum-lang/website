@@ -5,7 +5,7 @@ description: "Arranque del núcleo V-LLSI: llamadas al sistema directas, motor d
 status: partial
 locale: "es"
 canonicalId: "stdlib/sys"
-canonicalSha256: "4988767741d9c7e8"
+canonicalSha256: "b96d47e8f6af325f"
 slug: "/es/docs/stdlib/sys"
 ---
 
@@ -276,10 +276,10 @@ public fn defer_run_to(depth: Int)                     // truncar pila hasta dep
 | `defer_register` / `defer_run_to` / `defer_depth` | mantiene la pila `(fn_id, arg)` — seguimiento de profundidad preciso | mantiene la pila + despacho de callbacks de limpieza |
 | `defer_execute` (invocación de callback) | **no se invoca** — el intérprete no puede sintetizar el despacho indirecto de `fn(Int) -> Int` | se invoca mediante la maquinaria de marcos de llamada |
 
-El cableado del intérprete se cerró en esta rama — antes de la corrección, cada
-intrínseco crudo anterior devolvía 0/nil constante, dejando la arena de contextos V-LLSI
-totalmente inerte bajo Nivel 0. Véase `core-tests/sys/context_ops/audit.md` para el
-informe de conformidad.
+Bajo el Nivel 0, los intrínsecos de TLS, contexto y seguimiento de la pila `defer`
+de V-LLSI se enrutan a través de la pila de contextos del intérprete; el despacho de
+callbacks de `defer_execute` se ejecuta de forma nativa en AOT de Nivel 1. Véase
+`core-tests/sys/context_ops/` para el conjunto de conformidad.
 
 ---
 

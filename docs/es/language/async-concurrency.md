@@ -4,7 +4,7 @@ title: Asincronía y concurrencia
 description: "Documentación de Verum: Asincronía y concurrencia."
 locale: "es"
 canonicalId: "language/async-concurrency"
-canonicalSha256: "8c5d6fc7c2ae2e5d"
+canonicalSha256: "1b2bd5a558c6d991"
 slug: "/es/docs/language/async-concurrency"
 ---
 
@@ -71,11 +71,17 @@ es un tipo asociado, por lo que un futuro puede producir un escalar, un registro
 `Result<T, E>`. `Poll.Ready(Result.Err(error))` significa que el futuro se ha
 completado con un error; es distinto de `Poll.Pending`.
 
-**Limitación conocida:** las salidas de futuros genéricos importados
-y las cargas útiles de registros anidados todavía presentan lagunas en la propagación de tipos del
-compilador. Que un futuro directo funcione no garantiza que toda
-combinación de tipos asociados funcione a través de un envoltorio genérico importado.
-Verifica esa ruta en el modo de ejecución que utilice tu aplicación.
+Los futuros propios procedentes de archivos cuyo `Output` se expande mediante
+alias de tipos genéricos o renombrados — como `WriteFuture<TcpStream>`, que
+produce `IoResult<Int>` — resuelven directamente la disposición de su salida
+propia en `.await`, mientras que los futuros que transportan referencias prestadas
+a través de límites de suspensión o retorno son rechazados por la comprobación de
+préstamos (`E312`).
+
+**Limitación conocida:** las salidas de futuros genéricos anidados arbitrarios y
+las combinaciones personalizadas de tipos asociados fuera de envoltorios propios
+verificados siguen requiriendo verificación en el modo de ejecución que utilice tu
+aplicación.
 
 ## `spawn` {#spawn}
 
