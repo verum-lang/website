@@ -5,7 +5,7 @@ description: "アーキテクチャ監査ゲートの実行方法、解釈方法
 slug: "/ja/docs/architecture-types/audit-protocol"
 locale: "ja"
 canonicalId: "architecture-types/audit-protocol"
-canonicalSha256: "e8373e06c537195e"
+canonicalSha256: "97daa4c577900fa1"
 ---
 
 # 監査プロトコル — ゲートの実行 {#audit-protocol-running-the-gates}
@@ -56,7 +56,7 @@ module my_app.payment.checkout;
 
 ## 1. 監査ゲートカタログ — `verum audit` {#1-the-catalog-of-audit-gates}
 
-`verum audit` は各ゲートをフラグとして公開する。各フラグは厳密に 1 つのゲートを実行し、組み合わせは明示的に行う。現在のリビジョン時点で、カタログには 8 つのバンドに整理された **約 45 個のゲート**がある。
+`verum audit` は各ゲートをフラグとして公開する。各フラグは 1 つのゲートを実行し、組み合わせは明示的に行う。カタログではゲートが 8 つのバンドに整理されている。
 
 ### 1.1 カーネル健全性バンド {#1-1-kernel-soundness-band}
 
@@ -110,7 +110,7 @@ module my_app.payment.checkout;
 | `--no-coord` | MSFS 座標宣言が欠落している cog | `no-coord.json` |
 | `--coherent` | 運用的一貫性（M4.E）：α/ε 双方向証明書判定 | `coherent.json` |
 | `--epsilon` | ε 側施行監査（Diakrisis 108.T 双対性） | `epsilon.json` |
-| `--proof-honesty` | 構文的証明本体分類。証明リプレイなし | `proof-honesty.json` |
+| `--proof-honesty` | 9 カテゴリにわたる構文的証明本体分類（証明リプレイなし）。`verum_verification::contract_honesty`（`ARH-001..004`）と対をなす | `proof-honesty.json` |
 
 ### 1.5 クロスフォーマット＋エクスポートバンド {#1-5-cross-format-export-band}
 
@@ -120,12 +120,12 @@ module my_app.payment.checkout;
 | `--cross-format` | クロスフォーマットカバレッジ行列（どの証明がどの証明器にエクスポート可能か） | `cross-format.json` |
 | `--owl2-classify` | コーパスに対する OWL 2 FS オントロジー分類グラフ | `owl2-classify.json` |
 
-### 1.6 ロードマップ／カバレッジバンド {#1-6-roadmap-coverage-band}
+### 1.6 機械化・カバレッジバンド {#16-roadmap-coverage-band}
 
 | フラグ | 検証対象 | 出力 |
 |------|----------|--------|
-| `--htt-roadmap` | Lurie HTT 機械化ロードマップのステータス | `htt-roadmap.json` |
-| `--ar-roadmap` | Arnold-Stability 機械化ロードマップのステータス | `ar-roadmap.json` |
+| `--htt-roadmap` | Lurie Higher Topos Theory 機械化カバレッジ（`verum_kernel::mechanisation_roadmap`） | `htt-roadmap.json` |
+| `--ar-roadmap` | Adámek–Rosický（1994）局所表現可能圏・アクセス可能圏の機械化カバレッジ | `ar-roadmap.json` |
 | `--manifest-coverage` | カーネルコンポーネントマニフェストごとのマニフェスト対ファイルシステムカバレッジ | `manifest-coverage.json` |
 | `--mls-coverage` | MSFS コーパスカバレッジ分類 | `mls-coverage.json` |
 | `--verify-ladder` | cog ごとの検証戦略ラダー列挙 | `verify-ladder.json` |
@@ -173,7 +173,7 @@ module my_app.payment.checkout;
 
 > *この Shape が与えられたとき、プリミティブを 1 つ変更しても、不変条件は引き続き成立するか？*
 
-すべてのバッテリーエントリが `HoldsBoth`（ベースと反事実の両方で不変条件が成立）を返したとき、ゲートの判定は `stable` となる。`HoldsBaseOnly` エントリは*脆弱な（fragile）*不変条件を示す——今日では成立しているが、反事実の変更の下では破綻する。`HoldsNeither` エントリは不変条件が*根本的に不安定*であることを示し、ゲートは失敗する。
+すべてのバッテリーエントリが `HoldsBoth`（ベースと反事実の両方で不変条件が成立）を返したとき、ゲートの判定は `stable` となる。`HoldsBaseOnly` エントリは*脆弱な（fragile）*不変条件を示す——ベース Shape では成立しているが、反事実の変更の下では破綻する。`HoldsNeither` エントリは不変条件が*根本的に不安定*であることを示し、ゲートは失敗する。
 
 出力 JSON には各バッテリーエントリの `InvariantStatus`（4 つの分岐：`HoldsBoth` / `HoldsBaseOnly` / `HoldsVarOnly` / `HoldsNeither`）が記録されるため、監査人はゲートを再実行せずに脆弱な不変条件を特定できる。
 
@@ -186,10 +186,10 @@ module my_app.payment.checkout;
 
 規則ごとに、ゲートは次のいずれかを報告する。
 
-- `BothAccept` — 両カーネルが証明書を受理。✓
-- `BothReject` — 両カーネルが拒否。✓（意図的なネガティブケース）
-- `Disagreement` — カーネル間で不一致。✗ — ゲートは失敗する。カーネル実装のバグを示す。
-- `NotYetSelfHosting` — 可観測性のみ。一方のカーネルに検査すべき証明書がまだない（移行期間中）。
+- `BothAccept` — 両カーネルが証明書を受理（受理）。
+- `BothReject` — 両カーネルが拒否（意図的なネガティブケース）。
+- `Disagreement` — カーネル間で不一致（ゲートは失敗する。カーネル実装のバグを示す）。
+- `NotYetSelfHosting` — 一方のカーネルに検査すべき証明書がない場合の可観測性のみ。
 
 一致検証は提供された証明書に関するものである。すべてのソース定理がエラボレーションおよび検査されたことを意味するわけではなく、チェッカー自身の健全性の証明を構成するものでもない。不一致があれば監査は失敗する。
 
@@ -212,10 +212,11 @@ module my_app.payment.checkout;
 Verum のコード生成パイプラインは一連のパス（VBC ローワリング、SSA 構築、レジスタ割り当て、線形スキャンレジスタ割り当て、LLVM 出力、マシンコード出力）で構成される。各パスには公開された健全性不変条件（例：「レジスタ割り当てはプログラムの意味論を保存する」）がある。codegen-attestation ゲートはパスごとに次のいずれかを報告する。
 
 - `Discharged` — 不変条件について Verum 内部の公開済み証明が存在する。
-- `AdmittedWithIou` — 不変条件は外部の公開済み証明（CompCert、Vellvm、CompCertELF など）への引用付きで容認されている。
-- `NotYetAttested` — 不変条件は「コードレビューのみで信頼」されており、公開された証明も容認された証明もまだない。
+- `DischargedByFramework` — 不変条件は登録済みフレームワーク内の引用された上流証明 `(lemma_path, framework, citation)` によって解決されている。
+- `AdmittedWithIou` — 不変条件は外部の公開済み文献（CompCert、Vellvm、CompCertELF など）への引用と対応する `core/verify/codegen_soundness/<tag>.vr` 宣言を伴う、名前付きだが未解決の IOU として容認されている。
+- `NotYetAttested` — 不変条件は記録されたアテステーションがなく、コードレビューのみで信頼されている。
 
-Verum の V0 ベースラインはすべてのパスが `AdmittedWithIou` であり、解除作業は各エントリを個別に切り替えていく複数年プロジェクトである。
+`verum_kernel::codegen_attestation::manifest()` 内の 6 つのパスはいずれも文献引用と対応する `.vr` 宣言を伴う `AdmittedWithIou` を持ち、シミュレーション証明が機械化されるにつれて各エントリが個別に `DischargedByFramework` または `Discharged` へと昇格する。
 
 ### 3.7 `--framework-axioms` — 引用ロスター {#3-7-framework-axioms-citation-roster}
 
@@ -233,7 +234,7 @@ Verum の V0 ベースラインはすべてのパスが `AdmittedWithIou` であ
 
 | レポート | バージョン | 証明権威フィールド |
 |---|---|---|
-| `--proof-honesty` | `1` | 構文的分類のみ。証明リプレイ結果は含まない。 |
+| `--proof-honesty` | `1` | 9 つの証明本体カテゴリにわたる構文的分類（`crates/verum_cli/src/commands/audit/proof_honesty.rs`）。証明リプレイ結果は含まない。仕様の誠実性（`ARH-001` 空またはデフォルト `true` の命題、`ARH-002` 空虚な事後条件／トートロジー、`ARH-003` 仮定の反復 `ensures ⊆ requires`、`ARH-004` 矛盾する事前条件）は `crates/verum_verification/src/contract_honesty.rs` で深さ制限付き走査（`MAX_ANALYSIS_DEPTH = 256`）により別途強制される。 |
 | `--kernel-discharged-axioms` | `3` | `proof_status`、`citation_count`、`discharge_count`、`evidence_breakdown`。 |
 | `--kernel-soundness` | `2` | `backend_models` は抽象型付けスキーマの導出を数える。`external_replay` は `not_run`。 |
 | `--external-prover-replay` | `2` | `execution_passes`、`schema_elaboration_complete`、`axiom_dependencies`、および `implementation_correspondence`。 |
@@ -310,7 +311,7 @@ AT-4（`composes_with` 解決における合成パストラバーサル）はモ
 
 ほとんどの ATS-V 検査は*局所的（local）*であり、単一の cog の宣言された Shape を自身の本体と照合して検査する。2 つの検査は*cog 間（cross-cog）*レベルで動作する：AP-019 `FoundationDowngrade` と AP-024 `TransitiveLifecycleRegression` である。どちらも `composes_with` グラフを走査するが、その走査は局所的検査と次の 2 点で異なる振る舞いをする。
 
-1. **グラフは増分的に構築される。** 各 cog のパースされた `@arch_module(...)` Shape はコンパイル時に登録され、セッションスコープのピアレジストリを構築する。リゾルバ実行時にまだ登録されていないピアは黙ってスキップされる（偽陽性なし）。単一パスアーキテクチャは維持される。
+1. **グラフは増分的に構築される。** 各 cog のパースされた `@arch_module(...)` Shape はコンパイル時に登録され、セッションスコープのピアレジストリを構築する。リゾルバ実行時に未登録のピアは黙ってスキップされる（偽陽性なし）。単一パスアーキテクチャは維持される。
 2. **走査は深さを意識する（depth-aware）。** 直接の 1 ホップのドリフトはすでに標準のピア解決検査によって捕捉されている。推移的層は*より深く*——深さ `≥ 2` のみ——を走査するため、厳密に異なる診断クラスを生成する。
 
 ### 10.1 推移的ウォーカー {#10-1-the-transitive-walker}
@@ -351,10 +352,10 @@ AT-4（`composes_with` 解決における合成パストラバーサル）はモ
 
 ### 10.4 ウォーカーの再利用 {#10-4-reusing-the-walker}
 
-深さ認識走査を必要とする将来の cog 間アンチパターンは同じウォーカーを共有するため、循環防止と深さ境界は監査カタログ全体で一貫性を保つ。
+深さ認識走査を必要とする cog 間アンチパターンはこのウォーカーを共有でき、循環防止と 32 ホップの深さ境界を監査カタログ全体で統一できる。
 
-- AP-018 `CompositionPathDeception` — 現在は直接エッジでのみ表面化するが、推移的バリアント（「どちらも個別にはハンドオフを宣伝していない 2 つの中間 cog を介して、ある cog がケイパビリティを洗浄する」）はこの推移的インフラストラクチャを共有する予定である。
-- AP-022 `CapabilityLaundering` — すでに特権チェーン上のマルチホップ検査となっているが、将来的に共有ウォーカーへ統合することで重複した循環防止ロジックが排除される。
+- AP-018 `CompositionPathDeception` — 直接エッジを検査する。中間 cog を介した推移的なケイパビリティの受け渡しは、この直接エッジ検査の範囲外である。
+- AP-022 `CapabilityLaundering` — 推移的ピアウォーカーを共有するのではなく、特権チェーン上で独自のマルチホップ走査を実行する。
 
 *最初の*違反のみを必要とするアダプタは走査を短絡（short-circuit）させることができ、これはファンアウトの高いピアグラフに対する有用な最適化となる。
 

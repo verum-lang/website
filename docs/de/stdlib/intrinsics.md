@@ -5,7 +5,7 @@ description: "700+ Compiler-Intrinsics — Arithmetik, Bitoperationen, Gleitkomm
 status: partial
 locale: "de"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "1b73145f16777128"
+canonicalSha256: "e514a24e00798f03"
 slug: "/de/docs/stdlib/intrinsics"
 ---
 
@@ -15,7 +15,7 @@ Die vom Compiler bereitgestellte Brücke zwischen Verum-Code und CPU-/Laufzeitop
 Höherwertige Stdlib-Module kapseln diese mit sicheren APIs; diese Seite listet die
 rohe Oberfläche für Laufzeitautoren, Treiberentwickler und Mikrooptimierungsspezialisten auf.
 
-**~700 öffentliche Intrinsics** in 26 Dateien, nach Kategorien gruppiert.
+**~700 öffentliche Intrinsics** in 31 Dateien, nach Kategorien gruppiert.
 
 | Kategorie | Datei | Ungefähre Anzahl |
 |---|---|---|
@@ -24,11 +24,11 @@ rohe Oberfläche für Laufzeitautoren, Treiberentwickler und Mikrooptimierungssp
 | [Gleitkomma](#float) | `float.vr` | 100+ |
 | [Atomare Operationen](#atomic) | `atomic.vr` | 80+ |
 | [Speicher](#memory) | `memory.vr` | 50+ |
-| [Typinformationen](#type-info) | `type_info.vr` | 10 |
+| [Typinformationen](#type-info) | `type_info.vr` | 2 |
 | [Konvertierung](#conversion) | `conversion.vr` | 40+ |
 | [Steuerung](#control) | `control.vr` | 20 |
 | [Plattform](#platform) | `platform.vr` | 10 |
-| [SIMD](#simd) | `simd.vr` | 10 |
+| [SIMD](#simd) | `simd.vr` | 30+ |
 | [Tensor](#tensor) | `tensor.vr` | 70+ |
 | [GPU](#gpu) | `gpu.vr` | 50+ |
 | [Laufzeit](#runtime) | `runtime/*.vr` | 80+ |
@@ -62,7 +62,10 @@ Secret-Store-Clients (`core.security.secrets`) sind in reinem Verum auf Basis
 registrierter VBC-Primitive implementiert, nicht als unimplementierte
 Host-Intrinsics.
 
-Zielauswahl und Stufenbeschränkungen gelten weiterhin (beispielsweise stehen
+Sprach- und Standardbibliotheks-Primitive werden direkt als registrierte
+VBC-Intrinsics implementiert und vom Interpreter sowie dem nativen
+LLVM-Backend abgesenkt, ohne projektseitig verfasste C/C++-Shims. Zielauswahl
+und Stufenbeschränkungen gelten (beispielsweise stehen
 `@llvm_only`-Hardware-Intrinsics im VBC-Interpreter nicht zur Verfügung). Die
 [CLI-Werkzeuge](/de/docs/tooling/cli) geben zielspezifische
 Intrinsic-Diagnosen für den jeweiligen Build aus.
@@ -77,16 +80,16 @@ Konformitätssuiten unter `core-tests/intrinsics/<module>/`.
 |---|---|---|
 | `arithmetic` | teilweise | Für Ganzzahl-Addition, -Subtraktion und -Multiplikation verwenden generische geprüfte (`checked`) und sättigende (`saturating`) Funktionen den deklarierten Wertebereich der Operanden. Andere Operationsfamilien erfordern eine gesonderte Validierung. |
 | `bitwise` | vollständig | Unit-, Eigenschafts-, Integrations- und Regressionssuiten bestehen auf beiden Stufen. |
-| `float` | teilweise | Der Interpreter deckt elementare Mathematik, Rundung und Klassifizierung ab (`roundeven`/`rint`/`nearbyint`, `minimum`/`maximum` sowie `is_subnormal`/Vorzeichen-Klassifizierung warten auf dedizierte Opcodes); AOT-Absenkung bleibt partiell für `fneg`/`fms`, `hypot`, `cbrt`, `expm1`, `log1p` und `powi`. |
-| `memory` | teilweise | Operationen auf Wertebene und die Rohzeiger-Brücke sind abgedeckt. `memcpy`, `memmove`, `memset`, `memcmp` und `secure_zero` akzeptieren entweder eine Ganzzahl-Adresse oder einen Zeiger, `ptr_is_aligned_to` ist verfügbar, und direkte `@intrinsic("replace", slot, replacement)`-Aufrufe erzwingen volle geprüfte Slot-Schreibherkunft und Eigentumsregeln. |
+| `float` | teilweise | Elementare Mathematik, Rundung (`roundeven`/`rint`/`nearbyint` über `RoundEvenF64`), Extrema (`minimum`/`maximum`) und Klassifizierung (`is_subnormal`, `is_sign_negative`, `is_sign_positive`) sind auf beiden Stufen registriert und abgesenkt, einschließlich der AOT-Absenkung für `expm1`, `log1p`, `hypot`, `cbrt` und `powi`; polymorphe Gleitkommanegation (`fneg`/`fms`) bleibt in der AOT-Absenkung eingeschränkt. |
+| `memory` | teilweise | Operationen auf Wertebene und die Rohzeiger-Brücke sind abgedeckt. `memcpy`, `memmove`, `memset`, `memcmp` und `secure_zero` akzeptieren entweder eine Ganzzahl-Adresse oder einen Zeiger, `ptr_is_aligned_to` ist verfügbar, `uninit<T>()` und `zeroed<T>()` bewahren deklarierte Speicherlayout-Metadaten (`InitMemory`) über generische Instanziierung auf beiden Stufen hinweg, und direkte `@intrinsic("replace", slot, replacement)`-Aufrufe erzwingen volle geprüfte Slot-Schreibherkunft und Eigentumsregeln. |
 | `atomic` | teilweise | Die Interpreter-Suite besteht; die Behandlung des `(observed, succeeded)`-Tupels bei Compare-and-Swap unter AOT sowie atomarer Speicher über `List`-gestützte Rohzeiger bleiben teilweise unterstützt. |
 | `type_info` | teilweise | Typeigenschaften bewahren Deklarationszeugen in beiden Ausführungsstufen. `needs_drop<T>()` liest den deklarierten Destruktionsplan; unvollständige Zeugen werden abgelehnt. |
 | `conversion` | teilweise | Endian-Byte-Ergebnisse unterliegen Darstellungseinschränkungen im Interpreter und unter AOT; siehe [Einschränkungen bei der Byte-Konvertierung](#byte-conversion-limitations). Die Float32-Bit-Reinterpretation hat ebenfalls eine AOT-Einschränkung. |
 | `control` | teilweise | Sprungvorhersagen, No-Ops, OS-Zufallshelfer und Panic-Payload-Wiederherstellung bestehen auf beiden Stufen; das Entpacken generischer `expect<T>`-Ergebnisse in der Arithmetik bleibt eine bekannte Einschränkung. |
 | `platform` | vollständig | Besteht auf beiden Stufen. |
 | `tensor` | teilweise | Die vollständige Oberfläche läuft unter dem Interpreter mit echten CPU-Kerneln. Emitter und Interpreter teilen denselben `[dst][mode?][arg-registers]`-Wire-Vertrag. **Ahead of time:** Die Kernoperationen (`new`, `fill`, `from_slice`, Elementzugriff, `binop`, `unop`, `matmul`, `reduce`, `reshape`, `transpose`, `softmax`, `clone`) werden in nativen IR abgesenkt; andere Operationen schlagen mit einem expliziten Laufzeitfehler fehl, der die Operation benennt, statt erst zur Link-Zeit. |
-| `simd` / `gpu` | undokumentiert | Keine der beiden Oberflächen ist bisher konformitätsgeprüft. `simd` bleibt durch nichtdeterministische Intrinsic-Suche und fehlende Splat-/Reduce-Absenkungen blockiert; `gpu` wartet auf Operandenform-Angleichung und seine Konformitätssuite. Behandeln Sie beide als nicht verfügbar. |
-| `lowlevel/*` | teilweise | Architektur-Dateien (`x86_64`, `aarch64`, `kernel`, `mmio`) sind privilegiert/`@llvm_only`. Die plattformübergreifende Oberfläche des Umbrella-Moduls (`CpuCapabilities`, `detect_capabilities()`, SIMD-Breitenkonstanten) ist abgedeckt; `@cfg` auf `const`-Elementen wählt derzeit den Fallback-Zweig (beispielsweise wertet `MAX_SIMD_WIDTH` auf `aarch64` zu 128 aus). |
+| `simd` / `gpu` | undokumentiert | Keine der beiden Oberflächen verfügt über vollständige Konformitätsabdeckung. `simd` bleibt durch einspurige skalare VBC-Absenkung ohne Mehr-Lane-Vektorcodierungen eingeschränkt; `gpu` fehlt eine Operandenform-Angleichung sowie eine Konformitätssuite. Behandeln Sie beide als nicht verfügbar. |
+| `lowlevel/*` | teilweise | Architektur-Dateien (`x86_64`, `aarch64`, `kernel`, `mmio`) sind privilegiert/`@llvm_only`. Die plattformübergreifende Oberfläche des Umbrella-Moduls (`CpuCapabilities`, `detect_capabilities()`, SIMD-Breitenkonstanten) ist abgedeckt; `@cfg` auf `const`-Elementen wählt den Fallback-Zweig (beispielsweise wertet `MAX_SIMD_WIDTH` auf `aarch64` zu 128 aus). |
 | `runtime/tier,time,text,mem_raw,cbgr` | teilweise | Interpreter-Suiten bestehen; ausgewählte AOT-Pfade bleiben partiell. |
 | `runtime/sync` | teilweise | Interpreter-Kontrollen und gezielte AOT-Prüfungen unter `--exact` decken die deklarierten Referenzstufen- und Mutabilitätssignaturen ab. |
 | `runtime/os` | teilweise | Unit-, Integrations- und Eigenschaftsgesetze (UTF-8-Round-Trip-Identität, Seek-Algebra, Lösch-Lebenszyklus) bestehen unter `--interp`. |
@@ -199,35 +202,34 @@ gewöhnlichen modularen Operationen auf Bitbreiten und lösen bei
 Suite: `core-tests/intrinsics/arithmetic/`.
 
 **Abgedeckt unter `--interp`:** `add`, `sub`, `mul`, `div`, `rem`, `neg`, `abs`,
-`abs_signed`, `signum`; `checked_add`/`sub`/`mul`/`div` (sowie `_u64`);
-`add_overflow`, `sub_overflow`, `mul_overflow` und die Aliase
-`overflowing_add`/`sub`/`mul`; `wrapping_add`/`sub`/`mul`/`neg`/`shl`/`shr`
+`abs_signed`, `signum`; `checked_add`/`sub`/`mul`/`div`/`rem`/`neg`/`abs`/`shl`/`shr`
+(sowie `_u64`); `add_overflow`, `sub_overflow`, `mul_overflow` und
+`overflowing_add`/`sub`/`mul`/`neg`/`shl`/`shr`; `wrapping_add`/`sub`/`mul`/`div`/`rem`/`neg`/`abs`/`shl`/`shr`
 (`Int`) sowie breitenspezifische `wrapping_*_u8`/`_i8`/`_u32`;
-`saturating_add`/`sub`/`mul`/`neg`/`abs` und `saturating_*_u8`/`_u16`/`_u32`/`_i32`;
-Vergleichs-Wrapper (`eq`/`ne`/`lt`/`le`/`gt`/`ge`); sowie `ilog2`. Explizite
-`mount X.{name}`-Deklarationen binden den gemounteten Intrinsic-Namen direkt
-ohne Kollision mit nicht gemounteten Überladungen. Die generischen freien
-Funktionen `min`, `max` und `clamp` nutzen in ihren Quelldefinitionen die
-Gleitkommafunktionen `minnum` und `maxnum`; für eine exakte Ganzzahlordnung
-verwenden Sie die Empfängermethoden `x.min(y)`, `x.max(y)` und `x.clamp(lo, hi)`.
+`saturating_add`/`sub`/`mul`/`div`/`neg`/`abs` und `saturating_*_u8`/`_i8`/`_u16`/`_i16`/`_u32`/`_i32`/`_i64`;
+`widening_mul`, `widening_mul_signed`, `carrying_add`, `borrowing_sub`;
+Vergleichs-Wrapper (`eq`/`ne`/`lt`/`le`/`gt`/`ge`); sowie Ganzzahl-Hilfsfunktionen
+(`leading_sign_bits`, `ilog2`, `ilog10`, `is_power_of_two`,
+`checked_next_power_of_two`, `wrapping_next_power_of_two`). Operationen ohne
+dedizierte VBC-Opcodes (`checked_rem`, `checked_shl`/`shr`,
+`overflowing_neg`/`shl`/`shr`, `saturating_div`, `widening_mul[_signed]`,
+`carrying_add`, `borrowing_sub`, `leading_sign_bits`, `ilog10`,
+`is_power_of_two`, `checked_next_power_of_two`, `wrapping_next_power_of_two`)
+sind direkt als reine Verum-Rümpfe in `core/intrinsics/arithmetic.vr`
+implementiert. Explizite `mount X.{name}`-Deklarationen binden den gemounteten
+Intrinsic-Namen direkt ohne Kollision mit nicht gemounteten Überladungen. Die
+generischen freien Funktionen `min`, `max` und `clamp` nutzen in ihren
+Quelldefinitionen die Gleitkommafunktionen `minnum` und `maxnum`; für eine
+exakte Ganzzahlordnung verwenden Sie die Empfängermethoden `x.min(y)`,
+`x.max(y)` und `x.clamp(lo, hi)`.
 
-**Bekannte Einschränkungen:**
+**Bekannte Einschränkung:**
 
-- **Fehlende Registry-Einträge:** `is_power_of_two` und `checked_rem` besitzen
-  noch keine `lookup_intrinsic`-Absenkungen.
 - **Verschachtelter Aufruf-Dispatch:** verschachtelte generische
   Intrinsic-Aufrufe wie `mul(a, add(b, c))` können den äußeren Aufruf falsch
-  dispatchen.
-- **Nicht implementierte arithmetische Operationen:**
-  `overflowing_neg`/`shl`/`shr`, `wrapping_div`/`rem`/`abs`,
-  `wrapping_next_power_of_two`, `widening_mul[_signed]`, `carrying_add`,
-  `borrowing_sub`, `checked_shl`/`shr`, `checked_next_power_of_two`, `ilog10`,
-  `leading_sign_bits` und `saturating_div` besitzen noch keine
-  Laufzeit-Absenkungen.
-
-Bis diese Einschränkungen behoben sind, bevorzugen Sie Operatorformen (`==`, `<`, `+`, `*`, …) und die
-breitenspezifischen Intrinsics (`saturating_add_u32`, …) gegenüber den generischen freien
-Funktionen.
+  dispatchen. Bevorzugen Sie in verschachtelten generischen Ausdrücken
+  Operatorformen (`==`, `<`, `+`, `*`, …) und breitenspezifische Intrinsics
+  (`saturating_add_u32`, …).
 
 ---
 
@@ -342,19 +344,17 @@ Funktionen werden über einen `MathExtended`-Opcode (~2 ns) aufgerufen.
 
 ### Konformitätsstatus — Gleitkomma (teilweise) {#conformance-status-float-partial}
 
-Suite: `core-tests/intrinsics/float/`. Der Interpreter deckt elementare
-Mathematik, `trunc` (Rundung gegen Null über `trunc_f64`), `fneg` / `fms` und
+Suite: `core-tests/intrinsics/float/`. Beide Stufen registrieren und senken
+elementare Mathematik, Rundung auf die nächste gerade Zahl bei Gleichstand
+(`roundeven`, `rint`, `nearbyint` über `MathSubOpcode::RoundEvenF64`),
+`trunc` (über `trunc_f64`), Extrema (`minimum`, `maximum`),
+Klassifikationsprädikate (`is_subnormal`, `is_sign_negative`,
+`is_sign_positive`), `expm1`, `log1p`, `hypot`, `cbrt`, `powi` sowie
 IEEE-754-Konstanten (`epsilon`, `min_positive`, `max_float`) ab.
 
-**Bekannte Einschränkungen — Interpreter (warten auf dedizierte Opcodes):**
-
-- Rundung auf die nächste gerade Zahl bei Gleichstand: `roundeven`, `rint` und `nearbyint`.
-- NaN-propagierende Extrema nach IEEE 754-2019: `minimum` und `maximum`.
-- Zusätzliche Klassifikationsprädikate: `is_subnormal`, `is_sign_negative` und `is_sign_positive`.
-
-**Bekannte Einschränkungen — nur AOT (Interpreter besteht):** `fneg`/`fms` (polymorphe Negation
-negiert in der AOT-Absenkung derzeit keine Gleitkommazahlen) sowie die
-AOT-Absenkung für `hypot`, `cbrt`, `expm1`, `log1p` und `powi`.
+**Bekannte Einschränkung — nur AOT (Interpreter besteht):** polymorphe
+Gleitkommanegation (`fneg`/`fms`) negiert in der AOT-Absenkung keine
+Gleitkommazahlen.
 
 ---
 
@@ -383,7 +383,7 @@ stellen Speicherbarrieren ohne Speicheroperand bereit.
 bis 64 Bit abdecken. `target_has_atomic<T>()` prüft die Unterstützung für das gewählte Ziel;
 eine Protokollimplementierung allein begründet weder Zielunterstützung noch Lock-Freiheit.
 
-Die generischen Wrapper sind für den Laufzeiteinsatz noch nicht vollständig qualifiziert. Ihre aktuellen VBC-Aliase
+Die generischen Wrapper sind für den Laufzeiteinsatz nicht vollständig qualifiziert. Ihre VBC-Aliase
 wählen selbst für einen schmaleren Typ 64-Bit-Operationen; verwenden Sie für solchen Speicher die expliziten
 breitenspezifischen Primitive. Generische Weiterleitungsfunktionen können
 ebenfalls mit `E312` abgelehnt werden, während der Prüfer die Herkunft gespeicherter Referenzen nachweist. Diese Einschränkungen liegen im generischen Wrapper-Pfad, unabhängig
@@ -545,9 +545,11 @@ fn main() {
 ```
 
 In `core.intrinsics.memory` geben die unsicheren Funktionen `uninit<T>()` und
-`zeroed<T>()` direkt `T` zurück. Initialisieren Sie den Speicher von `uninit<T>()`,
-bevor Sie ihn lesen oder droppen. Verwenden Sie das Ergebnis von `zeroed<T>()` nur dann als Wert,
-wenn das reine Null-Bitmuster für `T` gültig ist.
+`zeroed<T>()` direkt `T` zurück und bewahren das deklarierte Speicherlayout
+von `T` (`InitMemory`) über generische Instanziierung auf beiden
+Ausführungsstufen hinweg. Initialisieren Sie den Speicher von `uninit<T>()`,
+bevor Sie ihn lesen oder droppen. Verwenden Sie das Ergebnis von `zeroed<T>()`
+nur dann als Wert, wenn das reine Null-Bitmuster für `T` gültig ist.
 
 Für manuelle Initialisierung kapselt `core.base.memory.MaybeUninit<T>` ein
 einzelnes `T` ohne Initialisierungs-Tag. Verfolgen Sie erfolgreiche Schreibvorgänge selbst,
@@ -564,7 +566,7 @@ den Speicher wiederverwenden oder freigeben, verschieben Sie jeden aktiven Wert 
 Verwenden Sie `ptr_is_aligned<T>`, um die Adresse gegen `T.alignment` zu prüfen. Diese
 Prüfung liest den Wert nicht und weist nicht nach, dass die Adresse gültig/aktiv ist.
 Verwenden Sie `ptr_read_unaligned<T>` oder `ptr_write_unaligned<T>` für einen Wert an einer
-Adresse, der möglicherweise die natürliche Ausrichtung von `T` fehlt. Der Aufrufer benötigt weiterhin
+Adresse, der möglicherweise die natürliche Ausrichtung von `T` fehlt. Der Aufrufer benötigt
 einen aktiven, lesbaren oder beschreibbaren Bereich, der den vollständigen Wert abdeckt. Ein aus dem
 Speicher gelesener Wert muss eine für seinen deklarierten Typ gültige Darstellung besitzen.
 Rufen Sie `volatile_copy` und `volatile_set` innerhalb eines `unsafe`-Blocks auf. Die Anzahl zählt
@@ -574,7 +576,7 @@ Größe kann den Elementtyp nicht festlegen.
 
 Für eine Anzahl ungleich null stellen Sie ausgerichtete Zeiger und ausreichend beschreibbaren Platz
 am Ziel bereit. Ein Kopiervorgang benötigt außerdem initialisierte, lesbare Quellelemente.
-Überlappende Bereiche sind erlaubt. Eine Selbstkopie führt dennoch jeden volatilen
+Überlappende Bereiche sind erlaubt. Eine Selbstkopie führt jeden volatilen
 Lese- und Schreibzugriff aus. Eine Anzahl von null erlaubt Nullzeiger. Flüchtiger Zugriff bietet
 keine Atomarität oder Synchronisation.
 
@@ -827,39 +829,67 @@ explizit bereitstellen; fehlende Fähigkeiten werden niemals zu einer geratenen 
 
 ## SIMD {#simd}
 
-Lane-basierte Primitive. Die höherwertige API befindet sich in [`simd`](/de/docs/stdlib/simd).
+Lane-basierte Primitive (`core/intrinsics/simd.vr`). Die höherwertige API befindet sich in
+[`simd`](/de/docs/stdlib/simd).
 
 ```verum
-simd_extract<V, T>(v: V, lane: Int) -> T
-simd_insert<V, T>(v: V, lane: Int, value: T) -> V
-simd_shuffle<V, const MASK: [UInt32]>(a: V, b: V) -> V
+simd_splat<V, T>(val: T) -> V
+simd_extract<V, T>(vec: V, idx: UInt32) -> T
+simd_insert<V, T>(vec: V, idx: UInt32, val: T) -> V
+simd_shuffle<V, M>(a: V, b: V, mask: M) -> V
 
-simd_reduce_add<V, T>(v: V) -> T
-simd_reduce_mul<V, T>(v: V) -> T
-simd_reduce_min<V, T>(v: V) -> T
-simd_reduce_max<V, T>(v: V) -> T
+// Horizontale Reduktionen
+simd_reduce_add<V, T>(vec: V) -> T
+simd_reduce_mul<V, T>(vec: V) -> T
+simd_reduce_min<V, T>(vec: V) -> T
+simd_reduce_max<V, T>(vec: V) -> T
+simd_reduce_and<V, T>(vec: V) -> T
+simd_reduce_or<V, T>(vec: V) -> T
+simd_reduce_xor<V, T>(vec: V) -> T
 
-simd_reduce_and<V, T>(v: V) -> T
-simd_reduce_or<V, T>(v: V) -> T
-simd_reduce_xor<V, T>(v: V) -> T
+// Elementweise Arithmetik
+simd_add<V>(a: V, b: V) -> V      simd_sub<V>(a: V, b: V) -> V
+simd_mul<V>(a: V, b: V) -> V      simd_div<V>(a: V, b: V) -> V
+simd_neg<V>(a: V) -> V            simd_abs<V>(a: V) -> V
+simd_sqrt<V>(a: V) -> V           simd_fma<V>(a: V, b: V, c: V) -> V
+simd_min<V>(a: V, b: V) -> V      simd_max<V>(a: V, b: V) -> V
+
+// Vergleiche und maskierte Auswahl
+simd_cmp_eq<V, M>(a: V, b: V) -> M   simd_cmp_ne<V, M>(a: V, b: V) -> M
+simd_cmp_lt<V, M>(a: V, b: V) -> M   simd_cmp_le<V, M>(a: V, b: V) -> M
+simd_cmp_gt<V, M>(a: V, b: V) -> M   simd_cmp_ge<V, M>(a: V, b: V) -> M
+simd_select<M, V>(mask: M, a: V, b: V) -> V
+
+// Bitweise Operationen und Shifts
+simd_bitwise_and<V>(a: V, b: V) -> V  simd_bitwise_or<V>(a: V, b: V) -> V
+simd_bitwise_xor<V>(a: V, b: V) -> V  simd_bitwise_not<V>(a: V) -> V
+simd_shift_left<V, S>(a: V, amount: S) -> V
+simd_shift_right<V, S>(a: V, amount: S) -> V
 ```
 
 ---
 
 ## Tensor {#tensor}
 
-Laufzeit-Tensorberechnung über **opake Handles** (`Int` auf der Oberfläche,
-bis der dedizierte Handle-Typ bereitsteht). Stützt
-`math.tensor` und den Autodiff-Stack. Der Interpreter führt echte
-CPU-Kernel aus (`interpreter/tensor.rs`; SVD/QR/eig/einsum/conv2d
-enthalten); Stufe 1 senkt auf `verum_tensor_*`-IR-Rümpfe ab.
+Laufzeit-Tensorberechnung über **opake Handles** (`Int` auf der Oberfläche).
+Stützt `math.tensor` und den Autodiff-Stack. Der Interpreter führt CPU-Kernel
+aus (`crates/verum_vbc/src/interpreter/tensor.rs`; SVD/QR/eig/einsum/conv2d
+enthalten); Stufe 1 senkt direkt nach LLVM-IR ohne C/C++-Shims ab.
 
-**Wire-Vertrag.** Jedes Tensor-Intrinsic emittiert
-`TensorExtended` mit den Operanden `[dst][mode?][arg-registers…]` — alle
-Werte kommen in Registern an, niemals als Inline-Immediates, und der
-Operanden-Byte-Umschlag (nicht die Lesezugriffe des Zweigs) rückt den Instruktionsstrom
-weiter. Dies ist die einzige Autorität, die von Emitter,
-Interpreter-Zweigen und AOT-Absenkung geteilt wird.
+**Wire-Vertrag und Sub-Opcode-Codierung.** Jedes Tensor-Intrinsic emittiert
+`Opcode::TensorExtended` (`0xFC`) mit den Operanden `[dst][mode?][arg-registers…]` —
+alle Werte kommen in Registern an, niemals als Inline-Immediates, und der
+Operanden-Byte-Umschlag (nicht die Lesezugriffe des Zweigs) rückt den
+Instruktionsstrom weiter. Dies ist die einzige Autorität, die von Emitter,
+Interpreter-Zweigen und AOT-Absenkung geteilt wird. Innerhalb von
+`TensorSubOpcode`:
+
+- `TensorSubOpcode::BatchNorm` ist der Sub-Opcode **`0xB9`** zugewiesen.
+- Das Sub-Opcode-Byte **`0xFF`** ist dauerhaft als
+  `TENSOR_EXT_ESCAPE_SUB_OP` für erweiterte `TensorExtSubOpcode`-Escape-Umschläge
+  (`[0xFC, 0xFF, varint(1 + payload_len), ext_sub_op, payload...]`) reserviert.
+  `TensorSubOpcode::from_byte(0xFF)` ist dauerhaft `None`, sodass
+  `BatchNorm`-Operanden nicht mit Escape-Umschlägen kollidieren können.
 
 ### Element-Dtypes (`DTYPE_*`-Konstanten) {#element-dtypes-dtype-constants}
 
@@ -900,7 +930,7 @@ skalare Dtypes), sodass Allokations- und Freigabebreiten stets übereinstimmen.
 `tensor_cmp`: 0 eq · 1 ne · 2 lt · 3 le · 4 gt · 5 ge (Bool-Tensor).
 `tensor_reduce`: 0 sum · 1 **prod** · 2 max · 3 min · 4 **mean** ·
 5 var (axis &lt; 0 reduziert alle).
-`tensor_cumulative`: 0 sum · 1 prod.
+`tensor_cumulative`: 0 sum · 1 prod · 2 max · 3 min.
 
 Die Byte-Werte werden durch `TensorUnaryOp`, `TensorBinaryOp`,
 `TensorReduceOp` und `CompareOp` in den VBC-Instruktionsdefinitionen festgelegt.
@@ -954,27 +984,28 @@ tensor_one_hot(indices, classes)       tensor_fft(t)
 tensor_flash_attention(q, k, v)        // softmax(Q·Kᵀ/√dₖ)·V
 ```
 
-### Einzelausgabe-Verträge (bis die Mehrfachausgabe-Oberfläche bereitsteht) {#single-output-contracts-until-the-multi-output-surface-lands}
+### Einzelausgabe-Verträge {#single-output-contracts}
 
 Die `.vr`-Oberfläche liefert EINEN Handle zurück, sodass jede Zerlegung ihren
 dokumentierten **Hauptfaktor** zurückgibt: `tensor_qr → Q`,
 `tensor_svd → Singulärwerte`, `tensor_lu → U`,
 `tensor_eig`/`tensor_eigh → Eigenwerte`, `tensor_topk → Werte`,
-`tensor_split`/`split_at → Liste von Handles`. Die vollständige Mehrfaktor-Oberfläche
-wird noch ergänzt.
+`tensor_split`/`split_at → Liste von Handles`. Mehrfaktor-Rückgabetupel werden
+über diese rohe Handle-Oberfläche nicht bereitgestellt; verwenden Sie
+Zerlegungen aus `core.math.linalg`, wenn alle Faktoren benötigt werden.
 
 ### Stufen-Vertrag {#tier-contract}
 
-* **Interpreter (Stufe 0)** — vollständige Oberfläche, echte Kernel;
+* **Interpreter (Stufe 0)** — vollständige Oberfläche, CPU-Kernel;
   Konformität: `core-tests/intrinsics/tensor`.
 * **AOT (Stufe 1)** — die Kerngruppe (`new`/`fill`/`from_slice`/
   Elementzugriff/`binop`/`unop`/`matmul`/`reduce`/`reshape`/
-  `transpose`/`softmax`/`clone`) besitzt echte IR-Rümpfe; jede andere Operation
-  senkt derzeit zu einer **lauten Laufzeit-Panic** ab, die die Operation benennt
-  (`"<op>: no Tier-1 lowering yet"`), anstatt zu einem
-  deklarierten-aber-undefinierten `extern`, sodass eine nicht unterstützte Operation dort fehlschlägt,
-  wo Sie sie aufgerufen haben, statt zur Link-Zeit. Achsenbeachtendes Reduce und Softmax
-  gehören zu denen, die noch nicht abgesenkt sind.
+  `transpose`/`softmax`/`clone`) wird in native IR-Rümpfe abgesenkt; jede
+  andere Operation wird in einen Laufzeit-Trap abgesenkt, der die nicht
+  unterstützte Operation benennt, statt in ein undefiniertes `extern`, sodass
+  eine nicht unterstützte Operation an der Aufrufstelle statt zur Link-Zeit
+  fehlschlägt. Achsenbeachtendes Reduce und Softmax gehören zu den Operationen
+  ohne Stufe-1-Absenkung.
 
 ### Bekannte Einschränkungen {#open-defects}
 
@@ -983,7 +1014,7 @@ wird noch ergänzt.
 | Broadcasting liefert nichts für eine Zeilen-Kachel gegen eine Matrix | Erweitern Sie den Operanden vor der Operation explizit. |
 | `det` und `trace` antworten über den falschen Wertkanal | Ihre Ergebnisse sind nicht verwendbar; berechnen Sie sie stattdessen aus einer Faktorisierung. |
 | Reduktion und Softmax ignorieren `axis`, wenn sie ahead of time kompiliert werden | Sie reduzieren über alles. Unter dem Interpreter wird `axis` berücksichtigt. |
-| Tensoren fehlt automatische Freigabe und `Display`-Formatierung | Native Tensoren speichern interne `dtype`-/Form-Header-Metadaten für Allokation und `verum_tensor_free`, werden aber in langlaufenden Schleifen noch nicht automatisch freigegeben und in f-Strings als rohe Handles ausgegeben. |
+| Tensoren fehlt automatische Freigabe und `Display`-Formatierung | Native Tensoren speichern interne `dtype`-/Form-Header-Metadaten für Allokation und `verum_tensor_free`, werden aber in langlaufenden Schleifen nicht automatisch freigegeben und in f-Strings als rohe Handles ausgegeben. |
 | Der Elementzugriff ignoriert die Strides einer Ansicht | Lesen Sie über den Basistensor statt über eine Ansicht. |
 
 ---
@@ -1058,10 +1089,13 @@ Dieses Modul deklariert das rohe Laufzeit-ABI. Seine opaken Handles implementier
 `Future` nicht, und eine Deklaration allein begründet keine Backend-Unterstützung.
 
 Die typisierte Einmal-Polling-Funktion ist
-`core.async.intrinsics.future_poll_sync<F: Future>(&mut F) -> Maybe<F.Output>`.
-Sie ruft die gewählte `Future.poll`-Implementierung einmal mit einem No-Op-Waker auf und
-liefert `Some(value)` für `Poll.Ready(value)` sowie `None` für `Poll.Pending`.
-Sie treibt keinen Executor an und plant keine späteren Wakeups.
+`core.async.intrinsics.future_poll_sync<F: Future>(future: &mut F, cx: &mut Context) -> Maybe<F.Output>`.
+Sie ruft die gewählte `Future.poll`-Implementierung einmal mit dem
+`&mut Context` des Aufrufers auf und liefert `Some(value)` für
+`Poll.Ready(value)` sowie `None` für `Poll.Pending`. Ein wartendes Future
+kann den übergebenen Waker für spätere Benachrichtigung klonen, und ein
+bereiter Wert bewahrt jede vom Future oder Kontext bereitgestellte
+Referenzlebensdauer. Sie treibt keinen Executor an.
 
 Die rohen Operationen `@intrinsic("future_poll_sync")` und
 `@intrinsic("exec_with_recovery")` besitzen keine Implementierung.
@@ -1196,18 +1230,18 @@ Die Kopie besitzt ihre UTF-8-Bytes und bewahrt eingebettete NULs. Die Länge zä
 | `char_encode_utf8(ch, buf)` | Anzahl der in den veränderlichen Byte-Slice geschriebenen UTF-8-Bytes |
 
 
-### Ausführungsmodus (`runtime/mode.vr`) {#execution-mode-runtime-mode-vr}
+### Ausführungsstufe (`runtime/tier.vr`) {#execution-tier-runtime-tier-vr}
 
 ```verum
-is_interpreted() -> Bool       // wahr bei Ausführung unter dem VBC-Interpreter
-current_mode() -> ExecutionMode  // Interpreter | Aot
-get_tier() -> ExecutionTier      // Tier0_Full | Tier1_Epoch |
-                                 //   Tier2_Gen | Tier3_Unchecked
+is_interpreted() -> Bool        // wahr im VBC-Interpreter (Stufe 0); falsch unter AOT
+get_tier() -> UInt8             // 0 = VBC-Interpreter, 3 = LLVM AOT
+tier_promote(func_id: UInt32)   // Hinweis zur Stufen-Hochstufung
 ```
 
-`ExecutionTier` ist die CBGR-Sicherheitsstufe der *aktuellen Referenz*,
-nicht der Ausführungsmodus des Prozesses. Der Ausführungsmodus ist stets einer
-von zwei Werten — Verum besitzt keinen JIT.
+`get_tier()` meldet die VBC-/AOT-Ausführungsstufe (`0` für den VBC-Interpreter,
+`3` für LLVM AOT); Verum kompiliert ohne JIT für den VBC-Interpreter oder
+natives AOT. CBGR-Referenzsicherheitsstufen (`ExecutionTier`) sind ein
+separater, in `core.runtime.env` definierter Typ.
 
 ---
 

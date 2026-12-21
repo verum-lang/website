@@ -5,7 +5,7 @@ description: "Comment exécuter, interpréter et archiver les portes d’audit a
 slug: "/fr/docs/architecture-types/audit-protocol"
 locale: "fr"
 canonicalId: "architecture-types/audit-protocol"
-canonicalSha256: "e8373e06c537195e"
+canonicalSha256: "97daa4c577900fa1"
 ---
 
 # Protocole d’audit — exécuter les portes {#audit-protocol-running-the-gates}
@@ -82,8 +82,8 @@ tournent à vide.
 ## 1. Le catalogue des portes d’audit — `verum audit` {#1-the-catalog-of-audit-gates}
 
 `verum audit` expose les portes sous forme de drapeaux. Chaque drapeau exécute
-exactement une porte ; les combinaisons sont explicites. Dans la révision
-actuelle, le catalogue compte **~45 portes** organisées en huit bandes :
+une porte ; les combinaisons sont explicites. Le catalogue organise ses portes
+en huit bandes :
 
 ### 1.1 Bande sûreté du noyau {#1-1-kernel-soundness-band}
 
@@ -137,7 +137,7 @@ actuelle, le catalogue compte **~45 portes** organisées en huit bandes :
 | `--no-coord` | Cogs dépourvus de déclarations de coordonnées MSFS | `no-coord.json` |
 | `--coherent` | Cohérence opérationnelle (M4.E) : verdicts des certificats bidirectionnels α/ε | `coherent.json` |
 | `--epsilon` | Audit de mise en acte côté ε (dualité Diakrisis 108.T) | `epsilon.json` |
-| `--proof-honesty` | Classification syntaxique du corps des preuves ; aucun rejeu de preuve | `proof-honesty.json` |
+| `--proof-honesty` | Classification syntaxique du corps des preuves en 9 catégories (aucun rejeu de preuve) ; s’associe à `verum_verification::contract_honesty` (`ARH-001..004`) | `proof-honesty.json` |
 
 ### 1.5 Bande inter-formats + export {#1-5-cross-format-export-band}
 
@@ -147,12 +147,12 @@ actuelle, le catalogue compte **~45 portes** organisées en huit bandes :
 | `--cross-format` | Matrice de couverture inter-formats (quelles preuves s’exportent vers quel prouveur) | `cross-format.json` |
 | `--owl2-classify` | Graphe de classification ontologique OWL 2 FS pour le corpus | `owl2-classify.json` |
 
-### 1.6 Bande feuille de route / couverture {#1-6-roadmap-coverage-band}
+### 1.6 Bande mécanisation et couverture {#16-roadmap-coverage-band}
 
 | Drapeau | Vérifie | Sortie |
 |---------|---------|--------|
-| `--htt-roadmap` | État de la feuille de route de mécanisation Lurie HTT | `htt-roadmap.json` |
-| `--ar-roadmap` | État de la feuille de route de mécanisation Arnold-Stability | `ar-roadmap.json` |
+| `--htt-roadmap` | Couverture de mécanisation de la théorie des ∞-topos (Higher Topos Theory) de Lurie (`verum_kernel::mechanisation_roadmap`) | `htt-roadmap.json` |
+| `--ar-roadmap` | Couverture de mécanisation des catégories localement présentables et accessibles d’Adámek–Rosický (1994) | `ar-roadmap.json` |
 | `--manifest-coverage` | Couverture manifeste vs système de fichiers par manifeste de composant noyau | `manifest-coverage.json` |
 | `--mls-coverage` | Classification de couverture du corpus MSFS | `mls-coverage.json` |
 | `--verify-ladder` | Énumération de l’échelle de stratégie de vérification par cog | `verify-ladder.json` |
@@ -229,7 +229,7 @@ Chaque entrée de la batterie pose la question :
 Le verdict de la porte est `stable` lorsque chaque entrée de la batterie retourne
 `HoldsBoth` (l’invariant tient à la fois dans le scénario de base et dans le
 contrefactuel). Une entrée `HoldsBaseOnly` indique un invariant *fragile* — il
-tient aujourd’hui mais se briserait sous le changement contrefactuel. Une
+tient sur la Shape de base mais se brise sous le changement contrefactuel. Une
 entrée `HoldsNeither` indique que l’invariant est *fondamentalement
 instable* — la porte échoue.
 
@@ -251,12 +251,12 @@ vérification distinctes. Les chemins de substitution et de normalisation sont :
 
 Par règle, la porte rapporte :
 
-- `BothAccept` — les deux noyaux admettent le certificat. ✓
-- `BothReject` — les deux noyaux rejettent. ✓ (négatif intentionnel)
-- `Disagreement` — les noyaux sont en désaccord. ✗ — fait échouer la porte ;
-  indique un bogue d’implémentation du noyau.
-- `NotYetSelfHosting` — observabilité uniquement ; un noyau ne dispose pas
-  encore de certificat à vérifier (transitoire).
+- `BothAccept` — les deux noyaux admettent le certificat (accepté).
+- `BothReject` — les deux noyaux rejettent (négatif intentionnel).
+- `Disagreement` — les noyaux sont en désaccord (fait échouer la porte ;
+  indique un bogue d’implémentation du noyau).
+- `NotYetSelfHosting` — observabilité uniquement lorsqu’un noyau ne dispose
+  d’aucun certificat à vérifier.
 
 L’accord porte sur les certificats fournis. Il ne signifie pas que chaque
 théorème source a été élaboré et vérifié, et ne constitue pas une preuve
@@ -303,15 +303,20 @@ passe :
 
 - `Discharged` — l’invariant dispose d’une preuve publiée interne à
   Verum.
-- `AdmittedWithIou` — l’invariant est admis avec une citation
-  vers une preuve externe publiée (CompCert, Vellvm, CompCertELF,
-  ...).
-- `NotYetAttested` — l’invariant est « approuvé par revue de code
-  uniquement » — pas encore de preuve publiée ni admise.
+- `DischargedByFramework` — l’invariant est résolu par une preuve amont
+  citée dans un cadre enregistré `(lemma_path, framework, citation)`.
+- `AdmittedWithIou` — l’invariant est admis avec une IOU nommée mais non
+  résolue citant la littérature externe publiée (CompCert, Vellvm,
+  CompCertELF, ...) et une déclaration correspondante dans
+  `core/verify/codegen_soundness/<tag>.vr`.
+- `NotYetAttested` — l’invariant est approuvé par revue de code
+  uniquement, sans attestation enregistrée.
 
-La ligne de base V0 de Verum est `AdmittedWithIou` pour chaque passe ; le
-travail de décharge est un projet pluriannuel qui fait basculer les entrées
-individuellement.
+Les six passes de `verum_kernel::codegen_attestation::manifest()` portent
+`AdmittedWithIou` avec des citations bibliographiques et des déclarations
+`.vr` correspondantes ; les entrées progressent individuellement vers
+`DischargedByFramework` ou `Discharged` à mesure que leurs preuves de
+simulation sont mécanisées.
 
 ### 3.7 `--framework-axioms` — liste des citations {#3-7-framework-axioms-citation-roster}
 
@@ -344,7 +349,7 @@ schéma unique.
 
 | Rapport | Version | Champs d’autorité de preuve |
 |---|---|---|
-| `--proof-honesty` | `1` | Classification syntaxique uniquement ; aucun résultat de rejeu de preuve. |
+| `--proof-honesty` | `1` | Classification syntaxique en neuf catégories de corps de preuve (`crates/verum_cli/src/commands/audit/proof_honesty.rs`) ; aucun résultat de rejeu de preuve. L’honnêteté des spécifications (`ARH-001` proposition vide ou valant `true` par défaut, `ARH-002` postcondition vide de contenu ou tautologique, `ARH-003` reprise d’hypothèse `ensures ⊆ requires`, `ARH-004` précondition contradictoire) est appliquée séparément dans `crates/verum_verification/src/contract_honesty.rs` avec un parcours à profondeur bornée (`MAX_ANALYSIS_DEPTH = 256`). |
 | `--kernel-discharged-axioms` | `3` | `proof_status`, `citation_count`, `discharge_count`, `evidence_breakdown`. |
 | `--kernel-soundness` | `2` | `backend_models` compte les dérivations abstraites de schémas de typage. `external_replay` vaut `not_run`. |
 | `--external-prover-replay` | `2` | `execution_passes`, `schema_elaboration_complete`, `axiom_dependencies` et `implementation_correspondence`. |
@@ -473,7 +478,7 @@ deux points :
 
 1. **Le graphe est construit incrémentalement.** La Shape `@arch_module(...)`
    analysée de chaque cog est enregistrée au fur et à mesure de sa compilation,
-   construisant un registre des pairs à portée de session. Un pair non encore
+   construisant un registre des pairs à portée de session. Un pair non
    enregistré lorsque le résolveur s’exécute est silencieusement ignoré (aucun
    faux positif). L’architecture en une passe est préservée.
 2. **Le parcours tient compte de la profondeur.** La dérive directe à un saut
@@ -543,17 +548,17 @@ même lorsqu’aucune arête individuelle ne régresse.
 
 ### 10.4 Réutiliser le parcours {#10-4-reusing-the-walker}
 
-Les futurs anti-modèles inter-cogs nécessitant un parcours sensible à la
-profondeur partagent le même parcours, afin que la prévention des cycles et les
-bornes de profondeur restent cohérentes dans tout le catalogue d’audit :
+Les anti-modèles inter-cogs qui nécessitent un parcours sensible à la
+profondeur peuvent partager ce parcours afin que la prévention des cycles et
+la borne de profondeur de 32 sauts restent uniformes dans tout le catalogue
+d’audit :
 
-- `AP-018 CompositionPathDeception` — n’apparaît actuellement que sur les
-  arêtes directes ; la variante transitive (« un cog blanchit une capacité
-  à travers deux cogs intermédiaires dont aucun n’annonce individuellement
-  le transfert ») partagera l’infrastructure transitive.
-- `AP-022 CapabilityLaundering` — déjà une vérification multi-sauts sur la
-  chaîne de privilèges ; une consolidation future sur le parcours partagé
-  éliminera la logique dupliquée de prévention des cycles.
+- `AP-018 CompositionPathDeception` — inspecte les arêtes directes ; les
+  transferts transitifs de capacités à travers des cogs intermédiaires se
+  situent hors de sa vérification d’arêtes directes.
+- `AP-022 CapabilityLaundering` — effectue son propre parcours multi-sauts
+  sur la chaîne de privilèges plutôt que de partager le parcours transitif
+  des pairs.
 
 Les adaptateurs qui n’ont besoin que de la *première* violation peuvent
 court-circuiter la traversée — une optimisation utile pour les graphes de

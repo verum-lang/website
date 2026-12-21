@@ -5,7 +5,7 @@ description: "分层数学栈 —— libm、线性代数、微积分、张量、
 status: partial
 locale: "zh"
 canonicalId: "stdlib/math"
-canonicalSha256: "4ee7bb440fcd6a11"
+canonicalSha256: "bad45352f49b39b5"
 slug: "/zh/docs/stdlib/math"
 ---
 
@@ -24,7 +24,7 @@ slug: "/zh/docs/stdlib/math"
 第 6 层  自动微分                               autodiff/
 第 5 层  GPU / 加速器                           gpu/
 第 4 层  张量系统                               tensor/
-第 3 层  数值分析与随机数                       calculus/  random/
+第 3 层  数值分析与随机数                       calculus  random_vec  (另见 core.random)
 第 2 层  线性代数（BLAS 风格）                  linalg/
 第 1 层  标量数学                               constants/ elementary/ hyperbolic/ special/
 第 0 层  基础                                   ieee754/ integers/ bits/ checked/ libm/
@@ -126,7 +126,7 @@ bitreverse(x)
 
 ### `math.libm` {#math-libm}
 
-纯 Verum 标量数学库（`sin`、`cos`、`exp`、`log`、`pow` 等），完全基于上述位级原语实现，无 C 语言库依赖。注意 `core.math.libm.atan` / `atan2` 目前在 `|x| = 1` 附近采用较短的多项式级数；如需范围缩减的 `atan`/`atan2` 请优先使用 `core.math.elementary`，如需正确舍入的结果请使用 `core.math.ieee754_deterministic`。
+纯 Verum 标量数学库（`sin`、`cos`、`exp`、`log`、`pow` 等），完全基于上述位级原语实现，无 C 语言库依赖。`core.math.libm.atan` 和 `atan2` 在 `|x| = 1` 附近采用较短的多项式级数；如需范围缩减的 `atan`/`atan2` 请优先使用 `core.math.elementary`，如需正确舍入的结果请使用 `core.math.ieee754_deterministic`。
 
 ---
 
@@ -165,7 +165,7 @@ input   elementary atan       reference
 
 在 `[−40, 40]` 上记录的最大误差为 `1.65e-10`；这是有界数值对照结果，并不代表对所有浮点输入的保证。`atan2` 使用相同的实现。
 
-**三种 `atan` 实现。** `core.math.elementary.atan` / `atan2` 使用范围缩减，精度约 `1.65e-10`（`atan(1.0) ≈ 0.7853981636`）；`core.math.libm.atan` / `atan2` 目前在 `|x| = 1` 附近求值截断的泰勒级数（`atan(1.0) ≈ 0.7543`）；而 `core.math.ieee754_deterministic.atan` / `atan2` 使用自适应定点包围区间给出正确舍入的 binary64 结果（`atan(1.0) = 0.7853981633974483`）。裸的 `mount core.math.*` 会解析到 `core.math.elementary`；在需要严格舍入时请显式指定模块名。
+**三种 `atan` 实现。** `core.math.elementary.atan` / `atan2` 使用范围缩减，精度约 `1.65e-10`（`atan(1.0) ≈ 0.7853981636`）；`core.math.libm.atan` / `atan2` 在 `|x| = 1` 附近求值截断的泰勒级数（`atan(1.0) ≈ 0.7543`）；而 `core.math.ieee754_deterministic.atan` / `atan2` 使用自适应定点包围区间给出正确舍入的 binary64 结果（`atan(1.0) = 0.7853981633974483`）。裸的 `mount core.math.*` 会解析到 `core.math.elementary`；在需要严格舍入时请显式指定模块名。
 
 `core.math.elementary.asin` 和 `acos` 接受 `[−1, 1]` 内的值并返回弧度。在 `0.5` 处的结果在浮点精度内为 π/6 和 π/3。在接近 `1` 时，`acos` 直接计算小角度。对于范围未知的输入，`asin_safe` 和 `acos_safe` 在遇到 NaN 或区间外的值时返回 `None`。
 :::
@@ -388,7 +388,9 @@ newton_optimize(f, grad, hess, x0, tol) -> Vector<Float>
 bfgs(f, grad, x0, tol, max_iter) -> Vector<Float>
 ```
 
-### `math.random` {#math-random}
+### 随机采样（`core.random.deterministic`） {#mathrandom}
+
+确定性伪随机数生成器与分布位于顶层 `core.random.deterministic` 模块中（向量采样辅助函数位于 `core.math.random_vec`）。
 
 ```verum
 type RandomKey is UInt64;
@@ -451,7 +453,7 @@ core.random.deterministic.choice(key, &xs) -> T
 core.random.deterministic.shuffle_vec(key, &mut xs)
 ```
 
-这里仅列出其名称而未给出完整签名，因为这些函数尚未实际运行验证，而从声明直接转录签名与任何其他未经验证的断言无异。上方的 `Rng.shuffle` 为方法形式，且已经过运行验证。
+这些自由函数直接接受 `RandomKey`；完整签名请参阅 `core/random/deterministic.vr`。上方的 `Rng.shuffle` 为有状态的方法形式。
 
 :::
 
@@ -511,7 +513,7 @@ fn make_sheet() -> DynTensor<Float> using [ComputeDevice] {
 
 在 VBC（Verum 字节码）中，`core.math.simple.sum`、`mean`、`min` 和 `max` 将整个张量归约为一个标量。`sum_dim` 和 `mean_dim` 移除所选轴并按顺序保留其余轴。负轴从末尾开始计数。对于形状为 `[2, 3, 4]`、包含整数 0 到 23 的张量，沿轴 1 求和的结果形状为 `[2, 4]`，其在 `[1, 2]` 处的元素为 54。`core.math.tensor.sum_keepdim` 保留该轴且长度为 1。超出张量秩的轴会引发错误。在 macOS 原生后端上，对形状为 `[2, 3]` 的张量进行轴归约时，在需要三个列和的位置可能会产生单元素张量。
 
-在 VBC（Verum 字节码）中，`core.math.tensor.softmax` 和 `log_softmax` 沿选定轴对每个通道进行归一化。当轴为 `-1` 时，各行相互独立。对于 logits `[[1000, 1001], [1000, 999]]`，第一行的概率为 `[0.26894142, 0.73105858]`。沿轴 `0`，第一列的概率为 `[0.5, 0.5]`。这两个函数都保留张量的形状和元素类型。原生 `softmax` 目前会将所有元素一起归一化。
+在 VBC（Verum 字节码）中，`core.math.tensor.softmax` 和 `log_softmax` 沿选定轴对每个通道进行归一化。当轴为 `-1` 时，各行相互独立。对于 logits `[[1000, 1001], [1000, 999]]`，第一行的概率为 `[0.26894142, 0.73105858]`。沿轴 `0`，第一列的概率为 `[0.5, 0.5]`。这两个函数都保留张量的形状和元素类型。原生 `softmax` 会将所有元素一起归一化，而非按轴归一化。
 
 在 VBC（Verum 字节码）中，`core.math.tensor.one_hot<Float32>(labels, 3)` 将包含 `[2, 0, 1]` 的 `DynTensor<USize>` 转换为三行 `[0, 0, 1]`、`[1, 0, 0]` 和 `[0, 1, 0]`。`one_hot<Float>` 生成双精度元素。标签必须构成一阶张量，类别数必须为正数，且每个标签必须小于该类别数。空标签向量产生形状 `[0, classes]`。原生 `one_hot` 操作会引发错误。
 
@@ -809,7 +811,7 @@ BalanceLoss.new(num_experts)
 
 `GuardedAgent.new(agent, input_guardrail, output_guardrail)` 接受独立的 `Guardrail` 实现。例如，输入规则 `LengthGuardrail.max_only(3).with_truncation()` 会针对观察 `"éclair"` 向智能体传递 `"écl"`。输出规则检查来自 `think` 的响应。被拦截的操作会在 `act` 到达底层智能体之前返回错误。
 
-`GuardedAgent<A>` 将两个策略类型均默认为 `GuardrailChain`。当包含异构规则的链释放被类型擦除的规则时，目前会引发运行时错误。在带有这些链的智能体上重复执行可变调用，在类型检查期间也可能会产生存储引用诊断。具体规则类型则会保留其所有权信息。
+`GuardedAgent<A>` 将两个策略类型均默认为 `GuardrailChain`。当包含异构规则的链释放被类型擦除的规则时，会引发运行时错误。在带有这些链的智能体上重复执行可变调用，在类型检查期间也可能会产生存储引用诊断。具体规则类型则会保留其所有权信息。
 
 `LlmTokenizer.encode(&text)` 返回 `List<U32>`，而 `decode(tokens)` 接受 `&[U32]`。要将 token ID 馈送给模型，请使用 `DynTensor.from_indices(values, shape)` 构建 CPU 张量。输入值为行主序 `&[USize]`，其数量必须等于各维度之积。`to_indices()` 按行主序返回精确的整数值。
 
@@ -888,7 +890,7 @@ RAGPipeline.new(embedder, generator, vector_store)
 
 `VectorStore.add` 接受文档的借用切片。调用方可以构建局部 `List<Document>` 并将其切片传递给泛型存储。在调用结束后仍保留文档的存储必须拥有其所保留数据的所有权。HNSW 实现会克隆带有嵌入向量的文档。
 
-`TextChunker.chunk` 按 Unicode 标量值计量块大小和重叠大小。分隔符计入目标大小。当目标大小为 4、重叠为 1、分隔符为 `|` 时，`A🙂|λ|界` 生成 `A🙂|λ` 和 `λ|界`。段落保持完整，因此某个块可能会超过目标大小。
+`TextChunker.chunk` 按 Unicode 标量值计量块大小和重叠大小。分隔符计入目标大小。当目标大小为 4、重叠为 1、分隔符为 `|` 时，`A𝄞|λ|界` 生成 `A𝄞|λ` 和 `λ|界`。段落保持完整，因此某个块可能会超过目标大小。
 
 `TextChunker.chunk_with_metadata(&text, &metadata)` 返回文档列表。每个文档拥有一个包含传入条目的元数据映射、基于零的 `chunk_index` 以及 `total_chunks` 计数。文本类型的 `source` 提供文档 ID 前缀。例如，来源为 `manual` 会生成 `manual_0` 和 `manual_1`。缺失来源或其他类型的来源会产生前缀 `doc`。输入映射保持其原始内容不变。
 
@@ -903,7 +905,7 @@ RAGPipeline.new(embedder, generator, vector_store)
 验证系统和 `theory_interop` 所使用的接口、可执行模型及显式数学假设。支持程度因分支而异：声明式协议、布尔律检查和内核验证的证明分别提供不同级别的保证。
 
 - **`algebra/`** — 群、环、域、格、模。
-- **`graph.dijkstra`** 计算带非负边权的有向图中从单个顶点出发的最小权重。返回的 `Map` 为起始顶点分配零（即使该顶点不在图中），并省略其他不可达顶点。平行边和零权边参与相同的路径计算。解释器在 `AdjacencyList` 上运行该算法。在 macOS 上，原生编译目前会在解析最小距离扫描中的整数范围迭代器时停止。
+- **`graph.dijkstra`** 计算带非负边权的有向图中从单个顶点出发的最小权重。返回的 `Map` 为起始顶点分配零（即使该顶点不在图中），并省略其他不可达顶点。平行边和零权边参与相同的路径计算。解释器在 `AdjacencyList` 上运行该算法。在 macOS 上，原生编译会在解析最小距离扫描中的整数范围迭代器时停止。
 - **`category/`** — 范畴、函子、自然变换、伴随、单子、极限、余极限。
 - **`topology/`** — 点集拓扑、流形、同调。
 - **`analysis/`** — 实分析、泛函分析、测度论。
@@ -990,7 +992,7 @@ Dirac 测度在其所在点处对可观测量求值。使用 `giry_unit(referenc
 
 `check_descent(&restrictions, &local_sections, &nerve, candidate)` 检查有限集合值预层的一个候选全局整数截面。请提供实现 `CechRestrictions` 的对象，使其 `to_member` 将候选者限制到某个覆盖成员上，而 `from_first` 和 `from_second` 将两个局部截面限制到同一个有序重叠上。非空覆盖需要层级 1。该检查精确比较所有局部截面及每个有序重叠。失败会指出缺失的数据或第一个不一致处。成功仅验证该候选者本身。对于每个匹配族的截面存在性、唯一性以及高阶下降（descent）还需要额外的数学证据。
 
-此前将截面列表作为第一个参数传递的代码，现在必须改为提供限制映射，并在检查候选者之前处理 `compute_cech_nerve` 的结果。
+调用方需首先提供限制映射，并在检查候选者之前处理 `compute_cech_nerve` 返回的 `Result`。
 [有限 Čech 声明](https://github.com/verum-lang/verum/blob/main/core/math/infinity_topos.vr)
 
 ### 杂项 {#miscellaneous}
@@ -1000,7 +1002,7 @@ Dirac 测度在其所在点处对可观测量求值。使用 `giry_unit(referenc
 - **`bitvec/`** — 用于密码学的位向量。
 - **`observational/`** — 观察类型论（observational type theory）。
 - **`examples/`** — 涵盖代数与拓扑层的完整示例。
-- **`internal/`** — 库内部实现（标记为 `@internal`）。
+- **`internal`** — 库内部实现（受 `@allow(internal_api)` 门控）；直接原生 VBC/MLIR 发射辅助函数会显式触发陷阱，因为运行时不提供原生字节码/MLIR 发射能力。
 - **`simple/` / `advanced/`** — 便捷 API / 细粒度 API。
   `core.math.advanced.Workspace.from_buffer(&mut bytes, first, length)` 借用现有 `List<Byte>` 的一段范围。当该范围位于已初始化列表内且其字节占据连续地址时，返回 `Maybe.Some(workspace)`。空范围有效。越界位置以及由字长大小字节槽构成的非空跨度返回 `Maybe.None`。该工作区使用所提供的主机可寻址存储。
 

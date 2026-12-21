@@ -6,28 +6,28 @@ status: partial
 status_detail: "一致性覆盖范围因 API 和后端而异。部分异步程序可以原生编译并运行，但这并不代表对每个执行器、截止时间、取消或清理路径都已实现等价支持。本页给出的 LocalExecutor 调用序列一旦有任务需要驱动就会发生 panic，block_on 也会失败；通过 spawn 并 await 其句柄可以正常工作——参见 LocalExecutor 一节。"
 locale: "zh"
 canonicalId: "stdlib/async"
-canonicalSha256: "dff6c1d6534f2155"
+canonicalSha256: "f9cb314fd35ca4bc"
 slug: "/zh/docs/stdlib/async"
 ---
 
 # `core.async` — 异步执行 {#core-async-asynchronous-execution}
 
-**后端检查：** 解释器的 HTTP 检查覆盖了二进制响应、响应头截止时间、读取前取消以及针对缓慢到达响应头的总体截止时间。同一套完整的 HTTP 路径尚未在原生后端中完成验证。原生后端检查覆盖了及早（eager）处理器成功执行、类型化错误与被捕获的 panic；它们并不代表通用取消或资源清理的正确性。参见[及早异步求值](/zh/docs/language/async-concurrency#async-functions)与[守卫生命周期](/zh/docs/language/async-concurrency#mutex-rwlock)。
+**后端检查：** 解释器的 HTTP 检查覆盖了二进制响应、响应头截止时间、读取前取消以及针对缓慢到达响应头的总体截止时间。同一套完整的 HTTP 路径缺乏原生 AOT 验证。原生后端检查覆盖了及早（eager）处理器成功执行、类型化错误与被捕获的 panic；它们并不代表通用取消或资源清理的正确性。参见[及早异步求值](/zh/docs/language/async-concurrency#async-functions)与[守卫生命周期](/zh/docs/language/async-concurrency#mutex-rwlock)。
 
 完整的异步工具集：`Future` 协议、执行器、通道、异步流、定时器、结构化并发（`nursery`）、竞速（`select`）、熔断器、重试策略以及并行辅助函数。
 
 ## 模块状态 {#module-status}
 
-每个 `core.async.*` 模块都带有明确的一致性状态，便于您了解当前可以依赖哪些特性、哪些特性仍在推进中。该状态是对模块 API 接口在 `core-tests/async/<module>/` 下通过 `verum test --interp`（Tier 0 VBC（Verum 字节码）解释器）和 `verum test --aot`（Tier 1 LLVM AOT，`--test-threads 1`）执行结果的真值表。
+每个 `core.async.*` 模块都带有明确的一致性状态，用于说明各 API 表面的实测覆盖范围和后端支持范围。该状态是对模块 API 接口在 `core-tests/async/<module>/` 下通过 `verum test --interp`（Tier 0 VBC（Verum 字节码）解释器）和 `verum test --aot`（Tier 1 LLVM AOT，`--test-threads 1`）执行结果的真值表。
 
 | 状态 | 含义 |
 |---|---|
 | **complete** | 满足 **stable** 的全部要求，并达到一致性清单为其最高等级设定的覆盖标准：代数定律由属性测试固定、跨标准库集成已验证，且该模块的审计发现已落地或已归档追踪。达到 complete 还要求在解释器与原生 AOT 后端均完成端到端检查；仅凭 **stable** 并不意味着这一点。 |
 | **stable** | 所覆盖的测试套件在解释器下通过。原生覆盖情况必须单独说明；此状态不代表后端等价性。参见[共享状态约定](./status-convention.md#status-keywords)。 |
 | **partial** | 仅部分 API 拥有实测覆盖。使用前请查阅特定后端的限制说明；单个测试通过或未被忽略本身并不构成生产环境安全性保证。 |
-| **regression-only** | 模块受限于上游标准库或语言级缺陷。公共 API 测试尚未通过——目前仅存在标记为 `@ignore` 的回归测试用于锁定缺陷形态。在升级为更高等级前请勿用于生产环境。 |
-| **undocumented** | 本参考手册中的文档具有权威性，但该模块尚未接入 `core-tests/` 一致性测试套件。当前页面是基于源码的最佳努力快照，可能与运行时行为存在偏差。 |
-| **unverified** | 一致性测试套件尚未针对该模块运行，因此本行中的任何内容均不构成实测结果。与 **undocumented** 不同：该模块已经接入 `core-tests/`，但自要求提供实测结果的活跃性检查启用以来尚未记录到运行结果。 |
+| **regression-only** | 模块受限于上游标准库或语言级缺陷。公共 API 测试未通过；仅存在标记为 `@ignore` 的回归测试用于固定已知故障形态。请勿用于生产环境。 |
+| **undocumented** | 本参考手册中的文档具有权威性，但该模块未接入 `core-tests/` 一致性测试套件；运行时细节请查阅源码声明。 |
+| **unverified** | 一致性测试套件未针对该模块运行，因此本行中的任何内容均不构成实测结果。与 **undocumented** 不同：该模块已经接入 `core-tests/`，但一致性清单中无记录结果。 |
 
 | 模块 | 状态 | 一致性套件 |
 |---|---|---|
@@ -44,14 +44,14 @@ slug: "/zh/docs/stdlib/async"
 | `nursery.vr`       | **partial**  | [core-tests/async/nursery](https://github.com/verum-lang/verum/tree/main/core-tests/async/nursery) — `NurseryErrorBehavior` 策略与优先级/严重度排序。 |
 | `spawn_config.vr`  | **partial**  | [core-tests/async/spawn_config](https://github.com/verum-lang/verum/tree/main/core-tests/async/spawn_config) — `RestartPolicy`、`IsolationLevel`、`Priority` 排序及重启分类。 |
 | `spawn_with.vr`    | **partial**  | [core-tests/async/spawn_with](https://github.com/verum-lang/verum/tree/main/core-tests/async/spawn_with) — `CircuitState` 熔断器生命周期（`Closed` → `Open` → `HalfOpen` → `Closed`）及尝试分类。 |
-| `executor.vr`      | **partial**（配置接口） | [core-tests/async/executor](https://github.com/verum-lang/verum/tree/main/core-tests/async/executor) — 配置接口在 `--interp` 下通过，涵盖 `RuntimeBuilder` 构造、其设置器与完整构建器链、`AsyncRuntimeConfig` 预设（`default` / `cpu_bound` / `io_bound`）与设置器接口、构建器批量容器以及预设遵守的代数定律。实际的 `block_on(future)` 往返测试尚待原生运行时对等支持。 |
+| `executor.vr`      | **partial**（配置接口） | [core-tests/async/executor](https://github.com/verum-lang/verum/tree/main/core-tests/async/executor) — 配置接口在 `--interp` 下通过，涵盖 `RuntimeBuilder` 构造、其设置器与完整构建器链、`AsyncRuntimeConfig` 预设（`default` / `cpu_bound` / `io_bound`）与设置器接口、构建器批量容器以及预设遵守的代数定律。实际的 `block_on(future)` 往返测试缺乏原生运行时对等支持。 |
 | `stream.vr`        | **partial**  | [core-tests/async/stream](https://github.com/verum-lang/verum/tree/main/core-tests/async/stream) — 单元、属性、集成与回归测试套件在 `--interp` 下通过，覆盖 `empty` / `once` / `repeat` 边界处的 `size_hint` 定律、轮询循环耗尽的粘滞性、通过 `stream_from_fn` 实现的生成器驱动终止、通过手动轮询驱动排空 `List` 以及泛型元素克隆。链式适配器（如将 `map` / `filter` / `take` 互相嵌套）的覆盖在受约束 `implement` 分派下仍处于部分支持状态。 |
-| `generator.vr`     | unverified   | — 绑定运行时；因等待执行器测试平台而暂缓 |
+| `generator.vr`     | unverified   | — 绑定运行时；需要执行器测试平台覆盖 |
 | `timer.vr`         | **partial**  | [core-tests/async/timer](https://github.com/verum-lang/verum/tree/main/core-tests/async/timer) — `Sleep`、`SleepUntil` 与 `Delay` 的构造接口、`TimerInterval` 的立即触发与首次滴答（first-tick）划分、防抖与节流状态机往返、对非单调时间点的拒绝、跨代表性时间间隔的重置后获取，以及 `TimeoutError` 相等性。回归测试固定了已知限制中描述的 `Duration.from_millis` 误路由问题。 |
 | `parallel.vr` | **partial**（解释器） | 集合辅助函数按顺序处理元素。解释器支持所有权捕获，并拒绝在访问器（visitor）中捕获可变的栈变量。[集合测试](https://github.com/verum-lang/verum/tree/main/core-tests/async/parallel) |
 | `panic_fence.vr` | **partial**（解释器） | [core-tests/async/panic_fence](https://github.com/verum-lang/verum/tree/main/core-tests/async/panic_fence) — 使用 `panic_safe(future)` 包装显式 future。处于等待中的轮询可以重试。就绪的轮询返回 `Result.Ok(value)`，而内部轮询期间发生 panic 则返回携带消息和可选位置的 `Result.Err(info)`。这两种结果都会完成隔离栅（fence）。再次轮询它会触发 panic。隔离栅会保留内部 future 直到隔离栅被丢弃，因此就绪值可以借用它。[Panic 隔离栅生命周期测试](https://github.com/verum-lang/verum/blob/main/vcs/specs/core/async/panic_fence_lifecycle.vr) |
 | `semaphore.vr` | **permit lifecycle**（解释器） | 已针对标准库验证排队获取、取消、归还许可与关闭操作。[信号量生命周期测试](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/tests/semaphore_waiters.rs) |
-| `async_iterator.vr`| **complete**（协议接口） | [core-tests/async/async_iterator](https://github.com/verum-lang/verum/tree/main/core-tests/async/async_iterator) — 单元测试、属性测试、集成测试与回归测试在解释器下通过。覆盖挂载 `AsyncIterator` 与 `IntoAsyncIterator`、协议约束泛型（`A: AsyncIterator`、`B: IntoAsyncIterator + Clone`）、`IntoAsyncIterator` 自转换覆层实现（blanket impl）、函数边界处的关联类型投影 `B.IntoAsyncIter` 以及 `List<A: AsyncIterator>` 往返签名。`Stream`→`AsyncIterator` 覆层实现仍暂缓；每个 `Stream` 形状的类型都在其所属模块中自带直接的 `AsyncIterator` 实现。 |
+| `async_iterator.vr`| **complete**（协议接口） | [core-tests/async/async_iterator](https://github.com/verum-lang/verum/tree/main/core-tests/async/async_iterator) — 单元测试、属性测试、集成测试与回归测试在解释器下通过。覆盖挂载 `AsyncIterator` 与 `IntoAsyncIterator`、协议约束泛型（`A: AsyncIterator`、`B: IntoAsyncIterator + Clone`）、`IntoAsyncIterator` 自转换覆层实现（blanket impl）、函数边界处的关联类型投影 `B.IntoAsyncIter` 以及 `List<A: AsyncIterator>` 往返签名。未提供 `Stream`→`AsyncIterator` 覆层实现；每个 `Stream` 形状的类型都在其所属模块中自带直接的 `AsyncIterator` 实现。 |
 | `intrinsics.vr`    | **partial**  | [轮询测试](https://github.com/verum-lang/verum/tree/main/core-tests/async/intrinsics)覆盖了就绪载荷、等待中的 future 以及调用方提供的唤醒通知。spawn 与 sleep 操作需要已配置的执行器。 |
 
 ### 后端覆盖 {#backend-coverage}
@@ -84,7 +84,7 @@ async fn main() {
 ```verum
 public type Poll<T> is
     | Ready(T)      // 计算完成并产生值
-    | Pending;      // 尚未完成——调用方必须重新轮询
+    | Pending;      // 未完成——调用方必须重新轮询
 ```
 
 ### 谓词 {#predicates}
@@ -216,7 +216,7 @@ future 可以返回由其调用方提供的引用。例如，持有 `source: &In
 
 在解释器中，await 一个临时 future 会在轮询返回 `Ready` 或抛出异常时将其丢弃一次。调用方接收原始抛出的值。await 一个具名 future 会使其保持存活，直到其所有者将其丢弃。
 
-await 一个类型为 `F: Future` 的参数会调用其选定的 `poll` 方法。泛型异步函数可以转发该 future 并返回 `F.Output`。对于借用调用方值的结果，请在最后一次使用该结果期间保持该值存活。在原生代码中，解引用被 `select` 分支捕获的引用目前可能会返回其地址。
+await 一个类型为 `F: Future` 的参数会调用其选定的 `poll` 方法。泛型异步函数可以转发该 future 并返回 `F.Output`。对于借用调用方值的结果，请在最后一次使用该结果期间保持该值存活。在原生代码中，解引用被 `select` 分支捕获的引用可能会返回其地址。
 
 泛型函数可以公开其所 await 的 future。例如，`async fn finish<F: Future>(job: F) -> F.Output { job.await }` 可以被导入，并传入一个返回由调用方提供引用的 future 来调用。调用方需要证据表明选定的 `poll` 返回该引用。指向被消耗 future 或其临时轮询上下文的结果会收到 `E312`。仅返回独立后备值的函数可以接受同一个 future 而不对其进行轮询。
 
@@ -551,7 +551,7 @@ fn first_four_powers() -> Int {
 }
 ```
 
-`first_four_powers()` 返回 15。`for` 循环可以驱动携带回调的迭代器遍历多个元素。对同一个携带回调的局部变量执行两次独立的 `next()` 表达式在生命周期检查期间仍可能被拒绝，即使对于没有捕获的具名函数也是如此。
+`first_four_powers()` 返回 15。`for` 循环可以驱动携带回调的迭代器遍历多个元素。对同一个携带回调的局部变量执行两次独立的 `next()` 表达式在生命周期检查期间可能会被拒绝，即使对于没有捕获的具名函数也是如此。
 
 对于范围生成器，链式调用 `filter` 和 `map` 在方法查找期间可能会失败。在解释器中将 `take` 适配器收集到列表时，解析 `FromIterator` 可能会失败。
 
@@ -829,11 +829,11 @@ loop {
 ## 运行时与执行器 {#runtime-and-executor}
 
 ```verum
-type RuntimeConfig is { ... };
+type AsyncRuntimeConfig is { ... };
 type AsyncRuntime is { ... };              // `core.async.executor`
 type LocalExecutor is { ... };
-type TimeoutError is ();
-type ExecutionEnv is { ... };               // θ+ 上下文
+type ExecutorTimeoutError is ();           // `core.async.select` 同时将 `SelectTimeoutError` 别名为 `TimeoutError`
+type ExecutionEnv is { ... };              // θ+ 上下文
 
 RuntimeBuilder.new() -> RuntimeBuilder
 builder.stack_size(bytes).max_tasks(n)
@@ -880,7 +880,7 @@ Panic: GetFieldNamed: receiver is not a heap object (kind=nil)
 每次单独调用均无问题——`new()`、单独一次 `spawn_local`，以及在空执行器上调用 `run_until_complete` 都能正常返回。只有在确实存在需要驱动的已派生任务时才会触发该 panic，因此未深入到此步的探测会误报该 API 正常。`block_on` 同样会失败，但报错不同：
 `method 'poll' not found on receiver of runtime kind Int`。
 
-**目前能够驱动 future 的写法**（已实测通过后才在此推荐）：
+**通过 `spawn` 与 `.await` 驱动 future：**
 
 ```verum
 mount core.async.{spawn};
@@ -902,7 +902,7 @@ spawned=6
 joined
 ```
 
-`spawn` 会返回一个句柄，而 await 该句柄会驱动任务执行至完成——在同步 `fn main` 中即可进行 await。这正是随附异步示例所采用的形式，在本说明移除前请优先采用这种写法。
+`spawn` 会返回一个句柄，而 await 该句柄会驱动任务执行至完成——在同步 `fn main` 中即可进行 await。这是受支持的驱动异步任务的入口方式。
 
 :::
 
@@ -910,7 +910,7 @@ joined
 
 ## 派生配置 {#spawn-configuration}
 
-`core.async.spawn_config.spawn_with_config` 向活跃运行时提交一个 future 并为其输出返回 `JoinHandle`。该 future 及其输出都必须实现 `Send`。调度采用活跃运行时的默认设置。优先级、隔离级别、恢复策略、重启策略、超时与名称设置目前通过此函数并不会产生调度效果。
+`core.async.spawn_config.spawn_with_config` 向活跃运行时提交一个 future 并为其输出返回 `JoinHandle`。该 future 及其输出都必须实现 `Send`。调度采用活跃运行时的默认设置。优先级、隔离级别、恢复策略、重启策略、超时与名称设置通过此函数不会产生调度效果。
 
 ```verum
 fn submit<F: Future + Send>(future: F) -> JoinHandle<F.Output>
@@ -969,7 +969,7 @@ assert(prefixes[3] == 16);
 ## 底层内建函数（`intrinsics.vr`） {#low-level-intrinsics-intrinsics-vr}
 
 ```verum
-type ExecutorHandle is { ... };
+type ExecutorHandle is { handle: Int };
 
 ExecutorHandle.current() -> Maybe<ExecutorHandle>
 ExecutorHandle.in_async_context() -> Bool
@@ -978,11 +978,14 @@ spawn_with_env(future) -> JoinHandle<T>
 executor_spawn(&exec, future) -> JoinHandle<T>
 executor_block_on(future) -> Output
 future_poll_sync(&mut future, &mut cx) -> Maybe<Output>
+yield_now() -> IntrinsicsYieldNow
 
-async_sleep_ms(ms) / async_sleep_ns(ns)
+async_sleep_ms(ms) / async_sleep_ns(ns)     // 重新导出自 core.intrinsics.runtime.async_ops
 ```
 
-`future_poll_sync` 轮询一次 `Future`。完成时返回 `Maybe.Some(output)`，处于等待状态时返回 `Maybe.None`。该 future 从调用方的 `Context` 中接收 waker。在手动轮询循环中，请保持 waker 存活并在每次轮询时从中创建上下文。借用的输出遵循其源对象的生命周期。
+`ExecutorHandle.current()` 通过 `core.sys.common.ctx_get(0_u8)` 读取线程局部上下文槽位 `0`（`SLOT_RUNTIME = 0`），当线程上存在活跃的 `AsyncRuntime` 时返回 `Maybe.Some(ExecutorHandle { handle: ptr as Int })`，否则返回 `Maybe.None`。`ExecutorHandle.in_async_context()` 返回 `ExecutorHandle.current().is_some()`。
+
+`future_poll_sync` 轮询一次 `Future`。完成时返回 `Maybe.Some(output)`，处于等待状态时返回 `Maybe.None`。该 future 从调用方的 `Context` 中接收 waker。在手动轮询循环中，请保持 waker 存活并在每次轮询时从中创建上下文。借用的输出遵循其源对象的生命周期。`yield_now()` 返回一个 `IntrinsicsYieldNow` future，其在首次轮询时调用 `cx.waker().wake_by_ref()` 并返回 `Poll.Pending`，在下一次轮询时返回 `Poll.Ready(())`。
 
 ---
 

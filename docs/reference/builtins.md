@@ -10,7 +10,7 @@ Verum has **no `!`-suffix macros**. Everyday operations such as `print`,
 `assert`, `panic`, and `join` are called with ordinary function-call syntax,
 string interpolation uses `f"..."` literals, pattern tests use the `is`
 operator, and compile-time metaprogramming uses the `@` prefix (`@cfg`,
-`@const`, `@derive`, `@type_name`).
+`@const`, `@derive`, `@stringify`, `@concat`).
 
 ```verum
 fn main() {
@@ -131,7 +131,9 @@ debug_assert(balance >= 0, "invariant broken after ledger update");
 
 The `core.base.panic` module (re-exported in `core.prelude`) also provides
 `debug_assert_eq`, `debug_assert_ne`, `assert_some`, `assert_none`,
-`assert_ok`, `assert_err`, `assert_approx_eq`, and `assert_panics`.
+`assert_ok`, `assert_err`, `assert_approx_eq`, `assert_between`,
+`assert_is_sorted`, `assert_contains`, `assert_panics`, `catch_unwind`,
+`catch_unwind_async`, `resume_unwind`, and `unsafe fn unreachable_unchecked`.
 
 ### `static_assert`
 
@@ -206,9 +208,9 @@ interface stubs that are intentionally left unimplemented.
 fn todo(msg: Text = "not yet implemented") -> !;
 ```
 
-Panics with `"not yet implemented"` (or the supplied message). Use as an
-in-progress placeholder during development; `verum lint` flags remaining
-`todo()` calls.
+Panics with the default message `"not yet implemented"` (or the supplied
+message). Use as an unfinished-branch placeholder during development;
+`verum lint` flags remaining `todo()` calls.
 
 ```verum
 fn render(shape: Shape) -> Pixels {
@@ -495,15 +497,23 @@ or `@`-prefix compile-time functions in Verum:
 | Async multiplexing | `select { a = f1.await => ..., b = f2.await => ... }` | `select` expression |
 | Structured concurrency | `nursery { spawn task_a(); spawn task_b(); }` | `nursery` expression |
 | Array / collection literals | `[1, 2, 3]`, `[0; 100]`, `{k: v}`, `Set.from(...)`, `Map.from(...)` | Literals & constructors |
-| Compile-time meta functions | `@const(...)`, `@cfg(...)`, `@stringify(...)`, `@type_name(T)`, `@file`, `@line` | `@`-prefix meta functions |
-| Compile-time layout properties | `T.size`, `T.alignment`, `T.stride`, `T.bits`, `T.min`, `T.max` | Type properties |
+| Compile-time meta functions | `@const(...)`, `@cfg(...)`, `@stringify(...)`, `@concat(...)`, `@file`, `@line` | `@`-prefix meta functions (`verum_ast::meta_fn::REGISTRY`) |
+| Compile-time layout & identity properties | `T.size`, `T.alignment`, `T.stride`, `T.bits`, `T.id`, `T.name`, `T.min`, `T.max` | Type properties |
+
+Expression-position `@name(...)` calls are validated against
+`verum_ast::meta_fn::REGISTRY` (plus the open `@builtin_*` namespace). Reserved
+reflection names with `Status::Unimplemented` (such as `@type_name`,
+`@type_fields`, `@type_of`, and `@size_of`) are rejected with `E0442` rather
+than silently returning `nil`; use type properties (`T.name`, `T.size`,
+`T.alignment`, `T.id`) instead.
 
 ---
 
 ## See also
 
 - **[Meta Functions](/docs/reference/meta-functions)** — the `@`-prefix
-  compile-time counterparts (`@const`, `@cfg`, `@stringify`, `@type_name`).
+  compile-time counterparts (`@const`, `@cfg`, `@stringify`, `@concat`,
+  `@file`, `@line`) and the full `meta_fn::REGISTRY` status table.
 - **[Async & Concurrency](/docs/language/async-concurrency)** — `select`,
   `nursery`, `spawn`, and `core.async`.
 - **[Tagged Literals](/docs/language/tagged-literals)** — `f"..."` and

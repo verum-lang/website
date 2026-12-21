@@ -24,7 +24,7 @@ Layer 7  Neural networks                        nn/
 Layer 6  Automatic differentiation              autodiff/
 Layer 5  GPU / accelerator                      gpu/
 Layer 4  Tensor system                          tensor/
-Layer 3  Numerical analysis & random            calculus/  random/
+Layer 3  Numerical analysis & random            calculus  random_vec  (see also core.random)
 Layer 2  Linear algebra (BLAS-style)            linalg/
 Layer 1  Scalar math                            constants/ elementary/ hyperbolic/ special/
 Layer 0  Foundation                             ieee754/ integers/ bits/ checked/ libm/
@@ -197,10 +197,9 @@ using refinement types to document invariants).
 
 Pure-Verum scalar math library (`sin`, `cos`, `exp`, `log`, `pow`, etc.)
 implemented on top of the bit-level primitives above with zero C library
-dependency. Note that `core.math.libm.atan` / `atan2` currently use a short
-polynomial series near `|x| = 1`; prefer `core.math.elementary` for
-range-reduced `atan`/`atan2` or `core.math.ieee754_deterministic` for
-correctly rounded results.
+dependency. `core.math.libm.atan` and `atan2` use a short polynomial series
+near `|x| = 1`; prefer `core.math.elementary` for range-reduced `atan`/`atan2`
+or `core.math.ieee754_deterministic` for correctly rounded results.
 
 ---
 
@@ -255,7 +254,7 @@ bounded numerical control, not a guarantee over all floating-point inputs.
 
 **Three `atan` implementations.** `core.math.elementary.atan` / `atan2` uses
 range reduction and achieves about `1.65e-10` accuracy (`atan(1.0) ≈ 0.7853981636`);
-`core.math.libm.atan` / `atan2` currently evaluates a short Taylor series near
+`core.math.libm.atan` / `atan2` evaluates a short Taylor series near
 `|x| = 1` (`atan(1.0) ≈ 0.7543`); and `core.math.ieee754_deterministic.atan` /
 `atan2` uses adaptive fixed-point enclosures for correctly rounded binary64
 results (`atan(1.0) = 0.7853981633974483`). A bare `mount core.math.*` resolves
@@ -560,7 +559,11 @@ newton_optimize(f, grad, hess, x0, tol) -> Vector<Float>
 bfgs(f, grad, x0, tol, max_iter) -> Vector<Float>
 ```
 
-### `math.random`
+### Random sampling (`core.random.deterministic`) {#mathrandom}
+
+Deterministic pseudorandom generators and distributions live in the top-level
+`core.random.deterministic` module (vector sampling helpers live in
+`core.math.random_vec`).
 
 ```verum
 type RandomKey is UInt64;
@@ -626,10 +629,9 @@ core.random.deterministic.choice(key, &xs) -> T
 core.random.deterministic.shuffle_vec(key, &mut xs)
 ```
 
-They are named here rather than listed with signatures, because none of
-them has been run and a signature transcribed from a declaration is a
-claim like any other. `Rng.shuffle` (above) is the method form and was
-run.
+These free functions accept a `RandomKey` directly; see
+`core/random/deterministic.vr` for their complete signatures. `Rng.shuffle`
+(above) is the stateful method form.
 
 :::
 
@@ -752,7 +754,8 @@ along the selected axis. Rows are independent when the axis is `-1`.
 For logits `[[1000, 1001], [1000, 999]]`, the first row has probabilities
 `[0.26894142, 0.73105858]`. Along axis `0`, the first column has
 probabilities `[0.5, 0.5]`. Both functions preserve the tensor's shape and
-element type. Native softmax currently normalizes all elements together.
+element type. Native softmax normalizes all elements together rather than per
+axis.
 
 `core.math.tensor.one_hot<Float32>(labels, 3)` turns a `DynTensor<USize>`
 containing `[2, 0, 1]` into the three rows `[0, 0, 1]`, `[1, 0, 0]` and
@@ -1244,7 +1247,7 @@ from `think`. A blocked action returns an error before `act` reaches the
 underlying agent.
 
 `GuardedAgent<A>` defaults both policy types to `GuardrailChain`. A
-chain that owns heterogeneous rules currently raises a runtime error
+chain that owns heterogeneous rules raises a runtime error
 when it releases an erased rule. Repeated mutable calls on an agent with
 these chains can also produce a stored-reference diagnostic during
 type checking. Concrete rule types preserve their ownership information.
@@ -1334,7 +1337,7 @@ build a local `List<Document>` and pass its slice to a generic store.
 A store that keeps documents beyond the call must own the data it
 retains. The HNSW implementation clones documents that have embeddings.
 
-`TextChunker.chunk` measures the size and overlap in Unicode scalar values. The separator counts toward the target size. With a target of four, an overlap of one, and `|` as the separator, `A🙂|λ|界` produces `A🙂|λ` and `λ|界`. Paragraphs stay intact, so a chunk can exceed the target.
+`TextChunker.chunk` measures the size and overlap in Unicode scalar values. The separator counts toward the target size. With a target of four, an overlap of one, and `|` as the separator, `A𝄞|λ|界` produces `A𝄞|λ` and `λ|界`. Paragraphs stay intact, so a chunk can exceed the target.
 
 `TextChunker.chunk_with_metadata(&text, &metadata)` returns a list of documents.
 Each document owns a metadata map with the supplied entries, the zero-based
@@ -1366,7 +1369,7 @@ different guarantees.
   vertex, even if it is absent from the graph, and omits other unreachable vertices.
   Parallel edges and zero-weight edges participate in the same path calculation.
   The interpreter runs the algorithm on `AdjacencyList`. On macOS, native
-  compilation currently stops while resolving the integer range iterator in the
+  compilation stops while resolving the integer range iterator in the
   minimum-distance scan.
 - **`category/`** — categories, functors, natural transformations,
   adjunctions, monads, limits, colimits.
@@ -1605,9 +1608,8 @@ disagreement. Success verifies this candidate. Existence of a section
 for every matching family, uniqueness, and higher descent require
 additional mathematical evidence.
 
-Code that previously passed the section list first must now supply the
-restriction maps and handle the result of `compute_cech_nerve` before
-checking the candidate.
+Callers supply the restriction maps first and handle the `Result` returned by
+`compute_cech_nerve` before checking the candidate.
 [Finite Čech declarations](https://github.com/verum-lang/verum/blob/main/core/math/infinity_topos.vr)
 
 ### Miscellaneous
@@ -1618,7 +1620,9 @@ checking the candidate.
 - **`bitvec/`** — bit-vectors for cryptography.
 - **`observational/`** — observational type theory.
 - **`examples/`** — worked examples covering the algebra and topology layers.
-- **`internal/`** — library internals (`@internal` marked).
+- **`internal`** — library internals (`@allow(internal_api)` gated); direct
+  raw VBC/MLIR emit helpers trap explicitly because raw emission is unavailable
+  in the runtime.
 - **`simple/` / `advanced/`** — convenience API / fine-grained API.
   `core.math.advanced.Workspace.from_buffer(&mut bytes, first, length)`
   borrows a range of an existing `List<Byte>`. It returns

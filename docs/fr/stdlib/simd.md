@@ -5,7 +5,7 @@ description: "SIMD portable — Vec<T,N>, Mask<N>, arithmétique, réduction, br
 status: regression-only
 locale: "fr"
 canonicalId: "stdlib/simd"
-canonicalSha256: "7aaa373b8b4ad343"
+canonicalSha256: "dac8cece0cbaecb0"
 slug: "/fr/docs/stdlib/simd"
 ---
 
@@ -14,13 +14,14 @@ slug: "/fr/docs/stdlib/simd"
 Types de données vectorisés avec aiguillage selon la plateforme.
 
 :::caution{title="Prise en charge de l’exécution"}
-L’interpréteur construit et lit toutes les voies d’un `Vec<T, N>` via son tableau fixe. Les intrinsèques arithmétiques et de réduction utilisent encore des registres scalaires. La compilation native peut également s’arrêter lors de la preuve du stockage d’un tableau renvoyé. Voir les sections de construction et de réduction ci-dessous.
+L’interpréteur construit et lit toutes les voies d’un `Vec<T, N>` via son tableau fixe. Les intrinsèques arithmétiques et de réduction utilisent des registres scalaires. La compilation native peut également s’arrêter lors de la preuve du stockage d’un tableau renvoyé. Voir les sections de construction et de réduction ci-dessous.
 :::
 
 | Fichier | Contenu |
 |---|---|
-| `mod.vr` | `SimdElement`, `Vec<T,N>`, `Mask<N>`, arithmétique, réduction, brassage, lecture/écriture dispersée, indicateurs CPU |
-| `gpu.vr` | `GpuDevice`, `GpuBackend`, `GpuConfig`, `GpuBuffer<T>`, `Grid`, `Block`, intrinsèques de périphérique |
+| `mod.vr` | `SimdElement`, `Vec<T,N>`, `Mask<N>`, arithmétique, réduction, comparaison, brassage, lecture/écriture dispersée, indicateurs CPU |
+| `gpu.vr` | `GpuDevice`, `GpuBackend`, `GpuConfig`, `GpuBuffer<T>`, `Grid`, `GpuBlock`, intrinsèques de périphérique |
+| `bytes.vr` | `find_byte`, `find_any_of`, `find_header_terminator`, `find_subslice`, `is_valid_utf8`, `skip_whitespace`, `crc32c`, assistants Base64/Hex |
 
 ---
 
@@ -28,11 +29,11 @@ L’interpréteur construit et lit toutes les voies d’un `Vec<T, N>` via son t
 
 ```verum
 type SimdElement is protocol {
-    const BITS: Int;
-    const LANES_128: Int;
-    const LANES_256: Int;
-    const LANES_512: Int;
-}
+    const BITS: USize;
+    const LANES_128: USize;
+    const LANES_256: USize;
+    const LANES_512: USize;
+};
 
 type Vec<T: SimdElement, N: meta USize> is { lanes: [T; N] };
 ```
@@ -45,7 +46,7 @@ type Vec4f  is Vec<Float32, 4>;
 type Vec2d  is Vec<Float64, 2>;
 type Vec4i  is Vec<Int32, 4>;
 type Vec2l  is Vec<Int64, 2>;
-type Vec16b is Vec<Int8, 16>;
+type Vec16b is Vec<UInt8, 16>;
 type Vec8s  is Vec<Int16, 8>;
 
 // 256 bits — mêmes types d’éléments, deux fois plus de voies
@@ -53,7 +54,7 @@ type Vec8f  is Vec<Float32, 8>;
 type Vec4d  is Vec<Float64, 4>;
 type Vec8i  is Vec<Int32, 8>;
 type Vec4l  is Vec<Int64, 4>;
-type Vec32b is Vec<Int8, 32>;
+type Vec32b is Vec<UInt8, 32>;
 type Vec16s is Vec<Int16, 16>;
 
 // 512 bits
@@ -61,7 +62,7 @@ type Vec16f is Vec<Float32, 16>;
 type Vec8d  is Vec<Float64, 8>;
 type Vec16i is Vec<Int32, 16>;
 type Vec8l  is Vec<Int64, 8>;
-type Vec64b is Vec<Int8, 64>;
+type Vec64b is Vec<UInt8, 64>;
 type Vec32s is Vec<Int16, 32>;
 ```
 
@@ -95,10 +96,10 @@ fn main() {
 ### Arithmétique {#arithmetic}
 
 ```verum
-v.add(&other)    v.sub(&other)    v.mul(&other)    v.div(&other)
-v.fma(&b, &c)                           // (self * b) + c, arrondi unique
+v.add(other)     v.sub(other)     v.mul(other)     v.div(other)
+v.fma(b, c)                             // (self * b) + c, arrondi unique
 v.abs()          v.neg()
-v.min(&other)    v.max(&other)
+v.min(other)     v.max(other)
 ```
 
 ### Réduction {#reduction}
@@ -117,25 +118,25 @@ Sous macOS, le backend natif peut abaisser l’opération de diffusion sur table
 ### Comparaison → `Mask<N>` {#comparison-mask}
 
 ```verum
-v.cmp_lt(&other) -> Mask<N>        v.cmp_le(&other)
-v.cmp_gt(&other)                    v.cmp_ge(&other)
-v.cmp_eq(&other)                    v.cmp_ne(&other)
+v.cmp_lt(other) -> Mask<N>          v.cmp_le(other) -> Mask<N>
+v.cmp_gt(other) -> Mask<N>          v.cmp_ge(other) -> Mask<N>
+v.cmp_eq(other) -> Mask<N>          v.cmp_ne(other) -> Mask<N>
 ```
 
 ### Opérations conditionnelles via masques {#conditional-operations-via-masks}
 
 ```verum
 Vec<T, N>.select(mask: Mask<N>, a: Vec<T, N>, b: Vec<T, N>) -> Vec<T, N>
-v.masked_load(ptr, mask: Mask<N>) -> Vec<T, N>
-v.masked_store(ptr, mask: Mask<N>)
+Vec<T, N>.masked_load(ptr: *const T, mask: Mask<N>) -> Vec<T, N>
+v.masked_store(ptr: *mut T, mask: Mask<N>)
 ```
 
 ### Brassage / permutation {#shuffle-permute}
 
 ```verum
-v.shuffle<const MASK: [UInt32; N]>(&other) -> Vec<T, N>
+v.shuffle<MASK: meta [UInt32; N]>(other: Vec<T, N>) -> Vec<T, N>
 v.reverse() -> Vec<T, N>
-v.rotate_left<const COUNT: USize>() -> Vec<T, N>
+v.rotate_left<COUNT: meta USize>() -> Vec<T, N>
 ```
 
 ### Lecture / écriture dispersée (gather / scatter) {#gather-scatter}
@@ -143,8 +144,8 @@ v.rotate_left<const COUNT: USize>() -> Vec<T, N>
 ```verum
 Vec<T, N>.gather(base: *const T, indices: Vec<Int32, N>) -> Vec<T, N>
 v.scatter(base: *mut T, indices: Vec<Int32, N>)
-Vec<T, N>.masked_gather(base, indices, mask: Mask<N>, default) -> Vec<T, N>
-v.masked_scatter(base, indices, mask: Mask<N>)
+Vec<T, N>.masked_gather(base: *const T, indices: Vec<Int32, N>, mask: Mask<N>, default: Vec<T, N>) -> Vec<T, N>
+v.masked_scatter(base: *mut T, indices: Vec<Int32, N>, mask: Mask<N>)
 ```
 
 ---
@@ -152,7 +153,7 @@ v.masked_scatter(base, indices, mask: Mask<N>)
 ## `Mask<N>` {#mask}
 
 ```verum
-type Mask<N: meta USize> is (/* opaque — masque SIMD */);
+type Mask<N: meta USize> is { lanes: [Bool; N] };
 
 // Alias
 type Mask4  is Mask<4>;
@@ -167,8 +168,8 @@ type Mask16 is Mask<16>;
 | `m.count() -> USize` |
 | `m.any() -> Bool` |
 | `m.all_active() -> Bool` |
-| `m.and(&other)` |
-| `m.or(&other)` |
+| `m.and(other)` |
+| `m.or(other)` |
 | `m.not()` |
 
 
@@ -193,13 +194,13 @@ fn fast_dot(a: &[Float32], b: &[Float32]) -> Float32 {
     for chunk in (0..a.len()).step_by(8) {
         let va = Vec8f.load_aligned(&a[chunk]);
         let vb = Vec8f.load_aligned(&b[chunk]);
-        acc = va.fma(&vb, acc);
+        acc = va.fma(vb, acc);
     }
     acc.reduce_add()
 }
 ```
 
-L’attribut `@multiversion` est accepté mais pas encore exploité : aucune variante n’est émise et aucun aiguillage CPUID n’est généré, de sorte que la fonction exécute son unique corps écrit. Pour une compilation fixée à un seul jeu d’instructions, `@target_feature` fonctionne aujourd’hui — voir [intrinsics → platform](/fr/docs/stdlib/intrinsics#platform).
+L’attribut `@multiversion` est analysé et conservé sur les déclarations sans émettre de corps multi-versionnés ni d’aiguillage CPUID à l’exécution, de sorte que la fonction se compile en son unique corps écrit. Pour une compilation fixée à un seul jeu d’instructions, utilisez `@target_feature` — voir [intrinsics → platform](/fr/docs/stdlib/intrinsics#platform).
 
 ---
 
@@ -236,18 +237,18 @@ type GpuBuffer<T> is { ptr: Int, len: Int, size_bytes: Int, device_id: Int };
 
 type TransferKind is HostToDevice | DeviceToHost | DeviceToDevice;
 
-type Grid  is { x: Int, y: Int, z: Int };
-type Block is { x: Int, y: Int, z: Int };
+type Grid     is { x: Int, y: Int, z: Int };
+type GpuBlock is { x: Int, y: Int, z: Int };
 ```
 
-### Assistants Grid & Block {#grid-block-helpers}
+### Assistants Grid et GpuBlock {#grid-gpublock-helpers}
 
 | géométrie de lancement |
 |---|
 | `Grid.d1(x)` |
 | `Grid.d2(x, y)` |
 | `Grid.d3(x, y, z)` |
-| `Block.d1(x) Block.d2(x, y) Block.d3(x, y, z)` |
+| `GpuBlock.d1(x) GpuBlock.d2(x, y) GpuBlock.d3(x, y, z)` |
 | `block.total_threads() -> Int` |
 
 
@@ -290,7 +291,7 @@ shared_atomic_add_f64(ptr, offset, value) -> Float
 
 :::caution{title="La ligne de lancement ci-dessous ne compile pas"}
 
-Tout dans ce bloc s’analyse correctement, à l’exception de l’appel `<<<…>>>` : les corps `@kernel` sont vérifiés aujourd’hui, le lancement depuis le code hôte ne l’est pas. Lisez ce lancement comme la surface prévue.
+Tout dans ce bloc s’analyse correctement, à l’exception de l’appel `<<<…>>>` : les corps `@kernel` sont analysés et vérifiés, tandis que la syntaxe de lancement à triple chevron côté hôte n’est pas prise en charge.
 :::
 
 ```verum
@@ -308,16 +309,9 @@ fn main() using [GpuDevice] {
     let b = GpuBuffer.from_slice(&[10.0, 20.0, 30.0, 40.0]);
     let mut c = GpuBuffer<Float>.allocate(4);
 
-    // ERREUR DE COMPILATION : pas encore pris en charge. La syntaxe de lancement `<<<grid, block>>>`
-    // n’apparaît nulle part dans `grammar/verum.ebnf`, et les 29 occurrences dans la suite
-    // de conformité GPU se trouvent à l’intérieur d’un COMMENTAIRE — le fichier
-    // `gpu/kernel/kernel_launch.vr` de la suite indique « GPU kernel launch syntax
-    // (<<<grid, block>>>) requires runtime » et laisse `fn main` avec seulement deux lignes
-    // de commentaire et rien d’autre, validant que le CORPS du noyau est analysé sans erreur,
-    // sans plus. (Ailleurs dans la suite, `<<<` apparaît comme code dans la spécification
-    // d’opérateur invalide de l’analyseur lexical et dans un littéral here-string shell ;
-    // aucun des deux n’est un lancement.)
-    vec_add<<<Grid.d1(1), Block.d1(4)>>>(&a, &b, &mut c, 4);
+    // ERREUR DE COMPILATION : syntaxe non prise en charge. Le lancement à triple chevron
+    // (`<<<grid, block>>>`) ne fait pas partie de `grammar/verum.ebnf`.
+    vec_add<<<Grid.d1(1), GpuBlock.d1(4)>>>(&a, &b, &mut c, 4);
 
     let host = c.to_host();
     print(f"{host:?}");    // [11.0, 22.0, 33.0, 44.0]
@@ -381,15 +375,15 @@ Cas d’usage :
 
 ## Statut d’implémentation {#implementation-status}
 
-| Couche | État actuel |
+| Couche | État |
 |---|---|
-| Types `Vec<T, N>` / `Mask<N>` | Déclarés (69 opérations publiques) |
+| Types `Vec<T, N>` / `Mask<N>` | Déclarés avec les opérations publiques de vecteur et de masque (`lanes: [T; N]` / `lanes: [Bool; N]`) |
 | Blocs `implement` de `SimdElement` pour toutes les primitives entières/flottantes | Implémenté |
-| Déclarations `@intrinsic("simd_*")` | Déclaré |
-| **Abaissement du backend LLVM vers les opérations vectorielles `<N x T>`** | **Repli scalaire mono-voie** — `SimdExtended` s'abaisse en opérations scalaires `f64` car le format binaire VBC ne transporte ni le type d'élément `T` ni le nombre de voies `N` ; les écritures vectorielles multi-voies interrompent l'exécution plutôt que d'ignorer silencieusement l'écriture |
-| Aiguillage à l’exécution par fonctionnalités CPU `@multiversion` | Pas encore implémenté |
-| Repli SWAR pour les cibles sans SIMD | Pas encore implémenté |
-| Assistants de balayage d’octets de haut niveau (`simd.bytes`) | Déclaré |
+| Déclarations `@intrinsic("simd_*")` | Déclarées, y compris `simd_cmp_lt`/`le`/`gt`/`ge`/`eq`/`ne` |
+| **Abaissement du backend LLVM vers les opérations vectorielles `<N x T>`** | **Repli scalaire mono-voie** — `SimdExtended` s’abaisse en opérations scalaires `f64` car le format binaire VBC ne transporte ni le type d’élément `T` ni le nombre de voies `N` ; les écritures vectorielles multi-voies interrompent l’exécution plutôt que d’ignorer silencieusement l’écriture |
+| Aiguillage à l’exécution par fonctionnalités CPU `@multiversion` | Non implémenté (attribut analysé uniquement ; corps unique écrit compilé) |
+| Repli SWAR pour les cibles sans SIMD | Non implémenté (boucles scalaires sur octets dans `core.simd.bytes`) |
+| Assistants de balayage d’octets de haut niveau (`core.simd.bytes`) | Implémentés avec des boucles scalaires portables |
 
 ## Références croisées {#cross-references}
 

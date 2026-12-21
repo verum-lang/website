@@ -4,7 +4,7 @@ title: 組み込み関数
 description: コンパイラが提供する Verum の組み込み関数、プリミティブ型、およびマクロを用いない言語構文の正規リファレンス。
 locale: "ja"
 canonicalId: "reference/builtins"
-canonicalSha256: "3176c607114cf8ba"
+canonicalSha256: "57f5fcdb2775c993"
 slug: "/ja/docs/reference/builtins"
 ---
 
@@ -13,7 +13,7 @@ slug: "/ja/docs/reference/builtins"
 Verum には **`!` 接尾辞マクロはありません**。`print`、`assert`、`panic`、
 `join` といった日常的な操作は通常の関数呼び出し構文で呼び出され、文字列補間には
 `f"..."` リテラル、パターン判定には `is` 演算子、コンパイル時メタプログラミングには
-`@` 接頭辞（`@cfg`、`@const`、`@derive`、`@type_name`）を使用します。
+`@` 接頭辞（`@cfg`、`@const`、`@derive`、`@stringify`、`@concat`）を使用します。
 
 ```verum
 fn main() {
@@ -136,7 +136,10 @@ debug_assert(balance >= 0, "invariant broken after ledger update");
 
 `core.base.panic` モジュール（`core.prelude` で再エクスポート）には、
 `debug_assert_eq`、`debug_assert_ne`、`assert_some`、`assert_none`、
-`assert_ok`、`assert_err`、`assert_approx_eq`、`assert_panics` も用意されています。
+`assert_ok`、`assert_err`、`assert_approx_eq`、`assert_between`、
+`assert_is_sorted`、`assert_contains`、`assert_panics`、`catch_unwind`、
+`catch_unwind_async`、`resume_unwind`、および `unsafe fn unreachable_unchecked`
+も用意されています。
 
 ### `static_assert` {#staticassert}
 
@@ -210,9 +213,9 @@ fn unimplemented(msg: Text = "not implemented") -> !;
 fn todo(msg: Text = "not yet implemented") -> !;
 ```
 
-`"not yet implemented"`（または指定されたメッセージ）でパニックします。開発中の
-作業プレースホルダとして使用してください。残っている `todo()` 呼び出しは
-`verum lint` によって警告されます。
+デフォルトメッセージ `"not yet implemented"`（または指定されたメッセージ）で
+パニックします。開発中の未完成分岐のプレースホルダとして使用してください。
+残っている `todo()` 呼び出しは `verum lint` によって警告されます。
 
 ```verum
 fn render(shape: Shape) -> Pixels {
@@ -500,14 +503,21 @@ type  = x | X | o | b | e | E | f | F | ?
 | 非同期多重化 | `select { a = f1.await => ..., b = f2.await => ... }` | `select` 式 |
 | 構造化並行性 | `nursery { spawn task_a(); spawn task_b(); }` | `nursery` 式 |
 | 配列・コレクションリテラル | `[1, 2, 3]`, `[0; 100]`, `{k: v}`, `Set.from(...)`, `Map.from(...)` | リテラルとコンストラクタ |
-| コンパイル時メタ関数 | `@const(...)`, `@cfg(...)`, `@stringify(...)`, `@type_name(T)`, `@file`, `@line` | `@` 接頭辞メタ関数 |
-| コンパイル時レイアウトプロパティ | `T.size`, `T.alignment`, `T.stride`, `T.bits`, `T.min`, `T.max` | 型プロパティ |
+| コンパイル時メタ関数 | `@const(...)`, `@cfg(...)`, `@stringify(...)`, `@concat(...)`, `@file`, `@line` | `@` 接頭辞メタ関数（`verum_ast::meta_fn::REGISTRY`） |
+| コンパイル時レイアウト・識別プロパティ | `T.size`, `T.alignment`, `T.stride`, `T.bits`, `T.id`, `T.name`, `T.min`, `T.max` | 型プロパティ |
+
+式位置の `@name(...)` 呼び出しは、`verum_ast::meta_fn::REGISTRY`（および
+オープンな `@builtin_*` 名前空間）に対して検証されます。`Status::Unimplemented`
+を持つ予約済みリフレクション名（`@type_name`、`@type_fields`、`@type_of`、
+`@size_of` など）は、暗黙に `nil` を返すのではなく `E0442` で拒否されます。
+代わりに型プロパティ（`T.name`、`T.size`、`T.alignment`、`T.id`）を
+使用してください。
 
 ---
 
 ## 関連項目 {#see-also}
 
-- **[メタ関数](/ja/docs/reference/meta-functions)** — `@` 接頭辞によるコンパイル時側の対応機能（`@const`、`@cfg`、`@stringify`、`@type_name`）。
+- **[メタ関数](/ja/docs/reference/meta-functions)** — `@` 接頭辞によるコンパイル時側の対応機能（`@const`、`@cfg`、`@stringify`、`@concat`、`@file`、`@line`）および完全な `meta_fn::REGISTRY` ステータス表。
 - **[非同期と並行処理](/ja/docs/language/async-concurrency)** — `select`、
   `nursery`、`spawn`、および `core.async`。
 - **[タグ付きリテラル](/ja/docs/language/tagged-literals)** — `f"..."` および

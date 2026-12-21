@@ -5,7 +5,7 @@ description: "ポータブル SIMD — Vec<T,N>、Mask<N>、算術演算、リ�
 status: regression-only
 locale: "ja"
 canonicalId: "stdlib/simd"
-canonicalSha256: "7aaa373b8b4ad343"
+canonicalSha256: "dac8cece0cbaecb0"
 slug: "/ja/docs/stdlib/simd"
 ---
 
@@ -14,13 +14,14 @@ slug: "/ja/docs/stdlib/simd"
 プラットフォームディスパッチを備えたベクトル化データ型です。
 
 :::caution{title="実行サポート"}
-インタープリタは固定配列を通じて `Vec<T, N>` の全レーンを構築・読み取りします。算術演算およびリダクションの組込み関数は、依然としてスカラーレジスタを使用します。また、ネイティブコンパイルでは返却された配列のストレージを証明する段階で停止する場合があります。下記の「構築」および「リダクション」セクションを参照してください。
+インタープリタは固定配列を通じて `Vec<T, N>` の全レーンを構築・読み取りします。算術演算およびリダクションの組込み関数はスカラーレジスタを使用します。また、ネイティブコンパイルでは返却された配列のストレージを証明する段階で停止する場合があります。下記の「構築」および「リダクション」セクションを参照してください。
 :::
 
 | ファイル | 内容 |
 |---|---|
-| `mod.vr` | `SimdElement`、`Vec<T,N>`、`Mask<N>`、算術演算、リダクション、シャッフル、ギャザー / スキャッター、CPU フラグ |
-| `gpu.vr` | `GpuDevice`、`GpuBackend`、`GpuConfig`、`GpuBuffer<T>`、`Grid`、`Block`、デバイス組込み関数 |
+| `mod.vr` | `SimdElement`、`Vec<T,N>`、`Mask<N>`、算術演算、リダクション、比較、シャッフル、ギャザー / スキャッター、CPU フラグ |
+| `gpu.vr` | `GpuDevice`、`GpuBackend`、`GpuConfig`、`GpuBuffer<T>`、`Grid`、`GpuBlock`、デバイス組込み関数 |
+| `bytes.vr` | `find_byte`、`find_any_of`、`find_header_terminator`、`find_subslice`、`is_valid_utf8`、`skip_whitespace`、`crc32c`、Base64 / 16 進数ヘルパー |
 
 ---
 
@@ -28,11 +29,11 @@ slug: "/ja/docs/stdlib/simd"
 
 ```verum
 type SimdElement is protocol {
-    const BITS: Int;
-    const LANES_128: Int;
-    const LANES_256: Int;
-    const LANES_512: Int;
-}
+    const BITS: USize;
+    const LANES_128: USize;
+    const LANES_256: USize;
+    const LANES_512: USize;
+};
 
 type Vec<T: SimdElement, N: meta USize> is { lanes: [T; N] };
 ```
@@ -45,7 +46,7 @@ type Vec4f  is Vec<Float32, 4>;
 type Vec2d  is Vec<Float64, 2>;
 type Vec4i  is Vec<Int32, 4>;
 type Vec2l  is Vec<Int64, 2>;
-type Vec16b is Vec<Int8, 16>;
+type Vec16b is Vec<UInt8, 16>;
 type Vec8s  is Vec<Int16, 8>;
 
 // 256 ビット — 同じ要素型でレーン数が 2 倍
@@ -53,7 +54,7 @@ type Vec8f  is Vec<Float32, 8>;
 type Vec4d  is Vec<Float64, 4>;
 type Vec8i  is Vec<Int32, 8>;
 type Vec4l  is Vec<Int64, 4>;
-type Vec32b is Vec<Int8, 32>;
+type Vec32b is Vec<UInt8, 32>;
 type Vec16s is Vec<Int16, 16>;
 
 // 512 ビット
@@ -61,7 +62,7 @@ type Vec16f is Vec<Float32, 16>;
 type Vec8d  is Vec<Float64, 8>;
 type Vec16i is Vec<Int32, 16>;
 type Vec8l  is Vec<Int64, 8>;
-type Vec64b is Vec<Int8, 64>;
+type Vec64b is Vec<UInt8, 64>;
 type Vec32s is Vec<Int16, 32>;
 ```
 
@@ -95,10 +96,10 @@ fn main() {
 ### 算術演算 {#arithmetic}
 
 ```verum
-v.add(&other)    v.sub(&other)    v.mul(&other)    v.div(&other)
-v.fma(&b, &c)                           // (self * b) + c、単一丸め
+v.add(other)     v.sub(other)     v.mul(other)     v.div(other)
+v.fma(b, c)                             // (self * b) + c、単一丸め
 v.abs()          v.neg()
-v.min(&other)    v.max(&other)
+v.min(other)     v.max(other)
 ```
 
 ### リダクション {#reduction}
@@ -117,25 +118,25 @@ macOS では、ネイティブバックエンドは固定配列のブロード�
 ### 比較 → `Mask<N>` {#comparison-mask}
 
 ```verum
-v.cmp_lt(&other) -> Mask<N>        v.cmp_le(&other)
-v.cmp_gt(&other)                    v.cmp_ge(&other)
-v.cmp_eq(&other)                    v.cmp_ne(&other)
+v.cmp_lt(other) -> Mask<N>          v.cmp_le(other) -> Mask<N>
+v.cmp_gt(other) -> Mask<N>          v.cmp_ge(other) -> Mask<N>
+v.cmp_eq(other) -> Mask<N>          v.cmp_ne(other) -> Mask<N>
 ```
 
 ### マスクを用いた条件付き演算 {#conditional-operations-via-masks}
 
 ```verum
 Vec<T, N>.select(mask: Mask<N>, a: Vec<T, N>, b: Vec<T, N>) -> Vec<T, N>
-v.masked_load(ptr, mask: Mask<N>) -> Vec<T, N>
-v.masked_store(ptr, mask: Mask<N>)
+Vec<T, N>.masked_load(ptr: *const T, mask: Mask<N>) -> Vec<T, N>
+v.masked_store(ptr: *mut T, mask: Mask<N>)
 ```
 
 ### シャッフル / 置換 {#shuffle-permute}
 
 ```verum
-v.shuffle<const MASK: [UInt32; N]>(&other) -> Vec<T, N>
+v.shuffle<MASK: meta [UInt32; N]>(other: Vec<T, N>) -> Vec<T, N>
 v.reverse() -> Vec<T, N>
-v.rotate_left<const COUNT: USize>() -> Vec<T, N>
+v.rotate_left<COUNT: meta USize>() -> Vec<T, N>
 ```
 
 ### ギャザー / スキャッター {#gather-scatter}
@@ -143,8 +144,8 @@ v.rotate_left<const COUNT: USize>() -> Vec<T, N>
 ```verum
 Vec<T, N>.gather(base: *const T, indices: Vec<Int32, N>) -> Vec<T, N>
 v.scatter(base: *mut T, indices: Vec<Int32, N>)
-Vec<T, N>.masked_gather(base, indices, mask: Mask<N>, default) -> Vec<T, N>
-v.masked_scatter(base, indices, mask: Mask<N>)
+Vec<T, N>.masked_gather(base: *const T, indices: Vec<Int32, N>, mask: Mask<N>, default: Vec<T, N>) -> Vec<T, N>
+v.masked_scatter(base: *mut T, indices: Vec<Int32, N>, mask: Mask<N>)
 ```
 
 ---
@@ -152,7 +153,7 @@ v.masked_scatter(base, indices, mask: Mask<N>)
 ## `Mask<N>` {#mask}
 
 ```verum
-type Mask<N: meta USize> is (/* 不透明 — SIMD マスク */);
+type Mask<N: meta USize> is { lanes: [Bool; N] };
 
 // エイリアス
 type Mask4  is Mask<4>;
@@ -167,8 +168,8 @@ type Mask16 is Mask<16>;
 | `m.count() -> USize` |
 | `m.any() -> Bool` |
 | `m.all_active() -> Bool` |
-| `m.and(&other)` |
-| `m.or(&other)` |
+| `m.and(other)` |
+| `m.or(other)` |
 | `m.not()` |
 
 
@@ -193,13 +194,13 @@ fn fast_dot(a: &[Float32], b: &[Float32]) -> Float32 {
     for chunk in (0..a.len()).step_by(8) {
         let va = Vec8f.load_aligned(&a[chunk]);
         let vb = Vec8f.load_aligned(&b[chunk]);
-        acc = va.fma(&vb, acc);
+        acc = va.fma(vb, acc);
     }
     acc.reduce_add()
 }
 ```
 
-`@multiversion` 属性は受理されますが、まだ動作は実装されていません。バリアントは生成されず CPUID ディスパッチも生成されないため、関数は記述された単一の本体のみを実行します。特定の命令セットに固定されたビルドでは、現在 `@target_feature` が動作します — [intrinsics → platform](/ja/docs/stdlib/intrinsics#platform) を参照してください。
+`@multiversion` 属性は宣言上でパース・保持されますが、マルチバージョン本体や実行時 CPUID ディスパッチは生成されないため、関数は記述された単一の本体にコンパイルされます。特定の命令セットに固定されたビルドには `@target_feature` を使用してください — [intrinsics → platform](/ja/docs/stdlib/intrinsics#platform) を参照してください。
 
 ---
 
@@ -236,18 +237,18 @@ type GpuBuffer<T> is { ptr: Int, len: Int, size_bytes: Int, device_id: Int };
 
 type TransferKind is HostToDevice | DeviceToHost | DeviceToDevice;
 
-type Grid  is { x: Int, y: Int, z: Int };
-type Block is { x: Int, y: Int, z: Int };
+type Grid     is { x: Int, y: Int, z: Int };
+type GpuBlock is { x: Int, y: Int, z: Int };
 ```
 
-### Grid & Block ヘルパー {#grid-block-helpers}
+### Grid & GpuBlock ヘルパー {#grid-gpublock-helpers}
 
 | 起動ジオメトリ |
 |---|
 | `Grid.d1(x)` |
 | `Grid.d2(x, y)` |
 | `Grid.d3(x, y, z)` |
-| `Block.d1(x) Block.d2(x, y) Block.d3(x, y, z)` |
+| `GpuBlock.d1(x) GpuBlock.d2(x, y) GpuBlock.d3(x, y, z)` |
 | `block.total_threads() -> Int` |
 
 
@@ -290,7 +291,7 @@ shared_atomic_add_f64(ptr, offset, value) -> Float
 
 :::caution{title="以下の起動行はコンパイルされません"}
 
-このブロック内のコードは `<<<…>>>` 呼び出しを除いてすべてパースされます。現在 `@kernel` 本体は検査されますが、ホストコードからの起動はサポートされていません。起動構文は意図されたサーフェスとしてお読みください。
+このブロック内のコードは `<<<…>>>` 呼び出しを除いてすべてパースされます。`@kernel` 本体はパース・検査されますが、ホスト側の三重山括弧（`<<<…>>>`）起動構文はサポートされていません。
 :::
 
 ```verum
@@ -308,15 +309,9 @@ fn main() using [GpuDevice] {
     let b = GpuBuffer.from_slice(&[10.0, 20.0, 30.0, 40.0]);
     let mut c = GpuBuffer<Float>.allocate(4);
 
-    // コンパイルエラー: まだサポートされていません。`<<<grid, block>>>` 起動構文は
-    // `grammar/verum.ebnf` には存在せず、GPU 適合性スイート内の 29 箇所の出現も
-    // すべてコメント内にあります — スイート自身の `gpu/kernel/kernel_launch.vr` でも
-    // 「GPU kernel launch syntax (<<<grid, block>>>) requires runtime」と述べて
-    // `fn main` には 2 行のコメント以外何も置かず、カーネル本体がパースされることだけを
-    // 検証しています。（スイートの別の箇所では `<<<` がコードとして出現しますが、
-    // レキサー自身の無効演算子テストおよびシェルのヒアストリングリテラル内であり、
-    // いずれもカーネル起動ではありません。）
-    vec_add<<<Grid.d1(1), Block.d1(4)>>>(&a, &b, &mut c, 4);
+    // コンパイルエラー: 未サポートの構文です。三重山括弧による起動（`<<<grid, block>>>`）は
+    // `grammar/verum.ebnf` に含まれていません。
+    vec_add<<<Grid.d1(1), GpuBlock.d1(4)>>>(&a, &b, &mut c, 4);
 
     let host = c.to_host();
     print(f"{host:?}");    // [11.0, 22.0, 33.0, 44.0]
@@ -380,15 +375,15 @@ hex_decode(input: &[Byte], out: &mut List<Byte>) -> Result<Int, Int>
 
 ## 実装ステータス {#implementation-status}
 
-| レイヤー | 現在の状態 |
+| レイヤー | 状態 |
 |---|---|
-| `Vec<T, N>` / `Mask<N>` 型 | 宣言済み（公開演算 69 種） |
+| `Vec<T, N>` / `Mask<N>` 型 | 公開ベクトル演算・マスク演算とともに宣言済み（`lanes: [T; N]` / `lanes: [Bool; N]`） |
 | すべての整数 / 浮動小数点プリミティブに対する `SimdElement` の implement ブロック | 実装済み |
-| `@intrinsic("simd_*")` 宣言 | 宣言済み |
+| `@intrinsic("simd_*")` 宣言 | `simd_cmp_lt`/`le`/`gt`/`ge`/`eq`/`ne` を含めて宣言済み |
 | **LLVM バックエンドの `<N x T>` ベクトル演算へのロワーリング** | **単一レーンのスカラーフォールバック** — VBC ワイヤ形式が要素型 `T` やレーン数 `N` を保持しないため、`SimdExtended` はスカラー `f64` のフォールバック演算に降格され、複数レーンのベクトルストアは書き込みを黙って破棄する代わりにアボートします |
-| `@multiversion` 実行時 CPU 機能ディスパッチ | 未実装 |
-| 非 SIMD ターゲット向け SWAR フォールバック | 未実装 |
-| 高レベルバイトスキャンヘルパー（`simd.bytes`） | 宣言済み |
+| `@multiversion` 実行時 CPU 機能ディスパッチ | 未実装（属性のパースのみ、単一の記述済み本体をコンパイル） |
+| 非 SIMD ターゲット向け SWAR フォールバック | 未実装（`core.simd.bytes` ではスカラーバイトループを使用） |
+| 高レベルバイトスキャンヘルパー（`core.simd.bytes`） | ポータブルなスカラー・ループにより実装済み |
 
 ## 相互参照 {#cross-references}
 

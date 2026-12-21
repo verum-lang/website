@@ -5,7 +5,7 @@ description: "Попрохідна атестація розв'язання яд
 slug: "/uk/docs/verification/codegen-attestation"
 locale: "uk"
 canonicalId: "verification/codegen-attestation"
-canonicalSha256: "8d1a86284084851a"
+canonicalSha256: "e1e06dba32295387"
 ---
 
 # Атестація кодогенерації — верифікована компіляція у стилі CompCert {#codegen-attestation-compcert-style-verified-compilation}
@@ -16,8 +16,8 @@ canonicalSha256: "8d1a86284084851a"
 кодогенерації (VBC → LLVM → машинний код) проводить їх через шість канонічних
 проходів. **Атестація кодогенерації** — це поверхня аудиту, яка *для кожного
 проходу* відстежує, чи є інваріант збереження семантики проходу розв'язаним
-ядром, прийнятим з опублікованим борговим зобов'язанням (IOU), чи ще не
-атестованим.
+ядром, прийнятим з опублікованим борговим зобов'язанням (IOU), чи
+неатестованим (`NotYetAttested`).
 
 Дисципліна наслідує **CompCert** (Leroy 2009), який прив'язує попрохідні
 *теореми симуляції*, що доводять збереження спостережуваної поведінки кожною
@@ -101,10 +101,10 @@ canonicalSha256: "8d1a86284084851a"
 
 | Статус | Чистий для аудиту | Значення |
 |--------|:-----------:|---------|
-| `Discharged` | ✓ | Прохід несе *розв'язане ядром* доведення симуляції. Відповідне зобов'язання доведення механізовано та повторно перевірено через довірену базу. |
-| `DischargedByFramework` | ✓ | Боргове зобов'язання (IOU) проходу **розв'язано** перевіреним зовнішнім доведенням у зареєстрованому фреймворку (CompCert / Vellvm / Beringer-Stark / Poletto-Sarkar / Wang-Wilke-Leroy). Трійка цитування `(lemma_path, framework, citation)` закріплює конкретний зовнішній артефакт, який рецензент може незалежно перевірити. **Прийнятно для L4.** |
-| `AdmittedWithIou { iou }` | ✗ | Прохід прийнято з *пойменованим, але нерозв'язаним* IOU структурної властивості. Корисне навантаження `iou` називає відсутню лему — явно фіксує прогалину й не є прийнятним для L4 без закріпленого зовнішнього цитування або доведення ядра. |
-| `NotYetAttested` | ✗ | Прохід не має *жодної* атестації — довіра лише за рев'ю коду. |
+| `Discharged` | Так | Прохід несе *розв'язане ядром* доведення симуляції. Відповідне зобов'язання доведення механізовано та повторно перевірено через довірену базу. |
+| `DischargedByFramework` | Так | Боргове зобов'язання (IOU) проходу **розв'язано** перевіреним зовнішнім доведенням у зареєстрованому фреймворку (CompCert / Vellvm / Beringer-Stark / Poletto-Sarkar / Wang-Wilke-Leroy). Трійка цитування `(lemma_path, framework, citation)` закріплює конкретний зовнішній артефакт, який рецензент може незалежно перевірити. **Прийнятно для L4.** |
+| `AdmittedWithIou { iou }` | Ні | Прохід прийнято з *пойменованим, але нерозв'язаним* IOU структурної властивості. Корисне навантаження `iou` називає відсутню лему — явно фіксує прогалину й не є прийнятним для L4 без закріпленого зовнішнього цитування або доведення ядра. |
+| `NotYetAttested` | Ні | Прохід не має *жодної* атестації — довіра лише за рев'ю коду. |
 
 ### 2.1 Життєвий цикл розв'язання {#2-1-the-discharge-lifecycle}
 
@@ -180,16 +180,16 @@ Attested:            0 (0%)
 Admitted with IOU:   6 (100%)
 Not yet attested:    0 (0%)
 
-  ○ VBC Lowering              admitted_with_iou
+  - VBC Lowering              admitted_with_iou
        IOU: Leroy, X. (2009). ... Cited at core/verify/codegen_soundness/vbc_lowering.vr.
        invariant: TypedAST → VBC bytecode preserves operational semantics ...
-  ○ SSA Construction          admitted_with_iou
-  ○ Register Allocation       admitted_with_iou
-  ○ Linear-Scan Regalloc      admitted_with_iou
-  ○ LLVM IR Emission          admitted_with_iou
-  ○ Machine-Code Emission     admitted_with_iou
+  - SSA Construction          admitted_with_iou
+  - Register Allocation       admitted_with_iou
+  - Linear-Scan Regalloc      admitted_with_iou
+  - LLVM IR Emission          admitted_with_iou
+  - Machine-Code Emission     admitted_with_iou
 
-✓ cross-check: every non-pending pass has a matching .vr citation + kernel dispatcher
+[ok] cross-check: every non-pending pass has a matching .vr citation + kernel dispatcher
 ```
 
 JSON-звіт фіксує поля `schema_version`, `kernel_version`, `pass_count`,

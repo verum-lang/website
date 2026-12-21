@@ -4,13 +4,13 @@ title: 内置函数
 description: Verum 编译器提供的内置函数、基础类型与无宏语言构造的权威注册表。
 locale: "zh"
 canonicalId: "reference/builtins"
-canonicalSha256: "3176c607114cf8ba"
+canonicalSha256: "57f5fcdb2775c993"
 slug: "/zh/docs/reference/builtins"
 ---
 
 # 内置函数 {#built-in-functions}
 
-Verum **没有带 `!` 后缀的宏**。诸如 `print`、`assert`、`panic` 和 `join` 等日常操作均使用普通函数调用语法，字符串插值使用 `f"..."` 字面量，模式测试使用 `is` 运算符，编译期元编程则使用 `@` 前缀（`@cfg`、`@const`、`@derive`、`@type_name`）。
+Verum **没有带 `!` 后缀的宏**。诸如 `print`、`assert`、`panic` 和 `join` 等日常操作均使用普通函数调用语法，字符串插值使用 `f"..."` 字面量，模式测试使用 `is` 运算符，编译期元编程则使用 `@` 前缀（`@cfg`、`@const`、`@derive`、`@stringify`、`@concat`）。
 
 ```verum
 fn main() {
@@ -115,7 +115,7 @@ fn debug_assert(condition: Bool, msg: Text = "debug assertion failed");
 debug_assert(balance >= 0, "invariant broken after ledger update");
 ```
 
-`core.base.panic` 模块（在 `core.prelude` 中重新导出）还提供 `debug_assert_eq`、`debug_assert_ne`、`assert_some`、`assert_none`、`assert_ok`、`assert_err`、`assert_approx_eq` 和 `assert_panics`。
+`core.base.panic` 模块（在 `core.prelude` 中重新导出）还提供 `debug_assert_eq`、`debug_assert_ne`、`assert_some`、`assert_none`、`assert_ok`、`assert_err`、`assert_approx_eq`、`assert_between`、`assert_is_sorted`、`assert_contains`、`assert_panics`、`catch_unwind`、`catch_unwind_async`、`resume_unwind` 以及 `unsafe fn unreachable_unchecked`。
 
 ### `static_assert` {#staticassert}
 
@@ -179,7 +179,7 @@ fn unimplemented(msg: Text = "not implemented") -> !;
 fn todo(msg: Text = "not yet implemented") -> !;
 ```
 
-以 `"not yet implemented"`（或提供的消息）触发 panic。在开发期间用作进行中的占位符；`verum lint` 会标记遗留的 `todo()` 调用。
+以默认消息 `"not yet implemented"`（或提供的消息）触发 panic。在开发期间用作未完成分支的占位符；`verum lint` 会标记遗留的 `todo()` 调用。
 
 ```verum
 fn render(shape: Shape) -> Pixels {
@@ -258,7 +258,7 @@ async fn first_response<T, F: Future<Output = T>>(
 }
 ```
 
-`SelectAllResult<T, F>` 返回 `{ value, index, remaining }`，其中 `remaining` 保存尚未完成的 future。空列表会产生 `Result.Err(SelectError.EmptyInput)`。
+`SelectAllResult<T, F>` 返回 `{ value, index, remaining }`，其中 `remaining` 保存未完成的 future。空列表会产生 `Result.Err(SelectError.EmptyInput)`。
 
 ### `ready` {#ready}
 
@@ -426,14 +426,16 @@ type  = x | X | o | b | e | E | f | F | ?
 | 异步多路复用 | `select { a = f1.await => ..., b = f2.await => ... }` | `select` 表达式 |
 | 结构化并发 | `nursery { spawn task_a(); spawn task_b(); }` | `nursery` 表达式 |
 | 数组 / 集合字面量 | `[1, 2, 3]`、`[0; 100]`、`{k: v}`、`Set.from(...)`、`Map.from(...)` | 字面量与构造器 |
-| 编译期元函数 | `@const(...)`、`@cfg(...)`、`@stringify(...)`、`@type_name(T)`、`@file`、`@line` | `@` 前缀元函数 |
-| 编译期布局属性 | `T.size`、`T.alignment`、`T.stride`、`T.bits`、`T.min`、`T.max` | 类型属性 |
+| 编译期元函数 | `@const(...)`、`@cfg(...)`、`@stringify(...)`、`@concat(...)`、`@file`、`@line` | `@` 前缀元函数（`verum_ast::meta_fn::REGISTRY`） |
+| 编译期布局与身份属性 | `T.size`、`T.alignment`、`T.stride`、`T.bits`、`T.id`、`T.name`、`T.min`、`T.max` | 类型属性 |
+
+表达式位置上的 `@name(...)` 调用会依据 `verum_ast::meta_fn::REGISTRY`（以及开放的 `@builtin_*` 命名空间）进行校验。状态为 `Status::Unimplemented` 的保留反射名称（例如 `@type_name`、`@type_fields`、`@type_of` 与 `@size_of`）会以 `E0442` 拒绝，而不会静默返回 `nil`；请改用类型属性（`T.name`、`T.size`、`T.alignment`、`T.id`）。
 
 ---
 
 ## 另请参阅 {#see-also}
 
-- **[元函数](/zh/docs/reference/meta-functions)** — `@` 前缀的编译期对应项（`@const`、`@cfg`、`@stringify`、`@type_name`）。
+- **[元函数](/zh/docs/reference/meta-functions)** — `@` 前缀的编译期对应项（`@const`、`@cfg`、`@stringify`、`@concat`、`@file`、`@line`）以及完整的 `meta_fn::REGISTRY` 状态表。
 - **[异步与并发](/zh/docs/language/async-concurrency)** — `select`、`nursery`、`spawn` 与 `core.async`。
 - **[标签字面量](/zh/docs/language/tagged-literals)** — `f"..."` 以及编译期校验字面量（`json#"..."`、`sql#"..."`、`rx#"..."`）。
 - **[语法 (EBNF)](/zh/docs/reference/grammar-ebnf)** — 完整语法规范。

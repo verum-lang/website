@@ -5,7 +5,7 @@ description: "Портативний SIMD — Vec<T,N>, Mask<N>, арифмет�
 status: regression-only
 locale: "uk"
 canonicalId: "stdlib/simd"
-canonicalSha256: "7aaa373b8b4ad343"
+canonicalSha256: "dac8cece0cbaecb0"
 slug: "/uk/docs/stdlib/simd"
 ---
 
@@ -15,15 +15,16 @@ slug: "/uk/docs/stdlib/simd"
 
 :::caution{title="Підтримка виконання"}
 Інтерпретатор конструює та зчитує всі доріжки `Vec<T, N>` через
-його фіксований масив. Арифметичні інтринсики та інтринсики редукції все ще використовують скалярні
+його фіксований масив. Арифметичні інтринсики та інтринсики редукції використовують скалярні
 регістри. Нативна компіляція також може зупинятися під час доведення сховища
 поверненого масиву. Див. розділи про конструювання та редукцію нижче.
 :::
 
 | Файл | Що всередині |
 |---|---|
-| `mod.vr` | `SimdElement`, `Vec<T,N>`, `Mask<N>`, арифметика, редукція, перестановка, gather/scatter, прапорці CPU |
-| `gpu.vr` | `GpuDevice`, `GpuBackend`, `GpuConfig`, `GpuBuffer<T>`, `Grid`, `Block`, інтринсики пристрою |
+| `mod.vr` | `SimdElement`, `Vec<T,N>`, `Mask<N>`, арифметика, редукція, порівняння, перестановка, gather/scatter, прапорці CPU |
+| `gpu.vr` | `GpuDevice`, `GpuBackend`, `GpuConfig`, `GpuBuffer<T>`, `Grid`, `GpuBlock`, інтринсики пристрою |
+| `bytes.vr` | `find_byte`, `find_any_of`, `find_header_terminator`, `find_subslice`, `is_valid_utf8`, `skip_whitespace`, `crc32c`, допоміжні функції Base64/Hex |
 
 ---
 
@@ -31,11 +32,11 @@ slug: "/uk/docs/stdlib/simd"
 
 ```verum
 type SimdElement is protocol {
-    const BITS: Int;
-    const LANES_128: Int;
-    const LANES_256: Int;
-    const LANES_512: Int;
-}
+    const BITS: USize;
+    const LANES_128: USize;
+    const LANES_256: USize;
+    const LANES_512: USize;
+};
 
 type Vec<T: SimdElement, N: meta USize> is { lanes: [T; N] };
 ```
@@ -48,7 +49,7 @@ type Vec4f  is Vec<Float32, 4>;
 type Vec2d  is Vec<Float64, 2>;
 type Vec4i  is Vec<Int32, 4>;
 type Vec2l  is Vec<Int64, 2>;
-type Vec16b is Vec<Int8, 16>;
+type Vec16b is Vec<UInt8, 16>;
 type Vec8s  is Vec<Int16, 8>;
 
 // 256-бітні — ті самі типи елементів, удвічі більше доріжок
@@ -56,7 +57,7 @@ type Vec8f  is Vec<Float32, 8>;
 type Vec4d  is Vec<Float64, 4>;
 type Vec8i  is Vec<Int32, 8>;
 type Vec4l  is Vec<Int64, 4>;
-type Vec32b is Vec<Int8, 32>;
+type Vec32b is Vec<UInt8, 32>;
 type Vec16s is Vec<Int16, 16>;
 
 // 512-бітні
@@ -64,7 +65,7 @@ type Vec16f is Vec<Float32, 16>;
 type Vec8d  is Vec<Float64, 8>;
 type Vec16i is Vec<Int32, 16>;
 type Vec8l  is Vec<Int64, 8>;
-type Vec64b is Vec<Int8, 64>;
+type Vec64b is Vec<UInt8, 64>;
 type Vec32s is Vec<Int16, 32>;
 ```
 
@@ -101,10 +102,10 @@ fn main() {
 ### Арифметика {#arithmetic}
 
 ```verum
-v.add(&other)    v.sub(&other)    v.mul(&other)    v.div(&other)
-v.fma(&b, &c)                           // (self * b) + c, єдине округлення
+v.add(other)     v.sub(other)     v.mul(other)     v.div(other)
+v.fma(b, c)                             // (self * b) + c, єдине округлення
 v.abs()          v.neg()
-v.min(&other)    v.max(&other)
+v.min(other)     v.max(other)
 ```
 
 ### Редукція {#reduction}
@@ -130,25 +131,25 @@ v.reduce_min() -> T        v.reduce_max() -> T
 ### Порівняння → `Mask<N>` {#comparison-mask}
 
 ```verum
-v.cmp_lt(&other) -> Mask<N>        v.cmp_le(&other)
-v.cmp_gt(&other)                    v.cmp_ge(&other)
-v.cmp_eq(&other)                    v.cmp_ne(&other)
+v.cmp_lt(other) -> Mask<N>          v.cmp_le(other) -> Mask<N>
+v.cmp_gt(other) -> Mask<N>          v.cmp_ge(other) -> Mask<N>
+v.cmp_eq(other) -> Mask<N>          v.cmp_ne(other) -> Mask<N>
 ```
 
 ### Умовні операції через маски {#conditional-operations-via-masks}
 
 ```verum
 Vec<T, N>.select(mask: Mask<N>, a: Vec<T, N>, b: Vec<T, N>) -> Vec<T, N>
-v.masked_load(ptr, mask: Mask<N>) -> Vec<T, N>
-v.masked_store(ptr, mask: Mask<N>)
+Vec<T, N>.masked_load(ptr: *const T, mask: Mask<N>) -> Vec<T, N>
+v.masked_store(ptr: *mut T, mask: Mask<N>)
 ```
 
 ### Перестановка / перемішування {#shuffle-permute}
 
 ```verum
-v.shuffle<const MASK: [UInt32; N]>(&other) -> Vec<T, N>
+v.shuffle<MASK: meta [UInt32; N]>(other: Vec<T, N>) -> Vec<T, N>
 v.reverse() -> Vec<T, N>
-v.rotate_left<const COUNT: USize>() -> Vec<T, N>
+v.rotate_left<COUNT: meta USize>() -> Vec<T, N>
 ```
 
 ### Збирання / розсіювання (gather / scatter) {#gather-scatter}
@@ -156,8 +157,8 @@ v.rotate_left<const COUNT: USize>() -> Vec<T, N>
 ```verum
 Vec<T, N>.gather(base: *const T, indices: Vec<Int32, N>) -> Vec<T, N>
 v.scatter(base: *mut T, indices: Vec<Int32, N>)
-Vec<T, N>.masked_gather(base, indices, mask: Mask<N>, default) -> Vec<T, N>
-v.masked_scatter(base, indices, mask: Mask<N>)
+Vec<T, N>.masked_gather(base: *const T, indices: Vec<Int32, N>, mask: Mask<N>, default: Vec<T, N>) -> Vec<T, N>
+v.masked_scatter(base: *mut T, indices: Vec<Int32, N>, mask: Mask<N>)
 ```
 
 ---
@@ -165,7 +166,7 @@ v.masked_scatter(base, indices, mask: Mask<N>)
 ## `Mask<N>` {#mask}
 
 ```verum
-type Mask<N: meta USize> is (/* непрозорий тип — SIMD-маска */);
+type Mask<N: meta USize> is { lanes: [Bool; N] };
 
 // Псевдоніми
 type Mask4  is Mask<4>;
@@ -180,8 +181,8 @@ type Mask16 is Mask<16>;
 | `m.count() -> USize` |
 | `m.any() -> Bool` |
 | `m.all_active() -> Bool` |
-| `m.and(&other)` |
-| `m.or(&other)` |
+| `m.and(other)` |
+| `m.or(other)` |
 | `m.not()` |
 
 
@@ -206,16 +207,16 @@ fn fast_dot(a: &[Float32], b: &[Float32]) -> Float32 {
     for chunk in (0..a.len()).step_by(8) {
         let va = Vec8f.load_aligned(&a[chunk]);
         let vb = Vec8f.load_aligned(&b[chunk]);
-        acc = va.fma(&vb, acc);
+        acc = va.fma(vb, acc);
     }
     acc.reduce_add()
 }
 ```
 
-Атрибут `@multiversion` приймається, але ще не обробляється:
-варіанти не генеруються й диспетчеризація CPUID не створюється, тому функція
-виконує єдине написане тіло. Для збірки, фіксованої під один набір інструкцій,
-`@target_feature` працює вже зараз — див.
+Атрибут `@multiversion` розбирається та зберігається в оголошеннях без
+генерації багатоваріантних тіл або диспетчеризації CPUID під час виконання,
+тому функція компілюється в єдине написане тіло. Для збірки, фіксованої під
+один набір інструкцій, використовуйте `@target_feature` — див.
 [інтринсики → platform](/uk/docs/stdlib/intrinsics#platform).
 
 ---
@@ -253,18 +254,18 @@ type GpuBuffer<T> is { ptr: Int, len: Int, size_bytes: Int, device_id: Int };
 
 type TransferKind is HostToDevice | DeviceToHost | DeviceToDevice;
 
-type Grid  is { x: Int, y: Int, z: Int };
-type Block is { x: Int, y: Int, z: Int };
+type Grid     is { x: Int, y: Int, z: Int };
+type GpuBlock is { x: Int, y: Int, z: Int };
 ```
 
-### Допоміжні засоби для `Grid` та `Block` {#grid-block-helpers}
+### Допоміжні засоби для `Grid` та `GpuBlock` {#grid-gpublock-helpers}
 
 | геометрія запуску |
 |---|
 | `Grid.d1(x)` |
 | `Grid.d2(x, y)` |
 | `Grid.d3(x, y, z)` |
-| `Block.d1(x) Block.d2(x, y) Block.d3(x, y, z)` |
+| `GpuBlock.d1(x) GpuBlock.d2(x, y) GpuBlock.d3(x, y, z)` |
 | `block.total_threads() -> Int` |
 
 
@@ -308,8 +309,8 @@ shared_atomic_add_f64(ptr, offset, value) -> Float
 :::caution{title="Рядок запуску нижче не компілюється"}
 
 Усе в цьому блоці розбирається парсером, окрім виклику `<<<…>>>`: тіла
-`@kernel` перевіряються вже зараз, а запуск такого ядра з коду хоста — ще ні.
-Сприймайте запуск як запланований програмний інтерфейс.
+`@kernel` розбираються й перевіряються, тоді як синтаксис запуску з потрійними
+кутовими дужками на боці хоста не підтримується.
 :::
 
 ```verum
@@ -327,16 +328,9 @@ fn main() using [GpuDevice] {
     let b = GpuBuffer.from_slice(&[10.0, 20.0, 30.0, 40.0]);
     let mut c = GpuBuffer<Float>.allocate(4);
 
-    // ПОМИЛКА КОМПІЛЯЦІЇ: ще не підтримується. Синтаксису запуску `<<<grid, block>>>` немає
-    // ніде в `grammar/verum.ebnf`, а всі 29 його згадок у
-    // наборі тестів відповідності GPU перебувають усередині КОМЕНТАРЯ — власний файл набору
-    // `gpu/kernel/kernel_launch.vr` зазначає, що «синтаксис запуску GPU-ядра
-    // (<<<grid, block>>>) потребує середовища виконання», і залишає в `fn main`
-    // два рядки коментаря й нічого більше, перевіряючи, що ТІЛО ядра
-    // розбирається парсером і не більше. (В інших місцях набору `<<<` трапляється в
-    // коді — у власній специфікації некоректного оператора лексера та всередині
-    // літерала here-string оболонки; жоден із цих випадків не є запуском ядра.)
-    vec_add<<<Grid.d1(1), Block.d1(4)>>>(&a, &b, &mut c, 4);
+    // ПОМИЛКА КОМПІЛЯЦІЇ: непідтримуваний синтаксис. Запуск із потрійними кутовими дужками (`<<<grid, block>>>`)
+    // не входить до `grammar/verum.ebnf`.
+    vec_add<<<Grid.d1(1), GpuBlock.d1(4)>>>(&a, &b, &mut c, 4);
 
     let host = c.to_host();
     print(f"{host:?}");    // [11.0, 22.0, 33.0, 44.0]
@@ -405,15 +399,15 @@ hex_decode(input: &[Byte], out: &mut List<Byte>) -> Result<Int, Int>
 
 ## Стан реалізації {#implementation-status}
 
-| Шар | Поточний стан |
+| Шар | Стан |
 |---|---|
-| Типи `Vec<T, N>` / `Mask<N>` | Оголошено (69 публічних операцій) |
+| Типи `Vec<T, N>` / `Mask<N>` | Оголошено з публічними операціями над векторами та масками (`lanes: [T; N]` / `lanes: [Bool; N]`) |
 | Блоки `implement SimdElement` для всіх цілих і дійсних примітивів | Реалізовано |
-| Оголошення `@intrinsic("simd_*")` | Оголошено |
+| Оголошення `@intrinsic("simd_*")` | Оголошено, включно з `simd_cmp_lt`/`le`/`gt`/`ge`/`eq`/`ne` |
 | **Зниження в бекенді LLVM до векторних операцій `<N x T>`** | **Односмуговий скалярний відкат** — `SimdExtended` знижується до скалярних операцій `f64`, оскільки дротовий формат VBC не передає тип елемента `T` та кількість смуг `N`; багатосмугові векторні записи аварійно завершуються замість мовчазного відкидання |
-| Диспетчеризація можливостей CPU під час виконання `@multiversion` | Ще не реалізовано |
-| Резервна реалізація SWAR для цільових платформ без SIMD | Ще не реалізовано |
-| Високорівневі помічники байтового сканування (`simd.bytes`) | Оголошено |
+| Диспетчеризація можливостей CPU під час виконання `@multiversion` | Не реалізовано (лише розбір атрибута; компілюється єдине написане тіло) |
+| Резервна реалізація SWAR для цільових платформ без SIMD | Не реалізовано (скалярні байтові цикли в `core.simd.bytes`) |
+| Високорівневі помічники байтового сканування (`core.simd.bytes`) | Реалізовано за допомогою портативних скалярних циклів |
 
 ## Перехресні посилання {#cross-references}
 

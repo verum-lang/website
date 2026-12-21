@@ -11,15 +11,16 @@ Vectorised data types with platform dispatch.
 
 :::caution{title="Execution support"}
 The interpreter constructs and reads all lanes of a `Vec<T, N>` through
-its fixed array. The arithmetic and reduction intrinsics still use scalar
+its fixed array. The arithmetic and reduction intrinsics use scalar
 registers. Native compilation can also stop when proving the storage of a
 returned array. See the construction and reduction sections below.
 :::
 
 | File | What's in it |
 |---|---|
-| `mod.vr` | `SimdElement`, `Vec<T,N>`, `Mask<N>`, arithmetic, reduction, shuffle, gather/scatter, CPU flags |
-| `gpu.vr` | `GpuDevice`, `GpuBackend`, `GpuConfig`, `GpuBuffer<T>`, `Grid`, `Block`, device intrinsics |
+| `mod.vr` | `SimdElement`, `Vec<T,N>`, `Mask<N>`, arithmetic, reduction, comparison, shuffle, gather/scatter, CPU flags |
+| `gpu.vr` | `GpuDevice`, `GpuBackend`, `GpuConfig`, `GpuBuffer<T>`, `Grid`, `GpuBlock`, device intrinsics |
+| `bytes.vr` | `find_byte`, `find_any_of`, `find_header_terminator`, `find_subslice`, `is_valid_utf8`, `skip_whitespace`, `crc32c`, Base64/Hex helpers |
 
 ---
 
@@ -27,11 +28,11 @@ returned array. See the construction and reduction sections below.
 
 ```verum
 type SimdElement is protocol {
-    const BITS: Int;
-    const LANES_128: Int;
-    const LANES_256: Int;
-    const LANES_512: Int;
-}
+    const BITS: USize;
+    const LANES_128: USize;
+    const LANES_256: USize;
+    const LANES_512: USize;
+};
 
 type Vec<T: SimdElement, N: meta USize> is { lanes: [T; N] };
 ```
@@ -44,7 +45,7 @@ type Vec4f  is Vec<Float32, 4>;
 type Vec2d  is Vec<Float64, 2>;
 type Vec4i  is Vec<Int32, 4>;
 type Vec2l  is Vec<Int64, 2>;
-type Vec16b is Vec<Int8, 16>;
+type Vec16b is Vec<UInt8, 16>;
 type Vec8s  is Vec<Int16, 8>;
 
 // 256-bit — same element types, twice the lanes
@@ -52,7 +53,7 @@ type Vec8f  is Vec<Float32, 8>;
 type Vec4d  is Vec<Float64, 4>;
 type Vec8i  is Vec<Int32, 8>;
 type Vec4l  is Vec<Int64, 4>;
-type Vec32b is Vec<Int8, 32>;
+type Vec32b is Vec<UInt8, 32>;
 type Vec16s is Vec<Int16, 16>;
 
 // 512-bit
@@ -60,7 +61,7 @@ type Vec16f is Vec<Float32, 16>;
 type Vec8d  is Vec<Float64, 8>;
 type Vec16i is Vec<Int32, 16>;
 type Vec8l  is Vec<Int64, 8>;
-type Vec64b is Vec<Int8, 64>;
+type Vec64b is Vec<UInt8, 64>;
 type Vec32s is Vec<Int16, 32>;
 ```
 
@@ -97,10 +98,10 @@ fn main() {
 ### Arithmetic
 
 ```verum
-v.add(&other)    v.sub(&other)    v.mul(&other)    v.div(&other)
-v.fma(&b, &c)                           // (self * b) + c, single rounding
+v.add(other)     v.sub(other)     v.mul(other)     v.div(other)
+v.fma(b, c)                             // (self * b) + c, single rounding
 v.abs()          v.neg()
-v.min(&other)    v.max(&other)
+v.min(other)     v.max(other)
 ```
 
 ### Reduction
@@ -126,25 +127,25 @@ stop during native lowering with `UnprovenArrayStorage`.
 ### Comparison → `Mask<N>`
 
 ```verum
-v.cmp_lt(&other) -> Mask<N>        v.cmp_le(&other)
-v.cmp_gt(&other)                    v.cmp_ge(&other)
-v.cmp_eq(&other)                    v.cmp_ne(&other)
+v.cmp_lt(other) -> Mask<N>          v.cmp_le(other) -> Mask<N>
+v.cmp_gt(other) -> Mask<N>          v.cmp_ge(other) -> Mask<N>
+v.cmp_eq(other) -> Mask<N>          v.cmp_ne(other) -> Mask<N>
 ```
 
 ### Conditional operations via masks
 
 ```verum
 Vec<T, N>.select(mask: Mask<N>, a: Vec<T, N>, b: Vec<T, N>) -> Vec<T, N>
-v.masked_load(ptr, mask: Mask<N>) -> Vec<T, N>
-v.masked_store(ptr, mask: Mask<N>)
+Vec<T, N>.masked_load(ptr: *const T, mask: Mask<N>) -> Vec<T, N>
+v.masked_store(ptr: *mut T, mask: Mask<N>)
 ```
 
 ### Shuffle / permute
 
 ```verum
-v.shuffle<const MASK: [UInt32; N]>(&other) -> Vec<T, N>
+v.shuffle<MASK: meta [UInt32; N]>(other: Vec<T, N>) -> Vec<T, N>
 v.reverse() -> Vec<T, N>
-v.rotate_left<const COUNT: USize>() -> Vec<T, N>
+v.rotate_left<COUNT: meta USize>() -> Vec<T, N>
 ```
 
 ### Gather / scatter
@@ -152,8 +153,8 @@ v.rotate_left<const COUNT: USize>() -> Vec<T, N>
 ```verum
 Vec<T, N>.gather(base: *const T, indices: Vec<Int32, N>) -> Vec<T, N>
 v.scatter(base: *mut T, indices: Vec<Int32, N>)
-Vec<T, N>.masked_gather(base, indices, mask: Mask<N>, default) -> Vec<T, N>
-v.masked_scatter(base, indices, mask: Mask<N>)
+Vec<T, N>.masked_gather(base: *const T, indices: Vec<Int32, N>, mask: Mask<N>, default: Vec<T, N>) -> Vec<T, N>
+v.masked_scatter(base: *mut T, indices: Vec<Int32, N>, mask: Mask<N>)
 ```
 
 ---
@@ -161,7 +162,7 @@ v.masked_scatter(base, indices, mask: Mask<N>)
 ## `Mask<N>`
 
 ```verum
-type Mask<N: meta USize> is (/* opaque — SIMD mask */);
+type Mask<N: meta USize> is { lanes: [Bool; N] };
 
 // Aliases
 type Mask4  is Mask<4>;
@@ -176,8 +177,8 @@ type Mask16 is Mask<16>;
 | `m.count() -> USize` |
 | `m.any() -> Bool` |
 | `m.all_active() -> Bool` |
-| `m.and(&other)` |
-| `m.or(&other)` |
+| `m.and(other)` |
+| `m.or(other)` |
 | `m.not()` |
 
 
@@ -202,16 +203,16 @@ fn fast_dot(a: &[Float32], b: &[Float32]) -> Float32 {
     for chunk in (0..a.len()).step_by(8) {
         let va = Vec8f.load_aligned(&a[chunk]);
         let vb = Vec8f.load_aligned(&b[chunk]);
-        acc = va.fma(&vb, acc);
+        acc = va.fma(vb, acc);
     }
     acc.reduce_add()
 }
 ```
 
-The `@multiversion` attribute is accepted but not yet acted on: no
-variants are emitted and no CPUID dispatch is generated, so the function
-runs its single written body. For a build fixed to one instruction set,
-`@target_feature` works today — see
+The `@multiversion` attribute is parsed and retained on declarations without
+emitting multi-versioned bodies or runtime CPUID dispatch, so the function
+compiles to its single written body. For a build fixed to one instruction set,
+use `@target_feature` — see
 [intrinsics → platform](/docs/stdlib/intrinsics#platform).
 
 ---
@@ -249,18 +250,18 @@ type GpuBuffer<T> is { ptr: Int, len: Int, size_bytes: Int, device_id: Int };
 
 type TransferKind is HostToDevice | DeviceToHost | DeviceToDevice;
 
-type Grid  is { x: Int, y: Int, z: Int };
-type Block is { x: Int, y: Int, z: Int };
+type Grid     is { x: Int, y: Int, z: Int };
+type GpuBlock is { x: Int, y: Int, z: Int };
 ```
 
-### Grid & Block helpers
+### Grid & GpuBlock helpers
 
 | launch geometry |
 |---|
 | `Grid.d1(x)` |
 | `Grid.d2(x, y)` |
 | `Grid.d3(x, y, z)` |
-| `Block.d1(x) Block.d2(x, y) Block.d3(x, y, z)` |
+| `GpuBlock.d1(x) GpuBlock.d2(x, y) GpuBlock.d3(x, y, z)` |
 | `block.total_threads() -> Int` |
 
 
@@ -304,8 +305,8 @@ shared_atomic_add_f64(ptr, offset, value) -> Float
 :::caution{title="The launch line below does not compile"}
 
 Everything in this block parses except the `<<<…>>>` call: `@kernel`
-bodies are checked today, launching one from host code is not. Read the
-launch as the intended surface.
+bodies are parsed and checked, while host-side triple-chevron launch syntax
+is unsupported.
 :::
 
 ```verum
@@ -323,16 +324,9 @@ fn main() using [GpuDevice] {
     let b = GpuBuffer.from_slice(&[10.0, 20.0, 30.0, 40.0]);
     let mut c = GpuBuffer<Float>.allocate(4);
 
-    // COMPILE ERROR: not yet supported. The `<<<grid, block>>>` launch syntax appears
-    // nowhere in `grammar/verum.ebnf`, and all 29 occurrences of it in
-    // the GPU conformance suite sit inside a COMMENT — the suite's own
-    // `gpu/kernel/kernel_launch.vr` says "GPU kernel launch syntax
-    // (<<<grid, block>>>) requires runtime" and leaves `fn main` holding
-    // two comment lines and nothing else, validating that the kernel BODY
-    // parses and no more. (Elsewhere in the suite `<<<` does appear as
-    // code, in the lexer's own invalid-operator spec and inside a shell
-    // here-string literal; neither is a launch.)
-    vec_add<<<Grid.d1(1), Block.d1(4)>>>(&a, &b, &mut c, 4);
+    // COMPILE ERROR: unsupported syntax. Triple-chevron launch (`<<<grid, block>>>`)
+    // is not part of `grammar/verum.ebnf`.
+    vec_add<<<Grid.d1(1), GpuBlock.d1(4)>>>(&a, &b, &mut c, 4);
 
     let host = c.to_host();
     print(f"{host:?}");    // [11.0, 22.0, 33.0, 44.0]
@@ -401,15 +395,15 @@ Use cases:
 
 ## Implementation status
 
-| Layer | Current state |
+| Layer | State |
 |---|---|
-| `Vec<T, N>` / `Mask<N>` types | Declared with 69 public operations |
+| `Vec<T, N>` / `Mask<N>` types | Declared with public vector and mask operations (`lanes: [T; N]` / `lanes: [Bool; N]`) |
 | `SimdElement` implement blocks for all int/float primitives | Implemented |
-| `@intrinsic("simd_*")` declarations | Declared |
+| `@intrinsic("simd_*")` declarations | Declared, including `simd_cmp_lt`/`le`/`gt`/`ge`/`eq`/`ne` |
 | **LLVM backend lowering to `<N x T>` vector ops** | **Single-lane scalar fallback** — `SimdExtended` lowers to scalar `f64` fallback operations because the VBC wire format does not carry element type `T` or lane count `N`; multi-lane vector stores abort rather than silently dropping writes |
-| `@multiversion` runtime CPU-feature dispatch | Not yet implemented |
-| SWAR fallback for non-SIMD targets | Not yet implemented |
-| High-level byte-scan helpers (`simd.bytes`) | Declared |
+| `@multiversion` runtime CPU-feature dispatch | Unimplemented (parsed attribute only; single written body compiled) |
+| SWAR fallback for non-SIMD targets | Unimplemented (scalar byte loops in `core.simd.bytes`) |
+| High-level byte-scan helpers (`core.simd.bytes`) | Implemented with portable scalar loops |
 
 ## Cross-references
 

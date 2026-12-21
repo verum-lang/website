@@ -5,7 +5,7 @@ description: "階層化数学スタック — libm、線形代数、微分積分
 status: partial
 locale: "ja"
 canonicalId: "stdlib/math"
-canonicalSha256: "4ee7bb440fcd6a11"
+canonicalSha256: "bad45352f49b39b5"
 slug: "/ja/docs/stdlib/math"
 ---
 
@@ -24,7 +24,7 @@ Layer 7  ニューラルネットワーク                 nn/
 Layer 6  自動微分                              autodiff/
 Layer 5  GPU / アクセラレータ                   gpu/
 Layer 4  テンソルシステム                       tensor/
-Layer 3  数値解析と乱数                         calculus/  random/
+Layer 3  数値解析と乱数                         calculus  random_vec  (core.random も参照)
 Layer 2  線形代数（BLAS スタイル）               linalg/
 Layer 1  スカラー数学                           constants/ elementary/ hyperbolic/ special/
 Layer 0  基盤                                   ieee754/ integers/ bits/ checked/ libm/
@@ -135,7 +135,7 @@ bitreverse(x)
 
 ### `math.libm` {#math-libm}
 
-上記のビットレベルプリミティブ上に C ライブラリ依存なしで実装された純粋 Verum スカラー数学ライブラリ（`sin`、`cos`、`exp`、`log`、`pow` など）です。なお `core.math.libm.atan` / `atan2` は現在 `|x| = 1` 付近で短い多項式級数を使用しているため、範囲縮小付きの `atan`/`atan2` には `core.math.elementary`、正しく丸められた結果には `core.math.ieee754_deterministic` を選択してください。
+上記のビットレベルプリミティブ上に C ライブラリ依存なしで実装された純粋 Verum スカラー数学ライブラリ（`sin`、`cos`、`exp`、`log`、`pow` など）です。`core.math.libm.atan` および `atan2` は `|x| = 1` 付近で短い多項式級数を使用するため、範囲縮小付きの `atan`/`atan2` には `core.math.elementary`、正しく丸められた結果には `core.math.ieee754_deterministic` を選択してください。
 
 ---
 
@@ -174,7 +174,7 @@ input   elementary atan       reference
 
 `[−40, 40]` 上で記録された最大誤差は `1.65e-10` です。これは有界な数値対照であり、すべての浮動小数点入力に対する保証ではありません。`atan2` も同じ実装を使用します。
 
-**3 つの `atan` 実装。** `core.math.elementary.atan` / `atan2` は範囲縮小を用いて約 `1.65e-10` の精度を達成します（`atan(1.0) ≈ 0.7853981636`）。`core.math.libm.atan` / `atan2` は現在 `|x| = 1` 付近で短いテイラー級数を評価します（`atan(1.0) ≈ 0.7543`）。そして `core.math.ieee754_deterministic.atan` / `atan2` は適応的な固定小数点包含区間を用いて正しく丸められた binary64 結果を返します（`atan(1.0) = 0.7853981633974483`）。裸の `mount core.math.*` は `core.math.elementary` に解決されます。厳密な丸めが重要な場合はモジュール名を明示してください。
+**3 つの `atan` 実装。** `core.math.elementary.atan` / `atan2` は範囲縮小を用いて約 `1.65e-10` の精度を達成します（`atan(1.0) ≈ 0.7853981636`）。`core.math.libm.atan` / `atan2` は `|x| = 1` 付近で短いテイラー級数を評価します（`atan(1.0) ≈ 0.7543`）。そして `core.math.ieee754_deterministic.atan` / `atan2` は適応的な固定小数点包含区間を用いて正しく丸められた binary64 結果を返します（`atan(1.0) = 0.7853981633974483`）。裸の `mount core.math.*` は `core.math.elementary` に解決されます。厳密な丸めが重要な場合はモジュール名を明示してください。
 
 `core.math.elementary.asin` および `acos` は `[−1, 1]` の値を受け取り、ラジアンを返します。`0.5` における結果は浮動小数点精度で π/6 および π/3 になります。`1` の付近では、`acos` は微小角を直接計算します。値域が不明な入力に対しては、`asin_safe` および `acos_safe` が NaN または区間外の値に対して `None` を返します。
 :::
@@ -397,7 +397,9 @@ newton_optimize(f, grad, hess, x0, tol) -> Vector<Float>
 bfgs(f, grad, x0, tol, max_iter) -> Vector<Float>
 ```
 
-### `math.random` {#math-random}
+### ランダムサンプリング（`core.random.deterministic`） {#mathrandom}
+
+決定論的な擬似乱数生成器および分布はトップレベルの `core.random.deterministic` モジュールにあります（ベクトルサンプリングヘルパーは `core.math.random_vec` にあります）。
 
 ```verum
 type RandomKey is UInt64;
@@ -460,7 +462,7 @@ core.random.deterministic.choice(key, &xs) -> T
 core.random.deterministic.shuffle_vec(key, &mut xs)
 ```
 
-これらはいずれも実行検証されていないため、シグネチャを並べるのではなく名前のみを挙げています（宣言から書き写したシグネチャも他の記述と同様に検証を要する主張となるためです）。`Rng.shuffle`（上記）はメソッド形式であり、実行検証済みです。
+これらの自由関数は `RandomKey` を直接受け取ります。完全なシグネチャについては `core/random/deterministic.vr` を参照してください。`Rng.shuffle`（上記）は状態を持つメソッド形式です。
 
 :::
 
@@ -520,7 +522,7 @@ CPU プロバイダを使用すると、`make_sheet().get(&[1, 2])` は `-3.5` �
 
 VBC（Verum バイトコード）では、`core.math.simple.sum`、`mean`、`min`、および `max` がテンソル全体をスカラーに縮約します。`sum_dim` と `mean_dim` は選択された軸を削除し、残りの軸を元の順序で保持します。負の軸は末尾から数えます。形状 `[2, 3, 4]` に 0 から 23 の整数を格納したテンソルでは、軸 1 に沿った和の形状は `[2, 4]` となり、`[1, 2]` の要素は 54 になります。`core.math.tensor.sum_keepdim` はその軸を長さ 1 として保持します。テンソルのランク外の軸を指定するとエラーが発生します。macOS ネイティブバックエンドでは、形状 `[2, 3]` に対する軸リダクションで、3 つの列和が必要な箇所に 1 要素テンソルが生成される場合があります。
 
-VBC では、`core.math.tensor.softmax` と `log_softmax` が選択された軸に沿って各レーンを正規化します。軸が `-1` の場合、各行は独立です。ロジット `[[1000, 1001], [1000, 999]]` に対して、1 行目の確率は `[0.26894142, 0.73105858]` になります。軸 `0` に沿った 1 列目の確率は `[0.5, 0.5]` です。どちらの関数もテンソルの形状と要素型を保持します。ネイティブの softmax は現在すべての要素をまとめて正規化します。
+VBC では、`core.math.tensor.softmax` と `log_softmax` が選択された軸に沿って各レーンを正規化します。軸が `-1` の場合、各行は独立です。ロジット `[[1000, 1001], [1000, 999]]` に対して、1 行目の確率は `[0.26894142, 0.73105858]` になります。軸 `0` に沿った 1 列目の確率は `[0.5, 0.5]` です。どちらの関数もテンソルの形状と要素型を保持します。ネイティブの softmax は軸ごとではなくすべての要素をまとめて正規化します。
 
 `core.math.tensor.one_hot<Float32>(labels, 3)` は、VBC において `[2, 0, 1]` を含む `DynTensor<USize>` を 3 行 `[0, 0, 1]`、`[1, 0, 0]`、`[0, 1, 0]` に変換します。`one_hot<Float>` は倍精度要素を生成します。ラベルはランク 1 テンソルでなければならず、クラス数は正でなければならず、各ラベルはそのクラス数より小さくなければなりません。空のラベルベクトルは形状 `[0, classes]` を返します。ネイティブの one-hot 演算はエラーを送出します。
 
@@ -817,7 +819,7 @@ BalanceLoss.new(num_experts)
 
 `GuardedAgent.new(agent, input_guardrail, output_guardrail)` は、入力用と出力用で別々の `Guardrail` 実装を受け付けます。たとえば、入力側の `LengthGuardrail.max_only(3).with_truncation()` は観測 `"éclair"` に対してエージェントへ `"écl"` を渡します。出力ルールは `think` からの応答を検査します。ブロックされたアクションは `act` が配下のエージェントに到達する前にエラーを返します。
 
-`GuardedAgent<A>` は両方のポリシー型のデフォルトを `GuardrailChain` としています。異種のルールを所有するチェーンは、型消去されたルールを解放する際に現在実行時エラーを発生させます。これらのチェーンを持つエージェントに対する繰り返しの可変呼び出しも、型チェック中に保存済み参照の診断を生成する場合があります。具象ルール型はその所有権情報を保持します。
+`GuardedAgent<A>` は両方のポリシー型のデフォルトを `GuardrailChain` としています。異種のルールを所有するチェーンは、型消去されたルールを解放する際に実行時エラーを発生させます。これらのチェーンを持つエージェントに対する繰り返しの可変呼び出しも、型チェック中に保存済み参照の診断を生成する場合があります。具象ルール型はその所有権情報を保持します。
 
 `LlmTokenizer.encode(&text)` は `List<U32>` を返し、`decode(tokens)` は `&[U32]` を受け取ります。トークン ID をモデルに供給するには、`DynTensor.from_indices(values, shape)` で CPU テンソルを構築します。入力値は行優先の `&[USize]` であり、その要素数は各次元の積と等しくなければなりません。`to_indices()` は正確な整数値を行優先順で返します。
 
@@ -896,7 +898,7 @@ RAGPipeline.new(embedder, generator, vector_store)
 
 `VectorStore.add` はドキュメントの借用スライスを受け取ります。呼び出し元はローカルの `List<Document>` を構築し、そのスライスをジェネリックストアに渡すことができます。呼び出しを越えてドキュメントを保持するストアは、保持するデータを所有しなければなりません。HNSW 実装は埋め込みを持つドキュメントをクローンします。
 
-`TextChunker.chunk` はサイズとオーバーラップを Unicode スカラー値単位で計測します。セパレータは目標サイズに算入されます。目標サイズ 4、オーバーラップ 1、セパレータ `|` の場合、`A🙂|λ|界` は `A🙂|λ` と `λ|界` を生成します。段落は分割されないため、チャンクが目標サイズを超えることがあります。
+`TextChunker.chunk` はサイズとオーバーラップを Unicode スカラー値単位で計測します。セパレータは目標サイズに算入されます。目標サイズ 4、オーバーラップ 1、セパレータ `|` の場合、`A𝄞|λ|界` は `A𝄞|λ` と `λ|界` を生成します。段落は分割されないため、チャンクが目標サイズを超えることがあります。
 
 `TextChunker.chunk_with_metadata(&text, &metadata)` はドキュメントのリストを返します。各ドキュメントは、指定されたエントリ、0 始まりの `chunk_index`、および `total_chunks` 数を備えたメタデータマップを所有します。テキスト型の `source` はドキュメント ID のプレフィックスを提供します。たとえば、`source` が `manual` の場合は `manual_0` と `manual_1` になります。`source` が欠落しているか別の型である場合、プレフィックスは `doc` になります。入力マップは元の内容を維持します。
 
@@ -911,7 +913,7 @@ RAGPipeline.new(embedder, generator, vector_store)
 検証システムおよび `theory_interop` によって使用されるインターフェース、実行可能モデル、および明示的な数学的仮定群です。サポート状況はブランチによって異なります。宣言されたプロトコル、真偽値による法則チェック、およびカーネル検証済み証明はそれぞれ異なる保証を提供します。
 
 - **`algebra/`** — 群、環、体、束、加群。
-- **`graph.dijkstra`** — 非負の辺重みを持つ有向グラフにおいて、ある頂点からの最小重みを計算します。返される `Map` は、始点頂点がグラフに存在しない場合でもそれに 0 を割り当て、その他の到達不能頂点は省略します。多重辺や重み 0 の辺も同じ経路計算に参加します。インタプリタは `AdjacencyList` 上でこのアルゴリズムを実行します。macOS では、最小距離スキャン内の整数範囲イテレータを解決する途中でネイティブコンパイルが現在停止します。
+- **`graph.dijkstra`** — 非負の辺重みを持つ有向グラフにおいて、ある頂点からの最小重みを計算します。返される `Map` は、始点頂点がグラフに存在しない場合でもそれに 0 を割り当て、その他の到達不能頂点は省略します。多重辺や重み 0 の辺も同じ経路計算に参加します。インタプリタは `AdjacencyList` 上でこのアルゴリズムを実行します。macOS では、最小距離スキャン内の整数範囲イテレータを解決する途中でネイティブコンパイルが停止します。
 - **`category/`** — 圏、関手、自然変換、随伴、モナド、極限、余極限。
 - **`topology/`** — 点集合位相、多様体、ホモロジー。
 - **`analysis/`** — 実解析、関数解析、測度論。
@@ -1002,7 +1004,7 @@ RAGPipeline.new(embedder, generator, vector_store)
 
 `check_descent(&restrictions, &local_sections, &nerve, candidate)` は、有限集合値前層の提案された大域整数切断を検査します。`to_member` が候補を被覆メンバーへ制限する `CechRestrictions` 実装を供給してください。その `from_first` と `from_second` は 2 つの局所切断を同じ順序付き重なりへ制限します。空でない被覆にはレベル 1 が必要です。この検査はすべての局所切断とあらゆる順序付き重なりを厳密に比較します。失敗時は欠落データまたは最初の不一致を特定します。成功はこの候補を検証します。すべての整合族に対する切断の存在、一意性、および高次降下には追加の数学的証拠が必要です。
 
-以前は切断リストを最初に渡していたコードは、候補を検査する前に制限写像を供給し、`compute_cech_nerve` の結果を処理するように変更する必要があります。
+呼び出し元は最初に制限写像を供給し、候補を検査する前に `compute_cech_nerve` が返す `Result` を処理します。
 [有限 Čech 被覆の宣言](https://github.com/verum-lang/verum/blob/main/core/math/infinity_topos.vr)
 
 ### その他 {#miscellaneous}
@@ -1012,7 +1014,7 @@ RAGPipeline.new(embedder, generator, vector_store)
 - **`bitvec/`** — 暗号用ビットベクトル。
 - **`observational/`** — 観測型理論（observational type theory）。
 - **`examples/`** — 代数および位相レイヤーを網羅する実例集。
-- **`internal/`** — ライブラリ内部実装（`@internal` マーク付き）。
+- **`internal`** — ライブラリ内部実装（`@allow(internal_api)` で保護）。生 VBC/MLIR の直接出力ヘルパーはランタイム上で生出力が利用できないため、明示的にトラップします。
 - **`simple/` / `advanced/`** — 利便性 API / きめ細かな制御 API。
   `core.math.advanced.Workspace.from_buffer(&mut bytes, first, length)` は既存の `List<Byte>` の範囲を借用します。範囲が初期化済みリストに収まり、そのバイト列が連続したアドレスを占める場合に `Maybe.Some(workspace)` を返します。空の範囲は有効です。範囲外の位置およびワードサイズ・バイトスロットの空でないスパンは `Maybe.None` を返します。ワークスペースは供給されたホストアドレス可能なストレージを使用します。
 

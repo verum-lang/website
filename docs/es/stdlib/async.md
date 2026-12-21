@@ -6,7 +6,7 @@ status: partial
 status_detail: "La cobertura de conformidad varía según la API y el backend. Algunos programas asíncronos compilan y se ejecutan de forma nativa, pero esto no establece paridad para cada ejecutor, plazo límite, cancelación o ruta de limpieza. La secuencia de LocalExecutor que prescribe esta página entra en pánico en cuanto tiene una tarea que impulsar, y block_on también falla; usar spawn y esperar el manejador con .await funciona — véase la sección LocalExecutor."
 locale: "es"
 canonicalId: "stdlib/async"
-canonicalSha256: "dff6c1d6534f2155"
+canonicalSha256: "f9cb314fd35ca4bc"
 slug: "/es/docs/stdlib/async"
 ---
 
@@ -15,7 +15,7 @@ slug: "/es/docs/stdlib/async"
 **Comprobaciones de backend:** las comprobaciones HTTP del intérprete cubren
 respuestas binarias, plazos límite de cabeceras, cancelación antes de leer y un
 plazo límite global para cabeceras que llegan lentamente. La misma ruta HTTP
-completa aún no se ha validado de forma nativa. Las comprobaciones nativas cubren el
+completa carece de validación AOT nativa. Las comprobaciones nativas cubren el
 éxito de manejadores ansiosos, errores tipados y pánicos capturados; no establecen
 la corrección general de la cancelación ni de la liberación de recursos. Véanse
 [evaluación asíncrona ansiosa](/es/docs/language/async-concurrency#async-functions)
@@ -27,8 +27,8 @@ disyuntores, políticas de reintento y funciones auxiliares paralelas.
 
 ## Estado de los módulos {#module-status}
 
-Cada módulo `core.async.*` lleva un estado explícito de conformidad para que
-sepas en qué puedes confiar hoy frente a lo que aún está en curso.
+Cada módulo `core.async.*` lleva un estado explícito de conformidad que
+describe la cobertura medida y el alcance por backend de cada superficie de API.
 El estado es la tabla de verdad sobre la superficie de la API del módulo tal como
 la ejercita `core-tests/async/<module>/` tanto bajo `verum test
 --interp` (intérprete VBC de Nivel 0) como bajo `verum test --aot` (LLVM AOT
@@ -39,9 +39,9 @@ de Nivel 1, `--test-threads 1`).
 | **complete** | Todo lo que requiere **stable**, más el listón de cobertura que el inventario de conformidad fija para su máxima calificación: leyes algebraicas fijadas por pruebas de propiedades, integración cruzada con la biblioteca estándar verificada, y hallazgos de auditoría del módulo resueltos o encauzados. La completitud también exige comprobaciones de extremo a extremo tanto en el intérprete como en el backend AOT nativo; **stable** por sí solo no implica esto. |
 | **stable** | La suite cubierta pasa bajo el intérprete. La cobertura nativa debe indicarse por separado; este estado no establece paridad entre backends. Véase la [convención de estado compartida](./status-convention.md#status-keywords). |
 | **partial** | Solo un subconjunto de la API tiene cobertura medida. Consulta las limitaciones específicas del backend antes de usarlo; una prueba que pasa o que no está ignorada por sí sola no es garantía de seguridad en producción. |
-| **regression-only** | El módulo está bloqueado por defectos previos de la biblioteca estándar o del nivel de lenguaje. Las pruebas de la API pública aún no pasan — solo existen regresiones marcadas con `@ignore` para fijar las formas de los errores. Evitar en producción hasta su promoción. |
-| **undocumented** | La documentación de esta referencia es autoritativa, pero el módulo aún no se ha pasado por la suite de conformidad `core-tests/`. La página actual es una instantánea orientativa del código fuente; puede divergir del comportamiento en tiempo de ejecución. |
-| **unverified** | La suite de conformidad no se ha ejecutado contra este módulo, por lo que nada en esta fila constituye una medición. A diferencia de **undocumented**: el módulo SÍ está enrutado hacia `core-tests/`, pero no se ha registrado ningún resultado desde la comprobación de actividad que empezó a exigirlo. |
+| **regression-only** | El módulo está bloqueado por defectos previos de la biblioteca estándar o del nivel de lenguaje. Las pruebas de la API pública no pasan; solo regresiones marcadas con `@ignore` fijan las formas de fallo conocidas. Evitar en producción. |
+| **undocumented** | La documentación de esta referencia es autoritativa, pero el módulo no está enrutado a través de la suite de conformidad `core-tests/`; consulta las declaraciones en el código fuente para ver detalles del comportamiento en tiempo de ejecución. |
+| **unverified** | La suite de conformidad no se ha ejecutado contra este módulo, por lo que nada en esta fila constituye una medición. A diferencia de **undocumented**: el módulo SÍ está enrutado hacia `core-tests/`, pero no hay ningún resultado registrado en el inventario de conformidad. |
 
 | Módulo | Estado | Suite de conformidad |
 |---|---|---|
@@ -58,14 +58,14 @@ de Nivel 1, `--test-threads 1`).
 | `nursery.vr`       | **partial** | [core-tests/async/nursery](https://github.com/verum-lang/verum/tree/main/core-tests/async/nursery) — políticas de `NurseryErrorBehavior` y ordenación por prioridad/severidad. |
 | `spawn_config.vr`  | **partial** | [core-tests/async/spawn_config](https://github.com/verum-lang/verum/tree/main/core-tests/async/spawn_config) — `RestartPolicy`, `IsolationLevel`, ordenación de `Priority` y clasificación de reinicios. |
 | `spawn_with.vr`    | **partial** | [core-tests/async/spawn_with](https://github.com/verum-lang/verum/tree/main/core-tests/async/spawn_with) — ciclo de vida del disyuntor `CircuitState` (`Closed` → `Open` → `HalfOpen` → `Closed`) y clasificación de intentos. |
-| `executor.vr`      | **partial** (superficie de configuración) | [core-tests/async/executor](https://github.com/verum-lang/verum/tree/main/core-tests/async/executor) — la superficie de configuración pasa bajo `--interp`: construcción de `RuntimeBuilder`, sus setters y cadenas completas del constructor, los preajustes de `AsyncRuntimeConfig` (`default` / `cpu_bound` / `io_bound`) y su superficie de setters, contenedores masivos de constructores y las leyes algebraicas que obedecen los preajustes. Un recorrido completo en vivo de `block_on(future)` aguarda la paridad del entorno de ejecución nativo. |
+| `executor.vr`      | **partial** (superficie de configuración) | [core-tests/async/executor](https://github.com/verum-lang/verum/tree/main/core-tests/async/executor) — la superficie de configuración pasa bajo `--interp`: construcción de `RuntimeBuilder`, sus setters y cadenas completas del constructor, los preajustes de `AsyncRuntimeConfig` (`default` / `cpu_bound` / `io_bound`) y su superficie de setters, contenedores masivos de constructores y las leyes algebraicas que obedecen los preajustes. Los recorridos completos en vivo de `block_on(future)` carecen de paridad en el entorno de ejecución nativo. |
 | `stream.vr`        | **partial**  | [core-tests/async/stream](https://github.com/verum-lang/verum/tree/main/core-tests/async/stream) — las suites unitarias, de propiedades, de integración y de regresión pasan bajo `--interp`, cubriendo las leyes de `size_hint` en los límites `empty` / `once` / `repeat`, la persistencia del agotamiento en el bucle de sondeo (`poll`), la terminación dirigida por generador mediante `stream_from_fn`, el vaciado de una `List` mediante un controlador de sondeo manual y la clonación de elementos genéricos. La cobertura de adaptadores encadenados (`map` / `filter` / `take` unos sobre otros) sigue siendo parcial tras el despacho mediante bloques `implement` con restricciones. |
-| `generator.vr`     | unverified   | — ligado al entorno de ejecución; aplazado a la espera del banco de pruebas del ejecutor |
+| `generator.vr`     | unverified   | — ligado al entorno de ejecución; requiere cobertura en el banco de pruebas del ejecutor |
 | `timer.vr`         | **partial**  | [core-tests/async/timer](https://github.com/verum-lang/verum/tree/main/core-tests/async/timer) — la superficie de construcción de `Sleep`, `SleepUntil` y `Delay`, la partición entre inmediato y primer pulso de `TimerInterval`, recorridos completos de las máquinas de estados de `debounce` y `throttle`, rechazo de un instante no monótono, reinicio y posterior adquisición en intervalos representativos e igualdad de `TimeoutError`. Los anclajes de regresión cubren el desvío erróneo de `Duration.from_millis` descrito en las limitaciones conocidas. |
 | `parallel.vr` | **partial** (intérprete) | Los auxiliares de colecciones procesan los elementos en orden. El intérprete admite capturas en propiedad y rechaza capturas mutables en pila dentro de un visitante. [Pruebas de colecciones](https://github.com/verum-lang/verum/tree/main/core-tests/async/parallel) |
 | `panic_fence.vr` | **partial** (intérprete) | [core-tests/async/panic_fence](https://github.com/verum-lang/verum/tree/main/core-tests/async/panic_fence) — envuelve un futuro explícito con `panic_safe(future)`. Un sondeo pendiente puede reintentarse. Un sondeo listo devuelve `Result.Ok(value)` y un pánico durante el sondeo interno devuelve `Result.Err(info)` con su mensaje y ubicación opcional. Ambos resultados completan la barrera. Volver a sondearla provoca un pánico. La barrera conserva su futuro interno hasta que se descarta la barrera, de modo que un valor listo puede tomarlo prestado. [Prueba de ciclo de vida de la barrera de pánico](https://github.com/verum-lang/verum/blob/main/vcs/specs/core/async/panic_fence_lifecycle.vr) |
 | `semaphore.vr` | **permit lifecycle** (intérprete) | La adquisición en cola, cancelación, devolución de permisos y cierre se ejercitan contra la biblioteca estándar. [Prueba de ciclo de vida de semáforos](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/tests/semaphore_waiters.rs) |
-| `async_iterator.vr`| **complete** (superficie de protocolo) | [core-tests/async/async_iterator](https://github.com/verum-lang/verum/tree/main/core-tests/async/async_iterator) — suites unitarias, de propiedades, de integración y de regresión pasan bajo el intérprete. Cubre la importación de `AsyncIterator` e `IntoAsyncIterator`, genéricos acotados por protocolo (`A: AsyncIterator`, `B: IntoAsyncIterator + Clone`), la implementación general de autoconversión de `IntoAsyncIterator`, la proyección de tipo asociado `B.IntoAsyncIter` en fronteras de función y firmas de ida y vuelta con `List<A: AsyncIterator>`. Una implementación general de `Stream`→`AsyncIterator` sigue aplazada; cada tipo con forma de `Stream` lleva su propia implementación directa de `AsyncIterator` en su módulo propietario. |
+| `async_iterator.vr`| **complete** (superficie de protocolo) | [core-tests/async/async_iterator](https://github.com/verum-lang/verum/tree/main/core-tests/async/async_iterator) — suites unitarias, de propiedades, de integración y de regresión pasan bajo el intérprete. Cubre la importación de `AsyncIterator` e `IntoAsyncIterator`, genéricos acotados por protocolo (`A: AsyncIterator`, `B: IntoAsyncIterator + Clone`), la implementación general de autoconversión de `IntoAsyncIterator`, la proyección de tipo asociado `B.IntoAsyncIter` en fronteras de función y firmas de ida y vuelta con `List<A: AsyncIterator>`. No se proporciona una implementación general de `Stream`→`AsyncIterator`; cada tipo con forma de `Stream` lleva su propia implementación directa de `AsyncIterator` en su módulo propietario. |
 | `intrinsics.vr`    | **partial**  | [Las pruebas de sondeo](https://github.com/verum-lang/verum/tree/main/core-tests/async/intrinsics) cubren cargas útiles listas, un futuro pendiente y notificaciones de despertar suministradas por el llamador. Las operaciones de lanzamiento y suspensión requieren un ejecutor configurado. |
 
 ### Cobertura de backends {#backend-coverage}
@@ -109,7 +109,7 @@ cancelación, …) devuelve `Poll<T>` como su señal de finalización en la ruta
 ```verum
 public type Poll<T> is
     | Ready(T)      // cálculo completado con un valor
-    | Pending;      // aún no completado — el llamador debe volver a sondear
+    | Pending;      // incompleto — el llamador debe volver a sondear
 ```
 
 ### Predicados {#predicates}
@@ -274,7 +274,7 @@ Esperar con `.await` un parámetro de tipo `F: Future` llama a su método `poll`
 Una función asíncrona genérica puede reenviar el futuro y devolver `F.Output`.
 Para un resultado que toma prestado un valor del llamador, mantén vivo ese valor hasta el
 último uso del resultado. En código nativo, desreferenciar una referencia capturada por
-una rama de `select` puede devolver actualmente su dirección.
+una rama de `select` puede devolver su dirección.
 
 Una función genérica puede publicar qué futuro espera. Por ejemplo,
 `async fn finish<F: Future>(job: F) -> F.Output { job.await }` puede
@@ -739,7 +739,7 @@ fn first_four_powers() -> Int {
 
 `first_four_powers()` devuelve 15. Un bucle `for` puede impulsar un iterador portador
 de callback a través de múltiples elementos. Dos expresiones `next()` separadas sobre una misma
-variable local portadora de callback aún pueden ser rechazadas durante la comprobación de tiempos de vida, incluso para
+variable local portadora de callback pueden ser rechazadas durante la comprobación de tiempos de vida, incluso para
 una función con nombre sin capturas.
 
 Con un generador de rango, encadenar `filter` y `map` puede fallar durante la búsqueda
@@ -1051,11 +1051,11 @@ loop {
 ## Entorno de ejecución y ejecutor {#runtime-and-executor}
 
 ```verum
-type RuntimeConfig is { ... };
+type AsyncRuntimeConfig is { ... };
 type AsyncRuntime is { ... };              // `core.async.executor`
 type LocalExecutor is { ... };
-type TimeoutError is ();
-type ExecutionEnv is { ... };               // contexto θ+
+type ExecutorTimeoutError is ();           // `core.async.select` también declara el alias `TimeoutError` para `SelectTimeoutError`
+type ExecutionEnv is { ... };              // contexto θ+
 
 RuntimeBuilder.new() -> RuntimeBuilder
 builder.stack_size(bytes).max_tasks(n)
@@ -1106,7 +1106,7 @@ tarea lanzada que realmente llegue a impulsarse, por lo que una comprobación qu
 eso informaría la API como saludable. `block_on` también falla, de otra manera:
 `method 'poll' not found on receiver of runtime kind Int`.
 
-**Qué impulsa un futuro hoy**, ejecutado antes de recomendarlo aquí:
+**Impulsar un futuro con `spawn` y `.await`:**
 
 ```verum
 mount core.async.{spawn};
@@ -1129,9 +1129,8 @@ joined
 ```
 
 `spawn` devuelve un manejador y esperar el manejador con `.await` impulsa la tarea hasta
-completarse — el `.await` funciona desde una `fn main` síncrona. Esa es la
-forma que utiliza el ejemplo asíncrono incluido, y es la que conviene usar
-hasta que desaparezca esta nota.
+completarse — el `.await` funciona desde una `fn main` síncrona. Ese es el
+punto de entrada soportado para impulsar tareas asíncronas.
 
 :::
 
@@ -1139,7 +1138,7 @@ hasta que desaparezca esta nota.
 
 ## Configuración de lanzamiento (`spawn`) {#spawn-configuration}
 
-`core.async.spawn_config.spawn_with_config` envía un futuro al entorno de ejecución activo y devuelve un `JoinHandle` para su salida. Tanto el futuro como su salida deben implementar `Send`. La planificación usa los valores por defecto del entorno de ejecución activo. Los ajustes de prioridad, aislamiento, recuperación, reinicio, plazo límite y nombre actualmente no tienen efecto de planificación a través de esta función.
+`core.async.spawn_config.spawn_with_config` envía un futuro al entorno de ejecución activo y devuelve un `JoinHandle` para su salida. Tanto el futuro como su salida deben implementar `Send`. La planificación usa los valores por defecto del entorno de ejecución activo. Los ajustes de prioridad, aislamiento, recuperación, reinicio, plazo límite y nombre no tienen efecto de planificación a través de esta función.
 
 ```verum
 fn submit<F: Future + Send>(future: F) -> JoinHandle<F.Output>
@@ -1208,7 +1207,7 @@ assert(prefixes[3] == 16);
 ## Intrínsecos de bajo nivel (`intrinsics.vr`) {#low-level-intrinsics-intrinsics-vr}
 
 ```verum
-type ExecutorHandle is { ... };
+type ExecutorHandle is { handle: Int };
 
 ExecutorHandle.current() -> Maybe<ExecutorHandle>
 ExecutorHandle.in_async_context() -> Bool
@@ -1217,11 +1216,17 @@ spawn_with_env(future) -> JoinHandle<T>
 executor_spawn(&exec, future) -> JoinHandle<T>
 executor_block_on(future) -> Output
 future_poll_sync(&mut future, &mut cx) -> Maybe<Output>
+yield_now() -> IntrinsicsYieldNow
 
-async_sleep_ms(ms) / async_sleep_ns(ns)
+async_sleep_ms(ms) / async_sleep_ns(ns)     // reexportados desde core.intrinsics.runtime.async_ops
 ```
 
-`future_poll_sync` sondea un `Future` una vez. Devuelve `Maybe.Some(output)` al completarse y `Maybe.None` mientras está pendiente. El futuro recibe el waker del `Context` del llamador. Para un bucle de sondeo manual, mantén vivo el waker y crea un contexto a partir de él en cada sondeo. Una salida prestada sigue el tiempo de vida de su origen.
+`ExecutorHandle.current()` lee la ranura de contexto local al hilo `0` (`SLOT_RUNTIME = 0`)
+mediante `core.sys.common.ctx_get(0_u8)`, devolviendo `Maybe.Some(ExecutorHandle { handle: ptr as Int })`
+cuando hay un `AsyncRuntime` activo en el hilo y `Maybe.None` en caso contrario.
+`ExecutorHandle.in_async_context()` devuelve `ExecutorHandle.current().is_some()`.
+
+`future_poll_sync` sondea un `Future` una vez. Devuelve `Maybe.Some(output)` al completarse y `Maybe.None` mientras está pendiente. El futuro recibe el waker del `Context` del llamador. Para un bucle de sondeo manual, mantén vivo el waker y crea un contexto a partir de él en cada sondeo. Una salida prestada sigue el tiempo de vida de su origen. `yield_now()` devuelve un futuro `IntrinsicsYieldNow` que invoca `cx.waker().wake_by_ref()` y devuelve `Poll.Pending` en su primer sondeo, y luego `Poll.Ready(())` en el siguiente sondeo.
 
 ---
 

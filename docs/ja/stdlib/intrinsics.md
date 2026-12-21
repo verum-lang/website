@@ -5,7 +5,7 @@ description: "700以上のコンパイラ組み込み関数 — 算術、ビッ�
 status: partial
 locale: "ja"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "1b73145f16777128"
+canonicalSha256: "e514a24e00798f03"
 slug: "/ja/docs/stdlib/intrinsics"
 ---
 
@@ -13,7 +13,7 @@ slug: "/ja/docs/stdlib/intrinsics"
 
 Verum コードと CPU／ランタイム操作を結ぶ、コンパイラ提供のブリッジです。より高水準な標準ライブラリモジュールは、これらを安全な API でラップしています。このページでは、ランタイム開発者、ドライバ作成者、マイクロ最適化の専門家向けに生のインターフェースを列挙します。
 
-26 ファイルにわたる **約 700 の公開組み込み関数** がカテゴリ別に整理されています。
+31 ファイルにわたる **約 700 の公開組み込み関数** がカテゴリ別に整理されています。
 
 | カテゴリ | ファイル | おおよその数 |
 |---|---|---|
@@ -22,11 +22,11 @@ Verum コードと CPU／ランタイム操作を結ぶ、コンパイラ提供�
 | [浮動小数点](#float) | `float.vr` | 100+ |
 | [アトミック](#atomic) | `atomic.vr` | 80+ |
 | [メモリ](#memory) | `memory.vr` | 50+ |
-| [型情報](#type-info) | `type_info.vr` | 10 |
+| [型情報](#type-info) | `type_info.vr` | 2 |
 | [変換](#conversion) | `conversion.vr` | 40+ |
 | [制御](#control) | `control.vr` | 20 |
 | [プラットフォーム](#platform) | `platform.vr` | 10 |
-| [SIMD](#simd) | `simd.vr` | 10 |
+| [SIMD](#simd) | `simd.vr` | 30+ |
 | [テンソル](#tensor) | `tensor.vr` | 70+ |
 | [GPU](#gpu) | `gpu.vr` | 50+ |
 | [ランタイム](#runtime) | `runtime/*.vr` | 80+ |
@@ -47,7 +47,7 @@ Verum コードと CPU／ランタイム操作を結ぶ、コンパイラ提供�
 
 `core/` 内で宣言されている `verum.*` 名前空間の組み込み関数キー（`verum.io.write_stderr`、`verum.process.exit`、`verum.x25519.scalar_mult`）はすべて VBC レジストリに登録済みであり、標準ライブラリに未実装の `verum.*` キーは 0 件です。暗号プリミティブ（SHA-2、SHA-3/SHAKE、BLAKE3、Ed25519、NIST P-256、および耐量子方式）、TLS 1.3、QUIC、HTTP/3、決定論的 IEEE 754 浮動小数点演算（`core.math.ieee754_deterministic`）、SPIFFE アイデンティティ、Kubernetes、およびシークレットストアクライアント（`core.security.secrets`）は、未実装のホスト組み込み関数ではなく、登録済み VBC プリミティブ上の純粋な Verum で実装されています。
 
-ターゲット選択および実行 Tier による制約は引き続き適用されます（例えば、`@llvm_only` ハードウェア組み込み関数は VBC インタプリタでは利用できません）。選択したターゲットに固有の組み込み関数診断については、[CLI ツール](/ja/docs/tooling/cli) を参照してください。
+言語および標準ライブラリのプリミティブは、プロジェクト独自の C/C++ シムを一切用いずに、インタープリタとネイティブ LLVM バックエンドによって直接ローワリングされる登録済み VBC 組み込み関数として実装されています。ターゲット選択および実行 Tier による制約が適用されます（例えば、`@llvm_only` ハードウェア組み込み関数は VBC インタプリタでは利用できません）。選択したターゲットに固有の組み込み関数診断については、[CLI ツール](/ja/docs/tooling/cli) を参照してください。
 
 ## サブモジュール別の適合性ステータス {#conformance-status-by-submodule}
 
@@ -57,16 +57,16 @@ Verum コードと CPU／ランタイム操作を結ぶ、コンパイラ提供�
 |---|---|---|
 | `arithmetic` | 一部対応 | 整数の加算、減算、乗算では、ジェネリックな checked 関数および saturating 関数がオペランドの宣言された範囲を使用します。その他の操作ファミリには個別の検証が必要です。 |
 | `bitwise` | 完全対応 | 単体、プロパティ、結合、回帰の各スイートが両 Tier でパスします。 |
-| `float` | 一部対応 | インタープリタは初等関数、丸め、分類ヘルパーをカバーしています（`roundeven`/`rint`/`nearbyint`、`minimum`/`maximum`、および `is_subnormal`/符号分類は専用オペコード待ち）。AOT ローワリングは `fneg`/`fms`、`hypot`、`cbrt`、`expm1`、`log1p`、`powi` が一部未対応です。 |
-| `memory` | 一部対応 | 値レベル操作および生ポインタブリッジがカバーされています。`memcpy`、`memmove`、`memset`、`memcmp`、`secure_zero` は整数アドレスまたはポインタのいずれも受け取り、`ptr_is_aligned_to` が利用可能であり、直接の `@intrinsic("replace", slot, replacement)` は検証済みスロット書き込み出所および所有権規則を完全に強制します。 |
+| `float` | 一部対応 | 初等関数、丸め（`RoundEvenF64` 経由の `roundeven`/`rint`/`nearbyint`）、極値（`minimum`/`maximum`）、および分類（`is_subnormal`、`is_sign_negative`、`is_sign_positive`）の各ヘルパーは、`expm1`、`log1p`、`hypot`、`cbrt`、`powi` の AOT ローワリングを含め両 Tier で登録・ローワリングされています。多相浮動小数点符号反転（`fneg`/`fms`）は AOT ローワリングにおいて引き続き制限があります。 |
+| `memory` | 一部対応 | 値レベル操作および生ポインタブリッジがカバーされています。`memcpy`、`memmove`、`memset`、`memcmp`、`secure_zero` は整数アドレスまたはポインタのいずれも受け取り、`ptr_is_aligned_to` が利用可能であり、`uninit<T>()` と `zeroed<T>()` は両 Tier でジェネリック実体化をまたいで宣言済み格納レイアウトメタデータ（`InitMemory`）を保持し、直接の `@intrinsic("replace", slot, replacement)` は検証済みスロット書き込み出所および所有権規則を完全に強制します。 |
 | `atomic` | 一部対応 | インタプリタスイートはパスします。AOT での compare-and-swap の `(observed, succeeded)` タプル処理および `List` バッキングの生ポインタによるアトミック格納は一部未対応です。 |
 | `type_info` | 一部対応 | 型プロパティは両方の実行 Tier で宣言ウィットネスを保持します。`needs_drop<T>()` は宣言された破棄計画を読み取ります。不完全なウィットネスは拒否されます。 |
 | `conversion` | 一部対応 | エンディアンバイト変換の結果には、インタープリタおよび AOT の両方で表現上の制限があります。[バイト変換の制限](#byte-conversion-limitations) を参照してください。Float32 のビット再解釈にも AOT の制限があります。 |
 | `control` | 一部対応 | 分岐ヒント、ノーオペレーション、OS 乱数ヘルパー、およびパニックペイロード回復が両 Tier でパスします。算術演算下でのジェネリック `expect<T>` 結果のアンボックス化は既知の制限です。 |
 | `platform` | 完全対応 | 両 Tier でパスします。 |
 | `tensor` | 一部対応 | 全サーフェスが実際の CPU カーネルを用いてインタープリタ上で動作します。エミッタとインタープリタは単一の `[dst][mode?][arg-registers]` ワイヤ契約を共有しています。**事前コンパイル（AOT）:** コア操作（`new`、`fill`、`from_slice`、要素アクセス、`binop`、`unop`、`matmul`、`reduce`、`reshape`、`transpose`、`softmax`、`clone`）はネイティブ IR へ降下します。その他の操作はリンク時ではなく、操作名を示す明示的な実行時エラーで失敗します。 |
-| `simd` / `gpu` | 未文書化 | いずれのサーフェスもまだ適合性検証されていません。`simd` は非決定的な組み込み関数ルックアップと欠落した splat/reduce ローワリングによりブロックされており、`gpu` はオペランド形状の整合と適合性スイート待ちです。どちらも利用不可として扱ってください。 |
-| `lowlevel/*` | 一部対応 | アーキテクチャ別ファイル（`x86_64`、`aarch64`、`kernel`、`mmio`）は特権命令／`@llvm_only` です。アンブレラのクロスプラットフォーム面（`CpuCapabilities`、`detect_capabilities()`、SIMD 幅定数）はカバーされています。`const` アイテム上の `@cfg` は現在フォールバック分岐を選択します（例えば、`aarch64` 上で `MAX_SIMD_WIDTH` は 128 と評価されます）。 |
+| `simd` / `gpu` | 未文書化 | いずれのサーフェスも完全な適合性カバレッジを持っていません。`simd` は複数レーンのベクトルエンコーディングを持たない単一レーンスカラー VBC ローワリングに制限されており、`gpu` にはオペランド形状の整合および適合性スイートが不足しています。どちらも利用不可として扱ってください。 |
+| `lowlevel/*` | 一部対応 | アーキテクチャ別ファイル（`x86_64`、`aarch64`、`kernel`、`mmio`）は特権命令／`@llvm_only` です。アンブレラのクロスプラットフォーム面（`CpuCapabilities`、`detect_capabilities()`、SIMD 幅定数）はカバーされています。`const` アイテム上の `@cfg` はフォールバック分岐を選択します（例えば、`aarch64` 上で `MAX_SIMD_WIDTH` は 128 と評価されます）。 |
 | `runtime/tier,time,text,mem_raw,cbgr` | 一部対応 | インタープリタスイートはパスします。一部の AOT 経路は引き続き部分的です。 |
 | `runtime/sync` | 一部対応 | インタープリタのコントロールテストおよび `--exact` 下のターゲットを絞った AOT チェックにより、宣言された参照 Tier と可変性シグネチャがカバーされています。 |
 | `runtime/os` | 一部対応 | 単体テスト、結合テスト、およびプロパティ則（UTF-8 往復恒等性、シーク代数、削除ライフサイクル）が `--interp` 下でパスします。 |
@@ -150,15 +150,11 @@ wrapping_next_power_of_two<T: Integer>(a) -> T
 
 スイート: `core-tests/intrinsics/arithmetic/`。
 
-**`--interp` 下でのカバー範囲:** `add`、`sub`、`mul`、`div`、`rem`、`neg`、`abs`、`abs_signed`、`signum`、`checked_add`/`sub`/`mul`/`div`（および `_u64`）、`add_overflow`、`sub_overflow`、`mul_overflow` と `overflowing_add`/`sub`/`mul` エイリアス、`wrapping_add`/`sub`/`mul`/`neg`/`shl`/`shr`（`Int`）および幅固有の `wrapping_*_u8`/`_i8`/`_u32`、`saturating_add`/`sub`/`mul`/`neg`/`abs` および `saturating_*_u8`/`_u16`/`_u32`/`_i32`、比較ラッパー（`eq`/`ne`/`lt`/`le`/`gt`/`ge`）、ならびに `ilog2`。明示的な `mount X.{name}` 宣言は、未マウントのオーバーロードと衝突することなくマウントされた組み込み関数名を直接束縛します。ジェネリック自由関数 `min`、`max`、`clamp` はソース定義内で浮動小数点の `minnum` と `maxnum` を使用しているため、正確な整数順序付けにはレシーバメソッド `x.min(y)`、`x.max(y)`、`x.clamp(lo, hi)` を使用してください。
+**`--interp` 下でのカバー範囲:** `add`、`sub`、`mul`、`div`、`rem`、`neg`、`abs`、`abs_signed`、`signum`、`checked_add`/`sub`/`mul`/`div`/`rem`/`neg`/`abs`/`shl`/`shr`（および `_u64`）、`add_overflow`、`sub_overflow`、`mul_overflow` および `overflowing_add`/`sub`/`mul`/`neg`/`shl`/`shr`、`wrapping_add`/`sub`/`mul`/`div`/`rem`/`neg`/`abs`/`shl`/`shr`（`Int`）および幅固有の `wrapping_*_u8`/`_i8`/`_u32`、`saturating_add`/`sub`/`mul`/`div`/`neg`/`abs` および `saturating_*_u8`/`_i8`/`_u16`/`_i16`/`_u32`/`_i32`/`_i64`、`widening_mul`、`widening_mul_signed`、`carrying_add`、`borrowing_sub`、比較ラッパー（`eq`/`ne`/`lt`/`le`/`gt`/`ge`）、ならびに整数ユーティリティ（`leading_sign_bits`、`ilog2`、`ilog10`、`is_power_of_two`、`checked_next_power_of_two`、`wrapping_next_power_of_two`）。専用の VBC オペコードを持たない演算（`checked_rem`、`checked_shl`/`shr`、`overflowing_neg`/`shl`/`shr`、`saturating_div`、`widening_mul[_signed]`、`carrying_add`、`borrowing_sub`、`leading_sign_bits`、`ilog10`、`is_power_of_two`、`checked_next_power_of_two`、`wrapping_next_power_of_two`）は、`core/intrinsics/arithmetic.vr` 内で純粋な Verum 本体として直接実装されています。明示的な `mount X.{name}` 宣言は、未マウントのオーバーロードと衝突することなくマウントされた組み込み関数名を直接束縛します。ジェネリック自由関数 `min`、`max`、`clamp` はソース定義内で浮動小数点の `minnum` と `maxnum` を使用しているため、正確な整数順序付けにはレシーバメソッド `x.min(y)`、`x.max(y)`、`x.clamp(lo, hi)` を使用してください。
 
 **既知の制限:**
 
-- **欠落したレジストリエントリ:** `is_power_of_two` と `checked_rem` にはまだ `lookup_intrinsic` ローワリングがありません。
-- **ネスト呼び出しのディスパッチ:** `mul(a, add(b, c))` のようなネストしたジェネリック組み込み関数呼び出しでは、外側の呼び出しが誤ってディスパッチされる場合があります。
-- **未実装の算術演算:** `overflowing_neg`/`shl`/`shr`、`wrapping_div`/`rem`/`abs`、`wrapping_next_power_of_two`、`widening_mul[_signed]`、`carrying_add`、`borrowing_sub`、`checked_shl`/`shr`、`checked_next_power_of_two`、`ilog10`、`leading_sign_bits`、`saturating_div` にはまだ実行時ローワリングがありません。
-
-これらの制限事項が解消されるまでは、ジェネリック自由関数ではなく演算子形式（`==`、`<`、`+`、`*` …）および幅固有の組み込み関数（`saturating_add_u32` …）を優先して使用してください。
+- **ネスト呼び出しのディスパッチ:** `mul(a, add(b, c))` のようなネストしたジェネリック組み込み関数呼び出しでは、外側の呼び出しが誤ってディスパッチされる場合があります。ネストしたジェネリック式では演算子形式（`==`、`<`、`+`、`*` …）および幅固有の組み込み関数（`saturating_add_u32` …）を優先して使用してください。
 
 ---
 
@@ -249,15 +245,9 @@ min_positive<T>() -> T    max_float<T>() -> T
 
 ### 適合性ステータス — float（一部対応） {#conformance-status-float-partial}
 
-スイート: `core-tests/intrinsics/float/`。インタープリタは初等数学、`trunc`（`trunc_f64` によるゼロ方向への丸め）、`fneg` / `fms`、および IEEE-754 定数（`epsilon`、`min_positive`、`max_float`）をカバーしています。
+スイート: `core-tests/intrinsics/float/`。両 Tier で初等数学、最近接偶数丸め（`MathSubOpcode::RoundEvenF64` 経由の `roundeven`、`rint`、`nearbyint`）、`trunc`（`trunc_f64` 経由）、極値（`minimum`、`maximum`）、分類述語（`is_subnormal`、`is_sign_negative`、`is_sign_positive`）、`expm1`、`log1p`、`hypot`、`cbrt`、`powi`、および IEEE-754 定数（`epsilon`、`min_positive`、`max_float`）が登録・ローワリングされています。
 
-**既知の制限 — インタープリタ（専用オペコード待ち）:**
-
-- 最近接偶数丸め: `roundeven`、`rint`、`nearbyint`。
-- IEEE 754-2019 の NaN 伝播極値: `minimum`、`maximum`。
-- 追加の分類述語: `is_subnormal`、`is_sign_negative`、`is_sign_positive`。
-
-**既知の制限 — AOT のみ（インタプリタはパス）:** `fneg`/`fms`（多相単項マイナスが AOT ローワリングで浮動小数点数をまだ反転しない）および `hypot`、`cbrt`、`expm1`、`log1p`、`powi` の AOT ローワリング。
+**既知の制限 — AOT のみ（インタプリタはパス）:** 多相浮動小数点符号反転（`fneg`/`fms`）は AOT ローワリングで浮動小数点数の符号を反転しません。
 
 ---
 
@@ -399,7 +389,7 @@ fn main() {
 }
 ```
 
-`core.intrinsics.memory` において、unsafe 関数 `uninit<T>()` と `zeroed<T>()` は `T` を直接返します。`uninit<T>()` から得た格納領域は、読み取りやドロップの前に初期化してください。`zeroed<T>()` の結果を値として使用できるのは、全ビットゼロのパターンが `T` にとって有効な場合のみです。
+`core.intrinsics.memory` において、unsafe 関数 `uninit<T>()` と `zeroed<T>()` は `T` を直接返し、両方の実行 Tier でジェネリック実体化をまたいで `T` の宣言済み格納レイアウト（`InitMemory`）を保持します。`uninit<T>()` から得た格納領域は、読み取りやドロップの前に初期化してください。`zeroed<T>()` の結果を値として使用できるのは、全ビットゼロのパターンが `T` にとって有効な場合のみです。
 
 手動初期化には、`core.base.memory.MaybeUninit<T>` が初期化タグなしで単一の `T` をラップします。`as_mut_ptr()` を通じた書き込みを含め、成功した書き込みを自身で追跡してください。そのスロットに有効な `T` が含まれていることを確定した後にのみ、`assume_init()`、`assume_init_ref()`、`assume_init_mut()` を呼び出してください。生参照だけではその事実は確立できません。
 
@@ -407,7 +397,7 @@ fn main() {
 
 ### 生メモリとアライメント {#raw-memory-and-alignment}
 
-`ptr_is_aligned<T>` を使用してアドレスを `T.alignment` に対してチェックします。このチェックは値を読み取ったりアドレスが生存していることを確立したりはしません。`T` の自然なアライメントを欠いている可能性があるアドレスの値には、`ptr_read_unaligned<T>` または `ptr_write_unaligned<T>` を使用してください。それでも呼び出し側には、値全体をカバーする生存した読み取り可能または書き込み可能な領域が必要です。格納領域から読み取られた値は、宣言された型に対して有効な表現を持っていなければなりません。`volatile_copy` と `volatile_set` は `unsafe` ブロック内で呼び出してください。count は要素単位です。8、16、32、または 64 ビット幅の具象整数、`Float32`、`Float64`、`Bool`、あるいは `Char` を指定してください。開いた型パラメータや同じサイズのレコードでは要素型を確立できません。
+`ptr_is_aligned<T>` を使用してアドレスを `T.alignment` に対してチェックします。このチェックは値を読み取ったりアドレスが生存していることを確立したりはしません。`T` の自然なアライメントを欠いている可能性があるアドレスの値には、`ptr_read_unaligned<T>` または `ptr_write_unaligned<T>` を使用してください。呼び出し側には、値全体をカバーする生存した読み取り可能または書き込み可能な領域が必要です。格納領域から読み取られた値は、宣言された型に対して有効な表現を持っていなければなりません。`volatile_copy` と `volatile_set` は `unsafe` ブロック内で呼び出してください。count は要素単位です。8、16、32、または 64 ビット幅の具象整数、`Float32`、`Float64`、`Bool`、あるいは `Char` を指定してください。開いた型パラメータや同じサイズのレコードでは要素型を確立できません。
 
 ゼロ以外の count に対しては、アライメントされたポインタと、宛先に十分な書き込み可能領域を用意してください。コピーには初期化済みの読み取り可能なコピー元要素も必要です。重複する範囲も許可されます。自己コピーでも各 volatile 読み取りと書き込みが実行されます。count がゼロの場合はヌルポインタが許可されます。volatile アクセスはアトミック性や同期を提供しません。
 
@@ -585,30 +575,53 @@ x86_64 上では、`rdtscp()` がタイムスタンプカウンタと `IA32_TSC_
 
 ## SIMD {#simd}
 
-レーンレベルのプリミティブです。より高水準な API は [`simd`](/ja/docs/stdlib/simd) にあります。
+レーンレベルのプリミティブ（`core/intrinsics/simd.vr`）です。より高水準な API は [`simd`](/ja/docs/stdlib/simd) にあります。
 
 ```verum
-simd_extract<V, T>(v: V, lane: Int) -> T
-simd_insert<V, T>(v: V, lane: Int, value: T) -> V
-simd_shuffle<V, const MASK: [UInt32]>(a: V, b: V) -> V
+simd_splat<V, T>(val: T) -> V
+simd_extract<V, T>(vec: V, idx: UInt32) -> T
+simd_insert<V, T>(vec: V, idx: UInt32, val: T) -> V
+simd_shuffle<V, M>(a: V, b: V, mask: M) -> V
 
-simd_reduce_add<V, T>(v: V) -> T
-simd_reduce_mul<V, T>(v: V) -> T
-simd_reduce_min<V, T>(v: V) -> T
-simd_reduce_max<V, T>(v: V) -> T
+// 水平リダクション
+simd_reduce_add<V, T>(vec: V) -> T
+simd_reduce_mul<V, T>(vec: V) -> T
+simd_reduce_min<V, T>(vec: V) -> T
+simd_reduce_max<V, T>(vec: V) -> T
+simd_reduce_and<V, T>(vec: V) -> T
+simd_reduce_or<V, T>(vec: V) -> T
+simd_reduce_xor<V, T>(vec: V) -> T
 
-simd_reduce_and<V, T>(v: V) -> T
-simd_reduce_or<V, T>(v: V) -> T
-simd_reduce_xor<V, T>(v: V) -> T
+// 要素ごとの算術演算
+simd_add<V>(a: V, b: V) -> V      simd_sub<V>(a: V, b: V) -> V
+simd_mul<V>(a: V, b: V) -> V      simd_div<V>(a: V, b: V) -> V
+simd_neg<V>(a: V) -> V            simd_abs<V>(a: V) -> V
+simd_sqrt<V>(a: V) -> V           simd_fma<V>(a: V, b: V, c: V) -> V
+simd_min<V>(a: V, b: V) -> V      simd_max<V>(a: V, b: V) -> V
+
+// 比較およびマスク付き選択
+simd_cmp_eq<V, M>(a: V, b: V) -> M   simd_cmp_ne<V, M>(a: V, b: V) -> M
+simd_cmp_lt<V, M>(a: V, b: V) -> M   simd_cmp_le<V, M>(a: V, b: V) -> M
+simd_cmp_gt<V, M>(a: V, b: V) -> M   simd_cmp_ge<V, M>(a: V, b: V) -> M
+simd_select<M, V>(mask: M, a: V, b: V) -> V
+
+// ビット演算およびシフト演算
+simd_bitwise_and<V>(a: V, b: V) -> V  simd_bitwise_or<V>(a: V, b: V) -> V
+simd_bitwise_xor<V>(a: V, b: V) -> V  simd_bitwise_not<V>(a: V) -> V
+simd_shift_left<V, S>(a: V, amount: S) -> V
+simd_shift_right<V, S>(a: V, amount: S) -> V
 ```
 
 ---
 
 ## テンソル {#tensor}
 
-**不透明ハンドル**（専用のハンドル型が導入されるまではサーフェス上 `Int`）に対するランタイムテンソル計算です。`math.tensor` および自動微分スタックの基盤となります。インタープリタは実際の CPU カーネル（`interpreter/tensor.rs`、SVD/QR/eig/einsum/conv2d を含む）を実行し、Tier 1 は `verum_tensor_*` IR 本体へローワリングします。
+**不透明ハンドル**（サーフェス上は `Int`）に対するランタイムテンソル計算です。`math.tensor` および自動微分スタックの基盤となります。インタープリタは CPU カーネル（`crates/verum_vbc/src/interpreter/tensor.rs`、SVD/QR/eig/einsum/conv2d を含む）を実行し、Tier 1 は C/C++ シムなしで LLVM IR へ直接ローワリングします。
 
-**ワイヤ契約。** すべてのテンソル組み込み関数は `[dst][mode?][arg-registers…]` のオペランドを持つ `TensorExtended` を出力します。すべての値はインライン即値としてではなくレジスタで渡され、命令ストリームを進めるのは（各アームの読み取りではなく）オペランドバイトエンベロープです。これがエミッタ、インタープリタアーム、および AOT ローワリングによって共有される単一の権威仕様です。
+**ワイヤ契約およびサブオペコード符号化。** すべてのテンソル組み込み関数は `[dst][mode?][arg-registers…]` のオペランドを持つ `Opcode::TensorExtended`（`0xFC`）を出力します。すべての値はインライン即値としてではなくレジスタで渡され、命令ストリームを進めるのは（各アームの読み取りではなく）オペランドバイトエンベロープです。これがエミッタ、インタープリタアーム、および AOT ローワリングによって共有される単一の権威仕様です。`TensorSubOpcode` 内では次のように定義されています。
+
+- `TensorSubOpcode::BatchNorm` にはサブオペコード **`0xB9`** が割り当てられています。
+- サブオペコードバイト **`0xFF`** は、拡張 `TensorExtSubOpcode` エスケープエンベロープ（`[0xFC, 0xFF, varint(1 + payload_len), ext_sub_op, payload...]`）用の `TENSOR_EXT_ESCAPE_SUB_OP` として恒久的に予約されています。`TensorSubOpcode::from_byte(0xFF)` は常に `None` を返し、`BatchNorm` のオペランドがエスケープエンベロープと衝突しないことを保証します。
 
 ### 要素のデータ型（`DTYPE_*` 定数） {#element-dtypes-dtype-constants}
 
@@ -640,7 +653,7 @@ simd_reduce_xor<V, T>(v: V) -> T
 `tensor_binop`: 0 add · 1 sub · 2 mul · 3 div · 4 pow · 5 mod · 6 min · 7 max。
 `tensor_cmp`: 0 eq · 1 ne · 2 lt · 3 le · 4 gt · 5 ge（Bool テンソル）。
 `tensor_reduce`: 0 sum · 1 **prod** · 2 max · 3 min · 4 **mean** · 5 var（axis &lt; 0 で全要素をリダクション）。
-`tensor_cumulative`: 0 sum · 1 prod。
+`tensor_cumulative`: 0 sum · 1 prod · 2 max · 3 min。
 
 バイト値は VBC 命令定義内の `TensorUnaryOp`、`TensorBinaryOp`、`TensorReduceOp`、`CompareOp` によって定義されています。
 
@@ -693,14 +706,14 @@ tensor_one_hot(indices, classes)       tensor_fft(t)
 tensor_flash_attention(q, k, v)        // softmax(Q·Kᵀ/√dₖ)·V
 ```
 
-### 単一出力コントラクト（複数出力サーフェス実装まで） {#single-output-contracts-until-the-multi-output-surface-lands}
+### 単一出力コントラクト {#single-output-contracts}
 
-`.vr` サーフェスは 1 つのハンドルを返すため、各分解関数は文書化された**主因子**を返します: `tensor_qr → Q`、`tensor_svd → 特異値`、`tensor_lu → U`、`tensor_eig`/`tensor_eigh → 固有値`、`tensor_topk → 値`、`tensor_split`/`split_at → ハンドルの List`。完全な複数因子サーフェスは現在整備中です。
+`.vr` サーフェスは 1 つのハンドルを返すため、各分解関数は文書化された**主因子**を返します: `tensor_qr → Q`、`tensor_svd → 特異値`、`tensor_lu → U`、`tensor_eig`/`tensor_eigh → 固有値`、`tensor_topk → 値`、`tensor_split`/`split_at → ハンドルの List`。複数因子の戻り値タプルはこの生ハンドルサーフェスでは公開されていません。すべての因子が必要な場合は `core.math.linalg` の分解関数を使用してください。
 
 ### Tier コントラクト {#tier-contract}
 
-* **インタープリタ（Tier 0）** — 全サーフェス、実際のカーネル。適合性テスト: `core-tests/intrinsics/tensor`。
-* **AOT（Tier 1）** — コアグループ（`new`/`fill`/`from_slice`/要素アクセス/`binop`/`unop`/`matmul`/`reduce`/`reshape`/`transpose`/`softmax`/`clone`）には実際の IR 本体があります。その他のすべての操作は現在、宣言されたが未定義の extern ではなく、操作名を示す**明示的なランタイムパニック**（`"<op>: no Tier-1 lowering yet"`）へローワリングされるため、未対応の操作はリンク時ではなく呼び出した箇所で失敗します。axis を考慮する reduce や softmax などはまだローワリングされていません。
+* **インタープリタ（Tier 0）** — 全サーフェス、CPU カーネル。適合性テスト: `core-tests/intrinsics/tensor`。
+* **AOT（Tier 1）** — コアグループ（`new`/`fill`/`from_slice`/要素アクセス/`binop`/`unop`/`matmul`/`reduce`/`reshape`/`transpose`/`softmax`/`clone`）はネイティブ IR 本体へローワリングされます。その他のすべての操作は、未定義の extern ではなく未対応の操作名を示すランタイムトラップへローワリングされるため、未対応の操作はリンク時ではなく呼び出し箇所で失敗します。axis を考慮する reduce や softmax は、Tier-1 ローワリングが存在しない操作に含まれます。
 
 ### 既知の制限 {#open-defects}
 
@@ -709,7 +722,7 @@ tensor_flash_attention(q, k, v)        // softmax(Q·Kᵀ/√dₖ)·V
 | 行タイルと行列に対するブロードキャストが何も返さない | 操作の前にオペランドを明示的に拡張してください。 |
 | `det` と `trace` が誤った値チャネル経由で応答する | 結果は使用できません。代わりに因数分解から計算してください。 |
 | 事前コンパイル（AOT）時にリダクションとソフトマックスが `axis` を無視する | 全体に対してリダクションを行います。インタープリタ下では `axis` が尊重されます。 |
-| テンソルに自動回収と `Display` フォーマットが未実装 | ネイティブテンソルは確保と `verum_tensor_free` のために内部の `dtype`/形状ヘッダメタデータを保持しますが、長時間ループでの自動回収はまだ行われず、f-string 内では生ハンドルとして表示されます。 |
+| テンソルに自動回収と `Display` フォーマットが未実装 | ネイティブテンソルは確保と `verum_tensor_free` のために内部の `dtype`/形状ヘッダメタデータを保持しますが、長時間ループでの自動回収は行われず、f-string 内では生ハンドルとして表示されます。 |
 | 要素アクセスがビューのストライドを無視する | ビュー経由ではなく元の基底テンソル経由で読み取ってください。 |
 
 ---
@@ -781,7 +794,7 @@ gpu_marker_pop()
 
 このモジュールは生のランタイム ABI を宣言しています。その不透明ハンドルは `Future` を実装しておらず、宣言があるだけではバックエンドのサポートは保証されません。
 
-型付きのワンショットポーリング関数は `core.async.intrinsics.future_poll_sync<F: Future>(&mut F) -> Maybe<F.Output>` です。これは選択された `Future.poll` 実装を no-op Waker で 1 回呼び出し、`Poll.Ready(value)` に対しては `Some(value)`、`Poll.Pending` に対しては `None` を返します。エグゼキュータを駆動したり、後続のウェイクアップを手配したりはしません。
+型付きのワンショットポーリング関数は `core.async.intrinsics.future_poll_sync<F: Future>(future: &mut F, cx: &mut Context) -> Maybe<F.Output>` です。これは呼び出し元の `&mut Context` を用いて選択された `Future.poll` 実装を 1 回呼び出し、`Poll.Ready(value)` に対しては `Some(value)`、`Poll.Pending` に対しては `None` を返します。pending 状態の Future は後続の通知のために供給された Waker をクローンでき、ready 値は Future または Context から供給された参照のライフタイムを保持します。エグゼキュータは駆動しません。
 
 生の `@intrinsic("future_poll_sync")` および `@intrinsic("exec_with_recovery")` 操作には実装がありません。これらの宣言への呼び出しは VM によって拒否され、AOT ローワリングも到達可能な未対応宣言を拒否します。これらの生操作から pending 結果や回復の成功を推論することはできません。ポーリングには型付き Future インターフェースを使用し、回復 API には独自の実装と検証が必要です。
 
@@ -899,16 +912,15 @@ fn snapshot(source: &Text) -> (Text, Int) {
 | `char_encode_utf8(ch, buf)` | 可変バイトスライスへ書き込まれた UTF-8 バイト数 |
 
 
-### 実行モード（`runtime/mode.vr`） {#execution-mode-runtime-mode-vr}
+### 実行 Tier（`runtime/tier.vr`） {#execution-tier-runtime-tier-vr}
 
 ```verum
-is_interpreted() -> Bool       // VBC インタープリタ下で実行中のとき true
-current_mode() -> ExecutionMode  // Interpreter | Aot
-get_tier() -> ExecutionTier      // Tier0_Full | Tier1_Epoch |
-                                 //   Tier2_Gen | Tier3_Unchecked
+is_interpreted() -> Bool        // VBC インタープリタ（Tier 0）では true、AOT では false
+get_tier() -> UInt8             // 0 = VBC インタープリタ、3 = LLVM AOT
+tier_promote(func_id: UInt32)   // Tier 昇格ヒント
 ```
 
-`ExecutionTier` はプロセスの実行モードではなく、*現在の参照*の CBGR（ケイパビリティ付き世代参照）安全性 Tier です。実行モードは常に 2 つの値のいずれかです — Verum には JIT がありません。
+`get_tier()` は VBC/AOT の実行 Tier（`0` は VBC インタープリタ、`3` は LLVM AOT）を報告します。Verum は JIT を持たず、VBC インタープリタまたはネイティブ AOT へコンパイルします。CBGR（ケイパビリティ付き世代参照）の参照安全性 Tier（`ExecutionTier`）は、`core.runtime.env` で定義された別の型です。
 
 ---
 

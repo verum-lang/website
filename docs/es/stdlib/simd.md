@@ -5,7 +5,7 @@ description: "SIMD portable — Vec<T,N>, Mask<N>, aritmética, reducción, perm
 status: regression-only
 locale: "es"
 canonicalId: "stdlib/simd"
-canonicalSha256: "7aaa373b8b4ad343"
+canonicalSha256: "dac8cece0cbaecb0"
 slug: "/es/docs/stdlib/simd"
 ---
 
@@ -14,13 +14,14 @@ slug: "/es/docs/stdlib/simd"
 Tipos de datos vectorizados con despacho por plataforma.
 
 :::caution{title="Soporte de ejecución"}
-El intérprete construye y lee todos los carriles de un `Vec<T, N>` a través de su arreglo fijo. Los intrínsecos de aritmética y reducción todavía usan registros escalares. La compilación nativa también puede detenerse al probar el almacenamiento de un arreglo devuelto. Véanse las secciones de construcción y reducción más abajo.
+El intérprete construye y lee todos los carriles de un `Vec<T, N>` a través de su arreglo fijo. Los intrínsecos de aritmética y reducción usan registros escalares. La compilación nativa también puede detenerse al probar el almacenamiento de un arreglo devuelto. Véanse las secciones de construcción y reducción más abajo.
 :::
 
 | Archivo | Contenido |
 |---|---|
-| `mod.vr` | `SimdElement`, `Vec<T,N>`, `Mask<N>`, aritmética, reducción, permutación (*shuffle*), *gather/scatter*, indicadores de CPU |
-| `gpu.vr` | `GpuDevice`, `GpuBackend`, `GpuConfig`, `GpuBuffer<T>`, `Grid`, `Block`, intrínsecos de dispositivo |
+| `mod.vr` | `SimdElement`, `Vec<T,N>`, `Mask<N>`, aritmética, reducción, comparación, permutación (*shuffle*), *gather/scatter*, indicadores de CPU |
+| `gpu.vr` | `GpuDevice`, `GpuBackend`, `GpuConfig`, `GpuBuffer<T>`, `Grid`, `GpuBlock`, intrínsecos de dispositivo |
+| `bytes.vr` | `find_byte`, `find_any_of`, `find_header_terminator`, `find_subslice`, `is_valid_utf8`, `skip_whitespace`, `crc32c`, auxiliares Base64/Hex |
 
 ---
 
@@ -28,11 +29,11 @@ El intérprete construye y lee todos los carriles de un `Vec<T, N>` a través de
 
 ```verum
 type SimdElement is protocol {
-    const BITS: Int;
-    const LANES_128: Int;
-    const LANES_256: Int;
-    const LANES_512: Int;
-}
+    const BITS: USize;
+    const LANES_128: USize;
+    const LANES_256: USize;
+    const LANES_512: USize;
+};
 
 type Vec<T: SimdElement, N: meta USize> is { lanes: [T; N] };
 ```
@@ -45,7 +46,7 @@ type Vec4f  is Vec<Float32, 4>;
 type Vec2d  is Vec<Float64, 2>;
 type Vec4i  is Vec<Int32, 4>;
 type Vec2l  is Vec<Int64, 2>;
-type Vec16b is Vec<Int8, 16>;
+type Vec16b is Vec<UInt8, 16>;
 type Vec8s  is Vec<Int16, 8>;
 
 // 256 bits — mismos tipos de elemento, el doble de carriles
@@ -53,7 +54,7 @@ type Vec8f  is Vec<Float32, 8>;
 type Vec4d  is Vec<Float64, 4>;
 type Vec8i  is Vec<Int32, 8>;
 type Vec4l  is Vec<Int64, 4>;
-type Vec32b is Vec<Int8, 32>;
+type Vec32b is Vec<UInt8, 32>;
 type Vec16s is Vec<Int16, 16>;
 
 // 512 bits
@@ -61,7 +62,7 @@ type Vec16f is Vec<Float32, 16>;
 type Vec8d  is Vec<Float64, 8>;
 type Vec16i is Vec<Int32, 16>;
 type Vec8l  is Vec<Int64, 8>;
-type Vec64b is Vec<Int8, 64>;
+type Vec64b is Vec<UInt8, 64>;
 type Vec32s is Vec<Int16, 32>;
 ```
 
@@ -95,10 +96,10 @@ fn main() {
 ### Aritmética {#arithmetic}
 
 ```verum
-v.add(&other)    v.sub(&other)    v.mul(&other)    v.div(&other)
-v.fma(&b, &c)                           // (self * b) + c, redondeo único
+v.add(other)     v.sub(other)     v.mul(other)     v.div(other)
+v.fma(b, c)                             // (self * b) + c, redondeo único
 v.abs()          v.neg()
-v.min(&other)    v.max(&other)
+v.min(other)     v.max(other)
 ```
 
 ### Reducción {#reduction}
@@ -117,25 +118,25 @@ En macOS, el backend nativo puede reducir a nivel inferior la operación de difu
 ### Comparación → `Mask<N>` {#comparison-mask}
 
 ```verum
-v.cmp_lt(&other) -> Mask<N>        v.cmp_le(&other)
-v.cmp_gt(&other)                    v.cmp_ge(&other)
-v.cmp_eq(&other)                    v.cmp_ne(&other)
+v.cmp_lt(other) -> Mask<N>          v.cmp_le(other) -> Mask<N>
+v.cmp_gt(other) -> Mask<N>          v.cmp_ge(other) -> Mask<N>
+v.cmp_eq(other) -> Mask<N>          v.cmp_ne(other) -> Mask<N>
 ```
 
 ### Operaciones condicionales mediante máscaras {#conditional-operations-via-masks}
 
 ```verum
 Vec<T, N>.select(mask: Mask<N>, a: Vec<T, N>, b: Vec<T, N>) -> Vec<T, N>
-v.masked_load(ptr, mask: Mask<N>) -> Vec<T, N>
-v.masked_store(ptr, mask: Mask<N>)
+Vec<T, N>.masked_load(ptr: *const T, mask: Mask<N>) -> Vec<T, N>
+v.masked_store(ptr: *mut T, mask: Mask<N>)
 ```
 
 ### Permutación / mezcla {#shuffle-permute}
 
 ```verum
-v.shuffle<const MASK: [UInt32; N]>(&other) -> Vec<T, N>
+v.shuffle<MASK: meta [UInt32; N]>(other: Vec<T, N>) -> Vec<T, N>
 v.reverse() -> Vec<T, N>
-v.rotate_left<const COUNT: USize>() -> Vec<T, N>
+v.rotate_left<COUNT: meta USize>() -> Vec<T, N>
 ```
 
 ### Gather / scatter {#gather-scatter}
@@ -143,8 +144,8 @@ v.rotate_left<const COUNT: USize>() -> Vec<T, N>
 ```verum
 Vec<T, N>.gather(base: *const T, indices: Vec<Int32, N>) -> Vec<T, N>
 v.scatter(base: *mut T, indices: Vec<Int32, N>)
-Vec<T, N>.masked_gather(base, indices, mask: Mask<N>, default) -> Vec<T, N>
-v.masked_scatter(base, indices, mask: Mask<N>)
+Vec<T, N>.masked_gather(base: *const T, indices: Vec<Int32, N>, mask: Mask<N>, default: Vec<T, N>) -> Vec<T, N>
+v.masked_scatter(base: *mut T, indices: Vec<Int32, N>, mask: Mask<N>)
 ```
 
 ---
@@ -152,7 +153,7 @@ v.masked_scatter(base, indices, mask: Mask<N>)
 ## `Mask<N>` {#mask}
 
 ```verum
-type Mask<N: meta USize> is (/* opaco — máscara SIMD */);
+type Mask<N: meta USize> is { lanes: [Bool; N] };
 
 // Alias
 type Mask4  is Mask<4>;
@@ -167,8 +168,8 @@ type Mask16 is Mask<16>;
 | `m.count() -> USize` |
 | `m.any() -> Bool` |
 | `m.all_active() -> Bool` |
-| `m.and(&other)` |
-| `m.or(&other)` |
+| `m.and(other)` |
+| `m.or(other)` |
 | `m.not()` |
 
 
@@ -193,13 +194,13 @@ fn fast_dot(a: &[Float32], b: &[Float32]) -> Float32 {
     for chunk in (0..a.len()).step_by(8) {
         let va = Vec8f.load_aligned(&a[chunk]);
         let vb = Vec8f.load_aligned(&b[chunk]);
-        acc = va.fma(&vb, acc);
+        acc = va.fma(vb, acc);
     }
     acc.reduce_add()
 }
 ```
 
-El atributo `@multiversion` se acepta pero aún no actúa: no se emiten variantes ni se genera despacho CPUID, por lo que la función ejecuta su único cuerpo escrito. Para una compilación fijada a un único conjunto de instrucciones, `@target_feature` funciona hoy — véase [intrínsecos → plataforma](/es/docs/stdlib/intrinsics#platform).
+El atributo `@multiversion` se analiza y se conserva en las declaraciones sin emitir cuerpos multiversión ni despacho CPUID en tiempo de ejecución, por lo que la función se compila a su único cuerpo escrito. Para una compilación fijada a un único conjunto de instrucciones, utilice `@target_feature` — véase [intrínsecos → plataforma](/es/docs/stdlib/intrinsics#platform).
 
 ---
 
@@ -237,18 +238,18 @@ type GpuBuffer<T> is { ptr: Int, len: Int, size_bytes: Int, device_id: Int };
 
 type TransferKind is HostToDevice | DeviceToHost | DeviceToDevice;
 
-type Grid  is { x: Int, y: Int, z: Int };
-type Block is { x: Int, y: Int, z: Int };
+type Grid     is { x: Int, y: Int, z: Int };
+type GpuBlock is { x: Int, y: Int, z: Int };
 ```
 
-### Auxiliares de `Grid` y `Block` {#grid-block-helpers}
+### Auxiliares de `Grid` y `GpuBlock` {#grid-gpublock-helpers}
 
 | geometría de lanzamiento |
 |---|
 | `Grid.d1(x)` |
 | `Grid.d2(x, y)` |
 | `Grid.d3(x, y, z)` |
-| `Block.d1(x) Block.d2(x, y) Block.d3(x, y, z)` |
+| `GpuBlock.d1(x) GpuBlock.d2(x, y) GpuBlock.d3(x, y, z)` |
 | `block.total_threads() -> Int` |
 
 
@@ -291,7 +292,7 @@ shared_atomic_add_f64(ptr, offset, value) -> Float
 
 :::caution{title="La línea de lanzamiento de abajo no compila"}
 
-Todo en este bloque se analiza sintácticamente excepto la llamada `<<<…>>>`: los cuerpos `@kernel` se comprueban hoy, pero lanzar uno desde código del host no está soportado aún. Lea el lanzamiento como la superficie prevista.
+Todo en este bloque se analiza sintácticamente excepto la llamada `<<<…>>>`: los cuerpos `@kernel` se analizan y comprueban, mientras que la sintaxis de lanzamiento de triple ángulo desde el host no está soportada.
 :::
 
 ```verum
@@ -309,15 +310,9 @@ fn main() using [GpuDevice] {
     let b = GpuBuffer.from_slice(&[10.0, 20.0, 30.0, 40.0]);
     let mut c = GpuBuffer<Float>.allocate(4);
 
-    // ERROR DE COMPILACIÓN: aún no soportado. La sintaxis de lanzamiento `<<<grid, block>>>`
-    // no aparece en ninguna parte de `grammar/verum.ebnf`, y las 29 apariciones de ella
-    // en la suite de conformidad GPU están dentro de un COMENTARIO — el propio archivo
-    // `gpu/kernel/kernel_launch.vr` de la suite dice «GPU kernel launch syntax
-    // (<<<grid, block>>>) requires runtime» y deja `fn main` con dos líneas de comentario
-    // y nada más, validando que el CUERPO del kernel se analiza y nada más. (En otras partes
-    // de la suite `<<<` aparece como código en la especificación de operador inválido del lexer
-    // y dentro de un literal here-string de shell; ninguno es un lanzamiento.)
-    vec_add<<<Grid.d1(1), Block.d1(4)>>>(&a, &b, &mut c, 4);
+    // ERROR DE COMPILACIÓN: sintaxis no soportada. El lanzamiento de triple ángulo
+    // (`<<<grid, block>>>`) no forma parte de `grammar/verum.ebnf`.
+    vec_add<<<Grid.d1(1), GpuBlock.d1(4)>>>(&a, &b, &mut c, 4);
 
     let host = c.to_host();
     print(f"{host:?}");    // [11.0, 22.0, 33.0, 44.0]
@@ -381,15 +376,15 @@ Casos de uso:
 
 ## Estado de implementación {#implementation-status}
 
-| Capa | Estado actual |
+| Capa | Estado |
 |---|---|
-| Tipos `Vec<T, N>` / `Mask<N>` | Declarados (69 operaciones públicas) |
+| Tipos `Vec<T, N>` / `Mask<N>` | Declarados con operaciones públicas de vector y máscara (`lanes: [T; N]` / `lanes: [Bool; N]`) |
 | Bloques implement de `SimdElement` para todos los primitivos enteros/flotantes | Implementado |
-| Declaraciones `@intrinsic("simd_*")` | Declarado |
+| Declaraciones `@intrinsic("simd_*")` | Declarado, incluidas `simd_cmp_lt`/`le`/`gt`/`ge`/`eq`/`ne` |
 | **Reducción en el backend LLVM a operaciones vectoriales `<N x T>`** | **Respaldo escalar de un solo carril** — `SimdExtended` desciende a operaciones escalares `f64` porque el formato de cable VBC no transporta el tipo de elemento `T` ni el número de carriles `N`; las escrituras vectoriales de varios carriles abortan en lugar de descartarse silenciosamente |
-| Despacho de características de CPU en tiempo de ejecución `@multiversion` | Aún no implementado |
-| Respaldo SWAR para objetivos sin SIMD | Aún no implementado |
-| Auxiliares de escaneo de bytes de alto nivel (`simd.bytes`) | Declarado |
+| Despacho de características de CPU en tiempo de ejecución `@multiversion` | Sin implementar (solo atributo analizado; se compila el único cuerpo escrito) |
+| Respaldo SWAR para objetivos sin SIMD | Sin implementar (bucles escalares de bytes en `core.simd.bytes`) |
+| Auxiliares de escaneo de bytes de alto nivel (`core.simd.bytes`) | Implementado con bucles escalares portables |
 
 ## Referencias cruzadas {#cross-references}
 

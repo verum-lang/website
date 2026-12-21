@@ -4,7 +4,7 @@ title: Fonctions intégrées
 description: Registre de référence des fonctions intégrées fournies par le compilateur, des types primitifs et des constructions sans macros de Verum.
 locale: "fr"
 canonicalId: "reference/builtins"
-canonicalSha256: "3176c607114cf8ba"
+canonicalSha256: "57f5fcdb2775c993"
 slug: "/fr/docs/reference/builtins"
 ---
 
@@ -14,7 +14,7 @@ Verum n’a **aucune macro à suffixe `!`**. Les opérations courantes telles qu
 `print`, `assert`, `panic` et `join` s’appellent avec la syntaxe ordinaire
 d’appel de fonction, l’interpolation de chaînes utilise les littéraux `f"..."`,
 les tests de motif utilisent l’opérateur `is`, et la métaprogrammation à la
-compilation utilise le préfixe `@` (`@cfg`, `@const`, `@derive`, `@type_name`).
+compilation utilise le préfixe `@` (`@cfg`, `@const`, `@derive`, `@stringify`, `@concat`).
 
 ```verum
 fn main() {
@@ -140,7 +140,9 @@ debug_assert(balance >= 0, "invariant broken after ledger update");
 
 Le module `core.base.panic` (réexporté dans `core.prelude`) fournit également
 `debug_assert_eq`, `debug_assert_ne`, `assert_some`, `assert_none`,
-`assert_ok`, `assert_err`, `assert_approx_eq` et `assert_panics`.
+`assert_ok`, `assert_err`, `assert_approx_eq`, `assert_between`,
+`assert_is_sorted`, `assert_contains`, `assert_panics`, `catch_unwind`,
+`catch_unwind_async`, `resume_unwind` et `unsafe fn unreachable_unchecked`.
 
 ### `static_assert` {#staticassert}
 
@@ -217,9 +219,9 @@ Panique avec `"not implemented"` (ou le message fourni). À utiliser pour les
 fn todo(msg: Text = "not yet implemented") -> !;
 ```
 
-Panique avec `"not yet implemented"` (ou le message fourni). À utiliser comme
-marqueur temporaire en cours de développement ; `verum lint` signale les appels
-`todo()` restants.
+Panique avec le message par défaut `"not yet implemented"` (ou le message
+fourni). À utiliser comme marqueur de branche inachevée en cours de
+développement ; `verum lint` signale les appels `todo()` restants.
 
 ```verum
 fn render(shape: Shape) -> Pixels {
@@ -516,15 +518,23 @@ formes grammaticales natives ou des méta-fonctions de compilation préfixées p
 | Multiplexage asynchrone | `select { a = f1.await => ..., b = f2.await => ... }` | Expression `select` |
 | Concurrence structurée | `nursery { spawn task_a(); spawn task_b(); }` | Expression `nursery` |
 | Littéraux de tableau / collection | `[1, 2, 3]`, `[0; 100]`, `{k: v}`, `Set.from(...)`, `Map.from(...)` | Littéraux et constructeurs |
-| Méta-fonctions de compilation | `@const(...)`, `@cfg(...)`, `@stringify(...)`, `@type_name(T)`, `@file`, `@line` | Méta-fonctions à préfixe `@` |
-| Propriétés de disposition à la compilation | `T.size`, `T.alignment`, `T.stride`, `T.bits`, `T.min`, `T.max` | Propriétés de type |
+| Méta-fonctions de compilation | `@const(...)`, `@cfg(...)`, `@stringify(...)`, `@concat(...)`, `@file`, `@line` | Méta-fonctions à préfixe `@` (`verum_ast::meta_fn::REGISTRY`) |
+| Propriétés de disposition et d’identité à la compilation | `T.size`, `T.alignment`, `T.stride`, `T.bits`, `T.id`, `T.name`, `T.min`, `T.max` | Propriétés de type |
+
+Les appels `@name(...)` en position d’expression sont validés par rapport à
+`verum_ast::meta_fn::REGISTRY` (ainsi que l’espace de noms ouvert
+`@builtin_*`). Les noms de réflexion réservés portant `Status::Unimplemented`
+(tels que `@type_name`, `@type_fields`, `@type_of` et `@size_of`) sont rejetés
+avec `E0442` au lieu de renvoyer silencieusement `nil` ; utilisez plutôt les
+propriétés de type (`T.name`, `T.size`, `T.alignment`, `T.id`).
 
 ---
 
 ## Voir aussi {#see-also}
 
 - **[Méta-fonctions](/fr/docs/reference/meta-functions)** — les équivalents à
-  la compilation préfixés par `@` (`@const`, `@cfg`, `@stringify`, `@type_name`).
+  la compilation préfixés par `@` (`@const`, `@cfg`, `@stringify`, `@concat`,
+  `@file`, `@line`) ainsi que la table complète de statut `meta_fn::REGISTRY`.
 - **[Asynchrone et concurrence](/fr/docs/language/async-concurrency)** —
   `select`, `nursery`, `spawn` et `core.async`.
 - **[Littéraux étiquetés](/fr/docs/language/tagged-literals)** — `f"..."` et

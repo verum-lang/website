@@ -5,7 +5,7 @@ description: "Geschichteter Mathematik-Stack — libm, linalg, Analysis, Tensore
 status: partial
 locale: "de"
 canonicalId: "stdlib/math"
-canonicalSha256: "4ee7bb440fcd6a11"
+canonicalSha256: "bad45352f49b39b5"
 slug: "/de/docs/stdlib/math"
 ---
 
@@ -28,7 +28,7 @@ Ebene 7  Neuronale Netze                         nn/
 Ebene 6  Automatische Differentiation            autodiff/
 Ebene 5  GPU / Beschleuniger                     gpu/
 Ebene 4  Tensorsystem                            tensor/
-Ebene 3  Numerische Analysis & Zufall            calculus/  random/
+Ebene 3  Numerische Analysis & Zufall            calculus  random_vec  (siehe auch core.random)
 Ebene 2  Lineare Algebra (BLAS-Stil)             linalg/
 Ebene 1  Skalare Mathematik                      constants/ elementary/ hyperbolic/ special/
 Ebene 0  Grundlagen                              ieee754/ integers/ bits/ checked/ libm/
@@ -208,10 +208,10 @@ Verwendung von Verfeinerungstypen zur Dokumentation von Invarianten).
 
 Skalare Mathematikbibliothek in reinem Verum (`sin`, `cos`, `exp`, `log`, `pow` usw.),
 implementiert auf Basis der obigen Bit-Level-Primitive ohne Abhängigkeit von einer
-C-Bibliothek. Beachten Sie, dass `core.math.libm.atan` / `atan2` derzeit nahe `|x| = 1`
-eine kurze Polynomreihe verwenden; bevorzugen Sie `core.math.elementary` für
-bereichsreduziertes `atan`/`atan2` oder `core.math.ieee754_deterministic` für korrekt
-gerundete Ergebnisse.
+C-Bibliothek. `core.math.libm.atan` und `atan2` verwenden nahe `|x| = 1`
+eine kurze Polynomreihe; bevorzugen Sie `core.math.elementary` für
+bereichsreduziertes `atan`/`atan2` oder `core.math.ieee754_deterministic` für
+korrekt gerundete Ergebnisse.
 
 ---
 
@@ -268,7 +268,7 @@ Gleitkommaeingaben. `atan2` verwendet dieselbe Implementierung.
 
 **Drei `atan`-Implementierungen.** `core.math.elementary.atan` / `atan2` nutzt
 Bereichsreduktion und erreicht eine Genauigkeit von etwa `1.65e-10`
-(`atan(1.0) ≈ 0.7853981636`); `core.math.libm.atan` / `atan2` wertet derzeit nahe
+(`atan(1.0) ≈ 0.7853981636`); `core.math.libm.atan` / `atan2` wertet nahe
 `|x| = 1` eine kurze Taylor-Reihe aus (`atan(1.0) ≈ 0.7543`); und
 `core.math.ieee754_deterministic.atan` / `atan2` nutzt adaptive
 Festkomma-Einschließungen für korrekt gerundete Binary64-Ergebnisse
@@ -589,7 +589,11 @@ newton_optimize(f, grad, hess, x0, tol) -> Vector<Float>
 bfgs(f, grad, x0, tol, max_iter) -> Vector<Float>
 ```
 
-### `math.random` {#math-random}
+### Zufallsstichproben (`core.random.deterministic`) {#mathrandom}
+
+Deterministische Pseudozufallsgeneratoren und Verteilungen liegen im
+Top-Level-Modul `core.random.deterministic` (Vektor-Sampling-Hilfsfunktionen
+liegen in `core.math.random_vec`).
 
 ```verum
 type RandomKey is UInt64;
@@ -655,10 +659,9 @@ core.random.deterministic.choice(key, &xs) -> T
 core.random.deterministic.shuffle_vec(key, &mut xs)
 ```
 
-Sie werden hier namentlich genannt statt mit Signaturen aufgelistet, da keine
-von ihnen ausgeführt wurde und eine aus einer Deklaration abgeschriebene
-Signatur eine Behauptung wie jede andere ist. `Rng.shuffle` (oben) ist die
-Methodenform und wurde ausgeführt.
+Diese freien Funktionen nehmen direkt einen `RandomKey` entgegen; siehe
+`core/random/deterministic.vr` für ihre vollständigen Signaturen. `Rng.shuffle`
+(oben) ist die zustandsbehaftete Methodenform.
 
 :::
 
@@ -789,7 +792,8 @@ der ausgewählten Achse. Zeilen sind unabhängig, wenn die Achse `-1` ist. Für 
 Logits `[[1000, 1001], [1000, 999]]` hat die erste Zeile die
 Wahrscheinlichkeiten `[0.26894142, 0.73105858]`. Entlang Achse `0` hat die erste
 Spalte die Wahrscheinlichkeiten `[0.5, 0.5]`. Beide Funktionen bewahren Form und
-Elementtyp des Tensors. Natives Softmax normiert derzeit alle Elemente zusammen.
+Elementtyp des Tensors. Natives Softmax normiert alle Elemente gemeinsam statt
+pro Achse.
 
 `core.math.tensor.one_hot<Float32>(labels, 3)` wandelt einen `DynTensor<USize>`
 mit `[2, 0, 1]` im VBC in die drei Zeilen `[0, 0, 1]`, `[1, 0, 0]` und
@@ -1425,7 +1429,7 @@ von `think`. Eine blockierte Aktion gibt einen Fehler zurück, bevor `act` den
 zugrunde liegenden Agenten erreicht.
 
 `GuardedAgent<A>` verwendet standardmäßig `GuardrailChain` für beide
-Richtlinientypen. Eine Kette, die heterogene Regeln besitzt, löst derzeit beim
+Richtlinientypen. Eine Kette, die heterogene Regeln besitzt, löst beim
 Freigeben einer gelöschten (erased) Regel einen Laufzeitfehler aus. Wiederholte
 veränderliche Aufrufe auf einem Agenten mit diesen Ketten können während der
 Typprüfung ebenfalls eine Diagnose wegen gespeicherter Referenz erzeugen.
@@ -1586,7 +1590,7 @@ HNSW-Implementierung klont Dokumente, die Embeddings besitzen.
 
 `TextChunker.chunk` misst Größe und Überlappung in Unicode-Skalarwerten. Das
 Trennzeichen zählt zur Zielgröße. Bei einem Ziel von vier, einer Überlappung
-von eins und `|` als Trennzeichen erzeugt `A🙂|λ|界` die Teile `A🙂|λ` und
+von eins und `|` als Trennzeichen erzeugt `A𝄞|λ|界` die Teile `A𝄞|λ` und
 `λ|界`. Absätze bleiben intakt, sodass ein Chunk das Ziel überschreiten kann.
 
 `TextChunker.chunk_with_metadata(&text, &metadata)` gibt eine Liste von
@@ -1622,7 +1626,7 @@ und ein vom Kernel geprüfter Beweis bieten unterschiedliche Garantien.
   Graphen fehlt, und lässt andere unerreichbare Knoten weg. Parallele Kanten
   und Kanten mit Gewicht null nehmen an derselben Pfadberechnung teil. Der
   Interpreter führt den Algorithmus auf `AdjacencyList` aus. Auf macOS hält die
-  native Kompilierung derzeit beim Auflösen des Ganzzahlbereichs-Iterators im
+  native Kompilierung beim Auflösen des Ganzzahlbereichs-Iterators im
   Minimum-Distanz-Scan an.
 - **`category/`** — Kategorien, Funktoren, natürliche Transformationen,
   Adjunktionen, Monaden, Limites, Kolimites.
@@ -1882,9 +1886,8 @@ Abweichung. Erfolg verifiziert diesen Kandidaten. Die Existenz eines Schnitts
 für jede passende Familie, Eindeutigkeit und höherer Abstieg (Descent) erfordern
 zusätzliche mathematische Nachweise.
 
-Code, der zuvor die Schnittliste zuerst übergeben hat, muss nun die
-Einschränkungsabbildungen bereitstellen und das Ergebnis von
-`compute_cech_nerve` behandeln, bevor der Kandidat geprüft wird.
+Aufrufer übergeben zuerst die Einschränkungsabbildungen und behandeln das von
+`compute_cech_nerve` zurückgegebene `Result`, bevor der Kandidat geprüft wird.
 [Deklarationen zu endlichen Čech-Überdeckungen](https://github.com/verum-lang/verum/blob/main/core/math/infinity_topos.vr)
 
 ### Verschiedenes {#miscellaneous}
@@ -1895,7 +1898,9 @@ Einschränkungsabbildungen bereitstellen und das Ergebnis von
 - **`bitvec/`** — Bitvektoren für Kryptographie.
 - **`observational/`** — observationale Typentheorie.
 - **`examples/`** — ausgearbeitete Beispiele zu den Algebra- und Topologie-Ebenen.
-- **`internal/`** — Bibliotheksinterna (mit `@internal` markiert).
+- **`internal`** — Bibliotheksinterna (durch `@allow(internal_api)` geschützt);
+  direkte rohe VBC-/MLIR-Emit-Hilfsfunktionen lösen explizit einen Trap aus, da
+  rohe Emission in der Laufzeit nicht verfügbar ist.
 - **`simple/` / `advanced/`** — Komfort-API / feingranulare API.
   `core.math.advanced.Workspace.from_buffer(&mut bytes, first, length)` leiht
   einen Bereich einer bestehenden `List<Byte>` aus. Es gibt

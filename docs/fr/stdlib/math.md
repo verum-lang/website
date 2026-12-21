@@ -5,7 +5,7 @@ description: "Pile mathématique en couches — libm, algèbre linéaire, calcul
 status: partial
 locale: "fr"
 canonicalId: "stdlib/math"
-canonicalSha256: "4ee7bb440fcd6a11"
+canonicalSha256: "bad45352f49b39b5"
 slug: "/fr/docs/stdlib/math"
 ---
 
@@ -28,7 +28,7 @@ Couche 7  Réseaux de neurones                   nn/
 Couche 6  Différenciation automatique           autodiff/
 Couche 5  GPU / accélérateur                    gpu/
 Couche 4  Système tensoriel                     tensor/
-Couche 3  Analyse numérique et aléatoire        calculus/  random/
+Couche 3  Analyse numérique et aléatoire        calculus  random_vec  (voir aussi core.random)
 Couche 2  Algèbre linéaire (style BLAS)         linalg/
 Couche 1  Mathématiques scalaires               constants/ elementary/ hyperbolic/ special/
 Couche 0  Fondations                            ieee754/ integers/ bits/ checked/ libm/
@@ -198,10 +198,10 @@ intrinsèques, mais utilisant des types de raffinement pour documenter les invar
 
 Bibliothèque mathématique scalaire en Verum pur (`sin`, `cos`, `exp`, `log`, `pow`, etc.)
 implémentée au-dessus des primitives au niveau bit ci-dessus sans aucune dépendance à la
-bibliothèque C. Notez que `core.math.libm.atan` / `atan2` utilisent actuellement une courte
-série polynomiale près de `|x| = 1` ; préférez `core.math.elementary` pour `atan`/`atan2`
-avec réduction de domaine ou `core.math.ieee754_deterministic` pour des résultats
-correctement arrondis.
+bibliothèque C. `core.math.libm.atan` et `atan2` utilisent une courte série
+polynomiale près de `|x| = 1` ; préférez `core.math.elementary` pour
+`atan`/`atan2` avec réduction de domaine ou `core.math.ieee754_deterministic`
+pour des résultats correctement arrondis.
 
 ---
 
@@ -256,7 +256,7 @@ même implémentation.
 
 **Trois implémentations d'`atan`.** `core.math.elementary.atan` / `atan2` applique une
 réduction de domaine et atteint une précision d'environ `1.65e-10`
-(`atan(1.0) ≈ 0.7853981636`) ; `core.math.libm.atan` / `atan2` évalue actuellement une
+(`atan(1.0) ≈ 0.7853981636`) ; `core.math.libm.atan` / `atan2` évalue une
 courte série de Taylor près de `|x| = 1` (`atan(1.0) ≈ 0.7543`) ; et
 `core.math.ieee754_deterministic.atan` / `atan2` utilise des encadrements adaptatifs en
 virgule fixe pour des résultats binary64 correctement arrondis
@@ -560,7 +560,11 @@ newton_optimize(f, grad, hess, x0, tol) -> Vector<Float>
 bfgs(f, grad, x0, tol, max_iter) -> Vector<Float>
 ```
 
-### `math.random` {#math-random}
+### Échantillonnage aléatoire (`core.random.deterministic`) {#mathrandom}
+
+Les générateurs pseudo-aléatoires déterministes et les distributions résident
+dans le module de premier niveau `core.random.deterministic` (les fonctions
+auxiliaires d'échantillonnage vectoriel résident dans `core.math.random_vec`).
 
 ```verum
 type RandomKey is UInt64;
@@ -626,9 +630,9 @@ core.random.deterministic.choice(key, &xs) -> T
 core.random.deterministic.shuffle_vec(key, &mut xs)
 ```
 
-Elles sont nommées ici plutôt que listées avec des signatures, car aucune d'entre elles n'a
-été exécutée et une signature transcrite depuis une déclaration reste une assertion comme
-une autre. `Rng.shuffle` (ci-dessus) est la forme en méthode et a été exécutée.
+Ces fonctions libres acceptent directement une `RandomKey` ; consultez
+`core/random/deterministic.vr` pour leurs signatures complètes. `Rng.shuffle`
+(ci-dessus) est la forme en méthode avec état.
 
 :::
 
@@ -747,7 +751,7 @@ sélectionné. Les lignes sont indépendantes lorsque l'axe vaut `-1`. Pour des 
 `[[1000, 1001], [1000, 999]]`, la première ligne a pour probabilités
 `[0.26894142, 0.73105858]`. Le long de l'axe `0`, la première colonne a pour probabilités
 `[0.5, 0.5]`. Les deux fonctions préservent la forme et le type d'élément du tenseur. Le
-softmax natif normalise actuellement tous les éléments ensemble.
+softmax natif normalise tous les éléments ensemble plutôt que par axe.
 
 `core.math.tensor.one_hot<Float32>(labels, 3)` transforme un `DynTensor<USize>` contenant
 `[2, 0, 1]` en trois lignes `[0, 0, 1]`, `[1, 0, 0]` et `[0, 1, 0]` en VBC. `one_hot<Float>`
@@ -1331,7 +1335,7 @@ la réponse de `think`. Une action bloquée renvoie une erreur avant que `act` n
 l'agent sous-jacent.
 
 `GuardedAgent<A>` utilise `GuardrailChain` par défaut pour les deux types de politique. Une
-chaîne qui possède des règles hétérogènes lève actuellement une erreur d'exécution
+chaîne qui possède des règles hétérogènes lève une erreur d'exécution
 lorsqu'elle libère une règle effacée. Des appels mutables répétés sur un agent utilisant ces
 chaînes peuvent également produire un diagnostic de référence stockée lors de la
 vérification des types. Les types de règles concrets préservent leurs informations de
@@ -1478,7 +1482,7 @@ L'implémentation HNSW clone les documents qui possèdent des enchâssements.
 
 `TextChunker.chunk` mesure la taille et le chevauchement en valeurs scalaires Unicode. Le
 séparateur compte dans la taille cible. Avec une cible de quatre, un chevauchement de un et
-`|` comme séparateur, `A🙂|λ|界` produit `A🙂|λ` et `λ|界`. Les paragraphes restent intacts, de
+`|` comme séparateur, `A𝄞|λ|界` produit `A𝄞|λ` et `λ|界`. Les paragraphes restent intacts, de
 sorte qu'un fragment peut dépasser la cible.
 
 `TextChunker.chunk_with_metadata(&text, &metadata)` renvoie une liste de documents. Chaque
@@ -1512,7 +1516,7 @@ offrent des garanties différentes.
   s'il est absent du graphe, et omet les autres sommets inatteignables. Les arêtes
   parallèles et les arêtes de poids nul participent au même calcul de chemin. L'interpréteur
   exécute l'algorithme sur `AdjacencyList`. Sur macOS, la compilation native s'arrête
-  actuellement lors de la résolution de l'itérateur d'intervalle entier dans le balayage de
+  lors de la résolution de l'itérateur d'intervalle entier dans le balayage de
   distance minimale.
 - **`category/`** — catégories, foncteurs, transformations naturelles, adjonctions, monades,
   limites, colimites.
@@ -1739,9 +1743,8 @@ Un échec identifie la donnée manquante ou le premier désaccord. Un succès v�
 candidat. L'existence d'une section pour toute famille compatible, l'unicité et la descente
 supérieure exigent des témoins mathématiques supplémentaires.
 
-Le code qui passait précédemment la liste de sections en premier doit désormais fournir les
-applications de restriction et traiter le résultat de `compute_cech_nerve` avant de vérifier
-le candidat.
+Les appelants fournissent d'abord les applications de restriction et traitent le
+`Result` renvoyé par `compute_cech_nerve` avant de vérifier le candidat.
 [Déclarations de Čech fini](https://github.com/verum-lang/verum/blob/main/core/math/infinity_topos.vr)
 
 ### Divers {#miscellaneous}
@@ -1752,7 +1755,10 @@ le candidat.
 - **`bitvec/`** — vecteurs de bits pour la cryptographie.
 - **`observational/`** — théorie des types observationnelle.
 - **`examples/`** — exemples détaillés couvrant les couches d'algèbre et de topologie.
-- **`internal/`** — mécanismes internes de la bibliothèque (marqués `@internal`).
+- **`internal`** — mécanismes internes de la bibliothèque (protégés par
+  `@allow(internal_api)`) ; les fonctions auxiliaires directes d'émission
+  VBC/MLIR brute déclenchent un piège explicite car l'émission brute est
+  indisponible dans le runtime.
 - **`simple/` / `advanced/`** — API de commodité / API fine.
   `core.math.advanced.Workspace.from_buffer(&mut bytes, first, length)` emprunte une plage
   d'une `List<Byte>` existante. Elle renvoie `Maybe.Some(workspace)` lorsque la plage tient

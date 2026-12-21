@@ -79,9 +79,8 @@ three run idle.
 
 ## 1. The catalog of audit gates — `verum audit` {#1-the-catalog-of-audit-gates}
 
-`verum audit` exposes the gates as flags. Each flag runs exactly
-one gate; combinations are explicit. As of the current revision
-the catalog has **~45 gates** organised into eight bands:
+`verum audit` exposes the gates as flags. Each flag runs one gate;
+combinations are explicit. The catalog organizes its gates into eight bands:
 
 ### 1.1 Kernel-soundness band
 
@@ -135,7 +134,7 @@ the catalog has **~45 gates** organised into eight bands:
 | `--no-coord` | Cogs missing MSFS-coord declarations | `no-coord.json` |
 | `--coherent` | Operational coherence (M4.E): α/ε bidirectional certificate verdicts | `coherent.json` |
 | `--epsilon` | ε-side enactment audit (Diakrisis 108.T duality) | `epsilon.json` |
-| `--proof-honesty` | Syntactic proof-body classification; no proof replay | `proof-honesty.json` |
+| `--proof-honesty` | Syntactic proof-body classification across 9 categories (no proof replay); pairs with `verum_verification::contract_honesty` (`ARH-001..004`) | `proof-honesty.json` |
 
 ### 1.5 Cross-format + export band
 
@@ -145,12 +144,12 @@ the catalog has **~45 gates** organised into eight bands:
 | `--cross-format` | Cross-format coverage matrix (which proofs export to which prover) | `cross-format.json` |
 | `--owl2-classify` | OWL 2 FS ontology classification graph for the corpus | `owl2-classify.json` |
 
-### 1.6 Roadmap / coverage band
+### 1.6 Mechanisation and coverage band {#16-roadmap-coverage-band}
 
 | Flag | Verifies | Output |
 |------|----------|--------|
-| `--htt-roadmap` | Lurie HTT mechanisation roadmap status | `htt-roadmap.json` |
-| `--ar-roadmap` | Arnold-Stability mechanisation roadmap status | `ar-roadmap.json` |
+| `--htt-roadmap` | Lurie Higher Topos Theory mechanisation coverage (`verum_kernel::mechanisation_roadmap`) | `htt-roadmap.json` |
+| `--ar-roadmap` | Adámek–Rosický (1994) locally presentable and accessible category mechanisation coverage | `ar-roadmap.json` |
 | `--manifest-coverage` | Manifest-vs-filesystem coverage per kernel-component manifest | `manifest-coverage.json` |
 | `--mls-coverage` | MSFS-corpus coverage classification | `mls-coverage.json` |
 | `--verify-ladder` | Per-cog verification-strategy ladder enumeration | `verify-ladder.json` |
@@ -223,7 +222,7 @@ Each battery entry asks:
 The gate verdict is `stable` when every battery entry returns
 `HoldsBoth` (the invariant holds in both base and counterfactual).
 A `HoldsBaseOnly` entry indicates a *fragile* invariant — it
-holds today but would break under the counterfactual change. A
+holds on the base Shape but breaks under the counterfactual change. A
 `HoldsNeither` entry indicates the invariant is *fundamentally
 unstable* — the gate fails.
 
@@ -245,12 +244,12 @@ implementations. The substitution and normalization paths are:
 
 Per rule, the gate reports:
 
-- `BothAccept` — both kernels admit the certificate. ✓
-- `BothReject` — both kernels reject. ✓ (intentional negative)
-- `Disagreement` — kernels disagree. ✗ — fails the gate;
-  indicates a kernel-implementation bug.
-- `NotYetSelfHosting` — observability only; one kernel has no
-  certificate to check (transitional).
+- `BothAccept` — both kernels admit the certificate (accepted).
+- `BothReject` — both kernels reject (intentional negative).
+- `Disagreement` — kernels disagree (fails the gate; indicates a
+  kernel-implementation bug).
+- `NotYetSelfHosting` — observability only when one kernel has no
+  certificate to check.
 
 Agreement concerns the supplied certificates. It does not mean that every
 source theorem was elaborated and checked, and does not constitute a proof
@@ -296,15 +295,20 @@ pass:
 
 - `Discharged` — the invariant has a published proof internal to
   Verum.
-- `AdmittedWithIou` — the invariant is admitted with a citation
-  to a published external proof (CompCert, Vellvm, CompCertELF,
-  ...).
-- `NotYetAttested` — the invariant is "trusted by code review
-  only" — no published or admitted proof yet.
+- `DischargedByFramework` — the invariant is resolved by a cited
+  upstream proof in a registered framework `(lemma_path, framework,
+  citation)`.
+- `AdmittedWithIou` — the invariant is admitted with a named-but-unresolved
+  IOU citing published external literature (CompCert, Vellvm,
+  CompCertELF, ...) and a matching `core/verify/codegen_soundness/<tag>.vr`
+  declaration.
+- `NotYetAttested` — the invariant is trusted by code review only,
+  with no recorded attestation.
 
-Verum's V0 baseline is `AdmittedWithIou` for every pass; the
-discharge work is a multi-year project that flips entries
-individually.
+All six passes in `verum_kernel::codegen_attestation::manifest()` carry
+`AdmittedWithIou` with literature citations and matching `.vr` declarations;
+individual entries advance to `DischargedByFramework` or `Discharged` as
+their simulation proofs are mechanised.
 
 ### 3.7 `--framework-axioms` — citation roster
 
@@ -336,7 +340,7 @@ commands share one schema.
 
 | Report | Version | Proof-authority fields |
 |---|---|---|
-| `--proof-honesty` | `1` | Syntactic classification only; no proof replay result. |
+| `--proof-honesty` | `1` | Syntactic classification across nine proof-body categories (`crates/verum_cli/src/commands/audit/proof_honesty.rs`); no proof replay result. Specification honesty (`ARH-001` empty/defaulted `true` proposition, `ARH-002` vacuous postcondition/tautology, `ARH-003` assumption echoing `ensures ⊆ requires`, `ARH-004` contradictory precondition) is enforced separately in `crates/verum_verification/src/contract_honesty.rs` with depth-bounded traversal (`MAX_ANALYSIS_DEPTH = 256`). |
 | `--kernel-discharged-axioms` | `3` | `proof_status`, `citation_count`, `discharge_count`, `evidence_breakdown`. |
 | `--kernel-soundness` | `2` | `backend_models` counts abstract typing-schema derivations. `external_replay` is `not_run`. |
 | `--external-prover-replay` | `2` | `execution_passes`, `schema_elaboration_complete`, `axiom_dependencies` and `implementation_correspondence`. |
@@ -462,9 +466,9 @@ the local checks in two ways:
 
 1. **The graph is built incrementally.**  Each cog's parsed
    `@arch_module(...)` shape is registered as it is compiled,
-   building a session-scoped peer registry.  A peer not yet
-   registered when the resolver runs is silently skipped (no
-   false positive).  The single-pass architecture is preserved.
+   building a session-scoped peer registry.  An unregistered peer
+   when the resolver runs is silently skipped (no false positive).
+   The single-pass architecture is preserved.
 2. **The walk is depth-aware.**  Direct one-hop drift is
    already caught by the standard peer-resolution check.  The
    transitive layer walks *deeper* — depth `≥ 2` only — so it
@@ -535,18 +539,15 @@ chain even when no individual edge regresses.
 
 ### 10.4 Reusing the walker
 
-Future cross-cog anti-patterns that need depth-aware traversal
-share the same walker, so that cycle prevention and depth
-bounds stay consistent across the audit catalog:
+Cross-cog anti-patterns that require depth-aware traversal can share this
+walker so that cycle prevention and the 32-hop depth bound stay uniform
+across the audit catalog:
 
-- AP-018 `CompositionPathDeception` — currently surfaces only
-  on direct edges; the transitive variant ("a cog launders a
-  capability through two intermediate cogs neither of which
-  individually advertises the handoff") will share the
-  transitive infrastructure.
-- AP-022 `CapabilityLaundering` — already a multi-hop check on
-  the privilege chain; a future consolidation onto the shared
-  walker eliminates duplicated cycle-prevention logic.
+- AP-018 `CompositionPathDeception` — inspects direct edges; transitive
+  capability handoffs across intermediate cogs are outside its direct-edge
+  check.
+- AP-022 `CapabilityLaundering` — performs its own multi-hop walk on the
+  privilege chain rather than sharing the transitive peer walker.
 
 Adapters that only need the *first* violation can short-circuit
 the traversal — a useful optimisation for high-fanout peer

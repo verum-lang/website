@@ -4,7 +4,7 @@ title: Funciones integradas
 description: Registro autorizado de las funciones integradas proporcionadas por el compilador de Verum, los tipos primitivos y las construcciones del lenguaje sin macros.
 locale: "es"
 canonicalId: "reference/builtins"
-canonicalSha256: "3176c607114cf8ba"
+canonicalSha256: "57f5fcdb2775c993"
 slug: "/es/docs/reference/builtins"
 ---
 
@@ -14,7 +14,7 @@ Verum **no tiene macros con sufijo `!`**. Las operaciones cotidianas como
 `print`, `assert`, `panic` y `join` se invocan con la sintaxis ordinaria de
 llamada a función, la interpolación de cadenas usa literales `f"..."`, las
 pruebas de patrones usan el operador `is` y la metaprogramación en tiempo de
-compilación usa el prefijo `@` (`@cfg`, `@const`, `@derive`, `@type_name`).
+compilación usa el prefijo `@` (`@cfg`, `@const`, `@derive`, `@stringify`, `@concat`).
 
 ```verum
 fn main() {
@@ -139,7 +139,9 @@ debug_assert(balance >= 0, "invariant broken after ledger update");
 
 El módulo `core.base.panic` (reexportado en `core.prelude`) también proporciona
 `debug_assert_eq`, `debug_assert_ne`, `assert_some`, `assert_none`,
-`assert_ok`, `assert_err`, `assert_approx_eq` y `assert_panics`.
+`assert_ok`, `assert_err`, `assert_approx_eq`, `assert_between`,
+`assert_is_sorted`, `assert_contains`, `assert_panics`, `catch_unwind`,
+`catch_unwind_async`, `resume_unwind` y `unsafe fn unreachable_unchecked`.
 
 ### `static_assert` {#staticassert}
 
@@ -217,9 +219,9 @@ implementar.
 fn todo(msg: Text = "not yet implemented") -> !;
 ```
 
-Entra en pánico con `"not yet implemented"` (o con el mensaje suministrado).
-Úsala como marcador de posición temporal durante el desarrollo; `verum lint`
-señala las llamadas `todo()` pendientes.
+Entra en pánico con el mensaje predeterminado `"not yet implemented"` (o con
+el mensaje suministrado). Úsala como marcador de posición de rama sin terminar
+durante el desarrollo; `verum lint` señala las llamadas `todo()` pendientes.
 
 ```verum
 fn render(shape: Shape) -> Pixels {
@@ -512,15 +514,25 @@ nativas o funciones de tiempo de compilación con prefijo `@` en Verum:
 | Multiplexación asíncrona | `select { a = f1.await => ..., b = f2.await => ... }` | Expresión `select` |
 | Concurrencia estructurada | `nursery { spawn task_a(); spawn task_b(); }` | Expresión `nursery` |
 | Literales de arreglo / colección | `[1, 2, 3]`, `[0; 100]`, `{k: v}`, `Set.from(...)`, `Map.from(...)` | Literales y constructores |
-| Metafunciones en tiempo de compilación | `@const(...)`, `@cfg(...)`, `@stringify(...)`, `@type_name(T)`, `@file`, `@line` | Metafunciones con prefijo `@` |
-| Propiedades de disposición en tiempo de compilación | `T.size`, `T.alignment`, `T.stride`, `T.bits`, `T.min`, `T.max` | Propiedades de tipo |
+| Metafunciones en tiempo de compilación | `@const(...)`, `@cfg(...)`, `@stringify(...)`, `@concat(...)`, `@file`, `@line` | Metafunciones con prefijo `@` (`verum_ast::meta_fn::REGISTRY`) |
+| Propiedades de disposición e identidad en tiempo de compilación | `T.size`, `T.alignment`, `T.stride`, `T.bits`, `T.id`, `T.name`, `T.min`, `T.max` | Propiedades de tipo |
+
+Las llamadas `@name(...)` en posición de expresión se validan contra
+`verum_ast::meta_fn::REGISTRY` (además del espacio de nombres abierto
+`@builtin_*`). Los nombres de reflexión reservados con
+`Status::Unimplemented` (como `@type_name`, `@type_fields`, `@type_of` y
+`@size_of`) se rechazan con `E0442` en lugar de devolver silenciosamente
+`nil`; usa en su lugar las propiedades de tipo (`T.name`, `T.size`,
+`T.alignment`, `T.id`).
 
 ---
 
 ## Véase también {#see-also}
 
 - **[Metafunciones](/es/docs/reference/meta-functions)** — las contrapartes en
-  tiempo de compilación con prefijo `@` (`@const`, `@cfg`, `@stringify`, `@type_name`).
+  tiempo de compilación con prefijo `@` (`@const`, `@cfg`, `@stringify`,
+  `@concat`, `@file`, `@line`) y la tabla de estado completa de
+  `meta_fn::REGISTRY`.
 - **[Asincronía y concurrencia](/es/docs/language/async-concurrency)** — `select`,
   `nursery`, `spawn` y `core.async`.
 - **[Literales etiquetados](/es/docs/language/tagged-literals)** — `f"..."` y

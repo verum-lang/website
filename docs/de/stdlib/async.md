@@ -6,7 +6,7 @@ status: partial
 status_detail: "Die Konformitätsabdeckung variiert je nach API und Backend. Einige asynchrone Programme lassen sich nativ kompilieren und ausführen, was jedoch keine Parität für jeden Executor-, Frist-, Abbruch- oder Bereinigungspfad belegt. Die auf dieser Seite vorgeschriebene LocalExecutor-Sequenz löst eine Panic aus, sobald ein Task abzuarbeiten ist, und auch block_on schlägt fehl; spawn zusammen mit dem Awaiten des Handles funktioniert — siehe den Abschnitt LocalExecutor."
 locale: "de"
 canonicalId: "stdlib/async"
-canonicalSha256: "dff6c1d6534f2155"
+canonicalSha256: "f9cb314fd35ca4bc"
 slug: "/de/docs/stdlib/async"
 ---
 
@@ -15,7 +15,7 @@ slug: "/de/docs/stdlib/async"
 **Backend-Prüfungen:** HTTP-Prüfungen im Interpreter decken binäre
 Antworten, Header-Fristen, den Abbruch vor dem Lesen sowie eine
 Gesamtfrist über langsam eintreffende Header hinweg ab. Derselbe vollständige
-HTTP-Pfad wurde nativ noch nicht validiert. Native Prüfungen decken erfolgreiche
+HTTP-Pfad verfügt über keine native AOT-Validierung. Native Prüfungen decken erfolgreiche
 Eager-Handler, typisierte Fehler und abgefangene Panics ab; sie belegen weder
 die allgemeine Abbruch- noch die Ressourcenbereinigungskorrektheit. Siehe
 [Eager-Async-Auswertung](/de/docs/language/async-concurrency#async-functions)
@@ -27,9 +27,9 @@ Circuit Breaker, Retry-Richtlinien, parallele Hilfsfunktionen.
 
 ## Modulstatus {#module-status}
 
-Jedes `core.async.*`-Modul trägt einen expliziten Konformitätsstatus, damit
-Sie wissen, worauf Sie sich heute verlassen können und was sich noch im
-Aufbau befindet. Der Status ist die Wahrheitstabelle über die API-Oberfläche
+Jedes `core.async.*`-Modul trägt einen expliziten Konformitätsstatus, der die
+gemessene Abdeckung und den Backend-Umfang jeder API-Oberfläche beschreibt.
+Der Status ist die Wahrheitstabelle über die API-Oberfläche
 des Moduls, wie sie von `core-tests/async/<module>/` sowohl unter
 `verum test --interp` (Stufe 0 VBC-Interpreter) als auch unter
 `verum test --aot` (Stufe 1 LLVM AOT, `--test-threads 1`) geprüft wird.
@@ -39,9 +39,9 @@ des Moduls, wie sie von `core-tests/async/<module>/` sowohl unter
 | **complete** | Alles, was **stable** erfordert, zuzüglich des Abdeckungsniveaus, das das Konformitätsinventar für die höchste Einstufung vorgibt: algebraische Gesetze durch Property-Tests abgesichert, modulübergreifende Stdlib-Integration verifiziert und die Audit-Befunde des Moduls umgesetzt oder weitergeleitet. Vollständigkeit erfordert zudem End-to-End-Prüfungen sowohl im Interpreter als auch im nativen AOT-Backend; **stable** allein impliziert dies nicht. |
 | **stable** | Die abgedeckte Suite besteht im Interpreter. Native Abdeckung muss gesondert angegeben werden; dieser Status begründet keine Backend-Parität. Siehe die [gemeinsame Statuskonvention](./status-convention.md#status-keywords). |
 | **partial** | Nur eine Teilmenge der API verfügt über gemessene Abdeckung. Konsultieren Sie vor der Verwendung die Backend-spezifischen Einschränkungen; ein einzelner bestandener oder nicht ignorierter Test ist für sich genommen keine Garantie für Produktionssicherheit. |
-| **regression-only** | Das Modul ist durch vorgelagerte Stdlib- oder Sprachdefekte blockiert. Tests der öffentlichen API bestehen noch nicht — es existieren lediglich mit `@ignore` markierte Regressionstests, um die Fehlerformen festzuhalten. Bis zur Hochstufung in der Produktion meiden. |
-| **undocumented** | Die Dokumentation in dieser Referenz ist maßgeblich, aber das Modul wurde noch nicht durch die Konformitätssuite `core-tests/` geführt. Die aktuelle Seite ist eine Best-Effort-Momentaufnahme des Quellcodes; sie kann vom Laufzeitverhalten abweichen. |
-| **unverified** | Die Konformitätssuite wurde für dieses Modul noch nicht ausgeführt, sodass nichts in dieser Zeile eine Messung darstellt. Zu unterscheiden von **undocumented**: Das Modul IST in `core-tests/` eingebunden, aber seit der Lebendigkeitsprüfung, die ein Ergebnis verlangt, wurde keines aufgezeichnet. |
+| **regression-only** | Das Modul ist durch vorgelagerte Stdlib- oder Sprachdefekte blockiert. Tests der öffentlichen API bestehen nicht; lediglich mit `@ignore` markierte Regressionstests halten die bekannten Fehlerformen fest. In der Produktion meiden. |
+| **undocumented** | Die Dokumentation in dieser Referenz ist maßgeblich, aber das Modul ist nicht durch die Konformitätssuite `core-tests/` geführt; konsultieren Sie die Quelldeklarationen für Laufzeitdetails. |
+| **unverified** | Die Konformitätssuite wurde für dieses Modul nicht ausgeführt, sodass nichts in dieser Zeile eine Messung darstellt. Zu unterscheiden von **undocumented**: Das Modul IST in `core-tests/` eingebunden, aber im Konformitätsinventar ist kein Ergebnis aufgezeichnet. |
 
 | Modul | Status | Konformitätssuite |
 |---|---|---|
@@ -58,14 +58,14 @@ des Moduls, wie sie von `core-tests/async/<module>/` sowohl unter
 | `nursery.vr`       | **partial** | [core-tests/async/nursery](https://github.com/verum-lang/verum/tree/main/core-tests/async/nursery) — `NurseryErrorBehavior`-Richtlinien sowie Prioritäts- und Schweregradsortierung. |
 | `spawn_config.vr`  | **partial** | [core-tests/async/spawn_config](https://github.com/verum-lang/verum/tree/main/core-tests/async/spawn_config) — `RestartPolicy`, `IsolationLevel`, `Priority`-Sortierung und Neustart-Klassifizierung. |
 | `spawn_with.vr`    | **partial** | [core-tests/async/spawn_with](https://github.com/verum-lang/verum/tree/main/core-tests/async/spawn_with) — Lebenszyklus des `CircuitState`-Breakers (`Closed` → `Open` → `HalfOpen` → `Closed`) und Versuchsklassifizierung. |
-| `executor.vr`      | **partial** (Konfigurationsoberfläche) | [core-tests/async/executor](https://github.com/verum-lang/verum/tree/main/core-tests/async/executor) — die Konfigurationsoberfläche besteht unter `--interp`: `RuntimeBuilder`-Konstruktion, seine Setter und vollständige Builder-Ketten, die `AsyncRuntimeConfig`-Voreinstellungen (`default` / `cpu_bound` / `io_bound`) sowie deren Setter-Oberfläche, Sammelcontainer von Buildern und die algebraischen Gesetze, denen die Voreinstellungen gehorchen. Ein Live-Roundtrip mit `block_on(future)` wartet auf Parität der nativen Laufzeitumgebung. |
+| `executor.vr`      | **partial** (Konfigurationsoberfläche) | [core-tests/async/executor](https://github.com/verum-lang/verum/tree/main/core-tests/async/executor) — die Konfigurationsoberfläche besteht unter `--interp`: `RuntimeBuilder`-Konstruktion, seine Setter und vollständige Builder-Ketten, die `AsyncRuntimeConfig`-Voreinstellungen (`default` / `cpu_bound` / `io_bound`) sowie deren Setter-Oberfläche, Sammelcontainer von Buildern und die algebraischen Gesetze, denen die Voreinstellungen gehorchen. Live-Roundtrips mit `block_on(future)` verfügen über keine Parität der nativen Laufzeitumgebung. |
 | `stream.vr`        | **partial**  | [core-tests/async/stream](https://github.com/verum-lang/verum/tree/main/core-tests/async/stream) — Unit-, Property-, Integrations- und Regressionssuiten bestehen unter `--interp` und decken die `size_hint`-Gesetze an den Grenzen `empty` / `once` / `repeat`, die Endgültigkeit der Erschöpfung in Poll-Schleifen, generatorgesteuerte Beendigung über `stream_from_fn`, das Leeren einer `List` über einen manuellen Poll-Treiber sowie das Klonen generischer Elemente ab. Die Abdeckung verketteter Adapter (`map` / `filter` / `take` übereinander) bleibt beim Dispatch über eingeschränkte `implement`-Blöcke partiell. |
-| `generator.vr`     | unverified   | — laufzeitgebunden; zurückgestellt bis zur Bereitstellung der Executor-Testumgebung |
+| `generator.vr`     | unverified   | — laufzeitgebunden; erfordert Abdeckung durch die Executor-Testumgebung |
 | `timer.vr`         | **partial**  | [core-tests/async/timer](https://github.com/verum-lang/verum/tree/main/core-tests/async/timer) — die Konstruktionsoberfläche für `Sleep`, `SleepUntil` und `Delay`, die Unterscheidung zwischen sofortigem und erstem Tick bei `TimerInterval`, Zustandsautomaten-Roundtrips für Debounce und Throttle, Zurückweisung eines nicht-monotonen `Instant`, Zurücksetzen und erneutes Erwerben über repräsentative Intervalle sowie `TimeoutError`-Gleichheit. Regressionstests sichern die unter „Bekannte Einschränkungen“ beschriebene Fehlleitung von `Duration.from_millis` ab. |
 | `parallel.vr` | **partial** (Interpreter) | Die Collection-Hilfsfunktionen verarbeiten Elemente der Reihe nach. Der Interpreter unterstützt besessene Captures und lehnt veränderliche Stack-Captures in einem Visitor ab. [Collection-Tests](https://github.com/verum-lang/verum/tree/main/core-tests/async/parallel) |
 | `panic_fence.vr` | **partial** (Interpreter) | [core-tests/async/panic_fence](https://github.com/verum-lang/verum/tree/main/core-tests/async/panic_fence) — umschließt ein explizites Future mit `panic_safe(future)`. Ein wartender Poll kann wiederholt werden. Ein bereiter Poll liefert `Result.Ok(value)`, und eine Panic während des inneren Polls liefert `Result.Err(info)` mit seiner Nachricht und optionalem Ort. Beide Ergebnisse schließen das Fence ab. Ein erneutes Pollen löst eine Panic aus. Das Fence behält sein inneres Future bis zum Drop des Fence, sodass ein bereiter Wert es ausleihen kann. [Panic-Fence-Lebenszyklustest](https://github.com/verum-lang/verum/blob/main/vcs/specs/core/async/panic_fence_lifecycle.vr) |
 | `semaphore.vr` | **Permit-Lebenszyklus** (Interpreter) | Warteschlangenbasierter Erwerb, Abbruch, Permit-Rückgabe und Schließen werden gegen die Standardbibliothek geprüft. [Semaphor-Lebenszyklustest](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/tests/semaphore_waiters.rs) |
-| `async_iterator.vr`| **complete** (Protokolloberfläche) | [core-tests/async/async_iterator](https://github.com/verum-lang/verum/tree/main/core-tests/async/async_iterator) — Unit-, Property-, Integrations- und Regressionssuiten bestehen im Interpreter. Deckt das Einbinden von `AsyncIterator` und `IntoAsyncIterator`, protokollgebundene Generics (`A: AsyncIterator`, `B: IntoAsyncIterator + Clone`), die Blanket-Selbstkonvertierung für `IntoAsyncIterator`, die Projektion assoziierter Typen `B.IntoAsyncIter` an Funktionsgrenzen sowie Roundtrip-Signaturen für `List<A: AsyncIterator>` ab. Eine Blanket-Implementierung `Stream`→`AsyncIterator` bleibt zurückgestellt; jeder `Stream`-artige Typ trägt seine eigene direkte `AsyncIterator`-Implementierung in seinem besitzenden Modul. |
+| `async_iterator.vr`| **complete** (Protokolloberfläche) | [core-tests/async/async_iterator](https://github.com/verum-lang/verum/tree/main/core-tests/async/async_iterator) — Unit-, Property-, Integrations- und Regressionssuiten bestehen im Interpreter. Deckt das Einbinden von `AsyncIterator` und `IntoAsyncIterator`, protokollgebundene Generics (`A: AsyncIterator`, `B: IntoAsyncIterator + Clone`), die Blanket-Selbstkonvertierung für `IntoAsyncIterator`, die Projektion assoziierter Typen `B.IntoAsyncIter` an Funktionsgrenzen sowie Roundtrip-Signaturen für `List<A: AsyncIterator>` ab. Eine Blanket-Implementierung `Stream`→`AsyncIterator` wird nicht bereitgestellt; jeder `Stream`-artige Typ trägt seine eigene direkte `AsyncIterator`-Implementierung in seinem besitzenden Modul. |
 | `intrinsics.vr`    | **partial**  | [Polling-Tests](https://github.com/verum-lang/verum/tree/main/core-tests/async/intrinsics) decken bereite Payloads, ein wartendes Future und vom Aufrufer bereitgestellte Wake-Benachrichtigungen ab. Die Spawn- und Sleep-Operationen erfordern einen konfigurierten Executor. |
 
 ### Backend-Abdeckung {#backend-coverage}
@@ -112,7 +112,7 @@ zurück.
 ```verum
 public type Poll<T> is
     | Ready(T)      // Berechnung mit Wert abgeschlossen
-    | Pending;      // noch nicht abgeschlossen — der Aufrufer muss erneut pollen
+    | Pending;      // unvollständig — der Aufrufer muss erneut pollen
 ```
 
 ### Prädikate {#predicates}
@@ -283,7 +283,7 @@ Das Awaiten eines Parameters vom Typ `F: Future` ruft dessen ausgewählte
 weiterreichen und `F.Output` zurückgeben. Bei einem Ergebnis, das einen Wert
 des Aufrufers ausleiht, muss dieser Wert bis zur letzten Verwendung des
 Ergebnisses am Leben bleiben. Im nativen Code kann das Dereferenzieren einer
-von einem `select`-Zweig erfassten Referenz derzeit deren Adresse zurückgeben.
+von einem `select`-Zweig erfassten Referenz deren Adresse zurückgeben.
 
 Eine generische Funktion kann offenlegen, welches Future sie awaited.
 Beispielsweise kann `async fn finish<F: Future>(job: F) -> F.Output { job.await }`
@@ -798,7 +798,7 @@ fn first_four_powers() -> Int {
 `first_four_powers()` gibt 15 zurück. Eine `for`-Schleife kann einen
 Callback-tragenden Iterator durch mehrere Elemente treiben. Zwei getrennte
 `next()`-Ausdrücke auf derselben Callback-tragenden lokalen Variable können
-während der Lebensdauerprüfung weiterhin abgelehnt werden, selbst bei einer
+während der Lebensdauerprüfung abgelehnt werden, selbst bei einer
 benannten Funktion ohne Captures.
 
 Bei einem Bereichsgenerator kann das Verketten von `filter` und `map` während
@@ -1136,11 +1136,11 @@ loop {
 ## Laufzeit und Executor {#runtime-and-executor}
 
 ```verum
-type RuntimeConfig is { ... };
+type AsyncRuntimeConfig is { ... };
 type AsyncRuntime is { ... };              // `core.async.executor`
 type LocalExecutor is { ... };
-type TimeoutError is ();
-type ExecutionEnv is { ... };               // θ+-Kontext
+type ExecutorTimeoutError is ();           // `core.async.select` definiert außerdem `SelectTimeoutError` als Alias `TimeoutError`
+type ExecutionEnv is { ... };              // θ+-Kontext
 
 RuntimeBuilder.new() -> RuntimeBuilder
 builder.stack_size(bytes).max_tasks(n)
@@ -1197,7 +1197,7 @@ Prüfung, die davor anhält, die API als intakt melden würde. Auch `block_on`
 schlägt fehl, jedoch anders:
 `method 'poll' not found on receiver of runtime kind Int`.
 
-**Was ein Future heute antreibt**, ausgeführt, bevor es hier empfohlen wird:
+**Ein Future mit `spawn` und `.await` antreiben:**
 
 ```verum
 mount core.async.{spawn};
@@ -1220,9 +1220,8 @@ joined
 ```
 
 `spawn` gibt ein Handle zurück, und das Awaiten des Handles treibt den Task bis
-zum Abschluss — das Awaiten funktioniert aus einer synchronen `fn main`. Das ist
-die Form, die das ausgelieferte Async-Beispiel verwendet, und auf diese sollten
-Sie zurückgreifen, bis dieser Hinweis entfällt.
+zum Abschluss — das Awaiten funktioniert aus einer synchronen `fn main`. Dies ist
+der unterstützte Einstiegspunkt zum Antreiben asynchroner Tasks.
 
 :::
 
@@ -1235,7 +1234,7 @@ aktive Laufzeit und gibt ein `JoinHandle` für seine Ausgabe zurück. Sowohl das
 Future als auch seine Ausgabe müssen `Send` implementieren. Das Scheduling
 verwendet die Standardwerte der aktiven Laufzeit. Die Einstellungen für
 Priorität, Isolation, Wiederherstellung, Neustart, Timeout und Name haben über
-diese Funktion derzeit keine Auswirkung auf das Scheduling.
+diese Funktion keine Auswirkung auf das Scheduling.
 
 ```verum
 fn submit<F: Future + Send>(future: F) -> JoinHandle<F.Output>
@@ -1324,7 +1323,7 @@ assert(prefixes[3] == 16);
 ## Low-Level-Intrinsics (`intrinsics.vr`) {#low-level-intrinsics-intrinsics-vr}
 
 ```verum
-type ExecutorHandle is { ... };
+type ExecutorHandle is { handle: Int };
 
 ExecutorHandle.current() -> Maybe<ExecutorHandle>
 ExecutorHandle.in_async_context() -> Bool
@@ -1333,15 +1332,24 @@ spawn_with_env(future) -> JoinHandle<T>
 executor_spawn(&exec, future) -> JoinHandle<T>
 executor_block_on(future) -> Output
 future_poll_sync(&mut future, &mut cx) -> Maybe<Output>
+yield_now() -> IntrinsicsYieldNow
 
-async_sleep_ms(ms) / async_sleep_ns(ns)
+async_sleep_ms(ms) / async_sleep_ns(ns)     // re-exportiert aus core.intrinsics.runtime.async_ops
 ```
+
+`ExecutorHandle.current()` liest den Thread-Local-Kontextslot `0` (`SLOT_RUNTIME = 0`)
+über `core.sys.common.ctx_get(0_u8)` und liefert `Maybe.Some(ExecutorHandle { handle: ptr as Int })`,
+wenn eine `AsyncRuntime` auf dem Thread aktiv ist, sowie andernfalls `Maybe.None`.
+`ExecutorHandle.in_async_context()` gibt `ExecutorHandle.current().is_some()` zurück.
 
 `future_poll_sync` pollt ein `Future` einmal. Es gibt bei Abschluss
 `Maybe.Some(output)` und im wartenden Zustand `Maybe.None` zurück. Das Future
 erhält den Waker aus dem `Context` des Aufrufers. Für eine manuelle
 Poll-Schleife halten Sie den Waker am Leben und erzeugen für jeden Poll einen
 Kontext daraus. Eine ausgeliehene Ausgabe folgt der Lebensdauer ihrer Quelle.
+`yield_now()` gibt ein `IntrinsicsYieldNow`-Future zurück, das bei seinem
+ersten Poll `cx.waker().wake_by_ref()` aufruft und `Poll.Pending` liefert,
+und beim nächsten Poll `Poll.Ready(())`.
 
 ---
 

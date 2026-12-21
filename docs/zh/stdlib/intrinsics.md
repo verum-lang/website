@@ -5,7 +5,7 @@ description: "700+ 个编译器内建函数——涵盖算术、位运算、浮�
 status: partial
 locale: "zh"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "1b73145f16777128"
+canonicalSha256: "e514a24e00798f03"
 slug: "/zh/docs/stdlib/intrinsics"
 ---
 
@@ -13,7 +13,7 @@ slug: "/zh/docs/stdlib/intrinsics"
 
 编译器在 Verum 代码与 CPU/运行时操作之间提供的桥梁。更高层的标准库模块会使用安全 API 封装这些内建函数；本页面向运行时作者、驱动开发者及微优化专家，完整列举了底层原始接口。
 
-共有 **约 700 个公共内建函数**，分布在 26 个文件中，按类别分组如下。
+共有 **约 700 个公共内建函数**，分布在 31 个文件中，按类别分组如下。
 
 | 类别 | 文件 | 大致数量 |
 |---|---|---|
@@ -22,11 +22,11 @@ slug: "/zh/docs/stdlib/intrinsics"
 | [浮点](#float) | `float.vr` | 100+ |
 | [原子操作](#atomic) | `atomic.vr` | 80+ |
 | [内存](#memory) | `memory.vr` | 50+ |
-| [类型信息](#type-info) | `type_info.vr` | 10 |
+| [类型信息](#type-info) | `type_info.vr` | 2 |
 | [类型与字节转换](#conversion) | `conversion.vr` | 40+ |
 | [控制流](#control) | `control.vr` | 20 |
 | [平台信息](#platform) | `platform.vr` | 10 |
-| [SIMD](#simd) | `simd.vr` | 10 |
+| [SIMD](#simd) | `simd.vr` | 30+ |
 | [张量](#tensor) | `tensor.vr` | 70+ |
 | [GPU](#gpu) | `gpu.vr` | 50+ |
 | [运行时](#runtime) | `runtime/*.vr` | 80+ |
@@ -47,7 +47,7 @@ slug: "/zh/docs/stdlib/intrinsics"
 
 `core/` 中声明的全部 `verum.*` 命名空间内建键（`verum.io.write_stderr`、`verum.process.exit` 与 `verum.x25519.scalar_mult`）均已在 VBC 注册表中注册，标准库中未实现的 `verum.*` 键数量为零。密码学原语（SHA-2、SHA-3/SHAKE、BLAKE3、Ed25519、NIST P-256 以及后量子方案）、TLS 1.3、QUIC、HTTP/3、确定性 IEEE 754 浮点运算（`core.math.ieee754_deterministic`）、SPIFFE 身份、Kubernetes 以及密钥存储客户端（`core.security.secrets`）均在已注册 VBC 原语之上以纯 Verum 实现，而非依赖未实现的宿主内建函数。
 
-目标选择与执行层级限制仍然适用（例如，`@llvm_only` 硬件内建函数在 VBC 解释器中不可用）。[CLI 工具](/zh/docs/tooling/cli)会报告所选目标特定的内建诊断信息。
+语言与标准库原语直接作为已注册的 VBC 内建函数实现，由解释器和原生 LLVM 后端直接降级，不含任何项目编写的 C/C++ 垫片。目标选择与执行层级限制适用（例如，`@llvm_only` 硬件内建函数在 VBC 解释器中不可用）。[CLI 工具](/zh/docs/tooling/cli)会报告所选目标特定的内建诊断信息。
 
 ## 各子模块一致性状态 {#conformance-status-by-submodule}
 
@@ -57,16 +57,16 @@ slug: "/zh/docs/stdlib/intrinsics"
 |---|---|---|
 | `arithmetic` | partial | 对于整数加法、减法和乘法，泛型 checked 与 saturating 函数会使用操作数的声明范围；其余操作族仍需单独验证。 |
 | `bitwise` | complete | 单元测试、性质测试、集成测试与回归测试套件在双层均已通过。 |
-| `float` | partial | 解释器覆盖基本数学、舍入与分类辅助函数（`roundeven`/`rint`/`nearbyint`、`minimum`/`maximum` 以及 `is_subnormal`/符号分类仍待添加专用操作码）；AOT 降级对 `fneg`/`fms`、`hypot`、`cbrt`、`expm1`、`log1p` 和 `powi` 仍为部分支持。 |
-| `memory` | partial | 值级操作与原始指针桥接已覆盖。`memcpy`、`memmove`、`memset`、`memcmp` 和 `secure_zero` 均接受整数地址或指针，`ptr_is_aligned_to` 可用，且直接调用 `@intrinsic("replace", slot, replacement)` 会强制执行完整的受检槽位写入来源与所有权规则。 |
+| `float` | partial | 基本数学、舍入（经由 `RoundEvenF64` 实现的 `roundeven`/`rint`/`nearbyint`）、极值（`minimum`/`maximum`）与分类（`is_subnormal`、`is_sign_negative`、`is_sign_positive`）辅助函数均已在双层注册并降级，包括 `expm1`、`log1p`、`hypot`、`cbrt` 与 `powi` 的 AOT 降级；多态浮点取反（`fneg`/`fms`）在 AOT 降级中仍受限。 |
+| `memory` | partial | 值级操作与原始指针桥接已覆盖。`memcpy`、`memmove`、`memset`、`memcmp` 和 `secure_zero` 均接受整数地址或指针，`ptr_is_aligned_to` 可用，`uninit<T>()` 与 `zeroed<T>()` 在双层上跨泛型实例化携带已声明的存储布局元数据（`InitMemory`），且直接调用 `@intrinsic("replace", slot, replacement)` 会强制执行完整的受检槽位写入来源与所有权规则。 |
 | `atomic` | partial | 解释器套件通过；AOT 下 compare-and-swap 的 `(observed, succeeded)` 元组处理及基于 `List` 原始指针的原子存储仍为部分支持。 |
 | `type_info` | partial | 类型属性在两个执行层中均保留声明见证。`needs_drop<T>()` 会读取声明的析构计划；不完整的见证会被拒绝。 |
 | `conversion` | partial | 字节序结果在解释器和 AOT 中存在表示限制；参见[字节转换限制](#byte-conversion-limitations)。Float32 位重解释同样存在 AOT 限制。 |
 | `control` | partial | 分支提示、空操作、操作系统随机辅助函数以及 panic 载荷恢复在双层均已通过；泛型 `expect<T>` 结果在算术运算中的拆箱仍是已知限制。 |
 | `platform` | complete | 双层均已通过。 |
 | `tensor` | partial | 完整接口已在解释器中通过真实 CPU 内核运行。发射器与解释器共享统一的 `[dst][mode?][arg-registers]` 线格式契约。**提前编译 (AOT)：** 核心操作（`new`、`fill`、`from_slice`、元素访问、`binop`、`unop`、`matmul`、`reduce`、`reshape`、`transpose`、`softmax`、`clone`）会降级为原生 IR；其余操作会以明确点名该操作的运行时错误失败，而不是在链接时失败。 |
-| `simd` / `gpu` | undocumented | 两个接口均尚未经过一致性验证。`simd` 仍受限于非确定性的内建查找以及缺失的 `splat`/`reduce` 降级；`gpu` 正在等待操作数形态对齐及其一致性测试套件。请将两者视为暂不可用。 |
-| `lowlevel/*` | partial | 架构文件（`x86_64`、`aarch64`、`kernel`、`mmio`）属于特权指令/`@llvm_only`。伞状模块的跨平台接口（`CpuCapabilities`、`detect_capabilities()`、SIMD 宽度常量）已覆盖；`const` 项上的 `@cfg` 目前会选择回退分支（例如在 `aarch64` 上 `MAX_SIMD_WIDTH` 求值为 128）。 |
+| `simd` / `gpu` | undocumented | 两个接口均缺乏完整的一致性覆盖。`simd` 仍受限于缺少多通道向量编码的单通道标量 VBC 降级；`gpu` 缺少操作数形态对齐与一致性测试套件。请将两者视为不可用。 |
+| `lowlevel/*` | partial | 架构文件（`x86_64`、`aarch64`、`kernel`、`mmio`）属于特权指令/`@llvm_only`。伞状模块的跨平台接口（`CpuCapabilities`、`detect_capabilities()`、SIMD 宽度常量）已覆盖；`const` 项上的 `@cfg` 会选择回退分支（例如在 `aarch64` 上 `MAX_SIMD_WIDTH` 求值为 128）。 |
 | `runtime/tier,time,text,mem_raw,cbgr` | partial | 解释器套件已通过；部分 AOT 路径仍为部分支持。 |
 | `runtime/sync` | partial | 解释器控制项与 `--exact` 下的定向 AOT 检查覆盖了所声明的引用层与可变性签名。 |
 | `runtime/os` | partial | 单元测试、集成测试与性质定律（UTF-8 往返恒等性、seek 代数、删除生命周期）在 `--interp` 下均已通过。 |
@@ -151,20 +151,17 @@ wrapping_next_power_of_two<T: Integer>(a) -> T
 测试套件：`core-tests/intrinsics/arithmetic/`。
 
 **`--interp` 已覆盖：** `add`、`sub`、`mul`、`div`、`rem`、`neg`、`abs`、
-`abs_signed`、`signum`；`checked_add`/`sub`/`mul`/`div`（含 `_u64`）；
-`add_overflow`、`sub_overflow`、`mul_overflow` 及 `overflowing_add`/`sub`/`mul` 别名；
-`wrapping_add`/`sub`/`mul`/`neg`/`shl`/`shr`（`Int`）以及指定位宽的
-`wrapping_*_u8`/`_i8`/`_u32`；`saturating_add`/`sub`/`mul`/`neg`/`abs` 及
-`saturating_*_u8`/`_u16`/`_u32`/`_i32`；比较包装器（`eq`/`ne`/`lt`/`le`/`gt`/`ge`）；
-以及 `ilog2`。显式 `mount X.{name}` 声明会直接绑定所挂载的内建名称，不会与未挂载的重载发生冲突。泛型自由函数 `min`、`max` 和 `clamp` 在源码定义中使用了浮点的 `minnum` 和 `maxnum`；若需精确的整数序比较，请使用接收者方法 `x.min(y)`、`x.max(y)` 和 `x.clamp(lo, hi)`。
+`abs_signed`、`signum`；`checked_add`/`sub`/`mul`/`div`/`rem`/`neg`/`abs`/`shl`/`shr`（含 `_u64`）；
+`add_overflow`、`sub_overflow`、`mul_overflow` 及 `overflowing_add`/`sub`/`mul`/`neg`/`shl`/`shr`；
+`wrapping_add`/`sub`/`mul`/`div`/`rem`/`neg`/`abs`/`shl`/`shr`（`Int`）以及指定位宽的
+`wrapping_*_u8`/`_i8`/`_u32`；`saturating_add`/`sub`/`mul`/`div`/`neg`/`abs` 及
+`saturating_*_u8`/`_i8`/`_u16`/`_i16`/`_u32`/`_i32`/`_i64`；
+`widening_mul`、`widening_mul_signed`、`carrying_add`、`borrowing_sub`；
+比较包装器（`eq`/`ne`/`lt`/`le`/`gt`/`ge`）；以及整数工具函数（`leading_sign_bits`、`ilog2`、`ilog10`、`is_power_of_two`、`checked_next_power_of_two`、`wrapping_next_power_of_two`）。没有专用 VBC 操作码的运算（`checked_rem`、`checked_shl`/`shr`、`overflowing_neg`/`shl`/`shr`、`saturating_div`、`widening_mul[_signed]`、`carrying_add`、`borrowing_sub`、`leading_sign_bits`、`ilog10`、`is_power_of_two`、`checked_next_power_of_two`、`wrapping_next_power_of_two`）在 `core/intrinsics/arithmetic.vr` 中直接以纯 Verum 函数体实现。显式 `mount X.{name}` 声明会直接绑定所挂载的内建名称，不会与未挂载的重载发生冲突。泛型自由函数 `min`、`max` 和 `clamp` 在源码定义中使用了浮点的 `minnum` 和 `maxnum`；若需精确的整数序比较，请使用接收者方法 `x.min(y)`、`x.max(y)` 和 `x.clamp(lo, hi)`。
 
 **已知限制：**
 
-- **缺失注册表条目：** `is_power_of_two` 和 `checked_rem` 尚无 `lookup_intrinsic` 降级。
-- **嵌套调用分发：** 嵌套的泛型内建调用（例如 `mul(a, add(b, c))`）可能错误分发外层调用。
-- **未实现的算术操作：** `overflowing_neg`/`shl`/`shr`、`wrapping_div`/`rem`/`abs`、`wrapping_next_power_of_two`、`widening_mul[_signed]`、`carrying_add`、`borrowing_sub`、`checked_shl`/`shr`、`checked_next_power_of_two`、`ilog10`、`leading_sign_bits` 和 `saturating_div` 尚无运行时降级。
-
-在这些限制解决之前，请优先使用运算符形式（`==`、`<`、`+`、`*` 等）和指定位宽的内建函数（`saturating_add_u32` 等），而非泛型自由函数。
+- **嵌套调用分发：** 嵌套的泛型内建调用（例如 `mul(a, add(b, c))`）可能错误分发外层调用。在嵌套泛型表达式中，请优先使用运算符形式（`==`、`<`、`+`、`*` 等）和指定位宽的内建函数（`saturating_add_u32` 等）。
 
 ---
 
@@ -255,15 +252,9 @@ min_positive<T>() -> T    max_float<T>() -> T
 
 ### 一致性状态 — float（partial） {#conformance-status-float-partial}
 
-测试套件：`core-tests/intrinsics/float/`。解释器覆盖基本数学函数、`trunc`（经由 `trunc_f64` 向零舍入）、`fneg` / `fms` 以及 IEEE-754 常量（`epsilon`、`min_positive`、`max_float`）。
+测试套件：`core-tests/intrinsics/float/`。双层均注册并降级了基本数学函数、向偶数半舍入（经由 `MathSubOpcode::RoundEvenF64` 实现的 `roundeven`、`rint`、`nearbyint`）、`trunc`（经由 `trunc_f64`）、极值（`minimum`、`maximum`）、分类谓词（`is_subnormal`、`is_sign_negative`、`is_sign_positive`）、`expm1`、`log1p`、`hypot`、`cbrt`、`powi` 以及 IEEE-754 常量（`epsilon`、`min_positive`、`max_float`）。
 
-**已知限制 —— 解释器（待添加专用操作码）：**
-
-- 向偶数半舍入：`roundeven`、`rint` 和 `nearbyint`。
-- IEEE 754-2019 传播 NaN 的极值：`minimum` 和 `maximum`。
-- 其余分类谓词：`is_subnormal`、`is_sign_negative` 和 `is_sign_positive`。
-
-**已知限制 —— 仅限 AOT（解释器通过）：** `fneg`/`fms`（多态取反在 AOT 降级中尚未对浮点数取反）以及 `hypot`、`cbrt`、`expm1`、`log1p`、`powi` 的 AOT 降级。
+**已知限制 —— 仅限 AOT（解释器通过）：** 多态浮点取反（`fneg`/`fms`）在 AOT 降级中不会对浮点数取反。
 
 ---
 
@@ -286,7 +277,7 @@ min_positive<T>() -> T    max_float<T>() -> T
 
 `Atomic` 和 `Integer` 是相互独立的能力：整数算术涵盖 128 位值，而标准原子操作实现覆盖最高 64 位的标量宽度。`target_has_atomic<T>()` 用于检查所选目标是否支持；仅凭协议实现本身并不能证明目标支持或无锁性（lock freedom）。
 
-泛型包装器尚未完全满足运行时使用的要求。其当前的 VBC 别名即使面对更窄的类型也会选择 64 位操作；对此类存储请使用显式指定位宽的原语。此外，在检查器确立所存储引用的来源期间，泛型转发函数也可能因 `E312` 被拒绝。这些限制存在于泛型包装器路径中，与目标能力查询无关。参见[内建分发实现](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/intrinsics/mod.rs)。
+泛型包装器未完全满足运行时使用的要求。其 VBC 别名即使面对更窄的类型也会选择 64 位操作；对此类存储请使用显式指定位宽的原语。此外，在检查器确立所存储引用的来源期间，泛型转发函数也可能因 `E312` 被拒绝。这些限制存在于泛型包装器路径中，与目标能力查询无关。参见[内建分发实现](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/intrinsics/mod.rs)。
 
 ### VBC 直连指定位宽原语 {#vbc-direct-width-specific-primitives}
 
@@ -405,7 +396,7 @@ fn main() {
 }
 ```
 
-在 `core.intrinsics.memory` 中，不安全函数 `uninit<T>()` 和 `zeroed<T>()` 直接返回 `T`。在读取或析构来自 `uninit<T>()` 的存储之前，必须先对其进行初始化。只有当全零比特模式对 `T` 有效时，才可将 `zeroed<T>()` 的结果作为值使用。
+在 `core.intrinsics.memory` 中，不安全函数 `uninit<T>()` 和 `zeroed<T>()` 直接返回 `T`，并在两个执行层上跨泛型实例化保留 `T` 已声明的存储布局（`InitMemory`）。在读取或析构来自 `uninit<T>()` 的存储之前，必须先对其进行初始化。只有当全零比特模式对 `T` 有效时，才可将 `zeroed<T>()` 的结果作为值使用。
 
 若需手动初始化，`core.base.memory.MaybeUninit<T>` 包装单个 `T` 而不带初始化标签。请自行跟踪成功的写入（包括通过 `as_mut_ptr()` 的写入）。仅在确定槽位包含有效的 `T` 之后，才可调用 `assume_init()`、`assume_init_ref()` 或 `assume_init_mut()`。原始引用无法确立这一事实。
 
@@ -413,9 +404,9 @@ fn main() {
 
 ### 原始内存与对齐 {#raw-memory-and-alignment}
 
-使用 `ptr_is_aligned<T>` 根据 `T.alignment` 检查地址。此检查既不会读取值，也不会证明该地址处于活跃状态。对于可能不满足 `T` 自然对齐的地址上的值，请使用 `ptr_read_unaligned<T>` 或 `ptr_write_unaligned<T>`。调用方仍需确保存在覆盖完整值的活跃、可读或可写区域。从存储中读取的值必须具备与其声明类型相符的有效表示。请在 `unsafe` 块中调用 `volatile_copy` 和 `volatile_set`。计数以元素为单位。请提供位宽为 8、16、32 或 64 位的具体整数、`Float32`、`Float64`、`Bool` 或 `Char`。开放类型参数或相同大小的记录无法确立元素类型。
+使用 `ptr_is_aligned<T>` 根据 `T.alignment` 检查地址。此检查既不会读取值，也不会证明该地址处于活跃状态。对于可能不满足 `T` 自然对齐的地址上的值，请使用 `ptr_read_unaligned<T>` 或 `ptr_write_unaligned<T>`。调用方需要确保存在覆盖完整值的活跃、可读或可写区域。从存储中读取的值必须具备与其声明类型相符的有效表示。请在 `unsafe` 块中调用 `volatile_copy` 和 `volatile_set`。计数以元素为单位。请提供位宽为 8、16、32 或 64 位的具体整数、`Float32`、`Float64`、`Bool` 或 `Char`。开放类型参数或相同大小的记录无法确立元素类型。
 
-对于非零计数，请提供已对齐的指针及目标处足够的可写空间。复制操作还需要已初始化且可读的源元素。允许范围重叠；自复制仍会执行每一次易失性（volatile）读写。零计数允许空指针。易失性访问不提供任何原子性或同步语义。
+对于非零计数，请提供已对齐的指针及目标处足够的可写空间。复制操作还需要已初始化且可读的源元素。允许范围重叠；自复制会执行每一次易失性（volatile）读写。零计数允许空指针。易失性访问不提供任何原子性或同步语义。
 
 原始写入会转移其参数的所有权，并跳过先前内容的析构函数。请先释放任何先前的所有者。在读回仿射（affine）值之后，请消费该所有者一次，并将旧字节视为未初始化。包含多个字段的记录占据完整的 Verum 值槽位。对于外部线格式，请逐个读取标量字段并显式处理字节序。
 
@@ -591,30 +582,53 @@ spin_hint()                                // pause / yield 指令
 
 ## SIMD {#simd}
 
-通道级原语。更高层 API 位于 [`simd`](/zh/docs/stdlib/simd)。
+通道级原语（`core/intrinsics/simd.vr`）。更高层 API 位于 [`simd`](/zh/docs/stdlib/simd)。
 
 ```verum
-simd_extract<V, T>(v: V, lane: Int) -> T
-simd_insert<V, T>(v: V, lane: Int, value: T) -> V
-simd_shuffle<V, const MASK: [UInt32]>(a: V, b: V) -> V
+simd_splat<V, T>(val: T) -> V
+simd_extract<V, T>(vec: V, idx: UInt32) -> T
+simd_insert<V, T>(vec: V, idx: UInt32, val: T) -> V
+simd_shuffle<V, M>(a: V, b: V, mask: M) -> V
 
-simd_reduce_add<V, T>(v: V) -> T
-simd_reduce_mul<V, T>(v: V) -> T
-simd_reduce_min<V, T>(v: V) -> T
-simd_reduce_max<V, T>(v: V) -> T
+// 水平归约
+simd_reduce_add<V, T>(vec: V) -> T
+simd_reduce_mul<V, T>(vec: V) -> T
+simd_reduce_min<V, T>(vec: V) -> T
+simd_reduce_max<V, T>(vec: V) -> T
+simd_reduce_and<V, T>(vec: V) -> T
+simd_reduce_or<V, T>(vec: V) -> T
+simd_reduce_xor<V, T>(vec: V) -> T
 
-simd_reduce_and<V, T>(v: V) -> T
-simd_reduce_or<V, T>(v: V) -> T
-simd_reduce_xor<V, T>(v: V) -> T
+// 逐元素算术
+simd_add<V>(a: V, b: V) -> V      simd_sub<V>(a: V, b: V) -> V
+simd_mul<V>(a: V, b: V) -> V      simd_div<V>(a: V, b: V) -> V
+simd_neg<V>(a: V) -> V            simd_abs<V>(a: V) -> V
+simd_sqrt<V>(a: V) -> V           simd_fma<V>(a: V, b: V, c: V) -> V
+simd_min<V>(a: V, b: V) -> V      simd_max<V>(a: V, b: V) -> V
+
+// 比较与掩码选择
+simd_cmp_eq<V, M>(a: V, b: V) -> M   simd_cmp_ne<V, M>(a: V, b: V) -> M
+simd_cmp_lt<V, M>(a: V, b: V) -> M   simd_cmp_le<V, M>(a: V, b: V) -> M
+simd_cmp_gt<V, M>(a: V, b: V) -> M   simd_cmp_ge<V, M>(a: V, b: V) -> M
+simd_select<M, V>(mask: M, a: V, b: V) -> V
+
+// 按位运算与移位
+simd_bitwise_and<V>(a: V, b: V) -> V  simd_bitwise_or<V>(a: V, b: V) -> V
+simd_bitwise_xor<V>(a: V, b: V) -> V  simd_bitwise_not<V>(a: V) -> V
+simd_shift_left<V, S>(a: V, amount: S) -> V
+simd_shift_right<V, S>(a: V, amount: S) -> V
 ```
 
 ---
 
 ## 张量 {#tensor}
 
-基于**不透明句柄**的运行时张量计算（在专用句柄类型落地之前，接口层暂用 `Int` 表示）。为 `math.tensor` 和自动微分栈提供支撑。解释器运行真实的 CPU 内核（`interpreter/tensor.rs`；包括 SVD/QR/eig/einsum/conv2d）；Tier 1 降级为 `verum_tensor_*` IR 函数体。
+基于**不透明句柄**的运行时张量计算（接口层以 `Int` 表示）。为 `math.tensor` 和自动微分栈提供支撑。解释器运行 CPU 内核（`crates/verum_vbc/src/interpreter/tensor.rs`；包括 SVD/QR/eig/einsum/conv2d）；Tier 1 直接降级为 LLVM IR，不含 C/C++ 垫片。
 
-**线格式契约。** 每项张量内建函数都会发射带有操作数 `[dst][mode?][arg-registers…]` 的 `TensorExtended` —— 所有值均通过寄存器传入，绝不作为内联立即数，并且由操作数字节包络（而非分支读取）推进指令流。这是发射器、解释器分支与 AOT 降级共享的单一权威规范。
+**线格式契约与子操作码编码。** 每项张量内建函数都会发射带有操作数 `[dst][mode?][arg-registers…]` 的 `Opcode::TensorExtended`（`0xFC`）—— 所有值均通过寄存器传入，绝不作为内联立即数，并且由操作数字节包络（而非分支读取）推进指令流。这是发射器、解释器分支与 AOT 降级共享的单一权威规范。在 `TensorSubOpcode` 中：
+
+- `TensorSubOpcode::BatchNorm` 分配的子操作码为 **`0xB9`**。
+- 子操作码字节 **`0xFF`** 永久保留为 `TENSOR_EXT_ESCAPE_SUB_OP`，用于扩展的 `TensorExtSubOpcode` 转义包络（`[0xFC, 0xFF, varint(1 + payload_len), ext_sub_op, payload...]`）。`TensorSubOpcode::from_byte(0xFF)` 永久返回 `None`，确保 `BatchNorm` 操作数不会与转义包络冲突。
 
 ### 元素数据类型（`DTYPE_*` 常量） {#element-dtypes-dtype-constants}
 
@@ -646,7 +660,7 @@ simd_reduce_xor<V, T>(v: V) -> T
 `tensor_binop`：0 add · 1 sub · 2 mul · 3 div · 4 pow · 5 mod · 6 min · 7 max。
 `tensor_cmp`：0 eq · 1 ne · 2 lt · 3 le · 4 gt · 5 ge（Bool 张量）。
 `tensor_reduce`：0 sum · 1 **prod** · 2 max · 3 min · 4 **mean** · 5 var（axis &lt; 0 时对全部轴归约）。
-`tensor_cumulative`：0 sum · 1 prod。
+`tensor_cumulative`：0 sum · 1 prod · 2 max · 3 min。
 这些字节值由 VBC 指令定义中的 `TensorUnaryOp`、`TensorBinaryOp`、`TensorReduceOp` 和 `CompareOp` 定义。
 
 ### 按组划分的接口 {#surface-by-group}
@@ -698,14 +712,14 @@ tensor_one_hot(indices, classes)       tensor_fft(t)
 tensor_flash_attention(q, k, v)        // softmax(Q·Kᵀ/√dₖ)·V
 ```
 
-### 单输出契约（直至多输出接口落地） {#single-output-contracts-until-the-multi-output-surface-lands}
+### 单输出契约 {#single-output-contracts}
 
-`.vr` 接口仅返回单个句柄，因此每个分解操作均返回其文档规定的**主因子**：`tensor_qr → Q`、`tensor_svd → singular values`、`tensor_lu → U`、`tensor_eig`/`tensor_eigh → eigenvalues`、`tensor_topk → values`、`tensor_split`/`split_at → List of handles`。完整的多因子接口仍在陆续补齐中。
+`.vr` 接口仅返回单个句柄，因此每个分解操作均返回其文档规定的**主因子**：`tensor_qr → Q`、`tensor_svd → singular values`、`tensor_lu → U`、`tensor_eig`/`tensor_eigh → eigenvalues`、`tensor_topk → values`、`tensor_split`/`split_at → List of handles`。该原始句柄接口不暴露多因子返回元组；如需获取全部分解因子，请使用 `core.math.linalg` 中的分解函数。
 
 ### 层级契约 {#tier-contract}
 
-* **解释器（Tier 0）** —— 完整接口，真实内核；一致性测试：`core-tests/intrinsics/tensor`。
-* **AOT（Tier 1）** —— 核心组（`new`/`fill`/`from_slice`/元素访问/`binop`/`unop`/`matmul`/`reduce`/`reshape`/`transpose`/`softmax`/`clone`）拥有真实的 IR 函数体；其余所有操作目前均降级为标明操作名称的**显式运行时 panic**（`"<op>: no Tier-1 lowering yet"`），而不是已声明但未定义的外部符号，因此不受支持的操作会在调用点失败，而非在链接时失败。遵循轴向（axis-honouring）的归约和 softmax 也位于尚未降级的列表中。
+* **解释器（Tier 0）** —— 完整接口，CPU 内核；一致性测试：`core-tests/intrinsics/tensor`。
+* **AOT（Tier 1）** —— 核心组（`new`/`fill`/`from_slice`/元素访问/`binop`/`unop`/`matmul`/`reduce`/`reshape`/`transpose`/`softmax`/`clone`）会降级为原生 IR 函数体；其余所有操作均降级为标明不支持操作名称的运行时陷阱（trap），而不是未定义的外部符号，因此不受支持的操作会在调用点失败，而非在链接时失败。遵循轴向的归约与 softmax 属于没有 Tier-1 降级的操作。
 
 ### 已知限制 {#open-defects}
 
@@ -714,7 +728,7 @@ tensor_flash_attention(q, k, v)        // softmax(Q·Kᵀ/√dₖ)·V
 | 行向量与矩阵广播不返回结果 | 请在运算前显式扩展操作数。 |
 | `det` 和 `trace` 通过错误的值通道返回结果 | 其结果不可用；请改用矩阵分解进行计算。 |
 | 提前编译时归约与 softmax 忽略 `axis` | 它们会对全部元素执行归约。在解释器下 `axis` 会被遵循。 |
-| 张量缺少自动回收与 `Display` 格式化 | 原生张量会在内部存储 `dtype`/形状头部元数据以用于分配与 `verum_tensor_free`，但长循环中的张量尚不会自动回收，且在 f-string 中会以原始句柄形式显示。 |
+| 张量缺少自动回收与 `Display` 格式化 | 原生张量会在内部存储 `dtype`/形状头部元数据以用于分配与 `verum_tensor_free`，但长循环中的张量不会自动回收，且在 f-string 中会以原始句柄形式显示。 |
 | 元素访问忽略视图的步长（stride） | 请通过底层张量读取，而不要通过视图读取。 |
 
 ---
@@ -786,9 +800,9 @@ gpu_marker_pop()
 
 该模块声明了原始运行时 ABI。其不透明句柄并未实现 `Future`，仅凭声明本身也不能确立后端支持。
 
-带类型的一次性轮询函数是 `core.async.intrinsics.future_poll_sync<F: Future>(&mut F) -> Maybe<F.Output>`。它会使用空操作唤醒器（no-op waker）调用一次所选的 `Future.poll` 实现，当返回 `Poll.Ready(value)` 时返回 `Some(value)`，当返回 `Poll.Pending` 时返回 `None`。它不会驱动执行器，也不会安排后续唤醒。
+带类型的一次性轮询函数是 `core.async.intrinsics.future_poll_sync<F: Future>(future: &mut F, cx: &mut Context) -> Maybe<F.Output>`。它会使用调用方的 `&mut Context` 调用一次所选的 `Future.poll` 实现，当返回 `Poll.Ready(value)` 时返回 `Some(value)`，当返回 `Poll.Pending` 时返回 `None`。挂起的 Future 可以克隆所提供的唤醒器以用于后续通知，而就绪值会保留由 Future 或上下文提供的任何引用生命周期。它不会驱动执行器。
 
-原始的 `@intrinsic("future_poll_sync")` 和 `@intrinsic("exec_with_recovery")` 操作尚无实现。对这些声明的调用会被虚拟机拒绝；AOT 降级也会拒绝可达的未受支持声明。既不能从这些原始操作推断出挂起结果，也不能推断出成功恢复。轮询请使用带类型的 Future 接口；恢复 API 则需要各自独立的实现与验证。
+原始的 `@intrinsic("future_poll_sync")` 和 `@intrinsic("exec_with_recovery")` 操作没有实现。对这些声明的调用会被虚拟机拒绝；AOT 降级也会拒绝可达的未受支持声明。既不能从这些原始操作推断出挂起结果，也不能推断出成功恢复。轮询请使用带类型的 Future 接口；恢复 API 则需要各自独立的实现与验证。
 
 其他原始声明包括 `spawn_with_env`、`executor_spawn`、`executor_block_on`、`default_executor`、`spawn_supervised` 以及 `supervisor_set_parent`。它们的契约使用模块中声明的 `Raw*` 句柄类型。关于带类型 API 及其限制，请参见 [async](/zh/docs/stdlib/async) 和 [runtime](/zh/docs/stdlib/runtime)。
 
@@ -904,16 +918,15 @@ fn snapshot(source: &Text) -> (Text, Int) {
 | `char_encode_utf8(ch, buf)` | 写入可变字节切片的 UTF-8 字节数 |
 
 
-### 执行模式（`runtime/mode.vr`） {#execution-mode-runtime-mode-vr}
+### 执行层级（`runtime/tier.vr`） {#execution-tier-runtime-tier-vr}
 
 ```verum
-is_interpreted() -> Bool       // 在 VBC 解释器下运行时为 true
-current_mode() -> ExecutionMode  // Interpreter | Aot
-get_tier() -> ExecutionTier      // Tier0_Full | Tier1_Epoch |
-                                 //   Tier2_Gen | Tier3_Unchecked
+is_interpreted() -> Bool        // 在 VBC 解释器（Tier 0）中为 true；在 AOT 中为 false
+get_tier() -> UInt8             // 0 = VBC 解释器，3 = LLVM AOT
+tier_promote(func_id: UInt32)   // 层级提升提示
 ```
 
-`ExecutionTier` 是*当前引用*的 CBGR（基于能力与代际的引用）安全层级，而不是进程的执行模式。执行模式始终只有两个可能值之一——Verum 没有 JIT。
+`get_tier()` 报告 VBC/AOT 执行层级（`0` 表示 VBC 解释器，`3` 表示 LLVM AOT）；Verum 编译到 VBC 解释器或原生 AOT，不包含 JIT。CBGR 引用安全层级（`ExecutionTier`）是定义在 `core.runtime.env` 中的独立类型。
 
 ---
 

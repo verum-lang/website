@@ -5,7 +5,7 @@ description: "如何运行、解读与归档架构审计门控。捆绑聚合器
 slug: "/zh/docs/architecture-types/audit-protocol"
 locale: "zh"
 canonicalId: "architecture-types/audit-protocol"
-canonicalSha256: "e8373e06c537195e"
+canonicalSha256: "97daa4c577900fa1"
 ---
 
 # 审计协议 — 运行门控 {#audit-protocol-running-the-gates}
@@ -47,7 +47,7 @@ module my_app.payment.checkout;
 
 **每轮审计的四个职能**（依据 [CVE —— 通过已声明目的实现审计终止](./cve/overview.md#purpose-disclosure)）：
 
-1. **区分（Differentiating）** —— 确定工件在哪些轴上已闭合，在哪些轴上尚未闭合。
+1. **区分（Differentiating）** —— 确定工件在哪些轴上已闭合，在哪些轴上未闭合。
 2. **目标导向（Goal-directing）** —— 将观测到的配置与已声明阈值进行比对。
 3. **转译（Translating）** —— 将观测到的缺陷转化为三种操作之一：补全（Action A）、降级（Action B）、删除（Action C）。
 4. **终止（Terminating）** —— 签发“审计完成”或“需要下一轮”的判定。
@@ -56,7 +56,7 @@ module my_app.payment.checkout;
 
 ## 1. 审计门控目录 —— `verum audit` {#1-the-catalog-of-audit-gates}
 
-`verum audit` 以标志（flag）的形式暴露各门控。每个标志精确运行一个门控；组合运行则是显式指定的。截至当前版本，目录包含划分为八个分区的 **约 45 个门控**：
+`verum audit` 以标志（flag）的形式暴露各门控。每个标志运行一个门控；组合运行须显式指定。目录将所有门控划分为八个分区：
 
 ### 1.1 内核可靠性分区 {#1-1-kernel-soundness-band}
 
@@ -110,7 +110,7 @@ module my_app.payment.checkout;
 | `--no-coord` | 缺失 MSFS 坐标声明的 cog | `no-coord.json` |
 | `--coherent` | 操作一致性（M4.E）：α/ε 双向证书判定 | `coherent.json` |
 | `--epsilon` | ε 侧施行审计（Diakrisis 108.T 对偶性） | `epsilon.json` |
-| `--proof-honesty` | 语法级证明体分类；不进行证明回放 | `proof-honesty.json` |
+| `--proof-honesty` | 跨 9 个类别的语法级证明体分类（不进行证明回放）；与 `verum_verification::contract_honesty`（`ARH-001..004`）配合使用 | `proof-honesty.json` |
 
 ### 1.5 跨格式与导出分区 {#1-5-cross-format-export-band}
 
@@ -120,12 +120,12 @@ module my_app.payment.checkout;
 | `--cross-format` | 跨格式覆盖矩阵（哪些证明可导出到哪些证明器） | `cross-format.json` |
 | `--owl2-classify` | 语料库的 OWL 2 FS 本体分类图 | `owl2-classify.json` |
 
-### 1.6 路线图 / 覆盖率分区 {#1-6-roadmap-coverage-band}
+### 1.6 机械化与覆盖率分区 {#16-roadmap-coverage-band}
 
 | 标志 | 验证内容 | 输出 |
 |------|----------|--------|
-| `--htt-roadmap` | Lurie HTT 机械化路线图状态 | `htt-roadmap.json` |
-| `--ar-roadmap` | Arnold 稳定性机械化路线图状态 | `ar-roadmap.json` |
+| `--htt-roadmap` | Lurie 高阶拓扑斯理论（Higher Topos Theory）机械化覆盖率（`verum_kernel::mechanisation_roadmap`） | `htt-roadmap.json` |
+| `--ar-roadmap` | Adámek–Rosický（1994）局部可表现与可及范畴机械化覆盖率 | `ar-roadmap.json` |
 | `--manifest-coverage` | 逐内核组件清单的清单与文件系统覆盖率 | `manifest-coverage.json` |
 | `--mls-coverage` | MSFS 语料库覆盖率分类 | `mls-coverage.json` |
 | `--verify-ladder` | 逐 cog 验证策略阶梯枚举 | `verify-ladder.json` |
@@ -143,7 +143,7 @@ module my_app.payment.checkout;
 
 | 标志 | 验证内容 | 输出 |
 |------|----------|--------|
-| `--bundle` | 附带运行与可执行文件身份的当前门控执行诊断；不作聚合证明声明 | `bundle.json` |
+| `--bundle` | 附带运行与可执行文件身份的门控执行诊断；不作聚合证明声明 | `bundle.json` |
 
 即使输入未发生任何变化，绑定运行（run-bound）的回执也具有各自独立的调用身份。语义结果的确定性并不使两次执行成为同一次运行。
 
@@ -173,7 +173,7 @@ module my_app.payment.checkout;
 
 > *给定该 Shape，如果我们改变其中一项原语，该不变量是否依然成立？*
 
-当测试集中的每一项均返回 `HoldsBoth`（不变量在基准和反事实下均成立）时，门控判定为 `stable`。`HoldsBaseOnly` 条目表示一条*脆弱的*不变量——它在今天成立，但在反事实变更下会破坏。`HoldsNeither` 条目表示该不变量*根本上不稳定*——门控失败。
+当测试集中的每一项均返回 `HoldsBoth`（不变量在基准和反事实下均成立）时，门控判定为 `stable`。`HoldsBaseOnly` 条目表示一条*脆弱的*不变量——它在基准 Shape 上成立，但在反事实变更下会破坏。`HoldsNeither` 条目表示该不变量*根本上不稳定*——门控失败。
 
 输出 JSON 携带每一项的 `InvariantStatus`（四个分支：`HoldsBoth` / `HoldsBaseOnly` / `HoldsVarOnly` / `HoldsNeither`），以便审计员无需重新运行门控即可发现脆弱的不变量。
 
@@ -186,10 +186,10 @@ module my_app.payment.checkout;
 
 针对每条规则，门控报告：
 
-- `BothAccept` —— 两个内核均接受该证书。✓
-- `BothReject` —— 两个内核均拒绝。✓（预期阴性用例）
-- `Disagreement` —— 内核之间存在分歧。✗ —— 门控失败；表明存在内核实现缺陷。
-- `NotYetSelfHosting` —— 仅用于可观测性；其中一个内核尚无证书可供检查（过渡状态）。
+- `BothAccept` —— 两个内核均接受该证书（已接受）。
+- `BothReject` —— 两个内核均拒绝（预期阴性用例）。
+- `Disagreement` —— 内核之间存在分歧（门控失败；表明存在内核实现缺陷）。
+- `NotYetSelfHosting` —— 仅用于可观测性，适用于其中一个内核没有证书可供检查的情形。
 
 一致性仅针对所提供的证书。它并不意味着每条源码定理均已繁饰并受检，也不构成检查器自身可靠性的证明。任何分歧均会导致审计失败。
 
@@ -203,7 +203,7 @@ module my_app.payment.checkout;
 
 检查模型的四个具名阶段：`Base`、`StableUnderUniverseAscent`、`BoundedByOneInaccessible` 与 `AbsoluteBoundaryEmpty`。其数据由已声明的规则足迹、有限见证样本及引用构成。
 
-报告携带 `proof_status: "structural_only"` 与 `load_bearing: false`。正数的阶段数和样本数仍作为诊断信息提供；而两个证明消除计数均为零。该命令返回非零退出码，因为尚未对具名的数学义务执行任何证明回放。
+报告携带 `proof_status: "structural_only"` 与 `load_bearing: false`。正数的阶段数和样本数仍作为诊断信息提供；而两个证明消除计数均为零。该命令返回非零退出码，因为未对具名的数学义务执行任何证明回放。
 
 比较已声明的基数指标并不能确立一致性界限；检查有限个宇宙指标也不能确立全称稳定性。完整字段契约请参阅[反射塔（Reflection tower）](../verification/reflection-tower.md)。
 
@@ -212,10 +212,11 @@ module my_app.payment.checkout;
 Verum 的代码生成流水线是一条遍（pass）链（VBC 降级、SSA 构建、寄存器分配、线性扫描寄存器分配、LLVM 发射、机器码发射）。每个遍都有一项公开发布的可靠性不变量（例如，“寄存器分配保持程序语义”）。codegen-attestation 门控按遍报告：
 
 - `Discharged` —— 该不变量在 Verum 内部拥有公开发布的证明。
-- `AdmittedWithIou` —— 该不变量凭借对已发表外部证明（CompCert、Vellvm、CompCertELF 等）的引用而获得承认。
-- `NotYetAttested` —— 该不变量“仅通过代码审查信任”——尚未有已发布或已承认的证明。
+- `DischargedByFramework` —— 该不变量由已注册框架中引用的上游证明 `(lemma_path, framework, citation)` 解决。
+- `AdmittedWithIou` —— 该不变量携带已命名但未解决的 IOU 获准，引用已发表的外部文献（CompCert、Vellvm、CompCertELF 等）并配有对应的 `core/verify/codegen_soundness/<tag>.vr` 声明。
+- `NotYetAttested` —— 该不变量仅通过代码审查信任，未记录任何认证。
 
-Verum 的 V0 基线对每个遍均为 `AdmittedWithIou`；完成各项消除是一项跨越多年的工程，各条目将逐一翻转状态。
+`verum_kernel::codegen_attestation::manifest()` 中的全部六个遍均携带 `AdmittedWithIou`，并附有文献引用及对应的 `.vr` 声明；随着各遍的模拟证明逐步机械化，各个条目可分别推进至 `DischargedByFramework` 或 `Discharged`。
 
 ### 3.7 `--framework-axioms` —— 引用清单 {#3-7-framework-axioms-citation-roster}
 
@@ -233,7 +234,7 @@ Verum 的 V0 基线对每个遍均为 `AdmittedWithIou`；完成各项消除是�
 
 | 报告 | 版本 | 证明权威字段 |
 |---|---|---|
-| `--proof-honesty` | `1` | 仅语法分类；不包含证明回放结果。 |
+| `--proof-honesty` | `1` | 跨九个证明体类别的语法分类（`crates/verum_cli/src/commands/audit/proof_honesty.rs`）；不包含证明回放结果。规范诚实性（`ARH-001` 空的或默认 `true` 命题、`ARH-002` 空洞后置条件/重言式、`ARH-003` 复述前提 `ensures ⊆ requires`、`ARH-004` 矛盾前置条件）由 `crates/verum_verification/src/contract_honesty.rs` 独立强制执行，并采用深度有界遍历（`MAX_ANALYSIS_DEPTH = 256`）。 |
 | `--kernel-discharged-axioms` | `3` | `proof_status`、`citation_count`、`discharge_count`、`evidence_breakdown`。 |
 | `--kernel-soundness` | `2` | `backend_models` 统计抽象类型模式推导数量。`external_replay` 为 `not_run`。 |
 | `--external-prover-replay` | `2` | `execution_passes`、`schema_elaboration_complete`、`axiom_dependencies` 与 `implementation_correspondence`。 |
@@ -310,12 +311,12 @@ AT-4（`composes_with` 解析中的组合路径遍历）委托给模块加载器
 
 大多数 ATS-V 检查是*局部的*——它们对照单个 cog 自身的声明 Shape 与实现体。有两项检查在*跨 cog* 层面运行：AP-019 `FoundationDowngrade` 与 AP-024 `TransitiveLifecycleRegression`。两者都会遍历 `composes_with` 图，但该遍历在两个方面与局部检查不同：
 
-1. **图是增量构建的。** 每个 cog 解析后的 `@arch_module(...)` Shape 都会在编译时注册，从而构建会话作用域的对等注册表（peer registry）。解析器运行时尚未注册的对等方会被静默跳过（无假阳性），从而保持了单遍（single-pass）架构。
+1. **图是增量构建的。** 每个 cog 解析后的 `@arch_module(...)` Shape 都会在编译时注册，从而构建会话作用域的对等注册表（peer registry）。解析器运行时未注册的对等方会被静默跳过（无假阳性），从而保持了单遍（single-pass）架构。
 2. **遍历是深度感知的。** 直接的单跳漂移已由标准对等解析检查捕获。传递层会走得*更深*——仅针对深度 `≥ 2`——从而产生严格不同的诊断类别。
 
 ### 10.1 传递性遍历器 {#10-1-the-transitive-walker}
 
-深度优先遍历器从起始 cog 出发迭代对等图，访问每个可达 cog，具备环路预防机制及 **32** 跳的深度熔断上限（足以覆盖所有观测到的真实图）。每次访问都会携带所经过的 `path`、被访问 cog 的 `shape` 以及当前 `depth`；调用方通过 `depth ≥ 2` 过滤出传递性类别。
+深度优先遍历器从起始 cog 出发迭代对等图，访问每个可达 cog，具备环路预防机制及 **32** 跳的深度熔断上限（足以覆盖所有观测到的真实图）。每次访问都会携带所经过的 `path`、被访问 cog 的 `shape` 以及所在 `depth`；调用方通过 `depth ≥ 2` 过滤出传递性类别。
 
 两个策略适配器使用该遍历器：
 
@@ -351,10 +352,10 @@ AT-4（`composes_with` 解析中的组合路径遍历）委托给模块加载器
 
 ### 10.4 复用遍历器 {#10-4-reusing-the-walker}
 
-未来需要深度感知遍历的跨 cog 反模式将共享同一遍历器，以使环路预防与深度界限在整个审计目录中保持一致：
+需要深度感知遍历的跨 cog 反模式可共享这一遍历器，使环路预防与 32 跳深度上限在整个审计目录中保持一致：
 
-- AP-018 `CompositionPathDeception` —— 目前仅在直接边上触发；其传递性变体（“某个 cog 通过两个各自均未声明交接的中间 cog 洗白了一项能力”）将共享这套传递性基础设施。
-- AP-022 `CapabilityLaundering` —— 已是权限链上的多跳检查；未来整合到共享遍历器上将消除重复的环路预防逻辑。
+- AP-018 `CompositionPathDeception` —— 检查直接边；跨越中间 cog 的传递性能力交接不在其直接边检查范围内。
+- AP-022 `CapabilityLaundering` —— 在权限链上执行独立的多跳遍历，而不共享传递性对等遍历器。
 
 只需获取*首个*违规的适配器可以提前短路遍历——这对于高扇出（high-fanout）对等图是一项很有用的优化。
 

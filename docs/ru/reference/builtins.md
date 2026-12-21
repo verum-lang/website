@@ -4,7 +4,7 @@ title: "Встроенные функции"
 description: "Нормативный реестр встроенных функций компилятора Verum, примитивных типов и безмакросных конструкций языка."
 locale: "ru"
 canonicalId: "reference/builtins"
-canonicalSha256: "3176c607114cf8ba"
+canonicalSha256: "57f5fcdb2775c993"
 slug: "/ru/docs/reference/builtins"
 ---
 
@@ -14,7 +14,7 @@ slug: "/ru/docs/reference/builtins"
 `assert`, `panic` и `join`, вызываются с обычным синтаксисом вызова функций;
 интерполяция строк использует литералы `f"..."`, проверка по образцу — оператор
 `is`, а метапрограммирование времени компиляции — префикс `@` (`@cfg`, `@const`,
-`@derive`, `@type_name`).
+`@derive`, `@stringify`, `@concat`).
 
 ```verum
 fn main() {
@@ -140,7 +140,10 @@ debug_assert(balance >= 0, "invariant broken after ledger update");
 
 Модуль `core.base.panic` (реэкспортируемый в `core.prelude`) также
 предоставляет `debug_assert_eq`, `debug_assert_ne`, `assert_some`,
-`assert_none`, `assert_ok`, `assert_err`, `assert_approx_eq` и `assert_panics`.
+`assert_none`, `assert_ok`, `assert_err`, `assert_approx_eq`,
+`assert_between`, `assert_is_sorted`, `assert_contains`, `assert_panics`,
+`catch_unwind`, `catch_unwind_async`, `resume_unwind` и
+`unsafe fn unreachable_unchecked`.
 
 ### `static_assert` {#staticassert}
 
@@ -218,9 +221,9 @@ fn unimplemented(msg: Text = "not implemented") -> !;
 fn todo(msg: Text = "not yet implemented") -> !;
 ```
 
-Вызывает панику с сообщением `"not yet implemented"` (или с переданным
-сообщением). Используется как временная заглушка в ходе разработки; `verum lint`
-предупреждает об оставшихся вызовах `todo()`.
+Вызывает панику с сообщением по умолчанию `"not yet implemented"` (или с
+переданным сообщением). Используется как заглушка для незавершённых ветвей в
+ходе разработки; `verum lint` предупреждает об оставшихся вызовах `todo()`.
 
 ```verum
 fn render(shape: Shape) -> Pixels {
@@ -514,15 +517,23 @@ Verum являются нативными формами грамматики и
 | Асинхронное мультиплексирование | `select { a = f1.await => ..., b = f2.await => ... }` | Выражение `select` |
 | Структурированная конкурентность | `nursery { spawn task_a(); spawn task_b(); }` | Выражение `nursery` |
 | Литералы массивов и коллекций | `[1, 2, 3]`, `[0; 100]`, `{k: v}`, `Set.from(...)`, `Map.from(...)` | Литералы и конструкторы |
-| Мета-функции времени компиляции | `@const(...)`, `@cfg(...)`, `@stringify(...)`, `@type_name(T)`, `@file`, `@line` | Мета-функции с префиксом `@` |
-| Свойства размещения времени компиляции | `T.size`, `T.alignment`, `T.stride`, `T.bits`, `T.min`, `T.max` | Свойства типов |
+| Мета-функции времени компиляции | `@const(...)`, `@cfg(...)`, `@stringify(...)`, `@concat(...)`, `@file`, `@line` | Мета-функции с префиксом `@` (`verum_ast::meta_fn::REGISTRY`) |
+| Свойства размещения и идентичности времени компиляции | `T.size`, `T.alignment`, `T.stride`, `T.bits`, `T.id`, `T.name`, `T.min`, `T.max` | Свойства типов |
+
+Вызовы `@name(...)` в позиции выражения валидируются по реестру
+`verum_ast::meta_fn::REGISTRY` (плюс открытое пространство имён `@builtin_*`).
+Зарезервированные имена рефлексии со статусом `Status::Unimplemented` (такие
+как `@type_name`, `@type_fields`, `@type_of` и `@size_of`) отклоняются с
+ошибкой `E0442`, вместо того чтобы молча возвращать `nil`; используйте взамен
+свойства типов (`T.name`, `T.size`, `T.alignment`, `T.id`).
 
 ---
 
 ## См. также {#see-also}
 
 - **[Мета-функции](/ru/docs/reference/meta-functions)** — аналоги времени
-  компиляции с префиксом `@` (`@const`, `@cfg`, `@stringify`, `@type_name`).
+  компиляции с префиксом `@` (`@const`, `@cfg`, `@stringify`, `@concat`,
+  `@file`, `@line`) и полная таблица статусов `meta_fn::REGISTRY`.
 - **[Асинхронность и конкурентность](/ru/docs/language/async-concurrency)** —
   `select`, `nursery`, `spawn` и `core.async`.
 - **[Тегированные литералы](/ru/docs/language/tagged-literals)** — `f"..."` и

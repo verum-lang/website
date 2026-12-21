@@ -5,7 +5,7 @@ description: "Wie die Architektur-Audit-Gates ausgeführt, interpretiert und arc
 slug: "/de/docs/architecture-types/audit-protocol"
 locale: "de"
 canonicalId: "architecture-types/audit-protocol"
-canonicalSha256: "e8373e06c537195e"
+canonicalSha256: "97daa4c577900fa1"
 ---
 
 # Audit-Protokoll — Ausführung der Gates {#audit-protocol-running-the-gates}
@@ -79,9 +79,9 @@ Ohne eine explizite terminierende Funktion laufen die ersten drei leer.
 
 ## 1. Der Katalog der Audit-Gates — `verum audit` {#1-the-catalog-of-audit-gates}
 
-`verum audit` stellt die Gates als Flags bereit. Jedes Flag führt genau ein
-Gate aus; Kombinationen sind explizit. In der aktuellen Revision umfasst der
-Katalog **~45 Gates**, gegliedert in acht Bänder:
+`verum audit` stellt die Gates als Flags bereit. Jedes Flag führt ein
+Gate aus; Kombinationen sind explizit. Der Katalog gliedert seine Gates
+in acht Bänder:
 
 ### 1.1 Band: Kernel-Korrektheit {#1-1-kernel-soundness-band}
 
@@ -135,7 +135,7 @@ Katalog **~45 Gates**, gegliedert in acht Bänder:
 | `--no-coord` | Cogs ohne MSFS-Koordinaten-Deklarationen | `no-coord.json` |
 | `--coherent` | Operationale Kohärenz (M4.E): bidirektionale α/ε-Zertifikatsurteile | `coherent.json` |
 | `--epsilon` | ε-seitiges Umsetzungs-Audit (Diakrisis-108.T-Dualität) | `epsilon.json` |
-| `--proof-honesty` | Syntaktische Beweisrumpf-Klassifikation; kein Beweis-Replay | `proof-honesty.json` |
+| `--proof-honesty` | Syntaktische Beweisrumpf-Klassifikation über 9 Kategorien (kein Beweis-Replay); ergänzt `verum_verification::contract_honesty` (`ARH-001..004`) | `proof-honesty.json` |
 
 ### 1.5 Band: Formatübergreifend und Export {#1-5-cross-format-export-band}
 
@@ -145,12 +145,12 @@ Katalog **~45 Gates**, gegliedert in acht Bänder:
 | `--cross-format` | Formatübergreifende Abdeckungsmatrix (welche Beweise in welchen Beweiser exportiert werden) | `cross-format.json` |
 | `--owl2-classify` | OWL-2-FS-Ontologie-Klassifikationsgraph für den Korpus | `owl2-classify.json` |
 
-### 1.6 Band: Roadmap und Abdeckung {#1-6-roadmap-coverage-band}
+### 1.6 Mechanisierungs- und Abdeckungsband {#16-roadmap-coverage-band}
 
 | Flag | Verifiziert | Ausgabe |
 |------|----------|--------|
-| `--htt-roadmap` | Mechanisierungs-Roadmap-Status von Lurie HTT | `htt-roadmap.json` |
-| `--ar-roadmap` | Mechanisierungs-Roadmap-Status der Arnold-Stabilität | `ar-roadmap.json` |
+| `--htt-roadmap` | Mechanisierungsabdeckung von Luries Higher Topos Theory (`verum_kernel::mechanisation_roadmap`) | `htt-roadmap.json` |
+| `--ar-roadmap` | Mechanisierungsabdeckung lokal präsentierbarer und zugänglicher Kategorien nach Adámek–Rosický (1994) | `ar-roadmap.json` |
 | `--manifest-coverage` | Abdeckung Manifest gegenüber Dateisystem je Kernel-Komponenten-Manifest | `manifest-coverage.json` |
 | `--mls-coverage` | MSFS-Korpus-Abdeckungsklassifikation | `mls-coverage.json` |
 | `--verify-ladder` | Aufzählung der Verifikationsstrategie-Leiter je Cog | `verify-ladder.json` |
@@ -168,7 +168,7 @@ Katalog **~45 Gates**, gegliedert in acht Bänder:
 
 | Flag | Verifiziert | Ausgabe |
 |------|----------|--------|
-| `--bundle` | Aktuelle Gate-Ausführungsdiagnosen mit Lauf- und Executable-Identität; keine aggregierte Beweisbehauptung | `bundle.json` |
+| `--bundle` | Live-Gate-Ausführungsdiagnosen mit Lauf- und Executable-Identität; keine aggregierte Beweisbehauptung | `bundle.json` |
 
 Laufgebundene Belege (Receipts) besitzen unterschiedliche Aufrufidentitäten,
 selbst wenn die Eingaben unverändert sind. Deterministische semantische
@@ -225,7 +225,7 @@ Eintrag der Batterie fragt:
 Das Gate-Urteil lautet `stable`, wenn jeder Batterie-Eintrag `HoldsBoth`
 zurückgibt (die Invariante gilt sowohl im Basis- als auch im kontrafaktischen
 Szenario). Ein `HoldsBaseOnly`-Eintrag zeigt eine *fragile* Invariante an — sie
-gilt heute, würde aber unter der kontrafaktischen Änderung brechen. Ein
+gilt auf der Basis-Shape, bricht aber unter der kontrafaktischen Änderung. Ein
 `HoldsNeither`-Eintrag zeigt an, dass die Invariante *grundlegend instabil* ist
 — das Gate schlägt fehl.
 
@@ -246,12 +246,12 @@ Prüfimplementierungen. Die Substitutions- und Normalisierungspfade sind:
 
 Pro Regel meldet das Gate:
 
-- `BothAccept` — beide Kernel lassen das Zertifikat zu. ✓
-- `BothReject` — beide Kernel weisen es zurück. ✓ (beabsichtigter Negativfall)
-- `Disagreement` — Kernel widersprechen einander. ✗ — lässt das Gate
-  fehlschlagen; weist auf einen Bug in einer Kernel-Implementierung hin.
-- `NotYetSelfHosting` — nur Beobachtbarkeit; ein Kernel hat kein zu prüfendes
-  Zertifikat (Übergangszustand).
+- `BothAccept` — beide Kernel lassen das Zertifikat zu (akzeptiert).
+- `BothReject` — beide Kernel weisen es zurück (beabsichtigter Negativfall).
+- `Disagreement` — Kernel widersprechen einander (lässt das Gate
+  fehlschlagen; weist auf einen Bug in einer Kernel-Implementierung hin).
+- `NotYetSelfHosting` — nur Beobachtbarkeit, wenn ein Kernel kein zu prüfendes
+  Zertifikat besitzt.
 
 Die Übereinstimmung bezieht sich auf die bereitgestellten Zertifikate. Sie
 bedeutet nicht, dass jedes Quelltheorem elaboriert und geprüft wurde, und
@@ -299,14 +299,20 @@ Das Codegen-Attestierungs-Gate meldet je Pass:
 
 - `Discharged` — die Invariante besitzt einen veröffentlichten Verum-internen
   Beweis.
-- `AdmittedWithIou` — die Invariante ist unter Verweis auf einen
-  veröffentlichten externen Beweis zugelassen (CompCert, Vellvm, CompCertELF,
-  ...).
-- `NotYetAttested` — die Invariante gilt als „nur durch Code-Review vertraut“ —
-  noch kein veröffentlichter oder zugelassener Beweis.
+- `DischargedByFramework` — die Invariante wird durch einen zitierten
+  vorgelagerten Beweis in einem registrierten Framework aufgelöst
+  `(lemma_path, framework, citation)`.
+- `AdmittedWithIou` — die Invariante ist mit einem benannten, aber ungelösten
+  IOU zugelassen, das veröffentlichte externe Literatur zitiert (CompCert,
+  Vellvm, CompCertELF, ...) und eine passende Deklaration unter
+  `core/verify/codegen_soundness/<tag>.vr` besitzt.
+- `NotYetAttested` — der Invariante wird allein durch Code-Review vertraut,
+  ohne erfasste Attestierung.
 
-Verums V0-Baseline ist `AdmittedWithIou` für jeden Pass; die Entlastungsarbeit
-ist ein mehrjähriges Vorhaben, das die Einträge einzeln umstellt.
+Alle sechs Pässe in `verum_kernel::codegen_attestation::manifest()` tragen
+`AdmittedWithIou` mit Literaturzitaten und passenden `.vr`-Deklarationen;
+einzelne Einträge rücken zu `DischargedByFramework` oder `Discharged` vor,
+sobald ihre Simulationsbeweise mechanisiert sind.
 
 ### 3.7 `--framework-axioms` — Zitationsregister {#3-7-framework-axioms-citation-roster}
 
@@ -338,7 +344,7 @@ annehmen, dass alle Audit-Befehle ein gemeinsames Schema teilen.
 
 | Bericht | Version | Felder für Beweisautorität |
 |---|---|---|
-| `--proof-honesty` | `1` | Nur syntaktische Klassifikation; kein Beweis-Replay-Ergebnis. |
+| `--proof-honesty` | `1` | Syntaktische Klassifikation über neun Beweisrumpf-Kategorien (`crates/verum_cli/src/commands/audit/proof_honesty.rs`); kein Beweis-Replay-Ergebnis. Spezifikationsehrlichkeit (`ARH-001` leere/standardmäßige `true`-Proposition, `ARH-002` leere Nachbedingung/Tautologie, `ARH-003` Wiederholung von Annahmen `ensures ⊆ requires`, `ARH-004` widersprüchliche Vorbedingung) wird gesondert in `crates/verum_verification/src/contract_honesty.rs` mit tiefenbegrenzter Traversierung (`MAX_ANALYSIS_DEPTH = 256`) durchgesetzt. |
 | `--kernel-discharged-axioms` | `3` | `proof_status`, `citation_count`, `discharge_count`, `evidence_breakdown`. |
 | `--kernel-soundness` | `2` | `backend_models` zählt abstrakte Typschema-Herleitungen. `external_replay` ist `not_run`. |
 | `--external-prover-replay` | `2` | `execution_passes`, `schema_elaboration_complete`, `axiom_dependencies` und `implementation_correspondence`. |
@@ -469,8 +475,8 @@ Prüfungen:
 
 1. **Der Graph wird inkrementell aufgebaut.** Jede geparste
    `@arch_module(...)`-Shape eines Cogs wird während der Kompilierung
-   registriert und bildet eine sitzungsweite Peer-Registry. Ein Peer, der beim
-   Lauf des Resolvers noch nicht registriert ist, wird still übersprungen (kein
+   registriert und bildet eine sitzungsweite Peer-Registry. Ein nicht
+   registrierter Peer wird beim Lauf des Resolvers still übersprungen (kein
    Falsch-Positiv). Die Single-Pass-Architektur bleibt erhalten.
 2. **Der Durchlauf ist tiefenbewusst.** Direkte Ein-Hop-Drift wird bereits von
    der regulären Peer-Auflösungsprüfung abgefangen. Die transitive Schicht läuft
@@ -539,17 +545,16 @@ keine einzelne Kante für sich genommen regrediert.
 
 ### 10.4 Wiederverwendung des Walkers {#10-4-reusing-the-walker}
 
-Zukünftige cog-übergreifende Anti-Patterns, die eine tiefenbewusste
-Traversierung benötigen, teilen sich denselben Walker, sodass Zyklusverhinderung
-und Tiefenschranken im gesamten Audit-Katalog konsistent bleiben:
+Cog-übergreifende Anti-Patterns, die eine tiefenbewusste Traversierung
+erfordern, können sich diesen Walker teilen, sodass Zyklusverhinderung und
+die 32-Hop-Tiefenschranke im gesamten Audit-Katalog einheitlich bleiben:
 
-- AP-018 `CompositionPathDeception` — erscheint derzeit nur an direkten Kanten;
-  die transitive Variante („ein Cog wäscht eine Fähigkeit durch zwei
-  Zwischen-Cogs rein, von denen keines einzeln die Übergabe ankündigt“) wird
-  die transitive Infrastruktur mitnutzen.
-- AP-022 `CapabilityLaundering` — bereits eine mehrstufige Prüfung auf der
-  Privilegienkette; eine zukünftige Konsolidierung auf den gemeinsamen Walker
-  beseitigt doppelte Zyklusverhinderungslogik.
+- AP-018 `CompositionPathDeception` — inspiziert direkte Kanten; transitive
+  Fähigkeitsübergaben über Zwischen-Cogs hinweg liegen außerhalb seiner
+  Direktkantenprüfung.
+- AP-022 `CapabilityLaundering` — führt einen eigenen mehrstufigen Durchlauf
+  auf der Privilegienkette aus, statt den transitiven Peer-Walker
+  mitzunutzen.
 
 Adapter, die nur die *erste* Verletzung benötigen, können die Traversierung
 kurzschließen — eine nützliche Optimierung für Peer-Graphen mit hohem Fanout.

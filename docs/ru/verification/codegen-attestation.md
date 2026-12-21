@@ -5,7 +5,7 @@ description: "Попроходная аттестация закрытия в я
 slug: "/ru/docs/verification/codegen-attestation"
 locale: "ru"
 canonicalId: "verification/codegen-attestation"
-canonicalSha256: "8d1a86284084851a"
+canonicalSha256: "e1e06dba32295387"
 ---
 
 # Аттестация кодогенерации — верифицированная компиляция в стиле CompCert {#codegen-attestation-compcert-style-verified-compilation}
@@ -17,7 +17,7 @@ canonicalSha256: "8d1a86284084851a"
 **Аттестация кодогенерации** — это поверхность аудита, отслеживающая
 *для каждого прохода*, является ли инвариант сохранения семантики этого
 прохода закрытым в ядре, принятым как допущение с опубликованным долговым
-обязательством (IOU) или ещё не аттестованным.
+обязательством (IOU) или неаттестованным (`NotYetAttested`).
 
 Эта дисциплина следует **CompCert** (Leroy, 2009), который связывает с каждым
 проходом *теоремы симуляции*, доказывающие, что каждая фаза компилятора
@@ -103,10 +103,10 @@ canonicalSha256: "8d1a86284084851a"
 
 | Статус | Чисто для аудита | Значение |
 |--------|:----------------:|----------|
-| `Discharged` | ✓ | Проход несёт *закрытое ядром* доказательство симуляции. Соответствующее обязательство доказательства механизировано и повторно проверено доверенной базой. |
-| `DischargedByFramework` | ✓ | Долговое обязательство (IOU) прохода **разрешено** проверенным внешним доказательством в зарегистрированном фреймворке (CompCert / Vellvm / Beringer-Stark / Poletto-Sarkar / Wang-Wilke-Leroy). Тройка цитирования `(lemma_path, framework, citation)` фиксирует конкретный внешний артефакт, который рецензент может проверить независимо. **Приемлемо для L4.** |
-| `AdmittedWithIou { iou }` | ✗ | Проход принят как допущение с *поименованным, но неразрешённым* IOU структурного свойства. Полезная нагрузка `iou` называет отсутствующую лемму — пробел зафиксирован явно, и без закреплённой внешней ссылки или доказательства в ядре такой статус неприемлем для L4. |
-| `NotYetAttested` | ✗ | У прохода *нет* аттестации — доверие только по ревью кода. |
+| `Discharged` | Да | Проход несёт *закрытое ядром* доказательство симуляции. Соответствующее обязательство доказательства механизировано и повторно проверено доверенной базой. |
+| `DischargedByFramework` | Да | Долговое обязательство (IOU) прохода **разрешено** проверенным внешним доказательством в зарегистрированном фреймворке (CompCert / Vellvm / Beringer-Stark / Poletto-Sarkar / Wang-Wilke-Leroy). Тройка цитирования `(lemma_path, framework, citation)` фиксирует конкретный внешний артефакт, который рецензент может проверить независимо. **Приемлемо для L4.** |
+| `AdmittedWithIou { iou }` | Нет | Проход принят как допущение с *поименованным, но неразрешённым* IOU структурного свойства. Полезная нагрузка `iou` называет отсутствующую лемму — пробел зафиксирован явно, и без закреплённой внешней ссылки или доказательства в ядре такой статус неприемлем для L4. |
+| `NotYetAttested` | Нет | У прохода *нет* аттестации — доверие только по ревью кода. |
 
 ### 2.1 Жизненный цикл закрытия {#2-1-the-discharge-lifecycle}
 
@@ -187,16 +187,16 @@ Attested:            0 (0%)
 Admitted with IOU:   6 (100%)
 Not yet attested:    0 (0%)
 
-  ○ VBC Lowering              admitted_with_iou
+  - VBC Lowering              admitted_with_iou
        IOU: Leroy, X. (2009). ... Cited at core/verify/codegen_soundness/vbc_lowering.vr.
        invariant: TypedAST → VBC bytecode preserves operational semantics ...
-  ○ SSA Construction          admitted_with_iou
-  ○ Register Allocation       admitted_with_iou
-  ○ Linear-Scan Regalloc      admitted_with_iou
-  ○ LLVM IR Emission          admitted_with_iou
-  ○ Machine-Code Emission     admitted_with_iou
+  - SSA Construction          admitted_with_iou
+  - Register Allocation       admitted_with_iou
+  - Linear-Scan Regalloc      admitted_with_iou
+  - LLVM IR Emission          admitted_with_iou
+  - Machine-Code Emission     admitted_with_iou
 
-✓ cross-check: every non-pending pass has a matching .vr citation + kernel dispatcher
+[ok] cross-check: every non-pending pass has a matching .vr citation + kernel dispatcher
 ```
 
 JSON-отчёт фиксирует `schema_version`, `kernel_version`, `pass_count`,

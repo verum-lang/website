@@ -5,7 +5,7 @@ description: "可移植 SIMD —— Vec<T,N>、Mask<N>、算术运算、归约�
 status: regression-only
 locale: "zh"
 canonicalId: "stdlib/simd"
-canonicalSha256: "7aaa373b8b4ad343"
+canonicalSha256: "dac8cece0cbaecb0"
 slug: "/zh/docs/stdlib/simd"
 ---
 
@@ -14,13 +14,14 @@ slug: "/zh/docs/stdlib/simd"
 支持平台调度的向量化数据类型。
 
 :::caution{title="执行支持情况"}
-解释器通过定长数组构造并读取 `Vec<T, N>` 的所有通道（lane）。算术与归约内建函数目前仍使用标量寄存器。原生编译在证明返回数组的存储属性时也可能会中止。详情参见下文“构造”与“归约”两节。
+解释器通过定长数组构造并读取 `Vec<T, N>` 的所有通道（lane）。算术与归约内建函数使用标量寄存器。原生编译在证明返回数组的存储属性时也可能会中止。详情参见下文“构造”与“归约”两节。
 :::
 
 | 文件 | 内容 |
 |---|---|
-| `mod.vr` | `SimdElement`、`Vec<T,N>`、`Mask<N>`、算术、归约、洗牌、聚集/分散、CPU 特性标志 |
-| `gpu.vr` | `GpuDevice`、`GpuBackend`、`GpuConfig`、`GpuBuffer<T>`、`Grid`、`Block`、设备内建函数 |
+| `mod.vr` | `SimdElement`、`Vec<T,N>`、`Mask<N>`、算术、归约、比较、洗牌、聚集/分散、CPU 特性标志 |
+| `gpu.vr` | `GpuDevice`、`GpuBackend`、`GpuConfig`、`GpuBuffer<T>`、`Grid`、`GpuBlock`、设备内建函数 |
+| `bytes.vr` | `find_byte`、`find_any_of`、`find_header_terminator`、`find_subslice`、`is_valid_utf8`、`skip_whitespace`、`crc32c`、Base64/Hex 辅助函数 |
 
 ---
 
@@ -28,11 +29,11 @@ slug: "/zh/docs/stdlib/simd"
 
 ```verum
 type SimdElement is protocol {
-    const BITS: Int;
-    const LANES_128: Int;
-    const LANES_256: Int;
-    const LANES_512: Int;
-}
+    const BITS: USize;
+    const LANES_128: USize;
+    const LANES_256: USize;
+    const LANES_512: USize;
+};
 
 type Vec<T: SimdElement, N: meta USize> is { lanes: [T; N] };
 ```
@@ -45,7 +46,7 @@ type Vec4f  is Vec<Float32, 4>;
 type Vec2d  is Vec<Float64, 2>;
 type Vec4i  is Vec<Int32, 4>;
 type Vec2l  is Vec<Int64, 2>;
-type Vec16b is Vec<Int8, 16>;
+type Vec16b is Vec<UInt8, 16>;
 type Vec8s  is Vec<Int16, 8>;
 
 // 256-bit —— 相同元素类型，通道数翻倍
@@ -53,7 +54,7 @@ type Vec8f  is Vec<Float32, 8>;
 type Vec4d  is Vec<Float64, 4>;
 type Vec8i  is Vec<Int32, 8>;
 type Vec4l  is Vec<Int64, 4>;
-type Vec32b is Vec<Int8, 32>;
+type Vec32b is Vec<UInt8, 32>;
 type Vec16s is Vec<Int16, 16>;
 
 // 512-bit
@@ -61,7 +62,7 @@ type Vec16f is Vec<Float32, 16>;
 type Vec8d  is Vec<Float64, 8>;
 type Vec16i is Vec<Int32, 16>;
 type Vec8l  is Vec<Int64, 8>;
-type Vec64b is Vec<Int8, 64>;
+type Vec64b is Vec<UInt8, 64>;
 type Vec32s is Vec<Int16, 32>;
 ```
 
@@ -95,10 +96,10 @@ fn main() {
 ### 算术运算 {#arithmetic}
 
 ```verum
-v.add(&other)    v.sub(&other)    v.mul(&other)    v.div(&other)
-v.fma(&b, &c)                           // (self * b) + c，单次舍入
+v.add(other)     v.sub(other)     v.mul(other)     v.div(other)
+v.fma(b, c)                             // (self * b) + c，单次舍入
 v.abs()          v.neg()
-v.min(&other)    v.max(&other)
+v.min(other)     v.max(other)
 ```
 
 ### 归约 {#reduction}
@@ -117,25 +118,25 @@ v.reduce_min() -> T        v.reduce_max() -> T
 ### 比较 → `Mask<N>` {#comparison-mask}
 
 ```verum
-v.cmp_lt(&other) -> Mask<N>        v.cmp_le(&other)
-v.cmp_gt(&other)                    v.cmp_ge(&other)
-v.cmp_eq(&other)                    v.cmp_ne(&other)
+v.cmp_lt(other) -> Mask<N>          v.cmp_le(other) -> Mask<N>
+v.cmp_gt(other) -> Mask<N>          v.cmp_ge(other) -> Mask<N>
+v.cmp_eq(other) -> Mask<N>          v.cmp_ne(other) -> Mask<N>
 ```
 
 ### 基于掩码的条件操作 {#conditional-operations-via-masks}
 
 ```verum
 Vec<T, N>.select(mask: Mask<N>, a: Vec<T, N>, b: Vec<T, N>) -> Vec<T, N>
-v.masked_load(ptr, mask: Mask<N>) -> Vec<T, N>
-v.masked_store(ptr, mask: Mask<N>)
+Vec<T, N>.masked_load(ptr: *const T, mask: Mask<N>) -> Vec<T, N>
+v.masked_store(ptr: *mut T, mask: Mask<N>)
 ```
 
 ### 洗牌 / 置换 {#shuffle-permute}
 
 ```verum
-v.shuffle<const MASK: [UInt32; N]>(&other) -> Vec<T, N>
+v.shuffle<MASK: meta [UInt32; N]>(other: Vec<T, N>) -> Vec<T, N>
 v.reverse() -> Vec<T, N>
-v.rotate_left<const COUNT: USize>() -> Vec<T, N>
+v.rotate_left<COUNT: meta USize>() -> Vec<T, N>
 ```
 
 ### 聚集 / 分散访存 {#gather-scatter}
@@ -143,8 +144,8 @@ v.rotate_left<const COUNT: USize>() -> Vec<T, N>
 ```verum
 Vec<T, N>.gather(base: *const T, indices: Vec<Int32, N>) -> Vec<T, N>
 v.scatter(base: *mut T, indices: Vec<Int32, N>)
-Vec<T, N>.masked_gather(base, indices, mask: Mask<N>, default) -> Vec<T, N>
-v.masked_scatter(base, indices, mask: Mask<N>)
+Vec<T, N>.masked_gather(base: *const T, indices: Vec<Int32, N>, mask: Mask<N>, default: Vec<T, N>) -> Vec<T, N>
+v.masked_scatter(base: *mut T, indices: Vec<Int32, N>, mask: Mask<N>)
 ```
 
 ---
@@ -152,7 +153,7 @@ v.masked_scatter(base, indices, mask: Mask<N>)
 ## `Mask<N>` {#mask}
 
 ```verum
-type Mask<N: meta USize> is (/* 不透明 —— SIMD 掩码 */);
+type Mask<N: meta USize> is { lanes: [Bool; N] };
 
 // 别名
 type Mask4  is Mask<4>;
@@ -167,8 +168,8 @@ type Mask16 is Mask<16>;
 | `m.count() -> USize` |
 | `m.any() -> Bool` |
 | `m.all_active() -> Bool` |
-| `m.and(&other)` |
-| `m.or(&other)` |
+| `m.and(other)` |
+| `m.or(other)` |
 | `m.not()` |
 
 
@@ -193,13 +194,13 @@ fn fast_dot(a: &[Float32], b: &[Float32]) -> Float32 {
     for chunk in (0..a.len()).step_by(8) {
         let va = Vec8f.load_aligned(&a[chunk]);
         let vb = Vec8f.load_aligned(&b[chunk]);
-        acc = va.fma(&vb, acc);
+        acc = va.fma(vb, acc);
     }
     acc.reduce_add()
 }
 ```
 
-`@multiversion` 属性目前虽可被解析接受，但尚未实际生效：不会生成多个变体，也不会生成 CPUID 运行时调度，因此函数只会运行其唯一编写的函数体。对于固定面向单一指令集的构建，当前可以使用 `@target_feature` —— 参见 [intrinsics → 平台](/zh/docs/stdlib/intrinsics#platform)。
+`@multiversion` 属性会被解析并保留在声明上，但不生成多版本函数体或运行时 CPUID 调度，因此函数会编译为其唯一编写的函数体。对于固定面向单一指令集的构建，请使用 `@target_feature` —— 参见 [intrinsics → 平台](/zh/docs/stdlib/intrinsics#platform)。
 
 ---
 
@@ -236,18 +237,18 @@ type GpuBuffer<T> is { ptr: Int, len: Int, size_bytes: Int, device_id: Int };
 
 type TransferKind is HostToDevice | DeviceToHost | DeviceToDevice;
 
-type Grid  is { x: Int, y: Int, z: Int };
-type Block is { x: Int, y: Int, z: Int };
+type Grid     is { x: Int, y: Int, z: Int };
+type GpuBlock is { x: Int, y: Int, z: Int };
 ```
 
-### Grid 与 Block 辅助方法 {#grid-block-helpers}
+### Grid 与 GpuBlock 辅助方法 {#grid-gpublock-helpers}
 
 | 启动几何配置 |
 |---|
 | `Grid.d1(x)` |
 | `Grid.d2(x, y)` |
 | `Grid.d3(x, y, z)` |
-| `Block.d1(x) Block.d2(x, y) Block.d3(x, y, z)` |
+| `GpuBlock.d1(x) GpuBlock.d2(x, y) GpuBlock.d3(x, y, z)` |
 | `block.total_threads() -> Int` |
 
 
@@ -288,9 +289,9 @@ shared_atomic_add_f64(ptr, offset, value) -> Float
 
 ### 示例 —— 逐元素向量加法 {#example-element-wise-vector-addition}
 
-:::caution{title="下方核函数启动行目前无法编译"}
+:::caution{title="下方核函数启动行无法编译"}
 
-该代码块中除 `<<<…>>>` 调用外其余部分均可解析：当前 `@kernel` 函数体可进行检查，但从宿主代码启动核函数尚不支持。请将启动行视为预期接口形式阅读。
+该代码块中除 `<<<…>>>` 调用外其余部分均可解析：`@kernel` 函数体会经过解析和检查，而宿主侧的三尖括号启动语法不受支持。
 :::
 
 ```verum
@@ -308,13 +309,9 @@ fn main() using [GpuDevice] {
     let b = GpuBuffer.from_slice(&[10.0, 20.0, 30.0, 40.0]);
     let mut c = GpuBuffer<Float>.allocate(4);
 
-    // 编译错误：尚不支持。`<<<grid, block>>>` 启动语法并未出现在
-    // `grammar/verum.ebnf` 中，GPU 一致性测试套件中所有 29 处该语法均位于注释内——
-    // 套件自身的 `gpu/kernel/kernel_launch.vr` 指出 "GPU kernel launch syntax
-    // (<<<grid, block>>>) requires runtime"，且 `fn main` 中仅保留了两行注释，
-    // 仅用于验证核函数体本身可以解析。（套件其他位置中 `<<<` 确实作为代码出现过，
-    // 分别在词法分析器的非法运算符测试规范以及 Shell here-string 字面量中；两者均非核函数启动。）
-    vec_add<<<Grid.d1(1), Block.d1(4)>>>(&a, &b, &mut c, 4);
+    // 编译错误：不受支持的语法。三尖括号启动语法（`<<<grid, block>>>`）
+    // 不属于 `grammar/verum.ebnf`。
+    vec_add<<<Grid.d1(1), GpuBlock.d1(4)>>>(&a, &b, &mut c, 4);
 
     let host = c.to_host();
     print(f"{host:?}");    // [11.0, 22.0, 33.0, 44.0]
@@ -325,7 +322,7 @@ fn main() using [GpuDevice] {
 
 ## 字节扫描原语 — `core.simd.bytes` {#byte-scan-primitives-core-simd-bytes}
 
-字节扫描当前采用标量循环。校验和与编码辅助函数复用校验和模块及编码模块中的可移植实现。
+字节扫描采用标量循环。校验和与编码辅助函数复用校验和模块及编码模块中的可移植实现。
 
 调用 `crc32c_update` 时请从零开始，并将前一次的结果传入下一次调用。编码函数会向 `out` 追加内容并返回新增的字节数。解码成功时返回相同的字节计数。遇到格式错误的输入时，会保持 `out` 不变并返回以字节计的错误位置。请使用带填充的标准 Base64，十六进制输入则同时支持大小写。
 
@@ -378,15 +375,15 @@ hex_decode(input: &[Byte], out: &mut List<Byte>) -> Result<Int, Int>
 
 ## 实现状态 {#implementation-status}
 
-| 层级 | 当前状态 |
+| 层级 | 状态 |
 |---|---|
-| `Vec<T, N>` / `Mask<N>` 类型 | 已声明（69 个公共操作） |
+| `Vec<T, N>` / `Mask<N>` 类型 | 已声明，提供公共向量与掩码操作（`lanes: [T; N]` / `lanes: [Bool; N]`） |
 | 面向所有整数/浮点基元的 `SimdElement` `implement` 块 | 已实现 |
-| `@intrinsic("simd_*")` 声明 | 已声明 |
+| `@intrinsic("simd_*")` 声明 | 已声明，包含 `simd_cmp_lt`/`le`/`gt`/`ge`/`eq`/`ne` |
 | **LLVM 后端降级至 `<N x T>` 向量操作** | **单通道标量回退** — 由于 VBC 线缆格式不携带元素类型 `T` 和通道数 `N`，`SimdExtended` 会降级为标量 `f64` 回退操作；多通道向量存储会直接中止，而非静默丢弃写入 |
-| `@multiversion` 运行时 CPU 特性调度 | 尚未实现 |
-| 面向非 SIMD 目标的 SWAR 回退方案 | 尚未实现 |
-| 高层字节扫描辅助函数（`simd.bytes`） | 已声明 |
+| `@multiversion` 运行时 CPU 特性调度 | 未实现（仅解析属性；编译唯一编写的函数体） |
+| 面向非 SIMD 目标的 SWAR 回退方案 | 未实现（`core.simd.bytes` 中采用标量字节循环） |
+| 高层字节扫描辅助函数（`core.simd.bytes`） | 已使用可移植标量循环实现 |
 
 ## 交叉引用 {#cross-references}
 

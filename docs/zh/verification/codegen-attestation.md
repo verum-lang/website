@@ -5,12 +5,12 @@ description: "针对六个代码生成遍的逐遍内核消除认证，追踪 Di
 slug: "/zh/docs/verification/codegen-attestation"
 locale: "zh"
 canonicalId: "verification/codegen-attestation"
-canonicalSha256: "8d1a86284084851a"
+canonicalSha256: "e1e06dba32295387"
 ---
 
 # 代码生成认证——CompCert 风格的经验证编译 {#codegen-attestation-compcert-style-verified-compilation}
 
-`theorem T` 的证明之可靠性，取决于生成最终运行二进制文件的*编译器*的可靠性。Verum 的验证流水线将证明送经 `verum_kernel`；代码生成流水线（VBC（Verum 字节码） → LLVM → 机器码）则将其送经六个典范遍（pass）。**代码生成认证（Codegen attestation）**是一个审计界面，用于*逐遍*追踪该遍的语义保持不变量是否已由内核消除（discharged）、带着已发布的 IOU 获准（admitted），抑或尚未认证（not yet attested）。
+`theorem T` 的证明之可靠性，取决于生成最终运行二进制文件的*编译器*的可靠性。Verum 的验证流水线将证明送经 `verum_kernel`；代码生成流水线（VBC（Verum 字节码） → LLVM → 机器码）则将其送经六个典范遍（pass）。**代码生成认证（Codegen attestation）**是一个审计界面，用于*逐遍*追踪该遍的语义保持不变量是否已由内核消除（discharged）、带着已发布的 IOU 获准（admitted），抑或未认证（`NotYetAttested`）。
 
 这一纪律效仿了 **CompCert**（Leroy 2009），它为每个编译器阶段附加*模拟定理（simulation theorems）*，以证明该阶段保持可观测行为。Verum 位于 `verum_kernel::codegen_attestation` 的认证清单记录了每个遍的不变量、证明义务及消除状态，从而允许各遍逐一从带 IOU 获准状态推进至已引用框架证明或内核消除证明。
 
@@ -73,15 +73,15 @@ Verum 的 AOT 代码生成流水线依次经过六个典范遍：
 |-------------------------|---------|---------|
 | `Discharged`            | —       | 由内核内部完成证明。 |
 | `DischargedByFramework` | `{ lemma_path, framework, citation }` —— 例如 `lemma_path = "core.verify.kernel_v0.lemmas.beta.church_rosser_confluence"`，`framework = "mathlib4"`，`citation = "Mathlib.Computability.Lambda.ChurchRosser"`。 | 由已注册的上游框架解决。 |
-| `AdmittedWithIou`       | `{ iou }` —— 已命名但尚未解决的义务标识符。 | 显式承认的缺口；未达到审计洁净。 |
-| `NotYetAttested`        | —       | 尚未记录认证；仅通过代码审查信任。 |
+| `AdmittedWithIou`       | `{ iou }` —— 已命名但未解决的义务标识符。 | 显式承认的缺口；未达到审计洁净。 |
+| `NotYetAttested`        | —       | 未记录认证；仅通过代码审查信任。 |
 
 | 状态 | 审计洁净 | 含义 |
 |--------|:-----------:|---------|
-| `Discharged` | ✓ | 该遍携带一个*内核消除的*模拟证明。关联的证明义务已经机械化并经可信基复核。 |
-| `DischargedByFramework` | ✓ | 该遍的 IOU 已由已注册框架（CompCert / Vellvm / Beringer-Stark / Poletto-Sarkar / Wang-Wilke-Leroy）中经过审查的上游证明**解决**。引文三元组 `(lemma_path, framework, citation)` 锁定了一个具体上游产物，审阅者可独立验证。**L4 可接受。** |
-| `AdmittedWithIou { iou }` | ✗ | 该遍带着一个*已命名但尚未解决的*结构性质 IOU 获准。`iou` 负载指明了缺失的引理——显式标明缺口，在缺乏锁定上游引文或内核证明时不可为 L4 所接受。 |
-| `NotYetAttested` | ✗ | 该遍*没有*认证——仅通过代码审查信任。 |
+| `Discharged` | 是 | 该遍携带一个*内核消除的*模拟证明。关联的证明义务已经机械化并经可信基复核。 |
+| `DischargedByFramework` | 是 | 该遍的 IOU 已由已注册框架（CompCert / Vellvm / Beringer-Stark / Poletto-Sarkar / Wang-Wilke-Leroy）中经过审查的上游证明**解决**。引文三元组 `(lemma_path, framework, citation)` 锁定了一个具体上游产物，审阅者可独立验证。**L4 可接受。** |
+| `AdmittedWithIou { iou }` | 否 | 该遍带着一个*已命名但未解决的*结构性质 IOU 获准。`iou` 负载指明了缺失的引理——显式标明缺口，在缺乏锁定上游引文或内核证明时不可为 L4 所接受。 |
+| `NotYetAttested` | 否 | 该遍*没有*认证——仅通过代码审查信任。 |
 
 ### 2.1 消除生命周期 {#2-1-the-discharge-lifecycle}
 
@@ -132,16 +132,16 @@ Attested:            0 (0%)
 Admitted with IOU:   6 (100%)
 Not yet attested:    0 (0%)
 
-  ○ VBC Lowering              admitted_with_iou
+  - VBC Lowering              admitted_with_iou
        IOU: Leroy, X. (2009). ... Cited at core/verify/codegen_soundness/vbc_lowering.vr.
        invariant: TypedAST → VBC bytecode preserves operational semantics ...
-  ○ SSA Construction          admitted_with_iou
-  ○ Register Allocation       admitted_with_iou
-  ○ Linear-Scan Regalloc      admitted_with_iou
-  ○ LLVM IR Emission          admitted_with_iou
-  ○ Machine-Code Emission     admitted_with_iou
+  - SSA Construction          admitted_with_iou
+  - Register Allocation       admitted_with_iou
+  - Linear-Scan Regalloc      admitted_with_iou
+  - LLVM IR Emission          admitted_with_iou
+  - Machine-Code Emission     admitted_with_iou
 
-✓ cross-check: every non-pending pass has a matching .vr citation + kernel dispatcher
+[ok] cross-check: every non-pending pass has a matching .vr citation + kernel dispatcher
 ```
 
 JSON 报告记录 `schema_version`、`kernel_version`、`pass_count`、`attested_count`、`admitted_count`、`pending_count`、`all_attested_claim_supported`、`vr_citations_missing`、`dispatchers_missing`、`cross_check_passed` 以及完整的逐遍数组（`pass`、`display_name`、`kernel_intrinsic`、`semantic_invariant`、`proof_obligation`、`status`、`iou`）。缺少 `.vr` 引文或内核派发器会导致交叉检查失败。
@@ -186,7 +186,7 @@ CompCert 展示了对于真实的 C 编译器而言，这一缺口可以逐遍�
 各领域的机械化追踪位于 `verum_kernel::mechanisation_roadmap` 和 `verum_kernel::codegen_attestation` 中，并通过三个审计标志呈现：
 
 - `verum audit --htt-roadmap` —— Lurie 高阶拓扑斯理论（Higher Topos Theory）机械化覆盖率表（`Mechanised`、`Partial`、`AxiomCited`、`Pending`）。
-- `verum audit --ar-roadmap` —— Adámek-Rosický 局部可表现范畴机械化覆盖率表。
+- `verum audit --ar-roadmap` —— Adámek–Rosický 局部可表现范畴机械化覆盖率表。
 - `verum audit --codegen-attestation` —— 逐遍代码生成认证追踪器（本门禁）。
 
 ## 8. 交叉引用 {#8-cross-references}

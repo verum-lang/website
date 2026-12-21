@@ -10,7 +10,7 @@ status_defects:
   - area: "io.protocols"
     summary: "在 IoResult<T> 上使用 `?` 运算符通过 Err 传播时会丢失 StreamError.kind"
   - area: "io.file"
-    summary: "Windows 平台 File.open/read/write 包装器尚未实现（core.io.fs 已提供 Windows 目录、元数据与 ReadDir 包装器）"
+    summary: "Windows 平台 File.open/read/write 包装器不可用（core.io.fs 已提供 Windows 目录、元数据与 ReadDir 包装器）"
   - area: "io.fs"
     summary: "FileType 暴露 4 个变体（File、Dir、Symlink、Unknown），而非全部 POSIX 特殊文件类型"
   - area: "io.process"
@@ -19,7 +19,7 @@ status_defects:
     summary: "通过 IoEngine.poll 进行的异步 I/O 轮询在各平台上仍为部分支持"
 locale: "zh"
 canonicalId: "stdlib/io"
-canonicalSha256: "90814bbb817c424b"
+canonicalSha256: "a695555ced21b13f"
 slug: "/zh/docs/stdlib/io"
 ---
 
@@ -34,8 +34,8 @@ slug: "/zh/docs/stdlib/io"
 | `protocols.vr` | **部分实现（partial）** | [core-tests/io/protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/protocols) —— 已覆盖 `IoErrorKind`（20 个变体）、`StreamError`、`SeekFrom`、POSIX `errno` 映射与 `IoResult`；部分协议方法分发仍受裸名称遮蔽限制。 |
 | `buffer.vr` | **部分实现（partial）** | [core-tests/io/buffer](https://github.com/verum-lang/verum/tree/main/core-tests/io/buffer) —— 缓冲区容量常量（`DEFAULT_BUF_CAPACITY=8192`、`MIN_BUF_CAPACITY=64`）以及 `FdReader`、`BufferCursor`（`Cursor<T>`）、`BufReader`、`BufWriter` 的构造。 |
 | `path.vr` | **部分实现（partial）** | [core-tests/io/path](https://github.com/verum-lang/verum/tree/main/core-tests/io/path) —— `Path` 不可变接口（`parent`、`file_name`、`file_stem`、`extension`、`starts_with`、`ends_with`、`strip_prefix`）、`Component` 变体，以及 `PathBuf` 的构造与 `push` 变更操作。 |
-| `stdio.vr` | **部分实现（partial）** | [core-tests/io/stdio](https://github.com/verum-lang/verum/tree/main/core-tests/io/stdio) —— 工厂函数（`stdin`/`stdout`/`stderr`）、锁包装器及 `print`/`println`/`eprint`/`eprintln`；锁包装器目前尚未提供互斥保护。 |
-| `file.vr` | **部分实现（partial）** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) —— `O_*` 常量、`OpenOptions` 流式构造器与 `File.options` 工厂函数；Windows 文件打开/读/写包装器尚未实现。 |
+| `stdio.vr` | **部分实现（partial）** | [core-tests/io/stdio](https://github.com/verum-lang/verum/tree/main/core-tests/io/stdio) —— 工厂函数（`stdin`/`stdout`/`stderr`）、锁包装器及 `print`/`println`/`eprint`/`eprintln`；锁包装器作为标记句柄，不提供互斥保护。 |
+| `file.vr` | **部分实现（partial）** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) —— `O_*` 常量、`OpenOptions` 流式构造器与 `File.options` 工厂函数；Windows 文件打开、读取与写入包装器不可用。 |
 | `fs.vr` | **部分实现（partial）** | [core-tests/io/fs](https://github.com/verum-lang/verum/tree/main/core-tests/io/fs) —— `FileType`（4 个变体）、`Permissions` 模式往返转换，以及 POSIX 与 Windows 下的目录、元数据与 `ReadDir` 操作。 |
 | `process.vr` | **部分实现（partial）** | [core-tests/io/process](https://github.com/verum-lang/verum/tree/main/core-tests/io/process) —— `Stdio`（3 个变体）、基于 POSIX `waitpid` 编码的 `ExitStatus` 及 `Command` 流式构造器。 |
 | `core.async.io_protocols` | **部分实现（partial）** | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) —— 读、写与刷新 Future 的构造，以及所有权型 `WriteFuture<W>.await` 在挂起、部分进展、空缓冲区、`WriteZero` 与 I/O 错误上的轮询。 |
@@ -46,13 +46,13 @@ slug: "/zh/docs/stdlib/io"
 |---|---|
 | `protocols.vr` | `Read`、`Write`、`Seek`、`BufRead` 协议；`StreamError`、`IoErrorKind`（20 个变体）、`IoResult<T>`、`SeekFrom`；`EmptyReader`、`ByteRepeat`、`Sink`、`Chain`、`Take`；`BytesIter`、`LinesIter`、`SplitIter` |
 | `core/async/io_protocols.vr` | `AsyncRead`、`AsyncWrite`、`AsyncBufRead`；`ReadFuture<R>`、`WriteFuture<W>`、`FlushFuture<W>`；`read_async`、`write_async`、`flush_async` |
-| `file.vr` | `File`、`OpenOptions`、`BufReader`、`BufWriter`；`O_RDONLY`/`O_WRONLY`/`O_RDWR`/`O_CREAT`/`O_EXCL`/`O_TRUNC`/`O_APPEND`；`read`、`read_to_string`、`write`、`write_bytes` |
+| `file.vr` | `File`、`OpenOptions`、`AsyncFile`、`AsyncBufReader`、`BufReader`、`BufWriter`；`O_RDONLY`/`O_WRONLY`/`O_RDWR`/`O_CREAT`/`O_EXCL`/`O_TRUNC`/`O_APPEND`；`read`、`read_to_string`、`write`、`write_bytes`、`read_async`、`read_to_string_async`、`write_async`、`write_bytes_async` |
 | `stdio.vr` | `Stdin`、`Stdout`、`Stderr`（及各自的锁）；`print`/`println`/`eprint`/`eprintln`；`read_line`、`read_int`、`read_float` |
 | `path.vr` | `Path`、`PathBuf`、`Component`（5 个变体：Prefix、RootDir、CurDir、ParentDir、Normal）；`MAIN_SEPARATOR`；`normalize`、`join`、`file_name`、`file_stem`、`extension`、`parent` |
 | `fs.vr` | `Metadata`、`FileType`（4 个变体：File、Dir、Symlink、Unknown）、`DirEntry`、`ReadDir`、`WalkDir`、`Permissions`；文件系统操作（metadata/exists/is_file/is_dir/is_symlink/create_dir/remove_dir/read_dir/rename/copy/canonicalize/temp_dir/current_dir/walk_dir） |
 | `buffer.vr` | `BufReader<R>`、`BufWriter<W>`、`LineWriter<W>`、`BufferCursor<T>`（别名 `Cursor<T>`）、`FdReader`；`IntoInnerError<W>`；`copy`、`read_all`；`DEFAULT_BUF_CAPACITY=8192`、`MIN_BUF_CAPACITY=64` |
 | `process.vr` | `Command`、`Child`、`ExitStatus`、`Output`、`Stdio`（3 个变体：Inherit、Piped、Null）；`run` |
-| `engine.vr` | `IoEngine`、`IoEvent`；`IO_ENGINE_DEFAULT_CAPACITY=256`、`IO_ENGINE_MAX_CAPACITY=65536`、`IO_ENGINE_MAX_POLL_EVENTS=4096`；各平台多路复用器（kqueue / epoll / IOCP） |
+| `engine.vr` | `IoEngine`、`IoEvent`、`Socket`、`AsyncSocket`；`IO_ENGINE_DEFAULT_CAPACITY=256`、`IO_ENGINE_MAX_CAPACITY=65536`、`IO_ENGINE_MAX_POLL_EVENTS=4096`；各平台多路复用器（kqueue / epoll / IOCP） |
 
 ---
 
@@ -219,24 +219,22 @@ public type AsyncBufRead is protocol {
 
 :::caution{title="这些便利名称位于具体类型上，而非协议上"}
 
-`read_to_end_async`、`write_all_async`、`shutdown_async`、`read_line_async` 和 `lines_async` 在 `core/` 中并不存在，而本节过去曾将这五个方法全部列为协议方法。另外还有三个页面是照此编写的，因此如果你曾从本站复制过 `reader.read_line_async(&mut line).await`，它正是源自这里。
+`AsyncRead`、`AsyncWrite` 与 `AsyncBufRead` 是基于轮询的协议；`read_to_end_async`、`write_all_async`、`shutdown_async`、`read_line_async`、`lines_async` 与 `AsyncLines` 并不存在于这些协议上。异步便利方法定义在具体类型上：
 
-相应的**能力**确实存在——只是名称不同，且定义在具体类型上：
-
-| 你想调用的 | 实际应调用的 | 所属类型 |
+| 操作 | 方法 | 所属类型 |
 |---|---|---|
-| `read_line_async` | `next_line_async()` → `IoResult<Maybe<Text>>` | `BufReader` |
-| `read_to_end_async` | `read_to_end(&mut List<Byte>)` | `AsyncFile` |
-| `write_all_async` | `write_all(...)` | `AsyncFile` |
-| `read_to_string` | `read_to_string(&mut Text)` | `AsyncFile` |
+| 异步读取下一行 | `next_line_async()` → `IoResult<Maybe<Text>>` | `BufReader<FdReader>` |
+| 异步读取剩余字节 | `read_to_end(&mut List<Byte>)` | `AsyncFile` |
+| 异步写入全部字节 | `write_all(&[Byte])` | `AsyncFile` |
+| 异步读取剩余 UTF-8 文本 | `read_to_string(&mut Text)` | `AsyncFile` |
 
-请注意第一行的**返回类型形态**变化：`next_line_async` 返回 `Maybe<Text>` —— `Maybe.None` 表示 EOF —— 而虚构的 `read_line_async` 返回字节数且 `0` 表示 EOF。按名称一一对照翻译的代码将会陷入死循环。
+`next_line_async()` 返回 `Maybe<Text>` 并以 `Maybe.None` 表示 EOF，而不是以返回字节数 `0` 表示 EOF。如需异步逐行迭代，请显式编写循环。
 
-`lines_async` 与 `AsyncLines` 类型没有对应实现：请手动编写循环。此外，`AsyncFile` 的异步方法目前实质上仍是“异步外壳下的同步调用”（`next_line_async` 字面意义上就是 `self.next_line()`），这与下文所述的注意事项相同。
+`AsyncFile` 与 `BufReader<FdReader>.next_line_async` 在轮询线程上执行同步文件 I/O（“sync-under-async”）。
 
 :::
 
-当前的异步 I/O 实现是在工作线程上运行同步 I/O（“sync-under-async”）—— 通过 `core.io.engine.IoEngine.poll` 进行直接的 `io_uring` / `kqueue` / IOCP 路由仍为部分实现。
+`AsyncFile` 在轮询线程上封装了同步 `File` 操作；通过 `core.io.engine.IoEngine.poll` 进行直接的 `io_uring` / `kqueue` / IOCP 就绪路由仍为部分实现。
 
 ---
 
@@ -269,7 +267,7 @@ f.sync_data() -> IoResult<()>                       // fdatasync
 f.try_clone() -> IoResult<File>
 f.as_raw_fd() -> Int
 
-// 实现 Read、Write、Seek、AsyncRead、AsyncWrite
+// 实现 Read、Write、Seek、Drop、Clone
 ```
 
 ### 便利辅助函数（文件级） {#convenience-helpers-file-level}
@@ -280,6 +278,8 @@ file.read_to_string(path: &Text) -> IoResult<Text>
 file.write(path: &Text, contents: &Text) -> IoResult<()>
 file.write_bytes(path: &Text, bytes: &[Byte]) -> IoResult<()>
 ```
+
+顶层 `core.io` 伞状模块将 `file.read` 重导出为 `read_file`，将 `file.write` 重导出为 `write_file`，从而避免裸函数名遮蔽 `Read.read` 或 `Write.write` 协议方法。
 
 `core.io.file.read_async(&path).await` 返回完整的字节序列，对于空文件则返回空列表。打开不存在的文件会产生 `kind` 为 `IoErrorKind.NotFound` 的 I/O 错误。
 
@@ -314,7 +314,7 @@ br.into_inner() -> R
 BufWriter.new(W) -> BufWriter<W>                    // 默认容量 8192
 BufWriter.with_capacity(capacity: Int, W)
 bw.capacity() -> Int
-bw.buffer_len() -> Int                              // 当前已缓冲字节数
+bw.buffer_len() -> Int                              // 已缓冲字节数
 bw.flush() -> IoResult<()>
 bw.into_inner() -> Result<W, IntoInnerError<W>>
 
@@ -361,18 +361,7 @@ r.raw_fd() -> Int
 
 ### 惯用行处理 {#idiomatic-line-processing-post-io-1}
 
-> **未解决缺陷 —— 此模式在 AOT 下会崩溃。** 已在
-> `docs/by-example/19-file-io` 上验证：解释器能够打印每一行，
-> 而 AOT 二进制程序能够正确写入和读取文件，但在首次迭代时会在
-> `BufReader.read_until` 内部发生段错误（fault）。出错地址**正是**
-> 数据本身——以 `line one…` 开头的文件在 `0x6c`（`'l'`）处出错，以
-> `Zebra…` 开头的文件在 `0x5a`（`'Z'`）处出错，两次均在同一条指令处出错——
-> 也就是说循环在期望引用的地方解引用了元素**值（VALUE）**。
-> 根本原因位于下一层：`read_until` 遍历了
-> `available.iter().enumerate()`，而泛型迭代器适配器抹除了
-> 其内部生产者所使用的引用约定。在该问题修复前，
-> 按行读取仅限解释器可用；`read_to_string` 和 `write` 在两个
-> 执行层均不受影响。
+> **已知限制 —— 仅限解释器：** 在 AOT 编译下，`BufReader.read_until` 在处理第一行时会发生故障，因为其内部的 `available.iter().enumerate()` 循环在经过泛型适配器时会丢失内层迭代器的引用约定。因此通过 `BufReader.lines()` 进行的按行读取仅限解释器可用；`read_to_string` 和 `write` 在两个执行层均可正常工作。
 
 ```verum
 fn process_lines(path: &Path) -> IoResult<Int> {
@@ -396,7 +385,7 @@ stdin() -> Stdin
 stdout() -> Stdout
 stderr() -> Stderr
 
-// 加锁（目前为空操作标记 —— 不提供互斥保护）：
+// 加锁（标记包装器 —— 不提供互斥保护）：
 stdin().lock() -> StdinLock
 stdout().lock() -> StdoutLock
 stderr().lock() -> StderrLock
@@ -544,7 +533,7 @@ fs.set_current_dir(&path) -> IoResult<()>
 fs.set_permissions(&path, perm: Permissions) -> IoResult<()>
 ```
 
-在 Linux、macOS 和 Windows 上可从 `core.io.fs`、`core.io` 或 `core.io.prelude` 导入 `read_dir`。在 FreeBSD 上该迭代器不可用。Windows 实现使用宽字符路径并拒绝格式错误的 UTF-16 名称。目录遍历与链接解析在 Windows 上仍需进一步测试。
+在 Linux、macOS 和 Windows 上可从 `core.io.fs`、`core.io` 或 `core.io.prelude` 导入 `read_dir`。在 FreeBSD 上该迭代器不可用。Windows 实现使用宽字符路径并拒绝格式错误的 UTF-16 名称。目录遍历与链接解析在 Windows 上缺少端到端验证。
 
 悬空符号链接拥有自身的元数据。对其调用 `symlink_metadata` 会返回 `is_symlink()` 为真的值。调用 `metadata` 则会因查找其缺失的目标而返回错误。
 
@@ -595,7 +584,7 @@ p.readonly() -> Bool                     // 未设置任何写权限位
 p.set_readonly(readonly: Bool)
 ```
 
-> **说明：** 尚无 Windows 等价实现。
+> **说明：** 定义于 `@cfg(unix)` 下；不提供 Windows 等价实现。
 
 ### `DirEntry` {#direntry}
 
@@ -624,7 +613,7 @@ es.is_signaled() -> Bool         // WIFSIGNALED
 es.signal() -> Int               // 若非信号终止则为 0
 es.code() -> Int                 // WEXITSTATUS，仅在 is_exited() 为真时有意义
 
-type Output is { ... };
+type Output is { status: ExitStatus, stdout_bytes: List<Byte>, stderr_bytes: List<Byte> };
 o.stdout() -> Text
 o.stderr() -> Text
 
@@ -650,7 +639,7 @@ c.status() -> Result<ExitStatus, Text>
 c.spawn() -> Result<Child, Text>
 ```
 
-> **已知限制：** `Command` 目前返回 `Result<_, Text>` 而非 `IoResult<_>`，
+> **已知限制：** `Command` 方法与 `run` 返回 `Result<_, Text>` 而非 `IoResult<_>`，
 > 这会丢失 `core.io` 其余部分所保留的结构化 `IoErrorKind` 值。
 
 ### Child {#child}
@@ -658,24 +647,26 @@ c.spawn() -> Result<Child, Text>
 ```verum
 child.id() -> Int
 child.wait() -> Result<ExitStatus, Text>
+child.try_wait() -> Result<Maybe<ExitStatus>, Text>
 child.write_stdin(data: &[Byte]) -> Result<Int, Text>
-child.close_stdin() -> &mut Self
+child.close_stdin()
 child.signal(sig: Int) -> Result<(), Text>
-child.kill() -> Result<(), Text>           // SIGKILL
-child.terminate() -> Result<(), Text>      // SIGTERM
+child.kill() -> Result<(), Text>           // SIGKILL / TerminateProcess
+child.terminate() -> Result<(), Text>      // SIGTERM / TerminateProcess
+child.wait_with_output() -> Result<Output, Text>
 ```
 
 ### 便捷运行函数 {#run-convenience}
 
 ```verum
-run(cmd: Text) -> IoResult<Output>
+run(program: Text, args: List<Text>) -> Result<Output, Text>
 ```
 
 ---
 
 ## I/O 引擎（异步多路复用器） {#i-o-engine-async-multiplexer}
 
-通过 `kqueue`（macOS/BSD）、`epoll`（Linux）或 IOCP（Windows）实现平台原生异步 I/O。供 `core.net.*` 以及长期的异步 I/O 路由路径在内部使用。
+通过 `kqueue`（macOS/BSD）、`epoll`（Linux）或 IOCP（Windows）实现平台原生异步 I/O。供 `core.net.*` 以及非阻塞 I/O 路由路径在内部使用。
 
 ```verum
 type IoEngine is { handle: Int };
@@ -717,7 +708,7 @@ sink() -> Sink
 ```
 
 内存中的 `Cursor<T>` 在 `core.io.buffer` 中规范定义为
-`public type Cursor<T> is BufferCursor<T>;`，并由 `core.io` 重新导出。
+`public type Cursor<T> is BufferCursor<T>;`（从 `core.io.buffer` 导入）。
 
 ### 适配器读取器 {#adapter-readers}
 
@@ -742,29 +733,29 @@ type SplitIter<R: BufRead>;          // Iterator<IoResult<List<Byte>>>
 
 ## 已知限制 {#open-defects}
 
-`core.io` 当前存在以下限制：
+`core.io` 存在以下限制：
 
-| 领域 | 当前限制 |
+| 领域 | 限制 |
 |---|---|
 | 协议方法分发 | 裸名称遮蔽可能导致 `protocols.vr` 中定义的适配器（`EmptyReader`、`Sink`）上的 `Read`/`Write`/`Seek`/`BufRead` 方法分发错误。 |
 | `Path.file_name` | 路径末尾分隔符需要在字符与字节边界处谨慎处理。 |
-| 标准流锁 | `Stdin.lock`、`Stdout.lock` 和 `Stderr.lock` 目前作为不提供互斥保护的标记包装器工作。 |
+| 标准流锁 | `Stdin.lock`、`Stdout.lock` 和 `Stderr.lock` 作为不提供互斥保护的标记包装器工作。 |
 | `FileType` | 暴露四个变体（`File`、`Dir`、`Symlink`、`Unknown`），不包含 POSIX 设备、FIFO 或套接字等特殊文件类型。 |
-| `Command` / `Output` | `Command.{spawn, output, status}` 返回 `Result<_, Text>` 而非 `IoResult<T>`，`Output.stdout`/`stderr` 返回 `Text` 而非原始字节。 |
-| `ExitStatus`（Windows） | 使用 POSIX `waitpid` 状态编码，而非完整的 32 位 Windows 退出码。 |
+| `Command` / `Output` | `Command.{spawn, output, status}` 与 `run` 返回 `Result<_, Text>` 而非 `IoResult<T>`，`Output.stdout`/`stderr` 返回 `Text` 而非原始字节（`stdout_bytes`/`stderr_bytes` 字段保存原始字节）。 |
+| `ExitStatus`（Windows） | 直接存储原始 Windows 进程退出码（`is_exited()` 恒为 `true`；`is_signaled()` 恒为 `false`，`signal()` 为 `0`）。 |
 | `IoEngine` | 跨平台异步 I/O 多路复用（`io_uring` / `kqueue` / IOCP）仍为部分支持。 |
 
-:::danger{title="Windows 平台 `File` I/O 尚未实现"}
+:::danger{title="Windows 平台 `File` I/O 不可用"}
 
 尽管 `Path` / `PathBuf` 路径解析可在所有平台上正常工作，且 `core/io/fs.vr`
 已通过 `core.sys.windows.kernel32` 绑定了 Windows 下的目录、元数据、删除、
 重命名、硬链接、规范化、当前目录与 `ReadDir` 操作，但**`core/io/file.vr`
-尚未提供 Windows 下的 `File.open`、`read`、`write`、`seek` 或 `sync`
-包装器**。在 Windows 上，`core/io/file.vr` 目前仅绑定了 `safe_close`、`Stat`
+不提供 Windows 下的 `File.open`、`read`、`write`、`seek` 或 `sync`
+包装器**。在 Windows 上，`core/io/file.vr` 仅绑定了 `safe_close`、`Stat`
 以及定位起点常量。
 
 因此，文件句柄操作（`File.open`、`File.create`、`OpenOptions.open`、
-`read_to_string`、`write`）目前仅面向 **Linux 与 macOS**。
+`read_to_string`、`write`）面向 **Linux 与 macOS**。
 
 :::
 

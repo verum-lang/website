@@ -10,7 +10,7 @@ status_defects:
   - area: "io.protocols"
     summary: "IoResult<T> に対する `?` 演算子が Err 伝播時に StreamError.kind を失う"
   - area: "io.file"
-    summary: "Windows 向け File.open/read/write ラッパーは未実装（core.io.fs が Windows 向けディレクトリ・メタデータ・ReadDir ラッパーを提供）"
+    summary: "Windows 向け File.open/read/write ラッパーは利用不可（core.io.fs が Windows 向けディレクトリ・メタデータ・ReadDir ラッパーを提供）"
   - area: "io.fs"
     summary: "FileType は POSIX 特殊ファイル種別全体ではなく 4 バリアント（File、Dir、Symlink、Unknown）を公開"
   - area: "io.process"
@@ -19,7 +19,7 @@ status_defects:
     summary: "IoEngine.poll による非同期 I/O ポーリングはプラットフォーム間で引き続き部分的"
 locale: "ja"
 canonicalId: "stdlib/io"
-canonicalSha256: "90814bbb817c424b"
+canonicalSha256: "a695555ced21b13f"
 slug: "/ja/docs/stdlib/io"
 ---
 
@@ -34,8 +34,8 @@ slug: "/ja/docs/stdlib/io"
 | `protocols.vr` | **partial** | [core-tests/io/protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/protocols) — `IoErrorKind`（20 バリアント）、`StreamError`、`SeekFrom`、POSIX `errno` マッピング、および `IoResult` をカバー。一部のプロトコルメソッドディスパッチは引き続き bare-name シャドウの制限を受けます。 |
 | `buffer.vr` | **partial** | [core-tests/io/buffer](https://github.com/verum-lang/verum/tree/main/core-tests/io/buffer) — バッファ容量定数（`DEFAULT_BUF_CAPACITY=8192`、`MIN_BUF_CAPACITY=64`）および `FdReader`、`BufferCursor`（`Cursor<T>`）、`BufReader`、`BufWriter` の構築。 |
 | `path.vr` | **partial** | [core-tests/io/path](https://github.com/verum-lang/verum/tree/main/core-tests/io/path) — `Path` のイミュータブルなサーフェス（`parent`、`file_name`、`file_stem`、`extension`、`starts_with`、`ends_with`、`strip_prefix`）、`Component` バリアント、および `PathBuf` の構築と `push` 変更操作。 |
-| `stdio.vr` | **partial** | [core-tests/io/stdio](https://github.com/verum-lang/verum/tree/main/core-tests/io/stdio) — ファクトリ関数（`stdin`/`stdout`/`stderr`）、ロックラッパー、および `print`/`println`/`eprint`/`eprintln`。ロックラッパーはまだ相互排他を提供していません。 |
-| `file.vr` | **partial** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) — `O_*` 定数、`OpenOptions` 流暢ビルダー、および `File.options` ファクトリ。Windows 向けファイルのオープン／読み書きラッパーは未実装です。 |
+| `stdio.vr` | **partial** | [core-tests/io/stdio](https://github.com/verum-lang/verum/tree/main/core-tests/io/stdio) — ファクトリ関数（`stdin`/`stdout`/`stderr`）、ロックラッパー、および `print`/`println`/`eprint`/`eprintln`。ロックラッパーは相互排他のないマーカーハンドルとして動作します。 |
+| `file.vr` | **partial** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) — `O_*` 定数、`OpenOptions` 流暢ビルダー、および `File.options` ファクトリ。Windows 向けファイルのオープン・読み取り・書き込みラッパーは利用できません。 |
 | `fs.vr` | **partial** | [core-tests/io/fs](https://github.com/verum-lang/verum/tree/main/core-tests/io/fs) — `FileType`（4 バリアント）、`Permissions` モードのラウンドトリップ、ならびに POSIX および Windows のディレクトリ・メタデータ・`ReadDir` 操作。 |
 | `process.vr` | **partial** | [core-tests/io/process](https://github.com/verum-lang/verum/tree/main/core-tests/io/process) — `Stdio`（3 バリアント）、POSIX `waitpid` エンコーディングに基づく `ExitStatus`、および `Command` 流暢ビルダー。 |
 | `core.async.io_protocols` | **partial** | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — read、write、flush フューチャーの構築、および所有型 `WriteFuture<W>.await` の保留・部分進捗・空バッファ・`WriteZero`・I/O エラーにわたるポーリング。 |
@@ -46,13 +46,13 @@ slug: "/ja/docs/stdlib/io"
 |---|---|
 | `protocols.vr` | `Read`、`Write`、`Seek`、`BufRead` プロトコル。`StreamError`、`IoErrorKind`（20 バリアント）、`IoResult<T>`、`SeekFrom`、`EmptyReader`、`ByteRepeat`、`Sink`、`Chain`、`Take`、`BytesIter`、`LinesIter`、`SplitIter` |
 | `core/async/io_protocols.vr` | `AsyncRead`、`AsyncWrite`、`AsyncBufRead`、`ReadFuture<R>`、`WriteFuture<W>`、`FlushFuture<W>`、`read_async`、`write_async`、`flush_async` |
-| `file.vr` | `File`、`OpenOptions`、`BufReader`、`BufWriter`、`O_RDONLY`/`O_WRONLY`/`O_RDWR`/`O_CREAT`/`O_EXCL`/`O_TRUNC`/`O_APPEND`、`read`、`read_to_string`、`write`、`write_bytes` |
+| `file.vr` | `File`、`OpenOptions`、`AsyncFile`、`AsyncBufReader`、`BufReader`、`BufWriter`、`O_RDONLY`/`O_WRONLY`/`O_RDWR`/`O_CREAT`/`O_EXCL`/`O_TRUNC`/`O_APPEND`、`read`、`read_to_string`、`write`、`write_bytes`、`read_async`、`read_to_string_async`、`write_async`、`write_bytes_async` |
 | `stdio.vr` | `Stdin`、`Stdout`、`Stderr`（およびロック）、`print`/`println`/`eprint`/`eprintln`、`read_line`、`read_int`、`read_float` |
 | `path.vr` | `Path`、`PathBuf`、`Component`（5 バリアント: Prefix, RootDir, CurDir, ParentDir, Normal）、`MAIN_SEPARATOR`、`normalize`、`join`、`file_name`、`file_stem`、`extension`、`parent` |
 | `fs.vr` | `Metadata`、`FileType`（4 バリアント: File, Dir, Symlink, Unknown）、`DirEntry`、`ReadDir`、`WalkDir`、`Permissions`、ファイルシステム操作（metadata/exists/is_file/is_dir/is_symlink/create_dir/remove_dir/read_dir/rename/copy/canonicalize/temp_dir/current_dir/walk_dir） |
 | `buffer.vr` | `BufReader<R>`、`BufWriter<W>`、`LineWriter<W>`、`BufferCursor<T>`（エイリアス `Cursor<T>`）、`FdReader`、`IntoInnerError<W>`、`copy`、`read_all`、`DEFAULT_BUF_CAPACITY=8192`、`MIN_BUF_CAPACITY=64` |
 | `process.vr` | `Command`、`Child`、`ExitStatus`、`Output`、`Stdio`（3 バリアント: Inherit, Piped, Null）、`run` |
-| `engine.vr` | `IoEngine`、`IoEvent`、`IO_ENGINE_DEFAULT_CAPACITY=256`、`IO_ENGINE_MAX_CAPACITY=65536`、`IO_ENGINE_MAX_POLL_EVENTS=4096`、プラットフォーム別マルチプレクサ（kqueue / epoll / IOCP） |
+| `engine.vr` | `IoEngine`、`IoEvent`、`Socket`、`AsyncSocket`、`IO_ENGINE_DEFAULT_CAPACITY=256`、`IO_ENGINE_MAX_CAPACITY=65536`、`IO_ENGINE_MAX_POLL_EVENTS=4096`、プラットフォーム別マルチプレクサ（kqueue / epoll / IOCP） |
 
 ---
 
@@ -219,24 +219,22 @@ public type AsyncBufRead is protocol {
 
 :::caution{title="利便性メソッド名はプロトコルではなく具体的な型に存在します"}
 
-`read_to_end_async`、`write_all_async`、`shutdown_async`、`read_line_async`、および `lines_async` は `core/` 内のどこにも存在しませんが、以前は本ブロックでこれら 5 つすべてをプロトコルメソッドとして宣言していました。他の 3 つのページもそれを前提に書かれていたため、本サイトから `reader.read_line_async(&mut line).await` をコピーした場合は、それが原因です。
+`AsyncRead`、`AsyncWrite`、および `AsyncBufRead` はポーリングベースのプロトコルであり、`read_to_end_async`、`write_all_async`、`shutdown_async`、`read_line_async`、`lines_async`、および `AsyncLines` はこれらのプロトコルには存在しません。非同期の利便性メソッドは具体的な型に定義されています。
 
-これらの**機能自体は**存在します — ただし異なる名前で、具体的な型の上に定義されています。
-
-| 期待した名前 | 実際に呼び出すもの | 定義先の型 |
+| 操作 | メソッド | 型 |
 |---|---|---|
-| `read_line_async` | `next_line_async()` → `IoResult<Maybe<Text>>` | `BufReader` |
-| `read_to_end_async` | `read_to_end(&mut List<Byte>)` | `AsyncFile` |
-| `write_all_async` | `write_all(...)` | `AsyncFile` |
-| `read_to_string` | `read_to_string(&mut Text)` | `AsyncFile` |
+| 次の行を非同期に読み取る | `next_line_async()` → `IoResult<Maybe<Text>>` | `BufReader<FdReader>` |
+| 残りのバイト列を非同期に読み取る | `read_to_end(&mut List<Byte>)` | `AsyncFile` |
+| すべてのバイト列を非同期に書き込む | `write_all(&[Byte])` | `AsyncFile` |
+| 残りの UTF-8 テキストを非同期に読み取る | `read_to_string(&mut Text)` | `AsyncFile` |
 
-1 行目の**戻り値の形状**の変化に注意してください。架空の `read_line_async` がバイト数を返し `0` が EOF を意味していたのに対し、`next_line_async` は `Maybe<Text>` を返し `Maybe.None` が EOF となります。名前だけを 1 対 1 で置き換えたコードは無限ループに陥ります。
+`next_line_async()` は `0` で EOF を表すバイト数ではなく、`Maybe.None` で EOF を示す `Maybe<Text>` を返します。行を非同期に反復処理するには明示的なループを記述してください。
 
-`lines_async` および `AsyncLines` 型には対応するものが存在しないため、ループを自分で記述してください。また、現在の `AsyncFile` の非同期メソッドは内部的には同期処理（sync-under-async）であり（`next_line_async` は文字通り `self.next_line()` です）、これは下の段落の注意事項と同じです。
+`AsyncFile` および `BufReader<FdReader>.next_line_async` はポーリング側スレッド上で同期ファイル I/O を実行します（"sync-under-async"）。
 
 :::
 
-現在の非同期 I/O 実装はワーカースレッド上で同期 I/O を実行しています（"sync-under-async"）— `core.io.engine.IoEngine.poll` を経由する直接の `io_uring` / `kqueue` / IOCP ルーティングは引き続き部分的です。
+`AsyncFile` はポーリング側スレッド上で同期 `File` 操作をラップします。`core.io.engine.IoEngine.poll` を経由する直接の `io_uring` / `kqueue` / IOCP レディネスルーティングは引き続き部分的です。
 
 ---
 
@@ -269,7 +267,7 @@ f.sync_data() -> IoResult<()>                       // fdatasync
 f.try_clone() -> IoResult<File>
 f.as_raw_fd() -> Int
 
-// Read、Write、Seek、AsyncRead、AsyncWrite を実装
+// Read、Write、Seek、Drop、Clone を実装
 ```
 
 ### 利便性ヘルパー（ファイルレベル） {#convenience-helpers-file-level}
@@ -280,6 +278,8 @@ file.read_to_string(path: &Text) -> IoResult<Text>
 file.write(path: &Text, contents: &Text) -> IoResult<()>
 file.write_bytes(path: &Text, bytes: &[Byte]) -> IoResult<()>
 ```
+
+トップレベルの `core.io` アンブレラは、裸の関数名が `Read.read` や `Write.write` のプロトコルメソッドをシャドウしないよう、`file.read` を `read_file` として、`file.write` を `write_file` として再エクスポートしています。
 
 `core.io.file.read_async(&path).await` はファイル全体のバイト列を返します（空ファイルの場合は空のリスト）。存在しないファイルを開くと、`kind` が `IoErrorKind.NotFound` である I/O エラーになります。
 
@@ -314,7 +314,7 @@ br.into_inner() -> R
 BufWriter.new(W) -> BufWriter<W>                    // デフォルト容量 8192
 BufWriter.with_capacity(capacity: Int, W)
 bw.capacity() -> Int
-bw.buffer_len() -> Int                              // 現在バッファリングされているバイト数
+bw.buffer_len() -> Int                              // バッファリング済みバイト数
 bw.flush() -> IoResult<()>
 bw.into_inner() -> Result<W, IntoInnerError<W>>
 
@@ -361,8 +361,7 @@ r.raw_fd() -> Int
 
 ### イディオマティックな行処理 {#idiomatic-line-processing-post-io-1}
 
-> **未解決欠陥 — このパターンは AOT 下でクラッシュします。**
-> `docs/by-example/19-file-io` で確認された動作です。インタプリタはすべての行を出力し、AOT バイナリもファイルの読み書き自体は正しく行いますが、最初の反復で `BufReader.read_until` の内部でフォールトします。フォールトアドレスはデータそのものです — `line one…` で始まるファイルでは `0x6c`（`'l'`）で、`Zebra…` で始まるファイルでは `0x5a`（`'Z'`）で、どちらも同じ命令においてフォールトします — すなわち、ループは参照を期待する箇所で要素の**値（VALUE）**を参照外ししています。原因は 1 層下にあります。`read_until` は `available.iter().enumerate()` を走査しますが、汎用イテレータアダプタが内部プロデューサの使用した参照規約を消去してしまいます。この問題が解消されるまで、行単位の読み取りはインタプリタ専用です。`read_to_string` と `write` はどちらのティアでも影響を受けません。
+> **既知の制限事項 — インタプリタ専用:** AOT コンパイル下では、`BufReader.read_until` の内部ループ `available.iter().enumerate()` が汎用アダプタ越しに内部イテレータの参照規約を失うため、最初の行でフォールトします。したがって、`BufReader.lines()` による行単位の読み取りはインタプリタ専用です。`read_to_string` と `write` はどちらのティアでも動作します。
 
 ```verum
 fn process_lines(path: &Path) -> IoResult<Int> {
@@ -386,7 +385,7 @@ stdin() -> Stdin
 stdout() -> Stdout
 stderr() -> Stderr
 
-// ロック（現在は no-op マーカー — 相互排他を提供しません）:
+// ロック（マーカーラッパー — 相互排他を提供しません）:
 stdin().lock() -> StdinLock
 stdout().lock() -> StdoutLock
 stderr().lock() -> StderrLock
@@ -534,7 +533,7 @@ fs.set_current_dir(&path) -> IoResult<()>
 fs.set_permissions(&path, perm: Permissions) -> IoResult<()>
 ```
 
-Linux、macOS、および Windows では `core.io.fs`、`core.io`、または `core.io.prelude` から `read_dir` をインポートしてください。FreeBSD ではこのイテレータは利用できません。Windows 実装はワイドパスを使用し、不正な UTF-16 名を拒否します。Windows でのディレクトリ走査とリンク解決には、まだテストが必要です。
+Linux、macOS、および Windows では `core.io.fs`、`core.io`、または `core.io.prelude` から `read_dir` をインポートしてください。FreeBSD ではこのイテレータは利用できません。Windows 実装はワイドパスを使用し、不正な UTF-16 名を拒否します。Windows でのディレクトリ走査とリンク解決にはエンドツーエンドの検証が不足しています。
 
 ダングリングリンクには独自のメタデータがあります。それに対して `symlink_metadata` を呼び出すと、`is_symlink()` がセットされた値が返されます。`metadata` を呼び出すと、存在しないターゲットの参照によるエラーが返されます。
 
@@ -580,7 +579,7 @@ p.readonly() -> Bool                     // 書き込みビットが一切セッ
 p.set_readonly(readonly: Bool)
 ```
 
-> **注記:** Windows 相当の実装はまだありません。
+> **注記:** `@cfg(unix)` 配下で定義されており、Windows 相当の実装は提供されていません。
 
 ### `DirEntry` {#direntry}
 
@@ -609,7 +608,7 @@ es.is_signaled() -> Bool         // WIFSIGNALED
 es.signal() -> Int               // シグナル終了でない場合は 0
 es.code() -> Int                 // WEXITSTATUS、is_exited() が真のときのみ意味を持つ
 
-type Output is { ... };
+type Output is { status: ExitStatus, stdout_bytes: List<Byte>, stderr_bytes: List<Byte> };
 o.stdout() -> Text
 o.stderr() -> Text
 
@@ -635,31 +634,33 @@ c.status() -> Result<ExitStatus, Text>
 c.spawn() -> Result<Child, Text>
 ```
 
-> **既知の制限事項:** `Command` は現在 `IoResult<_>` ではなく `Result<_, Text>` を返すため、`core.io` の他の部分が保持している構造化された `IoErrorKind` 値が失われます。
+> **既知の制限事項:** `Command` のメソッドおよび `run` は `IoResult<_>` ではなく `Result<_, Text>` を返すため、`core.io` の他の部分が保持している構造化された `IoErrorKind` 値が失われます。
 
 ### Child {#child}
 
 ```verum
 child.id() -> Int
 child.wait() -> Result<ExitStatus, Text>
+child.try_wait() -> Result<Maybe<ExitStatus>, Text>
 child.write_stdin(data: &[Byte]) -> Result<Int, Text>
-child.close_stdin() -> &mut Self
+child.close_stdin()
 child.signal(sig: Int) -> Result<(), Text>
-child.kill() -> Result<(), Text>           // SIGKILL
-child.terminate() -> Result<(), Text>      // SIGTERM
+child.kill() -> Result<(), Text>           // SIGKILL / TerminateProcess
+child.terminate() -> Result<(), Text>      // SIGTERM / TerminateProcess
+child.wait_with_output() -> Result<Output, Text>
 ```
 
 ### 簡易実行 {#run-convenience}
 
 ```verum
-run(cmd: Text) -> IoResult<Output>
+run(program: Text, args: List<Text>) -> Result<Output, Text>
 ```
 
 ---
 
 ## I/O エンジン（非同期マルチプレクサ） {#i-o-engine-async-multiplexer}
 
-`kqueue`（macOS/BSD）、`epoll`（Linux）、または IOCP（Windows）を介したプラットフォームネイティブの非同期 I/O です。内部的に `core.net.*` および長期的な非同期 I/O ルーティングパスで使用されます。
+`kqueue`（macOS/BSD）、`epoll`（Linux）、または IOCP（Windows）を介したプラットフォームネイティブの非同期 I/O です。内部的に `core.net.*` およびノンブロッキング I/O ルーティングパスで使用されます。
 
 ```verum
 type IoEngine is { handle: Int };
@@ -700,7 +701,7 @@ repeat_byte(byte: Byte) -> ByteRepeat
 sink() -> Sink
 ```
 
-メモリ上の `Cursor<T>` は `core.io.buffer` で `public type Cursor<T> is BufferCursor<T>;` として正規定義され、`core.io` から再エクスポートされます。
+メモリ上の `Cursor<T>` は `core.io.buffer` で `public type Cursor<T> is BufferCursor<T>;` として正規定義されています（`core.io.buffer` からマウントしてください）。
 
 ### アダプタリーダー {#adapter-readers}
 
@@ -725,23 +726,23 @@ type SplitIter<R: BufRead>;          // Iterator<IoResult<List<Byte>>>
 
 ## 既知の制限事項 {#open-defects}
 
-現在、`core.io` 全体には以下の制限事項があります。
+`core.io` 全体には以下の制限事項があります。
 
-| 領域 | 現在の制限事項 |
+| 領域 | 制限事項 |
 |---|---|
 | プロトコルメソッドディスパッチ | bare-name シャドウにより、`protocols.vr` で定義されたアダプタ（`EmptyReader`、`Sink`）上の `Read`/`Write`/`Seek`/`BufRead` メソッドが誤ディスパッチされる場合があります。 |
 | `Path.file_name` | 末尾のパスセパレータでは、文字・バイト境界に関する注意深い扱いが必要です。 |
-| 標準ストリームのロック | `Stdin.lock`、`Stdout.lock`、`Stderr.lock` は現在、相互排他のないマーカーラッパーとして動作します。 |
+| 標準ストリームのロック | `Stdin.lock`、`Stdout.lock`、`Stderr.lock` は相互排他のないマーカーラッパーとして動作します。 |
 | `FileType` | POSIX のデバイス・FIFO・ソケット種別ではなく、4 つのバリアント（`File`、`Dir`、`Symlink`、`Unknown`）を公開しています。 |
-| `Command` / `Output` | `Command.{spawn, output, status}` は `IoResult<T>` ではなく `Result<_, Text>` を返し、`Output.stdout`/`stderr` は生バイト列ではなく `Text` を返します。 |
-| `ExitStatus`（Windows） | 完全な 32 ビット Windows 終了コードではなく、POSIX `waitpid` ステータスエンコーディングを使用しています。 |
+| `Command` / `Output` | `Command.{spawn, output, status}` および `run` は `IoResult<T>` ではなく `Result<_, Text>` を返し、`Output.stdout`/`stderr` は生バイト列ではなく `Text` を返します（生バイト列は `stdout_bytes`/`stderr_bytes` フィールドに保持されます）。 |
+| `ExitStatus`（Windows） | Windows プロセスの生終了コードを直接格納します（`is_exited()` は常に `true`、`is_signaled()` は常に `false`、`signal()` は `0`）。 |
 | `IoEngine` | クロスプラットフォームな非同期 I/O 多重化（`io_uring` / `kqueue` / IOCP）は引き続き部分的です。 |
 
-:::danger{title="Windows 向け `File` I/O はまだ実装されていません"}
+:::danger{title="Windows 向け `File` I/O は利用できません"}
 
-`Path` / `PathBuf` のパースはすべてのプラットフォームで動作し、`core/io/fs.vr` は `core.sys.windows.kernel32` を通じて Windows のディレクトリ、メタデータ、削除、リネーム、ハードリンク、正規化、カレントディレクトリ、および `ReadDir` 操作をバインドしていますが、**`core/io/file.vr` には Windows 向けの `File.open`、`read`、`write`、`seek`、`sync` ラッパーがまだ実装されていません**。Windows 上で `core/io/file.vr` が現在バインドしているのは、`safe_close`、`Stat`、およびシーク起点定数のみです。
+`Path` / `PathBuf` のパースはすべてのプラットフォームで動作し、`core/io/fs.vr` は `core.sys.windows.kernel32` を通じて Windows のディレクトリ、メタデータ、削除、リネーム、ハードリンク、正規化、カレントディレクトリ、および `ReadDir` 操作をバインドしていますが、**`core/io/file.vr` は Windows 向けの `File.open`、`read`、`write`、`seek`、`sync` ラッパーを提供していません**。Windows 上で `core/io/file.vr` がバインドしているのは、`safe_close`、`Stat`、およびシーク起点定数のみです。
 
-したがって、ファイルハンドル操作（`File.open`、`File.create`、`OpenOptions.open`、`read_to_string`、`write`）は現在 **Linux および macOS** を対象としています。
+したがって、ファイルハンドル操作（`File.open`、`File.create`、`OpenOptions.open`、`read_to_string`、`write`）は **Linux および macOS** を対象としています。
 
 :::
 

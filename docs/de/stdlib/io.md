@@ -10,7 +10,7 @@ status_defects:
   - area: "io.protocols"
     summary: "Der `?`-Operator auf IoResult<T> verliert StreamError.kind bei der Err-Weitergabe"
   - area: "io.file"
-    summary: "Windows-Wrapper für File.open/read/write sind noch nicht implementiert (core.io.fs stellt Windows-Wrapper für Verzeichnisse, Metadaten und ReadDir bereit)"
+    summary: "Windows-Wrapper für File.open/read/write sind nicht verfügbar (core.io.fs stellt Windows-Wrapper für Verzeichnisse, Metadaten und ReadDir bereit)"
   - area: "io.fs"
     summary: "FileType stellt 4 Varianten (File, Dir, Symlink, Unknown) statt aller speziellen POSIX-Dateitypen bereit"
   - area: "io.process"
@@ -19,7 +19,7 @@ status_defects:
     summary: "Asynchrones I/O-Polling über IoEngine.poll bleibt plattformübergreifend teilweise"
 locale: "de"
 canonicalId: "stdlib/io"
-canonicalSha256: "90814bbb817c424b"
+canonicalSha256: "a695555ced21b13f"
 slug: "/de/docs/stdlib/io"
 ---
 
@@ -36,8 +36,8 @@ Varianten werden bereitgestellt.
 | `protocols.vr` | **partial** | [core-tests/io/protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/protocols) — `IoErrorKind` (20 Varianten), `StreamError`, `SeekFrom`, POSIX-`errno`-Abbildung und `IoResult` sind abgedeckt; einige Protokoll-Methodendispatches bleiben durch Überdeckung unqualifizierter Namen eingeschränkt. |
 | `buffer.vr` | **partial** | [core-tests/io/buffer](https://github.com/verum-lang/verum/tree/main/core-tests/io/buffer) — Pufferkapazitätskonstanten (`DEFAULT_BUF_CAPACITY=8192`, `MIN_BUF_CAPACITY=64`) sowie Konstruktion von `FdReader`, `BufferCursor` (`Cursor<T>`), `BufReader` und `BufWriter`. |
 | `path.vr` | **partial** | [core-tests/io/path](https://github.com/verum-lang/verum/tree/main/core-tests/io/path) — unveränderliche `Path`-Oberfläche (`parent`, `file_name`, `file_stem`, `extension`, `starts_with`, `ends_with`, `strip_prefix`), `Component`-Varianten sowie `PathBuf`-Konstruktion und `push`-Mutation. |
-| `stdio.vr` | **partial** | [core-tests/io/stdio](https://github.com/verum-lang/verum/tree/main/core-tests/io/stdio) — Factory-Funktionen (`stdin`/`stdout`/`stderr`), Lock-Wrapper und `print`/`println`/`eprint`/`eprintln`; die Lock-Wrapper bieten noch keine wechselseitige Ausschließung. |
-| `file.vr` | **partial** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) — `O_*`-Konstanten, Fluent-Builder `OpenOptions` und Factory `File.options`; Windows-Wrapper zum Öffnen/Lesen/Schreiben von Dateien sind noch nicht implementiert. |
+| `stdio.vr` | **partial** | [core-tests/io/stdio](https://github.com/verum-lang/verum/tree/main/core-tests/io/stdio) — Factory-Funktionen (`stdin`/`stdout`/`stderr`), Lock-Wrapper und `print`/`println`/`eprint`/`eprintln`; die Lock-Wrapper fungieren als Marker-Handles ohne wechselseitige Ausschließung. |
+| `file.vr` | **partial** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) — `O_*`-Konstanten, Fluent-Builder `OpenOptions` und Factory `File.options`; Windows-Wrapper zum Öffnen, Lesen und Schreiben von Dateien sind nicht verfügbar. |
 | `fs.vr` | **partial** | [core-tests/io/fs](https://github.com/verum-lang/verum/tree/main/core-tests/io/fs) — `FileType` (4 Varianten), `Permissions`-Modus-Roundtrip sowie POSIX- und Windows-Operationen für Verzeichnisse, Metadaten und `ReadDir`. |
 | `process.vr` | **partial** | [core-tests/io/process](https://github.com/verum-lang/verum/tree/main/core-tests/io/process) — `Stdio` (3 Varianten), `ExitStatus` über POSIX-`waitpid`-Kodierung und Fluent-Builder `Command`. |
 | `core.async.io_protocols` | **partial** | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — Konstruktion von Read-, Write- und Flush-Futures sowie Polling besitzender `WriteFuture<W>.await` für Pending, Teilfortschritt, leere Puffer, `WriteZero` und I/O-Fehler. |
@@ -48,13 +48,13 @@ Varianten werden bereitgestellt.
 |---|---|
 | `protocols.vr` | Protokolle `Read`, `Write`, `Seek`, `BufRead`; `StreamError`, `IoErrorKind` (20 Varianten), `IoResult<T>`, `SeekFrom`; `EmptyReader`, `ByteRepeat`, `Sink`, `Chain`, `Take`; `BytesIter`, `LinesIter`, `SplitIter` |
 | `core/async/io_protocols.vr` | `AsyncRead`, `AsyncWrite`, `AsyncBufRead`; `ReadFuture<R>`, `WriteFuture<W>`, `FlushFuture<W>`; `read_async`, `write_async`, `flush_async` |
-| `file.vr` | `File`, `OpenOptions`, `BufReader`, `BufWriter`; `O_RDONLY`/`O_WRONLY`/`O_RDWR`/`O_CREAT`/`O_EXCL`/`O_TRUNC`/`O_APPEND`; `read`, `read_to_string`, `write`, `write_bytes` |
+| `file.vr` | `File`, `OpenOptions`, `AsyncFile`, `AsyncBufReader`, `BufReader`, `BufWriter`; `O_RDONLY`/`O_WRONLY`/`O_RDWR`/`O_CREAT`/`O_EXCL`/`O_TRUNC`/`O_APPEND`; `read`, `read_to_string`, `write`, `write_bytes`, `read_async`, `read_to_string_async`, `write_async`, `write_bytes_async` |
 | `stdio.vr` | `Stdin`, `Stdout`, `Stderr` (und Locks); `print`/`println`/`eprint`/`eprintln`; `read_line`, `read_int`, `read_float` |
 | `path.vr` | `Path`, `PathBuf`, `Component` (5 Varianten: Prefix, RootDir, CurDir, ParentDir, Normal); `MAIN_SEPARATOR`; `normalize`, `join`, `file_name`, `file_stem`, `extension`, `parent` |
 | `fs.vr` | `Metadata`, `FileType` (4 Varianten: File, Dir, Symlink, Unknown), `DirEntry`, `ReadDir`, `WalkDir`, `Permissions`; Dateisystemoperationen (metadata/exists/is_file/is_dir/is_symlink/create_dir/remove_dir/read_dir/rename/copy/canonicalize/temp_dir/current_dir/walk_dir) |
 | `buffer.vr` | `BufReader<R>`, `BufWriter<W>`, `LineWriter<W>`, `BufferCursor<T>` (Alias `Cursor<T>`), `FdReader`; `IntoInnerError<W>`; `copy`, `read_all`; `DEFAULT_BUF_CAPACITY=8192`, `MIN_BUF_CAPACITY=64` |
 | `process.vr` | `Command`, `Child`, `ExitStatus`, `Output`, `Stdio` (3 Varianten: Inherit, Piped, Null); `run` |
-| `engine.vr` | `IoEngine`, `IoEvent`; `IO_ENGINE_DEFAULT_CAPACITY=256`, `IO_ENGINE_MAX_CAPACITY=65536`, `IO_ENGINE_MAX_POLL_EVENTS=4096`; plattformspezifischer Multiplexer (kqueue / epoll / IOCP) |
+| `engine.vr` | `IoEngine`, `IoEvent`, `Socket`, `AsyncSocket`; `IO_ENGINE_DEFAULT_CAPACITY=256`, `IO_ENGINE_MAX_CAPACITY=65536`, `IO_ENGINE_MAX_POLL_EVENTS=4096`; plattformspezifischer Multiplexer (kqueue / epoll / IOCP) |
 
 ---
 
@@ -230,7 +230,7 @@ Verwenden Sie `read_async(reader, input)`, `write_async(writer, bytes)` und
 gibt die Gesamtanzahl der Bytes oder den I/O-Fehler des Writers zurück.
 
 Jeder Aufruf von `poll_write` übergibt dem Writer eine eigene Liste mit den
-noch nicht geschriebenen Bytes. Der Writer kann diese Liste behalten. Wenn er
+ungeschriebenen Bytes. Der Writer kann diese Liste behalten. Wenn er
 `Poll.Pending` zurückgibt, meldet er keinen Fortschritt. Der nächste Poll versucht dasselbe Fenster erneut.
 Wenn der Writer eine positive Teilanzahl meldet, weckt das Future den Task
 und sendet beim nächsten Poll das verbleibende Suffix. Eine leere Eingabe schließt
@@ -243,39 +243,32 @@ Standardbibliotheks-Archiv direkt über generische und umbenannte Typaliase auf.
 Futures, die einen lokalen Stream oder Puffer nur entleihen, statt Writer und Puffer
 zu besitzen, werden durch die Ausleihprüfung (`E312`) abgewiesen.
 
-:::caution{title="Die Komfort-Namen liegen auf den TYPEN, nicht auf den Protokollen"}
+:::caution{title="Die Komfort-Namen liegen auf den konkreten Typen, nicht auf den Protokollen"}
 
+`AsyncRead`, `AsyncWrite` und `AsyncBufRead` sind Poll-basierte Protokolle;
 `read_to_end_async`, `write_all_async`, `shutdown_async`,
-`read_line_async` und `lines_async` kommen nirgendwo in `core/` vor, und dieser
-Block hat früher alle fünf als Protokollmethoden deklariert. Drei andere Seiten
-wurden dagegen geschrieben; wenn Sie also
-`reader.read_line_async(&mut line).await` von dieser Website kopiert haben, stammt es genau
-daher.
+`read_line_async`, `lines_async` und `AsyncLines` existieren auf diesen
+Protokollen nicht. Die asynchronen Komfortmethoden liegen auf konkreten Typen:
 
-Die FÄHIGKEITEN existieren — unter anderen Namen, auf konkreten Typen:
-
-| was Sie wollten | was aufzurufen ist | auf |
+| Operation | Methode | Typ |
 |---|---|---|
-| `read_line_async` | `next_line_async()` → `IoResult<Maybe<Text>>` | `BufReader` |
-| `read_to_end_async` | `read_to_end(&mut List<Byte>)` | `AsyncFile` |
-| `write_all_async` | `write_all(...)` | `AsyncFile` |
-| `read_to_string` | `read_to_string(&mut Text)` | `AsyncFile` |
+| Nächste Zeile asynchron lesen | `next_line_async()` → `IoResult<Maybe<Text>>` | `BufReader<FdReader>` |
+| Verbleibende Bytes asynchron lesen | `read_to_end(&mut List<Byte>)` | `AsyncFile` |
+| Alle Bytes asynchron schreiben | `write_all(&[Byte])` | `AsyncFile` |
+| Verbleibenden UTF-8-Text asynchron lesen | `read_to_string(&mut Text)` | `AsyncFile` |
 
-Beachten Sie die FORMENÄNDERUNG in der ersten Zeile: `next_line_async` liefert
-`Maybe<Text>` — `Maybe.None` steht für EOF — während das fiktive
-`read_line_async` eine Byte-Anzahl lieferte und `0` EOF bedeutete. Code, der
-Name für Name übersetzt wird, läuft in eine Endlosschleife.
+`next_line_async()` gibt `Maybe<Text>` zurück, wobei `Maybe.None` EOF
+signalisiert, statt einer Byte-Anzahl, bei der `0` EOF signalisiert. Schreiben
+Sie eine explizite Schleife, um Zeilen asynchron zu iterieren.
 
-`lines_async` und der Typ `AsyncLines` haben kein Gegenstück: Schreiben Sie die
-Schleife selbst. Und die asynchronen Methoden von `AsyncFile` sind heute Sync-under-Async
-(`next_line_async` ist buchstäblich `self.next_line()`), was derselbe
-Vorbehalt ist wie im Absatz unten.
+`AsyncFile` und `BufReader<FdReader>.next_line_async` führen synchrones
+Datei-I/O auf dem pollenden Thread aus („Sync-under-Async“).
 
 :::
 
-Die aktuelle Implementierung für asynchrones I/O führt synchrones I/O auf einem Worker-Thread aus
-(„Sync-under-Async“) — direktes `io_uring`- / `kqueue`- / IOCP-Routing über
-`core.io.engine.IoEngine.poll` ist weiterhin teilweise umgesetzt.
+`AsyncFile` kapselt synchrone `File`-Operationen auf dem pollenden Thread;
+direktes `io_uring`- / `kqueue`- / IOCP-Bereitschafts-Routing über
+`core.io.engine.IoEngine.poll` bleibt teilweise.
 
 ---
 
@@ -308,7 +301,7 @@ f.sync_data() -> IoResult<()>                       // fdatasync
 f.try_clone() -> IoResult<File>
 f.as_raw_fd() -> Int
 
-// Implementiert Read, Write, Seek, AsyncRead, AsyncWrite
+// Implementiert Read, Write, Seek, Drop, Clone
 ```
 
 ### Komfort-Hilfsfunktionen (auf Dateiebene) {#convenience-helpers-file-level}
@@ -320,6 +313,9 @@ file.write(path: &Text, contents: &Text) -> IoResult<()>
 file.write_bytes(path: &Text, bytes: &[Byte]) -> IoResult<()>
 ```
 
+Das oberste Umbrella-Modul `core.io` re-exportiert `file.read` als `read_file`
+und `file.write` als `write_file`, sodass unqualifizierte Funktionsnamen die
+Protokollmethoden `Read.read` und `Write.write` nicht überdecken.
 
 `core.io.file.read_async(&path).await` gibt die vollständige Bytefolge zurück,
 einschließlich einer leeren Liste für eine leere Datei. Das Öffnen einer fehlenden Datei liefert einen
@@ -359,7 +355,7 @@ br.into_inner() -> R
 BufWriter.new(W) -> BufWriter<W>                    // Standardkapazität 8192
 BufWriter.with_capacity(capacity: Int, W)
 bw.capacity() -> Int
-bw.buffer_len() -> Int                              // aktuell gepuffert
+bw.buffer_len() -> Int                              // gepufferte Byte-Anzahl
 bw.flush() -> IoResult<()>
 bw.into_inner() -> Result<W, IntoInnerError<W>>
 
@@ -415,18 +411,12 @@ r.raw_fd() -> Int
 
 ### Idiomatische Zeilenverarbeitung {#idiomatic-line-processing-post-io-1}
 
-> **Offener Defekt — dieses Muster stürzt unter AOT ab.** Geprüft
-> an `docs/by-example/19-file-io`: Der Interpreter gibt jede Zeile aus und
-> das AOT-Binary schreibt und liest die Datei korrekt, stürzt dann aber in
-> `BufReader.read_until` bei der ersten Iteration mit einem Speicherzugriffsfehler ab. Die Fehleradresse IST
-> das Datum selbst — eine Datei, die mit `line one…` beginnt, stürzt bei `0x6c` (`'l'`) ab, eine
-> mit `Zebra…` bei `0x5a` (`'Z'`), beide Male bei derselben Instruktion — die
-> Schleife dereferenziert also den Element-WERT dort, wo sie eine Referenz erwartet.
-> Die Ursache liegt eine Schicht tiefer: `read_until` durchläuft
-> `available.iter().enumerate()`, und ein generischer Iterator-Adapter löscht die Information darüber,
-> welche Referenzkonvention sein innerer Erzeuger verwendet hat. Bis das behoben ist,
-> funktioniert zeilenweises Lesen nur im Interpreter; `read_to_string` und `write` sind auf beiden
-> Stufen nicht betroffen.
+> **Bekannte Einschränkung — nur Interpreter:** Unter AOT-Kompilierung
+> stürzt `BufReader.read_until` bei der ersten Zeile ab, weil seine interne
+> Schleife über `available.iter().enumerate()` die Referenzkonvention des
+> inneren Iterators durch den generischen Adapter verliert. Zeilenweises
+> Lesen über `BufReader.lines()` ist daher auf den Interpreter beschränkt;
+> `read_to_string` und `write` funktionieren auf beiden Stufen.
 
 ```verum
 fn process_lines(path: &Path) -> IoResult<Int> {
@@ -450,7 +440,7 @@ stdin() -> Stdin
 stdout() -> Stdout
 stderr() -> Stderr
 
-// Sperren (derzeit ein No-Op-Marker — bietet keine wechselseitige Ausschließung):
+// Sperren (Marker-Wrapper — bieten keine wechselseitige Ausschließung):
 stdin().lock() -> StdinLock
 stdout().lock() -> StdoutLock
 stderr().lock() -> StderrLock
@@ -604,7 +594,8 @@ fs.set_permissions(&path, perm: Permissions) -> IoResult<()>
 Importieren Sie `read_dir` aus `core.io.fs`, `core.io` oder `core.io.prelude` unter Linux,
 macOS und Windows. Unter FreeBSD ist der Iterator nicht verfügbar. Die Windows-Implementierung
 verwendet Wide-Paths und lehnt fehlerhafte UTF-16-Namen ab.
-Verzeichnisdurchlauf und Link-Auflösung müssen unter Windows noch getestet werden.
+Verzeichnisdurchlauf und Link-Auflösung unter Windows verfügen über keine
+End-to-End-Validierung.
 
 Ein toter Link besitzt eigene Metadaten. Der Aufruf von `symlink_metadata` darauf
 gibt einen Wert mit gesetztem `is_symlink()` zurück. Der Aufruf von `metadata` liefert den
@@ -658,7 +649,7 @@ p.readonly() -> Bool                     // keine Schreib-Bits gesetzt
 p.set_readonly(readonly: Bool)
 ```
 
-> **Hinweis:** Noch kein Windows-Gegenstück.
+> **Hinweis:** Unter `@cfg(unix)` definiert; es wird kein Windows-Gegenstück bereitgestellt.
 
 ### `DirEntry` {#direntry}
 
@@ -687,7 +678,7 @@ es.is_signaled() -> Bool         // WIFSIGNALED
 es.signal() -> Int               // 0, falls nicht durch Signal beendet
 es.code() -> Int                 // WEXITSTATUS, nur sinnvoll bei is_exited()
 
-type Output is { ... };
+type Output is { status: ExitStatus, stdout_bytes: List<Byte>, stderr_bytes: List<Byte> };
 o.stdout() -> Text
 o.stderr() -> Text
 
@@ -713,7 +704,7 @@ c.status() -> Result<ExitStatus, Text>
 c.spawn() -> Result<Child, Text>
 ```
 
-> **Bekannte Einschränkung:** `Command` gibt derzeit `Result<_, Text>` statt
+> **Bekannte Einschränkung:** `Command`-Methoden und `run` geben `Result<_, Text>` statt
 > `IoResult<_>` zurück, wodurch die strukturierten `IoErrorKind`-Werte verloren
 > gehen, die der Rest von `core.io` trägt.
 
@@ -722,17 +713,19 @@ c.spawn() -> Result<Child, Text>
 ```verum
 child.id() -> Int
 child.wait() -> Result<ExitStatus, Text>
+child.try_wait() -> Result<Maybe<ExitStatus>, Text>
 child.write_stdin(data: &[Byte]) -> Result<Int, Text>
-child.close_stdin() -> &mut Self
+child.close_stdin()
 child.signal(sig: Int) -> Result<(), Text>
-child.kill() -> Result<(), Text>           // SIGKILL
-child.terminate() -> Result<(), Text>      // SIGTERM
+child.kill() -> Result<(), Text>           // SIGKILL / TerminateProcess
+child.terminate() -> Result<(), Text>      // SIGTERM / TerminateProcess
+child.wait_with_output() -> Result<Output, Text>
 ```
 
 ### Komfortfunktion run {#run-convenience}
 
 ```verum
-run(cmd: Text) -> IoResult<Output>
+run(program: Text, args: List<Text>) -> Result<Output, Text>
 ```
 
 ---
@@ -740,8 +733,8 @@ run(cmd: Text) -> IoResult<Output>
 ## I/O-Engine (asynchroner Multiplexer) {#i-o-engine-async-multiplexer}
 
 Plattformnatives asynchrones I/O über `kqueue` (macOS/BSD), `epoll` (Linux)
-oder IOCP (Windows). Wird intern von `core.net.*` und dem langfristigen
-Pfad für asynchrones I/O-Routing verwendet.
+oder IOCP (Windows). Wird intern von `core.net.*` und dem nicht-blockierenden
+I/O-Routing-Pfad verwendet.
 
 ```verum
 type IoEngine is { handle: Int };
@@ -783,8 +776,8 @@ sink() -> Sink
 ```
 
 Das speicherinterne `Cursor<T>` ist kanonisch in `core.io.buffer` als
-`public type Cursor<T> is BufferCursor<T>;` definiert und wird aus `core.io`
-reexportiert.
+`public type Cursor<T> is BufferCursor<T>;` definiert (aus `core.io.buffer`
+einbinden).
 
 ### Adapter-Reader {#adapter-readers}
 
@@ -809,30 +802,30 @@ type SplitIter<R: BufRead>;          // Iterator<IoResult<List<Byte>>>
 
 ## Bekannte Einschränkungen {#open-defects}
 
-Derzeit gelten in `core.io` die folgenden Einschränkungen:
+In `core.io` gelten die folgenden Einschränkungen:
 
-| Bereich | Aktuelle Einschränkung |
+| Bereich | Einschränkung |
 |---|---|
 | Protokoll-Methodendispatsch | Überdeckung durch unqualifizierte Namen kann `Read`/`Write`/`Seek`/`BufRead`-Methoden auf in `protocols.vr` definierten Adaptern (`EmptyReader`, `Sink`) fehlleiten. |
 | `Path.file_name` | Abschließende Pfadtrennzeichen erfordern besondere Sorgfalt an Zeichen-/Byte-Grenzen. |
-| Standard-Stream-Locks | `Stdin.lock`, `Stdout.lock` und `Stderr.lock` fungieren derzeit als Marker-Wrapper ohne wechselseitige Ausschließung. |
+| Standard-Stream-Locks | `Stdin.lock`, `Stdout.lock` und `Stderr.lock` fungieren als Marker-Wrapper ohne wechselseitige Ausschließung. |
 | `FileType` | Stellt vier Varianten (`File`, `Dir`, `Symlink`, `Unknown`) statt spezieller POSIX-Dateitypen (Geräte, FIFO, Sockets) bereit. |
-| `Command` / `Output` | `Command.{spawn, output, status}` geben `Result<_, Text>` statt `IoResult<T>` zurück, und `Output.stdout`/`stderr` liefern `Text` statt Rohbytes. |
-| `ExitStatus` (Windows) | Verwendet POSIX-`waitpid`-Statuskodierung statt vollständiger 32-Bit-Windows-Exit-Codes. |
+| `Command` / `Output` | `Command.{spawn, output, status}` und `run` geben `Result<_, Text>` statt `IoResult<T>` zurück, und `Output.stdout`/`stderr` liefern `Text` statt Rohbytes (die Felder `stdout_bytes`/`stderr_bytes` halten die Rohbytes). |
+| `ExitStatus` (Windows) | Speichert den rohen Windows-Prozess-Exit-Code direkt (`is_exited()` ist stets `true`; `is_signaled()` ist stets `false`, `signal()` ist `0`). |
 | `IoEngine` | Plattformübergreifendes asynchrones I/O-Multiplexing (`io_uring` / `kqueue` / IOCP) bleibt teilweise. |
 
-:::danger{title="Windows-`File`-I/O ist noch nicht implementiert"}
+:::danger{title="Windows-`File`-I/O ist nicht verfügbar"}
 
 Während das `Path`-/`PathBuf`-Parsing auf allen Plattformen funktioniert und
 `core/io/fs.vr` Windows-Operationen für Verzeichnisse, Metadaten, Löschen,
 Umbenennen, Hardlinks, Kanonisierung, aktuelles Verzeichnis und `ReadDir` über
-`core.sys.windows.kernel32` einbindet, **stellt `core/io/file.vr` noch keine
+`core.sys.windows.kernel32` einbindet, **stellt `core/io/file.vr` keine
 Windows-Wrapper für `File.open`, `read`, `write`, `seek` oder `sync` bereit**.
-Unter Windows bindet `core/io/file.vr` derzeit nur `safe_close`, `Stat` und
+Unter Windows bindet `core/io/file.vr` nur `safe_close`, `Stat` und
 Seek-Ursprungskonstanten.
 
 Dateihandle-Operationen (`File.open`, `File.create`, `OpenOptions.open`,
-`read_to_string`, `write`) zielen daher derzeit auf **Linux und macOS** ab.
+`read_to_string`, `write`) zielen daher auf **Linux und macOS** ab.
 
 :::
 

@@ -4,7 +4,7 @@ title: Eingebaute Funktionen
 description: Autoritatives Verzeichnis der vom Compiler bereitgestellten eingebauten Funktionen, primitiven Typen und makrolosen Sprachkonstrukte von Verum.
 locale: "de"
 canonicalId: "reference/builtins"
-canonicalSha256: "3176c607114cf8ba"
+canonicalSha256: "57f5fcdb2775c993"
 slug: "/de/docs/reference/builtins"
 ---
 
@@ -14,7 +14,7 @@ Verum kennt **keine Makros mit `!`-Suffix**. Alltägliche Operationen wie `print
 `assert`, `panic` und `join` werden mit gewöhnlicher Funktionsaufruf-Syntax
 verwendet, String-Interpolation nutzt `f"..."`-Literale, Mustertests verwenden
 den `is`-Operator und Compile-Zeit-Metaprogrammierung verwendet das `@`-Präfix
-(`@cfg`, `@const`, `@derive`, `@type_name`).
+(`@cfg`, `@const`, `@derive`, `@stringify`, `@concat`).
 
 ```verum
 fn main() {
@@ -139,7 +139,9 @@ debug_assert(balance >= 0, "invariant broken after ledger update");
 
 Das Modul `core.base.panic` (re-exportiert in `core.prelude`) stellt außerdem
 `debug_assert_eq`, `debug_assert_ne`, `assert_some`, `assert_none`,
-`assert_ok`, `assert_err`, `assert_approx_eq` und `assert_panics` bereit.
+`assert_ok`, `assert_err`, `assert_approx_eq`, `assert_between`,
+`assert_is_sorted`, `assert_contains`, `assert_panics`, `catch_unwind`,
+`catch_unwind_async`, `resume_unwind` und `unsafe fn unreachable_unchecked` bereit.
 
 ### `static_assert` {#staticassert}
 
@@ -217,9 +219,10 @@ unimplementiert bleiben.
 fn todo(msg: Text = "not yet implemented") -> !;
 ```
 
-Löst eine Panic mit `"not yet implemented"` (oder der angegebenen Meldung) aus.
-Verwenden Sie dies als Platzhalter für unfertigen Code während der Entwicklung;
-`verum lint` kennzeichnet verbleibende `todo()`-Aufrufe.
+Löst eine Panic mit der Standardmeldung `"not yet implemented"` (oder der
+angegebenen Meldung) aus. Verwenden Sie dies als Platzhalter für einen
+unfertigen Zweig während der Entwicklung; `verum lint` kennzeichnet
+verbleibende `todo()`-Aufrufe.
 
 ```verum
 fn render(shape: Shape) -> Pixels {
@@ -310,7 +313,7 @@ async fn first_response<T, F: Future<Output = T>>(
 ```
 
 `SelectAllResult<T, F>` liefert `{ value, index, remaining }`, wobei
-`remaining` die noch nicht abgeschlossenen Futures enthält. Eine leere Liste
+`remaining` die unvollendeten Futures enthält. Eine leere Liste
 ergibt `Result.Err(SelectError.EmptyInput)`.
 
 ### `ready` {#ready}
@@ -513,8 +516,15 @@ native Grammatikformen oder Kompilierzeit-Funktionen mit `@`-Präfix:
 | Asynchrones Multiplexing | `select { a = f1.await => ..., b = f2.await => ... }` | `select`-Ausdruck |
 | Strukturierte Nebenläufigkeit | `nursery { spawn task_a(); spawn task_b(); }` | `nursery`-Ausdruck |
 | Array- / Kollektionsliterale | `[1, 2, 3]`, `[0; 100]`, `{k: v}`, `Set.from(...)`, `Map.from(...)` | Literale & Konstruktoren |
-| Kompilierzeit-Metafunktionen | `@const(...)`, `@cfg(...)`, `@stringify(...)`, `@type_name(T)`, `@file`, `@line` | `@`-Präfix-Metafunktionen |
-| Kompilierzeit-Layouteigenschaften | `T.size`, `T.alignment`, `T.stride`, `T.bits`, `T.min`, `T.max` | Typeigenschaften |
+| Kompilierzeit-Metafunktionen | `@const(...)`, `@cfg(...)`, `@stringify(...)`, `@concat(...)`, `@file`, `@line` | `@`-Präfix-Metafunktionen (`verum_ast::meta_fn::REGISTRY`) |
+| Kompilierzeit-Layout- & Identitätseigenschaften | `T.size`, `T.alignment`, `T.stride`, `T.bits`, `T.id`, `T.name`, `T.min`, `T.max` | Typeigenschaften |
+
+`@name(...)`-Aufrufe in Ausdrucksposition werden gegen
+`verum_ast::meta_fn::REGISTRY` (sowie den offenen Namensraum `@builtin_*`)
+validiert. Reservierte Reflexionsnamen mit `Status::Unimplemented` (wie
+`@type_name`, `@type_fields`, `@type_of` und `@size_of`) werden mit `E0442`
+abgelehnt, statt stillschweigend `nil` zurückzugeben; verwenden Sie
+stattdessen Typeigenschaften (`T.name`, `T.size`, `T.alignment`, `T.id`).
 
 ---
 
@@ -522,7 +532,8 @@ native Grammatikformen oder Kompilierzeit-Funktionen mit `@`-Präfix:
 
 - **[Metafunktionen](/de/docs/reference/meta-functions)** — die
   Kompilierzeit-Gegenstücke mit `@`-Präfix (`@const`, `@cfg`, `@stringify`,
-  `@type_name`).
+  `@concat`, `@file`, `@line`) sowie die vollständige Statustabelle aus
+  `meta_fn::REGISTRY`.
 - **[Asynchronität & Nebenläufigkeit](/de/docs/language/async-concurrency)** —
   `select`, `nursery`, `spawn` und `core.async`.
 - **[Getaggte Literale](/de/docs/language/tagged-literals)** — `f"..."` und

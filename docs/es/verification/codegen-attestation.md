@@ -5,7 +5,7 @@ description: "Atestación por pasada con descarga en el núcleo para las seis pa
 slug: "/es/docs/verification/codegen-attestation"
 locale: "es"
 canonicalId: "verification/codegen-attestation"
-canonicalSha256: "8d1a86284084851a"
+canonicalSha256: "e1e06dba32295387"
 ---
 
 # Atestación de generación de código — compilación verificada al estilo CompCert {#codegen-attestation-compcert-style-verified-compilation}
@@ -17,8 +17,8 @@ de `verum_kernel`; la canalización de generación de código (VBC → LLVM →
 código máquina) las lleva a través de seis pasadas canónicas. La
 **atestación de generación de código** es la superficie de auditoría que
 registra, *por pasada*, si el invariante de preservación semántica de la
-pasada está descargado en el núcleo, admitido con un IOU publicado o aún
-no atestado.
+pasada está descargado en el núcleo, admitido con un IOU publicado o sin
+atestar (`NotYetAttested`).
 
 La disciplina refleja a **CompCert** (Leroy 2009), que asocia *teoremas de
 simulación* por pasada para demostrar que cada fase del compilador preserva el
@@ -106,10 +106,10 @@ rastree la descarga de solidez.
 
 | Estado | Auditoría limpia | Significado |
 |--------|:----------------:|-------------|
-| `Discharged` | ✓ | La pasada porta una demostración de simulación *descargada en el núcleo*. La obligación de prueba asociada ha sido mecanizada y reverificada a través de la base confiable. |
-| `DischargedByFramework` | ✓ | El IOU de la pasada está **resuelto** mediante una demostración previa verificada en un marco registrado (CompCert / Vellvm / Beringer-Stark / Poletto-Sarkar / Wang-Wilke-Leroy). La terna de cita `(lemma_path, framework, citation)` fija un artefacto previo específico que un revisor puede verificar de forma independiente. **Aceptable en L4.** |
-| `AdmittedWithIou { iou }` | ✗ | La pasada se admite con un IOU de propiedad estructural *nombrado pero no resuelto*. La carga `iou` nombra el lema faltante — explícito respecto a la brecha, y no aceptable en L4 sin una cita previa fijada o una demostración en el núcleo. |
-| `NotYetAttested` | ✗ | La pasada *no* tiene atestación — confiada solo mediante revisión de código. |
+| `Discharged` | Sí | La pasada porta una demostración de simulación *descargada en el núcleo*. La obligación de prueba asociada ha sido mecanizada y reverificada a través de la base confiable. |
+| `DischargedByFramework` | Sí | El IOU de la pasada está **resuelto** mediante una demostración previa verificada en un marco registrado (CompCert / Vellvm / Beringer-Stark / Poletto-Sarkar / Wang-Wilke-Leroy). La terna de cita `(lemma_path, framework, citation)` fija un artefacto previo específico que un revisor puede verificar de forma independiente. **Aceptable en L4.** |
+| `AdmittedWithIou { iou }` | No | La pasada se admite con un IOU de propiedad estructural *nombrado pero no resuelto*. La carga `iou` nombra el lema faltante — explícito respecto a la brecha, y no aceptable en L4 sin una cita previa fijada o una demostración en el núcleo. |
+| `NotYetAttested` | No | La pasada *no* tiene atestación — confiada solo mediante revisión de código. |
 
 ### 2.1 El ciclo de vida de la descarga {#2-1-the-discharge-lifecycle}
 
@@ -191,16 +191,16 @@ Attested:            0 (0%)
 Admitted with IOU:   6 (100%)
 Not yet attested:    0 (0%)
 
-  ○ VBC Lowering              admitted_with_iou
+  - VBC Lowering              admitted_with_iou
        IOU: Leroy, X. (2009). ... Cited at core/verify/codegen_soundness/vbc_lowering.vr.
        invariant: TypedAST → VBC bytecode preserves operational semantics ...
-  ○ SSA Construction          admitted_with_iou
-  ○ Register Allocation       admitted_with_iou
-  ○ Linear-Scan Regalloc      admitted_with_iou
-  ○ LLVM IR Emission          admitted_with_iou
-  ○ Machine-Code Emission     admitted_with_iou
+  - SSA Construction          admitted_with_iou
+  - Register Allocation       admitted_with_iou
+  - Linear-Scan Regalloc      admitted_with_iou
+  - LLVM IR Emission          admitted_with_iou
+  - Machine-Code Emission     admitted_with_iou
 
-✓ cross-check: every non-pending pass has a matching .vr citation + kernel dispatcher
+[ok] cross-check: every non-pending pass has a matching .vr citation + kernel dispatcher
 ```
 
 El informe JSON registra `schema_version`, `kernel_version`, `pass_count`,

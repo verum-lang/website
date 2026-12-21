@@ -5,7 +5,7 @@ description: "Портативный SIMD — Vec<T,N>, Mask<N>, арифмет�
 status: regression-only
 locale: "ru"
 canonicalId: "stdlib/simd"
-canonicalSha256: "7aaa373b8b4ad343"
+canonicalSha256: "dac8cece0cbaecb0"
 slug: "/ru/docs/stdlib/simd"
 ---
 
@@ -15,7 +15,7 @@ slug: "/ru/docs/stdlib/simd"
 
 :::caution{title="Поддержка исполнения"}
 Интерпретатор конструирует и считывает все дорожки `Vec<T, N>` через его
-фиксированный массив. Арифметические и редукционные интринсики по-прежнему
+фиксированный массив. Арифметические и редукционные интринсики
 используют скалярные регистры. Нативная компиляция также может остановиться при
 доказательстве хранения возвращаемого массива. См. разделы конструирования и
 редукции ниже.
@@ -23,8 +23,9 @@ slug: "/ru/docs/stdlib/simd"
 
 | Файл | Содержимое |
 |---|---|
-| `mod.vr` | `SimdElement`, `Vec<T,N>`, `Mask<N>`, арифметика, редукции, перестановки, gather/scatter, флаги CPU |
-| `gpu.vr` | `GpuDevice`, `GpuBackend`, `GpuConfig`, `GpuBuffer<T>`, `Grid`, `Block`, интринсики устройства |
+| `mod.vr` | `SimdElement`, `Vec<T,N>`, `Mask<N>`, арифметика, редукции, сравнения, перестановки, gather/scatter, флаги CPU |
+| `gpu.vr` | `GpuDevice`, `GpuBackend`, `GpuConfig`, `GpuBuffer<T>`, `Grid`, `GpuBlock`, интринсики устройства |
+| `bytes.vr` | `find_byte`, `find_any_of`, `find_header_terminator`, `find_subslice`, `is_valid_utf8`, `skip_whitespace`, `crc32c`, вспомогательные функции Base64/Hex |
 
 ---
 
@@ -32,11 +33,11 @@ slug: "/ru/docs/stdlib/simd"
 
 ```verum
 type SimdElement is protocol {
-    const BITS: Int;
-    const LANES_128: Int;
-    const LANES_256: Int;
-    const LANES_512: Int;
-}
+    const BITS: USize;
+    const LANES_128: USize;
+    const LANES_256: USize;
+    const LANES_512: USize;
+};
 
 type Vec<T: SimdElement, N: meta USize> is { lanes: [T; N] };
 ```
@@ -49,7 +50,7 @@ type Vec4f  is Vec<Float32, 4>;
 type Vec2d  is Vec<Float64, 2>;
 type Vec4i  is Vec<Int32, 4>;
 type Vec2l  is Vec<Int64, 2>;
-type Vec16b is Vec<Int8, 16>;
+type Vec16b is Vec<UInt8, 16>;
 type Vec8s  is Vec<Int16, 8>;
 
 // 256-битные — те же типы элементов, вдвое больше дорожек
@@ -57,7 +58,7 @@ type Vec8f  is Vec<Float32, 8>;
 type Vec4d  is Vec<Float64, 4>;
 type Vec8i  is Vec<Int32, 8>;
 type Vec4l  is Vec<Int64, 4>;
-type Vec32b is Vec<Int8, 32>;
+type Vec32b is Vec<UInt8, 32>;
 type Vec16s is Vec<Int16, 16>;
 
 // 512-битные
@@ -65,7 +66,7 @@ type Vec16f is Vec<Float32, 16>;
 type Vec8d  is Vec<Float64, 8>;
 type Vec16i is Vec<Int32, 16>;
 type Vec8l  is Vec<Int64, 8>;
-type Vec64b is Vec<Int8, 64>;
+type Vec64b is Vec<UInt8, 64>;
 type Vec32s is Vec<Int16, 32>;
 ```
 
@@ -102,10 +103,10 @@ fn main() {
 ### Арифметика {#arithmetic}
 
 ```verum
-v.add(&other)    v.sub(&other)    v.mul(&other)    v.div(&other)
-v.fma(&b, &c)                           // (self * b) + c, одно округление
+v.add(other)     v.sub(other)     v.mul(other)     v.div(other)
+v.fma(b, c)                             // (self * b) + c, одно округление
 v.abs()          v.neg()
-v.min(&other)    v.max(&other)
+v.min(other)     v.max(other)
 ```
 
 ### Редукция {#reduction}
@@ -132,25 +133,25 @@ v.reduce_min() -> T        v.reduce_max() -> T
 ### Сравнение → `Mask<N>` {#comparison-mask}
 
 ```verum
-v.cmp_lt(&other) -> Mask<N>        v.cmp_le(&other)
-v.cmp_gt(&other)                    v.cmp_ge(&other)
-v.cmp_eq(&other)                    v.cmp_ne(&other)
+v.cmp_lt(other) -> Mask<N>          v.cmp_le(other) -> Mask<N>
+v.cmp_gt(other) -> Mask<N>          v.cmp_ge(other) -> Mask<N>
+v.cmp_eq(other) -> Mask<N>          v.cmp_ne(other) -> Mask<N>
 ```
 
 ### Условные операции через маски {#conditional-operations-via-masks}
 
 ```verum
 Vec<T, N>.select(mask: Mask<N>, a: Vec<T, N>, b: Vec<T, N>) -> Vec<T, N>
-v.masked_load(ptr, mask: Mask<N>) -> Vec<T, N>
-v.masked_store(ptr, mask: Mask<N>)
+Vec<T, N>.masked_load(ptr: *const T, mask: Mask<N>) -> Vec<T, N>
+v.masked_store(ptr: *mut T, mask: Mask<N>)
 ```
 
 ### Перестановка (shuffle / permute) {#shuffle-permute}
 
 ```verum
-v.shuffle<const MASK: [UInt32; N]>(&other) -> Vec<T, N>
+v.shuffle<MASK: meta [UInt32; N]>(other: Vec<T, N>) -> Vec<T, N>
 v.reverse() -> Vec<T, N>
-v.rotate_left<const COUNT: USize>() -> Vec<T, N>
+v.rotate_left<COUNT: meta USize>() -> Vec<T, N>
 ```
 
 ### Выборка / распределение (gather / scatter) {#gather-scatter}
@@ -158,8 +159,8 @@ v.rotate_left<const COUNT: USize>() -> Vec<T, N>
 ```verum
 Vec<T, N>.gather(base: *const T, indices: Vec<Int32, N>) -> Vec<T, N>
 v.scatter(base: *mut T, indices: Vec<Int32, N>)
-Vec<T, N>.masked_gather(base, indices, mask: Mask<N>, default) -> Vec<T, N>
-v.masked_scatter(base, indices, mask: Mask<N>)
+Vec<T, N>.masked_gather(base: *const T, indices: Vec<Int32, N>, mask: Mask<N>, default: Vec<T, N>) -> Vec<T, N>
+v.masked_scatter(base: *mut T, indices: Vec<Int32, N>, mask: Mask<N>)
 ```
 
 ---
@@ -167,7 +168,7 @@ v.masked_scatter(base, indices, mask: Mask<N>)
 ## `Mask<N>` {#mask}
 
 ```verum
-type Mask<N: meta USize> is (/* непрозрачный тип — SIMD-маска */);
+type Mask<N: meta USize> is { lanes: [Bool; N] };
 
 // Псевдонимы
 type Mask4  is Mask<4>;
@@ -182,8 +183,8 @@ type Mask16 is Mask<16>;
 | `m.count() -> USize` |
 | `m.any() -> Bool` |
 | `m.all_active() -> Bool` |
-| `m.and(&other)` |
-| `m.or(&other)` |
+| `m.and(other)` |
+| `m.or(other)` |
 | `m.not()` |
 
 
@@ -208,16 +209,16 @@ fn fast_dot(a: &[Float32], b: &[Float32]) -> Float32 {
     for chunk in (0..a.len()).step_by(8) {
         let va = Vec8f.load_aligned(&a[chunk]);
         let vb = Vec8f.load_aligned(&b[chunk]);
-        acc = va.fma(&vb, acc);
+        acc = va.fma(vb, acc);
     }
     acc.reduce_add()
 }
 ```
 
-Атрибут `@multiversion` принимается, но пока не обрабатывается: варианты не
-генерируются и диспетчеризация по CPUID не создаётся, поэтому функция
-выполняет своё единственное написанное тело. Для сборки, привязанной к одному
-набору инструкций, сегодня работает `@target_feature` — см.
+Атрибут `@multiversion` разбирается парсером и сохраняется на объявлениях, не
+порождая многоверсионных тел и диспетчеризации CPUID во время выполнения,
+поэтому функция компилируется в своё единственное написанное тело. Для сборки,
+привязанной к одному набору инструкций, используйте `@target_feature` — см.
 [интринсики → платформа](/ru/docs/stdlib/intrinsics#platform).
 
 ---
@@ -255,18 +256,18 @@ type GpuBuffer<T> is { ptr: Int, len: Int, size_bytes: Int, device_id: Int };
 
 type TransferKind is HostToDevice | DeviceToHost | DeviceToDevice;
 
-type Grid  is { x: Int, y: Int, z: Int };
-type Block is { x: Int, y: Int, z: Int };
+type Grid     is { x: Int, y: Int, z: Int };
+type GpuBlock is { x: Int, y: Int, z: Int };
 ```
 
-### Вспомогательные функции `Grid` и `Block` {#grid-block-helpers}
+### Вспомогательные функции `Grid` и `GpuBlock` {#grid-gpublock-helpers}
 
 | геометрия запуска |
 |---|
 | `Grid.d1(x)` |
 | `Grid.d2(x, y)` |
 | `Grid.d3(x, y, z)` |
-| `Block.d1(x) Block.d2(x, y) Block.d3(x, y, z)` |
+| `GpuBlock.d1(x) GpuBlock.d2(x, y) GpuBlock.d3(x, y, z)` |
 | `block.total_threads() -> Int` |
 
 
@@ -310,8 +311,8 @@ shared_atomic_add_f64(ptr, offset, value) -> Float
 :::caution{title="Строка запуска ниже не компилируется"}
 
 Всё в этом блоке разбирается парсером, кроме вызова `<<<…>>>`: тела `@kernel`
-сегодня проверяются, а запуск ядра из хост-кода — нет. Воспринимайте синтаксис
-запуска как планируемую поверхность API.
+разбираются и проверяются, тогда как синтаксис запуска с тройными угловыми
+скобками на стороне хоста не поддерживается.
 :::
 
 ```verum
@@ -329,16 +330,9 @@ fn main() using [GpuDevice] {
     let b = GpuBuffer.from_slice(&[10.0, 20.0, 30.0, 40.0]);
     let mut c = GpuBuffer<Float>.allocate(4);
 
-    // ОШИБКА КОМПИЛЯЦИИ: пока не поддерживается. Синтаксис запуска `<<<grid, block>>>`
-    // нигде не присутствует в `grammar/verum.ebnf`, а все 29 его вхождений в
-    // наборе тестов соответствия GPU находятся внутри КОММЕНТАРИЯ — собственный файл
-    // `gpu/kernel/kernel_launch.vr` этого набора указывает «GPU kernel launch syntax
-    // (<<<grid, block>>>) requires runtime» и оставляет в `fn main` лишь две
-    // строки комментария и ничего больше, проверяя только, что ТЕЛО ядра
-    // разбирается парсером, и не более. (В других местах набора `<<<` действительно
-    // встречается как код: в собственной спецификации недопустимого оператора
-    // лексера и внутри here-string литерала оболочки; ни то ни другое не является запуском.)
-    vec_add<<<Grid.d1(1), Block.d1(4)>>>(&a, &b, &mut c, 4);
+    // ОШИБКА КОМПИЛЯЦИИ: неподдерживаемый синтаксис. Запуск с тройными угловыми
+    // скобками (`<<<grid, block>>>`) не входит в `grammar/verum.ebnf`.
+    vec_add<<<Grid.d1(1), GpuBlock.d1(4)>>>(&a, &b, &mut c, 4);
 
     let host = c.to_host();
     print(f"{host:?}");    // [11.0, 22.0, 33.0, 44.0]
@@ -409,15 +403,15 @@ hex_decode(input: &[Byte], out: &mut List<Byte>) -> Result<Int, Int>
 
 ## Статус реализации {#implementation-status}
 
-| Слой | Текущее состояние |
+| Слой | Состояние |
 |---|---|
-| Типы `Vec<T, N>` / `Mask<N>` | Объявлены (69 публичных операций) |
+| Типы `Vec<T, N>` / `Mask<N>` | Объявлены с публичными операциями над векторами и масками (`lanes: [T; N]` / `lanes: [Bool; N]`) |
 | Блоки `implement` `SimdElement` для всех целочисленных и вещественных примитивов | Реализовано |
-| Объявления `@intrinsic("simd_*")` | Объявлено |
+| Объявления `@intrinsic("simd_*")` | Объявлено, включая `simd_cmp_lt`/`le`/`gt`/`ge`/`eq`/`ne` |
 | **Понижение в бэкенде LLVM до векторных операций `<N x T>`** | **Однополосный скалярный откат** — `SimdExtended` понижается до скалярных операций `f64`, поскольку сетевой формат VBC не переносит тип элемента `T` и число полос `N`; многополосные векторные записи аварийно завершаются вместо молчаливого отбрасывания |
-| Диспетчеризация возможностей CPU времени выполнения `@multiversion` | Пока не реализовано |
-| Запасная реализация SWAR для целей без SIMD | Пока не реализовано |
-| Высокоуровневые помощники сканирования байтов (`simd.bytes`) | Объявлено |
+| Диспетчеризация возможностей CPU времени выполнения `@multiversion` | Не реализовано (только разбор атрибута; компилируется единственное написанное тело) |
+| Запасная реализация SWAR для целей без SIMD | Не реализовано (скалярные циклы по байтам в `core.simd.bytes`) |
+| Высокоуровневые помощники сканирования байтов (`core.simd.bytes`) | Реализовано на переносимых скалярных циклах |
 
 ## Перекрёстные ссылки {#cross-references}
 

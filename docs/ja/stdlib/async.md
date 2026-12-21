@@ -6,28 +6,28 @@ status: partial
 status_detail: "適合性カバレッジは API およびバックエンドによって異なります。一部の非同期プログラムはネイティブでコンパイル・実行できますが、すべてのエグゼキュータ、デッドライン、キャンセル、またはクリーンアップ経路の同等性を保証するものではありません。本ページで示している LocalExecutor の手順は、駆動すべきタスクが存在すると即座にパニックし、block_on も失敗します。spawn とそのハンドルの await は動作します — LocalExecutor セクションを参照してください。"
 locale: "ja"
 canonicalId: "stdlib/async"
-canonicalSha256: "dff6c1d6534f2155"
+canonicalSha256: "f9cb314fd35ca4bc"
 slug: "/ja/docs/stdlib/async"
 ---
 
 # `core.async` — 非同期実行 {#core-async-asynchronous-execution}
 
-**バックエンド検証状況:** インタープリタの HTTP チェックでは、バイナリレスポンス、ヘッダーデッドライン、読み取り前のキャンセル、および低速で到着するヘッダー全体に対する総合デッドラインをカバーしています。同一の完全な HTTP 経路は、ネイティブではまだ検証されていません。ネイティブチェックでは、先行（eager）ハンドラの成功、型付きエラー、および捕捉されたパニックをカバーしていますが、一般的なキャンセルやリソースクリーンアップの正当性を確立するものではありません。[先行（eager）非同期評価](/ja/docs/language/async-concurrency#async-functions)および[ガードのライフタイム](/ja/docs/language/async-concurrency#mutex-rwlock)を参照してください。
+**バックエンド検証状況:** インタープリタの HTTP チェックでは、バイナリレスポンス、ヘッダーデッドライン、読み取り前のキャンセル、および低速で到着するヘッダー全体に対する総合デッドラインをカバーしています。同一の完全な HTTP 経路にはネイティブ AOT 検証がありません。ネイティブチェックでは、先行（eager）ハンドラの成功、型付きエラー、および捕捉されたパニックをカバーしていますが、一般的なキャンセルやリソースクリーンアップの正当性を確立するものではありません。[先行（eager）非同期評価](/ja/docs/language/async-concurrency#async-functions)および[ガードのライフタイム](/ja/docs/language/async-concurrency#mutex-rwlock)を参照してください。
 
 完全な非同期ツールキットです。`Future` プロトコル、エグゼキュータ、チャネル、非同期ストリーム、タイマー、構造化並行性（`nursery`）、レース（`select`）、サーキットブレーカー、リトライポリシー、並列ヘルパーを含みます。
 
 ## モジュールステータス {#module-status}
 
-各 `core.async.*` モジュールには明示的な適合性ステータスが付与されており、現在信頼できる機能とまだ開発中の機能を判別できるようになっています。ステータスは、`verum test --interp`（Tier 0 VBC（Verum バイトコード）インタープリタ）および `verum test --aot`（Tier 1 LLVM AOT、`--test-threads 1`）の両方で `core-tests/async/<module>/` が検証する、モジュールの API サーフェスに対する真理値表です。
+各 `core.async.*` モジュールには明示的な適合性ステータスが付与されており、各 API サーフェスの実測カバレッジとバックエンド範囲を示しています。ステータスは、`verum test --interp`（Tier 0 VBC（Verum バイトコード）インタープリタ）および `verum test --aot`（Tier 1 LLVM AOT、`--test-threads 1`）の両方で `core-tests/async/<module>/` が検証する、モジュールの API サーフェスに対する真理値表です。
 
 | ステータス | 意味 |
 |---|---|
 | **complete** | **stable** が要求するすべての条件に加え、適合性インベントリが最高評価として定めるカバレッジ基準を満たしています。具体的には、プロパティテストによる代数的法則の固定、標準ライブラリ間の統合検証、およびモジュール監査の指摘事項の解決または対処方針の決定が含まれます。完了にはインタープリタとネイティブ AOT バックエンドの双方でのエンドツーエンドの検証も必要であり、**stable** のみではこれを意味しません。 |
 | **stable** | 対象スイートがインタープリタでパスしています。ネイティブカバレッジは別途明記する必要があり、このステータスはバックエンド間の同等性を保証するものではありません。[共通ステータス規約](./status-convention.md#status-keywords)を参照してください。 |
 | **partial** | API の一部のみが実測カバレッジを持っています。使用する前にバックエンド固有の制限事項を確認してください。テストがパスしていることや ignore されていないことだけでは、本番環境での安全性保証にはなりません。 |
-| **regression-only** | 上流の標準ライブラリまたは言語レベルの欠陥によってモジュールがブロックされています。公開 API テストはまだパスせず、バグの形状を固定するための `@ignore` 付きリグレッションテストのみが存在します。昇格されるまで本番環境での使用は避けてください。 |
-| **undocumented** | 本リファレンス内のドキュメントは規範的ですが、モジュールはまだ `core-tests/` 適合性スイートに組み込まれていません。現在のページはソースコードに対するベストエフォートのスナップショットであり、実行時の振る舞いと乖離している可能性があります。 |
-| **unverified** | このモジュールに対して適合性スイートがまだ実行されていないため、この行には実測値が含まれていません。**undocumented** とは異なり、モジュール自体は `core-tests/` に組み込まれていますが、結果の提出を要求する生存確認チェック以降、結果が記録されていません。 |
+| **regression-only** | 上流の標準ライブラリまたは言語レベルの欠陥によってモジュールがブロックされています。公開 API テストはパスしておらず、既知の失敗形状を固定するための `@ignore` 付きリグレッションテストのみが存在します。本番環境での使用は避けてください。 |
+| **undocumented** | 本リファレンス内のドキュメントは規範的ですが、モジュールは `core-tests/` 適合性スイートに組み込まれていません。実行時の詳細についてはソース宣言を参照してください。 |
+| **unverified** | このモジュールに対して適合性スイートが実行されていないため、この行には実測値が含まれていません。**undocumented** とは異なり、モジュール自体は `core-tests/` に組み込まれていますが、適合性インベントリに結果が記録されていません。 |
 
 | モジュール | ステータス | 適合性スイート |
 |---|---|---|
@@ -44,14 +44,14 @@ slug: "/ja/docs/stdlib/async"
 | `nursery.vr`       | **partial**  | [core-tests/async/nursery](https://github.com/verum-lang/verum/tree/main/core-tests/async/nursery) — `NurseryErrorBehavior` ポリシーおよび優先度・重要度の順序付け。 |
 | `spawn_config.vr`  | **partial**  | [core-tests/async/spawn_config](https://github.com/verum-lang/verum/tree/main/core-tests/async/spawn_config) — `RestartPolicy`、`IsolationLevel`、`Priority` の順序付け、および再起動の分類。 |
 | `spawn_with.vr`    | **partial**  | [core-tests/async/spawn_with](https://github.com/verum-lang/verum/tree/main/core-tests/async/spawn_with) — `CircuitState` ブレーカーのライフサイクル（`Closed` → `Open` → `HalfOpen` → `Closed`）および試行の分類。 |
-| `executor.vr`      | **partial**（設定サーフェス） | [core-tests/async/executor](https://github.com/verum-lang/verum/tree/main/core-tests/async/executor) — 設定サーフェスが `--interp` 下でパスします（`RuntimeBuilder` の構築、セッターおよび完全なビルダーチェーン、`AsyncRuntimeConfig` プリセット（`default` / `cpu_bound` / `io_bound`）とセッターサーフェス、ビルダーのバルクコンテナ、およびプリセットが満たす代数的法則）。ライブの `block_on(future)` ラウンドトリップはネイティブランタイムのパリティ対応待ちです。 |
+| `executor.vr`      | **partial**（設定サーフェス） | [core-tests/async/executor](https://github.com/verum-lang/verum/tree/main/core-tests/async/executor) — 設定サーフェスが `--interp` 下でパスします（`RuntimeBuilder` の構築、セッターおよび完全なビルダーチェーン、`AsyncRuntimeConfig` プリセット（`default` / `cpu_bound` / `io_bound`）とセッターサーフェス、ビルダーのバルクコンテナ、およびプリセットが満たす代数的法則）。ライブの `block_on(future)` ラウンドトリップにはネイティブランタイムのパリティが欠けています。 |
 | `stream.vr`        | **partial**  | [core-tests/async/stream](https://github.com/verum-lang/verum/tree/main/core-tests/async/stream) — ユニット、プロパティ、統合、および回帰スイートが `--interp` 下でパスし、`empty` / `once` / `repeat` 境界の `size_hint` 法則、ポーリングループでの枯渇の持続性、`stream_from_fn` によるジェネレータ駆動の終了、手動ポーリングドライバーによる `List` のドレイン、およびジェネリック要素のクローンをカバーします。連鎖アダプタ（互いに重ねた `map` / `filter` / `take`）のカバレッジは制約付き `implement` ディスパッチにおいて引き続き部分的です。 |
-| `generator.vr`     | unverified   | — ランタイム依存のため、エグゼキュータのテストベッド整備まで保留中 |
+| `generator.vr`     | unverified   | — ランタイム依存。エグゼキュータのテストベッドによるカバレッジが必要 |
 | `timer.vr`         | **partial**  | [core-tests/async/timer](https://github.com/verum-lang/verum/tree/main/core-tests/async/timer) — `Sleep`、`SleepUntil`、`Delay` の構築サーフェス、`TimerInterval` の即時対初回ティックの分割、デバウンスおよびスロットルのステートマシンラウンドトリップ、非単調インスタンスの拒否、代表的な間隔にわたるリセット後の再取得、および `TimeoutError` の等値性。リグレッションテストでは「既知の制限事項」で説明されている `Duration.from_millis` の誤ルーティングを固定しています。 |
 | `parallel.vr` | **partial**（インタープリタ） | コレクションヘルパーは要素を順に処理します。インタープリタは所有権付きのキャプチャをサポートし、ビジター内での可変スタックキャプチャを拒否します。[コレクションテスト](https://github.com/verum-lang/verum/tree/main/core-tests/async/parallel) |
 | `panic_fence.vr` | **partial**（インタープリタ） | [core-tests/async/panic_fence](https://github.com/verum-lang/verum/tree/main/core-tests/async/panic_fence) — 明示的な Future を `panic_safe(future)` でラップします。pending のポーリングは再試行できます。ready のポーリングは `Result.Ok(value)` を返し、内部ポーリング中のパニックはメッセージとオプションの位置情報を含む `Result.Err(info)` を返します。どちらの結果でもフェンスは完了します。再度ポーリングするとパニックします。フェンスはドロップされるまで内部の Future を保持するため、ready 値はその Future を借用できます。[パニックフェンスのライフサイクルテスト](https://github.com/verum-lang/verum/blob/main/vcs/specs/core/async/panic_fence_lifecycle.vr) |
 | `semaphore.vr` | **パーミットライフサイクル**（インタープリタ） | キュー待ちの取得、キャンセル、パーミット返却、およびクローズが標準ライブラリに対して検証されています。[セマフォのライフサイクルテスト](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/tests/semaphore_waiters.rs) |
-| `async_iterator.vr`| **complete**（プロトコルサーフェス） | [core-tests/async/async_iterator](https://github.com/verum-lang/verum/tree/main/core-tests/async/async_iterator) — ユニット、プロパティ、統合、およびリグレッションスイートがインタープリタでパスしています。`AsyncIterator` と `IntoAsyncIterator` の実装、プロトコル境界付きジェネリクス（`A: AsyncIterator`、`B: IntoAsyncIterator + Clone`）、`IntoAsyncIterator` の自己変換ブランケット実装、関数境界における関連型射影 `B.IntoAsyncIter`、および `List<A: AsyncIterator>` のラウンドトリップシグネチャをカバーしています。`Stream`→`AsyncIterator` のブランケット実装は引き続き保留されており、各 `Stream` 形状の型は所属モジュール内で独自の直接 `AsyncIterator` 実装を保持しています。 |
+| `async_iterator.vr`| **complete**（プロトコルサーフェス） | [core-tests/async/async_iterator](https://github.com/verum-lang/verum/tree/main/core-tests/async/async_iterator) — ユニット、プロパティ、統合、およびリグレッションスイートがインタープリタでパスしています。`AsyncIterator` と `IntoAsyncIterator` の実装、プロトコル境界付きジェネリクス（`A: AsyncIterator`、`B: IntoAsyncIterator + Clone`）、`IntoAsyncIterator` の自己変換ブランケット実装、関数境界における関連型射影 `B.IntoAsyncIter`、および `List<A: AsyncIterator>` のラウンドトリップシグネチャをカバーしています。`Stream`→`AsyncIterator` のブランケット実装は提供されておらず、各 `Stream` 形状の型は所属モジュール内で独自の直接 `AsyncIterator` 実装を保持しています。 |
 | `intrinsics.vr`    | **partial**  | [ポーリングテスト](https://github.com/verum-lang/verum/tree/main/core-tests/async/intrinsics) は ready ペイロード、pending の Future、および呼び出し元が提供する wake 通知をカバーしています。spawn および sleep 操作には構成済みのエグゼキュータが必要です。 |
 
 ### バックエンドカバレッジ {#backend-coverage}
@@ -84,7 +84,7 @@ async fn main() {
 ```verum
 public type Poll<T> is
     | Ready(T)      // 値とともに計算が完了
-    | Pending;      // まだ完了していない — 呼び出し元は再ポーリングが必要
+    | Pending;      // 未完了 — 呼び出し元は再ポーリングが必要
 ```
 
 ### 述語 {#predicates}
@@ -216,7 +216,7 @@ Future は呼び出し元から渡された参照を返すことができます�
 
 インタープリタでは、一時的な Future を await すると、ポーリングが `Ready` を返した時点またはスローした時点で 1 回ドロップされます。呼び出し元はスローされた元の値を受け取ります。名前付き Future を await すると、その所有者がドロップするまで生存し続けます。
 
-型 `F: Future` のパラメータを await すると、選択されたその `poll` メソッドが呼び出されます。ジェネリックな非同期関数はその Future を転送して `F.Output` を返すことができます。呼び出し元の値を借用する結果については、結果の最後の使用までその値を生かし続けてください。ネイティブコードでは、`select` アームによってキャプチャされた参照を逆参照すると、現時点ではそのアドレスが返される場合があります。
+型 `F: Future` のパラメータを await すると、選択されたその `poll` メソッドが呼び出されます。ジェネリックな非同期関数はその Future を転送して `F.Output` を返すことができます。呼び出し元の値を借用する結果については、結果の最後の使用までその値を生かし続けてください。ネイティブコードでは、`select` アームによってキャプチャされた参照を逆参照すると、そのアドレスが返される場合があります。
 
 ジェネリック関数は、どの Future を await するかを公開できます。たとえば、`async fn finish<F: Future>(job: F) -> F.Output { job.await }` をインポートし、呼び出し元が提供した参照を返す Future とともに呼び出すことができます。呼び出し元には、選択された `poll` がその参照を返すという証拠が必要です。消費された Future や一時的なポーリングコンテキストの内部を指す結果は `E312` を受け取ります。別のフォールバック値のみを返す関数は、ポーリングせずに同じ Future を受け取ることができます。
 
@@ -830,11 +830,11 @@ loop {
 ## ランタイムとエグゼキュータ {#runtime-and-executor}
 
 ```verum
-type RuntimeConfig is { ... };
+type AsyncRuntimeConfig is { ... };
 type AsyncRuntime is { ... };              // `core.async.executor`
 type LocalExecutor is { ... };
-type TimeoutError is ();
-type ExecutionEnv is { ... };               // θ+ コンテキスト
+type ExecutorTimeoutError is ();           // `core.async.select` では `SelectTimeoutError` も `TimeoutError` としてエイリアス
+type ExecutionEnv is { ... };              // θ+ コンテキスト
 
 RuntimeBuilder.new() -> RuntimeBuilder
 builder.stack_size(bytes).max_tasks(n)
@@ -880,7 +880,7 @@ Panic: GetFieldNamed: receiver is not a heap object (kind=nil)
 
 各呼び出しを単独で実行した場合（`new()`、単独の `spawn_local`、空のエグゼキュータに対する `run_until_complete`）はいずれも問題なく戻ります。このパニックは実際に駆動されるスポーン済みタスクが存在する場合に発生するため、そこまで踏み込まない検証ではこの API が正常であると誤認されます。`block_on` も別のエラーで失敗します: `method 'poll' not found on receiver of runtime kind Int`。
 
-**現在 Future を駆動する手段**（ここで推奨する前に動作確認済み）:
+**`spawn` と `.await` による Future の駆動:**
 
 ```verum
 mount core.async.{spawn};
@@ -902,7 +902,7 @@ spawned=6
 joined
 ```
 
-`spawn` はハンドルを返し、そのハンドルを await することでタスクが完了まで駆動されます — 同期的な `fn main` からでも await が動作します。これが同梱されている async サンプルで使用されているパターンであり、この注記が解消されるまではこの方法を使用してください。
+`spawn` はハンドルを返し、そのハンドルを await することでタスクが完了まで駆動されます — 同期的な `fn main` からでも await が動作します。これが非同期タスクを駆動するためのサポート対象エントリポイントです。
 
 :::
 
@@ -910,7 +910,7 @@ joined
 
 ## スポーン設定 {#spawn-configuration}
 
-`core.async.spawn_config.spawn_with_config` はアクティブなランタイムへ Future を送信し、その出力に対する `JoinHandle` を返します。Future とその出力の両方が `Send` を実装している必要があります。スケジューリングはアクティブなランタイムのデフォルトを使用します。priority、isolation、recovery、restart、timeout、および name の各設定は、現在この関数を通じたスケジューリングには影響しません。
+`core.async.spawn_config.spawn_with_config` はアクティブなランタイムへ Future を送信し、その出力に対する `JoinHandle` を返します。Future とその出力の両方が `Send` を実装している必要があります。スケジューリングはアクティブなランタイムのデフォルトを使用します。priority、isolation、recovery、restart、timeout、および name の各設定は、この関数を通じたスケジューリングには影響しません。
 
 ```verum
 fn submit<F: Future + Send>(future: F) -> JoinHandle<F.Output>
@@ -969,7 +969,7 @@ assert(prefixes[3] == 16);
 ## 低レベル組み込み関数（`intrinsics.vr`） {#low-level-intrinsics-intrinsics-vr}
 
 ```verum
-type ExecutorHandle is { ... };
+type ExecutorHandle is { handle: Int };
 
 ExecutorHandle.current() -> Maybe<ExecutorHandle>
 ExecutorHandle.in_async_context() -> Bool
@@ -978,11 +978,14 @@ spawn_with_env(future) -> JoinHandle<T>
 executor_spawn(&exec, future) -> JoinHandle<T>
 executor_block_on(future) -> Output
 future_poll_sync(&mut future, &mut cx) -> Maybe<Output>
+yield_now() -> IntrinsicsYieldNow
 
-async_sleep_ms(ms) / async_sleep_ns(ns)
+async_sleep_ms(ms) / async_sleep_ns(ns)     // core.intrinsics.runtime.async_ops から再エクスポート
 ```
 
-`future_poll_sync` は `Future` を 1 回ポーリングします。完了時は `Maybe.Some(output)` を返し、pending の間は `Maybe.None` を返します。Future は呼び出し元の `Context` から waker を受け取ります。手動ポーリングループでは、waker を生かし続け、各ポーリングでその waker からコンテキストを作成してください。借用された出力はソースのライフタイムに従います。
+`ExecutorHandle.current()` は `core.sys.common.ctx_get(0_u8)` を通じてスレッドローカルコンテキストスロット `0`（`SLOT_RUNTIME = 0`）を読み取り、そのスレッド上で `AsyncRuntime` がアクティブであれば `Maybe.Some(ExecutorHandle { handle: ptr as Int })` を、そうでなければ `Maybe.None` を返します。`ExecutorHandle.in_async_context()` は `ExecutorHandle.current().is_some()` を返します。
+
+`future_poll_sync` は `Future` を 1 回ポーリングします。完了時は `Maybe.Some(output)` を返し、pending の間は `Maybe.None` を返します。Future は呼び出し元の `Context` から waker を受け取ります。手動ポーリングループでは、waker を生かし続け、各ポーリングでその waker からコンテキストを作成してください。借用された出力はソースのライフタイムに従います。`yield_now()` は最初のポーリングで `cx.waker().wake_by_ref()` を呼び出して `Poll.Pending` を返し、次のポーリングで `Poll.Ready(())` を返す `IntrinsicsYieldNow` Future を返します。
 
 ---
 

@@ -5,12 +5,12 @@ description: "6 つのコード生成パスに対するパス単位のカーネ�
 slug: "/ja/docs/verification/codegen-attestation"
 locale: "ja"
 canonicalId: "verification/codegen-attestation"
-canonicalSha256: "8d1a86284084851a"
+canonicalSha256: "e1e06dba32295387"
 ---
 
 # コード生成アテステーション — CompCert スタイルの検証済みコンパイル {#codegen-attestation-compcert-style-verified-compilation}
 
-`theorem T` の証明が健全であると言えるのは、実行バイナリを生成した*コンパイラ*が健全である範囲に限られます。Verum の検証パイプラインは証明を `verum_kernel` に通し、コード生成パイプライン（VBC → LLVM → マシンコード）はそれらを 6 つの正規パスに通します。**コード生成アテステーション（Codegen attestation）** は、各パスの意味保存不変条件がカーネルで解決（kernel-discharged）されているか、公開された IOU 付きで承認されているか、あるいは未アテスト（not yet attested）かを*パス単位で*追跡する監査サーフェスです。
+`theorem T` の証明が健全であると言えるのは、実行バイナリを生成した*コンパイラ*が健全である範囲に限られます。Verum の検証パイプラインは証明を `verum_kernel` に通し、コード生成パイプライン（VBC → LLVM → マシンコード）はそれらを 6 つの正規パスに通します。**コード生成アテステーション（Codegen attestation）** は、各パスの意味保存不変条件がカーネルで解決（kernel-discharged）されているか、公開された IOU 付きで承認されているか、あるいは未アテスト（`NotYetAttested`）かを*パス単位で*追跡する監査サーフェスです。
 
 この規律は、各コンパイラフェーズが観測可能振る舞いを保存することを証明するパス単位の*シミュレーション定理*を備えた **CompCert**（Leroy 2009）に倣っています。`verum_kernel::codegen_attestation` にある Verum のアテステーションマニフェストは、各パスの不変条件、証明義務、および解決ステータスを記録しており、パスごとに承認済み IOU から引用フレームワーク証明やカーネル解決済み証明へと個別に昇格できるようになっています。
 
@@ -78,10 +78,10 @@ Verum の AOT コード生成パイプラインは、6 つの正規パスを順�
 
 | ステータス | 監査クリーン | 意味 |
 |--------|:-----------:|---------|
-| `Discharged` | ✓ | パスが*カーネル解決済み*のシミュレーション証明を保持しています。関連する証明義務は機械化され、信頼基盤を通じて再検証されています。 |
-| `DischargedByFramework` | ✓ | パスの IOU は、登録済みフレームワーク（CompCert / Vellvm / Beringer-Stark / Poletto-Sarkar / Wang-Wilke-Leroy）における検証済みの上流証明によって**解決済み**です。引用の 3 つ組 `(lemma_path, framework, citation)` により、査読者が独立に検証できる具体的な上流成果物が固定されます。**L4 許容可能。** |
-| `AdmittedWithIou { iou }` | ✗ | パスは*名前付きだが未解決の*構造的特性 IOU 付きで承認されています。`iou` ペイロードは欠落している補題を明示しており、ギャップを明示するものの、固定された上流引用またはカーネル証明がないため L4 許容可能ではありません。 |
-| `NotYetAttested` | ✗ | パスにはアテステーションが*ありません* — コードレビューのみで信頼されています。 |
+| `Discharged` | はい | パスが*カーネル解決済み*のシミュレーション証明を保持しています。関連する証明義務は機械化され、信頼基盤を通じて再検証されています。 |
+| `DischargedByFramework` | はい | パスの IOU は、登録済みフレームワーク（CompCert / Vellvm / Beringer-Stark / Poletto-Sarkar / Wang-Wilke-Leroy）における検証済みの上流証明によって**解決済み**です。引用の 3 つ組 `(lemma_path, framework, citation)` により、査読者が独立に検証できる具体的な上流成果物が固定されます。**L4 許容可能。** |
+| `AdmittedWithIou { iou }` | いいえ | パスは*名前付きだが未解決の*構造的特性 IOU 付きで承認されています。`iou` ペイロードは欠落している補題を明示しており、ギャップを明示するものの、固定された上流引用またはカーネル証明がないため L4 許容可能ではありません。 |
+| `NotYetAttested` | いいえ | パスにはアテステーションが*ありません* — コードレビューのみで信頼されています。 |
 
 ### 2.1 解決ライフサイクル {#2-1-the-discharge-lifecycle}
 
@@ -132,16 +132,16 @@ Attested:            0 (0%)
 Admitted with IOU:   6 (100%)
 Not yet attested:    0 (0%)
 
-  ○ VBC Lowering              admitted_with_iou
+  - VBC Lowering              admitted_with_iou
        IOU: Leroy, X. (2009). ... Cited at core/verify/codegen_soundness/vbc_lowering.vr.
        invariant: TypedAST → VBC bytecode preserves operational semantics ...
-  ○ SSA Construction          admitted_with_iou
-  ○ Register Allocation       admitted_with_iou
-  ○ Linear-Scan Regalloc      admitted_with_iou
-  ○ LLVM IR Emission          admitted_with_iou
-  ○ Machine-Code Emission     admitted_with_iou
+  - SSA Construction          admitted_with_iou
+  - Register Allocation       admitted_with_iou
+  - Linear-Scan Regalloc      admitted_with_iou
+  - LLVM IR Emission          admitted_with_iou
+  - Machine-Code Emission     admitted_with_iou
 
-✓ cross-check: every non-pending pass has a matching .vr citation + kernel dispatcher
+[ok] cross-check: every non-pending pass has a matching .vr citation + kernel dispatcher
 ```
 
 JSON レポートには、`schema_version`、`kernel_version`、`pass_count`、`attested_count`、`admitted_count`、`pending_count`、`all_attested_claim_supported`、`vr_citations_missing`、`dispatchers_missing`、`cross_check_passed`、およびパスごとの完全な配列（`pass`、`display_name`、`kernel_intrinsic`、`semantic_invariant`、`proof_obligation`、`status`、`iou`）が記録されます。`.vr` 引用またはカーネルディスパッチャが欠落している場合、クロスチェックは失敗します。

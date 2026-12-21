@@ -14,7 +14,7 @@ pipeline (VBC → LLVM → machine code) takes them through six
 canonical passes. **Codegen attestation** is the audit surface
 that tracks, *per pass*, whether the pass's semantic-preservation
 invariant is kernel-discharged, admitted with a published IOU, or
-not yet attested.
+unattested (`NotYetAttested`).
 
 The discipline mirrors **CompCert** (Leroy 2009), which attaches per-pass
 *simulation theorems* proving each compiler phase preserves observable
@@ -98,10 +98,10 @@ manifest that tracks soundness discharge.
 
 | Status | Audit-clean | Meaning |
 |--------|:-----------:|---------|
-| `Discharged` | ✓ | The pass carries a *kernel-discharged* simulation proof. The associated proof obligation has been mechanised and re-checked through the trusted base. |
-| `DischargedByFramework` | ✓ | The pass's IOU is **resolved** by a vetted upstream proof in a registered framework (CompCert / Vellvm / Beringer-Stark / Poletto-Sarkar / Wang-Wilke-Leroy). Citation triple `(lemma_path, framework, citation)` pins a specific upstream artefact a reviewer can independently verify. **L4-acceptable.** |
-| `AdmittedWithIou { iou }` | ✗ | The pass is admitted with a *named-but-unresolved* structural-property IOU. The `iou` payload names the missing lemma — explicit about the gap, and not L4-acceptable without a pinned upstream citation or kernel proof. |
-| `NotYetAttested` | ✗ | The pass has *no* attestation — trusted by code review only. |
+| `Discharged` | Yes | The pass carries a *kernel-discharged* simulation proof. The associated proof obligation has been mechanised and re-checked through the trusted base. |
+| `DischargedByFramework` | Yes | The pass's IOU is **resolved** by a vetted upstream proof in a registered framework (CompCert / Vellvm / Beringer-Stark / Poletto-Sarkar / Wang-Wilke-Leroy). Citation triple `(lemma_path, framework, citation)` pins a specific upstream artefact a reviewer can independently verify. **L4-acceptable.** |
+| `AdmittedWithIou { iou }` | No | The pass is admitted with a *named-but-unresolved* structural-property IOU. The `iou` payload names the missing lemma — explicit about the gap, and not L4-acceptable without a pinned upstream citation or kernel proof. |
+| `NotYetAttested` | No | The pass has *no* attestation — trusted by code review only. |
 
 ### 2.1 The discharge lifecycle
 
@@ -179,16 +179,16 @@ Attested:            0 (0%)
 Admitted with IOU:   6 (100%)
 Not yet attested:    0 (0%)
 
-  ○ VBC Lowering              admitted_with_iou
+  - VBC Lowering              admitted_with_iou
        IOU: Leroy, X. (2009). ... Cited at core/verify/codegen_soundness/vbc_lowering.vr.
        invariant: TypedAST → VBC bytecode preserves operational semantics ...
-  ○ SSA Construction          admitted_with_iou
-  ○ Register Allocation       admitted_with_iou
-  ○ Linear-Scan Regalloc      admitted_with_iou
-  ○ LLVM IR Emission          admitted_with_iou
-  ○ Machine-Code Emission     admitted_with_iou
+  - SSA Construction          admitted_with_iou
+  - Register Allocation       admitted_with_iou
+  - Linear-Scan Regalloc      admitted_with_iou
+  - LLVM IR Emission          admitted_with_iou
+  - Machine-Code Emission     admitted_with_iou
 
-✓ cross-check: every non-pending pass has a matching .vr citation + kernel dispatcher
+[ok] cross-check: every non-pending pass has a matching .vr citation + kernel dispatcher
 ```
 
 The JSON report records `schema_version`, `kernel_version`, `pass_count`,

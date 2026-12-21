@@ -5,7 +5,7 @@ description: "Kernel-Entlastungsattestierung pro Pass für die sechs Codegen-Pä
 slug: "/de/docs/verification/codegen-attestation"
 locale: "de"
 canonicalId: "verification/codegen-attestation"
-canonicalSha256: "8d1a86284084851a"
+canonicalSha256: "e1e06dba32295387"
 ---
 
 # Codegen-Attestierung — verifizierte Kompilierung nach CompCert-Art {#codegen-attestation-compcert-style-verified-compilation}
@@ -17,7 +17,7 @@ Codegen-Pipeline (VBC → LLVM → Maschinencode) führt sie durch sechs
 kanonische Pässe. **Codegen-Attestierung** ist die Audit-Oberfläche,
 die *pro Pass* nachverfolgt, ob die Semantikerhaltungs-Invariante des
 Passes vom Kernel entlastet, mit einem veröffentlichten IOU
-zugelassen oder noch nicht attestiert ist.
+zugelassen oder unattestiert (`NotYetAttested`) ist.
 
 Die Disziplin orientiert sich an **CompCert** (Leroy 2009), das pro Pass
 *Simulationstheoreme* anfügt, die beweisen, dass jede Compiler-Phase das
@@ -105,10 +105,10 @@ Korrektheitsentlastung verfolgt.
 
 | Status | Audit-sauber | Bedeutung |
 |--------|:------------:|-----------|
-| `Discharged` | ✓ | Der Pass trägt einen *vom Kernel entlasteten* Simulationsbeweis. Die zugehörige Beweisverpflichtung wurde mechanisiert und über die vertrauenswürdige Basis erneut geprüft. |
-| `DischargedByFramework` | ✓ | Das IOU des Passes ist durch einen geprüften vorgelagerten Beweis in einem registrierten Framework **aufgelöst** (CompCert / Vellvm / Beringer-Stark / Poletto-Sarkar / Wang-Wilke-Leroy). Das Zitationstripel `(lemma_path, framework, citation)` fixiert ein konkretes vorgelagertes Artefakt, das ein Gutachter unabhängig prüfen kann. **L4-akzeptabel.** |
-| `AdmittedWithIou { iou }` | ✗ | Der Pass ist mit einem *benannten, aber ungelösten* Struktur-Eigenschafts-IOU zugelassen. Die `iou`-Nutzlast benennt das fehlende Lemma — explizit gegenüber der Lücke und ohne fixiertes vorgelagertes Zitat oder Kernel-Beweis nicht L4-akzeptabel. |
-| `NotYetAttested` | ✗ | Der Pass besitzt *keine* Attestierung — Vertrauen allein durch Code-Review. |
+| `Discharged` | Ja | Der Pass trägt einen *vom Kernel entlasteten* Simulationsbeweis. Die zugehörige Beweisverpflichtung wurde mechanisiert und über die vertrauenswürdige Basis erneut geprüft. |
+| `DischargedByFramework` | Ja | Das IOU des Passes ist durch einen geprüften vorgelagerten Beweis in einem registrierten Framework **aufgelöst** (CompCert / Vellvm / Beringer-Stark / Poletto-Sarkar / Wang-Wilke-Leroy). Das Zitationstripel `(lemma_path, framework, citation)` fixiert ein konkretes vorgelagertes Artefakt, das ein Gutachter unabhängig prüfen kann. **L4-akzeptabel.** |
+| `AdmittedWithIou { iou }` | Nein | Der Pass ist mit einem *benannten, aber ungelösten* Struktur-Eigenschafts-IOU zugelassen. Die `iou`-Nutzlast benennt das fehlende Lemma — explizit gegenüber der Lücke und ohne fixiertes vorgelagertes Zitat oder Kernel-Beweis nicht L4-akzeptabel. |
+| `NotYetAttested` | Nein | Der Pass besitzt *keine* Attestierung — Vertrauen allein durch Code-Review. |
 
 ### 2.1 Der Entlastungs-Lebenszyklus {#2-1-the-discharge-lifecycle}
 
@@ -189,16 +189,16 @@ Attested:            0 (0%)
 Admitted with IOU:   6 (100%)
 Not yet attested:    0 (0%)
 
-  ○ VBC Lowering              admitted_with_iou
+  - VBC Lowering              admitted_with_iou
        IOU: Leroy, X. (2009). ... Cited at core/verify/codegen_soundness/vbc_lowering.vr.
        invariant: TypedAST → VBC bytecode preserves operational semantics ...
-  ○ SSA Construction          admitted_with_iou
-  ○ Register Allocation       admitted_with_iou
-  ○ Linear-Scan Regalloc      admitted_with_iou
-  ○ LLVM IR Emission          admitted_with_iou
-  ○ Machine-Code Emission     admitted_with_iou
+  - SSA Construction          admitted_with_iou
+  - Register Allocation       admitted_with_iou
+  - Linear-Scan Regalloc      admitted_with_iou
+  - LLVM IR Emission          admitted_with_iou
+  - Machine-Code Emission     admitted_with_iou
 
-✓ cross-check: every non-pending pass has a matching .vr citation + kernel dispatcher
+[ok] cross-check: every non-pending pass has a matching .vr citation + kernel dispatcher
 ```
 
 Der JSON-Bericht erfasst `schema_version`, `kernel_version`, `pass_count`,

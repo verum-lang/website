@@ -10,7 +10,7 @@ status_defects:
   - area: "Протоколи (io.protocols)"
     summary: "Оператор `?` для IoResult<T> втрачає StreamError.kind під час поширення Err"
   - area: "Файли (io.file)"
-    summary: "Обгортки File.open/read/write для Windows ще не реалізовано (core.io.fs надає обгортки каталогів, метаданих і ReadDir для Windows)"
+    summary: "Обгортки File.open/read/write для Windows недоступні (core.io.fs надає обгортки каталогів, метаданих і ReadDir для Windows)"
   - area: "Файлова система (io.fs)"
     summary: "FileType надає 4 варіанти (File, Dir, Symlink, Unknown), а не всі спеціальні типи файлів POSIX"
   - area: "Процеси (io.process)"
@@ -19,7 +19,7 @@ status_defects:
     summary: "Асинхронне опитування введення-виведення через IoEngine.poll залишається частковим на різних платформах"
 locale: "uk"
 canonicalId: "stdlib/io"
-canonicalSha256: "90814bbb817c424b"
+canonicalSha256: "a695555ced21b13f"
 slug: "/uk/docs/stdlib/io"
 ---
 
@@ -34,8 +34,8 @@ slug: "/uk/docs/stdlib/io"
 | `protocols.vr` | **partial** | [core-tests/io/protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/protocols) — покрито `IoErrorKind` (20 варіантів), `StreamError`, `SeekFrom`, відповідність POSIX `errno` та `IoResult`; частина викликів методів протоколів залишається обмеженою перекриттям простими іменами. |
 | `buffer.vr` | **partial** | [core-tests/io/buffer](https://github.com/verum-lang/verum/tree/main/core-tests/io/buffer) — константи місткості буфера (`DEFAULT_BUF_CAPACITY=8192`, `MIN_BUF_CAPACITY=64`) і конструювання `FdReader`, `BufferCursor` (`Cursor<T>`), `BufReader`, `BufWriter`. |
 | `path.vr` | **partial** | [core-tests/io/path](https://github.com/verum-lang/verum/tree/main/core-tests/io/path) — незмінна поверхня `Path` (`parent`, `file_name`, `file_stem`, `extension`, `starts_with`, `ends_with`, `strip_prefix`), варіанти `Component`, а також конструювання `PathBuf` і мутація `push`. |
-| `stdio.vr` | **partial** | [core-tests/io/stdio](https://github.com/verum-lang/verum/tree/main/core-tests/io/stdio) — фабричні функції (`stdin`/`stdout`/`stderr`), обгортки блокувань і `print`/`println`/`eprint`/`eprintln`; обгортки блокувань поки не забезпечують взаємного виключення. |
-| `file.vr` | **partial** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) — константи `O_*`, текучий будівник `OpenOptions` і фабрика `File.options`; обгортки відкриття/читання/запису файлів для Windows ще не реалізовано. |
+| `stdio.vr` | **partial** | [core-tests/io/stdio](https://github.com/verum-lang/verum/tree/main/core-tests/io/stdio) — фабричні функції (`stdin`/`stdout`/`stderr`), обгортки блокувань і `print`/`println`/`eprint`/`eprintln`; обгортки блокувань працюють як маркерні дескриптори без взаємного виключення. |
+| `file.vr` | **partial** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) — константи `O_*`, текучий будівник `OpenOptions` і фабрика `File.options`; обгортки відкриття, читання та запису файлів для Windows недоступні. |
 | `fs.vr` | **partial** | [core-tests/io/fs](https://github.com/verum-lang/verum/tree/main/core-tests/io/fs) — `FileType` (4 варіанти), двостороннє перетворення режиму `Permissions`, а також операції каталогів, метаданих і `ReadDir` для POSIX і Windows. |
 | `process.vr` | **partial** | [core-tests/io/process](https://github.com/verum-lang/verum/tree/main/core-tests/io/process) — `Stdio` (3 варіанти), `ExitStatus` поверх кодування POSIX `waitpid` і текучий будівник `Command`. |
 | `core.async.io_protocols` | **partial** | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — конструювання майбутніх значень читання, запису та скидання буфера, а також опитування `WriteFuture<W>.await` у володінні для станів очікування, часткового прогресу, порожніх буферів, `WriteZero` і помилок введення-виведення. |
@@ -46,13 +46,13 @@ slug: "/uk/docs/stdlib/io"
 |---|---|
 | `protocols.vr` | протоколи `Read`, `Write`, `Seek`, `BufRead`; `StreamError`, `IoErrorKind` (20 варіантів), `IoResult<T>`, `SeekFrom`; `EmptyReader`, `ByteRepeat`, `Sink`, `Chain`, `Take`; `BytesIter`, `LinesIter`, `SplitIter` |
 | `core/async/io_protocols.vr` | `AsyncRead`, `AsyncWrite`, `AsyncBufRead`; `ReadFuture<R>`, `WriteFuture<W>`, `FlushFuture<W>`; `read_async`, `write_async`, `flush_async` |
-| `file.vr` | `File`, `OpenOptions`, `BufReader`, `BufWriter`; `O_RDONLY`/`O_WRONLY`/`O_RDWR`/`O_CREAT`/`O_EXCL`/`O_TRUNC`/`O_APPEND`; `read`, `read_to_string`, `write`, `write_bytes` |
+| `file.vr` | `File`, `OpenOptions`, `AsyncFile`, `AsyncBufReader`, `BufReader`, `BufWriter`; `O_RDONLY`/`O_WRONLY`/`O_RDWR`/`O_CREAT`/`O_EXCL`/`O_TRUNC`/`O_APPEND`; `read`, `read_to_string`, `write`, `write_bytes`, `read_async`, `read_to_string_async`, `write_async`, `write_bytes_async` |
 | `stdio.vr` | `Stdin`, `Stdout`, `Stderr` (та блокування); `print`/`println`/`eprint`/`eprintln`; `read_line`, `read_int`, `read_float` |
 | `path.vr` | `Path`, `PathBuf`, `Component` (5 варіантів: Prefix, RootDir, CurDir, ParentDir, Normal); `MAIN_SEPARATOR`; `normalize`, `join`, `file_name`, `file_stem`, `extension`, `parent` |
 | `fs.vr` | `Metadata`, `FileType` (4 варіанти: File, Dir, Symlink, Unknown), `DirEntry`, `ReadDir`, `WalkDir`, `Permissions`; операції з файловою системою (metadata/exists/is_file/is_dir/is_symlink/create_dir/remove_dir/read_dir/rename/copy/canonicalize/temp_dir/current_dir/walk_dir) |
 | `buffer.vr` | `BufReader<R>`, `BufWriter<W>`, `LineWriter<W>`, `BufferCursor<T>` (псевдонім `Cursor<T>`), `FdReader`; `IntoInnerError<W>`; `copy`, `read_all`; `DEFAULT_BUF_CAPACITY=8192`, `MIN_BUF_CAPACITY=64` |
 | `process.vr` | `Command`, `Child`, `ExitStatus`, `Output`, `Stdio` (3 варіанти: Inherit, Piped, Null); `run` |
-| `engine.vr` | `IoEngine`, `IoEvent`; `IO_ENGINE_DEFAULT_CAPACITY=256`, `IO_ENGINE_MAX_CAPACITY=65536`, `IO_ENGINE_MAX_POLL_EVENTS=4096`; платформний мультиплексор (kqueue / epoll / IOCP) |
+| `engine.vr` | `IoEngine`, `IoEvent`, `Socket`, `AsyncSocket`; `IO_ENGINE_DEFAULT_CAPACITY=256`, `IO_ENGINE_MAX_CAPACITY=65536`, `IO_ENGINE_MAX_POLL_EVENTS=4096`; платформний мультиплексор (kqueue / epoll / IOCP) |
 
 ---
 
@@ -217,26 +217,32 @@ public type AsyncBufRead is protocol {
 
 Очікування `WriteFuture<W>` у володінні — зокрема `WriteFuture<TcpStream>.await` — безпосередньо розв’язує її вихідний тип `IoResult<Int>` крізь узагальнені та перейменовані псевдоніми типів під час компіляції із вбудованим архівом стандартної бібліотеки. Майбутні значення, які запозичують локальний потік або буфер замість володіння записувачем і буфером, відхиляються перевіркою позик (`E312`).
 
-:::caution{title="Зручні імена належать ТИПАМ, а не протоколам"}
+:::caution{title="Зручні імена належать конкретним типам, а не протоколам"}
 
-`read_to_end_async`, `write_all_async`, `shutdown_async`, `read_line_async` і `lines_async` не трапляються ніде в `core/`, а цей блок раніше оголошував усі п’ять як методи протоколу. На його основі було написано ще три сторінки, тож якщо ви скопіювали `reader.read_line_async(&mut line).await` із цього сайту, вона походила саме звідти.
+`AsyncRead`, `AsyncWrite` і `AsyncBufRead` — це протоколи на основі опитування;
+`read_to_end_async`, `write_all_async`, `shutdown_async`,
+`read_line_async`, `lines_async` і `AsyncLines` у цих протоколах відсутні.
+Зручні асинхронні методи визначені на конкретних типах:
 
-МОЖЛИВОСТІ існують — під іншими іменами, на конкретних типах:
-
-| чого ви хотіли | що викликати | на якому типі |
+| Операція | Метод | Тип |
 |---|---|---|
-| `read_line_async` | `next_line_async()` → `IoResult<Maybe<Text>>` | `BufReader` |
-| `read_to_end_async` | `read_to_end(&mut List<Byte>)` | `AsyncFile` |
-| `write_all_async` | `write_all(...)` | `AsyncFile` |
-| `read_to_string` | `read_to_string(&mut Text)` | `AsyncFile` |
+| Асинхронне читання наступного рядка | `next_line_async()` → `IoResult<Maybe<Text>>` | `BufReader<FdReader>` |
+| Асинхронне читання решти байтів | `read_to_end(&mut List<Byte>)` | `AsyncFile` |
+| Асинхронний запис усіх байтів | `write_all(&[Byte])` | `AsyncFile` |
+| Асинхронне читання решти тексту UTF-8 | `read_to_string(&mut Text)` | `AsyncFile` |
 
-Зверніть увагу на зміну ФОРМИ в першому рядку: `next_line_async` повертає `Maybe<Text>` — `Maybe.None` означає EOF — тоді як вигаданий `read_line_async` повертав кількість байтів, і `0` означало EOF. Код, перекладений ім’я-в-ім’я, зациклиться назавжди.
+`next_line_async()` повертає `Maybe<Text>`, де `Maybe.None` позначає EOF,
+а не кількість байтів, де `0` позначає EOF. Для асинхронної ітерації по
+рядках пишіть явний цикл.
 
-`lines_async` і тип `AsyncLines` не мають відповідника: пишіть цикл вручну. А асинхронні методи `AsyncFile` сьогодні працюють синхронно-під-асинхронністю (`next_line_async` буквально викликає `self.next_line()`), що становить те саме застереження, що й абзац нижче.
+`AsyncFile` і `BufReader<FdReader>.next_line_async` виконують синхронне
+файлове введення-виведення в потоці опитування («sync-under-async»).
 
 :::
 
-Поточна реалізація асинхронного введення-виведення виконує синхронне введення-виведення в робочому потоці («sync-under-async») — пряма маршрутизація `io_uring` / `kqueue` / IOCP через `core.io.engine.IoEngine.poll` залишається частковою.
+`AsyncFile` обгортає синхронні операції `File` у потоці опитування; пряма
+маршрутизація готовності `io_uring` / `kqueue` / IOCP через
+`core.io.engine.IoEngine.poll` залишається частковою.
 
 ---
 
@@ -269,7 +275,7 @@ f.sync_data() -> IoResult<()>                       // fdatasync
 f.try_clone() -> IoResult<File>
 f.as_raw_fd() -> Int
 
-// Реалізує Read, Write, Seek, AsyncRead, AsyncWrite
+// Реалізує Read, Write, Seek, Drop, Clone
 ```
 
 ### Допоміжні функції зручності (на рівні файлу) {#convenience-helpers-file-level}
@@ -280,6 +286,8 @@ file.read_to_string(path: &Text) -> IoResult<Text>
 file.write(path: &Text, contents: &Text) -> IoResult<()>
 file.write_bytes(path: &Text, bytes: &[Byte]) -> IoResult<()>
 ```
+
+Парасольковий модуль верхнього рівня `core.io` реекспортує `file.read` як `read_file`, а `file.write` — як `write_file`, щоб прості імена функцій не перекривали методи протоколів `Read.read` і `Write.write`.
 
 `core.io.file.read_async(&path).await` повертає повну послідовність байтів, включно з порожнім списком для порожнього файлу. Спроба відкрити відсутній файл дає помилку введення-виведення з різновидом `IoErrorKind.NotFound`.
 
@@ -314,7 +322,7 @@ br.into_inner() -> R
 BufWriter.new(W) -> BufWriter<W>                    // типова місткість 8192
 BufWriter.with_capacity(capacity: Int, W)
 bw.capacity() -> Int
-bw.buffer_len() -> Int                              // поточна кількість у буфері
+bw.buffer_len() -> Int                              // кількість байтів у буфері
 bw.flush() -> IoResult<()>
 bw.into_inner() -> Result<W, IntoInnerError<W>>
 
@@ -361,18 +369,12 @@ r.raw_fd() -> Int
 
 ### Ідіоматична порядкова обробка {#idiomatic-line-processing-post-io-1}
 
-> **Відкритий дефект — цей шаблон аварійно завершується під AOT.** Перевірено
-> на `docs/by-example/19-file-io`: інтерпретатор виводить кожен рядок, а
-> бінарний файл AOT коректно записує й читає файл, після чого дає збій усередині
-> `BufReader.read_until` на першій ітерації. Адреса збою САМЕ Є
-> даними — файл, що починається з `line one…`, падає на `0x6c` (`'l'`), а файл,
-> що починається з `Zebra…` — на `0x5a` (`'Z'`), в обох випадках на тій самій інструкції — тож
-> цикл розіменовує ЗНАЧЕННЯ елемента там, де очікує посилання.
-> Причина на один рівень нижче: `read_until` проходить
-> `available.iter().enumerate()`, а узагальнений адаптер ітератора стирає
-> інформацію про те, яку конвенцію посилань використовував його внутрішній постачальник. Доки це не буде усунено,
-> порядкове читання працює лише в інтерпретаторі; `read_to_string` і `write` не зачеплені на обох
-> рівнях.
+> **Відоме обмеження — лише в інтерпретаторі:** За компіляції AOT
+> `BufReader.read_until` дає збій на першому рядку, оскільки його внутрішній
+> цикл `available.iter().enumerate()` втрачає конвенцію посилань внутрішнього
+> ітератора крізь узагальнений адаптер. Тому порядкове читання через
+> `BufReader.lines()` працює лише в інтерпретаторі; `read_to_string` і
+> `write` працюють на обох рівнях.
 
 ```verum
 fn process_lines(path: &Path) -> IoResult<Int> {
@@ -396,7 +398,7 @@ stdin() -> Stdin
 stdout() -> Stdout
 stderr() -> Stderr
 
-// Блокування (наразі маркер-заглушка — не забезпечує взаємного виключення):
+// Блокування (маркерні обгортки — не забезпечують взаємного виключення):
 stdin().lock() -> StdinLock
 stdout().lock() -> StdoutLock
 stderr().lock() -> StderrLock
@@ -544,7 +546,7 @@ fs.set_current_dir(&path) -> IoResult<()>
 fs.set_permissions(&path, perm: Permissions) -> IoResult<()>
 ```
 
-Імпортуйте `read_dir` із `core.io.fs`, `core.io` або `core.io.prelude` на Linux, macOS та Windows. На FreeBSD цей ітератор недоступний. Реалізація для Windows використовує широкі шляхи (wide paths) й відхиляє некоректні імена UTF-16. Обхід каталогів і розв’язання посилань усе ще потребують тестування на Windows.
+Імпортуйте `read_dir` із `core.io.fs`, `core.io` або `core.io.prelude` на Linux, macOS та Windows. На FreeBSD цей ітератор недоступний. Реалізація для Windows використовує широкі шляхи (wide paths) й відхиляє некоректні імена UTF-16. Обхід каталогів і розв’язання посилань на Windows не мають наскрізної валідації.
 
 Бите символічне посилання має власні метадані. Виклик `symlink_metadata` для нього повертає значення зі встановленим `is_symlink()`. Виклик `metadata` повертає помилку під час пошуку відсутньої цілі.
 
@@ -592,7 +594,7 @@ p.readonly() -> Bool                     // жоден біт запису не 
 p.set_readonly(readonly: Bool)
 ```
 
-> **Примітка:** Еквівалента для Windows поки що немає.
+> **Примітка:** Визначено під `@cfg(unix)`; еквівалент для Windows не надається.
 
 ### `DirEntry` {#direntry}
 
@@ -621,7 +623,7 @@ es.is_signaled() -> Bool         // WIFSIGNALED
 es.signal() -> Int               // 0, якщо завершено не сигналом
 es.code() -> Int                 // WEXITSTATUS, має сенс лише коли is_exited()
 
-type Output is { ... };
+type Output is { status: ExitStatus, stdout_bytes: List<Byte>, stderr_bytes: List<Byte> };
 o.stdout() -> Text
 o.stderr() -> Text
 
@@ -647,33 +649,35 @@ c.status() -> Result<ExitStatus, Text>
 c.spawn() -> Result<Child, Text>
 ```
 
-> **Відоме обмеження:** `Command` наразі повертає `Result<_, Text>` замість
-> `IoResult<_>`, через що втрачаються структуровані значення `IoErrorKind`, які
-> несе решта `core.io`.
+> **Відоме обмеження:** Методи `Command` і `run` повертають `Result<_, Text>`
+> замість `IoResult<_>`, через що втрачаються структуровані значення
+> `IoErrorKind`, які несе решта `core.io`.
 
 ### `Child` {#child}
 
 ```verum
 child.id() -> Int
 child.wait() -> Result<ExitStatus, Text>
+child.try_wait() -> Result<Maybe<ExitStatus>, Text>
 child.write_stdin(data: &[Byte]) -> Result<Int, Text>
-child.close_stdin() -> &mut Self
+child.close_stdin()
 child.signal(sig: Int) -> Result<(), Text>
-child.kill() -> Result<(), Text>           // SIGKILL
-child.terminate() -> Result<(), Text>      // SIGTERM
+child.kill() -> Result<(), Text>           // SIGKILL / TerminateProcess
+child.terminate() -> Result<(), Text>      // SIGTERM / TerminateProcess
+child.wait_with_output() -> Result<Output, Text>
 ```
 
 ### Зручний запуск {#run-convenience}
 
 ```verum
-run(cmd: Text) -> IoResult<Output>
+run(program: Text, args: List<Text>) -> Result<Output, Text>
 ```
 
 ---
 
 ## Рушій введення-виведення (асинхронний мультиплексор) {#i-o-engine-async-multiplexer}
 
-Платформно-нативне асинхронне введення-виведення через `kqueue` (macOS/BSD), `epoll` (Linux) або IOCP (Windows). Використовується всередині `core.net.*` і як довгостроковий шлях маршрутизації асинхронного введення-виведення.
+Платформно-нативне асинхронне введення-виведення через `kqueue` (macOS/BSD), `epoll` (Linux) або IOCP (Windows). Використовується всередині `core.net.*` і в шляху маршрутизації неблокувального введення-виведення.
 
 ```verum
 type IoEngine is { handle: Int };
@@ -715,7 +719,7 @@ sink() -> Sink
 ```
 
 Курсор у пам’яті `Cursor<T>` канонічно визначено в `core.io.buffer` як
-`public type Cursor<T> is BufferCursor<T>;` і реекспортовано з `core.io`.
+`public type Cursor<T> is BufferCursor<T>;` (підключайте з `core.io.buffer`).
 
 ### Читачі-адаптери {#adapter-readers}
 
@@ -740,30 +744,30 @@ type SplitIter<R: BufRead>;          // Iterator<IoResult<List<Byte>>>
 
 ## Відомі обмеження {#open-defects}
 
-Наразі для `core.io` діють такі обмеження:
+Для `core.io` діють такі обмеження:
 
-| Область | Поточне обмеження |
+| Область | Обмеження |
 |---|---|
 | Диспетчеризація методів протоколів | Перекриття простими іменами може призводити до помилкової диспетчеризації методів `Read`/`Write`/`Seek`/`BufRead` на адаптерах із `protocols.vr` (`EmptyReader`, `Sink`). |
 | `Path.file_name` | Завершальні роздільники шляху потребують обережної обробки на межах символів і байтів. |
-| Блокування стандартних потоків | `Stdin.lock`, `Stdout.lock` і `Stderr.lock` наразі працюють як маркерні обгортки без взаємного виключення. |
+| Блокування стандартних потоків | `Stdin.lock`, `Stdout.lock` і `Stderr.lock` працюють як маркерні обгортки без взаємного виключення. |
 | `FileType` | Надає чотири варіанти (`File`, `Dir`, `Symlink`, `Unknown`), без спеціальних типів файлів POSIX (пристрої, FIFO, сокети). |
-| `Command` / `Output` | `Command.{spawn, output, status}` повертають `Result<_, Text>` замість `IoResult<T>`, а `Output.stdout`/`stderr` повертають `Text` замість сирих байтів. |
-| `ExitStatus` (Windows) | Використовує POSIX-кодування статусу `waitpid` замість повних 32-бітних кодів завершення Windows. |
+| `Command` / `Output` | `Command.{spawn, output, status}` і `run` повертають `Result<_, Text>` замість `IoResult<T>`, а `Output.stdout`/`stderr` повертають `Text` замість сирих байтів (поля `stdout_bytes`/`stderr_bytes` зберігають сирі байти). |
+| `ExitStatus` (Windows) | Зберігає сирий код завершення процесу Windows напряму (`is_exited()` завжди `true`; `is_signaled()` завжди `false`, `signal()` дорівнює `0`). |
 | `IoEngine` | Кросплатформне асинхронне мультиплексування введення-виведення (`io_uring` / `kqueue` / IOCP) залишається частковим. |
 
-:::danger{title="Файлове введення-виведення `File` для Windows ще не реалізовано"}
+:::danger{title="Файлове введення-виведення `File` для Windows недоступне"}
 
 Хоча розбір шляхів `Path` / `PathBuf` працює на всіх платформах, а `core/io/fs.vr`
 прив’язує операції каталогів, метаданих, видалення, перейменування, жорстких
 посилань, канонізації, поточного каталогу та `ReadDir` у Windows через
-`core.sys.windows.kernel32`, **`core/io/file.vr` ще не надає обгорток
+`core.sys.windows.kernel32`, **`core/io/file.vr` не надає обгорток
 `File.open`, `read`, `write`, `seek` і `sync` для Windows**. На Windows
-`core/io/file.vr` наразі прив’язує лише `safe_close`, `Stat` і константи початку
+`core/io/file.vr` прив’язує лише `safe_close`, `Stat` і константи початку
 відліку позиціонування.
 
 Тому операції з файловими дескрипторами (`File.open`, `File.create`,
-`OpenOptions.open`, `read_to_string`, `write`) зараз орієнтовані на **Linux і
+`OpenOptions.open`, `read_to_string`, `write`) орієнтовані на **Linux і
 macOS**.
 
 :::
