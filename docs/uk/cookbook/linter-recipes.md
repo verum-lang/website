@@ -4,7 +4,7 @@ title: "Рецепти для лінтера"
 description: "Документація Verum: рецепти для лінтера."
 locale: "uk"
 canonicalId: "cookbook/linter-recipes"
-canonicalSha256: "7a8b758647474b7a"
+canonicalSha256: "5d1d6eeb430899fd"
 slug: "/uk/docs/cookbook/linter-recipes"
 ---
 
@@ -19,13 +19,13 @@ slug: "/uk/docs/cookbook/linter-recipes"
 ## Локальна перевірка «що зламано просто зараз» {#local-what-s-broken-right-now}
 
 ```bash
-verum lint                        # перевірка за 45 правилами, серйозність за замовчуванням
+verum lint                        # запуск усіх вбудованих правил із серйозністю за замовчуванням
 verum lint --format human         # з підкресленням діапазонів, кольором, у зручному для людини форматі
 verum lint --format json | jq .   # NDJSON для оперативного аналізу
 verum lint --explain todo-in-code # повна документація одного правила
 verum lint --explain todo-in-code --open  # відкрити сторінку документації у браузері
 verum lint --list-rules           # усі правила, які знає бінарний файл
-verum lint --list-groups          # verum.strict / nursery / pedantic / ...
+verum lint --list-groups          # verum::strict / verum::nursery / verum::pedantic / ...
 verum lint --watch                # повторний лінтинг при збереженні (затримка 300 мс)
 ```
 
@@ -188,7 +188,7 @@ Verification до помилки. Перевизначення робить ви
   with: { sarif_file: target/lint.sarif }
 ```
 
-`--format github-actions` виводить анотації `::error file=…,line=N.msg`,
+`--format github-actions` виводить анотації `::error file=…,line=N,col=M,title=<rule>::<msg>`,
 які з’являються *вбудовано на дифі PR* в інтерфейсі GitHub — додатковий
 крок репортера не потрібен.
 
@@ -295,7 +295,7 @@ verum lint --fix && git diff      # переглянути результат
 
 ```verum
 @allow("unused-import", reason = "потрібно, щоб макрос derive бачив його")
-mount stdlib.derive.*;
+mount core.base.protocols.*;
 
 @deny("todo-in-code")
 public fn release_critical_path() { /* … */ }
@@ -397,7 +397,7 @@ kind = "unsafe_block"
 ```
 
 Правила на основі AST-патернів є суворо точнішими за regex-правила — вони
-обходять розібраний модуль через `verum_ast.Visitor`, тож не спрацюють на
+обходять розібраний модуль через `verum_ast::visitor::Visitor`, тож не спрацюють на
 тексті всередині рядкових літералів чи коментарів. Вони беруть участь у
 `[lint.severity]`, пофайлових перевизначеннях і `@allow(...)` точно так
 само, як вбудовані правила.

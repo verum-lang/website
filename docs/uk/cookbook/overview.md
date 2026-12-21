@@ -5,7 +5,7 @@ description: "Практичні рецепти — реальний код дл
 slug: "/uk/docs/cookbook"
 locale: "uk"
 canonicalId: "cookbook/overview"
-canonicalSha256: "b39c5fb2afb69063"
+canonicalSha256: "4039456d72d48ec8"
 ---
 
 # Книга рецептів {#cookbook}
@@ -37,6 +37,14 @@ canonicalSha256: "b39c5fb2afb69063"
   обробка напівзакриття.
 - **[DNS-запити](/uk/docs/cookbook/dns)** — записи A/AAAA, SRV, MX,
   тайм-аути.
+- **[QUIC-клієнт](/uk/docs/cookbook/quic-client)** — оголошення QUIC-клієнта
+  та транспортні параметри.
+- **[QUIC-сервер](/uk/docs/cookbook/quic-server)** — транспортні параметри
+  QUIC-сервера та API слухача.
+- **[HTTP/3-клієнт](/uk/docs/cookbook/h3-client)** — налаштування `H3Client`,
+  запити й відповіді поверх QUIC.
+- **[HTTP/3-сервер](/uk/docs/cookbook/h3-server)** — UDP-кінцева точка з
+  колбеком або асинхронним обробником HTTP/3.
 
 ## Виконання коду {#running-code}
 
@@ -60,7 +68,7 @@ canonicalSha256: "b39c5fb2afb69063"
 - **[Внутрішня змінюваність](/uk/docs/cookbook/interior-mutability)** —
   дерево рішень `Cell` / `RefCell` / `OnceCell` / `LazyCell`.
 - **[Спільний стан між задачами](/uk/docs/cookbook/shared-state)** —
-  `Shared<Mutex<T>>`, уникнення взаємних блокувань, атомарні альтернативи.
+  `Shared<T>`, атоміки, `Mutex<T>`, `RwLock<T>` та актори на каналах.
 - **[Спільне володіння](/uk/docs/cookbook/shared-ownership)** — семантика
   `Shared<T>`, розрив циклів за допомогою `Weak<T>`.
 
@@ -69,16 +77,20 @@ canonicalSha256: "b39c5fb2afb69063"
 - **[Патерни уточнень](/uk/docs/cookbook/refinements)** — додатні /
   ненульові / у діапазоні, колекції з індексованою довжиною, текст із
   перевіркою за патерном, міжпараметричні уточнення.
-- **[Тензори з безпечною формою](/uk/docs/cookbook/shape-safe)** —
-  `Tensor<T, Shape>` із перевіркою форм matmul / conv під час компіляції.
+- **[Масиви з безпечною формою](/uk/docs/cookbook/shape-safe)** —
+  `StaticVector` / `StaticMatrix` із перевіркою розмірностей під час
+  компіляції та динамічно формовані `DynTensor<T>`.
 - **[Доведення `calc`](/uk/docs/cookbook/calc-proofs)** — еквівалентні
   міркування всередині тіла функції.
 - **[Додавання `@verify(formal)`](/uk/docs/cookbook/adding-verification)** —
   підвищення перевірок часу виконання до інваріантів, доведених SMT.
-- **[Рефлектовані предикати](/uk/docs/cookbook/logic-functions)** — коректне
-  розширення словника розв’язувача.
+- **[Предикати, дружні до рефлексії](/uk/docs/cookbook/logic-functions)** —
+  написання чистих функцій, які верифікатор розгортає автоматично.
 - **[Налагодження збоїв SMT](/uk/docs/cookbook/smt-debug)** — діагностика
   контрприкладів, тайм-аути, ескалація стратегій.
+- **[Виведення в OWL 2](/uk/docs/cookbook/owl2-reasoning)** — класифікація
+  онтологій, перевірка несуперечності, `count_o` і зворотний обмін у
+  Functional-Style Syntax.
 
 ## Пам’ять {#memory}
 
@@ -90,9 +102,7 @@ canonicalSha256: "b39c5fb2afb69063"
 ## Метапрограмування {#metaprogramming}
 
 - **[Написання `@derive(...)`](/uk/docs/cookbook/write-a-derive)** —
-  повний розбір `@derive(DisplayAll)`. (Показаний у ньому крок
-  `verum expand-macros` не реалізований — розбір усе ще точний щодо того,
-  що генерує derive.)
+  повний розбір `@derive(DisplayAll)` і `@derive(Getters)`.
 
 ## Системи {#systems}
 
@@ -102,6 +112,16 @@ canonicalSha256: "b39c5fb2afb69063"
   фреймворк, сцени, обробка подій.
 - **[FFI](/uk/docs/cookbook/ffi)** — виклик бібліотек C, граничні
   контракти, передавання володіння.
+- **[Сценарії оболонки](/uk/docs/cookbook/shell-scripting)** — типобезпечне
+  екранування, структурована конкурентність і типізовані DSL команд.
+
+## Тестування та лінтинг {#testing-linting}
+
+- **[Рецепти тестування](/uk/docs/cookbook/testing-recipes)** — тести
+  `@property`, `@test_case`, моки контекстів, `catch_unwind` і базові лінії
+  бенчмарків.
+- **[Рецепти для лінтера](/uk/docs/cookbook/linter-recipes)** — базові лінії,
+  pre-commit хуки, перевірки лише для PR і власні AST-правила.
 
 ## Дивіться також {#see-also}
 

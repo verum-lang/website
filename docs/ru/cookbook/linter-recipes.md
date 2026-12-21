@@ -4,7 +4,7 @@ title: "Рецепты для линтера"
 description: "Документация Verum: рецепты для линтера."
 locale: "ru"
 canonicalId: "cookbook/linter-recipes"
-canonicalSha256: "7a8b758647474b7a"
+canonicalSha256: "5d1d6eeb430899fd"
 slug: "/ru/docs/cookbook/linter-recipes"
 ---
 
@@ -19,13 +19,13 @@ slug: "/ru/docs/cookbook/linter-recipes"
 ## Локальная проверка «что сломано прямо сейчас» {#local-what-s-broken-right-now}
 
 ```bash
-verum lint                        # проход по всем 45 правилам с уровнем по умолчанию
+verum lint                        # запуск всех встроенных правил с уровнем по умолчанию
 verum lint --format human         # с подчёркиванием диапазонов, цветом, для человека
 verum lint --format json | jq .   # NDJSON для ситуативного анализа
 verum lint --explain todo-in-code # полная документация одного правила
 verum lint --explain todo-in-code --open  # открыть страницу документации в браузере
 verum lint --list-rules           # все правила, известные бинарнику
-verum lint --list-groups          # verum.strict / nursery / pedantic / ...
+verum lint --list-groups          # verum::strict / verum::nursery / verum::pedantic / ...
 verum lint --watch                # повторный запуск при сохранении (дебаунс 300 мс)
 ```
 
@@ -185,7 +185,7 @@ todo-in-code = "warn"        # не ронять CI из-за TODO
   with: { sarif_file: target/lint.sarif }
 ```
 
-`--format github-actions` выводит аннотации `::error file=…,line=N.msg`,
+`--format github-actions` выводит аннотации `::error file=…,line=N,col=M,title=<rule>::<msg>`,
 которые отображаются *прямо в диффе PR* в интерфейсе GitHub — дополнительный
 шаг отчётности не нужен.
 
@@ -292,7 +292,7 @@ verum lint --fix && git diff      # просмотреть результат
 
 ```verum
 @allow("unused-import", reason = "нужен макросу derive, чтобы его видеть")
-mount stdlib.derive.*;
+mount core.base.protocols.*;
 
 @deny("todo-in-code")
 public fn release_critical_path() { /* … */ }
@@ -393,7 +393,7 @@ kind = "unsafe_block"
 ```
 
 Правила по шаблонам AST строго точнее регулярных выражений — они обходят
-разобранный модуль через `verum_ast.Visitor`, поэтому никогда не сработают
+разобранный модуль через `verum_ast::visitor::Visitor`, поэтому никогда не сработают
 на тексте внутри строковых литералов или комментариев. Они участвуют в
 `[lint.severity]`, переопределениях для файлов и `@allow(...)` точно так же,
 как встроенные правила.

@@ -3,7 +3,7 @@ title: "`Shared<T>` et rupture de cycles avec `Weak<T>`"
 description: "Tas à propriétaires multiples, comptage de références, rupture de cycles sans fuites."
 locale: "fr"
 canonicalId: "cookbook/shared-ownership"
-canonicalSha256: "d02deb9ea722314d"
+canonicalSha256: "0cc5b63b9288910b"
 slug: "/fr/docs/cookbook/shared-ownership"
 ---
 
@@ -36,15 +36,18 @@ let mut s: Shared<Int> = Shared.new(42);
 *s.get_mut().unwrap() += 1;
 ```
 
-Utilisez `borrow()` pour une lecture partagée. Une écriture via `get_mut()` exige
-une poignée mutable, un seul propriétaire fort et zéro poignée faible.
-`is_unique()` vérifie uniquement le compteur fort.
+Utilisez `borrow()` (ou `get()`) pour une lecture partagée. Une écriture via
+`get_mut()` exige une poignée mutable, un seul propriétaire fort et zéro poignée
+faible. `is_unique()` vérifie uniquement le compteur fort.
 
-L'implémentation dans `core/base/memory.vr` lit les compteurs fort et faible
-séparément. Une promotion faible concurrente suivie de la libération de la
-poignée faible peut modifier la propriété entre ces lectures. N'utilisez l'accès
-exclusif que là où aucune autre tâche ne peut effectuer cette transition. Pour un
-compteur mis à jour par plusieurs tâches, partagez un compteur atomique.
+En interne dans `core/base/memory.vr`, `get_mut()` acquiert un état de verrou
+atomique sur le mot du compteur faible (`WEAK_COUNT_LOCKED`) par compare-and-swap
+tout en vérifiant `strong_count == 1`, ce qui sérialise l'opération face aux
+appels concurrents à `downgrade()`. Pour une mutation par copie sur écriture
+lorsque `T: Clone`, utilisez `make_unique()` ; pour déplacer `T` hors du
+conteneur lorsque vous êtes le dernier propriétaire fort, utilisez
+`try_unwrap()`. Pour une valeur mise à jour concurremment par plusieurs tâches,
+partagez plutôt un compteur atomique ou un conteneur synchronisé.
 
 ### Les cycles fuient sans `Weak` {#cycles-leak-without-weak}
 
@@ -68,7 +71,7 @@ Cette ébauche de déclaration montre des arêtes enfants propriétaires et des 
 ```verum
 type Node is {
     value: Int,
-    parent: Maybe<Weak<Node>>,           // // sans propriété
+    parent: Maybe<Weak<Node>>,           // sans propriété
     children: List<Shared<Node>>,
 };
 
@@ -106,8 +109,8 @@ poignée forte d'origine reste vivante.
 ### Inspection des compteurs {#count-inspection}
 
 ```verum
-s.strong_count()      // nombre actuel de clones Shared
-s.weak_count()        // nombre actuel de clones Weak
+let strong = s.strong_count();      // nombre actuel de clones Shared
+let weak = s.weak_count();          // nombre actuel de clones Weak
 ```
 
 ### Sûreté vis-à-vis des threads {#thread-safety}
@@ -115,7 +118,8 @@ s.weak_count()        // nombre actuel de clones Weak
 - `Shared<T>` est `Send` et `Sync` lorsque `T: Send + Sync`.
 - Le clonage et la destruction sont atomiques.
 - **La mutation interne nécessite toujours une synchronisation** — enveloppez dans `Mutex<T>`
-  / `RwLock<T>` / `AtomicCell<T>` pour les écritures multi-tâches.
+  / `RwLock<T>` ou utilisez des types atomiques (`AtomicInt`, `AtomicU64`, `AtomicBool`,
+  `AtomicPtr<T>`) pour les écritures multi-tâches.
 
 ### Piège — construire un cycle par inadvertance {#pitfall-accidentally-constructing-a-cycle}
 
@@ -134,7 +138,7 @@ au trafic mémoire environnant.
 Dans les rares cas où le coût atomique compte dans une boucle serrée
 mono-thread, privilégiez les alternatives en ligne — passez des références `&T`,
 conservez la propriété derrière un `Heap<T>` parent, ou utilisez
-`Cow<T>::Borrowed`. Le modèle de coût est alors explicite à la frontière des
+`Cow.Borrowed`. Le modèle de coût est alors explicite à la frontière des
 types plutôt que caché derrière un type parallèle à comptage de références.
 
 ### Voir aussi {#see-also}

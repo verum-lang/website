@@ -1,151 +1,221 @@
 ---
 title: Shape-safe dependent-typed arrays
-description: Matrix / tensor shapes as types — mismatched multiplication is a compile error.
+description: Fixed-dimension vectors and matrices with compile-time shape checks alongside runtime-shaped `DynTensor<T>`.
 ---
 
 # Shape-safe arrays
 
-Dependent types encode array shapes at compile time. The classic
-example: matrix multiplication that rejects incompatible shapes
-without a runtime check.
+Dependent types and compile-time dimension parameters encode array and
+matrix shapes in the type itself. Incompatible dimensions — such as
+multiplying a `2 × 3` matrix by another `2 × 3` matrix — are rejected at
+compile time instead of failing at runtime.
+
+In the standard library, compile-time dimensions live on fixed-size arrays
+(`[T; N]`) and on `StaticVector<T, N>` / `StaticMatrix<T, M, N>` in
+`core.math.linalg`. N-dimensional tensors in `core.math.tensor`
+(`DynTensor<T>`, aliased as `Tensor<T>` and `RuntimeShapedTensor<T>`) carry
+their shape at runtime.
 
 ### Static matrix type
 
-```verum
-mount core.math.tensor.*;
+`core.math.linalg` defines compile-time-sized vectors and matrices backed by
+fixed-size arrays, with refined `meta USize` dimension bounds:
 
-/// M x N matrix of T, shape known at compile time.
-type Matrix<const M: Int, const N: Int, T> is Tensor<T, [M, N]>;
+```verum
+mount core.math.linalg.{StaticVector, StaticMatrix};
+
+// Core definitions in core.math.linalg:
+// type StaticVector<T, N: meta USize{N > 0}> is { data: [T; N] };
+// type StaticMatrix<T, M: meta USize{M > 0}, N: meta USize{N > 0}> is { data: [[T; N]; M] };
 ```
 
-Verum's `Tensor<T, Shape>` already carries shape in the type. `Matrix`
-is just a friendlier alias.
+You can also define a custom const-generic alias when you want a compact
+domain type:
+
+```verum
+/// M x N matrix of T, shape known at compile time.
+type Matrix2D<const M: Int, const N: Int, T> is StaticMatrix<T, M, N>;
+```
 
 ### Construction
 
 ```verum
-let a: Matrix<2, 3, Float> = Tensor.from_slice<Float, [2, 3]>(&[
-    1.0, 2.0, 3.0,
-    4.0, 5.0, 6.0,
+mount core.math.linalg.{StaticMatrix};
+
+let a: StaticMatrix<Float, 2, 3> = StaticMatrix.from_rows([
+    [1.0, 2.0, 3.0],
+    [4.0, 5.0, 6.0],
 ]);
 
-let b: Matrix<3, 2, Float> = Tensor.from_slice<Float, [3, 2]>(&[
-    7.0,  8.0,
-    9.0, 10.0,
-    11.0, 12.0,
+let b: StaticMatrix<Float, 3, 2> = StaticMatrix.from_rows([
+    [7.0,  8.0],
+    [9.0, 10.0],
+    [11.0, 12.0],
 ]);
 ```
+
+`StaticMatrix.from_rows` takes `[[T; N]; M]` directly, so passing the wrong
+number of rows or columns is a type error before any code runs.
 
 ### Multiplication with shape inference
 
 ```verum
-/// Matrix multiply: (M x K) × (K x N) -> (M x N)
-fn matmul<const M: Int, const K: Int, const N: Int>(
-    a: &Matrix<M, K, Float>,
-    b: &Matrix<K, N, Float>,
-) -> Matrix<M, N, Float> {
-    a.matmul(b)      // stdlib tensor op; shape proven at compile time
+mount core.math.linalg.{StaticMatrix};
+
+/// Matrix multiply: (M x K) x (K x N) -> (M x N)
+fn matmul_static<const M: Int, const K: Int, const N: Int>(
+    a: &StaticMatrix<Float, M, K>,
+    b: &StaticMatrix<Float, K, N>,
+) -> StaticMatrix<Float, M, N> {
+    let mut out = [[0.0; N]; M];
+    for i in 0..M {
+        for j in 0..N {
+            let mut sum = 0.0;
+            for k in 0..K {
+                sum += a.data[i][k] * b.data[k][j];
+            }
+            out[i][j] = sum;
+        }
+    }
+    StaticMatrix.from_rows(out)
 }
 
-let c = matmul(&a, &b);          // c: Matrix<2, 2, Float>
+let c = matmul_static(&a, &b);   // c: StaticMatrix<Float, 2, 2>
 ```
 
-Try to call `matmul(&a, &a)` — that's expected to be a compile-time
-shape-mismatch rejection. This page's transcript for it has been
-removed rather than corrected: every `error[V####]: ...
---> file:line:col` transcript checked elsewhere on this site today
-turned out to be fabricated in shape (real `verum verify` output is a
-per-function report with a raw counter-example, not a source-anchored
-diagnostic — see [tooling → LSP](/docs/tooling/lsp#diagnostics) for a
-captured example), and this specific one was not independently
-reproduced before that pattern was found.
-
-The error is at **compile time**. No tests required.
+Calling `matmul_static(&a, &a)` fails type checking because the inner
+dimension `K` cannot unify `3` with `2` — no runtime guard or unit test is
+needed to rule out mismatched inner dimensions.
 
 ### Refinement on shape dimensions
 
+Attach a refinement predicate to the dimension parameter when an operation
+only makes sense for non-empty or square shapes:
+
 ```verum
-/// Square matrix of size N.
-type SquareMatrix<const N: Int, T> is Matrix<N, N, T>
+mount core.math.linalg.{StaticMatrix};
+
+/// Square matrix of strictly positive size N.
+type SquareMatrix<const N: Int, T> is StaticMatrix<T, N, N>
     where N > 0;
 
-fn determinant<const N: Int { self > 0 }>(m: &SquareMatrix<N, Float>) -> Float {
-    // Shape is [N, N]; can be safely handled by LU decomposition.
-    m.det()
+fn trace<const N: Int { self > 0 }>(m: &SquareMatrix<N, Float>) -> Float {
+    let mut sum = 0.0;
+    for i in 0..N {
+        sum += m.data[i][i];
+    }
+    sum
 }
 ```
 
 ### Broadcasting with shape constraints
 
 ```verum
-/// Element-wise addition with broadcasting.
-fn add_broadcast<const M: Int, const N: Int>(
-    a: &Matrix<M, N, Float>,
-    b: &Tensor<Float, [N]>,          // row vector
-) -> Matrix<M, N, Float> {
-    a + b.broadcast<[M, N]>()
-}
-```
+mount core.math.linalg.{StaticMatrix, StaticVector};
 
-The `broadcast<shape![M, N]>()` call tells the compiler the target
-shape; if the source shape can't broadcast to it, compile error.
-
-### Concatenation
-
-```verum
-/// Stack two matrices row-wise.
-fn vstack<const M1: Int, const M2: Int, const N: Int>(
-    a: &Matrix<M1, N, Float>,
-    b: &Matrix<M2, N, Float>,
-) -> Matrix<M1 + M2, N, Float> {
-    concat(&[a, b], axis = 0)
-}
-```
-
-`{M1 + M2}` is type-level arithmetic — the compiler resolves it at
-monomorphisation.
-
-### Dynamic shapes when you need them
-
-```verum
-/// Same function, dynamic shapes. Fails at runtime if incompatible.
-fn matmul_dyn(a: &DynTensor<Float>, b: &DynTensor<Float>) -> Result<DynTensor<Float>, Error> {
-    if a.shape().dim(-1) != b.shape().dim(0) {
-        return Result.Err(Error.new(&"shape mismatch"));
+/// Add a length-N row vector to every row of an M x N matrix.
+fn add_row_bias<const M: Int, const N: Int>(
+    a: &StaticMatrix<Float, M, N>,
+    bias: &StaticVector<Float, N>,
+) -> StaticMatrix<Float, M, N> {
+    let mut out = [[0.0; N]; M];
+    for i in 0..M {
+        for j in 0..N {
+            out[i][j] = a.data[i][j] + bias.data[j];
+        }
     }
-    Result.Ok(a.matmul(b))
+    StaticMatrix.from_rows(out)
 }
 ```
 
-Use `DynTensor<T>` when shapes are not known until runtime (e.g.,
-tensors loaded from a file). Mix freely with static tensors —
-`tensor.to_dyn()` and `tensor.try_reshape_static<Shape>()` convert.
+Because both parameters share `const N: Int`, a bias vector whose length does
+not match the matrix column count is rejected at compile time.
 
-### Dependent type in function signature
+### Concatenation with type-level arithmetic
 
 ```verum
-/// Return a zero vector of length n (n determined at call site).
-fn zeros<const n: Int { self >= 0 }>() -> Tensor<Float, [n]> {
-    Tensor.zeros<Float, [n]>()
+mount core.math.linalg.{StaticMatrix};
+
+/// Stack two matrices row-wise: (M1 x N) + (M2 x N) -> ((M1 + M2) x N).
+fn vstack<const M1: Int, const M2: Int, const N: Int>(
+    a: &StaticMatrix<Float, M1, N>,
+    b: &StaticMatrix<Float, M2, N>,
+) -> StaticMatrix<Float, M1 + M2, N> {
+    let mut out = [[0.0; N]; M1 + M2];
+    for i in 0..M1 {
+        out[i] = a.data[i];
+    }
+    for i in 0..M2 {
+        out[M1 + i] = b.data[i];
+    }
+    StaticMatrix.from_rows(out)
+}
+```
+
+`M1 + M2` is type-level arithmetic — the compiler resolves the combined row
+count at monomorphisation.
+
+### Dependent size in a function signature
+
+```verum
+/// Return a zero vector of compile-time length N.
+fn zeros_vec<const N: Int { self >= 0 }>() -> [Float; N] {
+    [0.0; N]
 }
 
-let z: Tensor<Float, [10]> = zeros<10>();
+let z: [Float; 10] = zeros_vec<10>();
 ```
+
+### Runtime-shaped tensors with `DynTensor<T>`
+
+When shapes come from files, user input, or arbitrary rank-N tensor graphs,
+use `DynTensor<T>` (aliased as `Tensor<T>`) from `core.math.tensor`. Tensor
+operations such as `matmul`, `add` (with NumPy-style broadcasting), `expand`,
+`cat`, and `det` are free functions over `&DynTensor<T>`, and shape checks
+happen at runtime:
+
+```verum
+mount core.math.tensor.{DynTensor, matmul, add, cat};
+
+/// Checked matrix multiply over runtime-shaped 2D tensors.
+fn matmul_dyn(
+    a: &DynTensor<Float>,
+    b: &DynTensor<Float>,
+) -> Result<DynTensor<Float>, Error> {
+    if a.rank() != 2 || b.rank() != 2 || a.dim(1) != b.dim(0) {
+        return Result.Err(Error.new("shape mismatch"));
+    }
+    Result.Ok(matmul(a, b))
+}
+
+/// Broadcast-add and concatenate along axis 0.
+fn combine_dyn(
+    a: &DynTensor<Float>,
+    b: &DynTensor<Float>,
+    row_bias: &DynTensor<Float>,
+) -> DynTensor<Float> {
+    let shifted = add(a, row_bias);
+    cat(&[&shifted, b], 0)
+}
+```
+
+Construct a `DynTensor<Float>` from flat data with `DynTensor.from_slice(data, shape)`
+(requiring `using [ComputeDevice]`) or `DynTensor.zeros(shape)`.
 
 ### Common patterns
 
 | What | How |
 |---|---|
-| Fixed-size vector | `Tensor<T, shape![N]>` |
-| Fixed-size matrix | `Matrix<M, N, T>` (alias above) |
-| Batched matrix  | `Tensor<T, shape![B, M, N]>` |
-| Runtime-shape | `DynTensor<T>` |
-| Shape-polymorphic | `fn f<const S: Shape>(t: &Tensor<T, S>)` |
+| Fixed-size array | `[T; N]` |
+| Static vector (`N > 0`) | `StaticVector<T, N>` (`core.math.linalg`) |
+| Static matrix (`M > 0`, `N > 0`) | `StaticMatrix<T, M, N>` (`core.math.linalg`) |
+| Runtime-shaped matrix | `Matrix<T>` (`core.math.linalg`) |
+| Runtime-shaped N-D tensor | `DynTensor<T>` / `Tensor<T>` (`core.math.tensor`) |
 
 ### See also
 
-- **[math → tensor](/docs/stdlib/math#layer-4-tensor-system)**
+- **[math → tensor](/docs/stdlib/math#layer-4-tensor-system)** — `DynTensor<T>`
+  / `Tensor<T>` operations, broadcasting, and decompositions.
 - **[Dependent types](/docs/language/dependent-types)** — the underlying
   type-system feature.
-- **[Small NN tutorial](/docs/tutorials/small-nn)** — real use of
-  shape-typed tensors in training.
+- **[Small NN tutorial](/docs/tutorials/small-nn)** — tensors in a training loop.

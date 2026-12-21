@@ -4,7 +4,7 @@ title: Recetas del linter
 description: "Documentación de Verum: Recetas del linter."
 locale: "es"
 canonicalId: "cookbook/linter-recipes"
-canonicalSha256: "7a8b758647474b7a"
+canonicalSha256: "5d1d6eeb430899fd"
 slug: "/es/docs/cookbook/linter-recipes"
 ---
 
@@ -19,13 +19,13 @@ para la semántica individual de cada regla, véase
 ## Diagnóstico local «qué falla ahora mismo» {#local-what-s-broken-right-now}
 
 ```bash
-verum lint                        # Barrido de 45 reglas, severidad predeterminada
+verum lint                        # Ejecuta todas las reglas integradas con la severidad predeterminada
 verum lint --format human         # Subrayado de tramos, color, legible por humanos
 verum lint --format json | jq .   # NDJSON para análisis ad hoc
 verum lint --explain todo-in-code # Documentación completa de una regla
 verum lint --explain todo-in-code --open  # Abrir la página de documentación en el navegador
 verum lint --list-rules           # Todas las reglas que conoce el binario
-verum lint --list-groups          # verum.strict / nursery / pedantic / ...
+verum lint --list-groups          # verum::strict / verum::nursery / verum::pedantic / ...
 verum lint --watch                # Volver a analizar al guardar (con debounce de 300 ms)
 ```
 
@@ -191,7 +191,7 @@ excluyente con `--since`.
   with: { sarif_file: target/lint.sarif }
 ```
 
-`--format github-actions` emite anotaciones `::error file=…,line=N.msg`
+`--format github-actions` emite anotaciones `::error file=…,line=N,col=M,title=<rule>::<msg>`
 que aparecen *en línea sobre el diff del PR* en la interfaz de GitHub —
 no hace falta ningún paso adicional de reporte.
 
@@ -299,7 +299,7 @@ archivo de configuración lejano:
 
 ```verum
 @allow("unused-import", reason = "needed by derive macro to see it")
-mount stdlib.derive.*;
+mount core.base.protocols.*;
 
 @deny("todo-in-code")
 public fn release_critical_path() { /* … */ }
@@ -403,7 +403,7 @@ kind = "unsafe_block"
 
 Las reglas de patrón AST son estrictamente más precisas que las reglas
 de expresiones regulares — recorren el módulo analizado mediante
-`verum_ast.Visitor`, de modo que no se disparan sobre texto dentro de
+`verum_ast::visitor::Visitor`, de modo que no se disparan sobre texto dentro de
 literales de cadena o comentarios. Participan en `[lint.severity]`, en
 las anulaciones por archivo y en `@allow(...)` exactamente igual que las
 reglas integradas.

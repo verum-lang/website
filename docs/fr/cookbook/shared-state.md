@@ -3,7 +3,7 @@ title: Partage d'état entre tâches
 description: "Mutex, RwLock, acteurs, canaux — choisir le bon mécanisme."
 locale: "fr"
 canonicalId: "cookbook/shared-state"
-canonicalSha256: "58ecaf52145b1d2f"
+canonicalSha256: "eb80ba32107fd026"
 slug: "/fr/docs/cookbook/shared-state"
 ---
 
@@ -33,7 +33,7 @@ de durée de vie n'est pas vérifié. Voir [limitations de la synchronisation](/
 | Lecture-écriture, CAS simple | — | `AtomicU64` / `AtomicBool` / `AtomicPtr<T>` |
 | Lecture-écriture, courtes sections critiques | Faible à moyenne | `Shared<Mutex<T>>` |
 | Lecture-écriture, longues sections critiques | Quelconque | Acteur via `channel` |
-| Journal en ajout seul | Élevée | `channel` (MPMC si plusieurs lecteurs) |
+| Journal en ajout seul | Élevée | `channel` / `broadcast_channel` (si plusieurs lecteurs) |
 | Accumulateur multi-écrivains | Élevée | Atomique + regroupement (fan-in) |
 
 ---
@@ -44,7 +44,7 @@ de durée de vie n'est pas vérifié. Voir [limitations de la synchronisation](/
 let cfg = Shared.new(load_config()?);
 for _ in 0..num_workers {
     let c = cfg.clone();
-    spawn async move {
+    spawn async {
         use_config(&c);          // immuable ; sans verrou
     };
 }
@@ -57,55 +57,64 @@ Option la moins coûteuse. À utiliser chaque fois que les données ne changent 
 ## `Shared<Mutex<T>>` — courtes sections critiques {#shared-short-critical-sections}
 
 ```verum
+mount core.sync.{Mutex};
+
 let state = Shared.new(Mutex.new(Counter { value: 0 }));
 
 let c = state.clone();
-spawn async move {
+spawn async {
     for _ in 0..1000 {
-        let mut g = c.lock().await;
+        let mut g = c.get().lock().unwrap();
         g.value += 1;
     }
 };
 ```
 
-**Règle** : les sections critiques ne doivent pas contenir de `.await` sur des futures
-sans rapport. Si elles le doivent, envisagez un acteur.
+`Mutex.lock()` est synchrone et renvoie `Result<MutexGuard<T>, PoisonError<MutexGuard<T>>>`.
+**Règle** : les sections critiques ne doivent pas franchir un point `.await`. Si elles
+doivent attendre des E/S ou d'autres futures tout en détenant l'état, utilisez plutôt un acteur.
 
 ---
 
 ## `Shared<RwLock<T>>` — majoritairement en lecture {#shared-read-mostly}
 
 ```verum
+mount core.sync.{RwLock};
+
 let cache = Shared.new(RwLock.new(Map<Text, Value>.new()));
 
 async fn get_or_compute(cache: &Shared<RwLock<Map<Text, Value>>>, key: &Text) -> Value {
-    // Chemin rapide : verrou lecteur
+    // Chemin rapide : verrou lecteur (synchrone)
     {
-        let r = cache.read().await;
-        if let Maybe.Some(v) = r.get(key) { return v.clone(); }
+        let r = cache.get().read().unwrap();
+        if let Maybe.Some(v) = r.get(key.clone()) { return v; }
     }
-    // Chemin lent : verrou écrivain
+    // Chemin lent : calculer sans détenir le verrou, puis acquérir le verrou écrivain
     let v = compute_slow(key).await;
-    let mut w = cache.write().await;
+    let mut w = cache.get().write().unwrap();
     w.insert(key.clone(), v.clone());
     v
 }
 ```
 
-Plusieurs lecteurs concurrents ; exactement un écrivain. Surveillez la famine des écrivains
-sur les charges de travail très orientées lecture.
+Plusieurs lecteurs concurrents ; exactement un écrivain. `core.sync.RwLock` applique
+une équité à préférence écrivain — les nouveaux lecteurs attendent lorsqu'un écrivain
+est en file d'attente.
 
 ---
 
 ## Atomiques — compteurs et drapeaux sans verrou {#atomics-lock-free-counters-flags}
 
 ```verum
+mount core.sync.{AtomicU64, AtomicBool, MemoryOrdering};
+mount core.async.timer.{sleep};
+
 let counter = Shared.new(AtomicU64.new(0));
 let stopped = Shared.new(AtomicBool.new(false));
 
-spawn async move {
-    while !stopped.load(MemoryOrdering.Acquire) {
-        counter.fetch_add(1, MemoryOrdering.Relaxed);
+spawn async {
+    while !stopped.get().load(MemoryOrdering.Acquire) {
+        counter.get().fetch_add(1, MemoryOrdering.Relaxed);
         sleep(10.millis()).await;
     }
 };
@@ -123,6 +132,8 @@ Au lieu de verrouiller, confiez l'état à une tâche dédiée et
 communiquez via un canal :
 
 ```verum
+mount core.async.channel.{bounded, oneshot, Sender, Receiver, OneshotSender};
+
 type Req is
     | Get { key: Text, reply: OneshotSender<Maybe<Value>> }
     | Put { key: Text, value: Value }
@@ -130,10 +141,10 @@ type Req is
 
 async fn actor_loop(mut rx: Receiver<Req>) {
     let mut store: Map<Text, Value> = Map.new();
-    while let Maybe.Some(req) = rx.recv().await {
+    while let Maybe.Some(req) = rx.recv_fut().await {
         match req {
             Req.Get { key, reply } => {
-                let _ = reply.send(store.get(&key).cloned());
+                let _ = reply.send(store.get(key));
             }
             Req.Put { key, value } => {
                 store.insert(key, value);
@@ -144,10 +155,10 @@ async fn actor_loop(mut rx: Receiver<Req>) {
 }
 
 // Client
-fn make_actor() -> (ActorHandle, JoinHandle<()>) {
+fn start_actor() -> ActorHandle {
     let (tx, rx) = bounded<Req>(128);
-    let h = spawn actor_loop(rx);
-    (ActorHandle { tx }, h)
+    let _task = spawn actor_loop(rx);
+    ActorHandle { tx }
 }
 
 type ActorHandle is { tx: Sender<Req> };
@@ -155,11 +166,11 @@ type ActorHandle is { tx: Sender<Req> };
 implement ActorHandle {
     async fn get(&self, key: &Text) -> Maybe<Value> {
         let (reply, wait) = oneshot<Maybe<Value>>();
-        self.tx.send(Req.Get { key: key.to_string(), reply }).await.unwrap();
+        self.tx.send_async(Req.Get { key: key.clone(), reply }).await.unwrap();
         wait.await.unwrap()
     }
     async fn put(&self, key: Text, value: Value) {
-        self.tx.send(Req.Put { key, value }).await.unwrap();
+        self.tx.send_async(Req.Put { key, value }).await.unwrap();
     }
 }
 ```
@@ -177,10 +188,14 @@ Compromis : une latence d'aller-retour par opération.
 
 ## Piège — `await` à l'intérieur d'un mutex {#pitfall-await-inside-a-mutex}
 
+Parce que `core.sync.Mutex` est un verrou synchrone basé sur futex, conserver sa
+garde à travers un `.await` sérialise les appelants et peut bloquer ou mettre en
+interblocage l'exécuteur :
+
 ```verum
 // À NE PAS FAIRE
-let mut guard = mu.lock().await;
-let response = Http.get(url).await?;     // sérialise tous les appelants !
+let mut guard = mu.lock().unwrap();
+let response = Http.get(url).await?;     // bloque les appelants pendant await !
 guard.commit(response);
 ```
 
@@ -188,12 +203,12 @@ Récupérez ce dont vous avez besoin, relâchez la garde, puis faites `await` :
 
 ```verum
 let req = {
-    let g = mu.lock().await;
+    let g = mu.lock().unwrap();
     g.build_request()
 };
 let response = Http.get(req.url).await?;
 {
-    let mut g = mu.lock().await;
+    let mut g = mu.lock().unwrap();
     g.commit(response);
 }
 ```

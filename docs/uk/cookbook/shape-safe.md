@@ -1,154 +1,232 @@
 ---
 title: Масиви з безпекою форм на основі залежних типів
-description: Форми матриць і тензорів як типи — несумісне множення стає помилкою компіляції.
+description: "Вектори й матриці фіксованих розмірностей із перевіркою форм під час компіляції поряд із динамічно формованим `DynTensor<T>`."
 locale: "uk"
 canonicalId: "cookbook/shape-safe"
-canonicalSha256: "b654b610e6306176"
+canonicalSha256: "3111813056ae5ae7"
 slug: "/uk/docs/cookbook/shape-safe"
 ---
 
 # Масиви з безпекою форм {#shape-safe-arrays}
 
-Залежні типи кодують форми масивів на етапі компіляції. Класичний
-приклад: множення матриць, яке відхиляє несумісні форми
-без перевірки під час виконання.
+Залежні типи та параметри розмірності часу компіляції кодують форми
+масивів і матриць безпосередньо в типі. Несумісні розмірності — наприклад,
+множення матриці `2 × 3` на іншу матрицю `2 × 3` — відхиляються під час
+компіляції замість збою під час виконання.
+
+У стандартній бібліотеці розмірності часу компіляції задаються на масивах
+фіксованого розміру (`[T; N]`) та на типах `StaticVector<T, N>` і
+`StaticMatrix<T, M, N>` у `core.math.linalg`. N-вимірні тензори з
+`core.math.tensor` (`DynTensor<T>`, із псевдонімами `Tensor<T>` і
+`RuntimeShapedTensor<T>`) несуть свою форму під час виконання.
 
 ### Статичний тип матриці {#static-matrix-type}
 
-```verum
-mount core.math.tensor.*;
+`core.math.linalg` визначає вектори й матриці з розмірностями часу
+компіляції на базі масивів фіксованого розміру з уточненими межами
+`meta USize`:
 
-/// Матриця M x N елементів T, форма відома на етапі компіляції.
-type Matrix<const M: Int, const N: Int, T> is Tensor<T, [M, N]>;
+```verum
+mount core.math.linalg.{StaticVector, StaticMatrix};
+
+// Базові визначення в core.math.linalg:
+// type StaticVector<T, N: meta USize{N > 0}> is { data: [T; N] };
+// type StaticMatrix<T, M: meta USize{M > 0}, N: meta USize{N > 0}> is { data: [[T; N]; M] };
 ```
 
-`Tensor<T, Shape>` у Verum уже несе форму в типі. `Matrix` —
-це лише зручніший псевдонім.
+Ви також можете оголосити власний `const`-узагальнений псевдонім, коли
+потрібен компактніший доменний тип:
+
+```verum
+/// Матриця M x N елементів T, форма відома на етапі компіляції.
+type Matrix2D<const M: Int, const N: Int, T> is StaticMatrix<T, M, N>;
+```
 
 ### Побудова {#construction}
 
 ```verum
-let a: Matrix<2, 3, Float> = Tensor.from_slice<Float, [2, 3]>(&[
-    1.0, 2.0, 3.0,
-    4.0, 5.0, 6.0,
+mount core.math.linalg.{StaticMatrix};
+
+let a: StaticMatrix<Float, 2, 3> = StaticMatrix.from_rows([
+    [1.0, 2.0, 3.0],
+    [4.0, 5.0, 6.0],
 ]);
 
-let b: Matrix<3, 2, Float> = Tensor.from_slice<Float, [3, 2]>(&[
-    7.0,  8.0,
-    9.0, 10.0,
-    11.0, 12.0,
+let b: StaticMatrix<Float, 3, 2> = StaticMatrix.from_rows([
+    [7.0,  8.0],
+    [9.0, 10.0],
+    [11.0, 12.0],
 ]);
 ```
 
-### Множення з виведенням форми {#multiplication-with-shape-inference}
+`StaticMatrix.from_rows` приймає `[[T; N]; M]` напряму, тож передавання
+неправильної кількості рядків або стовпців є помилкою типів ще до запуску
+коду.
+
+### Множення з виведенням форм {#multiplication-with-shape-inference}
 
 ```verum
-/// Множення матриць: (M x K) × (K x N) -> (M x N)
-fn matmul<const M: Int, const K: Int, const N: Int>(
-    a: &Matrix<M, K, Float>,
-    b: &Matrix<K, N, Float>,
-) -> Matrix<M, N, Float> {
-    a.matmul(b)      // операція stdlib над тензором; форму доведено на етапі компіляції
+mount core.math.linalg.{StaticMatrix};
+
+/// Множення матриць: (M x K) x (K x N) -> (M x N)
+fn matmul_static<const M: Int, const K: Int, const N: Int>(
+    a: &StaticMatrix<Float, M, K>,
+    b: &StaticMatrix<Float, K, N>,
+) -> StaticMatrix<Float, M, N> {
+    let mut out = [[0.0; N]; M];
+    for i in 0..M {
+        for j in 0..N {
+            let mut sum = 0.0;
+            for k in 0..K {
+                sum += a.data[i][k] * b.data[k][j];
+            }
+            out[i][j] = sum;
+        }
+    }
+    StaticMatrix.from_rows(out)
 }
 
-let c = matmul(&a, &b);          // c: Matrix<2, 2, Float>
+let c = matmul_static(&a, &b);   // c: StaticMatrix<Float, 2, 2>
 ```
 
-Спробуйте викликати `matmul(&a, &a)` — очікується відхилення через
-невідповідність форм на етапі компіляції. Протокол виводу для цього випадку з цієї сторінки
-вилучено, а не виправлено: кожен запис вигляду `error[V####]: ...
---> file:line:col`, перевірений в інших місцях цього сайту,
-виявився сфабрикованим за формою (реальний вивід `verum verify` — це
-звіт по кожній функції з сирим контрприкладом, а не діагностика з прив'язкою до рядка коду — див. [інструменти → LSP](/uk/docs/tooling/lsp#diagnostics) для
-зафіксованого прикладу), і саме цей випадок не було відтворено незалежно
-до виявлення зазначеної проблеми.
+Виклик `matmul_static(&a, &a)` не проходить перевірку типів, оскільки
+внутрішня розмірність `K` не може уніфікувати `3` і `2` — для виключення
+несумісних внутрішніх розмірностей не потрібні ані перевірки часу
+виконання, ані модульні тести.
 
-Помилка виникає на **етапі компіляції**. Тести не потрібні.
+### Уточнення розмірностей форми {#refinement-on-shape-dimensions}
 
-### Уточнення на вимірах форми {#refinement-on-shape-dimensions}
+Додайте предикат уточнення до параметра розмірності, коли операція має
+сенс лише для непорожніх або квадратних форм:
 
 ```verum
-/// Квадратна матриця розміру N.
-type SquareMatrix<const N: Int, T> is Matrix<N, N, T>
+mount core.math.linalg.{StaticMatrix};
+
+/// Квадратна матриця суворо додатного розміру N.
+type SquareMatrix<const N: Int, T> is StaticMatrix<T, N, N>
     where N > 0;
 
-fn determinant<const N: Int { self > 0 }>(m: &SquareMatrix<N, Float>) -> Float {
-    // Форма — [N, N]; можна безпечно опрацювати LU-розкладом.
-    m.det()
-}
-```
-
-### Розширення (broadcasting) з обмеженнями форми {#broadcasting-with-shape-constraints}
-
-```verum
-/// Поелементне додавання з розширенням (broadcasting).
-fn add_broadcast<const M: Int, const N: Int>(
-    a: &Matrix<M, N, Float>,
-    b: &Tensor<Float, [N]>,          // вектор-рядок
-) -> Matrix<M, N, Float> {
-    a + b.broadcast<[M, N]>()
-}
-```
-
-Виклик `broadcast<shape![M, N]>()` повідомляє компілятору цільову
-форму; якщо вихідна форма не може розширитися до неї, виникає помилка компіляції.
-
-### Конкатенація {#concatenation}
-
-```verum
-/// Скласти дві матриці по рядках.
-fn vstack<const M1: Int, const M2: Int, const N: Int>(
-    a: &Matrix<M1, N, Float>,
-    b: &Matrix<M2, N, Float>,
-) -> Matrix<M1 + M2, N, Float> {
-    concat(&[a, b], axis = 0)
-}
-```
-
-`{M1 + M2}` — це арифметика на рівні типів: компілятор обчислює її під час
-мономорфізації.
-
-### Динамічні форми за потреби {#dynamic-shapes-when-you-need-them}
-
-```verum
-/// Та сама функція з динамічними формами. Зазнає збою під час виконання, якщо форми несумісні.
-fn matmul_dyn(a: &DynTensor<Float>, b: &DynTensor<Float>) -> Result<DynTensor<Float>, Error> {
-    if a.shape().dim(-1) != b.shape().dim(0) {
-        return Result.Err(Error.new(&"shape mismatch"));
+fn trace<const N: Int { self > 0 }>(m: &SquareMatrix<N, Float>) -> Float {
+    let mut sum = 0.0;
+    for i in 0..N {
+        sum += m.data[i][i];
     }
-    Result.Ok(a.matmul(b))
+    sum
 }
 ```
 
-Використовуйте `DynTensor<T>`, коли форми не відомі до часу виконання (наприклад,
-тензори завантажуються з файлу). Їх можна вільно поєднувати зі статичними тензорами —
-перетворення виконують `tensor.to_dyn()` і `tensor.try_reshape_static<Shape>()`.
-
-### Залежний тип у сигнатурі функції {#dependent-type-in-function-signature}
+### Широкомовлення з обмеженнями форм {#broadcasting-with-shape-constraints}
 
 ```verum
-/// Повернути нульовий вектор довжини n (n визначається в місці виклику).
-fn zeros<const n: Int { self >= 0 }>() -> Tensor<Float, [n]> {
-    Tensor.zeros<Float, [n]>()
-}
+mount core.math.linalg.{StaticMatrix, StaticVector};
 
-let z: Tensor<Float, [10]> = zeros<10>();
+/// Додати вектор-рядок довжини N до кожного рядка матриці M x N.
+fn add_row_bias<const M: Int, const N: Int>(
+    a: &StaticMatrix<Float, M, N>,
+    bias: &StaticVector<Float, N>,
+) -> StaticMatrix<Float, M, N> {
+    let mut out = [[0.0; N]; M];
+    for i in 0..M {
+        for j in 0..N {
+            out[i][j] = a.data[i][j] + bias.data[j];
+        }
+    }
+    StaticMatrix.from_rows(out)
+}
 ```
 
-### Типові патерни {#common-patterns}
+Оскільки обидва параметри поділяють той самий `const N: Int`, вектор
+зміщення, довжина якого не збігається з кількістю стовпців матриці,
+відхиляється під час компіляції.
 
-| Що | Як |
+### Конкатенація з арифметикою на рівні типів {#concatenation-with-type-level-arithmetic}
+
+```verum
+mount core.math.linalg.{StaticMatrix};
+
+/// Скласти дві матриці по рядках: (M1 x N) + (M2 x N) -> ((M1 + M2) x N).
+fn vstack<const M1: Int, const M2: Int, const N: Int>(
+    a: &StaticMatrix<Float, M1, N>,
+    b: &StaticMatrix<Float, M2, N>,
+) -> StaticMatrix<Float, M1 + M2, N> {
+    let mut out = [[0.0; N]; M1 + M2];
+    for i in 0..M1 {
+        out[i] = a.data[i];
+    }
+    for i in 0..M2 {
+        out[M1 + i] = b.data[i];
+    }
+    StaticMatrix.from_rows(out)
+}
+```
+
+`M1 + M2` — це арифметика на рівні типів: компілятор обчислює сумарну
+кількість рядків під час мономорфізації.
+
+### Залежний розмір у сигнатурі функції {#dependent-size-in-a-function-signature}
+
+```verum
+/// Повернути нульовий вектор довжини N часу компіляції.
+fn zeros_vec<const N: Int { self >= 0 }>() -> [Float; N] {
+    [0.0; N]
+}
+
+let z: [Float; 10] = zeros_vec<10>();
+```
+
+### Тензори з формою часу виконання (`DynTensor<T>`) {#runtime-shaped-tensors-with-dyntensor}
+
+Коли форми надходять із файлів, введення користувача або довільних
+N-вимірних тензорних графів, використовуйте `DynTensor<T>` (псевдонім
+`Tensor<T>`) із `core.math.tensor`. Такі операції, як `matmul`, `add`
+(із широкомовленням у стилі NumPy), `expand`, `cat` і `det`, є вільними
+функціями над `&DynTensor<T>`, а перевірка форм відбувається під час
+виконання:
+
+```verum
+mount core.math.tensor.{DynTensor, matmul, add, cat};
+
+/// Перевірене множення 2D-тензорів із динамічною формою.
+fn matmul_dyn(
+    a: &DynTensor<Float>,
+    b: &DynTensor<Float>,
+) -> Result<DynTensor<Float>, Error> {
+    if a.rank() != 2 || b.rank() != 2 || a.dim(1) != b.dim(0) {
+        return Result.Err(Error.new("shape mismatch"));
+    }
+    Result.Ok(matmul(a, b))
+}
+
+/// Додавання з широкомовленням і конкатенація вздовж осі 0.
+fn combine_dyn(
+    a: &DynTensor<Float>,
+    b: &DynTensor<Float>,
+    row_bias: &DynTensor<Float>,
+) -> DynTensor<Float> {
+    let shifted = add(a, row_bias);
+    cat(&[&shifted, b], 0)
+}
+```
+
+Створюйте `DynTensor<Float>` із плоских даних через
+`DynTensor.from_slice(data, shape)` (потребує `using [ComputeDevice]`) або
+`DynTensor.zeros(shape)`.
+
+### Поширені патерни {#common-patterns}
+
+| Що потрібно | Як записати |
 |---|---|
-| Вектор фіксованого розміру | `Tensor<T, shape![N]>` |
-| Матриця фіксованого розміру | `Matrix<M, N, T>` (псевдонім вище) |
-| Пакет матриць (batched matrix) | `Tensor<T, shape![B, M, N]>` |
-| Форма часу виконання | `DynTensor<T>` |
-| Поліморфна за формою функція | `fn f<const S: Shape>(t: &Tensor<T, S>)` |
+| Масив фіксованого розміру | `[T; N]` |
+| Статичний вектор (`N > 0`) | `StaticVector<T, N>` (`core.math.linalg`) |
+| Статична матриця (`M > 0`, `N > 0`) | `StaticMatrix<T, M, N>` (`core.math.linalg`) |
+| Матриця з формою часу виконання | `Matrix<T>` (`core.math.linalg`) |
+| N-вимірний тензор із формою часу виконання | `DynTensor<T>` / `Tensor<T>` (`core.math.tensor`) |
 
 ### Дивіться також {#see-also}
 
-- **[math → tensor](/uk/docs/stdlib/math#layer-4-tensor-system)**
-- **[Залежні типи](/uk/docs/language/dependent-types)** — базова
-  можливість системи типів.
-- **[Посібник: мала нейромережа](/uk/docs/tutorials/small-nn)** — реальне використання
-  тензорів із типізованою формою під час навчання.
+- **[math → tensor](/uk/docs/stdlib/math#layer-4-tensor-system)** — операції,
+  широкомовлення й розклади для `DynTensor<T>` / `Tensor<T>`.
+- **[Залежні типи](/uk/docs/language/dependent-types)** — базова можливість
+  системи типів.
+- **[Підручник зі створення невеликої НМ](/uk/docs/tutorials/small-nn)** —
+  використання тензорів у циклі навчання.

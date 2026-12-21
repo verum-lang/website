@@ -3,7 +3,7 @@ title: "`Shared<T>` y ruptura de ciclos con `Weak<T>`"
 description: "Montículo multipropietario, conteo de referencias y ruptura de ciclos sin fugas."
 locale: "es"
 canonicalId: "cookbook/shared-ownership"
-canonicalSha256: "d02deb9ea722314d"
+canonicalSha256: "0cc5b63b9288910b"
 slug: "/es/docs/cookbook/shared-ownership"
 ---
 
@@ -36,15 +36,18 @@ let mut s: Shared<Int> = Shared.new(42);
 *s.get_mut().unwrap() += 1;
 ```
 
-Usa `borrow()` para una lectura compartida. Una escritura mediante `get_mut()`
-requiere un manejador mutable, un único propietario fuerte y cero manejadores
-débiles. `is_unique()` comprueba únicamente el conteo fuerte.
+Usa `borrow()` (o `get()`) para una lectura compartida. Una escritura mediante
+`get_mut()` requiere un manejador mutable, un único propietario fuerte y cero
+manejadores débiles. `is_unique()` comprueba únicamente el conteo fuerte.
 
-La implementación en `core/base/memory.vr` lee los contadores fuerte y débil
-por separado. Una promoción débil concurrente seguida de la liberación del
-manejador débil puede cambiar la propiedad entre esas lecturas. Usa acceso
-exclusivo solo donde otra tarea no pueda realizar esa transición. Para un
-contador actualizado por varias tareas, comparte un contador atómico.
+Internamente en `core/base/memory.vr`, `get_mut()` adquiere un estado de bloqueo
+atómico sobre la palabra del contador débil (`WEAK_COUNT_LOCKED`) mediante
+*compare-and-swap* mientras comprueba `strong_count == 1`, serializándose frente
+a llamadas concurrentes a `downgrade()`. Para mutación con copia al escribir
+cuando `T: Clone`, usa `make_unique()`; para extraer `T` cuando eres el último
+propietario fuerte, usa `try_unwrap()`. Para un valor actualizado
+concurrentemente por varias tareas, comparte en su lugar un contador atómico o
+un contenedor sincronizado.
 
 ### Los ciclos provocan fugas sin `Weak` {#cycles-leak-without-weak}
 
@@ -107,8 +110,8 @@ mientras el manejador fuerte original siga vivo.
 ### Inspección de contadores {#count-inspection}
 
 ```verum
-s.strong_count()      // número actual de clones Shared
-s.weak_count()        // número actual de clones Weak
+let strong = s.strong_count();      // número actual de clones Shared
+let weak = s.weak_count();          // número actual de clones Weak
 ```
 
 ### Seguridad entre hilos {#thread-safety}
@@ -116,7 +119,8 @@ s.weak_count()        // número actual de clones Weak
 - `Shared<T>` es `Send` y `Sync` cuando `T: Send + Sync`.
 - Clonar y liberar es atómico.
 - **La mutación interior sigue necesitando sincronización** — envuelve en
-  `Mutex<T>` / `RwLock<T>` / `AtomicCell<T>` para escrituras multitarea.
+  `Mutex<T>` / `RwLock<T>` o usa tipos atómicos (`AtomicInt`, `AtomicU64`,
+  `AtomicBool`, `AtomicPtr<T>`) para escrituras multitarea.
 
 ### Trampa: construir un ciclo accidentalmente {#pitfall-accidentally-constructing-a-cycle}
 
@@ -134,7 +138,7 @@ gratuitas en relación con el tráfico de memoria circundante.
 
 Para el caso poco frecuente en que el coste atómico importe en un bucle
 monohilo ajustado, prefiere las alternativas en línea: pasa referencias `&T`,
-mantén la propiedad detrás de un `Heap<T>` padre o usa `Cow<T>::Borrowed`. El
+mantén la propiedad detrás de un `Heap<T>` padre o usa `Cow.Borrowed`. El
 modelo de costes queda entonces explícito en el límite del tipo en lugar de
 oculto detrás de un tipo paralelo con conteo de referencias.
 

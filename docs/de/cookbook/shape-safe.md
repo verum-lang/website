@@ -1,157 +1,233 @@
 ---
 title: Formensichere Arrays mit abhängigen Typen
-description: "Matrix-/Tensor-Formen als Typen — eine nicht passende Multiplikation ist ein Kompilierungsfehler."
+description: "Vektoren und Matrizen mit festen Dimensionen und Dimensionsprüfungen zur Kompilierzeit neben zur Laufzeit geformtem `DynTensor<T>`."
 locale: "de"
 canonicalId: "cookbook/shape-safe"
-canonicalSha256: "b654b610e6306176"
+canonicalSha256: "3111813056ae5ae7"
 slug: "/de/docs/cookbook/shape-safe"
 ---
 
 # Formensichere Arrays {#shape-safe-arrays}
 
-Abhängige Typen kodieren Array-Formen zur Kompilierungszeit. Das klassische
-Beispiel: eine Matrixmultiplikation, die inkompatible Formen ohne
-Laufzeitprüfung zurückweist.
+Abhängige Typen und Dimensionsparameter zur Kompilierzeit kodieren Array-
+und Matrixformen direkt im Typ. Inkompatible Dimensionen — etwa die
+Multiplikation einer `2 × 3`-Matrix mit einer weiteren `2 × 3`-Matrix —
+werden bereits zur Kompilierzeit zurückgewiesen statt erst zur Laufzeit
+fehlzuschlagen.
+
+In der Standardbibliothek leben Kompilierzeit-Dimensionen auf Arrays fester
+Größe (`[T; N]`) sowie auf `StaticVector<T, N>` und `StaticMatrix<T, M, N>`
+in `core.math.linalg`. N-dimensionale Tensoren in `core.math.tensor`
+(`DynTensor<T>`, auch unter den Aliasen `Tensor<T>` und
+`RuntimeShapedTensor<T>`) tragen ihre Form zur Laufzeit.
 
 ### Statischer Matrix-Typ {#static-matrix-type}
 
-```verum
-mount core.math.tensor.*;
+`core.math.linalg` definiert zur Kompilierzeit dimensionierte Vektoren und
+Matrizen auf Basis von Arrays fester Größe mit verfeinerten
+`meta USize`-Dimensionsschranken:
 
-/// M x N Matrix aus T, Form zur Kompilierungszeit bekannt.
-type Matrix<const M: Int, const N: Int, T> is Tensor<T, [M, N]>;
+```verum
+mount core.math.linalg.{StaticVector, StaticMatrix};
+
+// Kerndefinitionen in core.math.linalg:
+// type StaticVector<T, N: meta USize{N > 0}> is { data: [T; N] };
+// type StaticMatrix<T, M: meta USize{M > 0}, N: meta USize{N > 0}> is { data: [[T; N]; M] };
 ```
 
-Verums `Tensor<T, Shape>` trägt die Form bereits im Typ. `Matrix` ist
-lediglich ein handlicherer Alias.
+Sie können auch einen eigenen `const`-generischen Alias definieren, wenn Sie
+einen kompakten Domänentyp bevorzugen:
+
+```verum
+/// M x N Matrix aus T, Form zur Kompilierzeit bekannt.
+type Matrix2D<const M: Int, const N: Int, T> is StaticMatrix<T, M, N>;
+```
 
 ### Konstruktion {#construction}
 
 ```verum
-let a: Matrix<2, 3, Float> = Tensor.from_slice<Float, [2, 3]>(&[
-    1.0, 2.0, 3.0,
-    4.0, 5.0, 6.0,
+mount core.math.linalg.{StaticMatrix};
+
+let a: StaticMatrix<Float, 2, 3> = StaticMatrix.from_rows([
+    [1.0, 2.0, 3.0],
+    [4.0, 5.0, 6.0],
 ]);
 
-let b: Matrix<3, 2, Float> = Tensor.from_slice<Float, [3, 2]>(&[
-    7.0,  8.0,
-    9.0, 10.0,
-    11.0, 12.0,
+let b: StaticMatrix<Float, 3, 2> = StaticMatrix.from_rows([
+    [7.0,  8.0],
+    [9.0, 10.0],
+    [11.0, 12.0],
 ]);
 ```
 
-### Multiplikation mit Formen-Inferenz {#multiplication-with-shape-inference}
+`StaticMatrix.from_rows` nimmt `[[T; N]; M]` direkt entgegen, sodass eine
+falsche Zeilen- oder Spaltenzahl bereits vor dem Ausführen als Typfehler
+gemeldet wird.
+
+### Multiplikation mit Forminferenz {#multiplication-with-shape-inference}
 
 ```verum
-/// Matrixmultiplikation: (M x K) × (K x N) -> (M x N)
-fn matmul<const M: Int, const K: Int, const N: Int>(
-    a: &Matrix<M, K, Float>,
-    b: &Matrix<K, N, Float>,
-) -> Matrix<M, N, Float> {
-    a.matmul(b)      // stdlib-Tensor-Op; Form zur Kompilierungszeit bewiesen
+mount core.math.linalg.{StaticMatrix};
+
+/// Matrixmultiplikation: (M x K) x (K x N) -> (M x N)
+fn matmul_static<const M: Int, const K: Int, const N: Int>(
+    a: &StaticMatrix<Float, M, K>,
+    b: &StaticMatrix<Float, K, N>,
+) -> StaticMatrix<Float, M, N> {
+    let mut out = [[0.0; N]; M];
+    for i in 0..M {
+        for j in 0..N {
+            let mut sum = 0.0;
+            for k in 0..K {
+                sum += a.data[i][k] * b.data[k][j];
+            }
+            out[i][j] = sum;
+        }
+    }
+    StaticMatrix.from_rows(out)
 }
 
-let c = matmul(&a, &b);          // c: Matrix<2, 2, Float>
+let c = matmul_static(&a, &b);   // c: StaticMatrix<Float, 2, 2>
 ```
 
-Versuchen Sie, `matmul(&a, &a)` aufzurufen — das soll zur Kompilierungszeit
-als Form-Konflikt abgewiesen werden. Das Transkript dieser Seite dafür wurde
-entfernt statt korrigiert: Jedes heute anderswo auf dieser Website geprüfte
-Transkript der Form `error[V####]: ... --> file:line:col` erwies sich als
-in der Form erfunden (die tatsächliche Ausgabe von `verum verify` ist ein
-Bericht pro Funktion mit einem rohen Gegenbeispiel, keine quellzeilenverankerte
-Diagnose — siehe [Tooling → LSP](/de/docs/tooling/lsp#diagnostics) für ein
-erfasstes Beispiel), und dieses konkrete Beispiel wurde nicht unabhängig
-reproduziert, bevor dieses Muster entdeckt wurde.
-
-Der Fehler tritt zur **Kompilierungszeit** auf. Keine Tests erforderlich.
+Ein Aufruf von `matmul_static(&a, &a)` scheitert bei der Typprüfung, weil
+die innere Dimension `K` nicht gleichzeitig `3` und `2` sein kann — es sind
+weder Laufzeitwächter noch Unit-Tests nötig, um inkompatible innere
+Dimensionen auszuschließen.
 
 ### Verfeinerung auf Formdimensionen {#refinement-on-shape-dimensions}
 
+Versehen Sie den Dimensionsparameter mit einem Verfeinerungsprädikat, wenn
+eine Operation nur für nichtleere oder quadratische Formen sinnvoll ist:
+
 ```verum
-/// Quadratische Matrix der Größe N.
-type SquareMatrix<const N: Int, T> is Matrix<N, N, T>
+mount core.math.linalg.{StaticMatrix};
+
+/// Quadratische Matrix mit strikt positiver Größe N.
+type SquareMatrix<const N: Int, T> is StaticMatrix<T, N, N>
     where N > 0;
 
-fn determinant<const N: Int { self > 0 }>(m: &SquareMatrix<N, Float>) -> Float {
-    // Form ist [N, N]; lässt sich sicher per LU-Zerlegung behandeln.
-    m.det()
+fn trace<const N: Int { self > 0 }>(m: &SquareMatrix<N, Float>) -> Float {
+    let mut sum = 0.0;
+    for i in 0..N {
+        sum += m.data[i][i];
+    }
+    sum
 }
 ```
 
 ### Broadcasting mit Formbedingungen {#broadcasting-with-shape-constraints}
 
 ```verum
-/// Elementweise Addition mit Broadcasting.
-fn add_broadcast<const M: Int, const N: Int>(
-    a: &Matrix<M, N, Float>,
-    b: &Tensor<Float, [N]>,          // Zeilenvektor
-) -> Matrix<M, N, Float> {
-    a + b.broadcast<[M, N]>()
-}
-```
+mount core.math.linalg.{StaticMatrix, StaticVector};
 
-Der Aufruf `broadcast<shape![M, N]>()` teilt dem Compiler die Zielform mit;
-lässt sich die Ausgangsform nicht darauf broadcasten, entsteht ein
-Kompilierungsfehler.
-
-### Konkatenation {#concatenation}
-
-```verum
-/// Zwei Matrizen zeilenweise stapeln.
-fn vstack<const M1: Int, const M2: Int, const N: Int>(
-    a: &Matrix<M1, N, Float>,
-    b: &Matrix<M2, N, Float>,
-) -> Matrix<M1 + M2, N, Float> {
-    concat(&[a, b], axis = 0)
-}
-```
-
-`{M1 + M2}` ist Arithmetik auf Typebene — der Compiler löst sie bei der
-Monomorphisierung auf.
-
-### Dynamische Formen bei Bedarf {#dynamic-shapes-when-you-need-them}
-
-```verum
-/// Gleiche Funktion, dynamische Formen. Schlägt zur Laufzeit fehl, falls inkompatibel.
-fn matmul_dyn(a: &DynTensor<Float>, b: &DynTensor<Float>) -> Result<DynTensor<Float>, Error> {
-    if a.shape().dim(-1) != b.shape().dim(0) {
-        return Result.Err(Error.new(&"shape mismatch"));
+/// Zeilenvektor der Länge N zu jeder Zeile einer M x N Matrix addieren.
+fn add_row_bias<const M: Int, const N: Int>(
+    a: &StaticMatrix<Float, M, N>,
+    bias: &StaticVector<Float, N>,
+) -> StaticMatrix<Float, M, N> {
+    let mut out = [[0.0; N]; M];
+    for i in 0..M {
+        for j in 0..N {
+            out[i][j] = a.data[i][j] + bias.data[j];
+        }
     }
-    Result.Ok(a.matmul(b))
+    StaticMatrix.from_rows(out)
 }
 ```
 
-Verwenden Sie `DynTensor<T>`, wenn Formen erst zur Laufzeit bekannt sind
-(z. B. aus einer Datei geladene Tensoren). Kombinieren Sie sie frei mit
-statischen Tensoren — `tensor.to_dyn()` und `tensor.try_reshape_static<Shape>()`
-konvertieren zwischen beiden.
+Da beide Parameter dasselbe `const N: Int` teilen, wird ein Bias-Vektor,
+dessen Länge nicht zur Spaltenzahl der Matrix passt, zur Kompilierzeit
+zurückgewiesen.
 
-### Abhängiger Typ in Funktionssignatur {#dependent-type-in-function-signature}
+### Konkatenation mit Typ-Arithmetik {#concatenation-with-type-level-arithmetic}
 
 ```verum
-/// Nullvektor der Länge n zurückgeben (n am Aufrufort bestimmt).
-fn zeros<const n: Int { self >= 0 }>() -> Tensor<Float, [n]> {
-    Tensor.zeros<Float, [n]>()
-}
+mount core.math.linalg.{StaticMatrix};
 
-let z: Tensor<Float, [10]> = zeros<10>();
+/// Zwei Matrizen zeilenweise stapeln: (M1 x N) + (M2 x N) -> ((M1 + M2) x N).
+fn vstack<const M1: Int, const M2: Int, const N: Int>(
+    a: &StaticMatrix<Float, M1, N>,
+    b: &StaticMatrix<Float, M2, N>,
+) -> StaticMatrix<Float, M1 + M2, N> {
+    let mut out = [[0.0; N]; M1 + M2];
+    for i in 0..M1 {
+        out[i] = a.data[i];
+    }
+    for i in 0..M2 {
+        out[M1 + i] = b.data[i];
+    }
+    StaticMatrix.from_rows(out)
+}
 ```
 
-### Häufige Muster {#common-patterns}
+`M1 + M2` ist Arithmetik auf Typebene — der Compiler löst die kombinierte
+Zeilenzahl bei der Monomorphisierung auf.
 
-| Was | Wie |
+### Abhängige Größe in einer Funktionssignatur {#dependent-size-in-a-function-signature}
+
+```verum
+/// Nullvektor der Kompilierzeit-Länge N zurückgeben.
+fn zeros_vec<const N: Int { self >= 0 }>() -> [Float; N] {
+    [0.0; N]
+}
+
+let z: [Float; 10] = zeros_vec<10>();
+```
+
+### Zur Laufzeit geformte Tensoren mit `DynTensor<T>` {#runtime-shaped-tensors-with-dyntensor}
+
+Wenn Formen aus Dateien, Benutzereingaben oder beliebigen N-dimensionalen
+Tensorgraphen stammen, verwenden Sie `DynTensor<T>` (Alias `Tensor<T>`) aus
+`core.math.tensor`. Tensor-Operationen wie `matmul`, `add` (mit
+NumPy-artigem Broadcasting), `expand`, `cat` und `det` sind freie
+Funktionen über `&DynTensor<T>`, und die Formprüfungen finden zur Laufzeit
+statt:
+
+```verum
+mount core.math.tensor.{DynTensor, matmul, add, cat};
+
+/// Geprüfte Matrixmultiplikation über zur Laufzeit geformte 2D-Tensoren.
+fn matmul_dyn(
+    a: &DynTensor<Float>,
+    b: &DynTensor<Float>,
+) -> Result<DynTensor<Float>, Error> {
+    if a.rank() != 2 || b.rank() != 2 || a.dim(1) != b.dim(0) {
+        return Result.Err(Error.new("shape mismatch"));
+    }
+    Result.Ok(matmul(a, b))
+}
+
+/// Broadcast-Addition und Konkatenation entlang Achse 0.
+fn combine_dyn(
+    a: &DynTensor<Float>,
+    b: &DynTensor<Float>,
+    row_bias: &DynTensor<Float>,
+) -> DynTensor<Float> {
+    let shifted = add(a, row_bias);
+    cat(&[&shifted, b], 0)
+}
+```
+
+Erzeugen Sie ein `DynTensor<Float>` aus flachen Daten mit
+`DynTensor.from_slice(data, shape)` (erfordert `using [ComputeDevice]`)
+oder `DynTensor.zeros(shape)`.
+
+### Typische Muster {#common-patterns}
+
+| Anwendungsfall | Typ |
 |---|---|
-| Vektor fester Größe | `Tensor<T, shape![N]>` |
-| Matrix fester Größe | `Matrix<M, N, T>` (Alias oben) |
-| Gebatchte Matrix | `Tensor<T, shape![B, M, N]>` |
-| Laufzeit-Form | `DynTensor<T>` |
-| Form-polymorph | `fn f<const S: Shape>(t: &Tensor<T, S>)` |
+| Array fester Größe | `[T; N]` |
+| Statischer Vektor (`N > 0`) | `StaticVector<T, N>` (`core.math.linalg`) |
+| Statische Matrix (`M > 0`, `N > 0`) | `StaticMatrix<T, M, N>` (`core.math.linalg`) |
+| Zur Laufzeit geformte Matrix | `Matrix<T>` (`core.math.linalg`) |
+| Zur Laufzeit geformter N-D-Tensor | `DynTensor<T>` / `Tensor<T>` (`core.math.tensor`) |
 
 ### Siehe auch {#see-also}
 
-- **[math → Tensor](/de/docs/stdlib/math#layer-4-tensor-system)**
-- **[Abhängige Typen](/de/docs/language/dependent-types)** — die
-  zugrundeliegende Typsystem-Funktion.
-- **[Tutorial: Kleines neuronales Netz](/de/docs/tutorials/small-nn)** —
-  realer Einsatz formtypisierter Tensoren beim Training.
+- **[math → tensor](/de/docs/stdlib/math#layer-4-tensor-system)** —
+  Operationen, Broadcasting und Zerlegungen auf `DynTensor<T>` / `Tensor<T>`.
+- **[Abhängige Typen](/de/docs/language/dependent-types)** — die zugrunde
+  liegende Typsystem-Funktion.
+- **[Kleines-NN-Tutorial](/de/docs/tutorials/small-nn)** — Tensoren in einer
+  Trainingsschleife.

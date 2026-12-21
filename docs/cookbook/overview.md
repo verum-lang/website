@@ -34,6 +34,14 @@ Looking for longer guided builds? See **[Tutorials](/docs/tutorials)**.
   half-close handling.
 - **[DNS lookups](/docs/cookbook/dns)** — A/AAAA records, SRV, MX,
   timeouts.
+- **[QUIC client](/docs/cookbook/quic-client)** — QUIC client
+  advertisement and transport parameters.
+- **[QUIC server](/docs/cookbook/quic-server)** — QUIC server transport
+  parameters and listener API.
+- **[HTTP/3 client](/docs/cookbook/h3-client)** — `H3Client` settings,
+  requests, and responses over QUIC.
+- **[HTTP/3 server](/docs/cookbook/h3-server)** — UDP endpoint with
+  callback or async HTTP/3 handler.
 
 ## Running code
 
@@ -57,7 +65,7 @@ Looking for longer guided builds? See **[Tutorials](/docs/tutorials)**.
 - **[Interior mutability](/docs/cookbook/interior-mutability)** —
   `Cell` / `RefCell` / `OnceCell` / `LazyCell` decision tree.
 - **[Sharing state across tasks](/docs/cookbook/shared-state)** —
-  `Shared<Mutex<T>>`, avoiding deadlocks, atomic alternatives.
+  `Shared<T>`, atomics, `Mutex<T>`, `RwLock<T>`, and channel-based actors.
 - **[Shared ownership](/docs/cookbook/shared-ownership)** — `Shared<T>`
   semantics, breaking cycles with `Weak<T>`.
 
@@ -66,16 +74,20 @@ Looking for longer guided builds? See **[Tutorials](/docs/tutorials)**.
 - **[Refinement patterns](/docs/cookbook/refinements)** — positive /
   nonzero / in-range, length-indexed collections, pattern-validated
   text, cross-parameter refinements.
-- **[Shape-safe tensors](/docs/cookbook/shape-safe)** —
-  `Tensor<T, Shape>` with compile-time matmul / conv shape checks.
+- **[Shape-safe arrays](/docs/cookbook/shape-safe)** —
+  `StaticVector` / `StaticMatrix` with compile-time dimension checks and
+  runtime-shaped `DynTensor<T>`.
 - **[`calc` proofs](/docs/cookbook/calc-proofs)** — equational
   reasoning inside a function body.
 - **[Adding `@verify(formal)`](/docs/cookbook/adding-verification)** —
   promoting runtime checks into SMT-proven invariants.
-- **[reflected predicates](/docs/cookbook/logic-functions)** — extending
-  the solver's vocabulary soundly.
+- **[Reflection-friendly predicates](/docs/cookbook/logic-functions)** —
+  writing pure functions the verifier unfolds automatically.
 - **[Debugging SMT failures](/docs/cookbook/smt-debug)** — counter-
   example diagnostics, timeouts, strategy escalation.
+- **[OWL 2 reasoning](/docs/cookbook/owl2-reasoning)** — ontology
+  classification, consistency checks, `count_o`, and Functional-Style Syntax
+  round-trip.
 
 ## Memory
 
@@ -87,9 +99,7 @@ Looking for longer guided builds? See **[Tutorials](/docs/tutorials)**.
 ## Metaprogramming
 
 - **[Writing a `@derive(...)`](/docs/cookbook/write-a-derive)** — a
-  full walk-through of `@derive(DisplayAll)`. (The `verum expand-macros`
-  step it shows is not implemented — the walk-through is still correct
-  about what the derive generates.)
+  full walk-through of `@derive(DisplayAll)` and `@derive(Getters)`.
 
 ## Systems
 
@@ -99,6 +109,16 @@ Looking for longer guided builds? See **[Tutorials](/docs/tutorials)**.
   framework, scenes, event handling.
 - **[FFI](/docs/cookbook/ffi)** — calling C libraries, boundary
   contracts, ownership transfer.
+- **[Shell scripting](/docs/cookbook/shell-scripting)** — type-safe
+  escaping, structured concurrency, typed command DSLs.
+
+## Testing & linting
+
+- **[Testing recipes](/docs/cookbook/testing-recipes)** — `@property`
+  tests, `@test_case`, mocked contexts, `catch_unwind`, and benchmark
+  baselines.
+- **[Linter recipes](/docs/cookbook/linter-recipes)** — baselines,
+  pre-commit hooks, PR-only gates, and custom AST rules.
 
 ## See also
 

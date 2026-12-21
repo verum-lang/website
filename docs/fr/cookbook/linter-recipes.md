@@ -4,7 +4,7 @@ title: Recettes pour le linter
 description: "Documentation Verum : Recettes pour le linter."
 locale: "fr"
 canonicalId: "cookbook/linter-recipes"
-canonicalSha256: "7a8b758647474b7a"
+canonicalSha256: "5d1d6eeb430899fd"
 slug: "/fr/docs/cookbook/linter-recipes"
 ---
 
@@ -19,13 +19,13 @@ pour la sémantique de chaque règle, consultez
 ## Vérifier localement « ce qui est cassé en ce moment » {#local-what-s-broken-right-now}
 
 ```bash
-verum lint                        # balayage des 45 règles, sévérité par défaut
+verum lint                        # exécute toutes les règles intégrées avec la sévérité par défaut
 verum lint --format human         # soulignement d'étendue, couleurs, lisible par l'humain
 verum lint --format json | jq .   # NDJSON pour analyse ad hoc
 verum lint --explain todo-in-code # documentation complète d'une règle
 verum lint --explain todo-in-code --open  # ouvre la page de doc dans un navigateur
 verum lint --list-rules           # toutes les règles connues du binaire
-verum lint --list-groups          # verum.strict / nursery / pedantic / ...
+verum lint --list-groups          # verum::strict / verum::nursery / verum::pedantic / ...
 verum lint --watch                # relance le lint à l'enregistrement (anti-rebond 300 ms)
 ```
 
@@ -188,7 +188,7 @@ ne peut pas fausser le résultat en cours d’exécution. Mutuellement exclusif 
   with: { sarif_file: target/lint.sarif }
 ```
 
-`--format github-actions` émet des annotations `::error file=…,line=N.msg`
+`--format github-actions` émet des annotations `::error file=…,line=N,col=M,title=<rule>::<msg>`
 qui s’affichent *en ligne sur le diff de la PR* dans l’interface GitHub —
 aucune étape de rapport supplémentaire n’est nécessaire.
 
@@ -295,7 +295,7 @@ de configuration distant :
 
 ```verum
 @allow("unused-import", reason = "needed by derive macro to see it")
-mount stdlib.derive.*;
+mount core.base.protocols.*;
 
 @deny("todo-in-code")
 public fn release_critical_path() { /* … */ }
@@ -396,7 +396,7 @@ kind = "unsafe_block"
 ```
 
 Les règles à motifs AST sont strictement plus précises que les règles par regex —
-elles parcourent le module analysé via `verum_ast.Visitor`, et ne se déclenchent
+elles parcourent le module analysé via `verum_ast::visitor::Visitor`, et ne se déclenchent
 donc pas sur du texte à l’intérieur de littéraux chaîne ou de commentaires. Elles
 participent à `[lint.severity]`, aux surcharges par fichier et à `@allow(...)`
 exactement comme les règles intégrées.

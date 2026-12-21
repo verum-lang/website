@@ -4,7 +4,7 @@ title: "リンターレシピ"
 description: "Verum ドキュメント: リンターレシピ。"
 locale: "ja"
 canonicalId: "cookbook/linter-recipes"
-canonicalSha256: "7a8b758647474b7a"
+canonicalSha256: "5d1d6eeb430899fd"
 slug: "/ja/docs/cookbook/linter-recipes"
 ---
 
@@ -17,13 +17,13 @@ slug: "/ja/docs/cookbook/linter-recipes"
 ## ローカルで「いま何が壊れているか」を確認する {#local-what-s-broken-right-now}
 
 ```bash
-verum lint                        # 45 ルールのスキャン、デフォルトの重大度
+verum lint                        # すべての組み込みルールをデフォルトの重大度で実行
 verum lint --format human         # スパン下線付き、カラー表示、人間が読みやすい形式
 verum lint --format json | jq .   # アドホックな分析向けの NDJSON
 verum lint --explain todo-in-code # 単一ルールの完全なドキュメント
 verum lint --explain todo-in-code --open  # ブラウザでドキュメントページを開く
 verum lint --list-rules           # バイナリが認識しているすべてのルール
-verum lint --list-groups          # verum.strict / nursery / pedantic / ...
+verum lint --list-groups          # verum::strict / verum::nursery / verum::pedantic / ...
 verum lint --watch                # 保存時に再 Lint（デバウンス 300 ms）
 ```
 
@@ -159,7 +159,7 @@ worktree アプローチにより、ユーザーのインデックスやステ�
   with: { sarif_file: target/lint.sarif }
 ```
 
-`--format github-actions` は `::error file=…,line=N.msg` アノテーションを出力し、GitHub UI 上で *PR 差分に直接インライン表示* されます。追加のレポーターステップは不要です。
+`--format github-actions` は `::error file=…,line=N,col=M,title=<rule>::<msg>` アノテーションを出力し、GitHub UI 上で *PR 差分に直接インライン表示* されます。追加のレポーターステップは不要です。
 
 ## CI ゲート（GitLab） {#ci-gate-gitlab}
 
@@ -255,7 +255,7 @@ verum lint --fix && git diff      # 結果を確認
 
 ```verum
 @allow("unused-import", reason = "derive マクロが参照するために必要")
-mount stdlib.derive.*;
+mount core.base.protocols.*;
 
 @deny("todo-in-code")
 public fn release_critical_path() { /* … */ }
@@ -345,7 +345,7 @@ paths       = ["src/app/**"]
 kind = "unsafe_block"
 ```
 
-AST パターンルールは正規表現ルールよりもはるかに正確です。パースされたモジュールを `verum_ast.Visitor` で走査するため、文字列リテラルやコメント内のテキストには反応しません。組み込みルールとまったく同様に、`[lint.severity]`、ファイル別オーバーライド、および `@allow(...)` の対象になります。
+AST パターンルールは正規表現ルールよりもはるかに正確です。パースされたモジュールを `verum_ast::visitor::Visitor` で走査するため、文字列リテラルやコメント内のテキストには反応しません。組み込みルールとまったく同様に、`[lint.severity]`、ファイル別オーバーライド、および `@allow(...)` の対象になります。
 
 ## Lint 出力をプログラムから読み取る {#reading-lint-output-programmatically}
 

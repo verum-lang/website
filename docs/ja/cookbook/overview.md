@@ -5,7 +5,7 @@ description: "タスク指向のレシピ集 — 一般的な Verum タスク向
 slug: "/ja/docs/cookbook"
 locale: "ja"
 canonicalId: "cookbook/overview"
-canonicalSha256: "b39c5fb2afb69063"
+canonicalSha256: "4039456d72d48ec8"
 ---
 
 # クックブック {#cookbook}
@@ -36,6 +36,10 @@ canonicalSha256: "b39c5fb2afb69063"
   ハーフクローズ処理。
 - **[DNS ルックアップ](/ja/docs/cookbook/dns)** — A/AAAA レコード、SRV、MX、
   タイムアウト。
+- **[QUIC クライアント](/ja/docs/cookbook/quic-client)** — QUIC クライアントのアドバタイズとトランスポートパラメータ。
+- **[QUIC サーバー](/ja/docs/cookbook/quic-server)** — QUIC サーバーのトランスポートパラメータとリスナー API。
+- **[HTTP/3 クライアント](/ja/docs/cookbook/h3-client)** — QUIC 上での `H3Client` 設定、リクエスト、レスポンス。
+- **[HTTP/3 サーバー](/ja/docs/cookbook/h3-server)** — コールバックまたは非同期 HTTP/3 ハンドラによる UDP エンドポイント。
 
 ## コードの実行 {#running-code}
 
@@ -59,7 +63,7 @@ canonicalSha256: "b39c5fb2afb69063"
 - **[内部可変性](/ja/docs/cookbook/interior-mutability)** —
   `Cell` / `RefCell` / `OnceCell` / `LazyCell` の判断ツリー。
 - **[タスク間での状態共有](/ja/docs/cookbook/shared-state)** —
-  `Shared<Mutex<T>>`、デッドロック回避、アトミックな代替手段。
+  `Shared<T>`、アトミック、`Mutex<T>`、`RwLock<T>`、チャネルベースのアクター。
 - **[所有権の共有](/ja/docs/cookbook/shared-ownership)** — `Shared<T>` のセマンティクス、
   `Weak<T>` による循環参照の解消。
 
@@ -68,15 +72,16 @@ canonicalSha256: "b39c5fb2afb69063"
 - **[篩型のパターン](/ja/docs/cookbook/refinements)** — 正数 /
   非ゼロ / 範囲内、長さインデックス付きコレクション、パターン検証済みテキスト、
   パラメータ間の篩。
-- **[形状安全なテンソル](/ja/docs/cookbook/shape-safe)** —
-  コンパイル時の行列積 / 畳み込み形状チェックを備えた `Tensor<T, Shape>`。
+- **[形状安全な配列](/ja/docs/cookbook/shape-safe)** —
+  コンパイル時次元チェックを備えた `StaticVector` / `StaticMatrix` と、実行時形状の `DynTensor<T>`。
 - **[`calc` 証明](/ja/docs/cookbook/calc-proofs)** — 関数本体内での等式推論。
 - **[`@verify(formal)` の追加](/ja/docs/cookbook/adding-verification)** —
   実行時チェックを SMT 証明済み不変条件へ昇格させる。
-- **[リフレクションされた述語](/ja/docs/cookbook/logic-functions)** —
-  ソルバーの語彙を健全に拡張する。
+- **[リフレクション対応の述語](/ja/docs/cookbook/logic-functions)** —
+  検証器が自動展開できる純粋関数の書き方。
 - **[SMT 失敗のデバッグ](/ja/docs/cookbook/smt-debug)** — 反例診断、
   タイムアウト、戦略のエスカレーション。
+- **[OWL 2 推論](/ja/docs/cookbook/owl2-reasoning)** — オントロジー分類、整合性検証、`count_o`、および Functional-Style Syntax のラウンドトリップ。
 
 ## メモリ {#memory}
 
@@ -88,7 +93,7 @@ canonicalSha256: "b39c5fb2afb69063"
 ## メタプログラミング {#metaprogramming}
 
 - **[`@derive(...)` を書く](/ja/docs/cookbook/write-a-derive)** —
-  `@derive(DisplayAll)` の完全なウォークスルー。（中で示されている `verum expand-macros` ステップは未実装ですが、derive が何をするかの解説自体は正確です。）
+  `@derive(DisplayAll)` と `@derive(Getters)` の完全なウォークスルー。
 
 ## システム {#systems}
 
@@ -98,6 +103,12 @@ canonicalSha256: "b39c5fb2afb69063"
   シーン、イベント処理。
 - **[FFI](/ja/docs/cookbook/ffi)** — C ライブラリの呼び出し、境界契約、
   所有権の移転。
+- **[シェルスクリプティング](/ja/docs/cookbook/shell-scripting)** — 型安全なエスケープ、構造化並行性、型付きコマンド DSL。
+
+## テストとリンティング {#testing-linting}
+
+- **[テストレシピ](/ja/docs/cookbook/testing-recipes)** — `@property` テスト、`@test_case`、モックコンテキスト、`catch_unwind`、ベンチマークベースライン。
+- **[リンターレシピ](/ja/docs/cookbook/linter-recipes)** — ベースライン、pre-commit フック、PR 専用ゲート、カスタム AST ルール。
 
 ## 関連項目 {#see-also}
 

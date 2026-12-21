@@ -5,7 +5,7 @@ description: 面向任务的实用配方——常见 Verum 任务的真实代码
 slug: "/zh/docs/cookbook"
 locale: "zh"
 canonicalId: "cookbook/overview"
-canonicalSha256: "b39c5fb2afb69063"
+canonicalSha256: "4039456d72d48ec8"
 ---
 
 # 实用指南 {#cookbook}
@@ -28,6 +28,10 @@ canonicalSha256: "b39c5fb2afb69063"
 - **[HTTP 服务器](/zh/docs/cookbook/http-server)** —— 带路由、基于上下文的依赖注入（DI）以及测试 Mock 的最小化强类型服务器。
 - **[TCP 套接字](/zh/docs/cookbook/tcp)** —— 回显服务器、帧定界与半关闭处理。
 - **[DNS 查询](/zh/docs/cookbook/dns)** —— A/AAAA 记录、SRV、MX 与超时设置。
+- **[QUIC 客户端](/zh/docs/cookbook/quic-client)** —— QUIC 客户端通告与传输参数编码。
+- **[QUIC 服务器](/zh/docs/cookbook/quic-server)** —— QUIC 服务器传输参数与监听器 API。
+- **[HTTP/3 客户端](/zh/docs/cookbook/h3-client)** —— 基于 QUIC 的 `H3Client` 配置、请求与响应。
+- **[HTTP/3 服务器](/zh/docs/cookbook/h3-server)** —— 使用回调或异步 HTTP/3 处理程序的 UDP 端点。
 
 ## 运行代码 {#running-code}
 
@@ -45,19 +49,20 @@ canonicalSha256: "b39c5fb2afb69063"
 - **[内部可变性](/zh/docs/cookbook/interior-mutability)** ——
   `Cell` / `RefCell` / `OnceCell` / `LazyCell` 决策树。
 - **[跨任务共享状态](/zh/docs/cookbook/shared-state)** ——
-  `Shared<Mutex<T>>`、避免死锁以及原子类型替代方案。
+  `Shared<T>`、原子类型、`Mutex<T>`、`RwLock<T>` 与基于通道的 Actor。
 - **[共享所有权](/zh/docs/cookbook/shared-ownership)** —— `Shared<T>` 语义与使用 `Weak<T>` 打破循环引用。
 
 ## 能够证明性质的类型 {#types-that-prove-things}
 
 - **[精化模式](/zh/docs/cookbook/refinements)** —— 正数 / 非零 / 范围约束、长度索引集合、模式校验文本与跨参数精化。
-- **[形状安全的张量](/zh/docs/cookbook/shape-safe)** ——
-  带编译期矩阵乘法 / 卷积形状检查的 `Tensor<T, Shape>`。
+- **[形状安全的数组](/zh/docs/cookbook/shape-safe)** ——
+  带编译期维度检查的 `StaticVector` / `StaticMatrix` 以及运行时确定形状的 `DynTensor<T>`。
 - **[`calc` 证明](/zh/docs/cookbook/calc-proofs)** —— 函数体内的等式推理。
 - **[添加 `@verify(formal)`](/zh/docs/cookbook/adding-verification)** ——
   将运行时检查提升为 SMT 证明的不变量。
-- **[反射谓词](/zh/docs/cookbook/logic-functions)** —— 健全地扩展求解器的词汇表。
+- **[反射友好的谓词](/zh/docs/cookbook/logic-functions)** —— 编写验证器可自动展开的纯函数。
 - **[调试 SMT 失败](/zh/docs/cookbook/smt-debug)** —— 反例诊断、超时与策略升级。
+- **[OWL 2 推理](/zh/docs/cookbook/owl2-reasoning)** —— 本体分类、一致性检查、`count_o` 与函数式语法（Functional-Style Syntax）往返转换。
 
 ## 内存 {#memory}
 
@@ -67,13 +72,19 @@ canonicalSha256: "b39c5fb2afb69063"
 ## 元编程 {#metaprogramming}
 
 - **[编写 `@derive(...)`](/zh/docs/cookbook/write-a-derive)** ——
-  `@derive(DisplayAll)` 的完整演练。（文中展示的 `verum expand-macros` 步骤尚未实现——但该演练对派生宏生成内容的说明依然准确。）
+  `@derive(DisplayAll)` 与 `@derive(Getters)` 的完整演练。
 
 ## 系统编程 {#systems}
 
 - **[CLI 工具](/zh/docs/cookbook/cli-tool)** —— 参数解析、子命令、配置文件、彩色错误与退出码。
 - **[使用 Elm 循环构建 TUI](/zh/docs/cookbook/tui)** —— 7 层终端框架、场景与事件处理。
 - **[FFI](/zh/docs/cookbook/ffi)** —— 调用 C 语言库、边界契约与所有权转移。
+- **[Shell 脚本编程](/zh/docs/cookbook/shell-scripting)** —— 类型安全转义、结构化并发与强类型命令 DSL。
+
+## 测试与静态检查 {#testing-linting}
+
+- **[测试配方](/zh/docs/cookbook/testing-recipes)** —— `@property` 测试、`@test_case`、模拟上下文、`catch_unwind` 与基准基线对比。
+- **[Linter 使用指南](/zh/docs/cookbook/linter-recipes)** —— 基线、pre-commit 钩子、仅 PR 门禁与自定义 AST 规则。
 
 ## 另请参阅 {#see-also}
 

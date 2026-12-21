@@ -3,7 +3,7 @@ title: "OWL 2 推論 — 分類・整合性・包摂"
 description: "Verum で記述する小規模な Pizza 風オントロジ。階層の分類、整合性チェック、包摂クエリまでを、信頼カーネルが再検証する同一のソースから実行します。"
 locale: "ja"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "257f3de6b609f8f5"
+canonicalSha256: "383f36975ba402a8"
 slug: "/ja/docs/cookbook/owl2-reasoning"
 ---
 
@@ -59,7 +59,9 @@ public type MeatPizza is { base: Text, toppings: List<Text> };
 
 @owl2_property(domain = Pizza, range = Topping,
                characteristic = [InverseFunctional])
-public fn has_topping(p: Pizza, t: Topping) -> Bool { ... }
+public fn has_topping(p: Pizza, t: Topping) -> Bool {
+    p.toppings.contains(&t.name)
+}
 
 @owl2_class
 public type Topping is { name: Text };
@@ -85,63 +87,55 @@ public type NamedThing is { name: Text };
 ## 2. 分類器を実行する {#2-run-the-classifier}
 
 ```bash
-$ verum audit --owl2-classify
-        --> Computing OWL 2 classification hierarchy
-
-  ▸ Classes (with full ancestor closure)
-    · Food
-    · Pizza            ⊑ Food
-    · VegetarianPizza  ⊑ Pizza, Food
-    · CheesyPizza      ⊑ Pizza, Food
-    · Margherita       ⊑ VegetarianPizza, CheesyPizza, Pizza, Food
-    · MeatPizza        ⊑ Pizza, Food
-    · Topping
-    · VegetarianTopping ⊑ Topping
-    · MeatTopping      ⊑ Topping
-    · NamedThing       (key: [name])
-
-  ▸ Disjointness pairs
-    · MeatPizza        ⊥ VegetarianPizza
-    · MeatTopping      ⊥ VegetarianTopping
-
-  ▸ Object properties
-    · has_topping  Pizza → Topping  [InverseFunctional]
-
-  10 classes  ·  1 property  ·  2 disjointness pairs
-  graph audit: load-bearing
+verum audit --owl2-classify
 ```
 
-`Margherita` の祖先閉包には `VegetarianPizza` *および* `CheesyPizza` の両方が含まれています。どちらも直接の親として宣言されたためです。分類器は推移閉包を決定論的に走査します（CI で差分が見やすいよう BTreeSet 順）。
+```text
+OWL 2 classification hierarchy
+──────────────────────────────────────────────────
+  Parsed 1 .vr file(s), skipped 0 unparseable file(s).
+
+  Found 10 class(es) and 1 property(ies).
+
+  ▸ Classes (with full ancestor closure)
+    · CheesyPizza  ⊑ Food, Pizza  — src/pizza.vr
+    · Food  — src/pizza.vr
+    · Margherita  ⊑ CheesyPizza, Food, Pizza, VegetarianPizza  — src/pizza.vr
+    · MeatPizza  ⊑ Food, Pizza  — src/pizza.vr
+    · MeatTopping  ⊑ Topping  — src/pizza.vr
+    · NamedThing  HasKey=(name)  — src/pizza.vr
+    · Pizza  ⊑ Food  — src/pizza.vr
+    · Topping  — src/pizza.vr
+    · VegetarianPizza  ⊑ Food, Pizza  — src/pizza.vr
+    · VegetarianTopping  ⊑ Topping  — src/pizza.vr
+
+  ▸ Properties
+    · has_topping: Pizza → Topping  [InverseFunctional]  — src/pizza.vr
+```
+
+`Margherita` の祖先閉包には `VegetarianPizza` *および* `CheesyPizza` の両方が含まれています。どちらも直接の親として宣言されたためです。分類器は推移閉包を決定論的に走査します（CI で差分が見やすいよう `BTreeMap` / `BTreeSet` 順）。機械可読な出力には `--format json` を指定してください。
 
 ## 3. 整合性チェック {#3-consistency-check}
 
-整合性違反はコンパイル時に検出されます。以下を追加すると：
+互いに素／サブクラス違反やサブクラス循環があると、`verum audit --owl2-classify` は直接失敗します。たとえば、あるクラスが自身を `VegetarianPizza` のサブクラスであり、かつ `VegetarianPizza` と互いに素であると宣言した場合：
 
 ```verum
 @owl2_class
-@owl2_subclass_of(MeatPizza)
 @owl2_subclass_of(VegetarianPizza)
-public type Paradox is { ... };
+@owl2_disjoint_with([VegetarianPizza])
+public type ContradictoryPizza is { base: Text, toppings: List<Text> };
 ```
 
-…監査は次のエラーを報告します：
+…分類器は不整合を報告し、非ゼロの終了コードで終了します：
 
 ```text
-error[ATS-V-AP-023]: framework-axiom collision
-  --> Paradox.vr:1
-   |
-   | Paradox is declared as subclass of both MeatPizza and
-   | VegetarianPizza, which are explicitly Disjoint.
-   | The class extension would be empty under any model that
-   | satisfies the disjointness assertion, contradicting the
-   | implicit non-emptiness of any declared class.
-   |
-help: drop one of the parent declarations or remove the
-      DisjointClasses assertion if both pizza kinds are
-      meant to overlap.
+warning: 1 disjoint/subclass violation(s) — the ontology is inconsistent:
+    · ContradictoryPizza disjoint from VegetarianPizza but ContradictoryPizza ⊑* VegetarianPizza
+
+error: OWL 2 classification graph is inconsistent — 0 cycle(s), 1 disjoint/subclass violation(s).
 ```
 
-この違反は [`AP-023 FoundationForgery`](/ja/docs/architecture-types/anti-patterns/articulation#ap-023) によって捕捉され、実行時チェックは生成されません。
+同じグラフパスでは、推移的なサブクラス連鎖（たとえば `A` と `C` が互いに素なときの `A ⊑ B ⊑ C`）やサブクラス循環（`A ⊑* A`）も検出されます。実行時チェックは生成されません。
 
 ## 4. 包摂クエリ {#4-subsumption-query}
 
@@ -161,7 +155,7 @@ public fn is_vegetarian(p: Pizza) -> Bool
 宇宙が小さく明示的である場合、`count_o` は検証時に実行されます：
 
 ```verum
-mount core.math.frameworks.owl2_fs.count;
+mount core.math.frameworks.owl2_fs.count.{count_o};
 
 let pizzas: List<Pizza> = [margherita, four_cheese, pepperoni];
 
@@ -169,37 +163,34 @@ let veg_count: Int = count_o(pizzas, |p| p is VegetarianPizza);
 // → 2 (margherita + four_cheese)
 ```
 
-呼び出し箇所では証人（`pizzas`）が必須です。OWL 2 Direct Semantics は W3C §5.6 に従いオープンワールドであるため、Verum は基数推論のために暗黙的に宇宙を閉じることはしません。
+`count_o<I: Individual>(domain: List<I>, pred: fn(I) -> Bool) -> Int` は呼び出し箇所で有限ドメインの証人（`pizzas`）を要求します。OWL 2 Direct Semantics は W3C §5.6 に従いオープンワールドであるため、Verum は基数推論のために暗黙的に宇宙を閉じることはしません。証人が欠けている場合に `E_OWL2_UNBOUNDED_COUNT` で明示的に失敗させたいときは、同じモジュールの `assert_finite_domain` を使用してください。
 
 非有界クエリに対して `count_o_unbounded` は診断 `E_OWL2_UNBOUNDED_COUNT` とともに `Maybe.None` を返します。ただし、周囲の篩型に明示的な基数上限（例：`{x : Int | x ≤ K ∧ x = count_o(_, P)}`）がある場合は例外で、検証器は SMT Finite Model Finding にディスパッチし、発見された有限モデルから個数を復元します。ディスパッチャの契約と 4 バリアントの結果（`Decided` / `BoundExceeded` / `Unsupported` / `Timeout`）については
 [検証 → OWL 2 §5](../verification/owl2.md#5-the-counto-quantifier-of-quantity) を参照してください。
 
 ## 6. Protégé / HermiT / Pellet との往復変換 {#6-round-trip-with-protégé-hermit-pellet}
 
-同じソースから OWL 2 Functional-Style Syntax へエクスポートできます：
+プロジェクト内の `@owl2_*` 宣言は OWL 2 Functional-Style Syntax へエクスポートできます（デフォルト出力パスは `certificates/owl2-fs/export.ofn`。出力先を指定するには `-o` を渡します）：
 
 ```bash
-$ verum export --to owl2-fs pizza.vr
-exported → pizza.ofn
+verum export --to owl2-fs -o pizza.ofn
 ```
 
-出力された `pizza.ofn` は、Protégé、HermiT、Pellet、ELK、FaCT++、Konclude など、OWL 2 FS をサポートするあらゆる推論器で利用できます。逆方向のインポートも対称です：
+出力された `pizza.ofn` は、Protégé、HermiT、Pellet、ELK、FaCT++、Konclude など、OWL 2 FS をサポートするあらゆる推論器で利用できます。逆方向のインポートも対称です（デフォルトは `<input>.vr`、または `-o` で指定）：
 
 ```bash
 $ verum import --from owl2-fs pizza.ofn
 imported → pizza.vr
 ```
 
-往復変換（ラウンドトリップ）の同一性は、監査時に `verum audit --round-trip --by-lineage owl2_fs` によって検証されます。忠実な往復変換はツール間の推論一致における健全性の前提であり、監査クロニクルがオントロジごとに判定を記録します。
+再インポート後は、`verum audit --owl2-classify`（必要に応じて `--format json` を併用）で分類階層と整合性チェックが一致することを確認し、`verum audit --framework-axioms` でプロジェクトの `@framework(owl2_fs, ...)` 依存範囲を列挙します。
 
 ## 7. 相互参照 {#7-cross-references}
 
 - **[検証 → OWL 2 統合](/ja/docs/verification/owl2)** —
   完全なフレームワーク公理パッケージ + DS2HOL-1 変換。
 - **[検証 → フレームワーク公理](/ja/docs/verification/framework-axioms)**
-  — `owl2_fs` が参加する 11 パッケージ / 71 公理のインベントリ。
+  — `owl2_fs` が参加する `core/math/frameworks/` 配下の標準ライブラリ・フレームワーク公理インベントリ。
 - **[stdlib → 理論間相互運用](/ja/docs/stdlib/theory-interop)** —
   `bridges/owl2_to_htt.vr` フレームワーク間変換。
-- **[ATS-V → AP-023 FoundationForgery](/ja/docs/architecture-types/anti-patterns/articulation#ap-023)**
-  — このレシピが実演する整合性違反。
 - **[クックブック → CLI ツール](/ja/docs/cookbook/cli-tool)** — Verum アプリを CLI バイナリとしてパッケージングする。

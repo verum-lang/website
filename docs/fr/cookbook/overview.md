@@ -5,7 +5,7 @@ description: "Recettes orientées tâches — du code réel pour les tâches Ver
 slug: "/fr/docs/cookbook"
 locale: "fr"
 canonicalId: "cookbook/overview"
-canonicalSha256: "b39c5fb2afb69063"
+canonicalSha256: "4039456d72d48ec8"
 ---
 
 # Livre de recettes {#cookbook}
@@ -37,6 +37,14 @@ Vous cherchez des projets guidés plus longs ? Consultez **[Tutoriels](/fr/docs/
   gestion de la demi-fermeture.
 - **[Résolutions DNS](/fr/docs/cookbook/dns)** — enregistrements A/AAAA, SRV, MX,
   délais d’expiration.
+- **[Client QUIC](/fr/docs/cookbook/quic-client)** — annonce client QUIC et
+  paramètres de transport.
+- **[Serveur QUIC](/fr/docs/cookbook/quic-server)** — paramètres de transport
+  serveur QUIC et API d’écoute.
+- **[Client HTTP/3](/fr/docs/cookbook/h3-client)** — réglages `H3Client`,
+  requêtes et réponses sur QUIC.
+- **[Serveur HTTP/3](/fr/docs/cookbook/h3-server)** — point d’accès UDP avec
+  rappel ou gestionnaire HTTP/3 asynchrone.
 
 ## Exécuter du code {#running-code}
 
@@ -60,7 +68,7 @@ Vous cherchez des projets guidés plus longs ? Consultez **[Tutoriels](/fr/docs/
 - **[Mutabilité interne](/fr/docs/cookbook/interior-mutability)** — arbre de
   décision `Cell` / `RefCell` / `OnceCell` / `LazyCell`.
 - **[Partager un état entre tâches](/fr/docs/cookbook/shared-state)** —
-  `Shared<Mutex<T>>`, éviter les interblocages, alternatives atomiques.
+  `Shared<T>`, atomiques, `Mutex<T>`, `RwLock<T>` et acteurs à base de canaux.
 - **[Propriété partagée](/fr/docs/cookbook/shared-ownership)** — sémantique de
   `Shared<T>`, rupture des cycles avec `Weak<T>`.
 
@@ -69,16 +77,20 @@ Vous cherchez des projets guidés plus longs ? Consultez **[Tutoriels](/fr/docs/
 - **[Motifs de raffinement](/fr/docs/cookbook/refinements)** — positif / non nul /
   dans un intervalle, collections indexées par la longueur, texte validé par motif,
   raffinements inter-paramètres.
-- **[Tenseurs sûrs par la forme](/fr/docs/cookbook/shape-safe)** —
-  `Tensor<T, Shape>` avec vérifications de forme matmul / conv à la compilation.
+- **[Tableaux sûrs par la forme](/fr/docs/cookbook/shape-safe)** —
+  `StaticVector` / `StaticMatrix` avec vérifications de dimensions à la
+  compilation et `DynTensor<T>` à forme dynamique.
 - **[Preuves `calc`](/fr/docs/cookbook/calc-proofs)** — raisonnement équationnel
   à l’intérieur d’un corps de fonction.
 - **[Ajouter `@verify(formal)`](/fr/docs/cookbook/adding-verification)** —
   promouvoir des vérifications à l’exécution en invariants prouvés par SMT.
-- **[Prédicats réfléchis](/fr/docs/cookbook/logic-functions)** — étendre
-  sainement le vocabulaire du solveur.
+- **[Prédicats adaptés à la réflexion](/fr/docs/cookbook/logic-functions)** —
+  écrire des fonctions pures que le vérificateur déplie automatiquement.
 - **[Déboguer les échecs SMT](/fr/docs/cookbook/smt-debug)** — diagnostics de
   contre-exemples, délais d’expiration, escalade de stratégie.
+- **[Raisonnement OWL 2](/fr/docs/cookbook/owl2-reasoning)** — classification
+  d’ontologie, vérification de cohérence, `count_o` et aller-retour en
+  Functional-Style Syntax.
 
 ## Mémoire {#memory}
 
@@ -90,8 +102,7 @@ Vous cherchez des projets guidés plus longs ? Consultez **[Tutoriels](/fr/docs/
 ## Métaprogrammation {#metaprogramming}
 
 - **[Écrire un `@derive(...)`](/fr/docs/cookbook/write-a-derive)** — présentation
-  complète de `@derive(DisplayAll)`. (L’étape `verum expand-macros` qu’elle montre
-  n’est pas implémentée — la présentation reste exacte quant à ce que le derive génère.)
+  complète de `@derive(DisplayAll)` et `@derive(Getters)`.
 
 ## Systèmes {#systems}
 
@@ -101,6 +112,15 @@ Vous cherchez des projets guidés plus longs ? Consultez **[Tutoriels](/fr/docs/
   scènes, gestion des événements.
 - **[FFI](/fr/docs/cookbook/ffi)** — appeler des bibliothèques C, contrats de
   frontière, transfert de propriété.
+- **[Scripts shell](/fr/docs/cookbook/shell-scripting)** — échappement sûr par
+  les types, concurrence structurée et DSL de commandes typés.
+
+## Tests et linting {#testing-linting}
+
+- **[Recettes de tests](/fr/docs/cookbook/testing-recipes)** — tests `@property`,
+  `@test_case`, contextes simulés, `catch_unwind` et références de benchmarks.
+- **[Recettes pour le linter](/fr/docs/cookbook/linter-recipes)** — baselines,
+  hooks pré-commit, contrôles réservés aux PR et règles AST personnalisées.
 
 ## Voir aussi {#see-also}
 

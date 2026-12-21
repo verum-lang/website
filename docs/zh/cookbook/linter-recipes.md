@@ -4,7 +4,7 @@ title: Linter 使用指南
 description: "Verum 文档：Linter 使用指南。"
 locale: "zh"
 canonicalId: "cookbook/linter-recipes"
-canonicalSha256: "7a8b758647474b7a"
+canonicalSha256: "5d1d6eeb430899fd"
 slug: "/zh/docs/cookbook/linter-recipes"
 ---
 
@@ -18,13 +18,13 @@ slug: "/zh/docs/cookbook/linter-recipes"
 ## 本地查看“当前有哪些问题” {#local-what-s-broken-right-now}
 
 ```bash
-verum lint                        # 45 条规则全量扫描，采用默认严重级别
+verum lint                        # 按默认严重级别运行所有内置规则
 verum lint --format human         # 带位置下划线与颜色的人类可读输出
 verum lint --format json | jq .   # 用于临时分析的 NDJSON 格式
 verum lint --explain todo-in-code # 查看单条规则的完整文档
 verum lint --explain todo-in-code --open  # 在浏览器中打开文档页面
 verum lint --list-rules           # 列出二进制文件支持的所有规则
-verum lint --list-groups          # verum.strict / nursery / pedantic / ...
+verum lint --list-groups          # verum::strict / verum::nursery / verum::pedantic / ...
 verum lint --watch                # 保存时自动重新检查（300 ms 防抖）
 ```
 
@@ -160,7 +160,7 @@ todo-in-code = "warn"        # 不要因 TODO 导致 CI 失败
   with: { sarif_file: target/lint.sarif }
 ```
 
-`--format github-actions` 会输出 `::error file=…,line=N.msg` 注解，在 GitHub UI 中*直接内联显示在 PR diff 上*——无需额外的报告步骤。
+`--format github-actions` 会输出 `::error file=…,line=N,col=M,title=<rule>::<msg>` 注解，在 GitHub UI 中*直接内联显示在 PR diff 上*——无需额外的报告步骤。
 
 ## CI 门禁（GitLab） {#ci-gate-gitlab}
 
@@ -256,7 +256,7 @@ verum lint --fix && git diff      # 审查修改结果
 
 ```verum
 @allow("unused-import", reason = "needed by derive macro to see it")
-mount stdlib.derive.*;
+mount core.base.protocols.*;
 
 @deny("todo-in-code")
 public fn release_critical_path() { /* … */ }
@@ -345,7 +345,7 @@ paths       = ["src/app/**"]
 kind = "unsafe_block"
 ```
 
-AST 模式规则严格比正则表达式规则更精确——它们通过 `verum_ast.Visitor` 遍历解析后的模块，因此不会在字符串字面量或注释中误触发。它们与内置规则一样参与 `[lint.severity]`、按文件覆盖以及 `@allow(...)`。
+AST 模式规则严格比正则表达式规则更精确——它们通过 `verum_ast::visitor::Visitor` 遍历解析后的模块，因此不会在字符串字面量或注释中误触发。它们与内置规则一样参与 `[lint.severity]`、按文件覆盖以及 `@allow(...)`。
 
 ## 以编程方式读取 lint 输出 {#reading-lint-output-programmatically}
 

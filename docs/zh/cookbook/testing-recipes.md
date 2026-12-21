@@ -4,7 +4,7 @@ title: 测试实战配方
 description: "Verum 文档：测试实战配方。"
 locale: "zh"
 canonicalId: "cookbook/testing-recipes"
-canonicalSha256: "f15a627fcde017a3"
+canonicalSha256: "744bf0514ae493f2"
 slug: "/zh/docs/cookbook/testing-recipes"
 ---
 
@@ -42,13 +42,14 @@ fn encode_decode_round_trip(v: Int) {
 
 ```verum
 mount my_sort.{quicksort};
-mount stdlib.collections.{List};
+mount core.collections.{List};
 
 @property
 fn matches_stdlib_sort(xs: List<Int>) {
     let mine = quicksort(xs.clone());
-    let ref_ = xs.clone().sort();      // 标准库——受信任的基准
-    assert_eq(mine, ref_);
+    let mut expected = xs.clone();
+    expected.sort();                    // 标准库——受信任的基准（原地排序）
+    assert_eq(mine, expected);
 }
 ```
 
@@ -87,7 +88,7 @@ fn normalize_is_idempotent(s: Text) {
 
 ```verum
 @property fn parse_unparse(t: Text) {
-    if let Ok(ast) = parse(&t) {
+    if let Result.Ok(ast) = parse(&t) {
         // parse(unparse(parse(t))) == parse(t) — 通过 AST 往返
         let again = parse(&unparse(&ast)).unwrap();
         assert_eq(ast, again);
@@ -100,7 +101,7 @@ fn normalize_is_idempotent(s: Text) {
 ## 带超时的异步测试 {#async-test-with-timeout}
 
 ```verum
-mount stdlib.time.{timeout};
+mount core.async.timer.{timeout};
 
 @test
 async fn fetch_completes_quickly() {
@@ -125,7 +126,7 @@ fn process_order(id: OrderId) -> Result<Order, Error> using [Database, Logger] {
 fn process_logs_and_returns_order() {
     let mock_db  = FakeDatabase.with_rows([("0042", "alice")]);
     let mock_log = RecordingLogger.new();
-    provide [Database = mock_db, Logger = &mock_log] {
+    provide Database = mock_db, Logger = &mock_log {
         let o = process_order(OrderId(42)).unwrap();
         assert_eq(o.id, OrderId(42));
         assert_contains(&mock_log.entries(), &"processing");
@@ -133,7 +134,7 @@ fn process_logs_and_returns_order() {
 }
 ```
 
-`provide [...]` 代码块限定了 mock 的作用域；退出代码块后即恢复生产环境的依赖绑定。生产代码中所有声明为 `using [X]` 的依赖在测试中都可直接注入替换。
+`provide Ctx = value { ... }` 代码块限定了 mock 的作用域；退出代码块后即恢复生产环境的依赖绑定。生产代码中所有声明为 `using [X]` 的依赖在测试中都可直接注入替换。
 
 ## 测试 Panic 路径 {#testing-a-panic-path}
 
@@ -159,7 +160,7 @@ fn withdrawing_more_than_the_balance_panics() {
 
 `catch_unwind` 才是应当使用的原语，并且它返回 `Result<T, PanicInfo>`——绝不是 `Result<T, Text>`。
 
-:::caution{title="两件看似可行实则不然的事"}
+:::caution{title="捕获 Panic 时的三个常见陷阱"}
 **`assert_panics` 永远无法通过。** `core.base.panic.assert_panics` 看起来像是显而易见的选择，但它本应捕获的 panic 会从其内部逃逸：发生 panic 的函数体会使测试失败，而不发生 panic 的函数体又会使断言失败。没有任何函数体能让它通过。请使用 `catch_unwind`。
 
 **运行时陷阱（trap）不是 panic。** `catch_unwind(|| { let _ = 10 / 0; })` **不会**返回 `Err`——除以零会在展开（unwind）开始之前直接以 `Division by zero` 中止。只有显式的 `panic(…)`（以及构建在其上的断言辅助函数）才是可捕获的。
@@ -190,24 +191,24 @@ fn is_palindrome_table(input: Text, expected: Bool) {
 捕获渲染输出并与提交到仓库中的黄金文件（golden file）进行比对。适用于任何以*“生成这段精确文本”*为契约的代码——错误格式化器、代码生成器、美化打印器、CLI 帮助界面：
 
 ```verum
-mount stdlib.fs;
+mount core.io.file;
 
 @test
 fn renders_greeting_matches_golden() {
     let out = render_greeting(&"Alice");
-    let golden = fs.read_to_string("tests/fixtures/greeting.golden").unwrap();
+    let golden = file.read_to_string(&"tests/fixtures/greeting.golden").unwrap();
     assert_eq(out, golden);
 }
 ```
 
-当输出是有意变更时，更新黄金文件：`fs.write("tests/fixtures/greeting.golden", &actual)`。
+当输出是有意变更时，更新黄金文件：`file.write(&"tests/fixtures/greeting.golden", &actual)`。
 
 ## 隔离不稳定测试 {#locking-down-a-flake}
 
 ```verum
 @test
 @ignore(reason = "depends on network — manual run only")
-fn fetches_real_data() { … }
+fn fetches_real_data() { /* 网络调用 */ }
 ```
 
 ```bash
@@ -221,21 +222,29 @@ verum test --ignored                # 仅运行不稳定/被跳过的测试
 ## CI 中的基准测试回归检查 {#bench-regression-check-in-ci}
 
 ```bash
-# 修改前：锁定当前基准数据
+# 修改前：锁定当前基准数据（写入 target/bench/main.json）
 verum bench --aot --save-baseline main
 
-# 修改后：对比差异
-verum bench --aot --baseline main --noise-threshold 5.0 --format json > diff.json
+# 修改后：打印带显著性检验的对比表格
+verum bench --aot --baseline main --noise-threshold 5.0
 
-# CI 门禁：当且仅当没有任何基准测试真正发生回归时通过
-jq -e '[.results[] | select(.regressed == true)] | length == 0' diff.json
+# 面向 CI 门禁的机器可读 JSON（verum-bench/v1），与 target/bench/main.json 对比
+verum bench --aot --format json > current.json
+jq -e --slurpfile base target/bench/main.json '
+  ($base[0].results | map({(.name): .}) | add) as $b |
+  [ .results[] | select($b[.name] != null)
+    | . as $c | $b[.name] as $o
+    | select((($c.median_ns - $o.median_ns) / $o.median_ns * 100) > 5.0
+             and $c.ci95_lo_ns > $o.ci95_hi_ns)
+  ] | length == 0
+' current.json
 ```
 
-回归的判定标准 = 中位数移动超过阈值 **且** 95% 置信区间互不重叠。两个条件必须同时满足。
+回归的判定标准 = 中位数变慢幅度超过阈值 **且** 95% 置信区间互不重叠。两个条件必须同时满足。
 
 ## 延伸阅读 {#see-also}
 
 - **[指南 → 测试最佳实践](/zh/docs/guides/testing-best-practices)** — 设计原则与反模式。
 - **[教程 → 测试实战演练](/zh/docs/tutorials/testing-walkthrough)** — 完整的开发者工作流。
 - **[工具链 → 属性测试](/zh/docs/tooling/property-testing)** — 生成器与收缩器参考。
-- **[实战配方 → 逻辑函数](/zh/docs/cookbook/logic-functions)** — 基于不变量的证明与属性测试（PBT）的对比。
+- **[实战配方 → 反射友好的谓词](/zh/docs/cookbook/logic-functions)** — 基于不变量的证明与属性测试（PBT）的对比。

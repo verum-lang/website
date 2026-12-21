@@ -3,7 +3,7 @@ title: "Reflexionsfreundliche Prädikate"
 description: "Reine Funktionen schreiben, die der Solver entfalten kann – und was zu tun ist, wenn ein Prädikat aus dem Fragment fällt."
 locale: "de"
 canonicalId: "cookbook/logic-functions"
-canonicalSha256: "0743450df7c47cf5"
+canonicalSha256: "d504124d95a2cae4"
 slug: "/de/docs/cookbook/logic-functions"
 ---
 
@@ -32,23 +32,43 @@ public pure fn is_positive(n: Int) -> Bool {
 
 Vier Anforderungen, allesamt mechanisch geprüft:
 
-- **Rein (`pure`)** — keine `using [...]`-Kontexte. Eine Funktion, deren
+- **Kontextfrei** — keine `using [...]`-Kontexte. Eine Funktion, deren
   Ergebnis von injiziertem Zustand abhängen kann, hat keine feste
   Bedeutung, die sich axiomatisieren ließe.
-- **Ein Ausdruck** — der Rumpf ist ein einzelner Ausdruck oder ein Block,
-  dessen einziger Inhalt ein abschließender Ausdruck ist. Ein Rumpf mit
-  mehreren Anweisungen wird nicht reflektiert.
-- **Parametrisiert** — eine nullstellige Funktion ist eine Konstante,
-  keine Definition, deren Entfaltung sich lohnt.
-- **Innerhalb des Fragments** — Arithmetik, Vergleiche, boolesche
-  Junktoren, `if`/`else`, Aufrufe anderer reflektierter Funktionen,
-  `match` über nullstellige Varianten, Feldzugriffe und
-  Protokollmethodenaufrufe.
+- **Parametrisiert mit Rumpf** — eine nullstellige Funktion ist eher eine
+  Konstante als eine zu entfaltende Definition, und eine rumpflose
+  Deklaration hat nichts zu entfalten.
+- **Auf einen Ausdruck faltbar** — der Rumpf ist ein einzelner Ausdruck
+  oder ein Block mit abschließendem Ausdruck, dessen Anweisungen aus
+  geradlinigen `let`-Bindungen, einfachen `=`-Neuzuweisungen an lokal
+  eingeführte Variablen, Early-Return-Wächtern (`if c { return e; }`) und
+  `while`-Schleifen mit konstanter Durchlaufzahl bestehen (abgerollt
+  innerhalb der begrenzten Anweisungs- und Knotenbudgets der Faltung).
+- **Innerhalb des Fragments** — Arithmetik, bitweise 64-Bit-Integer-Operationen
+  (`&`, `|`, `^`), Vergleiche, boolesche Junktoren, `if`/`else`, Aufrufe
+  anderer reflektierter Funktionen, unbewachte `match`-Ausdrücke über
+  nullstellige und nutzlasttragende Varianten, erweiternde Casts,
+  Record-Feldzugriffe, Positionszugriffe auf Tupel/Newtypes (`a.0`),
+  Indizierung (`xs[i]`) sowie Protokoll-/Impl-Methodenaufrufe.
 
-Eine Funktion, die eine dieser Bedingungen verfehlt, wird nicht
-abgelehnt — sie bleibt schlicht ein uninterpretiertes Symbol, und Ziele,
-die sie erwähnen, bleiben uneingeschränkt. Auf genau diese Stille gilt
-es zu achten.
+Eine als `pure` deklarierte Funktion (ohne `async`, Generator, `extern`
+oder `throws`), die Parameter und einen Rumpf außerhalb dieses Fragments
+besitzt, wird nicht abgelehnt — sie erhält eine **opake Deklaration**
+`(declare-fun f …)` ohne definierendes Axiom, sodass Kongruenz
+(`f(x) == f(x)`) weiterhin gilt und Ziele, die sie nennen, wohlgeformt
+bleiben, ihr Rumpf jedoch nicht entfaltet wird. Nicht-`pure`, nullstellige,
+rumpflose oder kontextbehaftete Funktionen werden vollständig abgewiesen.
+Auf genau diese Stille gilt es zu achten.
+
+Geradlinige `let`-Bindungen und Early-Return-Wächter werden automatisch
+in den abschließenden Ausdruck eingefaltet:
+
+```verum
+public pure fn doubled_differs(n: Int) -> Bool {
+    let d = n + n;
+    d != n + 1
+}
+```
 
 ## Prädikate über Records {#predicates-over-records}
 
@@ -143,7 +163,9 @@ instanziiert wurde, sowie beide Seiten einer fehlgeschlagenen
 Unifikation. Zwei Fehler sehen von außen gleich aus, sind innen aber
 gegensätzlich: ein Prädikat, das nie reflektiert wurde (Ziel
 uneingeschränkt), und eine Prämisse, die tatsächlich nicht unter den
-Hypothesen vorkommt.
+Hypothesen vorkommt. Führen Sie den Befehl mit `VERUM_LOG=debug` aus, um
+zu sehen, welches Reflexions-Gate eine Funktion abgewiesen oder als opak
+deklariert hat.
 
 ## Fallstricke {#pitfalls}
 

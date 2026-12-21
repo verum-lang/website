@@ -3,7 +3,7 @@ title: "Predicados aptos para reflexión"
 description: "Cómo escribir funciones puras que el solucionador pueda desplegar, y qué hacer cuando un predicado queda fuera del fragmento."
 locale: "es"
 canonicalId: "cookbook/logic-functions"
-canonicalSha256: "0743450df7c47cf5"
+canonicalSha256: "d504124d95a2cae4"
 slug: "/es/docs/cookbook/logic-functions"
 ---
 
@@ -32,23 +32,44 @@ public pure fn is_positive(n: Int) -> Bool {
 
 Cuatro requisitos, todos comprobados mecánicamente:
 
-- **Pura** — sin contextos `using [...]`. Una función cuyo resultado
-  pueda depender de estado inyectado no tiene un significado fijo que
-  axiomatizar.
-- **Una sola expresión** — el cuerpo es una única expresión, o un bloque
-  cuyo único contenido es una expresión final. Un cuerpo con varias
-  sentencias no se refleja.
-- **Parametrizada** — una función sin parámetros es una constante, no una
-  definición que merezca desplegarse.
-- **Dentro del fragmento** — aritmética, comparaciones, conectivos
-  booleanos, `if`/`else`, llamadas a otras funciones reflejadas, `match`
-  sobre variantes sin parámetros, acceso a campos y llamadas a métodos
-  de protocolo.
+- **Sin contextos** — sin contextos `using [...]`. Una función cuyo
+  resultado pueda depender de estado inyectado no tiene un significado
+  fijo que axiomatizar.
+- **Parametrizada y con cuerpo** — una función sin parámetros es una
+  constante más que una definición desplegable, y una declaración sin
+  cuerpo no tiene nada que desplegar.
+- **Plegable a una sola expresión** — el cuerpo es una única expresión, o
+  un bloque terminado en una expresión final cuyas sentencias consisten en
+  enlaces `let` lineales, reasignaciones simples `=` a variables locales,
+  guardias de retorno temprano (`if c { return e; }`) y bucles `while` con
+  número constante de iteraciones (desenrollados dentro de los límites
+  acotados de sentencias y nodos del plegado).
+- **Dentro del fragmento** — aritmética, operaciones bit a bit de 64 bits
+  sobre enteros (`&`, `|`, `^`), comparaciones, conectivos booleanos,
+  `if`/`else`, llamadas a otras funciones reflejadas, `match` sin guardias
+  sobre variantes sin parámetros y con carga útil, conversiones de
+  ampliación, acceso a campos de registros, acceso posicional a tuplas o
+  newtypes (`a.0`), indexación (`xs[i]`) y llamadas a métodos de protocolo
+  o de implementación.
 
-Una función que incumple cualquiera de estos requisitos no se rechaza:
-simplemente permanece como un símbolo no interpretado y los objetivos que
-la mencionan quedan sin restricciones. Ese silencio es lo que conviene
-vigilar.
+Una función declarada `pure` (y que no sea `async`, generador, `extern` ni
+`throws`) con parámetros y un cuerpo fuera de este fragmento no se
+rechaza: recibe una **declaración opaca** `(declare-fun f …)` sin axioma
+de definición, de modo que la congruencia (`f(x) == f(x)`) sigue siendo
+válida y los objetivos que la nombran permanecen bien formados, aunque su
+cuerpo no se despliegue. Las funciones no `pure`, sin parámetros, sin
+cuerpo o con contextos se descartan por completo. Ese silencio es lo que
+conviene vigilar.
+
+Los enlaces `let` lineales y las guardias de retorno temprano se pliegan
+automáticamente en la expresión final:
+
+```verum
+public pure fn doubled_differs(n: Int) -> Bool {
+    let d = n + n;
+    d != n + 1
+}
+```
 
 ## Predicados sobre registros {#predicates-over-records}
 
@@ -137,10 +158,11 @@ $ VERUM_TRACE_PROOFS=1 verum verify path/to/file.vr
 ```
 
 La traza nombra cada táctica, el objetivo al que se enfrentó, cómo se
-instancio un lema y ambos lados de una unificación fallida. Dos fallos
+instanció un lema y ambos lados de una unificación fallida. Dos fallos
 parecen iguales desde fuera y son opuestos por dentro: un predicado que
 nunca se reflejó (objetivo sin restricciones) y una premisa que
-genuinamente no figura entre las hipótesis.
+genuinamente no figura entre las hipótesis. Ejecuta con `VERUM_LOG=debug`
+para ver qué puerta de reflexión descartó una función o la declaró opaca.
 
 ## Problemas frecuentes {#pitfalls}
 

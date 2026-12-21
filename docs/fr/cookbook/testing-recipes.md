@@ -4,7 +4,7 @@ title: Recettes de test
 description: "Documentation Verum : Recettes de test."
 locale: "fr"
 canonicalId: "cookbook/testing-recipes"
-canonicalSha256: "f15a627fcde017a3"
+canonicalSha256: "744bf0514ae493f2"
 slug: "/fr/docs/cookbook/testing-recipes"
 ---
 
@@ -46,13 +46,14 @@ et elles détectent instantanément les régressions lors des refactorisations.
 
 ```verum
 mount my_sort.{quicksort};
-mount stdlib.collections.{List};
+mount core.collections.{List};
 
 @property
 fn matches_stdlib_sort(xs: List<Int>) {
     let mine = quicksort(xs.clone());
-    let ref_ = xs.clone().sort();      // stdlib — de confiance
-    assert_eq(mine, ref_);
+    let mut expected = xs.clone();
+    expected.sort();                    // stdlib — de confiance (tri en place)
+    assert_eq(mine, expected);
 }
 ```
 
@@ -94,7 +95,7 @@ normalisation d'URL, canonisation JSON, simplification d'AST.
 
 ```verum
 @property fn parse_unparse(t: Text) {
-    if let Ok(ast) = parse(&t) {
+    if let Result.Ok(ast) = parse(&t) {
         // parse(unparse(parse(t))) == parse(t) — aller-retour via l'AST
         let again = parse(&unparse(&ast)).unwrap();
         assert_eq(ast, again);
@@ -108,7 +109,7 @@ Dès que vous avez `f` et `f_inv`, la propriété `f_inv(f(x)) == x`
 ## Test asynchrone avec délai d'expiration {#async-test-with-timeout}
 
 ```verum
-mount stdlib.time.{timeout};
+mount core.async.timer.{timeout};
 
 @test
 async fn fetch_completes_quickly() {
@@ -134,7 +135,7 @@ fn process_order(id: OrderId) -> Result<Order, Error> using [Database, Logger] {
 fn process_logs_and_returns_order() {
     let mock_db  = FakeDatabase.with_rows([("0042", "alice")]);
     let mock_log = RecordingLogger.new();
-    provide [Database = mock_db, Logger = &mock_log] {
+    provide Database = mock_db, Logger = &mock_log {
         let o = process_order(OrderId(42)).unwrap();
         assert_eq(o.id, OrderId(42));
         assert_contains(&mock_log.entries(), &"processing");
@@ -142,7 +143,7 @@ fn process_logs_and_returns_order() {
 }
 ```
 
-Les blocs `provide [...]` délimitent la portée des mocks ; le câblage de production est restauré
+Les blocs `provide Ctx = value { ... }` délimitent la portée des mocks ; le câblage de production est restauré
 à la sortie. Tout ce qui utilise `using [X]` en production devient injectable dans les
 tests.
 
@@ -172,7 +173,7 @@ fn withdrawing_more_than_the_balance_panics() {
 `catch_unwind` est la primitive à employer, et elle répond
 `Result<T, PanicInfo>` — jamais `Result<T, Text>`.
 
-:::caution{title="Deux choses qui semblent fonctionner et ne fonctionnent pas"}
+:::caution{title="Trois pièges lors de l'interception des paniques"}
 **`assert_panics` ne réussit jamais.** `core.base.panic.assert_panics` se lit
 comme le choix évident, mais la panique qu'il est censé intercepter lui échappe : un corps qui panique fait échouer le test, et un
 corps qui ne panique pas fait échouer l'assertion. Il n'existe aucun corps pour lequel il
@@ -214,25 +215,25 @@ le dépôt. Utile pour tout code dont le contrat est *« produire exactement ce
 texte »* — formateurs d'erreurs, génération de code, afficheurs formatés, écrans d'aide CLI :
 
 ```verum
-mount stdlib.fs;
+mount core.io.file;
 
 @test
 fn renders_greeting_matches_golden() {
     let out = render_greeting(&"Alice");
-    let golden = fs.read_to_string("tests/fixtures/greeting.golden").unwrap();
+    let golden = file.read_to_string(&"tests/fixtures/greeting.golden").unwrap();
     assert_eq(out, golden);
 }
 ```
 
 Mettez à jour le fichier de référence lorsque la sortie change intentionnellement :
-`fs.write("tests/fixtures/greeting.golden", &actual)`.
+`file.write(&"tests/fixtures/greeting.golden", &actual)`.
 
 ## Verrouiller un test instable {#locking-down-a-flake}
 
 ```verum
 @test
 @ignore(reason = "depends on network — manual run only")
-fn fetches_real_data() { … }
+fn fetches_real_data() { /* appel réseau */ }
 ```
 
 ```bash
@@ -247,17 +248,25 @@ ne va pas. Marquez-les, corrigez-les plus tard.
 ## Vérification de régression des benchmarks en CI {#bench-regression-check-in-ci}
 
 ```bash
-# avant modification : fixer les chiffres actuels
+# avant modification : fixer les chiffres actuels (écrit target/bench/main.json)
 verum bench --aot --save-baseline main
 
-# après modification : comparer
-verum bench --aot --baseline main --noise-threshold 5.0 --format json > diff.json
+# après modification : afficher un tableau comparatif avec test de significativité
+verum bench --aot --baseline main --noise-threshold 5.0
 
-# porte CI : échouer ssi un benchmark a réellement régressé
-jq -e '[.results[] | select(.regressed == true)] | length == 0' diff.json
+# JSON lisible par machine (verum-bench/v1) pour une porte CI contre target/bench/main.json
+verum bench --aot --format json > current.json
+jq -e --slurpfile base target/bench/main.json '
+  ($base[0].results | map({(.name): .}) | add) as $b |
+  [ .results[] | select($b[.name] != null)
+    | . as $c | $b[.name] as $o
+    | select((($c.median_ns - $o.median_ns) / $o.median_ns * 100) > 5.0
+             and $c.ci95_lo_ns > $o.ci95_hi_ns)
+  ] | length == 0
+' current.json
 ```
 
-Régression = la médiane s'est déplacée au-delà du seuil ET les IC à 95 %
+Régression = la médiane a ralenti au-delà du seuil ET les IC à 95 %
 ne se chevauchent pas. Les deux conditions doivent être réunies.
 
 ## Voir aussi {#see-also}
@@ -265,4 +274,4 @@ ne se chevauchent pas. Les deux conditions doivent être réunies.
 - **[Guides → Bonnes pratiques de test](/fr/docs/guides/testing-best-practices)** — règles de conception et anti-modèles.
 - **[Tutoriels → Parcours de test](/fr/docs/tutorials/testing-walkthrough)** — parcours complet du développeur.
 - **[Outillage → Tests par propriétés](/fr/docs/tooling/property-testing)** — référence du générateur et du réducteur.
-- **[Recettes → Fonctions logiques](/fr/docs/cookbook/logic-functions)** — preuves sur invariants vs PBT.
+- **[Recettes → Prédicats adaptés à la réflexion](/fr/docs/cookbook/logic-functions)** — preuves sur invariants vs PBT.

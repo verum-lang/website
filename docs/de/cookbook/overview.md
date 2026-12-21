@@ -5,7 +5,7 @@ description: Aufgabenorientierte Rezepte – praxisnaher Code für typische Veru
 slug: "/de/docs/cookbook"
 locale: "de"
 canonicalId: "cookbook/overview"
-canonicalSha256: "b39c5fb2afb69063"
+canonicalSha256: "4039456d72d48ec8"
 ---
 
 # Kochbuch {#cookbook}
@@ -40,6 +40,14 @@ Suchen Sie ausführlichere geführte Projekte? Siehe
   Behandlung von Half-Close.
 - **[DNS-Abfragen](/de/docs/cookbook/dns)** — A-/AAAA-Records, SRV, MX,
   Timeouts.
+- **[QUIC-Client](/de/docs/cookbook/quic-client)** — QUIC-Client-Ankündigung
+  und Transportparameter.
+- **[QUIC-Server](/de/docs/cookbook/quic-server)** — QUIC-Server-Transportparameter
+  und Listener-API.
+- **[HTTP/3-Client](/de/docs/cookbook/h3-client)** — `H3Client`-Einstellungen,
+  Anfragen und Antworten über QUIC.
+- **[HTTP/3-Server](/de/docs/cookbook/h3-server)** — UDP-Endpunkt mit Callback-
+  oder asynchronem HTTP/3-Handler.
 
 ## Code ausführen {#running-code}
 
@@ -63,7 +71,7 @@ Suchen Sie ausführlichere geführte Projekte? Siehe
 - **[Innere Veränderlichkeit](/de/docs/cookbook/interior-mutability)** —
   Entscheidungsbaum für `Cell` / `RefCell` / `OnceCell` / `LazyCell`.
 - **[Zustand zwischen Tasks teilen](/de/docs/cookbook/shared-state)** —
-  `Shared<Mutex<T>>`, Deadlocks vermeiden, atomare Alternativen.
+  `Shared<T>`, Atomics, `Mutex<T>`, `RwLock<T>` und kanalbasierte Aktoren.
 - **[Geteilte Eigentümerschaft](/de/docs/cookbook/shared-ownership)** —
   Semantik von `Shared<T>`, Zyklen mit `Weak<T>` aufbrechen.
 
@@ -72,17 +80,20 @@ Suchen Sie ausführlichere geführte Projekte? Siehe
 - **[Verfeinerungsmuster](/de/docs/cookbook/refinements)** — positiv /
   ungleich null / im Wertebereich, längenindizierte Kollektionen,
   mustervalidierter Text, parameterübergreifende Verfeinerungen.
-- **[Shape-sichere Tensoren](/de/docs/cookbook/shape-safe)** —
-  `Tensor<T, Shape>` mit Shape-Prüfungen für Matmul / Conv zur
-  Kompilierzeit.
+- **[Shape-sichere Arrays](/de/docs/cookbook/shape-safe)** —
+  `StaticVector` / `StaticMatrix` mit Dimensionsprüfungen zur Kompilierzeit
+  sowie zur Laufzeit geformte `DynTensor<T>`.
 - **[`calc`-Beweise](/de/docs/cookbook/calc-proofs)** — gleichungsbasiertes
   Schließen innerhalb eines Funktionsrumpfes.
 - **[`@verify(formal)` hinzufügen](/de/docs/cookbook/adding-verification)** —
   Laufzeitprüfungen zu SMT-bewiesenen Invarianten hochstufen.
-- **[Reflektierte Prädikate](/de/docs/cookbook/logic-functions)** — das
-  Vokabular des Solvers fundiert erweitern.
+- **[Reflexionsfreundliche Prädikate](/de/docs/cookbook/logic-functions)** —
+  reine Funktionen schreiben, die der Verifikator automatisch entfaltet.
 - **[SMT-Fehlersuche](/de/docs/cookbook/smt-debug)** —
   Gegenbeispiel-Diagnosen, Timeouts, Strategie-Eskalation.
+- **[OWL-2-Schlussfolgern](/de/docs/cookbook/owl2-reasoning)** —
+  Ontologieklassifikation, Konsistenzprüfungen, `count_o` und
+  Functional-Style-Syntax-Roundtrip.
 
 ## Speicher {#memory}
 
@@ -94,10 +105,8 @@ Suchen Sie ausführlichere geführte Projekte? Siehe
 ## Metaprogrammierung {#metaprogramming}
 
 - **[Ein `@derive(...)` schreiben](/de/docs/cookbook/write-a-derive)** —
-  eine vollständige Schritt-für-Schritt-Anleitung zu
-  `@derive(DisplayAll)`. (Der dort gezeigte Schritt `verum
-  expand-macros` ist nicht implementiert — die Anleitung beschreibt
-  dennoch korrekt, was das Derive erzeugt.)
+  eine vollständige Schritt-für-Schritt-Anleitung zu `@derive(DisplayAll)`
+  und `@derive(Getters)`.
 
 ## Systemprogrammierung {#systems}
 
@@ -107,6 +116,15 @@ Suchen Sie ausführlichere geführte Projekte? Siehe
   Terminal-Framework, Szenen, Ereignisbehandlung.
 - **[FFI](/de/docs/cookbook/ffi)** — C-Bibliotheken aufrufen,
   Grenzverträge, Eigentumsübergang.
+- **[Shell-Skripting](/de/docs/cookbook/shell-scripting)** — typsicheres
+  Escaping, strukturierte Nebenläufigkeit, typisierte Befehls-DSLs.
+
+## Testen und Linting {#testing-linting}
+
+- **[Test-Rezepte](/de/docs/cookbook/testing-recipes)** — `@property`-Tests,
+  `@test_case`, gemockte Kontexte, `catch_unwind` und Benchmark-Baselines.
+- **[Linter-Rezepte](/de/docs/cookbook/linter-recipes)** — Baselines,
+  Pre-Commit-Hooks, PR-bezogene Gates und eigene AST-Regeln.
 
 ## Siehe auch {#see-also}
 

@@ -4,7 +4,7 @@ title: "テストレシピ集"
 description: "Verum ドキュメント: テストレシピ集。"
 locale: "ja"
 canonicalId: "cookbook/testing-recipes"
-canonicalSha256: "f15a627fcde017a3"
+canonicalSha256: "744bf0514ae493f2"
 slug: "/ja/docs/cookbook/testing-recipes"
 ---
 
@@ -42,13 +42,14 @@ JSON、BSON、Protobuf、独自のバイナリ形式など、あらゆるシリ�
 
 ```verum
 mount my_sort.{quicksort};
-mount stdlib.collections.{List};
+mount core.collections.{List};
 
 @property
 fn matches_stdlib_sort(xs: List<Int>) {
     let mine = quicksort(xs.clone());
-    let ref_ = xs.clone().sort();      // 標準ライブラリ — 信頼できる参照実装
-    assert_eq(mine, ref_);
+    let mut expected = xs.clone();
+    expected.sort();                    // 標準ライブラリ — 信頼できる参照実装（インプレースソート）
+    assert_eq(mine, expected);
 }
 ```
 
@@ -87,7 +88,7 @@ fn normalize_is_idempotent(s: Text) {
 
 ```verum
 @property fn parse_unparse(t: Text) {
-    if let Ok(ast) = parse(&t) {
+    if let Result.Ok(ast) = parse(&t) {
         // parse(unparse(parse(t))) == parse(t) — AST 経由のラウンドトリップ
         let again = parse(&unparse(&ast)).unwrap();
         assert_eq(ast, again);
@@ -100,7 +101,7 @@ fn normalize_is_idempotent(s: Text) {
 ## タイムアウト付き非同期テスト {#async-test-with-timeout}
 
 ```verum
-mount stdlib.time.{timeout};
+mount core.async.timer.{timeout};
 
 @test
 async fn fetch_completes_quickly() {
@@ -125,7 +126,7 @@ fn process_order(id: OrderId) -> Result<Order, Error> using [Database, Logger] {
 fn process_logs_and_returns_order() {
     let mock_db  = FakeDatabase.with_rows([("0042", "alice")]);
     let mock_log = RecordingLogger.new();
-    provide [Database = mock_db, Logger = &mock_log] {
+    provide Database = mock_db, Logger = &mock_log {
         let o = process_order(OrderId(42)).unwrap();
         assert_eq(o.id, OrderId(42));
         assert_contains(&mock_log.entries(), &"processing");
@@ -133,7 +134,7 @@ fn process_logs_and_returns_order() {
 }
 ```
 
-`provide [...]` ブロックがモックのスコープを区切り、ブロックを抜けると本番用の配線が復元されます。本番コードで `using [X]` と宣言されているものはすべてテストで注入可能です。
+`provide Ctx = value { ... }` ブロックがモックのスコープを区切り、ブロックを抜けると本番用の配線が復元されます。本番コードで `using [X]` と宣言されているものはすべてテストで注入可能です。
 
 ## パニック経路のテスト {#testing-a-panic-path}
 
@@ -159,7 +160,7 @@ fn withdrawing_more_than_the_balance_panics() {
 
 `catch_unwind` がこの用途に使うべきプリミティブであり、返り値は `Result<T, PanicInfo>` です（`Result<T, Text>` ではありません）。
 
-:::caution{title="動作するように見えて実際には動かない 2 つのこと"}
+:::caution{title="パニック捕捉における 3 つの落とし穴"}
 **`assert_panics` は絶対に成功しません。** `core.base.panic.assert_panics` はいかにも適切な選択肢に見えますが、捕捉すべきパニックが外へ漏れてしまいます。本体がパニックすればテストが失敗し、パニックしなければアサーションが失敗します。この関数が成功する本体は存在しません。代わりに `catch_unwind` を使用してください。
 
 **ランタイムトラップはパニックではありません。** `catch_unwind(|| { let _ = 10 / 0; })` は `Err` を返しません — ゼロ除算は巻き戻し（unwind）が始まる前に `Division by zero` でアボートします。捕捉可能なのは明示的な `panic(…)`（およびそれを基盤に作られたアサーションヘルパー）だけです。
@@ -190,25 +191,25 @@ fn is_palindrome_table(input: Text, expected: Bool) {
 レンダリングされた出力をキャプチャし、リポジトリにチェックインされたゴールデンファイルと差分比較します。エラーフォーマッタ、コード生成、プリティプリンタ、CLI ヘルプ画面など、「*この正確なテキストを生成する*」ことが契約であるコードに有用です。
 
 ```verum
-mount stdlib.fs;
+mount core.io.file;
 
 @test
 fn renders_greeting_matches_golden() {
     let out = render_greeting(&"Alice");
-    let golden = fs.read_to_string("tests/fixtures/greeting.golden").unwrap();
+    let golden = file.read_to_string(&"tests/fixtures/greeting.golden").unwrap();
     assert_eq(out, golden);
 }
 ```
 
 出力を意図的に変更したときはゴールデンファイルを更新します：
-`fs.write("tests/fixtures/greeting.golden", &actual)`。
+`file.write(&"tests/fixtures/greeting.golden", &actual)`。
 
 ## 不安定なテストの隔離 {#locking-down-a-flake}
 
 ```verum
 @test
 @ignore(reason = "depends on network — manual run only")
-fn fetches_real_data() { … }
+fn fetches_real_data() { /* ネットワーク呼び出し */ }
 ```
 
 ```bash
@@ -222,21 +223,29 @@ verum test --ignored                # 不安定／スキップ対象のテスト
 ## CI でのベンチマーク回帰チェック {#bench-regression-check-in-ci}
 
 ```bash
-# 変更前: 現在の数値を記録する
+# 変更前: 現在の数値を記録する（target/bench/main.json を書き出す）
 verum bench --aot --save-baseline main
 
-# 変更後: 差分を比較する
-verum bench --aot --baseline main --noise-threshold 5.0 --format json > diff.json
+# 変更後: 有意性チェック付きの比較表を表示する
+verum bench --aot --baseline main --noise-threshold 5.0
 
-# CI ゲート: 実際に性能回帰したベンチマークがある場合にのみ失敗させる
-jq -e '[.results[] | select(.regressed == true)] | length == 0' diff.json
+# target/bench/main.json に対する CI ゲート用の機械可読 JSON（verum-bench/v1）
+verum bench --aot --format json > current.json
+jq -e --slurpfile base target/bench/main.json '
+  ($base[0].results | map({(.name): .}) | add) as $b |
+  [ .results[] | select($b[.name] != null)
+    | . as $c | $b[.name] as $o
+    | select((($c.median_ns - $o.median_ns) / $o.median_ns * 100) > 5.0
+             and $c.ci95_lo_ns > $o.ci95_hi_ns)
+  ] | length == 0
+' current.json
 ```
 
-性能回帰（Regression）＝ 中央値がしきい値を超えて悪化し、かつ 95% 信頼区間（CI）が重ならない場合。両方の条件が同時に成り立つ必要があります。
+性能回帰（Regression）＝ 中央値がしきい値を超えて遅くなり、かつ 95% 信頼区間（CI）が重ならない場合。両方の条件が同時に成り立つ必要があります。
 
 ## 関連項目 {#see-also}
 
 - **[ガイド → テストのベストプラクティス](/ja/docs/guides/testing-best-practices)** — 設計ルールとアンチパターン。
 - **[チュートリアル → テストウォークスルー](/ja/docs/tutorials/testing-walkthrough)** — 開発者向けの一連のワークフロー。
 - **[ツール → プロパティテスト](/ja/docs/tooling/property-testing)** — ジェネレータとシュリンカのリファレンス。
-- **[クックブック → 論理関数](/ja/docs/cookbook/logic-functions)** — PBT と不変条件に対する証明の使い分け。
+- **[クックブック → リフレクション対応の述語](/ja/docs/cookbook/logic-functions)** — PBT と不変条件に対する証明の使い分け。

@@ -43,13 +43,14 @@ and they catch refactor regressions instantly.
 
 ```verum
 mount my_sort.{quicksort};
-mount stdlib.collections.{List};
+mount core.collections.{List};
 
 @property
 fn matches_stdlib_sort(xs: List<Int>) {
     let mine = quicksort(xs.clone());
-    let ref_ = xs.clone().sort();      // stdlib — trusted
-    assert_eq(mine, ref_);
+    let mut expected = xs.clone();
+    expected.sort();                    // stdlib — trusted (sorts in place)
+    assert_eq(mine, expected);
 }
 ```
 
@@ -91,7 +92,7 @@ URL normalisation, JSON canonicalisation, AST simplification.
 
 ```verum
 @property fn parse_unparse(t: Text) {
-    if let Ok(ast) = parse(&t) {
+    if let Result.Ok(ast) = parse(&t) {
         // parse(unparse(parse(t))) == parse(t) — round-trip via AST
         let again = parse(&unparse(&ast)).unwrap();
         assert_eq(ast, again);
@@ -105,7 +106,7 @@ Whenever you have `f` and `f_inv`, the property `f_inv(f(x)) == x`
 ## Async test with timeout
 
 ```verum
-mount stdlib.time.{timeout};
+mount core.async.timer.{timeout};
 
 @test
 async fn fetch_completes_quickly() {
@@ -131,7 +132,7 @@ fn process_order(id: OrderId) -> Result<Order, Error> using [Database, Logger] {
 fn process_logs_and_returns_order() {
     let mock_db  = FakeDatabase.with_rows([("0042", "alice")]);
     let mock_log = RecordingLogger.new();
-    provide [Database = mock_db, Logger = &mock_log] {
+    provide Database = mock_db, Logger = &mock_log {
         let o = process_order(OrderId(42)).unwrap();
         assert_eq(o.id, OrderId(42));
         assert_contains(&mock_log.entries(), &"processing");
@@ -139,8 +140,8 @@ fn process_logs_and_returns_order() {
 }
 ```
 
-`provide [...]` blocks scope the mocks; production wiring is restored
-on exit. Anything `using [X]` in production becomes injectable in
+`provide Ctx = value { ... }` blocks scope the mocks; production wiring is
+restored on exit. Anything `using [X]` in production becomes injectable in
 tests.
 
 ## Testing a panic path
@@ -169,7 +170,7 @@ fn withdrawing_more_than_the_balance_panics() {
 `catch_unwind` is the primitive to reach for, and it answers
 `Result<T, PanicInfo>` — never `Result<T, Text>`.
 
-:::caution{title="Two things that look like they work and do not"}
+:::caution{title="Three pitfalls when catching panics"}
 **`assert_panics` never passes.** `core.base.panic.assert_panics` reads
 as the obvious choice, but the panic it is meant to catch escapes it: a body that panics fails the test, and a
 body that does not fails the assertion. There is no body for which it
@@ -211,25 +212,25 @@ the repo. Useful for any code whose contract is *“produce this exact
 text”* — error formatters, codegen, pretty-printers, CLI help screens:
 
 ```verum
-mount stdlib.fs;
+mount core.io.file;
 
 @test
 fn renders_greeting_matches_golden() {
     let out = render_greeting(&"Alice");
-    let golden = fs.read_to_string("tests/fixtures/greeting.golden").unwrap();
+    let golden = file.read_to_string(&"tests/fixtures/greeting.golden").unwrap();
     assert_eq(out, golden);
 }
 ```
 
 Update the golden when the output is intentionally changed:
-`fs.write("tests/fixtures/greeting.golden", &actual)`.
+`file.write(&"tests/fixtures/greeting.golden", &actual)`.
 
 ## Locking down a flake
 
 ```verum
 @test
 @ignore(reason = "depends on network — manual run only")
-fn fetches_real_data() { … }
+fn fetches_real_data() { /* network call */ }
 ```
 
 ```bash
@@ -244,22 +245,30 @@ wrong. Mark them, fix them later.
 ## Bench regression check in CI
 
 ```bash
-# pre-change: lock in current numbers
+# pre-change: lock in current numbers (writes target/bench/main.json)
 verum bench --aot --save-baseline main
 
-# post-change: diff
-verum bench --aot --baseline main --noise-threshold 5.0 --format json > diff.json
+# post-change: print side-by-side table with significance check
+verum bench --aot --baseline main --noise-threshold 5.0
 
-# CI gate: fail iff any bench actually regressed
-jq -e '[.results[] | select(.regressed == true)] | length == 0' diff.json
+# machine-readable JSON (verum-bench/v1) for a CI gate against target/bench/main.json
+verum bench --aot --format json > current.json
+jq -e --slurpfile base target/bench/main.json '
+  ($base[0].results | map({(.name): .}) | add) as $b |
+  [ .results[] | select($b[.name] != null)
+    | . as $c | $b[.name] as $o
+    | select((($c.median_ns - $o.median_ns) / $o.median_ns * 100) > 5.0
+             and $c.ci95_lo_ns > $o.ci95_hi_ns)
+  ] | length == 0
+' current.json
 ```
 
-Regression = median moved more than the threshold AND the 95 % CIs
-don't overlap. Both conditions must hold.
+Regression = median moved slower by more than the threshold AND the 95 % CIs
+do not overlap. Both conditions must hold.
 
 ## See also
 
 - **[Guides → Testing best practices](/docs/guides/testing-best-practices)** — design rules and anti-patterns.
 - **[Tutorials → Testing walkthrough](/docs/tutorials/testing-walkthrough)** — full developer journey.
 - **[Tooling → Property testing](/docs/tooling/property-testing)** — generator and shrinker reference.
-- **[Cookbook → Logic functions](/docs/cookbook/logic-functions)** — proofs over invariants vs PBT.
+- **[Cookbook → Reflection-friendly predicates](/docs/cookbook/logic-functions)** — proofs over invariants vs PBT.

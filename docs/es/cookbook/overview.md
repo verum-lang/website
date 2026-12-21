@@ -5,7 +5,7 @@ description: Recetas orientadas a tareas — código real para tareas habituales
 slug: "/es/docs/cookbook"
 locale: "es"
 canonicalId: "cookbook/overview"
-canonicalSha256: "b39c5fb2afb69063"
+canonicalSha256: "4039456d72d48ec8"
 ---
 
 # Recetario {#cookbook}
@@ -40,6 +40,14 @@ partida.
   delimitación de tramas y gestión de semicierre.
 - **[Consultas DNS](/es/docs/cookbook/dns)** — registros A/AAAA, SRV, MX
   y tiempos de espera.
+- **[Cliente QUIC](/es/docs/cookbook/quic-client)** — anuncio del cliente
+  QUIC y parámetros de transporte.
+- **[Servidor QUIC](/es/docs/cookbook/quic-server)** — parámetros de
+  transporte del servidor QUIC y API de escucha.
+- **[Cliente HTTP/3](/es/docs/cookbook/h3-client)** — configuración de
+  `H3Client`, solicitudes y respuestas sobre QUIC.
+- **[Servidor HTTP/3](/es/docs/cookbook/h3-server)** — punto final UDP con
+  callback o manejador HTTP/3 asíncrono.
 
 ## Ejecución de código {#running-code}
 
@@ -63,7 +71,7 @@ partida.
 - **[Mutabilidad interior](/es/docs/cookbook/interior-mutability)** —
   árbol de decisión entre `Cell` / `RefCell` / `OnceCell` / `LazyCell`.
 - **[Compartir estado entre tareas](/es/docs/cookbook/shared-state)** —
-  `Shared<Mutex<T>>`, cómo evitar interbloqueos y alternativas atómicas.
+  `Shared<T>`, atómicos, `Mutex<T>`, `RwLock<T>` y actores basados en canales.
 - **[Propiedad compartida](/es/docs/cookbook/shared-ownership)** —
   semántica de `Shared<T>` y ruptura de ciclos con `Weak<T>`.
 
@@ -72,19 +80,22 @@ partida.
 - **[Patrones de refinamiento](/es/docs/cookbook/refinements)** —
   positivos / distintos de cero / en rango, colecciones indexadas por
   longitud, texto validado por patrón y refinamientos entre parámetros.
-- **[Tensores con forma segura](/es/docs/cookbook/shape-safe)** —
-  `Tensor<T, Shape>` con comprobación de formas de matmul / conv en
-  tiempo de compilación.
+- **[Arreglos con forma segura](/es/docs/cookbook/shape-safe)** —
+  `StaticVector` / `StaticMatrix` con comprobación de dimensiones en tiempo
+  de compilación y `DynTensor<T>` con forma en tiempo de ejecución.
 - **[Pruebas `calc`](/es/docs/cookbook/calc-proofs)** — razonamiento
   ecuacional dentro del cuerpo de una función.
 - **[Añadir `@verify(formal)`](/es/docs/cookbook/adding-verification)** —
   promover comprobaciones en tiempo de ejecución a invariantes
   demostrados mediante SMT.
-- **[Predicados reflejados](/es/docs/cookbook/logic-functions)** — ampliar
-  el vocabulario del solucionador de forma sólida.
+- **[Predicados aptos para reflexión](/es/docs/cookbook/logic-functions)** —
+  escribir funciones puras que el verificador despliega automáticamente.
 - **[Depuración de fallos SMT](/es/docs/cookbook/smt-debug)** —
   diagnósticos de contraejemplos, tiempos de espera y escalado de
   estrategias.
+- **[Razonamiento OWL 2](/es/docs/cookbook/owl2-reasoning)** —
+  clasificación de ontologías, comprobación de consistencia, `count_o` y
+  ida y vuelta en Functional-Style Syntax.
 
 ## Memoria {#memory}
 
@@ -96,9 +107,7 @@ partida.
 ## Metaprogramación {#metaprogramming}
 
 - **[Escribir un `@derive(...)`](/es/docs/cookbook/write-a-derive)** —
-  recorrido completo de `@derive(DisplayAll)`. (El paso
-  `verum expand-macros` que muestra no está implementado; el recorrido
-  sigue siendo correcto respecto a lo que genera la derivación.)
+  recorrido completo de `@derive(DisplayAll)` y `@derive(Getters)`.
 
 ## Sistemas {#systems}
 
@@ -109,6 +118,17 @@ partida.
   de 7 capas, escenas y gestión de eventos.
 - **[FFI](/es/docs/cookbook/ffi)** — invocación de bibliotecas C,
   contratos de frontera y transferencia de propiedad.
+- **[Scripting de shell](/es/docs/cookbook/shell-scripting)** — escapado
+  con seguridad de tipos, concurrencia estructurada y DSL de comandos
+  tipados.
+
+## Pruebas y linting {#testing-linting}
+
+- **[Recetas de pruebas](/es/docs/cookbook/testing-recipes)** — pruebas
+  `@property`, `@test_case`, contextos simulados, `catch_unwind` y líneas
+  base de benchmarks.
+- **[Recetas del linter](/es/docs/cookbook/linter-recipes)** — líneas base,
+  hooks pre-commit, puertas exclusivas de PR y reglas AST personalizadas.
 
 ## Véase también {#see-also}
 

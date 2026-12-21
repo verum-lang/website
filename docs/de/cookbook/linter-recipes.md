@@ -4,7 +4,7 @@ title: Linter-Rezepte
 description: "Verum-Dokumentation: Linter-Rezepte."
 locale: "de"
 canonicalId: "cookbook/linter-recipes"
-canonicalSha256: "7a8b758647474b7a"
+canonicalSha256: "5d1d6eeb430899fd"
 slug: "/de/docs/cookbook/linter-recipes"
 ---
 
@@ -19,13 +19,13 @@ die Semantik einzelner Regeln unter
 ## Lokal: „Was ist gerade kaputt?“ {#local-what-s-broken-right-now}
 
 ```bash
-verum lint                        # Durchlauf aller 45 Regeln, Standard-Schweregrad
+verum lint                        # Alle eingebauten Regeln mit Standard-Schweregrad ausführen
 verum lint --format human         # Spannen-unterstrichen, farbig, menschenlesbar
 verum lint --format json | jq .   # NDJSON für Ad-hoc-Analysen
 verum lint --explain todo-in-code # Vollständige Dokumentation einer Regel
 verum lint --explain todo-in-code --open  # Dokumentationsseite im Browser öffnen
 verum lint --list-rules           # Alle dem Binary bekannten Regeln
-verum lint --list-groups          # verum.strict / nursery / pedantic / ...
+verum lint --list-groups          # verum::strict / verum::nursery / verum::pedantic / ...
 verum lint --watch                # Beim Speichern erneut linten (300 ms Entprellung)
 ```
 
@@ -195,7 +195,7 @@ während des Laufs nicht verfälschen. Schließt sich gegenseitig mit
   with: { sarif_file: target/lint.sarif }
 ```
 
-`--format github-actions` gibt `::error file=…,line=N.msg`-Annotationen
+`--format github-actions` gibt `::error file=…,line=N,col=M,title=<rule>::<msg>`-Annotationen
 aus, die in der GitHub-Oberfläche *direkt im PR-Diff* erscheinen — ohne
 zusätzlichen Reporter-Schritt.
 
@@ -306,7 +306,7 @@ sie erklärt, und nicht in eine entfernte Konfigurationsdatei:
 
 ```verum
 @allow("unused-import", reason = "needed by derive macro to see it")
-mount stdlib.derive.*;
+mount core.base.protocols.*;
 
 @deny("todo-in-code")
 public fn release_critical_path() { /* … */ }
@@ -408,7 +408,7 @@ kind = "unsafe_block"
 ```
 
 AST-Musterregeln sind deutlich präziser als Regex-Regeln — sie
-durchlaufen das geparste Modul über `verum_ast.Visitor` und schlagen
+durchlaufen das geparste Modul über `verum_ast::visitor::Visitor` und schlagen
 daher nicht auf Text innerhalb von Zeichenkettenliteralen oder
 Kommentaren an. Sie nehmen genau wie eingebaute Regeln an
 `[lint.severity]`, dateibezogenen Überschreibungen und `@allow(...)` teil.

@@ -3,7 +3,7 @@ title: "Prédicats adaptés à la réflexion"
 description: "Écrire des fonctions pures que le solveur peut déplier, et quoi faire lorsqu’un prédicat sort du fragment."
 locale: "fr"
 canonicalId: "cookbook/logic-functions"
-canonicalSha256: "0743450df7c47cf5"
+canonicalSha256: "d504124d95a2cae4"
 slug: "/fr/docs/cookbook/logic-functions"
 ---
 
@@ -29,20 +29,45 @@ public pure fn is_positive(n: Int) -> Bool {
 
 Quatre conditions, toutes vérifiées mécaniquement :
 
-- **Pure** — aucun contexte `using [...]`. Une fonction dont le résultat peut
-  dépendre d’un état injecté n’a pas de signification fixe à axiomatiser.
-- **Une seule expression** — le corps est une expression unique, ou un bloc
-  dont le seul contenu est une expression finale. Un corps à plusieurs instructions
-  n’est pas réfléchi.
-- **Paramétrée** — une fonction nullaire est une constante, pas une définition
-  qui mérite d’être dépliée.
-- **Dans le fragment** — arithmétique, comparaisons, connecteurs booléens,
-  `if`/`else`, appels à d’autres fonctions réfléchies, `match` sur des variantes
-  nullaires, accès aux champs et appels de méthodes de protocole.
+- **Sans contexte** — aucun contexte `using [...]`. Une fonction dont le
+  résultat peut dépendre d’un état injecté n’a pas de signification fixe
+  à axiomatiser.
+- **Paramétrée avec un corps** — une fonction nullaire est une constante
+  plutôt qu’une définition à déplier, et une déclaration sans corps n’a
+  rien à déplier.
+- **Pliable en une seule expression** — le corps est une expression
+  unique, ou un bloc terminé par une expression finale dont les
+  instructions se limitent à des liaisons `let` linéaires, des
+  réaffectations simples `=` sur des variables locales, des gardes de
+  retour anticipé (`if c { return e; }`) et des boucles `while` à nombre
+  constant d’itérations (déroulées dans les limites bornées d’instructions
+  et de nœuds du pliage).
+- **Dans le fragment** — arithmétique, opérations binaires 64 bits sur
+  entiers (`&`, `|`, `^`), comparaisons, connecteurs booléens,
+  `if`/`else`, appels à d’autres fonctions réfléchies, `match` sans garde
+  sur des variantes nullaires ou à charge utile, conversions
+  d’élargissement, accès aux champs d’enregistrements, accès positionnel
+  sur tuples/newtypes (`a.0`), indexation (`xs[i]`) et appels de méthodes
+  de protocole ou d’implémentation.
 
-Une fonction qui manque l’une de ces conditions n’est pas rejetée — elle reste
-simplement un symbole non interprété, et les buts qui la mentionnent restent non
-contraints. Ce silence est précisément ce qu’il faut surveiller.
+Une fonction déclarée `pure` (et qui n’est ni `async`, ni générateur, ni
+`extern`, ni `throws`) possédant des paramètres et un corps hors de ce
+fragment n’est pas rejetée — elle reçoit une **déclaration opaque**
+`(declare-fun f …)` sans axiome de définition, si bien que la congruence
+(`f(x) == f(x)`) reste vraie et que les buts qui la nomment demeurent bien
+formés, même si son corps ne se déplie pas. Les fonctions non `pure`,
+nullaires, sans corps ou pourvues de contextes sont entièrement écartées.
+Ce silence est précisément ce qu’il faut surveiller.
+
+Les liaisons `let` linéaires et les gardes de retour anticipé se plient
+automatiquement dans l’expression finale :
+
+```verum
+public pure fn doubled_differs(n: Int) -> Bool {
+    let d = n + n;
+    d != n + 1
+}
+```
 
 ## Prédicats sur les enregistrements {#predicates-over-records}
 
@@ -133,7 +158,8 @@ La trace nomme chaque tactique, le but qu’elle a affronté, la façon dont un 
 a été instancié et les deux côtés d’une unification échouée. Deux échecs se
 ressemblent de l’extérieur tout en étant opposés à l’intérieur : un prédicat qui
 n’a jamais été réfléchi (but non contraint) et une prémisse qui ne figure tout
-simplement pas parmi les hypothèses.
+simplement pas parmi les hypothèses. Exécutez avec `VERUM_LOG=debug` pour voir
+quelle porte de réflexion a écarté une fonction ou l’a déclarée opaque.
 
 ## Pièges courants {#pitfalls}
 

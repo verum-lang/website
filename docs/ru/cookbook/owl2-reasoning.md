@@ -3,7 +3,7 @@ title: "Рассуждения на OWL 2 — классификация, неп
 description: "Небольшая онтология в стиле Pizza на Verum. Классифицируйте иерархию, проверьте непротиворечивость, выполните запрос поглощения — всё из того же исходного кода, который повторно проверяет доверенное ядро."
 locale: "ru"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "257f3de6b609f8f5"
+canonicalSha256: "383f36975ba402a8"
 slug: "/ru/docs/cookbook/owl2-reasoning"
 ---
 
@@ -64,7 +64,9 @@ public type MeatPizza is { base: Text, toppings: List<Text> };
 
 @owl2_property(domain = Pizza, range = Topping,
                characteristic = [InverseFunctional])
-public fn has_topping(p: Pizza, t: Topping) -> Bool { ... }
+public fn has_topping(p: Pizza, t: Topping) -> Bool {
+    p.toppings.contains(&t.name)
+}
 
 @owl2_class
 public type Topping is { name: Text };
@@ -90,68 +92,64 @@ public type NamedThing is { name: Text };
 ## 2. Запуск классификатора {#2-run-the-classifier}
 
 ```bash
-$ verum audit --owl2-classify
-        --> Computing OWL 2 classification hierarchy
+verum audit --owl2-classify
+```
+
+```text
+OWL 2 classification hierarchy
+──────────────────────────────────────────────────
+  Parsed 1 .vr file(s), skipped 0 unparseable file(s).
+
+  Found 10 class(es) and 1 property(ies).
 
   ▸ Classes (with full ancestor closure)
-    · Food
-    · Pizza            ⊑ Food
-    · VegetarianPizza  ⊑ Pizza, Food
-    · CheesyPizza      ⊑ Pizza, Food
-    · Margherita       ⊑ VegetarianPizza, CheesyPizza, Pizza, Food
-    · MeatPizza        ⊑ Pizza, Food
-    · Topping
-    · VegetarianTopping ⊑ Topping
-    · MeatTopping      ⊑ Topping
-    · NamedThing       (key: [name])
+    · CheesyPizza  ⊑ Food, Pizza  — src/pizza.vr
+    · Food  — src/pizza.vr
+    · Margherita  ⊑ CheesyPizza, Food, Pizza, VegetarianPizza  — src/pizza.vr
+    · MeatPizza  ⊑ Food, Pizza  — src/pizza.vr
+    · MeatTopping  ⊑ Topping  — src/pizza.vr
+    · NamedThing  HasKey=(name)  — src/pizza.vr
+    · Pizza  ⊑ Food  — src/pizza.vr
+    · Topping  — src/pizza.vr
+    · VegetarianPizza  ⊑ Food, Pizza  — src/pizza.vr
+    · VegetarianTopping  ⊑ Topping  — src/pizza.vr
 
-  ▸ Disjointness pairs
-    · MeatPizza        ⊥ VegetarianPizza
-    · MeatTopping      ⊥ VegetarianTopping
-
-  ▸ Object properties
-    · has_topping  Pizza → Topping  [InverseFunctional]
-
-  10 classes  ·  1 property  ·  2 disjointness pairs
-  graph audit: load-bearing
+  ▸ Properties
+    · has_topping: Pizza → Topping  [InverseFunctional]  — src/pizza.vr
 ```
 
 Замыкание предков `Margherita` включает и `VegetarianPizza`, *и*
 `CheesyPizza`, поскольку оба класса объявлены как прямые родители —
 классификатор детерминированно обходит транзитивное замыкание (порядок
-`BTreeSet` обеспечивает удобные для CI диффы).
+`BTreeMap` / `BTreeSet` обеспечивает удобные для CI диффы). Передайте
+`--format json` для машиночитаемого вывода.
 
 ## 3. Проверка непротиворечивости {#3-consistency-check}
 
-Нарушение непротиворечивости обнаруживается на этапе компиляции. Если добавить:
+Нарушение непересекаемости/подклассов или цикл в иерархии подклассов
+напрямую завершает `verum audit --owl2-classify` ошибкой. Например, если
+класс объявляет себя одновременно подклассом `VegetarianPizza` и
+непересекающимся с ним:
 
 ```verum
 @owl2_class
-@owl2_subclass_of(MeatPizza)
 @owl2_subclass_of(VegetarianPizza)
-public type Paradox is { ... };
+@owl2_disjoint_with([VegetarianPizza])
+public type ContradictoryPizza is { base: Text, toppings: List<Text> };
 ```
 
-…аудит сообщит:
+…классификатор фиксирует противоречие и завершается с ненулевым кодом:
 
 ```text
-error[ATS-V-AP-023]: framework-axiom collision
-  --> Paradox.vr:1
-   |
-   | Paradox is declared as subclass of both MeatPizza and
-   | VegetarianPizza, which are explicitly Disjoint.
-   | The class extension would be empty under any model that
-   | satisfies the disjointness assertion, contradicting the
-   | implicit non-emptiness of any declared class.
-   |
-help: drop one of the parent declarations or remove the
-      DisjointClasses assertion if both pizza kinds are
-      meant to overlap.
+warning: 1 disjoint/subclass violation(s) — the ontology is inconsistent:
+    · ContradictoryPizza disjoint from VegetarianPizza but ContradictoryPizza ⊑* VegetarianPizza
+
+error: OWL 2 classification graph is inconsistent — 0 cycle(s), 1 disjoint/subclass violation(s).
 ```
 
-Нарушение перехватывается проверкой [`AP-023
-FoundationForgery`](/ru/docs/architecture-types/anti-patterns/articulation#ap-023);
-проверка во время выполнения не генерируется.
+Тот же проход по графу проверяет транзитивные цепочки подклассов
+(например, `A ⊑ B ⊑ C`, когда `A` не пересекается с `C`), а также циклы
+подклассов (`A ⊑* A`). Проверка во время выполнения не генерируется.
 
 ## 4. Запрос поглощения (subsumption) {#4-subsumption-query}
 
@@ -175,7 +173,7 @@ public fn is_vegetarian(p: Pizza) -> Bool
 Когда универсум невелик и задан явно, `count_o` выполняется во время верификации:
 
 ```verum
-mount core.math.frameworks.owl2_fs.count;
+mount core.math.frameworks.owl2_fs.count.{count_o};
 
 let pizzas: List<Pizza> = [margherita, four_cheese, pepperoni];
 
@@ -183,9 +181,13 @@ let veg_count: Int = count_o(pizzas, |p| p is VegetarianPizza);
 // → 2 (margherita + four_cheese)
 ```
 
-Свидетель (`pizzas`) обязателен в месте вызова — прямая семантика OWL 2
-(Direct Semantics) следует гипотезе открытого мира согласно W3C §5.6, поэтому
-Verum не замыкает универсум неявно для рассуждений о мощности множества.
+`count_o<I: Individual>(domain: List<I>, pred: fn(I) -> Bool) -> Int`
+требует явного свидетеля конечной области (`pizzas`) в месте вызова —
+прямая семантика OWL 2 (Direct Semantics) следует гипотезе открытого мира
+согласно W3C §5.6, поэтому Verum не замыкает универсум неявно для
+рассуждений о мощности множества. Используйте `assert_finite_domain` из
+того же модуля, если отсутствие свидетеля должно явно завершаться ошибкой
+`E_OWL2_UNBOUNDED_COUNT`.
 
 Для неограниченных запросов `count_o_unbounded` возвращает `Maybe.None`
 с диагностикой `E_OWL2_UNBOUNDED_COUNT` — *если только* окружающий тип-уточнение
@@ -198,36 +200,37 @@ Verum не замыкает универсум неявно для рассуж�
 
 ## 6. Двусторонний обмен с Protégé / HermiT / Pellet {#6-round-trip-with-protégé-hermit-pellet}
 
-Тот же исходный код экспортируется в синтаксис OWL 2 Functional-Style Syntax:
+Объявления `@owl2_*` проекта экспортируются в синтаксис OWL 2
+Functional-Style Syntax (путь вывода по умолчанию —
+`certificates/owl2-fs/export.ofn`; передайте `-o`, чтобы указать файл):
 
 ```bash
-$ verum export --to owl2-fs pizza.vr
-exported → pizza.ofn
+verum export --to owl2-fs -o pizza.ofn
 ```
 
 Порождённый файл `pizza.ofn` может использоваться в Protégé, HermiT, Pellet,
 ELK, FaCT++, Konclude — в любом ризонере, поддерживающем OWL 2 FS.
-Обратный импорт симметричен:
+Обратный импорт симметричен (по умолчанию `<input>.vr`, либо передайте `-o`):
 
 ```bash
 $ verum import --from owl2-fs pizza.ofn
 imported → pizza.vr
 ```
 
-Тождественность при прямом и обратном преобразовании (round-trip) проверяется при
-аудите командой `verum audit --round-trip --by-lineage owl2_fs`. Точный round-trip
-служит предпосылкой корректности согласованного вывода между инструментами; хроника
-аудита фиксирует вердикт для каждой онтологии.
+После повторного импорта запустите `verum audit --owl2-classify` (при
+необходимости с `--format json`), чтобы убедиться в совпадении иерархии
+классификации и проверок непротиворечивости, а также `verum audit
+--framework-axioms` для перечисления зависимостей проекта от
+`@framework(owl2_fs, ...)`.
 
 ## 7. Перекрёстные ссылки {#7-cross-references}
 
 - **[Верификация → Интеграция OWL 2](/ru/docs/verification/owl2)** —
   полный пакет аксиом фреймворка и трансляция DS2HOL-1.
 - **[Верификация → Аксиомы фреймворка](/ru/docs/verification/framework-axioms)**
-  — перечень из 11 пакетов и 71 аксиомы, в котором участвует `owl2_fs`.
+  — перечень аксиом фреймворков стандартной библиотеки в
+  `core/math/frameworks/`, в котором участвует `owl2_fs`.
 - **[stdlib → взаимодействие теорий](/ru/docs/stdlib/theory-interop)** —
   межфреймворковая трансляция `bridges/owl2_to_htt.vr`.
-- **[ATS-V → AP-023 FoundationForgery](/ru/docs/architecture-types/anti-patterns/articulation#ap-023)**
-  — нарушение непротиворечивости, продемонстрированное в этом рецепте.
 - **[Книга рецептов → Инструмент CLI](/ru/docs/cookbook/cli-tool)** — упаковка
   приложения на Verum в исполняемый CLI-файл.

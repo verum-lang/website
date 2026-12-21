@@ -3,7 +3,7 @@ title: OWL 2 推理 —— 分类、一致性与包含关系
 description: Verum 中的小型 Pizza 风格本体。对层次结构进行分类、检查一致性、查询包含关系——全部来自可信内核重新校验的同一份源码。
 locale: "zh"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "257f3de6b609f8f5"
+canonicalSha256: "383f36975ba402a8"
 slug: "/zh/docs/cookbook/owl2-reasoning"
 ---
 
@@ -60,7 +60,9 @@ public type MeatPizza is { base: Text, toppings: List<Text> };
 
 @owl2_property(domain = Pizza, range = Topping,
                characteristic = [InverseFunctional])
-public fn has_topping(p: Pizza, t: Topping) -> Bool { ... }
+public fn has_topping(p: Pizza, t: Topping) -> Bool {
+    p.toppings.contains(&t.name)
+}
 
 @owl2_class
 public type Topping is { name: Text };
@@ -86,63 +88,55 @@ public type NamedThing is { name: Text };
 ## 2. 运行分类器 {#2-run-the-classifier}
 
 ```bash
-$ verum audit --owl2-classify
-        --> Computing OWL 2 classification hierarchy
-
-  ▸ Classes (with full ancestor closure)
-    · Food
-    · Pizza            ⊑ Food
-    · VegetarianPizza  ⊑ Pizza, Food
-    · CheesyPizza      ⊑ Pizza, Food
-    · Margherita       ⊑ VegetarianPizza, CheesyPizza, Pizza, Food
-    · MeatPizza        ⊑ Pizza, Food
-    · Topping
-    · VegetarianTopping ⊑ Topping
-    · MeatTopping      ⊑ Topping
-    · NamedThing       (key: [name])
-
-  ▸ Disjointness pairs
-    · MeatPizza        ⊥ VegetarianPizza
-    · MeatTopping      ⊥ VegetarianTopping
-
-  ▸ Object properties
-    · has_topping  Pizza → Topping  [InverseFunctional]
-
-  10 classes  ·  1 property  ·  2 disjointness pairs
-  graph audit: load-bearing
+verum audit --owl2-classify
 ```
 
-`Margherita` 的祖先闭包同时包含 `VegetarianPizza` *和* `CheesyPizza`，因为两者都被声明为直接父类——分类器会以确定性方式遍历传递闭包（采用 BTreeSet 排序，以便在 CI 中产生稳定的 diff）。
+```text
+OWL 2 classification hierarchy
+──────────────────────────────────────────────────
+  Parsed 1 .vr file(s), skipped 0 unparseable file(s).
+
+  Found 10 class(es) and 1 property(ies).
+
+  ▸ Classes (with full ancestor closure)
+    · CheesyPizza  ⊑ Food, Pizza  — src/pizza.vr
+    · Food  — src/pizza.vr
+    · Margherita  ⊑ CheesyPizza, Food, Pizza, VegetarianPizza  — src/pizza.vr
+    · MeatPizza  ⊑ Food, Pizza  — src/pizza.vr
+    · MeatTopping  ⊑ Topping  — src/pizza.vr
+    · NamedThing  HasKey=(name)  — src/pizza.vr
+    · Pizza  ⊑ Food  — src/pizza.vr
+    · Topping  — src/pizza.vr
+    · VegetarianPizza  ⊑ Food, Pizza  — src/pizza.vr
+    · VegetarianTopping  ⊑ Topping  — src/pizza.vr
+
+  ▸ Properties
+    · has_topping: Pizza → Topping  [InverseFunctional]  — src/pizza.vr
+```
+
+`Margherita` 的祖先闭包同时包含 `VegetarianPizza` *和* `CheesyPizza`，因为两者都被声明为直接父类——分类器会以确定性方式遍历传递闭包（采用 `BTreeMap` / `BTreeSet` 排序，以便在 CI 中产生稳定的 diff）。传入 `--format json` 可获取机器可读输出。
 
 ## 3. 一致性检查 {#3-consistency-check}
 
-一致性违背会在编译期暴露出来。如果我们添加：
+不相交/子类冲突或子类环会直接导致 `verum audit --owl2-classify` 失败。例如，如果某个类同时声明自己是 `VegetarianPizza` 的子类并与之不相交：
 
 ```verum
 @owl2_class
-@owl2_subclass_of(MeatPizza)
 @owl2_subclass_of(VegetarianPizza)
-public type Paradox is { ... };
+@owl2_disjoint_with([VegetarianPizza])
+public type ContradictoryPizza is { base: Text, toppings: List<Text> };
 ```
 
-……审计器会报告：
+……分类器会报告不一致并以非零状态退出：
 
 ```text
-error[ATS-V-AP-023]: framework-axiom collision
-  --> Paradox.vr:1
-   |
-   | Paradox is declared as subclass of both MeatPizza and
-   | VegetarianPizza, which are explicitly Disjoint.
-   | The class extension would be empty under any model that
-   | satisfies the disjointness assertion, contradicting the
-   | implicit non-emptiness of any declared class.
-   |
-help: drop one of the parent declarations or remove the
-      DisjointClasses assertion if both pizza kinds are
-      meant to overlap.
+warning: 1 disjoint/subclass violation(s) — the ontology is inconsistent:
+    · ContradictoryPizza disjoint from VegetarianPizza but ContradictoryPizza ⊑* VegetarianPizza
+
+error: OWL 2 classification graph is inconsistent — 0 cycle(s), 1 disjoint/subclass violation(s).
 ```
 
-该违背由 [`AP-023 FoundationForgery`](/zh/docs/architecture-types/anti-patterns/articulation#ap-023) 捕获；不会生成任何运行时检查。
+同一趟图遍历也会检查传递子类链（例如 `A` 与 `C` 不相交时的 `A ⊑ B ⊑ C`）以及子类环（`A ⊑* A`）。不会生成任何运行时检查。
 
 ## 4. 包含关系查询 {#4-subsumption-query}
 
@@ -162,7 +156,7 @@ public fn is_vegetarian(p: Pizza) -> Bool
 当论域较小且显式给出时，`count_o` 会在验证期运行：
 
 ```verum
-mount core.math.frameworks.owl2_fs.count;
+mount core.math.frameworks.owl2_fs.count.{count_o};
 
 let pizzas: List<Pizza> = [margherita, four_cheese, pepperoni];
 
@@ -170,36 +164,33 @@ let veg_count: Int = count_o(pizzas, |p| p is VegetarianPizza);
 // → 2 (margherita + four_cheese)
 ```
 
-见证列表（`pizzas`）必须在调用点提供——根据 W3C §5.6，OWL 2 直接语义（Direct Semantics）采用开放世界假设（open-world），因此 Verum 不会为了进行基数推理而隐式封闭论域。
+`count_o<I: Individual>(domain: List<I>, pred: fn(I) -> Bool) -> Int` 要求在调用点提供有限论域见证（`pizzas`）——根据 W3C §5.6，OWL 2 直接语义（Direct Semantics）采用开放世界假设（open-world），因此 Verum 不会为了进行基数推理而隐式封闭论域。如果希望缺少见证时显式以 `E_OWL2_UNBOUNDED_COUNT` 报错，请使用同一模块中的 `assert_finite_domain`。
 
 对于无界查询，`count_o_unbounded` 会返回 `Maybe.None` 并附带 `E_OWL2_UNBOUNDED_COUNT` 诊断——*除非*外围精化类型携带显式的基数上界（例如 `{x : Int | x ≤ K ∧ x = count_o(_, P)}`），此时验证器会将其分派给 SMT 有限模型查找（Finite Model Finding），并从找到的有限模型中恢复计数结果。关于分派器契约及四种结果变体（`Decided` / `BoundExceeded` / `Unsupported` / `Timeout`），请参阅 [验证 → OWL 2 §5](../verification/owl2.md#5-the-counto-quantifier-of-quantity)。
 
 ## 6. 与 Protégé / HermiT / Pellet 的往返互操作 {#6-round-trip-with-protégé-hermit-pellet}
 
-同一份源码可以导出为 OWL 2 函数式语法（Functional-Style Syntax）：
+项目中的 `@owl2_*` 声明可以导出为 OWL 2 函数式语法（Functional-Style Syntax；默认输出路径为 `certificates/owl2-fs/export.ofn`，传入 `-o` 可指定输出文件）：
 
 ```bash
-$ verum export --to owl2-fs pizza.vr
-exported → pizza.ofn
+verum export --to owl2-fs -o pizza.ofn
 ```
 
-生成的 `pizza.ofn` 可直接被 Protégé、HermiT、Pellet、ELK、FaCT++、Konclude——即所有支持 OWL 2 FS 的推理机消费。反向导入也是对称的：
+生成的 `pizza.ofn` 可直接被 Protégé、HermiT、Pellet、ELK、FaCT++、Konclude——即所有支持 OWL 2 FS 的推理机消费。反向导入也是对称的（默认输出为 `<input>.vr`，也可传入 `-o`）：
 
 ```bash
 $ verum import --from owl2-fs pizza.ofn
 imported → pizza.vr
 ```
 
-往返一致性（round-trip identity）会在审计阶段通过 `verum audit --round-trip --by-lineage owl2_fs` 进行验证。忠实的往返转换是跨工具推理结果一致的健全性前提；审计记录会按本体保存对应的判定结果。
+重新导入后，可运行 `verum audit --owl2-classify`（可选 `--format json`）校验类层次结构与一致性检查是否吻合，并运行 `verum audit --framework-axioms` 枚举项目的 `@framework(owl2_fs, ...)` 依赖范围。
 
 ## 7. 交叉引用 {#7-cross-references}
 
 - **[验证 → OWL 2 集成](/zh/docs/verification/owl2)** ——
   完整的框架公理包 + DS2HOL-1 转换。
 - **[验证 → 框架公理](/zh/docs/verification/framework-axioms)** ——
-  `owl2_fs` 所参与的 11 个公理包 / 71 条公理清单。
+  `owl2_fs` 所参与的标准库 `core/math/frameworks/` 框架公理清单。
 - **[stdlib → 理论互操作](/zh/docs/stdlib/theory-interop)** ——
   `bridges/owl2_to_htt.vr` 跨框架转换。
-- **[ATS-V → AP-023 FoundationForgery](/zh/docs/architecture-types/anti-patterns/articulation#ap-023)** ——
-  本配方演示的一致性违背。
 - **[实用指南 → CLI 工具](/zh/docs/cookbook/cli-tool)** —— 将 Verum 应用包装为 CLI 二进制文件。

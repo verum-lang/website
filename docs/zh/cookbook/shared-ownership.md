@@ -3,7 +3,7 @@ title: "`Shared<T>` 与使用 `Weak<T>` 打破循环引用"
 description: "多所有权堆分配、引用计数与无泄漏打破循环引用。"
 locale: "zh"
 canonicalId: "cookbook/shared-ownership"
-canonicalSha256: "d02deb9ea722314d"
+canonicalSha256: "0cc5b63b9288910b"
 slug: "/zh/docs/cookbook/shared-ownership"
 ---
 
@@ -33,9 +33,9 @@ let mut s: Shared<Int> = Shared.new(42);
 *s.get_mut().unwrap() += 1;
 ```
 
-共享读取请使用 `borrow()`。通过 `get_mut()` 写入则要求持有可变句柄、强引用计数为 1 且弱引用计数为 0。`is_unique()` 仅检查强引用计数。
+共享读取请使用 `borrow()`（或 `get()`）。通过 `get_mut()` 写入则要求持有可变句柄、强引用计数为 1 且弱引用计数为 0。`is_unique()` 仅检查强引用计数。
 
-`core/base/memory.vr` 中的实现会分别读取强引用计数与弱引用计数。若在两次读取之间发生并发的弱引用升级并随即释放弱句柄，所有权状态就会发生变化。仅在确定没有其他任务会执行该状态转换时使用独占访问。对于由多个任务共同更新的计数器，请共享原子计数器。
+在 `core/base/memory.vr` 内部，`get_mut()` 会在检查 `strong_count == 1` 时通过比较并交换（CAS）将弱引用计数字置为原子锁定状态（`WEAK_COUNT_LOCKED`），从而与并发的 `downgrade()` 调用串行化。当 `T: Clone` 且需要写时复制修改时，请使用 `make_unique()`；当你作为最后一个强所有者需要将 `T` 移出时，请使用 `try_unwrap()`。对于由多个任务并发更新的值，请改用共享原子计数器或带同步机制的容器。
 
 ### 不使用 `Weak` 时循环引用会泄漏 {#cycles-leak-without-weak}
 
@@ -91,15 +91,15 @@ implement Node {
 ### 计数检查 {#count-inspection}
 
 ```verum
-s.strong_count()      // 当前 Shared 克隆数量
-s.weak_count()        // 当前 Weak 克隆数量
+let strong = s.strong_count();      // 当前 Shared 克隆数量
+let weak = s.weak_count();          // 当前 Weak 克隆数量
 ```
 
 ### 线程安全 {#thread-safety}
 
 - 当 `T: Send + Sync` 时，`Shared<T>` 同时满足 `Send` 和 `Sync`。
 - 克隆与释放操作都是原子的。
-- **内部可变性仍然需要同步** — 多任务写入时需包装在 `Mutex<T>` / `RwLock<T>` / `AtomicCell<T>` 中。
+- **内部可变性仍然需要同步** — 多任务写入时需包装在 `Mutex<T>` / `RwLock<T>` 中，或使用原子类型（`AtomicInt`、`AtomicU64`、`AtomicBool`、`AtomicPtr<T>`）。
 
 ### 常见陷阱——无意中构造出循环引用 {#pitfall-accidentally-constructing-a-cycle}
 
@@ -109,7 +109,7 @@ s.weak_count()        // 当前 Weak 克隆数量
 
 Verum 只暴露一种基于原子计数的引用计数句柄 `Shared<T>`。其开销在于 `.clone()` 时执行一次原子 fetch-add，释放时执行一次原子 fetch-sub——在现代 CPU 上通常为 1–2 ns，而且在同一缓存行上的无竞争原子操作相对于周围的内存访问开销几乎可以忽略不计。
 
-在紧凑的单线程循环中极少数真正需要计较原子操作开销的场景下，优先选择内联替代方案——传递 `&T` 引用、将所有权保存在父级 `Heap<T>` 之后，或使用 `Cow<T>::Borrowed`。这样成本模型在类型边界处就是显式的，而无需隐藏在一套并行的引用计数类型背后。
+在紧凑的单线程循环中极少数真正需要计较原子操作开销的场景下，优先选择内联替代方案——传递 `&T` 引用、将所有权保存在父级 `Heap<T>` 之后，或使用 `Cow.Borrowed`。这样成本模型在类型边界处就是显式的，而无需隐藏在一套并行的引用计数类型背后。
 
 ### 延伸阅读 {#see-also}
 

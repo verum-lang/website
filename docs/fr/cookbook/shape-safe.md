@@ -1,155 +1,233 @@
 ---
 title: Tableaux à types dépendants sûrs vis-à-vis des dimensions
-description: "Dimensions de matrices et tenseurs comme types — une multiplication incompatible provoque une erreur de compilation."
+description: "Vecteurs et matrices de dimensions fixes avec vérification à la compilation, aux côtés de `DynTensor<T>` à forme dynamique."
 locale: "fr"
 canonicalId: "cookbook/shape-safe"
-canonicalSha256: "b654b610e6306176"
+canonicalSha256: "3111813056ae5ae7"
 slug: "/fr/docs/cookbook/shape-safe"
 ---
 
 # Tableaux sûrs vis-à-vis des dimensions {#shape-safe-arrays}
 
-Les types dépendants encodent les dimensions des tableaux à la compilation. L'exemple
-classique : une multiplication matricielle qui rejette les dimensions incompatibles
-sans vérification à l'exécution.
+Les types dépendants et les paramètres de dimension à la compilation encodent
+les formes des tableaux et des matrices dans le type lui-même. Les dimensions
+incompatibles — par exemple multiplier une matrice `2 × 3` par une autre
+matrice `2 × 3` — sont rejetées à la compilation au lieu d’échouer à
+l’exécution.
+
+Dans la bibliothèque standard, les dimensions à la compilation résident sur
+les tableaux de taille fixe (`[T; N]`) ainsi que sur `StaticVector<T, N>` et
+`StaticMatrix<T, M, N>` dans `core.math.linalg`. Les tenseurs N-dimensionnels
+de `core.math.tensor` (`DynTensor<T>`, aliasés par `Tensor<T>` et
+`RuntimeShapedTensor<T>`) portent leur forme à l’exécution.
 
 ### Type de matrice statique {#static-matrix-type}
 
-```verum
-mount core.math.tensor.*;
+`core.math.linalg` définit des vecteurs et des matrices de taille connue à la
+compilation, adossés à des tableaux de taille fixe avec des bornes raffinées
+`meta USize` :
 
-/// Matrice M x N de T, dimensions connues à la compilation.
-type Matrix<const M: Int, const N: Int, T> is Tensor<T, [M, N]>;
+```verum
+mount core.math.linalg.{StaticVector, StaticMatrix};
+
+// Définitions cœur dans core.math.linalg :
+// type StaticVector<T, N: meta USize{N > 0}> is { data: [T; N] };
+// type StaticMatrix<T, M: meta USize{M > 0}, N: meta USize{N > 0}> is { data: [[T; N]; M] };
 ```
 
-`Tensor<T, Shape>` de Verum porte déjà les dimensions dans le type. `Matrix`
-est simplement un alias plus commode.
+Vous pouvez aussi définir un alias `const`-générique personnalisé lorsque
+vous souhaitez un type métier plus compact :
+
+```verum
+/// Matrice M x N de T, dimensions connues à la compilation.
+type Matrix2D<const M: Int, const N: Int, T> is StaticMatrix<T, M, N>;
+```
 
 ### Construction {#construction}
 
 ```verum
-let a: Matrix<2, 3, Float> = Tensor.from_slice<Float, [2, 3]>(&[
-    1.0, 2.0, 3.0,
-    4.0, 5.0, 6.0,
+mount core.math.linalg.{StaticMatrix};
+
+let a: StaticMatrix<Float, 2, 3> = StaticMatrix.from_rows([
+    [1.0, 2.0, 3.0],
+    [4.0, 5.0, 6.0],
 ]);
 
-let b: Matrix<3, 2, Float> = Tensor.from_slice<Float, [3, 2]>(&[
-    7.0,  8.0,
-    9.0, 10.0,
-    11.0, 12.0,
+let b: StaticMatrix<Float, 3, 2> = StaticMatrix.from_rows([
+    [7.0,  8.0],
+    [9.0, 10.0],
+    [11.0, 12.0],
 ]);
 ```
+
+`StaticMatrix.from_rows` accepte directement `[[T; N]; M]`, de sorte qu’un
+nombre incorrect de lignes ou de colonnes produit une erreur de type avant
+toute exécution.
 
 ### Multiplication avec inférence de dimensions {#multiplication-with-shape-inference}
 
 ```verum
-/// Multiplication matricielle : (M x K) × (K x N) -> (M x N)
-fn matmul<const M: Int, const K: Int, const N: Int>(
-    a: &Matrix<M, K, Float>,
-    b: &Matrix<K, N, Float>,
-) -> Matrix<M, N, Float> {
-    a.matmul(b)      // opération tenseur de la stdlib ; dimensions prouvées à la compilation
+mount core.math.linalg.{StaticMatrix};
+
+/// Multiplication matricielle : (M x K) x (K x N) -> (M x N)
+fn matmul_static<const M: Int, const K: Int, const N: Int>(
+    a: &StaticMatrix<Float, M, K>,
+    b: &StaticMatrix<Float, K, N>,
+) -> StaticMatrix<Float, M, N> {
+    let mut out = [[0.0; N]; M];
+    for i in 0..M {
+        for j in 0..N {
+            let mut sum = 0.0;
+            for k in 0..K {
+                sum += a.data[i][k] * b.data[k][j];
+            }
+            out[i][j] = sum;
+        }
+    }
+    StaticMatrix.from_rows(out)
 }
 
-let c = matmul(&a, &b);          // c: Matrix<2, 2, Float>
+let c = matmul_static(&a, &b);   // c: StaticMatrix<Float, 2, 2>
 ```
 
-Essayez d'appeler `matmul(&a, &a)` — cela doit provoquer un rejet pour incompatibilité
-de dimensions à la compilation. La transcription sur cette page a été
-retirée plutôt que corrigée : chaque transcription `error[V####]: ...
---> file:line:col` vérifiée ailleurs sur ce site s'est révélée
-fabriquée dans sa forme (la sortie réelle de `verum verify` est un
-rapport par fonction avec un contre-exemple brut, et non un diagnostic ancré
-sur les sources — voir [outillage → LSP](/fr/docs/tooling/lsp#diagnostics) pour un
-exemple capturé), et ce cas précis n'a pas été reproduit
-indépendamment avant que ce schéma ne soit détecté.
-
-L'erreur survient à la **compilation**. Aucun test requis.
+Appeler `matmul_static(&a, &a)` échoue à la vérification de types parce que
+la dimension interne `K` ne peut pas unifier `3` et `2` — aucun garde
+d’exécution ni test unitaire n’est nécessaire pour écarter des dimensions
+internes incompatibles.
 
 ### Raffinement sur les dimensions {#refinement-on-shape-dimensions}
 
+Ajoutez un prédicat de raffinement au paramètre de dimension lorsqu’une
+opération n’a de sens que pour des formes non vides ou carrées :
+
 ```verum
-/// Matrice carrée de taille N.
-type SquareMatrix<const N: Int, T> is Matrix<N, N, T>
+mount core.math.linalg.{StaticMatrix};
+
+/// Matrice carrée de taille strictement positive N.
+type SquareMatrix<const N: Int, T> is StaticMatrix<T, N, N>
     where N > 0;
 
-fn determinant<const N: Int { self > 0 }>(m: &SquareMatrix<N, Float>) -> Float {
-    // Les dimensions sont [N, N] ; peut être traité en toute sûreté par décomposition LU.
-    m.det()
+fn trace<const N: Int { self > 0 }>(m: &SquareMatrix<N, Float>) -> Float {
+    let mut sum = 0.0;
+    for i in 0..N {
+        sum += m.data[i][i];
+    }
+    sum
 }
 ```
 
 ### Diffusion avec contraintes de dimensions {#broadcasting-with-shape-constraints}
 
 ```verum
-/// Addition élément par élément avec diffusion.
-fn add_broadcast<const M: Int, const N: Int>(
-    a: &Matrix<M, N, Float>,
-    b: &Tensor<Float, [N]>,          // vecteur ligne
-) -> Matrix<M, N, Float> {
-    a + b.broadcast<[M, N]>()
-}
-```
+mount core.math.linalg.{StaticMatrix, StaticVector};
 
-L'appel `broadcast<shape![M, N]>()` indique au compilateur les dimensions
-cibles ; si les dimensions sources ne peuvent pas s'y diffuser, une erreur de compilation survient.
-
-### Concaténation {#concatenation}
-
-```verum
-/// Empiler deux matrices par lignes.
-fn vstack<const M1: Int, const M2: Int, const N: Int>(
-    a: &Matrix<M1, N, Float>,
-    b: &Matrix<M2, N, Float>,
-) -> Matrix<M1 + M2, N, Float> {
-    concat(&[a, b], axis = 0)
-}
-```
-
-`{M1 + M2}` est de l'arithmétique au niveau des types — le compilateur la résout lors de
-la monomorphisation.
-
-### Dimensions dynamiques au besoin {#dynamic-shapes-when-you-need-them}
-
-```verum
-/// Même fonction, dimensions dynamiques. Échoue à l'exécution si incompatibles.
-fn matmul_dyn(a: &DynTensor<Float>, b: &DynTensor<Float>) -> Result<DynTensor<Float>, Error> {
-    if a.shape().dim(-1) != b.shape().dim(0) {
-        return Result.Err(Error.new(&"shape mismatch"));
+/// Ajouter un vecteur ligne de longueur N à chaque ligne d'une matrice M x N.
+fn add_row_bias<const M: Int, const N: Int>(
+    a: &StaticMatrix<Float, M, N>,
+    bias: &StaticVector<Float, N>,
+) -> StaticMatrix<Float, M, N> {
+    let mut out = [[0.0; N]; M];
+    for i in 0..M {
+        for j in 0..N {
+            out[i][j] = a.data[i][j] + bias.data[j];
+        }
     }
-    Result.Ok(a.matmul(b))
+    StaticMatrix.from_rows(out)
 }
 ```
 
-Utilisez `DynTensor<T>` lorsque les dimensions ne sont connues qu'à l'exécution (par ex.,
-des tenseurs chargés depuis un fichier). Mélangez-les librement avec des tenseurs statiques —
-`tensor.to_dyn()` et `tensor.try_reshape_static<Shape>()` assurent la conversion.
+Puisque les deux paramètres partagent `const N: Int`, un vecteur de biais
+dont la longueur ne correspond pas au nombre de colonnes de la matrice est
+rejeté à la compilation.
 
-### Type dépendant dans une signature de fonction {#dependent-type-in-function-signature}
+### Concaténation avec arithmétique au niveau des types {#concatenation-with-type-level-arithmetic}
 
 ```verum
-/// Renvoie un vecteur nul de longueur n (n déterminé au site d'appel).
-fn zeros<const n: Int { self >= 0 }>() -> Tensor<Float, [n]> {
-    Tensor.zeros<Float, [n]>()
-}
+mount core.math.linalg.{StaticMatrix};
 
-let z: Tensor<Float, [10]> = zeros<10>();
+/// Empiler deux matrices par lignes : (M1 x N) + (M2 x N) -> ((M1 + M2) x N).
+fn vstack<const M1: Int, const M2: Int, const N: Int>(
+    a: &StaticMatrix<Float, M1, N>,
+    b: &StaticMatrix<Float, M2, N>,
+) -> StaticMatrix<Float, M1 + M2, N> {
+    let mut out = [[0.0; N]; M1 + M2];
+    for i in 0..M1 {
+        out[i] = a.data[i];
+    }
+    for i in 0..M2 {
+        out[M1 + i] = b.data[i];
+    }
+    StaticMatrix.from_rows(out)
+}
 ```
 
-### Modèles courants {#common-patterns}
+`M1 + M2` est de l’arithmétique au niveau des types — le compilateur résout
+le nombre de lignes combiné lors de la monomorphisation.
 
-| Quoi | Comment |
+### Taille dépendante dans la signature d’une fonction {#dependent-size-in-a-function-signature}
+
+```verum
+/// Retourne un vecteur de zéros de longueur N connue à la compilation.
+fn zeros_vec<const N: Int { self >= 0 }>() -> [Float; N] {
+    [0.0; N]
+}
+
+let z: [Float; 10] = zeros_vec<10>();
+```
+
+### Tenseurs à forme dynamique avec `DynTensor<T>` {#runtime-shaped-tensors-with-dyntensor}
+
+Lorsque les dimensions proviennent de fichiers, d’entrées utilisateur ou de
+graphes tensoriels de rang N arbitraire, utilisez `DynTensor<T>` (aliasé par
+`Tensor<T>`) depuis `core.math.tensor`. Des opérations telles que `matmul`,
+`add` (avec diffusion de style NumPy), `expand`, `cat` et `det` sont des
+fonctions libres sur `&DynTensor<T>`, et les vérifications de forme ont lieu
+à l’exécution :
+
+```verum
+mount core.math.tensor.{DynTensor, matmul, add, cat};
+
+/// Produit matriciel vérifié sur des tenseurs 2D à forme dynamique.
+fn matmul_dyn(
+    a: &DynTensor<Float>,
+    b: &DynTensor<Float>,
+) -> Result<DynTensor<Float>, Error> {
+    if a.rank() != 2 || b.rank() != 2 || a.dim(1) != b.dim(0) {
+        return Result.Err(Error.new("shape mismatch"));
+    }
+    Result.Ok(matmul(a, b))
+}
+
+/// Addition par diffusion et concaténation selon l'axe 0.
+fn combine_dyn(
+    a: &DynTensor<Float>,
+    b: &DynTensor<Float>,
+    row_bias: &DynTensor<Float>,
+) -> DynTensor<Float> {
+    let shifted = add(a, row_bias);
+    cat(&[&shifted, b], 0)
+}
+```
+
+Construisez un `DynTensor<Float>` à partir de données à plat avec
+`DynTensor.from_slice(data, shape)` (nécessite `using [ComputeDevice]`) ou
+`DynTensor.zeros(shape)`.
+
+### Motifs courants {#common-patterns}
+
+| Besoin | Forme |
 |---|---|
-| Vecteur de taille fixe | `Tensor<T, shape![N]>` |
-| Matrice de taille fixe | `Matrix<M, N, T>` (alias ci-dessus) |
-| Matrice par lots | `Tensor<T, shape![B, M, N]>` |
-| Dimensions à l'exécution | `DynTensor<T>` |
-| Polymorphe sur les dimensions | `fn f<const S: Shape>(t: &Tensor<T, S>)` |
+| Tableau de taille fixe | `[T; N]` |
+| Vecteur statique (`N > 0`) | `StaticVector<T, N>` (`core.math.linalg`) |
+| Matrice statique (`M > 0`, `N > 0`) | `StaticMatrix<T, M, N>` (`core.math.linalg`) |
+| Matrice à forme dynamique | `Matrix<T>` (`core.math.linalg`) |
+| Tenseur N-D à forme dynamique | `DynTensor<T>` / `Tensor<T>` (`core.math.tensor`) |
 
 ### Voir aussi {#see-also}
 
-- **[math → tenseur](/fr/docs/stdlib/math#layer-4-tensor-system)**
-- **[Types dépendants](/fr/docs/language/dependent-types)** — la fonctionnalité
-  sous-jacente du système de types.
-- **[Tutoriel petit réseau de neurones](/fr/docs/tutorials/small-nn)** — utilisation réelle de
-  tenseurs typés par dimensions lors de l'entraînement.
+- **[math → tensor](/fr/docs/stdlib/math#layer-4-tensor-system)** —
+  opérations, diffusion et décompositions sur `DynTensor<T>` / `Tensor<T>`.
+- **[Types dépendants](/fr/docs/language/dependent-types)** — la
+  fonctionnalité sous-jacente du système de types.
+- **[Tutoriel petit réseau de neurones](/fr/docs/tutorials/small-nn)** —
+  utilisation des tenseurs dans une boucle d’entraînement.

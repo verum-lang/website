@@ -15,13 +15,13 @@ for individual rule semantics see
 ## Local "what's broken right now"
 
 ```bash
-verum lint                        # 45-rule sweep, default severity
+verum lint                        # run all built-in rules at default severity
 verum lint --format human         # span-underlined, colour, human-readable
 verum lint --format json | jq .   # NDJSON for ad-hoc analysis
 verum lint --explain todo-in-code # one rule's full doc
 verum lint --explain todo-in-code --open  # open the docs page in a browser
 verum lint --list-rules           # every rule the binary knows
-verum lint --list-groups          # verum.strict / nursery / pedantic / ...
+verum lint --list-groups          # verum::strict / verum::nursery / verum::pedantic / ...
 verum lint --watch                # re-lint on save (debounced 300 ms)
 ```
 
@@ -49,7 +49,7 @@ git commit -m "chore: seed lint baseline"
 verum lint --severity warn --max-warnings 0
 ```
 
-When someone fixes an old warning the rule is no longer fires, so
+When someone fixes an old warning the rule no longer fires, so
 the next `--write-baseline` run drops it from the baseline (entries
 that don't appear in the current run are pruned automatically).
 
@@ -183,7 +183,7 @@ change the result mid-run. Mutually exclusive with `--since`.
   with: { sarif_file: target/lint.sarif }
 ```
 
-`--format github-actions` emits `::error file=…,line=N.msg`
+`--format github-actions` emits `::error file=…,line=N,col=M,title=<rule>::<msg>`
 annotations that show up *inline on the PR diff* in the GitHub UI —
 no extra reporter step needed.
 
@@ -291,7 +291,7 @@ file far away:
 
 ```verum
 @allow("unused-import", reason = "needed by derive macro to see it")
-mount stdlib.derive.*;
+mount core.base.protocols.*;
 
 @deny("todo-in-code")
 public fn release_critical_path() { /* … */ }
@@ -391,7 +391,7 @@ kind = "unsafe_block"
 ```
 
 AST-pattern rules are strictly more precise than regex rules — they
-walk the parsed module via `verum_ast.Visitor`, so they will not
+walk the parsed module via `verum_ast::visitor::Visitor`, so they will not
 fire on text inside string literals or comments. They participate
 in `[lint.severity]`, per-file overrides, and `@allow(...)` exactly
 like built-in rules.

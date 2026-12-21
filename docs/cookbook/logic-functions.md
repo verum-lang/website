@@ -26,20 +26,38 @@ public pure fn is_positive(n: Int) -> Bool {
 
 Four requirements, all checked mechanically:
 
-- **Pure** — no `using [...]` contexts. A function whose result can
+- **Context-free** — no `using [...]` contexts. A function whose result can
   depend on injected state has no fixed meaning to axiomatise.
-- **One expression** — the body is a single expression, or a block
-  whose only content is a tail expression. A multi-statement body is
-  not reflected.
-- **Parameterised** — a nullary function is a constant, not a
-  definition worth unfolding.
-- **Inside the fragment** — arithmetic, comparisons, boolean
-  connectives, `if`/`else`, calls to other reflected functions, `match`
-  over nullary variants, field access, and protocol-method calls.
+- **Parameterised with a body** — a nullary function is a constant rather than
+  an unfolded definition, and a bodyless declaration has nothing to unfold.
+- **Foldable to one expression** — the body is a single expression, or a block
+  ending in a tail expression whose statements consist of straight-line `let`
+  bindings, plain `=` reassignments to locally introduced variables,
+  early-return guards (`if c { return e; }`), and constant-trip-count `while`
+  loops (unrolled within the fold's bounded statement and node budgets).
+- **Inside the fragment** — arithmetic, 64-bit integer bitwise ops (`&`, `|`,
+  `^`), comparisons, boolean connectives, `if`/`else`, calls to other reflected
+  functions, unguarded `match` over nullary and payload-bearing variants,
+  widening casts, record field access, tuple/newtype positional access (`a.0`),
+  indexing (`xs[i]`), and protocol/impl method calls.
 
-A function that misses any of these is not rejected — it simply stays
-an uninterpreted symbol, and goals mentioning it stay unconstrained.
-That silence is the thing to watch for.
+A function declared `pure` (and not `async`, generator, `extern`, or `throws`)
+that has parameters and a body outside this fragment is not rejected — it
+receives an **opaque declaration** `(declare-fun f …)` with no defining axiom,
+so congruence (`f(x) == f(x)`) still holds and goals naming it stay
+well-formed, though its body will not unfold. Non-`pure`, nullary, bodyless,
+or context-bearing functions are declined completely. That silence is the thing
+to watch for.
+
+Straight-line `let` bindings and early-return guards fold into the tail
+expression automatically:
+
+```verum
+public pure fn doubled_differs(n: Int) -> Bool {
+    let d = n + n;
+    d != n + 1
+}
+```
 
 ## Predicates over records
 
@@ -130,7 +148,8 @@ The trace names each tactic, the goal it faced, how a lemma was
 instantiated, and both sides of a failed unification. Two failures look
 alike from the outside and are opposite inside: a predicate that never
 reflected (goal unconstrained) and a premise that is genuinely not
-among the hypotheses.
+among the hypotheses. Run with `VERUM_LOG=debug` to see which reflection
+gate declined a function or declared it opaque.
 
 ## Pitfalls
 

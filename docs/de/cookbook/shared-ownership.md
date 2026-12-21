@@ -3,7 +3,7 @@ title: "`Shared<T>` und Zyklusauflösung mit `Weak<T>`"
 description: "Heap mit mehreren Eigentümern, Referenzzählung, Zyklen ohne Speicherlecks auflösen."
 locale: "de"
 canonicalId: "cookbook/shared-ownership"
-canonicalSha256: "d02deb9ea722314d"
+canonicalSha256: "0cc5b63b9288910b"
 slug: "/de/docs/cookbook/shared-ownership"
 ---
 
@@ -37,18 +37,19 @@ let mut s: Shared<Int> = Shared.new(42);
 *s.get_mut().unwrap() += 1;
 ```
 
-Verwenden Sie `borrow()` für einen geteilten Lesezugriff. Ein Schreibzugriff
-über `get_mut()` erfordert ein veränderliches Handle, genau einen starken
-Eigentümer und null schwache Handles. `is_unique()` prüft nur den starken
-Zähler.
+Verwenden Sie `borrow()` (oder `get()`) für einen geteilten Lesezugriff. Ein
+Schreibzugriff über `get_mut()` erfordert ein veränderliches Handle, genau einen
+starken Eigentümer und null schwache Handles. `is_unique()` prüft nur den
+starken Zähler.
 
-Die Implementierung in `core/base/memory.vr` liest den starken und den
-schwachen Zähler getrennt. Ein nebenläufiges Upgrade eines schwachen Handles
-gefolgt von der Freigabe des schwachen Handles kann die Eigentümerschaft
-zwischen diesen Lesevorgängen verändern. Nutzen Sie exklusiven Zugriff nur
-dort, wo kein anderer Task diesen Übergang ausführen kann. Für einen
-Zähler, der von mehreren Tasks aktualisiert wird, teilen Sie einen atomaren
-Zähler.
+Intern in `core/base/memory.vr` erwirbt `get_mut()` per Compare-and-Swap einen
+atomaren Sperrzustand auf dem Schwachzähler-Wort (`WEAK_COUNT_LOCKED`), während
+`strong_count == 1` geprüft wird, und serialisiert dadurch gegen nebenläufige
+`downgrade()`-Aufrufe. Für Copy-on-Write-Mutation bei `T: Clone` verwenden Sie
+`make_unique()`; um `T` herauszubewegen, wenn Sie der letzte starke Eigentümer
+sind, verwenden Sie `try_unwrap()`. Für einen Wert, der nebenläufig von
+mehreren Tasks aktualisiert wird, teilen Sie stattdessen einen atomaren Zähler
+oder einen synchronisierten Container.
 
 ### Zyklen verursachen Speicherlecks ohne `Weak` {#cycles-leak-without-weak}
 
@@ -73,7 +74,7 @@ Elternverweise:
 ```verum
 type Node is {
     value: Int,
-    parent: Maybe<Weak<Node>>,           // // nicht-besitzend
+    parent: Maybe<Weak<Node>>,           // nicht-besitzend
     children: List<Shared<Node>>,
 };
 
@@ -112,8 +113,8 @@ weiterhin lebt.
 ### Zähler prüfen {#count-inspection}
 
 ```verum
-s.strong_count()      // aktuelle Anzahl an Shared-Klonen
-s.weak_count()        // aktuelle Anzahl an Weak-Klonen
+let strong = s.strong_count();      // aktuelle Anzahl an Shared-Klonen
+let weak = s.weak_count();          // aktuelle Anzahl an Weak-Klonen
 ```
 
 ### Thread-Sicherheit {#thread-safety}
@@ -121,8 +122,8 @@ s.weak_count()        // aktuelle Anzahl an Weak-Klonen
 - `Shared<T>` ist `Send` und `Sync`, wenn `T: Send + Sync`.
 - Klonen / Verwerfen ist atomar.
 - **Innere Mutation erfordert weiterhin Synchronisation** — für Schreibzugriffe
-  über mehrere Tasks hinweg in `Mutex<T>` / `RwLock<T>` / `AtomicCell<T>`
-  einpacken.
+  über mehrere Tasks hinweg in `Mutex<T>` / `RwLock<T>` einpacken oder atomare
+  Typen (`AtomicInt`, `AtomicU64`, `AtomicBool`, `AtomicPtr<T>`) verwenden.
 
 ### Fallstrick — versehentlich einen Zyklus bauen {#pitfall-accidentally-constructing-a-cycle}
 
@@ -142,7 +143,7 @@ Für den seltenen Fall, dass die atomaren Kosten in einer engen
 Single-Thread-Schleife ins Gewicht fallen, bevorzugen Sie die
 Inline-Alternativen — reichen Sie `&T`-Referenzen durch, halten Sie die
 Eigentümerschaft hinter einem übergeordneten `Heap<T>` oder verwenden Sie
-`Cow<T>::Borrowed`. Das Kostenmodell ist dann an der Typgrenze explizit,
+`Cow.Borrowed`. Das Kostenmodell ist dann an der Typgrenze explizit,
 statt hinter einem parallelen referenzgezählten Typ verborgen zu sein.
 
 ### Siehe auch {#see-also}

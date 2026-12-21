@@ -4,7 +4,7 @@ title: "Рецепты тестирования"
 description: "Документация Verum: Рецепты тестирования."
 locale: "ru"
 canonicalId: "cookbook/testing-recipes"
-canonicalSha256: "f15a627fcde017a3"
+canonicalSha256: "744bf0514ae493f2"
 slug: "/ru/docs/cookbook/testing-recipes"
 ---
 
@@ -42,13 +42,14 @@ fn encode_decode_round_trip(v: Int) {
 
 ```verum
 mount my_sort.{quicksort};
-mount stdlib.collections.{List};
+mount core.collections.{List};
 
 @property
 fn matches_stdlib_sort(xs: List<Int>) {
     let mine = quicksort(xs.clone());
-    let ref_ = xs.clone().sort();      // stdlib — доверенный эталон
-    assert_eq(mine, ref_);
+    let mut expected = xs.clone();
+    expected.sort();                    // stdlib — доверенный эталон (сортирует на месте)
+    assert_eq(mine, expected);
 }
 ```
 
@@ -87,7 +88,7 @@ fn normalize_is_idempotent(s: Text) {
 
 ```verum
 @property fn parse_unparse(t: Text) {
-    if let Ok(ast) = parse(&t) {
+    if let Result.Ok(ast) = parse(&t) {
         // parse(unparse(parse(t))) == parse(t) — цикл туда и обратно через AST
         let again = parse(&unparse(&ast)).unwrap();
         assert_eq(ast, again);
@@ -100,7 +101,7 @@ fn normalize_is_idempotent(s: Text) {
 ## Асинхронный тест с таймаутом {#async-test-with-timeout}
 
 ```verum
-mount stdlib.time.{timeout};
+mount core.async.timer.{timeout};
 
 @test
 async fn fetch_completes_quickly() {
@@ -125,7 +126,7 @@ fn process_order(id: OrderId) -> Result<Order, Error> using [Database, Logger] {
 fn process_logs_and_returns_order() {
     let mock_db  = FakeDatabase.with_rows([("0042", "alice")]);
     let mock_log = RecordingLogger.new();
-    provide [Database = mock_db, Logger = &mock_log] {
+    provide Database = mock_db, Logger = &mock_log {
         let o = process_order(OrderId(42)).unwrap();
         assert_eq(o.id, OrderId(42));
         assert_contains(&mock_log.entries(), &"processing");
@@ -133,7 +134,7 @@ fn process_logs_and_returns_order() {
 }
 ```
 
-Блоки `provide [...]` ограничивают область действия моков; боевые зависимости восстанавливаются при выходе. Всё, что в продакшене использует `using [X]`, становится подменяемым в тестах.
+Блоки `provide Ctx = value { ... }` ограничивают область действия моков; боевые зависимости восстанавливаются при выходе. Всё, что в продакшене использует `using [X]`, становится подменяемым в тестах.
 
 ## Тестирование пути с паникой {#testing-a-panic-path}
 
@@ -160,7 +161,7 @@ fn withdrawing_more_than_the_balance_panics() {
 
 Именно `catch_unwind` является нужным примитивом, и он возвращает `Result<T, PanicInfo>` — никогда `Result<T, Text>`.
 
-:::caution{title="Вещи, которые выглядят рабочими, но не работают"}
+:::caution{title="Три подводных камня при перехвате паник"}
 **`assert_panics` никогда не проходит.** Имя `core.base.panic.assert_panics` кажется очевидным выбором, но паника, которую она должна перехватить, ускользает из неё: паникующее тело роняет тест, а непаникующее проваливает утверждение. Не существует тела функции, при котором она пройдёт. Используйте `catch_unwind`.
 
 **Ловушка времени выполнения — это не паника.** `catch_unwind(|| { let _ = 10 / 0; })` НЕ возвращает `Err` — деление на ноль аварийно завершает выполнение с `Division by zero` до начала раскрутки стека. Перехватить можно только явный `panic(…)` (и построенные на нём вспомогательные утверждения).
@@ -191,24 +192,24 @@ fn is_palindrome_table(input: Text, expected: Bool) {
 Захватывайте отформатированный вывод и сравнивайте его с эталонным (golden) файлом, зафиксированным в репозитории. Это полезно для любого кода, чей контракт — *«выдать именно этот текст»*: форматировщики ошибок, кодогенерация, pretty-принтеры, экраны справки CLI:
 
 ```verum
-mount stdlib.fs;
+mount core.io.file;
 
 @test
 fn renders_greeting_matches_golden() {
     let out = render_greeting(&"Alice");
-    let golden = fs.read_to_string("tests/fixtures/greeting.golden").unwrap();
+    let golden = file.read_to_string(&"tests/fixtures/greeting.golden").unwrap();
     assert_eq(out, golden);
 }
 ```
 
-Обновляйте эталон, когда вывод меняется намеренно: `fs.write("tests/fixtures/greeting.golden", &actual)`.
+Обновляйте эталон, когда вывод меняется намеренно: `file.write(&"tests/fixtures/greeting.golden", &actual)`.
 
 ## Изоляция нестабильного теста {#locking-down-a-flake}
 
 ```verum
 @test
 @ignore(reason = "depends on network — manual run only")
-fn fetches_real_data() { … }
+fn fetches_real_data() { /* сетевой вызов */ }
 ```
 
 ```bash
@@ -222,21 +223,29 @@ verum test --ignored                # только нестабильные / о
 ## Проверка регрессии бенчмарков в CI {#bench-regression-check-in-ci}
 
 ```bash
-# до изменения: зафиксировать текущие показатели
+# до изменения: зафиксировать текущие показатели (записывает target/bench/main.json)
 verum bench --aot --save-baseline main
 
-# после изменения: сравнить
-verum bench --aot --baseline main --noise-threshold 5.0 --format json > diff.json
+# после изменения: вывести сравнительную таблицу с проверкой значимости
+verum bench --aot --baseline main --noise-threshold 5.0
 
-# проверка в CI: упасть тогда и только тогда, когда какой-либо бенчмарк реально ухудшился
-jq -e '[.results[] | select(.regressed == true)] | length == 0' diff.json
+# машиночитаемый JSON (verum-bench/v1) для CI-проверки против target/bench/main.json
+verum bench --aot --format json > current.json
+jq -e --slurpfile base target/bench/main.json '
+  ($base[0].results | map({(.name): .}) | add) as $b |
+  [ .results[] | select($b[.name] != null)
+    | . as $c | $b[.name] as $o
+    | select((($c.median_ns - $o.median_ns) / $o.median_ns * 100) > 5.0
+             and $c.ci95_lo_ns > $o.ci95_hi_ns)
+  ] | length == 0
+' current.json
 ```
 
-Регрессия = медиана сдвинулась больше порога И 95 % доверительные интервалы не пересекаются. Оба условия должны выполняться одновременно.
+Регрессия = медиана стала медленнее больше чем на порог И 95 % доверительные интервалы не пересекаются. Оба условия должны выполняться одновременно.
 
 ## Смотрите также {#see-also}
 
 - **[Руководства → Лучшие практики тестирования](/ru/docs/guides/testing-best-practices)** — правила проектирования и антипаттерны.
 - **[Учебники → Прохождение тестирования](/ru/docs/tutorials/testing-walkthrough)** — полный путь разработчика.
 - **[Инструментарий → Property-тестирование](/ru/docs/tooling/property-testing)** — справочник по генераторам и минимизаторам.
-- **[Книга рецептов → Логические функции](/ru/docs/cookbook/logic-functions)** — доказательства инвариантов против PBT.
+- **[Книга рецептов → Предикаты, пригодные для отражения](/ru/docs/cookbook/logic-functions)** — доказательства инвариантов против PBT.

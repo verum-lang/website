@@ -29,7 +29,7 @@ lifetime behavior is verified. See [synchronization limitations](/docs/stdlib/sy
 | Read-write, simple CAS | — | `AtomicU64` / `AtomicBool` / `AtomicPtr<T>` |
 | Read-write, short critical sections | Low–medium | `Shared<Mutex<T>>` |
 | Read-write, long critical sections | Any | Actor via `channel` |
-| Append-only log | High | `channel` (MPMC if many readers) |
+| Append-only log | High | `channel` / `broadcast_channel` (if many readers) |
 | Multi-writer accumulator | High | Atomic + fan-in |
 
 ---
@@ -40,7 +40,7 @@ lifetime behavior is verified. See [synchronization limitations](/docs/stdlib/sy
 let cfg = Shared.new(load_config()?);
 for _ in 0..num_workers {
     let c = cfg.clone();
-    spawn async move {
+    spawn async {
         use_config(&c);          // immutable; no lock
     };
 }
@@ -53,55 +53,63 @@ Cheapest option. Use whenever the data never changes after creation.
 ## `Shared<Mutex<T>>` — short critical sections
 
 ```verum
+mount core.sync.{Mutex};
+
 let state = Shared.new(Mutex.new(Counter { value: 0 }));
 
 let c = state.clone();
-spawn async move {
+spawn async {
     for _ in 0..1000 {
-        let mut g = c.lock().await;
+        let mut g = c.get().lock().unwrap();
         g.value += 1;
     }
 };
 ```
 
-**Rule**: critical sections should not contain `.await` on unrelated
-futures. If they must, consider an actor.
+`Mutex.lock()` is synchronous and returns `Result<MutexGuard<T>, PoisonError<MutexGuard<T>>>`.
+**Rule**: critical sections must not span an `.await` point. If they need to
+await I/O or other futures while owning state, use an actor instead.
 
 ---
 
 ## `Shared<RwLock<T>>` — read-mostly
 
 ```verum
+mount core.sync.{RwLock};
+
 let cache = Shared.new(RwLock.new(Map<Text, Value>.new()));
 
 async fn get_or_compute(cache: &Shared<RwLock<Map<Text, Value>>>, key: &Text) -> Value {
-    // Fast path: reader lock
+    // Fast path: reader lock (synchronous)
     {
-        let r = cache.read().await;
-        if let Maybe.Some(v) = r.get(key) { return v.clone(); }
+        let r = cache.get().read().unwrap();
+        if let Maybe.Some(v) = r.get(key.clone()) { return v; }
     }
-    // Slow path: writer lock
+    // Slow path: compute without holding the lock, then acquire writer lock
     let v = compute_slow(key).await;
-    let mut w = cache.write().await;
+    let mut w = cache.get().write().unwrap();
     w.insert(key.clone(), v.clone());
     v
 }
 ```
 
-Multiple concurrent readers; exactly one writer. Watch for writer
-starvation on very read-heavy workloads.
+Multiple concurrent readers; exactly one writer. `core.sync.RwLock` uses
+writer-preference fairness — incoming readers yield while a writer is queued.
 
 ---
 
 ## Atomics — lock-free counters / flags
 
 ```verum
+mount core.sync.{AtomicU64, AtomicBool, MemoryOrdering};
+mount core.async.timer.{sleep};
+
 let counter = Shared.new(AtomicU64.new(0));
 let stopped = Shared.new(AtomicBool.new(false));
 
-spawn async move {
-    while !stopped.load(MemoryOrdering.Acquire) {
-        counter.fetch_add(1, MemoryOrdering.Relaxed);
+spawn async {
+    while !stopped.get().load(MemoryOrdering.Acquire) {
+        counter.get().fetch_add(1, MemoryOrdering.Relaxed);
         sleep(10.millis()).await;
     }
 };
@@ -119,6 +127,8 @@ Instead of locking, give the state to a dedicated task and
 communicate via channel:
 
 ```verum
+mount core.async.channel.{bounded, oneshot, Sender, Receiver, OneshotSender};
+
 type Req is
     | Get { key: Text, reply: OneshotSender<Maybe<Value>> }
     | Put { key: Text, value: Value }
@@ -126,10 +136,10 @@ type Req is
 
 async fn actor_loop(mut rx: Receiver<Req>) {
     let mut store: Map<Text, Value> = Map.new();
-    while let Maybe.Some(req) = rx.recv().await {
+    while let Maybe.Some(req) = rx.recv_fut().await {
         match req {
             Req.Get { key, reply } => {
-                let _ = reply.send(store.get(&key).cloned());
+                let _ = reply.send(store.get(key));
             }
             Req.Put { key, value } => {
                 store.insert(key, value);
@@ -140,10 +150,10 @@ async fn actor_loop(mut rx: Receiver<Req>) {
 }
 
 // Client
-fn make_actor() -> (ActorHandle, JoinHandle<()>) {
+fn start_actor() -> ActorHandle {
     let (tx, rx) = bounded<Req>(128);
-    let h = spawn actor_loop(rx);
-    (ActorHandle { tx }, h)
+    let _task = spawn actor_loop(rx);
+    ActorHandle { tx }
 }
 
 type ActorHandle is { tx: Sender<Req> };
@@ -151,11 +161,11 @@ type ActorHandle is { tx: Sender<Req> };
 implement ActorHandle {
     async fn get(&self, key: &Text) -> Maybe<Value> {
         let (reply, wait) = oneshot<Maybe<Value>>();
-        self.tx.send(Req.Get { key: key.to_string(), reply }).await.unwrap();
+        self.tx.send_async(Req.Get { key: key.clone(), reply }).await.unwrap();
         wait.await.unwrap()
     }
     async fn put(&self, key: Text, value: Value) {
-        self.tx.send(Req.Put { key, value }).await.unwrap();
+        self.tx.send_async(Req.Put { key, value }).await.unwrap();
     }
 }
 ```
@@ -173,10 +183,14 @@ Trade-off: one round-trip latency per operation.
 
 ## Pitfall — `await` inside a mutex
 
+Because `core.sync.Mutex` is a synchronous futex-backed lock, holding its
+guard across an `.await` serialises callers and can stall or deadlock the
+executor:
+
 ```verum
 // DO NOT
-let mut guard = mu.lock().await;
-let response = Http.get(url).await?;     // serialises all callers!
+let mut guard = mu.lock().unwrap();
+let response = Http.get(url).await?;     // blocks callers across await!
 guard.commit(response);
 ```
 
@@ -184,12 +198,12 @@ Get what you need, drop the guard, then `await`:
 
 ```verum
 let req = {
-    let g = mu.lock().await;
+    let g = mu.lock().unwrap();
     g.build_request()
 };
 let response = Http.get(req.url).await?;
 {
-    let mut g = mu.lock().await;
+    let mut g = mu.lock().unwrap();
     g.commit(response);
 }
 ```

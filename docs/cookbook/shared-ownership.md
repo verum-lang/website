@@ -32,15 +32,17 @@ let mut s: Shared<Int> = Shared.new(42);
 *s.get_mut().unwrap() += 1;
 ```
 
-Use `borrow()` for a shared read. A write through `get_mut()` requires
-a mutable handle, one strong owner and zero weak handles.
+Use `borrow()` (or `get()`) for a shared read. A write through `get_mut()`
+requires a mutable handle, one strong owner, and zero weak handles.
 `is_unique()` checks only the strong count.
 
-The implementation in `core/base/memory.vr` reads the strong and weak
-counts separately. A concurrent weak upgrade followed by release of the
-weak handle can change ownership between those reads. Use exclusive
-access only where another task cannot perform that transition. For a
-counter updated by several tasks, share an atomic counter.
+Internally in `core/base/memory.vr`, `get_mut()` acquires an atomic lock state
+on the weak-count word (`WEAK_COUNT_LOCKED`) via compare-and-swap while
+checking `strong_count == 1`, serialising against concurrent `downgrade()`
+calls. For clone-on-write mutation when `T: Clone`, use `make_unique()`; to
+move `T` out when you are the last strong owner, use `try_unwrap()`. For a
+value updated concurrently by several tasks, share an atomic counter or a
+synchronised container instead.
 
 ### Cycles leak without `Weak`
 
@@ -64,7 +66,7 @@ This declaration sketch shows owning child edges and weak parent links:
 ```verum
 type Node is {
     value: Int,
-    parent: Maybe<Weak<Node>>,           // // non-owning
+    parent: Maybe<Weak<Node>>,           // non-owning
     children: List<Shared<Node>>,
 };
 
@@ -102,8 +104,8 @@ original strong handle remains live.
 ### Count inspection
 
 ```verum
-s.strong_count()      // current number of Shared clones
-s.weak_count()        // current number of Weak clones
+let strong = s.strong_count();      // current number of Shared clones
+let weak = s.weak_count();          // current number of Weak clones
 ```
 
 ### Thread-safety
@@ -111,7 +113,8 @@ s.weak_count()        // current number of Weak clones
 - `Shared<T>` is `Send` and `Sync` when `T: Send + Sync`.
 - Cloning / dropping is atomic.
 - **Interior mutation still needs synchronisation** — wrap in `Mutex<T>`
-  / `RwLock<T>` / `AtomicCell<T>` for multi-task writes.
+  / `RwLock<T>` or use atomic types (`AtomicInt`, `AtomicU64`, `AtomicBool`,
+  `AtomicPtr<T>`) for multi-task writes.
 
 ### Pitfall — accidentally constructing a cycle
 
@@ -130,7 +133,7 @@ to the surrounding memory traffic.
 For the rare case where the atomic cost matters in a tight
 single-threaded loop, prefer the inline alternatives — pass `&T`
 references, hold ownership behind a parent `Heap<T>`, or use
-`Cow<T>::Borrowed`.  The cost model is then explicit at the type
+`Cow.Borrowed`.  The cost model is then explicit at the type
 boundary rather than hidden behind a parallel ref-counted type.
 
 ### See also

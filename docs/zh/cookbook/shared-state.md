@@ -3,7 +3,7 @@ title: 在任务间共享状态
 description: Mutex、RwLock、Actor 与通道——如何选择合适的原语。
 locale: "zh"
 canonicalId: "cookbook/shared-state"
-canonicalSha256: "58ecaf52145b1d2f"
+canonicalSha256: "eb80ba32107fd026"
 slug: "/zh/docs/cookbook/shared-state"
 ---
 
@@ -27,7 +27,7 @@ slug: "/zh/docs/cookbook/shared-state"
 | 读写，简单 CAS | — | `AtomicU64` / `AtomicBool` / `AtomicPtr<T>` |
 | 读写，短临界区 | 低至中 | `Shared<Mutex<T>>` |
 | 读写，长临界区 | 任意 | 基于 `channel` 的 Actor |
-| 仅追加日志 | 高 | `channel`（多读者时使用 MPMC） |
+| 仅追加日志 | 高 | `channel` / `broadcast_channel`（多读者时） |
 | 多写者累加器 | 高 | 原子操作 + 扇入汇总 |
 
 ---
@@ -38,7 +38,7 @@ slug: "/zh/docs/cookbook/shared-state"
 let cfg = Shared.new(load_config()?);
 for _ in 0..num_workers {
     let c = cfg.clone();
-    spawn async move {
+    spawn async {
         use_config(&c);          // 不可变；无需加锁
     };
 }
@@ -51,53 +51,60 @@ for _ in 0..num_workers {
 ## `Shared<Mutex<T>>` — 短临界区 {#shared-short-critical-sections}
 
 ```verum
+mount core.sync.{Mutex};
+
 let state = Shared.new(Mutex.new(Counter { value: 0 }));
 
 let c = state.clone();
-spawn async move {
+spawn async {
     for _ in 0..1000 {
-        let mut g = c.lock().await;
+        let mut g = c.get().lock().unwrap();
         g.value += 1;
     }
 };
 ```
 
-**原则**：临界区内不应包含针对无关 Future 的 `.await`。如果确实需要，请考虑改用 Actor。
+`Mutex.lock()` 是同步调用，返回 `Result<MutexGuard<T>, PoisonError<MutexGuard<T>>>`。**原则**：临界区不得跨越任何 `.await` 挂起点。如果持有状态期间需要等待 I/O 或其他 Future，请改用 Actor。
 
 ---
 
 ## `Shared<RwLock<T>>` — 读多写少 {#shared-read-mostly}
 
 ```verum
+mount core.sync.{RwLock};
+
 let cache = Shared.new(RwLock.new(Map<Text, Value>.new()));
 
 async fn get_or_compute(cache: &Shared<RwLock<Map<Text, Value>>>, key: &Text) -> Value {
-    // 快速路径：读锁
+    // 快速路径：读锁（同步）
     {
-        let r = cache.read().await;
-        if let Maybe.Some(v) = r.get(key) { return v.clone(); }
+        let r = cache.get().read().unwrap();
+        if let Maybe.Some(v) = r.get(key.clone()) { return v; }
     }
-    // 慢速路径：写锁
+    // 慢速路径：不持锁完成计算，再获取写锁
     let v = compute_slow(key).await;
-    let mut w = cache.write().await;
+    let mut w = cache.get().write().unwrap();
     w.insert(key.clone(), v.clone());
     v
 }
 ```
 
-允许多个并发读者，同时仅允许一个写者。在读负载极高的工作场景下，需留意写者饥饿问题。
+允许多个并发读者，同时仅允许一个写者。`core.sync.RwLock` 采用写者优先公平策略（writer-preference fairness）——当有写者在排队等待时，新到达的读者会让出执行机会。
 
 ---
 
 ## 原子操作 — 无锁计数器/标志位 {#atomics-lock-free-counters-flags}
 
 ```verum
+mount core.sync.{AtomicU64, AtomicBool, MemoryOrdering};
+mount core.async.timer.{sleep};
+
 let counter = Shared.new(AtomicU64.new(0));
 let stopped = Shared.new(AtomicBool.new(false));
 
-spawn async move {
-    while !stopped.load(MemoryOrdering.Acquire) {
-        counter.fetch_add(1, MemoryOrdering.Relaxed);
+spawn async {
+    while !stopped.get().load(MemoryOrdering.Acquire) {
+        counter.get().fetch_add(1, MemoryOrdering.Relaxed);
         sleep(10.millis()).await;
     }
 };
@@ -112,6 +119,8 @@ spawn async move {
 与其加锁，不如将状态交给专用任务持有，并通过通道通信：
 
 ```verum
+mount core.async.channel.{bounded, oneshot, Sender, Receiver, OneshotSender};
+
 type Req is
     | Get { key: Text, reply: OneshotSender<Maybe<Value>> }
     | Put { key: Text, value: Value }
@@ -119,10 +128,10 @@ type Req is
 
 async fn actor_loop(mut rx: Receiver<Req>) {
     let mut store: Map<Text, Value> = Map.new();
-    while let Maybe.Some(req) = rx.recv().await {
+    while let Maybe.Some(req) = rx.recv_fut().await {
         match req {
             Req.Get { key, reply } => {
-                let _ = reply.send(store.get(&key).cloned());
+                let _ = reply.send(store.get(key));
             }
             Req.Put { key, value } => {
                 store.insert(key, value);
@@ -133,10 +142,10 @@ async fn actor_loop(mut rx: Receiver<Req>) {
 }
 
 // 客户端
-fn make_actor() -> (ActorHandle, JoinHandle<()>) {
+fn start_actor() -> ActorHandle {
     let (tx, rx) = bounded<Req>(128);
-    let h = spawn actor_loop(rx);
-    (ActorHandle { tx }, h)
+    let _task = spawn actor_loop(rx);
+    ActorHandle { tx }
 }
 
 type ActorHandle is { tx: Sender<Req> };
@@ -144,11 +153,11 @@ type ActorHandle is { tx: Sender<Req> };
 implement ActorHandle {
     async fn get(&self, key: &Text) -> Maybe<Value> {
         let (reply, wait) = oneshot<Maybe<Value>>();
-        self.tx.send(Req.Get { key: key.to_string(), reply }).await.unwrap();
+        self.tx.send_async(Req.Get { key: key.clone(), reply }).await.unwrap();
         wait.await.unwrap()
     }
     async fn put(&self, key: Text, value: Value) {
-        self.tx.send(Req.Put { key, value }).await.unwrap();
+        self.tx.send_async(Req.Put { key, value }).await.unwrap();
     }
 }
 ```
@@ -166,10 +175,12 @@ implement ActorHandle {
 
 ## 常见陷阱——在 Mutex 内使用 `await` {#pitfall-await-inside-a-mutex}
 
+由于 `core.sync.Mutex` 是基于 futex 的同步锁，跨越 `.await` 持有其守卫会使调用方串行化，并可能导致执行器卡顿或死锁：
+
 ```verum
 // 切勿这样写
-let mut guard = mu.lock().await;
-let response = Http.get(url).await?;     // 会使所有调用方串行化！
+let mut guard = mu.lock().unwrap();
+let response = Http.get(url).await?;     // 跨越 await 阻塞其他调用方！
 guard.commit(response);
 ```
 
@@ -177,12 +188,12 @@ guard.commit(response);
 
 ```verum
 let req = {
-    let g = mu.lock().await;
+    let g = mu.lock().unwrap();
     g.build_request()
 };
 let response = Http.get(req.url).await?;
 {
-    let mut g = mu.lock().await;
+    let mut g = mu.lock().unwrap();
     g.commit(response);
 }
 ```

@@ -1,138 +1,203 @@
 ---
 title: "シェイプ安全な依存型付き配列"
-description: "行列やテンソルのシェイプを型として表現し、不一致のある乗算をコンパイルエラーとして検出します。"
+description: "コンパイル時の次元チェックを備えた固定次元ベクトル・行列と、実行時シェイプの `DynTensor<T>` の使い分け。"
 locale: "ja"
 canonicalId: "cookbook/shape-safe"
-canonicalSha256: "b654b610e6306176"
+canonicalSha256: "3111813056ae5ae7"
 slug: "/ja/docs/cookbook/shape-safe"
 ---
 
 # シェイプ安全な配列 {#shape-safe-arrays}
 
-依存型を使うと、配列のシェイプ（次元・形状）をコンパイル時にエンコードできます。代表的な例が、実行時チェックなしで非互換なシェイプの行列乗算を拒否する実装です。
+依存型とコンパイル時次元パラメータを用いると、配列や行列のシェイプ（次元・形状）を型そのものにエンコードできます。たとえば `2 × 3` 行列と別の `2 × 3` 行列の乗算のような非互換な次元は、実行時エラーになるのではなくコンパイル時に拒否されます。
+
+標準ライブラリでは、コンパイル時次元は固定長配列（`[T; N]`）および `core.math.linalg` の `StaticVector<T, N>` / `StaticMatrix<T, M, N>` に載っています。一方、`core.math.tensor` の N 次元テンソル（`DynTensor<T>`、エイリアスとして `Tensor<T>` および `RuntimeShapedTensor<T>`）は実行時にシェイプを保持します。
 
 ### 静的行列型 {#static-matrix-type}
 
-```verum
-mount core.math.tensor.*;
+`core.math.linalg` は、篩付きの `meta USize` 次元境界を持つ固定長配列ベースの静的ベクトル・静的行列を定義しています：
 
-/// コンパイル時にシェイプが既知である M × N の T 型行列。
-type Matrix<const M: Int, const N: Int, T> is Tensor<T, [M, N]>;
+```verum
+mount core.math.linalg.{StaticVector, StaticMatrix};
+
+// core.math.linalg の中核定義:
+// type StaticVector<T, N: meta USize{N > 0}> is { data: [T; N] };
+// type StaticMatrix<T, M: meta USize{M > 0}, N: meta USize{N > 0}> is { data: [[T; N]; M] };
 ```
 
-Verum の `Tensor<T, Shape>` はすでに型情報としてシェイプを保持しています。`Matrix` はそれをより扱いやすくしたエイリアスにすぎません。
+簡潔なドメイン型が欲しい場合は、`const` ジェネリクスを用いた独自エイリアスを定義することもできます：
+
+```verum
+/// コンパイル時にシェイプが既知である M x N の T 型行列。
+type Matrix2D<const M: Int, const N: Int, T> is StaticMatrix<T, M, N>;
+```
 
 ### 構築 {#construction}
 
 ```verum
-let a: Matrix<2, 3, Float> = Tensor.from_slice<Float, [2, 3]>(&[
-    1.0, 2.0, 3.0,
-    4.0, 5.0, 6.0,
+mount core.math.linalg.{StaticMatrix};
+
+let a: StaticMatrix<Float, 2, 3> = StaticMatrix.from_rows([
+    [1.0, 2.0, 3.0],
+    [4.0, 5.0, 6.0],
 ]);
 
-let b: Matrix<3, 2, Float> = Tensor.from_slice<Float, [3, 2]>(&[
-    7.0,  8.0,
-    9.0, 10.0,
-    11.0, 12.0,
+let b: StaticMatrix<Float, 3, 2> = StaticMatrix.from_rows([
+    [7.0,  8.0],
+    [9.0, 10.0],
+    [11.0, 12.0],
 ]);
 ```
+
+`StaticMatrix.from_rows` は `[[T; N]; M]` を直接受け取るため、行数や列数が誤っているとコード実行前に型エラーになります。
 
 ### シェイプ推論を伴う乗算 {#multiplication-with-shape-inference}
 
 ```verum
-/// 行列乗算: (M × K) × (K × N) -> (M × N)
-fn matmul<const M: Int, const K: Int, const N: Int>(
-    a: &Matrix<M, K, Float>,
-    b: &Matrix<K, N, Float>,
-) -> Matrix<M, N, Float> {
-    a.matmul(b)      // 標準ライブラリのテンソル演算。シェイプはコンパイル時に証明される
+mount core.math.linalg.{StaticMatrix};
+
+/// 行列乗算: (M x K) x (K x N) -> (M x N)
+fn matmul_static<const M: Int, const K: Int, const N: Int>(
+    a: &StaticMatrix<Float, M, K>,
+    b: &StaticMatrix<Float, K, N>,
+) -> StaticMatrix<Float, M, N> {
+    let mut out = [[0.0; N]; M];
+    for i in 0..M {
+        for j in 0..N {
+            let mut sum = 0.0;
+            for k in 0..K {
+                sum += a.data[i][k] * b.data[k][j];
+            }
+            out[i][j] = sum;
+        }
+    }
+    StaticMatrix.from_rows(out)
 }
 
-let c = matmul(&a, &b);          // c: Matrix<2, 2, Float>
+let c = matmul_static(&a, &b);   // c: StaticMatrix<Float, 2, 2>
 ```
 
-`matmul(&a, &a)` を呼び出してみると、コンパイル時のシェイプ不一致エラーとして拒否されることが期待されます。なお、このページに掲載していたエラー出力例は修正ではなく削除しました。というのも、サイト内の他の箇所で確認されたすべての `error[V####]: ... --> file:line:col` 形式のトランスクリプトが実際には捏造された形式であったためです（実際の `verum verify` の出力は生の反例を伴う関数単位のレポートであり、ソース位置にアンカーされた診断メッセージではありません — 実測例は [ツール → LSP](/ja/docs/tooling/lsp#diagnostics) を参照してください）。この具体例についても、その問題が判明する前に独立した再現確認が行われていませんでした。
-
-このエラーは **コンパイル時** に発生するため、テストを書く必要はありません。
+`matmul_static(&a, &a)` を呼び出すと、内側次元 `K` で `3` と `2` を単一化できないため型チェックに失敗します。非互換な内側次元を排除するための実行時ガードや単体テストは不要です。
 
 ### シェイプ次元に対する篩 {#refinement-on-shape-dimensions}
 
+空でない形状や正方行列でのみ意味を持つ演算では、次元パラメータに篩述語を付与します：
+
 ```verum
-/// サイズ N の正方行列。
-type SquareMatrix<const N: Int, T> is Matrix<N, N, T>
+mount core.math.linalg.{StaticMatrix};
+
+/// 厳密に正のサイズ N を持つ正方行列。
+type SquareMatrix<const N: Int, T> is StaticMatrix<T, N, N>
     where N > 0;
 
-fn determinant<const N: Int { self > 0 }>(m: &SquareMatrix<N, Float>) -> Float {
-    // シェイプは [N, N] であり、LU 分解で安全に処理できる。
-    m.det()
-}
-```
-
-### シェイプ制約を伴うブロードキャスト {#broadcasting-with-shape-constraints}
-
-```verum
-/// ブロードキャストを用いた要素ごとの加算。
-fn add_broadcast<const M: Int, const N: Int>(
-    a: &Matrix<M, N, Float>,
-    b: &Tensor<Float, [N]>,          // 行ベクトル
-) -> Matrix<M, N, Float> {
-    a + b.broadcast<[M, N]>()
-}
-```
-
-`broadcast<shape![M, N]>()` 呼び出しはコンパイラにターゲットシェイプを伝えます。元のシェイプをそれにブロードキャストできない場合、コンパイルエラーになります。
-
-### 連結 {#concatenation}
-
-```verum
-/// 2 つの行列を行方向に積み上げる。
-fn vstack<const M1: Int, const M2: Int, const N: Int>(
-    a: &Matrix<M1, N, Float>,
-    b: &Matrix<M2, N, Float>,
-) -> Matrix<M1 + M2, N, Float> {
-    concat(&[a, b], axis = 0)
-}
-```
-
-`{M1 + M2}` は型レベル算術であり、コンパイラは単相化（monomorphisation）時にこれを解決します。
-
-### 必要な場合の動的シェイプ {#dynamic-shapes-when-you-need-them}
-
-```verum
-/// 同じ関数を動的シェイプで実装したもの。非互換な場合は実行時に失敗する。
-fn matmul_dyn(a: &DynTensor<Float>, b: &DynTensor<Float>) -> Result<DynTensor<Float>, Error> {
-    if a.shape().dim(-1) != b.shape().dim(0) {
-        return Result.Err(Error.new(&"shape mismatch"));
+fn trace<const N: Int { self > 0 }>(m: &SquareMatrix<N, Float>) -> Float {
+    let mut sum = 0.0;
+    for i in 0..N {
+        sum += m.data[i][i];
     }
-    Result.Ok(a.matmul(b))
+    sum
 }
 ```
 
-ファイルから読み込んだテンソルなど、実行時までシェイプが分からない場合は `DynTensor<T>` を使用します。静的テンソルとも自由に混在でき、`tensor.to_dyn()` と `tensor.try_reshape_static<Shape>()` で相互に変換できます。
-
-### 関数シグネチャにおける依存型 {#dependent-type-in-function-signature}
+### シェイプ制約付きブロードキャスト {#broadcasting-with-shape-constraints}
 
 ```verum
-/// 長さ n のゼロベクトルを返す（n は呼び出し側で決定される）。
-fn zeros<const n: Int { self >= 0 }>() -> Tensor<Float, [n]> {
-    Tensor.zeros<Float, [n]>()
+mount core.math.linalg.{StaticMatrix, StaticVector};
+
+/// 長さ N の行ベクトルを M x N 行列のすべての行に加算する。
+fn add_row_bias<const M: Int, const N: Int>(
+    a: &StaticMatrix<Float, M, N>,
+    bias: &StaticVector<Float, N>,
+) -> StaticMatrix<Float, M, N> {
+    let mut out = [[0.0; N]; M];
+    for i in 0..M {
+        for j in 0..N {
+            out[i][j] = a.data[i][j] + bias.data[j];
+        }
+    }
+    StaticMatrix.from_rows(out)
+}
+```
+
+両パラメータが同じ `const N: Int` を共有しているため、行列の列数と一致しない長さのバイアスベクトルはコンパイル時に拒否されます。
+
+### 型レベル算術による連結 {#concatenation-with-type-level-arithmetic}
+
+```verum
+mount core.math.linalg.{StaticMatrix};
+
+/// 2 つの行列を行方向に結合: (M1 x N) + (M2 x N) -> ((M1 + M2) x N)。
+fn vstack<const M1: Int, const M2: Int, const N: Int>(
+    a: &StaticMatrix<Float, M1, N>,
+    b: &StaticMatrix<Float, M2, N>,
+) -> StaticMatrix<Float, M1 + M2, N> {
+    let mut out = [[0.0; N]; M1 + M2];
+    for i in 0..M1 {
+        out[i] = a.data[i];
+    }
+    for i in 0..M2 {
+        out[M1 + i] = b.data[i];
+    }
+    StaticMatrix.from_rows(out)
+}
+```
+
+`M1 + M2` は型レベル算術であり、コンパイラが単相化（モノモーフィゼーション）時に結合後の行数を解決します。
+
+### 関数シグネチャにおける依存サイズ {#dependent-size-in-a-function-signature}
+
+```verum
+/// コンパイル時長さ N のゼロベクトルを返す。
+fn zeros_vec<const N: Int { self >= 0 }>() -> [Float; N] {
+    [0.0; N]
 }
 
-let z: Tensor<Float, [10]> = zeros<10>();
+let z: [Float; 10] = zeros_vec<10>();
 ```
+
+### `DynTensor<T>` による実行時シェイプテンソル {#runtime-shaped-tensors-with-dyntensor}
+
+シェイプがファイル、ユーザー入力、あるいは任意ランクのテンソルグラフから与えられる場合は、`core.math.tensor` の `DynTensor<T>`（エイリアス `Tensor<T>`）を使用します。`matmul`、`add`（NumPy 形式のブロードキャスト対応）、`expand`、`cat`、`det` などのテンソル演算は `&DynTensor<T>` に対する自由関数であり、シェイプ検査は実行時に行われます：
+
+```verum
+mount core.math.tensor.{DynTensor, matmul, add, cat};
+
+/// 実行時シェイプの 2D テンソルに対する検査付き行列乗算。
+fn matmul_dyn(
+    a: &DynTensor<Float>,
+    b: &DynTensor<Float>,
+) -> Result<DynTensor<Float>, Error> {
+    if a.rank() != 2 || b.rank() != 2 || a.dim(1) != b.dim(0) {
+        return Result.Err(Error.new("shape mismatch"));
+    }
+    Result.Ok(matmul(a, b))
+}
+
+/// ブロードキャスト加算と軸 0 方向の連結。
+fn combine_dyn(
+    a: &DynTensor<Float>,
+    b: &DynTensor<Float>,
+    row_bias: &DynTensor<Float>,
+) -> DynTensor<Float> {
+    let shifted = add(a, row_bias);
+    cat(&[&shifted, b], 0)
+}
+```
+
+フラットなデータから `DynTensor<Float>` を構築するには、`DynTensor.from_slice(data, shape)`（`using [ComputeDevice]` が必要）または `DynTensor.zeros(shape)` を使用します。
 
 ### よくあるパターン {#common-patterns}
 
-| 用途 | 書き方 |
+| 用途 | 記述方法 |
 |---|---|
-| 固定長ベクトル | `Tensor<T, shape![N]>` |
-| 固定サイズ行列 | `Matrix<M, N, T>`（上記のエイリアス） |
-| バッチ付き行列 | `Tensor<T, shape![B, M, N]>` |
-| 実行時シェイプ | `DynTensor<T>` |
-| シェイプ多相 | `fn f<const S: Shape>(t: &Tensor<T, S>)` |
+| 固定長配列 | `[T; N]` |
+| 静的ベクトル（`N > 0`） | `StaticVector<T, N>`（`core.math.linalg`） |
+| 静的行列（`M > 0`, `N > 0`） | `StaticMatrix<T, M, N>`（`core.math.linalg`） |
+| 実行時シェイプ行列 | `Matrix<T>`（`core.math.linalg`） |
+| 実行時シェイプ N 次元テンソル | `DynTensor<T>` / `Tensor<T>`（`core.math.tensor`） |
 
 ### 関連項目 {#see-also}
 
-- **[math → tensor](/ja/docs/stdlib/math#layer-4-tensor-system)**
-- **[依存型](/ja/docs/language/dependent-types)** — 基盤となる型システムの機能。
-- **[小規模 NN チュートリアル](/ja/docs/tutorials/small-nn)** — 学習におけるシェイプ型付きテンソルの実践的な使用例。
+- **[math → tensor](/ja/docs/stdlib/math#layer-4-tensor-system)** — `DynTensor<T>` / `Tensor<T>` の演算、ブロードキャスト、行列分解。
+- **[依存型](/ja/docs/language/dependent-types)** — 基盤となる型システム機能。
+- **[小規模 NN チュートリアル](/ja/docs/tutorials/small-nn)** — 学習ループにおけるテンソルの実例。
