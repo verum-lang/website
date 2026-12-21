@@ -4,7 +4,7 @@ description: "Upstream-Verbindungspools, aktive Health Checks, Load Balancer (Ro
 status: partial
 locale: "de"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "63d9925787427192"
+canonicalSha256: "122d11e494cfe518"
 slug: "/de/docs/stdlib/proxy"
 ---
 
@@ -267,15 +267,15 @@ Alle Atomics verwenden `MemoryOrdering.AcqRel` auf dem Verbrauchspfad und
 `Release` auf dem Nachfüllpfad — ausreichend, um Umordnungen zu verhindern,
 ohne den Hot-Path mit `SeqCst` zu belasten.
 
-## Aktuelle Einschränkungen {#deferred}
+## Einschränkungen {#deferred}
 
-| Funktion | Aktueller Stand |
-|----------|-----------------|
-| Maglev / konsistentes Hashing | Noch nicht implementiert |
-| Power-of-two-choices | Noch nicht implementiert |
-| HTTP/2-Multiplexing pro Upstream-Verbindung | Noch nicht implementiert — derzeit eine Anfrage pro TCP-Verbindung |
-| KTLS / `io_uring send-zc`-Übergabe | Noch nicht implementiert |
-| Observer-basiertes passives Health-Monitoring | Interner Hook verdrahtet; öffentliche Oberfläche noch nicht stabilisiert |
+| Funktion | Status |
+|----------|--------|
+| Maglev / konsistentes Hashing | Nicht implementiert |
+| Power-of-two-choices | Nicht implementiert |
+| HTTP/2-Multiplexing pro Upstream-Verbindung | Nicht implementiert — eine Anfrage pro TCP-Verbindung |
+| KTLS / `io_uring send-zc`-Übergabe | Nicht implementiert |
+| Observer-basiertes passives Health-Monitoring | Interner Hook verdrahtet; öffentliche Oberfläche instabil |
 
 ## Siehe auch {#see-also}
 

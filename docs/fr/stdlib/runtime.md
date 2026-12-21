@@ -19,7 +19,7 @@ status_defects:
     summary: "La mesure du temps écoulé à travers un sleep n’est pas fiable sous l’interpréteur. Lisez directement l’horloge de part et d’autre à la place."
 locale: "fr"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "55c66eb68efd6879"
+canonicalSha256: "9b11ace0e15fe0a2"
 slug: "/fr/docs/stdlib/runtime"
 ---
 
@@ -30,9 +30,11 @@ slug: "/fr/docs/stdlib/runtime"
 Le module runtime est l’unique point de rencontre entre le langage et le
 système d’exploitation. Tout ce qui repose sur un appel `sys.*` —
 ordonnancement, futures, threads, temporisateurs, arènes mémoire, TLS, boucles
-de nouvelle tentative — réside ici. Le même module est fourni selon cinq
-profils (`full`, `single_thread`, `no_async`, `no_heap`, `embedded`) ; chaque
-profil substitue une implémentation compatible des interfaces ci-dessous. Voir
+de nouvelle tentative — réside ici. `core/runtime/` définit cinq profils de
+runtime (`full`, `single_thread`, `no_async`, `no_heap`, `embedded`), aux côtés
+du profil minimal `none` (`core/sys/no_runtime.vr`) dans la taxonomie à six
+profils ; chaque profil substitue une implémentation compatible des interfaces
+ci-dessous. Voir
 [niveaux du runtime → profils](/fr/docs/architecture/runtime-tiers#axis-3-runtime-profiles)
 pour savoir quand choisir chaque profil.
 
@@ -90,17 +92,20 @@ incomplets. Voir [limitations des mutex](./sync.md#mutex) et
 |----------------------|-------------------------------------------------------------------|
 | `runtime.env`        | **`ExecutionEnv` (θ+)** — mémoire / capacités / récupération / concurrence. |
 | `runtime.config`     | Protocole `RuntimeConfig` et implémentations spécifiques aux profils. |
+| `runtime.executor`   | Protocole `RuntimeExecutor` et `NoopExecutor`.                    |
 | `runtime.supervisor` | Arbre de supervision — `Supervisor`, `SupervisorHandle`, `ChildSpec`, stratégies de redémarrage. |
 | `runtime.recovery`   | Politiques de nouvelle tentative, disjoncteurs, temporisation et gigue. |
 | `runtime.pool`       | Tâches bloquantes, files de travailleurs bornées et handles de résultat (`ThreadPool`, `PoolTaskHandle`). |
-| `runtime.thread`     | Threads OS (`Thread`, `ThreadBuilder`, `JoinHandle<T>`, traces de pile). |
-| `runtime.time`       | Horloges monotone / murale, `sleep`, `Instant`, `Duration`.       |
+| `runtime.thread`     | Threads OS (`Thread`, `ThreadBuilder`, `ThreadJoinHandle<T>`, `StackTrace`). |
+| `runtime.time`       | Réexporte `monotonic_nanos`, `realtime_secs`, `realtime_nanos`, `num_cpus`, `sleep_ms`, `sleep_ns`. |
 | `runtime.tls`        | Primitive de stockage local au thread.                            |
-| `runtime.stack_alloc`| Allocateur uniquement sur pile pour `no_heap`.                     |
+| `runtime.stack_alloc`| Allocateurs à tampon fixe `StackAllocator`, `ArenaAllocator` et `PoolAllocator`. |
+| `runtime.task_queue` | Files à vol de travail et bornées (`WorkDeque`, `Stealer`, `StealResult`, `WorkStealingPool`, `BoundedQueue`). |
 | `runtime.syscall`    | Importations des intrinsèques `sys.*` de la plateforme.           |
 | `runtime.sync`       | Câblage de synchronisation (réexportations depuis `core.sync`).     |
 | `runtime.cbgr`       | Interface de liaison CBGR-runtime : suivi de génération / époque. |
 | `runtime.ctx_bridge` | Pont entre l’accès aux contextes par emplacement et la clause `using [...]` du langage. |
+| `runtime.text`       | Réexporte les intrinsèques texte du runtime.                      |
 | `runtime.async_ops`  | Implémentation de `await` / `select` au niveau des opcodes.       |
 | `runtime.spawn`      | Options d’environnement scopé et soumission typée à l’exécuteur asynchrone actif. |
 
@@ -110,7 +115,11 @@ incomplets. Voir [limitations des mutex](./sync.md#mutex) et
 pilote d’E/S attachés ; `root.fork()` crée un enfant doté d’un identifiant,
 d’un suivi de générations, d’une table de disjoncteurs et d’une pile `defer`
 neufs tout en héritant des liaisons de capacités, des politiques de nouvelle
-tentative et des services runtime configurés.
+tentative et des services runtime configurés. `ExecutionEnv` expose `id()`,
+`parent_id()`, `age_nanos()`, `memory()` / `memory_mut()`, `capabilities()` /
+`capabilities_mut()`, `error_recovery()` / `error_recovery_mut()`,
+`concurrency()` / `concurrency_mut()` et `cleanup()` (appelé automatiquement
+par `Drop`).
 
 Pour scoper un environnement à une opération synchrone, appelez
 `core.runtime.run(operation: fn(&mut ExecutionEnv)) -> Result<(), RuntimeScopeError>`,
@@ -118,7 +127,9 @@ ou implémentez le protocole `RuntimeOperation` (`fn apply(self, env: &mut Execu
 et passez la valeur à `run_operation`. L’entrée dans une portée empile une trame
 de contexte locale au thread et enregistre son jeton dans `RUNTIME_SCOPE_SLOT`
 (emplacement `12_u8`), de sorte que `core.runtime.is_initialized()` indique si
-le thread appelant se trouve dans une portée runtime active. Les appels
+le thread appelant se trouve dans une portée runtime active ; l’environnement
+lui-même est passé explicitement comme `&mut ExecutionEnv` au rappel plutôt que
+récupéré via un accesseur global ambiant. Les appels
 imbriqués empilent des trames indépendantes et reçoivent des environnements
 distincts ; la destruction de la garde affine interne `RuntimeFrame` dépile la
 trame aussi bien lors d’un retour normal que lors d’un déroulement dans
@@ -290,6 +301,33 @@ fn main() {
 Passez la configuration validée à `AsyncRuntime.with_config`. Le profil
 complet demande le nombre de processeurs logiques de l’hôte. Le profil
 monothread fixe ce nombre à zéro et désactive le vol de travail.
+
+## Métriques du runtime et benchmarking — `runtime.mod` {#runtime-metrics-and-benchmarking-runtime-mod}
+
+`core.runtime` définit également la façade légère de métriques `Runtime` ainsi
+que le harnais de benchmarking intégré utilisé par les fonctions `@bench` :
+
+```verum
+public type Runtime is ();
+
+implement Runtime {
+    public fn current_epoch() -> UInt32;
+    public fn memory_usage() -> Int;
+    public fn advance_epoch();
+    public fn allocation_count() -> Int;
+    public fn validate_all();
+}
+```
+
+Les méthodes de la façade `Runtime` sont des accesseurs de remplacement qui
+renvoient `0` (`current_epoch`, `memory_usage`, `allocation_count`) ou restent
+sans effet (`advance_epoch`, `validate_all`).
+
+Pour les mesures itératives, `core.runtime` fournit `Bencher` (`new`, `iter`,
+`ns_per_iter`, `elapsed`, `with_iterations`), l’utilitaire
+`benchmark(name, f) -> BenchmarkResult`, `BenchmarkResult` (`name`,
+`ns_per_iter`, `iterations`, `total_ns`) ainsi que le contexte `Benchmark`
+(`new`, `run`, `report`).
 
 ## Supervision — `runtime.supervisor` {#supervision-runtime-supervisor}
 
@@ -763,8 +801,10 @@ implémentations runtime prévues.
 ## Stockage local au thread — `runtime.tls` {#thread-local-storage-runtime-tls}
 
 `runtime.tls` est une réexportation légère de `core.intrinsics.runtime.tls` —
-l’API brute d’emplacements au-dessus d’un magasin `user_tls_slots` DÉDIÉ
-(opcodes 0x59-0x5D ; le système de contextes peuple des emplacements hauts
+l’API brute d’emplacements au-dessus d’un magasin `user_tls_slots` dédié
+(opcodes VBC `TlsGet` `0xE9` / `TlsSet` `0xEA`, sous-opcodes `TlsSlot*`
+`0x50–0x54` de `SyncExtended` `0xF3` et `PushContext` / `PopContext`
+`0xB3` / `0xB4` ; le système de contextes peuple des emplacements hauts
 distincts et ne peut pas entrer en collision).
 
 ```verum
@@ -857,18 +897,29 @@ depuis la source et sauvegardé. Le chargement d’une méthode à générique c
 distincte de résolution de méthode.
 
 ```verum
-public type Arena is { /* adossée à la pile */ };
+public type ArenaSavepoint is { chunk: Int, pos: Int, total: Int };
 
-implement Arena {
-    public fn new(buffer: &mut [Byte]) -> Self;
-    public fn allocate(&mut self, layout: Layout) -> Result<&mut [Byte], AllocError>;
+implement<const CHUNK_SIZE: Int, const MAX_CHUNKS: Int> ArenaAllocator<CHUNK_SIZE, MAX_CHUNKS> {
+    public fn new() -> Self;
+    public fn capacity(&self) -> Int;
+    public fn used(&self) -> Int;
+    public fn remaining_in_chunk(&self) -> Int;
+    public fn alloc(&mut self, layout: Layout) -> Result<*mut Byte, AllocError>;
     public fn reset(&mut self);
-    public fn bytes_used(&self) -> Int;
+    public fn save(&self) -> ArenaSavepoint;
+    public fn restore(&mut self, savepoint: ArenaSavepoint);
 }
 ```
 
-Un programme sous profil `no_heap` qui tente d’appeler `Heap.new(v)` provoque
-une **erreur de compilation**, pas un échec à l’exécution.
+`ScopedStack<SIZE>` et `ScopedArena<CHUNK_SIZE, MAX_CHUNKS>` encapsulent un
+emprunt mutable d’un `StackAllocator` ou d’un `ArenaAllocator` et restaurent
+automatiquement leur point de sauvegarde lors du `Drop`. Les alias de
+commodité incluent `SmallArena` (4 KiB × 16), `MediumArena` (16 KiB × 32) et
+`ConnectionPool` (`PoolAllocator<1024, 128>`).
+
+L’application des profils à la compilation — telle que le rejet de
+`Heap.new(v)` sous `no_heap` — n’est pas implémentée ; voir
+[niveaux du runtime → profils](/fr/docs/architecture/runtime-tiers#axis-3-runtime-profiles).
 
 ## Processus / session — `core.concurrency` {#process-session-core-concurrency}
 
@@ -886,7 +937,7 @@ Ceux-ci sont documentés sous **[stdlib → concurrence](/fr/docs/stdlib/concurr
 - **[architecture → environnement d’exécution](/fr/docs/architecture/execution-environment)**
   — la disposition et le cycle de vie complets de θ+.
 - **[architecture → niveaux du runtime](/fr/docs/architecture/runtime-tiers)**
-  — mode d’exécution, niveaux de sûreté CBGR et les cinq profils.
+  — mode d’exécution, niveaux de sûreté CBGR et les six profils du runtime.
 - **[stdlib → asynchrone](/fr/docs/stdlib/async)** — `Future`, `Task`,
   `nursery`, `spawn_with`, canaux, flux.
 - **[stdlib → synchronisation](/fr/docs/stdlib/sync)** — mutex, rwlocks,

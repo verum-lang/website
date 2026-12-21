@@ -4,7 +4,7 @@ title: El bucle de eventos
 description: Cómo fluyen los eventos desde termios hasta `update`, y cómo regresan los comandos asíncronos.
 locale: "es"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "c6562c5a7d4bab36"
+canonicalSha256: "8dc633fa3f28b8ab"
 slug: "/es/docs/stdlib/term/concepts/event-loop"
 ---
 
@@ -45,88 +45,94 @@ sequenceDiagram
     L->>L: siguiente tick
 ```
 
-Cada tick ejecuta **renderizado → drenado → sondeo**. Sin carga, el bucle
-se bloquea en `poll` durante hasta un fotograma (16 ms por defecto) y luego se desbloquea ante
-un evento o al expirar el tiempo, logrando una cadencia estable de ~60 FPS incluso
-en reposo para que los `Subscription.interval` se disparen puntualmente.
+Cada tick ejecuta **renderizado → avance de planes activos → sondeo**. Sin
+carga, `run_loop` se bloquea en `events.poll_result(frame_budget)` durante
+hasta un fotograma (16 ms) y luego se desbloquea ante un evento o al expirar el
+tiempo, logrando una cadencia estable de ~60 FPS incluso en reposo para que los
+temporizadores `Subscription.Interval` y `Once` se disparen puntualmente.
 
 ## Presupuesto de fotograma {#frame-budget}
 
-El presupuesto predeterminado es de 16 ms (~60 FPS). Para elegir una frecuencia distinta, por el momento
-solo puede ajustarla envolviendo la aplicación y reemplazando el tiempo de espera de sondeo;
-la próxima versión expondrá esto mediante `AppOptions` pasado a `run`.
+El presupuesto de fotograma es fijo en 16 ms (~60 FPS) dentro de `run` y
+`run_async`. Las aplicaciones que requieran un tiempo de espera de sondeo
+distinto controlan `Terminal` y `EventStream.poll_result` directamente.
 
 ## Prioridad de mensajes {#message-priority}
 
-Dentro de un mismo tick, el drenado se ejecuta **antes** del sondeo de eventos. Esto significa
-que los mensajes producidos por `Command.Async` o por suscripciones llegan primero y pueden
-modificar el estado del modelo antes de procesar la siguiente pulsación del usuario. El drenado está
-acotado (64 por defecto) para que ni siquiera un flujo mal comportado pueda dejar sin respuesta a la entrada.
+Dentro de un mismo tick, los planes activos de comandos y suscripciones avanzan
+**antes** del sondeo de eventos. Por ello, los mensajes producidos por
+`Command.Async`, temporizadores o flujos actualizan el estado del modelo antes
+de procesar la siguiente pulsación del usuario. Cada plan está limitado a 64
+pasos por tick para que un productor intenso no pueda dejar sin respuesta la
+entrada del terminal.
 
 ## Comandos asíncronos — ida y vuelta {#async-commands-round-trip}
 
 ```mermaid
 flowchart LR
-    update -->|Command.Async(fut)| D[dispatch]
-    D -->|spawn_detached| Task
-    Task -->|fut.await| Msg2[Valor Msg]
-    Msg2 -->|try_send| C["channel&lt;Msg&gt;"]
-    C --> Loop[Bucle]
-    Loop -->|update| NewCmd
+    update -->|Command.Async(fut)| P["Cola AppPlan"]
+    P -->|poll_msg| F["AppFuture&lt;Msg&gt;"]
+    F -->|Poll.Ready(msg)| M["Model.update"]
+    M -->|Command| P
 ```
 
-* **spawn_detached** de `core.async.task` coloca el futuro en el ejecutor;
-  la tarea está gobernada por el mismo `CancellationToken` que el bucle de la aplicación.
-* **`try_send`** es libre de bloqueos (*lock-free*) en la ruta crítica (una única inserción en una cola MPSC
-  + despertar).
-* Si la aplicación está saliendo, el token pasa a estado cancelado y la tarea retorna
-  anticipadamente; no se entrega ningún mensaje a un canal desmontado.
+* `Command.Async` envuelve un `Heap<dyn AppFuture<Msg>>` (construido mediante
+  `task(fut)` de `core.term.app.command`), sondeado de forma cooperativa en
+  cada tick dentro de `run_loop` con `noop_context()`.
+* Cuando `poll_msg` devuelve `Poll.Ready(msg)`, el mensaje pasa directamente a
+  `model.update(msg)` y cualquier comando resultante entra en la cola de planes
+  activos.
+* Ante `Command.Quit` o `Ctrl+C`, `run_loop` sale del bucle de ticks, invoca
+  `model.on_quit()` y restaura el terminal con `terminal.restore()`.
 
 ## Suscripciones — ida y vuelta {#subscriptions-round-trip}
 
-Cada variante de `Subscription` se eleva a una tarea desacoplada al iniciar:
+`model.subscriptions()` se registra como un `AppPlan` activo al iniciar:
 
-| Variante | Cuerpo de la tarea |
+| Variante | Comportamiento en ejecución |
 |---|---|
-| `Interval(d, f)` | `loop { sleep(d).await; tx.try_send(f()) }` |
-| `Every(d, f)` | `loop { sleep(d).await; tx.try_send(f(Instant.now())) }` |
-| `Once(d, f)` | `sleep(d).await; tx.try_send(f())` |
-| `StreamSub(s)` | `for await x in s { tx.try_send(x) }` |
-| `Batch([s…])` | lanza una tarea desacoplada por cada suscripción anidada |
+| `Interval(d, f)` | Consulta el `Instant.now()` monotónico en cada tick y emite `f()` cada vez que transcurre `d` |
+| `Every(d, f)` | Igual que `Interval`, pasando el `Instant` del tick a `f(now)` |
+| `Once(d, f)` | Emite `f()` una sola vez tras transcurrir `d` y finaliza |
+| `StreamSub(s)` | Sondea `Heap<dyn AppStream<Msg>>` mediante `poll_msg_next`, emitiendo elementos hasta `Maybe.None` |
+| `Batch([s…])` | Expande las suscripciones hijas como nodos de trabajo concurrentes dentro del plan |
 
-Todas las tareas comprueban `cancel.is_cancelled()` alrededor de cada `try_send`, de modo que un `Quit`
-o `Ctrl+C` las detiene limpiamente.
+Cuando `Command.Quit` o `Ctrl+C` finaliza el bucle, los planes pendientes se
+liberan antes de invocar `model.on_quit()` y `terminal.restore()`.
 
 ## Garantías de ordenación {#ordering-guarantees}
 
-* Los comandos producidos por una misma llamada a `update` se despachan en el orden
-  en que los escribió dentro de `Batch`/`Sequence`.
+* Los comandos producidos por una misma llamada a `update` se encolan en el
+  orden escrito dentro de `Batch`/`Sequence`.
 * `Sequence(a, b)` garantiza que `a` finaliza antes de que comience `b`.
-* `Batch(a, b)` no ofrece garantías de ordenación; el entrelazado es arbitrario.
-* Dentro de un tick, los mensajes se drenan en orden FIFO del canal.
+* `Batch(a, b)` despliega los comandos hijos sin un orden estricto de
+  finalización.
+* Dentro de un tick, los nodos listos se procesan en orden FIFO hasta el límite
+  de 64 pasos por plan.
 
 ## Atajos globales {#global-hotkeys}
 
 Con independencia de `handle_event`, el runtime intercepta:
 
-* `Ctrl+C` → salida ordenada (como recibir SIGINT).
-* La suspensión / reanudación con `Ctrl+Z` en cooperación con `SIGTSTP`/`SIGCONT` aún no está implementada.
+* `Ctrl+C` → salida ordenada (sale del bucle, invoca `model.on_quit()` y
+  restaura el terminal).
+* La suspensión / reanudación con `Ctrl+Z` en cooperación con
+  `SIGTSTP`/`SIGCONT` no está implementada.
 
-Las comprobaciones del runtime ocurren *antes* de `handle_event`, por lo que
-*no* es posible evitar que `Ctrl+C` cierre la aplicación únicamente mediante
-`handle_event`; la interceptación de `Ctrl+C` está actualmente siempre activa.
+La comprobación de `Ctrl+C` ocurre *antes* de `handle_event` y es
+incondicional, por lo que `handle_event` no puede suprimirla.
 
 ## Contrapresión {#backpressure}
 
-El canal predeterminado es no acotado: los productores asíncronos rápidos pueden superar la capacidad
-de drenado del bucle. Si esto supone un problema, envuelva sus productores con los métodos
-`throttle`/`debounce` de `core.async.stream.StreamExt`:
+Como cada plan activo avanza hasta 64 veces por tick, los flujos rápidos pueden
+saturar su presupuesto por tick. Envuelva los productores de alta frecuencia
+con `throttle`/`debounce` de `core.async.stream.StreamExt`:
 
 ```verum
 let throttled = raw_stream.throttle(1, Duration.from_millis(50));
 ```
 
-`sub_from_stream` recibe un `Heap<dyn Stream<Item = Msg>>` propio. Pase un flujo
-que ya tenga ese tipo. Por ejemplo, aplicar `Heap.new` al flujo limitado
-procedente de `stream_once(7)` produce un heap que contiene su tipo concreto.
-Pasar ese valor directamente a `sub_from_stream` provoca `E400`.
+`sub_from_stream` recibe un `Heap<dyn AppStream<Msg>>` propio. Pase un flujo
+que ya tenga ese tipo de objeto rasgo. Por ejemplo, aplicar `Heap.new` al flujo
+limitado procedente de `stream_once(7)` produce un heap que contiene su tipo
+concreto; pasar ese valor directamente a `sub_from_stream` provoca `E400`.

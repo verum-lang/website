@@ -178,7 +178,7 @@ is implementable with modules from this subtree alone.
 `X25519`, `ML-KEM`, `ML-DSA`, `SLH-DSA`, `BLS12-381`, `Halo2`, and `STARK`
 are implemented in pure Verum without external C shims or unregistered
 intrinsics. End-to-end protocol conformance still requires separate validation
-per algorithm and execution tier; see the table below for current per-primitive
+per algorithm and execution tier; see the table below for per-primitive
 tier status.
 
 :::
@@ -197,8 +197,8 @@ tier status.
   discipline protects against *timing* side channels only.
 
 - **Cryptanalytic breaks.** When a primitive is broken, the
-  library's mitigation is to flag deprecation via a compile-time
-  warning in the next release and to provide a migration path.
+  library's mitigation is to emit a compile-time deprecation warning
+  and provide a migration path.
   Downstream protocols with public configs (TLS 1.3 cipher-suite
   negotiation) remove the broken primitive from their defaults
   while leaving it available under an explicit opt-in flag.
@@ -221,8 +221,8 @@ tier status.
   what requires programmer discipline.
 - **[language/cbgr](/docs/language/cbgr)** — memory safety.
 - **[verification/contracts](/docs/verification/contracts)** —
-  formal contracts on crypto functions (constant-time refinement,
-  nonce-non-reuse invariants in progress).
+  formal contracts on crypto functions (constant-time refinement and
+  nonce-non-reuse invariants).
 - **[stdlib/net](/docs/stdlib/net)** — TLS 1.3 record layer,
   QUIC, HTTP/3 all consume the primitives here.
 
@@ -238,9 +238,9 @@ tier status.
 | HKDF-SHA-{256,384,512} | Partial | Pure Verum; `hkdf_sha256` runs end-to-end under the interpreter; native AOT execution requires separate validation. See [HKDF](/docs/stdlib/security/kdf). |
 | AES-128 (block cipher) | Both tiers | Pure-Verum reference implementation verified against the FIPS-197 C.1 vector on both Tier 0 and Tier 1 AOT (key `2b7e151628aed2a6abf7158809cf4f3c`, plaintext `3243f6a8885a308d313198a2e0370734`, ciphertext `3925841d02dc09fbdc118597196a0b32`). |
 | AES-256 (block cipher) | Both tiers | Pure-Verum implementation verified against the FIPS-197 C.3 vector on both Tier 0 and Tier 1 AOT (key `000102…1f`, plaintext `00112233445566778899aabbccddeeff`, ciphertext `8ea2b7ca516745bfeafc49904b496089`). |
-| AES-GCM | Interpreter | The 12-byte IV path used by TLS/QUIC passes under the interpreter. Native AOT currently faults inside `gcm_encrypt_common` when reading the GHASH subkey through a packed byte-array field reference. |
-| ChaCha20 | Interpreter | Pure-Verum RFC 8439 cipher verified under the interpreter; native AOT currently faults when indexing the returned packed `[Byte; 64]` block. |
-| Poly1305 | Interpreter | 5 × 26-bit limbs verified under the interpreter; native AOT currently faults when reading the packed `[Byte; N]` buffer field inside `Poly1305.update`. |
+| AES-GCM | Interpreter | The 12-byte IV path used by TLS/QUIC passes under the interpreter. Native AOT faults inside `gcm_encrypt_common` when reading the GHASH subkey through a packed byte-array field reference. |
+| ChaCha20 | Interpreter | Pure-Verum RFC 8439 cipher verified under the interpreter; native AOT faults when indexing the returned packed `[Byte; 64]` block. |
+| Poly1305 | Interpreter | 5 × 26-bit limbs verified under the interpreter; native AOT faults when reading the packed `[Byte; N]` buffer field inside `Poly1305.update`. |
 | ChaCha20-Poly1305 AEAD | Interpreter | Pure-Verum RFC 8439 AEAD verified under the interpreter; native AOT shares the ChaCha20 and Poly1305 packed-array lowering limitation above. |
 | X25519 | Interpreter | Public-key derivation and key agreement reproduce the RFC 7748 vectors from source and serialized bytecode. The native scalar operation implements the Montgomery ladder; native builds of public methods can still hit fixed-array lowering limits. |
 | ML-KEM | Pure Verum | FIPS 203 ML-KEM-512 / 768 / 1024 implemented in pure Verum (`core/security/pq/ml_kem.vr`) over SHA-3 / SHAKE with NTT arithmetic and implicit-rejection decapsulation. |

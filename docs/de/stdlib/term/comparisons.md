@@ -4,7 +4,7 @@ title: Vergleich
 description: "Wie core.term im Vergleich zu Ratatui, Textual, Ink und Bubble Tea abschneidet."
 locale: "de"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "09e1440dab4b32a4"
+canonicalSha256: "496676282783c349"
 slug: "/de/docs/stdlib/term/comparisons"
 ---
 
@@ -23,7 +23,7 @@ unterscheidet sich in einigen bewussten Entwurfsentscheidungen.
 | Layout | Constraint + **Flex** + **Grid** | Nur Constraint | CSS Grid / Flex | Yoga Flex | Lip Gloss manuell |
 | Widgets | 20 integriert | ~20 | ~40 | ~15 über Ink UI | Bubbles-Set (~15) |
 | Async | `task(future)` nativ | `tokio` selbst verdrahtet | `async def`, nativ | async/await | `tea.Cmd` = `func() Msg` |
-| Subscriptions | Erstklassiges `Subscription` | Manuell | CSS-Watcher, reaktiv | `useEffect` | `tea.Sub` (veraltet — jetzt `Cmd`) |
+| Subscriptions | Erstklassiges `Subscription` | Manuell | CSS-Watcher, reaktiv | `useEffect` | `tea.Sub` (ersetzt durch `Cmd`) |
 | Abbruch (Cancellation) | Strukturiert, automatisch | Manuell | Automatisch | Manuell | Manuell |
 | Unicode | Graphem-bewusst; ZWJ-Emojis, Flaggen | Über `unicode-width` | Vollständig | Vollständig | `runewidth` |
 | Maus | SGR 1006 | SGR 1006 | SGR 1006 | SGR 1006 | SGR 1006 |
@@ -50,20 +50,19 @@ unterscheidet sich in einigen bewussten Entwurfsentscheidungen.
   parametrisiert; Bubble Teas Entsprechung ist `func() tea.Msg` mit
   `interface{}`-Nutzdaten.
 
-## Was Textual (heute) besser macht {#what-textual-does-better-today}
+## Wo Textual mehr bietet {#what-textual-does-better-today}
 
-* **Deklaratives CSS.** Textuals TCSS ist die ergonomischste
-  Terminal-Styling-Sprache. Verums `Theme`- + `Style`-Builder besitzt
-  dieselbe Ausdruckskraft, aber bei statischen Skins nicht dieselbe
-  Kürze. Dies steht auf der Roadmap — siehe den [Leitfaden zu Styling und
-  Themes](./guides/styling-theming.md).
+* **Deklaratives CSS.** Textuals TCSS ist eine dedizierte
+  Terminal-Styling-Sprache. Verums `Theme`- + `Style`-Builder erreicht
+  dieselbe Ausdruckskraft mit expliziterem Code für statische Skins — siehe
+  den [Leitfaden zu Styling und Themes](./guides/styling-theming.md).
 * **40+ Widgets.** Textuals Widget-Bibliothek ist die größte der Branche.
   Verum liefert 20 produktionsreife Widgets aus; die meisten fehlenden
   (`DataTable`, `Switch`, `TabbedContent`, `Markdown`, `DirectoryTree`)
   lassen sich aus vorhandenen Primitiven in < 200 Zeilen zusammensetzen.
 * **Web-Deployment.** Textual-Anwendungen können über `textual serve` im
-  Browser laufen. Verums Weg hierfür führt über WASM + xterm.js und ist
-  noch nicht ausgeliefert.
+  Browser laufen. Ein Browser-Deployment für Verum-TUIs über WASM + xterm.js
+  ist nicht implementiert.
 
 ## Was Ink/React-artige Ansätze besser machen {#what-ink-react-style-does-better}
 

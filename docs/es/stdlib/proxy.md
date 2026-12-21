@@ -4,7 +4,7 @@ description: "Grupos de conexiones upstream, comprobaciones activas de salud, ba
 status: partial
 locale: "es"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "63d9925787427192"
+canonicalSha256: "122d11e494cfe518"
 slug: "/es/docs/stdlib/proxy"
 ---
 
@@ -270,15 +270,15 @@ Todas las operaciones atómicas usan `MemoryOrdering.AcqRel` en la ruta de consu
 `Release` en la ruta de relleno — suficiente para evitar reordenamientos
 sin penalizar la ruta caliente con `SeqCst`.
 
-## Limitaciones actuales {#deferred}
+## Limitaciones {#deferred}
 
-| Característica | Estado actual |
-|----------------|---------------|
-| Hashing consistente / Maglev | Aún no implementado |
-| *Power-of-two-choices* | Aún no implementado |
-| Multiplexación HTTP/2 por conexión *upstream* | Aún no implementada — actualmente una solicitud por conexión TCP |
-| Traspaso KTLS / `io_uring send-zc` | Aún no implementado |
-| Salud pasiva basada en observadores | Gancho interno conectado; superficie pública aún no estabilizada |
+| Característica | Estado |
+|----------------|--------|
+| Hashing consistente / Maglev | No implementado |
+| *Power-of-two-choices* | No implementado |
+| Multiplexación HTTP/2 por conexión *upstream* | No implementada — una solicitud por conexión TCP |
+| Traspaso KTLS / `io_uring send-zc` | No implementado |
+| Salud pasiva basada en observadores | Gancho interno conectado; superficie pública inestable |
 
 ## Véase también {#see-also}
 

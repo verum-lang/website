@@ -266,15 +266,15 @@ All atomics use `MemoryOrdering.AcqRel` on the consume path and
 `Release` on the refill path — sufficient to prevent reordering
 without penalising the hot path with `SeqCst`.
 
-## Current limitations {#deferred}
+## Limitations {#deferred}
 
-| Feature | Current state |
-|---------|---------------|
-| Maglev / consistent hashing | Not yet implemented |
-| Power-of-two-choices | Not yet implemented |
-| HTTP/2 multiplexing per upstream conn | Not yet implemented — currently one request per TCP connection |
-| KTLS / `io_uring send-zc` hand-off | Not yet implemented |
-| Observer-based passive health | Internal hook wired; public surface not yet stabilized |
+| Feature | Status |
+|---------|--------|
+| Maglev / consistent hashing | Unimplemented |
+| Power-of-two-choices | Unimplemented |
+| HTTP/2 multiplexing per upstream conn | Unimplemented — one request per TCP connection |
+| KTLS / `io_uring send-zc` hand-off | Unimplemented |
+| Observer-based passive health | Internal hook wired; public surface unstable |
 
 ## See also
 

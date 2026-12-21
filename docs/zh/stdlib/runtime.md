@@ -19,7 +19,7 @@ status_defects:
     summary: "在解释器下跨休眠（sleep）测量经过的时间并不可靠。请改为直接在两端读取时钟。"
 locale: "zh"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "55c66eb68efd6879"
+canonicalSha256: "9b11ace0e15fe0a2"
 slug: "/zh/docs/stdlib/runtime"
 ---
 
@@ -27,7 +27,7 @@ slug: "/zh/docs/stdlib/runtime"
 
 > **状态说明。** 请参阅[标准库状态徽章体系](/zh/docs/stdlib/overview#stdlib-status-badge-system)。
 
-运行时模块是语言与操作系统交互的唯一接口层。凡是底层涉及 `sys.*` 调用的功能——调度、Future、线程、定时器、内存区域、TLS、重试循环——都集中于此。同一模块以五种配置文件（`full`、`single_thread`、`no_async`、`no_heap`、`embedded`）交付；每种配置文件都会替换进以下接口的兼容实现。关于如何选择配置文件，请参阅[运行时层级 → 运行时配置文件](/zh/docs/architecture/runtime-tiers#axis-3-runtime-profiles)。
+运行时模块是语言与操作系统交互的唯一接口层。凡是底层涉及 `sys.*` 调用的功能——调度、Future、线程、定时器、内存区域、TLS、重试循环——都集中于此。`core/runtime/` 在六种配置文件体系中定义了五种运行时配置文件（`full`、`single_thread`、`no_async`、`no_heap`、`embedded`），并与纯无运行时配置 `none`（`core/sys/no_runtime.vr`）并列；每种配置文件都会替换进以下接口的兼容实现。关于如何选择配置文件，请参阅[运行时层级 → 运行时配置文件](/zh/docs/architecture/runtime-tiers#axis-3-runtime-profiles)。
 
 本文档记录的全部内容均与 `core/runtime/` 中的 `.vr` 源码一致。标有*（协议）*的条目表示由多个配置文件共同实现的类型化接口；标有*（记录类型）*的条目表示具体类型。
 
@@ -68,25 +68,28 @@ slug: "/zh/docs/stdlib/runtime"
 |---|---|
 | `runtime.env` | **`ExecutionEnv` (θ+)** — 内存 / 能力 / 恢复 / 并发上下文。 |
 | `runtime.config` | `RuntimeConfig` 协议与各配置文件的具体实现。 |
+| `runtime.executor` | `RuntimeExecutor` 协议与 `NoopExecutor`。 |
 | `runtime.supervisor` | 监督树 — `Supervisor`、`SupervisorHandle`、`ChildSpec`、重启策略。 |
 | `runtime.recovery` | 重试策略、熔断器、退避与抖动（jitter）。 |
 | `runtime.pool` | 阻塞任务、有界工作队列与结果句柄（`ThreadPool`、`PoolTaskHandle`）。 |
-| `runtime.thread` | 操作系统线程（`Thread`、`ThreadBuilder`、`JoinHandle<T>`、栈追踪）。 |
-| `runtime.time` | 单调/挂钟时钟、`sleep`、`Instant`、`Duration`。 |
+| `runtime.thread` | 操作系统线程（`Thread`、`ThreadBuilder`、`ThreadJoinHandle<T>`、`StackTrace`）。 |
+| `runtime.time` | 重导出 `monotonic_nanos`、`realtime_secs`、`realtime_nanos`、`num_cpus`、`sleep_ms`、`sleep_ns`。 |
 | `runtime.tls` | 线程局部存储（TLS）原语。 |
-| `runtime.stack_alloc` | 面向 `no_heap` 的纯栈分配器。 |
+| `runtime.stack_alloc` | 固定缓冲区分配器 `StackAllocator`、`ArenaAllocator` 与 `PoolAllocator`。 |
+| `runtime.task_queue` | 工作窃取与有界队列（`WorkDeque`、`Stealer`、`StealResult`、`WorkStealingPool`、`BoundedQueue`）。 |
 | `runtime.syscall` | 平台 `sys.*` 内建函数导入。 |
 | `runtime.sync` | 同步原语接入（重导出自 `core.sync`）。 |
 | `runtime.cbgr` | CBGR（基于能力与代际的引用）运行时胶水层：代际 / 纪元追踪器。 |
 | `runtime.ctx_bridge` | 在基于槽位的上下文访问与语言的 `using [...]` 子句之间架设桥梁。 |
+| `runtime.text` | 重导出运行时文本内建函数。 |
 | `runtime.async_ops` | 操作码级别的 `await` / `select` 实现。 |
 | `runtime.spawn` | 带作用域的环境选项，以及向活动异步执行器提交类型化任务。 |
 
 ## 执行环境 — `runtime.env` {#execution-environment-runtime-env}
 
-`ExecutionEnv.new()` 创建一个不附带分配器、执行器或 I/O 驱动的独立根环境；`root.fork()` 会继承能力绑定、重试策略及已配置的运行时服务，同时为子环境分配新的 ID、代际追踪器、熔断器表和延迟栈。
+`ExecutionEnv.new()` 创建一个不附带分配器、执行器或 I/O 驱动的独立根环境；`root.fork()` 会继承能力绑定、重试策略及已配置的运行时服务，同时为子环境分配新的 ID、代际追踪器、熔断器表和延迟栈。`ExecutionEnv` 提供 `id()`、`parent_id()`、`age_nanos()`、`memory()` / `memory_mut()`、`capabilities()` / `capabilities_mut()`、`error_recovery()` / `error_recovery_mut()`、`concurrency()` / `concurrency_mut()` 以及 `cleanup()`（也会由 `Drop` 自动调用）。
 
-若要将环境作用域限定于同步操作，请调用 `core.runtime.run(operation: fn(&mut ExecutionEnv)) -> Result<(), RuntimeScopeError>`，或实现 `RuntimeOperation` 协议（`fn apply(self, env: &mut ExecutionEnv)`）并将值传入 `run_operation`。进入带作用域的入口会压入一个线程局部上下文帧，并将其帧令牌写入 `RUNTIME_SCOPE_SLOT`（槽位 `12_u8`），因此 `core.runtime.is_initialized()` 可报告调用线程是否处于活跃的运行时作用域内。嵌套调用会压入独立帧并获得各自独立的环境；内部仿射守卫 `RuntimeFrame` 在析构时会弹出帧，从而在解释器下于正常返回与栈展开时均能恢复外层状态。初始化失败与上下文帧错误返回 `RuntimeScopeError`（`Initialization(RuntimeInitError) | Context(SysContextError)`）。原生回调入口在执行自有值复制时可能失败。
+若要将环境作用域限定于同步操作，请调用 `core.runtime.run(operation: fn(&mut ExecutionEnv)) -> Result<(), RuntimeScopeError>`，或实现 `RuntimeOperation` 协议（`fn apply(self, env: &mut ExecutionEnv)`）并将值传入 `run_operation`。进入带作用域的入口会压入一个线程局部上下文帧，并将其帧令牌写入 `RUNTIME_SCOPE_SLOT`（槽位 `12_u8`），因此 `core.runtime.is_initialized()` 可报告调用线程是否处于活跃的运行时作用域内；环境本身作为 `&mut ExecutionEnv` 显式传给回调，而不通过全局环境访问器获取。嵌套调用会压入独立帧并获得各自独立的环境；内部仿射守卫 `RuntimeFrame` 在析构时会弹出帧，从而在解释器下于正常返回与栈展开时均能恢复外层状态。初始化失败与上下文帧错误返回 `RuntimeScopeError`（`Initialization(RuntimeInitError) | Context(SysContextError)`）。原生回调入口在执行自有值复制时可能失败。
 
 `CapabilityLoan<T>`（`CapabilityLoan.new(&value)`）持有带类型的借用，由 `CapabilityBinding.from(&loan)` 存入 `CapabilityContext` 的编号 `slots` 或动态 `dynamic_ctx` 表中。对于借用它们的每一个环境，都必须保证原始值与借用持有者保持存活。以下示例在子环境中覆盖配额并分别读取父子配额；该带检查的查找可在解释器中运行，而原生编译会在动态类型测试处中止。
 
@@ -171,6 +174,26 @@ fn main() {
 ```
 
 将校验后的配置传入 `AsyncRuntime.with_config`。`full` 配置文件会请求宿主的逻辑 CPU 核心数；`single_thread` 配置文件会将数量设为零并禁用工作窃取（work stealing）。
+
+## 运行时指标与基准测试 — `runtime.mod` {#runtime-metrics-and-benchmarking-runtime-mod}
+
+`core.runtime` 还定义了轻量级的 `Runtime` 指标门面以及供 `@bench` 函数使用的内置基准测试框架：
+
+```verum
+public type Runtime is ();
+
+implement Runtime {
+    public fn current_epoch() -> UInt32;
+    public fn memory_usage() -> Int;
+    public fn advance_epoch();
+    public fn allocation_count() -> Int;
+    public fn validate_all();
+}
+```
+
+`Runtime` 门面的方法均为占位访问器，报告 `0`（`current_epoch`、`memory_usage`、`allocation_count`）或执行空操作（`advance_epoch`、`validate_all`）。
+
+对于基于迭代的计时，`core.runtime` 提供 `Bencher`（`new`、`iter`、`ns_per_iter`、`elapsed`、`with_iterations`）、辅助函数 `benchmark(name, f) -> BenchmarkResult`、`BenchmarkResult`（`name`、`ns_per_iter`、`iterations`、`total_ns`）以及 `Benchmark` 上下文（`new`、`run`、`report`）。
 
 ## 监督机制 — `runtime.supervisor` {#supervision-runtime-supervisor}
 
@@ -534,7 +557,7 @@ public mount core.intrinsics.runtime.time.{
 
 ## 线程局部存储 — `runtime.tls` {#thread-local-storage-runtime-tls}
 
-`runtime.tls` 是 `core.intrinsics.runtime.tls` 的轻量级重导出——它是位于专用 `user_tls_slots` 存储之上的原始槽位 API（操作码 `0x59-0x5D`；上下文系统填充独立的高位槽位，不会发生冲突）。
+`runtime.tls` 是 `core.intrinsics.runtime.tls` 的轻量级重导出——它是位于专用 `user_tls_slots` 存储之上的原始槽位 API（VBC 操作码 `TlsGet` `0xE9` / `TlsSet` `0xEA`、`SyncExtended` `0xF3` 的 `TlsSlot*` 子操作码 `0x50–0x54`，以及 `PushContext` / `PopContext` `0xB3` / `0xB4`；上下文系统填充独立的高位槽位，不会发生冲突）。
 
 ```verum
 public mount core.intrinsics.runtime.tls.{
@@ -609,17 +632,23 @@ fn pooled_byte() -> Bool {
 具体类型以及通过 `Alloc` 进行的调用在源码编译与已保存的 VBC（Verum 字节码）中均可正常工作。通过标准库归档加载 const 泛型方法存在单独的方法查找限制。
 
 ```verum
-public type Arena is { /* 基于栈缓冲区 */ };
+public type ArenaSavepoint is { chunk: Int, pos: Int, total: Int };
 
-implement Arena {
-    public fn new(buffer: &mut [Byte]) -> Self;
-    public fn allocate(&mut self, layout: Layout) -> Result<&mut [Byte], AllocError>;
+implement<const CHUNK_SIZE: Int, const MAX_CHUNKS: Int> ArenaAllocator<CHUNK_SIZE, MAX_CHUNKS> {
+    public fn new() -> Self;
+    public fn capacity(&self) -> Int;
+    public fn used(&self) -> Int;
+    public fn remaining_in_chunk(&self) -> Int;
+    public fn alloc(&mut self, layout: Layout) -> Result<*mut Byte, AllocError>;
     public fn reset(&mut self);
-    public fn bytes_used(&self) -> Int;
+    public fn save(&self) -> ArenaSavepoint;
+    public fn restore(&mut self, savepoint: ArenaSavepoint);
 }
 ```
 
-在 `no_heap` 配置文件下，尝试调用 `Heap.new(v)` 的程序将触发**编译错误**，而非运行时失败。
+`ScopedStack<SIZE>` 与 `ScopedArena<CHUNK_SIZE, MAX_CHUNKS>` 包装对 `StackAllocator` 或 `ArenaAllocator` 的可变借用，并在 `Drop` 时自动恢复其保存点。便捷别名包括 `SmallArena`（4 KiB × 16）、`MediumArena`（16 KiB × 32）与 `ConnectionPool`（`PoolAllocator<1024, 128>`）。
+
+构建期的配置文件强制执行（例如在 `no_heap` 下拒绝 `Heap.new(v)`）尚未实现；请参阅[运行时层级 → 运行时配置文件](/zh/docs/architecture/runtime-tiers#axis-3-runtime-profiles)。
 
 ## 进程与会话 — `core.concurrency` {#process-session-core-concurrency}
 
@@ -635,7 +664,7 @@ implement Arena {
 - **[架构 → 执行环境](/zh/docs/architecture/execution-environment)**
   — 完整的 θ+ 布局与生命周期。
 - **[架构 → 运行时层级](/zh/docs/architecture/runtime-tiers)**
-  — 执行模式、CBGR 安全层级以及五种运行时配置文件。
+  — 执行模式、CBGR 安全层级以及六种运行时配置文件。
 - **[标准库 → 异步](/zh/docs/stdlib/async)** — `Future`、`Task`、`nursery`、`spawn_with`、通道与流。
 - **[标准库 → 同步](/zh/docs/stdlib/sync)** — 互斥锁、读写锁、原子操作、屏障。
 - **[语言特性 → 异步与并发](/zh/docs/language/async-concurrency)**

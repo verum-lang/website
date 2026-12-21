@@ -1,7 +1,7 @@
 ---
 sidebar_position: 3
 title: The Four Macro Kinds
-description: Derive, attribute, function-like, and declarative macros in Verum — syntax, inputs, grammar fragments, and current compiler support.
+description: Derive, attribute, function-like, and declarative macros in Verum — syntax, inputs, grammar fragments, and compiler support.
 ---
 
 # The four macro kinds
@@ -53,7 +53,7 @@ public meta fn derive_summary<T>() -> TokenStream
 ```
 
 On the ordinary source compilation path, requesting an unsupported or
-user-defined derive in `@derive(...)` currently emits warning `W0507`.
+user-defined derive in `@derive(...)` emits warning `W0507`.
 
 ## Attribute macros
 
@@ -122,8 +122,8 @@ In expression position, the compiler validates every `@name(...)` call against
   [Reference → Meta Functions](/docs/reference/meta-functions).
 - An unknown `@name(...)` fails compilation with **`E0410`** (hard error, never
   silently typed as `Unit`).
-- Calling a user-declared `meta` macro in expression position currently fails
-  with **`E0441`** (naming the macro) while expression-level macro expansion is
+- Calling a user-declared `meta` macro in expression position fails
+  with **`E0441`** (naming the macro); expression-level macro expansion is
   unimplemented.
 
 ```verum
@@ -154,7 +154,7 @@ public meta fn sql_query(tokens: TokenStream) -> TokenStream
 let rows = @sql_query("SELECT id, name FROM users");
 ```
 
-Note on delimiters: in the current parser, brace-delimited `@name{ ... }` in
+Note on delimiters: in the parser, brace-delimited `@name{ ... }` in
 expression position parses its interior as Verum expressions rather than
 arbitrary foreign syntax (unlike `quote { ... }`, which accepts balanced token
 trees). For embedded domain languages such as SQL, JSON, or shell commands,
@@ -206,14 +206,13 @@ public meta log_value(label: expr, value: expr) {
 @log_value("count", count);
 ```
 
-:::note{title="Current expansion status for `meta` rules"}
+:::note{title="Expansion status for `meta` rules"}
 
 The parser accepts `meta name(params) { pattern => expr }` declarations and
 suppresses unknown-name warnings (`E0410`) for calls matching a `meta`
 declaration in the same module. At type-checking time, calling a user-declared
-`meta` macro currently reports **`E0441`** (stating that expression-level
-macro expansion is not yet lowered); use an ordinary `fn` until expansion is
-wired into the execution path.
+`meta` macro reports **`E0441`** (expression-level macro expansion is
+unimplemented); use an ordinary `fn` where evaluation is required.
 
 :::
 

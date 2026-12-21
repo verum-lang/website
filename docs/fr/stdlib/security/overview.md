@@ -4,7 +4,7 @@ title: "security — vue d'ensemble"
 description: "Primitives de sécurité de Verum — cryptographie, étiquettes de classification à l'exécution, régions, capacités, identité, secrets. Bibliothèque unifiée de niveau industriel."
 locale: "fr"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "14cbac91e2f63278"
+canonicalSha256: "c90a33ee16833964"
 slug: "/fr/docs/stdlib/security/overview"
 ---
 
@@ -158,7 +158,7 @@ Cette matrice constitue la justification concrète de l’affirmation d’une «
 implémentés en Verum pur sans couche intermédiaire C externe ni intrinsèques
 non enregistrées. La conformité protocolaire de bout en bout requiert toujours
 une validation distincte par algorithme et par niveau d’exécution ; consultez
-le tableau ci-dessous pour le statut actuel par primitive et par niveau.
+le tableau ci-dessous pour le statut par primitive et par niveau.
 
 :::
 
@@ -168,7 +168,7 @@ le tableau ci-dessous pour le statut actuel par primitive et par niveau.
 
 - **Canaux auxiliaires physiques.** L’analyse de consommation électrique, les émanations électromagnétiques et les attaques acoustiques sont hors du périmètre. Si vous avez besoin d’une résistance à ce type d’attaques, exécutez vos secrets dans un TEE (Intel SGX / TDX, AMD SEV-SNP, ARM CCA). La discipline à temps constant de la bibliothèque protège uniquement contre les canaux auxiliaires *temporels*.
 
-- **Cassures cryptanalytiques.** Lorsqu’une primitive est cassée, l’atténuation prévue par la bibliothèque consiste à signaler sa dépréciation par un avertissement à la compilation dès la version suivante et à fournir un chemin de migration. Les protocoles en aval disposant de configurations publiques (négociation de suite cryptographique TLS 1.3) retirent la primitive cassée de leurs valeurs par défaut tout en la laissant disponible sous un indicateur d’activation explicite.
+- **Cassures cryptanalytiques.** Lorsqu’une primitive est cassée, l’atténuation prévue par la bibliothèque consiste à émettre un avertissement de dépréciation à la compilation et à fournir un chemin de migration. Les protocoles en aval disposant de configurations publiques (négociation de suite cryptographique TLS 1.3) retirent la primitive cassée de leurs valeurs par défaut tout en la laissant disponible sous un indicateur d’activation explicite.
 
 - **Mauvais usage des clés à usage unique.** La sécurité de Poly1305 repose sur le fait que la clé MAC est utilisée **exactement une fois**. La construction [`aead`](/fr/docs/stdlib/security/aead) dérive une nouvelle clé Poly1305 à partir de ChaCha20 pour chaque message — suivez le même schéma si vous concevez un mécanisme sur mesure.
 
@@ -178,7 +178,7 @@ le tableau ci-dessous pour le statut actuel par primitive et par niveau.
 
 - **[guides/security](/fr/docs/guides/security)** — le guide pratique de haut niveau : ce que Verum empêche par construction et ce qui exige la discipline du programmeur.
 - **[language/cbgr](/fr/docs/language/cbgr)** — sûreté mémoire.
-- **[verification/contracts](/fr/docs/verification/contracts)** — contrats formels sur les fonctions cryptographiques (raffinement à temps constant, invariants de non-réutilisation de nonce en cours de développement).
+- **[verification/contracts](/fr/docs/verification/contracts)** — contrats formels sur les fonctions cryptographiques (raffinement à temps constant et invariants de non-réutilisation de nonce).
 - **[stdlib/net](/fr/docs/stdlib/net)** — la couche d’enregistrement TLS 1.3, QUIC et HTTP/3 consomment tous les primitives présentées ici.
 
 ## Statut d’exécution {#runtime-status}
@@ -193,9 +193,9 @@ le tableau ci-dessous pour le statut actuel par primitive et par niveau.
 | HKDF-SHA-{256,384,512} | Partiel | Verum pur ; `hkdf_sha256` s’exécute de bout en bout sous l’interpréteur ; l’exécution native en AOT nécessite une validation séparée. Voir [HKDF](/fr/docs/stdlib/security/kdf). |
 | AES-128 (chiffrement par blocs) | Deux niveaux | Implémentation de référence en Verum pur vérifiée contre le vecteur FIPS-197 C.1 au Niveau 0 et en AOT de Niveau 1 (clé `2b7e151628aed2a6abf7158809cf4f3c`, texte en clair `3243f6a8885a308d313198a2e0370734`, texte chiffré `3925841d02dc09fbdc118597196a0b32`). |
 | AES-256 (chiffrement par blocs) | Deux niveaux | Implémentation en Verum pur vérifiée contre le vecteur FIPS-197 C.3 au Niveau 0 et en AOT de Niveau 1 (clé `000102…1f`, texte en clair `00112233445566778899aabbccddeeff`, texte chiffré `8ea2b7ca516745bfeafc49904b496089`). |
-| AES-GCM | Interpréteur | Le chemin IV de 12 octets utilisé par TLS/QUIC passe sous l’interpréteur. L’AOT natif échoue actuellement dans `gcm_encrypt_common` lors de la lecture de la sous-clé GHASH via une référence vers un champ de tableau d’octets compacté. |
-| ChaCha20 | Interpréteur | Chiffrement RFC 8439 en Verum pur vérifié sous l’interpréteur ; l’AOT natif échoue actuellement lors de l’indexation du bloc compacté `[Byte; 64]` renvoyé. |
-| Poly1305 | Interpréteur | 5 membres de 26 bits vérifiés sous l’interpréteur ; l’AOT natif échoue actuellement lors de la lecture du champ tampon compacté `[Byte; N]` dans `Poly1305.update`. |
+| AES-GCM | Interpréteur | Le chemin IV de 12 octets utilisé par TLS/QUIC passe sous l’interpréteur. L’AOT natif échoue dans `gcm_encrypt_common` lors de la lecture de la sous-clé GHASH via une référence vers un champ de tableau d’octets compacté. |
+| ChaCha20 | Interpréteur | Chiffrement RFC 8439 en Verum pur vérifié sous l’interpréteur ; l’AOT natif échoue lors de l’indexation du bloc compacté `[Byte; 64]` renvoyé. |
+| Poly1305 | Interpréteur | 5 membres de 26 bits vérifiés sous l’interpréteur ; l’AOT natif échoue lors de la lecture du champ tampon compacté `[Byte; N]` dans `Poly1305.update`. |
 | ChaCha20-Poly1305 AEAD | Interpréteur | AEAD RFC 8439 en Verum pur vérifié sous l’interpréteur ; l’AOT natif partage la limitation d’abaissement des tableaux compactés de ChaCha20 et Poly1305 ci-dessus. |
 | X25519 | Interpréteur | La dérivation de clé publique et l’accord de clé reproduisent les vecteurs RFC 7748 à partir du code source et du bytecode sérialisé. L’opération scalaire native implémente l’échelle de Montgomery ; les compilations natives des méthodes publiques peuvent encore rencontrer des limites d’abaissement des tableaux de taille fixe. |
 | ML-KEM | Verum pur | FIPS 203 ML-KEM-512 / 768 / 1024 implémenté en Verum pur (`core/security/pq/ml_kem.vr`) sur SHA-3 / SHAKE avec arithmétique NTT et décapsulation à rejet implicite. |

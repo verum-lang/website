@@ -41,89 +41,89 @@ sequenceDiagram
     L->>L: next tick
 ```
 
-Each tick performs **render → drain → poll**. Under no load, the loop
-blocks in `poll` for up to one frame (16 ms by default), then unblocks on
-either an event or the timeout — yielding a steady ~60 FPS cadence even
-when idle, so `Subscription.interval`s fire on time.
+Each tick performs **render → step active plans → poll**. Under no load,
+`run_loop` blocks in `events.poll_result(frame_budget)` for up to one frame
+(16 ms), then unblocks on either an event or the timeout — yielding a steady
+~60 FPS cadence even when idle, so `Subscription.Interval` and `Once` timers
+fire on schedule.
 
 ## Frame budget
 
-The default budget is 16 ms (~60 FPS). To choose a different rate, you can
-(currently) only adjust by wrapping the app and replacing the poll timeout;
-the next release will expose this via `AppOptions` passed to `run`.
+The frame budget is fixed at 16 ms (~60 FPS) inside `run` and `run_async`.
+Applications that require a different poll timeout drive `Terminal` and
+`EventStream.poll_result` directly.
 
 ## Message priority
 
-Inside a single tick, the drain runs **before** the event poll. This means
-messages produced by `Command.Async` or subscriptions land first and can
-change model state before the user's next keypress is processed. Drain is
-bounded (default 64) so even a badly-behaved stream can't starve input.
+Inside a single tick, active command and subscription plans step **before**
+the event poll. Messages produced by `Command.Async`, timers, or streams
+therefore update model state before the next keypress is processed. Each plan
+is capped at 64 steps per tick so a busy producer cannot starve terminal input.
 
 ## Async commands — round trip
 
 ```mermaid
 flowchart LR
-    update -->|Command.Async(fut)| D[dispatch]
-    D -->|spawn_detached| Task
-    Task -->|fut.await| Msg2[Msg value]
-    Msg2 -->|try_send| C["channel&lt;Msg&gt;"]
-    C --> Loop
-    Loop -->|update| NewCmd
+    update -->|Command.Async(fut)| P[AppPlan queue]
+    P -->|poll_msg| F["AppFuture&lt;Msg&gt;"]
+    F -->|Poll.Ready(msg)| M[Model.update]
+    M -->|Command| P
 ```
 
-* **spawn_detached** from `core.async.task` puts the future on the executor;
-  the task is governed by the same `CancellationToken` as the app loop.
-* **`try_send`** is lock-free in the hot path (single push onto an MPSC queue
-  + wake).
-* If the app is quitting, the token flips to cancelled and the task returns
-  early — no message is delivered to a torn-down channel.
+* `Command.Async` wraps a `Heap<dyn AppFuture<Msg>>` (constructed via
+  `task(fut)` from `core.term.app.command`), polled cooperatively on each tick
+  inside `run_loop` with `noop_context()`.
+* When `poll_msg` returns `Poll.Ready(msg)`, the message feeds directly into
+  `model.update(msg)` and any resulting command enters the active plan queue.
+* On `Command.Quit` or `Ctrl+C`, `run_loop` breaks out of the tick loop,
+  invokes `model.on_quit()`, and restores the terminal with `terminal.restore()`.
 
 ## Subscriptions — round trip
 
-Each `Subscription` variant hoists to one detached task on startup:
+`model.subscriptions()` is registered as an active `AppPlan` on startup:
 
-| Variant | Task body |
+| Variant | Runtime behaviour |
 |---|---|
-| `Interval(d, f)` | `loop { sleep(d).await; tx.try_send(f()) }` |
-| `Every(d, f)` | `loop { sleep(d).await; tx.try_send(f(Instant.now())) }` |
-| `Once(d, f)` | `sleep(d).await; tx.try_send(f())` |
-| `StreamSub(s)` | `for await x in s { tx.try_send(x) }` |
-| `Batch([s…])` | spawn one detached task per nested subscription |
+| `Interval(d, f)` | Polls monotonic `Instant.now()` each tick and emits `f()` whenever `d` elapses |
+| `Every(d, f)` | Same as `Interval`, passing the tick `Instant` to `f(now)` |
+| `Once(d, f)` | Fires `f()` once after `d` elapses and completes |
+| `StreamSub(s)` | Polls `Heap<dyn AppStream<Msg>>` via `poll_msg_next`, emitting items until `Maybe.None` |
+| `Batch([s…])` | Expands child subscriptions as concurrent work nodes inside the plan |
 
-All tasks check `cancel.is_cancelled()` around every `try_send`, so a `Quit`
-or `Ctrl+C` tears them down cleanly.
+When `Command.Quit` or `Ctrl+C` exits the loop, pending plans are dropped
+before `model.on_quit()` and `terminal.restore()`.
 
 ## Ordering guarantees
 
-* Commands produced from a single `update` call are dispatched in the order
-  you wrote them inside `Batch`/`Sequence`.
+* Commands produced from a single `update` call are queued in the order
+  written inside `Batch`/`Sequence`.
 * `Sequence(a, b)` guarantees `a` completes before `b` starts.
-* `Batch(a, b)` makes no ordering guarantee; interleaving is arbitrary.
-* Inside a tick, messages drain FIFO from the channel.
+* `Batch(a, b)` fans child commands out without a strict completion order.
+* Inside a tick, ready nodes drain FIFO up to the 64-step per-plan cap.
 
 ## Global hotkeys
 
 Regardless of `handle_event`, the runtime intercepts:
 
-* `Ctrl+C` → graceful quit (like typing SIGINT).
-* `Ctrl+Z` suspend / resume with `SIGTSTP`/`SIGCONT` cooperation is not yet
-  implemented.
+* `Ctrl+C` → graceful quit (exits the loop, calls `model.on_quit()`, and
+  restores the terminal).
+* `Ctrl+Z` suspend / resume with `SIGTSTP`/`SIGCONT` cooperation is
+  unimplemented.
 
-The runtime checks happen *before* `handle_event`, so it is *not* possible to
-prevent `Ctrl+C` from quitting through `handle_event` alone; intercepting
-`Ctrl+C` is currently always enabled.
+The `Ctrl+C` check runs *before* `handle_event` and is unconditional, so
+`handle_event` cannot suppress it.
 
 ## Backpressure
 
-The default channel is unbounded — fast async producers can outrun the
-loop's drain. If this is a concern, wrap your producers in the
-`throttle`/`debounce` methods from `core.async.stream.StreamExt`:
+Because each active plan steps up to 64 times per tick, fast streams can
+saturate their per-tick budget. Wrap high-frequency producers with
+`throttle`/`debounce` from `core.async.stream.StreamExt`:
 
 ```verum
 let throttled = raw_stream.throttle(1, Duration.from_millis(50));
 ```
 
-`sub_from_stream` takes an owned `Heap<dyn Stream<Item = Msg>>`. Pass a stream
-that already has this type. For example, applying `Heap.new` to the throttled
-stream from `stream_once(7)` produces a heap containing its concrete type.
-Passing that value directly to `sub_from_stream` raises `E400`.
+`sub_from_stream` takes an owned `Heap<dyn AppStream<Msg>>`. Pass a stream
+that already has this trait-object type. For example, applying `Heap.new` to
+the throttled stream from `stream_once(7)` produces a heap containing its
+concrete type; passing that value directly to `sub_from_stream` raises `E400`.

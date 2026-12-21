@@ -4,7 +4,7 @@ title: Сравнение
 description: Как core.term сопоставляется с Ratatui, Textual, Ink и Bubble Tea.
 locale: "ru"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "09e1440dab4b32a4"
+canonicalSha256: "496676282783c349"
 slug: "/ru/docs/stdlib/term/comparisons"
 ---
 
@@ -23,7 +23,7 @@ TUI-стек Verum пришёл позже в индустрию, где уже 
 | Компоновка | Constraint + **Flex** + **Grid** | Только Constraint | CSS Grid / Flex | Yoga flex | Ручная (Lip Gloss) |
 | Виджеты | 20 встроенных | ~20 | ~40 | ~15 через Ink UI | Набор Bubbles (~15) |
 | Асинхронность | Нативный `task(future)` | `tokio`, подключаемый вручную | Нативный `async def` | async/await | `tea.Cmd` = `func() Msg` |
-| Подписки | Полноценный `Subscription` | Вручную | CSS-наблюдатели, реактивность | `useEffect` | `tea.Sub` (устарел — теперь `Cmd`) |
+| Подписки | Полноценный `Subscription` | Вручную | CSS-наблюдатели, реактивность | `useEffect` | `tea.Sub` (заменён на `Cmd`) |
 | Отмена | Структурированная, автоматическая | Вручную | Автоматическая | Вручную | Вручную |
 | Юникод | С учётом графем; ZWJ-эмодзи, флаги | Через `unicode-width` | Полная | Полная | `runewidth` |
 | Мышь | SGR 1006 | SGR 1006 | SGR 1006 | SGR 1006 | SGR 1006 |
@@ -48,19 +48,19 @@ TUI-стек Verum пришёл позже в индустрию, где уже 
 * **Строгая сквозная типизация.** `Command<Msg>` в Verum параметризован;
   в Bubble Tea это `func() tea.Msg` с полезной нагрузкой `interface{}`.
 
-## Что сегодня лучше делает Textual {#what-textual-does-better-today}
+## В чём Textual предлагает больше {#what-textual-does-better-today}
 
-* **Декларативный CSS.** Язык TCSS в Textual — самый эргономичный язык
-  стилизации терминалов. Связка `Theme` + `Style` в Verum эквивалентна по
-  выразительной силе, но уступает в лаконичности для статических тем. Это
-  есть в планах — см. [руководство по темам](./guides/styling-theming.md).
+* **Декларативный CSS.** Язык TCSS в Textual — специализированный язык
+  стилизации терминалов. Связка `Theme` + `Style` в Verum сопоставима по
+  выразительной силе, но требует более явного кода для статических тем —
+  см. [руководство по темам](./guides/styling-theming.md).
 * **Более 40 виджетов.** Библиотека виджетов Textual — крупнейшая в индустрии.
   Verum поставляет 20 виджетов промышленного уровня; большинство недостающих
   (`DataTable`, `Switch`, `TabbedContent`, `Markdown`, `DirectoryTree`) можно
   собрать из существующих примитивов менее чем за 200 строк.
 * **Веб-развёртывание.** Приложения Textual могут работать в браузере через
-  `textual serve`. Путь Verum здесь проходит через WASM + xterm.js; пока не
-  выпущен.
+  `textual serve`. Браузерное развёртывание TUI на Verum через WASM +
+  xterm.js не реализовано.
 
 ## Что лучше делает подход Ink/React {#what-ink-react-style-does-better}
 

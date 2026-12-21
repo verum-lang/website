@@ -4,7 +4,7 @@ title: "Entorno de ejecución (θ+)"
 description: "Cómo se unifican la memoria, las capacidades, la recuperación ante errores y la concurrencia en una sola estructura en tiempo de ejecución — los detalles internos del entorno de ejecución de Verum, documentados frente a la implementación."
 locale: "es"
 canonicalId: "architecture/execution-environment"
-canonicalSha256: "02f6dbe8f1feb6c7"
+canonicalSha256: "8a089a84e8e71b7c"
 slug: "/es/docs/architecture/execution-environment"
 ---
 
@@ -43,7 +43,10 @@ Una raíz independiente no tiene un asignador adjunto. Un entorno configurado to
 
 ### Niveles de seguridad en tiempo de ejecución (CBGR) {#runtime-safety-tiers-cbgr}
 
-`detect_optimal_tier()` elige la configuración del entorno para la compilación actual.
+`detect_optimal_tier()` en `core/runtime/env.vr` elige la configuración del
+entorno para la compilación actual: `Tier0_Full` bajo `@cfg(debug_assertions)`,
+`Tier3_Unchecked` bajo `@cfg(runtime = "embedded")` y `Tier1_Epoch` en caso
+contrario.
 
 El nivel por referencia que el compilador asigna realmente es la
 enumeración de tres variantes `CbgrTier` en `crates/verum_cbgr`; véase
@@ -57,9 +60,9 @@ coinciden. Las cuatro variantes siguientes corresponden a la enumeración propia
 | `Tier2_Gen`       | presupuesto ~3 ns                       | Solo generación                              |
 | `Tier3_Unchecked` | 0 ns                                    | Sin comprobaciones en ejecución (requiere `unsafe`) |
 
-El compilador selecciona el nivel mínimo que puede demostrar como correcto para cada
-referencia. Véase [detalles internos de CBGR](/es/docs/architecture/cbgr-internals)
-para conocer el análisis de escape que guía la selección.
+Para referencias individuales, el compilador selecciona el `CbgrTier` mínimo
+que puede demostrar sólido. Véase [detalles internos de CBGR](/es/docs/architecture/cbgr-internals)
+para conocer el análisis de escape que guía esa selección.
 
 ### Semántica de bifurcación (tareas hijas) {#fork-semantics-child-tasks}
 
@@ -137,7 +140,7 @@ public type RecoveryContext is {
 ```verum
 @repr(C) @size(64)
 public type EnvInlineCircuitBreaker is {
-    name: [Byte; 24], name_len: UInt8,     // nombre en línea de hasta 24 caracteres
+    name: [Byte; 24], name_len: UInt8,     // hasta 24 bytes UTF-8 en línea
     state: UInt8,                          // 0=Cerrado, 1=Abierto, 2=Semiabierto
     failure_count:       UInt16,
     success_count:       UInt16,           // para prueba en estado semiabierto
@@ -177,9 +180,12 @@ public type InlineRetryPolicy is {
 ```
 
 Cuatro ranuras almacenan políticas de reintento en línea (`EnvInlineRetryPolicy`
-dentro de `RecoveryContext` en `core/runtime/env.vr`, en paralelo al tipo
-independiente `InlineRetryPolicy` de `core/runtime/recovery.vr`). El mapa opcional
-de desbordamiento pertenece al entorno.
+dentro de `RecoveryContext` en `core/runtime/env.vr`, usando la disposición
+anterior con `backoff_strategy`, `jitter_factor` y `_padding: [Byte; 12]`;
+`core/runtime/recovery.vr` define un tipo independiente `InlineRetryPolicy` de
+32 bytes con `backoff_type`, `jitter_type`, `jitter_value` y
+`_padding: [Byte; 11]`). El mapa opcional `retry_policies_overflow` pertenece
+al entorno.
 
 ### Reglas de herencia {#inheritance-rules}
 
@@ -243,6 +249,14 @@ precompilador de la stdlib excluye los perfiles `embedded` y `none` mediante
 | `embedded` | — | Solo pila (stack) | Solo el actual | Solo MMIO / registros | Microcontroladores, entorno autónomo |
 | `no_runtime` (`@cfg(runtime = "none")`) | — | Solo pila (stack) | Solo el actual | Ninguno | Sin entorno de ejecución en absoluto — `core/sys/no_runtime.vr` |
 
+En `core/runtime/config.vr`, `FullRuntime`, `SingleThreadRuntime` y
+`SyncRuntime` implementan `RuntimeIoDriver` mediante `PlatformIOEngine`
+(transferencias bloqueantes acotadas durante `submit` con finalizaciones en
+cola propias y de entrega única), mientras que
+`@cfg(any(runtime = "no_heap", runtime = "embedded"))` asigna tanto `no_heap`
+como `embedded` a `EmbeddedRuntime` (`StackAllocator<4096>`, `NoopExecutor`,
+`NoopDriver`).
+
 ## Ámbito y ciclo de vida de tareas {#scope-and-task-lifecycle}
 
 `core.runtime.is_initialized()` comprueba `ctx_has(RUNTIME_SCOPE_SLOT)` (ranura
@@ -257,6 +271,14 @@ entorno. Los ámbitos anidados apilan marcos independientes y reciben entornos
 distintos; al retornar o desenrollar la pila, el intérprete restaura las ranuras
 de contexto locales al hilo precedentes. Un desenrollado nativo puede fallar
 antes de alcanzar la retrollamada.
+
+El entorno se pasa directamente a la retrollamada acotada como `&mut ExecutionEnv`
+en lugar de exponerse mediante una búsqueda global ambiental o funciones
+separadas de entrada y salida. `ExecutionEnv` expone `id()`, `parent_id()`,
+`age_nanos()`, `memory()` / `memory_mut()`, `capabilities()` /
+`capabilities_mut()`, `error_recovery()` / `error_recovery_mut()`,
+`concurrency()` / `concurrency_mut()` y `cleanup()` (también invocado
+automáticamente por `Drop`).
 
 `SupervisorSpawnConfig.apply_to_env(parent.fork())` aplica enlaces tipados
 y configuraciones de entorno soportadas a un hijo con ámbito. El entorno devuelto
@@ -326,4 +348,4 @@ declarada. Véanse las
 - **[Manejo de errores](/es/docs/language/error-handling)** —
   semántica de `RecoveryContext` y el árbol de supervisión.
 - **[stdlib → runtime](/es/docs/stdlib/runtime)** — las APIs orientadas al usuario
-  (`Runtime`, `Supervisor`, `block_on`).
+  (`run`, `with_runtime`, `ExecutionEnv`, `Supervisor`, `Runtime`).

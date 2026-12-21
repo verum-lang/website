@@ -19,7 +19,7 @@ status_defects:
     summary: "Вимірювання часу, що минув під час sleep, є ненадійним в інтерпретаторі. Натомість зчитуйте годинник напряму з обох боків."
 locale: "uk"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "55c66eb68efd6879"
+canonicalSha256: "9b11ace0e15fe0a2"
 slug: "/uk/docs/stdlib/runtime"
 ---
 
@@ -30,10 +30,12 @@ slug: "/uk/docs/stdlib/runtime"
 Модуль середовища виконання (runtime) — єдине місце, де мова взаємодіє з
 операційною системою. Усе, що має в основі виклик `sys.*` —
 планування, футури (futures), потоки, таймери, арени пам’яті, TLS, цикли
-повторних спроб — міститься тут. Той самий модуль постачається у п’яти профілях
-(`full`, `single_thread`, `no_async`, `no_heap`, `embedded`); кожен
-профіль підставляє сумісну реалізацію наведених нижче
-інтерфейсів. Див. [рівні середовища виконання → профілі](/uk/docs/architecture/runtime-tiers#axis-3-runtime-profiles),
+повторних спроб — міститься тут. `core/runtime/` визначає п’ять профілів
+середовища виконання (`full`, `single_thread`, `no_async`, `no_heap`,
+`embedded`) поряд із мінімальним профілем `none` (`core/sys/no_runtime.vr`) у
+таксономії із шести профілів; кожен профіль підставляє сумісну реалізацію
+наведених нижче інтерфейсів. Див.
+[рівні середовища виконання → профілі](/uk/docs/architecture/runtime-tiers#axis-3-runtime-profiles),
 коли який профіль обирати.
 
 Усе, що задокументовано тут, відповідає вихідним файлам `.vr` у
@@ -87,17 +89,20 @@ slug: "/uk/docs/stdlib/runtime"
 |-------------------|-------------------------------------------------------------------|
 | `runtime.env`     | **`ExecutionEnv` (θ+)** — пам’ять / повноваження / відновлення / конкурентність. |
 | `runtime.config`  | Протокол `RuntimeConfig` та реалізації для конкретних профілів.  |
+| `runtime.executor` | Протокол `RuntimeExecutor` та `NoopExecutor`.                    |
 | `runtime.supervisor` | Дерево нагляду — `Supervisor`, `SupervisorHandle`, `ChildSpec`, стратегії перезапуску. |
 | `runtime.recovery` | Політики повторних спроб, автоматичні вимикачі (circuit breakers), backoff та jitter. |
 | `runtime.pool`    | Блокувальні задачі, обмежені черги воркерів і дескриптори результатів (`ThreadPool`, `PoolTaskHandle`). |
-| `runtime.thread`  | Потоки ОС (`Thread`, `ThreadBuilder`, `JoinHandle<T>`, траси стеку). |
-| `runtime.time`    | Монотонні / настінні годинники, `sleep`, `Instant`, `Duration`.    |
+| `runtime.thread`  | Потоки ОС (`Thread`, `ThreadBuilder`, `ThreadJoinHandle<T>`, `StackTrace`). |
+| `runtime.time`    | Реекспортує `monotonic_nanos`, `realtime_secs`, `realtime_nanos`, `num_cpus`, `sleep_ms`, `sleep_ns`. |
 | `runtime.tls`     | Примітив локального сховища потоку.                               |
-| `runtime.stack_alloc` | Стековий алокатор для `no_heap`.                                |
+| `runtime.stack_alloc` | Алокатори на фіксованих буферах `StackAllocator`, `ArenaAllocator` і `PoolAllocator`. |
+| `runtime.task_queue` | Черги з перехопленням задач та обмежені черги (`WorkDeque`, `Stealer`, `StealResult`, `WorkStealingPool`, `BoundedQueue`). |
 | `runtime.syscall` | Платформні інтринсики `sys.*`.                                    |
 | `runtime.sync`    | Інтеграція синхронізації (реекспорти з `core.sync`).               |
 | `runtime.cbgr`    | Зв’язка CBGR (посилання з поколіннями та повноваженнями) із runtime: трекери поколінь / епох. |
 | `runtime.ctx_bridge` | Пов’язує слотовий доступ до контексту з мовною конструкцією `using [...]`. |
+| `runtime.text`    | Реекспортує текстові інтринсики середовища виконання.             |
 | `runtime.async_ops` | Реалізація `await` / `select` на рівні опкодів.                 |
 | `runtime.spawn`   | Опції обмеженого середовища та типізоване передавання до активного асинхронного виконавця. |
 
@@ -107,7 +112,11 @@ slug: "/uk/docs/stdlib/runtime"
 виконавця чи драйвера вводу-виведення; `root.fork()` створює нащадка з новим
 ідентифікатором, трекером поколінь, таблицею запобіжників і стеком `defer`,
 успадковуючи прив’язки повноважень, політики повторних спроб і налаштовані
-сервіси середовища виконання.
+сервіси середовища виконання. `ExecutionEnv` надає `id()`, `parent_id()`,
+`age_nanos()`, `memory()` / `memory_mut()`, `capabilities()` /
+`capabilities_mut()`, `error_recovery()` / `error_recovery_mut()`,
+`concurrency()` / `concurrency_mut()` та `cleanup()` (автоматично викликається
+через `Drop`).
 
 Щоб обмежити середовище синхронною операцією, викличте
 `core.runtime.run(operation: fn(&mut ExecutionEnv)) -> Result<(), RuntimeScopeError>`
@@ -115,7 +124,9 @@ slug: "/uk/docs/stdlib/runtime"
 і передайте значення до `run_operation`. Вхід в область видимості поміщає у стек
 локальний для потоку кадр контексту та записує його токен у `RUNTIME_SCOPE_SLOT`
 (слот `12_u8`), тому `core.runtime.is_initialized()` повідомляє, чи перебуває
-поточний потік в активній області середовища виконання. Вкладені виклики
+поточний потік в активній області середовища виконання; саме середовище явно
+передається в колбек як `&mut ExecutionEnv`, а не отримується через глобальний
+аксесор. Вкладені виклики
 створюють незалежні кадри та отримують окремі середовища; видалення внутрішнього
 афінного охоронця `RuntimeFrame` знімає кадр зі стека як при звичайному
 поверненні, так і при розкручуванні в інтерпретаторі. Помилки ініціалізації та
@@ -278,6 +289,33 @@ fn main() {
 Передайте валідовану конфігурацію до `AsyncRuntime.with_config`. Повний
 профіль запитує кількість логічних CPU хоста. Однопотоковий профіль
 встановлює кількість у нуль і вимикає перехоплення задач (work stealing).
+
+## Метрики середовища виконання та бенчмаркінг — `runtime.mod` {#runtime-metrics-and-benchmarking-runtime-mod}
+
+`core.runtime` також визначає легковаговий фасад метрик `Runtime` та вбудований
+механізм бенчмаркінгу, що використовується функціями `@bench`:
+
+```verum
+public type Runtime is ();
+
+implement Runtime {
+    public fn current_epoch() -> UInt32;
+    public fn memory_usage() -> Int;
+    public fn advance_epoch();
+    public fn allocation_count() -> Int;
+    public fn validate_all();
+}
+```
+
+Методи фасаду `Runtime` є заглушками, що повідомляють `0` (`current_epoch`,
+`memory_usage`, `allocation_count`) або виконують порожні виклики
+(`advance_epoch`, `validate_all`).
+
+Для вимірювань на основі ітерацій `core.runtime` надає `Bencher` (`new`,
+`iter`, `ns_per_iter`, `elapsed`, `with_iterations`), допоміжну функцію
+`benchmark(name, f) -> BenchmarkResult`, `BenchmarkResult` (`name`,
+`ns_per_iter`, `iterations`, `total_ns`) і контекст `Benchmark` (`new`, `run`,
+`report`).
 
 ## Нагляд — `runtime.supervisor` {#supervision-runtime-supervisor}
 
@@ -732,9 +770,10 @@ public mount core.intrinsics.runtime.time.{
 ## Локальне сховище потоку — `runtime.tls` {#thread-local-storage-runtime-tls}
 
 `runtime.tls` — це тонкий реекспорт `core.intrinsics.runtime.tls` —
-низькорівневого слотового API над ОКРЕМИМ сховищем `user_tls_slots` (опкоди
-0x59–0x5D; система контекстів заповнює окремі верхні слоти й
-не може перетинатися).
+низькорівневого слотового API над окремим сховищем `user_tls_slots` (опкоди
+VBC `TlsGet` `0xE9` / `TlsSet` `0xEA`, підопкоди `TlsSlot*` `0x50–0x54` у
+`SyncExtended` `0xF3` та `PushContext` / `PopContext` `0xB3` / `0xB4`; система
+контекстів заповнює окремі верхні слоти й не може перетинатися).
 
 ```verum
 public mount core.intrinsics.runtime.tls.{
@@ -814,18 +853,29 @@ fn pooled_byte() -> Bool {
 Конкретні типи та виклики через `Alloc` працюють у скомпільованому з вихідного коду та збереженому VBC (байткоді Verum). Завантаження методу з константним дженериком через архів стандартної бібліотеки має окреме обмеження пошуку методів.
 
 ```verum
-public type Arena is { /* на стеку */ };
+public type ArenaSavepoint is { chunk: Int, pos: Int, total: Int };
 
-implement Arena {
-    public fn new(buffer: &mut [Byte]) -> Self;
-    public fn allocate(&mut self, layout: Layout) -> Result<&mut [Byte], AllocError>;
+implement<const CHUNK_SIZE: Int, const MAX_CHUNKS: Int> ArenaAllocator<CHUNK_SIZE, MAX_CHUNKS> {
+    public fn new() -> Self;
+    public fn capacity(&self) -> Int;
+    public fn used(&self) -> Int;
+    public fn remaining_in_chunk(&self) -> Int;
+    public fn alloc(&mut self, layout: Layout) -> Result<*mut Byte, AllocError>;
     public fn reset(&mut self);
-    public fn bytes_used(&self) -> Int;
+    public fn save(&self) -> ArenaSavepoint;
+    public fn restore(&mut self, savepoint: ArenaSavepoint);
 }
 ```
 
-Програма профілю `no_heap`, яка намагається викликати `Heap.new(v)`, є
-**помилкою компіляції**, а не збоєм часу виконання.
+`ScopedStack<SIZE>` і `ScopedArena<CHUNK_SIZE, MAX_CHUNKS>` обгортають змінне
+позичання `StackAllocator` або `ArenaAllocator` та автоматично відновлюють
+точку збереження під час `Drop`. Зручні псевдоніми включають `SmallArena`
+(4 KiB × 16), `MediumArena` (16 KiB × 32) і `ConnectionPool`
+(`PoolAllocator<1024, 128>`).
+
+Примусова перевірка профілів на етапі збірки — наприклад, відхилення
+`Heap.new(v)` під `no_heap` — не реалізована; див.
+[рівні середовища виконання → профілі](/uk/docs/architecture/runtime-tiers#axis-3-runtime-profiles).
 
 ## Процеси / сесії — `core.concurrency` {#process-session-core-concurrency}
 
@@ -843,7 +893,7 @@ implement Arena {
 - **[architecture → execution environment](/uk/docs/architecture/execution-environment)**
   — повна структура та життєвий цикл θ+.
 - **[architecture → runtime tiers](/uk/docs/architecture/runtime-tiers)**
-  — режим виконання, рівні безпеки CBGR і п’ять профілів.
+  — режим виконання, рівні безпеки CBGR і шість профілів середовища виконання.
 - **[stdlib → async](/uk/docs/stdlib/async)** — `Future`, `Task`,
   `nursery`, `spawn_with`, канали, потоки даних.
 - **[stdlib → sync](/uk/docs/stdlib/sync)** — м’ютекси, rwlock,

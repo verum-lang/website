@@ -39,7 +39,10 @@ A standalone root has no attached allocator. A configured environment borrows th
 
 ### Runtime safety tiers (CBGR)
 
-`detect_optimal_tier()` chooses the environment setting for the current build.
+`detect_optimal_tier()` in `core/runtime/env.vr` chooses the environment
+setting for the current build: `Tier0_Full` under `@cfg(debug_assertions)`,
+`Tier3_Unchecked` under `@cfg(runtime = "embedded")`, and `Tier1_Epoch`
+otherwise.
 
 The per-reference tier the compiler actually assigns is the
 three-variant `CbgrTier` in `crates/verum_cbgr`; see
@@ -53,9 +56,9 @@ line up. The four variants below are this field's own enum:
 | `Tier2_Gen`       | ~3 ns budget            | Generation only                              |
 | `Tier3_Unchecked` | 0 ns                    | No runtime checks (requires `unsafe`)        |
 
-The compiler picks the minimum tier it can prove correct per
-reference. See [CBGR internals](/docs/architecture/cbgr-internals)
-for the escape analysis that drives the selection.
+For individual references, the compiler selects the minimum `CbgrTier` it can
+prove sound. See [CBGR internals](/docs/architecture/cbgr-internals) for the
+escape analysis that drives that selection.
 
 ### Fork semantics (child tasks)
 
@@ -133,7 +136,7 @@ public type RecoveryContext is {
 ```verum
 @repr(C) @size(64)
 public type EnvInlineCircuitBreaker is {
-    name: [Byte; 24], name_len: UInt8,     // up to 24-char inline name
+    name: [Byte; 24], name_len: UInt8,     // up to 24 UTF-8 bytes inline
     state: UInt8,                          // 0=Closed, 1=Open, 2=HalfOpen
     failure_count:       UInt16,
     success_count:       UInt16,           // for half-open trial
@@ -172,7 +175,12 @@ public type InlineRetryPolicy is {
 };
 ```
 
-Four slots hold inline retry policies (`EnvInlineRetryPolicy` inside `RecoveryContext` in `core/runtime/env.vr`, mirroring `core/runtime/recovery.vr`'s standalone `InlineRetryPolicy`). The optional overflow map belongs to the environment.
+Four slots hold inline retry policies (`EnvInlineRetryPolicy` inside
+`RecoveryContext` in `core/runtime/env.vr`, using the layout above with
+`backoff_strategy`, `jitter_factor`, and `_padding: [Byte; 12]`;
+`core/runtime/recovery.vr` defines a separate 32-byte `InlineRetryPolicy` with
+`backoff_type`, `jitter_type`, `jitter_value`, and `_padding: [Byte; 11]`).
+The optional `retry_policies_overflow` map belongs to the environment.
 
 ### Inheritance rules
 
@@ -235,6 +243,13 @@ and `none` profiles via `DEFAULT_EXCLUDED_RUNTIMES = ["embedded", "none"]` in
 | `embedded` | — | Stack only | Current only | MMIO / registers only | Microcontrollers, freestanding |
 | `no_runtime` (`@cfg(runtime = "none")`) | — | Stack only | Current only | None | No runtime at all — `core/sys/no_runtime.vr` |
 
+In `core/runtime/config.vr`, `FullRuntime`, `SingleThreadRuntime`, and
+`SyncRuntime` implement `RuntimeIoDriver` via `PlatformIOEngine` (bounded
+blocking transfers during `submit` with owned, single-delivery queued
+completions), while `@cfg(any(runtime = "no_heap", runtime = "embedded"))`
+maps both `no_heap` and `embedded` to `EmbeddedRuntime` (`StackAllocator<4096>`,
+`NoopExecutor`, `NoopDriver`).
+
 ## Scope and task lifecycle
 
 `core.runtime.is_initialized()` tests `ctx_has(RUNTIME_SCOPE_SLOT)` (slot
@@ -249,6 +264,13 @@ environment exit. Nested scopes push independent frames and receive distinct
 environments; on return or unwind the interpreter restores the preceding
 thread-local context slots. A native unwind can fail before reaching the
 callback.
+
+The environment is passed directly to the scoped callback as `&mut ExecutionEnv`
+rather than exposed through an ambient global lookup or separate enter/exit
+functions. `ExecutionEnv` exposes `id()`, `parent_id()`, `age_nanos()`,
+`memory()` / `memory_mut()`, `capabilities()` / `capabilities_mut()`,
+`error_recovery()` / `error_recovery_mut()`, `concurrency()` /
+`concurrency_mut()`, and `cleanup()` (also invoked automatically by `Drop`).
 
 `SupervisorSpawnConfig.apply_to_env(parent.fork())` applies typed bindings
 and supported environment settings to a scoped child. The returned environment
@@ -318,4 +340,4 @@ semantics. See the
 - **[Error handling](/docs/language/error-handling)** —
   RecoveryContext semantics and the supervision tree.
 - **[stdlib → runtime](/docs/stdlib/runtime)** — the user-facing
-  APIs (`Runtime`, `Supervisor`, `block_on`).
+  APIs (`run`, `with_runtime`, `ExecutionEnv`, `Supervisor`, `Runtime`).

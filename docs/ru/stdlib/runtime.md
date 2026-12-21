@@ -19,7 +19,7 @@ status_defects:
     summary: "Измерение прошедшего времени через sleep ненадёжно в интерпретаторе. Считывайте часы напрямую по обе стороны ожидания."
 locale: "ru"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "55c66eb68efd6879"
+canonicalSha256: "9b11ace0e15fe0a2"
 slug: "/ru/docs/stdlib/runtime"
 ---
 
@@ -30,9 +30,11 @@ slug: "/ru/docs/stdlib/runtime"
 Модуль среды выполнения — это единственное место, где язык взаимодействует с
 операционной системой. Всё, что опирается на вызовы `sys.*` —
 планирование, фьючерсы, потоки, таймеры, арены памяти, TLS, циклы
-повторных попыток — живёт здесь. Один и тот же модуль поставляется в пяти профилях
-(`full`, `single_thread`, `no_async`, `no_heap`, `embedded`); каждый
-профиль подставляет совместимую реализацию перечисленных ниже интерфейсов.
+повторных попыток — живёт здесь. `core/runtime/` определяет пять профилей среды
+выполнения (`full`, `single_thread`, `no_async`, `no_heap`, `embedded`) наряду
+с минимальным профилем `none` (`core/sys/no_runtime.vr`) в таксономии из шести
+профилей; каждый профиль подставляет совместимую реализацию перечисленных ниже
+интерфейсов.
 См. [уровни среды выполнения → профили](/ru/docs/architecture/runtime-tiers#axis-3-runtime-profiles),
 чтобы понять, когда какой профиль выбирать.
 
@@ -89,17 +91,20 @@ slug: "/ru/docs/stdlib/runtime"
 |-------------------|-------------------------------------------------------------------|
 | `runtime.env`     | **`ExecutionEnv` (θ+)** — память / возможности / восстановление / конкурентность. |
 | `runtime.config`  | Протокол `RuntimeConfig` и специфичные для профиля реализации.    |
+| `runtime.executor` | Протокол `RuntimeExecutor` и `NoopExecutor`.                     |
 | `runtime.supervisor` | Дерево супервизии — `Supervisor`, `SupervisorHandle`, `ChildSpec`, стратегии перезапуска. |
 | `runtime.recovery` | Политики повторов, автоматические выключатели (circuit breakers), задержка и джиттер. |
 | `runtime.pool`    | Блокирующие задания, ограниченные очереди воркеров и дескрипторы результатов (`ThreadPool`, `PoolTaskHandle`). |
-| `runtime.thread`  | Потоки ОС (`Thread`, `ThreadBuilder`, `JoinHandle<T>`, трассировки стека). |
-| `runtime.time`    | Монотонные / настенные часы, `sleep`, `Instant`, `Duration`.      |
+| `runtime.thread`  | Потоки ОС (`Thread`, `ThreadBuilder`, `ThreadJoinHandle<T>`, `StackTrace`). |
+| `runtime.time`    | Реэкспортирует `monotonic_nanos`, `realtime_secs`, `realtime_nanos`, `num_cpus`, `sleep_ms`, `sleep_ns`. |
 | `runtime.tls`     | Примитив локального хранилища потока (TLS).                       |
-| `runtime.stack_alloc` | Аллокатор только на стеке для `no_heap`.                      |
+| `runtime.stack_alloc` | Аллокаторы на фиксированных буферах `StackAllocator`, `ArenaAllocator` и `PoolAllocator`. |
+| `runtime.task_queue` | Очереди с перехватом задач и ограниченные очереди (`WorkDeque`, `Stealer`, `StealResult`, `WorkStealingPool`, `BoundedQueue`). |
 | `runtime.syscall` | Импорты платформенных интринсиков `sys.*`.                        |
 | `runtime.sync`    | Подключение синхронизации (реэкспорты из `core.sync`).            |
 | `runtime.cbgr`    | Связующий слой CBGR в рантайме: трекеры поколений / эпох.         |
 | `runtime.ctx_bridge` | Мост между доступом к контекстам по слотам и конструкцией языка `using [...]`. |
+| `runtime.text`    | Реэкспортирует текстовые интринсики рантайма.                     |
 | `runtime.async_ops` | Реализация `await` / `select` на уровне опкодов.                 |
 | `runtime.spawn`   | Опции области окружения и типизированная отправка задач в активный асинхронный исполнитель. |
 
@@ -109,7 +114,11 @@ slug: "/ru/docs/stdlib/runtime"
 исполнителя и драйвера ввода-вывода; `root.fork()` создаёт дочернюю среду с
 новым идентификатором, трекером поколений, таблицей автоматических выключателей
 и стеком `defer`, наследуя привязки полномочий, политики повторов и настроенные
-сервисы среды выполнения.
+сервисы среды выполнения. `ExecutionEnv` предоставляет `id()`, `parent_id()`,
+`age_nanos()`, `memory()` / `memory_mut()`, `capabilities()` /
+`capabilities_mut()`, `error_recovery()` / `error_recovery_mut()`,
+`concurrency()` / `concurrency_mut()` и `cleanup()` (автоматически вызываемый
+из `Drop`).
 
 Чтобы ограничить окружение областью синхронной операции, вызовите
 `core.runtime.run(operation: fn(&mut ExecutionEnv)) -> Result<(), RuntimeScopeError>`
@@ -117,7 +126,9 @@ slug: "/ru/docs/stdlib/runtime"
 и передайте значение в `run_operation`. Вход в область помещает в стек
 потоково-локальный кадр контекстов и записывает его токен в `RUNTIME_SCOPE_SLOT`
 (слот `12_u8`), поэтому `core.runtime.is_initialized()` сообщает, выполняется ли
-вызывающий поток внутри активной области рантайма. Вложенные вызовы создают
+вызывающий поток внутри активной области рантайма; сама среда явно передаётся в
+обратный вызов как `&mut ExecutionEnv`, а не извлекается через глобальный
+аксессор. Вложенные вызовы создают
 независимые кадры и получают отдельные окружения; удаление внутреннего аффинного
 стража `RuntimeFrame` снимает кадр со стека как при обычном возврате, так и при
 раскрутке в интерпретаторе. Ошибки инициализации и кадра контекста возвращают
@@ -280,6 +291,33 @@ fn main() {
 Передайте проверенную конфигурацию в `AsyncRuntime.with_config`. Профиль `full`
 запрашивает количество логических ЦП хоста. Однопоточный профиль
 устанавливает счётчик в ноль и отключает перехват задач (work stealing).
+
+## Метрики рантайма и бенчмаркинг — `runtime.mod` {#runtime-metrics-and-benchmarking-runtime-mod}
+
+`core.runtime` также определяет легковесный фасад метрик `Runtime` и встроенный
+механизм бенчмаркинга, используемый функциями `@bench`:
+
+```verum
+public type Runtime is ();
+
+implement Runtime {
+    public fn current_epoch() -> UInt32;
+    public fn memory_usage() -> Int;
+    public fn advance_epoch();
+    public fn allocation_count() -> Int;
+    public fn validate_all();
+}
+```
+
+Методы фасада `Runtime` являются заглушками, возвращающими `0`
+(`current_epoch`, `memory_usage`, `allocation_count`) или не выполняющими
+действий (`advance_epoch`, `validate_all`).
+
+Для замеров по итерациям `core.runtime` предоставляет `Bencher` (`new`, `iter`,
+`ns_per_iter`, `elapsed`, `with_iterations`), вспомогательную функцию
+`benchmark(name, f) -> BenchmarkResult`, `BenchmarkResult` (`name`,
+`ns_per_iter`, `iterations`, `total_ns`) и контекст `Benchmark` (`new`, `run`,
+`report`).
 
 ## Супервизия — `runtime.supervisor` {#supervision-runtime-supervisor}
 
@@ -734,9 +772,10 @@ public mount core.intrinsics.runtime.time.{
 ## Локальное хранилище потока — `runtime.tls` {#thread-local-storage-runtime-tls}
 
 `runtime.tls` — это тонкий реэкспорт `core.intrinsics.runtime.tls` —
-сырого слотового API поверх ВЫДЕЛЕННОГО хранилища `user_tls_slots` (опкоды
-0x59–0x5D; система контекстов заполняет отдельные верхние слоты и
-не может с ним пересекаться).
+сырого слотового API поверх выделенного хранилища `user_tls_slots` (опкоды VBC
+`TlsGet` `0xE9` / `TlsSet` `0xEA`, подопкоды `TlsSlot*` `0x50–0x54` внутри
+`SyncExtended` `0xF3` и `PushContext` / `PopContext` `0xB3` / `0xB4`; система
+контекстов заполняет отдельные верхние слоты и не может с ним пересекаться).
 
 ```verum
 public mount core.intrinsics.runtime.tls.{
@@ -816,18 +855,29 @@ fn pooled_byte() -> Bool {
 Конкретные типы и вызовы через `Alloc` работают в скомпилированном из исходников и сохранённом VBC (байткоде Verum). Загрузка метода с const-generic через архив стандартной библиотеки имеет отдельное ограничение поиска методов.
 
 ```verum
-public type Arena is { /* на базе стека */ };
+public type ArenaSavepoint is { chunk: Int, pos: Int, total: Int };
 
-implement Arena {
-    public fn new(buffer: &mut [Byte]) -> Self;
-    public fn allocate(&mut self, layout: Layout) -> Result<&mut [Byte], AllocError>;
+implement<const CHUNK_SIZE: Int, const MAX_CHUNKS: Int> ArenaAllocator<CHUNK_SIZE, MAX_CHUNKS> {
+    public fn new() -> Self;
+    public fn capacity(&self) -> Int;
+    public fn used(&self) -> Int;
+    public fn remaining_in_chunk(&self) -> Int;
+    public fn alloc(&mut self, layout: Layout) -> Result<*mut Byte, AllocError>;
     public fn reset(&mut self);
-    public fn bytes_used(&self) -> Int;
+    public fn save(&self) -> ArenaSavepoint;
+    public fn restore(&mut self, savepoint: ArenaSavepoint);
 }
 ```
 
-Программа с профилем `no_heap`, пытающаяся вызвать `Heap.new(v)`, приводит к
-**ошибке компиляции**, а не к сбою во время выполнения.
+`ScopedStack<SIZE>` и `ScopedArena<CHUNK_SIZE, MAX_CHUNKS>` оборачивают
+изменяемое заимствование `StackAllocator` или `ArenaAllocator` и автоматически
+восстанавливают точку сохранения при `Drop`. Удобные псевдонимы включают
+`SmallArena` (4 KiB × 16), `MediumArena` (16 KiB × 32) и `ConnectionPool`
+(`PoolAllocator<1024, 128>`).
+
+Принудительная проверка профилей на этапе сборки — например, отклонение
+`Heap.new(v)` в профиле `no_heap` — не реализована; см.
+[уровни среды выполнения → профили](/ru/docs/architecture/runtime-tiers#axis-3-runtime-profiles).
 
 ## Процесс / сессия — `core.concurrency` {#process-session-core-concurrency}
 
@@ -845,7 +895,7 @@ implement Arena {
 - **[architecture → execution environment](/ru/docs/architecture/execution-environment)**
   — полная структура и жизненный цикл θ+.
 - **[architecture → runtime tiers](/ru/docs/architecture/runtime-tiers)**
-  — режим выполнения, уровни безопасности CBGR (ссылок с поколениями и возможностями) и пять профилей.
+  — режим выполнения, уровни безопасности CBGR (ссылок с поколениями и возможностями) и шесть профилей среды выполнения.
 - **[stdlib → async](/ru/docs/stdlib/async)** — `Future`, `Task`,
   `nursery`, `spawn_with`, каналы, потоки данных.
 - **[stdlib → sync](/ru/docs/stdlib/sync)** — мьютексы, rwlock-блокировки,

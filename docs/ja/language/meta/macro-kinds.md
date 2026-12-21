@@ -1,10 +1,10 @@
 ---
 sidebar_position: 3
 title: 4種類のマクロ
-description: "Verum における derive、属性、関数形式、および宣言的マクロ — 構文、入力、文法フラグメント、および現在のコンパイラサポート。"
+description: "Verum における derive、属性、関数形式、および宣言的マクロ — 構文、入力、文法フラグメント、およびコンパイラサポート。"
 locale: "ja"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "9ebfb66eac4322c4"
+canonicalSha256: "f25d4d39cfd86a3e"
 slug: "/ja/docs/language/meta/macro-kinds"
 ---
 
@@ -50,7 +50,7 @@ public meta fn derive_summary<T>() -> TokenStream
 }
 ```
 
-通常のソースコンパイルパスでは、現在、サポートされていない derive やユーザー定義の derive を `@derive(...)` で要求すると警告 `W0507` が出力されます。
+通常のソースコンパイルパスでは、サポートされていない derive やユーザー定義の derive を `@derive(...)` で要求すると警告 `W0507` が出力されます。
 
 ## 属性マクロ {#attribute-macros}
 
@@ -108,7 +108,7 @@ meta_call_args = '(' , [ argument_list ] , ')'
 
 - 組み込みの式位置メタ関数（`@const`、`@cfg`、`@stringify`、`@concat`、`@abs`、`@max`、`@intrinsic`、`@vbc` など）は[リファレンス → メタ関数](/ja/docs/reference/meta-functions)に一覧表示されています。
 - 未知の `@name(...)` は **`E0410`** でコンパイル失敗となります（ハードエラーであり、暗黙的に `Unit` として型付けされることは決してありません）。
-- ユーザー宣言の `meta` マクロを式位置で呼び出すと、式レベルのマクロ展開が未実装である間は **`E0441`**（マクロ名を明記）で失敗します。
+- ユーザー宣言の `meta` マクロを式位置で呼び出すと **`E0441`**（マクロ名を明記）で失敗します。式レベルのマクロ展開は未実装です。
 
 ```verum
 mount core.meta.token.{TokenStream};
@@ -138,7 +138,7 @@ public meta fn sql_query(tokens: TokenStream) -> TokenStream
 let rows = @sql_query("SELECT id, name FROM users");
 ```
 
-区切り文字に関する注意：現在のパーサでは、式位置の波括弧区切り `@name{ ... }` は、その内部を任意の外部構文ではなく Verum 式として構文解析します（バランスの取れたトークンツリーを受け入れる `quote { ... }` とは異なります）。SQL、JSON、シェルコマンドなどの埋め込みドメイン言語には、[タグ付きリテラル](./literal-handlers)（`sql#"..."`、`json#"..."`、`sh#"..."`）の使用を推奨します。
+区切り文字に関する注意：パーサでは、式位置の波括弧区切り `@name{ ... }` は、その内部を任意の外部構文ではなく Verum 式として構文解析します（バランスの取れたトークンツリーを受け入れる `quote { ... }` とは異なります）。SQL、JSON、シェルコマンドなどの埋め込みドメイン言語には、[タグ付きリテラル](./literal-handlers)（`sql#"..."`、`json#"..."`、`sh#"..."`）の使用を推奨します。
 
 ## 宣言的マクロ（`meta` ルール） {#declarative-macros-meta-rules}
 
@@ -182,9 +182,9 @@ public meta log_value(label: expr, value: expr) {
 @log_value("count", count);
 ```
 
-:::note{title="`meta` ルールの現在の展開状況"}
+:::note{title="`meta` ルールの展開状況"}
 
-パーサは `meta name(params) { pattern => expr }` 宣言を受理し、同一モジュール内の `meta` 宣言に一致する呼び出しに対しては未知の名前警告（`E0410`）を抑制します。型検査時、ユーザー宣言の `meta` マクロを呼び出すと現在は **`E0441`**（式レベルのマクロ展開がまだローワリングされていない旨）を報告します。展開が実行パスに接続されるまでは通常の `fn` を使用してください。
+パーサは `meta name(params) { pattern => expr }` 宣言を受理し、同一モジュール内の `meta` 宣言に一致する呼び出しに対しては未知の名前警告（`E0410`）を抑制します。型検査時、ユーザー宣言の `meta` マクロを呼び出すと **`E0441`**（式レベルのマクロ展開は未実装）を報告します。評価が必要な場合は通常の `fn` を使用してください。
 
 :::
 

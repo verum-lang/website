@@ -1,10 +1,10 @@
 ---
 sidebar_position: 3
 title: Les quatre sortes de macros
-description: "Macros derive, d’attribut, de type fonction et déclaratives en Verum — syntaxe, entrées, fragments grammaticaux et prise en charge actuelle par le compilateur."
+description: "Macros derive, d’attribut, de type fonction et déclaratives en Verum — syntaxe, entrées, fragments grammaticaux et prise en charge par le compilateur."
 locale: "fr"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "9ebfb66eac4322c4"
+canonicalSha256: "f25d4d39cfd86a3e"
 slug: "/fr/docs/language/meta/macro-kinds"
 ---
 
@@ -58,7 +58,7 @@ public meta fn derive_summary<T>() -> TokenStream
 ```
 
 Sur le chemin ordinaire de compilation de source, demander un derive non pris en
-charge ou défini par l’utilisateur dans `@derive(...)` émet actuellement
+charge ou défini par l’utilisateur dans `@derive(...)` émet
 l’avertissement `W0507`.
 
 ## Macros d’attribut {#attribute-macros}
@@ -129,8 +129,8 @@ rapport à `verum_ast::meta_fn::REGISTRY` :
 - Un `@name(...)` inconnu échoue à la compilation avec **`E0410`** (erreur
   bloquante, jamais typé silencieusement en `Unit`).
 - L’appel à une macro `meta` déclarée par l’utilisateur en position d’expression
-  échoue actuellement avec **`E0441`** (en nommant la macro) tant que
-  l’expansion des macros au niveau des expressions n’est pas implémentée.
+  échoue avec **`E0441`** (en nommant la macro) ; l’expansion des macros au
+  niveau des expressions n’est pas implémentée.
 
 ```verum
 mount core.meta.token.{TokenStream};
@@ -160,7 +160,7 @@ public meta fn sql_query(tokens: TokenStream) -> TokenStream
 let rows = @sql_query("SELECT id, name FROM users");
 ```
 
-Note sur les délimiteurs : dans l’analyseur syntaxique actuel, `@name{ ... }`
+Note sur les délimiteurs : dans l’analyseur syntaxique, `@name{ ... }`
 délimité par des accolades en position d’expression analyse son intérieur comme
 des expressions Verum plutôt que comme une syntaxe étrangère arbitraire (à la
 différence de `quote { ... }`, qui accepte des arbres de jetons équilibrés). Pour
@@ -214,15 +214,14 @@ public meta log_value(label: expr, value: expr) {
 @log_value("count", count);
 ```
 
-:::note{title="État actuel de l’expansion pour les règles `meta`"}
+:::note{title="État de l’expansion pour les règles `meta`"}
 
 L’analyseur accepte les déclarations `meta name(params) { pattern => expr }` et
 supprime les avertissements de nom inconnu (`E0410`) pour les appels
 correspondant à une déclaration `meta` dans le même module. Au moment de la
 vérification des types, l’appel à une macro `meta` déclarée par l’utilisateur
-signale actuellement **`E0441`** (indiquant que l’expansion de macro au niveau des
-expressions n’est pas encore abaissée) ; utilisez une `fn` ordinaire tant que
-l’expansion n’est pas branchée dans le chemin d’exécution.
+signale **`E0441`** (l’expansion des macros au niveau des expressions n’est pas
+implémentée) ; utilisez une `fn` ordinaire lorsqu’une évaluation est requise.
 
 :::
 

@@ -4,7 +4,7 @@ title: "security — visión general"
 description: "Primitivas de seguridad de Verum — criptografía, etiquetas de clasificación en tiempo de ejecución, regiones, capacidades, identidad y secretos. Biblioteca estándar unificada de nivel industrial."
 locale: "es"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "14cbac91e2f63278"
+canonicalSha256: "c90a33ee16833964"
 slug: "/es/docs/stdlib/security/overview"
 ---
 
@@ -184,7 +184,7 @@ es implementable únicamente con módulos de este subárbol.
 implementados en Verum puro sin capas intermedias en C ni intrínsecos sin
 registrar. La conformidad de protocolo de extremo a extremo sigue requiriendo
 validación independiente por algoritmo y nivel de ejecución; consulte la tabla
-siguiente para el estado actual por primitiva y nivel.
+siguiente para el estado por primitiva y nivel.
 
 :::
 
@@ -202,8 +202,8 @@ siguiente para el estado actual por primitiva y nivel.
   protege únicamente contra canales laterales *de temporización*.
 
 - **Rupturas criptoanalíticas.** Cuando una primitiva se rompe, la
-  mitigación de la biblioteca consiste en señalar su obsolescencia mediante una advertencia
-  en tiempo de compilación en la siguiente versión y ofrecer una ruta de migración.
+  mitigación de la biblioteca consiste en emitir una advertencia de
+  obsolescencia en tiempo de compilación y ofrecer una ruta de migración.
   Los protocolos posteriores con configuraciones públicas (negociación de conjuntos de
   cifrado TLS 1.3) eliminan la primitiva rota de sus valores predeterminados,
   dejándola disponible bajo una bandera explícita de inclusión voluntaria (*opt-in*).
@@ -226,8 +226,8 @@ siguiente para el estado actual por primitiva y nivel.
   qué requiere disciplina del programador.
 - **[language/cbgr](/es/docs/language/cbgr)** — seguridad de memoria.
 - **[verification/contracts](/es/docs/verification/contracts)** —
-  contratos formales sobre funciones criptográficas (refinamiento de tiempo constante,
-  invariantes de no reutilización de nonce en curso).
+  contratos formales sobre funciones criptográficas (refinamiento de tiempo constante
+  e invariantes de no reutilización de nonce).
 - **[stdlib/net](/es/docs/stdlib/net)** — la capa de registro TLS 1.3,
   QUIC y HTTP/3 consumen las primitivas aquí definidas.
 
@@ -243,9 +243,9 @@ siguiente para el estado actual por primitiva y nivel.
 | HKDF-SHA-{256,384,512} | Parcial | Verum puro; `hkdf_sha256` se ejecuta de extremo a extremo bajo el intérprete; la ejecución nativa en AOT requiere validación por separado. Consulte [HKDF](/es/docs/stdlib/security/kdf). |
 | AES-128 (cifrador de bloques) | Ambos niveles | Implementación de referencia en Verum puro verificada contra el vector FIPS-197 C.1 tanto en Nivel 0 como en Nivel 1 AOT (clave `2b7e151628aed2a6abf7158809cf4f3c`, texto plano `3243f6a8885a308d313198a2e0370734`, texto cifrado `3925841d02dc09fbdc118597196a0b32`). |
 | AES-256 (cifrador de bloques) | Ambos niveles | Implementación en Verum puro verificada contra el vector FIPS-197 C.3 tanto en Nivel 0 como en Nivel 1 AOT (clave `000102…1f`, texto plano `00112233445566778899aabbccddeeff`, texto cifrado `8ea2b7ca516745bfeafc49904b496089`). |
-| AES-GCM | Intérprete | La ruta de IV de 12 bytes utilizada por TLS/QUIC pasa bajo el intérprete. El AOT nativo falla actualmente en `gcm_encrypt_common` al leer la subclave GHASH mediante una referencia a un campo de arreglo de bytes empaquetado. |
-| ChaCha20 | Intérprete | Cifrador RFC 8439 en Verum puro verificado bajo el intérprete; el AOT nativo falla actualmente al indexar el bloque empaquetado `[Byte; 64]` devuelto. |
-| Poly1305 | Intérprete | 5 × extremidades de 26 bits verificadas bajo el intérprete; el AOT nativo falla actualmente al leer el campo de búfer empaquetado `[Byte; N]` dentro de `Poly1305.update`. |
+| AES-GCM | Intérprete | La ruta de IV de 12 bytes utilizada por TLS/QUIC pasa bajo el intérprete. El AOT nativo falla en `gcm_encrypt_common` al leer la subclave GHASH mediante una referencia a un campo de arreglo de bytes empaquetado. |
+| ChaCha20 | Intérprete | Cifrador RFC 8439 en Verum puro verificado bajo el intérprete; el AOT nativo falla al indexar el bloque empaquetado `[Byte; 64]` devuelto. |
+| Poly1305 | Intérprete | 5 × extremidades de 26 bits verificadas bajo el intérprete; el AOT nativo falla al leer el campo de búfer empaquetado `[Byte; N]` dentro de `Poly1305.update`. |
 | ChaCha20-Poly1305 AEAD | Intérprete | AEAD RFC 8439 en Verum puro verificado bajo el intérprete; el AOT nativo comparte la limitación de descenso de arreglos empaquetados de ChaCha20 y Poly1305 descrita arriba. |
 | X25519 | Intérprete | La derivación de clave pública y el acuerdo de claves reproducen los vectores RFC 7748 desde código fuente y bytecode serializado. La operación escalar nativa implementa la escalera de Montgomery; las compilaciones nativas de los métodos públicos aún pueden encontrar límites de descenso de arreglos fijos. |
 | ML-KEM | Verum puro | FIPS 203 ML-KEM-512 / 768 / 1024 implementado en Verum puro (`core/security/pq/ml_kem.vr`) sobre SHA-3 / SHAKE con aritmética NTT y desencapsulación con rechazo implícito. |

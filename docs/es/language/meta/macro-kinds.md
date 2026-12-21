@@ -1,10 +1,10 @@
 ---
 sidebar_position: 3
 title: Los cuatro tipos de macros
-description: Macros derive, de atributo, de tipo función y declarativas en Verum — sintaxis, entradas, fragmentos gramaticales y soporte actual del compilador.
+description: Macros derive, de atributo, de tipo función y declarativas en Verum — sintaxis, entradas, fragmentos gramaticales y soporte del compilador.
 locale: "es"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "9ebfb66eac4322c4"
+canonicalSha256: "f25d4d39cfd86a3e"
 slug: "/es/docs/language/meta/macro-kinds"
 ---
 
@@ -50,7 +50,7 @@ public meta fn derive_summary<T>() -> TokenStream
 }
 ```
 
-En la ruta de compilación de código fuente ordinaria, solicitar un derive no soportado o definido por el usuario en `@derive(...)` emite actualmente la advertencia `W0507`.
+En la ruta de compilación de código fuente ordinaria, solicitar un derive no soportado o definido por el usuario en `@derive(...)` emite la advertencia `W0507`.
 
 ## Macros de atributo {#attribute-macros}
 
@@ -108,7 +108,7 @@ En posición de expresión, el compilador valida cada llamada `@name(...)` frent
 
 - Las meta-funciones integradas en posición de expresión (`@const`, `@cfg`, `@stringify`, `@concat`, `@abs`, `@max`, `@intrinsic`, `@vbc`, etc.) se enumeran en [Referencia → Meta-funciones](/es/docs/reference/meta-functions).
 - Una `@name(...)` desconocida falla la compilación con **`E0410`** (error estricto, nunca tipado silenciosamente como `Unit`).
-- Llamar a una macro `meta` declarada por el usuario en posición de expresión falla actualmente con **`E0441`** (nombrando la macro) mientras la expansión de macros a nivel de expresión no esté implementada.
+- Llamar a una macro `meta` declarada por el usuario en posición de expresión falla con **`E0441`** (nombrando la macro); la expansión de macros a nivel de expresión no está implementada.
 
 ```verum
 mount core.meta.token.{TokenStream};
@@ -138,7 +138,7 @@ public meta fn sql_query(tokens: TokenStream) -> TokenStream
 let rows = @sql_query("SELECT id, name FROM users");
 ```
 
-Nota sobre delimitadores: en el analizador actual, `@name{ ... }` delimitado por llaves en posición de expresión analiza su interior como expresiones Verum en lugar de sintaxis externa arbitraria (a diferencia de `quote { ... }`, que acepta árboles de tokens balanceados). Para lenguajes de dominio integrados como SQL, JSON o comandos de shell, prefiera los [literales etiquetados](./literal-handlers) (`sql#"..."`, `json#"..."`, `sh#"..."`).
+Nota sobre delimitadores: en el analizador, `@name{ ... }` delimitado por llaves en posición de expresión analiza su interior como expresiones Verum en lugar de sintaxis externa arbitraria (a diferencia de `quote { ... }`, que acepta árboles de tokens balanceados). Para lenguajes de dominio integrados como SQL, JSON o comandos de shell, prefiera los [literales etiquetados](./literal-handlers) (`sql#"..."`, `json#"..."`, `sh#"..."`).
 
 ## Macros declarativas (reglas `meta`) {#declarative-macros-meta-rules}
 
@@ -182,9 +182,9 @@ public meta log_value(label: expr, value: expr) {
 @log_value("count", count);
 ```
 
-:::note{title="Estado actual de la expansión para reglas `meta`"}
+:::note{title="Estado de la expansión para reglas `meta`"}
 
-El analizador acepta declaraciones `meta name(params) { pattern => expr }` y suprime las advertencias de nombre desconocido (`E0410`) para llamadas que coincidan con una declaración `meta` en el mismo módulo. En el momento de la comprobación de tipos, llamar a una macro `meta` declarada por el usuario informa actualmente **`E0441`** (indicando que la expansión de macros a nivel de expresión aún no está reducida); utilice una `fn` ordinaria hasta que la expansión esté conectada a la ruta de ejecución.
+El analizador acepta declaraciones `meta name(params) { pattern => expr }` y suprime las advertencias de nombre desconocido (`E0410`) para llamadas que coincidan con una declaración `meta` en el mismo módulo. En el momento de la comprobación de tipos, llamar a una macro `meta` declarada por el usuario informa **`E0441`** (la expansión de macros a nivel de expresión no está implementada); utilice una `fn` ordinaria cuando se requiera evaluación.
 
 :::
 

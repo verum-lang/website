@@ -4,7 +4,7 @@ title: 执行环境（θ+）
 description: 内存、能力、错误恢复与并发如何在单一运行时结构中统一——对照实现记录 Verum 运行时的内部机制。
 locale: "zh"
 canonicalId: "architecture/execution-environment"
-canonicalSha256: "02f6dbe8f1feb6c7"
+canonicalSha256: "8a089a84e8e71b7c"
 slug: "/zh/docs/architecture/execution-environment"
 ---
 
@@ -38,7 +38,7 @@ public type MemoryContext is {
 
 ### 运行时安全层级（CBGR） {#runtime-safety-tiers-cbgr}
 
-`detect_optimal_tier()` 为当前构建选择环境设置。
+`core/runtime/env.vr` 中的 `detect_optimal_tier()` 为当前构建选择环境设置：在 `@cfg(debug_assertions)` 下返回 `Tier0_Full`，在 `@cfg(runtime = "embedded")` 下返回 `Tier3_Unchecked`，其余情况返回 `Tier1_Epoch`。
 
 编译器实际为每个引用分配的层级是 `crates/verum_cbgr` 中的三变体 `CbgrTier`；关于两者为何不一一对应，请参阅[运行时层级](/zh/docs/architecture/runtime-tiers)。下表中的四个变体属于该字段自身的枚举：
 
@@ -49,7 +49,7 @@ public type MemoryContext is {
 | `Tier2_Gen` | ~3 ns 预算 | 仅代际 |
 | `Tier3_Unchecked` | 0 ns | 无运行时检查（需要 `unsafe`） |
 
-编译器会为每个引用选择它能够证明正确的最低层级。有关驱动该选择的逃逸分析，请参阅 [CBGR 内部机制](/zh/docs/architecture/cbgr-internals)。
+针对单个引用，编译器会选择它能证明可靠的最低 `CbgrTier`。有关驱动该选择的逃逸分析，请参阅 [CBGR 内部机制](/zh/docs/architecture/cbgr-internals)。
 
 ### Fork 语义（子任务） {#fork-semantics-child-tasks}
 
@@ -112,7 +112,7 @@ public type RecoveryContext is {
 ```verum
 @repr(C) @size(64)
 public type EnvInlineCircuitBreaker is {
-    name: [Byte; 24], name_len: UInt8,     // 最多 24 字节的内联名称
+    name: [Byte; 24], name_len: UInt8,     // 最多 24 个 UTF-8 字节的内联名称
     state: UInt8,                          // 0=Closed, 1=Open, 2=HalfOpen
     failure_count:       UInt16,
     success_count:       UInt16,           // 用于半开状态试探
@@ -142,7 +142,7 @@ public type InlineRetryPolicy is {
 };
 ```
 
-四个槽位用于存放内联重试策略（`core/runtime/env.vr` 中 `RecoveryContext` 使用 `EnvInlineRetryPolicy`，对应 `core/runtime/recovery.vr` 中独立的 `InlineRetryPolicy`）。可选的溢出映射归属于该环境。
+四个槽位用于存放内联重试策略（`core/runtime/env.vr` 中 `RecoveryContext` 使用 `EnvInlineRetryPolicy`，采用上述带有 `backoff_strategy`、`jitter_factor` 和 `_padding: [Byte; 12]` 的布局；`core/runtime/recovery.vr` 另外定义了 32 字节的 `InlineRetryPolicy`，带有 `backoff_type`、`jitter_type`、`jitter_value` 与 `_padding: [Byte; 11]`）。可选的 `retry_policies_overflow` 映射归属于该环境。
 
 ### 继承规则 {#inheritance-rules}
 
@@ -189,9 +189,13 @@ public type ConcurrencyContext is {
 | `embedded` | — | 仅栈内存 | 仅当前线程 | 仅 MMIO / 寄存器 | 微控制器、独立裸机环境 |
 | `no_runtime` (`@cfg(runtime = "none")`) | — | 仅栈内存 | 仅当前线程 | 无 | 完全无运行时 —— `core/sys/no_runtime.vr` |
 
+在 `core/runtime/config.vr` 中，`FullRuntime`、`SingleThreadRuntime` 与 `SyncRuntime` 通过 `PlatformIOEngine` 实现 `RuntimeIoDriver`（在 `submit` 期间执行有界阻塞传输，并将拥有所有权、单次交付的完成结果入队），而 `@cfg(any(runtime = "no_heap", runtime = "embedded"))` 将 `no_heap` 与 `embedded` 均映射到 `EmbeddedRuntime`（`StackAllocator<4096>`、`NoopExecutor`、`NoopDriver`）。
+
 ## 作用域与任务生命周期 {#scope-and-task-lifecycle}
 
 `core.runtime.is_initialized()` 通过检测 `ctx_has(RUNTIME_SCOPE_SLOT)`（槽位 `12_u8`）报告调用线程是否处于活跃的运行时作用域中。`run`、`run_operation`（基于 `RuntimeOperation`）以及 `with_runtime<R, F>` 会进入仿射类型 `RuntimeFrame`，压入一个线程局部上下文帧并将其令牌写入 `RUNTIME_SCOPE_SLOT`，返回 `Result<(), RuntimeScopeError>`（`Initialization(RuntimeInitError) | Context(SysContextError)`）。`with_runtime` 还会将已初始化的配置文件封装在仿射类型 `RuntimeOwner<R>` 中，在回调与环境退出后由其 `Drop` 调用 `profile.shutdown()`。嵌套作用域压入独立帧并接收各自独立的环境；在返回或栈展开时，解释器会恢复先前的线程局部上下文槽位。原生路径的栈展开可能在到达回调前失败。
+
+环境以 `&mut ExecutionEnv` 的形式直接传入受作用域限制的回调，而不通过全局查找或独立的进入/退出函数暴露。`ExecutionEnv` 提供 `id()`、`parent_id()`、`age_nanos()`、`memory()` / `memory_mut()`、`capabilities()` / `capabilities_mut()`、`error_recovery()` / `error_recovery_mut()`、`concurrency()` / `concurrency_mut()` 以及 `cleanup()`（也会由 `Drop` 自动调用）。
 
 `SupervisorSpawnConfig.apply_to_env(parent.fork())` 会将带类型的绑定以及受支持的环境设置应用到受作用域限制的子环境。返回的环境会保留其提供者借用，并保持在其作用域内。分离式提交使用当前活跃的 `AsyncRuntime` 和带类型的 `JoinHandle`。被拒绝的提交会通过 `ConfiguredSpawnError` 返回其原始 future。请参阅[标准库运行时参考](/zh/docs/stdlib/runtime#execution-environment-runtime-env)。
 
@@ -237,4 +241,4 @@ cog 的字节码及其声明的能力可以离线验证。但这种验证并不�
 - **[CBGR 内部机制](/zh/docs/architecture/cbgr-internals)** —— `MemoryContext` 语义。
 - **[上下文系统](/zh/docs/language/context-system)** —— `CapabilityContext` 语义。
 - **[错误处理](/zh/docs/language/error-handling)** —— `RecoveryContext` 语义与监督树。
-- **[stdlib → runtime](/zh/docs/stdlib/runtime)** —— 面向用户的 API（`Runtime`、`Supervisor`、`block_on`）。
+- **[stdlib → runtime](/zh/docs/stdlib/runtime)** —— 面向用户的 API（`run`、`with_runtime`、`ExecutionEnv`、`Supervisor`、`Runtime`）。

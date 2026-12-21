@@ -4,7 +4,7 @@ description: "Pools de connexions amont, contrôles d’intégrité actifs, rép
 status: partial
 locale: "fr"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "63d9925787427192"
+canonicalSha256: "122d11e494cfe518"
 slug: "/fr/docs/stdlib/proxy"
 ---
 
@@ -270,15 +270,15 @@ Toutes les opérations atomiques utilisent `MemoryOrdering.AcqRel` sur le chemin
 `Release` sur le chemin de recharge — suffisant pour empêcher le réordonnancement
 sans pénaliser le chemin chaud avec `SeqCst`.
 
-## Limitations actuelles {#deferred}
+## Limitations {#deferred}
 
-| Fonctionnalité | État actuel |
-|----------------|-------------|
-| Maglev / hachage cohérent | Pas encore implémenté |
-| Power-of-two-choices | Pas encore implémenté |
-| Multiplexage HTTP/2 par connexion amont | Pas encore implémenté — actuellement une requête par connexion TCP |
-| Passage de relais KTLS / `io_uring send-zc` | Pas encore implémenté |
-| Santé passive basée sur observateur | Point d’accroche interne câblé ; surface publique pas encore stabilisée |
+| Fonctionnalité | Statut |
+|----------------|--------|
+| Maglev / hachage cohérent | Non implémenté |
+| Power-of-two-choices | Non implémenté |
+| Multiplexage HTTP/2 par connexion amont | Non implémenté — une requête par connexion TCP |
+| Passage de relais KTLS / `io_uring send-zc` | Non implémenté |
+| Santé passive basée sur observateur | Point d’accroche interne câblé ; surface publique instable |
 
 ## Voir aussi {#see-also}
 

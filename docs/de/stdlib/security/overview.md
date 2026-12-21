@@ -4,7 +4,7 @@ title: "security — Übersicht"
 description: "Sicherheitsprimitive von Verum — Kryptografie, Laufzeit-Klassifikations-Tags, Regionen, Capabilities, Identität, Secrets. Einheitliche Bibliothek nach Industriestandard."
 locale: "de"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "14cbac91e2f63278"
+canonicalSha256: "c90a33ee16833964"
 slug: "/de/docs/stdlib/security/overview"
 ---
 
@@ -186,7 +186,7 @@ allein mit Modulen aus diesem Teilbaum implementierbar.
 sind in reinem Verum ohne externe C-Shims und ohne unregistrierte Intrinsics
 implementiert. Durchgängige Protokollkonformität erfordert weiterhin eine
 separate Validierung je Algorithmus und Ausführungsstufe; siehe die
-untenstehende Tabelle für den aktuellen Stufenstatus je Primitiv.
+untenstehende Tabelle für den Stufenstatus je Primitiv.
 
 :::
 
@@ -204,9 +204,8 @@ untenstehende Tabelle für den aktuellen Stufenstatus je Primitiv.
   Bibliothek schützt ausschließlich vor *Timing*-Seitenkanälen.
 
 - **Kryptanalytische Brüche.** Wenn ein Primitiv gebrochen wird, besteht die
-  Gegenmaßnahme der Bibliothek darin, im nächsten Release per Compile-Zeit-Warnung
-  eine Missbilligung (Deprecation) zu markieren und einen Migrationspfad
-  bereitzustellen. Nachgelagerte Protokolle mit öffentlichen Konfigurationen
+  Gegenmaßnahme der Bibliothek darin, eine Missbilligungswarnung (Deprecation)
+  zur Compile-Zeit auszugeben und einen Migrationspfad bereitzustellen. Nachgelagerte Protokolle mit öffentlichen Konfigurationen
   (TLS-1.3-Cipher-Suite-Aushandlung) entfernen das gebrochene Primitiv aus
   ihren Standardwerten und belassen es unter einem expliziten Opt-in-Flag
   verfügbar.
@@ -229,8 +228,8 @@ untenstehende Tabelle für den aktuellen Stufenstatus je Primitiv.
   der Programmierer erfordert.
 - **[language/cbgr](/de/docs/language/cbgr)** — Speichersicherheit.
 - **[verification/contracts](/de/docs/verification/contracts)** — formale
-  Verträge auf Kryptofunktionen (zeitkonstante Verfeinerung, Invarianten zur
-  Nicht-Wiederverwendung von Nonces in Arbeit).
+  Verträge auf Kryptofunktionen (zeitkonstante Verfeinerung und Invarianten zur
+  Nicht-Wiederverwendung von Nonces).
 - **[stdlib/net](/de/docs/stdlib/net)** — TLS-1.3-Record-Schicht, QUIC und
   HTTP/3 nutzen alle die hiesigen Primitive.
 
@@ -246,9 +245,9 @@ untenstehende Tabelle für den aktuellen Stufenstatus je Primitiv.
 | HKDF-SHA-{256,384,512} | Teilweise | Reines Verum; `hkdf_sha256` läuft Ende-zu-Ende im Interpreter; die native AOT-Ausführung erfordert separate Validierung. Siehe [HKDF](/de/docs/stdlib/security/kdf). |
 | AES-128 (Blockchiffre) | Beide Stufen | Referenzimplementierung in reinem Verum, gegen den FIPS-197-Vektor C.1 auf Tier 0 und im Tier-1-AOT verifiziert (Schlüssel `2b7e151628aed2a6abf7158809cf4f3c`, Klartext `3243f6a8885a308d313198a2e0370734`, Geheimtext `3925841d02dc09fbdc118597196a0b32`). |
 | AES-256 (Blockchiffre) | Beide Stufen | Implementierung in reinem Verum, gegen den FIPS-197-Vektor C.3 auf Tier 0 und im Tier-1-AOT verifiziert (Schlüssel `000102…1f`, Klartext `00112233445566778899aabbccddeeff`, Geheimtext `8ea2b7ca516745bfeafc49904b496089`). |
-| AES-GCM | Interpreter | Der von TLS/QUIC genutzte 12-Byte-IV-Pfad besteht im Interpreter. Natives AOT stürzt derzeit in `gcm_encrypt_common` ab, wenn der GHASH-Unterschlüssel über eine Referenz auf ein gepacktes Byte-Array-Feld gelesen wird. |
-| ChaCha20 | Interpreter | RFC-8439-Chiffre in reinem Verum, im Interpreter verifiziert; natives AOT stürzt derzeit beim Indizieren des zurückgegebenen gepackten `[Byte; 64]`-Blocks ab. |
-| Poly1305 | Interpreter | 5 × 26-Bit-Limbs im Interpreter verifiziert; natives AOT stürzt derzeit beim Lesen des gepackten `[Byte; N]`-Pufferfelds innerhalb von `Poly1305.update` ab. |
+| AES-GCM | Interpreter | Der von TLS/QUIC genutzte 12-Byte-IV-Pfad besteht im Interpreter. Natives AOT stürzt in `gcm_encrypt_common` ab, wenn der GHASH-Unterschlüssel über eine Referenz auf ein gepacktes Byte-Array-Feld gelesen wird. |
+| ChaCha20 | Interpreter | RFC-8439-Chiffre in reinem Verum, im Interpreter verifiziert; natives AOT stürzt beim Indizieren des zurückgegebenen gepackten `[Byte; 64]`-Blocks ab. |
+| Poly1305 | Interpreter | 5 × 26-Bit-Limbs im Interpreter verifiziert; natives AOT stürzt beim Lesen des gepackten `[Byte; N]`-Pufferfelds innerhalb von `Poly1305.update` ab. |
 | ChaCha20-Poly1305 AEAD | Interpreter | RFC-8439-AEAD in reinem Verum, im Interpreter verifiziert; natives AOT teilt die oben genannte Einschränkung beim Lowering gepackter Arrays von ChaCha20 und Poly1305. |
 | X25519 | Interpreter | Ableitung öffentlicher Schlüssel und Schlüsselvereinbarung reproduzieren die RFC-7748-Vektoren aus Quellcode und serialisiertem Bytecode. Die native Skalaroperation implementiert die Montgomery-Leiter; native Builds öffentlicher Methoden können weiterhin auf Grenzen beim Fixed-Array-Lowering stoßen. |
 | ML-KEM | Reines Verum | FIPS 203 ML-KEM-512 / 768 / 1024 in reinem Verum (`core/security/pq/ml_kem.vr`) über SHA-3 / SHAKE mit NTT-Arithmetik und Entkapselung mit impliziter Zurückweisung implementiert. |

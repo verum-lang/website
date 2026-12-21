@@ -4,7 +4,7 @@ title: 对比
 description: "core.term 与 Ratatui、Textual、Ink 及 Bubble Tea 的对比。"
 locale: "zh"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "09e1440dab4b32a4"
+canonicalSha256: "496676282783c349"
 slug: "/zh/docs/stdlib/term/comparisons"
 ---
 
@@ -21,7 +21,7 @@ Verum 的 TUI 技术栈是这个成熟领域中的后来者。它广泛借鉴了
 | 布局 | 约束 + **Flex** + **Grid** | 仅约束布局 | CSS Grid / Flex | Yoga flex | Lip Gloss 手动布局 |
 | 组件（Widgets） | 20 个内置 | ~20 个 | ~40 个 | 通过 Ink UI 提供约 15 个 | Bubbles 组件集（~15 个） |
 | 异步 | 原生 `task(future)` | 需自行接入 `tokio` | 原生 `async def` | async/await | `tea.Cmd` = `func() Msg` |
-| 订阅（Subscriptions） | 一等公民 `Subscription` | 手动管理 | CSS 观察器、响应式 | `useEffect` | `tea.Sub`（已弃用 — 现为 `Cmd`） |
+| 订阅（Subscriptions） | 一等公民 `Subscription` | 手动管理 | CSS 观察器、响应式 | `useEffect` | `tea.Sub`（已由 `Cmd` 替代） |
 | 取消机制 | 结构化、自动 | 手动 | 自动 | 手动 | 手动 |
 | Unicode | 字素簇感知；支持 ZWJ 表情、旗帜 | 通过 `unicode-width` | 完整支持 | 完整支持 | `runewidth` |
 | 鼠标 | SGR 1006 | SGR 1006 | SGR 1006 | SGR 1006 | SGR 1006 |
@@ -39,11 +39,11 @@ Verum 的 TUI 技术栈是这个成熟领域中的后来者。它广泛借鉴了
 * **完整的 Flex + Grid。** Ratatui 仅提供 `Constraint`；Verum 则同时内置了 CSS Flex Level 1 以及带有 `fr` 单位和 `minmax()` 的 CSS Grid Level 1。
 * **端到端强类型。** Verum 的 `Command<Msg>` 是参数化类型；而 Bubble Tea 使用的则是带有 `interface{}` 载荷的 `func() tea.Msg`。
 
-## Textual 目前的优势 {#what-textual-does-better-today}
+## Textual 提供更多特性的领域 {#what-textual-does-better-today}
 
-* **声明式 CSS。** Textual 的 TCSS 是目前最具人体工程学体验的终端样式语言。Verum 的 `Theme` + `Style` 构建器在表达能力上与之相当，但在编写静态皮肤时的简洁度尚有差距。该特性已在规划中——参见[样式与主题指南](./guides/styling-theming.md)。
+* **声明式 CSS。** Textual 的 TCSS 是专用的终端样式语言。Verum 的 `Theme` + `Style` 构建器具有同等的表达能力，但编写静态皮肤时需要更显式的代码——参见[样式与主题指南](./guides/styling-theming.md)。
 * **40+ 组件。** Textual 拥有业界最庞大的组件库。Verum 内置了 20 个生产级组件；大多数缺失的高级组件（`DataTable`、`Switch`、`TabbedContent`、`Markdown`、`DirectoryTree`）都可以用现有原语在 200 行以内组合实现。
-* **Web 部署。** Textual 应用可通过 `textual serve` 在浏览器中运行。Verum 在该方向上的路径是经由 WASM + xterm.js，目前尚未发布。
+* **Web 部署。** Textual 应用可通过 `textual serve` 在浏览器中运行。基于 WASM + xterm.js 的 Verum TUI 浏览器部署未实现。
 
 ## Ink / React 风格的优势 {#what-ink-react-style-does-better}
 

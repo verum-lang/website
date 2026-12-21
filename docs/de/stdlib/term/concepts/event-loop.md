@@ -4,7 +4,7 @@ title: Die Event-Loop
 description: "Wie Ereignisse von termios bis zu `update` fließen und wie asynchrone Commands wieder zurückkehren."
 locale: "de"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "c6562c5a7d4bab36"
+canonicalSha256: "8dc633fa3f28b8ab"
 slug: "/de/docs/stdlib/term/concepts/event-loop"
 ---
 
@@ -45,98 +45,95 @@ sequenceDiagram
     L->>L: nächster Tick
 ```
 
-Jeder Tick führt **Render → Drain → Poll** aus. Ohne Last blockiert die
-Schleife in `poll` für bis zu einen Frame (standardmäßig 16 ms) und wacht
-entweder bei einem Ereignis oder beim Timeout wieder auf — was auch im Leerlauf
-eine gleichmäßige Kadenz von ~60 FPS ergibt, sodass `Subscription.interval`
-pünktlich auslöst.
+Jeder Tick führt **Render → aktive Pläne schrittweise ausführen → Poll** aus.
+Ohne Last blockiert `run_loop` in `events.poll_result(frame_budget)` für bis
+zu einen Frame (16 ms) und wacht entweder bei einem Ereignis oder beim Timeout
+wieder auf — was auch im Leerlauf eine gleichmäßige Kadenz von ~60 FPS ergibt,
+sodass `Subscription.Interval`- und `Once`-Timer planmäßig auslösen.
 
 ## Frame-Budget {#frame-budget}
 
-Das Standardbudget beträgt 16 ms (~60 FPS). Um eine andere Rate zu wählen,
-können Sie (derzeit) dies nur anpassen, indem Sie die App umschließen und das
-Poll-Timeout ersetzen; das nächste Release wird dies über `AppOptions`
-bereitstellen, die an `run` übergeben werden.
+Das Frame-Budget ist innerhalb von `run` und `run_async` fest auf 16 ms
+(~60 FPS) eingestellt. Anwendungen, die ein abweichendes Poll-Timeout
+benötigen, steuern `Terminal` und `EventStream.poll_result` direkt.
 
 ## Nachrichtenpriorität {#message-priority}
 
-Innerhalb eines einzelnen Ticks läuft der Drain **vor** dem Event-Poll. Das
-bedeutet, dass Nachrichten aus `Command.Async` oder Subscriptions zuerst
-eintreffen und den Zustand des Modells ändern können, bevor der nächste
-Tastendruck des Benutzers verarbeitet wird. Der Drain ist begrenzt
-(Standard 64), sodass selbst ein fehlverhaltender Stream die Eingabe nicht
-aushungern kann.
+Innerhalb eines einzelnen Ticks laufen aktive Command- und Subscription-Pläne
+**vor** dem Event-Poll. Nachrichten aus `Command.Async`, Timern oder Streams
+aktualisieren daher den Zustand des Modells, bevor der nächste Tastendruck
+verarbeitet wird. Jeder Plan ist auf 64 Schritte pro Tick begrenzt, sodass ein
+aktiver Produzent die Terminaleingabe nicht aushungern kann.
 
 ## Asynchrone Commands — Roundtrip {#async-commands-round-trip}
 
 ```mermaid
 flowchart LR
-    update -->|Command.Async(fut)| D[dispatch]
-    D -->|spawn_detached| Task
-    Task -->|fut.await| Msg2["Msg-Wert"]
-    Msg2 -->|try_send| C["channel&lt;Msg&gt;"]
-    C --> Loop["Schleife"]
-    Loop -->|update| NewCmd
+    update -->|Command.Async(fut)| P["AppPlan-Warteschlange"]
+    P -->|poll_msg| F["AppFuture&lt;Msg&gt;"]
+    F -->|Poll.Ready(msg)| M["Model.update"]
+    M -->|Command| P
 ```
 
-* **`spawn_detached`** aus `core.async.task` legt das Future auf dem Executor
-  ab; der Task unterliegt demselben `CancellationToken` wie die App-Schleife.
-* **`try_send`** ist im Hot Path lock-free (ein einzelnes Push in eine
-  MPSC-Warteschlange + Aufwecken).
-* Wenn die App beendet wird, wechselt das Token auf abgebrochen (cancelled) und
-  der Task kehrt vorzeitig zurück — es wird keine Nachricht an einen bereits
-  abgebauten Kanal zugestellt.
+* `Command.Async` kapselt ein `Heap<dyn AppFuture<Msg>>` (erzeugt über
+  `task(fut)` aus `core.term.app.command`), das in jedem Tick kooperativ
+  innerhalb von `run_loop` mit `noop_context()` abgefragt (gepollt) wird.
+* Sobald `poll_msg` den Wert `Poll.Ready(msg)` liefert, fließt die Nachricht
+  direkt in `model.update(msg)`, und jeder daraus entstehende Command wird in
+  die Warteschlange aktiver Pläne eingereiht.
+* Bei `Command.Quit` oder `Ctrl+C` verlässt `run_loop` die Tick-Schleife,
+  ruft `model.on_quit()` auf und stellt das Terminal mit `terminal.restore()`
+  wieder her.
 
 ## Subscriptions — Roundtrip {#subscriptions-round-trip}
 
-Jede `Subscription`-Variante wird beim Start in einen abgekoppelten (detached)
-Task ausgelagert:
+`model.subscriptions()` wird beim Start als aktiver `AppPlan` registriert:
 
-| Variante | Task-Rumpf |
+| Variante | Laufzeitverhalten |
 |---|---|
-| `Interval(d, f)` | `loop { sleep(d).await; tx.try_send(f()) }` |
-| `Every(d, f)` | `loop { sleep(d).await; tx.try_send(f(Instant.now())) }` |
-| `Once(d, f)` | `sleep(d).await; tx.try_send(f())` |
-| `StreamSub(s)` | `for await x in s { tx.try_send(x) }` |
-| `Batch([s…])` | startet einen abgekoppelten Task pro verschachtelter Subscription |
+| `Interval(d, f)` | Prüft in jedem Tick das monotone `Instant.now()` und sendet `f()`, sobald `d` abgelaufen ist |
+| `Every(d, f)` | Wie `Interval`, übergibt zusätzlich den Tick-Zeitstempel an `f(now)` |
+| `Once(d, f)` | Sendet `f()` einmalig nach Ablauf von `d` und endet |
+| `StreamSub(s)` | Pollt `Heap<dyn AppStream<Msg>>` über `poll_msg_next` und liefert Elemente bis `Maybe.None` |
+| `Batch([s…])` | Entfaltet untergeordnete Subscriptions als parallele Arbeitsknoten im Plan |
 
-Alle Tasks prüfen `cancel.is_cancelled()` rund um jedes `try_send`, sodass ein
-`Quit` oder `Ctrl+C` sie sauber beendet.
+Wenn `Command.Quit` oder `Ctrl+C` die Schleife beendet, werden offene Pläne
+vor `model.on_quit()` und `terminal.restore()` verworfen.
 
 ## Reihenfolgegarantien {#ordering-guarantees}
 
-* Commands, die aus einem einzelnen `update`-Aufruf stammen, werden in der
-  Reihenfolge ausgeführt (dispatched), in der Sie sie innerhalb von
-  `Batch`/`Sequence` notiert haben.
+* Commands aus einem einzelnen `update`-Aufruf werden in der innerhalb von
+  `Batch`/`Sequence` notierten Reihenfolge eingereiht.
 * `Sequence(a, b)` garantiert, dass `a` abgeschlossen wird, bevor `b` startet.
-* `Batch(a, b)` gibt keine Reihenfolgegarantie; die Verschränkung ist beliebig.
-* Innerhalb eines Ticks werden Nachrichten FIFO aus dem Kanal geleert.
+* `Batch(a, b)` fächert untergeordnete Commands ohne strikte Abschlussreihenfolge
+  auf.
+* Innerhalb eines Ticks werden bereite Knoten im FIFO-Verfahren bis zum Limit
+  von 64 Schritten pro Plan abgearbeitet.
 
 ## Globale Tastenkürzel {#global-hotkeys}
 
 Unabhängig von `handle_event` fängt die Laufzeitumgebung Folgendes ab:
 
-* `Ctrl+C` → kontrolliertes Beenden (wie das Senden von SIGINT).
+* `Ctrl+C` → kontrolliertes Beenden (verlässt die Schleife, ruft
+  `model.on_quit()` auf und stellt das Terminal wieder her).
 * Anhalten / Fortsetzen per `Ctrl+Z` in Zusammenarbeit mit `SIGTSTP`/`SIGCONT`
-  ist noch nicht implementiert.
+  ist nicht implementiert.
 
-Die Prüfungen der Laufzeitumgebung finden *vor* `handle_event` statt, sodass es
-*nicht* möglich ist, das Beenden durch `Ctrl+C` allein über `handle_event` zu
-verhindern; das Abfangen von `Ctrl+C` ist derzeit immer aktiviert.
+Die `Ctrl+C`-Prüfung erfolgt *vor* `handle_event` und ist bedingungslos, sodass
+`handle_event` sie nicht unterdrücken kann.
 
 ## Backpressure {#backpressure}
 
-Der Standardkanal ist unbegrenzt — schnelle asynchrone Produzenten können den
-Drain der Schleife überholen. Falls dies ein Problem darstellt, verpacken Sie
-Ihre Produzenten mit den Methoden `throttle`/`debounce` aus
-`core.async.stream.StreamExt`:
+Da jeder aktive Plan bis zu 64 Schritte pro Tick ausführt, können schnelle
+Streams ihr Pro-Tick-Budget ausschöpfen. Drosseln Sie hochfrequente Produzenten
+mit `throttle`/`debounce` aus `core.async.stream.StreamExt`:
 
 ```verum
 let throttled = raw_stream.throttle(1, Duration.from_millis(50));
 ```
 
-`sub_from_stream` erwartet einen besessenen (owned)
-`Heap<dyn Stream<Item = Msg>>`. Übergeben Sie einen Stream, der diesen Typ
-bereits besitzt. Wenn Sie beispielsweise `Heap.new` auf den gedrosselten Stream
-von `stream_once(7)` anwenden, entsteht ein Heap mit dessen konkretem Typ.
-Diesen Wert direkt an `sub_from_stream` zu übergeben, löst `E400` aus.
+`sub_from_stream` erwartet ein besessenes (owned) `Heap<dyn AppStream<Msg>>`.
+Übergeben Sie einen Stream, der bereits diesen Trait-Objekt-Typ besitzt. Wenn
+Sie beispielsweise `Heap.new` auf den gedrosselten Stream von `stream_once(7)`
+anwenden, entsteht ein Heap mit dessen konkretem Typ; diesen Wert direkt an
+`sub_from_stream` zu übergeben, löst `E400` aus.

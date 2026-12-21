@@ -19,7 +19,7 @@ status_defects:
     summary: "Das Messen der verstrichenen Zeit über ein sleep hinweg ist unter dem Interpreter unzuverlässig. Lesen Sie stattdessen die Uhr auf beiden Seiten direkt aus."
 locale: "de"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "55c66eb68efd6879"
+canonicalSha256: "9b11ace0e15fe0a2"
 slug: "/de/docs/stdlib/runtime"
 ---
 
@@ -30,9 +30,10 @@ slug: "/de/docs/stdlib/runtime"
 Das Runtime-Modul ist der einzige Ort, an dem die Sprache auf das
 Betriebssystem trifft. Alles, worunter ein `sys.*`-Aufruf liegt — Scheduling,
 Futures, Threads, Timer, Speicher-Arenas, TLS, Retry-Schleifen — lebt hier.
-Dasselbe Modul wird in fünf Profilen ausgeliefert (`full`, `single_thread`,
-`no_async`, `no_heap`, `embedded`); jedes Profil setzt eine kompatible
-Implementierung der unten stehenden Schnittstellen ein. Siehe
+`core/runtime/` definiert fünf Laufzeitprofile (`full`, `single_thread`,
+`no_async`, `no_heap`, `embedded`) neben dem minimalen Profil `none`
+(`core/sys/no_runtime.vr`) in der Sechs-Profil-Taxonomie; jedes Profil setzt
+eine kompatible Implementierung der unten stehenden Schnittstellen ein. Siehe
 [Laufzeitstufen → Profile](/de/docs/architecture/runtime-tiers#axis-3-runtime-profiles),
 um das passende Profil auszuwählen.
 
@@ -90,17 +91,20 @@ und Lock-Guard-Bereinigung bleiben unvollständig. Siehe
 |---|---|
 | `runtime.env` | **`ExecutionEnv` (θ+)** — Speicher / Capabilities / Recovery / Nebenläufigkeit. |
 | `runtime.config` | `RuntimeConfig`-Protokoll und profilspezifische Implementierungen. |
+| `runtime.executor` | `RuntimeExecutor`-Protokoll und `NoopExecutor`. |
 | `runtime.supervisor` | Supervision-Baum — `Supervisor`, `SupervisorHandle`, `ChildSpec`, Neustartstrategien. |
 | `runtime.recovery` | Retry-Schleifen, Circuit Breaker, Backoff und Jitter. |
 | `runtime.pool` | Blockierende Jobs, begrenzte Worker-Queues und Ergebnis-Handles (`ThreadPool`, `PoolTaskHandle`). |
-| `runtime.thread` | Betriebssystem-Threads (`Thread`, `ThreadBuilder`, `JoinHandle<T>`, Stack-Traces). |
-| `runtime.time` | Monotone / Wanduhren, `sleep`, `Instant`, `Duration`. |
+| `runtime.thread` | Betriebssystem-Threads (`Thread`, `ThreadBuilder`, `ThreadJoinHandle<T>`, `StackTrace`). |
+| `runtime.time` | Re-exportiert `monotonic_nanos`, `realtime_secs`, `realtime_nanos`, `num_cpus`, `sleep_ms`, `sleep_ns`. |
 | `runtime.tls` | Primitiv für Thread-Local-Storage. |
-| `runtime.stack_alloc` | Reiner Stack-Allokator für `no_heap`. |
+| `runtime.stack_alloc` | Festpuffer-Allokatoren `StackAllocator`, `ArenaAllocator` und `PoolAllocator`. |
+| `runtime.task_queue` | Work-Stealing- und begrenzte Warteschlangen (`WorkDeque`, `Stealer`, `StealResult`, `WorkStealingPool`, `BoundedQueue`). |
 | `runtime.syscall` | Plattform-`sys.*`-Intrinsic-Importe. |
 | `runtime.sync` | Synchronisations-Verdrahtung (Re-Exporte aus `core.sync`). |
 | `runtime.cbgr` | CBGR-Laufzeit-Anbindung (Capability-basierte Generationenreferenzen): Generationen-/Epochen-Tracker. |
 | `runtime.ctx_bridge` | Brücke zwischen Slot-basiertem Kontextzugriff und der `using [...]`-Klausel der Sprache. |
+| `runtime.text` | Re-exportiert Laufzeit-Text-Intrinsics. |
 | `runtime.async_ops` | Implementierung von `await` / `select` auf Opcode-Ebene. |
 | `runtime.spawn` | Scoped-Umgebungsoptionen und typisierte Übergabe an den aktiven Async-Executor. |
 
@@ -110,7 +114,11 @@ und Lock-Guard-Bereinigung bleiben unvollständig. Siehe
 Allokator, Executor oder I/O-Treiber; `root.fork()` erzeugt ein Kind mit neuer
 ID, eigenem Generationen-Tracker, eigener Circuit-Breaker-Tabelle und neuem
 Defer-Stack, während Capability-Bindungen, Retry-Richtlinien und konfigurierte
-Laufzeitdienste geerbt werden.
+Laufzeitdienste geerbt werden. `ExecutionEnv` bietet `id()`, `parent_id()`,
+`age_nanos()`, `memory()` / `memory_mut()`, `capabilities()` /
+`capabilities_mut()`, `error_recovery()` / `error_recovery_mut()`,
+`concurrency()` / `concurrency_mut()` sowie `cleanup()` (automatisch aufgerufen
+durch `Drop`).
 
 Um eine Umgebung auf eine synchrone Operation einzugrenzen, rufen Sie
 `core.runtime.run(operation: fn(&mut ExecutionEnv)) -> Result<(), RuntimeScopeError>`
@@ -119,7 +127,9 @@ auf oder implementieren Sie das Protokoll `RuntimeOperation`
 `run_operation`. Der Eintritt in den Scope legt einen thread-lokalen
 Kontext-Frame auf den Stack und speichert dessen Token in `RUNTIME_SCOPE_SLOT`
 (Slot `12_u8`), sodass `core.runtime.is_initialized()` meldet, ob sich der
-aufrufende Thread in einem aktiven Laufzeit-Scope befindet. Verschachtelte
+aufrufende Thread in einem aktiven Laufzeit-Scope befindet; die Umgebung selbst
+wird explizit als `&mut ExecutionEnv` an den Callback übergeben und nicht über
+einen globalen Umgebungszugriff abgerufen. Verschachtelte
 Aufrufe legen unabhängige Frames an und erhalten eigene Umgebungen; das
 Verwerfen des internen affinen `RuntimeFrame`-Guards entfernt den Frame im
 Interpreter sowohl bei normaler Rückkehr als auch beim Unwind. Initialisierungs-
@@ -296,6 +306,33 @@ fn main() {
 Übergeben Sie die validierte Konfiguration an `AsyncRuntime.with_config`. Das
 `full`-Profil fordert die Anzahl logischer CPUs des Hosts an. Das
 `single_thread`-Profil setzt die Anzahl auf null und deaktiviert Work Stealing.
+
+## Laufzeitmetriken und Benchmarking — `runtime.mod` {#runtime-metrics-and-benchmarking-runtime-mod}
+
+`core.runtime` definiert außerdem die leichtgewichtige Metrikfassade `Runtime`
+sowie das eingebaute Benchmark-Harness für `@bench`-Funktionen:
+
+```verum
+public type Runtime is ();
+
+implement Runtime {
+    public fn current_epoch() -> UInt32;
+    public fn memory_usage() -> Int;
+    public fn advance_epoch();
+    public fn allocation_count() -> Int;
+    public fn validate_all();
+}
+```
+
+Die Methoden der `Runtime`-Fassade sind Platzhalterzugriffe, die `0` melden
+(`current_epoch`, `memory_usage`, `allocation_count`) oder ohne Wirkung
+zurückkehren (`advance_epoch`, `validate_all`).
+
+Für iterationsbasierte Zeitmessungen stellt `core.runtime` den Typ `Bencher`
+(`new`, `iter`, `ns_per_iter`, `elapsed`, `with_iterations`), den Helfer
+`benchmark(name, f) -> BenchmarkResult`, `BenchmarkResult` (`name`,
+`ns_per_iter`, `iterations`, `total_ns`) sowie den Kontext `Benchmark` (`new`,
+`run`, `report`) bereit.
 
 ## Supervision — `runtime.supervisor` {#supervision-runtime-supervisor}
 
@@ -772,8 +809,10 @@ Shim, sodass sie ihre vorgesehenen Laufzeitimplementierungen erreichen.
 ## Thread-Local-Storage — `runtime.tls` {#thread-local-storage-runtime-tls}
 
 `runtime.tls` ist ein schlanker Re-Export von `core.intrinsics.runtime.tls` —
-der rohen Slot-API über einen DEDIZIERTEN `user_tls_slots`-Speicher (Opcodes
-0x59–0x5D; das Kontextsystem belegt separate hohe Slots und kann nicht
+der rohen Slot-API über einen dedizierten `user_tls_slots`-Speicher
+(VBC-Opcodes `TlsGet` `0xE9` / `TlsSet` `0xEA`, `SyncExtended` `0xF3`
+`TlsSlot*`-Unteropcodes `0x50–0x54` sowie `PushContext` / `PopContext`
+`0xB3` / `0xB4`; das Kontextsystem belegt separate hohe Slots und kann nicht
 kollidieren).
 
 ```verum
@@ -868,18 +907,29 @@ und gespeichertem VBC (Verum Bytecode). Das Laden einer Const-Generic-Methode
 Methodensuch-Einschränkung.
 
 ```verum
-public type Arena is { /* stack-basiert */ };
+public type ArenaSavepoint is { chunk: Int, pos: Int, total: Int };
 
-implement Arena {
-    public fn new(buffer: &mut [Byte]) -> Self;
-    public fn allocate(&mut self, layout: Layout) -> Result<&mut [Byte], AllocError>;
+implement<const CHUNK_SIZE: Int, const MAX_CHUNKS: Int> ArenaAllocator<CHUNK_SIZE, MAX_CHUNKS> {
+    public fn new() -> Self;
+    public fn capacity(&self) -> Int;
+    public fn used(&self) -> Int;
+    public fn remaining_in_chunk(&self) -> Int;
+    public fn alloc(&mut self, layout: Layout) -> Result<*mut Byte, AllocError>;
     public fn reset(&mut self);
-    public fn bytes_used(&self) -> Int;
+    public fn save(&self) -> ArenaSavepoint;
+    public fn restore(&mut self, savepoint: ArenaSavepoint);
 }
 ```
 
-Ein Programm im `no_heap`-Profil, das versucht, `Heap.new(v)` aufzurufen, ist
-ein **Kompilierfehler**, kein Laufzeitfehler.
+`ScopedStack<SIZE>` und `ScopedArena<CHUNK_SIZE, MAX_CHUNKS>` umschließen eine
+veränderliche Ausleihe eines `StackAllocator` bzw. `ArenaAllocator` und stellen
+deren Sicherungspunkt bei `Drop` automatisch wieder her. Bequemlichkeits-Aliase
+umfassen `SmallArena` (4 KiB × 16), `MediumArena` (16 KiB × 32) und
+`ConnectionPool` (`PoolAllocator<1024, 128>`).
+
+Eine Durchsetzung des Profils zur Build-Zeit — etwa das Ablehnen von
+`Heap.new(v)` unter `no_heap` — ist nicht implementiert; siehe
+[Laufzeitstufen → Profile](/de/docs/architecture/runtime-tiers#axis-3-runtime-profiles).
 
 ## Prozess / Session — `core.concurrency` {#process-session-core-concurrency}
 
@@ -898,7 +948,7 @@ dokumentiert.
 - **[Architektur → Ausführungsumgebung](/de/docs/architecture/execution-environment)**
   — das vollständige θ+-Layout und der Lebenszyklus.
 - **[Architektur → Laufzeitstufen](/de/docs/architecture/runtime-tiers)**
-  — Ausführungsmodus, CBGR-Sicherheitsstufen (Capability-basierte Generationenreferenzen) und die fünf Profile.
+  — Ausführungsmodus, CBGR-Sicherheitsstufen (Capability-basierte Generationenreferenzen) und die sechs Laufzeitprofile.
 - **[stdlib → async](/de/docs/stdlib/async)** — `Future`, `Task`,
   `nursery`, `spawn_with`, Channels, Streams.
 - **[stdlib → sync](/de/docs/stdlib/sync)** — Mutexe, RwLocks,

@@ -1,10 +1,10 @@
 ---
 sidebar_position: 3
 title: 四种宏的种类
-description: "Verum 中的派生宏、属性宏、类函数宏与声明式宏——语法、输入、文法片段及当前编译器支持。"
+description: "Verum 中的派生宏、属性宏、类函数宏与声明式宏——语法、输入、文法片段及编译器支持。"
 locale: "zh"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "9ebfb66eac4322c4"
+canonicalSha256: "f25d4d39cfd86a3e"
 slug: "/zh/docs/language/meta/macro-kinds"
 ---
 
@@ -50,7 +50,7 @@ public meta fn derive_summary<T>() -> TokenStream
 }
 ```
 
-在普通源码编译路径上，在 `@derive(...)` 中请求不受支持或用户自定义的派生目前会发出警告 `W0507`。
+在普通源码编译路径上，在 `@derive(...)` 中请求不受支持或用户自定义的派生会发出警告 `W0507`。
 
 ## 属性宏 {#attribute-macros}
 
@@ -108,7 +108,7 @@ meta_call_args = '(' , [ argument_list ] , ')'
 
 - 内置的表达式位置元函数（`@const`、`@cfg`、`@stringify`、`@concat`、`@abs`、`@max`、`@intrinsic`、`@vbc` 等）列于[参考 → 元函数](/zh/docs/reference/meta-functions)。
 - 未知的 `@name(...)` 会以 **`E0410`** 导致编译失败（硬错误，绝不会静默推断为 `Unit`）。
-- 在表达式级宏展开尚未实现的当前阶段，在表达式位置调用用户声明的 `meta` 宏会以 **`E0441`**（指出该宏名称）失败。
+- 在表达式位置调用用户声明的 `meta` 宏会以 **`E0441`**（指出该宏名称）失败；表达式级宏展开未实现。
 
 ```verum
 mount core.meta.token.{TokenStream};
@@ -138,7 +138,7 @@ public meta fn sql_query(tokens: TokenStream) -> TokenStream
 let rows = @sql_query("SELECT id, name FROM users");
 ```
 
-关于定界符的说明：在当前解析器中，表达式位置带花括号的 `@name{ ... }` 会将其内部解析为 Verum 表达式，而不是任意外部语法（不同于 `quote { ... }` 接受平衡 token 树）。对于 SQL、JSON 或 Shell 命令等嵌入式领域语言，请优先使用[带标签字面量](./literal-handlers)（`sql#"..."`、`json#"..."`、`sh#"..."`）。
+关于定界符的说明：在解析器中，表达式位置带花括号的 `@name{ ... }` 会将其内部解析为 Verum 表达式，而不是任意外部语法（不同于 `quote { ... }` 接受平衡 token 树）。对于 SQL、JSON 或 Shell 命令等嵌入式领域语言，请优先使用[带标签字面量](./literal-handlers)（`sql#"..."`、`json#"..."`、`sh#"..."`）。
 
 ## 声明式宏（`meta` 规则） {#declarative-macros-meta-rules}
 
@@ -182,9 +182,9 @@ public meta log_value(label: expr, value: expr) {
 @log_value("count", count);
 ```
 
-:::note{title="`meta` 规则的当前展开状态"}
+:::note{title="`meta` 规则的展开状态"}
 
-解析器接受 `meta name(params) { pattern => expr }` 声明，并对匹配同一模块中 `meta` 声明的调用抑制未知名称错误（`E0410`）。在类型检查阶段，调用用户声明的 `meta` 宏目前会报告 **`E0441`**（说明表达式级宏展开尚未降级）；在展开接入执行路径前，请使用普通 `fn`。
+解析器接受 `meta name(params) { pattern => expr }` 声明，并对匹配同一模块中 `meta` 声明的调用抑制未知名称错误（`E0410`）。在类型检查阶段，调用用户声明的 `meta` 宏会报告 **`E0441`**（表达式级宏展开未实现）；需要求值时请使用普通 `fn`。
 
 :::
 

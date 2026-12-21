@@ -4,7 +4,7 @@ title: "比較"
 description: "Ratatui、Textual、Ink、Bubble Tea と core.term との比較。"
 locale: "ja"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "09e1440dab4b32a4"
+canonicalSha256: "496676282783c349"
 slug: "/ja/docs/stdlib/term/comparisons"
 ---
 
@@ -21,7 +21,7 @@ Verum の TUI スタックは成熟した選択肢が揃う領域の後発であ
 | レイアウト | Constraint + **Flex** + **Grid** | Constraint のみ | CSS Grid / Flex | Yoga flex | Lip Gloss 手動 |
 | ウィジェット | 20 種類の組み込み | 約 20 | 約 40 | Ink UI 経由で約 15 | Bubbles セット（約 15） |
 | 非同期 | `task(future)` ネイティブ | 自前で `tokio` を配線 | `async def` ネイティブ | async/await | `tea.Cmd` = `func() Msg` |
-| サブスクリプション | ファーストクラス `Subscription` | 手動 | CSS ウォッチャー・リアクティブ | `useEffect` | `tea.Sub`（非推奨 — 現在は `Cmd`） |
+| サブスクリプション | ファーストクラス `Subscription` | 手動 | CSS ウォッチャー・リアクティブ | `useEffect` | `tea.Sub`（`Cmd` に置換） |
 | キャンセル | 構造化・自動 | 手動 | 自動 | 手動 | 手動 |
 | Unicode | 書記素対応（ZWJ 絵文字、国旗） | `unicode-width` 経由 | 完全対応 | 完全対応 | `runewidth` |
 | マウス | SGR 1006 | SGR 1006 | SGR 1006 | SGR 1006 | SGR 1006 |
@@ -39,11 +39,11 @@ Verum の TUI スタックは成熟した選択肢が揃う領域の後発であ
 * **完全な Flex + Grid。** Ratatui は `Constraint` のみを提供しますが、Verum は CSS Flex Level 1 に加え、`fr` 単位や `minmax()` を備えた CSS Grid Level 1 を提供します。
 * **エンドツーエンドの強い型付け。** Verum の `Command<Msg>` は型パラメータ化されています。Bubble Tea の場合は `interface{}` ペイロードを伴う `func() tea.Msg` です。
 
-## Textual が（現時点で）優れている点 {#what-textual-does-better-today}
+## Textual がより充実している領域 {#what-textual-does-better-today}
 
-* **宣言的 CSS。** Textual の TCSS は端末スタイリング言語として最も記述性に優れています。Verum の `Theme` + `Style` ビルダーも表現力では同等ですが、静的なスキンの簡潔さでは及びません。これはロードマップ上にあります — [テーマ設定ガイド](./guides/styling-theming.md)を参照してください。
+* **宣言的 CSS。** Textual の TCSS は専用の端末スタイリング言語です。Verum の `Theme` + `Style` ビルダーは同等の表現力を持ちますが、静的なスキンについてはより明示的な記述を要します — [テーマ設定ガイド](./guides/styling-theming.md)を参照してください。
 * **40 種類以上のウィジェット。** Textual のウィジェットライブラリは業界最大規模です。Verum は実戦的な 20 種類のウィジェットを提供しており、不足している多くのもの（`DataTable`、`Switch`、`TabbedContent`、`Markdown`、`DirectoryTree`）は既存プリミティブから 200 行未満で組み立てられます。
-* **Web デプロイ。** Textual アプリは `textual serve` を通じてブラウザ上で動作します。Verum のこの経路は WASM + xterm.js を経由する予定ですが、まだ出荷されていません。
+* **Web デプロイ。** Textual アプリは `textual serve` を通じてブラウザ上で動作します。WASM + xterm.js を介した Verum TUI のブラウザデプロイは未実装です。
 
 ## Ink / React スタイルが優れている点 {#what-ink-react-style-does-better}
 

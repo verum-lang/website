@@ -4,7 +4,7 @@ title: イベントループ
 description: termios から `update` へのイベントの流れと、非同期コマンドの往復処理の仕組み。
 locale: "ja"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "c6562c5a7d4bab36"
+canonicalSha256: "8dc633fa3f28b8ab"
 slug: "/ja/docs/stdlib/term/concepts/event-loop"
 ---
 
@@ -43,68 +43,66 @@ sequenceDiagram
     L->>L: 次のティック
 ```
 
-各ティックは **描画 → ドレイン → ポーリング** を実行します。負荷がない場合、ループは最大 1 フレーム分（デフォルトでは 16 ms）`poll` でブロックし、イベントまたはタイムアウトでブロック解除されます。これによりアイドル時でも一定の ~60 FPS のケイデンスが維持され、`Subscription.interval` が時間通りに発火します。
+各ティックは **描画 → アクティブプランのステップ実行 → ポーリング** を実行します。負荷がない場合、`run_loop` は最大 1 フレーム分（16 ms）`events.poll_result(frame_budget)` でブロックし、イベントまたはタイムアウトでブロック解除されます。これによりアイドル時でも一定の ~60 FPS のケイデンスが維持され、`Subscription.Interval` や `Once` のタイマーが予定通りに発火します。
 
 ## フレーム予算 {#frame-budget}
 
-デフォルトの予算は 16 ms（~60 FPS）です。（現時点では）別のレートを選択するには、アプリをラップしてポーリングタイムアウトを置き換えることでしか調整できません。次のリリースでは、`run` に渡す `AppOptions` を通じてこれを公開する予定です。
+`run` および `run_async` の内部ではフレーム予算は 16 ms（~60 FPS）に固定されています。別のポーリングタイムアウトが必要なアプリケーションは、`Terminal` と `EventStream.poll_result` を直接駆動します。
 
 ## メッセージの優先度 {#message-priority}
 
-単一のティック内では、ドレインがイベントポーリングの**前**に実行されます。つまり、`Command.Async` やサブスクリプションによって生成されたメッセージが先に到着し、ユーザーの次のキー押下が処理される前にモデルの状態を変更できます。ドレイン数には上限（デフォルト 64）があるため、行儀の悪いストリームであっても入力を飢餓状態にすることはありません。
+単一のティック内では、アクティブなコマンドおよびサブスクリプションのプランがイベントポーリングの**前**にステップ実行されます。そのため、`Command.Async`、タイマー、またはストリームによって生成されたメッセージは、次のキー押下が処理される前にモデルの状態を更新します。各プランは 1 ティックあたり 64 ステップを上限としており、負荷の高いプロデューサであっても端末入力を飢餓状態にすることはありません。
 
 ## 非同期コマンド — 往復処理 {#async-commands-round-trip}
 
 ```mermaid
 flowchart LR
-    update -->|Command.Async(fut)| D["ディスパッチ"]
-    D -->|spawn_detached| Task["タスク"]
-    Task -->|fut.await| Msg2["Msg 値"]
-    Msg2 -->|try_send| C["channel&lt;Msg&gt;"]
-    C --> Loop["ループ"]
-    Loop -->|update| NewCmd["新しいコマンド"]
+    update -->|Command.Async(fut)| P["AppPlan キュー"]
+    P -->|poll_msg| F["AppFuture&lt;Msg&gt;"]
+    F -->|Poll.Ready(msg)| M["Model.update"]
+    M -->|Command| P
 ```
 
-* `core.async.task` の **spawn_detached** が Future をエグゼキュータに配置します。このタスクはアプリループと同じ `CancellationToken` によって管理されます。
-* **`try_send`** はホットパス上でロックフリーです（MPSC キューへの単一プッシュ＋起床）。
-* アプリが終了中の場合、トークンがキャンセル状態に切り替わり、タスクは早期リターンします。破棄されたチャネルにメッセージが配信されることはありません。
+* `Command.Async` は `Heap<dyn AppFuture<Msg>>`（`core.term.app.command` の `task(fut)` で構築）をラップし、`run_loop` 内の各ティックで `noop_context()` を使って協調的にポーリングされます。
+* `poll_msg` が `Poll.Ready(msg)` を返すと、そのメッセージは直接 `model.update(msg)` に渡され、結果として返されたコマンドがアクティブプランキューに追加されます。
+* `Command.Quit` または `Ctrl+C` を受けると、`run_loop` はティックループを抜け、`model.on_quit()` を呼び出したうえで `terminal.restore()` により端末を復元します。
 
 ## サブスクリプション — 往復処理 {#subscriptions-round-trip}
 
-各 `Subscription` バリアントは、起動時に 1 つのデタッチされたタスクへと引き上げられます：
+`model.subscriptions()` は起動時にアクティブな `AppPlan` として登録されます：
 
-| バリアント | タスク本体 |
+| バリアント | 実行時の動作 |
 |---|---|
-| `Interval(d, f)` | `loop { sleep(d).await; tx.try_send(f()) }` |
-| `Every(d, f)` | `loop { sleep(d).await; tx.try_send(f(Instant.now())) }` |
-| `Once(d, f)` | `sleep(d).await; tx.try_send(f())` |
-| `StreamSub(s)` | `for await x in s { tx.try_send(x) }` |
-| `Batch([s…])` | ネストされたサブスクリプションごとに 1 つのデタッチされたタスクを起動 |
+| `Interval(d, f)` | 各ティックで単調増加クロック `Instant.now()` を確認し、`d` が経過するたびに `f()` を送出 |
+| `Every(d, f)` | `Interval` と同様だが、ティックの `Instant` を `f(now)` に渡す |
+| `Once(d, f)` | `d` の経過後に `f()` を一度だけ発火して完了 |
+| `StreamSub(s)` | `Heap<dyn AppStream<Msg>>` を `poll_msg_next` でポーリングし、`Maybe.None` まで要素を送出 |
+| `Batch([s…])` | 子サブスクリプションをプラン内の並行ワークノードとして展開 |
 
-すべてのタスクは `try_send` の前後で `cancel.is_cancelled()` をチェックするため、`Quit` や `Ctrl+C` によってクリーンに終了します。
+`Command.Quit` または `Ctrl+C` でループが終了すると、未処理のプランは `model.on_quit()` と `terminal.restore()` の前に破棄されます。
 
 ## 順序保証 {#ordering-guarantees}
 
-* 単一の `update` 呼び出しから生成されたコマンドは、`Batch` / `Sequence` 内に記述した順序でディスパッチされます。
+* 単一の `update` 呼び出しから生成されたコマンドは、`Batch` / `Sequence` 内に記述した順序でキューに入れられます。
 * `Sequence(a, b)` は、`b` が開始する前に `a` が完了することを保証します。
-* `Batch(a, b)` は順序を保証せず、インターリーブは任意です。
-* ティック内では、メッセージはチャネルから FIFO 順でドレインされます。
+* `Batch(a, b)` は厳密な完了順序を定めずに子コマンドをファンアウトします。
+* ティック内では、準備完了ノードは 1 プランあたり 64 ステップの上限まで FIFO 順で処理されます。
 
 ## グローバルホットキー {#global-hotkeys}
 
 `handle_event` に関わらず、ランタイムは次のキーをインターセプトします：
 
-* `Ctrl+C` → グレースフル終了（SIGINT 入力と同等）。
+* `Ctrl+C` → グレースフル終了（ループを終了し、`model.on_quit()` を呼び出して端末を復元します）。
 * `SIGTSTP`/`SIGCONT` と連携した `Ctrl+Z` によるサスペンド / 再開は未実装です。
 
-ランタイムのチェックは `handle_event` より**前**に行われるため、`handle_event` だけでは `Ctrl+C` による終了を防ぐことは*できません*。現在、`Ctrl+C` のインターセプトは常に有効です。
+`Ctrl+C` のチェックは `handle_event` より**前**に無条件で実行されるため、`handle_event` から抑止することはできません。
 
 ## バックプレッシャ {#backpressure}
 
-デフォルトのチャネルは無制限であるため、高速な非同期プロデューサはループのドレインを追い越す可能性があります。これが問題になる場合は、`core.async.stream.StreamExt` の `throttle` / `debounce` メソッドでプロデューサをラップしてください：
+各アクティブプランは 1 ティックあたり最大 64 回ステップ実行されるため、高速なストリームはティックあたりの予算を使い切る可能性があります。高頻度のプロデューサは `core.async.stream.StreamExt` の `throttle` / `debounce` でラップしてください：
 
 ```verum
 let throttled = raw_stream.throttle(1, Duration.from_millis(50));
 ```
 
-`sub_from_stream` は所有された `Heap<dyn Stream<Item = Msg>>` を受け取ります。すでにこの型を持つストリームを渡してください。たとえば、`stream_once(7)` からスロットルしたストリームに `Heap.new` を適用すると、具象型を含むヒープが生成されます。その値を直接 `sub_from_stream` に渡すと `E400` が発生します。
+`sub_from_stream` は所有された `Heap<dyn AppStream<Msg>>` を受け取ります。すでにこのトレイトオブジェクト型を持つストリームを渡してください。たとえば、`stream_once(7)` からスロットルしたストリームに `Heap.new` を適用すると、具象型を含むヒープが生成され、その値を直接 `sub_from_stream` に渡すと `E400` が発生します。

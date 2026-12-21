@@ -4,7 +4,7 @@ title: Diakrisis 桥接清单
 description: 可信边界接口——将受预印本阻塞的类型论结果以显式、具名公认（admit）的形式引入 Verum 内核。
 locale: "zh"
 canonicalId: "verification/diakrisis-bridge-roster"
-canonicalSha256: "fea6b06226f67b20"
+canonicalSha256: "cdbc499168dc16f0"
 slug: "/zh/docs/verification/diakrisis-bridge-roster"
 ---
 
@@ -14,100 +14,115 @@ slug: "/zh/docs/verification/diakrisis-bridge-roster"
 
 ## 为何需要桥接？ {#why-bridges}
 
-在 V2 之前，当内核遇到超出其可判定片段的类型论义务时，只有非此即彼的两个选择：**拒绝**（证明失败）或**静默公认**（任意用户的 `axiom` 隐式消解）。对于工业级证明助手而言，这两种选择都不可接受。
+当证明内核遇到超出其可判定片段的类型论证明义务时，在**拒绝**（证明失败）与**静默公认**（由隐式假设直接放行目标）之间二选一，对于可审计的证明助手而言均不可接受。
 
-具名桥接支持引入了第三种选择：**具名桥接公认（named bridge admits）**——内核记录**哪一项**预印本结果被公认，生成结构化的审计轨迹，并通过 `verum audit --bridge-admits` 将该依赖项呈报给下游审计员。
+具名桥接公认提供了第三种方案：内核记录**具体哪一条** Diakrisis 结果被公认，标明其算法可判定性类别，生成结构化审计轨迹，并通过 `verum audit --bridge-admits` 将依赖关系公开给下游审计人员。
 
 ## 清单 {#roster}
 
-桥接公认的完整清单如下：
+`verum_kernel::diakrisis_bridge::BridgeId` 中完整的桥接公认清单遵循 Diakrisis §16 的可判定性三分法（`DecidableOnDConv`、`UndecidableRequiresWitness` 与 `ConditionalAxiom`）：
 
-| `BridgeId` | 审计字符串 | Diakrisis 结果 | K-规则消费方 |
-|------------|--------------|------------------|------------------|
-| `ConfluenceOfModalRewrite` | `diakrisis-16.10` | Theorem 16.10（模态重写的汇流性） | K-Round-Trip V2 |
-| `QuotientCanonicalRepresentative` | `diakrisis-16.7` | Theorem 16.7（商类型典范代表元） | K-Round-Trip V2 |
-| `CohesiveAdjunctionUnitCounit` | `diakrisis-14.3` | Theorem 14.3（凝聚三重伴随） | K-Round-Trip V2 |
-| `EpsMuTauWitness` | `diakrisis-A-3` | Axiom A-3（σ_α / π_α τ-见证） | K-Eps-Mu V3-final |
-| `DrakeReflectionExtended` | `diakrisis-131.L4` | Lemma 131.L4（扩展 Drake 反射） | K-Universe-Ascent V2 |
+| `BridgeId` | 审计字符串 | 可判定性类别 | Diakrisis 结果 | 内核消费方 |
+|---|---|---|---|---|
+| `ConfluenceOfModalRewrite` | `diakrisis-16.10` | `DecidableOnDConv` | 定理 16.5 与 16.10（`D_conv` 上的模态重写合流性） | `verum_kernel::round_trip::canonical_form` |
+| `QuotientCanonicalRepresentative` | `diakrisis-16.10-dconv` | `DecidableOnDConv` | 定理 16.5 与 16.10（限定于 `D_conv` 的商规范代表元选择器） | `admit_quotient_canonical_representative` / `select_quotient_representative` |
+| `GeneralGaugeEquivalenceWitness` | `diakrisis-16.7-witness` | `UndecidableRequiresWitness` | 定理 16.7（一般 `~_gauge` 不可判定性）+ 定理 16.6（`Σ₁` 见证检验） | `admit_general_gauge_equivalence_with_witness` / `select_quotient_representative` |
+| `CohesiveAdjunctionUnitCounit` | `diakrisis-14.3` | `ConditionalAxiom` | 定理 14.3（凝聚三重伴随 `(∫ ⊣ ♭ ⊣ ♯)`） | `admit_cohesive_adjunction_unit_counit` |
+| `EpsMuTauWitness` | `diakrisis-A-3` | `ConditionalAxiom` | 命题 5.1 [C] / MSFS `(O-AC2)` / 公理 A-3（`σ_α / π_α` 的 `τ`-见证） | `verum_kernel::eps_mu::check_eps_mu_coherence_v3_final` |
+| `DrakeReflectionExtended` | `diakrisis-131.L4` | `ConditionalAxiom` | 引理 131.L4（超越 `κ_2` 的扩展 Drake 反射） | `verum_kernel::universe_ascent::check_universe_ascent_v2` |
 
-### Diakrisis 16.10 — 模态重写的汇流性 {#diakrisis-16-10-confluence-of-modal-rewrite}
+### Diakrisis 16.10 —— 模态重写的合流性 {#diakrisis-16-10-confluence-of-modal-rewrite}
 
-**陈述**（预印本，转述）：覆盖模态算子 `Box`、`Diamond`、`Shape`、`Flat`、`Sharp`（凝聚模态）的重写系统具有汇流性。一个含模态项的任意两次不同归约最终都会汇合至一个共同的后续归约项。
+**陈述**（预印本意译）：模态算子 `Box`、`Diamond`、`Shape`、`Flat`、`Sharp`（凝聚模态）上的重写系统在收敛片段 `D_conv`（定义 16.3a、定理 16.5 与 16.10）上满足合流性且可规范化。`D_conv` 中同一含模态项的任意两条归约路径必汇合于共同的进一步归约结果。
 
-**为何受预印本阻塞**：该证明依赖于凝聚三重伴随 `(∫ ⊣ ♭ ⊣ ♯)` 与 `Box`/`Diamond` 必然性算子之间的交互，这一机制尚未作为结构化算法落地到 Verum 内核中。Diakrisis 预印本包含完整证明；在该结果完成机械化之前，由 V2 予以公认。
+**受预印本阻塞的原因**：证明依赖于凝聚三重伴随 `(∫ ⊣ ♭ ⊣ ♯)` 与 `Box`/`Diamond` 必然化规则的交互，而内核中缺乏计算共同归约结果的结构化算法。Diakrisis 预印本包含该证明；在结构化算法仍位于内核之外期间，内核记录显式的桥接公认。
 
-**调用位置**：`verum_kernel::round_trip::canonical_form` —— 当迭代预算（`CANONICALIZE_ITERATION_BUDGET = 64`）耗尽时，记录 `admit_confluence_of_modal_rewrite`。
+**调用位置**：`verum_kernel::round_trip::canonical_form` —— 当迭代预算（`CANONICALIZE_ITERATION_BUDGET = 64`）耗尽时，`admit_confluence_of_modal_rewrite` 记录 `BridgeId::ConfluenceOfModalRewrite`（`diakrisis-16.10`）。
 
-**V3 提升路径**：将 `admit_confluence_of_modal_rewrite` 的函数体替换为结构化的共同归约项计算。所有此前被公认的调用点都将从 `audit = {16.10}` 转为 `audit = {}`，从而单调缩减可信边界。
+**升级路径**：用结构化的共同归约计算替换 `admit_confluence_of_modal_rewrite` 的函数体，即可使此前产生公认的调用点从 `audit = {diakrisis-16.10}` 转为 `audit = {}`，从而单调缩小可信边界。
 
-### Diakrisis 16.7 — 商类型的典范代表元 {#diakrisis-16-7-quotient-canonical-representative}
+### Diakrisis 16.10（`D_conv`）—— 商规范代表元 {#diakrisis-16-10-dconv-quotient-canonical-representative}
 
-**陈述**：对于 `Quotient(base, equiv)`，在等价关系模意义下，商类型代表元的相等性是可判定的。
+**陈述**：针对 `Quotient(base, equiv)` 的可判定规范代表元选择，**严格限定于收敛片段 `D_conv`**（定义 16.3a、定理 16.5 与 16.10）。
 
-**为何受预印本阻塞**：典范代表元选择器依赖于为投影映射选取一个截面（section），这对于非有限商类型而言是非平凡的。Diakrisis 16.7 在可定义性假设下确立了其存在性；算法层面的内容尚未完成机械化。
+**关键边界**：此桥接**不得**引用定理 16.7。定理 16.7 证明的恰恰相反——一般 `~_gauge` 等价性即使对于有限公理化理论也是算法不可判定的（经由 Novikov–Boone / Adian–Rabin 归约）。一般有限公理化表示与递归可枚举表示会被 `QuotientSelectionError::UndecidableOutsideDConv` 直接拒绝，且不会修改 `BridgeAudit`。
 
-**调用位置**：尚未接入 `canonical_form`；预留给 V2.5 商类型重写扩展。
+**前置条件（`ConvergentFragmentCert`）**：`check_d_conv_membership` 与 `admit_quotient_canonical_representative` 在记录 `diakrisis-16.10-dconv` 之前验证定义 16.3a 的全部三项要求：
 
-### Diakrisis 14.3 — 凝聚伴随的单位/余单位 {#diakrisis-14-3-cohesive-adjunction-unit-counit}
+1. `presentation` 为 `EquationalPresentation::GroundCongruenceClosure` 或经认证的 `EquationalPresentation::ConvergentTrs`（定向规则、非空合流证书及良基终止度量），绝不能为 `GeneralFinitelyAxiomatized` 或 `RecursivelyEnumerable`。
+2. `finite_skeleton_objects` 为 `Syn_fin(α)` 的非空有限对象骨架。
+3. `gauge_orbit_bound` 为 `|Orb_D(α)|` 的正有限上界。
 
-**陈述**：`(∫ ⊣ ♭ ⊣ ♯)` 凝聚伴随三元组的单位（unit）/余单位（counit）自然性。
+**调用位置**：`admit_quotient_canonical_representative` 以及 `QuotientSelectionGate::ConvergentDConv` 下的统一入口 `select_quotient_representative`。
 
-**为何受预印本阻塞**：需要在适当的伴随一侧对 `Flat(Sharp(x))` 与 `Sharp(Flat(x))` 进行坍缩消去。Diakrisis 14.3 包含该证明。
+### Diakrisis 16.7 / 16.6 —— 一般规范等价见证 {#diakrisis-16-7-16-6-general-gauge-equivalence-witness}
 
-**调用位置**：尚未接入 `canonical_form` —— 预留给凝聚伴随重写扩展。
+**陈述**：在 `D_conv` 之外，一般 `~_gauge` 等价性算法不可判定（定理 16.7），至多可通过检验显式有限等价证书实现 `Σ₁` 半可判定（定理 16.6）。
 
-### Diakrisis A-3 — K-Eps-Mu τ-见证 {#diakrisis-a-3-k-eps-mu-τ-witness}
+**校验（`GaugeEquivalenceWitness`）**：`D_conv` 之外的调用方必须提供 `GaugeEquivalenceWitness`，携带端点 `(lhs, rhs)`、非空的 `forward_morphism` / `inverse_morphism` 以及可逆 2-胞腔见证 `left_round_trip_cell` / `right_round_trip_cell`（未证明的 `CoreTerm::PathTy` 构造及端点不匹配的 `Refl(_)` 会通过 `QuotientSelectionError::InvalidGaugeWitness` 拒绝，且不修改 `BridgeAudit`）。
 
-**陈述**：针对 K-Eps-Mu 自然性规则的 σ_α / π_α τ-见证构造。具体而言：给定一个 2-函子 `M` 与一个表述（articulation）`α`，构造自然等价 `τ : ε ∘ M ≃ A ∘ ε`。
+**调用位置**：`admit_general_gauge_equivalence_with_witness` 以及 `QuotientSelectionGate::ExplicitGaugeWitness` 下的 `select_quotient_representative`，记录 `BridgeId::GeneralGaugeEquivalenceWitness`（`diakrisis-16.7-witness`）。
 
-**为何受预印本阻塞**：该见证即 Code_S 态射通过公理 A-3 与 Perform_{ε_math} 自然性的组合。预印本包含完整构造；机械化尚待完成。
+### Diakrisis 14.3 —— 凝聚伴随的单位与余单位 {#diakrisis-14-3-cohesive-adjunction-unit-counit}
 
-**调用位置**：`verum_kernel::eps_mu::check_eps_mu_coherence_v3_final` 在 V3-incremental 门禁接受后，对非恒等典范自然性方块记录 `EpsMuTauWitness`。
+**陈述**：凝聚三重伴随 `(∫ ⊣ ♭ ⊣ ♯)` 的单位/余单位自然性。
 
-**V3-incremental 覆盖范围**：深度保持、自由变量保持以及 β-范式化不变性门禁均是可判定的，且不会触发该桥接——它们完全覆盖了 V0/V1 公认集以及 K-Adj-Unit/Counit 恒等子情形。
+**受预印本阻塞的原因**：用于在对应伴随侧化简 `Flat(Sharp(x))` 与 `Sharp(Flat(x))`。Diakrisis 14.3 包含该证明。
 
-### Diakrisis 131.L4 — 扩展 Drake 反射 {#diakrisis-131-l4-extended-drake-reflection}
+**调用位置**：`admit_cohesive_adjunction_unit_counit`（尚未接入 `canonical_form`，为凝聚伴随重写预留）。
 
-**陈述**：超出 Theorem 134.T 紧界 `κ_2` 的任意不可达层级 `n ≥ 3` 上的 `κ_n → κ_n` Drake 反射。
+### Diakrisis A-3 —— K-Eps-Mu τ-见证 {#diakrisis-a-3-k-eps-mu-τ-witness}
 
-**为何受预印本阻塞**：Theorem 134.T 确立了 κ_2 宇宙对于 (∞,2)-栈模型已足够；Lemma 131.L4 将 Drake 反射闭包推广到了更高的 κ-塔层级，但需要一个尚未机械化的多步跃升论证。
+**陈述**：`K-Eps-Mu` 自然性规则的 `σ_α / π_α` `τ`-见证构造（命题 5.1 [C] / MSFS `(O-AC2)` / 公理 A-3）。具体而言：给定 2-函子 `M` 与关节 `α`，构造自然等价 `τ : ε ∘ M ≃ A ∘ ε`。
 
-**调用位置**：`verum_kernel::universe_ascent::check_universe_ascent_v2` 对任何涉及 `n ≥ 3` 的 `KappaN(n)` 跃升，或满足 `t > s + 1` 的多步跳跃 `κ_s → κ_t` 记录此公认。
+**受预印本阻塞的原因**：该见证通过公理 A-3 将 `Code_S` 态射与 `Perform_{ε_math}` 自然性结合。预印本包含完整构造，内核内的机械化尚待完成。
+
+**调用位置**：`verum_kernel::eps_mu::check_eps_mu_coherence_v3_final` 在可判定结构闸门通过后，对非恒等规范自然性方块记录 `EpsMuTauWitness`（`diakrisis-A-3`）。
+
+**可判定闸门覆盖范围**：深度保持、自由变量保持以及 β-规范化不变性闸门均为可判定检查且不触发桥接，它们覆盖了核心可判定片段以及 `K-Adj-Unit/Counit` 的恒等子情况。
+
+### Diakrisis 131.L4 —— 扩展 Drake 反射 {#diakrisis-131-l4-extended-drake-reflection}
+
+**陈述**：超越定理 134.T 的紧致 `κ_2` 上界，在任意不可达层级 `n ≥ 3` 上的 `κ_n → κ_n` Drake 反射。
+
+**受预印本阻塞的原因**：定理 134.T 确立了 `κ_2` 宇宙足以支撑 `(∞,2)`-叠模型；引理 131.L4 借助多步上升论证将 Drake 反射封闭性推广到更高 `κ`-塔层级，但该论证在内核中尚未机械化。
+
+**调用位置**：`verum_kernel::universe_ascent::check_universe_ascent_v2` 对任何涉及 `n ≥ 3` 的 `KappaN(n)` 上升或 `t > s + 1` 的多步跳跃 `κ_s → κ_t` 记录该公认。
 
 ## BridgeAudit API {#bridgeaudit-api}
 
-审计轨迹对应 `verum_kernel::diakrisis_bridge::BridgeAudit`。其接口如下：
+审计轨迹类型为 `verum_kernel::diakrisis_bridge::BridgeAudit`，其接口如下：
 
 `BridgeAudit` 是一个不透明的审计收集器，提供以下操作：
 
-| 操作            | 效果 |
-|-----------------|------|
-| `new()`         | 构造一个空的审计收集器。 |
-| `record(bridge, context)` | 记录在 `context` 处公认了 `bridge`。对 `(bridge, context)` 二元组具有幂等性。 |
-| `admits()`      | 按插入顺序返回已记录的公认条目。 |
-| `is_decidable()`| 当且仅当每一条公认都落在可判定桥接语料库内部时返回 `true`。 |
-| `bridges()`     | 枚举语料库已知的静态桥接标识符。 |
+| 操作 | 效果 |
+|---|---|
+| `new()` | 构造空审计轨迹。 |
+| `record(bridge, context)` | 记录在 `context` 处公认了 `bridge`。对 `(bridge, context)` 对幂等。 |
+| `admits()` | 按插入顺序返回已记录的 `BridgeAdmit` 条目。 |
+| `is_decidable()` | 当且仅当审计轨迹为空（未记录任何桥接公认）时返回 `true`。 |
+| `bridges()` | 返回本审计轨迹中已记录的排序、去重后的 `as_audit_str()` 标识符列表。 |
 
-**幂等性不变量**：`record(bridge, ctx)` 对 `(bridge, context)` 二元组具有幂等性。同一调用点多次触发同一桥接仅记录一次。
+**幂等性不变式**：`record(bridge, ctx)` 对 `(bridge, context)` 对幂等。同一调用点多次触发同一桥接仅记录一次。
 
-**可判定性不变量**：`audit.is_decidable() == audit.admits().is_empty()`。完全在 V0/V1 可判定片段内完成的运行会使审计保持为空。
+**可判定性不变式**：`audit.is_decidable() == audit.admits().is_empty()`。在可判定片段内完成的运行将保持审计为空。
 
-## 严格更强不变量 {#strict-stronger-invariant}
+## 严格更强不变式 {#strict-stronger-invariant}
 
-每一次 V2/V3 提升都**严格强于**其 V0/V1 前驱版本：
+每个带桥接扩展的检查器都**严格强于**核心可判定片段：
 
-> ∀ 被 V0/V1 接纳的二元组 `p`，`p` 同样被 V2/V3 接纳，且审计为空（`audit.is_decidable() == true`）。
+> ∀ 被核心可判定检查器接受的项对 `p`，`p` 也会被带桥接扩展的检查器接受，且审计为空（`audit.is_decidable() == true`）。
 
-那些被 V2/V3 接纳但被 V0/V1 拒绝的二元组会产生**非空审计轨迹**。随着桥接被逐步提升为结构化算法，可信边界会单调缩减。
+需要桥接公认的项对会产生**非空审计轨迹**。随着桥接逐步由内核内的结构化算法替代，可信边界单调缩小。
 
-## 审计员工作流 {#auditor-workflow}
+## 审计工作流 {#auditor-workflow}
 
-外部审计员使用 `verum audit --bridge-admits`（随附 schema_v=1 JSON 输出）枚举语料库中所有依赖桥接公认的定理。一次纯净运行会报告：
+外部审计人员使用 `verum audit --bridge-admits`（模式版本 1 的 JSON）枚举语料库中所有依赖桥接公认的定理。干净运行的输出如下：
 
 ```
 scanned files: N
 theorems with bridge-admits: 0
-  (decidable corpus — every theorem proves within V0/V1 fragment)
+  (decidable corpus — every theorem proves within the decidable fragment)
 ```
 
 非空足迹示例：
@@ -127,28 +142,28 @@ per-theorem footprint:
 
 ## 跨格式影响 {#cross-format-implications}
 
-五格式证明导出流水线（`verum_codegen::proof_export`）会为每个可导出定理生成 **Lean 4 / Coq / Agda / Dedukti / Metamath** 项。桥接公认在导出项中表现为：
+五格式证明导出流水线（`verum_codegen::proof_export`）为每个可导出定理生成 **Lean 4 / Coq / Agda / Dedukti / Metamath** 项。桥接公认在导出项中呈现为：
 
-| 格式 | 桥接公认降级为 |
-|------|----------------|
-| Lean 4 | `axiom diakrisis_16_10 : ...`（带有 `@axiom` 属性） |
+| 格式 | 桥接公认降级结果 |
+|---|---|
+| Lean 4 | `axiom diakrisis_16_10 : ...`（附带 `@axiom` 属性） |
 | Coq | `Axiom diakrisis_16_10 : ...`（模块级 `Admitted.`） |
 | Agda | `postulate diakrisis-16-10 : ...` |
-| Dedukti | `diakrisis_16_10 : ...`（无项体 —— Dedukti 符号） |
-| Metamath | 对应标签处的 `$a`（公理步） |
+| Dedukti | `diakrisis_16_10 : ...`（无定义体 —— Dedukti 符号） |
+| Metamath | 对应标签处的 `$a`（公理步骤） |
 
-下游验证器看到的可信边界表面与 Verum 审计员完全一致——每一次外部验证都会在相同的桥接公认模意义下重新校验该证明。
+下游验证器看到与 Verum 审计工具完全一致的可信边界表面——每一次外部验证都会在相同的桥接公认前提下重新检验该证明。
 
-## V3 提升路线图 {#v3-promotion-roadmap}
+## 将桥接升级为结构化算法 {#v3-promotion-roadmap}
 
-当某项 Diakrisis 桥接变得可机械化时，向 V3 的提升只需一次**单次提交（single-commit）**变更：
+当某项 Diakrisis 桥接可机械化时，将其升级为内核内算法是一项局部改动：
 
 1. 将 `admit_<bridge>` 的函数体替换为结构化算法。
-2. `BridgeAudit` 机制保持不变——此前记录公认的每一个调用点现在都会静默完成（因为结构化算法成功执行，无需调用 `audit.record`）。
-3. `verum audit --bridge-admits` 遍历器对新消解的桥接报告计数 `0`。
-4. 通过 `proof_export` 生成的外部验证器文件不再引用对应的公理——Lean 的 `axiom` 变为 `theorem`，Coq 的 `Admitted` 变为 `Qed`，Agda 的 `postulate` 变为正式定义。
+2. `BridgeAudit` 机制保持不变——此前记录公认的每个调用点现在无需调用 `audit.record` 即可完成。
+3. `verum audit --bridge-admits` 遍历器对该已消解桥接报告 `0`。
+4. 通过 `proof_export` 导出的外部验证器文件不再引用相应公理——Lean 中的 `axiom` 变为 `theorem`，Coq 中的 `Admitted` 变为 `Qed`，Agda 中的 `postulate` 变为正式定义。
 
-可信边界随之单调缩减。
+可信边界单调缩小。
 
 ## 审计报告 {#audit-reports}
 
@@ -187,7 +202,7 @@ per-theorem footprint:
 
 ## 另请参阅 {#see-also}
 
-- [可信内核](trusted-kernel.md) —— V0/V1 K-规则参考
+- [可信内核](trusted-kernel.md) —— 核心 K-规则参考
 - [证明诚实性](proof-honesty.md) —— 全语料库定理体审计
 - [证明导出](proof-export.md) —— 五格式跨验证器导出
 - [框架公理](framework-axioms.md) —— `@framework(name, "citation")` 归属标注

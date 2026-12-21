@@ -4,7 +4,7 @@ title: "security — 概览"
 description: "Verum 的安全原语 —— 密码学、运行时分类标签、区域、能力与身份和密钥。统一的工业标准库。"
 locale: "zh"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "14cbac91e2f63278"
+canonicalSha256: "c90a33ee16833964"
 slug: "/zh/docs/stdlib/security/overview"
 ---
 
@@ -153,7 +153,7 @@ core/security/
 
 :::caution{title="该矩阵所声明的内容与未声明的内容"}
 
-`X25519`、`ML-KEM`、`ML-DSA`、`SLH-DSA`、`BLS12-381`、`Halo2` 与 `STARK` 均采用纯 Verum 实现，不依赖外部 C 垫片或未注册的内建原语。端到端协议一致性仍需针对各算法与各执行层级分别验证；各原语当前的分层支持状态请参见下表。
+`X25519`、`ML-KEM`、`ML-DSA`、`SLH-DSA`、`BLS12-381`、`Halo2` 与 `STARK` 均采用纯 Verum 实现，不依赖外部 C 垫片或未注册的内建原语。端到端协议一致性仍需针对各算法与各执行层级分别验证；各原语的分层支持状态请参见下表。
 
 :::
 
@@ -163,7 +163,7 @@ core/security/
 
 - **物理侧信道。** 功耗分析、电磁辐射、声学攻击不在本层覆盖范围内。如果您需要抵御此类攻击，请在 TEE（Intel SGX / TDX、AMD SEV-SNP、ARM CCA）内运行您的密钥代码。本库的恒定时间规范仅防范*时间*侧信道。
 
-- **密码分析破解。** 当某个原语被攻破时，本库的缓解措施是在下一个版本中通过编译期警告标记弃用，并提供迁移路径。带有公开配置的下游协议（TLS 1.3 密码套件协商）会将已攻破的原语从默认配置中移除，同时保留在显式选择加入（opt-in）标志下可用。
+- **密码分析破解。** 当某个原语被攻破时，本库的缓解措施是发出编译期弃用警告并提供迁移路径。带有公开配置的下游协议（TLS 1.3 密码套件协商）会将已攻破的原语从默认配置中移除，同时保留在显式选择加入（opt-in）标志下可用。
 
 - **一次性密钥的误用。** Poly1305 的安全性取决于 MAC 密钥**仅使用一次**。[`aead`](/zh/docs/stdlib/security/aead) 构造会为每条消息从 ChaCha20 派生一个新的 Poly1305 密钥 —— 如果您在构建自定义方案，请遵循相同的模式。
 
@@ -173,7 +173,7 @@ core/security/
 
 - **[guides/security](/zh/docs/guides/security)** —— 面向实践者的高级指南：Verum 通过构造防止了什么，以及哪些方面需要程序员遵守规范。
 - **[language/cbgr](/zh/docs/language/cbgr)** —— 内存安全。
-- **[verification/contracts](/zh/docs/verification/contracts)** —— 密码学函数的形式化契约（恒定时间精化与 Nonce 不重用不变式正在推进中）。
+- **[verification/contracts](/zh/docs/verification/contracts)** —— 密码学函数的形式化契约（恒定时间精化与 Nonce 不重用不变式）。
 - **[stdlib/net](/zh/docs/stdlib/net)** —— TLS 1.3 记录层、QUIC、HTTP/3 均消费此处的原语。
 
 ## 运行时状态 {#runtime-status}
@@ -188,9 +188,9 @@ core/security/
 | HKDF-SHA-{256,384,512} | 部分支持 | 纯 Verum；`hkdf_sha256` 在解释器下可端到端运行；原生 AOT 执行需单独验证。参见 [HKDF](/zh/docs/stdlib/security/kdf)。 |
 | AES-128（分组密码） | 双层 | 纯 Verum 参考实现，已在 Tier 0 和 Tier 1 AOT 下针对 FIPS-197 C.1 向量验证（密钥 `2b7e151628aed2a6abf7158809cf4f3c`，明文 `3243f6a8885a308d313198a2e0370734`，密文 `3925841d02dc09fbdc118597196a0b32`）。 |
 | AES-256（分组密码） | 双层 | 纯 Verum 实现，已在 Tier 0 和 Tier 1 AOT 下针对 FIPS-197 C.3 向量验证（密钥 `000102…1f`，明文 `00112233445566778899aabbccddeeff`，密文 `8ea2b7ca516745bfeafc49904b496089`）。 |
-| AES-GCM | 解释器 | TLS/QUIC 使用的 12 字节 IV 路径在解释器下通过。原生 AOT 当前在 `gcm_encrypt_common` 中通过紧凑字节数组字段引用读取 GHASH 子密钥时会发生故障。 |
-| ChaCha20 | 解释器 | 在解释器下验证通过的纯 Verum RFC 8439 流密码；原生 AOT 当前在索引返回的紧凑 `[Byte; 64]` 块时会发生故障。 |
-| Poly1305 | 解释器 | 5 × 26 位肢实现在解释器下验证通过；原生 AOT 当前在 `Poly1305.update` 内部读取紧凑 `[Byte; N]` 缓冲区字段时会发生故障。 |
+| AES-GCM | 解释器 | TLS/QUIC 使用的 12 字节 IV 路径在解释器下通过。原生 AOT 在 `gcm_encrypt_common` 中通过紧凑字节数组字段引用读取 GHASH 子密钥时会发生故障。 |
+| ChaCha20 | 解释器 | 在解释器下验证通过的纯 Verum RFC 8439 流密码；原生 AOT 在索引返回的紧凑 `[Byte; 64]` 块时会发生故障。 |
+| Poly1305 | 解释器 | 5 × 26 位肢实现在解释器下验证通过；原生 AOT 在 `Poly1305.update` 内部读取紧凑 `[Byte; N]` 缓冲区字段时会发生故障。 |
 | ChaCha20-Poly1305 AEAD | 解释器 | 在解释器下验证通过的纯 Verum RFC 8439 AEAD；原生 AOT 存在上述 ChaCha20 与 Poly1305 紧凑数组降级限制。 |
 | X25519 | 解释器 | 公钥派生与密钥协商从源码和序列化字节码均可复现 RFC 7748 向量。原生标量操作实现了 Montgomery 阶梯算法；公共方法的原生构建仍可能触发定长数组降级限制。 |
 | ML-KEM | 纯 Verum | FIPS 203 ML-KEM-512 / 768 / 1024 纯 Verum 实现（`core/security/pq/ml_kem.vr`），基于 SHA-3 / SHAKE、NTT 算术与隐式拒绝解封装。 |

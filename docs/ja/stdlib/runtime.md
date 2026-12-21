@@ -19,7 +19,7 @@ status_defects:
     summary: "sleep を跨いだ経過時間の計測はインタプリタ下で信頼性がありません。代わりに両側で直接クロックを読み取ってください。"
 locale: "ja"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "55c66eb68efd6879"
+canonicalSha256: "9b11ace0e15fe0a2"
 slug: "/ja/docs/stdlib/runtime"
 ---
 
@@ -27,7 +27,7 @@ slug: "/ja/docs/stdlib/runtime"
 
 > **ステータスの凡例:** [標準ライブラリのステータスバッジ体系](/ja/docs/stdlib/overview#stdlib-status-badge-system)を参照してください。
 
-runtime モジュールは、言語がオペレーティングシステムと接する唯一の場所です。背後に `sys.*` 呼び出しを伴うすべての機能 — スケジューリング、Future、スレッド、タイマー、メモリアリーナ、TLS、リトライループ — はここに集約されています。同じモジュールが 5 つのプロファイル（`full`、`single_thread`、`no_async`、`no_heap`、`embedded`）で提供されており、各プロファイルは以下のインターフェースに対して互換性のある実装を差し替えます。どのプロファイルをいつ選ぶべきかについては、[ランタイムティア → プロファイル](/ja/docs/architecture/runtime-tiers#axis-3-runtime-profiles)を参照してください。
+runtime モジュールは、言語がオペレーティングシステムと接する唯一の場所です。背後に `sys.*` 呼び出しを伴うすべての機能 — スケジューリング、Future、スレッド、タイマー、メモリアリーナ、TLS、リトライループ — はここに集約されています。`core/runtime/` は 6 プロファイル体系の中で 5 つのランタイムプロファイル（`full`、`single_thread`、`no_async`、`no_heap`、`embedded`）を定義し、ランタイム非搭載の `none`（`core/sys/no_runtime.vr`）と並びます。各プロファイルは以下のインターフェースに対して互換性のある実装を差し替えます。どのプロファイルをいつ選ぶべきかについては、[ランタイムティア → プロファイル](/ja/docs/architecture/runtime-tiers#axis-3-runtime-profiles)を参照してください。
 
 ここに記述されている内容はすべて `core/runtime/` 内の `.vr` ソースと一致しています。*(protocol)* と記された項目は複数のプロファイルが実装する型付きインターフェース（プロトコル）であり、*(record)* と記された項目は具象型（レコード）です。
 
@@ -68,25 +68,28 @@ runtime モジュールは、言語がオペレーティングシステムと接
 |---|---|
 | `runtime.env` | **`ExecutionEnv` (θ+)** — メモリ / ケイパビリティ / リカバリ / 並行性。 |
 | `runtime.config` | `RuntimeConfig` プロトコルおよびプロファイル固有の実装。 |
+| `runtime.executor` | `RuntimeExecutor` プロトコルおよび `NoopExecutor`。 |
 | `runtime.supervisor` | スーパービジョンツリー — `Supervisor`、`SupervisorHandle`、`ChildSpec`、再起動戦略。 |
 | `runtime.recovery` | リトライポリシー、サーキットブレーカ、バックオフおよびジッタ。 |
 | `runtime.pool` | ブロッキングジョブ、有界ワーカキュー、および結果ハンドル（`ThreadPool`、`PoolTaskHandle`）。 |
-| `runtime.thread` | OS スレッド（`Thread`、`ThreadBuilder`、`JoinHandle<T>`、スタックトレース）。 |
-| `runtime.time` | 単調クロック / 壁時計クロック、`sleep`、`Instant`、`Duration`。 |
+| `runtime.thread` | OS スレッド（`Thread`、`ThreadBuilder`、`ThreadJoinHandle<T>`、`StackTrace`）。 |
+| `runtime.time` | `monotonic_nanos`、`realtime_secs`、`realtime_nanos`、`num_cpus`、`sleep_ms`、`sleep_ns` の再エクスポート。 |
 | `runtime.tls` | スレッドローカルストレージプリミティブ。 |
-| `runtime.stack_alloc` | `no_heap` 向けのスタック専用アロケータ。 |
+| `runtime.stack_alloc` | 固定バッファアロケータ `StackAllocator`、`ArenaAllocator`、および `PoolAllocator`。 |
+| `runtime.task_queue` | ワークスティーリングおよび有界キュー（`WorkDeque`、`Stealer`、`StealResult`、`WorkStealingPool`、`BoundedQueue`）。 |
 | `runtime.syscall` | プラットフォーム固有の `sys.*` 組み込み（intrinsic）インポート。 |
 | `runtime.sync` | 同期機能の配線（`core.sync` からの再エクスポート）。 |
 | `runtime.cbgr` | CBGR（ケイパビリティ付き世代参照）ランタイムグルー：世代 / エポックトラッカ。 |
 | `runtime.ctx_bridge` | スロットベースのコンテキストアクセスと言語の `using [...]` 節との間のブリッジ。 |
+| `runtime.text` | ランタイムテキスト組み込み関数の再エクスポート。 |
 | `runtime.async_ops` | オペコードレベルでの `await` / `select` の実装。 |
 | `runtime.spawn` | スコープ付き環境オプションとアクティブな非同期エグゼキュータへの型付き投入。 |
 
 ## 実行環境 — `runtime.env` {#execution-environment-runtime-env}
 
-`ExecutionEnv.new()` はアロケータ・エグゼキュータ・I/O ドライバが接続されていない独立したルートを作成します。`root.fork()` はケイパビリティバインディング、リトライポリシー、および構成済みランタイムサービスを継承しつつ、新しい ID、世代トラッカ、サーキットブレーカテーブル、および遅延スタックを持つ子を作成します。
+`ExecutionEnv.new()` はアロケータ・エグゼキュータ・I/O ドライバが接続されていない独立したルートを作成します。`root.fork()` はケイパビリティバインディング、リトライポリシー、および構成済みランタイムサービスを継承しつつ、新しい ID、世代トラッカ、サーキットブレーカテーブル、および遅延スタックを持つ子を作成します。`ExecutionEnv` は `id()`、`parent_id()`、`age_nanos()`、`memory()` / `memory_mut()`、`capabilities()` / `capabilities_mut()`、`error_recovery()` / `error_recovery_mut()`、`concurrency()` / `concurrency_mut()`、および `cleanup()`（`Drop` によって自動実行）を公開しています。
 
-環境を同期操作にスコープするには `core.runtime.run(operation: fn(&mut ExecutionEnv)) -> Result<(), RuntimeScopeError>` を呼び出すか、`RuntimeOperation` プロトコル（`fn apply(self, env: &mut ExecutionEnv)`）を実装して値を `run_operation` に渡します。スコープ付きエントリはスレッドローカルコンテキストフレームをプッシュしてそのフレームトークンを `RUNTIME_SCOPE_SLOT`（スロット `12_u8`）に記録するため、`core.runtime.is_initialized()` は呼び出し元スレッドがアクティブなランタイムスコープ内にあるかを報告します。ネストされた呼び出しは独立したフレームをプッシュし、個別の環境を受け取ります。内部のアフィンガード `RuntimeFrame` がドロップされると、インタプリタでは通常リターン時・アンワインド時の双方でフレームがポップされます。初期化やコンテキストフレームの失敗は `RuntimeScopeError`（`Initialization(RuntimeInitError) | Context(SysContextError)`）を返します。ネイティブコールバックのエントリは、所有値のコピー中に失敗する可能性があります。
+環境を同期操作にスコープするには `core.runtime.run(operation: fn(&mut ExecutionEnv)) -> Result<(), RuntimeScopeError>` を呼び出すか、`RuntimeOperation` プロトコル（`fn apply(self, env: &mut ExecutionEnv)`）を実装して値を `run_operation` に渡します。スコープ付きエントリはスレッドローカルコンテキストフレームをプッシュしてそのフレームトークンを `RUNTIME_SCOPE_SLOT`（スロット `12_u8`）に記録するため、`core.runtime.is_initialized()` は呼び出し元スレッドがアクティブなランタイムスコープ内にあるかを報告します。環境自体は暗黙のグローバルアクセサ経由ではなく、`&mut ExecutionEnv` として明示的にコールバックへ渡されます。ネストされた呼び出しは独立したフレームをプッシュし、個別の環境を受け取ります。内部のアフィンガード `RuntimeFrame` がドロップされると、インタプリタでは通常リターン時・アンワインド時の双方でフレームがポップされます。初期化やコンテキストフレームの失敗は `RuntimeScopeError`（`Initialization(RuntimeInitError) | Context(SysContextError)`）を返します。ネイティブコールバックのエントリは、所有値のコピー中に失敗する可能性があります。
 
 `CapabilityLoan<T>`（`CapabilityLoan.new(&value)`）は型付き借用を保持し、`CapabilityBinding.from(&loan)` がそれを `CapabilityContext` の番号付き `slots` または動的 `dynamic_ctx` テーブルに格納します。これらを借用するすべての環境の間、元の値とローンホルダの双方を生かしたままにしてください。次の例では子環境でクォータを上書きし、両方のクォータを読み戻しています。チェック付きルックアップはインタプリタで実行され、ネイティブコンパイルは動的型テストの箇所で停止します。
 
@@ -171,6 +174,26 @@ fn main() {
 ```
 
 検証済みの設定を `AsyncRuntime.with_config` に渡します。`full` プロファイルはホストの論理 CPU 数を要求します。`single_thread` プロファイルは数を 0 に設定し、ワークスティーリングを無効にします。
+
+## ランタイムメトリクスとベンチマーク — `runtime.mod` {#runtime-metrics-and-benchmarking-runtime-mod}
+
+`core.runtime` は軽量な `Runtime` メトリクスファサードおよび `@bench` 関数向けの組み込みベンチマークハーネスも定義しています：
+
+```verum
+public type Runtime is ();
+
+implement Runtime {
+    public fn current_epoch() -> UInt32;
+    public fn memory_usage() -> Int;
+    public fn advance_epoch();
+    public fn allocation_count() -> Int;
+    public fn validate_all();
+}
+```
+
+`Runtime` ファサードの各メソッドは、`0` を返す（`current_epoch`、`memory_usage`、`allocation_count`）か何もしない（`advance_epoch`、`validate_all`）プレースホルダアクセサです。
+
+反復ベースの計測用に、`core.runtime` は `Bencher`（`new`、`iter`、`ns_per_iter`、`elapsed`、`with_iterations`）、ヘルパ `benchmark(name, f) -> BenchmarkResult`、`BenchmarkResult`（`name`、`ns_per_iter`、`iterations`、`total_ns`）、および `Benchmark` コンテキスト（`new`、`run`、`report`）を提供します。
 
 ## スーパービジョン — `runtime.supervisor` {#supervision-runtime-supervisor}
 
@@ -535,7 +558,7 @@ public mount core.intrinsics.runtime.time.{
 
 ## スレッドローカルストレージ — `runtime.tls` {#thread-local-storage-runtime-tls}
 
-`runtime.tls` は `core.intrinsics.runtime.tls` の薄い再エクスポートです — 専用の `user_tls_slots` ストア上の生スロット API（オペコード 0x59〜0x5D。コンテキストシステムは別の高位スロットを使用するため衝突しません）。
+`runtime.tls` は `core.intrinsics.runtime.tls` の薄い再エクスポートです — 専用の `user_tls_slots` ストア上の生スロット API（VBC オペコード `TlsGet` `0xE9` / `TlsSet` `0xEA`、`SyncExtended` `0xF3` の `TlsSlot*` サブオペコード `0x50–0x54`、および `PushContext` / `PopContext` `0xB3` / `0xB4`。コンテキストシステムは別の高位スロットを使用するため衝突しません）。
 
 ```verum
 public mount core.intrinsics.runtime.tls.{
@@ -610,17 +633,23 @@ fn pooled_byte() -> Bool {
 具象型および `Alloc` を通じた呼び出しは、ソースコンパイル済みおよび保存済み VBC（Verum バイトコード）で動作します。標準ライブラリアーカイブを通じて定数ジェネリックメソッドを読み込む処理には、別途メソッドルックアップの制限があります。
 
 ```verum
-public type Arena is { /* スタックバックエンド */ };
+public type ArenaSavepoint is { chunk: Int, pos: Int, total: Int };
 
-implement Arena {
-    public fn new(buffer: &mut [Byte]) -> Self;
-    public fn allocate(&mut self, layout: Layout) -> Result<&mut [Byte], AllocError>;
+implement<const CHUNK_SIZE: Int, const MAX_CHUNKS: Int> ArenaAllocator<CHUNK_SIZE, MAX_CHUNKS> {
+    public fn new() -> Self;
+    public fn capacity(&self) -> Int;
+    public fn used(&self) -> Int;
+    public fn remaining_in_chunk(&self) -> Int;
+    public fn alloc(&mut self, layout: Layout) -> Result<*mut Byte, AllocError>;
     public fn reset(&mut self);
-    public fn bytes_used(&self) -> Int;
+    public fn save(&self) -> ArenaSavepoint;
+    public fn restore(&mut self, savepoint: ArenaSavepoint);
 }
 ```
 
-`no_heap` プロファイルのプログラムで `Heap.new(v)` を呼び出そうとすると、実行時エラーではなく**コンパイルエラー**になります。
+`ScopedStack<SIZE>` と `ScopedArena<CHUNK_SIZE, MAX_CHUNKS>` は `StackAllocator` または `ArenaAllocator` への可変借用をラップし、`Drop` 時にセーブポイントを自動復元します。利便性のためのエイリアスとして `SmallArena`（4 KiB × 16）、`MediumArena`（16 KiB × 32）、および `ConnectionPool`（`PoolAllocator<1024, 128>`）が用意されています。
+
+`no_heap` 下での `Heap.new(v)` の拒否など、ビルド時のプロファイル強制は未実装です。[ランタイムティア → プロファイル](/ja/docs/architecture/runtime-tiers#axis-3-runtime-profiles)を参照してください。
 
 ## プロセス / セッション — `core.concurrency` {#process-session-core-concurrency}
 
@@ -636,7 +665,7 @@ implement Arena {
 - **[architecture → execution environment](/ja/docs/architecture/execution-environment)**
   — θ+ の完全なレイアウトとライフサイクル。
 - **[architecture → runtime tiers](/ja/docs/architecture/runtime-tiers)**
-  — 実行モード、CBGR（ケイパビリティ付き世代参照）安全ティア、および 5 つのプロファイル。
+  — 実行モード、CBGR（ケイパビリティ付き世代参照）安全ティア、および 6 つのランタイムプロファイル。
 - **[stdlib → async](/ja/docs/stdlib/async)** — `Future`、`Task`、
   `nursery`、`spawn_with`、チャネル、ストリーム。
 - **[stdlib → sync](/ja/docs/stdlib/sync)** — ミューテックス、rwlock、

@@ -4,7 +4,7 @@ title: Comparaison
 description: "Comment core.term se positionne face à Ratatui, Textual, Ink et Bubble Tea."
 locale: "fr"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "09e1440dab4b32a4"
+canonicalSha256: "496676282783c349"
 slug: "/fr/docs/stdlib/term/comparisons"
 ---
 
@@ -23,7 +23,7 @@ quelques choix affirmés.
 | Mise en page | Constraint + **Flex** + **Grid** | Constraint uniquement | CSS Grid / Flex | Yoga flex | Lip Gloss manuel |
 | Widgets | 20 intégrés | ~20 | ~40 | ~15 via Ink UI | Ensemble Bubbles (~15) |
 | Asynchrone | `task(future)` natif | `tokio` à câbler soi-même | `async def`, natif | async/await | `tea.Cmd` = `func() Msg` |
-| Abonnements | `Subscription` de première classe | Manuel | Observateurs CSS, réactif | `useEffect` | `tea.Sub` (déprécié — désormais `Cmd`) |
+| Abonnements | `Subscription` de première classe | Manuel | Observateurs CSS, réactif | `useEffect` | `tea.Sub` (remplacé par `Cmd`) |
 | Annulation | Structurée, automatique | Manuelle | Automatique | Manuelle | Manuelle |
 | Unicode | Sensible aux graphèmes ; emoji ZWJ, drapeaux | Via `unicode-width` | Complet | Complet | `runewidth` |
 | Souris | SGR 1006 | SGR 1006 | SGR 1006 | SGR 1006 | SGR 1006 |
@@ -47,20 +47,20 @@ quelques choix affirmés.
 * **Typage fort de bout en bout.** `Command<Msg>` dans Verum est paramétré ;
   celui de Bubble Tea est `func() tea.Msg` avec des charges utiles `interface{}`.
 
-## Ce que Textual fait mieux (aujourd’hui) {#what-textual-does-better-today}
+## Là où Textual en offre davantage {#what-textual-does-better-today}
 
-* **CSS déclaratif.** TCSS de Textual est le langage de mise en forme de
-  terminal le plus ergonomique. Le constructeur `Theme` + `Style` de Verum est
-  équivalent en pouvoir d’expression, mais pas en concision pour les thèmes
-  statiques. Cela figure sur la feuille de route — voir le [guide de style et de thèmes](./guides/styling-theming.md).
+* **CSS déclaratif.** TCSS de Textual est un langage dédié à la mise en
+  forme pour terminal. Le constructeur `Theme` + `Style` de Verum offre le
+  même pouvoir d’expression avec du code plus explicite pour les thèmes
+  statiques — voir le [guide de style et de thèmes](./guides/styling-theming.md).
 * **40+ widgets.** La bibliothèque de widgets de Textual est la plus vaste de
   l’industrie. Verum fournit 20 widgets prêts pour la production ; la plupart
   des manquants (`DataTable`, `Switch`, `TabbedContent`, `Markdown`,
   `DirectoryTree`) peuvent être assemblés à partir des primitives existantes en
   moins de 200 lignes.
 * **Déploiement web.** Les applications Textual peuvent s’exécuter dans un
-  navigateur via `textual serve`. La voie de Verum passe ici par WASM +
-  xterm.js ; elle n’est pas encore livrée.
+  navigateur via `textual serve`. Le déploiement navigateur pour les TUI Verum
+  via WASM + xterm.js n’est pas implémenté.
 
 ## Ce que le style Ink/React fait mieux {#what-ink-react-style-does-better}
 

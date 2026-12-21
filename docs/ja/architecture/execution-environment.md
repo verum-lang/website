@@ -4,7 +4,7 @@ title: "実行環境 (θ+)"
 description: "メモリ、ケイパビリティ、エラー回復、並行性が 1 つのランタイム構造にどう統合されるか — 実装に照らし合わせて文書化した Verum ランタイムの内部構造。"
 locale: "ja"
 canonicalId: "architecture/execution-environment"
-canonicalSha256: "02f6dbe8f1feb6c7"
+canonicalSha256: "8a089a84e8e71b7c"
 slug: "/ja/docs/architecture/execution-environment"
 ---
 
@@ -38,7 +38,7 @@ public type MemoryContext is {
 
 ### ランタイム安全性ティア（CBGR） {#runtime-safety-tiers-cbgr}
 
-`detect_optimal_tier()` は、現在のビルドに対する環境設定を選択します。
+`core/runtime/env.vr` の `detect_optimal_tier()` は、現在のビルドに対する環境設定を選択します（`@cfg(debug_assertions)` 下では `Tier0_Full`、`@cfg(runtime = "embedded")` 下では `Tier3_Unchecked`、それ以外では `Tier1_Epoch`）。
 
 コンパイラが参照ごとに実際に割り当てるティアは、`crates/verum_cbgr` にある 3 バリアントの `CbgrTier` です。両者が一致しない理由については [ランタイムティア](/ja/docs/architecture/runtime-tiers) を参照してください。以下の 4 つのバリアントは、このフィールド独自の列挙型です。
 
@@ -49,7 +49,7 @@ public type MemoryContext is {
 | `Tier2_Gen`       | ~3 ns 予算              | 世代のみ                                             |
 | `Tier3_Unchecked` | 0 ns                    | 実行時チェックなし（`unsafe` が必要）                |
 
-コンパイラは参照ごとに正しさを証明できる最小のティアを選択します。この選択を駆動するエスケープ解析については、[CBGR 内部構造](/ja/docs/architecture/cbgr-internals) を参照してください。
+個々の参照に対しては、コンパイラは健全性を証明できる最小の `CbgrTier` を選択します。この選択を駆動するエスケープ解析については、[CBGR 内部構造](/ja/docs/architecture/cbgr-internals) を参照してください。
 
 ### Fork セマンティクス（子タスク） {#fork-semantics-child-tasks}
 
@@ -112,7 +112,7 @@ public type RecoveryContext is {
 ```verum
 @repr(C) @size(64)
 public type EnvInlineCircuitBreaker is {
-    name: [Byte; 24], name_len: UInt8,     // 最大 24 バイトのインライン名
+    name: [Byte; 24], name_len: UInt8,     // 最大 24 UTF-8 バイトのインライン名
     state: UInt8,                          // 0=Closed, 1=Open, 2=HalfOpen
     failure_count:       UInt16,
     success_count:       UInt16,           // half-open 試行用
@@ -142,7 +142,7 @@ public type InlineRetryPolicy is {
 };
 ```
 
-4 つのスロットがインラインのリトライポリシー（`core/runtime/env.vr` の `RecoveryContext` 内にある `EnvInlineRetryPolicy`。`core/runtime/recovery.vr` の独立型 `InlineRetryPolicy` と対になります）を保持します。オプションのオーバーフローマップはこの環境に属します。
+4 つのスロットがインラインのリトライポリシー（`core/runtime/env.vr` の `RecoveryContext` 内にある `EnvInlineRetryPolicy`。上記の `backoff_strategy`、`jitter_factor`、および `_padding: [Byte; 12]` のレイアウトを使用します。一方 `core/runtime/recovery.vr` は `backoff_type`、`jitter_type`、`jitter_value`、および `_padding: [Byte; 11]` を持つ別個の 32 バイト型 `InlineRetryPolicy` を定義します）を保持します。オプションの `retry_policies_overflow` マップはこの環境に属します。
 
 ### 継承ルール {#inheritance-rules}
 
@@ -189,9 +189,13 @@ public type ConcurrencyContext is {
 | `embedded` | — | スタックのみ | 現在のスレッドのみ | MMIO / レジスタのみ | マイクロコントローラ、フリースタンディング |
 | `no_runtime`（`@cfg(runtime = "none")`） | — | スタックのみ | 現在のスレッドのみ | なし | ランタイム完全非搭載 — `core/sys/no_runtime.vr` |
 
+`core/runtime/config.vr` では、`FullRuntime`、`SingleThreadRuntime`、および `SyncRuntime` が `PlatformIOEngine` を介して `RuntimeIoDriver` を実装し（`submit` 中に有界なブロッキング転送を実行し、所有済み・1 回限り配信の完了結果をキューイングします）、`@cfg(any(runtime = "no_heap", runtime = "embedded"))` は `no_heap` と `embedded` の双方を `EmbeddedRuntime`（`StackAllocator<4096>`、`NoopExecutor`、`NoopDriver`）に対応付けます。
+
 ## スコープとタスクのライフサイクル {#scope-and-task-lifecycle}
 
 `core.runtime.is_initialized()` は `ctx_has(RUNTIME_SCOPE_SLOT)`（スロット `12_u8`）を検査し、呼び出し元スレッドがアクティブなランタイムスコープ内にあるかどうかを報告します。`run`、`run_operation`（`RuntimeOperation` 経由）、および `with_runtime<R, F>` はアフィンな `RuntimeFrame` に入ってスレッドローカルコンテキストフレームをプッシュし、そのトークンを `RUNTIME_SCOPE_SLOT` に設定して `Result<(), RuntimeScopeError>`（`Initialization(RuntimeInitError) | Context(SysContextError)`）を返します。`with_runtime` は初期化したプロファイルをアフィンな `RuntimeOwner<R>` でラップし、コールバックと環境の終了後に `Drop` で `profile.shutdown()` を実行します。ネストされたスコープは独立したフレームに入り、個別の環境を受け取ります。リターン時またはアンワインド時に、インタープリタは直前のスレッドローカルコンテキストスロットを復元します。ネイティブアンワインドはコールバックに到達する前に失敗する場合があります。
+
+環境は暗黙のグローバル参照や個別の入退室関数として公開されるのではなく、`&mut ExecutionEnv` としてスコープ付きコールバックに直接渡されます。`ExecutionEnv` は `id()`、`parent_id()`、`age_nanos()`、`memory()` / `memory_mut()`、`capabilities()` / `capabilities_mut()`、`error_recovery()` / `error_recovery_mut()`、`concurrency()` / `concurrency_mut()`、および `cleanup()`（`Drop` によっても自動実行されます）を公開しています。
 
 `SupervisorSpawnConfig.apply_to_env(parent.fork())` は、型付きバインディングとサポートされている環境設定をスコープ付きの子環境へ適用します。返される環境はプロバイダの借用を保持し、そのスコープ内に留まります。デタッチ済み投入はアクティブな `AsyncRuntime` と型付き `JoinHandle` を使用します。拒否された投入は `ConfiguredSpawnError` を通じて元のフューチャを返します。[標準ライブラリ ランタイムリファレンス](/ja/docs/stdlib/runtime#execution-environment-runtime-env) を参照してください。
 
@@ -238,4 +242,4 @@ cog のバイトコードと宣言されたケイパビリティはオフライ�
 - **[CBGR 内部構造](/ja/docs/architecture/cbgr-internals)** — `MemoryContext` のセマンティクス。
 - **[コンテキストシステム](/ja/docs/language/context-system)** — `CapabilityContext` のセマンティクス。
 - **[エラー処理](/ja/docs/language/error-handling)** — `RecoveryContext` のセマンティクスとスーパービジョンツリー。
-- **[標準ライブラリ → runtime](/ja/docs/stdlib/runtime)** — ユーザー向け API（`Runtime`、`Supervisor`、`block_on`）。
+- **[標準ライブラリ → runtime](/ja/docs/stdlib/runtime)** — ユーザー向け API（`run`、`with_runtime`、`ExecutionEnv`、`Supervisor`、`Runtime`）。

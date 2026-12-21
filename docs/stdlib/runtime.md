@@ -26,9 +26,10 @@ status_defects:
 The runtime module is the single place where the language meets the
 operating system. Everything with a `sys.*` call underneath —
 scheduling, futures, threads, timers, memory arenas, TLS, retry
-loops — lives here. The same module ships in five profiles
-(`full`, `single_thread`, `no_async`, `no_heap`, `embedded`); each
-profile swaps in a compatible implementation of the interfaces
+loops — lives here. `core/runtime/` defines five runtime profiles
+(`full`, `single_thread`, `no_async`, `no_heap`, `embedded`), alongside
+the bare `none` profile (`core/sys/no_runtime.vr`) in the six-profile
+taxonomy; each profile swaps in a compatible implementation of the interfaces
 below. See [runtime tiers → profiles](/docs/architecture/runtime-tiers#axis-3-runtime-profiles)
 for when to pick which profile.
 
@@ -85,17 +86,20 @@ incomplete. See [mutex limitations](./sync.md#mutex) and
 |-------------------|-------------------------------------------------------------------|
 | `runtime.env`     | **`ExecutionEnv` (θ+)** — memory / capabilities / recovery / concurrency. |
 | `runtime.config`  | `RuntimeConfig` protocol and profile-specific implementations.    |
+| `runtime.executor` | `RuntimeExecutor` protocol and `NoopExecutor`.                   |
 | `runtime.supervisor` | Supervision tree — `Supervisor`, `SupervisorHandle`, `ChildSpec`, restart strategies. |
 | `runtime.recovery` | Retry policies, circuit breakers, backoff and jitter.             |
 | `runtime.pool`    | Blocking jobs, bounded worker queues and result handles (`ThreadPool`, `PoolTaskHandle`). |
-| `runtime.thread`  | OS threads (`Thread`, `ThreadBuilder`, `JoinHandle<T>`, stack traces). |
-| `runtime.time`    | Monotonic / wall clocks, `sleep`, `Instant`, `Duration`.            |
+| `runtime.thread`  | OS threads (`Thread`, `ThreadBuilder`, `ThreadJoinHandle<T>`, `StackTrace`). |
+| `runtime.time`    | Re-exports `monotonic_nanos`, `realtime_secs`, `realtime_nanos`, `num_cpus`, `sleep_ms`, `sleep_ns`. |
 | `runtime.tls`     | Thread-local storage primitive.                                    |
-| `runtime.stack_alloc` | Stack-only allocator for `no_heap`.                            |
+| `runtime.stack_alloc` | Fixed-buffer `StackAllocator`, `ArenaAllocator`, and `PoolAllocator`. |
+| `runtime.task_queue` | Work-stealing and bounded queues (`WorkDeque`, `Stealer`, `StealResult`, `WorkStealingPool`, `BoundedQueue`). |
 | `runtime.syscall` | Platform `sys.*` intrinsic imports.                                |
 | `runtime.sync`    | Synchronisation wiring (re-exports from `core.sync`).              |
 | `runtime.cbgr`    | CBGR-runtime glue: generation / epoch trackers.                    |
 | `runtime.ctx_bridge` | Bridges between slot-based context access and the language's `using [...]` clause. |
+| `runtime.text`    | Re-exports runtime text intrinsics.                                |
 | `runtime.async_ops` | Implementation of `await` / `select` at the op-code level.       |
 | `runtime.spawn`   | Scoped environment options and typed submission to the active async executor. |
 
@@ -105,6 +109,10 @@ incomplete. See [mutex limitations](./sync.md#mutex) and
 executor, or I/O driver; `root.fork()` creates a child with a fresh ID,
 generation tracker, circuit-breaker table, and defer stack while inheriting
 capability bindings, retry policies, and configured runtime services.
+`ExecutionEnv` exposes `id()`, `parent_id()`, `age_nanos()`,
+`memory()` / `memory_mut()`, `capabilities()` / `capabilities_mut()`,
+`error_recovery()` / `error_recovery_mut()`, `concurrency()` /
+`concurrency_mut()`, and `cleanup()` (invoked automatically by `Drop`).
 
 To scope an environment to a synchronous operation, call
 `core.runtime.run(operation: fn(&mut ExecutionEnv)) -> Result<(), RuntimeScopeError>`,
@@ -112,7 +120,9 @@ or implement the `RuntimeOperation` protocol (`fn apply(self, env: &mut Executio
 and pass the value to `run_operation`. Scoped entry pushes a thread-local
 context frame and records its frame token in `RUNTIME_SCOPE_SLOT` (slot
 `12_u8`), so `core.runtime.is_initialized()` reports whether the calling
-thread is inside an active runtime scope. Nested calls push independent frames
+thread is inside an active runtime scope; the environment itself is passed
+explicitly as `&mut ExecutionEnv` to the callback rather than retrieved through
+an ambient global accessor. Nested calls push independent frames
 and receive distinct environments; dropping the internal affine `RuntimeFrame`
 guard pops the frame on both normal return and unwind in the interpreter.
 Initialization and context-frame failures return `RuntimeScopeError`
@@ -271,6 +281,32 @@ fn main() {
 Pass the validated configuration to `AsyncRuntime.with_config`. The full
 profile requests the host's logical CPU count. The single-thread profile
 sets the count to zero and disables work stealing.
+
+## Runtime metrics and benchmarking — `runtime.mod`
+
+`core.runtime` also defines the lightweight `Runtime` metrics facade and the
+built-in benchmarking harness used by `@bench` functions:
+
+```verum
+public type Runtime is ();
+
+implement Runtime {
+    public fn current_epoch() -> UInt32;
+    public fn memory_usage() -> Int;
+    public fn advance_epoch();
+    public fn allocation_count() -> Int;
+    public fn validate_all();
+}
+```
+
+The `Runtime` facade methods are placeholder accessors that report `0`
+(`current_epoch`, `memory_usage`, `allocation_count`) or perform no-op calls
+(`advance_epoch`, `validate_all`).
+
+For iteration-based timing, `core.runtime` provides `Bencher` (`new`, `iter`,
+`ns_per_iter`, `elapsed`, `with_iterations`), the `benchmark(name, f) -> BenchmarkResult`
+helper, `BenchmarkResult` (`name`, `ns_per_iter`, `iterations`, `total_ns`),
+and the `Benchmark` context (`new`, `run`, `report`).
 
 ## Supervision — `runtime.supervisor`
 
@@ -725,9 +761,10 @@ this shim so they reach their intended runtime implementations.
 ## Thread-local storage — `runtime.tls`
 
 `runtime.tls` is a thin re-export of `core.intrinsics.runtime.tls` —
-the raw slot API over a DEDICATED `user_tls_slots` store (opcodes
-0x59-0x5D; the context system populates separate high slots and
-cannot collide).
+the raw slot API over a dedicated `user_tls_slots` store (VBC opcodes
+`TlsGet` `0xE9` / `TlsSet` `0xEA`, `SyncExtended` `0xF3` `TlsSlot*`
+sub-opcodes `0x50–0x54`, and `PushContext` / `PopContext` `0xB3` / `0xB4`;
+the context system populates separate high slots and cannot collide).
 
 ```verum
 public mount core.intrinsics.runtime.tls.{
@@ -807,18 +844,28 @@ fn pooled_byte() -> Bool {
 The concrete types and calls through `Alloc` work in source-compiled and saved VBC. Loading a const-generic method through the standard-library archive has a separate method-lookup limitation.
 
 ```verum
-public type Arena is { /* stack-backed */ };
+public type ArenaSavepoint is { chunk: Int, pos: Int, total: Int };
 
-implement Arena {
-    public fn new(buffer: &mut [Byte]) -> Self;
-    public fn allocate(&mut self, layout: Layout) -> Result<&mut [Byte], AllocError>;
+implement<const CHUNK_SIZE: Int, const MAX_CHUNKS: Int> ArenaAllocator<CHUNK_SIZE, MAX_CHUNKS> {
+    public fn new() -> Self;
+    public fn capacity(&self) -> Int;
+    public fn used(&self) -> Int;
+    public fn remaining_in_chunk(&self) -> Int;
+    public fn alloc(&mut self, layout: Layout) -> Result<*mut Byte, AllocError>;
     public fn reset(&mut self);
-    public fn bytes_used(&self) -> Int;
+    public fn save(&self) -> ArenaSavepoint;
+    public fn restore(&mut self, savepoint: ArenaSavepoint);
 }
 ```
 
-A `no_heap`-profile program that tries to call `Heap.new(v)` is a
-**compile error**, not a runtime failure.
+`ScopedStack<SIZE>` and `ScopedArena<CHUNK_SIZE, MAX_CHUNKS>` wrap a mutable
+borrow of a `StackAllocator` or `ArenaAllocator` and automatically restore its
+savepoint on `Drop`. Convenience aliases include `SmallArena` (4 KiB × 16),
+`MediumArena` (16 KiB × 32), and `ConnectionPool` (`PoolAllocator<1024, 128>`).
+
+Build-time profile enforcement — such as rejecting `Heap.new(v)` under
+`no_heap` — is unimplemented; see
+[runtime tiers → profiles](/docs/architecture/runtime-tiers#axis-3-runtime-profiles).
 
 ## Process / session — `core.concurrency`
 
@@ -836,7 +883,7 @@ These are documented under **[stdlib → concurrency](/docs/stdlib/concurrency)*
 - **[architecture → execution environment](/docs/architecture/execution-environment)**
   — the full θ+ layout and lifecycle.
 - **[architecture → runtime tiers](/docs/architecture/runtime-tiers)**
-  — execution mode, CBGR safety tiers, and the five profiles.
+  — execution mode, CBGR safety tiers, and the six runtime profiles.
 - **[stdlib → async](/docs/stdlib/async)** — `Future`, `Task`,
   `nursery`, `spawn_with`, channels, streams.
 - **[stdlib → sync](/docs/stdlib/sync)** — mutexes, rwlocks,

@@ -4,7 +4,7 @@ title: "Среда выполнения (θ+)"
 description: "Как память, полномочия, восстановление после ошибок и конкурентность объединяются в одной структуре среды выполнения — внутреннее устройство рантайма Verum, описанное по реализации."
 locale: "ru"
 canonicalId: "architecture/execution-environment"
-canonicalSha256: "02f6dbe8f1feb6c7"
+canonicalSha256: "8a089a84e8e71b7c"
 slug: "/ru/docs/architecture/execution-environment"
 ---
 
@@ -43,7 +43,9 @@ public type MemoryContext is {
 
 ### Уровни безопасности во время выполнения (CBGR) {#runtime-safety-tiers-cbgr}
 
-`detect_optimal_tier()` выбирает настройку среды для текущей сборки.
+`detect_optimal_tier()` в `core/runtime/env.vr` выбирает настройку среды для
+текущей сборки: `Tier0_Full` при `@cfg(debug_assertions)`, `Tier3_Unchecked`
+при `@cfg(runtime = "embedded")` и `Tier1_Epoch` в остальных случаях.
 
 Поссылочный уровень, который фактически назначает компилятор, — это
 трёхвариантный `CbgrTier` в `crates/verum_cbgr`; см.
@@ -57,8 +59,8 @@ public type MemoryContext is {
 | `Tier2_Gen`       | бюджет ~3 нс                      | Только поколение                            |
 | `Tier3_Unchecked` | 0 нс                              | Без проверок во время выполнения (требует `unsafe`) |
 
-Компилятор выбирает минимальный уровень, корректность которого он может доказать для каждой
-ссылки. См. [внутреннее устройство CBGR](/ru/docs/architecture/cbgr-internals),
+Для отдельных ссылок компилятор выбирает минимальный `CbgrTier`, корректность
+которого он способен доказать. См. [внутреннее устройство CBGR](/ru/docs/architecture/cbgr-internals),
 где описан анализ ускользания (escape analysis), управляющий этим выбором.
 
 ### Семантика fork (дочерние задачи) {#fork-semantics-child-tasks}
@@ -137,7 +139,7 @@ public type RecoveryContext is {
 ```verum
 @repr(C) @size(64)
 public type EnvInlineCircuitBreaker is {
-    name: [Byte; 24], name_len: UInt8,     // встроенное имя до 24 символов
+    name: [Byte; 24], name_len: UInt8,     // до 24 байт UTF-8 встроенно
     state: UInt8,                          // 0=Closed, 1=Open, 2=HalfOpen
     failure_count:       UInt16,
     success_count:       UInt16,           // для пробной фазы HalfOpen
@@ -177,9 +179,12 @@ public type InlineRetryPolicy is {
 ```
 
 Четыре слота хранят встроенные политики повторов (`EnvInlineRetryPolicy` внутри
-`RecoveryContext` в `core/runtime/env.vr`, зеркально отражающие автономный тип
-`InlineRetryPolicy` из `core/runtime/recovery.vr`). Необязательный словарь
-переполнения принадлежит самой среде.
+`RecoveryContext` в `core/runtime/env.vr`, использующие приведённую выше
+раскладку с полями `backoff_strategy`, `jitter_factor` и `_padding: [Byte; 12]`;
+в `core/runtime/recovery.vr` определён отдельный 32-байтный тип
+`InlineRetryPolicy` с полями `backoff_type`, `jitter_type`, `jitter_value` и
+`_padding: [Byte; 11]`). Необязательный словарь `retry_policies_overflow`
+принадлежит самой среде.
 
 ### Правила наследования {#inheritance-rules}
 
@@ -243,6 +248,14 @@ API отправки отсоединённых задач возвращает 
 | `embedded` | — | Только стек | Только текущий | Только MMIO / регистры | Микроконтроллеры, автономные системы (freestanding) |
 | `no_runtime` (`@cfg(runtime = "none")`) | — | Только стек | Только текущий | Нет | Полное отсутствие рантайма — `core/sys/no_runtime.vr` |
 
+В `core/runtime/config.vr` профили `FullRuntime`, `SingleThreadRuntime` и
+`SyncRuntime` реализуют `RuntimeIoDriver` через `PlatformIOEngine`
+(ограниченные блокирующие передачи во время `submit` с очередью принадлежащих
+драйверу завершений однократной доставки), тогда как
+`@cfg(any(runtime = "no_heap", runtime = "embedded"))` сопоставляет оба профиля
+`no_heap` и `embedded` с `EmbeddedRuntime` (`StackAllocator<4096>`,
+`NoopExecutor`, `NoopDriver`).
+
 ## Область видимости и жизненный цикл задач {#scope-and-task-lifecycle}
 
 `core.runtime.is_initialized()` проверяет `ctx_has(RUNTIME_SCOPE_SLOT)` (слот
@@ -257,6 +270,14 @@ API отправки отсоединённых задач возвращает 
 отдельные среды; при возврате или раскрутке стека интерпретатор восстанавливает
 предыдущие потоково-локальные слоты контекстов. Нативная раскрутка может
 завершиться сбоем до достижения обратного вызова.
+
+Среда передаётся непосредственно в ограниченный областью обратный вызов как
+`&mut ExecutionEnv`, а не предоставляется через глобальный поиск или отдельные
+функции входа/выхода. `ExecutionEnv` предоставляет `id()`, `parent_id()`,
+`age_nanos()`, `memory()` / `memory_mut()`, `capabilities()` /
+`capabilities_mut()`, `error_recovery()` / `error_recovery_mut()`,
+`concurrency()` / `concurrency_mut()` и `cleanup()` (также вызываемый
+автоматически из `Drop`).
 
 `SupervisorSpawnConfig.apply_to_env(parent.fork())` применяет типизированные привязки
 и поддерживаемые настройки среды к дочерней среде с ограниченной областью. Возвращённая среда
@@ -326,4 +347,4 @@ API. Приложение может использовать явные при�
 - **[Обработка ошибок](/ru/docs/language/error-handling)** —
   семантика `RecoveryContext` и дерево супервизии.
 - **[stdlib → runtime](/ru/docs/stdlib/runtime)** — пользовательские
-  API (`Runtime`, `Supervisor`, `block_on`).
+  API (`run`, `with_runtime`, `ExecutionEnv`, `Supervisor`, `Runtime`).

@@ -18,7 +18,7 @@ borrows freely from all of them, and differs in a few opinionated ways.
 | Layout | Constraint + **Flex** + **Grid** | Constraint only | CSS Grid / Flex | Yoga flex | Lip Gloss manual |
 | Widgets | 20 built-in | ~20 | ~40 | ~15 via Ink UI | Bubbles set (~15) |
 | Async | `task(future)` native | `tokio` you wire yourself | `async def`, native | async/await | `tea.Cmd` = `func() Msg` |
-| Subscriptions | First-class `Subscription` | Manual | CSS watchers, reactive | `useEffect` | `tea.Sub` (deprecated — now `Cmd`) |
+| Subscriptions | First-class `Subscription` | Manual | CSS watchers, reactive | `useEffect` | `tea.Sub` (replaced by `Cmd`) |
 | Cancellation | Structured, automatic | Manual | Automatic | Manual | Manual |
 | Unicode | Grapheme-aware; ZWJ emoji, flags | Via `unicode-width` | Full | Full | `runewidth` |
 | Mouse | SGR 1006 | SGR 1006 | SGR 1006 | SGR 1006 | SGR 1006 |
@@ -42,18 +42,17 @@ borrows freely from all of them, and differs in a few opinionated ways.
 * **Strong typing end-to-end.** Verum's `Command<Msg>` is parameterised;
   Bubble Tea's is `func() tea.Msg` with `interface{}` payloads.
 
-## What Textual does better (today)
+## Where Textual offers more {#what-textual-does-better-today}
 
-* **Declarative CSS.** Textual's TCSS is the most ergonomic terminal
-  styling language. Verum's `Theme` + `Style` builder is equivalent in
-  expressive power but not in terseness for static skins. This is on the
-  roadmap — see the [theming guide](./guides/styling-theming.md).
+* **Declarative CSS.** Textual's TCSS is a dedicated terminal styling language.
+  Verum's `Theme` + `Style` builder matches its expressive power with more
+  explicit code for static skins — see the [theming guide](./guides/styling-theming.md).
 * **40+ widgets.** Textual's widget library is the biggest in the
   industry. Verum ships 20 production-grade widgets; most missing ones
   (`DataTable`, `Switch`, `TabbedContent`, `Markdown`, `DirectoryTree`)
   can be assembled from existing primitives in < 200 lines.
 * **Web deployment.** Textual apps can run in a browser via `textual serve`.
-  Verum's path here goes through WASM + xterm.js; not yet shipped.
+  Browser deployment for Verum TUIs via WASM + xterm.js is unimplemented.
 
 ## What Ink/React-style does better
 

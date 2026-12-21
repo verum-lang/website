@@ -4,7 +4,7 @@ title: "Середовище виконання (θ+)"
 description: "Як пам'ять, повноваження, відновлення після помилок і конкурентність об'єднуються в єдиній структурі часу виконання — внутрішня будова середовища виконання Verum, задокументована відповідно до реалізації."
 locale: "uk"
 canonicalId: "architecture/execution-environment"
-canonicalSha256: "02f6dbe8f1feb6c7"
+canonicalSha256: "8a089a84e8e71b7c"
 slug: "/uk/docs/architecture/execution-environment"
 ---
 
@@ -43,7 +43,9 @@ public type MemoryContext is {
 
 ### Рівні безпеки часу виконання (CBGR) {#runtime-safety-tiers-cbgr}
 
-`detect_optimal_tier()` вибирає налаштування середовища для поточної збірки.
+`detect_optimal_tier()` у `core/runtime/env.vr` вибирає налаштування середовища
+для поточної збірки: `Tier0_Full` за `@cfg(debug_assertions)`, `Tier3_Unchecked`
+за `@cfg(runtime = "embedded")` та `Tier1_Epoch` в інших випадках.
 
 Попосилальний рівень, який компілятор фактично призначає, — це
 триваріантний `CbgrTier` у `crates/verum_cbgr`; див.
@@ -57,8 +59,8 @@ public type MemoryContext is {
 | `Tier2_Gen`       | бюджет ~3 нс                      | Лише покоління                                      |
 | `Tier3_Unchecked` | 0 нс                              | Без перевірок часу виконання (вимагає `unsafe`)     |
 
-Компілятор вибирає мінімальний рівень, коректність якого він може довести для кожного
-посилання. Див. [внутрішню будову CBGR](/uk/docs/architecture/cbgr-internals),
+Для окремих посилань компілятор обирає мінімальний `CbgrTier`, надійність якого
+він може довести. Див. [внутрішню будову CBGR](/uk/docs/architecture/cbgr-internals),
 щоб ознайомитися з аналізом втечі (escape analysis), який керує цим вибором.
 
 ### Семантика розгалуження (дочірні задачі) {#fork-semantics-child-tasks}
@@ -139,7 +141,7 @@ public type RecoveryContext is {
 ```verum
 @repr(C) @size(64)
 public type EnvInlineCircuitBreaker is {
-    name: [Byte; 24], name_len: UInt8,     // вбудоване ім'я до 24 байтів
+    name: [Byte; 24], name_len: UInt8,     // до 24 байтів UTF-8 вбудовано
     state: UInt8,                          // 0=Closed, 1=Open, 2=HalfOpen
     failure_count:       UInt16,
     success_count:       UInt16,           // для перевірки у стані HalfOpen
@@ -179,9 +181,12 @@ public type InlineRetryPolicy is {
 ```
 
 Чотири слоти утримують вбудовані політики повторних спроб (`EnvInlineRetryPolicy`
-у складі `RecoveryContext` у `core/runtime/env.vr`, що відповідає автономному
-типу `InlineRetryPolicy` у `core/runtime/recovery.vr`). Необов'язкова таблиця
-переповнення належить середовищу.
+у складі `RecoveryContext` у `core/runtime/env.vr`, що використовує наведену
+вище розкладку з полями `backoff_strategy`, `jitter_factor` і
+`_padding: [Byte; 12]`; у `core/runtime/recovery.vr` визначено окремий
+32-байтний тип `InlineRetryPolicy` із полями `backoff_type`, `jitter_type`,
+`jitter_value` та `_padding: [Byte; 11]`). Необов'язкова таблиця
+`retry_policies_overflow` належить середовищу.
 
 ### Правила успадкування {#inheritance-rules}
 
@@ -245,6 +250,13 @@ public type ConcurrencyContext is {
 | `embedded` | — | Лише стек | Лише поточний | Лише MMIO / регістри | Мікроконтролери, автономне середовище (freestanding) |
 | `no_runtime` (`@cfg(runtime = "none")`) | — | Лише стек | Лише поточний | Немає | Повна відсутність середовища виконання — `core/sys/no_runtime.vr` |
 
+У `core/runtime/config.vr` профілі `FullRuntime`, `SingleThreadRuntime` та
+`SyncRuntime` реалізують `RuntimeIoDriver` через `PlatformIOEngine` (обмежені
+блокувальні передачі під час `submit` із чергою власних завершень одноразової
+доставки), тоді як `@cfg(any(runtime = "no_heap", runtime = "embedded"))`
+зіставляє обидва профілі `no_heap` та `embedded` з `EmbeddedRuntime`
+(`StackAllocator<4096>`, `NoopExecutor`, `NoopDriver`).
+
 ## Область видимості та життєвий цикл задачі {#scope-and-task-lifecycle}
 
 `core.runtime.is_initialized()` перевіряє `ctx_has(RUNTIME_SCOPE_SLOT)` (слот
@@ -259,6 +271,13 @@ public type ConcurrencyContext is {
 середовища; під час повернення або розкручування стека (unwind) інтерпретатор
 відновлює попередні локальні для потоку слоти контексту. Нативне розкручування
 стека може зазнати невдачі до досягнення зворотного виклику.
+
+Середовище передається безпосередньо в обмежений областю зворотний виклик як
+`&mut ExecutionEnv`, а не через глобальний пошук або окремі функції входу/виходу.
+`ExecutionEnv` надає `id()`, `parent_id()`, `age_nanos()`, `memory()` /
+`memory_mut()`, `capabilities()` / `capabilities_mut()`, `error_recovery()` /
+`error_recovery_mut()`, `concurrency()` / `concurrency_mut()` і `cleanup()`
+(який також автоматично викликається через `Drop`).
 
 `SupervisorSpawnConfig.apply_to_env(parent.fork())` застосовує типізовані прив'язки
 та підтримувані налаштування середовища до дочірнього середовища з обмеженою областю видимості.
@@ -328,4 +347,4 @@ API. Застосунок може використовувати явні пр�
 - **[Обробка помилок](/uk/docs/language/error-handling)** —
   семантика `RecoveryContext` та дерево супервізії.
 - **[stdlib → runtime](/uk/docs/stdlib/runtime)** — користувацькі
-  API (`Runtime`, `Supervisor`, `block_on`).
+  API (`run`, `with_runtime`, `ExecutionEnv`, `Supervisor`, `Runtime`).

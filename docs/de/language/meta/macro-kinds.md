@@ -1,10 +1,10 @@
 ---
 sidebar_position: 3
 title: "Die vier Makroarten"
-description: "Derive-, Attribut-, funktionsähnliche und deklarative Makros in Verum — Syntax, Eingaben, Grammatikfragmente und aktuelle Compiler-Unterstützung."
+description: "Derive-, Attribut-, funktionsähnliche und deklarative Makros in Verum — Syntax, Eingaben, Grammatikfragmente und Compiler-Unterstützung."
 locale: "de"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "9ebfb66eac4322c4"
+canonicalSha256: "f25d4d39cfd86a3e"
 slug: "/de/docs/language/meta/macro-kinds"
 ---
 
@@ -59,7 +59,7 @@ public meta fn derive_summary<T>() -> TokenStream
 ```
 
 Auf dem gewöhnlichen Quellkompilierungspfad gibt das Anfordern eines nicht
-unterstützten oder benutzerdefinierten Derives in `@derive(...)` derzeit die
+unterstützten oder benutzerdefinierten Derives in `@derive(...)` die
 Warnung `W0507` aus.
 
 ## Attribut-Makros {#attribute-macros}
@@ -131,8 +131,8 @@ In Ausdrucksposition validiert der Compiler jeden `@name(...)`-Aufruf gegen
 - Ein unbekanntes `@name(...)` schlägt bei der Kompilierung mit **`E0410`**
   fehl (harter Fehler, wird niemals stillschweigend als `Unit` typisiert).
 - Der Aufruf eines benutzerdefinierten `meta`-Makros in Ausdrucksposition
-  schlägt derzeit mit **`E0441`** fehl (unter Angabe des Makronamens), solange
-  die Makroexpansion auf Ausdrucksebene noch nicht implementiert ist.
+  schlägt mit **`E0441`** fehl (unter Angabe des Makronamens); die
+  Makroexpansion auf Ausdrucksebene ist nicht implementiert.
 
 ```verum
 mount core.meta.token.{TokenStream};
@@ -162,7 +162,7 @@ public meta fn sql_query(tokens: TokenStream) -> TokenStream
 let rows = @sql_query("SELECT id, name FROM users");
 ```
 
-Hinweis zu Begrenzern: Im aktuellen Parser parst ein in geschweiften Klammern
+Hinweis zu Begrenzern: Im Parser parst ein in geschweiften Klammern
 stehendes `@name{ ... }` in Ausdrucksposition sein Inneres als Verum-Ausdrücke
 statt als beliebige Fremdsyntax (im Gegensatz zu `quote { ... }`, das
 balancierte Token-Trees akzeptiert). Für eingebettete Domänensprachen wie SQL,
@@ -215,15 +215,14 @@ public meta log_value(label: expr, value: expr) {
 @log_value("count", count);
 ```
 
-:::note{title="Aktueller Expansionsstatus für `meta`-Regeln"}
+:::note{title="Expansionsstatus für `meta`-Regeln"}
 
 Der Parser akzeptiert `meta name(params) { pattern => expr }`-Deklarationen und
 unterdrückt Warnungen wegen unbekannter Namen (`E0410`) für Aufrufe, die auf
 eine `meta`-Deklaration im selben Modul passen. Zur Typprüfungszeit meldet der
-Aufruf eines benutzerdefinierten `meta`-Makros derzeit **`E0441`** (mit dem
-Hinweis, dass Makroexpansion auf Ausdrucksebene noch nicht abgesenkt wird);
-verwenden Sie eine gewöhnliche `fn`, bis die Expansion in den Ausführungspfad
-eingebunden ist.
+Aufruf eines benutzerdefinierten `meta`-Makros **`E0441`** (Makroexpansion auf
+Ausdrucksebene ist nicht implementiert); verwenden Sie eine gewöhnliche `fn`,
+wo Auswertung erforderlich ist.
 
 :::
 

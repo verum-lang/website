@@ -4,7 +4,7 @@ title: "Ausführungsumgebung (θ+)"
 description: "Wie Speicher, Capabilities, Fehlerbehebung und Nebenläufigkeit in einer Laufzeitstruktur zusammenwirken — die Interna der Verum-Laufzeit, dokumentiert anhand der Implementierung."
 locale: "de"
 canonicalId: "architecture/execution-environment"
-canonicalSha256: "02f6dbe8f1feb6c7"
+canonicalSha256: "8a089a84e8e71b7c"
 slug: "/de/docs/architecture/execution-environment"
 ---
 
@@ -43,7 +43,9 @@ Eine eigenständige Wurzel hat keinen angehängten Allokator. Eine konfigurierte
 
 ### Laufzeit-Sicherheitsstufen (CBGR) {#runtime-safety-tiers-cbgr}
 
-`detect_optimal_tier()` wählt die Umgebungseinstellung für den aktuellen Build aus.
+`detect_optimal_tier()` in `core/runtime/env.vr` wählt die Umgebungseinstellung
+für den aktuellen Build: `Tier0_Full` unter `@cfg(debug_assertions)`,
+`Tier3_Unchecked` unter `@cfg(runtime = "embedded")` und sonst `Tier1_Epoch`.
 
 Die pro Referenz vom Compiler tatsächlich zugewiesene Stufe ist das
 dreiwertige `CbgrTier` in `crates/verum_cbgr`; siehe
@@ -57,8 +59,8 @@ dreiwertige `CbgrTier` in `crates/verum_cbgr`; siehe
 | `Tier2_Gen`       | ~3 ns Budget            | Nur Generation                                   |
 | `Tier3_Unchecked` | 0 ns                    | Keine Laufzeitprüfungen (erfordert `unsafe`)     |
 
-Der Compiler wählt die minimale Stufe, deren Korrektheit er pro Referenz
-beweisen kann. Siehe [CBGR-Interna](/de/docs/architecture/cbgr-internals)
+Für einzelne Referenzen wählt der Compiler das minimale `CbgrTier`, das er als
+sicher beweisen kann. Siehe [CBGR-Interna](/de/docs/architecture/cbgr-internals)
 für die Escape-Analyse, die diese Auswahl steuert.
 
 ### Fork-Semantik (Kind-Tasks) {#fork-semantics-child-tasks}
@@ -137,7 +139,7 @@ public type RecoveryContext is {
 ```verum
 @repr(C) @size(64)
 public type EnvInlineCircuitBreaker is {
-    name: [Byte; 24], name_len: UInt8,     // bis zu 24 Zeichen Inline-Name
+    name: [Byte; 24], name_len: UInt8,     // bis zu 24 UTF-8-Bytes inline
     state: UInt8,                          // 0=Closed, 1=Open, 2=HalfOpen
     failure_count:       UInt16,
     success_count:       UInt16,           // für Half-Open-Testlauf
@@ -178,9 +180,11 @@ public type InlineRetryPolicy is {
 ```
 
 Vier Slots nehmen Inline-Wiederholungsrichtlinien auf (`EnvInlineRetryPolicy`
-in `RecoveryContext` in `core/runtime/env.vr`, als Gegenstück zum eigenständigen
-`InlineRetryPolicy` in `core/runtime/recovery.vr`). Die optionale Überlauf-Map
-gehört zur Umgebung.
+in `RecoveryContext` in `core/runtime/env.vr`, mit dem obigen Layout aus
+`backoff_strategy`, `jitter_factor` und `_padding: [Byte; 12]`;
+`core/runtime/recovery.vr` definiert ein separates 32-Byte-`InlineRetryPolicy`
+mit `backoff_type`, `jitter_type`, `jitter_value` und `_padding: [Byte; 11]`).
+Die optionale `retry_policies_overflow`-Map gehört zur Umgebung.
 
 ### Vererbungsregeln {#inheritance-rules}
 
@@ -244,6 +248,14 @@ schließt die Profile `embedded` und `none` über
 | `embedded` | — | Nur Stack | Nur aktueller | Nur MMIO / Register | Mikrocontroller, Freestanding |
 | `no_runtime` (`@cfg(runtime = "none")`) | — | Nur Stack | Nur aktueller | Keiner | Gar keine Laufzeit — `core/sys/no_runtime.vr` |
 
+In `core/runtime/config.vr` implementieren `FullRuntime`, `SingleThreadRuntime`
+und `SyncRuntime` das Protokoll `RuntimeIoDriver` über `PlatformIOEngine`
+(begrenzte blockierende Transfers während `submit` mit eigenen, einfach
+ausgelieferten eingereihten Abschlüssen), während
+`@cfg(any(runtime = "no_heap", runtime = "embedded"))` sowohl `no_heap` als
+auch `embedded` auf `EmbeddedRuntime` (`StackAllocator<4096>`, `NoopExecutor`,
+`NoopDriver`) abbildet.
+
 ## Gültigkeitsbereich und Task-Lebenszyklus {#scope-and-task-lifecycle}
 
 `core.runtime.is_initialized()` prüft `ctx_has(RUNTIME_SCOPE_SLOT)` (Slot `12_u8`),
@@ -258,6 +270,14 @@ Stack legt und dessen Token in `RUNTIME_SCOPE_SLOT` einträgt; der Rückgabetyp 
 erhalten eigene Umgebungen; bei Rückkehr oder Unwind stellt der Interpreter die
 vorherigen thread-lokalen Kontext-Slots wieder her. Ein nativer Unwind kann
 fehlschlagen, bevor der Callback erreicht wird.
+
+Die Umgebung wird direkt als `&mut ExecutionEnv` an den bereichsgebundenen
+Callback übergeben, statt über einen globalen Umgebungszugriff oder getrennte
+Enter-/Exit-Funktionen bereitgestellt zu werden. `ExecutionEnv` bietet `id()`,
+`parent_id()`, `age_nanos()`, `memory()` / `memory_mut()`, `capabilities()` /
+`capabilities_mut()`, `error_recovery()` / `error_recovery_mut()`,
+`concurrency()` / `concurrency_mut()` und `cleanup()` (auch automatisch über
+`Drop` aufgerufen).
 
 `SupervisorSpawnConfig.apply_to_env(parent.fork())` wendet typisierte Bindungen
 und unterstützte Umgebungseinstellungen auf ein gescoptes Kind an. Die zurückgegebene Umgebung
@@ -327,4 +347,4 @@ implementieren. Siehe die
 - **[Fehlerbehandlung](/de/docs/language/error-handling)** —
   Semantik von `RecoveryContext` und der Supervisionsbaum.
 - **[stdlib → runtime](/de/docs/stdlib/runtime)** — die benutzerseitigen
-  APIs (`Runtime`, `Supervisor`, `block_on`).
+  APIs (`run`, `with_runtime`, `ExecutionEnv`, `Supervisor`, `Runtime`).
