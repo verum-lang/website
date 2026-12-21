@@ -4,7 +4,7 @@ title: Inkrementelle Kompilierung
 description: "Kompilierungs-Caches, Invalidierungsgrenzen, parallele Stdlib-Prüfungen und Profiling."
 locale: "de"
 canonicalId: "architecture/incremental-compilation"
-canonicalSha256: "0fa0600f6dabc0b6"
+canonicalSha256: "d054cb622f53bd4b"
 slug: "/de/docs/architecture/incremental-compilation"
 ---
 
@@ -81,14 +81,18 @@ Bytecode-Schema. Das Nachschlagen prüft die aufgezeichneten Quell- und
 Abhängigkeits-Metadaten. Kann die Compiler-Identität nicht gelesen werden, kann
 der Skript-Schlüssel nicht erzeugt werden.
 
-Der Native-Objekt-Schlüssel umfasst den Quellinhalt, die ausgewählte
-Standardbibliothek auf der Festplatte, Zielplattform und
-Lowering-Konfiguration. Eine nicht verfügbare Compiler-Identität deaktiviert die
-Wiederverwendung von Objekten für diese Kompilierung. Der Native-Cache wird
-umgangen, wenn sein Schlüssel die Kompilierung nicht abdecken kann,
-einschließlich zusammengeführter Projektmodule oder externer Cogs, Builds ohne
-eingebettetes Bibliotheksarchiv sowie Modi, die Live-LLVM-Ausgabe erfordern, wie
-LTO oder IR-Emission.
+Der Native-Objekt-Schlüssel umfasst die Eingabe-Quellbytes, den Digest der
+ausführbaren Compiler-Datei, den Digest des ausgewählten eingebetteten
+Standardbibliotheksarchivs samt zugehörigen Deklarations-Metadaten sowie
+Zielplattform und Lowering-Konfiguration — sodass eigenständige SDK-Binaries
+zwischengespeicherte AOT-Objekte wiederverwenden, ohne einen angrenzenden
+`core/`-Quellbaum zu benötigen. Eine nicht verfügbare Compiler-Identität
+deaktiviert die Wiederverwendung von Objekten für diese Kompilierung. Der
+Native-Cache wird umgangen, wenn sein Schlüssel die Kompilierung nicht abdecken
+kann, einschließlich expliziter Quellüberschreibungen der Standardbibliothek,
+injizierter Deklarationen, zusammengeführter Projektmodule oder externer Cogs,
+Builds ohne eingebettetes Bibliotheksarchiv sowie Modi, die Live-LLVM-Ausgabe
+erfordern, wie LTO oder IR-Emission.
 
 Die Akzeptanz eines Cache-Eintrags ersetzt nicht die Verifikationspflichten des
 Programms. Siehe

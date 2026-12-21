@@ -4,7 +4,7 @@ title: Грамматика (EBNF)
 description: Полная лексическая и синтаксическая грамматика Verum — авторитетная спецификация.
 locale: "ru"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "afe946a7d0aff0f3"
+canonicalSha256: "b185abc81070eac7"
 slug: "/ru/docs/reference/grammar-ebnf"
 ---
 
@@ -70,7 +70,8 @@ comment         = line_comment | block_comment ;
 ```
 
 Блочные комментарии **вкладываются** на произвольную глубину (`/* внешний /* внутренний */ снова внешний */`),
-что отслеживается лексером (`crates/verum_lexer/src/token.rs::skip_block_comment`).
+что итеративно отслеживается с затратами стека `O(1)` нативным сканером на чистом Rust
+(`crates/verum_lexer/src/scanner.rs`, `Scanner::skip_trivia`).
 Документирующие комментарии являются поверхностным синтаксическим сахаром (`///` → `@doc("…")`).
 
 ### 1.2 Идентификаторы {#1-2-identifiers}

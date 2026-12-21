@@ -4,7 +4,7 @@ title: "security — обзор"
 description: "Примитивы безопасности Verum — криптография, теги классификации времени выполнения, регионы, возможности, идентификация, секреты. Единая стандартная библиотека промышленного уровня."
 locale: "ru"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "11e565973d6f6691"
+canonicalSha256: "3caaa60273ceff8b"
 slug: "/ru/docs/stdlib/security/overview"
 ---
 
@@ -253,7 +253,7 @@ core/security/
 | ML-KEM | ✅ Чистый Verum | FIPS 203 ML-KEM-512 / 768 / 1024 реализован на чистом Verum (`core/security/pq/ml_kem.vr`) поверх SHA-3 / SHAKE с арифметикой NTT и декапсуляцией с неявным отклонением. |
 | ML-DSA | ✅ Чистый Verum | FIPS 204 ML-DSA-44 / 65 / 87 реализован на чистом Verum (`core/security/pq/ml_dsa.vr`) с хеджированной подписью и проверкой. |
 | SLH-DSA (SPHINCS+) | ✅ Чистый Verum | Все 12 наборов параметров FIPS 205 (SHA-2 и SHAKE, `s`/`f`) реализованы на чистом Verum (`core/security/pq/sphincs_plus.vr`) с итеративным treehash. |
-| BLS12-381 | ✅ Чистый Verum | CIOS-арифметика Монтгомери с 32-битными словами, башня `F_{p^2} -> F_{p^6} -> F_{p^12}`, оптимальное спаривание Ате, хеширование на кривую SSWU по RFC 9380, подписи IETF draft-05, агрегирование и пороговое объединение по Шамиру (`core/security/ecc/bls12_381.vr`). |
+| BLS12-381 | ✅ Чистый Verum | CIOS-арифметика Монтгомери с 32-битными словами, башня `F_{p^2} -> F_{p^6} -> F_{p^12}`, распаковка точек, оптимальное спаривание Ате, мультиспаривание, билинейность, хеширование на кривую SSWU по RFC 9380, подписи IETF draft-05, агрегирование и пороговое объединение по Шамиру (`core/security/ecc/bls12_381.vr`); выполняется нативно на Уровне 1 AOT и Уровне 0 без libc за пределами документированного ABI ОС. |
 | Halo2 + KZG10 и STARK + FRI | ✅ Чистый Verum | Движок Plonkish + KZG10 поверх BLS12-381 на чистом Verum (`core/security/zk/halo2/engine.vr`) и движок STARK + FRI поверх полей Goldilocks/BabyBear/Mersenne31 и пользовательских полей (`core/security/zk/stark/engine.vr`). |
 | Ed25519 | ✅ Чистый Verum | Подписи RFC 8032 в `core/security/ecc/ed25519.vr` (используются также в ECVRF). |
 | P-256 (ECDSA + ECDHE) | ✅ Чистый Verum | Арифметика кривой NIST P-256, ECDH и ECDSA по FIPS 186-4 в `core/security/ecc/p256.vr`. |

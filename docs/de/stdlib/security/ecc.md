@@ -4,7 +4,7 @@ title: "ecc — Elliptische-Kurven-Kryptografie"
 description: "Ed25519-Signaturen, X25519-ECDH, NIST P-256, ECVRF (RFC 9381), pairingfreundliche BLS12-381-Schwellenwertsignaturen."
 locale: "de"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "62d638cbff6f6e09"
+canonicalSha256: "d441de8fc6f84b75"
 slug: "/de/docs/stdlib/security/ecc"
 ---
 
@@ -15,9 +15,10 @@ slug: "/de/docs/stdlib/security/ecc"
 `core.security.ecc` liefert reine Verum-Implementierungen für **Ed25519** (RFC 8032),
 **X25519** (RFC 7748), **NIST P-256** (FIPS 186-4), **ECVRF** (RFC 9381) und
 **BLS12-381** (IETF-Entwurf-05-Signaturen, Pairings und Schwellenwertaggregation)
-— ohne C/C++-Shims und ohne unregistrierte Intrinsics. Prüfen Sie unter Stufe-1-AOT
-einzelne Lowering-Pfade fester Arrays separat für Ihre Zielplattform, bevor Sie
-sich auf native Ausführung verlassen.
+— ohne C/C++-Shims und ohne unregistrierte Intrinsics. Punktdekompression,
+Optimal-Ate-Pairing, Multi-Pairing und Bilinearität von BLS12-381 in reinem
+Verum laufen nativ in Stufe-1-AOT ohne libc außerhalb der dokumentierten
+Betriebssystem-ABI.
 
 :::
 
@@ -138,9 +139,9 @@ implement X25519 {
 }
 ```
 
-Alle drei 32-Byte-Typen sind eigenständige nominale Typen — Sie können
-nicht versehentlich einen öffentlichen Schlüssel dort übergeben, wo ein
-geheimer erwartet wird (Fehler zur Kompilierzeit).
+Alle drei 32-Byte-Typen sind semantische Typaliase für `[Byte; 32]`, die
+geheime Schlüssel, öffentliche Schlüssel und gemeinsame Geheimnisse in
+API-Signaturen klar unterscheiden.
 
 ## Schnellstart — vollständiger ECDH-Austausch {#quick-start-full-ecdh-exchange}
 
@@ -345,8 +346,8 @@ All-Zero-Ergebnis `X25519Error.AllZeroOutput` zurück.
   Kombinieren Sie es mit einer Nonce oder Sequenznummer.
 - **Authentifizierung.** Ephemer-ephemeres ECDH bietet Perfect Forward
   Secrecy, ABER keine Authentifizierung. Kombinieren Sie es mit Signaturen
-  (ML-DSA oder, sobald ausgeliefert, Ed25519), wenn Sie sicherstellen
-  müssen, dass Sie mit der richtigen Gegenstelle sprechen.
+  (Ed25519 oder ML-DSA), wenn Sie sicherstellen müssen, dass Sie mit der
+  richtigen Gegenstelle sprechen.
 
 ### Low-Order-Punkt-Angriff im Detail {#low-order-point-attack-in-detail}
 
@@ -455,8 +456,8 @@ zum öffentlichen Schlüssel pseudozufällig.
 ### Ciphersuite {#ciphersuite}
 
 `ECVRF-EDWARDS25519-SHA512-TAI` (RFC 9381 §5.5) — Edwards25519-Gruppe +
-SHA-512-Hash + Try-and-Increment Hash-to-Curve. In v0.1 als einzige Suite
-festgelegt.
+SHA-512-Hash + Try-and-Increment Hash-to-Curve. Dies ist die von
+`core.security.ecc.vrf` bereitgestellte Standard-ECVRF-Ciphersuite.
 
 ### Wire-Größen {#wire-sizes}
 
@@ -574,9 +575,11 @@ sig.verify(&pk, b"message")?;
 // Multi-Sig (alle signieren dasselbe m). PoP zuerst erforderlich.
 let pop  = sk.prove_possession(BlsCipherSuite.MinPk);
 pk.verify_possession(&pop)?;
-let agg_sig = aggregate_signatures(&[sig1, sig2, sig3])?;
-let agg_pk  = aggregate_public_keys(&[pk1, pk2, pk3])?;
-fast_aggregate_verify(&[pk1, pk2, pk3], b"message", &agg_sig)?;
+let sigs: List<BlsSignature> = [sig1, sig2, sig3];
+let pks:  List<BlsPublicKey> = [pk1, pk2, pk3];
+let agg_sig = aggregate_signatures(&sigs)?;
+let agg_pk  = aggregate_public_keys(&pks)?;
+fast_aggregate_verify(&pks, b"message", &agg_sig)?;
 
 // Aggregate-Verify (jeder Unterzeichner hat eine eigene Nachricht).
 aggregate_verify(&public_keys, &messages, &agg_sig)?;
@@ -611,7 +614,8 @@ Intrinsics:
 
 - **Körper- und Turmarithmetik**: CIOS-Montgomery-Arithmetik mit 32-Bit-Limbs über `UInt64` (12 Limbs für `F_p`, 8 Limbs für `F_r`) sowie der vollständige Erweiterungsturm `F_{p^2} -> F_{p^6} -> F_{p^12}`.
 - **Gruppengesetze & Untergruppenprüfungen**: Vollständige projektive `E_1`-/`E_2`-Additionsformeln, schnelle `G1`-/`G2`-Untergruppenmitgliedschaftsprüfungen sowie RFC-9380-SSWU-Hash-to-Curve mit 11-Isogenie-/3-Isogenie-Abbildungen und Kofaktor-Bereinigung.
-- **Pairings & Signaturen**: Optimal-Ate-Multi-Pairing mit optimaler finaler Exponentiation, BLS-Signieren/-Verifizieren gemäß IETF-Entwurf-05, Besitznachweise (`prove_possession` / `verify_possession`), Signatur- und Public-Key-Aggregation sowie `t`-aus-`n`-Shamir-Schwellenwertrekonstruktion (`threshold_combine`).
+- **Pairings & Signaturen**: Optimal-Ate-Pairing (`pairing`) und Multi-Pairing (`multi_pairing`) mit optimaler finaler Exponentiation, BLS-Signieren/-Verifizieren gemäß IETF-Entwurf-05, Besitznachweise (`prove_possession` / `verify_possession`), Signatur- und Public-Key-Aggregation sowie `t`-aus-`n`-Shamir-Schwellenwertrekonstruktion (`threshold_combine`).
+- **Native Ausführung in Stufe-1-AOT**: Punktdekompression (`G1Point.from_compressed` / `G2Point.from_compressed`), Optimal-Ate-Pairing, Multi-Pairing und Bilinearität laufen nativ sowohl in Stufe-1-AOT als auch in Stufe 0 — ohne libc außerhalb der dokumentierten Betriebssystem-ABI.
 
 ### Referenzen {#references-2}
 

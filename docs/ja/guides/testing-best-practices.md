@@ -4,7 +4,7 @@ title: テストのベストプラクティス
 description: "Verum ドキュメント: テストのベストプラクティス。"
 locale: "ja"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "30ea6c06dfa43869"
+canonicalSha256: "b44f1f7f0374b51d"
 slug: "/ja/docs/guides/testing-best-practices"
 ---
 
@@ -77,7 +77,7 @@ my_cog/
 | 範囲チェック | `assert_between(v, lo, hi)` |
 | リストの昇順チェック | `assert_is_sorted(&xs)` |
 | 要素の包含チェック | `assert_contains(&xs, &needle)` |
-| パニックの期待 | `assert_panics(\|\| risky())` |
+| パニックの期待 | `catch_unwind(\|\| risky())`（`core.base.panic` より） |
 | Optional/Result の成功 | `assert_some(opt)`, `assert_ok(res)` |
 | Optional/Result の失敗 | `assert_none`, `assert_err` |
 
@@ -272,16 +272,16 @@ verum test --filter parser --skip slow_parse --skip wip_parser
 | 適している用途 | 適していない用途 |
 |------------|------------------|
 | 開発中の高速な変更〜実行ループ | サブプロセスを起動する結合テスト |
-| 詳細な診断情報付きでの `@property` 失敗の再現 | カバレッジ計測（LLVM 計装が行われないため） |
+| 詳細な診断情報付きでの `@property` 失敗の再現 | カバレッジ計装（`--coverage` は AOT ビルドを対象とします） |
 | FFI プリミティブを多用するテスト | マージ前の最終健全性チェック |
 
 `verum test --aot`（Tier 1、デフォルト）:
 
 | 適している用途 | 適していない用途 |
 |------------|------------------|
-| CI ゲート | 素早いローカルフィードバック（LLVM のウォームアップ時間がかかるため） |
-| カバレッジ計測の実行 | デバッグ中の単一テスト再現 |
-| 実際の性能アサーション | 該当コードパスで AOT パスが不安定な場合 |
+| CI ゲートおよびスタンドアロン SDK の検証 | 素早いローカルフィードバック（LLVM のウォームアップ時間がかかるため） |
+| リリース同等のネイティブ検証 | デバッグ中の単一テスト再現 |
+| 実際の性能アサーション | インタラクティブな変更〜実行ループ |
 
 AOT とインタプリタの結果が食い違った場合、その食い違い*自体がバグです*。バグ報告を上げてください。
 
@@ -295,7 +295,7 @@ parallel     = true        # デフォルト: false（決定的な実行順序�
 timeout_secs = 30          # 0 = テストごとのタイムアウトなし
 ```
 
-`parallel = true` の場合に CLI からスレッド数を上書きする方法:
+`parallel = true` の場合に CLI からスレッド数を上書きする方法（デフォルトでは、並列 LLVM メモリ使用量を抑えるため `--aot` は 2 ワーカー、`--interp` はホスト CPU 数を使用します）:
 
 ```bash
 verum test --test-threads 4    # 最大 4 ワーカーに制限
@@ -378,21 +378,11 @@ JSON スキーマは安定しており、回帰 DB には `verum-pbt-regressions
 verum test --aot --coverage
 ```
 
-`target/coverage/` 配下に LLVM の `.profraw` ファイルを出力します。現在はパススルー仕様であるため、次のコマンドでレポートを生成してください。
-
-```bash
-llvm-profdata merge -sparse target/coverage/*.profraw -o merged.profdata
-llvm-cov report   ./target/test/test_*  --instr-profile=merged.profdata
-llvm-cov show     ./target/test/test_*  --instr-profile=merged.profdata --format=html -o target/coverage/html
-```
-
-Stage-2 ではこれが単一の `verum coverage` コマンドに統合される予定です。
+`--coverage` は AOT テストバイナリに関数ごとのエントリカウンタ配列を計装し、計装された関数数を報告します。これらのカウンタを外部プロファイル形式（`.profraw` / `llvm-cov` など）へエクスポートする機能はまだ実装されていません。正確な対応範囲については **[ツール → テスト（カバレッジ）](/ja/docs/tooling/testing#coverage)** を参照してください。
 
 ### 追跡すべき指標 {#what-to-track}
 
-行カバレッジではなく **分岐（branch）カバレッジ** を追跡してください。単一の文を持つ `match` アームは 1 つの入力で「カバー済み」になり得ますが、それでも誤記されたパターンを見逃していることがあります。`llvm-cov` は両方を報告するので、branch 列を確認してください。
-
-検証を意識するプロジェクトでは、分岐カバレッジは上限ではなく*最低ライン*です。ロードマップ（Stage 3）では「篩カバレッジ（refinement coverage）」— テストスイートが篩述語空間のどれだけの割合を探索したか — を追加予定です。
+プロファイルエクスポートが実装されたら、単純な行カバレッジではなく **分岐（branch）カバレッジ** を優先してください。単一の文を持つ `match` アームは 1 つの入力でカバー済みになっても、未テストの分岐を隠している場合があります。検証を意識するプロジェクトでは、分岐テストを篩契約や `@property` ジェネレータと組み合わせてください。
 
 ## ベンチマーク — いつ、何を、どう測るか {#benchmarking-when-what-how}
 

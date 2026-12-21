@@ -4,7 +4,7 @@ title: "security — vue d'ensemble"
 description: "Primitives de sécurité de Verum — cryptographie, étiquettes de classification à l'exécution, régions, capacités, identité, secrets. Bibliothèque unifiée de niveau industriel."
 locale: "fr"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "11e565973d6f6691"
+canonicalSha256: "3caaa60273ceff8b"
 slug: "/fr/docs/stdlib/security/overview"
 ---
 
@@ -200,7 +200,7 @@ le tableau ci-dessous pour le statut actuel par primitive et par niveau.
 | ML-KEM | ✅ Verum pur | FIPS 203 ML-KEM-512 / 768 / 1024 implémenté en Verum pur (`core/security/pq/ml_kem.vr`) sur SHA-3 / SHAKE avec arithmétique NTT et décapsulation à rejet implicite. |
 | ML-DSA | ✅ Verum pur | FIPS 204 ML-DSA-44 / 65 / 87 implémenté en Verum pur (`core/security/pq/ml_dsa.vr`) avec signature sécurisée (hedged) et vérification. |
 | SLH-DSA (SPHINCS+) | ✅ Verum pur | FIPS 205, les 12 jeux de paramètres (SHA-2 et SHAKE, `s`/`f`) implémentés en Verum pur (`core/security/pq/sphincs_plus.vr`) avec `treehash` itératif. |
-| BLS12-381 | ✅ Verum pur | Arithmétique de Montgomery CIOS en membres de 32 bits, tour `F_{p^2} -> F_{p^6} -> F_{p^12}`, couplage d’Ate optimal, hachage vers la courbe SSWU RFC 9380, signatures IETF draft-05, agrégation et combinaison à seuil de Shamir (`core/security/ecc/bls12_381.vr`). |
+| BLS12-381 | ✅ Verum pur | Arithmétique de Montgomery CIOS en membres de 32 bits, tour `F_{p^2} -> F_{p^6} -> F_{p^12}`, décompression de points, couplage d’Ate optimal, multi-couplage, bilinéarité, hachage vers la courbe SSWU RFC 9380, signatures IETF draft-05, agrégation et combinaison à seuil de Shamir (`core/security/ecc/bls12_381.vr`) ; s’exécute nativement en Niveau 1 AOT et Niveau 0 sans libc en dehors de l’ABI système documentée. |
 | Halo2 + KZG10 & STARK + FRI | ✅ Verum pur | Moteur Plonkish + KZG10 en Verum pur sur BLS12-381 (`core/security/zk/halo2/engine.vr`) et moteur STARK + FRI sur Goldilocks/BabyBear/Mersenne31/corps personnalisés (`core/security/zk/stark/engine.vr`). |
 | Ed25519 | ✅ Verum pur | Signatures RFC 8032 dans `core/security/ecc/ed25519.vr` (partagé avec ECVRF). |
 | P-256 (ECDSA + ECDHE) | ✅ Verum pur | Arithmétique de courbe NIST P-256 FIPS 186-4, ECDH et ECDSA dans `core/security/ecc/p256.vr`. |

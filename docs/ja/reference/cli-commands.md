@@ -4,7 +4,7 @@ title: CLI コマンド
 description: "Verum ドキュメント: CLI コマンド。"
 locale: "ja"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "223b34e4007f9b55"
+canonicalSha256: "8d50ab283c2902c3"
 slug: "/ja/docs/reference/cli-commands"
 ---
 
@@ -103,7 +103,7 @@ slug: "/ja/docs/reference/cli-commands"
 
 ### `verum test` {#verum-test}
 
-`tests/` 内の `@test`、`@property`、`@test_case` 関数を検出して実行します。実行ティアは `--interp` / `--aot` で制御されます（デフォルトは AOT ですが、プロパティテストは設定にかかわらず常にインタープリタ経由で実行されます — 詳細は **[ツール → プロパティテスト](/ja/docs/tooling/property-testing)** を参照してください）。
+`tests/` 内の `@test`、`@property`、`@test_case` 関数を検出し、バイナリに組み込まれた事前コンパイル済み標準ライブラリアーカイブ（`runtime.vbca` および `runtime.core_metadata`）に対して実行します。隣接する `core/` ソースディレクトリは不要です。実行ティアは `--interp` / `--aot` で制御されます（デフォルトは AOT ですが、プロパティテストは設定にかかわらず常にインタープリタ経由で実行されます — 詳細は **[ツール → プロパティテスト](/ja/docs/tooling/property-testing)** を参照してください）。
 
 フィルタリング:
 - `--filter <STR>` — テスト名の部分文字列一致で絞り込みます。
@@ -121,8 +121,8 @@ slug: "/ja/docs/reference/cli-commands"
 ランタイム:
 - `--release`。
 - `--nocapture` — stdout/stderr を抑制しません。
-- `--test-threads <N>` — 並列ワーカー数（`verum.toml` で `[test] parallel = true` が必要）。専用の rayon プールで処理されます。
-- `--coverage` — カバレッジ計測を有効にします（llvm-cov へのパススルー）。
+- `--test-threads <N>` — `verum.toml` で `[test] parallel = true` が設定されている場合の並列ワーカー数（デフォルトは `--aot` で `2`、`--interp` でホスト CPU 数）。専用の rayon プールで処理されます。
+- `--coverage` — AOT テストバイナリで関数ごとのエントリカウンタによるカバレッジ計測を有効にします（外部ツール向けのプロファイルエクスポートは未実装です）。
 
 出力:
 - `--format pretty|terse|json|junit|tap|sarif`（デフォルト `pretty`）。`json` は NDJSON（テストごとに 1 イベントとサマリー）です。`junit`、`tap`、`sarif` はプリアンブルを抑制し、CI 取り込み用に単一のパース可能なドキュメントを出力します。
@@ -645,9 +645,10 @@ cog 配布レジストリの操作を行います。
 
 ### `verum stdlib <COMMAND>` {#verum-stdlib}
 
-標準ライブラリ `.vbca` アーカイブおよびローカル SDK ソースの管理を行います。
+標準ライブラリ `.vbca` アーカイブおよびローカル SDK ソースの管理を行います。通常の `verum build`、`verum run`、`verum test` コマンドは、バイナリに組み込まれた事前コンパイル済みアーカイブを直接利用するため隣接する `core/` ソースツリーを必要としません。ローカル SDK ソースツリーはソース走査ツール（`verum audit`、LSP の定義ジャンプ、デバッガのステップ実行）のみが必要とします。
 
 サブコマンド:
+- `check` — 指定した標準ライブラリモジュールを選択済みターゲットの宣言に対して型チェックします。
 - `precompile` — `core/` を `.vbca` アーカイブへ事前コンパイルします（デフォルト `target/precompiled-stdlib/runtime.vbca`、`--stdlib-path` でソースを上書き可能）。
 - `install` — ソース走査ツール（`verum audit`、LSP、デバッガ）向けに、一致する標準ライブラリ SDK ソースツリーを `~/.verum/sdk-<blake3-prefix>/core/` にインストールします。
 - `verify` — ディスク上の SDK の blake3 ダイジェストを実行中コンパイラの埋め込みアーカイブプレフィックスと再計算比較し、不一致なら非 0 で終了します。

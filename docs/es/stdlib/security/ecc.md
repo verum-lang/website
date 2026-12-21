@@ -4,7 +4,7 @@ title: ecc — criptografía de curva elíptica
 description: Firmas Ed25519, ECDH X25519, NIST P-256, ECVRF (RFC 9381) y firmas de umbral amigables con emparejamientos BLS12-381.
 locale: "es"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "62d638cbff6f6e09"
+canonicalSha256: "d441de8fc6f84b75"
 slug: "/es/docs/stdlib/security/ecc"
 ---
 
@@ -15,9 +15,10 @@ slug: "/es/docs/stdlib/security/ecc"
 `core.security.ecc` incluye implementaciones en Verum puro de **Ed25519** (RFC 8032),
 **X25519** (RFC 7748), **NIST P-256** (FIPS 186-4), **ECVRF** (RFC 9381) y
 **BLS12-381** (firmas, emparejamientos y agregación de umbral según el borrador-05 del IETF),
-sin capas intermedias en C/C++ ni intrínsecos sin registrar. En Nivel 1 AOT, verifique
-por separado cada ruta de descenso de arreglos fijos en su destino antes de depender de
-la ejecución nativa.
+sin capas intermedias en C/C++ ni intrínsecos sin registrar. La descompresión de
+puntos, el emparejamiento Ate óptimo, el emparejamiento múltiple y la
+bilinealidad de BLS12-381 en Verum puro se ejecutan de forma nativa en Nivel 1
+AOT sin libc fuera de la ABI documentada del sistema operativo.
 
 :::
 
@@ -133,9 +134,9 @@ implement X25519 {
 }
 ```
 
-Los tres tipos de 32 bytes son tipos nominales distintos — no es posible
-pasar accidentalmente una clave pública donde se esperaba un secreto
-(error en tiempo de compilación).
+Los tres tipos de 32 bytes son alias de tipo semánticos de `[Byte; 32]` que
+distinguen con claridad claves secretas, claves públicas y secretos compartidos
+en las firmas de API.
 
 ## Inicio rápido — intercambio ECDH completo {#quick-start-full-ecdh-exchange}
 
@@ -334,8 +335,7 @@ devuelve `X25519Error.AllZeroOutput` ante un resultado todo ceros.
   con un nonce o número de secuencia.
 - **Autenticación.** ECDH efímero-efímero ofrece confidencialidad directa perfecta
   PERO ninguna autenticación. Combínelo con firmas
-  (ML-DSA o, una vez disponible, Ed25519) si necesita saber que está
-  hablando con el par correcto.
+  (Ed25519 o ML-DSA) si necesita saber que está hablando con el par correcto.
 
 ### Ataque de punto de orden bajo en detalle {#low-order-point-attack-in-detail}
 
@@ -444,8 +444,7 @@ clave pública.
 ### Suite de cifrado {#ciphersuite}
 
 `ECVRF-EDWARDS25519-SHA512-TAI` (RFC 9381 §5.5) — grupo Edwards25519
-+ hash SHA-512 + *hash-to-curve* mediante probar e incrementar (*try-and-increment*). Fijada como
-la única suite en la v0.1.
++ hash SHA-512 + *hash-to-curve* mediante probar e incrementar (*try-and-increment*). Es la suite de cifrado ECVRF estándar proporcionada por `core.security.ecc.vrf`.
 
 ### Tamaños de transmisión {#wire-sizes}
 
@@ -560,9 +559,11 @@ sig.verify(&pk, b"message")?;
 // Multifirma (todos firman el mismo m). Se requiere PoP primero.
 let pop  = sk.prove_possession(BlsCipherSuite.MinPk);
 pk.verify_possession(&pop)?;
-let agg_sig = aggregate_signatures(&[sig1, sig2, sig3])?;
-let agg_pk  = aggregate_public_keys(&[pk1, pk2, pk3])?;
-fast_aggregate_verify(&[pk1, pk2, pk3], b"message", &agg_sig)?;
+let sigs: List<BlsSignature> = [sig1, sig2, sig3];
+let pks:  List<BlsPublicKey> = [pk1, pk2, pk3];
+let agg_sig = aggregate_signatures(&sigs)?;
+let agg_pk  = aggregate_public_keys(&pks)?;
+fast_aggregate_verify(&pks, b"message", &agg_sig)?;
 
 // Verificación agregada (cada firmante tiene su propio mensaje).
 aggregate_verify(&public_keys, &messages, &agg_sig)?;
@@ -596,7 +597,8 @@ puro** sin FFI, sin capas intermedias en C/C++ y sin intrínsecos sin registrar:
 
 - **Aritmética de cuerpos y torre**: aritmética de Montgomery CIOS de extremidades de 32 bits sobre `UInt64` (12 extremidades para `F_p`, 8 extremidades para `F_r`) y la torre completa de extensiones `F_{p^2} -> F_{p^6} -> F_{p^12}`.
 - **Leyes de grupo y comprobaciones de subgrupo**: fórmulas proyectivas completas de suma en `E_1` / `E_2`, comprobaciones rápidas de pertenencia a los subgrupos `G1` / `G2` y hash a curva SSWU según RFC 9380 con mapas de 11-isogenia / 3-isogenia y limpieza de cofactor.
-- **Emparejamientos y firmas**: multiemparejamiento Ate óptimo con exponenciación final óptima, firma y verificación BLS según el borrador-05 del IETF, pruebas de posesión (`prove_possession` / `verify_possession`), agregación de firmas y claves públicas, y reconstrucción por umbral Shamir `t` de `n` (`threshold_combine`).
+- **Emparejamientos y firmas**: emparejamiento Ate óptimo (`pairing`) y multiemparejamiento (`multi_pairing`) con exponenciación final óptima, firma y verificación BLS según el borrador-05 del IETF, pruebas de posesión (`prove_possession` / `verify_possession`), agregación de firmas y claves públicas, y reconstrucción por umbral Shamir `t` de `n` (`threshold_combine`).
+- **Ejecución nativa en Nivel 1 AOT**: la descompresión de puntos (`G1Point.from_compressed` / `G2Point.from_compressed`), el emparejamiento Ate óptimo, el multiemparejamiento y la bilinealidad se ejecutan de forma nativa tanto en Nivel 1 AOT como en Nivel 0, sin libc fuera de la ABI documentada del sistema operativo.
 
 ### Referencias {#references-2}
 

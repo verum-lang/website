@@ -4,7 +4,7 @@ title: 文法 (EBNF)
 description: Verum の字句文法および構文文法の完全な仕様 — 規範的リファレンス。
 locale: "ja"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "afe946a7d0aff0f3"
+canonicalSha256: "b185abc81070eac7"
 slug: "/ja/docs/reference/grammar-ebnf"
 ---
 
@@ -60,7 +60,7 @@ block_comment   = '/*' , { char_except_star_slash } , '*/' ;
 comment         = line_comment | block_comment ;
 ```
 
-ブロックコメントは任意の深さで**ネスト**でき（`/* outer /* inner */ still outer */`）、字句解析器（`crates/verum_lexer/src/token.rs::skip_block_comment`）によって追跡されます。ドキュメンテーションコメントは表層構文糖（`///` → `@doc("…")`）です。
+ブロックコメントは任意の深さで**ネスト**でき（`/* outer /* inner */ still outer */`）、純粋な Rust によるネイティブスキャナ（`crates/verum_lexer/src/scanner.rs`、`Scanner::skip_trivia`）が `O(1)` のスタック領域で反復的に追跡します。ドキュメンテーションコメントは表層構文糖（`///` → `@doc("…")`）です。
 
 ### 1.2 識別子 {#1-2-identifiers}
 

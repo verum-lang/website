@@ -4,7 +4,7 @@ title: テスト
 description: "Verum ドキュメント: テスト。"
 locale: "ja"
 canonicalId: "tooling/testing"
-canonicalSha256: "335994f2ba9e3646"
+canonicalSha256: "1268124608710bcd"
 slug: "/ja/docs/tooling/testing"
 ---
 
@@ -65,8 +65,10 @@ verum test --list --format json     # 機械可読形式
 | 起動時間 | ~0 ms | LLVM パス + プロセス起動（初回 ~200 ms） |
 | パニック報告 | Verum `Panic` 列挙型、完全なインタプリタ診断 | 終了コード + キャプチャされた stdout/stderr |
 | `@property` | ✅（PBT をサポートする唯一のティア — 反復ごとの引数注入にインプロセスでの Value 構築が必要） | 自動的にインタプリタへダウングレード |
-| カバレッジ (`--coverage`) | 対象外 | LLVM プロファイル計装 |
-| 主な用途 | 高速なローカル反復、不安定なテストの再現 | CI、リリース検証、カバレッジ計測 |
+| カバレッジ (`--coverage`) | 対象外 | 関数ごとのエントリカウンタ計装（エクスポートは未接続） |
+| 主な用途 | 高速なローカル反復、不安定なテストの再現 | CI、リリース検証 |
+
+`--interp` と `--aot` のいずれも `verum` バイナリに組み込まれた事前コンパイル済み標準ライブラリアーカイブ（`runtime.vbca` および `runtime.core_metadata`）に対して直接実行されるため、スタンドアロン SDK バイナリは隣接する `core/` ソースディレクトリを必要とせずにテストを実行できます。`[test].parallel = true` の場合、`--test-threads` のデフォルトは `--aot` で `2`（並列 LLVM メモリ使用量を抑えるため）、`--interp` でホスト CPU 数になります。
 
 `verum test --interp` は、選択されたテストファイル、cog ルート（存在する場合の `src/lib.vr` または `src/main.vr`）、およびそれがインポートする兄弟 `src` モジュールを型チェックしてコンパイルします。ルート関数はシグネチャに兄弟型を使用したり、兄弟関数を呼び出したり、`@const` で計算された値を返したりできます。テストが一度も呼び出さない兄弟関数であっても、型不一致があれば該当行が指摘されます。不正な形式のルートがある場合も実行前にテストが停止します。`--ignored` または `--include-ignored` で選択された無視済みテストも同じチェックを通過します。
 
@@ -331,10 +333,10 @@ tier = "aot"                 # run/test/bench のデフォルトティア
 | 機能 | 提供されるもの |
 |------------|-------------------|
 | `@test`, `@test_case`, `@property` | 単発・パラメータ化・ランダム化の 3 種類のテスト形式を 1 つの CLI から駆動 |
-| 拡張アサーション | `assert_approx_eq`、`assert_panics`、`assert_between`、`assert_is_sorted`、`assert_contains` — 単に *“assertion failed”* ではなく構造化された診断を出力 |
+| 拡張アサーション | `assert_approx_eq`、`assert_between`、`assert_is_sorted`、`assert_contains`、およびパニック期待向けの `catch_unwind` — 単に *“assertion failed”* ではなく構造化された診断を出力 |
 | プロパティランナー | Hedgehog スタイルの統合シュリンク、篩型駆動ジェネレータ、シードベースのリプレイ、自動削除型回帰データベース |
 | CI 統合 | JUnit XML、TAP v13、SARIF 2.1.0、NDJSON 出力形式 — すべて安定したスキーマ |
-| カバレッジ | `verum test --coverage` により `llvm-cov` 向けの LLVM `*.profraw` / `*.profdata` を生成（HTML、サマリー、`show`） |
+| カバレッジ | `verum test --coverage` は AOT テストバイナリを関数ごとのエントリカウンタで計装します（外部ツール向けのプロファイルエクスポートは未実装） |
 | ベンチマークハーネス | Criterion スタイルの時間予算、ブートストラップ 95% 信頼区間、Tukey 外れ値分類、ベースライン保存 / 読み込み / 差分比較 |
 
 このページの残りの部分では、これらの各項目を順に詳しく解説します。

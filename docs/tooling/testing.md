@@ -89,8 +89,15 @@ tests; differences are in failure-mode reporting and performance:
 | Startup | ~0 ms | LLVM path + process spawn (~200 ms first time) |
 | Panic reporting | Verum `Panic` enum, full interpreter diagnostics | exit code + captured stdout/stderr |
 | `@property` | ✅ (the only tier that supports PBT — per-iteration argument injection requires in-process Value construction) | downgrades to interpreter automatically |
-| Coverage (`--coverage`) | n/a | LLVM profile instrumentation |
-| Typical use | fast local iteration, flaky-test reproduction | CI, release validation, coverage runs |
+| Coverage (`--coverage`) | n/a | per-function entry counter instrumentation (export not yet wired) |
+| Typical use | fast local iteration, flaky-test reproduction | CI, release validation |
+
+Both `--interp` and `--aot` run directly against the `verum` binary's embedded
+precompiled standard-library archive (`runtime.vbca` and `runtime.core_metadata`),
+so standalone SDK binaries execute tests without requiring an adjacent `core/`
+source directory. When `[test].parallel = true`, `--test-threads` defaults to
+`2` under `--aot` (bounding concurrent LLVM memory) and to the host CPU count
+under `--interp`.
 
 `verum test --interp` type-checks and compiles the selected test file, the
 cog root (`src/lib.vr` or `src/main.vr`, when present), and the sibling
@@ -432,10 +439,10 @@ your test strategy at a glance:
 | Capability | What it gives you |
 |------------|-------------------|
 | `@test`, `@test_case`, `@property` | Three test shapes — single, parametrised, randomised — driven from one CLI |
-| Extended assertions | `assert_approx_eq`, `assert_panics`, `assert_between`, `assert_is_sorted`, `assert_contains` — every one printing structural diagnostics, not just *“assertion failed”* |
+| Extended assertions | `assert_approx_eq`, `assert_between`, `assert_is_sorted`, `assert_contains`, plus `catch_unwind` for expected panics — each printing structural diagnostics, not just *“assertion failed”* |
 | Property runner | Hedgehog-style integrated shrinking, refinement-type-driven generators, seed-based replay, auto-pruning regression database |
 | CI integration | JUnit XML, TAP v13, SARIF 2.1.0, NDJSON output formats — all stable schemas |
-| Coverage | `verum test --coverage` produces LLVM `*.profraw` / `*.profdata` for `llvm-cov` (HTML, summary, `show`) |
+| Coverage | `verum test --coverage` instruments AOT test binaries with per-function entry counters (profile export to external tools is not yet implemented) |
 | Bench harness | Criterion-style time budgets, bootstrap 95 % CI, Tukey outlier classification, baseline save / load / diff |
 
 The rest of this page works through each of those in detail.

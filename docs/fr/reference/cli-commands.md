@@ -4,7 +4,7 @@ title: Commandes CLI
 description: "Documentation Verum : Commandes CLI."
 locale: "fr"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "223b34e4007f9b55"
+canonicalSha256: "8d50ab283c2902c3"
 slug: "/fr/docs/reference/cli-commands"
 ---
 
@@ -134,7 +134,9 @@ lors des accès en cache à chaud. Définissez `VERUM_NO_CHECK_CACHE=1` pour con
 ### `verum test` {#verum-test}
 
 Découvre les fonctions `@test`, `@property` et `@test_case` dans `tests/`
-et les exécute. Le niveau d’exécution est contrôlé par `--interp` / `--aot` (par défaut :
+et les exécute directement sur l’archive précompilée embarquée de la bibliothèque
+standard du binaire (`runtime.vbca` et `runtime.core_metadata`), sans nécessiter
+de répertoire source `core/` adjacent. Le niveau d’exécution est contrôlé par `--interp` / `--aot` (par défaut :
 AOT ; les tests de propriétés passent toujours par l’interpréteur quoi qu’il en soit
 — voir **[Outillage → Tests de propriétés](/fr/docs/tooling/property-testing)**).
 
@@ -154,8 +156,8 @@ Niveau :
 Exécution :
 - `--release`.
 - `--nocapture` — ne supprime pas stdout/stderr.
-- `--test-threads <N>` — nombre de workers parallèles (requiert `[test] parallel = true` dans `verum.toml`). Honoré par un pool rayon dédié.
-- `--coverage` — active l’instrumentation de couverture (transmis à llvm-cov).
+- `--test-threads <N>` — nombre de workers parallèles lorsque `[test] parallel = true` dans `verum.toml` (`2` par défaut pour `--aot` et nombre de CPU de l’hôte pour `--interp`). Honoré par un pool rayon dédié.
+- `--coverage` — active l’instrumentation de couverture par compteurs d’entrée par fonction sur les binaires de test AOT (l’exportation de profils vers des outils externes n’est pas encore implémentée).
 
 Sortie :
 - `--format pretty|terse|json|junit|tap|sarif` (par défaut `pretty`).
@@ -875,8 +877,14 @@ Sous-commandes : `publish`, `lookup`, `search`, `verify`, `consensus`, `seed-dem
 ### `verum stdlib <COMMAND>` {#verum-stdlib}
 
 Gestion de l’archive `.vbca` de la bibliothèque standard et des sources SDK locales.
+Les commandes ordinaires `verum build`, `verum run` et `verum test` utilisent
+directement l’archive précompilée embarquée du binaire sans nécessiter
+d’arborescence source `core/` adjacente ; l’arborescence source SDK locale n’est
+requise que par les outils d’analyse de sources (`verum audit`, accès à la
+définition LSP, exécution pas à pas dans le débogueur).
 
 Sous-commandes :
+- `check` — vérifie les types des modules nommés de la bibliothèque standard par rapport aux déclarations de la cible sélectionnée.
 - `precompile` — précompile `core/` en une archive `.vbca` (par défaut `target/precompiled-stdlib/runtime.vbca` ; remplacez la source avec `--stdlib-path`).
 - `install` — installe l’arborescence source SDK correspondante dans `~/.verum/sdk-<blake3-prefix>/core/` pour les outils d’analyse de sources (`verum audit`, LSP, débogueur).
 - `verify` — recalcule le condensat blake3 du SDK sur disque par rapport au préfixe d’archive embarqué du compilateur actif et quitte avec un code non-zéro en cas de discordance.

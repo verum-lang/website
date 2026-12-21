@@ -4,7 +4,7 @@ title: "ecc — 椭圆曲线密码学"
 description: Ed25519 签名、X25519 ECDH、NIST P-256、ECVRF（RFC 9381）以及 BLS12-381 配对友好阈值签名。
 locale: "zh"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "62d638cbff6f6e09"
+canonicalSha256: "d441de8fc6f84b75"
 slug: "/zh/docs/stdlib/security/ecc"
 ---
 
@@ -12,7 +12,7 @@ slug: "/zh/docs/stdlib/security/ecc"
 
 :::info{title="纯 Verum 曲线实现"}
 
-`core.security.ecc` 提供了 **Ed25519**（RFC 8032）、**X25519**（RFC 7748）、**NIST P-256**（FIPS 186-4）、**ECVRF**（RFC 9381）以及 **BLS12-381**（IETF draft-05 签名、配对与门限聚合）的纯 Verum 实现，零 C/C++ 垫片，也不存在未注册的内建原语。在 Tier 1 AOT 下依赖原生执行之前，请针对目标平台单独验证各定长数组的降级路径。
+`core.security.ecc` 提供了 **Ed25519**（RFC 8032）、**X25519**（RFC 7748）、**NIST P-256**（FIPS 186-4）、**ECVRF**（RFC 9381）以及 **BLS12-381**（IETF draft-05 签名、配对与门限聚合）的纯 Verum 实现，零 C/C++ 垫片，也不存在未注册的内建原语。纯 Verum 的 BLS12-381 点解压缩、optimal Ate 配对、多重配对与双线性均可在 Tier 1 AOT 中原生执行，且在文档化 OS ABI 之外不依赖 libc。
 
 :::
 
@@ -101,7 +101,7 @@ implement X25519 {
 }
 ```
 
-全部三个 32 字节类型均为独立的名义类型（nominal type）——你不可能不小心把公钥传到期望私钥的地方（编译期报错）。
+这三个 32 字节类型均为 `[Byte; 32]` 的语义类型别名，用于在 API 签名中清晰区分私钥、公钥与共享密钥。
 
 ## 快速开始：完整的 ECDH 交换 {#quick-start-full-ecdh-exchange}
 
@@ -252,7 +252,7 @@ RFC 7748 规定 `X25519(k, u)` **就是** `k * u` 的 u 坐标，但并未规定
 - **私钥存储。** 钳位后的 32 字节标量与长期密钥同等敏感。请将其存放在安全密钥库中，并在释放（drop）时清零内存（`zeroise` 请参阅 [`util`](/zh/docs/stdlib/subtle)）。
 - **下游 KDF。** 切勿将原始 `X25519SharedSecret` 直接用作 AEAD 密钥。务必使用协议专用的盐值和 `info` 上下文通过 HKDF 进行派生（参阅 [`kdf`](/zh/docs/stdlib/security/kdf)）。
 - **重放防护。** 单纯的 ECDH 不能防重放，请配合 Nonce 或序列号使用。
-- **身份认证。** 临时-临时（ephemeral-ephemeral）ECDH 提供了完美前向保密，但**不提供**身份认证。如果你需要确认通信对端的身份，请结合签名（ML-DSA 或就绪后的 Ed25519）使用。
+- **身份认证。** 临时-临时（ephemeral-ephemeral）ECDH 提供了完美前向保密，但**不提供**身份认证。如果你需要确认通信对端的身份，请结合签名（Ed25519 或 ML-DSA）使用。
 
 ### 低阶点攻击详解 {#low-order-point-attack-in-detail}
 
@@ -335,7 +335,7 @@ VRF 是一种“可验证的”伪随机函数：私钥持有者为任意输入�
 
 ### 密码套件 {#ciphersuite}
 
-`ECVRF-EDWARDS25519-SHA512-TAI`（RFC 9381 §5.5）— Edwards25519 群 + SHA-512 哈希 + 试错递增（try-and-increment）哈希到曲线。在 v0.1 中固定为唯一支持的套件。
+`ECVRF-EDWARDS25519-SHA512-TAI`（RFC 9381 §5.5）— Edwards25519 群 + SHA-512 哈希 + 试错递增（try-and-increment）哈希到曲线。这是 `core.security.ecc.vrf` 提供的标准 ECVRF 密码套件。
 
 ### 线缆尺寸 {#wire-sizes}
 
@@ -435,9 +435,11 @@ sig.verify(&pk, b"message")?;
 // 多重签名（所有人对同一消息 m 签名）。需先提供持有证明（PoP）。
 let pop  = sk.prove_possession(BlsCipherSuite.MinPk);
 pk.verify_possession(&pop)?;
-let agg_sig = aggregate_signatures(&[sig1, sig2, sig3])?;
-let agg_pk  = aggregate_public_keys(&[pk1, pk2, pk3])?;
-fast_aggregate_verify(&[pk1, pk2, pk3], b"message", &agg_sig)?;
+let sigs: List<BlsSignature> = [sig1, sig2, sig3];
+let pks:  List<BlsPublicKey> = [pk1, pk2, pk3];
+let agg_sig = aggregate_signatures(&sigs)?;
+let agg_pk  = aggregate_public_keys(&pks)?;
+fast_aggregate_verify(&pks, b"message", &agg_sig)?;
 
 // 聚合验证（每个签名者拥有各自不同的消息）。
 aggregate_verify(&public_keys, &messages, &agg_sig)?;
@@ -468,7 +470,8 @@ let group_sig = threshold_combine(&shares, threshold)?;
 
 - **域与扩域塔算术**：基于 `UInt64` 的 32 位肢（limb）CIOS Montgomery 算术（`F_p` 为 12 肢，`F_r` 为 8 肢）以及完整扩域塔 `F_{p^2} -> F_{p^6} -> F_{p^12}`。
 - **群法则与子群检查**：完备的射影坐标 `E_1` / `E_2` 加法公式、快速 `G1` / `G2` 子群成员检查，以及附带 11-同源 / 3-同源映射与余因子清除的 RFC 9380 SSWU 哈希到曲线。
-- **配对与签名**：带有最优最终幂运算的 optimal Ate 多重配对、IETF draft-05 BLS 签名与验证、持有证明（`prove_possession` / `verify_possession`）、签名与公钥聚合，以及 `t`-of-`n` Shamir 门限重构（`threshold_combine`）。
+- **配对与签名**：带有最优最终幂运算的 optimal Ate 配对（`pairing`）与多重配对（`multi_pairing`）、IETF draft-05 BLS 签名与验证、持有证明（`prove_possession` / `verify_possession`）、签名与公钥聚合，以及 `t`-of-`n` Shamir 门限重构（`threshold_combine`）。
+- **Tier 1 AOT 原生执行**：点解压缩（`G1Point.from_compressed` / `G2Point.from_compressed`）、optimal Ate 配对、多重配对与双线性均可在 Tier 1 AOT 以及 Tier 0 中原生执行，且在文档化 OS ABI 之外零 libc 依赖。
 
 ### 参考资料 {#references-2}
 

@@ -4,7 +4,7 @@ title: Mejores prácticas de pruebas
 description: "Documentación de Verum: Mejores prácticas de pruebas."
 locale: "es"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "30ea6c06dfa43869"
+canonicalSha256: "b44f1f7f0374b51d"
 slug: "/es/docs/guides/testing-best-practices"
 ---
 
@@ -100,7 +100,7 @@ granularidad de archivo; archivos más pequeños iteran más rápido al editar.
 | Comprobación de rango | `assert_between(v, lo, hi)` |
 | Lista en orden ascendente | `assert_is_sorted(&xs)` |
 | Pertenencia | `assert_contains(&xs, &needle)` |
-| Pánico esperado | `assert_panics(\|\| risky())` |
+| Pánico esperado | `catch_unwind(\|\| risky())` (de `core.base.panic`) |
 | Éxito en Optional/Result | `assert_some(opt)`, `assert_ok(res)` |
 | Fallo en Optional/Result | `assert_none`, `assert_err` |
 
@@ -305,16 +305,16 @@ Lógica de filtrado:
 | Úsalo para | No lo uses para |
 |------------|------------------|
 | Iteración en bucle interno durante el desarrollo | Pruebas de integración que ejecutan subprocesos |
-| Reproducir un fallo de `@property` con diagnósticos completos | Cualquier cosa relacionada con cobertura (sin instrumentación LLVM) |
+| Reproducir un fallo de `@property` con diagnósticos completos | Instrumentación de cobertura (`--coverage` se dirige a compilaciones AOT) |
 | Pruebas que ejercitan intensivamente primitivas FFI | Comprobación final previa al merge |
 
 `verum test --aot` (Nivel 1, predeterminado):
 
 | Úsalo para | No lo uses para |
 |------------|------------------|
-| Puertas de CI | Retroalimentación local rápida (el calentamiento de LLVM es real) |
-| Ejecuciones de cobertura | Reproducciones de una sola prueba durante la depuración |
-| Aserciones de rendimiento en condiciones reales | Cuando la ruta AOT es inestable para tu ruta de código |
+| Puertas de CI y validación de SDK independiente | Retroalimentación local rápida (el calentamiento de LLVM es real) |
+| Validación nativa equivalente a lanzamiento | Reproducciones de una sola prueba durante la depuración |
+| Aserciones de rendimiento en condiciones reales | Ediciones interactivas en bucle interno |
 
 Cuando AOT y el intérprete discrepan, la discrepancia *es el error*. Abre
 un informe.
@@ -329,7 +329,9 @@ parallel     = true        # predeterminado: false (orden determinista)
 timeout_secs = 30          # 0 = sin límite de tiempo por prueba
 ```
 
-Anulación por CLI para el número de hilos cuando `parallel = true`:
+Anulación por CLI para el número de hilos cuando `parallel = true` (por defecto,
+`--aot` utiliza 2 trabajadores para acotar la memoria concurrente de LLVM,
+mientras que `--interp` usa el número de CPU del host):
 
 ```bash
 verum test --test-threads 4    # limita a 4 trabajadores
@@ -419,26 +421,19 @@ ejecuciones en CI para detectar regresiones antes de que se integren.
 verum test --aot --coverage
 ```
 
-Escribe archivos `.profraw` de LLVM bajo `target/coverage/`. Hoy es
-una pasarela directa — genera el informe con:
-
-```bash
-llvm-profdata merge -sparse target/coverage/*.profraw -o merged.profdata
-llvm-cov report   ./target/test/test_*  --instr-profile=merged.profdata
-llvm-cov show     ./target/test/test_*  --instr-profile=merged.profdata --format=html -o target/coverage/html
-```
-
-Stage-2 unificará esto tras un único comando `verum coverage`.
+`--coverage` instrumenta los binarios de prueba AOT con una matriz de contadores
+de entrada por función e informa cuántas funciones se instrumentaron. Exportar
+esos contadores a formatos de perfil externos (como `.profraw` / `llvm-cov`) aún
+no está implementado; consulta **[Herramientas → Pruebas (Cobertura)](/es/docs/tooling/testing#coverage)**
+para ver el alcance exacto.
 
 ### Qué medir {#what-to-track}
 
-Mide la **cobertura de ramas**, no la cobertura de líneas. Una rama de `match` con una
-sola sentencia *puede* quedar cubierta por una entrada y aun así ocultar un
-patrón mal escrito. `llvm-cov` informa ambas: lee la columna de ramas.
-
-Para proyectos orientados a verificación: la cobertura de ramas es el *suelo*, no
-el techo. La hoja de ruta (Stage 3) añade «cobertura de refinamientos»: la
-fracción del espacio de predicados de refinamiento que exploró la batería de pruebas.
+Cuando llegue la exportación de perfiles, prioriza la **cobertura de ramas**
+sobre la cobertura de líneas sin más: una rama de `match` con una sola sentencia
+puede quedar cubierta por una entrada y aun así ocultar una rama no probada.
+Para proyectos orientados a verificación, combina pruebas de ramas con contratos
+de refinamiento y generadores `@property`.
 
 ## Benchmarking — cuándo, qué y cómo {#benchmarking-when-what-how}
 

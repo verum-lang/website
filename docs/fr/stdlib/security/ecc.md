@@ -4,7 +4,7 @@ title: "ecc — cryptographie sur courbes elliptiques"
 description: "Signatures Ed25519, ECDH X25519, NIST P-256, ECVRF (RFC 9381), signatures à seuil sur courbes à couplage BLS12-381."
 locale: "fr"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "62d638cbff6f6e09"
+canonicalSha256: "d441de8fc6f84b75"
 slug: "/fr/docs/stdlib/security/ecc"
 ---
 
@@ -16,8 +16,9 @@ slug: "/fr/docs/stdlib/security/ecc"
 (RFC 8032), **X25519** (RFC 7748), **NIST P-256** (FIPS 186-4), **ECVRF**
 (RFC 9381) et **BLS12-381** (signatures IETF draft-05, couplages et agrégation
 à seuil), sans couche intermédiaire C/C++ et sans intrinsèques non enregistrées.
-En AOT de Niveau 1, vérifiez séparément chaque chemin d’abaissement de tableaux
-de taille fixe pour votre cible avant de vous appuyer sur l’exécution native.
+La décompression de points, le couplage d’Ate optimal, le multi-couplage et la
+bilinéarité BLS12-381 en Verum pur s’exécutent nativement en Niveau 1 AOT sans
+libc en dehors de l’ABI système documentée.
 
 :::
 
@@ -137,9 +138,9 @@ implement X25519 {
 }
 ```
 
-Les trois types de 32 octets sont des types nominaux distincts — vous ne
-pouvez pas passer accidentellement une clé publique là où un secret était
-attendu (erreur à la compilation).
+Les trois types de 32 octets sont des alias de type sémantiques de `[Byte; 32]`
+qui distinguent clairement les clés secrètes, les clés publiques et les secrets
+partagés dans les signatures d’API.
 
 ## Démarrage rapide — échange ECDH complet {#quick-start-full-ecdh-exchange}
 
@@ -340,8 +341,8 @@ et renvoie `X25519Error.AllZeroOutput` pour un résultat entièrement nul.
   un nonce ou à un numéro de séquence.
 - **Authentification.** L’ECDH éphémère-éphémère offre une confidentialité
   persistante parfaite MAIS aucune authentification. Combinez-le avec des
-  signatures (ML-DSA ou, une fois disponible, Ed25519) si vous devez savoir
-  que vous communiquez avec le bon pair.
+  signatures (Ed25519 ou ML-DSA) si vous devez savoir que vous communiquez avec
+  le bon pair.
 
 ### L’attaque par point de petit ordre en détail {#low-order-point-attack-in-detail}
 
@@ -448,8 +449,8 @@ sortie est infalsifiable et pseudo-aléatoire même vis-à-vis de la clé publiq
 ### Suite cryptographique {#ciphersuite}
 
 `ECVRF-EDWARDS25519-SHA512-TAI` (RFC 9381 §5.5) — groupe Edwards25519 +
-hachage SHA-512 + hachage vers la courbe par essai et incrément. Figée comme
-unique suite en v0.1.
+hachage SHA-512 + hachage vers la courbe par essai et incrément. Il s’agit de
+la suite cryptographique ECVRF standard fournie par `core.security.ecc.vrf`.
 
 ### Tailles sur le fil {#wire-sizes}
 
@@ -566,9 +567,11 @@ sig.verify(&pk, b"message")?;
 // Multisignature (tout le monde signe le même m). PoP requise au préalable.
 let pop  = sk.prove_possession(BlsCipherSuite.MinPk);
 pk.verify_possession(&pop)?;
-let agg_sig = aggregate_signatures(&[sig1, sig2, sig3])?;
-let agg_pk  = aggregate_public_keys(&[pk1, pk2, pk3])?;
-fast_aggregate_verify(&[pk1, pk2, pk3], b"message", &agg_sig)?;
+let sigs: List<BlsSignature> = [sig1, sig2, sig3];
+let pks:  List<BlsPublicKey> = [pk1, pk2, pk3];
+let agg_sig = aggregate_signatures(&sigs)?;
+let agg_pk  = aggregate_public_keys(&pks)?;
+fast_aggregate_verify(&pks, b"message", &agg_sig)?;
 
 // Vérification agrégée (chaque signataire a son propre message).
 aggregate_verify(&public_keys, &messages, &agg_sig)?;
@@ -603,7 +606,8 @@ enregistrées :
 
 - **Arithmétique de corps et tour d’extensions** : arithmétique de Montgomery CIOS par membres de 32 bits sur `UInt64` (12 membres pour `F_p`, 8 membres pour `F_r`) et tour d’extensions complète `F_{p^2} -> F_{p^6} -> F_{p^12}`.
 - **Lois de groupe et vérifications de sous-groupe** : formules complètes d’addition projective `E_1` / `E_2`, vérifications rapides d’appartenance aux sous-groupes `G1` / `G2` et hachage vers la courbe SSWU RFC 9380 avec applications d’isogénie 11 et 3 ainsi qu’effacement du cofacteur.
-- **Couplages et signatures** : multi-couplage d’Ate optimal avec exponentiation finale optimale, signature/vérification BLS IETF draft-05, preuves de possession (`prove_possession` / `verify_possession`), agrégation de signatures et de clés publiques, et reconstruction à seuil de Shamir `t`-sur-`n` (`threshold_combine`).
+- **Couplages et signatures** : couplage d’Ate optimal (`pairing`) et multi-couplage (`multi_pairing`) avec exponentiation finale optimale, signature/vérification BLS IETF draft-05, preuves de possession (`prove_possession` / `verify_possession`), agrégation de signatures et de clés publiques, et reconstruction à seuil de Shamir `t`-sur-`n` (`threshold_combine`).
+- **Exécution native en Niveau 1 AOT** : la décompression de points (`G1Point.from_compressed` / `G2Point.from_compressed`), le couplage d’Ate optimal, le multi-couplage et la bilinéarité s’exécutent nativement en Niveau 1 AOT ainsi qu’en Niveau 0, sans libc en dehors de l’ABI système documentée.
 
 ### Références {#references-2}
 

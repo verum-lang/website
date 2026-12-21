@@ -4,7 +4,7 @@ title: Compilación incremental
 description: "Cachés de compilación, límites de invalidación, comprobaciones paralelas de la biblioteca estándar y perfilado."
 locale: "es"
 canonicalId: "architecture/incremental-compilation"
-canonicalSha256: "0fa0600f6dabc0b6"
+canonicalSha256: "d054cb622f53bd4b"
 slug: "/es/docs/architecture/incremental-compilation"
 ---
 
@@ -82,13 +82,18 @@ compilación y el esquema del bytecode. La búsqueda comprueba los metadatos
 registrados del fuente y de dependencias. Si no se puede leer la identidad
 del compilador, no se puede crear la clave del script.
 
-La clave de objeto nativo incluye el contenido del fuente, la biblioteca
-estándar en disco seleccionada, el destino y la configuración de reducción.
-Una identidad de compilador no disponible desactiva la reutilización de
-objetos para esa compilación. La caché nativa se omite cuando su clave no
-puede cubrir la compilación, incluidos los módulos de proyecto combinados o
-cogs externos, compilaciones sin un archivo de biblioteca embebido y modos que
-requieren salida LLVM en vivo como LTO o emisión de IR.
+La clave de objeto nativo incluye los bytes del código fuente de entrada, el
+resumen del ejecutable del compilador, el resumen del archivo embebido de la
+biblioteca estándar seleccionada y los metadatos de declaraciones
+correspondientes, así como el destino y la configuración de reducción; de este
+modo, los binarios independientes del SDK reutilizan objetos AOT en caché sin
+requerir un árbol fuente `core/` adyacente. Una identidad de compilador no
+disponible desactiva la reutilización de objetos para esa compilación. La caché
+nativa se omite cuando su clave no puede cubrir la compilación, incluidas las
+anulaciones explícitas de fuentes de la biblioteca estándar, declaraciones
+inyectadas, módulos de proyecto combinados o cogs externos, compilaciones sin un
+archivo de biblioteca embebido y modos que requieren salida LLVM en vivo como
+LTO o emisión de IR.
 
 La aceptación en caché no sustituye las obligaciones de verificación del
 programa. Véase

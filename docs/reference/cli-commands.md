@@ -128,7 +128,9 @@ cache.
 ### `verum test`
 
 Discovers `@test`, `@property`, and `@test_case` functions in `tests/`
-and runs them. Tier is controlled by `--interp` / `--aot` (default:
+and runs them against the binary's embedded precompiled standard-library
+archive (`runtime.vbca` and `runtime.core_metadata`), requiring no adjacent
+`core/` source directory. Tier is controlled by `--interp` / `--aot` (default:
 AOT; property tests always route through the interpreter regardless
 — see **[Tooling → Property testing](/docs/tooling/property-testing)**).
 
@@ -148,8 +150,8 @@ Tier:
 Runtime:
 - `--release`.
 - `--nocapture` — don't suppress stdout/stderr.
-- `--test-threads <N>` — parallel-worker count (requires `[test] parallel = true` in `verum.toml`). Honoured by a dedicated rayon pool.
-- `--coverage` — enable coverage instrumentation (pass-through to llvm-cov).
+- `--test-threads <N>` — parallel-worker count when `[test] parallel = true` in `verum.toml` (defaults to `2` for `--aot` and host CPU count for `--interp`). Honoured by a dedicated rayon pool.
+- `--coverage` — enable per-function entry-counter coverage instrumentation on AOT test binaries (profile export to external tools is not yet implemented).
 
 Output:
 - `--format pretty|terse|json|junit|tap|sarif` (default `pretty`).
@@ -868,9 +870,14 @@ Subcommands: `publish`, `lookup`, `search`, `verify`, `consensus`, `seed-demo`.
 
 ### `verum stdlib <COMMAND>`
 
-Standard-library `.vbca` archive and local SDK source management.
+Standard-library `.vbca` archive and local SDK source management. Ordinary
+`verum build`, `verum run`, and `verum test` commands use the binary's embedded
+precompiled archive directly without requiring an adjacent `core/` source tree;
+the local SDK source tree is only needed by source-walking tools (`verum audit`,
+LSP go-to-definition, debugger step-through).
 
 Subcommands:
+- `check` — type-check named standard-library modules against the selected target's declarations.
 - `precompile` — precompile `core/` into a `.vbca` archive (default `target/precompiled-stdlib/runtime.vbca`; override source with `--stdlib-path`).
 - `install` — install the matching stdlib SDK source tree to `~/.verum/sdk-<blake3-prefix>/core/` for source-walking tools (`verum audit`, LSP, debugger).
 - `verify` — recompute the on-disk SDK blake3 digest against the running compiler's embedded archive prefix and exit non-zero on mismatch.

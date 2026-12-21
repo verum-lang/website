@@ -4,7 +4,7 @@ title: "ecc — 楕円曲線暗号"
 description: "Ed25519 署名、X25519 ECDH、NIST P-256、ECVRF (RFC 9381)、BLS12-381 ペアリング対応しきい値署名。"
 locale: "ja"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "62d638cbff6f6e09"
+canonicalSha256: "d441de8fc6f84b75"
 slug: "/ja/docs/stdlib/security/ecc"
 ---
 
@@ -12,7 +12,7 @@ slug: "/ja/docs/stdlib/security/ecc"
 
 :::info{title="純粋 Verum による曲線実装"}
 
-`core.security.ecc` は、**Ed25519**（RFC 8032）、**X25519**（RFC 7748）、**NIST P-256**（FIPS 186-4）、**ECVRF**（RFC 9381）、および **BLS12-381**（IETF draft-05 署名、ペアリング、しきい値集約）の純粋 Verum 実装を、C/C++ シムや未登録組み込み関数なしで提供しています。Tier 1 AOT では、ネイティブ実行に依存する前に、使用するターゲット上で個々の固定配列ローワリングパスを個別に検証してください。
+`core.security.ecc` は、**Ed25519**（RFC 8032）、**X25519**（RFC 7748）、**NIST P-256**（FIPS 186-4）、**ECVRF**（RFC 9381）、および **BLS12-381**（IETF draft-05 署名、ペアリング、しきい値集約）の純粋 Verum 実装を、C/C++ シムや未登録組み込み関数なしで提供しています。純粋 Verum による BLS12-381 の点解凍、最適 Ate ペアリング、マルチペアリング、および双線形性は、ドキュメント化された OS ABI の外側で libc を使用せず Tier 1 AOT でネイティブに実行されます。
 
 :::
 
@@ -101,7 +101,7 @@ implement X25519 {
 }
 ```
 
-3つの32バイト型はすべて別個の公称型（nominal type）です — 秘密鍵が期待される場所に誤って公開鍵を渡すことはできません（コンパイル時エラーになります）。
+3つの32バイト型はいずれも `[Byte; 32]` に対する意味的な型エイリアスであり、API シグネチャ上で秘密鍵・公開鍵・共有秘密を明確に区別します。
 
 ## クイックスタート — 完全な ECDH 鍵交換 {#quick-start-full-ecdh-exchange}
 
@@ -252,7 +252,7 @@ TLS 1.3 が必要とするため、デフォルトは寄与的です。非寄与
 - **秘密鍵の保管。** クランプ済み32バイトスカラーは長期鍵と同等に機密性が高いデータです。安全なキーストアに保存し、破棄時にメモリをゼロ消去してください（`zeroise` については [`util`](/ja/docs/stdlib/subtle) を参照）。
 - **後段の KDF。** 生の `X25519SharedSecret` を決してそのまま AEAD 鍵として使用しないでください。プロトコル固有のソルトおよび info コンテキストとともに HKDF に通してください（[`kdf`](/ja/docs/stdlib/security/kdf) を参照）。
 - **リプレイ防止。** ECDH 単体ではリプレイ攻撃を防げません。ナンスまたはシーケンス番号と組み合わせてください。
-- **認証。** エフェメラル同士の ECDH は前方秘匿性（perfect forward secrecy）を提供しますが、認証は**提供しません**。正しいピアと通信していることを確認する必要がある場合は、署名（ML-DSA、または出荷後は Ed25519）と組み合わせてください。
+- **認証。** エフェメラル同士の ECDH は前方秘匿性（perfect forward secrecy）を提供しますが、認証は**提供しません**。正しいピアと通信していることを確認する必要がある場合は、署名（Ed25519 または ML-DSA）と組み合わせてください。
 
 ### 低位数点攻撃の詳細 {#low-order-point-attack-in-detail}
 
@@ -335,7 +335,7 @@ VRF は「検証可能な」擬似ランダム関数です。秘密鍵の保持�
 
 ### 暗号スイート {#ciphersuite}
 
-`ECVRF-EDWARDS25519-SHA512-TAI` (RFC 9381 §5.5) — Edwards25519 群 + SHA-512 ハッシュ + try-and-increment 方式の hash-to-curve。v0.1 における唯一のスイートとして固定されています。
+`ECVRF-EDWARDS25519-SHA512-TAI` (RFC 9381 §5.5) — Edwards25519 群 + SHA-512 ハッシュ + try-and-increment 方式の hash-to-curve。これは `core.security.ecc.vrf` が提供する標準の ECVRF 暗号スイートです。
 
 ### ワイヤサイズ {#wire-sizes}
 
@@ -435,9 +435,11 @@ sig.verify(&pk, b"message")?;
 // マルチ署名（全員が同じ m に署名）。先に PoP（所有証明）が必要。
 let pop  = sk.prove_possession(BlsCipherSuite.MinPk);
 pk.verify_possession(&pop)?;
-let agg_sig = aggregate_signatures(&[sig1, sig2, sig3])?;
-let agg_pk  = aggregate_public_keys(&[pk1, pk2, pk3])?;
-fast_aggregate_verify(&[pk1, pk2, pk3], b"message", &agg_sig)?;
+let sigs: List<BlsSignature> = [sig1, sig2, sig3];
+let pks:  List<BlsPublicKey> = [pk1, pk2, pk3];
+let agg_sig = aggregate_signatures(&sigs)?;
+let agg_pk  = aggregate_public_keys(&pks)?;
+fast_aggregate_verify(&pks, b"message", &agg_sig)?;
 
 // 集約検証（各署名者が独自のメッセージを持つ）。
 aggregate_verify(&public_keys, &messages, &agg_sig)?;
@@ -468,7 +470,8 @@ let group_sig = threshold_combine(&shares, threshold)?;
 
 - **体および拡大体タワー演算**：`UInt64` 上の 32 ビットリム CIOS モンゴメリ算術（`F_p` 用 12 リム、`F_r` 用 8 リム）および完全な拡大体タワー `F_{p^2} -> F_{p^6} -> F_{p^12}`。
 - **群法則と部分群チェック**：完全射影座標による `E_1` / `E_2` 加算公式、高速な `G1` / `G2` 部分群所属検査、および 11-同種写像／3-同種写像マップと余因子除去を備えた RFC 9380 SSWU hash-to-curve。
-- **ペアリングと署名**：最適最終べき乗を備えた最適 Ate マルチペアリング、IETF draft-05 BLS 署名／検証、所有証明（`prove_possession` / `verify_possession`）、署名および公開鍵の集約、ならびに `t`-of-`n` Shamir しきい値復元（`threshold_combine`）。
+- **ペアリングと署名**：最適最終べき乗を備えた最適 Ate ペアリング（`pairing`）およびマルチペアリング（`multi_pairing`）、IETF draft-05 BLS 署名／検証、所有証明（`prove_possession` / `verify_possession`）、署名および公開鍵の集約、ならびに `t`-of-`n` Shamir しきい値復元（`threshold_combine`）。
+- **Tier 1 AOT でのネイティブ実行**：点解凍（`G1Point.from_compressed` / `G2Point.from_compressed`）、最適 Ate ペアリング、マルチペアリング、および双線形性は、ドキュメント化された OS ABI の外側で libc を使用せず Tier 0 に加えて Tier 1 AOT でもネイティブに実行されます。
 
 ### 参考文献 {#references-2}
 

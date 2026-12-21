@@ -4,7 +4,7 @@ title: Comandos de la CLI
 description: "Documentación de Verum: Comandos de la CLI."
 locale: "es"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "223b34e4007f9b55"
+canonicalSha256: "8d50ab283c2902c3"
 slug: "/es/docs/reference/cli-commands"
 ---
 
@@ -133,7 +133,9 @@ aciertos en caliente. Establezca `VERUM_NO_CHECK_CACHE=1` para omitir la caché.
 ### `verum test` {#verum-test}
 
 Descubre funciones `@test`, `@property` y `@test_case` en `tests/`
-y las ejecuta. El nivel se controla mediante `--interp` / `--aot` (predeterminado:
+y las ejecuta sobre el archivo precompilado embebido de la biblioteca estándar
+del binario (`runtime.vbca` y `runtime.core_metadata`), sin requerir un
+directorio fuente `core/` adyacente. El nivel se controla mediante `--interp` / `--aot` (predeterminado:
 AOT; las pruebas basadas en propiedades siempre pasan por el intérprete independientemente del parámetro
 — consulte **[Herramientas → Pruebas de propiedades](/es/docs/tooling/property-testing)**).
 
@@ -153,8 +155,8 @@ Nivel:
 Tiempo de ejecución:
 - `--release`.
 - `--nocapture` — no suprime stdout/stderr.
-- `--test-threads <N>` — número de trabajadores en paralelo (requiere `[test] parallel = true` en `verum.toml`). Gestionado por un grupo dedicado de `rayon`.
-- `--coverage` — habilita la instrumentación de cobertura (se reenvía a `llvm-cov`).
+- `--test-threads <N>` — número de trabajadores en paralelo cuando `[test] parallel = true` en `verum.toml` (por defecto `2` para `--aot` y el número de CPU del host para `--interp`). Gestionado por un grupo dedicado de `rayon`.
+- `--coverage` — habilita la instrumentación de cobertura con contadores de entrada por función en los binarios de prueba AOT (la exportación de perfiles a herramientas externas aún no está implementada).
 
 Salida:
 - `--format pretty|terse|json|junit|tap|sarif` (predeterminado `pretty`).
@@ -876,8 +878,14 @@ Subcomandos: `publish`, `lookup`, `search`, `verify`, `consensus`, `seed-demo`.
 ### `verum stdlib <COMMAND>` {#verum-stdlib}
 
 Gestión del archivo `.vbca` de la biblioteca estándar y del código fuente del SDK local.
+Los comandos habituales `verum build`, `verum run` y `verum test` utilizan
+directamente el archivo precompilado embebido en el binario sin requerir un
+árbol fuente `core/` adyacente; el árbol fuente del SDK local solo es necesario
+para herramientas que recorren el código fuente (`verum audit`, ir a definición
+en LSP, ejecución paso a paso en el depurador).
 
 Subcomandos:
+- `check` — comprueba los tipos de los módulos indicados de la biblioteca estándar frente a las declaraciones del destino seleccionado.
 - `precompile` — precompila `core/` en un archivo `.vbca` (predeterminado `target/precompiled-stdlib/runtime.vbca`; anule el origen con `--stdlib-path`).
 - `install` — instala el árbol fuente del SDK de la biblioteca estándar correspondiente en `~/.verum/sdk-<blake3-prefix>/core/` para herramientas que recorren el código fuente (`verum audit`, LSP, depurador).
 - `verify` — recalcula el resumen blake3 del SDK en disco frente al prefijo de archivo incrustado del compilador en ejecución y sale con código distinto de cero si no coinciden.

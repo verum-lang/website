@@ -4,7 +4,7 @@ title: "security — 概要"
 description: "Verum のセキュリティプリミティブ — 暗号技術、実行時分類タグ、リージョン、ケイパビリティ、アイデンティティ、シークレット。統一された産業標準ライブラリ。"
 locale: "ja"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "11e565973d6f6691"
+canonicalSha256: "3caaa60273ceff8b"
 slug: "/ja/docs/stdlib/security/overview"
 ---
 
@@ -195,7 +195,7 @@ core/security/
 | ML-KEM | ✅ 純粋 Verum | FIPS 203 ML-KEM-512 / 768 / 1024。SHA-3 / SHAKE 上で NTT 演算および暗黙的拒否カプセル化解除を備えた純粋 Verum 実装（`core/security/pq/ml_kem.vr`）。 |
 | ML-DSA | ✅ 純粋 Verum | FIPS 204 ML-DSA-44 / 65 / 87。ヘッジ付き署名および検証を備えた純粋 Verum 実装（`core/security/pq/ml_dsa.vr`）。 |
 | SLH-DSA (SPHINCS+) | ✅ 純粋 Verum | FIPS 205 全 12 パラメータセット（SHA-2 および SHAKE、`s`/`f`）。反復 treehash を用いた純粋 Verum 実装（`core/security/pq/sphincs_plus.vr`）。 |
-| BLS12-381 | ✅ 純粋 Verum | 32 ビットリム CIOS モンゴメリ算術、タワー `F_{p^2} -> F_{p^6} -> F_{p^12}`、最適 Ate ペアリング、RFC 9380 SSWU hash-to-curve、IETF draft-05 署名、集約、およびしきい値 Shamir 結合（`core/security/ecc/bls12_381.vr`）。 |
+| BLS12-381 | ✅ 純粋 Verum | 32 ビットリム CIOS モンゴメリ算術、タワー `F_{p^2} -> F_{p^6} -> F_{p^12}`、点解凍、最適 Ate ペアリング、マルチペアリング、双線形性、RFC 9380 SSWU hash-to-curve、IETF draft-05 署名、集約、およびしきい値 Shamir 結合（`core/security/ecc/bls12_381.vr`）。ドキュメント化された OS ABI の外側で libc を使用せず、Tier 1 AOT および Tier 0 でネイティブに実行されます。 |
 | Halo2 + KZG10 & STARK + FRI | ✅ 純粋 Verum | BLS12-381 上の純粋 Verum Plonkish + KZG10 エンジン（`core/security/zk/halo2/engine.vr`）および Goldilocks / BabyBear / Mersenne31 / カスタム体上の STARK + FRI エンジン（`core/security/zk/stark/engine.vr`）。 |
 | Ed25519 | ✅ 純粋 Verum | `core/security/ecc/ed25519.vr` における RFC 8032 署名（ECVRF と共有）。 |
 | P-256（ECDSA + ECDHE） | ✅ 純粋 Verum | `core/security/ecc/p256.vr` における FIPS 186-4 NIST P-256 曲線演算、ECDH、および ECDSA。 |

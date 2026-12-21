@@ -4,7 +4,7 @@ title: 语法（EBNF）
 description: Verum 的完整词法与句法语法——权威规范。
 locale: "zh"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "afe946a7d0aff0f3"
+canonicalSha256: "b185abc81070eac7"
 slug: "/zh/docs/reference/grammar-ebnf"
 ---
 
@@ -60,7 +60,7 @@ block_comment   = '/*' , { char_except_star_slash } , '*/' ;
 comment         = line_comment | block_comment ;
 ```
 
-块注释支持**任意深度嵌套**（`/* outer /* inner */ still outer */`），由词法分析器（`crates/verum_lexer/src/token.rs::skip_block_comment`）跟踪处理。文档注释属于表层语法糖（`///` → `@doc("…")`）。
+块注释支持**任意深度嵌套**（`/* outer /* inner */ still outer */`），由纯 Rust 实现的原生扫描器（`crates/verum_lexer/src/scanner.rs`、`Scanner::skip_trivia`）以 `O(1)` 栈空间迭代跟踪。文档注释属于表层语法糖（`///` → `@doc("…")`）。
 
 ### 1.2 标识符 {#1-2-identifiers}
 

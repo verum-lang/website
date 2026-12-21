@@ -4,7 +4,7 @@ title: Testen
 description: "Verum-Dokumentation: Testen."
 locale: "de"
 canonicalId: "tooling/testing"
-canonicalSha256: "335994f2ba9e3646"
+canonicalSha256: "1268124608710bcd"
 slug: "/de/docs/tooling/testing"
 ---
 
@@ -65,8 +65,16 @@ Wie `verum run` kann der Test-Runner entweder den VBC-Interpreter oder die AOT-k
 | Startzeit | ~0 ms | LLVM-Pfad + Prozessstart (~200 ms beim ersten Mal) |
 | Panic-Berichterstattung | Verum-Enum `Panic`, vollständige Interpreter-Diagnosen | Exit-Code + abgefangene stdout/stderr |
 | `@property` | ✅ (die einzige Stufe, die PBT unterstützt — Argumentinjektion pro Iteration erfordert In-Process-Konstruktion von `Value`) | schaltet automatisch auf den Interpreter zurück |
-| Abdeckung (`--coverage`) | n. v. | LLVM-Profilinstrumentierung |
-| Typischer Einsatz | schnelle lokale Iteration, Reproduktion sporadischer Fehler | CI, Release-Validierung, Abdeckungsläufe |
+| Abdeckung (`--coverage`) | n. v. | funktionsbezogene Eintrittszähler-Instrumentierung (Export noch nicht angebunden) |
+| Typischer Einsatz | schnelle lokale Iteration, Reproduktion sporadischer Fehler | CI, Release-Validierung |
+
+Sowohl `--interp` als auch `--aot` laufen direkt gegen das im `verum`-Binary
+eingebettete vorkompilierte Standardbibliotheksarchiv (`runtime.vbca` und
+`runtime.core_metadata`), sodass eigenständige SDK-Binaries Tests ohne
+angrenzendes `core/`-Quellverzeichnis ausführen. Bei `[test].parallel = true`
+ist `--test-threads` standardmäßig `2` unter `--aot` (zur Begrenzung des
+parallelen LLVM-Speicherbedarfs) und entspricht unter `--interp` der
+Host-CPU-Anzahl.
 
 `verum test --interp` typprüft und kompiliert die ausgewählte Testdatei, das Cog-Wurzelmodul (`src/lib.vr` oder `src/main.vr`, sofern vorhanden) sowie die importierten Geschwistermodule unter `src`. Eine Wurzelfunktion kann einen Geschwistertyp in ihrer Signatur verwenden, eine Geschwisterfunktion aufrufen oder einen mit `@const` berechneten Wert zurückgeben. Eine Typunverträglichkeit verweist auf die fehlerhafte Zeile, selbst in einer Geschwisterfunktion, die der Test niemals aufruft. Ein fehlerhaftes Wurzelmodul stoppt den Test ebenfalls vor der Ausführung. Ignorierte Tests, die mit `--ignored` oder `--include-ignored` ausgewählt werden, durchlaufen dieselbe Prüfung.
 
@@ -332,10 +340,10 @@ Eine Zusammenfassung auf Fähigkeitsebene, was der Runner leistet, damit Sie Ihr
 | Fähigkeit | Was sie Ihnen bietet |
 |---|---|
 | `@test`, `@test_case`, `@property` | Drei Testformen — einzeln, parametrisiert, randomisiert — gesteuert über eine einzige CLI |
-| Erweiterte Assertions | `assert_approx_eq`, `assert_panics`, `assert_between`, `assert_is_sorted`, `assert_contains` — jede mit strukturellen Diagnosen statt bloßem *„assertion failed“* |
+| Erweiterte Assertions | `assert_approx_eq`, `assert_between`, `assert_is_sorted`, `assert_contains` sowie `catch_unwind` für erwartete Panics — jede mit strukturellen Diagnosen statt bloßem *„assertion failed“* |
 | Property-Runner | Integriertes Shrinking im Hedgehog-Stil, verfeinerungsgetriebene Generatoren, seed-basiertes Replay, selbstbereinigende Regressionsdatenbank |
 | CI-Integration | JUnit XML, TAP v13, SARIF 2.1.0, NDJSON-Ausgabeformate — allesamt stabile Schemata |
-| Abdeckung | `verum test --coverage` erzeugt LLVM-`*.profraw` / `*.profdata` für `llvm-cov` (HTML, Zusammenfassung, `show`) |
+| Abdeckung | `verum test --coverage` instrumentiert AOT-Test-Binaries mit funktionsbezogenen Eintrittszählern (Profilexport für externe Werkzeuge ist noch nicht implementiert) |
 | Benchmark-Harness | Zeitbudgets im Criterion-Stil, Bootstrap-95-%-KI, Tukey-Ausreißerklassifikation, Baseline speichern / laden / vergleichen |
 
 Der Rest dieser Seite geht jede dieser Fähigkeiten im Detail durch.

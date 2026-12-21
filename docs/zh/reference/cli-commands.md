@@ -4,7 +4,7 @@ title: "CLI 命令"
 description: "Verum 文档：CLI 命令。"
 locale: "zh"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "223b34e4007f9b55"
+canonicalSha256: "8d50ab283c2902c3"
 slug: "/zh/docs/reference/cli-commands"
 ---
 
@@ -102,7 +102,7 @@ slug: "/zh/docs/reference/cli-commands"
 
 ### `verum test` {#verum-test}
 
-在 `tests/` 中发现 `@test`、`@property` 和 `@test_case` 函数并运行它们。执行层级由 `--interp` / `--aot` 控制（默认：AOT；属性测试无论如何始终通过解释器运行 — 参见 **[工具链 → 属性测试](/zh/docs/tooling/property-testing)**）。
+在 `tests/` 中发现 `@test`、`@property` 和 `@test_case` 函数，并直接使用二进制文件内嵌的预编译标准库归档（`runtime.vbca` 与 `runtime.core_metadata`）运行它们，无需相邻的 `core/` 源码目录。执行层级由 `--interp` / `--aot` 控制（默认：AOT；属性测试无论如何始终通过解释器运行 — 参见 **[工具链 → 属性测试](/zh/docs/tooling/property-testing)**）。
 
 过滤：
 - `--filter <STR>` — 按测试名称子串匹配。
@@ -120,8 +120,8 @@ slug: "/zh/docs/reference/cli-commands"
 运行时：
 - `--release`。
 - `--nocapture` — 不抑制标准输出/标准错误。
-- `--test-threads <N>` — 并行工作线程数（需要在 `verum.toml` 中设置 `[test] parallel = true`）。由专用的 rayon 线程池执行。
-- `--coverage` — 启用覆盖率插桩（透传至 llvm-cov）。
+- `--test-threads <N>` — 在 `verum.toml` 中设置 `[test] parallel = true` 时的并行工作线程数（`--aot` 默认为 `2`，`--interp` 默认为宿主机 CPU 核心数）。由专用的 rayon 线程池执行。
+- `--coverage` — 在 AOT 测试二进制文件上启用按函数入口计数的覆盖率插桩（向外部工具导出分析文件尚未实现）。
 
 输出：
 - `--format pretty|terse|json|junit|tap|sarif`（默认 `pretty`）。`json` 为 NDJSON 格式（每个测试一条事件外加一条汇总）。`junit`、`tap` 和 `sarif` 会抑制前导文本，输出单个可供 CI 解析采集的文档。
@@ -644,9 +644,10 @@ Cog 分发注册表操作。
 
 ### `verum stdlib <COMMAND>` {#verum-stdlib}
 
-标准库 `.vbca` 归档与本地 SDK 源码管理。
+标准库 `.vbca` 归档与本地 SDK 源码管理。常规 `verum build`、`verum run` 和 `verum test` 命令直接使用二进制文件内嵌的预编译归档，无需相邻的 `core/` 源码树；本地 SDK 源码树仅在源码遍历工具（`verum audit`、LSP 跳转定义、调试器单步调试）中需要。
 
 子命令：
+- `check` — 针对所选目标平台的声明对指定的标准库模块执行类型检查。
 - `precompile` — 将 `core/` 预编译为 `.vbca` 归档（默认输出到 `target/precompiled-stdlib/runtime.vbca`；可通过 `--stdlib-path` 覆盖源码路径）。
 - `install` — 将匹配的 stdlib SDK 源码树安装到 `~/.verum/sdk-<blake3-prefix>/core/`，供源码遍历工具（`verum audit`、LSP、调试器）使用。
 - `verify` — 重新计算磁盘上 SDK 的 blake3 摘要并与当前运行编译器内置的归档前缀比对，不匹配时以非零状态码退出。

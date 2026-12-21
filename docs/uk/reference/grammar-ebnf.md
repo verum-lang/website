@@ -4,7 +4,7 @@ title: Граматика (EBNF)
 description: Повна лексична та синтаксична граматика Verum — авторитетна специфікація.
 locale: "uk"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "afe946a7d0aff0f3"
+canonicalSha256: "b185abc81070eac7"
 slug: "/uk/docs/reference/grammar-ebnf"
 ---
 
@@ -70,7 +70,8 @@ comment         = line_comment | block_comment ;
 ```
 
 Блокові коментарі **вкладаються** на довільну глибину (`/* outer /* inner */ still outer */`),
-що відстежується лексером (`crates/verum_lexer/src/token.rs::skip_block_comment`).
+що ітеративно відстежується зі стеком `O(1)` нативним сканером на чистому Rust
+(`crates/verum_lexer/src/scanner.rs`, `Scanner::skip_trivia`).
 Документаційні коментарі є поверхневим синтаксичним цукром (`///` → `@doc("…")`).
 
 ### 1.2 Ідентифікатори {#1-2-identifiers}

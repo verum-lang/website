@@ -4,7 +4,7 @@ title: "security — 概览"
 description: "Verum 的安全原语 —— 密码学、运行时分类标签、区域、能力与身份和密钥。统一的工业标准库。"
 locale: "zh"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "11e565973d6f6691"
+canonicalSha256: "3caaa60273ceff8b"
 slug: "/zh/docs/stdlib/security/overview"
 ---
 
@@ -195,7 +195,7 @@ core/security/
 | ML-KEM | ✅ 纯 Verum | FIPS 203 ML-KEM-512 / 768 / 1024 纯 Verum 实现（`core/security/pq/ml_kem.vr`），基于 SHA-3 / SHAKE、NTT 算术与隐式拒绝解封装。 |
 | ML-DSA | ✅ 纯 Verum | FIPS 204 ML-DSA-44 / 65 / 87 纯 Verum 实现（`core/security/pq/ml_dsa.vr`），支持对冲签名与验证。 |
 | SLH-DSA (SPHINCS+) | ✅ 纯 Verum | FIPS 205 全部 12 组参数集（SHA-2 与 SHAKE，`s`/`f`）纯 Verum 实现（`core/security/pq/sphincs_plus.vr`），采用迭代式 treehash 构造。 |
-| BLS12-381 | ✅ 纯 Verum | 32 位肢 CIOS Montgomery 算术、扩域塔 `F_{p^2} -> F_{p^6} -> F_{p^12}`、optimal Ate 配对、RFC 9380 SSWU 哈希到曲线、IETF draft-05 签名、聚合及门限 Shamir 组合（`core/security/ecc/bls12_381.vr`）。 |
+| BLS12-381 | ✅ 纯 Verum | 32 位肢 CIOS Montgomery 算术、扩域塔 `F_{p^2} -> F_{p^6} -> F_{p^12}`、点解压缩、optimal Ate 配对、多重配对、双线性、RFC 9380 SSWU 哈希到曲线、IETF draft-05 签名、聚合及门限 Shamir 组合（`core/security/ecc/bls12_381.vr`）；在 Tier 1 AOT 与 Tier 0 中原生执行，且在文档化 OS ABI 之外不依赖 libc。 |
 | Halo2 + KZG10 & STARK + FRI | ✅ 纯 Verum | 基于 BLS12-381 的纯 Verum Plonkish + KZG10 引擎（`core/security/zk/halo2/engine.vr`）以及基于 Goldilocks / BabyBear / Mersenne31 / 自定义素域的 STARK + FRI 引擎（`core/security/zk/stark/engine.vr`）。 |
 | Ed25519 | ✅ 纯 Verum | 位于 `core/security/ecc/ed25519.vr` 中的 RFC 8032 签名（与 ECVRF 共享）。 |
 | P-256（ECDSA + ECDHE） | ✅ 纯 Verum | 位于 `core/security/ecc/p256.vr` 中的 FIPS 186-4 NIST P-256 曲线算术、ECDH 与 ECDSA。 |

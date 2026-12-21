@@ -4,7 +4,7 @@ title: Compilation incrémentale
 description: Caches de compilation, frontières d'invalidation, vérifications parallèles de la bibliothèque standard et profilage.
 locale: "fr"
 canonicalId: "architecture/incremental-compilation"
-canonicalSha256: "0fa0600f6dabc0b6"
+canonicalSha256: "d054cb622f53bd4b"
 slug: "/fr/docs/architecture/incremental-compilation"
 ---
 
@@ -82,11 +82,16 @@ compilation et le schéma de bytecode. La recherche vérifie la source enregistr
 et les métadonnées de dépendances. Si l'identité du compilateur ne peut pas être
 lue, la clé de script ne peut pas être créée.
 
-La clé d'objet natif inclut le contenu source, la bibliothèque standard
-sélectionnée sur disque, la cible et la configuration d'abaissement. Une
-identité de compilateur indisponible désactive la réutilisation d'objets pour
-cette compilation. Le cache natif est contourné lorsque sa clé ne peut pas
-couvrir la compilation, notamment pour les modules de projet fusionnés ou les
+La clé d'objet natif inclut les octets source en entrée, l'empreinte de
+l'exécutable du compilateur, l'empreinte de l'archive embarquée de la
+bibliothèque standard sélectionnée et les métadonnées de déclarations associées,
+ainsi que la cible et la configuration d'abaissement — permettant aux binaires
+autonomes du SDK de réutiliser les objets AOT mis en cache sans nécessiter
+d'arborescence source `core/` adjacente. Une identité de compilateur
+indisponible désactive la réutilisation d'objets pour cette compilation. Le
+cache natif est contourné lorsque sa clé ne peut pas couvrir la compilation,
+notamment pour les remplacements explicites des sources de la bibliothèque
+standard, les déclarations injectées, les modules de projet fusionnés ou les
 cogs externes, les compilations sans archive de bibliothèque embarquée et les
 modes nécessitant une sortie LLVM en direct tels que la LTO ou l'émission d'IR.
 

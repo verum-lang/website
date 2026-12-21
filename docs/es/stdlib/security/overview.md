@@ -4,7 +4,7 @@ title: "security — visión general"
 description: "Primitivas de seguridad de Verum — criptografía, etiquetas de clasificación en tiempo de ejecución, regiones, capacidades, identidad y secretos. Biblioteca estándar unificada de nivel industrial."
 locale: "es"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "11e565973d6f6691"
+canonicalSha256: "3caaa60273ceff8b"
 slug: "/es/docs/stdlib/security/overview"
 ---
 
@@ -253,7 +253,7 @@ siguiente para el estado actual por primitiva y nivel.
 | ML-KEM | ✅ Verum puro | FIPS 203 ML-KEM-512 / 768 / 1024 implementado en Verum puro (`core/security/pq/ml_kem.vr`) sobre SHA-3 / SHAKE con aritmética NTT y desencapsulación con rechazo implícito. |
 | ML-DSA | ✅ Verum puro | FIPS 204 ML-DSA-44 / 65 / 87 implementado en Verum puro (`core/security/pq/ml_dsa.vr`) con firma protegida (*hedged*) y verificación. |
 | SLH-DSA (SPHINCS+) | ✅ Verum puro | FIPS 205 con los 12 conjuntos de parámetros (SHA-2 y SHAKE, `s`/`f`) implementados en Verum puro (`core/security/pq/sphincs_plus.vr`) con *treehash* iterativo. |
-| BLS12-381 | ✅ Verum puro | Aritmética de Montgomery CIOS de extremidades de 32 bits, torre `F_{p^2} -> F_{p^6} -> F_{p^12}`, emparejamiento Ate óptimo, hash a curva SSWU según RFC 9380, firmas del borrador-05 del IETF, agregación y combinación por umbral Shamir (`core/security/ecc/bls12_381.vr`). |
+| BLS12-381 | ✅ Verum puro | Aritmética de Montgomery CIOS de extremidades de 32 bits, torre `F_{p^2} -> F_{p^6} -> F_{p^12}`, descompresión de puntos, emparejamiento Ate óptimo, emparejamiento múltiple, bilinealidad, hash a curva SSWU según RFC 9380, firmas del borrador-05 del IETF, agregación y combinación por umbral Shamir (`core/security/ecc/bls12_381.vr`); se ejecuta de forma nativa en Nivel 1 AOT y Nivel 0 sin libc fuera de la ABI documentada del sistema operativo. |
 | Halo2 + KZG10 y STARK + FRI | ✅ Verum puro | Motor Plonkish + KZG10 en Verum puro sobre BLS12-381 (`core/security/zk/halo2/engine.vr`) y motor STARK + FRI sobre cuerpos Goldilocks/BabyBear/Mersenne31/personalizados (`core/security/zk/stark/engine.vr`). |
 | Ed25519 | ✅ Verum puro | Firmas RFC 8032 en `core/security/ecc/ed25519.vr` (compartido con ECVRF). |
 | P-256 (ECDSA + ECDHE) | ✅ Verum puro | Aritmética de curva NIST P-256 FIPS 186-4, ECDH y ECDSA en `core/security/ecc/p256.vr`. |

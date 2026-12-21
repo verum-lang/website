@@ -4,7 +4,7 @@ title: 测试
 description: "Verum 文档：测试。"
 locale: "zh"
 canonicalId: "tooling/testing"
-canonicalSha256: "335994f2ba9e3646"
+canonicalSha256: "1268124608710bcd"
 slug: "/zh/docs/tooling/testing"
 ---
 
@@ -65,8 +65,10 @@ verum test --list --format json     # 机器可读格式
 | 启动开销 | ~0 ms | LLVM 路径 + 进程启动（首次约 200 ms） |
 | Panic 报告 | Verum `Panic` 枚举，完整解释器诊断 | 退出码 + 捕获的 stdout/stderr |
 | `@property` | ✅（唯一支持 PBT 的层级——逐次迭代参数注入需要进程内 Value 构造） | 自动降级为解释器执行 |
-| 覆盖率（`--coverage`） | 不适用 | LLVM 剖析插桩 |
-| 典型用途 | 快速本地迭代、偶发故障复现 | CI、发布验证、覆盖率运行 |
+| 覆盖率（`--coverage`） | 不适用 | 按函数入口计数的插桩（导出尚未接入） |
+| 典型用途 | 快速本地迭代、偶发故障复现 | CI、发布验证 |
+
+`--interp` 和 `--aot` 均直接使用 `verum` 二进制文件内嵌的预编译标准库归档（`runtime.vbca` 与 `runtime.core_metadata`）运行，因此独立 SDK 二进制文件无需相邻的 `core/` 源码目录即可执行测试。当 `[test].parallel = true` 时，`--test-threads` 在 `--aot` 下默认为 `2`（用于限制并发 LLVM 内存占用），在 `--interp` 下默认为宿主机 CPU 核心数。
 
 `verum test --interp` 会对所选测试文件、cog 根（`src/lib.vr` 或 `src/main.vr`，若存在）及其导入的同级 `src` 模块进行类型检查与编译。根函数可以在签名中使用同级类型、调用同级函数，或返回由 `@const` 计算的值。类型不匹配会精确指向出错行，即便该错误位于测试从未调用过的同级函数中亦然。格式错误的 cog 根也会在执行前中止测试。通过 `--ignored` 或 `--include-ignored` 选中的被忽略测试同样会经过此检查。
 
@@ -331,10 +333,10 @@ tier = "aot"                 # run/test/bench 的默认层级
 | 能力 | 为您带来的收益 |
 |------------|-------------------|
 | `@test`、`@test_case`、`@property` | 三种测试形态——单一测试、参数化测试、随机化测试——全部由同一个 CLI 驱动 |
-| 扩展断言 | `assert_approx_eq`、`assert_panics`、`assert_between`、`assert_is_sorted`、`assert_contains` —— 每一项均打印结构化诊断信息，而不仅仅是 *“assertion failed”* |
+| 扩展断言 | `assert_approx_eq`、`assert_between`、`assert_is_sorted`、`assert_contains`，以及用于预期 panic 的 `catch_unwind` —— 每一项均打印结构化诊断信息，而不仅仅是 *“assertion failed”* |
 | 属性运行器 | Hedgehog 风格集成收缩、精化类型驱动的生成器、基于种子的回放、自动清理回归数据库 |
 | CI 集成 | JUnit XML、TAP v13、SARIF 2.1.0、NDJSON 输出格式 —— 均为稳定模式 |
-| 覆盖率 | `verum test --coverage` 生成供 `llvm-cov`（HTML、summary、`show`）使用的 LLVM `*.profraw` / `*.profdata` |
+| 覆盖率 | `verum test --coverage` 为 AOT 测试二进制文件插桩按函数入口计数器（向外部工具导出分析文件尚未实现） |
 | 基准测试框架 | Criterion 风格时间预算、自助法 95% 置信区间、Tukey 离群值分类、基线保存 / 加载 / 差异对比 |
 
 本页其余部分将逐一展开介绍上述各项能力。

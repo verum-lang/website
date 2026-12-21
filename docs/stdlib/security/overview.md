@@ -249,7 +249,7 @@ tier status.
 | ML-KEM | ✅ Pure Verum | FIPS 203 ML-KEM-512 / 768 / 1024 implemented in pure Verum (`core/security/pq/ml_kem.vr`) over SHA-3 / SHAKE with NTT arithmetic and implicit-rejection decapsulation. |
 | ML-DSA | ✅ Pure Verum | FIPS 204 ML-DSA-44 / 65 / 87 implemented in pure Verum (`core/security/pq/ml_dsa.vr`) with hedged signing and verification. |
 | SLH-DSA (SPHINCS+) | ✅ Pure Verum | FIPS 205 all 12 parameter sets (SHA-2 and SHAKE, `s`/`f`) implemented in pure Verum (`core/security/pq/sphincs_plus.vr`) with iterative treehash. |
-| BLS12-381 | ✅ Pure Verum | 32-bit-limb CIOS Montgomery arithmetic, tower `F_{p^2} -> F_{p^6} -> F_{p^12}`, optimal Ate pairing, RFC 9380 SSWU hash-to-curve, IETF draft-05 signatures, aggregation, and threshold Shamir combine (`core/security/ecc/bls12_381.vr`). |
+| BLS12-381 | ✅ Pure Verum | 32-bit-limb CIOS Montgomery arithmetic, tower `F_{p^2} -> F_{p^6} -> F_{p^12}`, point decompression, optimal Ate pairing, multi-pairing, bilinearity, RFC 9380 SSWU hash-to-curve, IETF draft-05 signatures, aggregation, and threshold Shamir combine (`core/security/ecc/bls12_381.vr`); executes natively in Tier 1 AOT and Tier 0 without libc outside the documented OS ABI. |
 | Halo2 + KZG10 & STARK + FRI | ✅ Pure Verum | Pure-Verum Plonkish + KZG10 engine over BLS12-381 (`core/security/zk/halo2/engine.vr`) and STARK + FRI engine over Goldilocks/BabyBear/Mersenne31/custom fields (`core/security/zk/stark/engine.vr`). |
 | Ed25519 | ✅ Pure Verum | RFC 8032 signatures in `core/security/ecc/ed25519.vr` (shared with ECVRF). |
 | P-256 (ECDSA + ECDHE) | ✅ Pure Verum | FIPS 186-4 NIST P-256 curve arithmetic, ECDH, and ECDSA in `core/security/ecc/p256.vr`. |

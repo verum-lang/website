@@ -4,7 +4,7 @@ title: CLI-Befehle
 description: "Verum-Dokumentation: CLI-Befehle."
 locale: "de"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "223b34e4007f9b55"
+canonicalSha256: "8d50ab283c2902c3"
 slug: "/de/docs/reference/cli-commands"
 ---
 
@@ -135,7 +135,9 @@ Cache-Treffern die exakt serialisierten Diagnosen wieder aus. Setzen Sie
 ### `verum test` {#verum-test}
 
 Findet `@test`-, `@property`- und `@test_case`-Funktionen in `tests/`
-und führt sie aus. Die Ausführungsebene wird über `--interp` / `--aot` gesteuert (Standard:
+und führt sie direkt gegen das im Binary eingebettete vorkompilierte
+Standardbibliotheksarchiv (`runtime.vbca` und `runtime.core_metadata`) aus, ohne
+ein angrenzendes `core/`-Quellverzeichnis zu benötigen. Die Ausführungsebene wird über `--interp` / `--aot` gesteuert (Standard:
 AOT; Eigenschaftstests laufen unabhängig davon immer über den Interpreter
 — siehe **[Tooling → Property-Testing](/de/docs/tooling/property-testing)**).
 
@@ -155,8 +157,8 @@ Ausführungsstufe:
 Laufzeit:
 - `--release`.
 - `--nocapture` — unterdrückt `stdout`/`stderr` nicht.
-- `--test-threads <N>` — Anzahl paralleler Worker (erfordert `[test] parallel = true` in `verum.toml`). Wird über einen dedizierten Rayon-Pool gesteuert.
-- `--coverage` — aktiviert Coverage-Instrumentierung (Durchreichung an `llvm-cov`).
+- `--test-threads <N>` — Anzahl paralleler Worker bei `[test] parallel = true` in `verum.toml` (Standard `2` für `--aot` und Host-CPU-Anzahl für `--interp`). Wird über einen dedizierten Rayon-Pool gesteuert.
+- `--coverage` — aktiviert funktionsbezogene Eintrittszähler-Instrumentierung auf AOT-Test-Binaries (Profilexport für externe Werkzeuge ist noch nicht implementiert).
 
 Ausgabe:
 - `--format pretty|terse|json|junit|tap|sarif` (Standard `pretty`).
@@ -878,8 +880,14 @@ Unterbefehle: `publish`, `lookup`, `search`, `verify`, `consensus`, `seed-demo`.
 ### `verum stdlib <COMMAND>` {#verum-stdlib}
 
 Verwaltung des Standardbibliotheks-`.vbca`-Archivs und der lokalen SDK-Quellen.
+Reguläre Befehle wie `verum build`, `verum run` und `verum test` nutzen das im
+Binary eingebettete vorkompilierte Archiv direkt, ohne einen angrenzenden
+`core/`-Quellbaum zu benötigen; der lokale SDK-Quellbaum wird nur von
+quelltextlesenden Werkzeugen benötigt (`verum audit`, LSP-Sprung zur Definition,
+Einzelschritt-Debugging).
 
 Unterbefehle:
+- `check` — typprüft benannte Standardbibliotheksmodule gegen die Deklarationen der gewählten Zielplattform.
 - `precompile` — kompiliert `core/` in ein `.vbca`-Archiv vor (Standard `target/precompiled-stdlib/runtime.vbca`; Quelle mit `--stdlib-path` überschreiben).
 - `install` — installiert den passenden Standardbibliotheks-SDK-Quellbaum nach `~/.verum/sdk-<blake3-prefix>/core/` für quelltextlesende Werkzeuge (`verum audit`, LSP, Debugger).
 - `verify` — berechnet den BLAKE3-Digest des SDKs auf der Festplatte neu gegen das eingebettete Archivpräfix des laufenden Compilers und beendet bei Abweichung mit Exit-Code ungleich null.

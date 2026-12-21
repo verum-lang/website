@@ -4,7 +4,7 @@ title: Pruebas
 description: "Documentación de Verum: Pruebas."
 locale: "es"
 canonicalId: "tooling/testing"
-canonicalSha256: "335994f2ba9e3646"
+canonicalSha256: "1268124608710bcd"
 slug: "/es/docs/tooling/testing"
 ---
 
@@ -101,8 +101,16 @@ fallo y en el rendimiento:
 | Arranque | ~0 ms | ruta LLVM + lanzamiento de proceso (~200 ms la primera vez) |
 | Informe de pánico | enumeración `Panic` de Verum, diagnósticos completos del intérprete | código de salida + `stdout`/`stderr` capturados |
 | `@property` | ✅ (el único nivel que admite PBT — la inyección de argumentos por iteración requiere construir `Value` en proceso) | degrada automáticamente al intérprete |
-| Cobertura (`--coverage`) | n/d | instrumentación de perfiles LLVM |
-| Uso habitual | iteración local rápida, reproducción de pruebas inestables | CI, validación de entregas, ejecuciones de cobertura |
+| Cobertura (`--coverage`) | n/d | instrumentación con contadores de entrada por función (exportación aún no conectada) |
+| Uso habitual | iteración local rápida, reproducción de pruebas inestables | CI, validación de entregas |
+
+Tanto `--interp` como `--aot` se ejecutan directamente sobre el archivo
+precompilado embebido de la biblioteca estándar del binario `verum`
+(`runtime.vbca` y `runtime.core_metadata`), de modo que los binarios
+independientes del SDK ejecutan pruebas sin requerir un directorio fuente `core/`
+adyacente. Cuando `[test].parallel = true`, `--test-threads` toma por defecto
+`2` bajo `--aot` (acotando la memoria concurrente de LLVM) y el número de CPU
+del host bajo `--interp`.
 
 `verum test --interp` verifica tipos y compila el archivo de prueba
 seleccionado, la raíz del cog (`src/lib.vr` o `src/main.vr`, cuando existe) y
@@ -451,10 +459,10 @@ planificar tu estrategia de pruebas de un vistazo:
 | Capacidad | Qué te ofrece |
 |-----------|---------------|
 | `@test`, `@test_case`, `@property` | Tres formas de prueba —individual, parametrizada y aleatorizada— manejadas desde una sola CLI |
-| Aserciones extendidas | `assert_approx_eq`, `assert_panics`, `assert_between`, `assert_is_sorted`, `assert_contains` — todas imprimen diagnósticos estructurales, no solo *«assertion failed»* |
+| Aserciones extendidas | `assert_approx_eq`, `assert_between`, `assert_is_sorted`, `assert_contains`, además de `catch_unwind` para pánicos esperados — todas imprimen diagnósticos estructurales, no solo *«assertion failed»* |
 | Ejecutor de propiedades | Reducción integrada estilo Hedgehog, generadores guiados por tipos de refinamiento, reproducción basada en semillas y base de datos de regresiones con poda automática |
 | Integración CI | Formatos de salida JUnit XML, TAP v13, SARIF 2.1.0 y NDJSON — todos con esquemas estables |
-| Cobertura | `verum test --coverage` produce `*.profraw` / `*.profdata` de LLVM para `llvm-cov` (HTML, resumen, `show`) |
+| Cobertura | `verum test --coverage` instrumenta los binarios de prueba AOT con contadores de entrada por función (la exportación de perfiles a herramientas externas aún no está implementada) |
 | Arnés de benchmarks | Presupuestos de tiempo estilo Criterion, IC bootstrap del 95 %, clasificación de atípicos de Tukey y guardado / carga / comparación de líneas base |
 
 El resto de esta página desarrolla cada uno de estos puntos en detalle.

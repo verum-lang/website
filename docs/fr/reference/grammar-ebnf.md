@@ -4,7 +4,7 @@ title: Grammaire (EBNF)
 description: La grammaire lexicale et syntaxique complète de Verum — la spécification de référence.
 locale: "fr"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "afe946a7d0aff0f3"
+canonicalSha256: "b185abc81070eac7"
 slug: "/fr/docs/reference/grammar-ebnf"
 ---
 
@@ -70,7 +70,8 @@ comment         = line_comment | block_comment ;
 ```
 
 Les commentaires de bloc **s’imbriquent** à une profondeur arbitraire (`/* externe /* interne */ toujours externe */`),
-suivis par l’analyseur lexical (`crates/verum_lexer/src/token.rs::skip_block_comment`).
+suivis itérativement avec un espace de pile `O(1)` par le scanner natif en Rust pur
+(`crates/verum_lexer/src/scanner.rs`, `Scanner::skip_trivia`).
 Les commentaires de documentation sont du sucre syntaxique de surface (`///` → `@doc("…")`).
 
 ### 1.2 Identificateurs {#1-2-identifiers}

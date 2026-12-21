@@ -96,7 +96,7 @@ file-granular for compilation; smaller files iterate faster on edits.
 | Range check | `assert_between(v, lo, hi)` |
 | List in ascending order | `assert_is_sorted(&xs)` |
 | Membership | `assert_contains(&xs, &needle)` |
-| Expecting a panic | `assert_panics(\|\| risky())` |
+| Expecting a panic | `catch_unwind(\|\| risky())` (from `core.base.panic`) |
 | Optional/Result success | `assert_some(opt)`, `assert_ok(res)` |
 | Optional/Result failure | `assert_none`, `assert_err` |
 
@@ -301,16 +301,16 @@ Filter logic:
 | Use it for | Don't use it for |
 |------------|------------------|
 | Inner-loop iteration during development | Integration tests that exec subprocesses |
-| Reproducing a `@property` failure with full diagnostics | Anything coverage-related (no LLVM instrumentation) |
+| Reproducing a `@property` failure with full diagnostics | Coverage instrumentation (`--coverage` targets AOT builds) |
 | Tests that hit FFI primitives heavily | Final pre-merge sanity |
 
 `verum test --aot` (Tier 1, default):
 
 | Use it for | Don't use it for |
 |------------|------------------|
-| CI gates | Quick local feedback (LLVM warmup is real) |
-| Coverage runs | One-test reproductions during debugging |
-| Real-world performance assertions | When AOT path is unstable for your code path |
+| CI gates and standalone SDK validation | Quick local feedback (LLVM warmup is real) |
+| Release-parity native validation | One-test reproductions during debugging |
+| Real-world performance assertions | Interactive inner-loop edits |
 
 When AOT and interpreter disagree, the disagreement *is the bug*. File
 a report.
@@ -325,7 +325,9 @@ parallel     = true        # default: false (deterministic order)
 timeout_secs = 30          # 0 = no timeout per test
 ```
 
-CLI override for thread count when `parallel = true`:
+CLI override for thread count when `parallel = true` (by default, `--aot` uses
+2 workers to bound concurrent LLVM memory while `--interp` uses the host CPU
+count):
 
 ```bash
 verum test --test-threads 4    # cap at 4 workers
@@ -415,26 +417,18 @@ runs in CI to flag regressions before they land.
 verum test --aot --coverage
 ```
 
-Writes LLVM `.profraw` files under `target/coverage/`. Today this is
-a pass-through — generate the report with:
-
-```bash
-llvm-profdata merge -sparse target/coverage/*.profraw -o merged.profdata
-llvm-cov report   ./target/test/test_*  --instr-profile=merged.profdata
-llvm-cov show     ./target/test/test_*  --instr-profile=merged.profdata --format=html -o target/coverage/html
-```
-
-Stage-2 will fold this behind a single `verum coverage` command.
+`--coverage` instruments AOT test binaries with a per-function entry counter
+array and reports how many functions were instrumented. Exporting those
+counters to external profile formats (such as `.profraw` / `llvm-cov`) is not
+implemented yet; see **[Tooling → Testing (Coverage)](/docs/tooling/testing#coverage)**
+for exact scope.
 
 ### What to track
 
-Track **branch coverage**, not line coverage. A `match` arm with a
-single statement *can* be covered by one input but still hide a
-mistyped pattern. `llvm-cov` reports both — read the branch column.
-
-For verification-aware projects: branch coverage is the *floor*, not
-the ceiling. The roadmap (Stage 3) adds "refinement coverage" — the
-fraction of refinement-predicate space that the test suite explored.
+Once profile export lands, prioritise **branch coverage** over raw line
+coverage: a `match` arm with a single statement can be covered by one input
+while still hiding an untested branch. For verification-aware projects,
+combine branch testing with refinement contracts and `@property` generators.
 
 ## Benchmarking — when, what, how
 

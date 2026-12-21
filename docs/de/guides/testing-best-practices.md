@@ -4,7 +4,7 @@ title: Bewährte Testpraktiken
 description: "Verum-Dokumentation: Bewährte Testpraktiken."
 locale: "de"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "30ea6c06dfa43869"
+canonicalSha256: "b44f1f7f0374b51d"
 slug: "/de/docs/guides/testing-best-practices"
 ---
 
@@ -100,7 +100,7 @@ dateigranular; kleinere Dateien iterieren bei Änderungen schneller.
 | Bereichsprüfung | `assert_between(v, lo, hi)` |
 | Liste aufsteigend sortiert | `assert_is_sorted(&xs)` |
 | Zugehörigkeit | `assert_contains(&xs, &needle)` |
-| Erwartete Panic | `assert_panics(\|\| risky())` |
+| Erwartete Panic | `catch_unwind(\|\| risky())` (aus `core.base.panic`) |
 | Erfolg bei Optional/Result | `assert_some(opt)`, `assert_ok(res)` |
 | Fehlschlag bei Optional/Result | `assert_none`, `assert_err` |
 
@@ -305,16 +305,16 @@ Filterlogik:
 | Verwenden für | Nicht verwenden für |
 |------------|------------------|
 | Inner-Loop-Iteration während der Entwicklung | Integrationstests, die Subprozesse starten |
-| Reproduzieren eines `@property`-Fehlschlags mit vollständigen Diagnosen | Alles rund um Coverage (keine LLVM-Instrumentierung) |
+| Reproduzieren eines `@property`-Fehlschlags mit vollständigen Diagnosen | Coverage-Instrumentierung (`--coverage` richtet sich an AOT-Builds) |
 | Tests, die intensiv FFI-Primitiven aufrufen | Abschließende Prüfung vor dem Merge |
 
 `verum test --aot` (Stufe 1, Standard):
 
 | Verwenden für | Nicht verwenden für |
 |------------|------------------|
-| CI-Gates | Schnelles lokales Feedback (LLVM-Aufwärmzeit ist real) |
-| Coverage-Läufe | Ein-Test-Reproduktionen während des Debuggens |
-| Realistische Performance-Assertions | Wenn der AOT-Pfad für Ihren Codepfad instabil ist |
+| CI-Gates und eigenständige SDK-Validierung | Schnelles lokales Feedback (LLVM-Aufwärmzeit ist real) |
+| Native Validierung auf Release-Niveau | Ein-Test-Reproduktionen während des Debuggens |
+| Realistische Performance-Assertions | Interaktive Inner-Loop-Änderungen |
 
 Wenn AOT und Interpreter nicht übereinstimmen, *ist* die Abweichung der Fehler. Melden Sie
 einen Bug.
@@ -329,7 +329,9 @@ parallel     = true        # Standard: false (deterministische Reihenfolge)
 timeout_secs = 30          # 0 = kein Timeout pro Test
 ```
 
-CLI-Überschreibung für die Thread-Anzahl bei `parallel = true`:
+CLI-Überschreibung für die Thread-Anzahl bei `parallel = true` (standardmäßig
+nutzt `--aot` 2 Worker, um den parallelen LLVM-Speicherbedarf zu begrenzen,
+während `--interp` die Host-CPU-Anzahl verwendet):
 
 ```bash
 verum test --test-threads 4    # auf 4 Worker begrenzen
@@ -419,26 +421,19 @@ Läufe in der CI, um Regressionen abzufangen, bevor sie gemerged werden.
 verum test --aot --coverage
 ```
 
-Schreibt LLVM-`.profraw`-Dateien unter `target/coverage/`. Heute ist das
-ein Durchreich-Mechanismus — erzeugen Sie den Bericht mit:
-
-```bash
-llvm-profdata merge -sparse target/coverage/*.profraw -o merged.profdata
-llvm-cov report   ./target/test/test_*  --instr-profile=merged.profdata
-llvm-cov show     ./target/test/test_*  --instr-profile=merged.profdata --format=html -o target/coverage/html
-```
-
-Stage 2 wird dies hinter einem einzigen Befehl `verum coverage` bündeln.
+`--coverage` instrumentiert AOT-Test-Binaries mit einem Array aus
+funktionsbezogenen Eintrittszählern und meldet, wie viele Funktionen
+instrumentiert wurden. Der Export dieser Zähler in externe Profilformate (wie
+`.profraw` / `llvm-cov`) ist noch nicht implementiert; den genauen Umfang finden
+Sie unter **[Tooling → Testen (Abdeckung)](/de/docs/tooling/testing#coverage)**.
 
 ### Was verfolgt werden sollte {#what-to-track}
 
-Verfolgen Sie **Branch-Coverage**, nicht Line-Coverage. Ein `match`-Zweig mit einer
-einzigen Anweisung *kann* durch eine Eingabe abgedeckt sein und dennoch ein
-falsch getipptes Muster verbergen. `llvm-cov` meldet beides — lesen Sie die Branch-Spalte.
-
-Für verifikationsbewusste Projekte ist Branch-Coverage die *Untergrenze*, nicht
-die Obergrenze. Die Roadmap (Stage 3) ergänzt „Verfeinerungs-Coverage“ — den
-Anteil des Verfeinerungsprädikat-Raums, den die Testsuite erkundet hat.
+Sobald der Profilexport verfügbar ist, priorisieren Sie **Branch-Coverage** vor
+reiner Line-Coverage: Ein `match`-Zweig mit einer einzigen Anweisung kann durch
+eine Eingabe abgedeckt sein und dennoch einen ungetesteten Zweig verbergen.
+Kombinieren Sie für verifikationsbewusste Projekte Zweigtests mit
+Verfeinerungsverträgen und `@property`-Generatoren.
 
 ## Benchmarking — wann, was, wie {#benchmarking-when-what-how}
 

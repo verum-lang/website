@@ -4,7 +4,7 @@ title: Bonnes pratiques de test
 description: "Documentation Verum : Bonnes pratiques de test."
 locale: "fr"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "30ea6c06dfa43869"
+canonicalSha256: "b44f1f7f0374b51d"
 slug: "/fr/docs/guides/testing-best-practices"
 ---
 
@@ -100,7 +100,7 @@ Si `tests/parser.vr` dépasse environ 20 tests couvrant des préoccupations disj
 | Vérification d'intervalle | `assert_between(v, lo, hi)` |
 | Liste en ordre croissant | `assert_is_sorted(&xs)` |
 | Appartenance | `assert_contains(&xs, &needle)` |
-| Attente d'une panique | `assert_panics(\|\| risky())` |
+| Attente d'une panique | `catch_unwind(\|\| risky())` (depuis `core.base.panic`) |
 | Succès d'Optional/Result | `assert_some(opt)`, `assert_ok(res)` |
 | Échec d'Optional/Result | `assert_none`, `assert_err` |
 
@@ -305,16 +305,16 @@ Logique de filtrage :
 | À utiliser pour | À éviter pour |
 |------------|------------------|
 | Itération en boucle interne pendant le développement | Tests d'intégration qui lancent des sous-processus |
-| Reproduire un échec `@property` avec diagnostics complets | Tout ce qui concerne la couverture (pas d'instrumentation LLVM) |
+| Reproduire un échec `@property` avec diagnostics complets | Instrumentation de couverture (`--coverage` cible les compilations AOT) |
 | Tests sollicitant fortement les primitives FFI | Vérification finale avant fusion |
 
 `verum test --aot` (Niveau 1, par défaut) :
 
 | À utiliser pour | À éviter pour |
 |------------|------------------|
-| Portes CI | Retour rapide en local (le temps de chauffe LLVM est réel) |
-| Campagnes de couverture | Reproductions d'un seul test pendant le débogage |
-| Assertions de performance en conditions réelles | Lorsque le chemin AOT est instable pour votre chemin de code |
+| Portes CI et validation du SDK autonome | Retour rapide en local (le temps de chauffe LLVM est réel) |
+| Validation native équivalente à la release | Reproductions d'un seul test pendant le débogage |
+| Assertions de performance en conditions réelles | Modifications interactives en boucle interne |
 
 Lorsque AOT et interpréteur divergent, la divergence *est le bogue*. Ouvrez
 un ticket.
@@ -329,7 +329,9 @@ parallel     = true        # par défaut : false (ordre déterministe)
 timeout_secs = 30          # 0 = aucun délai d'expiration par test
 ```
 
-Surcharge CLI pour le nombre de threads lorsque `parallel = true` :
+Surcharge CLI pour le nombre de threads lorsque `parallel = true` (par défaut,
+`--aot` utilise 2 travailleurs pour limiter la mémoire LLVM concurrente tandis
+que `--interp` utilise le nombre de CPU de l'hôte) :
 
 ```bash
 verum test --test-threads 4    # plafonner à 4 travailleurs
@@ -419,26 +421,20 @@ exécutions en CI pour signaler les régressions avant qu'elles n'atterrissent.
 verum test --aot --coverage
 ```
 
-Écrit des fichiers LLVM `.profraw` sous `target/coverage/`. Aujourd'hui il s'agit d'un
-passage direct — générez le rapport avec :
-
-```bash
-llvm-profdata merge -sparse target/coverage/*.profraw -o merged.profdata
-llvm-cov report   ./target/test/test_*  --instr-profile=merged.profdata
-llvm-cov show     ./target/test/test_*  --instr-profile=merged.profdata --format=html -o target/coverage/html
-```
-
-Stage-2 regroupera cela derrière une unique commande `verum coverage`.
+`--coverage` instrumente les binaires de test AOT avec un tableau de compteurs
+d'entrée par fonction et indique combien de fonctions ont été instrumentées.
+L'exportation de ces compteurs vers des formats de profil externes (tels que
+`.profraw` / `llvm-cov`) n'est pas encore implémentée ; consultez
+**[Outillage → Tests (Couverture)](/fr/docs/tooling/testing#coverage)** pour le
+périmètre exact.
 
 ### Que suivre {#what-to-track}
 
-Suivez la **couverture de branches**, pas la couverture de lignes. Une branche de `match` avec une
-seule instruction *peut* être couverte par une entrée tout en masquant un motif
-mal typé. `llvm-cov` rapporte les deux — lisez la colonne des branches.
-
-Pour les projets conscients de la vérification : la couverture de branches est le *plancher*, pas
-le plafond. La feuille de route (Stage 3) ajoute la « couverture de raffinement » — la
-fraction de l'espace des prédicats de raffinement explorée par la suite de tests.
+Une fois l'exportation de profils disponible, privilégiez la **couverture de branches**
+à la simple couverture de lignes : une branche de `match` contenant une seule
+instruction peut être couverte par une entrée tout en masquant une branche non
+testée. Pour les projets orientés vérification, combinez les tests de branches
+avec les contrats de raffinement et les générateurs `@property`.
 
 ## Benchmarking — quand, quoi, comment {#benchmarking-when-what-how}
 

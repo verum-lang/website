@@ -4,7 +4,7 @@ title: Grammatik (EBNF)
 description: Verums vollständige lexikalische und syntaktische Grammatik — die maßgebliche Spezifikation.
 locale: "de"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "afe946a7d0aff0f3"
+canonicalSha256: "b185abc81070eac7"
 slug: "/de/docs/reference/grammar-ebnf"
 ---
 
@@ -70,7 +70,8 @@ comment         = line_comment | block_comment ;
 ```
 
 Blockkommentare lassen sich beliebig tief **verschachteln** (`/* außen /* innen */ noch außen */`),
-was vom Lexer nachverfolgt wird (`crates/verum_lexer/src/token.rs::skip_block_comment`).
+iterativ mit `O(1)`-Stackbedarf nachverfolgt vom nativen Scanner in reinem Rust
+(`crates/verum_lexer/src/scanner.rs`, `Scanner::skip_trivia`).
 Dokumentationskommentare sind syntaktischer Zucker auf Oberflächenebene (`///` → `@doc("…")`).
 
 ### 1.2 Bezeichner {#1-2-identifiers}

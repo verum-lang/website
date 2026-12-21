@@ -11,9 +11,9 @@ description: Ed25519 signatures, X25519 ECDH, NIST P-256, ECVRF (RFC 9381), BLS1
 `core.security.ecc` ships pure-Verum implementations of **Ed25519** (RFC 8032),
 **X25519** (RFC 7748), **NIST P-256** (FIPS 186-4), **ECVRF** (RFC 9381), and
 **BLS12-381** (IETF draft-05 signatures, pairings, and threshold aggregation)
-with zero C/C++ shims and zero unregistered intrinsics. On Tier 1 AOT, verify
-individual fixed-array lowering paths separately for your target before
-relying on native execution.
+with zero C/C++ shims and zero unregistered intrinsics. Pure-Verum BLS12-381
+point decompression, optimal Ate pairing, multi-pairing, and bilinearity execute
+natively in Tier 1 AOT without libc outside the documented OS ABI.
 
 :::
 
@@ -129,9 +129,8 @@ implement X25519 {
 }
 ```
 
-All three 32-byte types are separate nominal types — you can't
-accidentally pass a public key where a secret was expected
-(compile-time error).
+All three 32-byte types are semantic `[Byte; 32]` type aliases that clearly
+distinguish secret keys, public keys, and shared secrets in API signatures.
 
 ## Quick start — full ECDH exchange
 
@@ -330,8 +329,8 @@ returns `X25519Error.AllZeroOutput` for an all-zero result.
   with a nonce or sequence number.
 - **Authentication.** Ephemeral-ephemeral ECDH gives perfect
   forward secrecy BUT no authentication. Combine with signatures
-  (ML-DSA or, once shipped, Ed25519) if you need to know you're
-  talking to the right peer.
+  (Ed25519 or ML-DSA) if you need to know you're talking to the
+  right peer.
 
 ### Low-order point attack in detail
 
@@ -440,8 +439,8 @@ public key.
 ### Ciphersuite
 
 `ECVRF-EDWARDS25519-SHA512-TAI` (RFC 9381 §5.5) — Edwards25519
-group + SHA-512 hash + try-and-increment hash-to-curve. Pinned as
-the only suite at v0.1.
+group + SHA-512 hash + try-and-increment hash-to-curve. This is the
+standard ECVRF ciphersuite provided by `core.security.ecc.vrf`.
 
 ### Wire sizes
 
@@ -556,9 +555,11 @@ sig.verify(&pk, b"message")?;
 // Multi-sig (everyone signs the same m). PoP required first.
 let pop  = sk.prove_possession(BlsCipherSuite.MinPk);
 pk.verify_possession(&pop)?;
-let agg_sig = aggregate_signatures(&[sig1, sig2, sig3])?;
-let agg_pk  = aggregate_public_keys(&[pk1, pk2, pk3])?;
-fast_aggregate_verify(&[pk1, pk2, pk3], b"message", &agg_sig)?;
+let sigs: List<BlsSignature> = [sig1, sig2, sig3];
+let pks:  List<BlsPublicKey> = [pk1, pk2, pk3];
+let agg_sig = aggregate_signatures(&sigs)?;
+let agg_pk  = aggregate_public_keys(&pks)?;
+fast_aggregate_verify(&pks, b"message", &agg_sig)?;
 
 // Aggregate-verify (each signer has their own message).
 aggregate_verify(&public_keys, &messages, &agg_sig)?;
@@ -593,7 +594,8 @@ intrinsics:
 
 - **Field & tower arithmetic**: 32-bit-limb CIOS Montgomery arithmetic over `UInt64` (12 limbs for `F_p`, 8 limbs for `F_r`) and the full extension tower `F_{p^2} -> F_{p^6} -> F_{p^12}`.
 - **Group laws & subgroup checks**: Complete projective `E_1` / `E_2` addition formulas, fast `G1` / `G2` subgroup membership checks, and RFC 9380 SSWU hash-to-curve with 11-isogeny / 3-isogeny maps and cofactor clearing.
-- **Pairings & signatures**: Optimal Ate multi-pairing with optimal final exponentiation, IETF draft-05 BLS signing/verification, proofs of possession (`prove_possession` / `verify_possession`), signature & public-key aggregation, and `t`-of-`n` Shamir threshold reconstruction (`threshold_combine`).
+- **Pairings & signatures**: Optimal Ate pairing (`pairing`) and multi-pairing (`multi_pairing`) with optimal final exponentiation, IETF draft-05 BLS signing/verification, proofs of possession (`prove_possession` / `verify_possession`), signature & public-key aggregation, and `t`-of-`n` Shamir threshold reconstruction (`threshold_combine`).
+- **Native Tier 1 AOT execution**: Point decompression (`G1Point.from_compressed` / `G2Point.from_compressed`), optimal Ate pairing, multi-pairing, and bilinearity execute natively in Tier 1 AOT as well as Tier 0, with zero libc outside the documented OS ABI.
 
 ### References
 

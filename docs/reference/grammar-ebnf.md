@@ -66,7 +66,8 @@ comment         = line_comment | block_comment ;
 ```
 
 Block comments **nest** to arbitrary depth (`/* outer /* inner */ still outer */`),
-tracked by the lexer (`crates/verum_lexer/src/token.rs::skip_block_comment`).
+tracked iteratively with `O(1)` stack space by the native pure-Rust scanner
+(`crates/verum_lexer/src/scanner.rs`, `Scanner::skip_trivia`).
 Doc comments are surface sugar (`///` → `@doc("…")`).
 
 ### 1.2 Identifiers

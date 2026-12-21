@@ -71,12 +71,15 @@ Script keys also include source bytes, compilation flags and the bytecode
 schema. Lookup checks the recorded source and dependency metadata. If the
 compiler identity cannot be read, the script key cannot be created.
 
-The native object key includes source content, the selected on-disk standard
-library, target and lowering configuration. An unavailable compiler identity
-disables object reuse for that compilation. The native cache is bypassed when
-its key cannot cover the compilation, including merged project modules or
-external cogs, builds without an embedded library archive, and modes requiring
-live LLVM output such as LTO or IR emission.
+The native object key includes input source bytes, the compiler executable
+digest, the selected embedded standard-library archive digest and matching
+declaration metadata, and the target and lowering configuration—so standalone
+SDK binaries reuse cached AOT objects without requiring an adjacent `core/`
+source tree. An unavailable compiler identity disables object reuse for that
+compilation. The native cache is bypassed when its key cannot cover the
+compilation, including explicit stdlib source overrides, injected declarations,
+merged project modules or external cogs, builds without an embedded library
+archive, and modes requiring live LLVM output such as LTO or IR emission.
 
 Cache acceptance does not replace the verification obligations of the program.
 See [verification caching](/docs/architecture/verification-pipeline#5-6-caching)

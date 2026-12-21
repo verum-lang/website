@@ -4,7 +4,7 @@ title: "security — Übersicht"
 description: "Sicherheitsprimitive von Verum — Kryptografie, Laufzeit-Klassifikations-Tags, Regionen, Capabilities, Identität, Secrets. Einheitliche Bibliothek nach Industriestandard."
 locale: "de"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "11e565973d6f6691"
+canonicalSha256: "3caaa60273ceff8b"
 slug: "/de/docs/stdlib/security/overview"
 ---
 
@@ -256,7 +256,7 @@ untenstehende Tabelle für den aktuellen Stufenstatus je Primitiv.
 | ML-KEM | ✅ Reines Verum | FIPS 203 ML-KEM-512 / 768 / 1024 in reinem Verum (`core/security/pq/ml_kem.vr`) über SHA-3 / SHAKE mit NTT-Arithmetik und Entkapselung mit impliziter Zurückweisung implementiert. |
 | ML-DSA | ✅ Reines Verum | FIPS 204 ML-DSA-44 / 65 / 87 in reinem Verum (`core/security/pq/ml_dsa.vr`) mit Hedged-Signieren und Verifikation implementiert. |
 | SLH-DSA (SPHINCS+) | ✅ Reines Verum | FIPS 205, alle 12 Parametersätze (SHA-2 und SHAKE, `s`/`f`), in reinem Verum (`core/security/pq/sphincs_plus.vr`) mit iterativem Treehash implementiert. |
-| BLS12-381 | ✅ Reines Verum | CIOS-Montgomery-Arithmetik mit 32-Bit-Limbs, Erweiterungsturm `F_{p^2} -> F_{p^6} -> F_{p^12}`, Optimal-Ate-Pairing, RFC-9380-SSWU-Hash-to-Curve, IETF-Entwurf-05-Signaturen, Aggregation und Shamir-Schwellenwertkombination (`core/security/ecc/bls12_381.vr`). |
+| BLS12-381 | ✅ Reines Verum | CIOS-Montgomery-Arithmetik mit 32-Bit-Limbs, Erweiterungsturm `F_{p^2} -> F_{p^6} -> F_{p^12}`, Punktdekompression, Optimal-Ate-Pairing, Multi-Pairing, Bilinearität, RFC-9380-SSWU-Hash-to-Curve, IETF-Entwurf-05-Signaturen, Aggregation und Shamir-Schwellenwertkombination (`core/security/ecc/bls12_381.vr`); läuft nativ in Tier 1 AOT und Tier 0 ohne libc außerhalb der dokumentierten Betriebssystem-ABI. |
 | Halo2 + KZG10 & STARK + FRI | ✅ Reines Verum | Plonkish- + KZG10-Engine in reinem Verum über BLS12-381 (`core/security/zk/halo2/engine.vr`) und STARK- + FRI-Engine über Goldilocks-/BabyBear-/Mersenne31-/benutzerdefinierte Körper (`core/security/zk/stark/engine.vr`). |
 | Ed25519 | ✅ Reines Verum | RFC-8032-Signaturen in `core/security/ecc/ed25519.vr` (gemeinsam mit ECVRF genutzt). |
 | P-256 (ECDSA + ECDHE) | ✅ Reines Verum | FIPS-186-4-NIST-P-256-Kurvenarithmetik, ECDH und ECDSA in `core/security/ecc/p256.vr`. |

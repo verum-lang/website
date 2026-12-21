@@ -4,7 +4,7 @@ title: 测试最佳实践
 description: "Verum 文档：测试最佳实践。"
 locale: "zh"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "30ea6c06dfa43869"
+canonicalSha256: "b44f1f7f0374b51d"
 slug: "/zh/docs/guides/testing-best-practices"
 ---
 
@@ -77,7 +77,7 @@ my_cog/
 | 区间范围检查 | `assert_between(v, lo, hi)` |
 | 列表升序检查 | `assert_is_sorted(&xs)` |
 | 成员包含检查 | `assert_contains(&xs, &needle)` |
-| 预期发生 panic | `assert_panics(\|\| risky())` |
+| 预期发生 panic | `catch_unwind(\|\| risky())`（来自 `core.base.panic`） |
 | Optional/Result 成功 | `assert_some(opt)`, `assert_ok(res)` |
 | Optional/Result 失败 | `assert_none`, `assert_err` |
 
@@ -272,16 +272,16 @@ verum test --filter parser --skip slow_parse --skip wip_parser
 | 适用场景 | 不适用场景 |
 |----------|------------|
 | 开发期间的内循环快速迭代 | 需要启动子进程的集成测试 |
-| 带完整诊断信息地复现 `@property` 失败 | 与代码覆盖率相关的运行（无 LLVM 插桩） |
+| 带完整诊断信息地复现 `@property` 失败 | 覆盖率插桩（`--coverage` 仅面向 AOT 构建） |
 | 密集触发 FFI 原语的测试 | 合入前的最终全面校验 |
 
 `verum test --aot`（Tier 1，默认）：
 
 | 适用场景 | 不适用场景 |
 |----------|------------|
-| CI 门禁 | 本地快速反馈（LLVM 预热开销真实存在） |
-| 覆盖率采集 | 调试期间针对单个测试的反复复现 |
-| 贴近真实场景的性能断言 | 当当前代码路径下的 AOT 链路尚不稳定时 |
+| CI 门禁与独立 SDK 验证 | 本地快速反馈（LLVM 预热开销真实存在） |
+| 与发布版一致的原生验证 | 调试期间针对单个测试的反复复现 |
+| 贴近真实场景的性能断言 | 交互式内循环修改 |
 
 当 AOT 与解释器结果不一致时，这种不一致*本身就是 Bug*。请提交缺陷报告。
 
@@ -295,7 +295,7 @@ parallel     = true        # 默认值：false（确定性顺序）
 timeout_secs = 30          # 0 = 单个测试不设超时
 ```
 
-当 `parallel = true` 时，通过 CLI 覆盖线程数：
+当 `parallel = true` 时，通过 CLI 覆盖线程数（默认情况下，`--aot` 使用 2 个工作线程以限制并发 LLVM 内存占用，而 `--interp` 使用宿主机 CPU 核心数）：
 
 ```bash
 verum test --test-threads 4    # 上限设为 4 个工作线程
@@ -378,21 +378,11 @@ JSON 模式保持稳定：回归数据库遵循 `verum-pbt-regressions/v1`，基
 verum test --aot --coverage
 ```
 
-会在 `target/coverage/` 下写入 LLVM `.profraw` 文件。目前这是一个直通能力——可使用以下命令生成报告：
-
-```bash
-llvm-profdata merge -sparse target/coverage/*.profraw -o merged.profdata
-llvm-cov report   ./target/test/test_*  --instr-profile=merged.profdata
-llvm-cov show     ./target/test/test_*  --instr-profile=merged.profdata --format=html -o target/coverage/html
-```
-
-Stage-2 会将其整合进单一的 `verum coverage` 命令中。
+`--coverage` 会为 AOT 测试二进制文件插桩一个按函数入口计数的数组，并报告已插桩的函数数量。将这些计数器导出为外部分析格式（例如 `.profraw` / `llvm-cov`）的功能尚未实现；具体范围请参阅 **[工具链 → 测试（覆盖率）](/zh/docs/tooling/testing#coverage)**。
 
 ### 应该追踪什么指标 {#what-to-track}
 
-追踪**分支覆盖率**，而不是行覆盖率。一条包含单条语句的 `match` 分支*可能*被某一个输入覆盖，但仍掩盖了写错的模式。`llvm-cov` 会同时报告两者——请重点看分支（branch）那一列。
-
-对于注重形式化验证的项目而言：分支覆盖率只是*下限*，而非上限。路线图（Stage 3）还将加入“精化覆盖率”——用于衡量测试套件实际探索到的精化谓词空间比例。
+一旦分析文件导出落地，请优先关注**分支覆盖率**而非单纯的行覆盖率：一条包含单条语句的 `match` 分支可能被单个输入覆盖，但仍可能掩盖未经测试的分支。对于注重形式化验证的项目，请将分支测试与精化契约及 `@property` 生成器结合使用。
 
 ## 基准测试——何时写、测什么、怎么写 {#benchmarking-when-what-how}
 
