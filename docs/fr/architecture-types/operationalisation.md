@@ -1,14 +1,14 @@
 ---
 sidebar_position: 90
-title: "Opérationnalisation — assistants sur données pures et broches de correction"
-description: "Comment les concepts méthodologiques d’ATS-V sont exposés en tant que `public fn` côté Verum : rangs de cycle de vie, admissibilité de strate, subsomption de fondation, classifications modales et listes d’observateurs, ainsi que la discipline des broches de correction qui détecte toute dérive avant la CI."
+title: "Opérationnalisation — assistants sur données pures et épingles de sûreté"
+description: "Comment les concepts méthodologiques d’ATS-V sont exposés en tant que `public fn` côté Verum : rangs de cycle de vie, admissibilité de strate, subsomption de fondation, classifications modales et répertoires d’observateurs, ainsi que la discipline des épingles de sûreté qui détecte toute dérive avant la CI."
 slug: "/fr/docs/architecture-types/operationalisation"
 locale: "fr"
 canonicalId: "architecture-types/operationalisation"
-canonicalSha256: "9d5b223b7084f092"
+canonicalSha256: "88cf78e2559ad943"
 ---
 
-# Opérationnalisation — assistants sur données pures et broches de correction {#operationalisation-pure-data-helpers-and-soundness-pins}
+# Opérationnalisation — assistants sur données pures et épingles de sûreté {#operationalisation-pure-data-helpers-and-soundness-pins}
 
 ATS-V s’articule en trois couches :
 
@@ -20,10 +20,11 @@ ATS-V s’articule en trois couches :
    `foundation_directly_subsumed_by`, …
 3. **Décharge noyau** — axiomes `@kernel_discharge(...)` pour les
    invariants que la surface déclarative ne peut décider localement
-   (inférence de flux de capacités, analyse au niveau du corps, SMT).
+   (inférence de flux de capacités, analyse au niveau du corps, vérification
+   formelle automatisée).
 
-Cette page recense la surface de la couche 2 ainsi que les **broches de
-correction** (*soundness pins*) — des fonctions côté Verum qui détectent
+Cette page recense la surface de la couche 2 ainsi que les **épingles de
+sûreté** (*soundness pins*) — des fonctions côté Verum qui détectent
 toute dérive entre les assistants eux-mêmes.
 
 ## 1. Pourquoi une troisième couche {#1-why-a-third-layer}
@@ -34,7 +35,7 @@ place derrière un axiome du noyau. Dissimuler des calculs sur données pures
 derrière la FFI brise trois choses :
 
 1. **Découvrabilité.** Le LSP ne peut pas compléter des champs que l’éditeur
-   ne peut pas évaluer. `@arch_module(lifecycle = …)` doit permettre à
+   ne peut pas évaluer. `@arch_module(lifecycle: …)` doit permettre à
    l’éditeur de calculer le rang en ligne.
 2. **Preuves côté Verum.** Les théorèmes portant sur l’ordre du cycle de vie,
    la subsomption de fondation, etc. exigent des prédicats Verum, et non
@@ -45,7 +46,7 @@ derrière la FFI brise trois choses :
 
 La couche d’opérationnalisation corrige cela : les assistants résident dans
 des fichiers `.vr` à côté de leurs types ; les cogs prouvent des propriétés
-sur eux ; le test de broche inter-côtés compare les deux côtés.
+sur eux ; le test d’épinglage inter-côtés compare les deux côtés.
 
 ## 2. Assistants exposés par `core.architecture` {#2-helpers-exposed-by-core-architecture}
 
@@ -53,38 +54,48 @@ sur eux ; le test de broche inter-côtés compare les deux côtés.
 
 | Assistant | Type | Rôle |
 |---|---|---|
+| `expiration_after_duration(d)`          | `&Duration → ExpirationPolicy`       | Constructeur ergonomique `AfterDuration(d.as_millis())`. |
+| `expiration_at_seconds(unix_seconds)`   | `Int → ExpirationPolicy`             | Constructeur ergonomique `AtUnixTime(unix_seconds)`. |
+| `capability_time_bounded(d)`            | `&Duration → Capability`             | Constructeur ergonomique `Capability.TimeBound(...)`. |
+| `capability_spawn_structured()` / `_detached()` / `_deadlined(d)` | `() / &Duration → Capability` | Constructeurs ergonomiques `Capability.Spawn(...)`. |
+| `capability_persist_database(tag)` / `_disk(path)` / `_log(topic)` | `Text → Capability` | Constructeurs ergonomiques `Capability.Persist(...)`. |
+| `capability_http_inbound()` / `_http2_inbound()` / `_http3_inbound()` / `_http_outbound()` / `_grpc_inbound()` / `_websocket_inbound()` | `() → Capability` | Constructeurs ergonomiques `Capability.Network(...)` (6 fonctions). |
 | `tier_tag(t)`                          | `Tier → Text`                        | Étiquette stable à jeton unique pour le JSON d’audit. |
-| `tier_compatible_with(a, b)`           | `Tier → Tier → Bool`                 | Compatibilité appelant-appelé — identité, appartenance à l’ensemble MultiTier ou pont explicite. |
+| `tier_compatible_with(a, b)`           | `Tier → Tier → Bool`                 | Compatibilité appelant-appelé — identité, appartenance à l’ensemble `MultiTier` ou pont explicite (`Check` est incompatible avec les niveaux exécutables). |
 | `stratum_tag(s)`                       | `MsfsStratum → Text`                 | Étiquette d’audit stable. |
 | `stratum_is_admissible(s)`             | `MsfsStratum → Bool`                 | Vrai ssi `s ≠ LAbs` (fermeture de frontière α AFN-T). |
 | `foundation_tag(f)`                    | `Foundation → Text`                  | Étiquette d’audit stable. |
 | `foundation_directly_subsumed_by(a, b)`| `Foundation → Foundation → Bool`     | Réflexive + inclusions canoniques : `Mltt → Cic`, `Hott → Cubical`. |
 | `lifecycle_tag(lc)`                    | `Lifecycle → Text`                   | Étiquette d’audit stable. |
 | `lifecycle_cve_glyph(lc)`              | `Lifecycle → Text`                   | Glyphe CVE à caractère unique (`H`, `P`, `D`, `C`, `T`, `I`, `✗`, `O`, plus l’historique `Plan`). |
-| `lifecycle_rank(lc)`                   | `Lifecycle → Int`                    | Ordre partiel de rang pour AP-009 LifecycleRegression. |
+| `lifecycle_rank(lc)`                   | `Lifecycle → Int`                    | Ordre partiel de rang pour `AP-009 LifecycleRegression`. |
 | `lifecycle_is_mature_corpus_forbidden` | `Lifecycle → Bool`                   | Vrai ssi le cycle de vie est `[I]` Interpretation (interdit dans un corpus mature). |
 | `executability_sense_tag(s)`           | `ExecutabilitySense → Text`          | Étiquette stable pour les trois sens §2.3.0 (`structural_readiness` est canonique pour E). |
 | `executability_sense_is_canonical_e(s)`| `ExecutabilitySense → Bool`          | Vrai ssi le sens correspond au contenu canonique de CVE-E (uniquement `StructuralReadiness`). |
 | `cognitive_substrate_tag(s)`           | `CognitiveSubstrate → Text`          | Étiquette stable pour les variantes de substrat §1.5. |
 | `cognitive_substrate_default()`        | `() → CognitiveSubstrate`            | Valeur par défaut pour les annotations ATS-V : `AnalyticDecompositional`. |
 | `formal_anchoring_tag(a)`              | `FormalAnchoring → Text`             | Étiquette stable pour les variantes d’ancrage §4.5. |
-| `formal_anchoring_default()`           | `() → FormalAnchoring`               | Valeur par défaut pour les artéfacts natifs Verum : `CurryHowardLawvere`. |
+| `formal_anchoring_default()`           | `() → FormalAnchoring`               | Valeur par défaut pour les artefacts natifs Verum : `CurryHowardLawvere`. |
 | `cve_threshold_k_tag(t)`               | `CveThresholdK → Text`               | Étiquette stable pour le seuil K dans le `Purpose` déclaré. |
 | `cve_threshold_v_tag(t)`               | `CveThresholdV → Text`               | Étiquette stable pour le seuil V. |
 | `cve_threshold_e_tag(t)`               | `CveThresholdE → Text`               | Étiquette stable pour le seuil E (au sens `StructuralReadiness`). |
-| `purpose_default()`                    | `() → Purpose`                       | Intention non spécifiée par défaut ; les cogs en mode strict `[T]` DEVRAIENT la surcharger. |
+| `purpose_default()`                    | `() → Purpose`                       | Finalité non spécifiée par défaut ; les cogs en mode strict `[T]` DEVRAIENT la surcharger. |
 | `defect_kind_tag(k)`                   | `DefectKind → Text`                  | Étiquette stable pour la sorte de défaut architectural §20.4. |
 | `resolution_tag(r)`                    | `Resolution → Text`                  | Étiquette stable pour le chemin de résolution §20.4. |
+| `fixpoint_class_banach()` / `_tarski()` / `_adamek()` / `_custom_fixpoint(citation)` | `() / Text → FixpointClass` | Constructeurs intelligents pour les classes de point fixe par propriété universelle. |
 | `fixpoint_class_tag(f)`                | `FixpointClass → Text`               | Étiquette stable pour la classe de point fixe §16 (`banach` / `tarski` / `adamek` / `custom_fixpoint`). |
+| `fixpoint_class_is_canonical(f)`       | `FixpointClass → Bool`               | Vrai ssi `Banach`, `Tarski` ou `Adamek`. |
 | `self_reference_witness_unspecified()` | `() → SelfReferenceWitness`          | Constructeur par défaut (tests uniquement) ; les cogs de production DEVRAIENT fournir des chemins `operator`/`fixed_point` concrets. |
 | `shape_declarations_empty()`           | `() → ShapeDeclarations`             | Enregistrement de déclarations vide ; valeurs par défaut renseignées au moment de l’audit. |
 | `cve_closure_degree(cve)`              | `CveClosure → Int`                   | 0..=3 — nombre d’axes CVE présents. |
 | `cve_closure_is_fully_closed(cve)`     | `CveClosure → Bool`                  | Vrai ssi les trois axes sont présents. |
+| `cve_axis_mode_tag(m)`                 | `CveAxisMode → Text`                 | Étiquette stable (`positive` / `partial` / `absent`). |
+| `seven_configurations_closure_witness(c, v, e)` | `CveAxisMode³ → Text`       | Table de migration totale à 27 branches de `CveAxisMode³` vers les glyphes CVE productifs. |
 | `verify_strategy_tag(s)`               | `VerifyStrategy → Text`              | Étiquette d’audit stable. |
-| `verify_strategy_rank(s)`              | `VerifyStrategy → Int`               | Ordre strict sur l’échelle ν de Diakrisis (Runtime=0 .. Synthesize=8). |
+| `verify_strategy_rank(s)`              | `VerifyStrategy → Int`               | Ordre strict sur l’échelle ν de Diakrisis (`Runtime=0` .. `Synthesize=8`). |
 | `capability_tag(c)`                    | `Capability → Text`                  | Étiquette d’audit stable. |
 | `capability_schema_inferred_default()` | `() → CapabilitySchema`              | Schéma conservatif pour les capacités Custom non résolues. |
-| `shape_default_for_unannotated()`      | `() → Shape`                         | Shape vide (vacuous) pour les cogs sans `@arch_module`. |
+| `shape_default_for_unannotated()`      | `() → ModuleShape`                   | `ModuleShape` vide (triviale) pour les cogs sans `@arch_module`. |
 
 ### 2.2 `core.architecture.mtac` {#2-2-core-architecture-mtac}
 
@@ -94,12 +105,12 @@ sur eux ; le test de broche inter-côtés compare les deux côtés.
 | `time_point_precedes(a, b)`        | `TimePoint → TimePoint → Bool`   | Ordre partiel chronologique ; `false` pour les paires incomparables. |
 | `decision_is_resolved(d)`          | `Decision → Bool`                | Vrai ssi `d.chosen` vaut `Some(_)`. |
 | `observer_tag(o)`                  | `Observer → Text`                | Étiquette d’audit stable. |
-| `observer_full_canonical_roster()` | `() → List<Observer>`            | La liste canonique des 5 observateurs (EndUser / PeerCog / Stakeholder / Auditor / Adversary). |
+| `observer_full_canonical_roster()` | `() → List<Observer>`            | Le répertoire canonique des 5 observateurs (`EndUser` / `PeerCog` / `Stakeholder` / `Auditor` / `Adversary`). |
 | `modal_assertion_tag(m)`           | `ModalAssertion → Text`          | Étiquette d’audit stable. |
-| `modal_is_temporal(m)`             | `ModalAssertion → Bool`          | Vrai ssi Eventually / Always / Until. |
-| `modal_is_modal(m)`                | `ModalAssertion → Bool`          | Vrai ssi Necessity / Possibility. |
+| `modal_is_temporal(m)`             | `ModalAssertion → Bool`          | Vrai ssi `Eventually` / `Always` / `Until`. |
+| `modal_is_modal(m)`                | `ModalAssertion → Bool`          | Vrai ssi `Necessity` / `Possibility`. |
 | `arch_proposition_tag(p)`          | `ArchProposition → Text`         | Étiquette d’audit stable. |
-| `adjunction_witness_is_adjoint_of` | `AdjunctionWitness → AdjunctionWitness → Bool` | Égalité miroir des paires de noms (avant, arrière). |
+| `adjunction_witness_is_adjoint_of` | `AdjunctionWitness → AdjunctionWitness → Bool` | Égalité miroir des paires `(forward_name, backward_name)`. |
 
 ### 2.3 `core.architecture.anti_patterns` {#2-3-core-architecture-antipatterns}
 
@@ -107,7 +118,8 @@ sur eux ; le test de broche inter-côtés compare les deux côtés.
 |---|---|---|
 | `anti_pattern_code_str(c)`        | `AntiPatternCode → Text`         | Code RFC stable `ATS-V-AP-NNN`. |
 | `anti_pattern_name(c)`            | `AntiPatternCode → Text`         | Nom court canonique. |
-| `anti_pattern_full_roster()`      | `() → List<AntiPatternCode>`     | L’ensemble des 32 codes pour les parcours à l’exécution. |
+| `anti_pattern_full_roster()`      | `() → List<AntiPatternCode>`     | L’ensemble des 46 codes (`AP-001`..`AP-046`) pour les parcours à l’exécution. |
+| `anti_pattern_is_proof_honesty(c)`| `AntiPatternCode → Bool`         | Vrai ssi `c` appartient à la bande d’honnêteté des preuves (`AP-041`..`AP-046`). |
 | `severity_tag(s)`                 | `Severity → Text`                | Étiquette d’audit stable. |
 | `diagnostic_context_default()`    | `() → DiagnosticContext`         | Initialisation par défaut du contexte fourni par l’appelant. |
 
@@ -117,7 +129,7 @@ sur eux ; le test de broche inter-côtés compare les deux côtés.
 |---|---|---|
 | `composition_result_is_composed(r)`     | `CompositionResult → Bool` | Vrai ssi la composition a réussi. |
 | `composition_result_tag(r)`             | `CompositionResult → Text` | Étiquette d’audit stable (`composed` ou `rejected`). |
-| `composition_result_violation_count(r)` | `CompositionResult → Int`  | Nombre de violations dans un résultat Rejected. |
+| `composition_result_violation_count(r)` | `CompositionResult → Int`  | Nombre de violations dans un résultat `Rejected`. |
 
 ### 2.5 `core.architecture.corpus` {#2-5-core-architecture-corpus}
 
@@ -146,8 +158,15 @@ sur eux ; le test de broche inter-côtés compare les deux côtés.
 | Assistant | Type | Rôle |
 |---|---|---|
 | `arch_parse_error_tag(e)`              | `ArchParseError → Text`        | Étiquette d’audit stable. |
-| `arch_module_canonical_fields()`       | `() → List<Text>`              | Les 13 noms de champs reconnus par l’analyseur syntaxique. |
-| `arch_module_field_count_invariant()`  | `() → Bool`                    | Broche : la taille de la liste est exactement de 13. |
+| `arch_module_canonical_fields()`       | `() → List<Text>`              | Les 13 noms de champs de base épinglés de `@arch_module(...)`. |
+| `arch_module_field_count_invariant()`  | `() → Bool`                    | Épingle : la taille du répertoire de base est exactement 13. |
+
+Outre les 13 noms de champs de base épinglés (`exposes`, `requires`,
+`preserves`, `consumes`, `at_tier`, `foundation`, `stratum`, `lifecycle`,
+`cve_closure_C`, `cve_closure_V_strategy`, `cve_closure_E`, `composes_with`,
+`strict`), `verum_kernel::arch_parse::parse_arch_module` accepte les champs
+d’enregistrement `declarations` (`ShapeDeclarations`) et `cve_closure`
+(`CveClosure`, équivalent aux trois champs plats `cve_closure_*`).
 
 ### 2.8 `core.architecture.counterfactual` {#2-8-core-architecture-counterfactual}
 
@@ -176,86 +195,88 @@ sur eux ; le test de broche inter-côtés compare les deux côtés.
 
 | Assistant | Type | Rôle |
 |---|---|---|
-| `observation_observer_tag(o)`             | `ShapeObservation → Text`         | Étiquette stable de sorte d’observateur pour la projection de Shape. |
+| `observation_observer_tag(o)`             | `ShapeObservation → Text`         | Étiquette stable de sorte d’observateur pour la projection de `Shape`. |
 | `agreement_status_tag(s)`                 | `AgreementStatus → Text`          | Étiquette d’audit stable. |
 | `all_agreements_agree(agreements)`        | `List<ObserverAgreement> → Bool`  | Vrai ssi chaque entrée vaut `Agree`. |
 | `count_disagreements(agreements)`         | `List<ObserverAgreement> → Int`   | Miroir de `YonedaVerdict.disagreement_count`. |
-| `yoneda_verdict_equivalent_predicate(v)`  | `&YonedaVerdict → Bool`           | Verdict.equivalent est valide ssi la liste est non vide ET tous les accords valent Agree. La fermeture AT-3 exige en outre la liste canonique complète des 5 observateurs. |
+| `yoneda_verdict_equivalent_predicate(v)`  | `&YonedaVerdict → Bool`           | `verdict.equivalent` est valide ssi la liste est non vide ET tous les accords valent `Agree`. La fermeture AT-3 exige en outre le répertoire canonique complet des 5 observateurs. |
 
-## 3. Broches de correction {#3-soundness-pins}
+## 3. Épingles de sûreté {#3-soundness-pins}
 
-Une **broche de correction** est une fonction côté Verum qui affirme une
+Une **épingle de sûreté** est une fonction côté Verum qui affirme une
 propriété non triviale des assistants, dérivable à partir des seuls
-assistants. Les broches servent de spécification exécutable — elles échouent
+assistants. Les épingles servent de spécification exécutable — elles échouent
 bruyamment si les implémentations des assistants dérivent de leur contrat, et
 constituent le socle naturel de preuves plus fortes au niveau Verum.
 
-### 3.1 Broches dans `core.architecture.types` {#3-1-pins-in-core-architecture-types}
+### 3.1 Épingles dans `core.architecture.types` {#3-1-pins-in-core-architecture-types}
 
 ```verum
-public fn lifecycle_rank_strict_order_holds() -> Bool
-public fn stratum_l_abs_unique_inadmissible() -> Bool
-public fn foundation_canonical_inclusions_hold() -> Bool
-public fn tier_check_runs_nothing() -> Bool
+public fn lifecycle_rank_strict_order_holds() -> Bool;
+public fn stratum_l_abs_unique_inadmissible() -> Bool;
+public fn foundation_canonical_inclusions_hold() -> Bool;
+public fn tier_check_runs_nothing() -> Bool;
 // Primitives de spécification CVE-architecture (fermeture AP-033..AP-040)
-public fn executability_sense_canonical_unique() -> Bool   // §2.3.0 — uniquement StructuralReadiness
-public fn cognitive_substrate_default_is_analytic() -> Bool // §1.5 — AnalyticDecompositional
-public fn formal_anchoring_default_is_chl() -> Bool         // §4.5 — CurryHowardLawvere
-public fn purpose_default_is_complete() -> Bool             // §14.6 — les trois seuils sont définis
-public fn fixpoint_class_tags_distinct() -> Bool            // §16   — Banach/Tarski/Adamek/Custom distincts
+public fn executability_sense_canonical_unique() -> Bool;   // §2.3.0 — uniquement StructuralReadiness
+public fn cognitive_substrate_default_is_analytic() -> Bool; // §1.5 — AnalyticDecompositional
+public fn formal_anchoring_default_is_chl() -> Bool;         // §4.5 — CurryHowardLawvere
+public fn purpose_default_is_complete() -> Bool;             // §14.6 — les trois seuils sont définis
+public fn fixpoint_class_tags_distinct() -> Bool;            // §16   — Banach/Tarski/Adamek/Custom distincts
+public fn fixpoint_class_canonical_triples() -> Bool;        // §16   — constructeurs intelligents canoniques
+public fn seven_configurations_closure_exhaustive() -> Bool; // clôture 27 cellules CveAxisMode³
 ```
 
-Chacune s’évalue à `true` sur une implémentation correcte ; le test de
-broche inter-côtés les exerce.
+Chacune s’évalue à `true` sur une implémentation correcte ; le test
+d’épinglage inter-côtés les exerce.
 
-### 3.2 Broches dans `core.architecture.mtac` {#3-2-pins-in-core-architecture-mtac}
+### 3.2 Épingles dans `core.architecture.mtac` {#3-2-pins-in-core-architecture-mtac}
 
 ```verum
-public fn observer_roster_size_invariant() -> Bool
-public fn modal_temporal_disjoint() -> Bool
-public fn time_counterfactual_branches_isolated() -> Bool
-public fn adjunction_mirror_symmetry() -> Bool
+public fn observer_roster_size_invariant() -> Bool;
+public fn modal_temporal_disjoint() -> Bool;
+public fn time_counterfactual_branches_isolated() -> Bool;
+public fn adjunction_mirror_symmetry() -> Bool;
 ```
 
-### 3.3 Broches dans `core.architecture.anti_patterns` / `corpus` / `parse` {#3-3-pins-in-core-architecture-antipatterns-corpus-parse}
+### 3.3 Épingles dans `core.architecture.anti_patterns` / `corpus` / `parse` {#3-3-pins-in-core-architecture-antipatterns-corpus-parse}
 
 ```verum
-public fn anti_pattern_roster_size_invariant() -> Bool   // 40 (32 de base + bande 8 CVE-AH)
-public fn corpus_invariant_roster_size_invariant() -> Bool  // 4
-public fn arch_module_field_count_invariant() -> Bool    // 13
+public fn anti_pattern_roster_size_invariant() -> Bool;   // 46 (32 de base + 8 CVE-AH + 6 honnêteté des preuves)
+public fn corpus_invariant_roster_size_invariant() -> Bool;  // 4
+public fn arch_module_field_count_invariant() -> Bool;    // 13
 ```
 
-
-### 3.4 Broches dans `core.architecture.counterfactual` / `adjunction` / `yoneda` {#3-4-pins-in-core-architecture-counterfactual-adjunction-yoneda}
+### 3.4 Épingles dans `core.architecture.counterfactual` / `adjunction` / `yoneda` {#3-4-pins-in-core-architecture-counterfactual-adjunction-yoneda}
 
 ```verum
 // counterfactual.vr
-public fn invariant_status_uniqueness_pin() -> Bool      // HoldsBoth est l’unique état stable
-public fn empty_invariants_unstable_pin() -> Bool        // liste vide ⇒ instable
+public fn invariant_status_uniqueness_pin() -> Bool;      // HoldsBoth est l'unique état stable
+public fn empty_invariants_unstable_pin() -> Bool;        // liste vide => instable
 
 // adjunction.vr
-public fn verdict_acceptance_uniqueness_pin() -> Bool    // Accepted est l’unique succès
-public fn empty_chain_rejected_pin() -> Bool             // chaîne vide rejetée
+public fn verdict_acceptance_uniqueness_pin() -> Bool;    // Accepted est l'unique succès
+public fn empty_chain_rejected_pin() -> Bool;             // chaîne vide rejetée
 
 // yoneda.vr
-public fn empty_agreements_not_equivalent_pin() -> Bool  // vide ⇒ ¬equivalent
-public fn agreement_status_disjoint_pin() -> Bool        // Agree / Disagree distincts
+public fn empty_agreements_not_equivalent_pin() -> Bool;  // vide => non équivalent
+public fn agreement_status_disjoint_pin() -> Bool;        // Agree / Disagree distincts
 ```
 
 ## 4. Garantie d’alignement inter-côtés {#4-cross-side-alignment-guarantee}
 
 Les assistants côté Verum reflètent les calculs côté Rust dans
 `verum_kernel::arch::*`. Toute dérive brise le vérificateur de types
-architecturaux, si bien que [`crates/verum_kernel/tests/k_arch_v_alignment.rs`](./cross-side-pin.md)
-broche les deux côtés — nombres de variantes, chaînes d’étiquettes, présence
+architecturaux, si bien que
+[`crates/verum_kernel/tests/k_arch_v_alignment.rs`](./cross-side-pin.md)
+épingle les deux côtés — nombres de variantes, chaînes d’étiquettes, présence
 des assistants — et fait échouer la CI à la moindre divergence.
 
 ## 5. Pourquoi les assistants sont des données pures {#5-why-the-helpers-are-pure-data}
 
 Une propriété est *décidable sur des données pures* si son évaluation ne
 requiert que les valeurs de l’entrée — aucun état du noyau, aucune FFI,
-aucun solveur SMT, aucun parcours d’AST au-delà de l’entrée elle-même.
-Les assistants ci-dessus satisfont tous ce critère :
+aucun solveur de vérification, aucun parcours d’AST au-delà de l’entrée
+elle-même. Les assistants ci-dessus satisfont tous ce critère :
 
 - `lifecycle_rank` effectue un filtrage sur la variante — 9 branches, temps constant.
 - `stratum_is_admissible` effectue un filtrage sur la variante — 4 branches.
@@ -272,12 +293,13 @@ Ce qui n’est *pas* une donnée pure :
 
 - **Inférence de flux de capacités.** Déterminer l’ensemble de capacités
   qu’un corps de fonction exerce réellement exige de parcourir l’AST typé.
-  Cela reste dans le noyau (AP-001 CapabilityEscalation).
+  Cela reste dans le noyau et la phase ATS-V du compilateur
+  (`AP-001 CapabilityEscalation`).
 - **Vérification des invariants de frontière.** Savoir si le code effectif de
   passage de messages du cog préserve les invariants déclarés est une
-  propriété au niveau du corps, et non au niveau de la Shape.
+  propriété au niveau du corps, et non au niveau de la `Shape`.
 - **Détection de cycles dans le graphe de composition.** Exige la vue
-  complète du graphe de modules, pas une Shape isolée.
+  complète du graphe de modules, pas une `Shape` isolée.
 
 Ces éléments demeurent des axiomes `@kernel_discharge(...)`. La discipline :
 *si* une propriété est décidable à partir des seuls types de surface, elle
@@ -285,73 +307,78 @@ devient une `public fn` ; sinon, elle reste un axiome de décharge noyau.
 
 ## 6. Attributs typés auxiliaires {#6-auxiliary-typed-attributes}
 
-Au-delà de `@arch_module(...)`, la surface ATS-V fournit quatre attributs
-typés auxiliaires qui complètent le porteur principal par des annotations
-ciblées et orthogonales. Tous quatre utilisent la même forme grammaticale
-générique `attribute_args = named_arg_list` — aucune nouvelle production
-grammaticale n’a été introduite. L’analyseur syntaxique du noyau répartit
-selon le nom d’attribut via des fonctions dédiées dans `arch_parse.rs`.
+Au-delà de `@arch_module(...)`, `verum_kernel::arch_parse` fournit des
+analyseurs pour quatre attributs typés auxiliaires qui complètent le porteur
+principal par des annotations ciblées et orthogonales. Tous quatre utilisent
+la grammaire standard des attributs Verum (`@name` ou `@name(...)` avec
+`named_arg_list`) — aucune nouvelle production grammaticale n’a été introduite.
 
 ### 6.1 `@bridge_tier(from: Tier.X, to: Tier.Y)` {#6-1-bridgetier-from-tier-x-to-tier-y}
 
-Lève l’interdiction AP-004 TierMixing pour la fonction annotée. Un pont
-n’élimine pas le coût de la transition inter-niveaux ; il déclare
-simplement qu’elle est intentionnelle. Le moteur d’exécution insère la
-transition appropriée (appel Interp depuis Aot, lancement GPU depuis Aot,
-etc.) au site d’appel, et la chronique d’audit consigne chaque pont pour
-revue.
+Lève l’interdiction `AP-004 TierMixing` pour la fonction annotée. Un pont
+n’élimine pas le coût de la transition inter-niveaux ; il la déclare
+intentionnelle afin que la chronique d’audit puisse consigner chaque
+transition inter-niveaux pour revue.
 
 ```verum
 @bridge_tier(from: Tier.Aot, to: Tier.Interp)
-public fn dump_for_debug(tx: Tx) -> ()
+public fn dump_for_debug(tx: Tx) -> ();
 ```
 
 Le type côté noyau est `verum_kernel::arch::BridgeTier` ; l’analyseur
 syntaxique est `verum_kernel::arch_parse::parse_bridge_tier`. Un pont
 sans effet (`from == to`) est syntaxiquement analysable mais signalé par
-le vérificateur de types architecturaux.
+le vérificateur architectural.
 
 ### 6.2 `@deterministic` {#6-2-deterministic}
 
 Attribut marqueur (sans arguments) déclarant qu’une fonction doit produire
 une sortie identique pour des entrées identiques entre exécutions, hôtes
-et domaines d’horloge. Exploité par AP-015 DeterministicViolation : les
-invocations de primitives non déterministes (Random, SystemTime,
-FilesystemMtime, réseau) dans la fonction marquée lèvent la violation.
+et domaines d’horloge. Exploité par `AP-015 DeterministicViolation` : les
+invocations de primitives non déterministes (`Random`, horloge système,
+métadonnées du système de fichiers, réseau) dans la fonction marquée lèvent
+la violation.
 
 ```verum
 @deterministic
-public fn hash_block(block: &Block) -> Bytes32
+public fn hash_block(block: &Block) -> Bytes32;
 ```
 
-Le déterminisme est le fondement de la vérification par rejeu et des tests DST.
+Analysé par `verum_kernel::arch_parse::parse_deterministic` (les arguments
+sont rejetés avec `ArchParseError::InvalidValue`). Le déterminisme est le
+fondement de la vérification par rejeu et des tests de simulation déterministe.
 
-### 6.3 `@mtac_decision { point, by_observer, proposition, modality }` {#6-3-mtacdecision-point-byobserver-proposition-modality}
+### 6.3 `@mtac_decision(point, by_observer, proposition, modality)` {#6-3-mtacdecision-point-byobserver-proposition-modality}
 
 Attache une assertion typée du calcul architectural modal-temporel (MTAC)
-à une fonction ou à un cog. Chaque MtacDecision est un engagement
-architectural daté, attesté par un observateur et typé modalement —
-l’unité d’enregistrement historique dans le corpus MTAC.
+à une fonction ou à un cog via
+`verum_kernel::arch_parse::parse_mtac_decision`. Chaque `MtacDecisionAttr` est
+un engagement architectural indexé dans le temps, attesté par un observateur
+et typé modalement.
 
 ```verum
-@mtac_decision {
-    point: TimePoint.Now,
+@mtac_decision(
+    point:       TimePoint.Now,
     by_observer: Observer.Auditor,
     proposition: ArchProposition.FoundationStable,
-    modality: ModalAssertion.Necessity,
-}
-public fn checkout_payment(amount: Money) -> Result<...>
+    modality:    ModalAssertion.Necessity,
+)
+public fn checkout_payment(amount: Money) -> Result<Receipt, Error>;
 ```
 
 Les quatre champs sont obligatoires ; l’omission de l’un d’eux lève
-`ArchParseError::MissingRequired`. La phase ATS-V enregistre l’assertion
-pour les vérifications d’anti-patrons MTAC (AP-027 TemporalInconsistency,
-AP-028 CounterfactualBrittleness, AP-031 PhantomEvolution).
+`ArchParseError::MissingRequired`. L’analyseur d’attributs accepte les
+graphies de variantes sans paramètres (`TimePoint.Now`, les cinq variantes
+canoniques d’`Observer`, `ArchProposition.FoundationStable` /
+`PublicApiUnchanged`, ainsi que les six modalités MAL `Necessity`,
+`Possibility`, `Eventually`, `Always`, `Until`, `Counterfactual` /
+`CounterfactualImpl`).
 
 ### 6.4 `@arch_corpus(invariants, foundation_bridges)` {#6-4-archcorpus-invariants-foundationbridges}
 
-Attribut de portée pour les invariants inter-cogs. Là où `@arch_module(...)`
-décrit la Shape d’un cog unique, `@arch_corpus(...)` décrit des propriétés
+Attribut de portée pour les invariants inter-cogs, analysé par
+`verum_kernel::arch_parse::parse_arch_corpus`. Là où `@arch_module(...)`
+décrit la `Shape` d’un cog unique, `@arch_corpus(...)` décrit des propriétés
 valables sur l’ensemble du corpus.
 
 ```verum
@@ -369,46 +396,42 @@ valables sur l’ensemble du corpus.
 module my_app.corpus_root;
 ```
 
-Les deux champs sont optionnels ; s’ils sont omis, les valeurs par défaut
-sont « utiliser la liste canonique des 4 invariants » / « aucun pont déclaré ».
-Les déclarations `foundation_bridges` suppriment AP-005 FoundationDrift
-pour les paires nommées.
+Les deux champs sont optionnels ; les champs omis prennent par défaut le
+répertoire canonique à 4 invariants et aucun pont déclaré. Les déclarations
+`foundation_bridges` autorisent la composition inter-fondations pour les
+paires nommées (évitant `AP-005 FoundationDrift`).
 
 ## 7. Étiquette de fondation — convention d’usage {#7-foundation-tag-usage-convention}
 
-L’énumération `Foundation` possède sept habitants, mais un seul
-(`ZfcTwoInacc`) est activement utilisé dans le corpus. Ce n’est **pas un
-oubli** — les autres ont un rôle précis défini par la métathéorie.
+L’énumération `Foundation` possède sept habitants, avec `ZfcTwoInacc` comme
+valeur par défaut active dans le corpus de la bibliothèque standard. Les
+autres variantes ont des rôles précis définis par la métathéorie :
 
 | Étiquette | Quand l’utiliser |
 |---|---|
-| `Foundation.ZfcTwoInacc` | **PAR DÉFAUT.** Le source `.vr` du cog est implémenté dans la métathéorie standard de Verum (ZFC + 2 fortement inaccessibles). Chaque cog actuel de `core/` utilise cette étiquette, y compris `core/math/hott.vr` et `core/math/cubical.vr` qui EXPOSENT des primitives HoTT/cubiques mais sont eux-mêmes implémentés en ZFC. |
-| `Foundation.Hott`, `.Cubical`, `.Mltt`, `.Cic`, `.Eff` | **RÉSERVÉES.** Pour de futurs cogs dont la SÉMANTIQUE du source `.vr` requiert la fondation nommée pour être valide — c’est-à-dire des cogs qui (a) utilisent des constructions propres à cette fondation (par ex. l’univalence comme égalité définitionnelle, et non comme axiome), et (b) possèdent des prédicats de raffinement dont la valeur de vérité dépend des axiomes propres de cette fondation. Aucun cog de ce type n’existe dans le corpus actuel ; les variantes sont conservées pour le graphe de subsomption (`foundation_directly_subsumed_by`) et pour l’extensibilité future. |
+| `Foundation.ZfcTwoInacc` | **PAR DÉFAUT.** Le source `.vr` du cog est implémenté dans la métathéorie standard de Verum (ZFC + 2 fortement inaccessibles). Les cogs de la bibliothèque standard utilisent cette étiquette, y compris `core/math/hott.vr` et `core/math/cubical.vr`, qui exposent des primitives HoTT/cubiques mais sont eux-mêmes implémentés en ZFC. |
+| `Foundation.Hott`, `.Cubical`, `.Mltt`, `.Cic`, `.Eff` | **RÉSERVÉES.** Pour les cogs dont la sémantique du source `.vr` requiert la fondation nommée pour être valide — c’est-à-dire les cogs qui (a) utilisent des constructions propres à cette fondation (par ex. l’univalence comme égalité définitionnelle, et non comme axiome), et (b) possèdent des prédicats de raffinement dont la valeur de vérité dépend des axiomes propres de cette fondation. Conservées pour le graphe de subsomption (`foundation_directly_subsumed_by`) et l’extensibilité multi-fondations. |
 | `Foundation.CustomFoundation(name, framework_corpus)` | Pour les fondations définies par l’utilisateur et admises via le mécanisme d’enregistrement `@framework(corpus, ...)`. |
 
-**Broche architecturale (AP-023 FoundationForgery)** : étiqueter un cog
-avec `Foundation.Hott` (ou toute variante autre que ZfcTwoInacc) alors
+**Épingle architecturale (`AP-023 FoundationForgery`)** : étiqueter un cog
+avec `Foundation.Hott` (ou toute variante autre que `ZfcTwoInacc`) alors
 que le source `.vr` est en réalité implémenté en ZFC constitue en soi un
-défaut. Le vérificateur de types architecturaux lève AP-023 dans ce cas —
-la fondation déclarée ne correspond pas aux axiomes cités.
+défaut. Le vérificateur architectural lève `AP-023` lorsque la fondation
+déclarée ne correspond pas aux axiomes cités.
 
 L’étiquette `Foundation.ZfcTwoInacc` s’applique donc à juste titre à
 `core/math/hott.vr` (et aux modules apparentés) parce que l’implémentation
-est valide dans ZFC ; les cogs en aval CITANT des axiomes HoTT via des
+est valide dans ZFC ; les cogs en aval citant des axiomes HoTT via des
 annotations `@framework(hott, "...")` ne changent rien à cela — ils ajoutent
-simplement des métadonnées de citation pour l’audit de la frontière de confiance.
+des métadonnées de citation pour l’audit de la frontière de confiance.
 
-## 8. Note de migration — `Tier::TierCheck` → `Tier::Check` {#8-migration-note-tier-tiercheck-tier-check}
+## 8. Note sur le nommage des variantes — `Tier.Check` {#8-variant-naming-note-tier-check}
 
-Des versions antérieures de `core.architecture.types.Tier` exposaient une
-variante nommée `TierCheck`. L’analyseur syntaxique côté noyau dans
-`verum_kernel::arch_parse` n’accepte que le nom nu `Check`
-(correspondant à la variante `Tier::Check` de l’énumération Rust). Le code
-écrit sous la forme `@arch_module(at_tier = Tier.TierCheck)` ne compilait donc
-jamais — l’analyseur levait `UnknownVariant{kind: "Tier", value:
-"TierCheck"}`.
-
-La variante a été renommée `Tier.Check` pour correspondre à l’analyseur.
-Le test de broche inter-côtés vérifie désormais que les deux côtés
-utilisent le même identifiant. Si vous avez du code existant qui référence
-`Tier.TierCheck`, renommez-le en `Tier.Check`.
+`core.architecture.types.Tier` et `verum_kernel::arch::Tier` nomment tous
+deux `Check` (et non `TierCheck`) le niveau d’exécution limité à la
+vérification de types. L’analyseur du noyau
+`verum_kernel::arch_parse::parse_tier` accepte `Tier.Check` dans
+`@arch_module(at_tier: Tier.Check)` et rejette `Tier.TierCheck` avec
+`UnknownVariant { kind: "Tier", value: "TierCheck" }`. Le test d’alignement
+inter-côtés `pin_tier_variants_aligned` impose que les deux côtés conservent
+l’identifiant `Check`.

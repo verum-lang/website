@@ -5,25 +5,25 @@ description: "Konstruktiv / Verifizierbar / Ausführbar: die drei unabhängigen 
 slug: "/de/docs/architecture-types/cve/three-axes"
 locale: "de"
 canonicalId: "architecture-types/cve/three-axes"
-canonicalSha256: "647947466f462928"
+canonicalSha256: "1a142ef71235c21f"
 ---
 
 # CVE — Drei Achsen (C / V / E) {#cve-three-axes-c-v-e}
 
-## Dokument-CVE-Selbstanwendung {#document-cve-declarations}
+## CVE-Selbstanwendung des Dokuments {#document-cve-declarations}
 
 ```verum
 ShapeDeclarations {
-    purpose: Some(Purpose {
+    purpose: Maybe.Some(Purpose {
         role: "axis-by-axis specification of C, V, E with independence demonstration",
         k_min: CveThresholdK.FullWitness,
         v_min: CveThresholdV.NamedCertification,
         e_min: CveThresholdE.StructurallyReady,
     }),
-    substrate: Some(CognitiveSubstrate.AnalyticDecompositional),
-    anchoring: Some(FormalAnchoring.CurryHowardLawvere),
-    e_sense:   Some(ExecutabilitySense.StructuralReadiness),
-    self_reference: None,
+    substrate: Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
+    anchoring: Maybe.Some(FormalAnchoring.CurryHowardLawvere),
+    e_sense:   Maybe.Some(ExecutabilitySense.StructuralReadiness),
+    self_reference: Maybe.None,
 }
 ```
 
@@ -96,15 +96,15 @@ für die vollständige Extraktionsmatrix.
 ## 2. Achse 2 — Verifizierbar (V) {#2-axis-2-verifiable-v}
 
 Eine Aussage ist **verifizierbar**, wenn ein effektives Verfahren — ein
-Typprüfer, ein Kernel, ein SMT-Replay, ein Entscheidungsverfahren —
-existiert, das zu einem vorgelegten Zeugen-Kandidaten entscheidet, ob
-dieser die Aussage erfüllt.
+Typprüfer, ein Kernel, ein Beweiszertifikat-Replay, ein
+Entscheidungsverfahren — existiert, das zu einem vorgelegten
+Zeugen-Kandidaten entscheidet, ob dieser die Aussage erfüllt.
 
 ### 2.1 Bandbreite der Verifizierbarkeit {#2-1-range-of-verifiability}
 
 | Modus | Bedeutung | Verum-Oberfläche |
 |-------|-----------|------------------|
-| **Vorhanden** | Algorithmische Prüfung, beschränkte Zeit. | `Int { self > 0 }` — die SMT-Schicht entscheidet Instanzen. |
+| **Vorhanden** | Algorithmische Prüfung, beschränkte Zeit. | `Int { self > 0 }` — die automatisierte Verifikations-Engine entscheidet Instanzen. |
 | **Bedingt** | Nur unter ausdrücklich genannten Annahmen effektiv. | „Halten auf terminierenden Eingaben“ — bedingte Prüfung. |
 | **Extern** | Prüfung an eine vertrauenswürdige externe Basis delegiert. | `[P]` Postulat unter Zitierung eines publizierten Theorems. |
 | **Abwesend** | Keine Prüfung, auch nicht teilweise. | Eine ohne Verfahren behauptete Aussage. |
@@ -120,27 +120,31 @@ ohne den Zeugen neu herzuleiten.
 Deshalb erfordert Verums Status `[T]` Theorem sowohl C als auch V:
 Das Theorem muss konstruktiv beweisbar sein *und* der Beweis muss durch
 ein Verfahren erneut prüfbar sein — typischerweise durch den
-vertrauenswürdigen Kernel nach einem SMT-Zertifikats-Replay.
+vertrauenswürdigen Kernel, der ein Beweiszertifikat erneut abspielt.
 
 ### 2.3 Die Verifizierer-Hierarchie {#2-3-the-verifier-hierarchy}
 
-Verums Verifikationsleiter (neun semantische Strategien, siehe
-[Verifikation → Graduelle Verifikation](../../verification/gradual-verification.md))
-ist genau eine Hierarchie von V:
+Verums `VerifyStrategy`-Leiter in `core.architecture.types` (neun
+strikt geordnete Strategien; siehe
+[Verifikation → Graduelle Verifikation](../../verification/gradual-verification.md)
+für die vollständige `@verify(...)`-Grammatikleiter) ist genau eine
+Hierarchie von V:
 
 - `runtime` — Verifizierbarkeit bedeutet „die Zusicherung läuft zur
   Laufzeit“; schwächstes V.
 - `static` — Prüfungen auf Datenflussebene; nur auf Typebene.
-- `fast` — beschränktes SMT.
-- `formal` — Portfolio-SMT; das typische V für ausgelieferten Code.
+- `fast` — beschränkte automatisierte Entladung.
+- `formal` — vollständige automatisierte Entladung; das typische V für
+  ausgelieferten Code.
 - `proof` — Kernel-geprüfter Taktikbeweis.
 - `thorough` / `reliable` / `certified` / `synthesize` — schrittweise
-  stärkeres V.
+  stärkeres V (wobei `certified` die Zertifikatsmaterialisierung und
+  erneute Kernel-Prüfung hinzufügt).
 
 Das *stärkste V* einer Aussage ist die stärkste Strategie, die sie
-zulässt. Verum meldet konsequent das stärkste V für jedes Artefakt —
-eine Aussage, die `formal` zulässt, wird als solche erfasst und nicht
-stillschweigend auf `runtime` herabgestuft.
+zulässt. Verum meldet die stärkste für jedes Artefakt verzeichnete
+Strategie — eine Aussage, die `formal` zulässt, wird als solche erfasst
+und nicht stillschweigend auf `runtime` herabgestuft.
 
 ## 3. Achse 3 — Ausführbar (E) {#3-axis-3-executable-e}
 
@@ -156,15 +160,15 @@ typische Quelle unklarer Urteile, die den tatsächlichen Zustand eines
 Artefakts verschleiern. Die CVE-E-Achse stützt sich auf **eine** dieser
 Bedeutungen und muss sie von ihren Nachbarn abgrenzen. Verums
 Enum `ExecutabilitySense`
-(`core/architecture/types.vr:532`)
+(`core/architecture/types.vr::ExecutabilitySense`)
 stellt alle drei bereit; der Soundness-Pin
 `executability_sense_canonical_unique`
-(`core/architecture/types.vr:1364`)
+(`core/architecture/types.vr`)
 erzwingt, dass genau eine davon (`StructuralReadiness`) CVE-E verankert.
 
 | Bedeutung | Operationale Bedeutung | Kanonisch für CVE-E? |
 |-----------|------------------------|----------------------|
-| **`StructuralReadiness`** | Das Artefakt lässt eine arbeitsfähige Repräsentation zu, die in jeder Umgebung der deklarierten Klasse einsetzbar ist. Einsatzbereitschaft als **Eigenschaft des Artefakts**, nicht die Tatsache aktueller Ausführung. | ✓ — DAS IST der Inhalt der E-Achse. |
+| **`StructuralReadiness`** | Das Artefakt lässt eine arbeitsfähige Repräsentation zu, die in jeder Umgebung der deklarierten Klasse einsetzbar ist. Einsatzbereitschaft als **Eigenschaft des Artefakts**, nicht die Tatsache aktueller Ausführung. | Ja — DAS IST der Inhalt der E-Achse. |
 | **`CurrentExecution`** | Das Artefakt läuft in diesem Moment in Produktion: Das Programm wird produktiv ausgeführt, das Gesetz wird vor Gericht angewendet, das Modell bedient Anfragen. | Stärker; kennzeichnet volle L0-Reife (`[T]` Theorem im Sinne von [Sieben Symbole](./seven-symbols.md)), ist aber NICHT die E-Achse. |
 | **`PostFactumChronicle`** | Angesammelte Historie vergangener Ausführung: Ausführungsprotokolle, die historische Spur des Artefakts. | Material für die Antifragilitäts-Chronik (siehe [Übersicht §1.2 Erosionen](./overview.md#three-erosions) und [Chronik der Architekturrevisionen](./architectural-revisions.md)), NICHT die E-Achse. |
 
@@ -191,9 +195,9 @@ typische Einstiegspunkt für die Registerkollision
 ein Audit, das „ausführbar“ liest, obwohl das Artefakt nicht erneut
 auslieferbar ist.
 
-Der Kernel stellt einen Accessor `is_canonical_e` auf
-`ExecutabilitySense` bereit. Unter seinen drei Konstruktoren ist nur
-`StructuralReadiness` kanonisch-E:
+Die Verum-Hilfsfunktion `executability_sense_is_canonical_e` (als Spiegel
+der Kernel-Methode `ExecutabilitySense::is_canonical_e`) bestätigt, dass
+unter ihren drei Konstruktoren nur `StructuralReadiness` kanonisch-E ist:
 
 | Konstruktor              | `is_canonical_e()` |
 |--------------------------|:------------------:|
@@ -205,9 +209,11 @@ Der Kernel stellt einen Accessor `is_canonical_e` auf
 // Verum-Seite — die Bedeutung explizit deklarieren, wenn es darauf ankommt
 @arch_module(
     lifecycle: Lifecycle.Theorem("v1.0"),
+    cve_closure_C: "my_app.cog.build",
+    cve_closure_V_strategy: VerifyStrategy.Formal,
+    cve_closure_E: "verum build",
     declarations: ShapeDeclarations {
-        e_sense: Some(ExecutabilitySense.StructuralReadiness),
-        ..ShapeDeclarations.empty()
+        e_sense: Maybe.Some(ExecutabilitySense.StructuralReadiness),
     },
 )
 module my_app.cog;
@@ -217,7 +223,7 @@ module my_app.cog;
 
 | Modus | Bedeutung | Verum-Oberfläche |
 |-------|-----------|------------------|
-| **Vorhanden** | Konstruktor wird in ein Binary extrahiert, das mit nativer Geschwindigkeit läuft (Paritätsziel). | Eine `@verify(formal)`-Funktion mit `@extract(rust)`. |
+| **Vorhanden** | Konstruktor wird in ein lauffähiges Artefakt extrahiert, das mit nativer Geschwindigkeit läuft (Paritätsziel). | Eine `@verify(formal)`-Funktion mit `@extract(verum)`. |
 | **Trivial** | Ausführbarkeit steht nicht zur Debatte; die Aussage ist eine Definition oder Grenze. | `type X is …;`-Deklaration. |
 | **Abwesend** | Konstruktor existiert in der Metatheorie, reduziert aber nicht auf lauffähigen Code. | Viele Theoreme der klassischen Mathematik, deren Beweise AC verwenden. |
 
@@ -247,15 +253,15 @@ jede interessante Kombination Artefakte vorgelegt werden.
 
 | C | V | E | Glyphe | Praxisbeispiel |
 |---|---|---|--------|----------------|
-| ✓ | ✓ | ✓ | `[T]` Theorem | Eine `@verify(certified)`-Funktion mit Extraktion. |
-| ✓ | trivial | ✓ | `[D]` Definition | `type DatabaseUrl is Text { … };`. |
+| vorhanden | vorhanden | vorhanden | `[T]` Theorem | Eine `@verify(certified)`-Funktion mit Extraktion. |
+| vorhanden | trivial | vorhanden | `[D]` Definition | `type DatabaseUrl is Text { … };`. |
 | bed. | bed. | bed. | `[C]` Conditional | Ein Kernel-Ergebnis, das nur auf POSIX-Hosts gilt. |
-| ✓ | extern | ✓ | `[P]` Postulat | Untere Schranke nach Joux 2009, zitiert, aber nicht internalisiert. |
+| vorhanden | extern | vorhanden | `[P]` Postulat | Untere Schranke nach Joux 2009, zitiert, aber nicht internalisiert. |
 | teilweise | abwesend | abwesend | `[H]` Hypothese | Eine unbewiesene Entwurfsidee mit einem `@plan(...)`-Attribut. |
 | abwesend | abwesend | abwesend | `[I]` Interpretation | Reiner Prosa-Platzhalter, der auf seine Realisierung wartet. |
-| ✓ | ✓ | abwesend | (selten) | Papier-und-Bleistift-Beweis im Korpus ohne Extraktion. |
-| abwesend | ✓ | ✓ | (selten) | Eine berechenbare Prüfung ohne Zeugen — z. B. eine Laufzeit-Zusicherung. |
-| ✓ | abwesend | ✓ | (selten) | Code, der läuft, aber keine Spezifikation hat — typisches „TODO: später beweisen“. |
+| vorhanden | vorhanden | abwesend | (selten) | Papier-und-Bleistift-Beweis im Korpus ohne Extraktion. |
+| abwesend | vorhanden | vorhanden | (selten) | Eine berechenbare Prüfung ohne Zeugen — z. B. eine Laufzeit-Zusicherung. |
+| vorhanden | abwesend | vorhanden | (selten) | Code, der läuft, aber keine Spezifikation hat — typisches „TODO: später beweisen“. |
 
 Die mit „(selten)“ markierten Zeilen sind real, aber ungewöhnlich. Die
 sieben kanonischen Glyphen decken die *üblichen* produktiven

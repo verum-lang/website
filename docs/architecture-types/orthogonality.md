@@ -23,9 +23,9 @@ catches that the others cannot.
 
 | Axis | Where it lives | What it tracks | Phase | Cost | Failure mode |
 |------|----------------|----------------|-------|------|--------------|
-| **Capability** | `@arch_module(exposes: [...], requires: [...])` | What the cog is *permitted* to do | compile-time architectural | 0 ns | `AP-001 CapabilityEscalation` — body requires X beyond its explicit requirement constraint |
-| **Property** | `PropertySet` carried on function types | What the function's *body* actually does | compile-time function-type | 0 ns | Property-system mismatch — `{Pure}` function calls `{IO}` function |
-| **Context** | `using [Database, Logger]` clause on `fn` | Which providers the runtime must inject *now* | compile-time DI signature; runtime lookup | ~5–30 ns | `unresolved_provider` — call site lacks a `provide` block |
+| **Capability** | `@arch_module(exposes: [...], requires: [...])` | What the cog is *permitted* to do | compile-time architectural | 0 ns | `ATS-V-AP-001 CapabilityEscalation` — body exercises a capability beyond its explicit `requires` constraint |
+| **Property** | `PropertySet` carried on function types (`pure fn` checks) | What the function's *body* actually does | compile-time function-type | 0 ns | `E503` — a `pure fn` invokes an `IO`, `Async`, `Mutates`, `FFI`, or `Spawns` operation |
+| **Context** | `using [Database, Logger]` clause on `fn` | Which providers the runtime must inject *now* | compile-time DI signature; runtime lookup | ~5–30 ns | `E600` / `E613` — missing `provide` at call site or undeclared context in `using [...]` |
 
 Three axes, three phases, three failure surfaces — chosen because
 they correspond to three different *engineering questions* a
@@ -47,18 +47,18 @@ the three axes:
 ### 2.1 Pure arithmetic — none of the three
 
 ```verum
-fn square(x: Int) -> Int { x * x }
+pure fn square(x: Int) -> Int { x * x }
 ```
 
 - **Capability:** none — pure computation.
-- **Property:** `{Pure}` — no side effects.
+- **Property:** `{Pure}` — no I/O, async, mutation, or external reads/writes.
 - **Context:** none — no providers needed.
 
 The simplest possible function. All three axes are at zero. The
 type checker confirms each separately; none is implied by the
 others.
 
-### 2.2 Logging — property + context, no capability
+### 2.2 Logging — property + context, cog-level capability
 
 ```verum
 fn log_result(x: Int) -> Int
@@ -69,17 +69,20 @@ fn log_result(x: Int) -> Int
 }
 ```
 
-- **Capability:** the *cog* must declare
-  `Capability.Read(ResourceTag.Logger)` in its `requires`. The
-  function itself does not introduce a new capability.
-- **Property:** `{IO}` — the body performs IO via Logger.
+- **Capability:** the *cog* declares
+  `Capability.Read(ResourceTag.Logger)` (or the canonical custom
+  tag `Capability.Custom("logger")`) in its `requires` when
+  pinning its architectural capability surface. The function itself
+  does not introduce a new architectural declaration.
+- **Property:** `{IO}` — the body performs I/O via `Logger`.
 - **Context:** `using [Logger]` — the runtime must inject a
-  Logger provider.
+  `Logger` provider.
 
-A function that *uses* a context implicitly *requires* the
-corresponding capability at the cog level. A function that has a
-property does not necessarily require a context (e.g., `{IO}`
-caused by direct file syscalls without any context provider).
+A function that *uses* a context carries a runtime DI requirement
+while the cog separately pins architectural capabilities. A
+function that has a computational property does not necessarily
+require a context (e.g., `{IO}` caused by direct file operations
+without any context provider).
 
 ### 2.3 Direct file write — capability + property, no context
 
@@ -92,47 +95,48 @@ fn dump_to_disk(data: &[Byte]) -> IoResult<()> {
 }
 ```
 
-- **Capability:** the cog must expose
+- **Capability:** the cog's architectural pin accounts for
   `Capability.Write(ResourceTag.File("/tmp/dump"))`.
 - **Property:** `{IO, Fallible}` — the body performs file I/O
   that may fail.
 - **Context:** none — `write_bytes` is a free function in
-  `core.io.file`, not a capability drawn from a provider.
+  `core.io.file`, not a provider drawn from `using [...]`.
 
-Capabilities and properties move together here, but contexts do
-not. The function reaches the file through a stateless layer that
-ends in a syscall; the runtime context is empty.
+Capabilities and properties move together here, while contexts do
+not. The function reaches the file through a stateless library
+layer; the runtime context list is empty.
 
 ### 2.4 The full triple — gRPC outbound + DI + property
 
 ```verum
-fn fetch_score(user: UserId) -> Result<FraudScore, Error>
+async fn fetch_score(user: UserId) -> Result<FraudScore, Error>
     using [FraudClient, Logger, Tracer]
 {
     let span = Tracer.start_span("fetch_score");
     Logger.info(f"checking user {user}");
-    let result = FraudClient.score(user);
+    let result = FraudClient.score(user).await;
     Tracer.end_span(span);
     result
 }
 ```
 
-- **Capability:** the cog exposes
+- **Capability:** the cog pins
   `Capability.Network(NetProtocol.Grpc, NetDirection.Outbound)`
-  (the FraudClient speaks outbound gRPC) and requires
-  `Capability.Read(ResourceTag.Logger)` and `Read(Tracer)`.
+  (for outbound gRPC), `Capability.Read(ResourceTag.Logger)`, and
+  `Capability.Custom("tracing")` (from the canonical capability
+  ontology in `core.architecture.capability_ontology`).
 - **Property:** `{Async, Fallible, IO}`.
 - **Context:** `using [FraudClient, Logger, Tracer]`.
 
 All three axes are non-trivial. Each one catches a different
 class of bug:
 
-- *Capability* would catch: the cog claims it does *not* speak
-  outbound gRPC, but the body calls FraudClient — `AP-001`.
-- *Property* would catch: a caller declared `{Pure}` function
-  invokes `fetch_score` — property-system error.
-- *Context* would catch: the call site does not `provide` a
-  FraudClient — runtime DI error.
+- *Capability* catches: the cog pins `requires` without permitting
+  outbound gRPC, yet the body exercises it — `ATS-V-AP-001`.
+- *Property* catches: a `pure fn` invokes `fetch_score` —
+  computational-property error (`E503`).
+- *Context* catches: the call site does not `provide` a
+  `FraudClient` — context check error (`E600`).
 
 Removing any one axis would silently allow one of these bug
 classes to slip through.
@@ -147,9 +151,9 @@ all three into one mechanism". The reasons against:
 - **Capability** lives at the *cog* level — a static
   architectural fact about the unit of compilation.
 - **Property** lives at the *function* level — a static fact
-  about a particular function's body.
+  about a particular function's body and callees.
 - **Context** lives at the *call* level — a dynamic dependency
-  resolved per call.
+  resolved per call through `provide` scopes.
 
 Each is meaningful at a different scope. A single axis at any one
 of these scopes loses information at the others.
@@ -179,12 +183,12 @@ compile-time enforcement. The cost asymmetry forces the split.
 
 ### 3.4 Different failure recoveries
 
-- A capability failure is an *architectural* error — the code
-  does not pass review and does not compile.
-- A property mismatch is a *type* error — the caller's
-  expectations are wrong.
-- A context-resolution failure is a *deployment* error — the
-  binary is correct but the runtime is misconfigured.
+- A capability failure is an *architectural* defect — the cog's
+  actual calls exceed its declared `requires` pin.
+- A property mismatch is a *function-contract* error — a `pure fn`
+  violates its purity bound.
+- A context-resolution failure is a *wiring* error — the enclosing
+  scope did not `provide` the required dependency.
 
 Each error category requires a different remediation discipline.
 
@@ -194,115 +198,113 @@ The three axes are independent in failure but related in
 sufficiency:
 
 ```text
-context     →  capability   :  using [Database] implies cog requires Read(Database)
-property    →  capability   :  body's {IO} property implies cog touches some I/O resource
-capability  ↛  property     :  exposing a capability does NOT imply the body uses it
-property    ↛  context      :  body's {IO} does NOT imply context-driven I/O
+context     →  capability   :  using [Database] motivates pinning Read(Database) in requires
+property    →  capability   :  body's {IO} / Reads(Network) / Writes(FileSystem) reflects cog I/O
+capability  ↛  property     :  declaring a capability does NOT imply every function body uses it
+property    ↛  context      :  body's {IO} does NOT imply context-driven DI
 ```
 
-The compiler exploits the implications:
+How the compiler checks the boundary today:
 
-- A function declared `using [Database]` automatically contributes
-  to its cog's effective `requires` list. If the cog's *declared*
-  requires omit `Read(Database)`, a hint fires.
-- A function whose body has property `{Network}` (caught by the
-  property type checker) automatically contributes to the cog's
-  `exposes` if the network operation is outbound.
-
-The implications are conservative — over-declaration is allowed,
-under-declaration is the error.
+- Row-based capability inference (`phase_ats_v` and
+  `verum arch query`) extracts capability atoms from recognized
+  primitive calls in function bodies, propagates them transitively
+  across resolved calls and protocol `@max_shape` bounds, and
+  judges them against an authored `@arch_module(requires: [...])`
+  pin.
+- `exposes` independently declares the surface offered to peer
+  cogs during composition (`B.requires ⊆ A.exposes`); it does not
+  widen what the body is allowed to exercise.
+- Over-declaration is surfaced separately as `dead_rights` when
+  the inferred surface is closed; under-declaration against an
+  explicit `requires` pin is the `AP-001` escalation error.
 
 ## 5. The compile-time / runtime split
 
-The compile-time work happens in three sequential phases:
+The compile-time work happens in sequential phases:
 
 ```text
    ┌─────────────────────────────────────┐
    │  Phase 1: value type-check          │
    │  (Hindley-Milner + refinements)     │
    │                                     │
-   │  → checks property mismatches       │
-   │  → checks context resolution sigs   │
+   │  → checks computational properties  │
+   │  → checks context signatures (E6xx) │
    └────────────┬────────────────────────┘
                 │
                 ▼
    ┌─────────────────────────────────────┐
    │  Phase 2: ATS-V architectural check │
-   │  (Shape against body)               │
+   │  (phase_ats_v: Shape + row infer)   │
    │                                     │
    │  → checks capability discipline     │
-   │  → checks boundary preservation     │
-   │  → checks lifecycle ordering        │
+   │  → checks boundary & lifecycle pins │
+   │  → checks proof-honesty inputs      │
    └────────────┬────────────────────────┘
                 │
                 ▼
    ┌─────────────────────────────────────┐
    │  Phase 3: anti-pattern catalog      │
-   │  (32 RFC-coded checks)              │
+   │  (46 RFC-coded checks)              │
    │                                     │
-   │  → AP-001 .. AP-032                 │
+   │  → AP-001 .. AP-046                 │
    └─────────────────────────────────────┘
 ```
 
-Phase 1 and Phase 2 are independent — the property/context check
-does not consult the architectural check, and vice versa. Phase 3
-consumes the outputs of both.
+Value type checking and ATS-V architectural checking are
+independent layers; the 46-pattern catalog consumes the parsed
+`Shape`, inferred capability surface, cross-cog registry, and
+proof-honesty inputs.
 
 At runtime, *only* the context-system DI persists. Capabilities
-and properties are erased; they are compile-time-only.
+and computational properties are erased; they are compile-time-only.
 
 ## 6. Concrete diagnostic surfaces
 
-Each axis has its own diagnostic family, with stable error codes
-and link-back URLs.
+Each axis has its own diagnostic family with stable error codes:
 
 ### 6.1 Capability diagnostics — `ATS-V-AP-NNN`
 
 ```text
-error[ATS-V-AP-001]: capability escalation
+error: [ATS-V ATS-V-AP-001] CapabilityEscalation (in `payment.settlement`): Capability/ies not declared in @arch_module(requires): network
   --> src/payment.vr:42:5
    |
-42 |     net.tcp.connect("fraud.svc:443")
-   |     ^^^^^^^^^^^^^^^ body opens outbound TCP, but cog
-   |                     does not expose Network capability.
+42 |     core.net.tcp.connect("fraud.svc:443")
+   |     ^^^^^^^^^^^^^^^^^^^^ body opens outbound TCP, but cog
+   |                          does not declare Network in `requires`.
    |
 note: cog `payment.settlement` declares
-        @arch_module(exposes: [Capability.Read(Database("ledger"))])
-note: this body requires Capability.Network(Tcp, Outbound)
-help: add `Capability.Network(Tcp, Outbound)` to `exposes`,
-      or move the network call into a child cog whose Shape
-      encapsulates the capability.
+        @arch_module(requires: [Capability.Read(ResourceTag.Database("ledger"))])
+note: Suggested fix: Add to @arch_module(requires: [..., Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)])
 ```
 
-### 6.2 Property diagnostics — `VERUM-TYPE-PROP-NNN`
+### 6.2 Computational property diagnostics — `E503` / `E504`
 
 ```text
-error[VERUM-TYPE-PROP-002]: property mismatch
+error<E503>: a pure function has side effects
   --> src/lib.vr:11:12
    |
 11 |     pure_calc(fetch_score(user))
-   |               ^^^^^^^^^^^^^^^^^ this expression has
-   |                                 properties {Async, IO},
-   |                                 but `pure_calc` requires
-   |                                 properties {Pure}.
+   |               ^^^^^^^^^^^^^^^^^ calls a function with computational
+   |                                 properties {Async, IO}, excluded by `pure fn`.
 ```
 
-### 6.3 Context diagnostics — `VERUM-CTX-NNN`
+### 6.3 Context diagnostics — `E600` / `E613`
 
 ```text
-error[VERUM-CTX-003]: unresolved provider
+error<E600>: context not provided
   --> src/main.vr:7:5
    |
 7  |     fetch_score(user_id)
-   |     ^^^^^^^^^^^^^^^^^^^ requires `FraudClient` provider.
+   |     ^^^^^^^^^^^^^^^^^^^^ requires `FraudClient` provider in scope.
    |
-help: add a `provide { FraudClient = …; }` block at the
-      enclosing scope, or wire FraudClient into the
-      application's root context.
+help: add `provide FraudClient = …;` in an enclosing scope, or
+      declare `using [FraudClient]` on the enclosing function.
 ```
 
-The three diagnostic families are stable across versions and are
-indexed in [Reference → diagnostic registry](/docs/reference/glossary).
+See the [Glossary](/docs/reference/glossary) and
+[Anti-pattern overview](./anti-patterns/overview.md) for the
+canonical terminology and `ATS-V-AP-NNN` registry.
 
 ## 7. Worked example — the same code, three perspectives
 
@@ -310,20 +312,21 @@ A single function viewed from each axis:
 
 ```verum
 @arch_module(
-    exposes:  [Capability.Network(Grpc, Outbound),
-               Capability.Read(ResourceTag.Database("users"))],
-    requires: [Capability.Read(ResourceTag.Logger),
-               Capability.Read(ResourceTag.Clock)],
+    requires: [Capability.Network(NetProtocol.Grpc, NetDirection.Outbound),
+               Capability.Read(ResourceTag.Database("users")),
+               Capability.Read(ResourceTag.Logger),
+               Capability.Read(ResourceTag.Config("fraud"))],
+    exposes:  [Capability.Read(ResourceTag.Database("users"))],
 )
 module payment.score;
 
-public fn score_user(uid: UserId) -> Result<FraudScore, Error>
-    using [FraudClient, Logger, Clock]
+public async fn score_user(uid: UserId) -> Result<FraudScore, Error>
+    using [FraudClient, Logger, Config]
 {
-    let now = Clock.now();
-    Logger.info(f"scoring user {uid} at {now}");
+    let threshold = Config.get("fraud_threshold");
+    Logger.info(f"scoring user {uid} against {threshold}");
     let raw = users_db.lookup(uid)?;
-    FraudClient.score(raw)
+    FraudClient.score(raw).await
 }
 ```
 
@@ -331,9 +334,9 @@ The same function from each angle:
 
 | Angle | What it tells us |
 |-------|------------------|
-| **Architect** (capability axis) | This cog speaks outbound gRPC and reads the `users` database. It needs a Logger and a Clock from the surrounding system. |
-| **Caller** (property axis) | This function is `{Async, Fallible, IO}` — it suspends, may fail, and performs I/O. |
-| **Operator** (context axis) | At runtime, the call site must `provide` a FraudClient, a Logger, and a Clock. |
+| **Architect** (capability axis) | This cog's `requires` pin permits outbound gRPC, reading the `users` database, logging, and reading `fraud` config; its `exposes` surface offers database read to peers. |
+| **Caller** (property axis) | This function carries `{Async, Fallible, IO}` — it suspends, may return `Err`, and performs I/O. |
+| **Operator** (context axis) | At runtime, the call site must `provide` a `FraudClient`, a `Logger`, and a `Config` provider. |
 
 Three audiences, three independent specifications, all carried by
 the same code. None of the three is derivable from the others
@@ -344,11 +347,12 @@ without information loss.
 A guideline for code reviewers:
 
 - *"This cog should never write to disk."* → **Capability**
-  constraint. Express via `@arch_module(exposes: [...])` and rely
-  on AP-001 to enforce.
-- *"This function must not block."* → **Property** constraint.
-  Express via the function's `PropertySet` (e.g., reject `{IO}`
-  in a hot loop).
+  constraint. Express via `@arch_module(requires: [...])` and rely
+  on `AP-001` (and `verum arch query`) to enforce.
+- *"This function must not perform I/O or mutate caller state."* →
+  **Property** constraint. Mark the function `pure fn` so the
+  compiler rejects `IO`, `Async`, `Mutates`, `ReadsExternal`,
+  `WritesExternal`, `FFI`, and `Spawns`.
 - *"This call needs a logger right now."* → **Context**
   constraint. Express via `using [Logger]` on the function.
 
@@ -361,43 +365,48 @@ to *one call*.
 
 ### "Isn't `using [Logger]` already a capability?"
 
-No. `using [Logger]` is a *runtime DI binding* — the logger value
-must be available at the call site. The corresponding capability
-is `Capability.Read(ResourceTag.Logger)`, which is an
-architectural permission. The function `using [Logger]` *implies*
-the cog must require the capability (the compiler enforces this),
-but the two live at different layers.
+No. `using [Logger]` is a *runtime DI binding* — a `Logger`
+provider must be supplied via `provide` at the call site. The
+corresponding architectural capability is
+`Capability.Read(ResourceTag.Logger)` (or
+`Capability.Custom("logger")`), which is a compile-time
+architectural permission in `@arch_module(...)`. The two live at
+different layers and answer different questions.
 
 ### "Aren't algebraic effects exactly this?"
 
-Verum does *not* have algebraic effects in the Koka sense. The
-property system is a *non-algebraic* effect tracker — it tags
-function types with a `PropertySet` but does not provide handler
-machinery. The context system is *not* an effect system at all —
-it is dependency injection with capability typing. Conflating
-"properties" with "effects" is a category error specific to
-Verum.
+Verum does *not* have algebraic effects. The computational-property
+system tracks `PropertySet` (`Pure`, `IO`, `Async`, `Fallible`,
+`Mutates`, `Divergent`, `Allocates`, `Deallocates`, `ReadsExternal`,
+`WritesExternal`, `FFI`, `Spawns`, plus resource-tagged `Reads` /
+`Writes` / `SpawnsKind`) at compile time with zero handler
+machinery. The context system is dependency injection with static
+requirement checking, not algebraic-effect handlers. Calling
+computational properties "algebraic effects" misstates both
+mechanisms.
 
 ### "Why not put capabilities on functions instead of cogs?"
 
-Per-function capabilities exist as an inferred view (the property
-system tracks what a function's body does). The *declared*
-capability lives at the cog level because architectural review is
-cog-grained — auditors care about *modules*, not *functions*.
-Per-function capability declaration would multiply the annotation
-burden by 100× without adding precision.
+Per-function capability rows exist as the *inferred* view
+(`verum arch query` emits per-function `functions[].atoms` and
+`open_over` row variables, and protocol seams bound implementations
+via `@max_shape(...)`). The primary *declared* capability pin lives
+at the cog level because architectural review is cog-grained —
+auditors inspect modules and composition seams rather than
+maintaining duplicate annotations on every private helper.
 
 ## 10. Cross-references
 
 - [Capability primitive](./primitives/capability.md) — the
   architectural permission type.
-- [Type properties](../language/type-properties.md) — the
-  function-level effect tracker.
+- [Functions — purity and computational properties](../language/functions.md#purity-and-computational-properties) —
+  function-level `pure fn` and `PropertySet` checking.
 - [Context system](../language/context-system.md) — the runtime DI
-  mechanism.
+  mechanism (`context`, `provide`, `using`).
+- [ATS-V-2 inference-first architecture](./ats-v2-direction.md) —
+  row-based capability inference and `verum arch query`.
 - [Anti-pattern AP-001 CapabilityEscalation](./anti-patterns/classical.md#ap-001).
 - [Anti-pattern AP-022 CapabilityLaundering](./anti-patterns/articulation.md#ap-022)
-  — the same axis abused at the boundary.
+  — multi-hop capability escalation across composition chains.
 - [Verification → soundness gates](../verification/soundness-gates.md)
-  — the audit-level confirmation that the three axes remain
-  independent across releases.
+  — audit-level verification gates across releases.

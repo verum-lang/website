@@ -1,18 +1,18 @@
 ---
 sidebar_position: 3
 title: "Boundary — 型付き cog 間トラフィック"
-description: "Boundary プリミティブ：cog の境界を越えるすべてのメッセージは、メッセージ種別、不変条件、ワイヤエンコーディング、および物理層からなる型付き規律を通過する。"
+description: "Boundary プリミティブ：cog の境界を越えるすべてのメッセージは、メッセージ種別、不変条件、ワイヤエンコーディング、および物理層からなる型付き規律を通過します。"
 slug: "/ja/docs/architecture-types/primitives/boundary"
 locale: "ja"
 canonicalId: "architecture-types/primitives/boundary"
-canonicalSha256: "997d1f596cb042a5"
+canonicalSha256: "552061ace7e7763c"
 ---
 
 # Boundary — 型付き cog 間トラフィック {#boundary-typed-cross-cog-traffic}
 
-ATS-V における **boundary（境界）** とは cog のエッジであり、データが cog の内部から外部へ（あるいはその逆へ）横断する地点を指す。`Boundary` レコードは、*何が*エッジを横断するか、そして*どのような規律のもとで*横断するかを記述する。[Capability プリミティブ](./capability.md)が「この cog は*何を*行えるか？」に答えるのに対し、Boundary プリミティブは「cog の*エッジ*を何が、どのように横断するか？」に答える。
+ATS-V における **boundary（境界）** とは cog のエッジであり、データが cog の内部から外部へ（あるいはその逆へ）横断する地点を指します。`Boundary` レコードは、*何が*エッジを横断するか、そして*どのような規律のもとで*横断するかを記述します。[Capability プリミティブ](./capability.md)が「この cog は*何を*行えるか？」に答えるのに対し、Boundary プリミティブは「cog の*エッジ*を何が、どのように横断するか？」に答えます。
 
-境界は型付けされており、コンパイル時に検査され、[`AP-002 BoundaryViolation`](../anti-patterns/classical.md#ap-002) アンチパターンにおいて負荷支持（load-bearing）の役割を果たす。cog の外部から引数を受け取るか、外部へ値を返すパブリック関数はすべて、Boundary チェックを通過する。
+境界は型付けされており、存在論アンチパターン帯を通じて検査されます：[`AP-012 InvariantViolation`](../anti-patterns/articulation.md#ap-012)（宣言された `preserves` 不変条件が守られていない）、[`AP-013 DanglingMessageType`](../anti-patterns/articulation.md#ap-013)（モジュール横断のメッセージ型が未宣言）、および [`AP-014 UnauthenticatedCrossing`](../anti-patterns/articulation.md#ap-014)（`AuthenticatedFirst` を欠くネットワーク境界）。
 
 ## 1. Boundary レコード {#1-the-boundary-record}
 
@@ -27,26 +27,26 @@ public type Boundary is {
 };
 ```
 
-6 つのフィールドが、それぞれエッジ横断規律の異なる側面を担う。
+`core.architecture.types.Boundary`（`verum_kernel::arch::Boundary` に対応）にある 6 つのフィールドが、それぞれエッジ横断規律の異なる側面を担います。
 
 ## 2. `MessageType` — 境界を越えるメッセージの種類 {#2-messagetype-what-kinds-of-message-cross}
 
 ```verum
 public type MessageType is
-    | TypedMessage(name: Text, schema: Text)
-    | CapabilityTransfer(cap: Text)
-    | ControlFrame(name: Text)
+    | TypedMessage(Text, Text)
+    | CapabilityTransfer(Text)
+    | ControlFrame(Text)
     | RawMessage;
 ```
 
-4 つの種別がある。
+4 つのバリアントがあります（カーネル側では `Typed { name, schema_hash }`、`CapabilityTransfer { capability_tag }`、`Control { kind }`、`Raw` として対応します）。
 
-- **TypedMessage(name, schema)** — 安定したスキーマを持つ値（例：`("UserCreated", "user_v3.proto")`）。アプリケーションメッセージで最も一般的なケースである。
-- **CapabilityTransfer(cap)** — 境界を越えて受け渡されるケイパビリティ。境界を越えるケイパビリティはデータとは別に追跡され、ケイパビリティ受け渡しの監査クロニクルは `verum audit --arch-discharges` で列挙できる。
-- **ControlFrame(name)** — ペイロードを持たないがプロトコルに関与するプロトコルレベルのフレーム（ハンドシェイク、確認応答、ハートビート）。
-- **RawMessage** — 不透明なバイト列。検証器がスキーマを把握していない外部プロトコルに使用される。
+- **`TypedMessage(name, schema_hash)`** — 安定した名前とスキーマ識別子を持つ構造化値（例：`("UserCreated", "user_v3.proto")`）。アプリケーションメッセージにおける標準ケースです。
+- **`CapabilityTransfer(capability_tag)`** — 境界を越えて受け渡されるケイパビリティ。境界を越えるケイパビリティはデータとは別に追跡され、アーキテクチャ監査で表面化されます。
+- **`ControlFrame(kind)`** — プロトコル内で制御シグナルを運ぶプロトコルレベルのフレーム（`ack`、`ping`、ハンドシェイク、ハートビート）。
+- **`RawMessage`** — 不透明なバイト列。検証器がスキーマを把握していない外部プロトコルに使用されます。
 
-`messages_in` に `RawMessage` を列挙した Boundary は、「不透明なバイト列を受け入れる」と宣言していることになり、それらのメッセージに対するより厳格な検査を放棄する。
+`messages_in` に `RawMessage` を列挙した `Boundary` は不透明なバイト列を受け入れ、それらのメッセージに対するより厳格なスキーマ検査を放棄します。境界を越えて未宣言のメッセージ型を送受信すると [`AP-013 DanglingMessageType`](../anti-patterns/articulation.md#ap-013) が発火します。
 
 ## 3. `BoundaryInvariant` — 境界を跨いで成立すべき不変条件 {#3-boundaryinvariant-what-must-hold-across-the-edge}
 
@@ -59,13 +59,13 @@ public type BoundaryInvariant is
     | CustomInvariant(Text);
 ```
 
-5 つの正準不変条件がある。
+5 つの正準不変条件があります。
 
-- **AllOrNothing** — 原子的：メッセージ全体が境界を越えるか、まったく越えないかのどちらかである。コンパイラは受信メッセージの部分的な読み取りおよび送信メッセージの部分的な書き込みを拒否する。
-- **DeterministicSerialisation** — 同じ値は毎回同じバイト列にシリアライズされる。コンパイラは非正準なエンコーディング（たとえばシリアライズされたペイロード内の HashMap イテレーション順序など）を拒否する。
-- **AuthenticatedFirst** — 最初に処理されるバイトが認証に関与していなければならない。認証ハンドシェイクを完了する前にペイロードのバイトを読み取る関数本体は `AP-002 BoundaryViolation` を発火させる。
-- **BackpressureHonoured** — 関数がフロー制御シグナルを尊重する。受信側のバックプレッシャフラグを確認せずに送信書き込みを行う本体は `AP-002` を発火させる。
-- **CustomInvariant(name)** — プロジェクト固有の不変条件。その不変条件の放電（discharge）はプロジェクト側の責任となる。
+- **`AllOrNothing`** — 原子的：メッセージ全体が境界を越えるか、まったく越えないかのどちらかです。インバウンドメッセージの部分的な読み取りやアウトバウンドメッセージの部分的な書き込みはこの不変条件に違反します。
+- **`DeterministicSerialisation`** — 同じ値は毎回同じバイト列にシリアライズされます。非正準なエンコーディング（たとえばシリアライズされたペイロード内の順序不定な `Map` 反復順序など）はこの不変条件に違反します。
+- **`AuthenticatedFirst`** — いかなるペイロードバイトが処理されるよりも前に認証が完了しなければなりません。`AuthenticatedFirst` を省略したネットワーク境界は [`AP-014 UnauthenticatedCrossing`](../anti-patterns/articulation.md#ap-014) を発火させ、認証前にペイロードを読み取る関数本体は宣言された不変条件に違反します（[`AP-012 InvariantViolation`](../anti-patterns/articulation.md#ap-012)）。
+- **`BackpressureHonoured`** — アウトバウンド書き込みは非有界キューを作らずにフロー制御シグナルを尊重します。これに違反すると `AP-012 InvariantViolation` が発火します。
+- **`CustomInvariant(name)`** — 監査時に解決されるプロジェクト固有の名前付き不変条件。
 
 ## 4. `WireEncoding` — バイト列の配置形式 {#4-wireencoding-how-bytes-are-laid-out}
 
@@ -78,15 +78,15 @@ public type WireEncoding is
     | RawBytes;
 ```
 
-5 つのエンコーディングがある。
+5 つのエンコーディングがあります（カーネル側では `VerumNative`、`ProtoBuf { schema_path }`、`Json { schema_url }`、`MsgPack`、`RawBytes` として対応します）。
 
-- **VerumNative** — Verum の正準バイナリエンコーディング。Verum 内部トラフィックのデフォルト。
-- **ProtoBuf(schema)** — 指定されたスキーマを用いた Google Protocol Buffers。検証器はスキーマを読み取り、cog のメッセージ型がスキーマと整合していることを確認する。
-- **JsonEncoding(schema)** — JSON-Schema または TypeScript 宣言を伴う JSON。ProtoBuf と同様のスキーマ検証を行う。
-- **MsgPack** — MessagePack 正準エンコーディング。
-- **RawBytes** — 不透明なバイト列。検証器はスキーマ整合性を検査しない。
+- **`VerumNative`** — Verum の正準バイナリエンコーディング。Verum 内部トラフィックのデフォルトです。
+- **`ProtoBuf(schema_path)`** — `.proto` スキーマパスを参照する Protocol Buffers。
+- **`JsonEncoding(schema_url)`** — JSON Schema URL または仕様を参照する JSON。
+- **`MsgPack`** — MessagePack エンコーディング。
+- **`RawBytes`** — 不透明なバイト列。明示的に正当化されない限りフラグが立てられます。
 
-ワイヤエンコーディングはどの `BoundaryInvariant` が許容されるかに影響する。`VerumNative` エンコーディングは構成上 `DeterministicSerialisation` を満たすが、`JsonEncoding` は明示的な正準化ステップなしには満たさない（オブジェクトのキー順序が実装依存であるため）。
+ワイヤエンコーディングは `BoundaryInvariant` と相互作用します。`VerumNative` は決定論的シリアライズを直接サポートしますが、`JsonEncoding` は `DeterministicSerialisation` を満たすために明示的な正準化ステップ（キーのソートなど）を必要とします。
 
 ## 5. `BoundaryPhysicalLayer` — 境界が存在する場所 {#5-boundaryphysicallayer-where-the-boundary-lives}
 
@@ -98,18 +98,18 @@ public type BoundaryPhysicalLayer is
     | NetworkLayer;
 ```
 
-4 つの物理層がある。
+4 つの物理層があります（カーネル側では 4 番目のバリアントは `BoundaryPhysicalLayer::Network` と命名されています）。
 
-- **Intracrate** — 境界は単一の Verum コンパイル単位の内部にある。境界を越えることは関数呼び出しに相当する。
-- **Intracess** — 境界は単一の OS プロセス内部にあり、場合によってはスレッドを跨ぐ。境界を越えることにはチャネル操作が伴う場合がある。
-- **Ipc** — 境界は同一ホスト上の 2 つの OS プロセスに跨がる。横断には Unix ドメインソケットや共有メモリなどが関わる。
-- **NetworkLayer** — 境界はホストを跨ぐ。横断には TCP / UDP / Unix ソケット / TLS / QUIC / HTTP / gRPC 呼び出しが関わる。
+- **`Intracrate`** — 単一の Verum コンパイル単位の内部。境界を越えることは直接呼び出しになります。
+- **`Intracess`** — 単一の OS プロセス内部で、cog またはスレッドを跨ぐもの（たとえばチャネル経由）。
+- **`Ipc`** — 同一ホスト上の 2 つの OS プロセス間（Unix ドメインソケット、共有メモリ、またはパイプ）。
+- **`NetworkLayer`** — ネットワークプロトコル（TCP、UDP、TLS、QUIC、HTTP、gRPC、WebSocket、MQTT、AMQP）を介したホスト間。ネットワーク境界では `BoundaryInvariant.AuthenticatedFirst` が必須です（`AP-014`）。
 
-物理層は、どの `WireEncoding` と `BoundaryInvariant` が妥当であるかを制約する。`Intracrate` 境界では通常 `VerumNative` と `AllOrNothing` が用いられ、`NetworkLayer` 境界では通常シリアライゼーション形式と明示的なバックプレッシャが用いられる。
+物理層は、どの `WireEncoding` と `BoundaryInvariant` が適切であるかを制約します。`Intracrate` 境界では通常 `VerumNative` と `AllOrNothing` が用いられ、`NetworkLayer` 境界では明示的なシリアライズ、認証、およびバックプレッシャ規律が求められます。
 
 ## 6. `Shape.preserves` フィールド {#6-the-shape-preserves-field}
 
-cog の `@arch_module(...)` 注釈は、完全な `Boundary` レコードを明示的に宣言するわけではない。代わりに、cog のパブリックインターフェースが保持する*不変条件*を宣言する。
+`@arch_module(...)` において、cog は `preserves` フィールドを通じて自身の公開サーフェスが保持する境界不変条件を宣言します。
 
 ```verum
 @arch_module(
@@ -122,47 +122,45 @@ cog の `@arch_module(...)` 注釈は、完全な `Boundary` レコードを明�
 module my_app.api.handler;
 ```
 
-コンパイラは、cog のパブリック関数シグネチャ（メッセージ型）、プロジェクト全体のワイヤエンコーディング設定、および cog の物理層から完全な `Boundary` を合成する。`preserves` フィールドは*検査可能な主張*であり、パブリック関数が遵守すると表明する不変条件である。
+`preserves` フィールドは `ModuleShape`（カーネルの `Shape.preserves`）上で保持される検査可能な不変条件主張です。完全な `Boundary` レコード（`messages_in`、`messages_out`、`capability_handoff`、`wire_encoding`、および `physical_layer` を含む）は `core.architecture.types.Boundary` に置かれ、カーネルの `DiagnosticContext` 境界検査（`boundary_invariant_status`、`dangling_message_types`、`network_boundaries_without_auth`）へ入力されます。
 
 ## 7. 境界チェックの実例 {#7-the-boundary-check-in-action}
 
-診断メッセージを含む実例を示す。cog は `AuthenticatedFirst` を宣言している。
+診断メッセージを含む実例を示します。cog は `AuthenticatedFirst` を宣言しています。
 
 ```verum
 @arch_module(preserves: [BoundaryInvariant.AuthenticatedFirst])
 module my_app.api.handler;
 
 public fn handle_request(req: &Request) -> Response {
-    log.info(f"received: {req.body}");           // <-- 本体を読み取る
+    log.info(f"received: {req.body}");           // 認証前に本体を読み取っている
     let auth = req.headers.get("Authorization");
-    if !validate_auth(auth) {                    // <-- 読み取り後の認証チェック
+    if !validate_auth(auth) {                    // 読み取り後に認証チェックを行っている
         return Response.new(StatusCode.new(401));
     }
     process(req)
 }
 ```
 
-コンパイラは本体を上から順に走査する。
+本体を走査すると、認証前のペイロードアクセスが検出されます。
 
-1. `log.info(f"received: {req.body}")` — `req.body` を読み取る。コンパイラはこれをインバウンドメッセージ内容の最初の観測として記録する。
-2. `validate_auth(auth)` — 本来これが認証器となるべき箇所である。しかしコンパイラはすでにステップ 1 で内容の読み取りを記録している。
+1. `log.info(f"received: {req.body}")` が認証完了前に `req.body` を観測しています。
+2. `validate_auth(auth)` はその後に初めて実行されています。
 
-診断出力は次のようになる。
+診断出力（`AP-012 InvariantViolation`）：
 
 ```text
-error[ATS-V-AP-002]: boundary violation
+error: [ATS-V ATS-V-AP-012] InvariantViolation (in `my_app.api.handler`): 1 boundary invariant(s) declared but not preserved: api.handler::AuthenticatedFirst
   --> src/handler.vr:8:5
    |
  8 |     log.info(f"received: {req.body}");
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ first byte of inbound
-   |                                     message is consumed
-   |                                     BEFORE validate_auth.
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ inbound payload read before validate_auth
    |
-note: cog declares preserves [AuthenticatedFirst, ...]
-help: move authentication BEFORE any access to req.body.
+note: A `@arch_module(preserves: [...])` declaration is a load-bearing claim.
+note: Suggested fix: Either remove the invariant from `preserves` or move authentication before any access to req.body.
 ```
 
-修正後のコードは次の通りである。
+修正後のコード：
 
 ```verum
 public fn handle_request(req: &Request) -> Response {
@@ -175,50 +173,64 @@ public fn handle_request(req: &Request) -> Response {
 }
 ```
 
-境界チェックは関数本体をソース記述順に走査する。診断メッセージは不変条件に違反する*最初の*操作を特定するため、通常はそれが最も修正しやすい箇所となる。
-
 ## 8. 境界を跨ぐケイパビリティの受け渡し {#8-capability-transfer-across-the-boundary}
 
-ケイパビリティは `capability_handoff` スロットを通じて明示的に境界を越えることが許可されている。このスロットはその受け渡しを型付きイベントにする。
+値として境界を越えるケイパビリティは、`Boundary.capability_handoff` スロットに記録され、`MessageType.CapabilityTransfer(tag)` と対になります。
 
 ```verum
 @arch_module(
     preserves: [BoundaryInvariant.AllOrNothing],
-    // 暗黙的：capability_handoff はパブリック関数シグネチャに現れるすべての
-    // Capability を MessageType.CapabilityTransfer として列挙する
+    exposes:   [Capability.Read(ResourceTag.Database("user_data"))],
 )
 module my_app.session_factory;
 
-public fn create_session(...) -> SessionToken {
-    SessionToken { capability: Capability.Read(ResourceTag.Database("user_data")) }
+public fn create_session(user_id: UserId) -> SessionToken {
+    SessionToken {
+        owner:      user_id,
+        capability: Capability.Read(ResourceTag.Database("user_data")),
+    }
 }
 ```
 
-コンパイラは関数の戻り値型を読み取り、`Capability` 値を見つけると、対応する `CapabilityTransfer` を cog の実効的な `messages_out` に追加する。監査クロニクルはすべてのケイパビリティ受け渡しを記録する。
+3 つの独立したアンチパターンが境界および合成のハンドオフを保護します。
 
-[`AP-022 CapabilityLaundering`](../anti-patterns/articulation.md#ap-022) は、マークされていない境界を通過することでケイパビリティが*消去*された場合に発火する — すなわち、cog の `messages_out` に対応する `CapabilityTransfer` が列挙されていないにもかかわらず、本体が Capability 値を返している場合である。コンパイラはその欠落を検出する。
+- [`AP-013 DanglingMessageType`](../anti-patterns/articulation.md#ap-013) は、境界を横断するメッセージが `messages_in` / `messages_out` に欠落しているときに発火します。
+- [`AP-018 MissingHandoff`](../anti-patterns/articulation.md#ap-018) は、合成されるピアがプロバイダの `exposes` に存在しないケイパビリティを要求しているときに発火します。
+- [`AP-022 CapabilityLaundering`](../anti-patterns/articulation.md#ap-022) は、マルチホップの合成チェーン（`chain_length >= 2`）が呼び出し元の宣言スコープを超えて権限を昇格させるときに発火します。
 
-## 9. フォーマット間境界 — ブリッジ属性 {#9-cross-format-boundaries-the-bridge-attribute}
+## 9. フォーマット間境界 {#9-cross-format-boundaries}
 
-2 つの cog が異なる `WireEncoding` を使用する場合、それらの合成には明示的なブリッジが必要となる。
+2 つの cog が異なる `WireEncoding` 値を通じて通信する場合（たとえばサービス内部の `WireEncoding.VerumNative` と外部エッジの `WireEncoding.ProtoBuf("api_v1.proto")`）、それぞれの側が型付きの `Boundary` レコードで自身のエッジをモデル化し、変換処理を明示的な境界変換モジュールに配置します。
 
 ```verum
-@arch_module(wire_encoding: WireEncoding.VerumNative)
-module my_app.internal;
+mount core.architecture.types.{
+    Boundary,
+    BoundaryInvariant,
+    BoundaryPhysicalLayer,
+    MessageType,
+    WireEncoding,
+};
 
-@arch_module(wire_encoding: WireEncoding.ProtoBuf("api_v1.proto"))
-module my_app.external;
-
-@bridge_encoding(from: WireEncoding.VerumNative,
-                 to:   WireEncoding.ProtoBuf("api_v1.proto"))
-public fn translate(internal: InternalMsg) -> ExternalMsg;
+public fn external_api_boundary() -> Boundary {
+    Boundary {
+        messages_in:        [MessageType.TypedMessage("Request", "api_v1.proto")],
+        messages_out:       [MessageType.TypedMessage("Response", "api_v1.proto")],
+        capability_handoff: [],
+        invariants:         [
+            BoundaryInvariant.AllOrNothing,
+            BoundaryInvariant.AuthenticatedFirst,
+        ],
+        wire_encoding:      WireEncoding.ProtoBuf("api_v1.proto"),
+        physical_layer:     BoundaryPhysicalLayer.NetworkLayer,
+    }
+}
 ```
 
-ブリッジ関数自体もアーキテクチャ成果物であり、`--framework-axioms` インベントリにおける引用（citation）として監査される。
+`Boundary` 上にワイヤエンコーディングを明示しておくことで、特別な構文を導入することなくスキーマバージョンの固定や `AuthenticatedFirst` 義務を監査可能にできます。
 
-## 10. 境界の `[I]` 表現 {#10-the-boundary-s-i-rendering}
+## 10. 機械可読な境界レンダリング {#10-machine-readable-boundary-rendering}
 
-他のすべてのプリミティブと同様に、Boundary も監査クロニクルに出現する。cog の Boundary は次のように出力される。
+他のすべてのプリミティブと同様に、`Boundary` は監査レポートおよびクロニクル向けにきれいにシリアライズされます。
 
 ```json
 {
@@ -234,13 +246,16 @@ public fn translate(internal: InternalMsg) -> ExternalMsg;
 }
 ```
 
-これは cog のエッジのアーキテクチャ型を機械可読な形式で表したものである。
+これは cog のエッジのアーキテクチャ型を機械可読な形式で表したものです。
 
 ## 11. 相互参照 {#11-cross-references}
 
 - [Capability プリミティブ](./capability.md) — 境界の `capability_handoff` スロットを*通過する*もの。
 - [Composition プリミティブ](./composition.md) — 境界が cog を跨いでどのように合成されるか。
-- [Shape](./shape.md) — 集約キャリア。
-- [アンチパターン AP-002 BoundaryViolation](../anti-patterns/classical.md#ap-002)。
+- [Shape](./shape.md) — 集約担い手（`preserves`）。
+- [アンチパターン AP-012 InvariantViolation](../anti-patterns/articulation.md#ap-012)。
+- [アンチパターン AP-013 DanglingMessageType](../anti-patterns/articulation.md#ap-013)。
+- [アンチパターン AP-014 UnauthenticatedCrossing](../anti-patterns/articulation.md#ap-014)。
+- [アンチパターン AP-018 MissingHandoff](../anti-patterns/articulation.md#ap-018)。
 - [アンチパターン AP-022 CapabilityLaundering](../anti-patterns/articulation.md#ap-022)。
-- [3 つの直交する軸](../orthogonality.md) — Boundary と Property と Context の違い。
+- [3 つの直交する軸](../orthogonality.md) — Capability・Property・Context の違い。

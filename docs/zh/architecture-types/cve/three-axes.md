@@ -1,29 +1,29 @@
 ---
 sidebar_position: 2
 title: "CVE —— 三个维度（C / V / E）"
-description: "可构造性（Constructive）/ 可验证性（Verifiable）/ 可执行性（Executable）：其组合构成 CVE 七符号分类法的三个独立维度。"
+description: "可构造性（Constructive）/ 可验证性（Verifiable）/ 可执行性（Executable）：其正交组合产生 CVE 七符号分类体系的三个独立维度。"
 slug: "/zh/docs/architecture-types/cve/three-axes"
 locale: "zh"
 canonicalId: "architecture-types/cve/three-axes"
-canonicalSha256: "647947466f462928"
+canonicalSha256: "1a142ef71235c21f"
 ---
 
 # CVE —— 三个维度（C / V / E） {#cve-three-axes-c-v-e}
 
-## 本文档的 CVE 自应用 {#document-cve-declarations}
+## 文档 CVE 自应用 {#document-cve-declarations}
 
 ```verum
 ShapeDeclarations {
-    purpose: Some(Purpose {
+    purpose: Maybe.Some(Purpose {
         role: "axis-by-axis specification of C, V, E with independence demonstration",
         k_min: CveThresholdK.FullWitness,
         v_min: CveThresholdV.NamedCertification,
         e_min: CveThresholdE.StructurallyReady,
     }),
-    substrate: Some(CognitiveSubstrate.AnalyticDecompositional),
-    anchoring: Some(FormalAnchoring.CurryHowardLawvere),
-    e_sense:   Some(ExecutabilitySense.StructuralReadiness),
-    self_reference: None,
+    substrate: Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
+    anchoring: Maybe.Some(FormalAnchoring.CurryHowardLawvere),
+    e_sense:   Maybe.Some(ExecutabilitySense.StructuralReadiness),
+    self_reference: Maybe.None,
 }
 ```
 
@@ -67,13 +67,13 @@ Verum 独立地维持着这两种区分：
 
 ## 2. 维度 2 —— 可验证性（V） {#2-axis-2-verifiable-v}
 
-当存在一个有效过程——类型检查器、内核、SMT 回放、判定过程——能够在给定候选见证时判定它是否满足命题，该命题就是**可验证的（verifiable）**。
+当存在一个有效过程——类型检查器、内核、证明证书回放、判定过程——能够在给定候选见证时判定它是否满足命题，该命题就是**可验证的（verifiable）**。
 
 ### 2.1 可验证性的取值范围 {#2-1-range-of-verifiability}
 
 | 模式 | 含义 | Verum 语法表层 |
 |------|------|----------------|
-| **存在（Present）** | 算法化检查，有界时间内完成。 | `Int { self > 0 }` —— SMT 层判定实例是否满足约束。 |
+| **存在（Present）** | 算法化检查，有界时间内完成。 | `Int { self > 0 }` —— 自动验证引擎判定实例是否满足约束。 |
 | **有条件（Conditional）** | 仅在明确陈述的假设下有效。 | “在会终止的输入上停机” —— 有条件检查。 |
 | **外部（External）** | 检查委托给外部可信基（trusted external base）。 | `[P]` 公设，引用已发表的定理。 |
 | **缺失（Absent）** | 不存在任何检查，甚至连部分检查也没有。 | 未附带检验过程而直接断言的命题。 |
@@ -82,20 +82,20 @@ Verum 独立地维持着这两种区分：
 
 可验证性之所以重要，是因为对命题的*审计*依赖于重新运行验证器。一个可构造但不可验证的命题固然*有用*（见证存在），但却*无法审计*——任何第三方都无法在不重新推导见证的情况下确认其正确性。
 
-正因如此，Verum 的 `[T]` 定理状态同时要求 C 和 V：定理必须能够被可构造地证明，*并且*该证明必须能够由某个过程重新检查——通常是在 SMT 证书回放之后由可信内核复核。
+正因如此，Verum 的 `[T]` 定理状态同时要求 C 和 V：定理必须能够被可构造地证明，*并且*该证明必须能够由某个过程重新检查——通常由可信内核回放证明证书完成复核。
 
 ### 2.3 验证器层级 {#2-3-the-verifier-hierarchy}
 
-Verum 的验证阶梯（九种语义策略，见[验证 → 渐进式验证](../../verification/gradual-verification.md)）正是一个关于 V 的层级结构：
+Verum 在 `core.architecture.types` 中的 `VerifyStrategy` 阶梯（九种严格有序的策略；完整的 `@verify(...)` 文法阶梯见[验证 → 渐进式验证](../../verification/gradual-verification.md)）正是一个关于 V 的层级结构：
 
 - `runtime` —— 可验证性体现为“断言在运行时执行”；最弱的 V。
 - `static` —— 数据流级检查；仅限于类型层面。
-- `fast` —— 有界 SMT。
-- `formal` —— 组合式 SMT；交付代码的典型 V。
+- `fast` —— 有界自动消解。
+- `formal` —— 完整自动消解；交付代码的典型 V。
 - `proof` —— 由内核检查的策略（tactic）证明。
-- `thorough` / `reliable` / `certified` / `synthesize` —— 渐进增强的 V。
+- `thorough` / `reliable` / `certified` / `synthesize` —— 渐进增强的 V（其中 `certified` 增加了证书物化与内核复核）。
 
-一个命题的*最强 V* 是能够接纳它的最强策略。Verum 会积极报告每个制品的最强 V——一个能够通过 `formal` 的命题会被记录为 `formal`，而不会悄悄降级为 `runtime`。
+一个命题的*最强 V* 是能够接纳它的最强策略。Verum 会报告每个制品所记录的最强策略——一个能够通过 `formal` 的命题会被记录为 `formal`，而不会悄悄降级为 `runtime`。
 
 ## 3. 维度 3 —— 可执行性（E） {#3-axis-3-executable-e}
 
@@ -103,12 +103,12 @@ Verum 的验证阶梯（九种语义策略，见[验证 → 渐进式验证](../
 
 ### 3.0 可执行性的三种语义 {#three-senses}
 
-日常用法中的“可执行”一词包含几种在操作上截然不同的含义。将它们混为一谈往往会产生模糊的判断，从而掩盖制品的真实状态。CVE-E 维度只立足于其中**一种**语义，并且必须将其与相邻语义严格区分开来。Verum 的 `ExecutabilitySense` 枚举（`core/architecture/types.vr:532`）公开了全部三种语义；而可靠性锚定检验 `executability_sense_canonical_unique`（`core/architecture/types.vr:1364`）则强制规定其中有且仅有一种语义（`StructuralReadiness`）锚定 CVE-E。
+日常用法中的“可执行”一词包含几种在操作上截然不同的含义。将它们混为一谈往往会产生模糊的判断，从而掩盖制品的真实状态。CVE-E 维度只立足于其中**一种**语义，并且必须将其与相邻语义严格区分开来。Verum 的 `ExecutabilitySense` 枚举（`core/architecture/types.vr::ExecutabilitySense`）公开了全部三种语义；而可靠性锚点 `executability_sense_canonical_unique`（`core/architecture/types.vr`）则强制规定其中有且仅有一种语义（`StructuralReadiness`）锚定 CVE-E。
 
 | 语义 | 操作含义 | 是否为 CVE-E 规范语义？ |
 |------|----------|-------------------------|
-| **`StructuralReadiness`** | 制品允许形成一种可工作表示，并能部署到所声明类别的任意环境中。这是作为**制品自身属性**的就绪度，而非当前正在执行的事实。 | ✓ —— 这正是 E 维度的核心内涵。 |
-| **`CurrentExecution`** | 制品在此时此刻正在生产环境中运行：程序在生产中执行、规则在现场生效、模型正在响应请求。 | 更强的状态；刻画了完整的 L0 成熟度（即[七符号分类法](./seven-symbols.md)意义下的 `[T]` 定理），但并**不是** E 维度本身。 |
+| **`StructuralReadiness`** | 制品允许形成一种可工作表示，并能部署到所声明类别的任意环境中。这是作为**制品自身属性**的就绪度，而非当前正在执行的事实。 | 是 —— 这正是 E 维度的核心内涵。 |
+| **`CurrentExecution`** | 制品在此时此刻正在生产环境中运行：程序在生产中执行、规则在现场生效、模型正在响应请求。 | 更强的状态；刻画了完整的 L0 成熟度（即[七个规范符号](./seven-symbols.md)意义下的 `[T]` 定理），但并**不是** E 维度本身。 |
 | **`PostFactumChronicle`** | 过去执行所累积的历史记录：执行日志、制品的历史轨迹。 | 属于反脆弱编年史的材料（见[概览 §1.2 三种侵蚀](./overview.md#three-erosions)与[架构修订编年史](./architectural-revisions.md)），**不是** E 维度。 |
 
 **典型的语义混淆。** *“该制品是可执行的，因为它曾经执行过”*（第三种语义篡夺了第一种）；*“该制品是可执行的，因为此时此刻它正在运行”*（第二种篡夺了第一种，尽管当前运行并不意味着它具备重新部署的结构性就绪度）；*“该制品是可执行的，因为原则上它可以执行”*——却没有任何关于结构性就绪度的确认——则只是空洞的修辞。
@@ -117,7 +117,7 @@ Verum 的验证阶梯（九种语义策略，见[验证 → 渐进式验证](../
 
 这种规范性（canonicality）具有实质承重作用：`[T]` 定理要求的是**结构性就绪度（structural readiness）**，而非“当前正在运行”或“过去曾运行过”。把过往执行记录当作 E 的证据，正是触发 [`AP-037 BoundlessAudit`](../anti-patterns/articulation.md#ap-037) 语域冲突的典型入口——审计口头上写着“可执行”，但制品实际上却无法重新部署。
 
-内核在 `ExecutabilitySense` 上公开了一个 `is_canonical_e` 访问器。在其三个构造器中，只有 `StructuralReadiness` 属于规范 E 语义：
+Verum 辅助函数 `executability_sense_is_canonical_e`（镜像了内核方法 `ExecutabilitySense::is_canonical_e`）确认了在其三个构造器中，只有 `StructuralReadiness` 属于规范 E 语义：
 
 | 构造器 | `is_canonical_e()` |
 |--------|:------------------:|
@@ -129,9 +129,11 @@ Verum 的验证阶梯（九种语义策略，见[验证 → 渐进式验证](../
 // Verum 侧 —— 在关键处显式声明语义
 @arch_module(
     lifecycle: Lifecycle.Theorem("v1.0"),
+    cve_closure_C: "my_app.cog.build",
+    cve_closure_V_strategy: VerifyStrategy.Formal,
+    cve_closure_E: "verum build",
     declarations: ShapeDeclarations {
-        e_sense: Some(ExecutabilitySense.StructuralReadiness),
-        ..ShapeDeclarations.empty()
+        e_sense: Maybe.Some(ExecutabilitySense.StructuralReadiness),
     },
 )
 module my_app.cog;
@@ -141,7 +143,7 @@ module my_app.cog;
 
 | 模式 | 含义 | Verum 语法表层 |
 |------|------|----------------|
-| **存在（Present）** | 构造器可提取为以原生速度运行的二进制程序（满足与 C 性能持平的基准线）。 | 带有 `@extract(rust)` 的 `@verify(formal)` 函数。 |
+| **存在（Present）** | 构造器可提取为以原生速度运行的可执行制品（满足与 C 性能持平的基准线）。 | 带有 `@extract(verum)` 的 `@verify(formal)` 函数。 |
 | **平凡（Trivial）** | 可执行性在此不构成问题；命题本身是定义或边界声明。 | `type X is …;` 声明。 |
 | **缺失（Absent）** | 构造器存在于元理论中，但无法归约为可运行代码。 | 许多在证明中使用了选择公理（AC）的经典数学定理。 |
 
@@ -161,15 +163,15 @@ module my_app.cog;
 
 | C | V | E | 符号 | 真实示例 |
 |---|---|---|------|----------|
-| ✓ | ✓ | ✓ | `[T]` 定理 | 带有提取声明的 `@verify(certified)` 函数。 |
-| ✓ | 平凡 | ✓ | `[D]` 定义 | `type DatabaseUrl is Text { … };`。 |
+| 存在 | 存在 | 存在 | `[T]` 定理 | 带有提取声明的 `@verify(certified)` 函数。 |
+| 存在 | 平凡 | 存在 | `[D]` 定义 | `type DatabaseUrl is Text { … };`。 |
 | 有条件 | 有条件 | 有条件 | `[C]` 条件 | 仅在 POSIX 主机上成立的内核结果。 |
-| ✓ | 外部 | ✓ | `[P]` 公设 | 被引用但未内置化的 Joux 2009 下界结论。 |
+| 存在 | 外部 | 存在 | `[P]` 公设 | 被引用但未内置化的 Joux 2009 下界结论。 |
 | 部分 | 缺失 | 缺失 | `[H]` 假设 | 带有 `@plan(...)` 属性的未证明设计构想。 |
 | 缺失 | 缺失 | 缺失 | `[I]` 解释 | 尚待实现的纯散文占位描述。 |
-| ✓ | ✓ | 缺失 | （罕见） | 语料库中公开但未做提取的纸笔级证明。 |
-| 缺失 | ✓ | ✓ | （罕见） | 不带见证的可计算检查——例如运行时断言。 |
-| ✓ | 缺失 | ✓ | （罕见） | 可运行但无规范的代码——典型的“TODO：日后证明”。 |
+| 存在 | 存在 | 缺失 | （罕见） | 语料库中公开但未做提取的纸笔级证明。 |
+| 缺失 | 存在 | 存在 | （罕见） | 不带见证的可计算检查——例如运行时断言。 |
+| 存在 | 缺失 | 存在 | （罕见） | 可运行但无规范的代码——典型的“TODO：日后证明”。 |
 
 标为“罕见”的行在现实中确实存在，但并不常见。七个规范符号涵盖了*常见*且富有成效的组合；罕见组合在真实工程中也会出现，但通常会在项目生命周期内迁移到这七个规范状态之一。
 

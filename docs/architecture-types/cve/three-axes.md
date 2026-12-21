@@ -11,16 +11,16 @@ slug: /docs/architecture-types/cve/three-axes
 
 ```verum
 ShapeDeclarations {
-    purpose: Some(Purpose {
+    purpose: Maybe.Some(Purpose {
         role: "axis-by-axis specification of C, V, E with independence demonstration",
         k_min: CveThresholdK.FullWitness,
         v_min: CveThresholdV.NamedCertification,
         e_min: CveThresholdE.StructurallyReady,
     }),
-    substrate: Some(CognitiveSubstrate.AnalyticDecompositional),
-    anchoring: Some(FormalAnchoring.CurryHowardLawvere),
-    e_sense:   Some(ExecutabilitySense.StructuralReadiness),
-    self_reference: None,
+    substrate: Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
+    anchoring: Maybe.Some(FormalAnchoring.CurryHowardLawvere),
+    e_sense:   Maybe.Some(ExecutabilitySense.StructuralReadiness),
+    self_reference: Maybe.None,
 }
 ```
 
@@ -93,15 +93,15 @@ for the full extraction matrix.
 ## 2. Axis 2 — Verifiable (V)
 
 A claim is **verifiable** when there is an effective procedure — a
-type checker, a kernel, an SMT replay, a decision procedure —
-that, given a candidate witness, decides whether it satisfies the
-claim.
+type checker, a kernel, a proof-certificate replay, a decision
+procedure — that, given a candidate witness, decides whether it
+satisfies the claim.
 
 ### 2.1 Range of verifiability
 
 | Mode | Meaning | Verum surface |
 |------|---------|---------------|
-| **Present** | Algorithmic check, bounded time. | `Int { self > 0 }` — the SMT layer decides instances. |
+| **Present** | Algorithmic check, bounded time. | `Int { self > 0 }` — the automated verification engine decides instances. |
 | **Conditional** | Effective only under stated assumptions. | "Halting on terminating inputs" — conditional check. |
 | **External** | Check delegated to a trusted external base. | `[P]` Postulate citing a published theorem. |
 | **Absent** | No check, even partial. | A claim asserted without procedure. |
@@ -116,25 +116,28 @@ no third party can confirm it without re-deriving the witness.
 This is why Verum's `[T]` Theorem status requires both C and V:
 the theorem must be constructively provable *and* the proof must
 be re-checkable by a procedure — typically the trusted kernel
-following an SMT cert replay.
+replaying a proof certificate.
 
 ### 2.3 The verifier hierarchy
 
-Verum's verification ladder (nine semantic strategies, see
-[verification → gradual-verification](../../verification/gradual-verification.md))
-is precisely a hierarchy of V:
+Verum's `VerifyStrategy` ladder in `core.architecture.types` (nine
+strictly ordered strategies; see
+[verification → gradual-verification](../../verification/gradual-verification.md)
+for the full `@verify(...)` grammar ladder) is precisely a
+hierarchy of V:
 
 - `runtime` — verifiability is "the assertion runs at runtime";
   weakest V.
 - `static` — dataflow-level checks; type-level only.
-- `fast` — bounded SMT.
-- `formal` — portfolio SMT; the typical V for shipped code.
+- `fast` — bounded automated discharge.
+- `formal` — full automated discharge; the typical V for shipped code.
 - `proof` — kernel-checked tactic proof.
 - `thorough` / `reliable` / `certified` / `synthesize` —
-  progressively stronger V.
+  progressively stronger V (with `certified` adding certificate
+  materialisation and kernel re-check).
 
 A claim's *strongest V* is the strongest strategy that admits it.
-Verum aggressively reports the strongest V for each artefact —
+Verum reports the strongest strategy recorded for each artefact —
 a claim that admits `formal` is recorded as such, not silently
 demoted to `runtime`.
 
@@ -152,16 +155,16 @@ source of unclear judgements that mask the real state of an
 artefact. The CVE-E axis rests on **one** of these senses and
 must distinguish it from its neighbours. Verum's
 `ExecutabilitySense` enum
-(`core/architecture/types.vr:532`)
+(`core/architecture/types.vr::ExecutabilitySense`)
 exposes all three; the soundness pin
 `executability_sense_canonical_unique`
-(`core/architecture/types.vr:1364`)
+(`core/architecture/types.vr`)
 enforces that exactly one of them (`StructuralReadiness`)
 anchors CVE-E.
 
 | Sense | Operational meaning | Canonical for CVE-E? |
 |-------|---------------------|----------------------|
-| **`StructuralReadiness`** | The artefact admits a working representation deployable in any environment of the declared class. Readiness as a **property of the artefact**, not the fact of present execution. | ✓ — THIS IS the content of the E axis. |
+| **`StructuralReadiness`** | The artefact admits a working representation deployable in any environment of the declared class. Readiness as a **property of the artefact**, not the fact of present execution. | Yes — THIS IS the content of the E axis. |
 | **`CurrentExecution`** | The artefact is, at this moment, running in production: the program executes in production, the law applies in court, the model serves requests. | Stronger; characterises full L0 maturity (`[T]` Theorem in the [seven-symbols](./seven-symbols.md) sense), but is NOT the E axis. |
 | **`PostFactumChronicle`** | Accumulated history of past execution: execution logs, the artefact's historical track. | Material for the antifragility chronicle (see [overview §1.2 erosions](./overview.md#three-erosions) and [chronicle of architectural revisions](./architectural-revisions.md)), NOT the E axis. |
 
@@ -188,9 +191,10 @@ typical entry-point for the
 register collision — an audit that reads "executable" while the
 artefact is not redeployable.
 
-The kernel exposes an `is_canonical_e` accessor on
-`ExecutabilitySense`. Among its three constructors only
-`StructuralReadiness` is canonical-E:
+The Verum helper `executability_sense_is_canonical_e` (mirroring
+the kernel method `ExecutabilitySense::is_canonical_e`) confirms
+that among its three constructors only `StructuralReadiness` is
+canonical-E:
 
 | Constructor              | `is_canonical_e()` |
 |--------------------------|:-----------------:|
@@ -202,9 +206,11 @@ The kernel exposes an `is_canonical_e` accessor on
 // Verum side — declare the sense explicitly when it matters
 @arch_module(
     lifecycle: Lifecycle.Theorem("v1.0"),
+    cve_closure_C: "my_app.cog.build",
+    cve_closure_V_strategy: VerifyStrategy.Formal,
+    cve_closure_E: "verum build",
     declarations: ShapeDeclarations {
-        e_sense: Some(ExecutabilitySense.StructuralReadiness),
-        ..ShapeDeclarations.empty()
+        e_sense: Maybe.Some(ExecutabilitySense.StructuralReadiness),
     },
 )
 module my_app.cog;
@@ -214,7 +220,7 @@ module my_app.cog;
 
 | Mode | Meaning | Verum surface |
 |------|---------|---------------|
-| **Present** | Constructor extracts to a binary running at native speed (the parity bar). | A `@verify(formal)` function with `@extract(rust)`. |
+| **Present** | Constructor extracts to a runnable artefact executing at native speed (the parity bar). | A `@verify(formal)` function with `@extract(verum)`. |
 | **Trivial** | Executability is not at issue; the claim is a definition or boundary. | `type X is …;` declaration. |
 | **Absent** | Constructor exists in the meta-theory but does not reduce to runnable code. | Many classical-mathematics theorems whose proofs use AC. |
 
@@ -246,15 +252,15 @@ artefacts at every interesting combination.
 
 | C | V | E | Glyph | Real-world example |
 |---|---|---|-------|--------------------|
-| ✓ | ✓ | ✓ | `[T]` Theorem | A `@verify(certified)` function with extraction. |
-| ✓ | trivial | ✓ | `[D]` Definition | `type DatabaseUrl is Text { … };`. |
+| present | present | present | `[T]` Theorem | A `@verify(certified)` function with extraction. |
+| present | trivial | present | `[D]` Definition | `type DatabaseUrl is Text { … };`. |
 | cond. | cond. | cond. | `[C]` Conditional | A kernel result that holds only on POSIX hosts. |
-| ✓ | external | ✓ | `[P]` Postulate | Joux 2009 lower bound, cited but not internalised. |
+| present | external | present | `[P]` Postulate | Joux 2009 lower bound, cited but not internalised. |
 | partial | absent | absent | `[H]` Hypothesis | An unproven design idea with a `@plan(...)` attribute. |
 | absent | absent | absent | `[I]` Interpretation | Pure prose stub awaiting realisation. |
-| ✓ | ✓ | absent | (rare) | Pencil-and-paper proof exposed in the corpus without extraction. |
-| absent | ✓ | ✓ | (rare) | A computable check with no witness — e.g., a runtime assertion. |
-| ✓ | absent | ✓ | (rare) | Code that runs but has no spec — typical "TODO: prove later". |
+| present | present | absent | (rare) | Pencil-and-paper proof exposed in the corpus without extraction. |
+| absent | present | present | (rare) | A computable check with no witness — e.g., a runtime assertion. |
+| present | absent | present | (rare) | Code that runs but has no spec — typical "TODO: prove later". |
 
 The "rare" rows are real but uncommon. The seven canonical
 glyphs cover the *common* productive combinations; rare

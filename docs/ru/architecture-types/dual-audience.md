@@ -5,7 +5,7 @@ description: "Каждый артефакт ATS-V одновременно фо�
 slug: "/ru/docs/architecture-types/dual-audience"
 locale: "ru"
 canonicalId: "architecture-types/dual-audience"
-canonicalSha256: "cdd20fbe82b83d4d"
+canonicalSha256: "17df7e775cb20c7b"
 ---
 
 # Поверхность для двух аудиторий {#dual-audience-surface}
@@ -28,28 +28,45 @@ ATS-V обслуживает две аудитории с принципиаль
 
 ## 1. Два представления одной и той же Shape {#1-two-views-of-the-same-shape}
 
-Каждый `cog` объявляет свою `Shape` один раз. Компилятор визуализирует
-эту `Shape` в двух представлениях:
+Каждый `cog` объявляет свою `Shape` один раз. Инструментарий отображает
+эту `Shape` и её выведенную поверхность возможностей в двух представлениях:
 
 ### 1.1 Представление для разработчика — исходный код {#1-1-developer-view-the-source}
 
 ```verum
 @arch_module(
-    lifecycle:     Lifecycle.Theorem("v3.2"),
-    foundation:    Foundation.ZfcTwoInacc,
-    exposes:       [Capability.Network(NetProtocol.Grpc, NetDirection.Outbound)],
-    composes_with: ["payment.fraud", "payment.audit"],
-    strict:        true,
+    lifecycle:              Lifecycle.Theorem("v3.2"),
+    foundation:             Foundation.ZfcTwoInacc,
+    exposes:                [Capability.Network(NetProtocol.Grpc, NetDirection.Outbound)],
+    composes_with:          ["payment.fraud", "payment.audit"],
+    cve_closure_C:          "payment.settlement.settle",
+    cve_closure_V_strategy: VerifyStrategy.Certified,
+    cve_closure_E:          "verum build",
+    declarations: ShapeDeclarations {
+        purpose: Maybe.Some(Purpose {
+            role:  "settlement coordinator",
+            k_min: CveThresholdK.FullWitness,
+            v_min: CveThresholdV.FullFormalProof,
+            e_min: CveThresholdE.StructurallyReady,
+        }),
+        substrate: Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
+    },
+    strict: true,
 )
 module payment.settlement;
 ```
 
-Аннотация — это то, что разработчик читает при редактировании. Она
-занимает ≤ 10 строк, каждое поле именовано, значения по умолчанию
-подразумеваются неявно. При наведении курсора LSP показывает
-однострочную сводку.
+Аннотация — это то, что разработчик читает при редактировании. Каждое
+поле именовано, для пропущенных необязательных полей подразумеваются
+значения по умолчанию, а строгий режим проверяет наличие замыкания CVE
+и объявлений CVE-AH.
 
 ### 1.2 Представление для аудитора — JSON {#1-2-auditor-view-the-json}
+
+Иллюстративная нормализованная JSON-проекция той же скомпилированной
+`Shape` (актуальный JSON-контракт однофайлового запроса возможностей
+формируется командой `verum arch query --at FILE --json` и документирован
+в [контракте запросов ATS-V-2](./ats-v2-direction.md#what-ships-today)):
 
 ```json
 {
@@ -66,7 +83,7 @@ module payment.settlement;
     },
     "foundation":     "ZfcTwoInacc",
     "stratum":        "LFnd",
-    "at_tier":        "Aot",
+    "at_tier":        "MultiTier",
     "exposes": [
       {
         "kind":      "Network",
@@ -79,23 +96,22 @@ module payment.settlement;
     "consumes":       [],
     "composes_with":  ["payment.fraud", "payment.audit"],
     "cve_closure": {
-      "constructive":        null,
-      "verifiable_strategy": null,
-      "executable":          null
+      "constructive":        "payment.settlement.settle",
+      "verifiable_strategy": "Certified",
+      "executable":          "verum build"
     },
     "strict":         true
   }
 }
 ```
 
-JSON — это то, что потребляет аудитор. Он подробен, каждое поле задано
-явно, каждое значение по умолчанию материализовано, каждое значение
-сопровождается связанными метаданными (`rank`, глифом `cve_glyph`,
-тегом `tag`).
+JSON — это то, что потребляет аудитор. Каждое поле задано явно, каждое
+значение по умолчанию материализовано, а каждый вариант несёт связанные
+с ним метаданные (ранг `rank`, глиф `cve_glyph`, стабильный тег `tag`).
 
 ## 2. Два представления одной и той же диагностики {#2-two-views-of-the-same-diagnostic}
 
-Следующие иллюстративные рендеринги показывают информацию, которую
+Следующие иллюстративные представления показывают информацию, которую
 должна сохранять диагностика возможностей. Актуальный машиночитаемый
 запрос возможностей документирован в
 [контракте запросов](./ats-v2-direction.md#what-ships-today).
@@ -103,21 +119,21 @@ JSON — это то, что потребляет аудитор. Он подр�
 ### 2.1 Представление для разработчика — сообщение {#2-1-developer-view-the-message}
 
 ```text
-error[ATS-V-AP-001]: capability escalation
+error: [ATS-V ATS-V-AP-001] CapabilityEscalation (in `payment.settlement`): Capability/ies not declared in @arch_module(requires): network
   --> src/payment.vr:42:5
    |
-42 |     net.tcp.connect("fraud.svc:443")
-   |     ^^^^^^^^^^^^^^^ body opens outbound TCP, but cog
-   |                     does not permit it in required capabilities.
+42 |     core.net.tcp.connect("fraud.svc:443")
+   |     ^^^^^^^^^^^^^^^^^^^^ body opens outbound TCP, but cog
+   |                          does not permit it in required capabilities.
    |
 note: cog declares
-        @arch_module(requires: [Capability.Read(Database("ledger"))])
-help: add `Capability.Network(Tcp, Outbound)` to `requires`,
-      or move the network call into a child cog whose Shape
-      encapsulates the capability.
+        @arch_module(requires: [Capability.Read(ResourceTag.Database("ledger"))])
+note: Suggested fix: Add to @arch_module(requires: [..., Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)])
+note: docs: https://verum.lang/docs/architecture-types/anti-patterns/classical#ap-001
 ```
 
-Компактно, с указанием диапазона в исходнике и подсказкой. Разработчик
+Компактно, с указанием диапазона в исходнике, рекомендацией по
+исправлению и стабильной ссылкой на документацию. Разработчик
 исправляет проблему за считаные секунды.
 
 ### 2.2 Представление для аудитора — JSON {#2-2-auditor-view-the-json}
@@ -135,28 +151,30 @@ help: add `Capability.Network(Tcp, Outbound)` to `requires`,
       "file":         "src/payment.vr",
       "line":         42,
       "column":       5,
-      "span_length":  19
+      "span_length":  20
     },
     "predicate": {
       "kind":      "capability_escalation",
-      "exercised": "Network(Tcp, Outbound)",
-      "required":  ["Read(Database(\"ledger\"))"]
+      "exercised": "Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)",
+      "required":  ["Capability.Read(ResourceTag.Database(\"ledger\"))"]
     },
     "remediation": [
-      "add Capability.Network(Tcp, Outbound) to requires",
+      "add Capability.Network(NetProtocol.Tcp, NetDirection.Outbound) to requires",
       "factor the network call into a child cog"
     ]
   }
 }
 ```
 
-Каждое поле перечислимо. Аудиторы могут фильтровать по коду, по `cog`,
-по фазе. Они могут вычислять дельты между ревизиями. Они могут
-архивировать JSON как постоянную запись.
+Каждое поле перечислимо. Аудиторы могут фильтровать по коду, по `cog`
+или по фазе, вычислять дельты между ревизиями и архивировать JSON как
+постоянную запись.
 
 ## 3. Два представления одного и того же шлюза аудита {#3-two-views-of-the-same-audit-gate}
 
-`verum audit --bundle` одновременно формирует оба представления.
+`verum audit --bundle` одновременно формирует оба представления
+(используйте `--format json`, чтобы вывести JSON-содержимое пакета
+непосредственно в stdout).
 
 ### 3.1 Представление для разработчика — сводка {#3-1-developer-view-the-summary}
 
@@ -164,30 +182,44 @@ help: add `Capability.Network(Tcp, Outbound)` to `requires`,
 Required gate executions completed. No bound proof evidence is asserted.
 ```
 
-Одна строка для описания PR.
+Одна строка сводки наряду со строками прохождения/провала по каждому
+шлюзу для описания PR.
 
 ### 3.2 Представление для аудитора — пакет отчётов {#3-2-auditor-view-the-bundle}
 
+`verum audit --bundle` записывает `bundle.json` и вызывает базовые
+исполнители шлюзов, сохраняя результаты в каталоге `target/audit-reports/`:
+
 ```text
 target/audit-reports/
-├── arch-discharges.json
-├── arch-coverage.json
-├── arch-corpus.json
-├── counterfactual.json
-├── adjunctions.json
-├── framework-axioms.json
-├── kernel-rules.json
-├── kernel-recheck.json
-├── kernel-soundness/
-│   ├── kernel.thy        # Экспорт в Isabelle
-│   ├── kernel.lean       # Экспорт в Lean
-│   └── kernel.v          # Экспорт в Coq
+├── bridge-discharge.json
+├── kernel-discharged-axioms.json
+├── soundness-iou.json
+├── apply-graph.json
+├── cross-format-roundtrip/
+│   └── cross-format-roundtrip.json
+├── signatures.json
+├── manifest-coverage.json
+├── mls-coverage.json
+├── kernel-v0-roster.json
+├── foundation-profiles.json
+├── codegen-attestation.json
 ├── differential-kernel.json
 ├── differential-kernel-fuzz.json
 ├── reflection-tower.json
-├── codegen-attestation.json
-└── bundle.json           # агрегированный отчёт
+├── arch-discharges.json
+├── counterfactual.json
+├── adjunctions.json
+├── yoneda.json
+├── arch-corpus.json
+├── proof-term-library.json
+└── bundle.json           # агрегированная квитанция выполнения
 ```
+
+Отдельные флаги аудита (такие как `--arch-coverage`, `--framework-axioms`,
+`--kernel-rules`, `--kernel-recheck` и `--kernel-soundness`, который
+генерирует файлы схем Coq и Lean в каталоге `kernel-soundness/`) при
+прямом вызове записывают дополнительные отчёты в тот же каталог.
 
 Пакет отчётов содержит квитанции текущих выполнений, идентифицированные
 по запуску и шлюзу. Файлы отдельных шлюзов являются независимыми
@@ -201,15 +233,19 @@ target/audit-reports/
 Работу поверхности для двух аудиторий обеспечивают три принципа:
 
 1. **Единый источник истины.** Оба представления вычисляются из *одной
-   и той же* скомпилированной `Shape`. Нет параллельных «формата для
-   разработчика» и «формата для аудитора», которые могли бы разойтись.
+   и той же* скомпилированной `Shape` и сводок строчного вывода. Нет
+   параллельных «формата для разработчика» и «формата для аудитора»,
+   которые могли бы разойтись.
 2. **Стабильные коды.** Каждая диагностика, каждый `Lifecycle`, каждая
    возможность и каждый антипаттерн снабжены стабильным RFC-кодом или
-   тегом варианта. Коды переживают переписывание текстовых описаний;
-   инструментарий опирается на них как на постоянные идентификаторы.
-3. **JSON с версионированной схемой.** Каждый машиночитаемый вывод
-   содержит поле `schema_version`. Изменения схемы версионируются;
-   для старых схем публикуются адаптеры.
+   тегом варианта (`ATS-V-AP-001` .. `ATS-V-AP-046`). Коды переживают
+   переписывание текстовых описаний; инструментарий опирается на них
+   как на постоянные идентификаторы.
+3. **JSON с версионированной схемой.** Каждый машиночитаемый отчёт
+   содержит поле `schema_version` (либо подчиняется контракту с
+   расширением только добавлением, как в `verum arch query --json`).
+   Изменения схемы версионируются явно, а не ломают нижестоящих
+   потребителей молча.
 
 В итоге разработчики читают лаконичный текст, аудиторы читают
 структурированный JSON, и оба представления описывают *один и тот же*
@@ -217,16 +253,24 @@ target/audit-reports/
 
 ## 5. Рендереры {#5-the-renderers}
 
-Компилятор поставляет два семейства рендереров:
+Компилятор и CLI предоставляют обе поверхности поверх одних и тех же
+типов ядра (`verum_kernel::arch::Shape`,
+`verum_kernel::arch_anti_pattern::AntiPatternViolation` и
+`verum_compiler::arch_query::ArchQueryReport`):
 
-- **Текстовый рендерер** — формирует раскрашенный ANSI-вывод для
-  разработчика, всплывающие подсказки LSP, терминальные диагностики.
-- **JSON-рендерер** — формирует JSON для аудитора с полной схемой.
+- **Текстовая поверхность / поверхность для разработчика** — диагностики
+  компилятора, выдаваемые `phase_ats_v`, канонические строковые
+  представления `Display` для возможностей (которые напрямую пригодны
+  для подстановки в `@arch_module(...)`), а также вывод `--format plain`
+  команд `verum arch` и `verum audit`.
+- **JSON-поверхность / поверхность для аудитора** — `--format json` в
+  `verum audit` и `verum arch check` / `catalog` / `explain`, а также
+  `verum arch query --at FILE --json`.
 
-Оба являются чистыми функциями над скомпилированной `Shape` и контекстом
-диагностики. Разделяемого изменяемого состояния нет. Ошибка в
-текстовом рендерере не может повредить JSON; ошибка в JSON-рендерере не
-может повредить текст.
+Обе поверхности представляют собой чистые проекции поверх
+скомпилированной `Shape`, выведенных строк и структур нарушений.
+Разделяемого изменяемого состояния рендеринга нет: правка форматирования
+в текстовом выводе не может изменить JSON-схему, и наоборот.
 
 ## 6. Паттерны интеграции в CI {#6-ci-integration-patterns}
 
@@ -244,7 +288,7 @@ target/audit-reports/
     body-path: audit-summary.txt
 ```
 
-В описание PR попадает однострочная сводка и вердикты по шлюзам.
+В описание PR попадает сводная строка и вердикты по каждому шлюзу.
 Ревьюеры видят итоговый вердикт с первого взгляда.
 
 ### 6.2 В хронику аудита попадает представление для аудитора {#6-2-audit-chronicle-gets-the-auditor-view}
@@ -267,14 +311,15 @@ target/audit-reports/
 формат с необязательными флагами подробности?»* Две причины:
 
 - **Разные потребители.** Флаг `--verbose` в выводе для разработчика
-  всё равно выдавал бы текст; аудиторам нужен JSON. Флаг `--format=json`
+  всё равно выдавал бы текст; аудиторам нужен JSON. Флаг `--format json`
   в выводе для аудитора не устроил бы разработчиков: JSON слишком
   многословен для встроенных диагностик.
 - **Разные гарантии стабильности.** Текстовый формат оптимизирован для
   человеческого чтения и может переформатироваться между релизами
   (типографика, цвета, стиль указателей диапазона). Формат JSON
-  *зафиксирован схемой* — поля нельзя удалять или переименовывать без
-  повышения `schema_version`.
+  *зафиксирован схемой* — поля версионируются или расширяются только
+  добавлением и не могут быть удалены или переименованы без повышения
+  версии схемы.
 
 Два формата намеренно различаются *по своим гарантиям стабильности*.
 Представление для разработчика развивается свободно; представление для
@@ -317,8 +362,10 @@ target/audit-reports/
 
 - [Протокол аудита](./audit-protocol.md) — исполнитель шлюзов,
   формирующий оба представления.
-- [Обзор антипаттернов](./anti-patterns/overview.md) — каталог,
-  диагностики которого рендерятся в двух представлениях.
+- [Контракт запросов ATS-V-2](./ats-v2-direction.md#what-ships-today) —
+  машиночитаемый контракт `verum arch query --json`.
+- [Обзор антипаттернов](./anti-patterns/overview.md) — каталог из
+  46 паттернов, диагностики которого рендерятся в двух представлениях.
 - [Самоприменение](./self-application.md) — самоаттестация ATS-V,
   также представленная для двух аудиторий.
 - [Обзор CVE — раскрытие когнитивного субстрата](./cve/overview.md#substrate-disclosure)

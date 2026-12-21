@@ -5,7 +5,7 @@ description: "每一个 ATS-V 制品都会同时面向两类受众呈现：简�
 slug: "/zh/docs/architecture-types/dual-audience"
 locale: "zh"
 canonicalId: "architecture-types/dual-audience"
-canonicalSha256: "cdd20fbe82b83d4d"
+canonicalSha256: "17df7e775cb20c7b"
 ---
 
 # 双受众表层 {#dual-audience-surface}
@@ -19,24 +19,38 @@ ATS-V 同时服务于两类需求截然不同的受众：
 
 ## 1. 同一个 Shape 的两种视图 {#1-two-views-of-the-same-shape}
 
-一个 cog 只声明一次其 `Shape`。编译器将该 Shape 渲染为两种视图：
+一个 cog 只声明一次其 `Shape`。工具链将该 Shape 及其推断出的能力表层渲染为两种视图：
 
 ### 1.1 开发者视图 —— 源码 {#1-1-developer-view-the-source}
 
 ```verum
 @arch_module(
-    lifecycle:     Lifecycle.Theorem("v3.2"),
-    foundation:    Foundation.ZfcTwoInacc,
-    exposes:       [Capability.Network(NetProtocol.Grpc, NetDirection.Outbound)],
-    composes_with: ["payment.fraud", "payment.audit"],
-    strict:        true,
+    lifecycle:              Lifecycle.Theorem("v3.2"),
+    foundation:             Foundation.ZfcTwoInacc,
+    exposes:                [Capability.Network(NetProtocol.Grpc, NetDirection.Outbound)],
+    composes_with:          ["payment.fraud", "payment.audit"],
+    cve_closure_C:          "payment.settlement.settle",
+    cve_closure_V_strategy: VerifyStrategy.Certified,
+    cve_closure_E:          "verum build",
+    declarations: ShapeDeclarations {
+        purpose: Maybe.Some(Purpose {
+            role:  "settlement coordinator",
+            k_min: CveThresholdK.FullWitness,
+            v_min: CveThresholdV.FullFormalProof,
+            e_min: CveThresholdE.StructurallyReady,
+        }),
+        substrate: Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
+    },
+    strict: true,
 )
 module payment.settlement;
 ```
 
-这套注解就是开发者在编辑时阅读的内容。它不超过 10 行，每个字段都具名书写，默认值隐式生效。LSP 在悬停时显示单行摘要。
+这套注解就是开发者在编辑时阅读的内容。每个字段都具名书写，省略的可选字段隐式采用默认值，严格模式会检查 CVE 闭包与 CVE-AH 声明均已就位。
 
 ### 1.2 审计员视图 —— JSON {#1-2-auditor-view-the-json}
+
+以下是同一份已编译 `Shape` 的示例性归一化 JSON 投影（实时的单文件能力查询 JSON 契约由 `verum arch query --at FILE --json` 生成，详见 [ATS-V-2 查询契约](./ats-v2-direction.md#what-ships-today)）：
 
 ```json
 {
@@ -53,7 +67,7 @@ module payment.settlement;
     },
     "foundation":     "ZfcTwoInacc",
     "stratum":        "LFnd",
-    "at_tier":        "Aot",
+    "at_tier":        "MultiTier",
     "exposes": [
       {
         "kind":      "Network",
@@ -66,16 +80,16 @@ module payment.settlement;
     "consumes":       [],
     "composes_with":  ["payment.fraud", "payment.audit"],
     "cve_closure": {
-      "constructive":        null,
-      "verifiable_strategy": null,
-      "executable":          null
+      "constructive":        "payment.settlement.settle",
+      "verifiable_strategy": "Certified",
+      "executable":          "verum build"
     },
     "strict":         true
   }
 }
 ```
 
-这份 JSON 供审计员消费。它详尽无遗，每个字段都显式写出，每个默认值都已物化展开，每个值都附带其关联元数据（等级 rank、符号 glyph、标签 tag）。
+这份 JSON 供审计员消费。每个字段都显式写出，每个默认值都已物化展开，每个变体都附带其关联元数据（等级 rank、符号 glyph、稳定标签 tag）。
 
 ## 2. 同一条诊断的两种视图 {#2-two-views-of-the-same-diagnostic}
 
@@ -84,21 +98,20 @@ module payment.settlement;
 ### 2.1 开发者视图 —— 诊断消息 {#2-1-developer-view-the-message}
 
 ```text
-error[ATS-V-AP-001]: capability escalation
+error: [ATS-V ATS-V-AP-001] CapabilityEscalation (in `payment.settlement`): Capability/ies not declared in @arch_module(requires): network
   --> src/payment.vr:42:5
    |
-42 |     net.tcp.connect("fraud.svc:443")
-   |     ^^^^^^^^^^^^^^^ body opens outbound TCP, but cog
-   |                     does not permit it in required capabilities.
+42 |     core.net.tcp.connect("fraud.svc:443")
+   |     ^^^^^^^^^^^^^^^^^^^^ body opens outbound TCP, but cog
+   |                          does not permit it in required capabilities.
    |
 note: cog declares
-        @arch_module(requires: [Capability.Read(Database("ledger"))])
-help: add `Capability.Network(Tcp, Outbound)` to `requires`,
-      or move the network call into a child cog whose Shape
-      encapsulates the capability.
+        @arch_module(requires: [Capability.Read(ResourceTag.Database("ledger"))])
+note: Suggested fix: Add to @arch_module(requires: [..., Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)])
+note: docs: https://verum.lang/docs/architecture-types/anti-patterns/classical#ap-001
 ```
 
-紧凑、精确指向代码跨度，并附带修复建议。开发者可在数秒内完成修复。
+紧凑、精确指向代码跨度，并附带修复指引与稳定的文档链接。开发者可在数秒内完成修复。
 
 ### 2.2 审计员视图 —— JSON {#2-2-auditor-view-the-json}
 
@@ -115,26 +128,26 @@ help: add `Capability.Network(Tcp, Outbound)` to `requires`,
       "file":         "src/payment.vr",
       "line":         42,
       "column":       5,
-      "span_length":  19
+      "span_length":  20
     },
     "predicate": {
       "kind":      "capability_escalation",
-      "exercised": "Network(Tcp, Outbound)",
-      "required":  ["Read(Database(\"ledger\"))"]
+      "exercised": "Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)",
+      "required":  ["Capability.Read(ResourceTag.Database(\"ledger\"))"]
     },
     "remediation": [
-      "add Capability.Network(Tcp, Outbound) to requires",
+      "add Capability.Network(NetProtocol.Tcp, NetDirection.Outbound) to requires",
       "factor the network call into a child cog"
     ]
   }
 }
 ```
 
-每个字段均可枚举。审计员可以按错误码、按 cog、按编译阶段过滤；可以跨版本计算差异；还可以将该 JSON 作为永久记录归档。
+每个字段均可枚举。审计员可以按错误码、按 cog 或按编译阶段过滤，可以跨版本计算差异，还可以将该 JSON 作为永久记录归档。
 
 ## 3. 同一次审计门禁的两种视图 {#3-two-views-of-the-same-audit-gate}
 
-`verum audit --bundle` 同时生成这两种视图。
+`verum audit --bundle` 同时生成这两种视图（使用 `--format json` 可将 JSON 审计包负载直接输出到标准输出）。
 
 ### 3.1 开发者视图 —— 摘要 {#3-1-developer-view-the-summary}
 
@@ -142,51 +155,60 @@ help: add `Capability.Network(Tcp, Outbound)` to `requires`,
 Required gate executions completed. No bound proof evidence is asserted.
 ```
 
-适合直接放入 PR 描述的一行摘要。
+适合直接放入 PR 描述的单行摘要，并附带逐门禁的通过/失败状态行。
 
 ### 3.2 审计员视图 —— 审计包 {#3-2-auditor-view-the-bundle}
 
+`verum audit --bundle` 会写入 `bundle.json` 并在 `target/audit-reports/` 下调用各底层门禁运行器：
+
 ```text
 target/audit-reports/
-├── arch-discharges.json
-├── arch-coverage.json
-├── arch-corpus.json
-├── counterfactual.json
-├── adjunctions.json
-├── framework-axioms.json
-├── kernel-rules.json
-├── kernel-recheck.json
-├── kernel-soundness/
-│   ├── kernel.thy        # Isabelle 导出
-│   ├── kernel.lean       # Lean 导出
-│   └── kernel.v          # Coq 导出
+├── bridge-discharge.json
+├── kernel-discharged-axioms.json
+├── soundness-iou.json
+├── apply-graph.json
+├── cross-format-roundtrip/
+│   └── cross-format-roundtrip.json
+├── signatures.json
+├── manifest-coverage.json
+├── mls-coverage.json
+├── kernel-v0-roster.json
+├── foundation-profiles.json
+├── codegen-attestation.json
 ├── differential-kernel.json
 ├── differential-kernel-fuzz.json
 ├── reflection-tower.json
-├── codegen-attestation.json
-└── bundle.json           # 汇总包
+├── arch-discharges.json
+├── counterfactual.json
+├── adjunctions.json
+├── yoneda.json
+├── arch-corpus.json
+├── proof-term-library.json
+└── bundle.json           # 汇总执行回执
 ```
 
-审计包携带当前执行的回执，按运行次序与门禁标识。各个门禁文件属于独立的诊断输出；审计包不会将它们解读为证明证据，因为它们缺乏精确的输入/运行绑定关系，其 `l4_load_bearing` 字段为 false。关于信任边界，请参阅[审计协议](./audit-protocol.md)。
+独立的审计标志（例如 `--arch-coverage`、`--framework-axioms`、`--kernel-rules`、`--kernel-recheck` 以及在 `kernel-soundness/` 下输出 Coq 与 Lean 模式文件的 `--kernel-soundness`）在直接调用时会将额外报告写入同一目录。
+
+审计包携带当前执行的回执，按运行次序与门禁标识。各个门禁文件属于独立的诊断输出；审计包不会将它们解读为证明证据，因为它们缺乏精确的输入/运行绑定关系，其 `l4_load_bearing` 字段为 `false`。关于信任边界，请参阅[审计协议](./audit-protocol.md)。
 
 ## 4. 工程纪律 —— 单一来源，双重渲染 {#4-the-discipline-one-source-two-renderings}
 
 三项原则支撑着双受众表层的运转：
 
-1. **单一真实来源（One source of truth）。** 两种视图均从*同一份*已编译的 Shape 计算得出。不存在彼此平行且可能发生漂移的“开发者格式”与“审计员格式”。
-2. **稳定编码（Stable codes）。** 每一条诊断、每一种 Lifecycle、每一种能力以及每一种反模式，都拥有稳定的 RFC 编码或变体标签。即使散文解释被重写，这些编码依然保持不变；工具链依赖它们作为永久标识符。
-3. **带 Schema 版本号的 JSON（Schema-versioned JSON）。** 每一份机器可读输出都携带 `schema_version` 字段。Schema 变更均受版本控制，旧版本 Schema 均有公开的适配器。
+1. **单一真实来源（One source of truth）。** 两种视图均从*同一份*已编译的 `Shape` 以及基于行求解的推断摘要计算得出。不存在彼此平行且可能发生漂移的“开发者格式”与“审计员格式”。
+2. **稳定编码（Stable codes）。** 每一条诊断、每一种 Lifecycle、每一种能力以及每一种反模式，都拥有稳定的 RFC 编码或变体标签（`ATS-V-AP-001` .. `ATS-V-AP-046`）。即使散文解释被重写，这些编码依然保持不变；工具链依赖它们作为永久标识符。
+3. **带 Schema 版本号的 JSON（Schema-versioned JSON）。** 每一份机器可读报告都携带 `schema_version` 字段（或采用如 `verum arch query --json` 所示的仅追加契约）。Schema 变更会显式升级版本，而不会静默破坏下游消费者。
 
 由此带来的结果是：开发者阅读精炼文本，审计员阅读结构化 JSON，而两种视图描述的是*同一个*底层制品。
 
 ## 5. 渲染器 {#5-the-renderers}
 
-编译器内置两族渲染器：
+编译器与 CLI 基于同一组内核类型（`verum_kernel::arch::Shape`、`verum_kernel::arch_anti_pattern::AntiPatternViolation` 以及 `verum_compiler::arch_query::ArchQueryReport`）同时暴露两类受众表层：
 
-- **文本渲染器（Text renderer）** —— 生成带 ANSI 着色的开发者输出、LSP 悬停文本以及终端诊断信息。
-- **JSON 渲染器（JSON renderer）** —— 生成符合完整 Schema 的审计员 JSON。
+- **纯文本 / 开发者表层** —— 由 `phase_ats_v` 发出的编译器诊断、能力的规范 `Display` 拼写形式（可直接无损往返写回 `@arch_module(...)`），以及 `verum arch` 与 `verum audit` 的 `--format plain` 输出。
+- **JSON / 审计员表层** —— `verum audit` 与 `verum arch check` / `catalog` / `explain` 的 `--format json` 输出，以及 `verum arch query --at FILE --json`。
 
-两者都是基于已编译 Shape 与诊断上下文的纯函数，不存在共享可变状态。文本渲染器中的缺陷不会破坏 JSON；JSON 渲染器中的缺陷也不会破坏文本输出。
+两者都是基于已编译 `Shape`、推断行与违规结构体的纯投影，不存在共享可变渲染状态：调整纯文本输出排版不会改变 JSON Schema，反之亦然。
 
 ## 6. CI 集成模式 {#6-ci-integration-patterns}
 
@@ -222,8 +244,8 @@ PR 描述会收到单行摘要以及各门禁判定结果。评审者一眼即�
 
 一个很自然的设计直觉是：*“为什么不采用带有可选详略标志的单一格式？”* 原因有二：
 
-- **消费者不同。** 即使给开发者输出加上 `--verbose` 标志，它渲染出的依然是文本；而审计员需要的是 JSON。即使给 JSON 输出加上 `--format=json` 标志，也无法满足开发者；JSON 对于行内诊断而言过于冗长。
-- **稳定性保证不同。** 文本格式面向人类可读性优化，在不同发布版本间可能会调整排版（字体样式、配色、代码跨度指针风格）。JSON 格式则是*Schema 锁定的*——若不升级 Schema 版本号，就不能删除或重命名任何字段。
+- **消费者不同。** 即使给开发者输出加上 `--verbose` 标志，它渲染出的依然是文本；而审计员需要的是 JSON。即使给 JSON 输出加上 `--format json` 标志，也无法满足开发者；JSON 对于行内诊断而言过于冗长。
+- **稳定性保证不同。** 文本格式面向人类可读性优化，在不同发布版本间可能会调整排版（字体样式、配色、代码跨度指针风格）。JSON 格式则是*Schema 锁定的*——字段受版本控制或仅允许追加，若不升级 Schema 版本号，就不能删除或重命名任何字段。
 
 两种格式在*稳定性保证*上是有意加以区分的。开发者视图可以自由演进；审计员视图只能在显式的 Schema 版本升级下演进。
 
@@ -245,6 +267,7 @@ PR 描述会收到单行摘要以及各门禁判定结果。评审者一眼即�
 ## 8. 交叉引用 {#8-cross-references}
 
 - [审计协议](./audit-protocol.md) —— 同时生成两种视图的门禁运行器。
-- [反模式概览](./anti-patterns/overview.md) —— 其诊断信息采用双重渲染的反模式目录。
+- [ATS-V-2 查询契约](./ats-v2-direction.md#what-ships-today) —— 机器可读的 `verum arch query --json` 契约。
+- [反模式概览](./anti-patterns/overview.md) —— 其诊断信息采用双重渲染的 46 种反模式目录。
 - [自应用](./self-application.md) —— 同样采用双重渲染的 ATS-V 自证明。
 - [CVE 概览 —— 认知基底披露](./cve/overview.md#substrate-disclosure) —— 界定 CVE 区域边界的规范原语。

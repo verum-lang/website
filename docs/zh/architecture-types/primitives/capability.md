@@ -5,12 +5,12 @@ description: "Capability 原语：每一项架构权限都是一个一等值，�
 slug: "/zh/docs/architecture-types/primitives/capability"
 locale: "zh"
 canonicalId: "architecture-types/primitives/capability"
-canonicalSha256: "9e782772b3736f23"
+canonicalSha256: "4417fe40925517a2"
 ---
 
 # Capability——一等可能性 {#capability-first-class-possibility}
 
-**能力（capability）**是一等架构权限：它是类型为 `Capability` 的值，显式声明、在 cog 组合过程中保持守恒，并在编译期进行检查。能力回答的问题是*“这个 cog 可以做什么？”*——而不是*“这个 cog 在运行时被允许做什么”*（那是[上下文系统](../../language/context-system.md)的职责），也不是*“函数体实际携带了哪些副作用”*（那是[属性系统](../../language/type-properties.md)的职责）。
+**能力（capability）**是一等架构权限：它是类型为 `Capability` 的值，显式声明、在 cog 组合过程中保持守恒，并在编译期进行检查。能力回答的问题是*“这个 cog 可以做什么？”*——而不是*“运行时必须装配哪些提供者”*（那是[上下文系统](../../language/context-system.md)的职责），也不是*“函数体携带了哪些计算属性”*（那是[计算属性](../../language/functions.md#purity-and-computational-properties)的职责）。
 
 这三条轴的正交性已记录于[三条正交轴](../orthogonality.md)。本页聚焦于 Capability 原语本身。
 
@@ -44,7 +44,7 @@ public type ResourceTag is
     | CustomResource(Text);
 
 public type ExecTarget is
-    | Ffi(Text, Text)        // (库名, 符号)
+    | Ffi(Text, Text)        // (library_name, symbol)
     | Syscall(Int)
     | Program(Text)
     | CustomTarget(Text);
@@ -58,11 +58,11 @@ public type PrivilegeRealm is
 public type TaskLifetime is
     | ScopedToParent
     | Detached
-    | Deadlined(Int);          // Unix 时间戳截止期限
+    | Deadlined(Int);        // 以毫秒计的截止时长
 
 public type ExpirationPolicy is
-    | AtUnixTime(Int)
-    | AfterDuration(Int)       // 秒
+    | AtUnixTime(Int)        // Unix 纪元秒数
+    | AfterDuration(Int)     // 以毫秒计的持续时长
     | OnEvent(Text);
 
 public type PersistenceMedium is
@@ -88,7 +88,7 @@ public type NetDirection is
     | Inbound | Outbound | Bidirectional;
 ```
 
-12 个 NetProtocol 变体覆盖了 ATS-V 在架构层跟踪的规范线缆协议集合。HTTP 家族将 `Http`（HTTP/1.1）与 `Http2`、`Http3` 区分开来，因为针对已部署配置的审计协议检查各不相同——`Http2` 携带了 Rapid-Reset CVE-2023-44487 攻击面，`Http3` 引入了 QUIC 传输层考量，而 `Http`（1.1）则有其自身的历史 CVE 区间。`WebSocket` / `Mqtt` / `Amqp` 变体覆盖了方向语义为 `Bidirectional` 的双向消息队列类协议。
+12 个 `NetProtocol` 变体覆盖了 ATS-V 在架构层跟踪的规范线缆协议集合。HTTP 家族将 `Http`（HTTP/1.x）与 `Http2`、`Http3` 区分开来，因为针对已部署配置的审计检查各不相同——`Http2` 携带了 Rapid-Reset CVE-2023-44487 攻击面，`Http3` 引入了 QUIC 传输层考量，而 `Http`（1.x）则有其自身的运维特征。`WebSocket`、`Mqtt` 与 `Amqp` 变体覆盖了方向语义通常为 `Bidirectional` 的双向消息队列类协议。
 
 ## 2. 两个槽位——`exposes` 与 `requires` {#2-the-two-slots-exposes-vs-requires}
 
@@ -107,7 +107,11 @@ cog 的 `Shape` 携带两项独立编写的约束：
 
 ## 4. 人体工学构造器 {#4-ergonomic-constructors}
 
-大多数生产 cog 会手工组装其 `exposes` / `requires` 列表，而反复书写 `Capability.Network(NetProtocol.Http2, NetDirection.Inbound)` 冗长到足以掩盖意图。标准库在 [`core.architecture.types`](https://github.com/verum-lang/verum/blob/main/core/architecture/types.vr) 中提供了一组**人体工学构建函数**，直接生成规范的 Capability 值。这些函数只是语法糖——上述规范变体构造器仍可用于程序化构造与模式匹配。
+在以编程方式构造 `Capability`、`Boundary` 或 `ModuleShape` 值的 Verum 代码中（例如 Verum 侧审计辅助函数、测试夹具或 Shape 构建器），反复书写 `Capability.Network(NetProtocol.Http2, NetDirection.Inbound)` 会非常冗长。标准库在 [`core.architecture.types`](https://github.com/verum-lang/verum/blob/main/core/architecture/types.vr) 中提供了十三个**人体工学能力构建函数**与两个 **`ExpirationPolicy` 构建函数**，直接返回规范的 `Capability` 变体。
+
+:::note{title="属性语法与库级构建函数"}
+在 `@arch_module(requires: [...], exposes: [...])` 属性中，内核解析器（`verum_kernel::arch_parse::parse_capability`）直接从 AST 解析**规范的 `Capability.<Variant>(...)` 构造器形式**。请在 `@arch_module(...)` 注解内部使用规范构造器，并在库级构造 `Capability` 值的 Verum 代码中使用 `capability_*` 函数。
+:::
 
 ### 4.1 网络能力构建函数 {#4-1-network-capability-builders}
 
@@ -141,12 +145,12 @@ cog 的 `Shape` 携带两项独立编写的约束：
 | 构建函数 | 等价规范形式 | 用途 |
 |---|---|---|
 | `capability_time_bounded(d: &Duration)` | `Capability.TimeBound(expiration_after_duration(d))` | 在类型化时长后过期的能力（会话、签名 URL 租约） |
-| `expiration_after_duration(d: &Duration)` | `ExpirationPolicy.AfterDuration(d.as_millis())` | 直接配合 `Capability.TimeBound(...)` 使用的底层 ExpirationPolicy 形式 |
-| `expiration_at_seconds(unix_seconds: Int)` | `ExpirationPolicy.AtUnixTime(unix_seconds)` | 用于绝对截止时间的底层 ExpirationPolicy 形式 |
+| `expiration_after_duration(d: &Duration)` | `ExpirationPolicy.AfterDuration(d.as_millis())` | 直接配合 `Capability.TimeBound(...)` 使用的底层 `ExpirationPolicy` 形式 |
+| `expiration_at_seconds(unix_seconds: Int)` | `ExpirationPolicy.AtUnixTime(unix_seconds)` | 用于绝对截止时间的底层 `ExpirationPolicy` 形式 |
 
-### 4.5 惯用写法与规范写法对比 {#4-5-idiomatic-vs-canonical-comparison}
+### 4.5 属性声明与库级构造对比 {#4-5-attribute-declaration-vs-library-construction}
 
-使用**规范**变体构造器的注册表处理器声明：
+在 `@arch_module(...)` 中使用**规范**变体构造器的模块声明（由 `arch_parse` 直接解析）：
 
 ```verum
 @arch_module(
@@ -162,68 +166,83 @@ cog 的 `Shape` 携带两项独立编写的约束：
 module verum_registry.root;
 ```
 
-使用**人体工学构建函数**（惯用写法）的等价声明：
+在 **Verum 库代码**中使用 `core.architecture.types` 中的人体工学构建函数构造完全相同的能力列表：
 
 ```verum
-@arch_module(
-    exposes: [
+mount core.architecture.types.{
+    Capability,
+    capability_http2_inbound,
+    capability_http_outbound,
+    capability_persist_database,
+    capability_persist_disk,
+    capability_spawn_structured,
+    capability_time_bounded,
+};
+mount core.time.duration.Duration;
+
+public fn registry_capabilities() -> List<Capability> {
+    [
         capability_http2_inbound(),
         capability_http_outbound(),
-        capability_persist_database("postgres".to_text()),
-        capability_persist_disk("s3://verum-registry-prod/".to_text()),
+        capability_persist_database("postgres"),
+        capability_persist_disk("s3://verum-registry-prod/"),
         capability_spawn_structured(),
         capability_time_bounded(&Duration.from_hours(1)),
-    ],
-)
-module verum_registry.root;
+    ]
+}
 ```
 
-两种等价表面，编译出完全相同的 `Shape`。审计门禁、内核解析器以及锚点测试对这两种形式一视同仁——两者都会降级为相同的 Capability 变体值。鼓励 cog 作者在高频场景（HTTP、数据库、派生任务、时限）使用人体工学构建函数，而将规范变体构造器留给不常见的协议/方向组合或程序化生成场景。
+两者生成完全相同的规范 `Capability` 变体值。跨端锚点测试套件（[cross-side-pin](../cross-side-pin.md)）验证所有十三个能力构建函数和两个过期策略构建函数都以稳定签名存在于 `core/architecture/types.vr` 中。
 
 ### 4.6 何时直接使用规范变体 {#4-6-when-to-use-canonical-variants-directly}
 
-人体工学构建函数覆盖了高频场景。以下三种情况需要直接使用规范形式：
+以下三种情况要求或更适合直接使用规范构造器：
 
-1. **模式匹配**：遍历 `exposes` 分支的审计包消费方必须针对 `Capability.Read(...)` / `Capability.Network(...)` 等进行 `match` —— 此时不涉及构建函数。
-2. **程序化构造**：在运行时合成能力的代码（测试夹具、审计包回放）可能更倾向于使用显式构造器以求清晰。
-3. **不常见的形态**：`Capability.Network(NetProtocol.Mqtt, NetDirection.Bidirectional)` 没有构建函数——消息队列协议出现频率较低，规范形式是唯一路径。
+1. **`@arch_module(...)` 属性**：内核属性解析器直接匹配规范的 `Capability.<Variant>(...)` 构造器形式。
+2. **模式匹配**：遍历 `exposes` 或 `requires` 的审计消费方需要针对 `Capability.Read(...)`、`Capability.Network(...)` 等进行匹配。
+3. **不常见的形态**：`Capability.Network(NetProtocol.Mqtt, NetDirection.Bidirectional)` 没有构建函数——规范构造器覆盖完整的 `NetProtocol × NetDirection` 空间。
 
-锚点规范（[cross-side-pin](../cross-side-pin.md)）会验证每个构建函数都具有稳定的签名并返回文档所述的规范形式。添加新的构建函数时，必须同步更新锚点。
+## 5. 基于行的能力推断 {#5-row-based-capability-inference}
 
-## 5. 从 mount 语句推断能力 {#5-capability-inference-from-mounts}
+编译器通过基于行的传递分析（`verum_kernel::arch_capability_inference` 与 `phase_ats_v`）从函数体推断所需能力：
 
-Verum 编译器能够从导入图中*推断*所需能力。挂载 `core.io.fs` 的 cog 会自动获得 `Capability.Read(ResourceTag.File("**"))` 作为需求，因为 `core.io.fs` 所暴露的能力会流入任何导入它的模块中。
+- 直接调用注册在 `canonical_ontology()` 中的路径（例如 `core.io.fs.read_file`、`core.net.tcp.connect`、`core.shell.exec`、`core.security.random.bytes`、`core.io.fs.fsync`）会产生 `computed` 能力原子。
+- 调用边会沿本地辅助函数（包括相互递归的强连通分量 SCC）以及当前会话中先前编译的模块传递性地传播摘要。
+- 通过协议参数发起的调用会将其协议的 `@max_shape(...)` 界限贡献为 `cited` 事实；未解析的被调用方与开放回调行会被显式呈现，而非凭空猜测。
 
-这种推断是保守的——推断出的能力会被加入 cog 的有效 `requires` 列表，但 cog 自身*声明*的 `requires` 与 `exposes` 仍具有权威性。如果推断出的需求超出了 cog 的声明范围，推断引擎会发出一条提示：
+当模块编写了 `@arch_module(requires: [...])` 时，任何超出该锚定的推断能力都会触发 `ATS-V-AP-001 CapabilityEscalation`。可通过以下命令直接检查推断表层、手写锚定、越权升级、冗余权限与未解析调用：
 
-```text
-hint[ATS-V-INFER-CAP-001]: cog `app.avatar_store` mounts
-  `core.io.fs` which exposes `Read(File("**"))`. Consider
-  declaring this in `requires` to make the dependency
-  explicit.
+```bash
+verum arch query --at src/avatar_store.vr --json
 ```
 
-该提示仅作信息告知；可通过以下两种方式之一消除它：(a) 显式列出该能力，或 (b) 将该 mount 限制在私有子 cog 内部，由子 cog 的 Shape 封装此能力。
+完整查询契约请参阅 [ATS-V-2 推断优先架构](../ats-v2-direction.md#what-ships-today)。
 
 ## 6. `consumes` 字段 {#6-the-consumes-field}
 
-紧邻 `exposes` 与 `requires` 的是 `Shape.consumes` 字段：
+在 `ModuleShape` 上紧邻 `exposes` 与 `requires` 的是 `consumes: List<Text>`，用于声明 cog 消耗的有界资源（例如熵池或计算预算）：
 
 ```verum
-public consumes: List<Text>,    // 被消耗的资源标签
+@arch_module(
+    consumes: ["randomness/16384 bytes", "compute/1000000 ops"],
+)
+module my_app.keygen;
 ```
 
-`requires` 列出运行时必须提供的能力——通常是*可再生*的（Logger 在多次调用间持续存在）——而 `consumes` 则列出被*消耗殆尽*的能力。消耗 `"randomness/4 bytes"` 的 cog 正在从运行时的熵池中进行一次性提取；架构类型系统会跟踪这一提取，使审计员能够通过遍历导入图计算整个程序的总随机性预算。
+`requires` 列出允许 cog 函数体使用的能力，而 `consumes` 则追踪显式的消耗条目。为防止自由格式字符串注入下游核算（`AT-5` 封堵 `kernel_arch_consumes_format_check`），每个条目都必须符合规范文法：
 
-`consumes` 字符串采用自由格式以保证前向可扩展性。其规范词汇表如下：
+```text
+<resource_kind>/<positive_int> <unit>
+```
 
-| 标签 | 含义 |
-|-----|---------|
-| `"randomness/N"` | N 字节的密码学随机性 |
-| `"clock/monotonic"` | 一次单调时钟读取 |
-| `"deadline/N seconds"` | 父任务截止期限预算中的 N 秒 |
-| `"file_descriptor/N"` | N 次文件描述符分配 |
-| `"network_socket/N"` | N 个网络套接字 |
+其中 `<unit>` 为 `{bytes, ops, ms, ns}` 之一。格式错误的条目会在 `Error` 级别触发 [`AP-025 DeclarationDrift`](../anti-patterns/articulation.md#ap-025)。
+
+| 示例条目 | 含义 |
+|---------------|---------|
+| `"randomness/16384 bytes"` | 16 384 字节的密码学随机性 |
+| `"compute/1000000 ops"` | 1 000 000 次有界计算操作 |
+| `"deadline/50 ms"` | 50 毫秒的截止期限预算 |
+| `"timer/500 ns"` | 500 纳秒的计时器预算 |
 
 ## 7. 能力 — 属性 — 上下文：三者的正交性 {#7-capability-property-context-the-orthogonality}
 
@@ -231,59 +250,59 @@ public consumes: List<Text>,    // 被消耗的资源标签
 
 | 轴 | 所在位置 | 检查时机 | 开销 |
 |------|----------------|-------------------|------|
-| **能力（Capability）** | `@arch_module(exposes: [...])` | 编译期架构检查 | 0 ns |
-| **属性（Property）** | `fn f(...) -> T {...}` 携带 `PropertySet`（Pure / IO / Async / Fallible / Mutates） | 编译期函数类型检查 | 0 ns |
+| **能力（Capability）** | `@arch_module(requires: [...], exposes: [...])` | 编译期架构检查 | 0 ns |
+| **属性（Property）** | `fn f(...) -> T {...}` 携带 `PropertySet`（`Pure` / `IO` / `Async` / `Fallible` / `Mutates` / …） | 编译期函数类型检查 | 0 ns |
 | **上下文（Context）** | `fn` 上的 `using [Database, Logger]` 子句 | 编译期 DI 签名，运行时查找 | ~5–30 ns 查找 |
 
 一个函数可以同时：
 
-- 在架构上*暴露* `Capability.Network(Grpc, Outbound)`（该 cog 拥有发起出站 gRPC 调用的权利）。
-- 携带 `{Async, Fallible, IO}` 属性（其函数体实际执行可能失败的异步 I/O）。
+- 隶属于 `requires` 允许 `Capability.Network(NetProtocol.Grpc, NetDirection.Outbound)` 的 cog。
+- 携带计算属性 `{Async, Fallible, IO}`（其函数体实际执行可能失败的异步 I/O）。
 - 要求上下文 `using [Logger, MetricsSink]`（运行时必须提供这些提供者）。
 
 三条轴各自覆盖不同的侧面：
 
-- 函数体*执行*了网络 I/O，但其所属 cog 未暴露 `Network` —— 这是 `AP-001 CapabilityEscalation`。
-- 标记为 `{Pure}` 的函数，其函数体实际执行了 I/O —— 这是属性类型错误（由值类型检查器捕获，而非 ATS-V）。
-- 带有 `using [Logger]` 的函数，其调用点没有 `provide` Logger —— 这是上下文解析错误（由上下文系统捕获，而非 ATS-V）。
+- 函数体行使了超出其所属 cog 显式编写的 `requires` 锚定的网络 I/O —— 这是 `ATS-V-AP-001 CapabilityEscalation`。
+- `pure fn` 的函数体实际执行了 I/O —— 这是计算属性错误（`E503`，由类型检查捕获，而非 ATS-V）。
+- 带有 `using [Logger]` 的函数，其调用点没有 `provide` `Logger` —— 这是上下文解析错误（`E600`，由上下文系统捕获，而非 ATS-V）。
 
 完整讨论请参见[三条正交轴](../orthogonality.md)。
 
 ## 8. 子结构数量约束 {#8-substructural-quantity}
 
-能力的“线性性”——它是否只能使用一次、可多次使用，还是绝不允许复制？——并*不*在 `Capability` 变体内部表达。Verum 已经通过 `@quantity(0|1|omega)` 在绑定上携带了一套子结构逻辑规范：
+能力的多重性——某个绑定是被擦除、恰好使用一次还是自由使用——并*不*在 `Capability` 变体内部表达。Verum 通过绑定上的 `@quantity(0 | 1 | omega)` 携带量化类型论（QTT，Quantitative Type Theory）纪律：
 
 | 数量 | 含义 |
 |----------|---------|
-| `0` | 绑定可以不被使用（相干逻辑） |
-| `1` | 绑定必须被恰好使用一次（线性） |
-| `omega` | 绑定可以自由使用（无限制） |
+| `0` | 已擦除 —— 仅限编译期 / 证明期绑定，零次运行时使用 |
+| `1` | 线性 —— 绑定必须被恰好使用一次 |
+| `omega` | 无限制 —— 绑定可以自由使用（默认值） |
 
-能力*绑定*（在运行时持有该能力的值）会继承其所处绑定形式的数量规范。线性能力——即恰好只能行使一次的能力——会在 `@quantity(1)` 下绑定。能力*类型*本身保持不变。
-
-这种分解使 `Capability` 保持精简（仅九个变体），并将线性性委派给既有的子结构表层语法。ATS-V 对此零新增数量机制。
+能力*绑定*会继承其绑定位置的数量纪律。线性能力——即恰好只能行使一次的能力——会在 `@quantity(1)` 下绑定（违规由 `AP-002 CapabilityLeak` 与 `AP-016 CapabilityDuplication` 标记）。`Capability` *类型*本身保持精简（仅九个变体），并将多重性委派给既有的子结构表层。
 
 ## 9. 能力与上下文系统——二者的桥接 {#9-capability-and-the-context-system-bridging-the-two}
 
-上下文系统（`using [Database, Logger]`）是 Verum 的运行时依赖注入（DI）机制；能力原语是 Verum 的编译期架构机制。二者通过一条单向转换规则协同工作：
+上下文系统（`using [Database, Logger]`）是 Verum 的运行时依赖注入（DI）机制；能力原语是 Verum 的编译期架构机制。二者以非对称方式协同工作：
 
 ```text
-context  →  capability    : 每一个上下文条目都蕴含一项 Read(<resource>) 能力
-capability ↛ context       : 能力并不蕴含上下文（过度声明是允许的）
+context    →  capability  : using [Database, Logger] motivates pinning those resources in requires
+capability ↛  context     : declaring a capability does NOT install or imply a runtime provider
 ```
 
-声明了 `using [Database, Logger]` 的函数，在其外围 cog 中至少必须列出：
-
-- 对应 Database 的 `Capability.Read(ResourceTag.Database(name))`
-- 对应 Logger 的 `Capability.Read(ResourceTag.Logger)`
-
-如果 cog 的 `exposes` 列表遗漏了其中之一，类型检查器就会*在使用该上下文的调用点*（而不仅仅是在 cog 声明处）发出 CapabilityEscalation 诊断。这确保了诊断能精准定位到违规代码。
+函数依赖 `Database` 与 `Logger` 的 cog 会在 `@arch_module(requires: [...])` 中记录对应的架构锚定——例如 `Capability.Read(ResourceTag.Database("main"))` 与 `Capability.Read(ResourceTag.Logger)`——而调用点则通过 `provide` 提供运行时实现。能力声明绝不会合成运行时提供者，而运行时的 `provide` 块也绝不会放宽 cog 显式编写的 `@arch_module(requires: [...])` 锚定。
 
 ## 10. 自定义能力 {#10-custom-capabilities}
 
-需要超出规范集合的能力标签的代码库可以使用 `Capability.CustomCapability(Text)`。其中的文本为自由格式，并像规范变体一样参与能力守恒检查。约定做法是在自定义标签前加上 cog 的命名空间前缀，例如 `"my_app/admin_console"`。
+需要超出八个内置变体的能力标签的代码库，在 Verum 侧使用 `Capability.CustomCapability(Text)`（在 `@arch_module(...)` 内部使用 `Capability.Custom("tag")`）。
 
-自定义能力在某种意义上是二等的，因为审计门禁并不理解它们的语义。自定义能力会原封不动地出现在 `verum audit --arch-discharges` 报告中；审计员需自行负责理解其含义。
+为封堵攻击向量 `AT-1`（`core.architecture.anti_patterns` 中的 `kernel_arch_capability_ontology_check`），自定义能力标签**不是**任意未经校验的字符串：在 `@arch_module(...)` 声明中使用的每一个自定义标签都必须注册在规范能力本体（`core.architecture.capability_ontology.ATS_V_CANONICAL_CAPABILITIES`）或语料库扩展注册表中。七个基线已注册自定义标签为：
+
+- `"logger"`、`"metrics"`、`"tracing"`（可观测性）
+- `"config_read"`、`"config_admin"`（配置；`config_admin` 设置了 `transfers_privilege: true`）
+- `"supervisor_spawn"`（结构化并发监督）
+- `"kernel_intrinsic"`（内核消解调用；`transfers_privilege: true`）
+
+未注册的自定义标签会在 ATS-V 阶段被拒绝，而不会作为未经检查的权限静默通过。
 
 ## 11. 实战示例——能力流 {#11-worked-example-capability-flow}
 
@@ -298,11 +317,15 @@ capability ↛ context       : 能力并不蕴含上下文（过度声明是允�
 
 ```verum
 @arch_module(
-    exposes: [Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)],
+    requires: [Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)],
+    exposes:  [Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)],
 )
 module storage.s3_client;
 
 @arch_module(
+    requires:      [Capability.Network(NetProtocol.Tcp, NetDirection.Outbound),
+                    Capability.Read(ResourceTag.Database("user_avatars")),
+                    Capability.Write(ResourceTag.Database("user_avatars"))],
     exposes:       [Capability.Read(ResourceTag.Database("user_avatars")),
                     Capability.Write(ResourceTag.Database("user_avatars"))],
     composes_with: ["storage.s3_client"],
@@ -311,33 +334,36 @@ module storage.s3_client;
 module app.avatar_store;
 
 @arch_module(
+    requires:      [Capability.Read(ResourceTag.Database("user_avatars")),
+                    Capability.Write(ResourceTag.Database("user_avatars"))],
     exposes:       [Capability.Network(NetProtocol.Http, NetDirection.Inbound)],
     composes_with: ["app.avatar_store"],
 )
 module app.web_handler;
 ```
 
-类型检查器确认如下事项：
+架构检查确认如下事项：
 
-1. `storage.s3_client` 暴露出站 TCP。✓
-2. `app.avatar_store` 导入了 `s3_client`，后者传递性地贡献了出站 TCP——但 `avatar_store` 并*未*暴露出站 Network。因此函数体必须将网络调用*封装*在表面只处理 `Avatar` 值的函数之后。编译器遍历 cog 函数体；如果任何公开函数返回或接受网络类型（TcpStream、GrpcChannel 等），就会触发 `AP-001 CapabilityEscalation`。
-3. `app.web_handler` 暴露入站 HTTP 并与 `avatar_store` 组合。web_handler 的公开接口是 HTTP；它*看不到*底层的 S3 调用。✓
+1. `storage.s3_client` 在 `requires` 中锚定出站 TCP，并在 `exposes` 中对外提供它。
+2. `app.avatar_store` 与 `storage.s3_client` 组合（后者的 `exposes` 满足出站 TCP 需求），且仅向上游调用方暴露数据库读写能力，而不重新暴露 `Network`。
+3. `app.web_handler` 与 `app.avatar_store` 组合（后者的 `exposes` 满足 `web_handler` 的数据库需求），并暴露入站 HTTP。
 
-该组合在架构层上是良类型的。审计员只需阅读这三个 Shape，无需阅读任何函数体，即可看清架构意图。
+审计员阅读这三个 Shape 即可看清跨越调用栈的能力封装意图；`verum arch query` 会对照各 cog 手写的 `requires` 锚定验证其函数体。
 
 ## 12. 能力与安全边界 {#12-capability-and-security-boundaries}
 
 ATS-V 能力是一种*架构*纪律，而非沙箱。它们告诉审计员*程序可以做什么*；单靠它们本身并不能阻止恶意 cog 触及系统调用层。关于运行时沙箱，请参见 [security/regions](../../stdlib/security/regions.md) 与 [security/labels](../../stdlib/security/labels.md)，二者在相同的能力词汇表下实现了运行时标签流控制。
 
-架构能力与运行时区域（region）协同工作：一个声明了 `Capability.Network(Tcp, Outbound)` 但在运行时剥夺网络访问权限的区域内运行的 cog，在架构上是良类型的，但*将会*触发运行时检查拦截。这两层是相互独立的质量门禁。
+架构能力与运行时区域（region）协同工作：一个声明了 `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)` 但在运行时剥夺网络访问权限的区域内运行的 cog，在架构上是良类型的，但*将会*触发运行时检查拦截。这两层是相互独立的质量门禁。
 
 ## 13. 交叉引用 {#13-cross-references}
 
 - [三条正交轴](../orthogonality.md) —— 能力 / 属性 / 上下文。
 - [Boundary](./boundary.md) —— 跨越 cog 边缘流动的内容。
 - [Shape](./shape.md) —— 聚合载体。
+- [ATS-V-2 推断优先架构](../ats-v2-direction.md) —— 基于行的能力推断与 `verum arch query`。
 - [反模式 AP-001 CapabilityEscalation](../anti-patterns/classical.md#ap-001)
 - [反模式 AP-022 CapabilityLaundering](../anti-patterns/articulation.md#ap-022)
-- [上下文系统](../../language/context-system.md) —— 将能力暴露为提供者的运行时 DI 机制。
-- [类型属性](../../language/type-properties.md) —— 函数级计算属性系统。
+- [上下文系统](../../language/context-system.md) —— 将依赖暴露为提供者的运行时 DI 机制。
+- [函数 —— 纯度与计算属性](../../language/functions.md#purity-and-computational-properties) —— 函数级计算属性系统。
 - [安全能力](../../stdlib/security/capabilities.md) —— 运行时标签流强制执行机制。

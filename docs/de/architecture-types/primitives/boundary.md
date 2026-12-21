@@ -5,7 +5,7 @@ description: "Das Boundary-Primitiv: Jede Nachricht, die eine Cog-Grenze überqu
 slug: "/de/docs/architecture-types/primitives/boundary"
 locale: "de"
 canonicalId: "architecture-types/primitives/boundary"
-canonicalSha256: "997d1f596cb042a5"
+canonicalSha256: "552061ace7e7763c"
 ---
 
 # Boundary — typisierter Cog-übergreifender Datenverkehr {#boundary-typed-cross-cog-traffic}
@@ -17,10 +17,13 @@ welcher Disziplin*. Während das [Capability-Primitiv](./capability.md)
 beantwortet „Was darf dieses Cog *tun*?“, beantwortet das Boundary-Primitiv
 „Was überquert die *Grenzen* des Cogs, und wie?“
 
-Boundaries sind typisiert, werden zur Kompilierzeit geprüft und sind tragend
-im Anti-Pattern [`AP-002 BoundaryViolation`](../anti-patterns/classical.md#ap-002).
-Jede öffentliche Funktion, die Argumente von außerhalb des Cogs entgegennimmt
-oder Werte nach außen zurückgibt, durchläuft die Boundary-Prüfung.
+Boundaries werden über das Ontologie-Anti-Pattern-Band typisiert und
+geprüft: [`AP-012 InvariantViolation`](../anti-patterns/articulation.md#ap-012)
+(deklarierte `preserves`-Invariante nicht eingehalten),
+[`AP-013 DanglingMessageType`](../anti-patterns/articulation.md#ap-013)
+(nicht deklarierter modulübergreifender Nachrichtentyp) und
+[`AP-014 UnauthenticatedCrossing`](../anti-patterns/articulation.md#ap-014)
+(Netzwerkgrenze ohne `AuthenticatedFirst`).
 
 ## 1. Der Boundary-Record {#1-the-boundary-record}
 
@@ -35,37 +38,41 @@ public type Boundary is {
 };
 ```
 
-Sechs Felder, von denen jedes eine andere Facette der grenzüberschreitenden
-Disziplin trägt.
+Sechs Felder in `core.architecture.types.Boundary` (als Spiegel von
+`verum_kernel::arch::Boundary`), von denen jedes eine andere Facette der
+grenzüberschreitenden Disziplin trägt.
 
 ## 2. `MessageType` — welche Nachrichtenarten die Grenze überqueren {#2-messagetype-what-kinds-of-message-cross}
 
 ```verum
 public type MessageType is
-    | TypedMessage(name: Text, schema: Text)
-    | CapabilityTransfer(cap: Text)
-    | ControlFrame(name: Text)
+    | TypedMessage(Text, Text)
+    | CapabilityTransfer(Text)
+    | ControlFrame(Text)
     | RawMessage;
 ```
 
-Vier Arten:
+Vier Varianten (auf Kernel-Seite gespiegelt als `Typed { name,
+schema_hash }`, `CapabilityTransfer { capability_tag }`, `Control { kind }`
+und `Raw`):
 
-- **TypedMessage(name, schema)** — ein Wert mit einem stabilen
-  Schema (z. B. `("UserCreated", "user_v3.proto")`). Der häufigste
-  Fall für Anwendungsnachrichten.
-- **CapabilityTransfer(cap)** — eine Capability, die über die Grenze
-  hinweg übergeben wird. Capabilities, die eine Grenze überqueren, werden
-  getrennt von Daten verfolgt; eine Audit-Chronik der Capability-Übergaben
-  lässt sich über `verum audit --arch-discharges` auflisten.
-- **ControlFrame(name)** — Frames auf Protokollebene (Handshake,
-  Bestätigung, Heartbeat), die keine Nutzlast tragen, aber am Protokoll
-  teilnehmen.
-- **RawMessage** — opake Bytes; verwendet für fremde Protokolle,
+- **`TypedMessage(name, schema_hash)`** — ein strukturierter Wert mit
+  einem stabilen Namen und Schema-Bezeichner (z. B. `("UserCreated",
+  "user_v3.proto")`). Der Standardfall für Anwendungsnachrichten.
+- **`CapabilityTransfer(capability_tag)`** — eine Capability, die über
+  die Grenze hinweg übergeben wird. Capabilities, die eine Grenze
+  überqueren, werden getrennt von Daten verfolgt und in
+  Architektur-Audits ausgewiesen.
+- **`ControlFrame(kind)`** — Frames auf Protokollebene (`ack`, `ping`,
+  Handshake, Heartbeat), die Steuersignale im Protokoll tragen.
+- **`RawMessage`** — opake Bytes; verwendet für fremde Protokolle,
   deren Schema dem Verifier unbekannt ist.
 
-Eine Boundary, die `RawMessage` in ihren `messages_in` aufführt,
-besagt „Ich akzeptiere opake Bytes“ und verzichtet damit auf eine strengere
-Prüfung dieser Nachrichten.
+Eine `Boundary`, die `RawMessage` in ihren `messages_in` aufführt,
+akzeptiert opake Bytes und verzichtet damit auf eine strengere
+Schemaprüfung dieser Nachrichten. Das Senden oder Empfangen eines nicht
+deklarierten Nachrichtentyps über eine Grenze hinweg löst
+[`AP-013 DanglingMessageType`](../anti-patterns/articulation.md#ap-013) aus.
 
 ## 3. `BoundaryInvariant` — was über die Grenze hinweg gelten muss {#3-boundaryinvariant-what-must-hold-across-the-edge}
 
@@ -80,23 +87,26 @@ public type BoundaryInvariant is
 
 Fünf kanonische Invarianten:
 
-- **AllOrNothing** — atomar: Entweder überquert die gesamte Nachricht
-  die Grenze oder gar keine. Der Compiler weist partielles Lesen
-  eingehender Nachrichten sowie partielles Schreiben ausgehender
-  Nachrichten zurück.
-- **DeterministicSerialisation** — derselbe Wert serialisiert jedes Mal
-  zu exakt denselben Bytes. Der Compiler weist nicht-kanonische Kodierungen
-  zurück (z. B. HashMap-Iterationsreihenfolge in einer serialisierten
-  Nutzlast).
-- **AuthenticatedFirst** — das erste zu verarbeitende Byte muss an der
-  Authentifizierung teilnehmen. Ein Funktionsrumpf, der Nutzlast-Bytes
-  liest, bevor der Authentifizierungs-Handshake abgeschlossen ist,
-  löst `AP-002 BoundaryViolation` aus.
-- **BackpressureHonoured** — die Funktion respektiert Flusssteuerungs-Signale;
-  ein Rumpf, der nach außen schreibt, ohne das Backpressure-Flag des
-  Empfängers zu prüfen, löst `AP-002` aus.
-- **CustomInvariant(name)** — projektspezifische Invariante; die
-  Entladung (Discharge) der Invariante liegt in der Verantwortung des Projekts.
+- **`AllOrNothing`** — atomar: Entweder überquert die gesamte Nachricht
+  die Grenze oder gar keine. Partielles Lesen eingehender Nachrichten
+  oder partielles Schreiben ausgehender Nachrichten verletzt die
+  Invariante.
+- **`DeterministicSerialisation`** — derselbe Wert serialisiert jedes Mal
+  zu exakt denselben Bytes. Nicht-kanonische Kodierungen (beispielsweise
+  ungeordnete `Map`-Iterationsreihenfolge in einer serialisierten
+  Nutzlast) verletzen diese Invariante.
+- **`AuthenticatedFirst`** — die Authentifizierung wird abgeschlossen,
+  bevor irgendein Nutzlast-Byte verarbeitet wird. Eine Netzwerkgrenze,
+  die `AuthenticatedFirst` auslässt, löst
+  [`AP-014 UnauthenticatedCrossing`](../anti-patterns/articulation.md#ap-014)
+  aus; ein Funktionsrumpf, der Nutzlast vor der Authentifizierung liest,
+  verletzt die deklarierte Invariante
+  ([`AP-012 InvariantViolation`](../anti-patterns/articulation.md#ap-012)).
+- **`BackpressureHonoured`** — ausgehende Schreibvorgänge respektieren
+  Flusssteuerungs-Signale ohne unbegrenzte Warteschlangen; Verstöße
+  lösen `AP-012 InvariantViolation` aus.
+- **`CustomInvariant(name)`** — projektspezifische benannte Invariante,
+  die zur Audit-Zeit aufgelöst wird.
 
 ## 4. `WireEncoding` — wie Bytes angeordnet sind {#4-wireencoding-how-bytes-are-laid-out}
 
@@ -109,24 +119,24 @@ public type WireEncoding is
     | RawBytes;
 ```
 
-Fünf Kodierungen:
+Fünf Kodierungen (auf Kernel-Seite gespiegelt als `VerumNative`,
+`ProtoBuf { schema_path }`, `Json { schema_url }`, `MsgPack` und
+`RawBytes`):
 
-- **VerumNative** — Verums kanonische Binärkodierung. Der Standard für
+- **`VerumNative`** — Verums kanonische Binärkodierung; der Standard für
   Verum-internen Datenverkehr.
-- **ProtoBuf(schema)** — Google Protocol Buffers mit dem benannten
-  Schema. Der Verifier liest das Schema und bestätigt, dass die
-  Nachrichtentypen des Cogs mit dem Schema konsistent sind.
-- **JsonEncoding(schema)** — JSON mit einem JSON-Schema oder einer
-  TypeScript-Deklaration. Dieselbe Schema-Verifikation wie bei ProtoBuf.
-- **MsgPack** — kanonische MessagePack-Kodierung.
-- **RawBytes** — opake Bytes; der Verifier prüft keine
-  Schema-Konsistenz.
+- **`ProtoBuf(schema_path)`** — Protocol Buffers unter Verweis auf einen
+  `.proto`-Schemapfad.
+- **`JsonEncoding(schema_url)`** — JSON unter Verweis auf eine
+  JSON-Schema-URL oder -Spezifikation.
+- **`MsgPack`** — MessagePack-Kodierung.
+- **`RawBytes`** — opake Bytes; wird beanstandet, sofern nicht explizit
+  begründet.
 
-Das Wire-Encoding beeinflusst, welche `BoundaryInvariant`-Varianten
-zulässig sind. Die `VerumNative`-Kodierung erfüllt
-`DeterministicSerialisation` bereits per Konstruktion; `JsonEncoding`
-erfüllt dies ohne einen expliziten Kanonisierungsschritt nicht
-(die Reihenfolge von Objektschlüsseln ist implementierungsabhängig).
+Das Wire-Encoding interagiert mit `BoundaryInvariant`: `VerumNative`
+unterstützt deterministische Serialisierung direkt, während
+`JsonEncoding` einen expliziten Kanonisierungsschritt (wie sortierte
+Schlüssel) benötigt, um `DeterministicSerialisation` einzuhalten.
 
 ## 5. `BoundaryPhysicalLayer` — wo die Boundary liegt {#5-boundaryphysicallayer-where-the-boundary-lives}
 
@@ -138,28 +148,30 @@ public type BoundaryPhysicalLayer is
     | NetworkLayer;
 ```
 
-Vier physische Schichten:
+Vier physische Schichten (die Kernel-Seite benennt die vierte Variante
+`BoundaryPhysicalLayer::Network`):
 
-- **Intracrate** — die Grenze liegt innerhalb einer einzigen Verum-Übersetzungseinheit.
-  Das Überqueren der Grenze ist ein Funktionsaufruf.
-- **Intracess** — die Grenze liegt innerhalb eines einzigen OS-Prozesses,
-  potenziell über Threads hinweg. Das Überqueren der Grenze kann eine
-  Channel-Operation umfassen.
-- **Ipc** — die Grenze überspannt zwei OS-Prozesse auf demselben Host.
-  Das Überqueren umfasst Unix-Domain-Sockets, Shared Memory oder Ähnliches.
-- **NetworkLayer** — die Grenze überspannt Hosts. Das Überqueren
-  umfasst einen TCP- / UDP- / Unix-Socket- / TLS- / QUIC- / HTTP- / gRPC-Aufruf.
+- **`Intracrate`** — innerhalb einer einzigen Verum-Übersetzungseinheit.
+  Das Überqueren der Grenze ist ein direkter Aufruf.
+- **`Intracess`** — innerhalb eines einzigen OS-Prozesses, über Cogs oder
+  Threads hinweg (beispielsweise über Channels).
+- **`Ipc`** — über zwei OS-Prozesse auf demselben Host hinweg
+  (Unix-Domain-Sockets, Shared Memory oder Pipes).
+- **`NetworkLayer`** — über Hosts hinweg über ein Netzwerkprotokoll
+  (TCP, UDP, TLS, QUIC, HTTP, gRPC, WebSocket, MQTT, AMQP).
+  Netzwerkgrenzen erfordern `BoundaryInvariant.AuthenticatedFirst`
+  (`AP-014`).
 
-Die physische Schicht schränkt ein, welche `WireEncoding`- und
-`BoundaryInvariant`-Varianten sinnvoll sind. `Intracrate`-Boundaries
-verwenden typischerweise `VerumNative` und `AllOrNothing`; `NetworkLayer`-Boundaries
-verwenden typischerweise ein Serialisierungsformat und expliziten Backpressure.
+Die physische Schicht bestimmt, welche `WireEncoding`- und
+`BoundaryInvariant`-Varianten angemessen sind. `Intracrate`-Boundaries
+verwenden typischerweise `VerumNative` und `AllOrNothing`;
+`NetworkLayer`-Boundaries erfordern explizite Serialisierungs-,
+Authentifizierungs- und Backpressure-Disziplin.
 
 ## 6. Das Feld `Shape.preserves` {#6-the-shape-preserves-field}
 
-Die `@arch_module(...)`-Annotation eines Cogs deklariert keinen vollständigen
-`Boundary`-Record explizit. Stattdessen deklariert sie die *Invarianten*,
-welche die öffentliche Oberfläche des Cogs bewahrt:
+In `@arch_module(...)` deklariert ein Cog die Grenzinvarianten, welche
+seine öffentliche Oberfläche bewahrt, über das Feld `preserves`:
 
 ```verum
 @arch_module(
@@ -172,11 +184,13 @@ welche die öffentliche Oberfläche des Cogs bewahrt:
 module my_app.api.handler;
 ```
 
-Der Compiler synthetisiert die vollständige `Boundary` aus den öffentlichen
-Funktionssignaturen des Cogs (Nachrichtentypen), der projektweiten
-Wire-Encoding-Konfiguration und der physischen Schicht des Cogs. Das Feld
-`preserves` ist die *prüfbare Behauptung* — die Invarianten, deren Einhaltung
-für die öffentlichen Funktionen zugesichert wird.
+Das Feld `preserves` ist die prüfbare Invariantenaussage auf `ModuleShape`
+(Kernel `Shape.preserves`). Vollständige `Boundary`-Records
+(einschließlich `messages_in`, `messages_out`, `capability_handoff`,
+`wire_encoding` und `physical_layer`) leben in
+`core.architecture.types.Boundary` und speisen die Boundary-Prüfungen im
+`DiagnosticContext` des Kernels (`boundary_invariant_status`,
+`dangling_message_types` und `network_boundaries_without_auth`).
 
 ## 7. Die Boundary-Prüfung in Aktion {#7-the-boundary-check-in-action}
 
@@ -188,36 +202,33 @@ Ein ausgearbeitetes Beispiel mit Diagnoseausgabe. Das Cog deklariert
 module my_app.api.handler;
 
 public fn handle_request(req: &Request) -> Response {
-    log.info(f"received: {req.body}");           // <-- liest Body
+    log.info(f"received: {req.body}");           // liest Body vor der Auth-Prüfung
     let auth = req.headers.get("Authorization");
-    if !validate_auth(auth) {                    // <-- Auth-Prüfung NACH dem Lesen
+    if !validate_auth(auth) {                    // Auth-Prüfung NACH dem Lesen
         return Response.new(StatusCode.new(401));
     }
     process(req)
 }
 ```
 
-Der Compiler durchläuft den Rumpf der Reihe nach:
+Der Durchlauf des Rumpfs zeigt einen Nutzlastzugriff vor der
+Authentifizierung:
 
-1. `log.info(f"received: {req.body}")` — liest `req.body`. Der
-   Compiler vermerkt dies als die erste Beobachtung eingehenden
-   Nachrichteninhalts.
-2. `validate_auth(auth)` — wäre der Authentifikator. Doch der Compiler
-   hat bereits in Schritt 1 einen Lesezugriff auf den Inhalt registriert.
+1. `log.info(f"received: {req.body}")` beobachtet `req.body`, bevor die
+   Authentifizierung abgeschlossen ist.
+2. `validate_auth(auth)` läuft erst danach.
 
-Diagnoseausgabe:
+Diagnoseausgabe (`AP-012 InvariantViolation`):
 
 ```text
-error[ATS-V-AP-002]: boundary violation
+error: [ATS-V ATS-V-AP-012] InvariantViolation (in `my_app.api.handler`): 1 boundary invariant(s) declared but not preserved: api.handler::AuthenticatedFirst
   --> src/handler.vr:8:5
    |
  8 |     log.info(f"received: {req.body}");
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ first byte of inbound
-   |                                     message is consumed
-   |                                     BEFORE validate_auth.
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ inbound payload read before validate_auth
    |
-note: cog declares preserves [AuthenticatedFirst, ...]
-help: move authentication BEFORE any access to req.body.
+note: A `@arch_module(preserves: [...])` declaration is a load-bearing claim.
+note: Suggested fix: Either remove the invariant from `preserves` or move authentication before any access to req.body.
 ```
 
 Korrigierter Code:
@@ -233,63 +244,82 @@ public fn handle_request(req: &Request) -> Response {
 }
 ```
 
-Die Boundary-Prüfung durchläuft Funktionsrümpfe in Quellcode-Reihenfolge; die
-Diagnose lokalisiert die *erste* Operation, welche die Invariante verletzt — was
-typischerweise am einfachsten zu beheben ist.
-
 ## 8. Capability-Übertragung über die Grenze hinweg {#8-capability-transfer-across-the-boundary}
 
-Eine Capability darf eine Grenze explizit über den Slot `capability_handoff`
-überqueren. Dieser Slot macht die Übertragung zu einem typisierten Ereignis:
+Eine Capability, die eine Grenze als Wert überquert, wird im Slot
+`Boundary.capability_handoff` verzeichnet und mit
+`MessageType.CapabilityTransfer(tag)` gepaart:
 
 ```verum
 @arch_module(
     preserves: [BoundaryInvariant.AllOrNothing],
-    // implizit: capability_handoff listet jede Capability auf,
-    // die in öffentlichen Funktionssignaturen als MessageType.CapabilityTransfer erscheint
+    exposes:   [Capability.Read(ResourceTag.Database("user_data"))],
 )
 module my_app.session_factory;
 
-public fn create_session(...) -> SessionToken {
-    SessionToken { capability: Capability.Read(ResourceTag.Database("user_data")) }
+public fn create_session(user_id: UserId) -> SessionToken {
+    SessionToken {
+        owner:      user_id,
+        capability: Capability.Read(ResourceTag.Database("user_data")),
+    }
 }
 ```
 
-Der Compiler liest den Rückgabetyp der Funktion, findet einen
-`Capability`-Wert und fügt das entsprechende `CapabilityTransfer` zum
-effektiven `messages_out` des Cogs hinzu. Die Audit-Chronik zeichnet
-jede Capability-Übergabe auf.
+Drei eigenständige Anti-Patterns schützen Grenz- und
+Kompositionsübergaben:
 
-[`AP-022 CapabilityLaundering`](../anti-patterns/articulation.md#ap-022)
-löst aus, wenn eine Capability durch den Transit über eine unmarkierte
-Grenze *gelöscht* (erased) wird — das `messages_out` des Cogs führt das
-entsprechende `CapabilityTransfer` nicht auf, aber der Rumpf gibt einen
-`Capability`-Wert zurück. Der Compiler erkennt das Versäumnis.
+- [`AP-013 DanglingMessageType`](../anti-patterns/articulation.md#ap-013)
+  löst aus, wenn eine Nachricht, welche die Grenze überquert, in
+  `messages_in` / `messages_out` fehlt.
+- [`AP-018 MissingHandoff`](../anti-patterns/articulation.md#ap-018)
+  löst aus, wenn ein komponierter Peer eine Capability verlangt, die im
+  `exposes` des Providers fehlt.
+- [`AP-022 CapabilityLaundering`](../anti-patterns/articulation.md#ap-022)
+  löst aus, wenn eine mehrstufige Kompositionskette (`chain_length >= 2`)
+  Privilegien über den deklarierten Geltungsbereich des Aufrufers hinaus
+  eskaliert.
 
-## 9. Formatübergreifende Grenzen — das Bridge-Attribut {#9-cross-format-boundaries-the-bridge-attribute}
+## 9. Formatübergreifende Grenzen {#9-cross-format-boundaries}
 
-Wenn zwei Cogs unterschiedliche `WireEncoding`-Varianten verwenden, erfordert
-ihre Komposition eine explizite Bridge:
+Wenn zwei Cogs über verschiedene `WireEncoding`-Werte hinweg
+kommunizieren (beispielsweise `WireEncoding.VerumNative` innerhalb eines
+Dienstes und `WireEncoding.ProtoBuf("api_v1.proto")` an einer externen
+Kante), modelliert jede Seite ihre Kante mit einem typisierten
+`Boundary`-Record und legt die Umwandlung in ein explizites
+Grenzübersetzungsmodul:
 
 ```verum
-@arch_module(wire_encoding: WireEncoding.VerumNative)
-module my_app.internal;
+mount core.architecture.types.{
+    Boundary,
+    BoundaryInvariant,
+    BoundaryPhysicalLayer,
+    MessageType,
+    WireEncoding,
+};
 
-@arch_module(wire_encoding: WireEncoding.ProtoBuf("api_v1.proto"))
-module my_app.external;
-
-@bridge_encoding(from: WireEncoding.VerumNative,
-                 to:   WireEncoding.ProtoBuf("api_v1.proto"))
-public fn translate(internal: InternalMsg) -> ExternalMsg;
+public fn external_api_boundary() -> Boundary {
+    Boundary {
+        messages_in:        [MessageType.TypedMessage("Request", "api_v1.proto")],
+        messages_out:       [MessageType.TypedMessage("Response", "api_v1.proto")],
+        capability_handoff: [],
+        invariants:         [
+            BoundaryInvariant.AllOrNothing,
+            BoundaryInvariant.AuthenticatedFirst,
+        ],
+        wire_encoding:      WireEncoding.ProtoBuf("api_v1.proto"),
+        physical_layer:     BoundaryPhysicalLayer.NetworkLayer,
+    }
+}
 ```
 
-Die Bridge-Funktion ist selbst ein architektonisches Artefakt und wird als
-Referenz im `--framework-axioms`-Inventar auditiert.
+Das Wire-Encoding auf `Boundary` explizit zu halten, macht
+Schemaversions-Pinning und `AuthenticatedFirst`-Verpflichtungen
+auditierbar, ohne Sonderfallsyntax einzuführen.
 
-## 10. Die `[I]`-Darstellung der Boundary {#10-the-boundary-s-i-rendering}
+## 10. Maschinenlesbare Boundary-Darstellung {#10-machine-readable-boundary-rendering}
 
-Wie jedes andere Primitiv erscheint auch Boundary in der Audit-Chronik.
-Die Boundary eines Cogs wird dargestellt als:
+Wie jedes andere Primitiv serialisiert `Boundary` sauber für
+Auditberichte und Chroniken:
 
 ```json
 {
@@ -314,8 +344,11 @@ dargestellt.
   `capability_handoff`-Slot der Boundary fließt.
 - [Composition-Primitiv](./composition.md) — wie Boundaries
   über Cogs hinweg komponiert werden.
-- [Shape](./shape.md) — der aggregierende Träger.
-- [Anti-Pattern AP-002 BoundaryViolation](../anti-patterns/classical.md#ap-002).
+- [Shape](./shape.md) — der aggregierende Träger (`preserves`).
+- [Anti-Pattern AP-012 InvariantViolation](../anti-patterns/articulation.md#ap-012).
+- [Anti-Pattern AP-013 DanglingMessageType](../anti-patterns/articulation.md#ap-013).
+- [Anti-Pattern AP-014 UnauthenticatedCrossing](../anti-patterns/articulation.md#ap-014).
+- [Anti-Pattern AP-018 MissingHandoff](../anti-patterns/articulation.md#ap-018).
 - [Anti-Pattern AP-022 CapabilityLaundering](../anti-patterns/articulation.md#ap-022).
-- [Drei orthogonale Achsen](../orthogonality.md) — Boundary vs.
+- [Drei orthogonale Achsen](../orthogonality.md) — Capability vs.
   Eigenschaft vs. Kontext.

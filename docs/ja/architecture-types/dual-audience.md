@@ -5,7 +5,7 @@ description: "すべての ATS-V 成果物は 2 つの対象に向けて同時�
 slug: "/ja/docs/architecture-types/dual-audience"
 locale: "ja"
 canonicalId: "architecture-types/dual-audience"
-canonicalSha256: "cdd20fbe82b83d4d"
+canonicalSha256: "17df7e775cb20c7b"
 ---
 
 # デュアルオーディエンス・サーフェス {#dual-audience-surface}
@@ -19,24 +19,38 @@ ATS-V は、大きく異なるニーズを持つ 2 つの対象（オーディ�
 
 ## 1. 同一の Shape に対する 2 つのビュー {#1-two-views-of-the-same-shape}
 
-cog は自身の `Shape` を 1 度だけ宣言します。コンパイラはその Shape を 2 つのビューとしてレンダリングします。
+cog は自身の `Shape` を 1 度だけ宣言します。ツールチェーンは、その Shape と推論されたケイパビリティサーフェスを 2 つのビューとしてレンダリングします。
 
 ### 1.1 開発者ビュー — ソースコード {#1-1-developer-view-the-source}
 
 ```verum
 @arch_module(
-    lifecycle:     Lifecycle.Theorem("v3.2"),
-    foundation:    Foundation.ZfcTwoInacc,
-    exposes:       [Capability.Network(NetProtocol.Grpc, NetDirection.Outbound)],
-    composes_with: ["payment.fraud", "payment.audit"],
-    strict:        true,
+    lifecycle:              Lifecycle.Theorem("v3.2"),
+    foundation:             Foundation.ZfcTwoInacc,
+    exposes:                [Capability.Network(NetProtocol.Grpc, NetDirection.Outbound)],
+    composes_with:          ["payment.fraud", "payment.audit"],
+    cve_closure_C:          "payment.settlement.settle",
+    cve_closure_V_strategy: VerifyStrategy.Certified,
+    cve_closure_E:          "verum build",
+    declarations: ShapeDeclarations {
+        purpose: Maybe.Some(Purpose {
+            role:  "settlement coordinator",
+            k_min: CveThresholdK.FullWitness,
+            v_min: CveThresholdV.FullFormalProof,
+            e_min: CveThresholdE.StructurallyReady,
+        }),
+        substrate: Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
+    },
+    strict: true,
 )
 module payment.settlement;
 ```
 
-このアノテーションは、開発者が編集中に読むものです。10 行以下に収まり、すべてのフィールドが名前付きで、デフォルト値は暗黙化されています。LSP はホバー時に 1 行のサマリーを表示します。
+このアノテーションは、開発者が編集中に読むものです。すべてのフィールドが名前付きであり、省略されたオプションフィールドのデフォルト値は暗黙化され、厳格（strict）モードでは CVE 閉包および CVE-AH 宣言の存在が検査されます。
 
 ### 1.2 監査者ビュー — JSON {#1-2-auditor-view-the-json}
+
+同一のコンパイル済み `Shape` に対する正規化 JSON 射影の例を示します（実際の単一ファイル向けケイパビリティクエリ JSON 契約は `verum arch query --at FILE --json` によって出力され、[ATS-V-2 クエリ契約](./ats-v2-direction.md#what-ships-today)に文書化されています）。
 
 ```json
 {
@@ -53,7 +67,7 @@ module payment.settlement;
     },
     "foundation":     "ZfcTwoInacc",
     "stratum":        "LFnd",
-    "at_tier":        "Aot",
+    "at_tier":        "MultiTier",
     "exposes": [
       {
         "kind":      "Network",
@@ -66,16 +80,16 @@ module payment.settlement;
     "consumes":       [],
     "composes_with":  ["payment.fraud", "payment.audit"],
     "cve_closure": {
-      "constructive":        null,
-      "verifiable_strategy": null,
-      "executable":          null
+      "constructive":        "payment.settlement.settle",
+      "verifiable_strategy": "Certified",
+      "executable":          "verum build"
     },
     "strict":         true
   }
 }
 ```
 
-この JSON は、監査者が消費するものです。冗長であり、すべてのフィールドが明示され、すべてのデフォルトが実体化されており、すべての値に関連メタデータ（rank、glyph、tag）が付随しています。
+この JSON は、監査者が消費するものです。すべてのフィールドが明示され、すべてのデフォルトが実体化されており、すべてのバリアントに関連メタデータ（rank、glyph、安定した tag）が付随しています。
 
 ## 2. 同一の診断に対する 2 つのビュー {#2-two-views-of-the-same-diagnostic}
 
@@ -84,21 +98,20 @@ module payment.settlement;
 ### 2.1 開発者ビュー — メッセージ {#2-1-developer-view-the-message}
 
 ```text
-error[ATS-V-AP-001]: capability escalation
+error: [ATS-V ATS-V-AP-001] CapabilityEscalation (in `payment.settlement`): Capability/ies not declared in @arch_module(requires): network
   --> src/payment.vr:42:5
    |
-42 |     net.tcp.connect("fraud.svc:443")
-   |     ^^^^^^^^^^^^^^^ body opens outbound TCP, but cog
-   |                     does not permit it in required capabilities.
+42 |     core.net.tcp.connect("fraud.svc:443")
+   |     ^^^^^^^^^^^^^^^^^^^^ body opens outbound TCP, but cog
+   |                          does not permit it in required capabilities.
    |
 note: cog declares
-        @arch_module(requires: [Capability.Read(Database("ledger"))])
-help: add `Capability.Network(Tcp, Outbound)` to `requires`,
-      or move the network call into a child cog whose Shape
-      encapsulates the capability.
+        @arch_module(requires: [Capability.Read(ResourceTag.Database("ledger"))])
+note: Suggested fix: Add to @arch_module(requires: [..., Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)])
+note: docs: https://verum.lang/docs/architecture-types/anti-patterns/classical#ap-001
 ```
 
-コンパクトで、スパンが明示され、ヘルプテキストを備えています。開発者は数秒で修正できます。
+コンパクトで、スパンが明示され、修復ガイダンスと安定したドキュメントリンクを備えています。開発者は数秒で修正できます。
 
 ### 2.2 監査者ビュー — JSON {#2-2-auditor-view-the-json}
 
@@ -115,15 +128,15 @@ help: add `Capability.Network(Tcp, Outbound)` to `requires`,
       "file":         "src/payment.vr",
       "line":         42,
       "column":       5,
-      "span_length":  19
+      "span_length":  20
     },
     "predicate": {
       "kind":      "capability_escalation",
-      "exercised": "Network(Tcp, Outbound)",
-      "required":  ["Read(Database(\"ledger\"))"]
+      "exercised": "Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)",
+      "required":  ["Capability.Read(ResourceTag.Database(\"ledger\"))"]
     },
     "remediation": [
-      "add Capability.Network(Tcp, Outbound) to requires",
+      "add Capability.Network(NetProtocol.Tcp, NetDirection.Outbound) to requires",
       "factor the network call into a child cog"
     ]
   }
@@ -134,7 +147,7 @@ help: add `Capability.Network(Tcp, Outbound)` to `requires`,
 
 ## 3. 同一の監査ゲートに対する 2 つのビュー {#3-two-views-of-the-same-audit-gate}
 
-`verum audit --bundle` は両方のビューを同時に生成します。
+`verum audit --bundle` は両方のビューを同時に生成します（JSON バンドルペイロードを標準出力へ直接表示するには `--format json` を指定してください）。
 
 ### 3.1 開発者ビュー — サマリー {#3-1-developer-view-the-summary}
 
@@ -142,51 +155,60 @@ help: add `Capability.Network(Tcp, Outbound)` to `requires`,
 Required gate executions completed. No bound proof evidence is asserted.
 ```
 
-PR 説明欄に貼れる 1 行です。
+PR 説明欄に向けた、ゲートごとの合否行と並ぶ 1 行のサマリーです。
 
 ### 3.2 監査者ビュー — バンドル {#3-2-auditor-view-the-bundle}
 
+`verum audit --bundle` は `bundle.json` を書き出し、`target/audit-reports/` 配下で各ゲートランナーを実行します。
+
 ```text
 target/audit-reports/
-├── arch-discharges.json
-├── arch-coverage.json
-├── arch-corpus.json
-├── counterfactual.json
-├── adjunctions.json
-├── framework-axioms.json
-├── kernel-rules.json
-├── kernel-recheck.json
-├── kernel-soundness/
-│   ├── kernel.thy        # Isabelle エクスポート
-│   ├── kernel.lean       # Lean エクスポート
-│   └── kernel.v          # Coq エクスポート
+├── bridge-discharge.json
+├── kernel-discharged-axioms.json
+├── soundness-iou.json
+├── apply-graph.json
+├── cross-format-roundtrip/
+│   └── cross-format-roundtrip.json
+├── signatures.json
+├── manifest-coverage.json
+├── mls-coverage.json
+├── kernel-v0-roster.json
+├── foundation-profiles.json
+├── codegen-attestation.json
 ├── differential-kernel.json
 ├── differential-kernel-fuzz.json
 ├── reflection-tower.json
-├── codegen-attestation.json
-└── bundle.json           # 集約レポート
+├── arch-discharges.json
+├── counterfactual.json
+├── adjunctions.json
+├── yoneda.json
+├── arch-corpus.json
+├── proof-term-library.json
+└── bundle.json           # 集約実行レシート
 ```
 
-バンドルには、実行とゲートによって識別された現在の実行レシートが格納されます。各ゲートの個別ファイルは独立した診断結果であり、正確な入力および実行へのバインディングを欠くため、バンドルはそれらを証明の証拠としては読み取りません。その `l4_load_bearing` フィールドは false です。信頼境界については[監査プロトコル](./audit-protocol.md)を参照してください。
+スタンドアロンの監査フラグ（`--arch-coverage`、`--framework-axioms`、`--kernel-rules`、`--kernel-recheck`、および `kernel-soundness/` 配下に Coq / Lean スキーマファイルを出力する `--kernel-soundness` など）は、直接呼び出された際に同じディレクトリへ追加レポートを書き出します。
+
+バンドルには、実行とゲートによって識別された現在の実行レシートが格納されます。各ゲートの個別ファイルは独立した診断結果であり、正確な入力および実行へのバインディングを欠くため、バンドルはそれらを証明の証拠としては読み取りません。その `l4_load_bearing` フィールドは `false` です。信頼境界については[監査プロトコル](./audit-protocol.md)を参照してください。
 
 ## 4. 規律 — 1 つのソース、2 つのレンダリング {#4-the-discipline-one-source-two-renderings}
 
 デュアルオーディエンス・サーフェスを支える 3 つの原則があります。
 
-1. **単一の真実源（One source of truth）。** 両方のビューは*同じ*コンパイル済み Shape から計算されます。乖離の恐れがある「開発者用フォーマット」と「監査者用フォーマット」が並存することはありません。
-2. **安定したコード（Stable codes）。** すべての診断、すべての Lifecycle、すべてのケイパビリティ、すべてのアンチパターンには、安定した RFC コードまたはバリアントタグが付与されています。コードは解説文が書き換えられても不変であり、ツール群はこれらを恒久的な識別子として利用します。
-3. **スキーマバージョニングされた JSON（Schema-versioned JSON）。** すべての機械可読出力には `schema_version` フィールドが含まれます。スキーマ変更はバージョン管理され、古いスキーマには公開アダプタが提供されます。
+1. **単一の真実源（One source of truth）。** 両方のビューは*同じ*コンパイル済み `Shape` および行解決済み推論サマリーから計算されます。乖離の恐れがある「開発者用フォーマット」と「監査者用フォーマット」が並存することはありません。
+2. **安定したコード（Stable codes）。** すべての診断、すべての Lifecycle、すべてのケイパビリティ、すべてのアンチパターンには、安定した RFC コードまたはバリアントタグ（`ATS-V-AP-001` .. `ATS-V-AP-046`）が付与されています。コードは解説文が書き換えられても不変であり、ツール群はこれらを恒久的な識別子として利用します。
+3. **スキーマバージョニングされた JSON（Schema-versioned JSON）。** すべての機械可読レポートには `schema_version` フィールド（または `verum arch query --json` のような追記専用契約）が含まれます。スキーマ変更は下流コンシューマを暗黙に壊すのではなく、明示的にバージョン管理されます。
 
 その結果、開発者は簡潔なテキストを読み、監査者は構造化された JSON を読み、しかも両方のビューが*同一の*基盤成果物を記述することになります。
 
 ## 5. レンダラ {#5-the-renderers}
 
-コンパイラは 2 つのレンダラ群を備えています。
+コンパイラと CLI は、同じカーネル型（`verum_kernel::arch::Shape`、`verum_kernel::arch_anti_pattern::AntiPatternViolation`、および `verum_compiler::arch_query::ArchQueryReport`）に対して双方のオーディエンス・サーフェスを公開しています。
 
-- **テキストレンダラ** — ANSI カラー付きの開発者向け出力、LSP ホバーテキスト、ターミナル診断を生成します。
-- **JSON レンダラ** — 完全なスキーマを備えた監査者向け JSON を生成します。
+- **プレーン / 開発者サーフェス** — `phase_ats_v` が出力するコンパイラ診断、ケイパビリティの正準 `Display` 表記（`@arch_module(...)` へそのままラウンドトリップ可能）、および `verum arch`・`verum audit` の `--format plain` 出力。
+- **JSON / 監査者サーフェス** — `verum audit` および `verum arch check` / `catalog` / `explain` 全体での `--format json`、ならびに `verum arch query --at FILE --json`。
 
-どちらもコンパイル済み Shape と診断コンテキスト上の純粋関数です。共有された可変状態はありません。テキストレンダラのバグが JSON を破壊することはなく、JSON レンダラのバグがテキストを破壊することもありません。
+どちらもコンパイル済み `Shape`、推論された行、および違反構造体に対する純粋な射影です。共有された可変のレンダリング状態は存在しないため、プレーン出力の書式調整が JSON スキーマに影響を与えることはなく、その逆も同様です。
 
 ## 6. CI 統合パターン {#6-ci-integration-patterns}
 
@@ -204,7 +226,7 @@ target/audit-reports/
     body-path: audit-summary.txt
 ```
 
-PR 説明欄には 1 行のサマリーとゲートごとの判定結果が記載されます。レビュアーは一目で判定を把握できます。
+PR 説明欄にはサマリー行とゲートごとの判定結果が記載されます。レビュアーは一目で判定を把握できます。
 
 ### 6.2 監査クロニクルには監査者ビューを保存する {#6-2-audit-chronicle-gets-the-auditor-view}
 
@@ -222,8 +244,8 @@ PR 説明欄には 1 行のサマリーとゲートごとの判定結果が記�
 
 設計上の自然な疑問として、*「オプションの詳細度フラグを持つ単一のフォーマットではいけないのか？」* という問いがあります。これには 2 つの理由があります。
 
-- **消費者が異なる。** 開発者向け出力に `--verbose` フラグを付けてもレンダリングされるのはテキストのままですが、監査者が望むのは JSON です。一方、JSON 出力に `--format=json` のような仕組みを採っても開発者は満足しません。インライン診断としては JSON は冗長すぎるからです。
-- **安定性保証が異なる。** テキストフォーマットは人間の可読性に最適化されており、リリースをまたいで書式（タイポグラフィ、配色、スパンポインタのスタイル）が変更されることがあります。これに対し JSON フォーマットは*スキーマ固定（schema-locked）*であり、スキーマバージョンの引き上げなしにフィールドを削除したり改名したりすることはできません。
+- **消費者が異なる。** 開発者向け出力に `--verbose` フラグを付けてもレンダリングされるのはテキストのままですが、監査者が望むのは JSON です。一方、JSON 出力に `--format json` フラグを設けても開発者は満足しません。インライン診断としては JSON は冗長すぎるからです。
+- **安定性保証が異なる。** テキストフォーマットは人間の可読性に最適化されており、リリースをまたいで書式（タイポグラフィ、配色、スパンポインタのスタイル）が変更されることがあります。これに対し JSON フォーマットは*スキーマ固定（schema-locked）*であり、フィールドはバージョン管理または追記専用とされ、スキーマバージョンの引き上げなしに削除したり改名したりすることはできません。
 
 2 つのフォーマットは、その*安定性保証において*意図的に区別されています。開発者ビューは自由に進化し、監査者ビューは明示的なスキーマバージョニングを伴う場合にのみ進化します。
 
@@ -245,6 +267,7 @@ PR 説明欄には 1 行のサマリーとゲートごとの判定結果が記�
 ## 8. 相互参照 {#8-cross-references}
 
 - [監査プロトコル](./audit-protocol.md) — 両方のビューを生成するゲートランナー。
-- [アンチパターン概要](./anti-patterns/overview.md) — 診断が二重レンダリングされるカタログ。
+- [ATS-V-2 クエリ契約](./ats-v2-direction.md#what-ships-today) — 機械可読な `verum arch query --json` 契約。
+- [アンチパターン概要](./anti-patterns/overview.md) — 診断が二重レンダリングされる 46 パターンのカタログ。
 - [自己適用](./self-application.md) — ATS-V 自身による自己証明（同様に二重レンダリングされます）。
 - [CVE 概要 — 認知的基層の開示](./cve/overview.md#substrate-disclosure) — CVE ゾーンを画定する仕様プリミティブ。

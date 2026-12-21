@@ -1,11 +1,11 @@
 ---
 sidebar_position: 90
 title: "Operationalisierung — reine Daten-Hilfsfunktionen und Soundness-Pins"
-description: "Wie methodologische Konzepte von ATS-V auf der Verum-Seite als `public fn` bereitgestellt werden: Lebenszyklus-Ränge, Stratum-Zulässigkeit, Grundlagen-Subsumtion, modale Klassifikationen, Beobachter-Listen. Sowie die Soundness-Pin-Disziplin, die Abweichungen vor der CI abfängt."
+description: "Wie methodologische Konzepte von ATS-V auf der Verum-Seite als `public fn` bereitgestellt werden: Lifecycle-Ränge, Stratum-Zulässigkeit, Foundation-Subsumtion, modale Klassifikationen, Beobachter-Listen sowie die Soundness-Pin-Disziplin."
 slug: "/de/docs/architecture-types/operationalisation"
 locale: "de"
 canonicalId: "architecture-types/operationalisation"
-canonicalSha256: "9d5b223b7084f092"
+canonicalSha256: "88cf78e2559ad943"
 ---
 
 # Operationalisierung — reine Daten-Hilfsfunktionen und Soundness-Pins {#operationalisation-pure-data-helpers-and-soundness-pins}
@@ -20,7 +20,8 @@ ATS-V existiert auf drei Schichten:
    `foundation_directly_subsumed_by`, …
 3. **Kernel-Entladung (Kernel-discharge)** — `@kernel_discharge(...)`-Axiome für
    Invarianten, welche die deklarative Oberfläche nicht lokal entscheiden kann
-   (Capability-Fluss-Inferenz, Rumpf-Analyse, SMT).
+   (Capability-Fluss-Inferenz, Rumpf-Analyse, automatisierte formale
+   Verifikation).
 
 Diese Seite listet die Oberfläche der Schicht 2 sowie die **Soundness-Pins**
 auf — Verum-seitige Funktionen, die Abweichungen zwischen den Hilfsfunktionen
@@ -34,10 +35,10 @@ hinter ein Kernel-Axiom. Reine Datenberechnungen hinter FFI zu verbergen,
 bricht drei Dinge:
 
 1. **Auffindbarkeit.** Der LSP kann keine Felder vervollständigen, die der Editor
-   nicht auswerten kann. `@arch_module(lifecycle = …)` sollte es dem
+   nicht auswerten kann. `@arch_module(lifecycle: …)` sollte es dem
    Editor ermöglichen, den Rang inline zu berechnen.
 2. **Verum-seitige Beweise.** Theoreme über Lebenszyklus-Ordnung /
-   Grundlagen-Subsumtion / usw. benötigen Verum-Prädikate, keine
+   Foundation-Subsumtion / usw. benötigen Verum-Prädikate, keine
    Rust-Funktionen.
 3. **Seitenübergreifender Drift.** Ohne ein Verum-seitiges Gegenstück gibt
    es nichts, womit man vergleichen kann — die Rust-Funktion wird stillschweigend
@@ -53,16 +54,22 @@ seitenübergreifende Pin-Test vergleicht beide Seiten.
 
 | Hilfsfunktion | Typ | Zweck |
 |---|---|---|
+| `expiration_after_duration(d)`          | `&Duration → ExpirationPolicy`       | Ergonomischer Konstruktor für `AfterDuration(d.as_millis())`. |
+| `expiration_at_seconds(unix_seconds)`   | `Int → ExpirationPolicy`             | Ergonomischer Konstruktor für `AtUnixTime(unix_seconds)`. |
+| `capability_time_bounded(d)`            | `&Duration → Capability`             | Ergonomischer Builder für `Capability.TimeBound(...)`. |
+| `capability_spawn_structured()` / `_detached()` / `_deadlined(d)` | `() / &Duration → Capability` | Ergonomische Builder für `Capability.Spawn(...)`. |
+| `capability_persist_database(tag)` / `_disk(path)` / `_log(topic)` | `Text → Capability` | Ergonomische Builder für `Capability.Persist(...)`. |
+| `capability_http_inbound()` / `_http2_inbound()` / `_http3_inbound()` / `_http_outbound()` / `_grpc_inbound()` / `_websocket_inbound()` | `() → Capability` | Ergonomische Builder für `Capability.Network(...)` (6 Funktionen). |
 | `tier_tag(t)`                          | `Tier → Text`                        | Stabiles Einzel-Token-Tag für Audit-JSON. |
-| `tier_compatible_with(a, b)`           | `Tier → Tier → Bool`                 | Aufrufer-Aufgerufener-Kompatibilität — Identität, MultiTier-Mengenzugehörigkeit oder explizite Bridge. |
+| `tier_compatible_with(a, b)`           | `Tier → Tier → Bool`                 | Aufrufer-Aufgerufener-Kompatibilität — Identität, `MultiTier`-Mengenzugehörigkeit oder explizite Bridge (`Check` ist mit ausführbaren Tiers inkompatibel). |
 | `stratum_tag(s)`                       | `MsfsStratum → Text`                 | Stabiles Audit-Tag. |
 | `stratum_is_admissible(s)`             | `MsfsStratum → Bool`                 | Wahr genau dann, wenn `s ≠ LAbs` (AFN-T-α-Grenzabschluss). |
 | `foundation_tag(f)`                    | `Foundation → Text`                  | Stabiles Audit-Tag. |
 | `foundation_directly_subsumed_by(a, b)`| `Foundation → Foundation → Bool`     | Reflexiv + kanonische Inklusionen: `Mltt → Cic`, `Hott → Cubical`. |
 | `lifecycle_tag(lc)`                    | `Lifecycle → Text`                   | Stabiles Audit-Tag. |
-| `lifecycle_cve_glyph(lc)`              | `Lifecycle → Text`                   | Ein-Zeichen-CVE-Glyphe (`H`, `P`, `D`, `C`, `T`, `I`, `✗`, `O`, plus veraltetes `Plan`). |
-| `lifecycle_rank(lc)`                   | `Lifecycle → Int`                    | Rang-Halbordnung für AP-009 LifecycleRegression. |
-| `lifecycle_is_mature_corpus_forbidden` | `Lifecycle → Bool`                   | Wahr genau dann, wenn Lebenszyklus `[I]` Interpretation ist (im reifen Korpus verboten). |
+| `lifecycle_cve_glyph(lc)`              | `Lifecycle → Text`                   | Ein-Zeichen-CVE-Glyphe (`H`, `P`, `D`, `C`, `T`, `I`, `✗`, `O`, plus Altvariante `Plan`). |
+| `lifecycle_rank(lc)`                   | `Lifecycle → Int`                    | Rang-Halbordnung für `AP-009 LifecycleRegression`. |
+| `lifecycle_is_mature_corpus_forbidden` | `Lifecycle → Bool`                   | Wahr genau dann, wenn Lifecycle `[I]` Interpretation ist (im reifen Korpus verboten). |
 | `executability_sense_tag(s)`           | `ExecutabilitySense → Text`          | Stabiles Tag für die drei Bedeutungen aus §2.3.0 (`structural_readiness` ist kanonisch für E). |
 | `executability_sense_is_canonical_e(s)`| `ExecutabilitySense → Bool`          | Wahr genau dann, wenn die Bedeutung der kanonische Inhalt von CVE-E ist (nur `StructuralReadiness`). |
 | `cognitive_substrate_tag(s)`           | `CognitiveSubstrate → Text`          | Stabiles Tag für Substratvarianten aus §1.5. |
@@ -75,16 +82,20 @@ seitenübergreifende Pin-Test vergleicht beide Seiten.
 | `purpose_default()`                    | `() → Purpose`                       | Standardmäßiger unspezifizierter Zweck; Cogs im `[T]`-Strict-Modus SOLLTEN dies überschreiben. |
 | `defect_kind_tag(k)`                   | `DefectKind → Text`                  | Stabiles Tag für die Architekturdefekt-Art aus §20.4. |
 | `resolution_tag(r)`                    | `Resolution → Text`                  | Stabiles Tag für den Lösungspfad aus §20.4. |
+| `fixpoint_class_banach()` / `_tarski()` / `_adamek()` / `_custom_fixpoint(citation)` | `() / Text → FixpointClass` | Smart-Konstruktoren für Fixpunktklassen universeller Eigenschaften. |
 | `fixpoint_class_tag(f)`                | `FixpointClass → Text`               | Stabiles Tag für die Fixpunktklasse aus §16 (`banach` / `tarski` / `adamek` / `custom_fixpoint`). |
+| `fixpoint_class_is_canonical(f)`       | `FixpointClass → Bool`               | Wahr genau dann, wenn `Banach`, `Tarski` oder `Adamek`. |
 | `self_reference_witness_unspecified()` | `() → SelfReferenceWitness`          | Standardkonstruktor (nur für Tests); Produktions-Cogs SOLLTEN konkrete `operator`/`fixed_point`-Pfade angeben. |
 | `shape_declarations_empty()`           | `() → ShapeDeclarations`             | Leerer Deklarations-Record; Standardwerte werden zur Audit-Zeit ausgefüllt. |
 | `cve_closure_degree(cve)`              | `CveClosure → Int`                   | 0..=3 — Anzahl der vorhandenen CVE-Achsen. |
 | `cve_closure_is_fully_closed(cve)`     | `CveClosure → Bool`                  | Wahr genau dann, wenn alle drei Achsen vorhanden sind. |
+| `cve_axis_mode_tag(m)`                 | `CveAxisMode → Text`                 | Stabiles Tag (`positive` / `partial` / `absent`). |
+| `seven_configurations_closure_witness(c, v, e)` | `CveAxisMode³ → Text`       | Totale 27-Zweig-Migrationsabbildung von `CveAxisMode³` auf produktive CVE-Glyphen. |
 | `verify_strategy_tag(s)`               | `VerifyStrategy → Text`              | Stabiles Audit-Tag. |
-| `verify_strategy_rank(s)`              | `VerifyStrategy → Int`               | Strikte Ordnung auf der Diakrisis-ν-Leiter (Runtime=0 .. Synthesize=8). |
+| `verify_strategy_rank(s)`              | `VerifyStrategy → Int`               | Strikte Ordnung auf der Diakrisis-ν-Leiter (`Runtime=0` .. `Synthesize=8`). |
 | `capability_tag(c)`                    | `Capability → Text`                  | Stabiles Audit-Tag. |
 | `capability_schema_inferred_default()` | `() → CapabilitySchema`              | Konservatives Schema für nicht aufgelöste Custom-Capabilities. |
-| `shape_default_for_unannotated()`      | `() → Shape`                         | Leere (vacuous) Shape für Cogs ohne `@arch_module`. |
+| `shape_default_for_unannotated()`      | `() → ModuleShape`                   | Leeres (vakuöses) `ModuleShape` für Cogs ohne `@arch_module`. |
 
 ### 2.2 `core.architecture.mtac` {#2-2-core-architecture-mtac}
 
@@ -94,12 +105,12 @@ seitenübergreifende Pin-Test vergleicht beide Seiten.
 | `time_point_precedes(a, b)`        | `TimePoint → TimePoint → Bool`   | Chronologische Halbordnung; `false` für unvergleichbare Paare. |
 | `decision_is_resolved(d)`          | `Decision → Bool`                | Wahr genau dann, wenn `d.chosen` gleich `Some(_)` ist. |
 | `observer_tag(o)`                  | `Observer → Text`                | Stabiles Audit-Tag. |
-| `observer_full_canonical_roster()` | `() → List<Observer>`            | Die kanonische 5er-Liste (EndUser / PeerCog / Stakeholder / Auditor / Adversary). |
+| `observer_full_canonical_roster()` | `() → List<Observer>`            | Die kanonische 5er-Liste (`EndUser` / `PeerCog` / `Stakeholder` / `Auditor` / `Adversary`). |
 | `modal_assertion_tag(m)`           | `ModalAssertion → Text`          | Stabiles Audit-Tag. |
-| `modal_is_temporal(m)`             | `ModalAssertion → Bool`          | Wahr genau dann, wenn Eventually / Always / Until. |
-| `modal_is_modal(m)`                | `ModalAssertion → Bool`          | Wahr genau dann, wenn Necessity / Possibility. |
+| `modal_is_temporal(m)`             | `ModalAssertion → Bool`          | Wahr genau dann, wenn `Eventually` / `Always` / `Until`. |
+| `modal_is_modal(m)`                | `ModalAssertion → Bool`          | Wahr genau dann, wenn `Necessity` / `Possibility`. |
 | `arch_proposition_tag(p)`          | `ArchProposition → Text`         | Stabiles Audit-Tag. |
-| `adjunction_witness_is_adjoint_of` | `AdjunctionWitness → AdjunctionWitness → Bool` | Spiegelgleichheit der (forward, backward)-Namenspaare. |
+| `adjunction_witness_is_adjoint_of` | `AdjunctionWitness → AdjunctionWitness → Bool` | Spiegelgleichheit der `(forward_name, backward_name)`-Paare. |
 
 ### 2.3 `core.architecture.anti_patterns` {#2-3-core-architecture-antipatterns}
 
@@ -107,7 +118,8 @@ seitenübergreifende Pin-Test vergleicht beide Seiten.
 |---|---|---|
 | `anti_pattern_code_str(c)`        | `AntiPatternCode → Text`         | Stabiler RFC-Code `ATS-V-AP-NNN`. |
 | `anti_pattern_name(c)`            | `AntiPatternCode → Text`         | Kanonischer Kurzname. |
-| `anti_pattern_full_roster()`      | `() → List<AntiPatternCode>`     | Alle 32 Codes für Laufzeitdurchläufe. |
+| `anti_pattern_full_roster()`      | `() → List<AntiPatternCode>`     | Alle 46 Codes (`AP-001`..`AP-046`) für Laufzeitdurchläufe. |
+| `anti_pattern_is_proof_honesty(c)`| `AntiPatternCode → Bool`         | Wahr genau dann, wenn `c` zum Band für Beweisehrlichkeit (`AP-041`..`AP-046`) gehört. |
 | `severity_tag(s)`                 | `Severity → Text`                | Stabiles Audit-Tag. |
 | `diagnostic_context_default()`    | `() → DiagnosticContext`         | Standardinitialisierung für vom Aufrufer bereitgestellten Kontext. |
 
@@ -117,7 +129,7 @@ seitenübergreifende Pin-Test vergleicht beide Seiten.
 |---|---|---|
 | `composition_result_is_composed(r)`     | `CompositionResult → Bool` | Wahr genau dann, wenn die Komposition erfolgreich war. |
 | `composition_result_tag(r)`             | `CompositionResult → Text` | Stabiles Audit-Tag (`composed` oder `rejected`). |
-| `composition_result_violation_count(r)` | `CompositionResult → Int`  | Anzahl der Verstöße in einem Rejected-Ergebnis. |
+| `composition_result_violation_count(r)` | `CompositionResult → Int`  | Anzahl der Verstöße in einem `Rejected`-Ergebnis. |
 
 ### 2.5 `core.architecture.corpus` {#2-5-core-architecture-corpus}
 
@@ -146,8 +158,16 @@ seitenübergreifende Pin-Test vergleicht beide Seiten.
 | Hilfsfunktion | Typ | Zweck |
 |---|---|---|
 | `arch_parse_error_tag(e)`              | `ArchParseError → Text`        | Stabiles Audit-Tag. |
-| `arch_module_canonical_fields()`       | `() → List<Text>`              | Die 13 Feldnamen, die der Parser erkennt. |
-| `arch_module_field_count_invariant()`  | `() → Bool`                    | Pin: Die Größe der Liste beträgt exakt 13. |
+| `arch_module_canonical_fields()`       | `() → List<Text>`              | Die 13 gepinnten Basisfeldnamen von `@arch_module(...)`. |
+| `arch_module_field_count_invariant()`  | `() → Bool`                    | Pin: Die Größe der Basisliste beträgt exakt 13. |
+
+Zusätzlich zu den 13 gepinnten Basisfeldnamen (`exposes`, `requires`,
+`preserves`, `consumes`, `at_tier`, `foundation`, `stratum`, `lifecycle`,
+`cve_closure_C`, `cve_closure_V_strategy`, `cve_closure_E`,
+`composes_with`, `strict`) akzeptiert
+`verum_kernel::arch_parse::parse_arch_module` die Record-Felder
+`declarations` (`ShapeDeclarations`) und `cve_closure` (`CveClosure`,
+äquivalent zu den drei flachen `cve_closure_*`-Feldern).
 
 ### 2.8 `core.architecture.counterfactual` {#2-8-core-architecture-counterfactual}
 
@@ -180,7 +200,7 @@ seitenübergreifende Pin-Test vergleicht beide Seiten.
 | `agreement_status_tag(s)`                 | `AgreementStatus → Text`          | Stabiles Audit-Tag. |
 | `all_agreements_agree(agreements)`        | `List<ObserverAgreement> → Bool`  | Wahr genau dann, wenn jeder Eintrag `Agree` ist. |
 | `count_disagreements(agreements)`         | `List<ObserverAgreement> → Int`   | Spiegel von `YonedaVerdict.disagreement_count`. |
-| `yoneda_verdict_equivalent_predicate(v)`  | `&YonedaVerdict → Bool`           | `Verdict.equivalent` ist genau dann korrekt, wenn nicht leer UND alle Übereinstimmungen `Agree` sind. Der AT-3-Abschluss erfordert zusätzlich die vollständige kanonische 5er-Liste. |
+| `yoneda_verdict_equivalent_predicate(v)`  | `&YonedaVerdict → Bool`           | `verdict.equivalent` ist genau dann korrekt, wenn nicht leer UND alle Übereinstimmungen `Agree` sind. Der AT-3-Abschluss erfordert zusätzlich die vollständige kanonische 5er-Liste. |
 
 ## 3. Soundness-Pins {#3-soundness-pins}
 
@@ -194,16 +214,18 @@ natürliche Grundlage für stärkere Beweise auf Verum-Ebene.
 ### 3.1 Pins in `core.architecture.types` {#3-1-pins-in-core-architecture-types}
 
 ```verum
-public fn lifecycle_rank_strict_order_holds() -> Bool
-public fn stratum_l_abs_unique_inadmissible() -> Bool
-public fn foundation_canonical_inclusions_hold() -> Bool
-public fn tier_check_runs_nothing() -> Bool
-// Primitiven der CVE-Architekturspezifikation (AP-033..AP-040-Abschluss)
-public fn executability_sense_canonical_unique() -> Bool   // §2.3.0 — nur StructuralReadiness
-public fn cognitive_substrate_default_is_analytic() -> Bool // §1.5 — AnalyticDecompositional
-public fn formal_anchoring_default_is_chl() -> Bool         // §4.5 — CurryHowardLawvere
-public fn purpose_default_is_complete() -> Bool             // §14.6 — alle drei Schwellenwerte gesetzt
-public fn fixpoint_class_tags_distinct() -> Bool            // §16   — Banach/Tarski/Adamek/Custom verschieden
+public fn lifecycle_rank_strict_order_holds() -> Bool;
+public fn stratum_l_abs_unique_inadmissible() -> Bool;
+public fn foundation_canonical_inclusions_hold() -> Bool;
+public fn tier_check_runs_nothing() -> Bool;
+// Primitive der CVE-Architekturspezifikation (AP-033..AP-040-Abschluss)
+public fn executability_sense_canonical_unique() -> Bool;   // §2.3.0 — nur StructuralReadiness
+public fn cognitive_substrate_default_is_analytic() -> Bool; // §1.5 — AnalyticDecompositional
+public fn formal_anchoring_default_is_chl() -> Bool;         // §4.5 — CurryHowardLawvere
+public fn purpose_default_is_complete() -> Bool;             // §14.6 — alle drei Schwellenwerte gesetzt
+public fn fixpoint_class_tags_distinct() -> Bool;            // §16   — Banach/Tarski/Adamek/Custom verschieden
+public fn fixpoint_class_canonical_triples() -> Bool;        // §16   — kanonische Smart-Konstruktoren
+public fn seven_configurations_closure_exhaustive() -> Bool; // 27-Zellen-CveAxisMode³-Abschluss
 ```
 
 Jede Funktion wertet bei einer korrekten Implementierung zu `true` aus;
@@ -212,34 +234,34 @@ der seitenübergreifende Pin-Test prüft sie ab.
 ### 3.2 Pins in `core.architecture.mtac` {#3-2-pins-in-core-architecture-mtac}
 
 ```verum
-public fn observer_roster_size_invariant() -> Bool
-public fn modal_temporal_disjoint() -> Bool
-public fn time_counterfactual_branches_isolated() -> Bool
-public fn adjunction_mirror_symmetry() -> Bool
+public fn observer_roster_size_invariant() -> Bool;
+public fn modal_temporal_disjoint() -> Bool;
+public fn time_counterfactual_branches_isolated() -> Bool;
+public fn adjunction_mirror_symmetry() -> Bool;
 ```
 
 ### 3.3 Pins in `core.architecture.anti_patterns` / `corpus` / `parse` {#3-3-pins-in-core-architecture-antipatterns-corpus-parse}
 
 ```verum
-public fn anti_pattern_roster_size_invariant() -> Bool   // 40 (32 Basis + 8 CVE-AH-Band)
-public fn corpus_invariant_roster_size_invariant() -> Bool  // 4
-public fn arch_module_field_count_invariant() -> Bool    // 13
+public fn anti_pattern_roster_size_invariant() -> Bool;   // 46 (32 Basis + 8 CVE-AH + 6 Beweisehrlichkeit)
+public fn corpus_invariant_roster_size_invariant() -> Bool;  // 4
+public fn arch_module_field_count_invariant() -> Bool;    // 13
 ```
 
 ### 3.4 Pins in `core.architecture.counterfactual` / `adjunction` / `yoneda` {#3-4-pins-in-core-architecture-counterfactual-adjunction-yoneda}
 
 ```verum
 // counterfactual.vr
-public fn invariant_status_uniqueness_pin() -> Bool      // HoldsBoth eindeutig stabil
-public fn empty_invariants_unstable_pin() -> Bool        // leere Liste ⇒ instabil
+public fn invariant_status_uniqueness_pin() -> Bool;      // HoldsBoth eindeutig stabil
+public fn empty_invariants_unstable_pin() -> Bool;        // leere Liste => instabil
 
 // adjunction.vr
-public fn verdict_acceptance_uniqueness_pin() -> Bool    // Accepted einziger Erfolg
-public fn empty_chain_rejected_pin() -> Bool             // leere Kette zurückgewiesen
+public fn verdict_acceptance_uniqueness_pin() -> Bool;    // Accepted einziger Erfolg
+public fn empty_chain_rejected_pin() -> Bool;             // leere Kette zurückgewiesen
 
 // yoneda.vr
-public fn empty_agreements_not_equivalent_pin() -> Bool  // leer ⇒ ¬äquivalent
-public fn agreement_status_disjoint_pin() -> Bool        // Agree / Disagree verschieden
+public fn empty_agreements_not_equivalent_pin() -> Bool;  // leer => nicht äquivalent
+public fn agreement_status_disjoint_pin() -> Bool;        // Agree / Disagree verschieden
 ```
 
 ## 4. Garantie der seitenübergreifenden Ausrichtung {#4-cross-side-alignment-guarantee}
@@ -254,8 +276,8 @@ und lässt die CI bei jeder Abweichung fehlschlagen.
 
 Eine Eigenschaft ist *auf reinen Daten entscheidbar*, wenn ihre Auswertung
 ausschließlich die Werte der Eingabe benötigt — keinen Kernel-Zustand, kein FFI,
-keinen SMT-Solver, keine AST-Traversierung über die Eingabe selbst hinaus. Alle
-obigen Hilfsfunktionen erfüllen dies:
+keinen Verifikations-Solver, keine AST-Traversierung über die Eingabe selbst
+hinaus. Alle obigen Hilfsfunktionen erfüllen dies:
 
 - `lifecycle_rank` matcht auf der Variante — 9 Zweige, konstante Zeit.
 - `stratum_is_admissible` matcht auf der Variante — 4 Zweige.
@@ -272,12 +294,13 @@ Was *nicht* reine Daten sind:
 
 - **Capability-Fluss-Inferenz.** Die Bestimmung der Capability-Menge, die ein
   Funktionsrumpf tatsächlich ausübt, erfordert das Durchlaufen des typisierten
-  AST. Dies verbleibt im Kernel (AP-001 CapabilityEscalation).
+  AST. Dies verbleibt im Kernel und in der ATS-V-Compilerphase
+  (`AP-001 CapabilityEscalation`).
 - **Verifikation von Boundary-Invarianten.** Ob der tatsächliche
   Message-Passing-Code des Cogs die deklarierten Invarianten bewahrt, ist eine
   Eigenschaft auf Rumpf-Ebene, nicht auf Shape-Ebene.
 - **Zyklen-Erkennung im Kompositionsgraphen.** Erfordert die vollständige
-  Sicht auf den Modulgraphen, nicht nur eine einzelne Shape.
+  Sicht auf den Modulgraphen, nicht nur ein einzelnes Shape.
 
 Diese verbleiben `@kernel_discharge(...)`-Axiome. Die Disziplin lautet:
 *Wenn* eine Eigenschaft allein aus den Oberflächentypen entscheidbar ist, wird
@@ -285,24 +308,22 @@ sie eine `public fn`; andernfalls bleibt sie ein Kernel-Discharge-Axiom.
 
 ## 6. Typisierte Hilfsattribute {#6-auxiliary-typed-attributes}
 
-Über `@arch_module(...)` hinaus stellt die ATS-V-Oberfläche vier typisierte
-Hilfsattribute bereit, die den Hauptträger mit fokussierten, orthogonalen
-Annotationen ergänzen. Alle vier nutzen dieselbe generische Grammatikform
-`attribute_args = named_arg_list` — es wurde keine neue Grammatikproduktion
-eingeführt. Der Kernel-Parser verzweigt anhand des Attributnamens über
-dedizierte Funktionen in `arch_parse.rs`.
+Über `@arch_module(...)` hinaus liefert `verum_kernel::arch_parse`
+Parser für vier typisierte Hilfsattribute, die den Hauptträger mit
+fokussierten, orthogonalen Annotationen ergänzen. Alle vier nutzen die
+reguläre Verum-Attributgrammatik (`@name` oder `@name(...)` mit
+`named_arg_list`) — es wurde keine neue Grammatikproduktion eingeführt.
 
 ### 6.1 `@bridge_tier(from: Tier.X, to: Tier.Y)` {#6-1-bridgetier-from-tier-x-to-tier-y}
 
 Hebt das Verbot `AP-004 TierMixing` für die annotierte Funktion auf. Eine
-Bridge eliminiert nicht die Kosten des schichtübergreifenden Übergangs;
-sie deklariert ihn lediglich als beabsichtigt. Die Laufzeit fügt am Aufrufort
-den passenden Übergang ein (Interp-Aufruf aus Aot, GPU-Start aus Aot usw.),
-und die Audit-Chronik zeichnet jede Bridge zur Überprüfung auf.
+Bridge eliminiert nicht die Kosten des tierübergreifenden Übergangs; sie
+deklariert ihn als beabsichtigt, sodass die Audit-Chronik jeden
+tierübergreifenden Übergang zur Prüfung aufzeichnen kann.
 
 ```verum
 @bridge_tier(from: Tier.Aot, to: Tier.Interp)
-public fn dump_for_debug(tx: Tx) -> ()
+public fn dump_for_debug(tx: Tx) -> ();
 ```
 
 Der Kernel-seitige Typ ist `verum_kernel::arch::BridgeTier`; der
@@ -313,46 +334,53 @@ Typprüfer beanstandet.
 ### 6.2 `@deterministic` {#6-2-deterministic}
 
 Ein Marker-Attribut (ohne Argumente), das deklariert, dass eine Funktion bei
-identischen Eingaben über Läufe / Hosts / Taktdomänen hinweg identische
+identischen Eingaben über Läufe, Hosts und Taktdomänen hinweg identische
 Ausgaben liefern muss. Konsumiert durch `AP-015 DeterministicViolation`:
-Aufrufe nicht-deterministischer Primitiven (Random, SystemTime,
-FilesystemMtime, Netzwerk) innerhalb der markierten Funktion lösen den
+Aufrufe nicht-deterministischer Primitive (`Random`, Systemuhr,
+Dateisystem-Metadaten, Netzwerk) innerhalb der markierten Funktion lösen den
 Verstoß aus.
 
 ```verum
 @deterministic
-public fn hash_block(block: &Block) -> Bytes32
+public fn hash_block(block: &Block) -> Bytes32;
 ```
 
-Determinismus ist das Fundament für Replay-Verifikation und DST-Tests.
+Geparst durch `verum_kernel::arch_parse::parse_deterministic` (Argumente
+werden mit `ArchParseError::InvalidValue` zurückgewiesen). Determinismus
+ist das Fundament für Replay-Verifikation und deterministische
+Simulationstests.
 
-### 6.3 `@mtac_decision { point, by_observer, proposition, modality }` {#6-3-mtacdecision-point-byobserver-proposition-modality}
+### 6.3 `@mtac_decision(point, by_observer, proposition, modality)` {#6-3-mtacdecision-point-byobserver-proposition-modality}
 
-Heftet eine typisierte Aussage des Modal-Temporalen Architekturkalküls (MTAC)
-an eine Funktion oder ein Cog. Jede `MtacDecision` ist eine datierte, durch
-einen Beobachter bezeugte, modal typisierte Architekturverpflichtung — die
-Einheit der historischen Aufzeichnung im MTAC-Korpus.
+Heftet über `verum_kernel::arch_parse::parse_mtac_decision` eine
+typisierte Aussage des Modal-Temporalen Architekturkalküls (MTAC) an eine
+Funktion oder ein Cog. Jedes `MtacDecisionAttr` ist eine zeitindizierte,
+durch einen Beobachter bezeugte, modal typisierte Architekturverpflichtung.
 
 ```verum
-@mtac_decision {
-    point: TimePoint.Now,
+@mtac_decision(
+    point:       TimePoint.Now,
     by_observer: Observer.Auditor,
     proposition: ArchProposition.FoundationStable,
-    modality: ModalAssertion.Necessity,
-}
-public fn checkout_payment(amount: Money) -> Result<...>
+    modality:    ModalAssertion.Necessity,
+)
+public fn checkout_payment(amount: Money) -> Result<Receipt, Error>;
 ```
 
 Alle vier Felder sind Pflichtfelder; fehlt eines, wird
-`ArchParseError::MissingRequired` ausgelöst. Die ATS-V-Phase zeichnet die
-Behauptung für die MTAC-Anti-Pattern-Prüfungen auf (AP-027 TemporalInconsistency,
-AP-028 CounterfactualBrittleness, AP-031 PhantomEvolution).
+`ArchParseError::MissingRequired` ausgelöst. Der Attribut-Parser
+akzeptiert parameterfreie Variantenschreibweisen (`TimePoint.Now`, alle
+fünf kanonischen `Observer`-Varianten, `ArchProposition.FoundationStable`
+/ `PublicApiUnchanged` sowie alle sechs MAL-Modalitäten `Necessity`,
+`Possibility`, `Eventually`, `Always`, `Until`, `Counterfactual` /
+`CounterfactualImpl`).
 
 ### 6.4 `@arch_corpus(invariants, foundation_bridges)` {#6-4-archcorpus-invariants-foundationbridges}
 
-Geltungsbereichs-Attribut für Cog-übergreifende Invarianten. Während
-`@arch_module(...)` die Shape eines einzelnen Cogs beschreibt, beschreibt
-`@arch_corpus(...)` Eigenschaften, die über den gesamten Korpus hinweg gelten.
+Geltungsbereichs-Attribut für Cog-übergreifende Invarianten, geparst von
+`verum_kernel::arch_parse::parse_arch_corpus`. Während `@arch_module(...)`
+das Shape eines einzelnen Cogs beschreibt, beschreibt `@arch_corpus(...)`
+Eigenschaften, die über den gesamten Korpus hinweg gelten.
 
 ```verum
 @arch_corpus(
@@ -369,46 +397,43 @@ Geltungsbereichs-Attribut für Cog-übergreifende Invarianten. Während
 module my_app.corpus_root;
 ```
 
-Beide Felder sind optional; fehlende Felder verwenden standardmäßig „kanonische
-4er-Liste verwenden“ bzw. „keine Bridges deklariert“. Die Deklarationen
-in `foundation_bridges` unterdrücken `AP-005 FoundationDrift` für die
-benannten Paare.
+Beide Felder sind optional; fehlende Felder verwenden standardmäßig die
+kanonische 4er-Liste bzw. keine deklarierten Bridges. Die Deklarationen
+in `foundation_bridges` autorisieren Foundation-übergreifende Komposition
+für die benannten Paare (wodurch `AP-005 FoundationDrift` verhindert wird).
 
 ## 7. Foundation-Tag — Verwendungskonvention {#7-foundation-tag-usage-convention}
 
-Das Enum `Foundation` hat sieben Bewohner, aber nur einer (`ZfcTwoInacc`)
-wird im gesamten Korpus aktiv verwendet. Dies ist **kein Versehen** — die
-anderen haben eine präzise Rolle, die durch die Metatheorie definiert ist.
+Das Enum `Foundation` besitzt sieben Bewohner, wobei `ZfcTwoInacc` als
+aktiver Standard im gesamten Standardbibliotheks-Korpus dient. Die
+übrigen Varianten haben präzise Rollen, die durch die Metatheorie
+definiert sind:
 
 | Tag | Wann zu verwenden |
 |---|---|
-| `Foundation.ZfcTwoInacc` | **STANDARD.** Der `.vr`-Quelltext des Cogs ist in Verums Standard-Metatheorie implementiert (ZFC + 2 stark unerreichbare Kardinalzahlen). Jedes aktuelle `core/`-Cog verwendet dieses Tag, einschließlich `core/math/hott.vr` und `core/math/cubical.vr`, die zwar HoTT-/kubische Primitiven EXPONIEREN, aber selbst in ZFC implementiert sind. |
-| `Foundation.Hott`, `.Cubical`, `.Mltt`, `.Cic`, `.Eff` | **RESERVIERT.** Für zukünftige Cogs, deren `.vr`-Quelltext-SEMANTIK die benannte Grundlage erfordert, um korrekt zu sein — d. h. Cogs, die (a) Konstrukte verwenden, die nur in dieser Grundlage existieren (z. B. Univalenz als definitorische Gleichheit statt als Axiom), und (b) Verfeinerungsprädikate besitzen, deren Wahrheitswerte von den eigenen Axiomen der Grundlage abhängen. Im aktuellen Korpus existiert kein solches Cog; die Varianten werden für den Subsumtionsgraphen (`foundation_directly_subsumed_by`) und für zukünftige Erweiterbarkeit beibehalten. |
-| `Foundation.CustomFoundation(name, framework_corpus)` | Für benutzerdefinierte Grundlagen, die über den Registrierungsmechanismus `@framework(corpus, ...)` zugelassen werden. |
+| `Foundation.ZfcTwoInacc` | **STANDARD.** Der `.vr`-Quelltext des Cogs ist in Verums Standard-Metatheorie implementiert (ZFC + 2 stark unerreichbare Kardinalzahlen). Standardbibliotheks-Cogs verwenden dieses Tag, einschließlich `core/math/hott.vr` und `core/math/cubical.vr`, die zwar HoTT-/kubische Primitive exponieren, aber selbst in ZFC implementiert sind. |
+| `Foundation.Hott`, `.Cubical`, `.Mltt`, `.Cic`, `.Eff` | **RESERVIERT.** Für Cogs, deren `.vr`-Quelltext-Semantik die benannte Foundation erfordert, um korrekt zu sein — d. h. Cogs, die (a) Konstrukte verwenden, die nur in dieser Foundation existieren (z. B. Univalenz als definitorische Gleichheit statt als Axiom), und (b) Verfeinerungsprädikate besitzen, deren Wahrheitswerte von den eigenen Axiomen der Foundation abhängen. Beibehalten für den Subsumtionsgraphen (`foundation_directly_subsumed_by`) und Multi-Foundation-Erweiterbarkeit. |
+| `Foundation.CustomFoundation(name, framework_corpus)` | Für benutzerdefinierte Foundations, die über den Registrierungsmechanismus `@framework(corpus, ...)` zugelassen werden. |
 
-**Architektonischer Pin (AP-023 FoundationForgery)**: Ein Cog mit
-`Foundation.Hott` (oder einer anderen Nicht-ZfcTwoInacc-Variante) zu
+**Architektonischer Pin (`AP-023 FoundationForgery`)**: Ein Cog mit
+`Foundation.Hott` (oder einer anderen Nicht-`ZfcTwoInacc`-Variante) zu
 markieren, wenn der `.vr`-Quelltext tatsächlich in ZFC implementiert ist,
-stellt selbst einen Defekt dar. Der architektonische Typprüfer löst in
-diesem Fall `AP-023` aus — die deklarierte Grundlage stimmt nicht mit den
-zitierten Axiomen überein.
+stellt selbst einen Defekt dar. Der architektonische Typprüfer löst
+`AP-023` aus, wenn die deklarierte Foundation nicht mit den zitierten
+Axiomen übereinstimmt.
 
 Das Tag `Foundation.ZfcTwoInacc` trifft daher korrekt auf `core/math/hott.vr`
 (und verwandte Module) zu, weil die Implementierung ZFC-korrekt ist;
 nachgelagerte Cogs, die HoTT-Axiome über `@framework(hott, "...")`-Annotationen
-ZITIEREN, ändern daran nichts — sie fügen lediglich Zitationsmetadaten für
+zitieren, ändern daran nichts — sie fügen lediglich Zitationsmetadaten für
 das Audit der vertrauenswürdigen Grenze hinzu.
 
-## 8. Migrationshinweis — `Tier::TierCheck` → `Tier::Check` {#8-migration-note-tier-tiercheck-tier-check}
+## 8. Hinweis zur Variantenbenennung — `Tier.Check` {#8-variant-naming-note-tier-check}
 
-Frühere Entwürfe von `core.architecture.types.Tier` stellten eine Variante
-namens `TierCheck` bereit. Der Kernel-seitige Parser in
-`verum_kernel::arch_parse` akzeptiert jedoch nur den kurzen Namen `Check`
-(passend zur Rust-Enum-Variante `Tier::Check`). Code, der als
-`@arch_module(at_tier = Tier.TierCheck)` geschrieben war, kompilierte daher
-nie — der Parser löste `UnknownVariant{kind: "Tier", value: "TierCheck"}` aus.
-
-Die Variante wurde passend zum Parser in `Tier.Check` umbenannt. Der
-seitenübergreifende Pin-Test prüft nun, dass beide Seiten denselben Bezeichner
-verwenden. Wenn Sie bestehenden Code haben, der auf `Tier.TierCheck` verweist,
-benennen Sie ihn in `Tier.Check` um.
+Sowohl `core.architecture.types.Tier` als auch `verum_kernel::arch::Tier`
+benennen das reine Typprüfungs-Ausführungs-Tier `Check` (nicht `TierCheck`).
+Der Kernel-Parser `verum_kernel::arch_parse::parse_tier` akzeptiert
+`Tier.Check` in `@arch_module(at_tier: Tier.Check)` und weist
+`Tier.TierCheck` mit `UnknownVariant { kind: "Tier", value: "TierCheck" }`
+zurück. Der seitenübergreifende Ausrichtungstest `pin_tier_variants_aligned`
+erzwingt, dass beide Seiten den Bezeichner `Check` beibehalten.

@@ -1,29 +1,29 @@
 ---
 sidebar_position: 2
-title: "CVE: tres ejes (C / V / E)"
+title: "CVE — tres ejes (C / V / E)"
 description: "Constructivo / Verificable / Ejecutable: las tres dimensiones independientes cuyas combinaciones producen la taxonomía de siete símbolos de CVE."
 slug: "/es/docs/architecture-types/cve/three-axes"
 locale: "es"
 canonicalId: "architecture-types/cve/three-axes"
-canonicalSha256: "647947466f462928"
+canonicalSha256: "1a142ef71235c21f"
 ---
 
-# CVE: tres ejes (C / V / E) {#cve-three-axes-c-v-e}
+# CVE — tres ejes (C / V / E) {#cve-three-axes-c-v-e}
 
 ## Autoaplicación CVE del documento {#document-cve-declarations}
 
 ```verum
 ShapeDeclarations {
-    purpose: Some(Purpose {
+    purpose: Maybe.Some(Purpose {
         role: "axis-by-axis specification of C, V, E with independence demonstration",
         k_min: CveThresholdK.FullWitness,
         v_min: CveThresholdV.NamedCertification,
         e_min: CveThresholdE.StructurallyReady,
     }),
-    substrate: Some(CognitiveSubstrate.AnalyticDecompositional),
-    anchoring: Some(FormalAnchoring.CurryHowardLawvere),
-    e_sense:   Some(ExecutabilitySense.StructuralReadiness),
-    self_reference: None,
+    substrate: Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
+    anchoring: Maybe.Some(FormalAnchoring.CurryHowardLawvere),
+    e_sense:   Maybe.Some(ExecutabilitySense.StructuralReadiness),
+    self_reference: Maybe.None,
 }
 ```
 
@@ -43,7 +43,7 @@ Esta página documenta cada eje con precisión, ofrece ejemplos a lo
 largo de todo el rango presente/parcial/ausente y demuestra la
 independencia exhibiendo artefactos en cada combinación significativa.
 
-## 1. Eje 1: Constructivo (C) {#1-axis-1-constructive-c}
+## 1. Eje 1 — Constructivo (C) {#1-axis-1-constructive-c}
 
 Una afirmación es **constructiva** cuando existe un procedimiento que
 produce un testigo —un valor, un término de prueba, un objeto
@@ -91,21 +91,21 @@ Verum mantiene ambas distinciones de manera independiente:
 Los dos ejes interactúan en el momento de la extracción: las pruebas
 constructivas + relevantes se extraen limpiamente; las pruebas no
 constructivas + irrelevantes no se extraen en absoluto. Consulte
-[verification → program extraction](../../verification/program-extraction.md)
+[verificación → extracción de programas](../../verification/program-extraction.md)
 para ver la matriz de extracción completa.
 
-## 2. Eje 2: Verificable (V) {#2-axis-2-verifiable-v}
+## 2. Eje 2 — Verificable (V) {#2-axis-2-verifiable-v}
 
 Una afirmación es **verificable** cuando existe un procedimiento
-efectivo —un comprobador de tipos, un núcleo, una reproducción SMT, un
-procedimiento de decisión— que, dado un testigo candidato, decide si
-satisface la afirmación.
+efectivo —un comprobador de tipos, un núcleo, una reproducción de
+certificados de prueba, un procedimiento de decisión— que, dado un
+testigo candidato, decide si satisface la afirmación.
 
 ### 2.1 Rango de verificabilidad {#2-1-range-of-verifiability}
 
 | Modo | Significado | Superficie en Verum |
 |------|-------------|---------------------|
-| **Presente** | Comprobación algorítmica, tiempo acotado. | `Int { self > 0 }` — la capa SMT decide las instancias. |
+| **Presente** | Comprobación algorítmica, tiempo acotado. | `Int { self > 0 }` — el motor de verificación automatizada decide las instancias. |
 | **Condicional** | Efectiva únicamente bajo suposiciones declaradas. | «Terminación sobre entradas que terminan» — comprobación condicional. |
 | **Externa** | Comprobación delegada a una base externa confiable. | `[P]` Postulado que cita un teorema publicado. |
 | **Ausente** | Ninguna comprobación, ni siquiera parcial. | Una afirmación aseverada sin procedimiento. |
@@ -120,30 +120,34 @@ ningún tercero puede confirmarla sin volver a derivar el testigo.
 Esta es la razón por la que el estado `[T]` Teorema de Verum exige
 tanto C como V: el teorema debe ser constructivamente demostrable *y*
 la prueba debe ser recomprobable por un procedimiento —típicamente el
-núcleo confiable tras una reproducción de certificados SMT.
+núcleo confiable reproduciendo un certificado de prueba.
 
 ### 2.3 La jerarquía de verificadores {#2-3-the-verifier-hierarchy}
 
-La escalera de verificación de Verum (nueve estrategias semánticas,
-véase [verification → gradual-verification](../../verification/gradual-verification.md))
-es precisamente una jerarquía de V:
+La escalera `VerifyStrategy` de Verum en `core.architecture.types`
+(nueve estrategias estrictamente ordenadas; véase
+[verificación → verificación gradual](../../verification/gradual-verification.md)
+para la escalera gramatical completa de `@verify(...)`) es precisamente
+una jerarquía de V:
 
 - `runtime` — la verificabilidad consiste en «la aserción se ejecuta en
   tiempo de ejecución»; el V más débil.
 - `static` — comprobaciones a nivel de flujo de datos; únicamente a
   nivel de tipos.
-- `fast` — SMT acotado.
-- `formal` — SMT en portafolio; el V habitual para código distribuido.
+- `fast` — descarga automatizada acotada.
+- `formal` — descarga automatizada completa; el V habitual para código
+  distribuido.
 - `proof` — prueba por tácticas comprobada por el núcleo.
 - `thorough` / `reliable` / `certified` / `synthesize` — V
-  progresivamente más fuerte.
+  progresivamente más fuerte (añadiendo `certified` la materialización
+  de certificados y la recomprobación por el núcleo).
 
 El *V más fuerte* de una afirmación es la estrategia más fuerte que la
-admite. Verum reporta de forma estricta el V más fuerte para cada
-artefacto: una afirmación que admite `formal` se registra como tal, no
+admite. Verum informa la estrategia más fuerte registrada para cada
+artefacto: una afirmación que admite `formal` se registra como tal y no
 se degrada silenciosamente a `runtime`.
 
-## 3. Eje 3: Ejecutable (E) {#3-axis-3-executable-e}
+## 3. Eje 3 — Ejecutable (E) {#3-axis-3-executable-e}
 
 Una afirmación es **ejecutable** cuando el constructor se reduce a
 código máquina ejecutable —bytecode, nativo, kernel de GPU— sin perder
@@ -155,25 +159,25 @@ El término «ejecutable» en el uso cotidiano conlleva varios sentidos
 operacionalmente distintos. Confundirlos es una fuente habitual de
 juicios poco claros que ocultan el estado real de un artefacto. El eje
 CVE-E descansa en **uno** de estos sentidos y debe distinguirlo de sus
-vecinos. El enum `ExecutabilitySense` de Verum
-(`core/architecture/types.vr:532`) expone los tres; el pin de solidez
-`executability_sense_canonical_unique`
-(`core/architecture/types.vr:1364`) exige que exactamente uno de ellos
+vecinos. La enumeración `ExecutabilitySense` de Verum
+(`core/architecture/types.vr::ExecutabilitySense`) expone los tres; el
+anclaje de solidez `executability_sense_canonical_unique`
+(`core/architecture/types.vr`) exige que exactamente uno de ellos
 (`StructuralReadiness`) ancle CVE-E.
 
 | Sentido | Significado operacional | ¿Canónico para CVE-E? |
 |---------|-------------------------|-----------------------|
-| **`StructuralReadiness`** | El artefacto admite una representación funcional desplegable en cualquier entorno de la clase declarada. Preparación como **propiedad del artefacto**, no el hecho de la ejecución presente. | ✓ — ESTE ES el contenido del eje E. |
-| **`CurrentExecution`** | El artefacto está, en este momento, ejecutándose en producción: el programa se ejecuta en producción, la ley se aplica en los tribunales, el modelo atiende peticiones. | Más fuerte; caracteriza la madurez L0 completa (`[T]` Teorema en el sentido de [seven-symbols](./seven-symbols.md)), pero NO es el eje E. |
-| **`PostFactumChronicle`** | Historial acumulado de ejecuciones pasadas: registros de ejecución, la trayectoria histórica del artefacto. | Material para la crónica de antifragilidad (véase [overview §1.2 erosions](./overview.md#three-erosions) y [crónica de revisiones arquitectónicas](./architectural-revisions.md)), NO el eje E. |
+| **`StructuralReadiness`** | El artefacto admite una representación funcional desplegable en cualquier entorno de la clase declarada. Disposición como **propiedad del artefacto**, no el hecho de la ejecución presente. | Sí — ESTE ES el contenido del eje E. |
+| **`CurrentExecution`** | El artefacto está, en este momento, ejecutándose en producción: el programa se ejecuta en producción, la ley se aplica en los tribunales, el modelo atiende peticiones. | Más fuerte; caracteriza la madurez L0 completa (`[T]` Teorema en el sentido de [siete símbolos](./seven-symbols.md)), pero NO es el eje E. |
+| **`PostFactumChronicle`** | Historial acumulado de ejecuciones pasadas: registros de ejecución, la trayectoria histórica del artefacto. | Material para la crónica de antifragilidad (véase [descripción general §1.2 erosiones](./overview.md#three-erosions) y [crónica de revisiones arquitectónicas](./architectural-revisions.md)), NO el eje E. |
 
 **Confusiones típicas.** *«El artefacto es ejecutable porque alguna vez
 se ejecutó»* (el tercer sentido usurpa al primero); *«el artefacto es
 ejecutable porque ahora mismo está en ejecución»* (el segundo usurpa al
-primero, aunque la operación actual puede no implicar preparación
+primero, aunque la operación actual puede no implicar disposición
 estructural para un nuevo despliegue); *«el artefacto es ejecutable
 porque en principio podría ejecutarse»* —sin confirmación de
-preparación estructural— es retórica sin contenido.
+disposición estructural— es retórica sin contenido.
 
 La auditoría CVE del eje E siempre comprueba el **primer** sentido: a
 partir de la descripción del artefacto es posible construir o desplegar
@@ -182,15 +186,16 @@ recursos externos no verificables. Eso es «representación funcional» en
 la formulación canónica.
 
 La canonicidad soporta carga estructural: un `[T]` Teorema requiere
-**preparación estructural**, no «en ejecución actualmente» ni «se
+**disposición estructural**, no «en ejecución actualmente» ni «se
 ejecutó en el pasado». Citar ejecuciones pasadas como evidencia de E es
 el punto de entrada típico para la colisión de registros
 [`AP-037 BoundlessAudit`](../anti-patterns/articulation.md#ap-037): una
 auditoría que lee «ejecutable» cuando el artefacto no es redesplegable.
 
-El núcleo expone un descriptor de acceso `is_canonical_e` en
-`ExecutabilitySense`. Entre sus tres constructores, únicamente
-`StructuralReadiness` es canónico-E:
+El auxiliar de Verum `executability_sense_is_canonical_e` (espejo del
+método del núcleo `ExecutabilitySense::is_canonical_e`) confirma que,
+entre sus tres constructores, únicamente `StructuralReadiness` es
+canónico-E:
 
 | Constructor              | `is_canonical_e()` |
 |--------------------------|:-----------------:|
@@ -202,9 +207,11 @@ El núcleo expone un descriptor de acceso `is_canonical_e` en
 // Lado de Verum — declarar el sentido explícitamente cuando importe
 @arch_module(
     lifecycle: Lifecycle.Theorem("v1.0"),
+    cve_closure_C: "my_app.cog.build",
+    cve_closure_V_strategy: VerifyStrategy.Formal,
+    cve_closure_E: "verum build",
     declarations: ShapeDeclarations {
-        e_sense: Some(ExecutabilitySense.StructuralReadiness),
-        ..ShapeDeclarations.empty()
+        e_sense: Maybe.Some(ExecutabilitySense.StructuralReadiness),
     },
 )
 module my_app.cog;
@@ -214,7 +221,7 @@ module my_app.cog;
 
 | Modo | Significado | Superficie en Verum |
 |------|-------------|---------------------|
-| **Presente** | El constructor se extrae a un binario que se ejecuta a velocidad nativa (la barra de paridad). | Una función `@verify(formal)` con `@extract(rust)`. |
+| **Presente** | El constructor se extrae a un artefacto ejecutable a velocidad nativa (la barra de paridad). | Una función `@verify(formal)` con `@extract(verum)`. |
 | **Trivial** | La ejecutabilidad no está en cuestión; la afirmación es una definición o frontera. | Declaración `type X is …;`. |
 | **Ausente** | El constructor existe en la metateoría pero no se reduce a código ejecutable. | Muchos teoremas de matemática clásica cuyas pruebas usan AC. |
 
@@ -236,7 +243,7 @@ la extracción *es* el eje E hecho operacional.
 La ejecutabilidad es binaria (¿se ejecuta el programa? sí/no). La
 eficiencia es ortogonal: un programa lento sigue siendo E-positivo.
 Verum rastrea el rendimiento como una preocupación separada mediante
-las puertas de [verification → performance](../../verification/performance.md).
+las puertas de [verificación → rendimiento](../../verification/performance.md).
 
 ## 4. Demostración de la independencia {#4-demonstrating-the-independence}
 
@@ -245,15 +252,15 @@ en cada combinación interesante.
 
 | C | V | E | Glifo | Ejemplo del mundo real |
 |---|---|---|-------|------------------------|
-| ✓ | ✓ | ✓ | `[T]` Teorema | Una función `@verify(certified)` con extracción. |
-| ✓ | trivial | ✓ | `[D]` Definición | `type DatabaseUrl is Text { … };`. |
+| presente | presente | presente | `[T]` Teorema | Una función `@verify(certified)` con extracción. |
+| presente | trivial | presente | `[D]` Definición | `type DatabaseUrl is Text { … };`. |
 | cond. | cond. | cond. | `[C]` Condicional | Un resultado del núcleo que solo se cumple en hosts POSIX. |
-| ✓ | externa | ✓ | `[P]` Postulado | Cota inferior de Joux 2009, citada pero no internalizada. |
+| presente | externa | presente | `[P]` Postulado | Cota inferior de Joux 2009, citada pero no internalizada. |
 | parcial | ausente | ausente | `[H]` Hipótesis | Una idea de diseño no demostrada con un atributo `@plan(...)`. |
 | ausente | ausente | ausente | `[I]` Interpretación | Esbozo puramente en prosa pendiente de realización. |
-| ✓ | ✓ | ausente | (raro) | Prueba en papel y lápiz expuesta en el corpus sin extracción. |
-| ausente | ✓ | ✓ | (raro) | Una comprobación computable sin testigo; p. ej., una aserción en tiempo de ejecución. |
-| ✓ | ausente | ✓ | (raro) | Código que se ejecuta pero carece de especificación — típico «TODO: demostrar después». |
+| presente | presente | ausente | (raro) | Prueba en papel y lápiz expuesta en el corpus sin extracción. |
+| ausente | presente | presente | (raro) | Una comprobación computable sin testigo; p. ej., una aserción en tiempo de ejecución. |
+| presente | ausente | presente | (raro) | Código que se ejecuta pero carece de especificación — típico «TODO: demostrar después». |
 
 Las filas «raro» son reales pero poco frecuentes. Los siete glifos
 canónicos cubren las combinaciones productivas *comunes*; las
@@ -272,7 +279,7 @@ Cada referencia cruzada lleva un **marcador de relación** en cursiva:
 *refinamiento* (añade detalle sin cambiar el alcance),
 *instanciación* (aplicación concreta del contenido de esta página),
 *operacionalización* (mecaniza el contenido de esta página), o
-*pin* (prueba de invariante entre lados).
+*anclaje* (prueba de invariante entre lados).
 
 - *marco:* [Descripción general de CVE](./overview.md) — la ley
   arquitectónica universal de CVE, incluidas la
@@ -292,4 +299,4 @@ Cada referencia cruzada lleva un **marcador de relación** en cursiva:
   — la primitiva de ATS-V que porta los siete glifos.
 - *operacionalización:* [Protocolo de auditoría](../audit-protocol.md)
   — terminación mediante el `Purpose` declarado
-  (véase [overview §4.3](./overview.md#purpose-disclosure)).
+  (véase [descripción general §4.3](./overview.md#purpose-disclosure)).

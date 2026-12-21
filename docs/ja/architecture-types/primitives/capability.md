@@ -1,18 +1,18 @@
 ---
 sidebar_position: 2
 title: "Capability — 第一級の可能性"
-description: "Capability プリミティブ：すべてのアーキテクチャ上の許可は値であり、合成を跨いで保存され、コンテキストシステムと直交する。"
+description: "Capability プリミティブ：すべてのアーキテクチャ上の許可は値であり、合成を跨いで保存され、コンテキストシステムと直交します。"
 slug: "/ja/docs/architecture-types/primitives/capability"
 locale: "ja"
 canonicalId: "architecture-types/primitives/capability"
-canonicalSha256: "9e782772b3736f23"
+canonicalSha256: "4417fe40925517a2"
 ---
 
 # Capability — 第一級の可能性 {#capability-first-class-possibility}
 
-**ケイパビリティ（capability）**とは第一級のアーキテクチャ上の許可であり、`Capability` 型の値として明示的に宣言され、cog の合成を跨いで保存され、コンパイル時に検査される。ケイパビリティが答えるのは*「この cog は何をしてよいか？」*という問いであり、*「この cog は実行時に何をする許可を与えられているか」*（それは[コンテキストシステム](../../language/context-system.md)の領域である）でも、*「本体が実際にどのような副作用を伴うか」*（それは[特性システム](../../language/type-properties.md)の領域である）でもない。
+**ケイパビリティ（capability）**とは第一級のアーキテクチャ上の許可であり、`Capability` 型の値として明示的に宣言され、cog の合成を跨いで保存され、コンパイル時に検査されます。ケイパビリティが答えるのは*「この cog は何をしてよいか？」*という問いであり、*「実行時にどのプロバイダを配線しなければならないか」*（それは[コンテキストシステム](../../language/context-system.md)の領域です）でも、*「本体がどのような計算特性を持っているか」*（それは[計算特性](../../language/functions.md#purity-and-computational-properties)の領域です）でもありません。
 
-これら 3 つの軸の直交性については[3 つの直交する軸](../orthogonality.md)で解説している。このページでは Capability プリミティブそのものに焦点を当てる。
+これら 3 つの軸の直交性については[3 つの直交する軸](../orthogonality.md)で解説しています。本ページでは Capability プリミティブそのものに焦点を当てます。
 
 ## 1. Capability 型 {#1-the-capability-type}
 
@@ -29,9 +29,9 @@ public type Capability is
     | CustomCapability(Text);
 ```
 
-9 つのバリアントがアーキテクチャ上の許可サーフェス全体を覆う。各バリアントは、同じ種類の 2 つのケイパビリティを監査者が区別するのに十分なペイロードを持つ — `Read(File("./config"))` は `Read(File("./users"))` と区別される。
+9 つのバリアントがアーキテクチャ上の許可サーフェス全体を覆います。各バリアントは、同じ種類の 2 つのケイパビリティを監査者が区別するのに十分なペイロードを持ちます — `Read(File("./config"))` は `Read(File("./users"))` と区別されます。
 
-補助的なバリアント型は、各ケイパビリティの*対象（ターゲット）*を記述する。
+補助的なバリアント型は、各ケイパビリティの*対象（ターゲット）*を記述します。
 
 ```verum
 public type ResourceTag is
@@ -58,11 +58,11 @@ public type PrivilegeRealm is
 public type TaskLifetime is
     | ScopedToParent
     | Detached
-    | Deadlined(Int);          // Unix 時間デッドライン
+    | Deadlined(Int);        // ミリ秒単位のデッドライン期間
 
 public type ExpirationPolicy is
-    | AtUnixTime(Int)
-    | AfterDuration(Int)       // 秒
+    | AtUnixTime(Int)        // Unix エポック秒
+    | AfterDuration(Int)     // ミリ秒単位の期間
     | OnEvent(Text);
 
 public type PersistenceMedium is
@@ -88,26 +88,30 @@ public type NetDirection is
     | Inbound | Outbound | Bidirectional;
 ```
 
-12 個の NetProtocol バリアントは、ATS-V がアーキテクチャ層で追跡する正準のワイヤプロトコル集合を網羅する。HTTP ファミリーでは `Http`（HTTP/1.1）と `Http2` および `Http3` を区別している。これは、デプロイ済み設定に対する監査プロトコル検査がそれぞれ異なるためである — `Http2` は Rapid-Reset（CVE-2023-44487）の表面を持ち、`Http3` は QUIC トランスポート固有の考慮事項を導入し、`Http`（1.1）には独自の歴史的な CVE 帯域が存在する。`WebSocket` / `Mqtt` / `Amqp` バリアントは、方向意味論が `Bidirectional` である双方向メッセージキュー形式のプロトコルを扱う。
+12 個の `NetProtocol` バリアントは、ATS-V がアーキテクチャ層で追跡する正準のワイヤプロトコル集合を網羅します。HTTP ファミリーでは `Http`（HTTP/1.x）と `Http2` および `Http3` を区別しています。これは、デプロイ済み設定に対する監査検査がそれぞれ異なるためです — `Http2` は Rapid-Reset（CVE-2023-44487）の表面を持ち、`Http3` は QUIC トランスポート固有の考慮事項を導入し、`Http`（1.x）には独自の運用プロファイルが存在します。`WebSocket`、`Mqtt`、および `Amqp` バリアントは、方向意味論が通常 `Bidirectional` となる双方向メッセージキュー形式のプロトコルを扱います。
 
 ## 2. 2 つのスロット — `exposes` と `requires` {#2-the-two-slots-exposes-vs-requires}
 
-cog の `Shape` は独立して記述される 2 つの制約を保持する。
+cog の `Shape` は独立して記述される 2 つの制約を保持します。
 
-- **`requires`** はコンポーネントが必要とするケイパビリティを制限する。コンパイラは推論された本体の使用状況とこの制約を比較する。明示的な要求の外にある認識された使用は `AP-001 CapabilityEscalation` となる。
-- **`exposes`** は合成のために他のコンポーネントへ提供されるケイパビリティを記述する。これは本体に追加の許可を与えるものではなく、本体の使用推論だけではこの提供サーフェスは検証されない。
+- **`requires`** はコンポーネントが必要とするケイパビリティを制限します。コンパイラは推論された本体の使用状況とこの制約を比較します。明示的な要求の外にある認識された使用は `AP-001 CapabilityEscalation` となります。
+- **`exposes`** は合成のために他のコンポーネントへ提供されるケイパビリティを記述します。これは本体に追加の許可を与えるものではなく、本体の使用推論だけではこの提供サーフェスは検証されません。
 
-省略されたフィールドはそのサーフェスに対していかなる制約も課さない。明示的な空リストはそれを空であることを制約する。`foundation` や `lifecycle` などのメタデータは `requires: []` を含意しない。ケイパビリティ宣言は実行時コンテキストプロバイダをインストールするものではない。それは[コンテキストシステム](../../language/context-system.md)における `provide` と `using` の役割である。
+省略されたフィールドはそのサーフェスに対していかなる制約も課しません。明示的な空リストはそれを空であることに制約します。`foundation` や `lifecycle` などのメタデータは `requires: []` を含意しません。ケイパビリティ宣言は実行時コンテキストプロバイダをインストールするものではありません。それは[コンテキストシステム](../../language/context-system.md)における `provide` と `using` の役割です。
 
 ## 3. 合成を跨ぐケイパビリティの保存 {#3-capability-conservation-across-composition}
 
-構造的合成検査は、コンシューマの要求（`requires`）とプロバイダの公開（`exposes`）ケイパビリティを比較する。これは与えられたアーキテクチャ値を検査するものであり、実装が実際にそれらのケイパビリティを提供していること、実行時プロバイダがインストールされていること、あるいはコンポーネントの置き換えが振る舞いとリソース所有権を保存していることを単独で証明するものではない。
+構造的合成検査は、コンシューマの要求（`requires`）とプロバイダの公開（`exposes`）ケイパビリティを比較します。これは与えられたアーキテクチャ値を検査するものであり、実装が実際にそれらのケイパビリティを提供していること、実行時プロバイダがインストールされていること、あるいはコンポーネントの置き換えが振る舞いとリソース所有権を保存していることを単独で証明するものではありません。
 
-コンパイラのケイパビリティ推論は、解決済みの呼び出しを通じて事実を個別に伝播する。ヘルパーを非公開（private）にしても、それが必要とするケイパビリティが取り除かれるわけではない。未解決の呼び出しや開いた行（open rows）はクエリ内で可視のまま残り、不完全なグラフからそれらの不在を推論することはできない。健全な実装対応（implementation-correspondence）の主張には、選択されたコード、設定、および境界契約に対する証拠も必要となる。
+コンパイラのケイパビリティ推論は、解決済みの呼び出しを通じて事実を個別に伝播します。ヘルパーを非公開（private）にしても、それが必要とするケイパビリティが取り除かれるわけではありません。未解決の呼び出しや開いた行（open rows）はクエリ内で可視のまま残り、不完全なグラフからそれらの不在を推論することはできません。健全な実装対応（implementation-correspondence）の主張には、選択されたコード、設定、および境界契約に対する証拠も必要です。
 
 ## 4. エルゴノミックコンストラクタ {#4-ergonomic-constructors}
 
-ほとんどの本番 cog は `exposes` / `requires` リストを手書きで組み立てるが、`Capability.Network(NetProtocol.Http2, NetDirection.Inbound)` を繰り返し書くのは冗長であり、意図を曇らせるほどである。標準ライブラリは、正準の Capability 値を直接生成する一連の**エルゴノミックビルダー関数（ergonomic builder functions）**を [`core.architecture.types`](https://github.com/verum-lang/verum/blob/main/core/architecture/types.vr) に同梱している。これらは糖衣構文であり、上記の正準バリアントコンストラクタもプログラムによる構築やパターンマッチのために引き続き利用できる。
+`Capability`、`Boundary`、または `ModuleShape` の値をプログラムから構築する Verum コード（たとえば Verum 側の監査ヘルパー、テストフィクスチャ、Shape ビルダーなど）において、`Capability.Network(NetProtocol.Http2, NetDirection.Inbound)` を繰り返し書くのは冗長です。標準ライブラリは、正準の `Capability` バリアントを直接返す 13 個の**エルゴノミックケイパビリティビルダー**と 2 個の **`ExpirationPolicy` ビルダー**を [`core.architecture.types`](https://github.com/verum-lang/verum/blob/main/core/architecture/types.vr) に同梱しています。
+
+:::note{title="属性構文とライブラリビルダーの違い"}
+`@arch_module(requires: [...], exposes: [...])` 属性内では、カーネルパーサ（`verum_kernel::arch_parse::parse_capability`）が AST から直接 **正準の `Capability.<Variant>(...)` コンストラクタ形式**をパースします。`@arch_module(...)` 注釈内では正準コンストラクタを使用し、ライブラリレベルで `Capability` 値を構築する Verum コードでは `capability_*` 関数を使用してください。
+:::
 
 ### 4.1 ネットワークケイパビリティビルダー {#4-1-network-capability-builders}
 
@@ -141,12 +145,12 @@ cog の `Shape` は独立して記述される 2 つの制約を保持する。
 | ビルダー | 等価な正準形式 | 用途 |
 |---|---|---|
 | `capability_time_bounded(d: &Duration)` | `Capability.TimeBound(expiration_after_duration(d))` | 型付き期間の後に期限切れとなるケイパビリティ（セッション、署名付き URL リース） |
-| `expiration_after_duration(d: &Duration)` | `ExpirationPolicy.AfterDuration(d.as_millis())` | `Capability.TimeBound(...)` と直接使用するための基盤 ExpirationPolicy 形式 |
-| `expiration_at_seconds(unix_seconds: Int)` | `ExpirationPolicy.AtUnixTime(unix_seconds)` | 絶対デッドライン用の基盤 ExpirationPolicy 形式 |
+| `expiration_after_duration(d: &Duration)` | `ExpirationPolicy.AfterDuration(d.as_millis())` | `Capability.TimeBound(...)` と直接使用するための基盤 `ExpirationPolicy` 形式 |
+| `expiration_at_seconds(unix_seconds: Int)` | `ExpirationPolicy.AtUnixTime(unix_seconds)` | 絶対デッドライン用の基盤 `ExpirationPolicy` 形式 |
 
-### 4.5 イディオマティック記述と正準記述の比較 {#4-5-idiomatic-vs-canonical-comparison}
+### 4.5 属性宣言とライブラリ構築の比較 {#4-5-attribute-declaration-vs-library-construction}
 
-**正準**バリアントコンストラクタを用いたレジストリハンドラの宣言：
+`@arch_module(...)` 内で**正準**バリアントコンストラクタを使用するモジュール宣言（`arch_parse` によって直接パースされます）：
 
 ```verum
 @arch_module(
@@ -162,147 +166,166 @@ cog の `Shape` は独立して記述される 2 つの制約を保持する。
 module verum_registry.root;
 ```
 
-**エルゴノミックビルダー**を用いた同じ宣言（イディオマティック）：
+`core.architecture.types` のエルゴノミックビルダーを用いて、**Verum ライブラリコード**内でまったく同じケイパビリティリストを構築する例：
 
 ```verum
-@arch_module(
-    exposes: [
+mount core.architecture.types.{
+    Capability,
+    capability_http2_inbound,
+    capability_http_outbound,
+    capability_persist_database,
+    capability_persist_disk,
+    capability_spawn_structured,
+    capability_time_bounded,
+};
+mount core.time.duration.Duration;
+
+public fn registry_capabilities() -> List<Capability> {
+    [
         capability_http2_inbound(),
         capability_http_outbound(),
-        capability_persist_database("postgres".to_text()),
-        capability_persist_disk("s3://verum-registry-prod/".to_text()),
+        capability_persist_database("postgres"),
+        capability_persist_disk("s3://verum-registry-prod/"),
         capability_spawn_structured(),
         capability_time_bounded(&Duration.from_hours(1)),
-    ],
-)
-module verum_registry.root;
+    ]
+}
 ```
 
-2 つの等価な表面構文は、コンパイル後の `Shape` が同一になる。監査ゲート、カーネルパーサ、およびピンテストはこれら 2 つの形式を区別しない — どちらも同じ Capability バリアント値へと降格される。cog の作成者は、高頻度のケース（HTTP、データベース、spawn、時間制限）ではエルゴノミックビルダーを使用し、珍しいプロトコル／方向の組み合わせやプログラム生成のために正準バリアントコンストラクタを取っておくことが推奨される。
+どちらもまったく同じ正準の `Capability` バリアント値を生成します。クロスサイドピンスイート（[cross-side-pin](../cross-side-pin.md)）は、13 個のケイパビリティビルダーと 2 個の有効期限ビルダーすべてが安定したシグネチャで `core/architecture/types.vr` に存在することを検証します。
 
 ### 4.6 正準バリアントを直接使うべき場面 {#4-6-when-to-use-canonical-variants-directly}
 
-エルゴノミックビルダーは高頻度のケースを網羅する。次の 3 つの状況では正準形式が求められる。
+次の 3 つの状況では正準コンストラクタが必須または推奨されます。
 
-1. **パターンマッチ**：`exposes` アームを走査する監査バンドルのコンシューマは、`Capability.Read(...)` / `Capability.Network(...)` などに対して `match` しなければならない — そこにビルダーは関与しない。
-2. **プログラムによる構築**：実行時にケイパビリティを合成するコード（テストフィクスチャ、監査バンドルのリプレイ）では、明確さのために明示的なコンストラクタが好まれる場合がある。
-3. **非一般的な形状**：`Capability.Network(NetProtocol.Mqtt, NetDirection.Bidirectional)` にはビルダーが存在しない — メッセージキュープロトコルは使用頻度が低いため、正準形式が唯一のパスとなる。
+1. **`@arch_module(...)` 属性**：カーネル属性パーサは正準の `Capability.<Variant>(...)` コンストラクタ形式に直接マッチします。
+2. **パターンマッチ**：`exposes` や `requires` を走査する監査コンシューマは、`Capability.Read(...)` や `Capability.Network(...)` などに対してマッチします。
+3. **非一般的な形状**：`Capability.Network(NetProtocol.Mqtt, NetDirection.Bidirectional)` にはビルダーが存在しません — 正準コンストラクタは `NetProtocol × NetDirection` 空間全体を網羅します。
 
-ピン規律（[cross-side-pin](../cross-side-pin.md)）は、すべてのビルダーが安定したシグネチャで存在し、文書化された正準形式を返すことを検証する。新しいビルダーを追加する際は、連動してピンを更新する必要がある。
+## 5. 行ベースのケイパビリティ推論 {#5-row-based-capability-inference}
 
-## 5. mount からのケイパビリティ推論 {#5-capability-inference-from-mounts}
+コンパイラは、行ベースの推移的解析（`verum_kernel::arch_capability_inference` および `phase_ats_v`）を通じて関数本体から必要なケイパビリティを推論します。
 
-Verum のコンパイラはインポートグラフから必要なケイパビリティを*推論*できる。`core.io.fs` をマウントする cog は、`core.io.fs` の公開ケイパビリティがそれをインポートするすべてのモジュールに流入するため、自動的に `Capability.Read(ResourceTag.File("**"))` を要求として取得する。
+- `canonical_ontology()` に登録されたパスへの直接呼び出し（たとえば `core.io.fs.read_file`、`core.net.tcp.connect`、`core.shell.exec`、`core.security.random.bytes`、`core.io.fs.fsync`）は `computed` ケイパビリティアトムを生成します。
+- 呼び出しエッジは、ローカルヘルパー（相互再帰の強連結成分 SCC を含む）およびセッション内で先にコンパイルされたモジュールを横断してサマリーを推移的に伝播します。
+- プロトコルパラメータ経由の呼び出しは、プロトコルの `@max_shape(...)` 境界を `cited` 事実として寄与します。未解決の呼び出し先や開いたコールバック行は推測されるのではなく明示的に表面化されます。
 
-この推論は保守的である — 推論されたケイパビリティは cog の実効的な `requires` リストに追加されるが、cog の*宣言された* `requires` と `exposes` が引き続き権威を持つ。推論された要求が cog の宣言を超えている場合、推論エンジンはヒントを発出する。
+モジュールが `@arch_module(requires: [...])` を記述している場合、そのピンの外側にある推論済みケイパビリティは `ATS-V-AP-001 CapabilityEscalation` を発火させます。推論されたサーフェス、記述されたピン、昇格、未使用権限（dead rights）、および未解決の呼び出しは次のコマンドで直接確認できます。
 
-```text
-hint[ATS-V-INFER-CAP-001]: cog `app.avatar_store` mounts
-  `core.io.fs` which exposes `Read(File("**"))`. Consider
-  declaring this in `requires` to make the dependency
-  explicit.
+```bash
+verum arch query --at src/avatar_store.vr --json
 ```
 
-このヒントは情報提供であり、(a) ケイパビリティを明示的に列挙するか、あるいは (b) そのマウントを、Shape がケイパビリティをカプセル化するプライベートなサブ cog の内部に閉じ込めることで抑制できる。
+完全なクエリ契約については[ATS-V-2 推論ファースト・アーキテクチャ](../ats-v2-direction.md#what-ships-today)を参照してください。
 
 ## 6. `consumes` フィールド {#6-the-consumes-field}
 
-`exposes` と `requires` に隣接して `Shape.consumes` フィールドがある。
+`ModuleShape` 上で `exposes` と `requires` に隣接しているのが `consumes: List<Text>` であり、これは cog が消費する有界リソース（エントロピーや計算予算など）を宣言します。
 
 ```verum
-public consumes: List<Text>,    // 消費される（CONSUMED）リソースタグ
+@arch_module(
+    consumes: ["randomness/16384 bytes", "compute/1000000 ops"],
+)
+module my_app.keygen;
 ```
 
-`requires` がランタイムの提供すべきケイパビリティ（典型的には*再生可能*なもの：Logger は呼び出しを跨いで持続する）を列挙するのに対し、`consumes` は*消費される*ケイパビリティを列挙する。`"randomness/4 bytes"` を消費する cog は、ランタイムのエントロピープールから一度限りの引き出しを行っている。アーキテクチャ型システムはこの引き出しを追跡するため、監査者はインポートグラフを走査することでプログラムの総乱数予算を計算できる。
+`requires` が cog 本体に許可されるケイパビリティを列挙するのに対し、`consumes` は明示的な消費エントリを追跡します。下流のアカウンティングへの自由形式文字列インジェクションを防ぐため（`AT-5` 閉包 `kernel_arch_consumes_format_check`）、すべてのエントリは次の正準文法に一致しなければなりません（MUST）。
 
-`consumes` の文字列は前方拡張性のために自由形式となっている。正準の語彙は以下の通りである。
+```text
+<resource_kind>/<positive_int> <unit>
+```
 
-| タグ | 意味 |
-|---|---|
-| `"randomness/N"` | N バイトの暗号学的乱数 |
-| `"clock/monotonic"` | 単調増加クロックの 1 回の読み取り |
-| `"deadline/N seconds"` | 親タスクのデッドライン予算のうち N 秒 |
-| `"file_descriptor/N"` | N 個のファイル記述子の割り当て |
-| `"network_socket/N"` | N 個のネットワークソケット |
+ここで `<unit>` は `{bytes, ops, ms, ns}` のいずれかです。不正な形式のエントリは `Error` 重大度で [`AP-025 DeclarationDrift`](../anti-patterns/articulation.md#ap-025) を発火させます。
+
+| エントリ例 | 意味 |
+|---------------|---------|
+| `"randomness/16384 bytes"` | 16,384 バイトの暗号学的乱数 |
+| `"compute/1000000 ops"` | 1,000,000 回の有界計算操作 |
+| `"deadline/50 ms"` | 50 ミリ秒のデッドライン予算 |
+| `"timer/500 ns"` | 500 ナノ秒のタイマー予算 |
 
 ## 7. Capability・Property・Context：直交性 {#7-capability-property-context-the-orthogonality}
 
-よくある誤解に、「ケイパビリティとは副作用をアーキテクチャ的に書き下したものと同じだ」というものがある。そうではない。これら 3 つの概念は*直交*しており、異なる役割を担う。
+よくある誤解に、「ケイパビリティとは副作用をアーキテクチャ的に書き下したものと同じだ」というものがあります。そうではありません。これら 3 つの概念は*直交*しており、異なる役割を担います。
 
 | 軸 | 存在する場所 | 検査タイミング | コスト |
-|---|---|---|---|
-| **Capability** | `@arch_module(exposes: [...])` | コンパイル時アーキテクチャ検査 | 0 ns |
-| **Property** | `fn f(...) -> T {...}` が `PropertySet`（Pure / IO / Async / Fallible / Mutates）を保持 | コンパイル時関数型検査 | 0 ns |
+|------|----------------|-------------------|------|
+| **Capability** | `@arch_module(requires: [...], exposes: [...])` | コンパイル時アーキテクチャ検査 | 0 ns |
+| **Property** | `fn f(...) -> T {...}` が `PropertySet`（`Pure` / `IO` / `Async` / `Fallible` / `Mutates` / …）を保持 | コンパイル時関数型検査 | 0 ns |
 | **Context** | `fn` 上の `using [Database, Logger]` 句 | コンパイル時 DI シグネチャ、実行時ルックアップ | ~5–30 ns ルックアップ |
 
-1 つの関数は同時に次の 3 つを持つことができる。
+1 つの関数は同時に次の 3 つを持つことができます。
 
-- アーキテクチャ上 `Capability.Network(Grpc, Outbound)` を*公開（expose）*する（cog がアウトバウンド gRPC 呼び出しを行う権利を持つ）。
-- 特性 `{Async, Fallible, IO}` を持つ（本体が実際に失敗する可能性のある非同期 I/O を実行する）。
+- `requires` で `Capability.Network(NetProtocol.Grpc, NetDirection.Outbound)` を許可する cog に属する。
+- 計算特性 `{Async, Fallible, IO}` を持つ（本体が実際に失敗する可能性のある非同期 I/O を実行する）。
 - コンテキスト `using [Logger, MetricsSink]` を要求する（ランタイムがこれらのプロバイダを提供しなければならない）。
 
-3 つの軸はそれぞれ異なる側面をカバーする。
+3 つの軸はそれぞれ異なる側面をカバーします。
 
-- 本体がネットワーク I/O を*行う*にもかかわらず、cog が `Network` を公開していない関数は `AP-001 CapabilityEscalation` となる。
-- `{Pure}` を持つにもかかわらず本体が実際に I/O を行う関数は特性型エラーとなる（ATS-V ではなく値型検査器によって捕捉される）。
-- `using [Logger]` を持つにもかかわらず呼び出し箇所が Logger を `provide` していない関数はコンテキスト解決エラーとなる（ATS-V ではなくコンテキストシステムによって捕捉される）。
+- 本体が cog の記述された `requires` ピンの外側でネットワーク I/O を行使する関数は `ATS-V-AP-001 CapabilityEscalation` となります。
+- 本体が I/O を実行する `pure fn` は計算特性エラーとなります（ATS-V ではなく型検査によって捕捉される `E503`）。
+- 呼び出し箇所が `Logger` を `provide` していない `using [Logger]` 関数はコンテキスト解決エラーとなります（ATS-V ではなくコンテキストシステムによって捕捉される `E600`）。
 
-詳細な議論については[3 つの直交する軸](../orthogonality.md)を参照のこと。
+詳細な議論については[3 つの直交する軸](../orthogonality.md)を参照してください。
 
 ## 8. 部分構造数量（Substructural quantity） {#8-substructural-quantity}
 
-ケイパビリティの「線形性」— すなわち 1 回だけ使用できるか、複数回使用できるか、あるいは決して複製できないか — は `Capability` バリアントの内部では表現*されない*。Verum はすでに `@quantity(0|1|omega)` を通じて束縛に対する部分構造論理（substructural-logic）の規律を備えている。
+ケイパビリティの多重度 — 束縛が消去されるか、厳密に 1 回だけ使用されるか、あるいは自由に使用できるか — は `Capability` バリアントの内部では表現*されません*。Verum は `@quantity(0 | 1 | omega)` を通じて束縛に対する量的型理論（QTT：Quantitative Type Theory）の規律を備えています。
 
 | 数量（Quantity） | 意味 |
-|---|---|
-| `0` | 束縛は未使用でもよい（関連論理） |
-| `1` | 束縛は厳密に 1 回だけ使用しなければならない（線形） |
-| `omega` | 束縛は自由に使用できる（非制限） |
+|----------|---------|
+| `0` | 消去（erased） — コンパイル時／証明専用の束縛、実行時の使用はゼロ |
+| `1` | 線形（linear） — 束縛は厳密に 1 回だけ使用しなければならない |
+| `omega` | 非制限（unrestricted） — 束縛は自由に使用できる（デフォルト） |
 
-ケイパビリティの*束縛*（実行時にケイパビリティを保持する値）は、それを囲む束縛形式の数量規律を継承する。線形ケイパビリティ（厳密に 1 回だけ行使できるもの）は `@quantity(1)` のもとで束縛される。ケイパビリティ*型*自体は変更されない。
-
-この分解により `Capability` は小さく保たれ（9 バリアント）、線形性は既存の部分構造構文に委譲される。ATS-V は新たな数量機構を一切導入しない。
+ケイパビリティの*束縛*は、その束縛箇所の数量規律を継承します。線形ケイパビリティ — 厳密に 1 回だけ行使できるもの — は `@quantity(1)` のもとで束縛されます（違反には `AP-002 CapabilityLeak` および `AP-016 CapabilityDuplication` のフラグが立てられます）。`Capability` *型*自体は小さく保たれ（9 バリアント）、多重度は既存の部分構造サーフェスに委譲されます。
 
 ## 9. Capability とコンテキストシステム — 両者の橋渡し {#9-capability-and-the-context-system-bridging-the-two}
 
-コンテキストシステム（`using [Database, Logger]`）は Verum の実行時 DI 機構であり、Capability プリミティブは Verum のコンパイル時アーキテクチャ機構である。両者は一方向の変換規則を介して協調する。
+コンテキストシステム（`using [Database, Logger]`）は Verum の実行時 DI 機構であり、Capability プリミティブは Verum のコンパイル時アーキテクチャ機構です。両者は非対称に協調します。
 
 ```text
-context  →  capability    : every context entry implies a Read(<resource>) capability
-capability ↛ context       : a capability does NOT imply a context (over-declaration is fine)
+context    →  capability  : using [Database, Logger] motivates pinning those resources in requires
+capability ↛  context     : declaring a capability does NOT install or imply a runtime provider
 ```
 
-`using [Database, Logger]` と宣言された関数は、それを囲む cog において少なくとも以下を列挙しなければならない。
-
-- Database に対する `Capability.Read(ResourceTag.Database(name))`
-- Logger に対する `Capability.Read(ResourceTag.Logger)`
-
-cog の `exposes` リストにこれらのいずれかが欠けている場合、型検査器は cog 宣言箇所だけでなく、*そのコンテキストを使用する呼び出し箇所*で CapabilityEscalation 診断を発出する。これにより診断メッセージが違反コードを正確に指し示すことが保証される。
+関数が `Database` と `Logger` に依存する cog は、`@arch_module(requires: [...])` 内に一致するアーキテクチャピン — たとえば `Capability.Read(ResourceTag.Database("main"))` と `Capability.Read(ResourceTag.Logger)` — を記録し、一方で呼び出し箇所は `provide` によって実行時実装を供給します。ケイパビリティ宣言が実行時プロバイダを自動合成することは決してなく、実行時の `provide` ブロックが cog の記述された `@arch_module(requires: [...])` ピンを広げることも決してありません。
 
 ## 10. カスタムケイパビリティ {#10-custom-capabilities}
 
-正準セットを超えるケイパビリティタグを必要とするコードベースでは `Capability.CustomCapability(Text)` を使用する。テキストは自由形式であり、正準バリアントとまったく同様にケイパビリティ保存に関与する。規約として、カスタムタグには cog の名前空間をプレフィックスとして付ける（例：`"my_app/admin_console"`）。
+組み込みの 8 バリアントを超えるケイパビリティタグを必要とするコードベースでは、Verum 側で `Capability.CustomCapability(Text)`（`@arch_module(...)` 内では `Capability.Custom("tag")`）を使用します。
 
-カスタムケイパビリティは、監査ゲートがそれらを解釈する方法を知らないという意味で第二級である。カスタムケイパビリティは `verum audit --arch-discharges` レポートにそのまま（verbatim）出力され、その意味を理解するのは監査者の責任となる。
+攻撃ベクトル `AT-1`（`core.architecture.anti_patterns` の `kernel_arch_capability_ontology_check`）を閉じるため、カスタムケイパビリティタグは検証なしの自由形式文字列では**ありません**。`@arch_module(...)` 宣言内で使用されるすべてのカスタムタグは、正準ケイパビリティ存在論（`core.architecture.capability_ontology.ATS_V_CANONICAL_CAPABILITIES`）またはコーパス拡張レジストリに登録されている必要があります。基本登録済みの 7 つのカスタムタグは次のとおりです。
+
+- `"logger"`、`"metrics"`、`"tracing"`（可観測性）
+- `"config_read"`、`"config_admin"`（設定；`config_admin` は `transfers_privilege: true` を設定）
+- `"supervisor_spawn"`（構造化並行性スーパービジョン）
+- `"kernel_intrinsic"`（カーネル放電呼び出し；`transfers_privilege: true`）
+
+未登録のカスタムタグは未検査の権限として静かに通過するのではなく、ATS-V フェーズで拒否されます。
 
 ## 11. 実例 — ケイパビリティフロー {#11-worked-example-capability-flow}
 
-3 つの cog からなるスタックを考える。
+3 つの cog からなるスタックを考えます。
 
 ```text
    app.web_handler  ─────► app.avatar_store  ─────►  storage.s3_client
    (HTTP boundary)         (Avatar logic)            (S3 wire calls)
 ```
 
-アーキテクチャ形状は次の通りである。
+アーキテクチャ形状は次のとおりです。
 
 ```verum
 @arch_module(
-    exposes: [Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)],
+    requires: [Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)],
+    exposes:  [Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)],
 )
 module storage.s3_client;
 
 @arch_module(
+    requires:      [Capability.Network(NetProtocol.Tcp, NetDirection.Outbound),
+                    Capability.Read(ResourceTag.Database("user_avatars")),
+                    Capability.Write(ResourceTag.Database("user_avatars"))],
     exposes:       [Capability.Read(ResourceTag.Database("user_avatars")),
                     Capability.Write(ResourceTag.Database("user_avatars"))],
     composes_with: ["storage.s3_client"],
@@ -311,33 +334,36 @@ module storage.s3_client;
 module app.avatar_store;
 
 @arch_module(
+    requires:      [Capability.Read(ResourceTag.Database("user_avatars")),
+                    Capability.Write(ResourceTag.Database("user_avatars"))],
     exposes:       [Capability.Network(NetProtocol.Http, NetDirection.Inbound)],
     composes_with: ["app.avatar_store"],
 )
 module app.web_handler;
 ```
 
-型検査器が確認する内容は以下の通りである。
+アーキテクチャ検査が確認する内容は以下のとおりです。
 
-1. `storage.s3_client` はアウトバウンド TCP を公開する。✓
-2. `app.avatar_store` は `s3_client` をインポートしており、推移的にアウトバウンド TCP を取り込むが、`avatar_store` はアウトバウンド Network を公開し*ない*。したがって本体は、公開インターフェースが `Avatar` 値のみを扱う関数の背後にネットワーク呼び出しを*カプセル化*しなければならない。コンパイラは cog 本体を走査し、いずれかのパブリック関数がネットワーク型（TcpStream、GrpcChannel など）を返したり受け取ったりしている場合、`AP-001 CapabilityEscalation` を発火させる。
-3. `app.web_handler` はインバウンド HTTP を公開し、`avatar_store` と合成される。web_handler の公開サーフェスは HTTP であり、背後の S3 呼び出しは見え*ない*。✓
+1. `storage.s3_client` は `requires` でアウトバウンド TCP を固定し、`exposes` でそれを提供します。
+2. `app.avatar_store` は `storage.s3_client`（その `exposes` がアウトバウンド TCP 要件を満たす）と合成され、`Network` を再公開することなくデータベースの読み書きのみを上流の呼び出し元へ公開します。
+3. `app.web_handler` は `app.avatar_store`（その `exposes` が `web_handler` のデータベース要件を満たす）と合成され、インバウンド HTTP を公開します。
 
-この合成はアーキテクチャ層において適切に型付けされている。監査者は関数本体を一切読むことなく、3 つの Shape を読むだけでアーキテクチャ上の意図を読み取ることができる。
+監査者は 3 つの Shape を読むだけでスタック全体にわたる意図されたケイパビリティのカプセル化を把握でき、`verum arch query` は各 cog の本体を記述された `requires` ピンに対して検証します。
 
 ## 12. ケイパビリティとセキュリティ境界 {#12-capability-and-security-boundaries}
 
-ATS-V ケイパビリティは*アーキテクチャ上*の規律であり、サンドボックスではない。これらは監査者に*プログラムが何をしてよいか*を伝えるものであり、それ自体で悪意ある cog がシステムコール層に到達するのを防ぐわけではない。実行時サンドボックス化については、同じケイパビリティ語彙のもとで実行時ラベルフロー制御を実装する [security/regions](../../stdlib/security/regions.md) および [security/labels](../../stdlib/security/labels.md) を参照のこと。
+ATS-V ケイパビリティは*アーキテクチャ上*の規律であり、サンドボックスではありません。これらは監査者に*プログラムが何をしてよいか*を伝えるものであり、それ自体で悪意ある cog がシステムコール層に到達するのを防ぐわけではありません。実行時サンドボックス化については、同じケイパビリティ語彙のもとで実行時ラベルフロー制御を実装する [security/regions](../../stdlib/security/regions.md) および [security/labels](../../stdlib/security/labels.md) を参照してください。
 
-アーキテクチャケイパビリティと実行時リージョンは協調する。`Capability.Network(Tcp, Outbound)` を宣言し、実行時にネットワークアクセスを剥奪するリージョン内で実行される cog は、アーキテクチャ的には型適格であるが、実行時チェックに*確実に*引っかかる。これら 2 つの層は独立した品質ゲートである。
+アーキテクチャケイパビリティと実行時リージョンは協調します。`Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)` を宣言し、実行時にネットワークアクセスを剥奪するリージョン内で実行される cog は、アーキテクチャ的には型適格ですが、実行時チェックに*確実に*引っかかります。これら 2 つの層は独立した品質ゲートです。
 
 ## 13. 相互参照 {#13-cross-references}
 
 - [3 つの直交する軸](../orthogonality.md) — Capability / Property / Context。
 - [Boundary](./boundary.md) — cog エッジを横断するもの。
-- [Shape](./shape.md) — 集約キャリア。
+- [Shape](./shape.md) — 集約担い手。
+- [ATS-V-2 推論ファースト・アーキテクチャ](../ats-v2-direction.md) — 行ベースのケイパビリティ推論と `verum arch query`。
 - [アンチパターン AP-001 CapabilityEscalation](../anti-patterns/classical.md#ap-001)
 - [アンチパターン AP-022 CapabilityLaundering](../anti-patterns/articulation.md#ap-022)
-- [コンテキストシステム](../../language/context-system.md) — ケイパビリティをプロバイダとして公開する実行時 DI 機構。
-- [型特性（Type properties）](../../language/type-properties.md) — 関数レベルの計算特性システム。
+- [コンテキストシステム](../../language/context-system.md) — 依存関係をプロバイダとして公開する実行時 DI 機構。
+- [関数 — 純粋性と計算特性](../../language/functions.md#purity-and-computational-properties) — 関数レベルの計算特性システム。
 - [セキュリティケイパビリティ](../../stdlib/security/capabilities.md) — 実行時ラベルフロー強制。

@@ -5,7 +5,7 @@ description: "Das Capability-Primitiv: Jede architektonische Berechtigung ist ei
 slug: "/de/docs/architecture-types/primitives/capability"
 locale: "de"
 canonicalId: "architecture-types/primitives/capability"
-canonicalSha256: "9e782772b3736f23"
+canonicalSha256: "4417fe40925517a2"
 ---
 
 # Capability — erstklassige Möglichkeit {#capability-first-class-possibility}
@@ -13,10 +13,11 @@ canonicalSha256: "9e782772b3736f23"
 Eine **Capability** ist eine erstklassige architektonische Berechtigung: ein Wert
 vom Typ `Capability`, der explizit deklariert wird, über die Cog-Komposition
 hinweg erhalten bleibt und zur Kompilierzeit geprüft wird. Capabilities beantworten
-die Frage *„Was darf dieses Cog tun?“* — nicht *„Was darf dieses Cog
-zur Laufzeit tun?“* (das ist das [Kontextsystem](../../language/context-system.md))
-und nicht *„Welche Seiteneffekte trägt der Rumpf tatsächlich?“* (das ist das
-[Eigenschaftssystem](../../language/type-properties.md)).
+die Frage *„Was darf dieses Cog tun?“* — nicht *„Welche Provider müssen zur
+Laufzeit verdrahtet werden?“* (das ist das
+[Kontextsystem](../../language/context-system.md)) und nicht *„Welche
+Berechnungseigenschaften trägt der Rumpf?“* (das sind die
+[Berechnungseigenschaften](../../language/functions.md#purity-and-computational-properties)).
 
 Die Orthogonalität dieser drei Achsen ist in
 [Drei orthogonale Achsen](../orthogonality.md) dokumentiert. Diese Seite
@@ -70,11 +71,11 @@ public type PrivilegeRealm is
 public type TaskLifetime is
     | ScopedToParent
     | Detached
-    | Deadlined(Int);          // Unix-Zeit-Frist
+    | Deadlined(Int);        // Fristdauer in Millisekunden
 
 public type ExpirationPolicy is
-    | AtUnixTime(Int)
-    | AfterDuration(Int)       // Sekunden
+    | AtUnixTime(Int)        // Unix-Epochensekunden
+    | AfterDuration(Int)     // Dauer in Millisekunden
     | OnEvent(Text);
 
 public type PersistenceMedium is
@@ -101,17 +102,18 @@ public type NetDirection is
 ```
 
 Die 12 `NetProtocol`-Varianten decken die kanonische Menge an
-Wire-Protokollen ab, die ATS-V auf der Architekturebene verfolgt. Die HTTP-Familie
-unterscheidet `Http` (HTTP/1.1) von `Http2` und `Http3`, weil sich die
-Audit-Protokollprüfungen gegenüber der deployten Konfiguration unterscheiden —
-`Http2` trägt die Rapid-Reset-Fläche (CVE-2023-44487), `Http3` führt
-QUIC-Transportaspekte ein, und `Http` (1.1) hat sein eigenes historisches
-CVE-Band. Die Varianten `WebSocket` / `Mqtt` / `Amqp` decken bidirektionale
-Message-Queue-Protokolle ab, bei denen die Richtungssemantik `Bidirectional` ist.
+Wire-Protokollen ab, die ATS-V auf der Architekturebene verfolgt. Die
+HTTP-Familie unterscheidet `Http` (HTTP/1.x) von `Http2` und `Http3`,
+weil sich die Auditprüfungen gegenüber der deployten Konfiguration
+unterscheiden — `Http2` trägt die Rapid-Reset-Fläche (CVE-2023-44487),
+`Http3` führt QUIC-Transportaspekte ein, und `Http` (1.x) besitzt sein
+eigenes Betriebsprofil. Die Varianten `WebSocket`, `Mqtt` und `Amqp`
+decken bidirektionale Message-Queue-Protokolle ab, bei denen die
+Richtungssemantik typischerweise `Bidirectional` ist.
 
 ## 2. Die beiden Slots — `exposes` vs. `requires` {#2-the-two-slots-exposes-vs-requires}
 
-Die `Shape` eines Cogs trägt zwei unabhängig verfasste Einschränkungen:
+Das `Shape` eines Cogs trägt zwei unabhängig verfasste Einschränkungen:
 
 - **`requires`** begrenzt die Capabilities, die die Komponente benötigt. Der Compiler
   vergleicht die inferierte Rumpf-Nutzung mit dieser Einschränkung. Eine erkannte
@@ -143,15 +145,23 @@ für den ausgewählten Code, die Konfiguration und den Boundary-Vertrag.
 
 ## 4. Ergonomische Konstruktoren {#4-ergonomic-constructors}
 
-Die meisten Produktions-Cogs stellen ihre `exposes`- / `requires`-Listen
-von Hand zusammen, und wiederholt `Capability.Network(NetProtocol.Http2,
-NetDirection.Inbound)` zu schreiben ist ausführlich genug, um die Absicht zu
-verschleiern. Die Standardbibliothek liefert einen Satz **ergonomischer
-Builder-Funktionen** in
+In Verum-Code, der `Capability`-, `Boundary`- oder `ModuleShape`-Werte
+programmatisch konstruiert (beispielsweise Verum-seitige Audit-Helfer,
+Test-Fixtures oder Shape-Builder), ist wiederholtes Schreiben von
+`Capability.Network(NetProtocol.Http2, NetDirection.Inbound)` ausführlich.
+Die Standardbibliothek liefert dreizehn **ergonomische Capability-Builder**
+und zwei **`ExpirationPolicy`-Builder** in
 [`core.architecture.types`](https://github.com/verum-lang/verum/blob/main/core/architecture/types.vr),
-die die kanonischen Capability-Werte direkt erzeugen. Dies ist syntaktischer
-Zucker — die obigen kanonischen Varianten-Konstruktoren bleiben für die
-programmatische Konstruktion und das Pattern-Matching verfügbar.
+welche die kanonischen `Capability`-Varianten direkt zurückgeben.
+
+:::note{title="Attributsyntax vs. Bibliotheks-Builder"}
+In `@arch_module(requires: [...], exposes: [...])`-Attributen parst der
+Kernel-Parser (`verum_kernel::arch_parse::parse_capability`) **kanonische
+`Capability.<Variant>(...)`-Konstruktorformen** direkt aus dem AST.
+Verwenden Sie die kanonischen Konstruktoren innerhalb von
+`@arch_module(...)`-Annotationen und die `capability_*`-Funktionen in
+Verum-Code, der `Capability`-Werte auf Bibliotheksebene konstruiert.
+:::
 
 ### 4.1 Netzwerk-Capability-Builder {#4-1-network-capability-builders}
 
@@ -188,10 +198,10 @@ programmatische Konstruktion und das Pattern-Matching verfügbar.
 | `expiration_after_duration(d: &Duration)` | `ExpirationPolicy.AfterDuration(d.as_millis())` | Die zugrundeliegende `ExpirationPolicy`-Form zur direkten Verwendung mit `Capability.TimeBound(...)` |
 | `expiration_at_seconds(unix_seconds: Int)` | `ExpirationPolicy.AtUnixTime(unix_seconds)` | Die zugrundeliegende `ExpirationPolicy`-Form für absolute Fristen |
 
-### 4.5 Vergleich: idiomatisch vs. kanonisch {#4-5-idiomatic-vs-canonical-comparison}
+### 4.5 Attributdeklaration vs. Bibliothekskonstruktion {#4-5-attribute-declaration-vs-library-construction}
 
-Eine Registry-Handler-Deklaration unter Verwendung **kanonischer**
-Varianten-Konstruktoren:
+Eine Moduldeklaration mit **kanonischen** Varianten-Konstruktoren in
+`@arch_module(...)` (direkt von `arch_parse` geparst):
 
 ```verum
 @arch_module(
@@ -207,101 +217,116 @@ Varianten-Konstruktoren:
 module verum_registry.root;
 ```
 
-Dieselbe Deklaration unter Verwendung **ergonomischer Builder** (idiomatisch):
+Konstruktion exakt derselben Capability-Liste in **Verum-Bibliothekscode**
+unter Verwendung der ergonomischen Builder aus `core.architecture.types`:
 
 ```verum
-@arch_module(
-    exposes: [
+mount core.architecture.types.{
+    Capability,
+    capability_http2_inbound,
+    capability_http_outbound,
+    capability_persist_database,
+    capability_persist_disk,
+    capability_spawn_structured,
+    capability_time_bounded,
+};
+mount core.time.duration.Duration;
+
+public fn registry_capabilities() -> List<Capability> {
+    [
         capability_http2_inbound(),
         capability_http_outbound(),
-        capability_persist_database("postgres".to_text()),
-        capability_persist_disk("s3://verum-registry-prod/".to_text()),
+        capability_persist_database("postgres"),
+        capability_persist_disk("s3://verum-registry-prod/"),
         capability_spawn_structured(),
         capability_time_bounded(&Duration.from_hours(1)),
-    ],
-)
-module verum_registry.root;
+    ]
+}
 ```
 
-Zwei äquivalente Oberflächen, dieselbe kompilierte `Shape`. Das Audit-Gate,
-der Kernel-Parser und die Pin-Tests unterscheiden die beiden Formen nicht —
-beide werden auf dieselben `Capability`-Variantenwerte abgesenkt. Autoren von
-Cogs sind angehalten, die ergonomischen Builder für die häufigen Fälle (HTTP,
-Datenbank, Spawn, Zeitbindung) zu nutzen und die kanonischen Varianten-Konstruktoren
-für ungewöhnliche Protokoll-/Richtungskombinationen oder programmatische Erzeugung
-vorzubehalten.
+Beide erzeugen exakt dieselben kanonischen `Capability`-Variantenwerte.
+Die seitenübergreifende Pin-Suite ([Seitenübergreifender Pin](../cross-side-pin.md))
+verifiziert, dass alle dreizehn Capability-Builder und beide
+Ablauf-Builder in `core/architecture/types.vr` mit stabilen Signaturen
+existieren.
 
 ### 4.6 Wann kanonische Varianten direkt zu verwenden sind {#4-6-when-to-use-canonical-variants-directly}
 
-Die ergonomischen Builder decken die häufigen Fälle ab. Drei Situationen
-erfordern die kanonische Form:
+Drei Situationen erfordern oder bevorzugen die kanonischen Konstruktoren:
 
-1. **Pattern-Matching**: Ein Audit-Bundle-Konsument, der `exposes`-Zweige
-   durchläuft, muss mittels `match` gegen `Capability.Read(...)` /
-   `Capability.Network(...)` usw. prüfen — hier sind keine Builder beteiligt.
-2. **Programmatische Konstruktion**: Code, der Capabilities zur Laufzeit
-   synthetisiert (Test-Fixtures, Audit-Bundle-Replay), bevorzugt der Klarheit
-   halber oft den expliziten Konstruktor.
+1. **`@arch_module(...)`-Attribute**: Der Kernel-Attributparser matcht
+   kanonische `Capability.<Variant>(...)`-Konstruktorformen direkt.
+2. **Pattern-Matching**: Ein Audit-Konsument, der `exposes` oder
+   `requires` durchläuft, prüft gegen `Capability.Read(...)`,
+   `Capability.Network(...)` usw.
 3. **Ungewöhnliche Shapes**: `Capability.Network(NetProtocol.Mqtt,
-   NetDirection.Bidirectional)` besitzt keinen Builder — Message-Queue-Protokolle
-   sind selten genug, dass die kanonische Form der einzige Pfad ist.
+   NetDirection.Bidirectional)` besitzt keinen Builder — kanonische
+   Konstruktoren decken den gesamten `NetProtocol × NetDirection`-Raum ab.
 
-Die Pin-Disziplin ([cross-side-pin](../cross-side-pin.md)) verifiziert, dass
-jeder Builder mit einer stabilen Signatur existiert und die dokumentierte
-kanonische Form zurückgibt. Das Hinzufügen eines neuen Builders erfordert die
-gleichschrittige Aktualisierung des Pins.
+## 5. Zeilenbasierte Capability-Inferenz {#5-row-based-capability-inference}
 
-## 5. Capability-Inferenz aus Mounts {#5-capability-inference-from-mounts}
+Der Compiler inferiert erforderliche Capabilities aus Funktionsrümpfen
+durch zeilenbasierte transitive Analyse
+(`verum_kernel::arch_capability_inference` und `phase_ats_v`):
 
-Verums Compiler kann erforderliche Capabilities aus dem Import-Graphen
-*inferieren*. Ein Cog, das `core.io.fs` einbindet (`mount`), nimmt automatisch
-`Capability.Read(ResourceTag.File("**"))` als Anforderung auf, weil die
-exponierten Capabilities von `core.io.fs` in jeden fließen, der es
-importiert.
+- Direkte Aufrufe an Pfade, die in `canonical_ontology()` registriert sind
+  (beispielsweise `core.io.fs.read_file`, `core.net.tcp.connect`,
+  `core.shell.exec`, `core.security.random.bytes`, `core.io.fs.fsync`),
+  erzeugen `computed`-Capability-Atome.
+- Aufrufkanten propagieren Zusammenfassungen transitiv über lokale
+  Hilfsfunktionen (einschließlich wechselseitig rekursiver SCCs) und
+  zuvor in derselben Sitzung kompilierte Module hinweg.
+- Aufrufe über Protokollparameter tragen die `@max_shape(...)`-Schranke
+  des Protokolls als `cited`-Fakt bei; nicht aufgelöste Aufrufziele und
+  offene Callback-Zeilen werden explizit ausgewiesen statt geraten.
 
-Die Inferenz ist konservativ — die inferierten Capabilities werden zur
-effektiven `requires`-Liste des Cogs hinzugefügt, aber die *deklarierten*
-`requires` und `exposes` des Cogs bleiben maßgeblich. Wenn die inferierten
-Anforderungen das übersteigen, was das Cog deklariert, gibt die
-Inferenz-Engine einen Hinweis aus:
+Wenn ein Modul `@arch_module(requires: [...])` verfasst, löst jede
+inferierte Capability außerhalb dieses Pins
+`ATS-V-AP-001 CapabilityEscalation` aus. Inspizieren Sie die inferierte
+Oberfläche, verfasste Pins, Eskalationen, tote Rechte (`dead_rights`) und
+nicht aufgelöste Aufrufe direkt über:
 
-```text
-hint[ATS-V-INFER-CAP-001]: cog `app.avatar_store` mounts
-  `core.io.fs` which exposes `Read(File("**"))`. Consider
-  declaring this in `requires` to make the dependency
-  explicit.
+```bash
+verum arch query --at src/avatar_store.vr --json
 ```
 
-Der Hinweis ist informativ; Sie können ihn unterdrücken, indem Sie
-entweder (a) die Capability explizit auflisten oder (b) den Mount in ein
-privates Unter-Cog einschließen, dessen Shape die Capability kapselt.
+Siehe [ATS-V-2 Inference-First-Architektur](../ats-v2-direction.md#what-ships-today)
+für den vollständigen Abfragevertrag.
 
 ## 6. Das Feld `consumes` {#6-the-consumes-field}
 
-Unmittelbar neben `exposes` und `requires` steht das Feld `Shape.consumes`:
+Unmittelbar neben `exposes` und `requires` auf `ModuleShape` steht
+`consumes: List<Text>`, das begrenzte Ressourcen deklariert, die das Cog
+verbraucht (wie Entropie- oder Rechenbudgets):
 
 ```verum
-public consumes: List<Text>,    // Ressourcen-Tags, die VERBRAUCHT werden
+@arch_module(
+    consumes: ["randomness/16384 bytes", "compute/1000000 ops"],
+)
+module my_app.keygen;
 ```
 
-Während `requires` Capabilities aufführt, welche die Laufzeit bereitstellen
-muss — typischerweise *erneuerbare* (ein Logger bleibt über Aufrufe hinweg
-bestehen) — führt `consumes` Capabilities auf, die *verbraucht* werden.
-Ein Cog, das `"randomness/4 bytes"` konsumiert, tätigt eine einmalige
-Entnahme aus dem Entropie-Pool der Laufzeit; das architektonische Typsystem
-verfolgt diese Entnahme, sodass ein Auditor das gesamte Zufallsbudget des
-Programms durch Ablaufen des Import-Graphen berechnen kann.
+Während `requires` Capabilities aufführt, die für den Rumpf des Cogs
+erlaubt sind, verfolgt `consumes` explizite Verbrauchseinträge. Um eine
+freie String-Injektion in die nachgelagerte Abrechnung zu verhindern
+(`AT-5`-Abschluss `kernel_arch_consumes_format_check`), MUSS jeder
+Eintrag der kanonischen Grammatik genügen:
 
-`consumes`-Strings sind für zukünftige Erweiterbarkeit frei wählbar. Das
-kanonische Vokabular lautet:
+```text
+<resource_kind>/<positive_int> <unit>
+```
 
-| Tag | Bedeutung |
-|-----|-----------|
-| `"randomness/N"` | N Bytes kryptografischer Zufälligkeit |
-| `"clock/monotonic"` | ein Lesezugriff auf die monotone Uhr |
-| `"deadline/N seconds"` | N Sekunden aus dem Fristbudget des Eltern-Tasks |
-| `"file_descriptor/N"` | N Dateideskriptor-Allokationen |
-| `"network_socket/N"` | N Netzwerk-Sockets |
+wobei `<unit>` eines von `{bytes, ops, ms, ns}` ist. Fehlerhaft
+formatierte Einträge lösen
+[`AP-025 DeclarationDrift`](../anti-patterns/articulation.md#ap-025) mit
+Schweregrad `Error` aus.
+
+| Beispieleintrag | Bedeutung |
+|-----------------|-----------|
+| `"randomness/16384 bytes"` | 16 384 Bytes kryptografischer Zufälligkeit |
+| `"compute/1000000 ops"` | 1 000 000 begrenzte Rechenoperationen |
+| `"deadline/50 ms"` | 50 Millisekunden Fristbudget |
+| `"timer/500 ns"` | 500 Nanosekunden Timer-Budget |
 
 ## 7. Capability — Eigenschaft — Kontext: die Orthogonalität {#7-capability-property-context-the-orthogonality}
 
@@ -311,89 +336,99 @@ drei Konzepte sind *orthogonal* und erfüllen unterschiedliche Rollen.
 
 | Achse | Wo sie lebt | Wann sie geprüft wird | Kosten |
 |-------|-------------|-----------------------|--------|
-| **Capability** | `@arch_module(exposes: [...])` | Kompilierzeit (Architektur) | 0 ns |
-| **Eigenschaft (Property)** | `fn f(...) -> T {...}` trägt `PropertySet` (Pure / IO / Async / Fallible / Mutates) | Kompilierzeit (Funktionstyp) | 0 ns |
+| **Capability** | `@arch_module(requires: [...], exposes: [...])` | Kompilierzeit (Architektur) | 0 ns |
+| **Eigenschaft (Property)** | `fn f(...) -> T {...}` trägt `PropertySet` (`Pure` / `IO` / `Async` / `Fallible` / `Mutates` / …) | Kompilierzeit (Funktionstyp) | 0 ns |
 | **Kontext (Context)** | `using [Database, Logger]`-Klausel an `fn` | Kompilierzeit (DI-Signatur), Laufzeit (Lookup) | ~5–30 ns Lookup |
 
 Eine Funktion kann gleichzeitig:
 
-- Architektonisch `Capability.Network(Grpc, Outbound)` *exponieren*
-  (das Cog hat das Recht, ausgehende gRPC-Aufrufe zu tätigen).
-- Die Eigenschaft `{Async, Fallible, IO}` tragen (ihr Rumpf führt
-  tatsächlich asynchrone I/O aus, die fehlschlagen kann).
-- Den Kontext `using [Logger, MetricsSink]` erfordern (die Laufzeit
-  muss diese Provider bereitstellen).
+- Zu einem Cog gehören, dessen `requires`
+  `Capability.Network(NetProtocol.Grpc, NetDirection.Outbound)` erlaubt.
+- Die Berechnungseigenschaften `{Async, Fallible, IO}` tragen (ihr Rumpf
+  führt tatsächlich asynchrone I/O aus, die fehlschlagen kann).
+- Den Kontext `using [Logger, MetricsSink]` erfordern (die Laufzeit muss
+  diese Provider bereitstellen).
 
 Jede der drei Achsen deckt einen anderen Aspekt ab:
 
-- Eine Funktion, deren Rumpf Netzwerk-I/O *ausführt*, deren Cog aber KEIN
-  `Network` exponiert, ist eine `AP-001 CapabilityEscalation`.
-- Eine Funktion mit `{Pure}`, deren Rumpf tatsächlich I/O ausführt, ist
-  ein Eigenschafts-Typfehler (abgefangen vom Wert-Typprüfer, nicht von
-  ATS-V).
-- Eine Funktion `using [Logger]`, deren Aufrufort keinen Logger mittels
-  `provide` bereitstellt, ist ein Kontextauflösungsfehler (abgefangen
-  vom Kontextsystem, nicht von ATS-V).
+- Eine Funktion, deren Rumpf Netzwerk-I/O außerhalb des verfassten
+  `requires`-Pins ihres Cogs ausübt, ist eine
+  `ATS-V-AP-001 CapabilityEscalation`.
+- Eine `pure fn`, deren Rumpf I/O ausführt, ist ein
+  Berechnungseigenschafts-Fehler (`E503`, abgefangen von der Typprüfung,
+  nicht von ATS-V).
+- Eine Funktion `using [Logger]`, deren Aufrufort keinen `Logger` mittels
+  `provide` bereitstellt, ist ein Kontextauflösungsfehler (`E600`,
+  abgefangen vom Kontextsystem, nicht von ATS-V).
 
 Für die vollständige Diskussion siehe [Drei orthogonale Achsen](../orthogonality.md).
 
 ## 8. Substrukturelle Quantität {#8-substructural-quantity}
 
-Die „Linearität“ einer Capability — darf sie einmal, mehrfach oder niemals
-dupliziert verwendet werden? — wird *nicht* innerhalb der `Capability`-Variante
-ausgedrückt. Verum trägt bereits eine Disziplin substruktureller Logik
-auf Bindungen über `@quantity(0|1|omega)`:
+Die Multiplizität einer Capability — ob eine Bindung gelöscht, genau
+einmal verwendet oder frei verwendet wird — wird *nicht* innerhalb der
+`Capability`-Variante ausgedrückt. Verum trägt eine Quantitative
+Type Theory (QTT)-Disziplin auf Bindungen über `@quantity(0 | 1 | omega)`:
 
 | Quantität | Bedeutung |
 |-----------|-----------|
-| `0` | Bindung darf unbenutzt bleiben (relevante Logik) |
-| `1` | Bindung muss genau einmal verwendet werden (linear) |
-| `omega` | Bindung darf frei verwendet werden (uneingeschränkt) |
+| `0` | gelöscht (erased) — Bindung nur zur Kompilier-/Beweiszeit, null Laufzeitverwendungen |
+| `1` | linear — Bindung muss genau einmal verwendet werden |
+| `omega` | uneingeschränkt — Bindung darf frei verwendet werden (Standard) |
 
-Eine Capability-*Bindung* (der Wert, der die Capability zur Laufzeit hält)
-erbt die Quantitätsdisziplin der umgebenden Bindungsform. Eine lineare
-Capability — eine, die genau einmal ausgeübt werden darf — wird unter
-`@quantity(1)` gebunden. Der Capability-*Typ* selbst bleibt unverändert.
-
-Diese Zerlegung hält `Capability` klein (neun Varianten) und delegiert
-Linearität an die bestehende substrukturelle Oberfläche. ATS-V führt
-keinerlei neue Quantitätsmaschinerie ein.
+Eine Capability-*Bindung* erbt die Quantitätsdisziplin ihrer
+Bindungsstelle. Eine lineare Capability — eine, die genau einmal ausgeübt
+werden darf — wird unter `@quantity(1)` gebunden (Verstöße werden durch
+`AP-002 CapabilityLeak` und `AP-016 CapabilityDuplication` gemeldet). Der
+`Capability`-*Typ* selbst bleibt klein (neun Varianten) und delegiert die
+Multiplizität an die bestehende substrukturelle Oberfläche.
 
 ## 9. Capability und das Kontextsystem — die Brücke zwischen beiden {#9-capability-and-the-context-system-bridging-the-two}
 
-Das Kontextsystem (`using [Database, Logger]`) ist Verums Laufzeit-DI-Mechanismus;
-das Capability-Primitiv ist Verums Architekturmechanismus zur Kompilierzeit.
-Sie arbeiten über eine einseitige Übersetzungsregel zusammen:
+Das Kontextsystem (`using [Database, Logger]`) ist Verums
+Laufzeit-DI-Mechanismus; das Capability-Primitiv ist Verums
+Architekturmechanismus zur Kompilierzeit. Sie kooperieren asymmetrisch:
 
 ```text
-context  →  capability    : every context entry implies a Read(<resource>) capability
-capability ↛ context       : a capability does NOT imply a context (over-declaration is fine)
+context    →  capability  : using [Database, Logger] motivates pinning those resources in requires
+capability ↛  context     : declaring a capability does NOT install or imply a runtime provider
 ```
 
-Eine als `using [Database, Logger]` deklarierte Funktion muss in ihrem
-umschließenden Cog mindestens aufführen:
-
-- `Capability.Read(ResourceTag.Database(name))` für die Database
-- `Capability.Read(ResourceTag.Logger)` für den Logger
-
-Wenn in der `exposes`-Liste des Cogs eine dieser Angaben fehlt, gibt der
-Typprüfer eine `CapabilityEscalation`-Diagnose *am Aufrufort, der den Kontext
-verwendet*, aus — nicht nur an der Cog-Deklaration. Dadurch wird sichergestellt,
-dass die Diagnose den fehlerhaften Code präzise lokalisiert.
+Ein Cog, dessen Funktionen auf `Database` und `Logger` aufbauen, hält
+passende architektonische Pins in `@arch_module(requires: [...])` fest —
+etwa `Capability.Read(ResourceTag.Database("main"))` und
+`Capability.Read(ResourceTag.Logger)` — während Aufruforte
+Laufzeitimplementierungen über `provide` bereitstellen.
+Capability-Deklarationen synthetisieren niemals Laufzeit-Provider, und
+`provide`-Blöcke zur Laufzeit weiten niemals den verfassten
+`@arch_module(requires: [...])`-Pin eines Cogs aus.
 
 ## 10. Benutzerdefinierte Capabilities {#10-custom-capabilities}
 
-Codebasen, die Capability-Tags über die kanonische Menge hinaus benötigen,
-verwenden `Capability.CustomCapability(Text)`. Der Text ist frei wählbar und
-nimmt genau wie die kanonischen Varianten an der Capability-Erhaltung teil.
-Konvention: Stellen Sie benutzerdefinierten Tags den Namensraum des Cogs
-voran, z. B. `"my_app/admin_console"`.
+Codebasen, die Capability-Tags über die acht eingebauten Varianten hinaus
+benötigen, verwenden `Capability.CustomCapability(Text)` auf der
+Verum-Seite (und `Capability.Custom("tag")` innerhalb von
+`@arch_module(...)`).
 
-Benutzerdefinierte Capabilities sind insofern zweitrangig, als die
-Audit-Gates nicht wissen, wie sie zu interpretieren sind. Eine
-benutzerdefinierte Capability erscheint wörtlich in den Berichten von
-`verum audit --arch-discharges`; Auditoren sind selbst dafür verantwortlich,
-ihre Bedeutung zu verstehen.
+Um den Angriffsvektor `AT-1` (`kernel_arch_capability_ontology_check` in
+`core.architecture.anti_patterns`) zu schließen, sind benutzerdefinierte
+Capability-Tags **keine** beliebigen ungeprüften Strings: Jedes in einer
+`@arch_module(...)`-Deklaration verwendete benutzerdefinierte Tag muss in
+der kanonischen Capability-Ontologie
+(`core.architecture.capability_ontology.ATS_V_CANONICAL_CAPABILITIES`)
+oder einer korpuserweiterten Registry registriert sein. Die sieben
+standardmäßig registrierten benutzerdefinierten Tags sind:
+
+- `"logger"`, `"metrics"`, `"tracing"` (Beobachtbarkeit)
+- `"config_read"`, `"config_admin"` (Konfiguration; `config_admin` setzt
+  `transfers_privilege: true`)
+- `"supervisor_spawn"` (strukturierte Nebenläufigkeits-Supervision)
+- `"kernel_intrinsic"` (Aufruf von Kernel-Entladungen;
+  `transfers_privilege: true`)
+
+Nicht registrierte benutzerdefinierte Tags werden in der ATS-V-Phase
+zurückgewiesen, statt stillschweigend als ungeprüfte Privilegien
+durchzugehen.
 
 ## 11. Ausgearbeitetes Beispiel — Capability-Fluss {#11-worked-example-capability-flow}
 
@@ -408,11 +443,15 @@ Die architektonischen Shapes:
 
 ```verum
 @arch_module(
-    exposes: [Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)],
+    requires: [Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)],
+    exposes:  [Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)],
 )
 module storage.s3_client;
 
 @arch_module(
+    requires:      [Capability.Network(NetProtocol.Tcp, NetDirection.Outbound),
+                    Capability.Read(ResourceTag.Database("user_avatars")),
+                    Capability.Write(ResourceTag.Database("user_avatars"))],
     exposes:       [Capability.Read(ResourceTag.Database("user_avatars")),
                     Capability.Write(ResourceTag.Database("user_avatars"))],
     composes_with: ["storage.s3_client"],
@@ -421,29 +460,29 @@ module storage.s3_client;
 module app.avatar_store;
 
 @arch_module(
+    requires:      [Capability.Read(ResourceTag.Database("user_avatars")),
+                    Capability.Write(ResourceTag.Database("user_avatars"))],
     exposes:       [Capability.Network(NetProtocol.Http, NetDirection.Inbound)],
     composes_with: ["app.avatar_store"],
 )
 module app.web_handler;
 ```
 
-Was der Typprüfer bestätigt:
+Was die Architekturprüfungen bestätigen:
 
-1. `storage.s3_client` exponiert ausgehendes TCP. ✓
-2. `app.avatar_store` importiert `s3_client`, das transitiv ausgehendes TCP
-   beiträgt — aber `avatar_store` exponiert *kein* ausgehendes Network. Der
-   Rumpf muss die Netzwerkaufrufe daher hinter Funktionen *kapseln*, deren
-   Oberfläche ausschließlich mit `Avatar`-Werten arbeitet. Der Compiler
-   durchläuft den Cog-Rumpf; falls eine öffentliche Funktion einen Netzwerktyp
-   (`TcpStream`, `GrpcChannel` usw.) zurückgibt oder entgegennimmt, löst
-   `AP-001 CapabilityEscalation` aus.
-3. `app.web_handler` exponiert eingehendes HTTP und komponiert mit
-   `avatar_store`. Die öffentliche Oberfläche von `web_handler` ist HTTP; er
-   *sieht* die zugrundeliegenden S3-Aufrufe nicht. ✓
+1. `storage.s3_client` fixiert ausgehendes TCP in `requires` und bietet
+   es in `exposes` an.
+2. `app.avatar_store` komponiert mit `storage.s3_client` (dessen
+   `exposes` die Anforderung für ausgehendes TCP erfüllt) und exponiert
+   gegenüber vorgelagerten Aufrufern ausschließlich Lese-/Schreibzugriff
+   auf die Datenbank, ohne `Network` erneut zu exponieren.
+3. `app.web_handler` komponiert mit `app.avatar_store` (dessen `exposes`
+   die Datenbankanforderungen von `web_handler` erfüllt) und exponiert
+   eingehendes HTTP.
 
-Die Komposition ist auf der Architekturebene wohltypisiert. Ein Auditor liest
-die drei Shapes und erkennt die architektonische Absicht, ohne auch nur einen
-einzigen Funktionsrumpf lesen zu müssen.
+Ein Auditor liest die drei Shapes und erkennt die beabsichtigte
+Capability-Kapselung über den gesamten Stack hinweg; `verum arch query`
+verifiziert den Rumpf jedes Cogs gegen seinen verfassten `requires`-Pin.
 
 ## 12. Capability und Sicherheitsgrenzen {#12-capability-and-security-boundaries}
 
@@ -456,10 +495,11 @@ Laufzeit-Label-Flusskontrolle unter demselben Capability-Vokabular
 implementieren.
 
 Architektonische Capabilities und Laufzeit-Regionen arbeiten zusammen: Ein
-Cog, das `Capability.Network(Tcp, Outbound)` deklariert und innerhalb einer
-Region läuft, die Netzwerkzugriff zur Laufzeit entzieht, ist architektonisch
-wohltypisiert, *wird* aber bei der Laufzeitprüfung anschlagen. Die beiden
-Schichten sind unabhängige Qualitäts-Gates.
+Cog, das `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)`
+deklariert und innerhalb einer Region läuft, die Netzwerkzugriff zur
+Laufzeit entzieht, ist architektonisch wohltypisiert, *wird* aber bei der
+Laufzeitprüfung anschlagen. Die beiden Schichten sind unabhängige
+Qualitäts-Gates.
 
 ## 13. Querverweise {#13-cross-references}
 
@@ -467,11 +507,13 @@ Schichten sind unabhängige Qualitäts-Gates.
   Eigenschaft / Kontext.
 - [Boundary](./boundary.md) — was die Cog-Grenze überquert.
 - [Shape](./shape.md) — der aggregierende Träger.
+- [ATS-V-2 Inference-First-Architektur](../ats-v2-direction.md) —
+  zeilenbasierte Capability-Inferenz und `verum arch query`.
 - [Anti-Pattern AP-001 CapabilityEscalation](../anti-patterns/classical.md#ap-001)
 - [Anti-Pattern AP-022 CapabilityLaundering](../anti-patterns/articulation.md#ap-022)
 - [Kontextsystem](../../language/context-system.md) — der Laufzeit-DI-Mechanismus,
-  der Capabilities als Provider bereitstellt.
-- [Type-Properties](../../language/type-properties.md) — das System der
-  Berechnungseigenschaften auf Funktionsebene.
+  der Abhängigkeiten als Provider bereitstellt.
+- [Funktionen — Reinheit und Berechnungseigenschaften](../../language/functions.md#purity-and-computational-properties) —
+  das System der Berechnungseigenschaften auf Funktionsebene.
 - [Sicherheits-Capabilities](../../stdlib/security/capabilities.md) — die
   Durchsetzung des Label-Flusses zur Laufzeit.

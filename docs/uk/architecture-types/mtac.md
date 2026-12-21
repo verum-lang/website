@@ -1,30 +1,40 @@
 ---
 sidebar_position: 12
 title: "Модально-часове архітектурне числення (MTAC)"
-description: "Міркування про те, КОЛИ ухвалюються архітектурні рішення, ХТО їх спостерігає та за ЯКОЇ модальності вони справджуються. Шість модальних операторів, п'ять ролей спостерігачів, шість антипатернів."
+description: "Міркування про те, КОЛИ ухвалюються архітектурні рішення, ХТО їх спостерігає та за ЯКОЇ модальності вони справджуються. Шість операторів MAL, п'ять канонічних спостерігачів, шість антипатернів."
 slug: "/uk/docs/architecture-types/mtac"
 locale: "uk"
 canonicalId: "architecture-types/mtac"
-canonicalSha256: "25f5111d951d49d6"
+canonicalSha256: "af567a88650a1e97"
 ---
 
 # Модально-часове архітектурне числення (MTAC) {#modal-temporal-architectural-calculus-mtac}
 
-Статична архітектурна типізація відповідає на запитання, *що
-дозволено прямо зараз*. Реальні системи також потребують відповідей
-на запитання *коли це було вирішено?*, *хто це бачив?* і *за якої
-модальності це справджується?*. **Модально-часове архітектурне
-числення (Modal-Temporal Architectural Calculus, MTAC)** — це
-розширення ATS-V у виміри часу, ролей спостерігачів і модальної
-кваліфікації.
+Статична архітектурна типізація відповідає на запитання, *що дозволено
+просто зараз*. Реальні системи також потребують відповідей на запитання
+*коли це було вирішено?*, *хто це спостерігає?* і *за якої модальності
+це справджується?*. **Модально-часове архітектурне числення
+(Modal-Temporal Architectural Calculus, MTAC)** — це розширення ATS-V у
+виміри розгалуженого часу, архітектурних рішень, спостерігачів Йонеди
+та модально-часової кваліфікації.
 
-MTAC додає примітиви, які статичний перевіряльник використовує для
-виявлення *нового класу* антипатернів — дефектів, що стосуються
-*коли* й *ким*, а не лише *що*. Шість антипатернів MTAC
-(AP-027 .. AP-032) живуть саме на цьому рівні.
+Класичні статичні нотації трактують архітектуру як окрему точку у
+просторі форм. MTAC трактує архітектуру як функтор:
 
-Ця сторінка охоплює примітиви, модальні оператори, п'ять канонічних
-ролей спостерігачів і те, як із ними працюють гейти аудиту.
+```text
+arch_type<C>: TimeCategory × DecisionCategory × ObserverCategory → ShapeCategory
+```
+
+MTAC додає примітиви у `core.architecture.mtac` (що дзеркально
+відтворює `crates/verum_kernel/src/arch_mtac.rs`), які примусово
+контролюють окремий клас антипатернів — дефектів, що стосуються *коли*,
+*на якій гілці рішення* та *для якого спостерігача*, а не лише *що*.
+Шість антипатернів MTAC (`AP-027` .. `AP-032`) живуть саме на цьому
+рівні.
+
+Ця сторінка охоплює примітиви, п'ять канонічних спостерігачів, шість
+операторів модальної архітектурної логіки (MAL) і те, як із ними
+працюють гейти аудиту.
 
 ## 1. Навіщо потрібен часово-модальний шар? {#1-why-a-temporal-modal-layer}
 
@@ -33,300 +43,389 @@ MTAC додає примітиви, які статичний перевірял
 
 ### 1.1 Часова неузгодженість {#1-1-temporal-inconsistency}
 
-Архітектурний інваріант не витримує перевірки між двома зафіксованими
-моментами часу. Оголошені властивості `cog` нестійкі у часі: те,
-що справджувалося в момент `t₀`, більше не справджується в момент
-`t₁`.
+Архітектурні властивості кога не зберігають стабільності між
+зафіксованими моментами часу. Те, що справджувалося в `t₀`, зазнає
+дрейфу до `t₁`.
 
-Приклад: на початку сесії набір `requires` для `cog` містить
-`Read(Session)`, але наприкінці сесії той самий `cog` читає
-`Persist(Session)` — інваріант «цей `cog` читає лише ефемерний стан»
-був істинним у `t₀` і хибним у `t₁`.
+Приклад: `temporal_samples` кога фіксують `Foundation.Hott` у момент
+`TimePoint.Now` і `Foundation.Cubical` у момент `TimePoint.Future(...)`
+без явного моста фундаментів — інваріант `Always(FoundationStable)`
+порушується вздовж траєкторії.
 
 Це [`AP-027 TemporalInconsistency`](./anti-patterns/mtac.md#ap-027).
 
 ### 1.2 Контрфактична крихкість {#1-2-counterfactual-brittleness}
 
-Вердикт виявляється крихким при контрфактичній заміні рішення. Той
-самий сценарій за одного зміненого рішення перевертає вердикт на
-протилежний; архітектура нестійка до незначних варіацій в
-ухваленні рішень.
+Контрфактична пара рішень оголошується без явних інваріантів
+стабільності (`stability_invariants: []`), або інваріант стабільності
+справджується лише на одній гілці підміни (`HoldsBaseOnly` /
+`HoldsAltOnly`).
 
-Приклад: «аудит проходить, якщо обрати AES-256, але падає, якщо
-обрати AES-128 за тієї самої моделі загроз» — вердикт крихкий
-відносно параметра, який модель загроз вважає вільним.
+Приклад: оцінювання заміни між двома виборами транспорту чи фундаменту
+без оголошення того, які саме `ArchProposition` (наприклад,
+`PublicApiUnchanged` або `FoundationStable`) повинні витримати заміну,
+заявляє про стабільність за відсутності доказів.
 
 Це [`AP-028 CounterfactualBrittleness`](./anti-patterns/mtac.md#ap-028).
 
 ### 1.3 Порушення універсальної властивості {#1-3-universal-property-violation}
 
 Висувається твердження про єдиність універсальної властивості без
-свідка єдиності. «Існує єдине X, що задовольняє P» — без пред'явлення
-свідка таке твердження неможливо верифікувати.
+свідка єдиності (`claimed_universal_property` задано за
+`uniqueness_witness: None`). Без пред'явлення свідка ког не може
+слугувати канонічною моделлю за Йонедою.
 
-Приклад: `cog` заявляє, що «спряження Фробеніуса має єдиних свідків
-одиниці та коодиниці для нашої категорії», не пред'являючи самих
-природних перетворень.
+Приклад: ког заявляє гарантію єдиності універсальної властивості для
+факторизації, не надавши ідентифікатора `uniqueness_witness`, який
+розряджає єдиність.
 
 Це [`AP-030 UniversalPropertyViolation`](./anti-patterns/mtac.md#ap-030).
 
 ## 2. Набір примітивів MTAC {#2-the-mtac-primitive-set}
 
-Ядро Verum постачає сім примітивів MTAC:
+Модуль `core.architecture.mtac` у Verum (що дзеркально відтворює
+`verum_kernel::arch_mtac`) визначає канонічні типи MTAC:
 
 ```verum
-public type TimePoint is { value: Int };
+public type TimePoint is
+    | Past(Int)              // секунди епохи Unix (конкретне минуле)
+    | Now                    // поточний момент
+    | Future(Int)            // прогнозована часова мітка
+    | Counterfactual(Text);  // тег гілки альтернативної історії
+
+public type DecisionOption is {
+    name: Text,
+    description: Text,
+};
 
 public type Decision is {
-    point:           TimePoint,
-    by_observer:     Observer,
-    proposition:     ArchProposition,
-    modality:        ModalAssertion,
+    name: Text,
+    options: List<DecisionOption>,
+    chosen: Maybe<DecisionOption>,
+    depends_on: List<Text>,
 };
 
 public type Observer is
-    | Architect
-    | Auditor
-    | Developer
-    | Operator
-    | Adversary;
-
-public type ModalAssertion is
-    | Necessarily(prop: ArchProposition)        // □ P
-    | Possibly(prop: ArchProposition)           // ◇ P
-    | Before(point: TimePoint, prop: ArchProposition)
-    | After(point: TimePoint, prop: ArchProposition)
-    | Counterfactually(prop: ArchProposition)
-    | Intentionally(prop: ArchProposition);
+    | EndUser(Text)          // вид (kind)
+    | PeerCog(Text)          // шлях модуля (module_path)
+    | Stakeholder(Text)      // роль (role)
+    | Auditor(Text)          // вид аудиту (audit_kind)
+    | Adversary(Text);       // модель загроз (threat_model)
 
 public type ArchProposition is
-    | InvariantHolds(name: Text)
-    | CapabilityGranted(cap: Capability)
-    | LifecycleAt(stage: Lifecycle)
-    | Composes(a: Text, b: Text);
+    | HasCapability(Text)    // тег повноваження (capability_tag)
+    | FoundationStable
+    | PublicApiUnchanged
+    | CustomProposition(Text);
+
+public type ModalAssertion is
+    | Necessity(ArchProposition)                             // □ A
+    | Possibility(ArchProposition)                           // ◇ A
+    | Eventually(ArchProposition)                            // ◇F A
+    | Always(ArchProposition)                                // □G A
+    | Until(ArchProposition, ArchProposition)                // A U B
+    | CounterfactualImpl(ArchProposition, ArchProposition);  // A ⇨ B
+
+public type ComplexityClass is
+    | Trivial
+    | Linear
+    | Quadratic
+    | ArchitecturalRedesign
+    | Rewrite;
+
+public type Reversibility is
+    | AdjointReversible
+    | Irreversible
+    | BoundedReversible(Int);  // вікно в секундах (window_seconds)
 
 public type ArchEvolution is {
-    decisions: List<Decision>,
+    trigger: Text,
+    expected_time: TimePoint,
+    cost_class: ComplexityClass,
+    reversibility: Reversibility,
 };
 
 public type CounterfactualPair is {
-    base:           ArchEvolution,
-    counterfactual: ArchEvolution,
+    name: Text,
+    base: Decision,
+    alternative: Decision,
+    stability_invariants: List<ArchProposition>,
 };
 
 public type AdjunctionWitness is {
-    left:  Text,
-    right: Text,
-    proof: Text,
+    forward_name: Text,
+    backward_name: Text,
+    preserved: List<ArchProposition>,
+    gained: List<ArchProposition>,
 };
 ```
 
-Сім примітивів — разом вони утворюють словник для вираження *коли,
-ким і за якої модальності*.
+`TimePoint` утворює нелінійний частковий порядок (не строгий лінійний
+порядок): `time_point_precedes` впорядковує `Past(a) <= Past(b) < Now <
+Future(c) <= Future(d)`, тоді як різні мітки `Counterfactual(branch)` є
+непорівнянними (`time_counterfactual_branches_isolated()`).
+
+На боці ядра (`verum_kernel::arch_mtac`) варіанти
+`ModalAssertion::Counterfactual` та `ArchProposition::Custom`
+використовують іменовані поля структур, що відповідають тим самим тегам
+(`"counterfactual"` і `"custom"`), і закріплені між обома сторонами в
+`crates/verum_kernel/tests/k_arch_v_alignment.rs`.
 
 ## 3. П'ятирольовий набір спостерігачів {#3-the-five-roster-observer-set}
 
-П'ять канонічних ролей спостерігачів MTAC є вичерпними. Кожне
-архітектурне рішення приписується рівно одній із них:
+П'ять канонічних видів спостерігачів MTAC є вичерпними й повертаються
+функцією `observer_full_canonical_roster()` (розмір закріплено рівним 5
+через `observer_roster_size_invariant()`). За алгоритмічною лемою
+Йонеди, застосованою до архітектури, `ModuleShape` кога однозначно
+характеризується своїми проєкціями на всіх п'ятьох спостерігачів (див.
+`core.architecture.yoneda.ShapeObservation`):
 
-| Спостерігач | Що робить |
-|-------------|-----------|
-| **Architect** | Ухвалює високорівневі архітектурні рішення; задає канонічну політику `Shape`. |
-| **Auditor** | Верифікує рішення щодо протоколу аудиту; формує хроніки погодження. |
-| **Developer** | Реалізує код у межах архітектури; уточнює інваріанти в робочій області. |
-| **Operator** | Експлуатує розгорнуту систему; спостерігає стан часу виконання. |
-| **Adversary** | Намагається порушити інваріанти; персона моделі загроз. |
+| Спостерігач | Тег | Поверхня проєкції |
+|-------------|-----|-------------------|
+| **`EndUser(kind)`** | `end_user` | Публічний інтерфейс: `exposes` + `lifecycle`. |
+| **`PeerCog(module_path)`** | `peer_cog` | Належність до композиції + межові повноваження (`requires`, `exposes`). |
+| **`Stakeholder(role)`** | `stakeholder` | Профіль рівня розгортання: `at_tier`, `foundation`, `lifecycle`, повноваження персистентності. |
+| **`Auditor(audit_kind)`** | `auditor` | Повна проєкція `ModuleShape` (найсуворіший спостерігач). |
+| **`Adversary(threat_model)`** | `adversary` | Поверхня атаки: `exposes` + вихідні мережеві повноваження й повноваження виконання. |
 
-Ці ролі *не* є системою прав доступу — вони є *наративною*
-дисципліною. Рішення з міткою «від Operator» відрізняється від
-рішення з міткою «від Architect», навіть коли вони стверджують ту
-саму пропозицію; хроніка аудиту фіксує, *хто* ухвалив кожне
-рішення, щоб рев'юери могли чітко атрибутувати відповідальність.
+Спостерігачі *не* є системою прав доступу часу виконання — це проєкції
+зображуваних функторів, які використовуються для еквівалентності за
+Йонедою й атрибуції аудиту. Рефакторинг є еквівалентним за Йонедою лише
+тоді, коли всі спостерігачі з повного п'ятирольового набору погоджуються
+(закриття `AT-3` `kernel_arch_yoneda_canonical_roster_complete` відхиляє
+підібрані підмножини).
 
-Невідповідність ролей спостерігачів відловлюється антипатерном зі
-смуги CVE-AH
+Невідповідності реєстру спостерігача в текстах хроніки аудиту
+відловлюються антипатерном смуги CVE-AH
 [`AP-036 ObserverImpersonation`](./anti-patterns/articulation.md#ap-036),
-який спрацьовує, коли роль A висуває твердження в регістрі ролі
-B — наприклад, коли рішення рівня Developer заявляє повноваження
-рівня Architect без явного підвищення. Відмінність від
-[`AP-029 MissedAdjoint`](./anti-patterns/mtac.md#ap-029): AP-029
-спрацьовує на архітектурних рішеннях (заявлений рефакторинг без
-його оберненого спряженого), а AP-036 — на текстах хроніки аудиту,
-де розходяться регістр спостерігача та зміст твердження.
+який спрацьовує, коли роль спостерігача висуває твердження у
+конфліктному реєстрі (наприклад, спостереження `EndUser` робить заяву в
+реєстрі аудитора чи архітектурного закону). Це відрізняється від
+[`AP-029 MissedAdjoint`](./anti-patterns/mtac.md#ap-029), який
+спрацьовує на архітектурних рефакторингах, оголошених без їхнього
+оберненого спряженого.
 
 ## 4. Шість модальних операторів {#4-the-six-modal-operators}
 
-Шість модальних операторів відповідають невеликому фрагменту
-модальної логіки плюс двом операторам архітектурної предметної
-області:
+Шість операторів `ModalAssertion` утворюють **модальну архітектурну
+логіку (Modal Architectural Logic, MAL)** — поєднуючи два модальні
+оператори S4/S5, три часові оператори LTL та один контрфактичний
+умовний оператор:
 
-| Оператор | Прочитання | Операційне значення |
-|----------|------------|---------------------|
-| `Necessarily(P)` (□P) | «P мусить справджуватися в кожному світі» | Сильний інваріант; опорний на всіх шляхах виконання. |
-| `Possibly(P)` (◇P) | «P справджується в деякому світі» | Досяжність; корисно для «ця конструкція допускає X». |
-| `Before(t, P)` | «P справджується до моменту часу t» | Часове передування. |
-| `After(t, P)` | «P справджується після моменту часу t» | Часове слідування. |
-| `Counterfactually(P)` | «P справджувалося б за контрфакту» | Місток до [контрфактичного рушія](./counterfactual.md). |
-| `Intentionally(P)` | «P справджується за задумом» | Відрізняє навмисні властивості від випадкових. |
+| Оператор | Позначення | Класифікація | Операційне значення |
+|----------|------------|--------------|---------------------|
+| `Necessity(A)` | `□ A` | Модальний (`modal_is_modal`) | `A` мусить справджуватися в кожному можливому майбутньому / на кожній гілці рішень. |
+| `Possibility(A)` | `◇ A` | Модальний (`modal_is_modal`) | `A` справджується принаймні в одному можливому майбутньому / на одній гілці рішень. |
+| `Eventually(A)` | `◇F A` | Часовий (`modal_is_temporal`) | `A` справджується в деякому майбутньому `TimePoint`. |
+| `Always(A)` | `□G A` | Часовий (`modal_is_temporal`) | `A` справджується в кожному майбутньому `TimePoint`. |
+| `Until(A, B)` | `A U B` | Часовий (`modal_is_temporal`) | `A` справджується доки не справдиться `B`. |
+| `CounterfactualImpl(A, B)` | `A ⇨ B` | Контрфактичний (ані модальний, ані часовий) | Якби `A` справджувалося за альтернативного рішення, справджувалося б `B`; міст до [контрфактичного рушія](./counterfactual.md). |
 
-Перші чотири належать до стандартної модальної логіки. Останні два
-є предметно-орієнтованими: `Counterfactually` інтегрує MTAC із
-контрфактичним рушієм, а `Intentionally` відрізняє «свідомий
-проєктний задум» від «випадкового спостереження».
+Фіксатор коректності `modal_temporal_disjoint()` примусово забезпечує,
+що `modal_is_modal` та `modal_is_temporal` строго не перетинаються на
+всіх шести варіантах, а `CounterfactualImpl` займає власну гілку.
 
 ## 5. Діагностичний контекст {#5-the-diagnostic-context}
 
-`DiagnosticContext` у Verum несе сім специфічних для MTAC полів
-поряд із наявним станом діагностики:
+Тип `verum_kernel::arch_anti_pattern::DiagnosticContext` у ядрі несе
+вхідні слоти MTAC, які споживають перевіряльники фази пакета:
 
-| Поле | Що відстежує |
-|------|--------------|
-| `current_observer` | Який спостерігач зараз ініціює діагностику. |
-| `time_point_lower_bound` | Найраніший момент часу, якого стосується діагностика. |
-| `time_point_upper_bound` | Найпізніший момент часу, якого стосується діагностика. |
-| `modal_assertion` | Модальна кваліфікація, активна в цьому місці. |
-| `proposition` | Пропозиція, якої стосується діагностика. |
-| `arch_evolution` | Послідовність рішень, що перевіряється. |
-| `counterfactual_pair` | Пара `(base, counterfactual)`, якщо вона є. |
+| Поле в `DiagnosticContext` | Тип (ядро) | Що відстежує |
+|----------------------------|------------|--------------|
+| `temporal_samples` | `Vec<(TimePoint, Shape)>` | Зафіксовані форми в різних моментах часу для перевірки часової стабільності. |
+| `counterfactual_pairs` | `Vec<CounterfactualPair>` | Підміни рішень і їхні оголошені `stability_invariants`. |
+| `refactorings_without_adjoint` | `Vec<String>` | Рефакторинги, заявлені без свідка оберненого спряженого. |
+| `claimed_universal_property` | `Option<String>` | Твердження про єдиність універсальної властивості, прикріплене до кога. |
+| `uniqueness_witness` | `Option<String>` | Терм-свідок, що розряджає `claimed_universal_property`. |
+| `declared_evolutions` | `Vec<ArchEvolution>` | Оголошені майбутні еволюції та їхні рядки тригерів. |
+| `yoneda_observer_diff` | `Vec<(Observer, bool)>` | Прапорці погодження за кожним спостерігачем для рефакторингу, заявленого як еквівалентний за Йонедою. |
 
-Ці поля споживають шість перевірок антипатернів MTAC:
+Кожен антипатерн MTAC споживає свої виділені слоти, тоді як `AP-036` у
+смузі CVE-AH споживає `observer_role_register_mismatches`:
 
 | Антипатерн | Споживані поля |
 |------------|----------------|
-| AP-027 TemporalInconsistency | `current_observer`, `time_point_*`, `proposition` |
-| AP-028 CounterfactualBrittleness | `counterfactual_pair`, `modal_assertion` |
-| AP-029 MissedAdjoint | `arch_evolution` |
-| AP-030 UniversalPropertyViolation | `modal_assertion`, `proposition` |
-| AP-031 PhantomEvolution | `arch_evolution`, `time_point_*` |
-| AP-032 YonedaInequivalentRefactor | `counterfactual_pair`, `proposition`, `current_observer` |
-| AP-036 ObserverImpersonation (CVE-AH) | `current_observer` |
+| AP-027 TemporalInconsistency | `temporal_samples` |
+| AP-028 CounterfactualBrittleness | `counterfactual_pairs` |
+| AP-029 MissedAdjoint | `refactorings_without_adjoint` |
+| AP-030 UniversalPropertyViolation | `claimed_universal_property`, `uniqueness_witness` |
+| AP-031 PhantomEvolution | `declared_evolutions` |
+| AP-032 YonedaInequivalentRefactor | `yoneda_observer_diff` |
+| AP-036 ObserverImpersonation (CVE-AH) | `observer_role_register_mismatches` |
 
-## 6. Спряження — систематизація `Counterfactually` {#6-adjunctions-counterfactually-made-systematic}
+## 6. Спряження — рефакторинг як типізоване перетворення {#6-adjunctions-refactoring-as-typed-transformation}
 
-Модальний оператор `Counterfactually(P)` є точкою входу до
+`AdjunctionWitness` є точкою входу до
 [аналізатора спряжень](./adjunctions.md), який розпізнає **чотири
-канонічні архітектурні спряження** та формує їхні маніфести
-збереження/надбання:
+канонічні архітектурні спряження** (плюс `CustomAdjunction(Text)`) і
+формує їхні маніфести збереження/надбання:
 
-- **Inline ⊣ Extract** — вбудовування функції за місцем виклику
-  (ліве спряжене) проти винесення методу у власний модуль (праве
+- **Inline ⊣ Extract** (`InlineExtract`) — вбудовування модуля/помічника
+  за місцем (ліве спряжене) проти винесення його в окремий ког (праве
   спряжене).
-- **Specialise ⊣ Generalise** — конкретизація узагальненого
-  інтерфейсу (ліве) проти піднесення конкретного інтерфейсу до
-  узагальненого (праве).
-- **Decompose ⊣ Compose** — розбиття `cog` на під-`cog` (ліве) проти
-  злиття під-`cog` в один (праве).
-- **Strengthen ⊣ Weaken** — посилення передумови (ліве) проти її
-  послаблення (праве).
+- **Specialise ⊣ Generalise** (`SpecialiseGeneralise`) — конкретизація
+  узагальненого інтерфейсу (ліве) проти піднесення конкретного
+  інтерфейсу до узагальненого (праве).
+- **Decompose ⊣ Compose** (`DecomposeCompose`) — розбиття кога на
+  підкоги (ліве) проти злиття підкогів в один (праве).
+- **Strengthen ⊣ Weaken** (`StrengthenWeaken`) — посилення межових
+  інваріантів у `preserves` (ліве) проти їх послаблення (праве).
 
-Для кожної розпізнаної пари аналізатор формує **маніфест
-збереження/надбання**: які інваріанти зберігаються при переході,
-які зобов'язання знімаються, а які набуваються. Хроніки аудиту
-архівують ці маніфести, завдяки чому сама історія архітектурної
+Для кожної розпізнаної пари аналізатор верифікує дзеркальну симетрію
+(`adjunction_witness_is_adjoint_of(f, g)`) та формує **маніфест
+збереження/надбання** (`PreservedCoverage` і `GainedCoverage`). Хроніки
+аудиту архівують ці маніфести, завдяки чому сама історія архітектурної
 еволюції проєкту стає піддатною аудиту.
 
 ## 7. Смуга антипатернів MTAC {#7-the-mtac-anti-pattern-band}
 
-Усі шість антипатернів MTAC (AP-027 .. AP-032) спрацьовують на
-**фазі пакета (`bundle`)** — їм потрібен повний граф проєкту як
-вхід, включно з часовим порядком рішень у хроніці аудиту. Вони не
-можуть спрацьовувати під час інкрементальної компіляції.
+Усі шість антипатернів MTAC (`AP-027` .. `AP-032`) спрацьовують на
+**фазі пакета (`bundle`)** — їм потрібні багатоточкові часові зрізи,
+пари рішень, свідки рефакторингу або проєкції спостерігачів по всьому
+графу проєкту, а не окремий статичний AST модуля.
 
 Коротке зведення:
 
-- **AP-027 TemporalInconsistency** — архітектурний інваріант не
-  справджується між двома зафіксованими моментами часу; оголошені
-  властивості `cog` нестійкі у часі.
-- **AP-028 CounterfactualBrittleness** — вердикт крихкий при
-  контрфактичній заміні рішення (той самий сценарій з одним іншим
-  рішенням змінює вердикт на протилежний).
-- **AP-029 MissedAdjoint** — заявлено рефакторинг без
-  документування його оберненої спряженої пари; перехід є
-  необоротним.
+- **AP-027 TemporalInconsistency** — фундамент дрейфує між двома або
+  більше зафіксованими моментами часу в `temporal_samples` (помилка).
+- **AP-028 CounterfactualBrittleness** — `CounterfactualPair` оголошує
+  порожній список `stability_invariants` (попередження).
+- **AP-029 MissedAdjoint** — рефакторинг оголошено без його оберненої
+  спряженої пари (попередження).
 - **AP-030 UniversalPropertyViolation** — висунуто твердження про
-  єдиність універсальної властивості без свідка єдиності.
-- **AP-031 PhantomEvolution** — оголошений шлях еволюції проходить
-  через нездійсненний тригер (крок залежить від умов, яких неможливо
-  досягти).
+  єдиність універсальної властивості за `uniqueness_witness: None`
+  (помилка).
+- **AP-031 PhantomEvolution** — оголошена `ArchEvolution` має порожній
+  тригер або тригер `"never"` (попередження).
 - **AP-032 YonedaInequivalentRefactor** — рефакторинг, заявлений як
-  еквівалентний для спостерігачів за Йонедою, насправді змінює
-  функтор спостерігача; форми виглядають однаково, але спостерігачі
-  розходяться в оцінках.
+  еквівалентний за Йонедою, змінює принаймні одну проєкцію спостерігача
+  в `yoneda_observer_diff` (помилка).
 
-Невідповідності рольового регістру спостерігача (Developer заявляє
-в регістрі Architect тощо) відловлюються антипатерном зі смуги
-CVE-AH [`AP-036 ObserverImpersonation`](./anti-patterns/articulation.md#ap-036),
-а не антипатерном MTAC — це розрізнення важливе, бо AP-036
-спрацьовує на колізіях регістру на рівні тексту, тоді як смуга
-MTAC спрацьовує на архітектурних рішеннях.
+Невідповідності рольового реєстру спостерігача в текстах хроніки аудиту
+відловлюються антипатерном зі смуги CVE-AH
+[`AP-036 ObserverImpersonation`](./anti-patterns/articulation.md#ap-036),
+а не антипатерном MTAC.
 
 Кожен із них повністю специфікований у розділі
 [Модально-часові антипатерни](./anti-patterns/mtac.md).
 
-## 8. Практичний приклад — часовий контракт {#8-worked-example-a-temporal-contract}
+## 8. Практичний приклад — еволюція та модальні зобов'язання {#8-worked-example-evolution-and-modal-commitments}
 
-Реальний приклад: система ротації ключів оголошує, що *кожен ключ
-має бути ротований протягом 90 днів із моменту створення*. Кодування
-в MTAC:
+Безпосереднє використання типів даних `core.architecture.mtac` у коді
+Verum для оголошення розв'язаного рішення щодо ротації ключів,
+оборотного шляху еволюції та контрфактичної пари стабільності:
 
 ```verum
-@arch_module(lifecycle: Lifecycle.Theorem("v1.0"))
-@mtac(
-    decision: Decision {
-        point:       TimePoint { value: 0 },           // час створення
-        by_observer: Observer.Operator,
-        proposition: ArchProposition.InvariantHolds("key_rotated"),
-        modality:    ModalAssertion.Before(
-            point: TimePoint { value: 90 * 86400 },    // через 90 днів
-            prop:  ArchProposition.InvariantHolds("key_rotated"),
-        ),
+mount core.architecture.mtac.{
+    ArchEvolution,
+    ArchProposition,
+    ComplexityClass,
+    CounterfactualPair,
+    Decision,
+    DecisionOption,
+    Reversibility,
+    TimePoint,
+};
+
+public fn key_rotation_evolution() -> ArchEvolution {
+    ArchEvolution {
+        trigger:       "key_age_exceeds_90_days",
+        expected_time: TimePoint.Future(90 * 86400),
+        cost_class:    ComplexityClass.Linear,
+        reversibility: Reversibility.BoundedReversible(3600),
     }
-)
-module my_app.crypto.key_rotation;
+}
+
+public fn rotation_counterfactual() -> CounterfactualPair {
+    let opt_90d = DecisionOption {
+        name:        "rotate_90d",
+        description: "Rotate signing keys every 90 days",
+    };
+    let opt_30d = DecisionOption {
+        name:        "rotate_30d",
+        description: "Rotate signing keys every 30 days",
+    };
+    CounterfactualPair {
+        name: "rotation_cadence",
+        base: Decision {
+            name:       "key_cadence",
+            options:    [opt_90d, opt_30d],
+            chosen:     Maybe.Some(opt_90d),
+            depends_on: [],
+        },
+        alternative: Decision {
+            name:       "key_cadence",
+            options:    [opt_90d, opt_30d],
+            chosen:     Maybe.Some(opt_30d),
+            depends_on: [],
+        },
+        stability_invariants: [
+            ArchProposition.FoundationStable,
+            ArchProposition.PublicApiUnchanged,
+        ],
+    }
+}
 ```
 
-Ця анотація означає: *Operator несе відповідальність за те, щоб
-інваріант `key_rotated` справджувався до спливу 90-денного строку*.
-Гейт аудиту перевіряє:
+Що перевіряють перевірки MTAC на цих даних:
 
-- `Decision` має `by_observer` (так — `Operator`). ✓
-  AP-028 не спрацьовує.
-- Модальність є `Before(90d, P)` — часово коректно обґрунтована. ✓
-  AP-031 не спрацьовує.
-- Пропозиція узгоджена в межах усього проєкту. ✓
-  AP-030 не спрацьовує.
+- `trigger` непорожній і не дорівнює `"never"`
+  (`"key_age_exceeds_90_days"`) — `AP-031 PhantomEvolution` не
+  спрацьовує.
+- `stability_invariants` непорожній (`FoundationStable`,
+  `PublicApiUnchanged`) — `AP-028 CounterfactualBrittleness` не
+  спрацьовує.
+- Обидва значення `Decision` розв'язуються в оголошені варіанти
+  (`decision_is_resolved` повертає `true`).
 
-Якщо Operator не виконає ротацію протягом 90 днів, спостереження під
-час виконання зафіксує порушення інваріанта *після* строку — але
-архітектурна система типів уже задокументувала це зобов'язання.
-Часовий контракт стає частиною хроніки аудиту.
+На рівні атрибутів `verum_kernel::arch_parse::parse_mtac_decision` також
+розбирає допоміжну форму `@mtac_decision(...)` із безпараметровими
+іменами варіантів (`TimePoint.Now`, будь-яке з п'яти імен `Observer`,
+`ArchProposition.FoundationStable` / `PublicApiUnchanged` та будь-яку із
+шести модальностей MAL):
+
+```verum
+@mtac_decision(
+    point:       TimePoint.Now,
+    by_observer: Observer.Auditor,
+    proposition: ArchProposition.FoundationStable,
+    modality:    ModalAssertion.Always,
+)
+public fn rotate_signing_keys() -> Result<(), Text>;
+```
 
 ## 9. Чому MTAC є частиною ATS-V, а не системи властивостей {#9-why-mtac-is-part-of-ats-v-not-the-property-system}
 
 Природне запитання: *чому MTAC є архітектурним, а не по-функційним?*
 Дві причини:
 
-1. **Гранулярність.** MTAC відстежує рішення протягом *усього часу
-   життя проєкту* — рішення, ухвалене у v1.0, може залишатися
-   опорним у v3.5. Модальні анотації на кожній функції багаторазово
-   збільшили б тягар анотування, не додаючи точності.
-2. **Атрибуція спостерігача.** П'ятирольовий набір спостерігачів —
-   це наративне поняття, яке застосовується на рівні *`cog`* (або на
-   рівні проєкту), а не на рівні окремої функції. Роль Architect не
-   змінюється від функції до функції.
+1. **Гранулярність.** MTAC відстежує рішення та шляхи еволюції протягом
+   *усього життєвого циклу проєкту* — рішення щодо фундаменту чи
+   композиції, ухвалене у v1.0, може залишатися опорним у v3.5.
+   Модальні анотації на кожній функції багаторазово збільшили б тягар
+   анотування, не додаючи точності.
+2. **Проєкції спостерігачів.** Канонічний п'ятирольовий набір
+   спостерігачів (`EndUser`, `PeerCog`, `Stakeholder`, `Auditor`,
+   `Adversary`) проєктує `ModuleShape` кога (`exposes`, `requires`,
+   `foundation`, `at_tier`, `lifecycle`, `composes_with`). Ці проєкції
+   за своєю природою належать до рівня кога й корпусу.
 
-Тому MTAC живе в архітектурній поверхні, де рішення *оголошуються
-один раз на `cog`* і *атрибутуються один раз на рішення*. Так
-наративна дисципліна масштабується.
+Тому MTAC живе в архітектурній поверхні, де рішення, еволюції та
+еквівалентності спостерігачів перевіряються над формами та фіксуються в
+хроніці аудиту.
 
 ## 10. Перехресні посилання {#10-cross-references}
 
 - [Антипатерни MTAC (AP-027 .. AP-032)](./anti-patterns/mtac.md)
-- [Контрфактичні міркування](./counterfactual.md) — рушій, який
-  живить модальність `Counterfactually`.
+- [Контрфактичні міркування](./counterfactual.md) — рушій, який оцінює
+  `CounterfactualPair` та `InvariantStatus`.
 - [Спряження](./adjunctions.md) — чотири канонічні архітектурні
   спряження.
-- [Протокол аудиту](./audit-protocol.md) — гейт, що споживає
-  примітиви MTAC.
+- [Протокол аудиту](./audit-protocol.md) — гейти (`--counterfactual`,
+  `--adjunctions`, `--yoneda`, `--bundle`), які споживають примітиви
+  MTAC.
+- [Операціоналізація](./operationalisation.md) — допоміжні функції
+  MTAC над чистими даними та фіксатори коректності в
+  `core.architecture.mtac`.
 - [Три ортогональні осі](./orthogonality.md) — чому MTAC є
   архітектурним, а не по-функційним.

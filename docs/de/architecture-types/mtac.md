@@ -1,29 +1,40 @@
 ---
 sidebar_position: 12
 title: "Modal-Temporaler Architekturkalkül (MTAC)"
-description: "Schließen darüber, WANN Architekturentscheidungen getroffen werden, WER sie beobachtet und unter WELCHER Modalität sie gelten. Sechs Modaloperatoren, fünf Beobachterrollen, sechs Anti-Patterns."
+description: "Schließen darüber, WANN Architekturentscheidungen getroffen werden, WER sie beobachtet und unter WELCHER Modalität sie gelten. Sechs MAL-Operatoren, fünf kanonische Beobachter, sechs Anti-Patterns."
 slug: "/de/docs/architecture-types/mtac"
 locale: "de"
 canonicalId: "architecture-types/mtac"
-canonicalSha256: "25f5111d951d49d6"
+canonicalSha256: "af567a88650a1e97"
 ---
 
 # Modal-Temporaler Architekturkalkül (MTAC) {#modal-temporal-architectural-calculus-mtac}
 
 Statische architektonische Typisierung beantwortet, *was genau jetzt
 zulässig ist*. Reale Systeme benötigen jedoch auch Antworten auf
-*wann wurde das entschieden?*, *wer hat es gesehen?* und *unter welcher
+*wann wurde das entschieden?*, *wer beobachtet es?* und *unter welcher
 Modalität gilt es?*. Der **Modal-Temporale Architekturkalkül (MTAC)**
-ist ATS-Vs Erweiterung in Richtung Zeit, Beobachterrollen und modaler
+ist ATS-Vs Erweiterung in Richtung verzweigender Zeit,
+Architekturentscheidungen, Yoneda-Beobachter und modal-temporaler
 Qualifizierung.
 
-MTAC fügt Primitive hinzu, mit denen der statische Prüfer eine *neue
-Klasse* von Anti-Patterns durchsetzt — Defekte, die eher das *Wann* und
-*Durch wen* betreffen als das *Was*. Die sechs MTAC-Anti-Patterns
-(AP-027 .. AP-032) sind in dieser Schicht angesiedelt.
+Klassische statische Notationen behandeln Architektur als einzelnen Punkt
+im Shape-Raum. MTAC behandelt Architektur als Funktor:
 
-Diese Seite behandelt die Primitive, die Modaloperatoren, die fünf
-kanonischen Beobachterrollen und wie die Audit-Gates sie auswerten.
+```text
+arch_type<C>: TimeCategory × DecisionCategory × ObserverCategory → ShapeCategory
+```
+
+MTAC fügt Primitive in `core.architecture.mtac` hinzu (als Spiegel von
+`crates/verum_kernel/src/arch_mtac.rs`), die eine eigene Klasse von
+Anti-Patterns durchsetzen — Defekte, die eher das *Wann*, *unter welchem
+Entscheidungszweig* und *für welchen Beobachter* betreffen als das *Was*.
+Die sechs MTAC-Anti-Patterns (`AP-027` .. `AP-032`) sind in dieser
+Schicht angesiedelt.
+
+Diese Seite behandelt die Primitive, die fünf kanonischen Beobachter, die
+sechs Operatoren der Modalen Architekturlogik (MAL) und wie die
+Audit-Gates sie auswerten.
 
 ## 1. Warum eine temporal-modale Schicht? {#1-why-a-temporal-modal-layer}
 
@@ -32,305 +43,394 @@ erfassen kann:
 
 ### 1.1 Zeitliche Inkonsistenz {#1-1-temporal-inconsistency}
 
-Eine architektonische Invariante hält über zwei abgetastete Zeitpunkte
-hinweg nicht stand. Die deklarierten Eigenschaften des Cogs sind
-zeitlich nicht stabil; was zum Zeitpunkt `t₀` wahr war, gilt zu `t₁`
-nicht mehr.
+Die architektonischen Eigenschaften eines Cogs bleiben über abgetastete
+Zeitpunkte hinweg nicht stabil. Was zum Zeitpunkt `t₀` galt, driftet bis
+`t₁` ab.
 
-Beispiel: Die Menge `requires` eines Cogs enthält zu Beginn einer
-Sitzung `Read(Session)`, doch am Ende der Sitzung liest dasselbe Cog
-`Persist(Session)` — die Invariante „dieses Cog liest nur flüchtigen
-Zustand“ war bei `t₀` wahr und bei `t₁` falsch.
+Beispiel: Die `temporal_samples` eines Cogs verzeichnen `Foundation.Hott`
+zu `TimePoint.Now` und `Foundation.Cubical` zu `TimePoint.Future(...)`
+ohne explizite Foundation-Bridge — die Invariante
+`Always(FoundationStable)` schlägt entlang der Trajektorie fehl.
 
 Dies ist [`AP-027 TemporalInconsistency`](./anti-patterns/mtac.md#ap-027).
 
 ### 1.2 Kontrafaktische Fragilität {#1-2-counterfactual-brittleness}
 
-Ein Urteil ist unter einem kontrafaktischen Entscheidungstausch fragil.
-Dasselbe Szenario mit einer einzelnen anderen Entscheidung kehrt das
-Urteil um; die Architektur ist gegenüber kleinen Variationen in der
-Entscheidungsfindung nicht robust.
+Ein kontrafaktisches Entscheidungspaar wird ohne explizite
+Stabilitätsinvarianten deklariert (`stability_invariants: []`), oder eine
+Stabilitätsinvariante gilt nur in einem Zweig des Tauschs
+(`HoldsBaseOnly` / `HoldsAltOnly`).
 
-Beispiel: „Das Audit besteht, wenn wir AES-256 wählen, schlägt aber
-fehl, wenn wir AES-128 bei demselben Bedrohungsmodell wählen“ — das
-Urteil ist fragil relativ zu einem Parameter, den das Bedrohungsmodell
-als frei behandelt.
+Beispiel: Die Bewertung eines Tauschs zwischen zwei Transport- oder
+Foundation-Wahlen ohne Deklaration, welche `ArchProposition`s (etwa
+`PublicApiUnchanged` oder `FoundationStable`) den Tausch überstehen
+müssen, beansprucht Stabilität aus Mangel an Evidenz.
 
 Dies ist [`AP-028 CounterfactualBrittleness`](./anti-patterns/mtac.md#ap-028).
 
 ### 1.3 Verletzung einer universellen Eigenschaft {#1-3-universal-property-violation}
 
 Eine Eindeutigkeitsaussage über eine universelle Eigenschaft wird ohne
-Eindeutigkeitszeugen aufgestellt. „Es existiert ein eindeutiges X, das P
-erfüllt“ — ohne Vorlage des Zeugen ist die Aussage nicht verifizierbar.
+Eindeutigkeitszeugen aufgestellt (`claimed_universal_property` gesetzt
+bei `uniqueness_witness: None`). Ohne Vorlage des Zeugen kann das Cog
+nicht als Yoneda-kanonisches Modell dienen.
 
-Beispiel: Ein Cog behauptet „die Frobenius-Adjunktion besitzt eindeutige
-Einheits- und Coeinheits-Zeugen für unsere Kategorie“, ohne die
-natürlichen Transformationen vorzulegen.
+Beispiel: Ein Cog beansprucht eine Eindeutigkeitsgarantie einer
+universellen Eigenschaft für eine Faktorisierung, ohne den Bezeichner
+`uniqueness_witness` anzugeben, der die Eindeutigkeit entlädt.
 
 Dies ist [`AP-030 UniversalPropertyViolation`](./anti-patterns/mtac.md#ap-030).
 
 ## 2. Der MTAC-Primitivsatz {#2-the-mtac-primitive-set}
 
-Verums Kernel liefert sieben MTAC-Primitive aus:
+Verums Modul `core.architecture.mtac` (als Spiegel von
+`verum_kernel::arch_mtac`) definiert die kanonischen MTAC-Typen:
 
 ```verum
-public type TimePoint is { value: Int };
+public type TimePoint is
+    | Past(Int)              // Unix-Epochensekunden (konkrete Vergangenheit)
+    | Now                    // Aktueller Zeitpunkt
+    | Future(Int)            // Projizierter Zeitstempel
+    | Counterfactual(Text);  // Tag eines alternativen Verlaufszweigs
+
+public type DecisionOption is {
+    name: Text,
+    description: Text,
+};
 
 public type Decision is {
-    point:           TimePoint,
-    by_observer:     Observer,
-    proposition:     ArchProposition,
-    modality:        ModalAssertion,
+    name: Text,
+    options: List<DecisionOption>,
+    chosen: Maybe<DecisionOption>,
+    depends_on: List<Text>,
 };
 
 public type Observer is
-    | Architect
-    | Auditor
-    | Developer
-    | Operator
-    | Adversary;
-
-public type ModalAssertion is
-    | Necessarily(prop: ArchProposition)        // □ P
-    | Possibly(prop: ArchProposition)           // ◇ P
-    | Before(point: TimePoint, prop: ArchProposition)
-    | After(point: TimePoint, prop: ArchProposition)
-    | Counterfactually(prop: ArchProposition)
-    | Intentionally(prop: ArchProposition);
+    | EndUser(Text)          // Art
+    | PeerCog(Text)          // Modulpfad
+    | Stakeholder(Text)      // Rolle
+    | Auditor(Text)          // Audit-Art
+    | Adversary(Text);       // Bedrohungsmodell
 
 public type ArchProposition is
-    | InvariantHolds(name: Text)
-    | CapabilityGranted(cap: Capability)
-    | LifecycleAt(stage: Lifecycle)
-    | Composes(a: Text, b: Text);
+    | HasCapability(Text)    // Capability-Tag
+    | FoundationStable
+    | PublicApiUnchanged
+    | CustomProposition(Text);
+
+public type ModalAssertion is
+    | Necessity(ArchProposition)                             // □ A
+    | Possibility(ArchProposition)                           // ◇ A
+    | Eventually(ArchProposition)                            // ◇F A
+    | Always(ArchProposition)                                // □G A
+    | Until(ArchProposition, ArchProposition)                // A U B
+    | CounterfactualImpl(ArchProposition, ArchProposition);  // A ⇨ B
+
+public type ComplexityClass is
+    | Trivial
+    | Linear
+    | Quadratic
+    | ArchitecturalRedesign
+    | Rewrite;
+
+public type Reversibility is
+    | AdjointReversible
+    | Irreversible
+    | BoundedReversible(Int);  // Zeitfenster in Sekunden
 
 public type ArchEvolution is {
-    decisions: List<Decision>,
+    trigger: Text,
+    expected_time: TimePoint,
+    cost_class: ComplexityClass,
+    reversibility: Reversibility,
 };
 
 public type CounterfactualPair is {
-    base:           ArchEvolution,
-    counterfactual: ArchEvolution,
+    name: Text,
+    base: Decision,
+    alternative: Decision,
+    stability_invariants: List<ArchProposition>,
 };
 
 public type AdjunctionWitness is {
-    left:  Text,
-    right: Text,
-    proof: Text,
+    forward_name: Text,
+    backward_name: Text,
+    preserved: List<ArchProposition>,
+    gained: List<ArchProposition>,
 };
 ```
 
-Sieben Primitive — gemeinsam bilden sie das Vokabular, um auszudrücken:
-*wann, durch wen, unter welcher Modalität*.
+`TimePoint` bildet eine nicht-lineare Halbordnung (keine strikte
+Totalordnung): `time_point_precedes` ordnet `Past(a) <= Past(b) < Now <
+Future(c) <= Future(d)`, während verschiedene `Counterfactual(branch)`-Labels
+unvergleichbar sind (`time_counterfactual_branches_isolated()`).
+
+Auf der Kernel-Seite (`verum_kernel::arch_mtac`) verwenden
+`ModalAssertion::Counterfactual` und `ArchProposition::Custom` benannte
+Struct-Felder mit denselben Tags (`"counterfactual"` und `"custom"`),
+seitenübergreifend gepinnt durch
+`crates/verum_kernel/tests/k_arch_v_alignment.rs`.
 
 ## 3. Das Fünf-Rollen-Beobachtersystem {#3-the-five-roster-observer-set}
 
-MTACs fünf kanonische Beobachterrollen sind erschöpfend. Jede
-Architekturentscheidung ist genau einer dieser Rollen zuzuordnen:
+MTACs fünf kanonische Beobachterarten sind erschöpfend und werden von
+`observer_full_canonical_roster()` zurückgegeben (Größe durch
+`observer_roster_size_invariant()` auf 5 gepinnt). Nach dem auf
+Architektur angewandten algorithmischen Yoneda-Lemma ist das
+`ModuleShape` eines Cogs durch seine Projektionen auf alle fünf
+Beobachter eindeutig charakterisiert (siehe
+`core.architecture.yoneda.ShapeObservation`):
 
-| Beobachter | Was er tut |
-|------------|------------|
-| **Architect** | Trifft Architekturentscheidungen auf oberster Ebene; legt die kanonische Shape-Richtlinie fest. |
-| **Auditor** | Verifiziert Entscheidungen gegen das Audit-Protokoll; erstellt Abnahme-Chroniken. |
-| **Developer** | Implementiert Code im Rahmen der Architektur; verfeinert Invarianten im Arbeitsbereich. |
-| **Operator** | Betreibt das ausgelieferte System; beobachtet den Laufzeitzustand. |
-| **Adversary** | Versucht, Invarianten zu verletzen; die Persona des Bedrohungsmodells. |
+| Beobachter | Tag | Projektionsoberfläche |
+|------------|-----|-----------------------|
+| **`EndUser(kind)`** | `end_user` | Öffentliche Schnittstelle: `exposes` + `lifecycle`. |
+| **`PeerCog(module_path)`** | `peer_cog` | Kompositionszugehörigkeit + Grenz-Capabilities (`requires`, `exposes`). |
+| **`Stakeholder(role)`** | `stakeholder` | Profil auf Deployment-Ebene: `at_tier`, `foundation`, `lifecycle`, Persistenz-Capabilities. |
+| **`Auditor(audit_kind)`** | `auditor` | Vollständige `ModuleShape`-Projektion (der strengste Beobachter). |
+| **`Adversary(threat_model)`** | `adversary` | Angriffsfläche: `exposes` + ausgehende Netzwerk-/Ausführungs-Capabilities. |
 
-Die Rollen sind *kein* Berechtigungssystem — sie sind eine *narrative*
-Disziplin. Eine Entscheidung mit der Markierung „by Operator“ lässt sich
-von einer Entscheidung mit der Markierung „by Architect“ selbst dann
-unterscheiden, wenn beide dieselbe Aussage behaupten; die Audit-Chronik
-zeichnet auf, *wer* jede Entscheidung getroffen hat, sodass Gutachter
-Verantwortlichkeit zuordnen können.
+Die Beobachter sind *kein* Laufzeit-Berechtigungssystem — sie sind die
+darstellbaren Funktor-Projektionen für Yoneda-Äquivalenz und
+Audit-Zuordnung. Ein Refactoring ist nur dann Yoneda-äquivalent, wenn
+jeder Beobachter in der vollständigen 5er-Liste übereinstimmt
+(der `AT-3`-Abschluss `kernel_arch_yoneda_canonical_roster_complete`
+weist kuratierte Teilmengen zurück).
 
-Fehlzuordnungen von Beobachterrollen werden vom CVE-AH-Band über
+Abweichungen zwischen Beobachterrolle und Register in der Prosa von
+Audit-Chroniken werden vom CVE-AH-Band über
 [`AP-036 ObserverImpersonation`](./anti-patterns/articulation.md#ap-036)
-abgefangen, das auslöst, wenn Rolle A im Register von Rolle B behauptet —
-etwa wenn eine Entscheidung auf Developer-Ebene ohne explizite
-Hochstufung Architect-Autorität beansprucht. Zu unterscheiden von
-[`AP-029 MissedAdjoint`](./anti-patterns/mtac.md#ap-029): AP-029 löst
-bei Architekturentscheidungen aus (behauptetes Refactoring ohne seine
-inverse Adjunktion), AP-036 hingegen bei Prosa in Audit-Chroniken, wo
-Beobachterregister und Aussageinhalt einander widersprechen.
+abgefangen, das auslöst, wenn eine Beobachterrolle in einem
+widersprüchlichen Register behauptet (etwa wenn eine `EndUser`-Beobachtung
+eine Aussage im Auditoren- oder Architekturgesetz-Register trifft). Dies
+unterscheidet sich von
+[`AP-029 MissedAdjoint`](./anti-patterns/mtac.md#ap-029), das bei
+architektonischen Refactorings auslöst, die ohne ihre inverse Adjunktion
+deklariert werden.
 
 ## 4. Die sechs Modaloperatoren {#4-the-six-modal-operators}
 
-Die sechs Modaloperatoren entsprechen einem kleinen Fragment der
-Modallogik sowie zwei architekturdomänenspezifischen Operatoren:
+Die sechs `ModalAssertion`-Operatoren bilden die **Modale
+Architekturlogik (MAL)** — sie kombinieren zwei S4/S5-Modaloperatoren,
+drei temporale LTL-Operatoren und ein kontrafaktisches Konditional:
 
-| Operator | Lesart | Operationale Bedeutung |
-|----------|--------|------------------------|
-| `Necessarily(P)` (□P) | „P muss in jeder Welt gelten“ | Starke Invariante; tragend über alle Ausführungspfade hinweg. |
-| `Possibly(P)` (◇P) | „P gilt in irgendeiner Welt“ | Erreichbarkeit; nützlich für „dieser Entwurf unterstützt X“. |
-| `Before(t, P)` | „P gilt vor Zeitpunkt t“ | Zeitliche Präzedenz. |
-| `After(t, P)` | „P gilt nach Zeitpunkt t“ | Zeitlicher Nachfolger. |
-| `Counterfactually(P)` | „P würde unter der Kontrafaktualität gelten“ | Schlägt die Brücke zur [Engine für kontrafaktisches Schließen](./counterfactual.md). |
-| `Intentionally(P)` | „P gilt per Entwurf“ | Unterscheidet beabsichtigte von zufälligen Eigenschaften. |
+| Operator | Notation | Klassifikation | Operationale Bedeutung |
+|----------|----------|----------------|------------------------|
+| `Necessity(A)` | `□ A` | Modal (`modal_is_modal`) | `A` muss in jeder möglichen Zukunft / jedem Entscheidungszweig gelten. |
+| `Possibility(A)` | `◇ A` | Modal (`modal_is_modal`) | `A` gilt in mindestens einer möglichen Zukunft / einem Entscheidungszweig. |
+| `Eventually(A)` | `◇F A` | Temporal (`modal_is_temporal`) | `A` gilt an einem künftigen `TimePoint`. |
+| `Always(A)` | `□G A` | Temporal (`modal_is_temporal`) | `A` gilt an jedem künftigen `TimePoint`. |
+| `Until(A, B)` | `A U B` | Temporal (`modal_is_temporal`) | `A` gilt, bis `B` gilt. |
+| `CounterfactualImpl(A, B)` | `A ⇨ B` | Kontrafaktisch (weder modal noch temporal) | Würde `A` unter einer alternativen Entscheidung gelten, so würde `B` gelten; schlägt die Brücke zur [Engine für kontrafaktisches Schließen](./counterfactual.md). |
 
-Die ersten vier stammen aus der Standard-Modallogik. Die letzten beiden
-sind domänenspezifisch: `Counterfactually` integriert MTAC mit der
-Engine für kontrafaktisches Schließen, und `Intentionally` unterscheidet
-„bewusste Entwurfsentscheidung“ von „zufälliger Beobachtung“.
+Der Soundness-Pin `modal_temporal_disjoint()` erzwingt, dass
+`modal_is_modal` und `modal_is_temporal` über alle sechs Varianten
+strikt disjunkt sind, während `CounterfactualImpl` seinen eigenen Zweig
+belegt.
 
 ## 5. Der Diagnosekontext {#5-the-diagnostic-context}
 
-Verums `DiagnosticContext` führt neben dem bestehenden Diagnosezustand
-sieben MTAC-spezifische Felder:
+Das Kernel-Struct `verum_kernel::arch_anti_pattern::DiagnosticContext`
+trägt die MTAC-Eingabeslots, die von den Prüfern der Bundle-Phase
+ausgewertet werden:
 
-| Feld | Was es verfolgt |
-|------|-----------------|
-| `current_observer` | Welcher Beobachter die Diagnose derzeit auslöst. |
-| `time_point_lower_bound` | Frühester Zeitpunkt, für den die Diagnose gilt. |
-| `time_point_upper_bound` | Spätester Zeitpunkt, für den die Diagnose gilt. |
-| `modal_assertion` | Die an dieser Stelle aktive modale Qualifizierung. |
-| `proposition` | Die Aussage, welche die Diagnose betrifft. |
-| `arch_evolution` | Die geprüfte Entscheidungssequenz. |
-| `counterfactual_pair` | Das Paar `(base, counterfactual)`, falls vorhanden. |
+| Feld in `DiagnosticContext` | Typ (Kernel) | Was es verfolgt |
+|-----------------------------|--------------|-----------------|
+| `temporal_samples` | `Vec<(TimePoint, Shape)>` | Über Zeitpunkte abgetastete Shapes zur Prüfung zeitlicher Stabilität. |
+| `counterfactual_pairs` | `Vec<CounterfactualPair>` | Entscheidungstausche und ihre deklarierten `stability_invariants`. |
+| `refactorings_without_adjoint` | `Vec<String>` | Behauptete Refactorings ohne inversen Adjunktionszeugen. |
+| `claimed_universal_property` | `Option<String>` | An das Cog geheftete Eindeutigkeitsbehauptung einer universellen Eigenschaft. |
+| `uniqueness_witness` | `Option<String>` | Zeugen-Term, der `claimed_universal_property` entlädt. |
+| `declared_evolutions` | `Vec<ArchEvolution>` | Deklarierte künftige Evolutionen und ihre Auslöser-Strings. |
+| `yoneda_observer_diff` | `Vec<(Observer, bool)>` | Übereinstimmungs-Flags pro Beobachter für ein als Yoneda-äquivalent behauptetes Refactoring. |
 
-Diese Felder werden von den sechs MTAC-Anti-Pattern-Prüfungen
-ausgewertet:
+Jedes MTAC-Anti-Pattern wertet seinen dedizierten Slot (oder seine Slots)
+aus, während `AP-036` im CVE-AH-Band `observer_role_register_mismatches`
+auswertet:
 
 | Anti-Pattern | Ausgewertete Felder |
 |--------------|---------------------|
-| AP-027 TemporalInconsistency | `current_observer`, `time_point_*`, `proposition` |
-| AP-028 CounterfactualBrittleness | `counterfactual_pair`, `modal_assertion` |
-| AP-029 MissedAdjoint | `arch_evolution` |
-| AP-030 UniversalPropertyViolation | `modal_assertion`, `proposition` |
-| AP-031 PhantomEvolution | `arch_evolution`, `time_point_*` |
-| AP-032 YonedaInequivalentRefactor | `counterfactual_pair`, `proposition`, `current_observer` |
-| AP-036 ObserverImpersonation (CVE-AH) | `current_observer` |
+| AP-027 TemporalInconsistency | `temporal_samples` |
+| AP-028 CounterfactualBrittleness | `counterfactual_pairs` |
+| AP-029 MissedAdjoint | `refactorings_without_adjoint` |
+| AP-030 UniversalPropertyViolation | `claimed_universal_property`, `uniqueness_witness` |
+| AP-031 PhantomEvolution | `declared_evolutions` |
+| AP-032 YonedaInequivalentRefactor | `yoneda_observer_diff` |
+| AP-036 ObserverImpersonation (CVE-AH) | `observer_role_register_mismatches` |
 
-## 6. Adjunktionen — `Counterfactually` systematisiert {#6-adjunctions-counterfactually-made-systematic}
+## 6. Adjunktionen — Refactoring als typisierte Transformation {#6-adjunctions-refactoring-as-typed-transformation}
 
-Der Modaloperator `Counterfactually(P)` ist der Einstiegspunkt für den
+`AdjunctionWitness` ist der Einstiegspunkt für den
 [Adjunktions-Analysator](./adjunctions.md), der **vier kanonische
-architektonische Adjunktionen** erkennt und deren
-Erhaltungs-/Gewinn-Manifeste ausgibt:
+architektonische Adjunktionen** (sowie `CustomAdjunction(Text)`) erkennt
+und deren Erhaltungs-/Gewinn-Manifeste meldet:
 
-- **Inline ⊣ Extract** — Einbetten einer Funktion inline (linksadjungiert)
-  vs. Herauslösen einer Methode in ein eigenes Modul (rechtsadjungiert).
-- **Specialise ⊣ Generalise** — Konkretisieren einer generischen
-  Schnittstelle (links) vs. Anheben einer konkreten Schnittstelle auf eine
-  generische (rechts).
-- **Decompose ⊣ Compose** — Aufteilen eines Cogs in Unter-Cogs (links)
-  vs. Zusammenführen von Unter-Cogs zu einem einzigen (rechts).
-- **Strengthen ⊣ Weaken** — Verschärfen einer Vorbedingung (links) vs.
-  Lockern einer Vorbedingung (rechts).
+- **Inline ⊣ Extract** (`InlineExtract`) — Einbetten eines Moduls oder
+  einer Hilfsfunktion inline (linksadjungiert) vs. Herauslösen in ein
+  eigenes Cog (rechtsadjungiert).
+- **Specialise ⊣ Generalise** (`SpecialiseGeneralise`) — Konkretisieren
+  einer generischen Schnittstelle (links) vs. Anheben einer konkreten
+  Schnittstelle auf eine generische (rechts).
+- **Decompose ⊣ Compose** (`DecomposeCompose`) — Aufteilen eines Cogs in
+  Unter-Cogs (links) vs. Zusammenführen von Unter-Cogs zu einem einzigen
+  (rechts).
+- **Strengthen ⊣ Weaken** (`StrengthenWeaken`) — Verschärfen von
+  Grenzinvarianten in `preserves` (links) vs. Lockern derselben (rechts).
 
-Für jedes erkannte Paar erzeugt der Analysator ein
-**Erhaltungs-/Gewinn-Manifest**: welche Invarianten über den Schritt
-hinweg bewahrt bleiben, welche Verpflichtungen aufgehoben werden und
-welche neu hinzukommen. Audit-Chroniken archivieren diese Manifeste,
+Für jedes erkannte Paar verifiziert der Analysator die Spiegelsymmetrie
+(`adjunction_witness_is_adjoint_of(f, g)`) und gibt ein
+**Erhaltungs-/Gewinn-Manifest** (`PreservedCoverage` und
+`GainedCoverage`) aus. Audit-Chroniken archivieren diese Manifeste,
 sodass die Architekturentwicklungs-Historie des Projekts selbst
 auditierbar bleibt.
 
 ## 7. Das MTAC-Anti-Pattern-Band {#7-the-mtac-anti-pattern-band}
 
-Die sechs MTAC-Anti-Patterns (AP-027 .. AP-032) lösen sämtlich in der
-**Bundle-Phase** aus — sie benötigen den vollständigen Projektgraphen
-als Eingabe, einschließlich der zeitlichen Reihenfolge der Entscheidungen
-in der Audit-Chronik. Während der inkrementellen Kompilierung können sie
-nicht auslösen.
+Die sechs MTAC-Anti-Patterns (`AP-027` .. `AP-032`) lösen sämtlich in der
+**Bundle-Phase** aus — sie benötigen über den Projektgraphen gelieferte
+Mehrpunkt-Zeitstichproben, Entscheidungspaare, Refactoring-Zeugen oder
+Beobachterprojektionen statt eines einzelnen statischen Modul-ASTs.
 
 Eine Zusammenfassung:
 
-- **AP-027 TemporalInconsistency** — eine architektonische Invariante
-  hält über zwei abgetastete Zeitpunkte hinweg nicht stand; die
-  deklarierten Eigenschaften des Cogs sind zeitlich nicht stabil.
-- **AP-028 CounterfactualBrittleness** — ein Urteil ist unter einem
-  kontrafaktischen Entscheidungstausch fragil (dasselbe Szenario mit
-  einer einzelnen anderen Entscheidung kehrt das Urteil um).
-- **AP-029 MissedAdjoint** — ein Refactoring wird behauptet, ohne dass
-  sein inverses Adjunktionspaar dokumentiert ist; der Schritt ist
-  unumkehrbar.
-- **AP-030 UniversalPropertyViolation** — eine Eindeutigkeitsaussage über
-  eine universelle Eigenschaft wird ohne Eindeutigkeitszeugen
-  aufgestellt.
-- **AP-031 PhantomEvolution** — der deklarierte Entwicklungspfad führt
-  über einen unerfüllbaren Auslöser (ein Schritt hängt von Bedingungen
-  ab, die nicht erreicht werden können).
-- **AP-032 YonedaInequivalentRefactor** — ein als unter Yoneda
-  beobachteräquivalent behauptetes Refactoring verändert tatsächlich den
-  Beobachter-Funktor; die Shapes sehen gleich aus, doch die Beobachter
-  widersprechen sich.
+- **AP-027 TemporalInconsistency** — die Foundation driftet über zwei
+  oder mehr abgetastete Zeitpunkte in `temporal_samples` hinweg (Fehler).
+- **AP-028 CounterfactualBrittleness** — ein `CounterfactualPair`
+  deklariert eine leere `stability_invariants`-Liste (Warnung).
+- **AP-029 MissedAdjoint** — ein Refactoring wird ohne sein inverses
+  Adjunktionspaar deklariert (Warnung).
+- **AP-030 UniversalPropertyViolation** — eine Eindeutigkeitsbehauptung
+  einer universellen Eigenschaft wird mit `uniqueness_witness: None`
+  aufgestellt (Fehler).
+- **AP-031 PhantomEvolution** — eine deklarierte `ArchEvolution` besitzt
+  einen leeren Auslöser oder `"never"` (Warnung).
+- **AP-032 YonedaInequivalentRefactor** — ein als Yoneda-äquivalent
+  behauptetes Refactoring verändert mindestens eine Beobachterprojektion
+  in `yoneda_observer_diff` (Fehler).
 
-Fehlzuordnungen von Beobachterrollen-Registern (Developer behauptet im
-Architect-Register usw.) werden durch
+Fehlzuordnungen von Beobachterrollen-Registern in der Prosa von
+Audit-Chroniken werden durch
 [`AP-036 ObserverImpersonation`](./anti-patterns/articulation.md#ap-036)
-aus dem CVE-AH-Band abgefangen, nicht durch ein MTAC-Anti-Pattern — die
-Unterscheidung ist wichtig, weil AP-036 auf Registerkollisionen auf
-Prosaebene auslöst, während das MTAC-Band auf Architekturentscheidungen
-auslöst.
+aus dem CVE-AH-Band abgefangen, nicht durch ein MTAC-Anti-Pattern.
 
 Jedes einzelne ist vollständig in
 [Modal-temporale Anti-Patterns](./anti-patterns/mtac.md) spezifiziert.
 
-## 8. Ausgearbeitetes Beispiel — ein temporaler Vertrag {#8-worked-example-a-temporal-contract}
+## 8. Ausgearbeitetes Beispiel — Evolution und modale Verpflichtungen {#8-worked-example-evolution-and-modal-commitments}
 
-Ein reales Beispiel: Ein Schlüsselrotationssystem deklariert, dass
-*jeder Schlüssel innerhalb von 90 Tagen nach seiner Erstellung rotiert
-werden muss*. Die MTAC-Kodierung:
+Direkte Verwendung der Datentypen aus `core.architecture.mtac` in
+Verum-Code, um eine entschiedene Schlüsselrotations-Wahl, einen
+reversiblen Evolutionspfad und ein kontrafaktisches Stabilitätspaar zu
+deklarieren:
 
 ```verum
-@arch_module(lifecycle: Lifecycle.Theorem("v1.0"))
-@mtac(
-    decision: Decision {
-        point:       TimePoint { value: 0 },           // Erstellungszeitpunkt
-        by_observer: Observer.Operator,
-        proposition: ArchProposition.InvariantHolds("key_rotated"),
-        modality:    ModalAssertion.Before(
-            point: TimePoint { value: 90 * 86400 },    // 90 Tage später
-            prop:  ArchProposition.InvariantHolds("key_rotated"),
-        ),
+mount core.architecture.mtac.{
+    ArchEvolution,
+    ArchProposition,
+    ComplexityClass,
+    CounterfactualPair,
+    Decision,
+    DecisionOption,
+    Reversibility,
+    TimePoint,
+};
+
+public fn key_rotation_evolution() -> ArchEvolution {
+    ArchEvolution {
+        trigger:       "key_age_exceeds_90_days",
+        expected_time: TimePoint.Future(90 * 86400),
+        cost_class:    ComplexityClass.Linear,
+        reversibility: Reversibility.BoundedReversible(3600),
     }
-)
-module my_app.crypto.key_rotation;
+}
+
+public fn rotation_counterfactual() -> CounterfactualPair {
+    let opt_90d = DecisionOption {
+        name:        "rotate_90d",
+        description: "Rotate signing keys every 90 days",
+    };
+    let opt_30d = DecisionOption {
+        name:        "rotate_30d",
+        description: "Rotate signing keys every 30 days",
+    };
+    CounterfactualPair {
+        name: "rotation_cadence",
+        base: Decision {
+            name:       "key_cadence",
+            options:    [opt_90d, opt_30d],
+            chosen:     Maybe.Some(opt_90d),
+            depends_on: [],
+        },
+        alternative: Decision {
+            name:       "key_cadence",
+            options:    [opt_90d, opt_30d],
+            chosen:     Maybe.Some(opt_30d),
+            depends_on: [],
+        },
+        stability_invariants: [
+            ArchProposition.FoundationStable,
+            ArchProposition.PublicApiUnchanged,
+        ],
+    }
+}
 ```
 
-Die Annotation besagt: *Der Operator ist dafür verantwortlich
-sicherzustellen, dass die Invariante `key_rotated` vor Ablauf der
-90-Tage-Frist gilt*. Das Audit-Gate prüft:
+Was die MTAC-Prüfungen anhand dieser Daten verifizieren:
 
-- Die `Decision` hat ein `by_observer` (hat sie — `Operator`). ✓
-  AP-028 löst nicht aus.
-- Die Modalität ist `Before(90d, P)` — zeitlich wohlfundiert. ✓
-  AP-031 löst nicht aus.
-- Die Aussage ist projektweit konsistent. ✓
-  AP-030 löst nicht aus.
+- `trigger` ist nicht leer und nicht `"never"` (`"key_age_exceeds_90_days"`) —
+  `AP-031 PhantomEvolution` löst nicht aus.
+- `stability_invariants` ist nicht leer (`FoundationStable`,
+  `PublicApiUnchanged`) — `AP-028 CounterfactualBrittleness` löst nicht
+  aus.
+- Beide `Decision`-Werte lösen auf deklarierte Optionen auf
+  (`decision_is_resolved` gibt `true` zurück).
 
-Wenn der Operator die Rotation innerhalb von 90 Tagen versäumt, zeigt
-die Laufzeitbeobachtung die Invariante *nach* Ablauf der Frist als
-verletzt an — das architektonische Typsystem hat die Verpflichtung
-jedoch bereits dokumentiert. Der temporale Vertrag ist Teil der
-Audit-Chronik.
+Auf Attributebene parst `verum_kernel::arch_parse::parse_mtac_decision`
+außerdem das Hilfsattribut `@mtac_decision(...)` mit parameterfreien
+Variantennamen (`TimePoint.Now`, jeder der fünf `Observer`-Namen,
+`ArchProposition.FoundationStable` / `PublicApiUnchanged` sowie jede der
+sechs MAL-Modalitäten):
+
+```verum
+@mtac_decision(
+    point:       TimePoint.Now,
+    by_observer: Observer.Auditor,
+    proposition: ArchProposition.FoundationStable,
+    modality:    ModalAssertion.Always,
+)
+public fn rotate_signing_keys() -> Result<(), Text>;
+```
 
 ## 9. Warum MTAC Teil von ATS-V und nicht des Eigenschaftensystems ist {#9-why-mtac-is-part-of-ats-v-not-the-property-system}
 
 Eine naheliegende Frage: *Warum ist MTAC architektonisch statt
 funktionsbezogen?* Dafür gibt es zwei Gründe:
 
-1. **Granularität.** MTAC verfolgt Entscheidungen über die *Lebensdauer
-   des Projekts* hinweg — eine bei v1.0 getroffene Entscheidung kann bei
-   v3.5 noch tragend sein. Modale Annotationen pro Funktion würden den
-   Annotationsaufwand vervielfachen, ohne Präzision zu gewinnen.
-2. **Beobachter-Zuordnung.** Das Fünf-Rollen-Beobachtersystem ist ein
-   narratives Konzept, das auf *Cog*-Ebene (oder Projektebene) greift,
-   nicht auf Funktionsebene. Die Rolle `Architect` variiert nicht von
-   Funktion zu Funktion.
+1. **Granularität.** MTAC verfolgt Entscheidungen und Evolutionspfade
+   über die *Lebensdauer des Projekts* hinweg — eine bei v1.0 getroffene
+   Foundation- oder Kompositionsentscheidung kann bei v3.5 noch tragend
+   sein. Modale Annotationen pro Funktion würden den Annotationsaufwand
+   vervielfachen, ohne Präzision zu gewinnen.
+2. **Beobachterprojektionen.** Das kanonische Fünf-Beobachter-Roster
+   (`EndUser`, `PeerCog`, `Stakeholder`, `Auditor`, `Adversary`)
+   projiziert das `ModuleShape` eines Cogs (`exposes`, `requires`,
+   `foundation`, `at_tier`, `lifecycle`, `composes_with`). Diese
+   Projektionen liegen inhärent auf Cog- und Korpusebene.
 
-MTAC lebt daher in der architektonischen Oberfläche, wo Entscheidungen
-*einmal pro Cog deklariert* und *einmal pro Entscheidung zugeordnet*
-werden. Die narrative Disziplin skaliert.
+MTAC lebt daher in der architektonischen Oberfläche, wo Entscheidungen,
+Evolutionen und Beobachteräquivalenzen über Shapes geprüft und in der
+Audit-Chronik festgehalten werden.
 
 ## 10. Querverweise {#10-cross-references}
 
 - [MTAC-Anti-Patterns (AP-027 .. AP-032)](./anti-patterns/mtac.md)
-- [Kontrafaktisches Schließen](./counterfactual.md) — die Engine, die der
-  Modaloperator `Counterfactually` speist.
+- [Kontrafaktisches Schließen](./counterfactual.md) — die Engine, die
+  `CounterfactualPair` und `InvariantStatus` auswertet.
 - [Adjunktionen](./adjunctions.md) — die vier kanonischen
   architektonischen Adjunktionen.
-- [Audit-Protokoll](./audit-protocol.md) — das Gate, das
-  MTAC-Primitive auswertet.
+- [Audit-Protokoll](./audit-protocol.md) — die Gates
+  (`--counterfactual`, `--adjunctions`, `--yoneda`, `--bundle`), die
+  MTAC-Primitive auswerten.
+- [Operationalisierung](./operationalisation.md) — reine
+  MTAC-Datenhelfer und Soundness-Pins in `core.architecture.mtac`.
 - [Drei orthogonale Achsen](./orthogonality.md) — warum MTAC
   architektonisch ist und nicht funktionsbezogen.

@@ -1,7 +1,7 @@
 ---
 sidebar_position: 1
 title: "Architecture-as-Types (ATS-V)"
-description: "Verum's Architectural Type System — making architecture itself a typed, compiler-checked artefact. Eight primitives, forty anti-patterns, dual-audience surface."
+description: "Verum's Architectural Type System — making architecture itself a typed, compiler-checked artefact. Eight primitives, forty-six anti-patterns, dual-audience surface."
 slug: /docs/architecture-types
 ---
 
@@ -15,8 +15,9 @@ compiler-checked obligation that travels with the code.
 
 This page is the conceptual entry point. It introduces the eight
 primitives, their compositional discipline, the canonical
-anti-pattern catalog, and the dual-audience surface (developer-facing
-ergonomics + auditor-facing rigor) that ATS-V exposes.
+46-pattern anti-pattern catalog, and the dual-audience surface
+(developer-facing ergonomics + auditor-facing rigor) that ATS-V
+exposes.
 
 ## 1. The drift problem
 
@@ -41,7 +42,8 @@ There is exactly one source of truth, and it is the code.
 
 ## 2. The eight architectural primitives
 
-Every ATS-V annotation is built from eight primitives, each
+Every ATS-V annotation is built from eight core per-cog primitives
+(paired with the CVE attestation and corpus-level surfaces), each
 expressed via existing Verum syntax. None of them introduce a new
 grammar production: variants, records, attributes, and protocols
 already in the language carry the entire load.
@@ -55,7 +57,7 @@ already in the language carry the entire load.
 | **[Foundation](./primitives/foundation.md)** | `type Foundation is …` (variant) | Which meta-theoretic profile does the proof corpus inhabit? |
 | **[Tier](./primitives/tier.md)** | `type Tier is …` (variant) | Where does this code execute? |
 | **[Stratum](./primitives/stratum.md)** | `type MsfsStratum is …` (variant) | Which logical-admissibility stratum (constructive → classical → +reflection → absolute) does it occupy? |
-| **[Shape](./primitives/shape.md)** | `type Shape is { … }` (record) | The aggregate carrier — a `Shape` *is* a typed architectural fingerprint. |
+| **[Shape](./primitives/shape.md)** | `type ModuleShape is { … }` (kernel `Shape`) | The aggregate carrier — a `Shape` *is* a typed architectural fingerprint. |
 
 A cog (the unit of compilation) declares its `Shape` via the
 `@arch_module(...)` attribute on its `module …;` statement.
@@ -66,30 +68,29 @@ A cog (the unit of compilation) declares its `Shape` via the
 @arch_module(
     foundation: Foundation.ZfcTwoInacc,
     stratum:    MsfsStratum.LFnd,
-    lifecycle:  Lifecycle.Theorem("v1.0"),
+    lifecycle:  Lifecycle.Definition,
     exposes:    [Capability.Read(ResourceTag.File("./config")),
                  Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)],
     requires:   [Capability.Read(ResourceTag.Logger)],
     preserves:  [BoundaryInvariant.AllOrNothing,
                  BoundaryInvariant.AuthenticatedFirst],
     at_tier:    Tier.Aot,
-    strict:     true,
 )
 module my_app.fetcher;
 ```
 
-The compiler reads this as an obligation. Every claim — *I expose this
-capability, I require that one, I preserve these boundary invariants,
-I run at this tier, my proof corpus rests on this foundation* — is
-checked against the actual code body and against the surrounding
-graph of cogs.
+The compiler reads this as an obligation. Every authored claim —
+*I require these capabilities, I expose those for composition, I
+preserve these boundary invariants, I run at this tier, my proof
+corpus rests on this foundation* — is checked against the actual
+code body and against the surrounding graph of cogs.
 
-### Production-grade form
+### Production-grade strict form
 
-Production cogs typically also include the
-[CVE primitives](./primitives/cve.md) under a `declarations:`
-field, plus ergonomic capability builders for the high-frequency
-shapes:
+Strict-mode production cogs supply full CVE closure alongside
+[CVE primitives](./primitives/cve.md) under `declarations:`, using
+canonical `Capability.<Variant>(...)` constructors in
+`@arch_module(...)` attributes:
 
 ```verum
 @arch_module(
@@ -97,38 +98,38 @@ shapes:
     stratum:       MsfsStratum.LCls,
     lifecycle:     Lifecycle.Theorem("v3.0"),
     exposes: [
-        capability_http2_inbound(),
-        capability_http_outbound(),
-        capability_persist_database("postgres".to_text()),
-        capability_persist_disk("s3://verum-registry-prod/".to_text()),
-        capability_spawn_structured(),
-        capability_time_bounded(&Duration.from_hours(1)),
+        Capability.Network(NetProtocol.Http2, NetDirection.Inbound),
+        Capability.Network(NetProtocol.Http, NetDirection.Outbound),
+        Capability.Persist(PersistenceMedium.DatabaseMedium("postgres")),
+        Capability.Persist(PersistenceMedium.Disk("s3://verum-registry-prod/")),
+        Capability.Spawn(TaskLifetime.ScopedToParent),
+        Capability.TimeBound(ExpirationPolicy.AfterDuration(3_600_000)),
     ],
     requires:      [],
     composes_with: [
-        "core.architecture.types".to_text(),
-        "core.architecture.anti_patterns".to_text(),
+        "core.architecture.types",
+        "core.architecture.anti_patterns",
     ],
+    cve_closure_C:          "verum_registry.http.handlers.publish.handle",
+    cve_closure_V_strategy: VerifyStrategy.Formal,
+    cve_closure_E:          "verum build",
     declarations:  ShapeDeclarations {
-        purpose: Some(Purpose {
-            role:   "Registry publish-flow handler — Sigstore keyless pathway".to_text(),
+        purpose: Maybe.Some(Purpose {
+            role:   "Registry publish-flow handler — Sigstore keyless pathway",
             k_min:  CveThresholdK.TypedSchema,
             v_min:  CveThresholdV.TypecheckPlusTests,
-            e_min:  CveThresholdE.DeployedInOneEnv,
+            e_min:  CveThresholdE.StructurallyReady,
         }),
-        substrate:      Some(CognitiveSubstrate.ActionCentric),
-        anchoring:      Some(FormalAnchoring.DistributedProtocols),
-        e_sense:        Some(ExecutabilitySense.CurrentExecution),
-        self_reference: Some(SelfReferenceWitness {
-            operator:    "registry.publish(registry-cog)".to_text(),
-            fixed_point: "the registry republishing itself".to_text(),
-            fixpoint_class: FixpointClass {
-                category:           FixpointCategory.CompleteMetricSpace,
-                endomorphism_class: EndomorphismClass.Contracting,
-                theorem:            FixpointTheorem.Banach,
-            },
+        substrate:      Maybe.Some(CognitiveSubstrate.ActionCentric),
+        anchoring:      Maybe.Some(FormalAnchoring.DistributedProtocols),
+        e_sense:        Maybe.Some(ExecutabilitySense.StructuralReadiness),
+        self_reference: Maybe.Some(SelfReferenceWitness {
+            operator:       "registry.publish(registry-cog)",
+            fixed_point:    "the registry republishing itself",
+            fixpoint_class: fixpoint_class_banach(),
         }),
     },
+    strict: true,
 )
 module verum_registry.http.handlers.publish;
 ```
@@ -142,71 +143,85 @@ deep-dives):
 | `exposes` / `requires` / `preserves` / `consumes` | capability lists + boundary invariants | [capability](./primitives/capability.md), [boundary](./primitives/boundary.md) |
 | `composes_with` | composition graph edges | [composition](./primitives/composition.md) |
 | `declarations: ShapeDeclarations` | CVE attestation surface | [cve](./primitives/cve.md) |
-| `cve_closure_C` / `cve_closure_V_strategy` / `cve_closure_E` | per-axis discharge citations (strict-mode required) | [cve](./primitives/cve.md), [audit-protocol](./audit-protocol.md) |
-| `strict: Bool` | whether the cog enforces full CVE-closure presence | [audit-protocol](./audit-protocol.md) §3 |
+| `cve_closure_C` / `cve_closure_V_strategy` / `cve_closure_E` (or record `cve_closure`) | per-axis discharge citations (strict-mode required) | [cve](./primitives/cve.md), [audit-protocol](./audit-protocol.md) |
+| `strict: Bool` | whether the cog enforces full CVE-closure and CVE-AH presence | [audit-protocol](./audit-protocol.md) |
 
 ## 3. Architectural type-checking — what the compiler does
 
 A regular type checker asks: *does the value flowing into this slot
 have the right type?* The architectural type checker asks the same
 question one level up: *does the cog flowing into this composition
-slot have the right Shape?*
+slot have the right Shape, and does the cog body stay within its
+declared capability constraint?*
 
-The check is structural, not nominal. If cog A's `Shape.exposes`
-contains `Read(ResourceTag.Database("ledger"))` and cog B's
-`Shape.requires` lists `Read(ResourceTag.Database("ledger"))`, then
-B may import from A. If A only exposes `Read(ResourceTag.Database
-("audit"))`, the import is rejected at compile time — *not* at the
-type-of-values level (B may still legally call A's functions if the
-value types match) but at the architectural-shape level. The
-diagnostic carries a stable RFC code (`ATS-V-AP-001`,
-`ATS-V-AP-005`, …) and points at both cogs by name.
+The check is structural, not nominal:
 
-Architectural mismatches are surfaced under the same diagnostic
+- **Body vs `requires`** — row-based transitive capability
+  inference extracts capabilities exercised by recognized calls in
+  the cog body and checks them against an explicitly authored
+  `requires` list (`AP-001 CapabilityEscalation`). Omitting
+  `requires` imposes no constraint; `requires: []` pins the body
+  to zero required capabilities.
+- **Composition (`B.requires ⊆ A.exposes`)** — if cog A's
+  `Shape.exposes` contains `Capability.Read(ResourceTag.Database("ledger"))`
+  and cog B's `Shape.requires` lists it, the structural composition
+  check admits the handoff; otherwise composition rejects with a
+  stable RFC code (`AP-018 MissingHandoff`, `AP-005 FoundationDrift`,
+  …) pointing at both cogs by name.
+
+Inspect inferred vs pinned surfaces directly with
+`verum arch query --at FILE [--json]` or check a file with
+`verum arch check FILE [--strict]` (see
+[ATS-V-2 inference-first architecture](./ats-v2-direction.md)).
+
+Architectural diagnostics surface under the same diagnostic
 infrastructure as ordinary type errors — same span pointers, same
 LSP integration, same `verum check` workflow. Architecture is no
 longer a separate review pass; it is part of the compiler.
 
-The phase runs on **every path that parses a module** — `verum
-check`, `verum build`, `verum run`, single file or project mode —
-the moment the module's declarations exist. A malformed
-`@arch_module(...)` is itself a compile error, never silence: an
-unknown field (`UnknownField`, with a spelling suggestion), an
-unknown enum value (`UnknownVariant` — e.g. a stratum outside
-`{LFnd, LCls, LClsTop, LAbs}`), or a missing required argument
-each name exactly what the parser could not take. A module with
-no `@arch_module(...)` at all passes vacuously — annotation is
-opt-in, judgment of what you annotate is not.
+The ATS-V phase (`phase_ats_v`) runs on **every path that parses a
+module** — `verum check`, `verum build`, `verum run`, single file
+or project mode — the moment the module's declarations exist. A
+malformed `@arch_module(...)` is itself a compile error, never
+silence: an unknown field (`UnknownField`, with a spelling
+suggestion), an unknown enum value (`UnknownVariant` — e.g. a
+stratum outside `{LFnd, LCls, LClsTop, LAbs}`), or a missing
+required argument each name exactly what the parser could not
+take. A module with no `@arch_module(...)` at all passes vacuously
+— annotation is opt-in, judgment of what you annotate is not.
 
-## 4. The forty anti-pattern catalog
+## 4. The forty-six anti-pattern catalog
 
 The check above is the foundation; on top of it ATS-V layers a
-canonical catalog of architectural defects, each registered as a
-refinement-level predicate. As of the current revision the catalog
-has forty entries split into four bands:
+canonical catalog of **forty-six** architectural defects, each
+registered as a predicate in `verum_kernel::arch_anti_pattern` and
+mirrored in `core.architecture.anti_patterns`. The catalog
+partitions into five bands:
 
-- **Capability / composition core (AP-001 .. AP-010)** —
+- **Capability / composition core (`AP-001` .. `AP-010`)** —
   capability escalation, capability leak, dependency cycle, tier
   mixing, foundation drift, register mixing, transaction /
   resource straddling, lifecycle regression, CVE-closure
   completeness. See
   [classical anti-patterns](./anti-patterns/classical.md).
 
-- **Boundary / lifecycle / capability ontology (AP-011 .. AP-026)** —
-  stratum admissibility, boundary invariants, wire encoding,
-  authentication, deterministic-test discipline, linear / affine /
-  relevant capability flavours, persistence and time-bound
-  contracts, transitive lifecycle, declaration vs body drift,
-  foundation-content alignment. See
+- **Boundary / lifecycle / capability ontology (`AP-011` .. `AP-026`)** —
+  stratum admissibility, boundary invariants, dangling message
+  types, unauthenticated network crossings, `@deterministic`
+  discipline, linear / relevant capability flavours, missing
+  handoffs, foundation downgrades, persistence and time-bound
+  contracts, capability laundering, transitive lifecycle,
+  declaration vs body drift, foundation-content alignment. See
   [boundary / lifecycle / capability ontology anti-patterns](./anti-patterns/articulation.md).
 
-- **Modal-temporal (AP-027 .. AP-032)** — temporal inconsistency,
-  counterfactual brittleness, missed adjoint, universal-property
-  violation, phantom evolution, Yoneda-inequivalent refactor. See
+- **Modal-temporal (`AP-027` .. `AP-032`)** — temporal
+  inconsistency, counterfactual brittleness, missed adjoint,
+  universal-property violation, phantom evolution,
+  Yoneda-inequivalent refactor. See
   [modal-temporal anti-patterns](./anti-patterns/mtac.md) and the
-  full [MTAC primitive set](../verification/msfs-coord.md).
+  [MTAC primitive set](./mtac.md).
 
-- **CVE articulation-hygiene (AP-033 .. AP-040)** — operationalises
+- **CVE articulation-hygiene (`AP-033` .. `AP-040`)** — operationalises
   the [CVE-architecture](./cve/overview.md) load-bearing
   concepts: retracted-citation use, hypothesis without
   maturation plan, interpretation in mature corpus, observer
@@ -214,20 +229,28 @@ has forty entries split into four bands:
   overextension, self-reference without operator+fixed-point. See
   [CVE articulation-hygiene band](./anti-patterns/articulation.md#cve-articulation-hygiene-band-ap-033--ap-040).
 
+- **Proof-honesty & anti-reward-hacking (`AP-041` .. `AP-046`)** —
+  vacuous contracts (`ensures true`, `requires == ensures`,
+  unsatisfiable premises), silent `admit`/`sorry` leaks, bare
+  `Bool` witness fields, missing non-vacuity witnesses, uncertified
+  builtins or axioms, and missing semantic negative controls. See
+  [proof-honesty band](./anti-patterns/overview.md#proof-honesty-band-ap-041--ap-046).
+
 Each anti-pattern publishes:
 
 1. **A stable RFC code** (`ATS-V-AP-NNN`) — the code never changes
    even when the prose explanation is rewritten.
-2. **A refinement predicate** — the formal condition under which the
+2. **A check predicate** — the formal condition under which the
    pattern triggers.
-3. **A canonical example** — the smallest synthetic Shape that
-   reproduces the defect, used as a regression pin.
+3. **An executable probe** — the smallest synthetic `Shape` +
+   `DiagnosticContext` counterexample paired with the clean
+   baseline in `verum_kernel::arch_probe`.
 4. **A remediation recipe** — the concrete code transformation
    that resolves the defect.
 
 The full catalog is enumerable via `verum audit --arch-discharges`
-and is therefore part of the corpus's external interface, not a
-private compiler concern.
+and `verum arch catalog`, and is therefore part of the corpus's
+external interface, not a private compiler concern.
 
 ## 5. The CVE alignment — Constructive / Verifiable / Executable
 
@@ -250,8 +273,8 @@ proposition, not just to architecture. A function body is CVE-typed:
 reduce to executable code (E)?* A theorem statement is CVE-typed.
 An architectural Shape is CVE-typed. The seven symbols are the
 cross-cutting taxonomy that lets the auditor enumerate, by glyph,
-exactly which slots are mature ([T]/[D]) and which still owe a
-discharge ([H]/[I]).
+exactly which slots are mature (`[T]`/`[D]`) and which still owe a
+discharge (`[H]`/`[I]`).
 
 The full CVE framework — three axes, seven configurations, seven
 layers L0..L6 — is documented in:
@@ -277,25 +300,28 @@ confused. ATS-V makes the orthogonality explicit and checkable.
 | Axis | Carrier | Phase | Cost | What it tracks |
 |------|---------|-------|------|----------------|
 | **Capability** | `@arch_module(requires: …, exposes: …)`, `Capability` enum | compile-time architectural | 0 ns | What the cog is *permitted* to do |
-| **Property** | `PropertySet` (Pure / IO / Async / Fallible / Mutates / …) | compile-time on function types | 0 ns | What the function's *body* actually does |
+| **Property** | `PropertySet` (`Pure` / `IO` / `Async` / `Fallible` / `Mutates` / …) | compile-time on function types | 0 ns | What the function's *body* actually does |
 | **Context** | `using [Database, Logger, Clock]` | runtime DI | ~5–30 ns lookup | Which providers the function needs *now* |
 
 The three compose freely. A function may simultaneously:
 
-- Be capability-typed `[Capability.Network(Tcp, Outbound)]` (it
-  *may* open TCP connections architecturally).
-- Carry property `{Async, Fallible, IO}` (its body actually
-  performs async I/O that may fail).
-- Require context `using [Logger, MetricsSink]` (the runtime must
-  inject these providers).
+- Belong to a cog constrained by
+  `requires: [Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)]`
+  (it is architecturally permitted to open outbound TCP connections).
+- Carry computational properties `{Async, Fallible, IO}` (its body
+  actually performs async I/O that may fail).
+- Require runtime context `using [Logger, MetricsSink]` (the
+  caller must `provide` these dependencies).
 
-A capability *without* the corresponding property is an
-[`AP-001 CapabilityEscalation`](./anti-patterns/classical.md#ap-001).
-A property *without* the corresponding context is an under-specified
-function and the type checker rejects the call site. A context
-*without* the corresponding capability is an
-[`AP-005 FoundationDrift`](./anti-patterns/classical.md#ap-005)
-candidate at the architectural boundary.
+Each failure belongs to its own layer:
+
+- A body exercising a recognized capability outside its cog's
+  authored `requires` list triggers
+  [`AP-001 CapabilityEscalation`](./anti-patterns/classical.md#ap-001).
+- A `pure fn` invoking an `{IO}` or `{Mutates}` operation fails
+  computational-property checking (`E503`).
+- A call site invoking a `using [...]` function without an
+  enclosing `provide` fails context checking (`E600`).
 
 For the full discussion see [Three orthogonal axes](./orthogonality.md).
 
@@ -307,27 +333,28 @@ is rendered for both:
 **Developer surface** — terse, ergonomic, optional.
 
 ```verum
-@arch_module(lifecycle: Lifecycle.Theorem("v1.0"))
+@arch_module(lifecycle: Lifecycle.Definition)
 module my_app.checkout;
 ```
 
 The annotation reads in seconds. The compiler emits zero diagnostics
 when the body matches; the developer is not asked to repeat any
-information already inferable from imports and exports.
+information already inferable from the code.
 
 **Auditor surface** — exhaustive, machine-readable, mandatory.
 
 ```bash
-$ verum audit --arch-discharges     # 40 anti-patterns × all annotated cogs
-$ verum audit --counterfactual      # what changes if we drop a primitive?
-$ verum audit --adjunctions         # Inline ⊣ Extract / Specialise ⊣ Generalise / …
-$ verum audit --differential-kernel # two independent kernels agree
-$ verum audit --reflection-tower    # ordinal-indexed meta-soundness
-$ verum audit --bundle              # current gate execution diagnostics; no aggregate proof claim
+$ verum arch query --at src/checkout.vr --json # inferred vs pinned capability rows
+$ verum audit --arch-discharges                # 46 anti-patterns + kernel architectural intrinsics
+$ verum audit --counterfactual                 # what changes if we swap a decision?
+$ verum audit --adjunctions                    # Inline ⊣ Extract / Specialise ⊣ Generalise / …
+$ verum audit --differential-kernel            # two independent kernels agree
+$ verum audit --reflection-tower               # ordinal-indexed meta-soundness
+$ verum audit --bundle                         # current gate execution diagnostics; no aggregate proof claim
 ```
 
 The auditor sees stable RFC codes, citations, transitive
-proof-graph dependencies, framework-axiom inventories — none of
+proof-graph dependencies, and framework-axiom inventories — none of
 which the developer had to manually maintain. The same source
 produces both views.
 
@@ -336,45 +363,46 @@ the audit gates are catalogued in [Audit protocol](./audit-protocol.md).
 
 ## 8. Beyond the static checks — modal & counterfactual reasoning
 
-ATS-V is not only a static-shape checker. It carries two reasoning
+ATS-V is not only a static-shape checker. It carries three reasoning
 engines that operate over the architectural graph:
 
 - **[Modal-Temporal Architectural Calculus (MTAC)](./mtac.md)** —
   primitives for talking about *when* an architectural decision
-  was made, *who* observed it, and *under which modality* it holds.
-  Six modal operators (□ / ◇ / before / after / counterfactually /
-  intentionally) compose with five canonical observer roles
-  (Architect, Auditor, Developer, Operator, Adversary) to express
-  obligations like "this capability is available *only* during
-  the bootstrap phase, *only* to the Operator role".
+  was made (`TimePoint`: `Past`, `Now`, `Future`, `Counterfactual`),
+  *who* observes it, and *under which modality* it holds. Six Modal
+  Architectural Logic operators (`Necessity` □, `Possibility` ◇,
+  `Eventually` ◇F, `Always` □G, `Until` U, `CounterfactualImpl` ⇨)
+  compose with five canonical Yoneda observers (`EndUser`, `PeerCog`,
+  `Stakeholder`, `Auditor`, `Adversary`).
 
 - **[Counterfactual reasoning engine](./counterfactual.md)** — a
   non-destructive evaluator that answers *what if?* questions about
-  the architectural graph. Drop a primitive, change a Foundation,
-  promote a `[H]` to `[T]` — the engine reports which invariants
+  the architectural graph. Swap a decision, change a Foundation,
+  or alter a capability set — the engine reports which invariants
   hold under both scenarios (`HoldsBoth` — stable), only the base
-  (`HoldsBaseOnly` — regression), only the variant (`HoldsVarOnly`
-  — improvement), or neither (`HoldsNeither` — fundamentally
+  (`HoldsBaseOnly` — regression), only the alternative
+  (`HoldsAltOnly` — improvement), or neither (`HoldsNeither` —
   unstable). A counterfactual report is a first-class artefact; it
   carries a schema-versioned JSON form and is suitable for
   long-term storage in audit chronicles.
 
 - **[Adjunction analyzer](./adjunctions.md)** — recognises four
-  canonical adjunctions in the design graph (Inline ⊣ Extract,
-  Specialise ⊣ Generalise, Decompose ⊣ Compose, Strengthen ⊣
-  Weaken). Each instance comes with a preservation/gain manifest
-  describing which invariants are conserved across the move and
-  which obligations are lifted.
+  canonical adjunctions in the design graph (`Inline ⊣ Extract`,
+  `Specialise ⊣ Generalise`, `Decompose ⊣ Compose`,
+  `Strengthen ⊣ Weaken`, plus `CustomAdjunction`). Each instance
+  comes with a preservation/gain manifest describing which
+  invariants are conserved across the move and which obligations
+  are gained.
 
 ## 9. Self-application — ATS-V types itself
 
 Per the *no-foreign-concepts* discipline, ATS-V itself is a Verum
 cog: `core.architecture.types` declares its own `@arch_module(...)`
 annotation. The type definitions for `Capability`, `Boundary`,
-`Lifecycle`, `Shape`, &c live in `.vr` files that the very same
-type checker validates. There is no privileged escape hatch. If the
-ATS-V type system rejects a Shape, that includes Shapes belonging
-to its own implementation.
+`Lifecycle`, `ModuleShape`, &c live in `.vr` files that the very
+same type checker validates. There is no privileged escape hatch.
+If the ATS-V type system rejects a Shape, that includes Shapes
+belonging to its own implementation.
 
 This is more than aesthetics. Self-application is the *test* that
 ATS-V's primitives are sufficient. A primitive that ATS-V itself
@@ -396,7 +424,7 @@ architecture-types/
 ├── index.md                         (this page)
 │
 ├── primitives/
-│   ├── overview.md                  · the eight primitives summarised
+│   ├── overview.md                  · the primitives summarised
 │   ├── capability.md                · first-class possibility
 │   ├── boundary.md                  · cross-cog typed traffic discipline
 │   ├── composition.md               · cog-composition algebra
@@ -404,7 +432,9 @@ architecture-types/
 │   ├── foundation.md                · meta-theoretic profile
 │   ├── tier.md                      · execution placement
 │   ├── stratum.md                   · logical admissibility stratum
-│   └── shape.md                     · aggregate carrier
+│   ├── shape.md                     · aggregate carrier
+│   ├── cve.md                       · CVE attestation declarations
+│   └── corpus.md                    · cross-cog corpus invariants
 │
 ├── cve/
 │   ├── overview.md                  · the universal correctness frame
@@ -412,13 +442,14 @@ architecture-types/
 │   ├── seven-configurations.md      · truth-table semantics
 │   ├── seven-symbols.md             · canonical glyph taxonomy
 │   ├── seven-layers.md              · L0 .. L6 stratification
-│   └── articulation-hygiene.md      · CVE-L6 self-application discipline
+│   ├── articulation-hygiene.md      · CVE-L6 self-application discipline
+│   └── architectural-revisions.md   · L4 revision chronicle
 │
 ├── anti-patterns/
-│   ├── overview.md                  · the catalog at a glance
-│   ├── classical.md                 · AP-001 .. AP-009
-│   ├── articulation.md              · AP-010 .. AP-018
-│   ├── coherence.md                 · AP-019 .. AP-026
+│   ├── overview.md                  · the 46-pattern catalog + AP-041 .. AP-046
+│   ├── classical.md                 · AP-001 .. AP-010
+│   ├── articulation.md              · AP-011 .. AP-026 + AP-033 .. AP-040
+│   ├── coherence.md                 · full pattern index AP-001 .. AP-046
 │   └── mtac.md                      · AP-027 .. AP-032
 │
 ├── orthogonality.md                 · Capability / Property / Context — three axes
@@ -429,18 +460,19 @@ architecture-types/
 ├── dual-audience.md                 · developer surface vs auditor surface
 ├── self-application.md              · ATS-V annotated by ATS-V
 ├── operationalisation.md            · pure-data helpers & soundness pins
-├── red-team.md                      · adversarial threat modelling — ten attack vectors and their closures
+├── ats-v2-direction.md              · inference-first architecture & verum arch query
+├── red-team.md                      · adversarial threat modelling — attack vectors and closures
 └── cross-side-pin.md                · kernel ↔ Verum alignment discipline
 ```
 
-The Verum-side `core/architecture/` library has eleven cog
-files that surface the operational ATS-V layer: `types.vr`,
-`capability_ontology.vr`, `anti_patterns.vr`, `mtac.vr`,
-`counterfactual.vr`, `adjunction.vr`, `yoneda.vr`,
+The Verum-side `core/architecture/` library has eleven submodule
+files re-exported by `mod.vr` that surface the operational ATS-V
+layer: `types.vr`, `capability_ontology.vr`, `anti_patterns.vr`,
+`mtac.vr`, `counterfactual.vr`, `adjunction.vr`, `yoneda.vr`,
 `composition.vr`, `corpus.vr`, `phase.vr`, and `parse.vr`.
 Each ships its types, helper functions, and `@kernel_discharge(...)`
 axiom-bridges to the kernel-side counterpart in
-`crates/verum_kernel/src/arch*.rs`.  See
+`crates/verum_kernel/src/arch*.rs`. See
 [operationalisation](./operationalisation.md) for the full
 catalog and [cross-side-pin](./cross-side-pin.md) for the
 alignment guarantee that holds both sides in lockstep.
@@ -461,11 +493,13 @@ ATS-V is one of three intersecting type-system dimensions Verum
 carries:
 
 - The **value type system** — Hindley-Milner with refinements,
-  dependent types, linearity, row polymorphism. Documented under
-  [Language → Type system](/docs/architecture-types).
-- The **verification ladder** — nine semantic strategies from
-  `runtime` up to `certified`, with per-strategy proof-obligation
-  generators. Documented under [Verification](/docs/category/verification).
+  dependent types, linearity, and row polymorphism. Documented
+  under [Language → Types](/docs/language/types).
+- The **verification ladder** — ordered semantic strategies from
+  `runtime` up to `certified` and `synthesize` (with nine ordered
+  `VerifyStrategy` levels in `core.architecture.types` and thirteen
+  `@verify(...)` grammar keywords). Documented under
+  [Verification](/docs/category/verification).
 - The **architectural type system** — what *this* category covers.
 
 The three dimensions share the same compiler, the same diagnostic

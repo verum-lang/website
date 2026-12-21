@@ -1,52 +1,52 @@
 ---
 sidebar_position: 10
 title: "3 つの直交する軸 — Capability・Property・Context"
-description: "Verum がなぜ 3 つの独立した静的追跡の次元を持つのか、それぞれが何を追跡するのか、そしてそれらを統合することがなぜカテゴリー錯誤なのかを解説する。"
+description: "Verum がなぜ 3 つの独立した静的追跡の次元を持つのか、それぞれが何を追跡するのか、そしてそれらを統合することがなぜカテゴリー錯誤なのかを解説します。"
 slug: "/ja/docs/architecture-types/orthogonality"
 locale: "ja"
 canonicalId: "architecture-types/orthogonality"
-canonicalSha256: "4ae8917a2aee52c0"
+canonicalSha256: "ce610216623ad7e1"
 ---
 
 # 3 つの直交する軸 — Capability・Property・Context {#three-orthogonal-axes-capability-property-context}
 
-Verum についてよくある誤解に、*「ケイパビリティ、計算特性（Property）、コンテキストシステムはどれも関数が何をするかを記述しているのだから、要するに 3 通りの構文で同じものを書いているだけではないか？」*というものがある。実際にはそうではない。これら 3 つは**直交**しており、それぞれ異なる側面を追跡し、異なるフェーズで動作し、異なるコストを伴い、異なる理由で失敗する。これらを混同することはカテゴリー錯誤であり、コードベースの仕様を微妙に不十分なまま放置する原因となる。
+Verum についてよくある誤解に、*「ケイパビリティ、計算特性（Property）、コンテキストシステムはどれも関数が何をするかを記述しているのだから、要するに 3 通りの構文で同じものを書いているだけではないか？」* というものがあります。実際にはそうではありません。これら 3 つは**直交**しており、それぞれ異なる側面を追跡し、異なるフェーズで動作し、異なるコストを伴い、異なる理由で失敗します。これらを混同することはカテゴリー錯誤であり、コードベースの仕様を微妙に不十分なまま放置する原因となります。
 
-このページでは、Verum がなぜこれら 3 つを区別し続けるのか、どのように協調するのか、そして他では捉えられないどのような種類のバグをそれぞれが検出するのかを実例とともに説明する。
+本ページでは、Verum がなぜこれら 3 つを区別し続けるのか、どのように協調するのか、そして他では捉えられないどのような種類のバグをそれぞれが検出するのかを実例とともに説明します。
 
 ## 1. 3 つの軸の概要 {#1-the-three-axes-at-a-glance}
 
 | 軸 | 存在する場所 | 追跡対象 | フェーズ | コスト | 失敗モード |
-|---|---|---|---|---|---|
-| **Capability** | `@arch_module(exposes: [...], requires: [...])` | cog が行うことを*許可*されている操作 | コンパイル時アーキテクチャ検査 | 0 ns | `AP-001 CapabilityEscalation` — 本体が必要とする X が明示的な要求制約を超えている |
-| **Property** | 関数型が保持する `PropertySet` | 関数の*本体*が実際に行う計算 | コンパイル時関数型検査 | 0 ns | 特性システムの不一致 — `{Pure}` 関数が `{IO}` 関数を呼び出している |
-| **Context** | `fn` 上の `using [Database, Logger]` 句 | ランタイムが*その場で*注入すべきプロバイダ | コンパイル時 DI シグネチャ、実行時ルックアップ | ~5–30 ns | `unresolved_provider` — 呼び出し箇所に `provide` ブロックが欠落している |
+|------|----------------|----------------|-------|------|--------------|
+| **Capability** | `@arch_module(exposes: [...], requires: [...])` | cog が行うことを*許可*されている操作 | コンパイル時アーキテクチャ検査 | 0 ns | `ATS-V-AP-001 CapabilityEscalation` — 本体が明示的な `requires` 制約を超えるケイパビリティを行使している |
+| **Property** | 関数型が保持する `PropertySet`（`pure fn` 検査） | 関数の*本体*が実際に行う計算 | コンパイル時関数型検査 | 0 ns | `E503` — `pure fn` が `IO`、`Async`、`Mutates`、`FFI`、または `Spawns` 操作を呼び出している |
+| **Context** | `fn` 上の `using [Database, Logger]` 句 | ランタイムが*今*注入すべきプロバイダ | コンパイル時 DI シグネチャ、実行時ルックアップ | ~5–30 ns | `E600` / `E613` — 呼び出し箇所に `provide` が欠落しているか、`using [...]` にコンテキストが未宣言である |
 
-3 つの軸、3 つのフェーズ、3 つの失敗サーフェス — これらが選ばれているのは、レビュアーが関数に対して投げかける 3 つの異なる*工学的問い*に対応しているからである。
+3 つの軸、3 つのフェーズ、3 つの失敗サーフェス — これらが選ばれているのは、レビュアーが関数に対して投げかける 3 つの異なる*工学的問い*に対応しているからです。
 
 - *「システムのこの領域でこれは許可されているか？」* — Capability。
 - *「この関数は実際に何を計算するか？」* — Property。
 - *「この関数は呼び出しの瞬間に何を必要とするか？」* — Context。
 
-単一の機構では、少なくとも 2 つの側面で精度を失わずに 3 つすべてに答えることはできない。
+単一の機構では、少なくとも 2 つの側面で精度を失わずに 3 つすべてに答えることはできません。
 
 ## 2. 直交性の実証 {#2-the-orthogonality-demonstrated}
 
-3 つの軸の異なる組み合わせを持つ 4 つの関数を考える。
+3 つの軸の異なる組み合わせを持つ 4 つの関数を考えます。
 
 ### 2.1 純粋な算術 — 3 つとも不要 {#2-1-pure-arithmetic-none-of-the-three}
 
 ```verum
-fn square(x: Int) -> Int { x * x }
+pure fn square(x: Int) -> Int { x * x }
 ```
 
 - **Capability:** なし — 純粋計算。
-- **Property:** `{Pure}` — 副作用なし。
+- **Property:** `{Pure}` — I/O、非同期処理、変更（mutation）、外部読み書きはいずれもなし。
 - **Context:** なし — プロバイダ不要。
 
-最も単純な関数である。3 つの軸すべてがゼロにある。型検査器はそれぞれを個別に確認し、いずれかが他を含意することはない。
+最も単純な関数です。3 つの軸すべてがゼロにあります。型検査器はそれぞれを個別に確認し、いずれかが他を含意することはありません。
 
-### 2.2 ロギング — Property + Context、Capability なし {#2-2-logging-property-context-no-capability}
+### 2.2 ロギング — Property + Context、cog レベルの Capability {#2-2-logging-property-context-cog-level-capability}
 
 ```verum
 fn log_result(x: Int) -> Int
@@ -57,11 +57,11 @@ fn log_result(x: Int) -> Int
 }
 ```
 
-- **Capability:** *cog* は自身の `requires` に `Capability.Read(ResourceTag.Logger)` を宣言しなければならない。関数自体は新しいケイパビリティを導入しない。
-- **Property:** `{IO}` — 本体は Logger 経由で I/O を実行する。
-- **Context:** `using [Logger]` — ランタイムは Logger プロバイダを注入しなければならない。
+- **Capability:** *cog* は自身のアーキテクチャ上のケイパビリティサーフェスを固定（pin）する際、`requires` に `Capability.Read(ResourceTag.Logger)`（または正準カスタムタグ `Capability.Custom("logger")`）を宣言します。関数自体は新しいアーキテクチャ宣言を導入しません。
+- **Property:** `{IO}` — 本体は `Logger` 経由で I/O を実行します。
+- **Context:** `using [Logger]` — ランタイムは `Logger` プロバイダを注入しなければなりません。
 
-コンテキストを*使用する*関数は、cog レベルで対応するケイパビリティを暗黙的に*要求する*。一方、計算特性を持つ関数が必ずしもコンテキストを必要とするわけではない（たとえば、コンテキストプロバイダを介さずに直接ファイルシステムコールを行うことで生じる `{IO}` など）。
+コンテキストを*使用する*関数は実行時 DI 要件を伴い、一方で cog はアーキテクチャ上のケイパビリティを別個に固定します。計算特性を持つ関数が必ずしもコンテキストを必要とするわけではありません（たとえば、コンテキストプロバイダを介さずに直接ファイル操作を行うことで生じる `{IO}` など）。
 
 ### 2.3 直接ファイル書き込み — Capability + Property、Context なし {#2-3-direct-file-write-capability-property-no-context}
 
@@ -74,240 +74,235 @@ fn dump_to_disk(data: &[Byte]) -> IoResult<()> {
 }
 ```
 
-- **Capability:** cog は `Capability.Write(ResourceTag.File("/tmp/dump"))` を公開（expose）しなければならない。
-- **Property:** `{IO, Fallible}` — 本体は失敗する可能性のあるファイル I/O を実行する。
-- **Context:** なし — `write_bytes` は `core.io.file` 内の自由関数であり、プロバイダから取得されるケイパビリティではない。
+- **Capability:** cog のアーキテクチャピンは `Capability.Write(ResourceTag.File("/tmp/dump"))` を計上します。
+- **Property:** `{IO, Fallible}` — 本体は失敗する可能性のあるファイル I/O を実行します。
+- **Context:** なし — `write_bytes` は `core.io.file` 内の自由関数であり、`using [...]` から取得されるプロバイダではありません。
 
-ここでは Capability と Property は連動して動くが、Context は動かない。この関数はシステムコールに到達するステートレスな層を通じてファイルにアクセスするため、実行時コンテキストは空である。
+ここでは Capability と Property は連動して動きますが、Context は動きません。この関数はステートレスなライブラリ層を通じてファイルにアクセスするため、実行時コンテキストリストは空です。
 
 ### 2.4 3 つすべて — gRPC 送信 + DI + Property {#2-4-the-full-triple-grpc-outbound-di-property}
 
 ```verum
-fn fetch_score(user: UserId) -> Result<FraudScore, Error>
+async fn fetch_score(user: UserId) -> Result<FraudScore, Error>
     using [FraudClient, Logger, Tracer]
 {
     let span = Tracer.start_span("fetch_score");
     Logger.info(f"checking user {user}");
-    let result = FraudClient.score(user);
+    let result = FraudClient.score(user).await;
     Tracer.end_span(span);
     result
 }
 ```
 
-- **Capability:** cog は `Capability.Network(NetProtocol.Grpc, NetDirection.Outbound)` を公開し（FraudClient がアウトバウンド gRPC 通信を行うため）、`Capability.Read(ResourceTag.Logger)` と `Read(Tracer)` を要求する。
+- **Capability:** cog は `Capability.Network(NetProtocol.Grpc, NetDirection.Outbound)`（アウトバウンド gRPC 用）、`Capability.Read(ResourceTag.Logger)`、および `Capability.Custom("tracing")`（`core.architecture.capability_ontology` の正準ケイパビリティ存在論より）を固定します。
 - **Property:** `{Async, Fallible, IO}`。
 - **Context:** `using [FraudClient, Logger, Tracer]`。
 
-3 つの軸すべてが非自明であり、それぞれが異なる種類のバグを捕捉する。
+3 つの軸すべてが非自明であり、それぞれが異なる種類のバグを捕捉します。
 
-- *Capability* が捕捉するバグ：cog がアウトバウンド gRPC 通信を行わ*ない*と主張しているにもかかわらず、本体が FraudClient を呼び出している — `AP-001`。
-- *Property* が捕捉するバグ：`{Pure}` と宣言された呼び出し元関数が `fetch_score` を呼び出している — 特性システムのエラー。
-- *Context* が捕捉するバグ：呼び出し箇所で FraudClient を `provide` していない — 実行時 DI エラー。
+- *Capability* が捕捉するバグ：cog がアウトバウンド gRPC を許可せずに `requires` を固定しているにもかかわらず、本体がそれを行使している — `ATS-V-AP-001`。
+- *Property* が捕捉するバグ：`pure fn` が `fetch_score` を呼び出している — 計算特性エラー（`E503`）。
+- *Context* が捕捉するバグ：呼び出し箇所で `FraudClient` を `provide` していない — コンテキスト検査エラー（`E600`）。
 
-いずれか 1 つの軸を取り除くと、これらのバグクラスのいずれかが静かにすり抜けることになる。
+いずれか 1 つの軸を取り除くと、これらのバグクラスのいずれかが静かにすり抜けることになります。
 
-## 3. なぜ統合しないのか {#3-why-not-unify-them}
+## 3. なぜ統合しないのか？ {#3-why-not-unify-them}
 
-「冗長に見えるので 3 つすべてを 1 つの機構にまとめよう」というのは自然な設計上の発想である。しかし、それに反対する理由は以下の通りである。
+「冗長に見えるので 3 つすべてを 1 つの機構にまとめよう」というのは自然な設計上の発想です。しかし、それに反対する理由は以下のとおりです。
 
 ### 3.1 抽象レベルの相違 {#3-1-different-abstraction-levels}
 
-- **Capability** は *cog* レベルに位置する — コンパイル単位に関する静的なアーキテクチャ上の事実。
-- **Property** は*関数*レベルに位置する — 特定の関数本体に関する静的な事実。
-- **Context** は*呼び出し*レベルに位置する — 呼び出しごとに解決される動的な依存関係。
+- **Capability** は *cog* レベルに位置します — コンパイル単位に関する静的なアーキテクチャ上の事実。
+- **Property** は*関数*レベルに位置します — 特定の関数本体および呼び出し先に関する静的な事実。
+- **Context** は*呼び出し*レベルに位置します — `provide` スコープを通じて呼び出しごとに解決される動的な依存関係。
 
-それぞれが異なるスコープにおいて意味を持つ。これらのスコープのいずれか 1 つに単一の軸を置くと、他のスコープの情報が失われる。
+それぞれが異なるスコープにおいて意味を持ちます。これらのスコープのいずれか 1 つに単一の軸を置くと、他のスコープの情報が失われます。
 
 ### 3.2 対象読者の相違 {#3-2-different-audiences}
 
-- Capability は**アーキテクト / 監査者**に向けたものである：「この cog は何をすることが許可されているか？」
-- Property は**呼び出し元**に向けたものである：「これを呼び出したとき何を予期すべきか？」
-- Context は**ランタイム / 運用者**に向けたものである：「どのプロバイダを組み込む必要があるか？」
+- Capability は**アーキテクト / 監査者**に向けたものです：「この cog は何をすることが許可されているか？」
+- Property は**呼び出し元**に向けたものです：「これを呼び出したとき何を予期すべきか？」
+- Context は**ランタイム / 運用者**に向けたものです：「どのプロバイダを組み込む必要があるか？」
 
-統合された機構では、あらゆる利用者が他の利用者に向けられた情報をふるい分ける必要が生じてしまう。
+統合された機構では、あらゆる利用者が他の利用者に向けられた情報をふるい分ける必要が生じてしまいます。
 
 ### 3.3 コストプロファイルの相違 {#3-3-different-cost-profiles}
 
-- Capability および Property の検査は純粋にコンパイル時に行われ、ゼロコストである。
-- Context の解決は実行時に行われ、プロバイダのルックアップには呼び出しあたり ~5–30 ns のコストがかかる。
+- Capability および Property の検査は純粋にコンパイル時に行われ、ゼロコストです。
+- Context の解決は実行時に行われ、プロバイダのルックアップには呼び出しあたり ~5–30 ns のコストがかかります。
 
-Context をアーキテクチャレベル（Capability）へ昇格させると動的ディスパッチが失われ、Capability を実行時へ降格させるとコンパイル時の強制力が失われる。このコストの非対称性が分離を必然とする。
+Context をアーキテクチャレベル（Capability）へ昇格させると動的ディスパッチが失われ、Capability を実行時へ降格させるとコンパイル時の強制力が失われます。このコストの非対称性が分離を必然とします。
 
 ### 3.4 失敗回復の相違 {#3-4-different-failure-recoveries}
 
-- Capability の失敗は*アーキテクチャ*エラーである — コードはレビューを通過せず、コンパイルも通らない。
-- Property の不一致は*型*エラーである — 呼び出し元の前提が誤っている。
-- Context 解決の失敗は*デプロイメント*エラーである — バイナリ自体は正しいが、ランタイムの構成が誤っている。
+- Capability の失敗は*アーキテクチャ*上の欠陥です — cog の実際の呼び出しが宣言された `requires` ピンを超えています。
+- Property の不一致は*関数契約*エラーです — `pure fn` が純粋性境界に違反しています。
+- Context 解決の失敗は*配線（wiring）*エラーです — 囲むスコープが必要な依存関係を `provide` していません。
 
-各エラーカテゴリにはそれぞれ異なる是正規律が求められる。
+各エラーカテゴリにはそれぞれ異なる是正規律が求められます。
 
 ## 4. 協調の仕組み — 含意の連鎖 {#4-how-they-cooperate-the-implication-chain}
 
-3 つの軸は失敗においては独立しているが、十分性においては関連している。
+3 つの軸は失敗においては独立していますが、十分性においては関連しています。
 
 ```text
-context     →  capability   :  using [Database] implies cog requires Read(Database)
-property    →  capability   :  body's {IO} property implies cog touches some I/O resource
-capability  ↛  property     :  exposing a capability does NOT imply the body uses it
-property    ↛  context      :  body's {IO} does NOT imply context-driven I/O
+context     →  capability   :  using [Database] motivates pinning Read(Database) in requires
+property    →  capability   :  body's {IO} / Reads(Network) / Writes(FileSystem) reflects cog I/O
+capability  ↛  property     :  declaring a capability does NOT imply every function body uses it
+property    ↛  context      :  body's {IO} does NOT imply context-driven DI
 ```
 
-コンパイラはこの含意関係を活用する。
+現在コンパイラが境界を検査する仕組みは次のとおりです。
 
-- `using [Database]` と宣言された関数は、その cog の実効的な `requires` リストに自動的に寄与する。cog の*宣言された* `requires` に `Read(Database)` が欠けている場合、ヒントが発出される。
-- 本体が `{Network}` 特性を持つ関数（計算特性型検査器によって捕捉される）は、ネットワーク操作がアウトバウンドである場合、cog の `exposes` に自動的に寄与する。
-
-これらの含意は保守的である — 過剰な宣言は許容され、過小な宣言がエラーとなる。
+- 行ベースのケイパビリティ推論（`phase_ats_v` および `verum arch query`）は、関数本体内の認識済みプリミティブ呼び出しからケイパビリティアトムを抽出し、解決済みの呼び出しおよびプロトコルの `@max_shape` 境界を通じてそれらを推移的に伝播させ、記述された `@arch_module(requires: [...])` ピンと照合します。
+- `exposes` は合成時（`B.requires ⊆ A.exposes`）にピア cog へ提供するサーフェスを独立に宣言するものであり、本体に行使を許可する範囲を広げるものではありません。
+- 過剰な宣言は、推論されたサーフェスが閉じている場合に `dead_rights` として別途表面化されます。明示的な `requires` ピンに対する過小な宣言が `AP-001` 昇格エラーとなります。
 
 ## 5. コンパイル時と実行時の分離 {#5-the-compile-time-runtime-split}
 
-コンパイル時の処理は 3 つの連続したフェーズで行われる。
+コンパイル時の処理は連続したフェーズで行われます。
 
 ```text
    ┌─────────────────────────────────────┐
    │  Phase 1: value type-check          │
    │  (Hindley-Milner + refinements)     │
    │                                     │
-   │  → checks property mismatches       │
-   │  → checks context resolution sigs   │
+   │  → checks computational properties  │
+   │  → checks context signatures (E6xx) │
    └────────────┬────────────────────────┘
                 │
                 ▼
    ┌─────────────────────────────────────┐
    │  Phase 2: ATS-V architectural check │
-   │  (Shape against body)               │
+   │  (phase_ats_v: Shape + row infer)   │
    │                                     │
    │  → checks capability discipline     │
-   │  → checks boundary preservation     │
-   │  → checks lifecycle ordering        │
+   │  → checks boundary & lifecycle pins │
+   │  → checks proof-honesty inputs      │
    └────────────┬────────────────────────┘
                 │
                 ▼
    ┌─────────────────────────────────────┐
    │  Phase 3: anti-pattern catalog      │
-   │  (32 RFC-coded checks)              │
+   │  (46 RFC-coded checks)              │
    │                                     │
-   │  → AP-001 .. AP-032                 │
+   │  → AP-001 .. AP-046                 │
    └─────────────────────────────────────┘
 ```
 
-Phase 1 と Phase 2 は独立している — Property/Context の検査はアーキテクチャ検査を参照せず、その逆も同様である。Phase 3 は両者の出力を消費する。
+値型検査と ATS-V アーキテクチャ検査は独立したレイヤーです。46 パターンのカタログは、パース済みの `Shape`、推論されたケイパビリティサーフェス、cog 横断レジストリ、および証明誠実性入力を消費します。
 
-実行時には、コンテキストシステムの DI のみが残存する。Capability と Property は消去され、コンパイル時のみに存在する。
+実行時には、コンテキストシステムの DI *のみ*が残存します。Capability と計算特性は消去され、コンパイル時のみに存在します。
 
 ## 6. 具体的な診断インターフェース {#6-concrete-diagnostic-surfaces}
 
-各軸は独自の診断ファミリーを持ち、安定したエラーコードと逆リンク URL を備えている。
+各軸は独自の診断ファミリーと安定したエラーコードを備えています。
 
 ### 6.1 Capability の診断 — `ATS-V-AP-NNN` {#6-1-capability-diagnostics-ats-v-ap-nnn}
 
 ```text
-error[ATS-V-AP-001]: capability escalation
+error: [ATS-V ATS-V-AP-001] CapabilityEscalation (in `payment.settlement`): Capability/ies not declared in @arch_module(requires): network
   --> src/payment.vr:42:5
    |
-42 |     net.tcp.connect("fraud.svc:443")
-   |     ^^^^^^^^^^^^^^^ body opens outbound TCP, but cog
-   |                     does not expose Network capability.
+42 |     core.net.tcp.connect("fraud.svc:443")
+   |     ^^^^^^^^^^^^^^^^^^^^ body opens outbound TCP, but cog
+   |                          does not declare Network in `requires`.
    |
 note: cog `payment.settlement` declares
-        @arch_module(exposes: [Capability.Read(Database("ledger"))])
-note: this body requires Capability.Network(Tcp, Outbound)
-help: add `Capability.Network(Tcp, Outbound)` to `exposes`,
-      or move the network call into a child cog whose Shape
-      encapsulates the capability.
+        @arch_module(requires: [Capability.Read(ResourceTag.Database("ledger"))])
+note: Suggested fix: Add to @arch_module(requires: [..., Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)])
 ```
 
-### 6.2 Property の診断 — `VERUM-TYPE-PROP-NNN` {#6-2-property-diagnostics-verum-type-prop-nnn}
+### 6.2 計算特性の診断 — `E503` / `E504` {#6-2-computational-property-diagnostics-e503-e504}
 
 ```text
-error[VERUM-TYPE-PROP-002]: property mismatch
+error<E503>: a pure function has side effects
   --> src/lib.vr:11:12
    |
 11 |     pure_calc(fetch_score(user))
-   |               ^^^^^^^^^^^^^^^^^ this expression has
-   |                                 properties {Async, IO},
-   |                                 but `pure_calc` requires
-   |                                 properties {Pure}.
+   |               ^^^^^^^^^^^^^^^^^ calls a function with computational
+   |                                 properties {Async, IO}, excluded by `pure fn`.
 ```
 
-### 6.3 Context の診断 — `VERUM-CTX-NNN` {#6-3-context-diagnostics-verum-ctx-nnn}
+### 6.3 Context の診断 — `E600` / `E613` {#6-3-context-diagnostics-e600-e613}
 
 ```text
-error[VERUM-CTX-003]: unresolved provider
+error<E600>: context not provided
   --> src/main.vr:7:5
    |
 7  |     fetch_score(user_id)
-   |     ^^^^^^^^^^^^^^^^^^^ requires `FraudClient` provider.
+   |     ^^^^^^^^^^^^^^^^^^^^ requires `FraudClient` provider in scope.
    |
-help: add a `provide { FraudClient = …; }` block at the
-      enclosing scope, or wire FraudClient into the
-      application's root context.
+help: add `provide FraudClient = …;` in an enclosing scope, or
+      declare `using [FraudClient]` on the enclosing function.
 ```
 
-これら 3 つの診断ファミリーはバージョン間で安定しており、[リファレンス → 診断レジストリ](/ja/docs/reference/glossary) に索引付けされている。
+正準の用語集および `ATS-V-AP-NNN` レジストリについては、[用語集](/ja/docs/reference/glossary)および[アンチパターン概要](./anti-patterns/overview.md)を参照してください。
 
 ## 7. 実例 — 同じコードを 3 つの視点から見る {#7-worked-example-the-same-code-three-perspectives}
 
-1 つの関数を各軸から眺める。
+1 つの関数を各軸から眺めます。
 
 ```verum
 @arch_module(
-    exposes:  [Capability.Network(Grpc, Outbound),
-               Capability.Read(ResourceTag.Database("users"))],
-    requires: [Capability.Read(ResourceTag.Logger),
-               Capability.Read(ResourceTag.Clock)],
+    requires: [Capability.Network(NetProtocol.Grpc, NetDirection.Outbound),
+               Capability.Read(ResourceTag.Database("users")),
+               Capability.Read(ResourceTag.Logger),
+               Capability.Read(ResourceTag.Config("fraud"))],
+    exposes:  [Capability.Read(ResourceTag.Database("users"))],
 )
 module payment.score;
 
-public fn score_user(uid: UserId) -> Result<FraudScore, Error>
-    using [FraudClient, Logger, Clock]
+public async fn score_user(uid: UserId) -> Result<FraudScore, Error>
+    using [FraudClient, Logger, Config]
 {
-    let now = Clock.now();
-    Logger.info(f"scoring user {uid} at {now}");
+    let threshold = Config.get("fraud_threshold");
+    Logger.info(f"scoring user {uid} against {threshold}");
     let raw = users_db.lookup(uid)?;
-    FraudClient.score(raw)
+    FraudClient.score(raw).await
 }
 ```
 
-同じ関数をそれぞれの角度から見た結果は以下の通りである。
+同じ関数をそれぞれの角度から見た結果は以下のとおりです。
 
 | 視点 | 読み取れる情報 |
-|---|---|
-| **アーキテクト**（Capability 軸） | この cog はアウトバウンド gRPC 通信を行い、`users` データベースを読み取る。周囲のシステムから Logger と Clock を必要とする。 |
-| **呼び出し元**（Property 軸） | この関数は `{Async, Fallible, IO}` である — 中断し得て、失敗する可能性があり、I/O を実行する。 |
-| **運用者**（Context 軸） | 実行時、呼び出し箇所は FraudClient、Logger、および Clock を `provide` しなければならない。 |
+|-------|------------------|
+| **アーキテクト**（Capability 軸） | この cog の `requires` ピンは、アウトバウンド gRPC、`users` データベースの読み取り、ロギング、および `fraud` 設定の読み取りを許可します。また `exposes` サーフェスはピアに対してデータベース読み取りを提供します。 |
+| **呼び出し元**（Property 軸） | この関数は `{Async, Fallible, IO}` を持ちます — 中断し得て、`Err` を返す可能性があり、I/O を実行します。 |
+| **運用者**（Context 軸） | 実行時、呼び出し箇所は `FraudClient`、`Logger`、および `Config` プロバイダを `provide` しなければなりません。 |
 
-3 つの対象読者、3 つの独立した仕様が、すべて同一のコードによって担われている。3 つのいずれも、情報を失うことなく他から導出することはできない。
+3 つの対象読者、3 つの独立した仕様が、すべて同一のコードによって担われています。3 つのいずれも、情報を失うことなく他から導出することはできません。
 
 ## 8. 直交性の実践 — 適切な軸の選択 {#8-the-orthogonality-applied-choosing-the-right-axis}
 
-コードレビュアー向けの指針は次の通りである。
+コードレビュアー向けの指針は次のとおりです。
 
-- *「この cog はディスクに書き込んではならない。」* → **Capability** の制約。`@arch_module(exposes: [...])` で表現し、AP-001 による強制に委ねる。
-- *「この関数はブロックしてはならない。」* → **Property** の制約。関数の `PropertySet` を通じて表現する（たとえばホットループ内で `{IO}` を拒否する）。
-- *「この呼び出しは今すぐロガーを必要とする。」* → **Context** の制約。関数上の `using [Logger]` で表現する。
+- *「この cog はディスクに書き込んではならない。」* → **Capability** の制約。`@arch_module(requires: [...])` で表現し、`AP-001`（および `verum arch query`）による強制に委ねます。
+- *「この関数は I/O を実行したり呼び出し元の状態を変更したりしてはならない。」* → **Property** の制約。関数を `pure fn` としてマークし、コンパイラが `IO`、`Async`、`Mutates`、`ReadsExternal`、`WritesExternal`、`FFI`、および `Spawns` を拒否するようにします。
+- *「この呼び出しは今すぐロガーを必要とする。」* → **Context** の制約。関数上の `using [Logger]` で表現します。
 
-粒度に一致する軸を選ぶことが重要である。Capability 制約は cog 内の*すべての*コードに適用され、Property 制約は *1 つの*関数に適用され、Context 制約は *1 回の*呼び出しに適用される。
+粒度に一致する軸を選ぶことが重要です。Capability 制約は cog 内の*すべての*コードに適用され、Property 制約は *1 つの*関数に適用され、Context 制約は *1 回の*呼び出しに適用されます。
 
 ## 9. よくある誤解の解消 {#9-common-confusions-resolved}
 
 ### 「`using [Logger]` はすでにケイパビリティではないのか？」 {#isn-t-using-logger-already-a-capability}
 
-違う。`using [Logger]` は*実行時 DI バインディング*であり、呼び出し箇所でロガー値が利用可能でなければならないことを意味する。対応するケイパビリティは `Capability.Read(ResourceTag.Logger)` であり、これはアーキテクチャ上の許可である。`using [Logger]` を持つ関数は cog がそのケイパビリティを要求しなければならないことを*含意*し（コンパイラがこれを強制する）、しかし両者は異なる層に存在する。
+いいえ。`using [Logger]` は*実行時 DI バインディング*であり、呼び出し箇所で `provide` を通じて `Logger` プロバイダが供給されなければならないことを意味します。対応するアーキテクチャ上のケイパビリティは `Capability.Read(ResourceTag.Logger)`（または `Capability.Custom("logger")`）であり、これは `@arch_module(...)` 内のコンパイル時アーキテクチャ許可です。両者は異なる層に存在し、異なる問いに答えます。
 
 ### 「これは代数的エフェクトそのものではないのか？」 {#aren-t-algebraic-effects-exactly-this}
 
-Verum には Koka のような意味での代数的エフェクトは*存在しない*。計算特性システムは*非代数的*なエフェクトトラッカーであり、関数型に `PropertySet` のタグを付けるものの、ハンドラ機構は提供しない。コンテキストシステムはエフェクトシステムでは*まったくなく*、ケイパビリティ型付けを備えた依存性注入である。「計算特性（properties）」を「エフェクト」と混同することは、Verum 特有のカテゴリー錯誤である。
+Verum には代数的エフェクトは*存在しません*。計算特性システムは、ハンドラ機構を一切持たずにコンパイル時で `PropertySet`（`Pure`、`IO`、`Async`、`Fallible`、`Mutates`、`Divergent`、`Allocates`、`Deallocates`、`ReadsExternal`、`WritesExternal`、`FFI`、`Spawns`、およびリソースタグ付きの `Reads` / `Writes` / `SpawnsKind`）を追跡します。コンテキストシステムは静的な要件検査を備えた依存性注入であり、代数的エフェクトハンドラではありません。計算特性を「代数的エフェクト」と呼ぶことは、双方の機構を誤って表現することになります。
 
 ### 「なぜ cog ではなく関数にケイパビリティを付けないのか？」 {#why-not-put-capabilities-on-functions-instead-of-cogs}
 
-関数ごとのケイパビリティは推論されたビューとして存在する（計算特性システムが関数本体の動作を追跡する）。*宣言される*ケイパビリティが cog レベルに置かれているのは、アーキテクチャレビューが cog 単位だからである — 監査者が関心を持つのは*関数*ではなく*モジュール*である。関数ごとのケイパビリティ宣言は、精度を高めることなく注釈の負担を 100 倍に増やしてしまう。
+関数ごとのケイパビリティ行は*推論された*ビューとして存在します（`verum arch query` は関数ごとの `functions[].atoms` および `open_over` 行変数を出力し、プロトコル境界は `@max_shape(...)` によって実装を制約します）。主要な*宣言される*ケイパビリティピンが cog レベルに置かれているのは、アーキテクチャレビューが cog 単位だからです — 監査者はすべての非公開ヘルパーに重複した注釈を保守するのではなく、モジュールと合成境界を検査します。
 
 ## 10. 相互参照 {#10-cross-references}
 
 - [Capability プリミティブ](./primitives/capability.md) — アーキテクチャ上の許可型。
-- [型特性（Type properties）](../language/type-properties.md) — 関数レベルのエフェクトトラッカー。
-- [コンテキストシステム](../language/context-system.md) — 実行時 DI 機構。
+- [関数 — 純粋性と計算特性](../language/functions.md#purity-and-computational-properties) — 関数レベルの `pure fn` と `PropertySet` 検査。
+- [コンテキストシステム](../language/context-system.md) — 実行時 DI 機構（`context`、`provide`、`using`）。
+- [ATS-V-2 推論ファースト・アーキテクチャ](./ats-v2-direction.md) — 行ベースのケイパビリティ推論と `verum arch query`。
 - [アンチパターン AP-001 CapabilityEscalation](./anti-patterns/classical.md#ap-001)。
-- [アンチパターン AP-022 CapabilityLaundering](./anti-patterns/articulation.md#ap-022) — 境界で同じ軸が悪用されるケース。
-- [検証 → 健全性ゲート](../verification/soundness-gates.md) — リリース間で 3 つの軸が独立したままであることの監査レベルの確認。
+- [アンチパターン AP-022 CapabilityLaundering](./anti-patterns/articulation.md#ap-022) — 合成チェーンを跨ぐマルチホップのケイパビリティ昇格。
+- [検証 → 健全性ゲート](../verification/soundness-gates.md) — リリース横断の監査レベル検証ゲート。

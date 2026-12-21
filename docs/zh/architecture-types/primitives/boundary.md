@@ -5,14 +5,14 @@ description: "Boundary 原语：每一条跨越 cog 边缘的消息都必须经�
 slug: "/zh/docs/architecture-types/primitives/boundary"
 locale: "zh"
 canonicalId: "architecture-types/primitives/boundary"
-canonicalSha256: "997d1f596cb042a5"
+canonicalSha256: "552061ace7e7763c"
 ---
 
 # Boundary——类型化的跨 cog 通信 {#boundary-typed-cross-cog-traffic}
 
 在 ATS-V 中，**边界（boundary）**是 cog 的边缘：即数据从 cog 内部跨越到外部（或反之）的界点。`Boundary` 记录类型描述了*什么*跨越了边缘，以及*在何种规范下*跨越。如果说[Capability 原语](./capability.md)回答的是“这个 cog 可以*做什么*？”，那么 Boundary 原语回答的就是“什么跨越了 cog 的*边缘*，以及如何跨越？”
 
-边界是类型化的、在编译期接受检查，并且在 [`AP-002 BoundaryViolation`](../anti-patterns/classical.md#ap-002) 反模式中承担承重作用。每一个从 cog 外部接收参数或向外部返回值的公开函数，都必须通过 Boundary 检查。
+边界通过本体论反模式谱带接受类型化检查：[`AP-012 InvariantViolation`](../anti-patterns/articulation.md#ap-012)（声明的 `preserves` 不变量未被遵守）、[`AP-013 DanglingMessageType`](../anti-patterns/articulation.md#ap-013)（未声明的跨模块消息类型）以及 [`AP-014 UnauthenticatedCrossing`](../anti-patterns/articulation.md#ap-014)（缺少 `AuthenticatedFirst` 的网络边界）。
 
 ## 1. Boundary 记录类型 {#1-the-boundary-record}
 
@@ -27,26 +27,26 @@ public type Boundary is {
 };
 ```
 
-六个字段各自承载跨边缘规范的一个不同侧面。
+`core.architecture.types.Boundary`（镜像 `verum_kernel::arch::Boundary`）中的六个字段各自承载跨边缘规范的一个不同侧面。
 
 ## 2. `MessageType`——跨越边界的消息种类 {#2-messagetype-what-kinds-of-message-cross}
 
 ```verum
 public type MessageType is
-    | TypedMessage(name: Text, schema: Text)
-    | CapabilityTransfer(cap: Text)
-    | ControlFrame(name: Text)
+    | TypedMessage(Text, Text)
+    | CapabilityTransfer(Text)
+    | ControlFrame(Text)
     | RawMessage;
 ```
 
-四种类型：
+四种变体（在内核侧镜像为 `Typed { name, schema_hash }`、`CapabilityTransfer { capability_tag }`、`Control { kind }` 与 `Raw`）：
 
-- **TypedMessage(name, schema)** —— 具有稳定模式（schema）的值（例如 `("UserCreated", "user_v3.proto")`）。这是应用消息最常见的情况。
-- **CapabilityTransfer(cap)** —— 跨越边界移交的能力。跨越边界的能力会与普通数据分开跟踪；可通过 `verum audit --arch-discharges` 枚举能力转移的审计编年史。
-- **ControlFrame(name)** —— 协议级帧（握手、确认、心跳），不携带有效负载，但参与协议状态流转。
-- **RawMessage** —— 不透明字节；用于模式对验证器未知的外部协议。
+- **`TypedMessage(name, schema_hash)`** —— 具有稳定名称与模式标识符的结构化值（例如 `("UserCreated", "user_v3.proto")`）。这是应用消息的标准形式。
+- **`CapabilityTransfer(capability_tag)`** —— 跨越边界移交的能力。跨越边界的能力会与普通数据分开跟踪，并呈现在架构审计中。
+- **`ControlFrame(kind)`** —— 在协议中承载控制信号的协议级帧（`ack`、`ping`、握手、心跳）。
+- **`RawMessage`** —— 不透明字节；用于模式对验证器未知的外部协议。
 
-如果在 `messages_in` 中列出了 `RawMessage`，即表示边界声明“我接受不透明字节”，从而放弃对这些消息的更严格检查。
+如果在 `messages_in` 中列出了 `RawMessage`，即表示该 `Boundary` 接受不透明字节，并放弃对这些消息执行更严格的模式检查。跨越边界发送或接收未声明的消息类型会触发 [`AP-013 DanglingMessageType`](../anti-patterns/articulation.md#ap-013)。
 
 ## 3. `BoundaryInvariant`——跨越边缘必须保持的性质 {#3-boundaryinvariant-what-must-hold-across-the-edge}
 
@@ -61,11 +61,11 @@ public type BoundaryInvariant is
 
 五项规范不变量：
 
-- **AllOrNothing** —— 原子性：要么整条消息跨越边缘，要么完全不跨越。编译器会拒绝入站消息的部分读取和出站消息的部分写入。
-- **DeterministicSerialisation** —— 相同的值每次都序列化为完全相同的字节。编译器会拒绝非规范编码（例如在序列化负载中使用 HashMap 迭代顺序）。
-- **AuthenticatedFirst** —— 第一个被处理的字节必须参与认证。在完成认证握手之前读取负载字节的函数体将触发 `AP-002 BoundaryViolation`。
-- **BackpressureHonoured** —— 函数尊重流控信号；不检查接收方背压标志即向出站写入的函数体将触发 `AP-002`。
-- **CustomInvariant(name)** —— 项目特定的不变量；该不变量的消解由项目自身负责。
+- **`AllOrNothing`** —— 原子性：要么整条消息跨越边缘，要么完全不跨越。入站消息的部分读取或出站消息的部分写入均会违反该不变量。
+- **`DeterministicSerialisation`** —— 相同的值每次都序列化为完全相同的字节。非规范编码（例如在序列化负载中使用无序 `Map` 迭代顺序）会违反该不变量。
+- **`AuthenticatedFirst`** —— 认证必须在处理任何有效负载字节之前完成。省略 `AuthenticatedFirst` 的网络边界会触发 [`AP-014 UnauthenticatedCrossing`](../anti-patterns/articulation.md#ap-014)；在认证完成前读取有效负载的函数体会违反所声明的不变量（[`AP-012 InvariantViolation`](../anti-patterns/articulation.md#ap-012)）。
+- **`BackpressureHonoured`** —— 出站写入尊重流控信号且不使用无界队列；违反该性质会触发 `AP-012 InvariantViolation`。
+- **`CustomInvariant(name)`** —— 在审计时解析的项目特定具名不变量。
 
 ## 4. `WireEncoding`——字节的布局方式 {#4-wireencoding-how-bytes-are-laid-out}
 
@@ -78,15 +78,15 @@ public type WireEncoding is
     | RawBytes;
 ```
 
-五种编码：
+五种编码（在内核侧镜像为 `VerumNative`、`ProtoBuf { schema_path }`、`Json { schema_url }`、`MsgPack` 与 `RawBytes`）：
 
-- **VerumNative** —— Verum 的规范二进制编码。这是 Verum 内部通信的默认选项。
-- **ProtoBuf(schema)** —— 带有指定模式的 Google Protocol Buffers。验证器会读取模式并确认 cog 的消息类型与模式一致。
-- **JsonEncoding(schema)** —— 带有 JSON-Schema 或 TypeScript 声明的 JSON。模式验证方式与 ProtoBuf 相同。
-- **MsgPack** —— MessagePack 规范编码。
-- **RawBytes** —— 不透明字节；验证器不检查模式一致性。
+- **`VerumNative`** —— Verum 的规范二进制编码；Verum 内部通信的默认选项。
+- **`ProtoBuf(schema_path)`** —— 引用 `.proto` 模式路径的 Protocol Buffers。
+- **`JsonEncoding(schema_url)`** —— 引用 JSON Schema URL 或规范的 JSON。
+- **`MsgPack`** —— MessagePack 编码。
+- **`RawBytes`** —— 不透明字节；除非显式说明理由，否则会被标记。
 
-线缆编码决定了哪些 `BoundaryInvariant` 是可采纳的。`VerumNative` 编码按构造即满足 `DeterministicSerialisation`；而 `JsonEncoding` 若没有显式的规范化步骤则不满足该不变量（对象键序由实现定义）。
+线缆编码与 `BoundaryInvariant` 存在交互：`VerumNative` 直接支持确定性序列化，而 `JsonEncoding` 则需要显式的规范化步骤（例如按键排序）才能满足 `DeterministicSerialisation`。
 
 ## 5. `BoundaryPhysicalLayer`——边界所处的位置 {#5-boundaryphysicallayer-where-the-boundary-lives}
 
@@ -98,18 +98,18 @@ public type BoundaryPhysicalLayer is
     | NetworkLayer;
 ```
 
-四个物理层：
+四个物理层（内核侧将第四个变体命名为 `BoundaryPhysicalLayer::Network`）：
 
-- **Intracrate** —— 边界位于单个 Verum 编译单元内部。跨越边界即是一次函数调用。
-- **Intracess** —— 边界位于单个操作系统进程内部，可能跨越线程。跨越边界可能涉及通道（channel）操作。
-- **Ipc** —— 边界跨越同一主机上的两个操作系统进程。跨越涉及 Unix 域套接字、共享内存或类似机制。
-- **NetworkLayer** —— 边界跨越主机。跨越涉及 TCP / UDP / Unix-socket / TLS / QUIC / HTTP / gRPC 调用。
+- **`Intracrate`** —— 位于单个 Verum 编译单元内部。跨越边界即是一次直接调用。
+- **`Intracess`** —— 位于单个操作系统进程内部，跨越 cog 或线程（例如经由通道）。
+- **`Ipc`** —— 跨越同一主机上的两个操作系统进程（Unix 域套接字、共享内存或管道）。
+- **`NetworkLayer`** —— 经由网络协议（TCP、UDP、TLS、QUIC、HTTP、gRPC、WebSocket、MQTT、AMQP）跨越主机。网络边界要求声明 `BoundaryInvariant.AuthenticatedFirst`（`AP-014`）。
 
-物理层约束了哪些 `WireEncoding` 和 `BoundaryInvariant` 是合理的。`Intracrate` 边界通常使用 `VerumNative` 与 `AllOrNothing`；`NetworkLayer` 边界通常使用序列化格式与显式背压。
+物理层约束了哪些 `WireEncoding` 与 `BoundaryInvariant` 是恰当的。`Intracrate` 边界通常使用 `VerumNative` 与 `AllOrNothing`；`NetworkLayer` 边界则需要显式的序列化、认证与背压纪律。
 
 ## 6. `Shape.preserves` 字段 {#6-the-shape-preserves-field}
 
-cog 的 `@arch_module(...)` 注解并不显式声明完整的 `Boundary` 记录，而是声明该 cog 公开接口所保持的*不变量*：
+在 `@arch_module(...)` 中，cog 通过 `preserves` 字段声明其公开表面所保持的边界不变量：
 
 ```verum
 @arch_module(
@@ -122,7 +122,7 @@ cog 的 `@arch_module(...)` 注解并不显式声明完整的 `Boundary` 记录�
 module my_app.api.handler;
 ```
 
-编译器会根据 cog 的公开函数签名（消息类型）、项目级线缆编码配置以及 cog 的物理层，综合生成完整的 `Boundary`。`preserves` 字段即是*可检查的声明*——断言所有公开函数都遵守这些不变量。
+`preserves` 字段是承载于 `ModuleShape`（内核 `Shape.preserves`）上的可检查不变量声明。完整的 `Boundary` 记录（包含 `messages_in`、`messages_out`、`capability_handoff`、`wire_encoding` 与 `physical_layer`）位于 `core.architecture.types.Boundary` 中，并输入到内核的 `DiagnosticContext` 边界检查中（`boundary_invariant_status`、`dangling_message_types` 与 `network_boundaries_without_auth`）。
 
 ## 7. 边界检查实战 {#7-the-boundary-check-in-action}
 
@@ -133,33 +133,31 @@ module my_app.api.handler;
 module my_app.api.handler;
 
 public fn handle_request(req: &Request) -> Response {
-    log.info(f"received: {req.body}");           // <-- 读取消息体
+    log.info(f"received: {req.body}");           // 在认证之前读取消息体
     let auth = req.headers.get("Authorization");
-    if !validate_auth(auth) {                    // <-- 在读取之后才执行认证检查
+    if !validate_auth(auth) {                    // 认证检查位于读取之后
         return Response.new(StatusCode.new(401));
     }
     process(req)
 }
 ```
 
-编译器按顺序遍历函数体：
+遍历函数体可以看到在认证之前就访问了有效负载：
 
-1. `log.info(f"received: {req.body}")` —— 读取 `req.body`。编译器将其记录为对入站消息内容的首次观测。
-2. `validate_auth(auth)` —— 本应作为认证器。但编译器已经在第 1 步记录了一次内容读取。
+1. `log.info(f"received: {req.body}")` 在认证完成前观测了 `req.body`。
+2. `validate_auth(auth)` 在此之后才运行。
 
-诊断输出：
+诊断输出（`AP-012 InvariantViolation`）：
 
 ```text
-error[ATS-V-AP-002]: boundary violation
+error: [ATS-V ATS-V-AP-012] InvariantViolation (in `my_app.api.handler`): 1 boundary invariant(s) declared but not preserved: api.handler::AuthenticatedFirst
   --> src/handler.vr:8:5
    |
  8 |     log.info(f"received: {req.body}");
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ first byte of inbound
-   |                                     message is consumed
-   |                                     BEFORE validate_auth.
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ inbound payload read before validate_auth
    |
-note: cog declares preserves [AuthenticatedFirst, ...]
-help: move authentication BEFORE any access to req.body.
+note: A `@arch_module(preserves: [...])` declaration is a load-bearing claim.
+note: Suggested fix: Either remove the invariant from `preserves` or move authentication before any access to req.body.
 ```
 
 修复后的代码：
@@ -175,50 +173,64 @@ public fn handle_request(req: &Request) -> Response {
 }
 ```
 
-边界检查按源码顺序遍历函数体；诊断信息会精准定位到违反不变量的*第一处*操作，这通常也是最容易修复的位置。
-
 ## 8. 跨边界的能力转移 {#8-capability-transfer-across-the-boundary}
 
-能力可以通过 `capability_handoff` 槽位显式地跨越边界。该槽位使能力转移成为一个类型化事件：
+作为值跨越边界的能力会记录在 `Boundary.capability_handoff` 槽位中，并与 `MessageType.CapabilityTransfer(tag)` 配对：
 
 ```verum
 @arch_module(
     preserves: [BoundaryInvariant.AllOrNothing],
-    // 隐式规则：capability_handoff 会将出现在公开函数签名中的
-    // 每一个 Capability 列为 MessageType.CapabilityTransfer
+    exposes:   [Capability.Read(ResourceTag.Database("user_data"))],
 )
 module my_app.session_factory;
 
-public fn create_session(...) -> SessionToken {
-    SessionToken { capability: Capability.Read(ResourceTag.Database("user_data")) }
+public fn create_session(user_id: UserId) -> SessionToken {
+    SessionToken {
+        owner:      user_id,
+        capability: Capability.Read(ResourceTag.Database("user_data")),
+    }
 }
 ```
 
-编译器读取函数的返回类型，发现一个 `Capability` 值，并将对应的 `CapabilityTransfer` 添加到 cog 的有效 `messages_out` 中。审计编年史会记录每一次能力移交。
+三种不同的反模式守护着边界与组合交接：
 
-当某个能力在穿过未标记边界时被*擦除*——即 cog 的 `messages_out` 未列出对应的 `CapabilityTransfer`，但函数体却返回了一个 Capability 值时，[`AP-022 CapabilityLaundering`](../anti-patterns/articulation.md#ap-022) 就会触发。编译器会检测出这一遗漏。
+- [`AP-013 DanglingMessageType`](../anti-patterns/articulation.md#ap-013) 在跨越边界的消息未出现在 `messages_in` / `messages_out` 中时触发。
+- [`AP-018 MissingHandoff`](../anti-patterns/articulation.md#ap-018) 在参与组合的对等方所需的能力未出现在提供方的 `exposes` 中时触发。
+- [`AP-022 CapabilityLaundering`](../anti-patterns/articulation.md#ap-022) 在多跳组合链（`chain_length >= 2`）将权限提升至超出调用方声明范围时触发。
 
-## 9. 跨格式边界——桥接属性 {#9-cross-format-boundaries-the-bridge-attribute}
+## 9. 跨格式边界 {#9-cross-format-boundaries}
 
-当两个 cog 使用不同的 `WireEncoding` 时，组合它们需要一个显式桥接：
+当两个 cog 跨越不同的 `WireEncoding` 值通信时（例如服务内部使用 `WireEncoding.VerumNative`，而在外部边缘使用 `WireEncoding.ProtoBuf("api_v1.proto")`），两侧分别用带类型的 `Boundary` 记录为其边缘建模，并将转换逻辑放置在显式的边界转换模块中：
 
 ```verum
-@arch_module(wire_encoding: WireEncoding.VerumNative)
-module my_app.internal;
+mount core.architecture.types.{
+    Boundary,
+    BoundaryInvariant,
+    BoundaryPhysicalLayer,
+    MessageType,
+    WireEncoding,
+};
 
-@arch_module(wire_encoding: WireEncoding.ProtoBuf("api_v1.proto"))
-module my_app.external;
-
-@bridge_encoding(from: WireEncoding.VerumNative,
-                 to:   WireEncoding.ProtoBuf("api_v1.proto"))
-public fn translate(internal: InternalMsg) -> ExternalMsg;
+public fn external_api_boundary() -> Boundary {
+    Boundary {
+        messages_in:        [MessageType.TypedMessage("Request", "api_v1.proto")],
+        messages_out:       [MessageType.TypedMessage("Response", "api_v1.proto")],
+        capability_handoff: [],
+        invariants:         [
+            BoundaryInvariant.AllOrNothing,
+            BoundaryInvariant.AuthenticatedFirst,
+        ],
+        wire_encoding:      WireEncoding.ProtoBuf("api_v1.proto"),
+        physical_layer:     BoundaryPhysicalLayer.NetworkLayer,
+    }
+}
 ```
 
-桥接函数本身也是一个架构制品，并作为一项引用在 `--framework-axioms` 清单中接受审计。
+在 `Boundary` 上保持线缆编码显式化，使模式版本锚定与 `AuthenticatedFirst` 义务无需引入特例语法即可接受审计。
 
-## 10. 边界的 `[I]` 呈现形式 {#10-the-boundary-s-i-rendering}
+## 10. 机器可读的边界呈现 {#10-machine-readable-boundary-rendering}
 
-与所有其他原语一样，Boundary 会呈现在审计编年史中。一个 cog 的 Boundary 渲染如下：
+与其他所有原语一样，`Boundary` 能够干净地序列化以供审计报告与编年史使用：
 
 ```json
 {
@@ -240,7 +252,10 @@ public fn translate(internal: InternalMsg) -> ExternalMsg;
 
 - [Capability 原语](./capability.md) —— *穿过*边界 `capability_handoff` 槽位流动的内容。
 - [Composition 原语](./composition.md) —— 边界如何在 cog 之间组合。
-- [Shape](./shape.md) —— 聚合载体。
-- [反模式 AP-002 BoundaryViolation](../anti-patterns/classical.md#ap-002)。
+- [Shape](./shape.md) —— 聚合载体（`preserves`）。
+- [反模式 AP-012 InvariantViolation](../anti-patterns/articulation.md#ap-012)。
+- [反模式 AP-013 DanglingMessageType](../anti-patterns/articulation.md#ap-013)。
+- [反模式 AP-014 UnauthenticatedCrossing](../anti-patterns/articulation.md#ap-014)。
+- [反模式 AP-018 MissingHandoff](../anti-patterns/articulation.md#ap-018)。
 - [反模式 AP-022 CapabilityLaundering](../anti-patterns/articulation.md#ap-022)。
-- [三条正交轴](../orthogonality.md) —— 边界 vs 属性 vs 上下文。
+- [三条正交轴](../orthogonality.md) —— 能力 vs 属性 vs 上下文。

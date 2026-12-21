@@ -10,11 +10,11 @@ slug: /docs/architecture-types/primitives/capability
 A **capability** is a first-class architectural permission: a value
 of type `Capability`, declared explicitly, conserved across cog
 composition, and checked at compile time. Capabilities answer the
-question *"what may this cog do?"* — not *"what is this cog
-permitted to do at runtime"* (that is the [context
-system](../../language/context-system.md)) and not *"what side
-effects does the body actually carry"* (that is the [property
-system](../../language/type-properties.md)).
+question *"what may this cog do?"* — not *"which providers must be
+wired at runtime"* (that is the [context
+system](../../language/context-system.md)) and not *"what
+computational properties does the body carry"* (that is
+[computational properties](../../language/functions.md#purity-and-computational-properties)).
 
 The orthogonality of these three axes is documented in
 [Three orthogonal axes](../orthogonality.md). This page focuses on
@@ -68,11 +68,11 @@ public type PrivilegeRealm is
 public type TaskLifetime is
     | ScopedToParent
     | Detached
-    | Deadlined(Int);          // unix-time deadline
+    | Deadlined(Int);        // deadline duration in milliseconds
 
 public type ExpirationPolicy is
-    | AtUnixTime(Int)
-    | AfterDuration(Int)       // seconds
+    | AtUnixTime(Int)        // Unix-epoch seconds
+    | AfterDuration(Int)     // duration in milliseconds
     | OnEvent(Text);
 
 public type PersistenceMedium is
@@ -98,15 +98,15 @@ public type NetDirection is
     | Inbound | Outbound | Bidirectional;
 ```
 
-The 12 NetProtocol variants cover the canonical wire-protocol set
-ATS-V tracks at the architectural layer.  The HTTP family
-distinguishes `Http` (HTTP/1.1) from `Http2` and `Http3` because
-the audit-protocol checks against deployed config differ —
-`Http2` carries the Rapid-Reset CVE-2023-44487 surface, `Http3`
-introduces QUIC-transport considerations, and `Http` (1.1) has
-its own historical CVE band.  The `WebSocket` / `Mqtt` /
-`Amqp` variants cover bidirectional message-queue style
-protocols where direction semantics is `Bidirectional`.
+The 12 `NetProtocol` variants cover the canonical wire-protocol set
+ATS-V tracks at the architectural layer. The HTTP family
+distinguishes `Http` (HTTP/1.x) from `Http2` and `Http3` because
+the audit checks against deployed config differ — `Http2` carries
+the Rapid-Reset CVE-2023-44487 surface, `Http3` introduces
+QUIC-transport considerations, and `Http` (1.x) has its own
+operational profile. The `WebSocket`, `Mqtt`, and `Amqp` variants
+cover bidirectional message-queue style protocols where direction
+semantics is typically `Bidirectional`.
 
 ## 2. The two slots — `exposes` vs `requires`
 
@@ -141,15 +141,25 @@ also needs evidence for the selected code, configuration and boundary contract.
 
 ## 4. Ergonomic constructors
 
-Most production cogs assemble their `exposes` / `requires` lists
-by hand, and writing `Capability.Network(NetProtocol.Http2,
-NetDirection.Inbound)` repeatedly is verbose enough to cloud the
-intent.  The stdlib ships a set of **ergonomic builder
-functions** in
+In Verum code that constructs `Capability`, `Boundary`, or
+`ModuleShape` values programmatically (for example, Verum-side
+audit helpers, test fixtures, or shape builders), writing
+`Capability.Network(NetProtocol.Http2, NetDirection.Inbound)`
+repeatedly is verbose. The standard library ships thirteen
+**ergonomic capability builders** and two **`ExpirationPolicy`
+builders** in
 [`core.architecture.types`](https://github.com/verum-lang/verum/blob/main/core/architecture/types.vr)
-that produce the canonical Capability values directly.  These are
-sugar — the canonical variant constructors above remain
-available for programmatic construction and pattern matching.
+that return the canonical `Capability` variants directly.
+
+:::note{title="Attribute syntax vs library builders"}
+In `@arch_module(requires: [...], exposes: [...])` attributes,
+the kernel parser (`verum_kernel::arch_parse::parse_capability`)
+parses **canonical `Capability.<Variant>(...)` constructor forms**
+directly from the AST. Use the canonical constructors inside
+`@arch_module(...)` annotations, and use the `capability_*`
+functions in Verum code that constructs `Capability` values at the
+library level.
+:::
 
 ### 4.1 Network capability builders
 
@@ -183,13 +193,13 @@ available for programmatic construction and pattern matching.
 | Builder | Equivalent canonical form | Use |
 |---|---|---|
 | `capability_time_bounded(d: &Duration)` | `Capability.TimeBound(expiration_after_duration(d))` | Capability that expires after a typed duration (sessions, signed URL leases) |
-| `expiration_after_duration(d: &Duration)` | `ExpirationPolicy.AfterDuration(d.as_millis())` | The underlying ExpirationPolicy form for use with `Capability.TimeBound(...)` directly |
-| `expiration_at_seconds(unix_seconds: Int)` | `ExpirationPolicy.AtUnixTime(unix_seconds)` | The underlying ExpirationPolicy form for absolute deadlines |
+| `expiration_after_duration(d: &Duration)` | `ExpirationPolicy.AfterDuration(d.as_millis())` | The underlying `ExpirationPolicy` form for use with `Capability.TimeBound(...)` directly |
+| `expiration_at_seconds(unix_seconds: Int)` | `ExpirationPolicy.AtUnixTime(unix_seconds)` | The underlying `ExpirationPolicy` form for absolute deadlines |
 
-### 4.5 Idiomatic vs canonical comparison
+### 4.5 Attribute declaration vs library construction
 
-A registry handler declaration using **canonical** variant
-constructors:
+A module declaration using **canonical** variant constructors in
+`@arch_module(...)` (parsed directly by `arch_parse`):
 
 ```verum
 @arch_module(
@@ -205,103 +215,117 @@ constructors:
 module verum_registry.root;
 ```
 
-The same declaration using **ergonomic builders** (idiomatic):
+Constructing the exact same capability list in **Verum library code**
+using the ergonomic builders from `core.architecture.types`:
 
 ```verum
-@arch_module(
-    exposes: [
+mount core.architecture.types.{
+    Capability,
+    capability_http2_inbound,
+    capability_http_outbound,
+    capability_persist_database,
+    capability_persist_disk,
+    capability_spawn_structured,
+    capability_time_bounded,
+};
+mount core.time.duration.Duration;
+
+public fn registry_capabilities() -> List<Capability> {
+    [
         capability_http2_inbound(),
         capability_http_outbound(),
-        capability_persist_database("postgres".to_text()),
-        capability_persist_disk("s3://verum-registry-prod/".to_text()),
+        capability_persist_database("postgres"),
+        capability_persist_disk("s3://verum-registry-prod/"),
         capability_spawn_structured(),
         capability_time_bounded(&Duration.from_hours(1)),
-    ],
-)
-module verum_registry.root;
+    ]
+}
 ```
 
-Two equivalent surfaces, same compiled `Shape`.  The audit
-gate, the kernel parser, and the pin tests do not distinguish
-the two forms — both lower to the same Capability variant
-values.  Cog authors are encouraged to use the ergonomic
-builders for the high-frequency cases (HTTP, database, spawn,
-time-bound) and reserve the canonical variant constructors for
-unusual protocol/direction combinations or programmatic
-generation.
+Both produce the exact same canonical `Capability` variant values.
+The cross-side pin suite ([cross-side-pin](../cross-side-pin.md))
+verifies that all thirteen capability builders and both expiration
+builders exist in `core/architecture/types.vr` with stable
+signatures.
 
 ### 4.6 When to use canonical variants directly
 
-The ergonomic builders cover the high-frequency cases.  Three
-situations call for the canonical form:
+Three situations require or prefer the canonical constructors:
 
-1. **Pattern matching**: an audit-bundle consumer that walks
-   `exposes` arms must `match` against `Capability.Read(...)` /
-   `Capability.Network(...)` etc. — no builders involved.
-2. **Programmatic construction**: code that synthesises
-   capabilities at runtime (test fixtures, audit-bundle replay)
-   may prefer the explicit constructor for clarity.
+1. **`@arch_module(...)` attributes**: the kernel attribute parser
+   matches canonical `Capability.<Variant>(...)` constructor forms
+   directly.
+2. **Pattern matching**: an audit consumer walking `exposes` or
+   `requires` matches against `Capability.Read(...)`,
+   `Capability.Network(...)`, etc.
 3. **Uncommon shapes**: `Capability.Network(NetProtocol.Mqtt,
-   NetDirection.Bidirectional)` has no builder — message-queue
-   protocols are infrequent enough that the canonical form is
-   the only path.
+   NetDirection.Bidirectional)` has no builder — canonical
+   constructors cover the full `NetProtocol × NetDirection` space.
 
-The pin discipline ([cross-side-pin](../cross-side-pin.md))
-verifies that every builder exists with a stable signature and
-returns the documented canonical form.  Adding a new builder
-requires updating the pin in lockstep.
+## 5. Row-based capability inference
 
-## 5. Capability inference from mounts
+The compiler infers required capabilities from function bodies via
+row-based transitive analysis (`verum_kernel::arch_capability_inference`
+and `phase_ats_v`):
 
-Verum's compiler can *infer* required capabilities from the import
-graph. A cog that mounts `core.io.fs` automatically picks up
-`Capability.Read(ResourceTag.File("**"))` as a requirement, because
-`core.io.fs`'s exposed capabilities flow into anyone who imports
-it.
+- Direct calls to paths registered in `canonical_ontology()` (for
+  example `core.io.fs.read_file`, `core.net.tcp.connect`,
+  `core.shell.exec`, `core.security.random.bytes`, `core.io.fs.fsync`)
+  produce `computed` capability atoms.
+- Call edges propagate summaries transitively across local helpers
+  (including mutually recursive SCCs) and previously compiled
+  modules in the session.
+- Calls through protocol parameters contribute the protocol's
+  `@max_shape(...)` bound as a `cited` fact; unresolved callees
+  and open callback rows are surfaced explicitly rather than
+  guessed.
 
-The inference is conservative — the inferred capabilities are
-added to the cog's effective `requires` list, but the cog's
-*declared* `requires` and `exposes` remain authoritative. If
-the inferred requirements exceed what the cog declares, the
-inference engine emits a hint:
+When a module authors `@arch_module(requires: [...])`, any
+inferred capability outside that pin triggers
+`ATS-V-AP-001 CapabilityEscalation`. Inspect the inferred surface,
+authored pins, escalations, dead rights, and unresolved calls
+directly via:
 
-```text
-hint[ATS-V-INFER-CAP-001]: cog `app.avatar_store` mounts
-  `core.io.fs` which exposes `Read(File("**"))`. Consider
-  declaring this in `requires` to make the dependency
-  explicit.
+```bash
+verum arch query --at src/avatar_store.vr --json
 ```
 
-The hint is informational; suppress it by either (a) listing
-the capability explicitly, or (b) confining the mount inside a
-private sub-cog whose Shape encapsulates the capability.
+See [ATS-V-2 inference-first architecture](../ats-v2-direction.md#what-ships-today)
+for the complete query contract.
 
 ## 6. The `consumes` field
 
-Adjacent to `exposes` and `requires` is the `Shape.consumes` field:
+Adjacent to `exposes` and `requires` on `ModuleShape` is
+`consumes: List<Text>`, which declares bounded resources expended
+by the cog (such as entropy or compute budgets):
 
 ```verum
-public consumes: List<Text>,    // resource tags that are CONSUMED
+@arch_module(
+    consumes: ["randomness/16384 bytes", "compute/1000000 ops"],
+)
+module my_app.keygen;
 ```
 
-Where `requires` lists capabilities the runtime must provide —
-typically *renewable* (a Logger persists across calls) — `consumes`
-lists capabilities that are *expended*. A cog that consumes
-`"randomness/4 bytes"` is making a one-time withdrawal from the
-runtime's entropy pool; the architectural type system tracks the
-withdrawal so an auditor can compute the program's total
-randomness budget by walking the import graph.
+Where `requires` lists capabilities permitted for the cog's body,
+`consumes` tracks explicit expenditure entries. To prevent
+free-form string injection into downstream accounting (`AT-5`
+closure `kernel_arch_consumes_format_check`), every entry MUST
+match the canonical grammar:
 
-`consumes` strings are free-form for forward extensibility. The
-canonical vocabulary is:
+```text
+<resource_kind>/<positive_int> <unit>
+```
 
-| Tag | Meaning |
-|-----|---------|
-| `"randomness/N"` | N bytes of cryptographic randomness |
-| `"clock/monotonic"` | one read of the monotonic clock |
-| `"deadline/N seconds"` | N seconds of the parent task's deadline budget |
-| `"file_descriptor/N"` | N file-descriptor allocations |
-| `"network_socket/N"` | N network sockets |
+where `<unit>` is one of `{bytes, ops, ms, ns}`. Malformed entries
+trigger [`AP-025 DeclarationDrift`](../anti-patterns/articulation.md#ap-025)
+at `Error` severity.
+
+| Example entry | Meaning |
+|---------------|---------|
+| `"randomness/16384 bytes"` | 16 384 bytes of cryptographic randomness |
+| `"compute/1000000 ops"` | 1 000 000 bounded compute operations |
+| `"deadline/50 ms"` | 50 milliseconds of deadline budget |
+| `"timer/500 ns"` | 500 nanoseconds of timer budget |
 
 ## 7. Capability — property — context: the orthogonality
 
@@ -311,90 +335,93 @@ written down architecturally". It is not. The three concepts are
 
 | Axis | Where it lives | When it's checked | Cost |
 |------|----------------|-------------------|------|
-| **Capability** | `@arch_module(exposes: [...])` | compile-time architectural | 0 ns |
-| **Property** | `fn f(...) -> T {...}` carries `PropertySet` (Pure / IO / Async / Fallible / Mutates) | compile-time function-type | 0 ns |
+| **Capability** | `@arch_module(requires: [...], exposes: [...])` | compile-time architectural | 0 ns |
+| **Property** | `fn f(...) -> T {...}` carries `PropertySet` (`Pure` / `IO` / `Async` / `Fallible` / `Mutates` / …) | compile-time function-type | 0 ns |
 | **Context** | `using [Database, Logger]` clause on `fn` | compile-time DI signature, runtime lookup | ~5–30 ns lookup |
 
 A function may simultaneously:
 
-- Architecturally *expose* `Capability.Network(Grpc, Outbound)`
-  (the cog has the right to make outbound gRPC calls).
-- Carry property `{Async, Fallible, IO}` (its body actually
-  performs async I/O that may fail).
+- Belong to a cog whose `requires` permits
+  `Capability.Network(NetProtocol.Grpc, NetDirection.Outbound)`.
+- Carry computational properties `{Async, Fallible, IO}` (its body
+  actually performs async I/O that may fail).
 - Require context `using [Logger, MetricsSink]` (the runtime
   must provide these providers).
 
 Each of the three axes covers a different aspect:
 
-- A function whose body *does* network I/O but whose cog does NOT
-  expose `Network` is an `AP-001 CapabilityEscalation`.
-- A function with `{Pure}` whose body actually does I/O is a
-  property-type error (caught by the value type checker, not
-  ATS-V).
+- A function whose body exercises network I/O outside its cog's
+  authored `requires` pin is an `ATS-V-AP-001 CapabilityEscalation`.
+- A `pure fn` whose body performs I/O is a computational-property
+  error (`E503`, caught by type checking, not ATS-V).
 - A function `using [Logger]` whose call site does not `provide`
-  a Logger is a context-resolution error (caught by the context
-  system, not ATS-V).
+  a `Logger` is a context-resolution error (`E600`, caught by the
+  context system, not ATS-V).
 
 For the full discussion see [Three orthogonal axes](../orthogonality.md).
 
 ## 8. Substructural quantity
 
-A capability's "linearity" — may it be used once, multiple times,
-or never duplicated? — is *not* expressed inside the `Capability`
-variant. Verum already carries a substructural-logic discipline
-on bindings via `@quantity(0|1|omega)`:
+A capability's multiplicity — whether a binding is erased, used
+exactly once, or used freely — is *not* expressed inside the
+`Capability` variant. Verum carries a Quantitative Type Theory
+(QTT) discipline on bindings via `@quantity(0 | 1 | omega)`:
 
 | Quantity | Meaning |
 |----------|---------|
-| `0` | binding may be unused (relevant logic) |
-| `1` | binding must be used exactly once (linear) |
-| `omega` | binding may be used freely (unrestricted) |
+| `0` | erased — compile-time / proof-only binding, zero runtime uses |
+| `1` | linear — binding must be used exactly once |
+| `omega` | unrestricted — binding may be used freely (the default) |
 
-A capability *binding* (the value that holds the capability at
-runtime) inherits the quantity discipline of the surrounding
-binding form. A linear capability — one that may be exercised
-exactly once — is bound under `@quantity(1)`. The capability
-*type* itself is unchanged.
-
-This decomposition keeps `Capability` small (nine variants) and
-delegates linearity to the existing substructural surface. ATS-V
-introduces zero new quantity machinery.
+A capability *binding* inherits the quantity discipline of its
+binding site. A linear capability — one that may be exercised
+exactly once — is bound under `@quantity(1)` (violations are
+flagged by `AP-002 CapabilityLeak` and `AP-016 CapabilityDuplication`).
+The `Capability` *type* itself stays small (nine variants) and
+delegates multiplicity to the existing substructural surface.
 
 ## 9. Capability and the context system — bridging the two
 
 The context system (`using [Database, Logger]`) is Verum's runtime
 DI mechanism; the capability primitive is Verum's compile-time
-architectural mechanism. They cooperate via a one-way translation
-rule:
+architectural mechanism. They cooperate asymmetrically:
 
 ```text
-context  →  capability    : every context entry implies a Read(<resource>) capability
-capability ↛ context       : a capability does NOT imply a context (over-declaration is fine)
+context    →  capability  : using [Database, Logger] motivates pinning those resources in requires
+capability ↛  context     : declaring a capability does NOT install or imply a runtime provider
 ```
 
-A function declared `using [Database, Logger]` must, in its
-enclosing cog, list at least:
-
-- `Capability.Read(ResourceTag.Database(name))` for the Database
-- `Capability.Read(ResourceTag.Logger)` for the Logger
-
-If the cog's `exposes` list is missing one of these, the type
-checker emits a CapabilityEscalation diagnostic *at the call site
-that uses the context*, not just at the cog declaration. This
-ensures the diagnostic locates the offending code.
+A cog whose functions rely on `Database` and `Logger` records
+matching architectural pins in `@arch_module(requires: [...])` —
+such as `Capability.Read(ResourceTag.Database("main"))` and
+`Capability.Read(ResourceTag.Logger)` — while call sites supply
+runtime implementations with `provide`. Capability declarations
+never synthesize runtime providers, and runtime `provide` blocks
+never widen a cog's authored `@arch_module(requires: [...])` pin.
 
 ## 10. Custom capabilities
 
-Codebases that need capability tags beyond the canonical set use
-`Capability.CustomCapability(Text)`. The text is free-form and
-participates in capability conservation just like the canonical
-variants. Convention: prefix custom tags with the cog's namespace,
-e.g. `"my_app/admin_console"`.
+Codebases that need capability tags beyond the eight built-in
+variants use `Capability.CustomCapability(Text)` on the Verum side
+(and `Capability.Custom("tag")` inside `@arch_module(...)`).
 
-Custom capabilities are second-class in the sense that the audit
-gates do not know how to interpret them. A custom capability
-appears verbatim in `verum audit --arch-discharges` reports;
-auditors are responsible for understanding what it means.
+To close attack vector `AT-1` (`kernel_arch_capability_ontology_check`
+in `core.architecture.anti_patterns`), custom capability tags are
+**not** arbitrary unvalidated strings: every custom tag used in an
+`@arch_module(...)` declaration must be registered in the canonical
+capability ontology (`core.architecture.capability_ontology.ATS_V_CANONICAL_CAPABILITIES`)
+or a corpus-extended registry. The seven baseline registered custom
+tags are:
+
+- `"logger"`, `"metrics"`, `"tracing"` (observability)
+- `"config_read"`, `"config_admin"` (configuration; `config_admin`
+  sets `transfers_privilege: true`)
+- `"supervisor_spawn"` (structured concurrency supervision)
+- `"kernel_intrinsic"` (kernel-discharge invocation;
+  `transfers_privilege: true`)
+
+Unregistered custom tags are rejected at the ATS-V phase rather
+than silently passing as unchecked privileges.
 
 ## 11. Worked example — capability flow
 
@@ -409,11 +436,15 @@ The architectural shapes:
 
 ```verum
 @arch_module(
-    exposes: [Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)],
+    requires: [Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)],
+    exposes:  [Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)],
 )
 module storage.s3_client;
 
 @arch_module(
+    requires:      [Capability.Network(NetProtocol.Tcp, NetDirection.Outbound),
+                    Capability.Read(ResourceTag.Database("user_avatars")),
+                    Capability.Write(ResourceTag.Database("user_avatars"))],
     exposes:       [Capability.Read(ResourceTag.Database("user_avatars")),
                     Capability.Write(ResourceTag.Database("user_avatars"))],
     composes_with: ["storage.s3_client"],
@@ -422,29 +453,29 @@ module storage.s3_client;
 module app.avatar_store;
 
 @arch_module(
+    requires:      [Capability.Read(ResourceTag.Database("user_avatars")),
+                    Capability.Write(ResourceTag.Database("user_avatars"))],
     exposes:       [Capability.Network(NetProtocol.Http, NetDirection.Inbound)],
     composes_with: ["app.avatar_store"],
 )
 module app.web_handler;
 ```
 
-What the type checker confirms:
+What the architectural checks confirm:
 
-1. `storage.s3_client` exposes outbound TCP. ✓
-2. `app.avatar_store` imports `s3_client`, which transitively
-   contributes outbound TCP — but `avatar_store` does *not*
-   expose Network outbound. The body must therefore *encapsulate*
-   the network calls behind functions whose surface only deals in
-   `Avatar` values. The compiler walks the cog body; if any public
-   function returns or accepts a network type (TcpStream,
-   GrpcChannel, etc.), `AP-001 CapabilityEscalation` fires.
-3. `app.web_handler` exposes inbound HTTP and composes with
-   `avatar_store`. The web_handler's public surface is HTTP; it
-   does *not* see the underlying S3 calls. ✓
+1. `storage.s3_client` pins outbound TCP in `requires` and offers
+   it in `exposes`.
+2. `app.avatar_store` composes with `storage.s3_client` (whose
+   `exposes` satisfies the outbound TCP requirement) and exposes
+   only database read/write to upstream callers without re-exposing
+   `Network`.
+3. `app.web_handler` composes with `app.avatar_store` (whose
+   `exposes` satisfies `web_handler`'s database requirements) and
+   exposes inbound HTTP.
 
-The composition is well-typed at the architectural layer. An
-auditor reads the three Shapes and sees the architectural intent
-without reading any function body.
+An auditor reads the three Shapes and sees the intended capability
+encapsulation across the stack; `verum arch query` verifies each
+cog's body against its authored `requires` pin.
 
 ## 12. Capability and security boundaries
 
@@ -458,10 +489,10 @@ implement runtime label-flow control under the same capability
 vocabulary.
 
 Architectural capabilities and runtime regions cooperate: a cog
-that declares `Capability.Network(Tcp, Outbound)` and runs inside a
-region that strips network access at runtime is well-typed
-architecturally but *will* trip the runtime check. The two layers
-are independent quality gates.
+that declares `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)`
+and runs inside a region that strips network access at runtime is
+well-typed architecturally but *will* trip the runtime check. The
+two layers are independent quality gates.
 
 ## 13. Cross-references
 
@@ -469,11 +500,13 @@ are independent quality gates.
   Property / Context.
 - [Boundary](./boundary.md) — what crosses the cog edge.
 - [Shape](./shape.md) — the aggregate carrier.
+- [ATS-V-2 inference-first architecture](../ats-v2-direction.md) —
+  row-based capability inference and `verum arch query`.
 - [Anti-pattern AP-001 CapabilityEscalation](../anti-patterns/classical.md#ap-001)
 - [Anti-pattern AP-022 CapabilityLaundering](../anti-patterns/articulation.md#ap-022)
 - [Context system](../../language/context-system.md) — the runtime
-  DI mechanism that exposes capabilities as providers.
-- [Type properties](../../language/type-properties.md) — the
-  function-level computational-property system.
+  DI mechanism that exposes dependencies as providers.
+- [Functions — purity and computational properties](../../language/functions.md#purity-and-computational-properties) —
+  the function-level computational-property system.
 - [Security capabilities](../../stdlib/security/capabilities.md) —
   the runtime label-flow enforcement.

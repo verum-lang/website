@@ -5,23 +5,26 @@ description: "La primitiva Boundary: cada mensaje que cruza el borde de un cog p
 slug: "/es/docs/architecture-types/primitives/boundary"
 locale: "es"
 canonicalId: "architecture-types/primitives/boundary"
-canonicalSha256: "997d1f596cb042a5"
+canonicalSha256: "552061ace7e7763c"
 ---
 
 # Boundary — tráfico tipado entre cogs {#boundary-typed-cross-cog-traffic}
 
-Una **frontera** (*boundary*) en ATS-V es el borde de un cog: el punto en el que
-los datos cruzan desde el interior del cog hacia el exterior (o viceversa). El
-registro `Boundary` describe *qué* cruza el borde y *bajo
-qué disciplina*. Donde la [primitiva Capability](./capability.md)
+Una **frontera** (*boundary*) en ATS-V es el borde de un cog: el punto
+en el que los datos cruzan desde el interior del cog hacia el exterior
+(o viceversa). El registro `Boundary` describe *qué* cruza el borde y
+*bajo qué disciplina*. Donde la [primitiva Capability](./capability.md)
 responde «¿qué puede *hacer* este cog?», la primitiva Boundary responde
 «¿qué cruza los *bordes* del cog, y cómo?».
 
-Las fronteras están tipadas, se comprueban en tiempo de compilación y son portantes
-en el antipatrón [`AP-002 BoundaryViolation`](../anti-patterns/classical.md#ap-002).
-Toda función pública que acepta argumentos desde
-fuera del cog o devuelve valores al exterior pasa por
-la comprobación de Boundary.
+Las fronteras están tipadas y se comprueban mediante la banda de
+antipatrones de ontología:
+[`AP-012 InvariantViolation`](../anti-patterns/articulation.md#ap-012)
+(invariante `preserves` declarado no respetado),
+[`AP-013 DanglingMessageType`](../anti-patterns/articulation.md#ap-013)
+(tipo de mensaje entre módulos no declarado) y
+[`AP-014 UnauthenticatedCrossing`](../anti-patterns/articulation.md#ap-014)
+(frontera de red sin `AuthenticatedFirst`).
 
 ## 1. El registro Boundary {#1-the-boundary-record}
 
@@ -36,37 +39,43 @@ public type Boundary is {
 };
 ```
 
-Seis campos, cada uno portando una faceta diferente de la disciplina
-entre bordes.
+Seis campos en `core.architecture.types.Boundary` (espejo de
+`verum_kernel::arch::Boundary`), cada uno portando una faceta diferente
+de la disciplina entre bordes.
 
 ## 2. `MessageType` — qué clases de mensajes cruzan {#2-messagetype-what-kinds-of-message-cross}
 
 ```verum
 public type MessageType is
-    | TypedMessage(name: Text, schema: Text)
-    | CapabilityTransfer(cap: Text)
-    | ControlFrame(name: Text)
+    | TypedMessage(Text, Text)
+    | CapabilityTransfer(Text)
+    | ControlFrame(Text)
     | RawMessage;
 ```
 
-Cuatro clases:
+Cuatro variantes (reflejadas en el lado del núcleo como
+`Typed { name, schema_hash }`, `CapabilityTransfer { capability_tag }`,
+`Control { kind }` y `Raw`):
 
-- **TypedMessage(name, schema)** — un valor con un esquema
-  estable (p. ej., `("UserCreated", "user_v3.proto")`). El caso más
-  común para mensajes de aplicación.
-- **CapabilityTransfer(cap)** — una capacidad que se transfiere a través de
-  la frontera. Las capacidades que cruzan una frontera se rastrean
-  por separado de los datos; una crónica de auditoría de transferencias
-  de capacidades es enumerable mediante `verum audit --arch-discharges`.
-- **ControlFrame(name)** — tramas a nivel de protocolo (negociación,
-  confirmación, latido) que no llevan carga útil pero
-  participan en el protocolo.
-- **RawMessage** — bytes opacos; se usa para protocolos externos
-  cuyo esquema es desconocido para el verificador.
+- **`TypedMessage(name, schema_hash)`** — un valor estructurado con un
+  nombre estable y un identificador de esquema (p. ej.,
+  `("UserCreated", "user_v3.proto")`). El caso estándar para mensajes
+  de aplicación.
+- **`CapabilityTransfer(capability_tag)`** — una capacidad entregada a
+  través de la frontera. Las capacidades que cruzan una frontera se
+  rastrean por separado de los datos y se exponen en las auditorías
+  arquitectónicas.
+- **`ControlFrame(kind)`** — tramas a nivel de protocolo (`ack`,
+  `ping`, negociación, latido) que transportan señales de control en el
+  protocolo.
+- **`RawMessage`** — bytes opacos; se usa para protocolos externos cuyo
+  esquema es desconocido para el verificador.
 
-Una Boundary que lista `RawMessage` en su `messages_in` está
-diciendo «acepto bytes opacos» y renuncia a una comprobación más estricta de
-esos mensajes.
+Una `Boundary` que lista `RawMessage` en su `messages_in` acepta bytes
+opacos y renuncia a una comprobación de esquema más estricta sobre esos
+mensajes. Enviar o recibir un tipo de mensaje no declarado a través de
+una frontera dispara
+[`AP-013 DanglingMessageType`](../anti-patterns/articulation.md#ap-013).
 
 ## 3. `BoundaryInvariant` — qué debe cumplirse al cruzar el borde {#3-boundaryinvariant-what-must-hold-across-the-edge}
 
@@ -81,23 +90,25 @@ public type BoundaryInvariant is
 
 Cinco invariantes canónicos:
 
-- **AllOrNothing** — atómico: o todo el mensaje cruza
-  el borde o nada lo hace. El compilador rechaza lecturas
-  parciales de mensajes entrantes y escrituras parciales de mensajes
-  salientes.
-- **DeterministicSerialisation** — el mismo valor se serializa en
-  los mismos bytes cada vez. El compilador rechaza codificaciones
-  no canónicas (p. ej., orden de iteración de HashMap en una carga útil
-  serializada).
-- **AuthenticatedFirst** — el primer byte que se procese debe
-  participar en la autenticación. Un cuerpo de función que lee
-  bytes de carga útil antes de completar la negociación de autenticación
-  dispara `AP-002 BoundaryViolation`.
-- **BackpressureHonoured** — la función respeta las señales de
-  control de flujo; un cuerpo que escribe hacia el exterior sin comprobar el
-  indicador de contrapresión del receptor dispara `AP-002`.
-- **CustomInvariant(name)** — invariante específico del proyecto; la
-  descarga del invariante es responsabilidad del proyecto.
+- **`AllOrNothing`** — atómico: o todo el mensaje cruza el borde o nada
+  de él lo hace. Las lecturas parciales de mensajes entrantes o las
+  escrituras parciales de mensajes salientes violan el invariante.
+- **`DeterministicSerialisation`** — el mismo valor se serializa en los
+  mismos bytes cada vez. Las codificaciones no canónicas (por ejemplo,
+  el orden de iteración desordenado de un `Map` en una carga útil
+  serializada) violan este invariante.
+- **`AuthenticatedFirst`** — la autenticación se completa antes de
+  procesar cualquier byte de carga útil. Una frontera de red que omite
+  `AuthenticatedFirst` dispara
+  [`AP-014 UnauthenticatedCrossing`](../anti-patterns/articulation.md#ap-014);
+  un cuerpo que lee la carga útil antes de la autenticación viola el
+  invariante declarado
+  ([`AP-012 InvariantViolation`](../anti-patterns/articulation.md#ap-012)).
+- **`BackpressureHonoured`** — las escrituras salientes respetan las
+  señales de control de flujo sin colas sin límite; violarlo dispara
+  `AP-012 InvariantViolation`.
+- **`CustomInvariant(name)`** — invariante con nombre específico del
+  proyecto resuelto en tiempo de auditoría.
 
 ## 4. `WireEncoding` — cómo se disponen los bytes {#4-wireencoding-how-bytes-are-laid-out}
 
@@ -110,24 +121,24 @@ public type WireEncoding is
     | RawBytes;
 ```
 
-Cinco codificaciones:
+Cinco codificaciones (reflejadas en el lado del núcleo como
+`VerumNative`, `ProtoBuf { schema_path }`, `Json { schema_url }`,
+`MsgPack` y `RawBytes`):
 
-- **VerumNative** — la codificación binaria canónica de Verum. La
+- **`VerumNative`** — la codificación binaria canónica de Verum; la
   predeterminada para tráfico interno de Verum.
-- **ProtoBuf(schema)** — Google Protocol Buffers con el esquema
-  nombrado. El verificador lee el esquema y confirma que los tipos
-  de mensaje del cog son consistentes con el esquema.
-- **JsonEncoding(schema)** — JSON con un JSON-Schema o
-  declaración TypeScript. Misma verificación de esquema que ProtoBuf.
-- **MsgPack** — codificación canónica MessagePack.
-- **RawBytes** — bytes opacos; el verificador no comprueba
-  consistencia de esquema.
+- **`ProtoBuf(schema_path)`** — Protocol Buffers que hace referencia a
+  una ruta de esquema `.proto`.
+- **`JsonEncoding(schema_url)`** — JSON que hace referencia a una URL o
+  especificación de JSON Schema.
+- **`MsgPack`** — codificación MessagePack.
+- **`RawBytes`** — bytes opacos; señalado salvo que se justifique
+  explícitamente.
 
-La codificación de transmisión afecta qué `BoundaryInvariant` son
-admisibles. La codificación `VerumNative` satisface
-`DeterministicSerialisation` por construcción; `JsonEncoding`
-no lo hace (el orden de las claves de objeto depende de la implementación) sin
-un paso explícito de canonización.
+La codificación de transmisión interactúa con `BoundaryInvariant`:
+`VerumNative` admite la serialización determinista directamente,
+mientras que `JsonEncoding` requiere un paso explícito de canonización
+(como claves ordenadas) para respetar `DeterministicSerialisation`.
 
 ## 5. `BoundaryPhysicalLayer` — dónde reside la frontera {#5-boundaryphysicallayer-where-the-boundary-lives}
 
@@ -139,30 +150,29 @@ public type BoundaryPhysicalLayer is
     | NetworkLayer;
 ```
 
-Cuatro capas físicas:
+Cuatro capas físicas (el lado del núcleo denomina a la cuarta variante
+`BoundaryPhysicalLayer::Network`):
 
-- **Intracrate** — la frontera está dentro de una sola unidad de compilación
-  Verum. Cruzar la frontera es una llamada a función.
-- **Intracess** — la frontera está dentro de un solo proceso del SO,
-  potencialmente entre hilos. Cruzar la frontera puede
-  implicar una operación de canal.
-- **Ipc** — la frontera abarca dos procesos del SO en el mismo anfitrión.
-  Cruzar implica sockets de dominio Unix, memoria compartida o
-  similar.
-- **NetworkLayer** — la frontera abarca anfitriones. Cruzar
-  implica una llamada TCP / UDP / socket Unix / TLS / QUIC / HTTP / gRPC.
+- **`Intracrate`** — dentro de una sola unidad de compilación Verum.
+  Cruzar la frontera es una llamada directa.
+- **`Intracess`** — dentro de un solo proceso del SO, entre cogs o
+  hilos (por ejemplo, mediante canales).
+- **`Ipc`** — entre dos procesos del SO en el mismo anfitrión (sockets
+  de dominio Unix, memoria compartida o tuberías).
+- **`NetworkLayer`** — entre anfitriones a través de un protocolo de
+  red (TCP, UDP, TLS, QUIC, HTTP, gRPC, WebSocket, MQTT, AMQP). Las
+  fronteras de red requieren `BoundaryInvariant.AuthenticatedFirst`
+  (`AP-014`).
 
-La capa física restringe qué `WireEncoding` y
-`BoundaryInvariant` tienen sentido. Las fronteras `Intracrate`
-típicamente usan `VerumNative` y `AllOrNothing`; las fronteras `NetworkLayer`
-típicamente usan un formato de serialización y contrapresión
-explícita.
+La capa física restringe qué `WireEncoding` y qué `BoundaryInvariant`
+son apropiados. Las fronteras `Intracrate` suelen usar `VerumNative` y
+`AllOrNothing`; las fronteras `NetworkLayer` requieren disciplina
+explícita de serialización, autenticación y contrapresión.
 
 ## 6. El campo `Shape.preserves` {#6-the-shape-preserves-field}
 
-La anotación `@arch_module(...)` de un cog no declara un registro
-`Boundary` completo de forma explícita. En su lugar, declara los
-*invariantes* que la superficie pública del cog preserva:
+En `@arch_module(...)`, un cog declara los invariantes de frontera que
+preserva su superficie pública mediante el campo `preserves`:
 
 ```verum
 @arch_module(
@@ -175,11 +185,14 @@ La anotación `@arch_module(...)` de un cog no declara un registro
 module my_app.api.handler;
 ```
 
-El compilador sintetiza el `Boundary` completo a partir de las firmas
-de funciones públicas del cog (tipos de mensaje), la configuración global de
-codificación de transmisión del proyecto y la capa física del cog. El
-campo `preserves` es la *afirmación verificable* — los invariantes que
-se afirma que las funciones públicas respetan.
+El campo `preserves` es la afirmación de invariantes comprobable que
+porta `ModuleShape` (`Shape.preserves` del núcleo). Los registros
+`Boundary` completos (incluidos `messages_in`, `messages_out`,
+`capability_handoff`, `wire_encoding` y `physical_layer`) viven en
+`core.architecture.types.Boundary` y alimentan las comprobaciones de
+frontera de `DiagnosticContext` en el núcleo
+(`boundary_invariant_status`, `dangling_message_types` y
+`network_boundaries_without_auth`).
 
 ## 7. La comprobación de frontera en acción {#7-the-boundary-check-in-action}
 
@@ -191,36 +204,33 @@ Un ejemplo desarrollado con diagnósticos. El cog declara
 module my_app.api.handler;
 
 public fn handle_request(req: &Request) -> Response {
-    log.info(f"received: {req.body}");           // <-- lee el cuerpo
+    log.info(f"received: {req.body}");           // lee el cuerpo antes de autenticar
     let auth = req.headers.get("Authorization");
-    if !validate_auth(auth) {                    // <-- verificación de autenticación DESPUÉS de la lectura
+    if !validate_auth(auth) {                    // comprobación de autenticación DESPUÉS de la lectura
         return Response.new(StatusCode.new(401));
     }
     process(req)
 }
 ```
 
-El compilador recorre el cuerpo en orden:
+Al recorrer el cuerpo se observa acceso a la carga útil antes de la
+autenticación:
 
-1. `log.info(f"received: {req.body}")` — lee `req.body`. El
-   compilador registra esto como la primera observación del contenido
-   del mensaje entrante.
-2. `validate_auth(auth)` — sería el autenticador. Pero el
-   compilador ya registró una lectura de contenido en el paso 1.
+1. `log.info(f"received: {req.body}")` observa `req.body` antes de que
+   se complete la autenticación.
+2. `validate_auth(auth)` se ejecuta únicamente después.
 
-Diagnóstico:
+Diagnóstico (`AP-012 InvariantViolation`):
 
 ```text
-error[ATS-V-AP-002]: boundary violation
+error: [ATS-V ATS-V-AP-012] InvariantViolation (in `my_app.api.handler`): 1 boundary invariant(s) declared but not preserved: api.handler::AuthenticatedFirst
   --> src/handler.vr:8:5
    |
  8 |     log.info(f"received: {req.body}");
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ first byte of inbound
-   |                                     message is consumed
-   |                                     BEFORE validate_auth.
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ inbound payload read before validate_auth
    |
-note: cog declares preserves [AuthenticatedFirst, ...]
-help: move authentication BEFORE any access to req.body.
+note: A `@arch_module(preserves: [...])` declaration is a load-bearing claim.
+note: Suggested fix: Either remove the invariant from `preserves` or move authentication before any access to req.body.
 ```
 
 Código corregido:
@@ -231,69 +241,86 @@ public fn handle_request(req: &Request) -> Response {
     if !validate_auth(auth) {
         return Response.new(StatusCode.new(401));
     }
-    log.info(f"received: {req.body}");           // // ahora después de la autenticación
+    log.info(f"received: {req.body}");           // ahora después de la autenticación
     process(req)
 }
 ```
 
-La comprobación de frontera recorre los cuerpos de las funciones en orden de código fuente; el
-diagnóstico localiza la *primera* operación que viola el
-invariante, que suele ser la más fácil de corregir.
-
 ## 8. Transferencia de capacidades a través de la frontera {#8-capability-transfer-across-the-boundary}
 
-Se permite que una capacidad cruce una frontera explícitamente mediante la
-ranura `capability_handoff`. La ranura convierte la transferencia en un
-evento tipado:
+Una capacidad que cruza una frontera como valor se registra en la
+ranura `Boundary.capability_handoff` y se empareja con
+`MessageType.CapabilityTransfer(tag)`:
 
 ```verum
 @arch_module(
     preserves: [BoundaryInvariant.AllOrNothing],
-    // implícito: capability_handoff lista cada Capability
-    // que aparece en firmas de funciones públicas como MessageType.CapabilityTransfer
+    exposes:   [Capability.Read(ResourceTag.Database("user_data"))],
 )
 module my_app.session_factory;
 
-public fn create_session(...) -> SessionToken {
-    SessionToken { capability: Capability.Read(ResourceTag.Database("user_data")) }
+public fn create_session(user_id: UserId) -> SessionToken {
+    SessionToken {
+        owner:      user_id,
+        capability: Capability.Read(ResourceTag.Database("user_data")),
+    }
 }
 ```
 
-El compilador lee el tipo de retorno de la función, encuentra un
-valor `Capability` y añade el correspondiente
-`CapabilityTransfer` al `messages_out` efectivo del cog.
-La crónica de auditoría registra cada entrega de capacidad.
+Tres antipatrones distintos protegen las fronteras y las entregas de
+composición:
 
-[`AP-022 CapabilityLaundering`](../anti-patterns/articulation.md#ap-022)
-se dispara cuando una capacidad se *borra* al transitar por una
-frontera no marcada — el `messages_out` del cog no lista
-el `CapabilityTransfer` correspondiente, pero el cuerpo devuelve
-un valor Capability. El compilador detecta la omisión.
+- [`AP-013 DanglingMessageType`](../anti-patterns/articulation.md#ap-013)
+  se dispara cuando un mensaje que cruza la frontera está ausente de
+  `messages_in` / `messages_out`.
+- [`AP-018 MissingHandoff`](../anti-patterns/articulation.md#ap-018)
+  se dispara cuando un par compuesto requiere una capacidad ausente del
+  `exposes` del proveedor.
+- [`AP-022 CapabilityLaundering`](../anti-patterns/articulation.md#ap-022)
+  se dispara cuando una cadena de composición multisalto
+  (`chain_length >= 2`) escala privilegios más allá del ámbito
+  declarado del llamador.
 
-## 9. Fronteras multiformato — el atributo puente {#9-cross-format-boundaries-the-bridge-attribute}
+## 9. Fronteras multiformato {#9-cross-format-boundaries}
 
-Cuando dos cogs usan diferentes `WireEncoding`, componerlos
-requiere un puente explícito:
+Cuando dos cogs se comunican a través de distintos valores de
+`WireEncoding` (por ejemplo, `WireEncoding.VerumNative` dentro de un
+servicio y `WireEncoding.ProtoBuf("api_v1.proto")` en un borde
+externo), cada lado modela su borde con un registro `Boundary` tipado y
+coloca la conversión en un módulo explícito de traducción de frontera:
 
 ```verum
-@arch_module(wire_encoding: WireEncoding.VerumNative)
-module my_app.internal;
+mount core.architecture.types.{
+    Boundary,
+    BoundaryInvariant,
+    BoundaryPhysicalLayer,
+    MessageType,
+    WireEncoding,
+};
 
-@arch_module(wire_encoding: WireEncoding.ProtoBuf("api_v1.proto"))
-module my_app.external;
-
-@bridge_encoding(from: WireEncoding.VerumNative,
-                 to:   WireEncoding.ProtoBuf("api_v1.proto"))
-public fn translate(internal: InternalMsg) -> ExternalMsg;
+public fn external_api_boundary() -> Boundary {
+    Boundary {
+        messages_in:        [MessageType.TypedMessage("Request", "api_v1.proto")],
+        messages_out:       [MessageType.TypedMessage("Response", "api_v1.proto")],
+        capability_handoff: [],
+        invariants:         [
+            BoundaryInvariant.AllOrNothing,
+            BoundaryInvariant.AuthenticatedFirst,
+        ],
+        wire_encoding:      WireEncoding.ProtoBuf("api_v1.proto"),
+        physical_layer:     BoundaryPhysicalLayer.NetworkLayer,
+    }
+}
 ```
 
-La función puente es en sí misma un artefacto arquitectónico y se
-audita como una cita en el inventario `--framework-axioms`.
+Mantener explícita la codificación de transmisión en `Boundary` hace
+auditables el anclaje de versiones de esquema y las obligaciones
+`AuthenticatedFirst` sin introducir sintaxis especial.
 
-## 10. La representación `[I]` de la frontera {#10-the-boundary-s-i-rendering}
+## 10. Representación legible por máquina de la frontera {#10-machine-readable-boundary-rendering}
 
-Como cualquier otra primitiva, Boundary aparece en la crónica de
-auditoría. La Boundary de un cog se representa como:
+Como cualquier otra primitiva, `Boundary` se serializa limpiamente para
+los informes y crónicas de auditoría:
 
 ```json
 {
@@ -309,17 +336,20 @@ auditoría. La Boundary de un cog se representa como:
 }
 ```
 
-Este es el tipo arquitectónico del borde del cog, hecho
-legible por máquina.
+Este es el tipo arquitectónico del borde del cog, hecho legible por
+máquina.
 
 ## 11. Referencias cruzadas {#11-cross-references}
 
-- [Primitiva Capability](./capability.md) — qué fluye *a través* de
-  la ranura `capability_handoff` de la frontera.
-- [Primitiva Composition](./composition.md) — cómo se componen las fronteras
-  entre cogs.
-- [Shape](./shape.md) — el portador agregado.
-- [Antipatrón AP-002 BoundaryViolation](../anti-patterns/classical.md#ap-002).
+- [Primitiva Capability](./capability.md) — qué fluye *a través* de la
+  ranura `capability_handoff` de la frontera.
+- [Primitiva Composition](./composition.md) — cómo se componen las
+  fronteras entre cogs.
+- [Shape](./shape.md) — el portador agregado (`preserves`).
+- [Antipatrón AP-012 InvariantViolation](../anti-patterns/articulation.md#ap-012).
+- [Antipatrón AP-013 DanglingMessageType](../anti-patterns/articulation.md#ap-013).
+- [Antipatrón AP-014 UnauthenticatedCrossing](../anti-patterns/articulation.md#ap-014).
+- [Antipatrón AP-018 MissingHandoff](../anti-patterns/articulation.md#ap-018).
 - [Antipatrón AP-022 CapabilityLaundering](../anti-patterns/articulation.md#ap-022).
-- [Tres ejes ortogonales](../orthogonality.md) — frontera frente a
+- [Tres ejes ortogonales](../orthogonality.md) — capacidad frente a
   propiedad frente a contexto.

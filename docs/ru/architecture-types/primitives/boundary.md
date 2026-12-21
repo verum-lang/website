@@ -5,22 +5,25 @@ description: "Примитив Boundary: каждое сообщение, пер
 slug: "/ru/docs/architecture-types/primitives/boundary"
 locale: "ru"
 canonicalId: "architecture-types/primitives/boundary"
-canonicalSha256: "997d1f596cb042a5"
+canonicalSha256: "552061ace7e7763c"
 ---
 
 # Boundary — типизированный межмодульный трафик {#boundary-typed-cross-cog-traffic}
 
 **Граница (boundary)** в ATS-V — это край `cog`: точка, в которой
 данные переходят изнутри `cog` наружу (или наоборот). Запись
-`Boundary` описывает, *что* пересекает край и *по какой
-дисциплине*. Там, где [примитив Capability](./capability.md)
-отвечает на вопрос «что этот `cog` может *делать*?», примитив Boundary
-отвечает на вопрос «что пересекает *границы* `cog` и как?».
+`Boundary` описывает, *что* пересекает край и *по какой дисциплине*.
+Там, где [примитив Capability](./capability.md) отвечает на вопрос «что
+этот `cog` может *делать*?», примитив Boundary отвечает на вопрос «что
+пересекает *границы* `cog` и как?».
 
-Границы типизированы, проверяются во время компиляции и являются несущими
-в антипаттерне [`AP-002 BoundaryViolation`](../anti-patterns/classical.md#ap-002).
-Каждая публичная функция, принимающая аргументы извне `cog`
-или возвращающая значения наружу, проходит проверку Boundary.
+Границы типизированы и проверяются в полосе антипаттернов онтологии:
+[`AP-012 InvariantViolation`](../anti-patterns/articulation.md#ap-012)
+(объявленный инвариант `preserves` не соблюдён),
+[`AP-013 DanglingMessageType`](../anti-patterns/articulation.md#ap-013)
+(необъявленный межмодульный тип сообщения) и
+[`AP-014 UnauthenticatedCrossing`](../anti-patterns/articulation.md#ap-014)
+(сетевая граница без `AuthenticatedFirst`).
 
 ## 1. Запись `Boundary` {#1-the-boundary-record}
 
@@ -35,37 +38,40 @@ public type Boundary is {
 };
 ```
 
-Шесть полей, каждое из которых несёт свой аспект
+Шесть полей в `core.architecture.types.Boundary` (зеркально отражающей
+`verum_kernel::arch::Boundary`), каждое из которых несёт свой аспект
 дисциплины пересечения границы.
 
 ## 2. `MessageType` — какие виды сообщений пересекают границу {#2-messagetype-what-kinds-of-message-cross}
 
 ```verum
 public type MessageType is
-    | TypedMessage(name: Text, schema: Text)
-    | CapabilityTransfer(cap: Text)
-    | ControlFrame(name: Text)
+    | TypedMessage(Text, Text)
+    | CapabilityTransfer(Text)
+    | ControlFrame(Text)
     | RawMessage;
 ```
 
-Четыре вида:
+Четыре варианта (зеркально отражённые на стороне ядра как `Typed { name,
+schema_hash }`, `CapabilityTransfer { capability_tag }`, `Control { kind }`
+и `Raw`):
 
-- **TypedMessage(name, schema)** — значение со стабильной
-  схемой (например, `("UserCreated", "user_v3.proto")`). Самый
-  частый случай для прикладных сообщений.
-- **CapabilityTransfer(cap)** — возможность, передаваемая через
-  границу. Возможности, пересекающие границу, отслеживаются
-  отдельно от данных; хроника аудита передач возможностей
-  доступна для перечисления через `verum audit --arch-discharges`.
-- **ControlFrame(name)** — кадры уровня протокола (рукопожатие,
-  подтверждение, heartbeat), которые не несут полезной нагрузки, но
-  участвуют в протоколе.
-- **RawMessage** — непрозрачные байты; используется для внешних протоколов,
-  схема которых неизвестна верификатору.
+- **`TypedMessage(name, schema_hash)`** — структурированное значение со
+  стабильным именем и идентификатором схемы (например, `("UserCreated",
+  "user_v3.proto")`). Стандартный случай для прикладных сообщений.
+- **`CapabilityTransfer(capability_tag)`** — возможность, передаваемая
+  через границу. Возможности, пересекающие границу, отслеживаются
+  отдельно от данных и выводятся в архитектурных аудитах.
+- **`ControlFrame(kind)`** — кадры уровня протокола (`ack`, `ping`,
+  рукопожатие, heartbeat), переносящие управляющие сигналы протокола.
+- **`RawMessage`** — непрозрачные байты; используется для внешних
+  протоколов, схема которых неизвестна верификатору.
 
 Граница `Boundary`, перечисляющая `RawMessage` в своём `messages_in`,
-говорит «я принимаю непрозрачные байты» и отказывается от более строгой проверки
-этих сообщений.
+принимает непрозрачные байты и отказывается от более строгой проверки
+схемы для этих сообщений. Отправка или приём необъявленного типа
+сообщения через границу вызывает
+[`AP-013 DanglingMessageType`](../anti-patterns/articulation.md#ap-013).
 
 ## 3. `BoundaryInvariant` — что должно сохраняться на границе {#3-boundaryinvariant-what-must-hold-across-the-edge}
 
@@ -80,23 +86,25 @@ public type BoundaryInvariant is
 
 Пять канонических инвариантов:
 
-- **AllOrNothing** — атомарность: либо сообщение пересекает границу
-  целиком, либо не пересекает вовсе. Компилятор отклоняет частичное
-  чтение входящих сообщений и частичную запись исходящих
-  сообщений.
-- **DeterministicSerialisation** — одно и то же значение каждый раз
-  сериализуется в одни и те же байты. Компилятор отклоняет неканонические
-  кодировки (например, порядок обхода `HashMap` в сериализуемой
-  полезной нагрузке).
-- **AuthenticatedFirst** — первый обрабатываемый байт должен
-  участвовать в аутентификации. Тело функции, читающее
-  байты полезной нагрузки до завершения рукопожатия аутентификации,
-  вызывает `AP-002 BoundaryViolation`.
-- **BackpressureHonoured** — функция соблюдает сигналы управления
-  потоком; тело, выполняющее исходящую запись без проверки
-  флага обратного давления (back-pressure) получателя, вызывает `AP-002`.
-- **CustomInvariant(name)** — специфический для проекта инвариант;
-  разрядка этого инварианта является ответственностью проекта.
+- **`AllOrNothing`** — атомарность: либо сообщение пересекает границу
+  целиком, либо не пересекает вовсе. Частичное чтение входящих сообщений
+  или частичная запись исходящих сообщений нарушают этот инвариант.
+- **`DeterministicSerialisation`** — одно и то же значение каждый раз
+  сериализуется в одни и те же байты. Неканонические кодировки
+  (например, неупорядоченный порядок обхода `Map` в сериализуемой
+  полезной нагрузке) нарушают этот инвариант.
+- **`AuthenticatedFirst`** — аутентификация завершается до обработки
+  любого байта полезной нагрузки. Сетевая граница, опускающая
+  `AuthenticatedFirst`, вызывает
+  [`AP-014 UnauthenticatedCrossing`](../anti-patterns/articulation.md#ap-014);
+  тело, читающее полезную нагрузку до аутентификации, нарушает
+  объявленный инвариант
+  ([`AP-012 InvariantViolation`](../anti-patterns/articulation.md#ap-012)).
+- **`BackpressureHonoured`** — исходящая запись соблюдает сигналы
+  управления потоком без неограниченных очередей; нарушение вызывает
+  `AP-012 InvariantViolation`.
+- **`CustomInvariant(name)`** — специфический для проекта именованный
+  инвариант, разрешаемый на этапе аудита.
 
 ## 4. `WireEncoding` — как уложены байты {#4-wireencoding-how-bytes-are-laid-out}
 
@@ -109,24 +117,24 @@ public type WireEncoding is
     | RawBytes;
 ```
 
-Пять кодировок:
+Пять кодировок (зеркально отражённые на стороне ядра как `VerumNative`,
+`ProtoBuf { schema_path }`, `Json { schema_url }`, `MsgPack` и
+`RawBytes`):
 
-- **VerumNative** — каноническое двоичное кодирование Verum.
-  Вариант по умолчанию для внутреннего трафика Verum.
-- **ProtoBuf(schema)** — Google Protocol Buffers с указанной
-  схемой. Верификатор читает схему и подтверждает, что типы
-  сообщений `cog` согласованы со схемой.
-- **JsonEncoding(schema)** — JSON с JSON-Schema или
-  объявлением TypeScript. Та же проверка схемы, что и для ProtoBuf.
-- **MsgPack** — каноническое кодирование MessagePack.
-- **RawBytes** — непрозрачные байты; верификатор не проверяет
-  согласованность со схемой.
+- **`VerumNative`** — каноническое двоичное кодирование Verum; вариант
+  по умолчанию для внутреннего трафика Verum.
+- **`ProtoBuf(schema_path)`** — Protocol Buffers со ссылкой на путь к
+  схеме `.proto`.
+- **`JsonEncoding(schema_url)`** — JSON со ссылкой на URL или
+  спецификацию JSON Schema.
+- **`MsgPack`** — кодирование MessagePack.
+- **`RawBytes`** — непрозрачные байты; помечается проверкой, если не
+  обосновано явно.
 
-Сетевое кодирование влияет на то, какие `BoundaryInvariant` являются
-допустимыми. Кодировка `VerumNative` удовлетворяет
-`DeterministicSerialisation` по построению; `JsonEncoding` —
-нет (порядок ключей объекта определяется реализацией) без
-явного шага канонизации.
+Сетевое кодирование взаимодействует с `BoundaryInvariant`:
+`VerumNative` напрямую поддерживает детерминированную сериализацию,
+тогда как `JsonEncoding` требует явного шага канонизации (например,
+сортировки ключей) для соблюдения `DeterministicSerialisation`.
 
 ## 5. `BoundaryPhysicalLayer` — где проходит граница {#5-boundaryphysicallayer-where-the-boundary-lives}
 
@@ -138,30 +146,29 @@ public type BoundaryPhysicalLayer is
     | NetworkLayer;
 ```
 
-Четыре физических уровня:
+Четыре физических уровня (на стороне ядра четвёртый вариант называется
+`BoundaryPhysicalLayer::Network`):
 
-- **Intracrate** — граница находится внутри одной единицы компиляции
-  Verum. Пересечение границы — это вызов функции.
-- **Intracess** — граница находится внутри одного процесса ОС,
-  потенциально между потоками. Пересечение границы может
-  включать операцию с каналом.
-- **Ipc** — граница соединяет два процесса ОС на одном хосте.
-  Пересечение включает доменные сокеты Unix, разделяемую память или
-  аналогичные механизмы.
-- **NetworkLayer** — граница соединяет разные хосты. Пересечение
-  включает вызов TCP / UDP / Unix-сокета / TLS / QUIC / HTTP / gRPC.
+- **`Intracrate`** — внутри одной единицы компиляции Verum. Пересечение
+  границы — это прямой вызов.
+- **`Intracess`** — внутри одного процесса ОС, между `cog` или потоками
+  (например, через каналы).
+- **`Ipc`** — между двумя процессами ОС на одном хосте (доменные сокеты
+  Unix, разделяемая память или каналы `pipe`).
+- **`NetworkLayer`** — между хостами по сетевому протоколу (TCP, UDP,
+  TLS, QUIC, HTTP, gRPC, WebSocket, MQTT, AMQP). Сетевые границы требуют
+  `BoundaryInvariant.AuthenticatedFirst` (`AP-014`).
 
 Физический уровень ограничивает, какие `WireEncoding` и
-`BoundaryInvariant` имеют смысл. Границы `Intracrate`
-обычно используют `VerumNative` и `AllOrNothing`; границы
-`NetworkLayer` обычно используют формат сериализации и явное
-обратное давление (back-pressure).
+`BoundaryInvariant` уместны. Границы `Intracrate` обычно используют
+`VerumNative` и `AllOrNothing`; границы `NetworkLayer` требуют явной
+сериализации, аутентификации и дисциплины обратного давления
+(backpressure).
 
 ## 6. Поле `Shape.preserves` {#6-the-shape-preserves-field}
 
-Аннотация `@arch_module(...)` для `cog` не объявляет полную
-запись `Boundary` явно. Вместо этого она объявляет
-*инварианты*, которые сохраняет публичная поверхность `cog`:
+В `@arch_module(...)` модуль `cog` объявляет граничные инварианты,
+которые сохраняет его публичная поверхность, через поле `preserves`:
 
 ```verum
 @arch_module(
@@ -174,11 +181,13 @@ public type BoundaryPhysicalLayer is
 module my_app.api.handler;
 ```
 
-Компилятор синтезирует полную запись `Boundary` из сигнатур
-публичных функций `cog` (типов сообщений), общепроектной конфигурации
-сетевого кодирования и физического уровня `cog`. Поле
-`preserves` является *проверяемым утверждением* — инвариантами,
-которые публичные функции обязаны соблюдать.
+Поле `preserves` является проверяемым утверждением об инвариантах на
+`ModuleShape` (в ядре `Shape.preserves`). Полные записи `Boundary`
+(включая `messages_in`, `messages_out`, `capability_handoff`,
+`wire_encoding` и `physical_layer`) живут в
+`core.architecture.types.Boundary` и питают проверки границ в
+`DiagnosticContext` ядра (`boundary_invariant_status`,
+`dangling_message_types` и `network_boundaries_without_auth`).
 
 ## 7. Проверка границы в действии {#7-the-boundary-check-in-action}
 
@@ -190,36 +199,32 @@ module my_app.api.handler;
 module my_app.api.handler;
 
 public fn handle_request(req: &Request) -> Response {
-    log.info(f"received: {req.body}");           // <-- чтение тела
+    log.info(f"received: {req.body}");           // чтение тела до аутентификации
     let auth = req.headers.get("Authorization");
-    if !validate_auth(auth) {                    // <-- проверка auth ПОСЛЕ чтения
+    if !validate_auth(auth) {                    // проверка auth ПОСЛЕ чтения
         return Response.new(StatusCode.new(401));
     }
     process(req)
 }
 ```
 
-Компилятор обходит тело по порядку:
+Обход тела показывает доступ к полезной нагрузке до аутентификации:
 
-1. `log.info(f"received: {req.body}")` — читает `req.body`.
-   Компилятор фиксирует это как первое обращение к содержимому
-   входящего сообщения.
-2. `validate_auth(auth)` — должен был быть аутентификатором. Но
-   компилятор уже зарегистрировал чтение содержимого на шаге 1.
+1. `log.info(f"received: {req.body}")` обращается к `req.body` до
+   завершения аутентификации.
+2. `validate_auth(auth)` выполняется только после этого.
 
-Диагностика:
+Диагностика (`AP-012 InvariantViolation`):
 
 ```text
-error[ATS-V-AP-002]: boundary violation
+error: [ATS-V ATS-V-AP-012] InvariantViolation (in `my_app.api.handler`): 1 boundary invariant(s) declared but not preserved: api.handler::AuthenticatedFirst
   --> src/handler.vr:8:5
    |
  8 |     log.info(f"received: {req.body}");
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ first byte of inbound
-   |                                     message is consumed
-   |                                     BEFORE validate_auth.
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ inbound payload read before validate_auth
    |
-note: cog declares preserves [AuthenticatedFirst, ...]
-help: move authentication BEFORE any access to req.body.
+note: A `@arch_module(preserves: [...])` declaration is a load-bearing claim.
+note: Suggested fix: Either remove the invariant from `preserves` or move authentication before any access to req.body.
 ```
 
 Исправленный код:
@@ -235,64 +240,81 @@ public fn handle_request(req: &Request) -> Response {
 }
 ```
 
-Проверка границы обходит тела функций в порядке исходного кода;
-диагностика указывает на *первую* операцию, нарушающую
-инвариант, что обычно проще всего исправить.
-
 ## 8. Передача возможностей через границу {#8-capability-transfer-across-the-boundary}
 
-Возможности разрешено пересекать границу явно через слот
-`capability_handoff`. Этот слот делает передачу типизированным
-событием:
+Возможность, пересекающая границу как значение, фиксируется в слоте
+`Boundary.capability_handoff` и сопоставляется с
+`MessageType.CapabilityTransfer(tag)`:
 
 ```verum
 @arch_module(
     preserves: [BoundaryInvariant.AllOrNothing],
-    // неявно: capability_handoff перечисляет каждую Capability,
-    // появляющуюся в сигнатурах публичных функций, как MessageType.CapabilityTransfer
+    exposes:   [Capability.Read(ResourceTag.Database("user_data"))],
 )
 module my_app.session_factory;
 
-public fn create_session(...) -> SessionToken {
-    SessionToken { capability: Capability.Read(ResourceTag.Database("user_data")) }
+public fn create_session(user_id: UserId) -> SessionToken {
+    SessionToken {
+        owner:      user_id,
+        capability: Capability.Read(ResourceTag.Database("user_data")),
+    }
 }
 ```
 
-Компилятор читает возвращаемый тип функции, находит значение
-`Capability` и добавляет соответствующий
-`CapabilityTransfer` в эффективный `messages_out` для `cog`.
-Хроника аудита регистрирует каждую передачу возможности.
+Передачи через границы и при композиции охраняются тремя различными
+антипаттернами:
 
-[`AP-022 CapabilityLaundering`](../anti-patterns/articulation.md#ap-022)
-срабатывает, когда возможность *стирается* при прохождении через
-неразмеченную границу — `messages_out` для `cog` не перечисляет
-соответствующий `CapabilityTransfer`, но тело возвращает
-значение `Capability`. Компилятор обнаруживает этот пропуск.
+- [`AP-013 DanglingMessageType`](../anti-patterns/articulation.md#ap-013)
+  срабатывает, когда сообщение, пересекающее границу, отсутствует в
+  `messages_in` / `messages_out`.
+- [`AP-018 MissingHandoff`](../anti-patterns/articulation.md#ap-018)
+  срабатывает, когда скомпонованный смежный модуль требует возможность,
+  отсутствующую в `exposes` поставщика.
+- [`AP-022 CapabilityLaundering`](../anti-patterns/articulation.md#ap-022)
+  срабатывает, когда многошаговая цепочка композиции
+  (`chain_length >= 2`) повышает привилегии сверх объявленной области
+  вызывающей стороны.
 
-## 9. Межформатные границы — атрибут моста {#9-cross-format-boundaries-the-bridge-attribute}
+## 9. Межформатные границы {#9-cross-format-boundaries}
 
-Когда два `cog` используют разные `WireEncoding`, их композиция
-требует явного моста:
+Когда два `cog` общаются через разные значения `WireEncoding` (например,
+`WireEncoding.VerumNative` внутри сервиса и
+`WireEncoding.ProtoBuf("api_v1.proto")` на внешней границе), каждая
+сторона моделирует свой край типизированной записью `Boundary` и
+помещает преобразование в явный модуль трансляции границ:
 
 ```verum
-@arch_module(wire_encoding: WireEncoding.VerumNative)
-module my_app.internal;
+mount core.architecture.types.{
+    Boundary,
+    BoundaryInvariant,
+    BoundaryPhysicalLayer,
+    MessageType,
+    WireEncoding,
+};
 
-@arch_module(wire_encoding: WireEncoding.ProtoBuf("api_v1.proto"))
-module my_app.external;
-
-@bridge_encoding(from: WireEncoding.VerumNative,
-                 to:   WireEncoding.ProtoBuf("api_v1.proto"))
-public fn translate(internal: InternalMsg) -> ExternalMsg;
+public fn external_api_boundary() -> Boundary {
+    Boundary {
+        messages_in:        [MessageType.TypedMessage("Request", "api_v1.proto")],
+        messages_out:       [MessageType.TypedMessage("Response", "api_v1.proto")],
+        capability_handoff: [],
+        invariants:         [
+            BoundaryInvariant.AllOrNothing,
+            BoundaryInvariant.AuthenticatedFirst,
+        ],
+        wire_encoding:      WireEncoding.ProtoBuf("api_v1.proto"),
+        physical_layer:     BoundaryPhysicalLayer.NetworkLayer,
+    }
+}
 ```
 
-Функция-мост сама является архитектурным артефактом и
-подлежит аудиту как цитирование в реестре `--framework-axioms`.
+Явное задание сетевого кодирования в `Boundary` делает фиксацию версии
+схемы и обязательства `AuthenticatedFirst` доступными для аудита без
+введения специального синтаксиса.
 
-## 10. Представление границы на уровне `[I]` {#10-the-boundary-s-i-rendering}
+## 10. Машиночитаемое представление границы {#10-machine-readable-boundary-rendering}
 
-Как и любой другой примитив, `Boundary` отражается в хронике
-аудита. Граница `Boundary` для `cog` отображается как:
+Как и любой другой примитив, `Boundary` чисто сериализуется для отчётов
+и хроник аудита:
 
 ```json
 {
@@ -308,17 +330,20 @@ public fn translate(internal: InternalMsg) -> ExternalMsg;
 }
 ```
 
-Это архитектурный тип границы `cog`, представленный в
-машиночитаемом виде.
+Это архитектурный тип границы `cog`, представленный в машиночитаемом
+виде.
 
 ## 11. Перекрёстные ссылки {#11-cross-references}
 
-- [Примитив Capability](./capability.md) — что проходит *через*
-  слот `capability_handoff` границы.
-- [Примитив Composition](./composition.md) — как границы
-  компонуются между `cog`.
-- [Shape](./shape.md) — агрегатный носитель.
-- [Антипаттерн AP-002 BoundaryViolation](../anti-patterns/classical.md#ap-002).
+- [Примитив Capability](./capability.md) — что проходит *через* слот
+  `capability_handoff` границы.
+- [Примитив Composition](./composition.md) — как границы компонуются
+  между `cog`.
+- [Shape](./shape.md) — агрегатный носитель (`preserves`).
+- [Антипаттерн AP-012 InvariantViolation](../anti-patterns/articulation.md#ap-012).
+- [Антипаттерн AP-013 DanglingMessageType](../anti-patterns/articulation.md#ap-013).
+- [Антипаттерн AP-014 UnauthenticatedCrossing](../anti-patterns/articulation.md#ap-014).
+- [Антипаттерн AP-018 MissingHandoff](../anti-patterns/articulation.md#ap-018).
 - [Антипаттерн AP-022 CapabilityLaundering](../anti-patterns/articulation.md#ap-022).
-- [Три ортогональные оси](../orthogonality.md) — граница против
+- [Три ортогональные оси](../orthogonality.md) — возможность против
   свойства и контекста.

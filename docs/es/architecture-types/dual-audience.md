@@ -5,7 +5,7 @@ description: "Cada artefacto de ATS-V se renderiza simultáneamente para dos aud
 slug: "/es/docs/architecture-types/dual-audience"
 locale: "es"
 canonicalId: "architecture-types/dual-audience"
-canonicalSha256: "cdd20fbe82b83d4d"
+canonicalSha256: "17df7e775cb20c7b"
 ---
 
 # Superficie para doble audiencia {#dual-audience-surface}
@@ -28,27 +28,46 @@ página documenta la disciplina.
 
 ## 1. Dos vistas del mismo Shape {#1-two-views-of-the-same-shape}
 
-Un cog declara su `Shape` una sola vez. El compilador renderiza el
-Shape en dos vistas:
+Un cog declara su `Shape` una sola vez. La cadena de herramientas
+renderiza el `Shape` y su superficie de capacidades inferida en dos
+vistas:
 
-### 1.1 Vista del desarrollador: el código fuente {#1-1-developer-view-the-source}
+### 1.1 Vista del desarrollador — el código fuente {#1-1-developer-view-the-source}
 
 ```verum
 @arch_module(
-    lifecycle:     Lifecycle.Theorem("v3.2"),
-    foundation:    Foundation.ZfcTwoInacc,
-    exposes:       [Capability.Network(NetProtocol.Grpc, NetDirection.Outbound)],
-    composes_with: ["payment.fraud", "payment.audit"],
-    strict:        true,
+    lifecycle:              Lifecycle.Theorem("v3.2"),
+    foundation:             Foundation.ZfcTwoInacc,
+    exposes:                [Capability.Network(NetProtocol.Grpc, NetDirection.Outbound)],
+    composes_with:          ["payment.fraud", "payment.audit"],
+    cve_closure_C:          "payment.settlement.settle",
+    cve_closure_V_strategy: VerifyStrategy.Certified,
+    cve_closure_E:          "verum build",
+    declarations: ShapeDeclarations {
+        purpose: Maybe.Some(Purpose {
+            role:  "settlement coordinator",
+            k_min: CveThresholdK.FullWitness,
+            v_min: CveThresholdV.FullFormalProof,
+            e_min: CveThresholdE.StructurallyReady,
+        }),
+        substrate: Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
+    },
+    strict: true,
 )
 module payment.settlement;
 ```
 
-La anotación es lo que lee el desarrollador mientras edita. Tiene ≤ 10
-líneas, cada campo lleva nombre y los valores predeterminados son
-implícitos. El LSP muestra un resumen de una línea al pasar el cursor.
+La anotación es lo que lee el desarrollador mientras edita. Cada campo
+lleva nombre, los valores predeterminados son implícitos para los campos
+opcionales omitidos y el modo estricto comprueba que estén presentes el
+cierre CVE y las declaraciones CVE-AH.
 
-### 1.2 Vista del auditor: el JSON {#1-2-auditor-view-the-json}
+### 1.2 Vista del auditor — el JSON {#1-2-auditor-view-the-json}
+
+Una proyección JSON normalizada ilustrativa del mismo `Shape` compilado
+(el contrato JSON activo de consulta de capacidades de archivo único se
+emite mediante `verum arch query --at FILE --json` y está documentado en
+el [contrato de consulta ATS-V-2](./ats-v2-direction.md#what-ships-today)):
 
 ```json
 {
@@ -65,7 +84,7 @@ implícitos. El LSP muestra un resumen de una línea al pasar el cursor.
     },
     "foundation":     "ZfcTwoInacc",
     "stratum":        "LFnd",
-    "at_tier":        "Aot",
+    "at_tier":        "MultiTier",
     "exposes": [
       {
         "kind":      "Network",
@@ -78,18 +97,18 @@ implícitos. El LSP muestra un resumen de una línea al pasar el cursor.
     "consumes":       [],
     "composes_with":  ["payment.fraud", "payment.audit"],
     "cve_closure": {
-      "constructive":        null,
-      "verifiable_strategy": null,
-      "executable":          null
+      "constructive":        "payment.settlement.settle",
+      "verifiable_strategy": "Certified",
+      "executable":          "verum build"
     },
     "strict":         true
   }
 }
 ```
 
-El JSON es lo que consume el auditor. Es verboso, cada campo es
-explícito, cada valor predeterminado se materializa y cada valor lleva
-sus metadatos asociados (rango, glifo, etiqueta).
+El JSON es lo que consume el auditor. Cada campo es explícito, cada
+valor predeterminado se materializa y cada variante lleva sus metadatos
+asociados (rango, glifo, etiqueta estable).
 
 ## 2. Dos vistas del mismo diagnóstico {#2-two-views-of-the-same-diagnostic}
 
@@ -98,27 +117,27 @@ que un diagnóstico de capacidades debe preservar. La consulta actual de
 capacidades legible por máquina está documentada en
 [el contrato de consulta](./ats-v2-direction.md#what-ships-today).
 
-### 2.1 Vista del desarrollador: el mensaje {#2-1-developer-view-the-message}
+### 2.1 Vista del desarrollador — el mensaje {#2-1-developer-view-the-message}
 
 ```text
-error[ATS-V-AP-001]: capability escalation
+error: [ATS-V ATS-V-AP-001] CapabilityEscalation (in `payment.settlement`): Capability/ies not declared in @arch_module(requires): network
   --> src/payment.vr:42:5
    |
-42 |     net.tcp.connect("fraud.svc:443")
-   |     ^^^^^^^^^^^^^^^ body opens outbound TCP, but cog
-   |                     does not permit it in required capabilities.
+42 |     core.net.tcp.connect("fraud.svc:443")
+   |     ^^^^^^^^^^^^^^^^^^^^ body opens outbound TCP, but cog
+   |                          does not permit it in required capabilities.
    |
 note: cog declares
-        @arch_module(requires: [Capability.Read(Database("ledger"))])
-help: add `Capability.Network(Tcp, Outbound)` to `requires`,
-      or move the network call into a child cog whose Shape
-      encapsulates the capability.
+        @arch_module(requires: [Capability.Read(ResourceTag.Database("ledger"))])
+note: Suggested fix: Add to @arch_module(requires: [..., Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)])
+note: docs: https://verum.lang/docs/architecture-types/anti-patterns/classical#ap-001
 ```
 
-Compacto, señalado por rango de texto, con texto de ayuda. El
-desarrollador lo corrige en segundos.
+Compacto, señalado por rango de texto, con guía de remediación y un
+enlace de documentación estable. El desarrollador lo corrige en
+segundos.
 
-### 2.2 Vista del auditor: el JSON {#2-2-auditor-view-the-json}
+### 2.2 Vista del auditor — el JSON {#2-2-auditor-view-the-json}
 
 ```json
 {
@@ -133,15 +152,15 @@ desarrollador lo corrige en segundos.
       "file":         "src/payment.vr",
       "line":         42,
       "column":       5,
-      "span_length":  19
+      "span_length":  20
     },
     "predicate": {
       "kind":      "capability_escalation",
-      "exercised": "Network(Tcp, Outbound)",
-      "required":  ["Read(Database(\"ledger\"))"]
+      "exercised": "Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)",
+      "required":  ["Capability.Read(ResourceTag.Database(\"ledger\"))"]
     },
     "remediation": [
-      "add Capability.Network(Tcp, Outbound) to requires",
+      "add Capability.Network(NetProtocol.Tcp, NetDirection.Outbound) to requires",
       "factor the network call into a child cog"
     ]
   }
@@ -149,85 +168,112 @@ desarrollador lo corrige en segundos.
 ```
 
 Cada campo es enumerable. Los auditores pueden filtrar por código, por
-cog o por fase. Pueden calcular deltas entre revisiones. Pueden
-archivar el JSON como registro permanente.
+cog o por fase, calcular deltas entre revisiones y archivar el JSON
+como registro permanente.
 
 ## 3. Dos vistas de la misma puerta de auditoría {#3-two-views-of-the-same-audit-gate}
 
-`verum audit --bundle` produce ambas vistas simultáneamente.
+`verum audit --bundle` produce ambas vistas simultáneamente (use
+`--format json` para imprimir la carga útil del paquete JSON
+directamente por salida estándar).
 
-### 3.1 Vista del desarrollador: el resumen {#3-1-developer-view-the-summary}
+### 3.1 Vista del desarrollador — el resumen {#3-1-developer-view-the-summary}
 
 ```text
 Required gate executions completed. No bound proof evidence is asserted.
 ```
 
-Una sola línea para la descripción del PR.
+Una sola línea de resumen junto con las filas de aprobación/fallo por
+puerta para la descripción del PR.
 
-### 3.2 Vista del auditor: el paquete {#3-2-auditor-view-the-bundle}
+### 3.2 Vista del auditor — el paquete {#3-2-auditor-view-the-bundle}
+
+`verum audit --bundle` escribe `bundle.json` e invoca los ejecutores de
+puertas subyacentes bajo `target/audit-reports/`:
 
 ```text
 target/audit-reports/
-├── arch-discharges.json
-├── arch-coverage.json
-├── arch-corpus.json
-├── counterfactual.json
-├── adjunctions.json
-├── framework-axioms.json
-├── kernel-rules.json
-├── kernel-recheck.json
-├── kernel-soundness/
-│   ├── kernel.thy        # Exportación a Isabelle
-│   ├── kernel.lean       # Exportación a Lean
-│   └── kernel.v          # Exportación a Coq
+├── bridge-discharge.json
+├── kernel-discharged-axioms.json
+├── soundness-iou.json
+├── apply-graph.json
+├── cross-format-roundtrip/
+│   └── cross-format-roundtrip.json
+├── signatures.json
+├── manifest-coverage.json
+├── mls-coverage.json
+├── kernel-v0-roster.json
+├── foundation-profiles.json
+├── codegen-attestation.json
 ├── differential-kernel.json
 ├── differential-kernel-fuzz.json
 ├── reflection-tower.json
-├── codegen-attestation.json
-└── bundle.json           # el agregado
+├── arch-discharges.json
+├── counterfactual.json
+├── adjunctions.json
+├── yoneda.json
+├── arch-corpus.json
+├── proof-term-library.json
+└── bundle.json           # recibo de ejecución agregado
 ```
+
+Los indicadores independientes de auditoría (como `--arch-coverage`,
+`--framework-axioms`, `--kernel-rules`, `--kernel-recheck` y
+`--kernel-soundness`, que emite archivos de esquema de Coq y Lean bajo
+`kernel-soundness/`) escriben informes adicionales en el mismo
+directorio cuando se invocan directamente.
 
 El paquete transporta recibos de ejecución actuales, identificados por
 ejecución y puerta. Los archivos por puerta son diagnósticos separados;
 el paquete no los lee como evidencia de prueba porque carecen de
 vinculación exacta entre entrada y ejecución. Su campo
-`l4_load_bearing` es falso. Véase el
+`l4_load_bearing` es `false`. Véase el
 [protocolo de auditoría](./audit-protocol.md) para la frontera de
 confianza.
 
-## 4. La disciplina: una fuente, dos renderizados {#4-the-discipline-one-source-two-renderings}
+## 4. La disciplina — una fuente, dos renderizados {#4-the-discipline-one-source-two-renderings}
 
 Tres principios hacen que funcione la superficie para doble audiencia:
 
 1. **Una única fuente de verdad.** Ambas vistas se calculan a partir
-   del *mismo* Shape compilado. No existe un «formato de desarrollador»
-   y un «formato de auditor» paralelos con posibilidad de divergencia.
-2. **Códigos estables.** Cada diagnóstico, cada Lifecycle, cada
+   del *mismo* `Shape` compilado y los resúmenes de inferencia
+   resueltos por filas. No existe un «formato de desarrollador» y un
+   «formato de auditor» paralelos con posibilidad de divergencia.
+2. **Códigos estables.** Cada diagnóstico, cada `Lifecycle`, cada
    capacidad y cada antipatrón lleva un código RFC estable o una
-   etiqueta de variante. Los códigos sobreviven a reescrituras en prosa;
-   las herramientas dependen de ellos como identificadores permanentes.
-3. **JSON con versión de esquema.** Toda salida legible por máquina
-   porta un campo `schema_version`. Los cambios de esquema están
-   versionados; los esquemas anteriores cuentan con adaptadores
-   publicados.
+   etiqueta de variante (`ATS-V-AP-001` .. `ATS-V-AP-046`). Los códigos
+   sobreviven a reescrituras en prosa; las herramientas dependen de
+   ellos como identificadores permanentes.
+3. **JSON con versión de esquema.** Todo informe legible por máquina
+   porta un campo `schema_version` (o un contrato únicamente aditivo
+   como en `verum arch query --json`). Los cambios de esquema se
+   versionan explícitamente en lugar de romper silenciosamente a los
+   consumidores descendentes.
 
-El resultado: los desarrolladores leen texto conciso, los auditores leen
-JSON estructurado y ambas vistas describen el *mismo* artefacto
+El resultado: los desarrolladores leen texto conciso, los auditores
+leen JSON estructurado y ambas vistas describen el *mismo* artefacto
 subyacente.
 
 ## 5. Los renderizadores {#5-the-renderers}
 
-El compilador incluye dos familias de renderizadores:
+El compilador y la CLI exponen ambas superficies de audiencia sobre los
+mismos tipos del núcleo (`verum_kernel::arch::Shape`,
+`verum_kernel::arch_anti_pattern::AntiPatternViolation` y
+`verum_compiler::arch_query::ArchQueryReport`):
 
-- **Renderizador de texto** — produce salida para desarrolladores con
-  color ANSI, texto emergente para LSP y diagnósticos en terminal.
-- **Renderizador JSON** — produce JSON para auditores con el esquema
-  completo.
+- **Superficie de texto plano / desarrollador** — diagnósticos del
+  compilador emitidos por `phase_ats_v`, grafías `Display` canónicas
+  para capacidades (que hacen viaje de ida y vuelta directamente hacia
+  `@arch_module(...)`) y la salida `--format plain` de `verum arch` y
+  `verum audit`.
+- **Superficie JSON / auditor** — `--format json` en `verum audit` y en
+  `verum arch check` / `catalog` / `explain`, además de
+  `verum arch query --at FILE --json`.
 
-Ambos son funciones puras sobre el Shape compilado y el contexto de
-diagnóstico. No existe estado mutable compartido. Un error en el
-renderizador de texto no puede corromper el JSON; un error en el
-renderizador JSON no puede corromper el texto.
+Ambas son proyecciones puras sobre el `Shape` compilado, las filas
+inferidas y las estructuras de violación. No existe estado mutable de
+renderizado compartido: un ajuste de formato en la salida de texto
+plano no puede alterar el esquema JSON, y viceversa.
 
 ## 6. Patrones de integración en CI {#6-ci-integration-patterns}
 
@@ -245,8 +291,8 @@ Dos patrones de CI recomendados que aprovechan la doble superficie:
     body-path: audit-summary.txt
 ```
 
-La descripción del PR recibe el resumen de una línea más los veredictos
-por puerta. Los revisores ven el veredicto de un vistazo.
+La descripción del PR recibe la línea de resumen más los veredictos por
+puerta. Los revisores ven el veredicto de un vistazo.
 
 ### 6.2 La crónica de auditoría recibe la vista del auditor {#6-2-audit-chronicle-gets-the-auditor-view}
 
@@ -269,19 +315,21 @@ Un instinto de diseño natural: *«¿por qué no un único formato con
 indicadores opcionales de verbosidad?»* Dos razones:
 
 - **Consumidores diferentes.** Un indicador `--verbose` en la salida
-  para desarrolladores seguiría produciendo texto; los auditores quieren
-  JSON. Un indicador `--format=json` en la salida JSON no satisfaría a
-  los desarrolladores; el JSON es demasiado verboso para diagnósticos en
-  línea.
+  para desarrolladores seguiría produciendo texto; los auditores
+  quieren JSON. Un indicador `--format json` en la salida JSON no
+  satisfaría a los desarrolladores; el JSON es demasiado verboso para
+  diagnósticos en línea.
 - **Garantías de estabilidad diferentes.** El formato de texto está
   optimizado para la legibilidad humana y puede reformatearse entre
   versiones (tipografía, colores, estilo de punteros de rango). El
-  formato JSON está *bloqueado por esquema*: no se pueden eliminar ni
-  renombrar campos sin incrementar la versión del esquema.
+  formato JSON está *bloqueado por esquema*: los campos son versionados
+  o únicamente aditivos y no pueden eliminarse ni renombrarse sin
+  incrementar la versión del esquema.
 
 Los dos formatos son intencionadamente distintos *en sus garantías de
-estabilidad*. La vista del desarrollador evoluciona libremente; la vista
-del auditor evoluciona únicamente con versionado explícito de esquema.
+estabilidad*. La vista del desarrollador evoluciona libremente; la
+vista del auditor evoluciona únicamente con versionado explícito de
+esquema.
 
 ## 7.5. La frontera de la zona CVE {#7-5-the-cve-zone-boundary}
 
@@ -321,8 +369,11 @@ artefacto reside en realidad fuera de la zona CVE— dispara
 
 - [Protocolo de auditoría](./audit-protocol.md) — el ejecutor de
   puertas que produce ambas vistas.
+- [Contrato de consulta ATS-V-2](./ats-v2-direction.md#what-ships-today) —
+  el contrato legible por máquina de `verum arch query --json`.
 - [Descripción general de antipatrones](./anti-patterns/overview.md) —
-  el catálogo cuyos diagnósticos se renderizan de forma dual.
+  el catálogo de 46 patrones cuyos diagnósticos se renderizan de forma
+  dual.
 - [Autoaplicación](./self-application.md) — la autocertificación de
   ATS-V, también renderizada de forma dual.
 - [Descripción general de CVE — divulgación del sustrato cognitivo](./cve/overview.md#substrate-disclosure)
