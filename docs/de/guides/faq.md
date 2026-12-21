@@ -4,7 +4,7 @@ title: FAQ
 description: Antworten auf Fragen, die Sie sich noch vor der Installation gestellt haben.
 locale: "de"
 canonicalId: "guides/faq"
-canonicalSha256: "38a29c3e68d7993f"
+canonicalSha256: "ed41b81f2b38d5f7"
 slug: "/de/docs/guides/faq"
 ---
 
@@ -59,8 +59,8 @@ Channels / Mutexe / RwLocks, strukturierte Nebenläufigkeit über `nursery`,
 
 ### Läuft es unter Windows / macOS / Linux? {#does-it-work-on-windows-macos-linux}
 
-Unter allen dreien, plus WASM, Embedded und No-Runtime. iOS und Android stehen
-auf der Roadmap.
+Unter allen dreien, plus WASM, Embedded und No-Runtime. iOS- und Android-Ziele
+werden noch nicht unterstützt.
 
 ---
 
@@ -83,11 +83,11 @@ wo es darauf ankommt.
 
 ### Welchen SMT-Solver verwendet es? {#which-smt-solver-does-it-use}
 
-Die Sprachschicht ist Backend-agnostisch. Das aktuelle Release bündelt
+Die Sprachschicht ist Backend-agnostisch. Die Toolchain bündelt
 Solver-Adapter hinter dem Capability-Router — unterschiedliche Theorien
 (LIA / Bitvektoren / Arrays gegenüber Strings, nichtlinearer Arithmetik, SyGuS,
 Finite-Model-Finding) werden an unterschiedliche Adapter geleitet; `@verify(thorough)`
-kreuzvalidiert über sie hinweg. Ein Verum-nativer Solver steht auf der Roadmap.
+kreuzvalidiert über sie hinweg.
 Siehe [SMT-Routing](/de/docs/verification/smt-routing).
 
 ### Was passiert, wenn der Solver in ein Timeout läuft? {#what-happens-when-the-solver-times-out}
@@ -128,7 +128,7 @@ Siehe [Verfeinerungsmuster](/de/docs/cookbook/refinements).
 
 Es gibt kein `Vec`. [Semantische Ehrlichkeit](/de/docs/foundations/semantic-honesty):
 Typen beschreiben Bedeutung, nicht Speicherlayout. `List<T>` ist die Bedeutung einer geordneten
-Sammlung. Die heutige Standardimplementierung ist ein zusammenhängender,
+Sammlung. Die Standardimplementierung ist ein zusammenhängender,
 wachsender Puffer; die von morgen könnte anders sein — ohne Änderungen am Quellcode.
 
 ### Kann ich trotzdem unsichere Low-Level-Dinge tun? {#can-i-still-do-unsafe-low-level-stuff}

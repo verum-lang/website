@@ -96,6 +96,18 @@ capability fields. This prevents faults on unmapped or released allocations
 (including large OS-unmapped pages) and eliminates concurrent retirement
 TOCTOU races without signal masking or unchecked post-validate header reads.
 
+Checked dereference through `ThinRef<T>.try_deref` or `deref_thin` returns a
+scoped `affine` `ThinRefGuard<T>` (`Deref<Target = T>`, `as_ref`, `as_ptr`,
+`release`, and `Drop`). After rejecting null pointers and missing read
+capability, it publishes a hazard pointer with `SeqCst` ordering before
+running full generation and epoch validation on every execution tier including
+AOT (with no null-only bypass) and retains the hazard slot across all reads
+until dropped, statically binding derived borrows to the guard's scope.
+`Heap<T>.drop` and `cbgr_dealloc` revoke generation immediately while
+deferring payload destruction and physical deallocation until active hazard
+guards release, reclaiming deterministically when the last protecting guard
+drops.
+
 ## Why not just bounds-check?
 
 Bounds checking prevents out-of-range indexing; it does nothing about

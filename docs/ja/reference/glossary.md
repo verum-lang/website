@@ -4,7 +4,7 @@ title: 用語集
 description: "Verum ドキュメント: 用語集。"
 locale: "ja"
 canonicalId: "reference/glossary"
-canonicalSha256: "8d873b8bdabc6455"
+canonicalSha256: "e81d6de13174f841"
 slug: "/ja/docs/reference/glossary"
 ---
 
@@ -122,7 +122,7 @@ Verum のドキュメント全体で登場する用語と、その厳密な意�
 
 **意味的誠実性 (Semantic honesty)** — 型名は実装ではなく意味を表すべきであるという Verum の原則です。`List`（`Vec` ではない）、`Text`（`String` ではない）など。
 
-**SMT** — Satisfiability Modulo Theories。Verum の検証バックエンドがディスパッチするソルバのクラスです。言語仕様としての Verum は特定の SMT ソルバに依存しません。現在の実装ではケーパビリティルータの背後にソルバアダプタ群をバンドルしており、Verum ネイティブのソルバもロードマップに含まれています。
+**SMT** — Satisfiability Modulo Theories。Verum の検証バックエンドがディスパッチするソルバのクラスです。言語仕様としての Verum は特定の SMT ソルバに依存しません。実装ではケーパビリティルータの背後にあるソルバアダプタへ証明義務をディスパッチします。
 
 **SSA** — 静的単一代入形式 (Static single assignment form)。CBGR 解析で使用されます。
 

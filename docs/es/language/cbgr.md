@@ -4,7 +4,7 @@ title: CBGR
 description: "Documentación de Verum: CBGR."
 locale: "es"
 canonicalId: "language/cbgr"
-canonicalSha256: "25fedf7de157c76c"
+canonicalSha256: "4045b81ce4a3b72c"
 slug: "/es/docs/language/cbgr"
 ---
 
@@ -101,6 +101,19 @@ evita fallos en asignaciones no mapeadas o liberadas (incluidas páginas grandes
 devueltas al SO) y elimina las condiciones de carrera TOCTOU por retiro
 concurrente sin enmascaramiento de señales ni lecturas de encabezado sin
 comprobar tras la validación.
+
+La desreferenciación comprobada mediante `ThinRef<T>.try_deref` o `deref_thin`
+devuelve una guarda `affine` acotada al ámbito `ThinRefGuard<T>`
+(`Deref<Target = T>`, `as_ref`, `as_ptr`, `release` y `Drop`). Tras rechazar
+punteros nulos y la ausencia de capacidad de lectura, publica un puntero de
+riesgo con ordenamiento `SeqCst` antes de ejecutar la validación completa de
+generación y época en todos los niveles de ejecución incluido AOT (sin atajos
+que solo comprueben nulidad) y mantiene activa la ranura de riesgo durante todas
+las lecturas hasta ser descartada, vinculando estáticamente los préstamos
+derivados al ámbito de la guarda. `Heap<T>.drop` y `cbgr_dealloc` revocan la
+generación de inmediato mientras difieren la destrucción de la carga útil y la
+desasignación física hasta que se liberen las guardas de riesgo activas,
+reclamándose de forma determinista al descartarse la última guarda protectora.
 
 ## ¿Por qué no limitarse a comprobar límites? {#why-not-just-bounds-check}
 

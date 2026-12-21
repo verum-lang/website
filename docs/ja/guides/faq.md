@@ -4,7 +4,7 @@ title: FAQ
 description: インストール前に気になる疑問への回答集。
 locale: "ja"
 canonicalId: "guides/faq"
-canonicalSha256: "38a29c3e68d7993f"
+canonicalSha256: "ed41b81f2b38d5f7"
 slug: "/ja/docs/guides/faq"
 ---
 
@@ -38,7 +38,7 @@ LLVM-AOT ビルドでは **ネイティブ C と同等の性能水準（1×）**
 
 ### Windows / macOS / Linux で動作しますか？ {#does-it-work-on-windows-macos-linux}
 
-3 つすべてに加え、WASM、組み込み、no-runtime 環境で動作します。iOS と Android はロードマップに含まれています。
+3 つすべてに加え、WASM、組み込み、no-runtime 環境で動作します。iOS および Android ターゲットはまだサポートされていません。
 
 ---
 
@@ -56,7 +56,7 @@ LLVM-AOT ビルドでは **ネイティブ C と同等の性能水準（1×）**
 
 ### どの SMT ソルバを使用していますか？ {#which-smt-solver-does-it-use}
 
-言語レイヤはバックエンド非依存です。現在のリリースではケイパビリティルータの背後にソルバアダプタ群が同梱されており、理論ごとに（LIA / ビットベクトル / 配列 対 文字列、非線形算術、SyGuS、有限モデル探索など）異なるアダプタへルーティングされます。`@verify(thorough)` ではそれらを跨いでクロス検証を行います。Verum ネイティブのソルバもロードマップにあります。
+言語レイヤはバックエンド非依存です。ツールチェーンはケイパビリティルータの背後にソルバアダプタ群を同梱しており、理論ごとに（LIA / ビットベクトル / 配列 対 文字列、非線形算術、SyGuS、有限モデル探索など）異なるアダプタへルーティングされます。`@verify(thorough)` ではそれらを跨いでクロス検証を行います。
 詳細は [SMT ルーティング](/ja/docs/verification/smt-routing) を参照してください。
 
 ### ソルバがタイムアウトした場合はどうなりますか？ {#what-happens-when-the-solver-times-out}
@@ -89,7 +89,7 @@ type NonEmpty is List { self.len() > 0 };
 
 ### `List<T>` と `Vec<T>` の違いは何ですか？ {#what-s-the-difference-between-list-and-vec}
 
-Verum に `Vec` はありません。[意味的誠実さ（Semantic honesty）](/ja/docs/foundations/semantic-honesty) に基づき、型はメモリレイアウトではなく意味を表します。`List<T>` は「順序付きコレクション」という意味です。現在のデフォルト実装は連続領域に伸縮するバッファですが、将来別の実装に変わってもソースコードを変更する必要はありません。
+Verum に `Vec` はありません。[意味的誠実さ（Semantic honesty）](/ja/docs/foundations/semantic-honesty) に基づき、型はメモリレイアウトではなく意味を表します。`List<T>` は「順序付きコレクション」という意味です。デフォルト実装は連続領域に伸縮するバッファですが、将来別の実装に変わってもソースコードを変更する必要はありません。
 
 ### 低レベルのアンセーフな処理も書けますか？ {#can-i-still-do-unsafe-low-level-stuff}
 

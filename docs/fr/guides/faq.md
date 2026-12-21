@@ -4,7 +4,7 @@ title: FAQ
 description: Réponses aux questions que vous vous posiez avant l'installation.
 locale: "fr"
 canonicalId: "guides/faq"
-canonicalSha256: "38a29c3e68d7993f"
+canonicalSha256: "ed41b81f2b38d5f7"
 slug: "/fr/docs/guides/faq"
 ---
 
@@ -59,8 +59,8 @@ mutex / verrous lecture-écriture asynchrones, concurrence structurée via `nurs
 
 ### Cela fonctionne-t-il sous Windows / macOS / Linux ? {#does-it-work-on-windows-macos-linux}
 
-Les trois, ainsi que WASM, l'embarqué et sans runtime. iOS et Android figurent
-sur la feuille de route.
+Les trois, ainsi que WASM, l'embarqué et sans runtime. Les cibles iOS et Android
+ne sont pas encore prises en charge.
 
 ---
 
@@ -83,11 +83,11 @@ où cela compte.
 
 ### Quel solveur SMT utilise-t-il ? {#which-smt-solver-does-it-use}
 
-La couche langage est indépendante du backend. La version actuelle embarque
+La couche langage est indépendante du backend. La chaîne d'outils embarque
 des adaptateurs de solveurs derrière le routeur de capacités : différentes théories
 (LIA / vecteurs de bits / tableaux vs chaînes, arithmétique non linéaire, SyGuS,
 recherche de modèles finis) sont routées vers différents adaptateurs ; `@verify(thorough)`
-effectue une validation croisée entre eux. Un solveur natif Verum figure sur la feuille de route.
+effectue une validation croisée entre eux.
 Voir [routage SMT](/fr/docs/verification/smt-routing).
 
 ### Que se passe-t-il lorsque le solveur expire ? {#what-happens-when-the-solver-times-out}
@@ -128,7 +128,7 @@ Voir [modèles de raffinement](/fr/docs/cookbook/refinements).
 
 Il n'y a pas de `Vec`. [Honnêteté sémantique](/fr/docs/foundations/semantic-honesty) :
 les types décrivent le sens, pas la disposition mémoire. `List<T>` désigne le sens
-d'une collection ordonnée. L'implémentation par défaut actuelle est un tampon contigu
+d'une collection ordonnée. L'implémentation par défaut est un tampon contigu
 extensible ; celle de demain pourrait être différente — sans modification
 du code source.
 

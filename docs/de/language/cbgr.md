@@ -4,7 +4,7 @@ title: CBGR
 description: "Verum-Dokumentation: CBGR."
 locale: "de"
 canonicalId: "language/cbgr"
-canonicalSha256: "25fedf7de157c76c"
+canonicalSha256: "4045b81ce4a3b72c"
 slug: "/de/docs/language/cbgr"
 ---
 
@@ -108,6 +108,19 @@ nicht gemappten oder freigegebenen Allokationen (einschließlich großer vom
 Betriebssystem entmappter Seiten) und eliminiert nebenläufige
 Rückzugs-TOCTOU-Races ohne Signalmaskierung oder ungeprüfte Header-Lesevorgänge
 nach der Validierung.
+
+Die geprüfte Dereferenzierung über `ThinRef<T>.try_deref` oder `deref_thin`
+gibt einen bereichsgebundenen `affine`-Guard `ThinRefGuard<T>` zurück
+(`Deref<Target = T>`, `as_ref`, `as_ptr`, `release` und `Drop`). Nach dem
+Ablehnen von Nullzeigern und fehlender Leseberechtigung veröffentlicht sie
+einen Hazard-Pointer mit `SeqCst`-Ordnung, bevor auf allen Ausführungsstufen
+einschließlich AOT (ohne reine Null-Prüfungs-Abkürzung) die vollständige
+Generations- und Epochenvalidierung läuft, und hält den Hazard-Slot über alle
+Lesevorgänge bis zum Drop fest, wodurch abgeleitete Ausleihen statisch an den
+Gültigkeitsbereich des Guards gebunden werden. `Heap<T>.drop` und `cbgr_dealloc`
+widerrufen die Generation sofort und schieben Nutzlastzerstörung sowie
+physische Freigabe auf, bis aktive Hazard-Guards freigegeben sind, mit
+deterministischer Rückforderung beim Drop des letzten schützenden Guards.
 
 ## Warum nicht einfach eine Bereichsprüfung? {#why-not-just-bounds-check}
 

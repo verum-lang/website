@@ -4,7 +4,7 @@ title: CBGR 内部实现
 description: "Verum 文档：CBGR 内部实现。"
 locale: "zh"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "79058b2a617719c9"
+canonicalSha256: "df2a846e5b0f44d0"
 slug: "/zh/docs/architecture/cbgr-internals"
 ---
 
@@ -104,12 +104,12 @@ CBGR 校验热路径的目标是每次 Tier 0 解引用 **`< 15 ns` 的设计预
 - **每线程本地堆**（`AllocatorLocalHeap`）：用于无锁热路径分配与跨线程远程释放排空的线程局部缓存。
 
 释放对象时：
-1. 原子地递增 `header.generation`（通过推进纪元处理回绕）。
-2. 将槽位归还到页的空闲链表。
+1. 原子地撤销 `header.generation`（递增代数并通过推进纪元处理回绕）。
+2. 通过 `core/mem/hazard.vr`（`Heap<T>.drop` 与 `cbgr_dealloc`）协同退役：如果有任何活跃风险守卫正在保护该分配，载荷析构与物理释放将被推迟，直到最后一个保护性守卫释放并触发确定性回收；否则槽位会立即归还到页的空闲链表。
 
 读取方可以通过 `acquire_hazard` 显式发布一个 CBGR 分配，重新检查其来源，并保持该守卫直到最后一次访问结束。将分配从公开状态移除的所有者则将其传递给 `retire_hazard`。全局进程扫描会在任何守卫仍保护其地址期间保留已退役的分配。受守卫保护的读取方与执行退役的所有者都必须遵守此协议。
 
-局部于 `ThinRef.try_deref` 的守卫在方法返回时即结束。随后对所返回借用的并发使用，必须由所有者或单独持有的守卫加以保护。
+通过 `ThinRef<T>.try_deref` 与 `deref_thin` 进行的受检解引用会在所有执行层级（包括 AOT）上执行完整的代数与纪元校验之前发布一个 `SeqCst` 风险指针，并返回一个作用域受限的 `affine` 守卫 `ThinRefGuard<T>`（实现 `Deref<Target = T>`、`as_ref`、`as_ptr`、`release` 和 `Drop`）。该守卫在释放前的所有读取期间持续保留其风险槽位，将派生借用静态绑定到守卫作用域，同时将底层分配的析构与复用推迟至释放之时。
 
 ## 代际回绕 {#generation-wraparound}
 

@@ -4,7 +4,7 @@ title: Referenzen
 description: "Verum-Dokumentation: Referenzen."
 locale: "de"
 canonicalId: "language/references"
-canonicalSha256: "11bf71cbf281a81f"
+canonicalSha256: "cb7a34ca29486f30"
 slug: "/de/docs/language/references"
 ---
 
@@ -574,18 +574,25 @@ kosten ein AND + eine Verzweigung (~1 ns).
 Zwischen dem Moment, in dem ein Leser die Generation aus einer `ThinRef` lädt,
 und dem Moment, in dem er den Zeiger dereferenziert, könnte der Allokator das
 Ziel freigeben und die Generation erhöhen. CBGR verhindert diesen Wettlauf über
-**Hazard-Pointer** (`core/mem/hazard.vr`):
+**Hazard-Pointer** (`core/mem/hazard.vr`) und bereichsgebundene `affine`-Werte
+vom Typ `ThinRefGuard<T>`, die von `ThinRef<T>.try_deref` und `deref_thin`
+zurückgegeben werden:
 
-1. Vor der Validierung veröffentlicht der Leser die Zieladresse in einem
-   Thread-lokalen Hazard-Slot.
-2. Die CBGR-Generationenprüfung läuft.
-3. Nach dem Dereferenzieren löscht der Leser den Hazard-Slot.
-4. Der Freigabepfad des Allokators prüft vor dem Recycling einer Seite alle
-   Hazard-Slots — hält ein Slot das Ziel, wird die Freigabe aufgeschoben.
-
-Dies macht die Prüfung auf dem schnellen Pfad **lock-free** und benötigt auf
-x86_64 (TSO) keine Fences. Auf aarch64 sorgen Acquire-/Release-Fences für die
-erforderliche Ordnung.
+1. Nach dem Ablehnen von Nullzeigern und fehlender Leseberechtigung
+   veröffentlicht der Leser die Zieladresse mit `SeqCst`-Ordnung in einem
+   Thread-lokalen Hazard-Slot, bevor Allokationsmetadaten gelesen werden.
+2. Auf allen Ausführungsstufen einschließlich AOT läuft die vollständige
+   CBGR-Generations- und Epochenvalidierung (ohne reine Null-Prüfungs-Abkürzung).
+3. Bei Erfolg gibt `try_deref` / `deref_thin` einen bereichsgebundenen
+   `affine`-Guard `ThinRefGuard<T>` zurück (der `Deref<Target = T>`, `as_ref`,
+   `as_ptr`, `release` und `Drop` implementiert), der den veröffentlichten
+   Hazard-Slot über alle Lesevorgänge bis zum Drop festhält und abgeleitete
+   Ausleihen statisch an seinen Gültigkeitsbereich bindet.
+4. `Heap<T>.drop` und `cbgr_dealloc` koordinieren den Rückzug über
+   `core/mem/hazard.vr`: Die Generation wird sofort widerrufen, während
+   Nutzlastzerstörung und physische Freigabe aufgeschoben werden, solange ein
+   Hazard-Slot das Ziel schützt, mit deterministischer Rückforderung beim Drop
+   des letzten schützenden Guards.
 
 ## VBC-Opcodes pro Stufe {#vbc-opcodes-per-tier}
 

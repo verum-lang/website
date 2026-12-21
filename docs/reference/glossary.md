@@ -173,9 +173,8 @@ not implementation: `List` (not `Vec`), `Text` (not `String`).
 
 **SMT** — Satisfiability Modulo Theories. The class of solvers Verum's
 verification backend dispatches to. Language-level Verum does not commit
-to a specific SMT solver; the current implementation bundles solver
-adapters behind the capability router, and a Verum-native solver is on
-the roadmap.
+to a specific SMT solver; the implementation dispatches obligations to
+solver adapters behind the capability router.
 
 **SSA** — Static single assignment form. Used by CBGR analysis.
 

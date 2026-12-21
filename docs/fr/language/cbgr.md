@@ -4,7 +4,7 @@ title: CBGR
 description: "Documentation Verum : CBGR (références générationnelles à capacités)."
 locale: "fr"
 canonicalId: "language/cbgr"
-canonicalSha256: "25fedf7de157c76c"
+canonicalSha256: "4045b81ce4a3b72c"
 slug: "/fr/docs/language/cbgr"
 ---
 
@@ -100,6 +100,20 @@ les champs de génération, d'époque ou de capacités. Cela prévient les faute
 sur les allocations non mappées ou libérées (y compris les grandes pages
 rendues au système) et élimine les courses TOCTOU de retrait concurrent sans
 masquage de signaux ni lectures d'en-tête non contrôlées après validation.
+
+Le déréférencement vérifié via `ThinRef<T>.try_deref` ou `deref_thin` renvoie
+une garde `affine` à portée limitée `ThinRefGuard<T>` (`Deref<Target = T>`,
+`as_ref`, `as_ptr`, `release` et `Drop`). Après avoir rejeté les pointeurs nuls
+et l'absence de capacité de lecture, il publie un pointeur de danger avec
+ordonnancement `SeqCst` avant d'exécuter la validation complète de génération
+et d'époque sur tous les niveaux d'exécution y compris AOT (sans contournement
+limité au test de nullité) et conserve l'emplacement de danger pendant toutes
+les lectures jusqu'à sa destruction, liant statiquement les emprunts dérivés à
+la portée de la garde. `Heap<T>.drop` et `cbgr_dealloc` révoquent la génération
+immédiatement tout en différant la destruction de la charge utile et la
+désallocation physique jusqu'à la libération des gardes de danger actives, avec
+récupération déterministe lors de la destruction de la dernière garde
+protectrice.
 
 ## Pourquoi ne pas se contenter de vérifier les bornes ? {#why-not-just-bounds-check}
 

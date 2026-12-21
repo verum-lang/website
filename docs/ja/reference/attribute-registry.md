@@ -4,7 +4,7 @@ title: "属性レジストリ"
 description: "Verum の宣言属性、有効な対象、引数、および検証ルールの完全なリファレンス。"
 locale: "ja"
 canonicalId: "reference/attribute-registry"
-canonicalSha256: "ed8d59754bf04bae"
+canonicalSha256: "efe69f5688c50c6b"
 slug: "/ja/docs/reference/attribute-registry"
 ---
 
@@ -31,7 +31,7 @@ slug: "/ja/docs/reference/attribute-registry"
 
 - `@cap` — 組み込みの認可注釈としては未サポートです（[ケイパビリティ](/ja/docs/stdlib/security/capabilities)を参照）。
 - `@fuzz` — VCS ファズハーネス用注釈（コンパイラの属性テーブルには含まれません）。
-- `@requires_runtime` — 予定されているランタイム機能依存マーカー。
+- `@requires_runtime` — 未登録のランタイム機能依存マーカー（未実装、ソース内で `W0400` を出力）。
 - `@tactic` — 証明タクティクは属性ではなくタクティク構文で宣言されます。
 - `@vbc_direct_lowering` — 内部的なローワリングマーカーであり、登録されたソース属性ではありません。
 
@@ -320,7 +320,7 @@ public theorem div_uniqueness(
 |------|------|--------------|
 | `@llvm_only` / `@llvm_only(reason = "...")` | fn | Tier 0 VBC（Verum バイトコード）インタプリタでは実行できない関数。`--tier=interpret` はこれに到達する呼び出しを拒否する |
 | `@vbc_direct_lowering` | fn (intrinsic) | 未登録の内部マーカー（ユーザー向け属性ではなく、ソース内で `W0400` を出力） |
-| `@requires_runtime` | fn | 未登録の予定マーカー（ソース内で `W0400` を出力） |
+| `@requires_runtime` | fn | 未登録のマーカー（未実装、ソース内で `W0400` を出力） |
 
 ## テスト {#testing}
 

@@ -4,7 +4,7 @@ title: Referencias
 description: "Documentación de Verum: Referencias."
 locale: "es"
 canonicalId: "language/references"
-canonicalSha256: "11bf71cbf281a81f"
+canonicalSha256: "cb7a34ca29486f30"
 slug: "/es/docs/language/references"
 ---
 
@@ -568,19 +568,24 @@ comprobaciones de capacidad en tiempo de ejecución cuestan un AND + un salto
 Entre el momento en que un lector carga la generación desde un `ThinRef` y el
 momento en que desreferencia el puntero, el asignador podría liberar el objetivo
 e incrementar la generación. CBGR evita esta condición de carrera mediante
-**punteros de riesgo** (`core/mem/hazard.vr`):
+**punteros de riesgo** (`core/mem/hazard.vr`) y valores `affine` acotados al
+ámbito `ThinRefGuard<T>` devueltos por `ThinRef<T>.try_deref` y `deref_thin`:
 
-1. Antes de validar, el lector publica la dirección objetivo en una ranura de
-   riesgo por hilo.
-2. Se ejecuta la comprobación de generación CBGR.
-3. Tras desreferenciar, el lector limpia la ranura de riesgo.
-4. La ruta de liberación del asignador comprueba todas las ranuras de riesgo
-   antes de reciclar una página: si alguna ranura contiene el objetivo, la
-   liberación se difiere.
-
-Esto hace que la comprobación sea **libre de cerrojos** en la ruta rápida, sin
-barreras necesarias en x86_64 (TSO). En aarch64, las barreras acquire/release
-proporcionan el ordenamiento necesario.
+1. Tras rechazar punteros nulos y la ausencia de capacidad de lectura, el lector
+   publica la dirección objetivo en una ranura de riesgo por hilo con
+   ordenamiento `SeqCst` antes de leer los metadatos de la asignación.
+2. La validación completa de generación y época CBGR se ejecuta en todos los
+   niveles de ejecución incluido AOT (sin atajos que solo comprueben nulidad).
+3. En caso de éxito, `try_deref` / `deref_thin` devuelve una guarda `affine`
+   acotada al ámbito `ThinRefGuard<T>` (que implementa `Deref<Target = T>`,
+   `as_ref`, `as_ptr`, `release` y `Drop`) que conserva la ranura de riesgo
+   publicada durante todas las lecturas hasta ser descartada, vinculando
+   estáticamente los préstamos derivados al ámbito de la guarda.
+4. `Heap<T>.drop` y `cbgr_dealloc` coordinan el retiro mediante
+   `core/mem/hazard.vr`: la generación se revoca de inmediato mientras la
+   destrucción de la carga útil y la desasignación física se difieren si alguna
+   ranura de riesgo protege el objetivo, reclamándose de forma determinista al
+   descartarse la última guarda protectora.
 
 ## Códigos de operación VBC por nivel {#vbc-opcodes-per-tier}
 

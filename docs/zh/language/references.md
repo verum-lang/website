@@ -4,7 +4,7 @@ title: 引用
 description: "Verum 文档：引用。"
 locale: "zh"
 canonicalId: "language/references"
-canonicalSha256: "11bf71cbf281a81f"
+canonicalSha256: "cb7a34ca29486f30"
 slug: "/zh/docs/language/references"
 ---
 
@@ -473,17 +473,20 @@ let u: &unsafe Int  = &unsafe x;    // 显式指定
 
 在读取方从 `ThinRef` 加载代际值到实际解引用指针之间的瞬间，分配器
 可能会释放目标并递增代际。CBGR 通过**风险指针（hazard pointers）**
-（`core/mem/hazard.vr`）来防止这种竞态：
+（`core/mem/hazard.vr`）以及由 `ThinRef<T>.try_deref` 和 `deref_thin`
+返回的作用域受限 `affine` 守卫 `ThinRefGuard<T>` 来防止这种竞态：
 
-1. 在校验之前，读取方将目标地址发布到每线程风险槽位（hazard slot）中。
-2. 执行 CBGR 代际检查。
-3. 解引用完成后，读取方清除风险槽位。
-4. 分配器的释放路径在回收页之前检查所有风险槽位——如果有任何槽位
-   持有该目标，则推迟释放。
-
-这使得快速路径上的检查**无锁（lock-free）**，在 x86_64（TSO）上
-无需任何内存栅栏。在 aarch64 上，获取/释放（acquire/release）栅栏
-提供必要的内存序保证。
+1. 在拒绝空指针和缺失读能力后，读取方会在读取分配元数据之前，以
+   `SeqCst` 内存序将目标地址发布到每线程风险槽位（hazard slot）中。
+2. 在包括 AOT 在内的所有执行层级上运行完整的 CBGR 代数与纪元校验
+   （不存在仅检查空指针的绕过路径）。
+3. 校验成功后，`try_deref` / `deref_thin` 返回一个作用域受限的 `affine`
+   守卫 `ThinRefGuard<T>`（实现 `Deref<Target = T>`、`as_ref`、`as_ptr`、
+   `release` 和 `Drop`），在释放前的所有读取期间持续保留已发布的风险槽位，
+   并将派生借用静态绑定至该守卫的作用域。
+4. `Heap<T>.drop` 与 `cbgr_dealloc` 通过 `core/mem/hazard.vr` 协同退役：
+   代数立即撤销，若有任意风险槽位正在保护目标，则推迟载荷析构与物理释放，
+   并在最后一个保护性守卫被释放时确定性地完成回收。
 
 ## 各层级的 VBC 操作码 {#vbc-opcodes-per-tier}
 

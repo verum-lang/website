@@ -4,7 +4,7 @@ title: Références
 description: "Documentation Verum : Références."
 locale: "fr"
 canonicalId: "language/references"
-canonicalSha256: "11bf71cbf281a81f"
+canonicalSha256: "cb7a34ca29486f30"
 slug: "/fr/docs/language/references"
 ---
 
@@ -515,19 +515,28 @@ un ET logique + un branchement (~1 ns).
 
 Entre le moment où un lecteur charge la génération depuis un `ThinRef` et
 le moment où il déréférence le pointeur, l'allocateur pourrait libérer la
-cible et incrémenter la génération. CBGR prévient cette situation de compétition via
-des **pointeurs de danger** (`core/mem/hazard.vr`) :
+cible et incrémenter la génération. CBGR prévient cette situation de compétition
+via des **pointeurs de danger** (`core/mem/hazard.vr`) et des valeurs `affine`
+à portée limitée `ThinRefGuard<T>` renvoyées par `ThinRef<T>.try_deref` et
+`deref_thin` :
 
-1. Avant de valider, le lecteur publie l'adresse cible dans un
-   emplacement de danger par fil d'exécution.
-2. La vérification de génération CBGR s'exécute.
-3. Après le déréférencement, le lecteur efface l'emplacement de danger.
-4. Le chemin de libération de l'allocateur inspecte tous les emplacements de danger avant de recycler
-   une page — si un emplacement quelconque contient la cible, la libération est différée.
-
-Cela rend la vérification **sans verrou** sur le chemin rapide, sans barrières mémoire
-nécessaires sur x86_64 (TSO). Sur aarch64, des barrières acquire/release assurent
-l'ordonnancement nécessaire.
+1. Après avoir rejeté les pointeurs nuls et l'absence de capacité de lecture, le
+   lecteur publie l'adresse cible dans un emplacement de danger par fil
+   d'exécution avec ordonnancement `SeqCst` avant de lire les métadonnées
+   d'allocation.
+2. La validation complète de génération et d'époque CBGR s'exécute sur tous les
+   niveaux d'exécution y compris AOT (sans contournement limité au test de
+   nullité).
+3. En cas de succès, `try_deref` / `deref_thin` renvoie une garde `affine` à
+   portée limitée `ThinRefGuard<T>` (implémentant `Deref<Target = T>`, `as_ref`,
+   `as_ptr`, `release` et `Drop`) qui conserve l'emplacement de danger publié
+   pendant toutes les lectures jusqu'à sa destruction, liant statiquement les
+   emprunts dérivés à la portée de la garde.
+4. `Heap<T>.drop` et `cbgr_dealloc` coordonnent le retrait via
+   `core/mem/hazard.vr` : la génération est révoquée immédiatement tandis que la
+   destruction de la charge utile et la désallocation physique sont différées si
+   un emplacement de danger protège la cible, avec récupération déterministe
+   lors de la destruction de la dernière garde protectrice.
 
 ## Opcodes VBC par niveau {#vbc-opcodes-per-tier}
 

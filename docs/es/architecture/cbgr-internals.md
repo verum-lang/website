@@ -4,7 +4,7 @@ title: Aspectos internos de CBGR
 description: "Documentación de Verum: Aspectos internos de CBGR."
 locale: "es"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "79058b2a617719c9"
+canonicalSha256: "df2a846e5b0f44d0"
 slug: "/es/docs/architecture/cbgr-internals"
 ---
 
@@ -104,12 +104,12 @@ La capa de memoria de la biblioteca estándar (`core/mem/segment.vr`, `core/mem/
 - **Montículo local por hilo** (`AllocatorLocalHeap`): caché local al hilo para asignación en ruta rápida sin bloqueos y vaciado de liberaciones remotas.
 
 Al liberar un objeto:
-1. Incrementa atómicamente `header.generation` (manejando el desbordamiento mediante avance de época).
-2. Devuelve la ranura a la lista libre de la página.
+1. Revoca atómicamente `header.generation` (incrementándolo y manejando el desbordamiento mediante avance de época).
+2. Coordina el retiro mediante `core/mem/hazard.vr` (`Heap<T>.drop` y `cbgr_dealloc`): si alguna guarda de riesgo activa protege la asignación, la destrucción de la carga útil y la desasignación física se difieren hasta que se libere la última guarda protectora, lo que dispara una reclamación determinista; de lo contrario, la ranura regresa de inmediato a la lista libre de la página.
 
 Un lector puede publicar explícitamente una asignación CBGR mediante `acquire_hazard`, volver a comprobar su origen y retener la guarda hasta el acceso final. Un propietario que retira la asignación de la publicación la pasa a `retire_hazard`. El escaneo a nivel de proceso mantiene una asignación retirada mientras alguna guarda proteja su dirección. Los lectores con guarda y el propietario que retira deben participar en este protocolo.
 
-La guarda local a `ThinRef.try_deref` finaliza cuando el método retorna. Un propietario o una guarda mantenida por separado debe cubrir los usos concurrentes posteriores del préstamo devuelto.
+La desreferenciación comprobada mediante `ThinRef<T>.try_deref` y `deref_thin` publica un puntero de riesgo `SeqCst` antes de ejecutar la validación completa de generación y época en todos los niveles de ejecución (incluido AOT) y devuelve una guarda `affine` acotada al ámbito `ThinRefGuard<T>` (`Deref<Target = T>`, `as_ref`, `as_ptr`, `release` y `Drop`). La guarda retiene su ranura de riesgo durante todas las lecturas hasta ser descartada, vinculando estáticamente los préstamos derivados al ámbito de la guarda mientras difiere la destrucción y reutilización de la asignación subyacente hasta su liberación.
 
 ## Desbordamiento de generación {#generation-wraparound}
 

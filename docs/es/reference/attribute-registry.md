@@ -4,7 +4,7 @@ title: Registro de atributos
 description: "Referencia completa de los atributos de declaración de Verum, objetivos válidos, argumentos y reglas de validación."
 locale: "es"
 canonicalId: "reference/attribute-registry"
-canonicalSha256: "ed8d59754bf04bae"
+canonicalSha256: "efe69f5688c50c6b"
 slug: "/es/docs/reference/attribute-registry"
 ---
 
@@ -41,7 +41,7 @@ registrados en `attr_validation.rs`:
 - `@cap` — no compatible como anotación de autorización integrada (véase
   [capacidades](/es/docs/stdlib/security/capabilities)).
 - `@fuzz` — anotación de banco de pruebas fuzz de VCS (no está en la tabla de atributos del compilador).
-- `@requires_runtime` — marcador planificado de dependencia de funcionalidad en tiempo de ejecución.
+- `@requires_runtime` — marcador no registrado de dependencia de funcionalidad en tiempo de ejecución (no implementado; emite `W0400` en el código fuente).
 - `@tactic` — las tácticas de prueba se declaran mediante sintaxis de tácticas en lugar de un atributo.
 - `@vbc_direct_lowering` — marcador interno de reducción (lowering), no es un atributo de código fuente registrado.
 
@@ -364,7 +364,7 @@ de `verum.toml` — véase
 | -------- | --------- | --------- |
 | `@llvm_only` / `@llvm_only(reason = "...")` | `fn` | la función no puede ejecutarse en el intérprete VBC de Nivel 0; `--tier=interpret` rechaza las llamadas que lleguen a ella |
 | `@vbc_direct_lowering` | `fn` (intrínseca) | marcador interno no registrado (no es un atributo orientado al usuario; emite `W0400` en el código fuente) |
-| `@requires_runtime` | `fn` | marcador planificado no registrado (emite `W0400` en el código fuente) |
+| `@requires_runtime` | `fn` | marcador no registrado (no implementado; emite `W0400` en el código fuente) |
 
 ## Pruebas {#testing}
 

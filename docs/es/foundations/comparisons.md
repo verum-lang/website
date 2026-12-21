@@ -4,7 +4,7 @@ title: Comparaciones
 description: "Cómo se posiciona Verum frente a Rust, OCaml, Swift, Idris, Dafny y F*."
 locale: "es"
 canonicalId: "foundations/comparisons"
-canonicalSha256: "5ba472384f46196a"
+canonicalSha256: "8db70bf71c9a68d7"
 slug: "/es/docs/foundations/comparisons"
 ---
 
@@ -67,9 +67,9 @@ importantes (sin tipos de retorno dependientes, sin interacción con refinamient
 
 **Verificación respaldada por SMT como fase del compilador.** Verum integra un
 backend SMT como una fase de compilación de primera clase; `@verify(formal)` forma parte
-de la gramática, no es un gancho para herramientas externas. (La implementación actual
-agrupa adaptadores de solucionadores detrás de un enrutador de capacidades; un solucionador nativo de Verum
-está en la hoja de ruta). En Rust, la verificación basada en SMT vive en herramientas
+de la gramática, no es un gancho para herramientas externas. (La implementación
+despacha las obligaciones a adaptadores de solucionadores detrás de un enrutador
+de capacidades). En Rust, la verificación basada en SMT vive en herramientas
 externas que vuelven a analizar el código fuente.
 
 **Referencias de tres niveles.** Verum tiene `&T` (gestionada, verificada por CBGR,

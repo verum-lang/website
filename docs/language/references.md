@@ -510,18 +510,25 @@ Capability checks at runtime cost one AND + one branch (~1 ns).
 Between the moment a reader loads the generation from a `ThinRef` and
 the moment it dereferences the pointer, the allocator could free the
 target and increment the generation. CBGR prevents this race via
-**hazard pointers** (`core/mem/hazard.vr`):
+**hazard pointers** (`core/mem/hazard.vr`) and scoped `affine`
+`ThinRefGuard<T>` values returned by `ThinRef<T>.try_deref` and
+`deref_thin`:
 
-1. Before validating, the reader publishes the target address in a
-   per-thread hazard slot.
-2. The CBGR generation check runs.
-3. After dereferencing, the reader clears the hazard slot.
-4. The allocator's free path checks all hazard slots before recycling
-   a page — if any slot holds the target, the free is deferred.
-
-This makes the check **lock-free** on the fast path with no fences
-needed on x86_64 (TSO). On aarch64, acquire/release fences provide
-the necessary ordering.
+1. After rejecting null pointers and missing read capability, the reader
+   publishes the target address in a per-thread hazard slot with `SeqCst`
+   ordering before reading allocation metadata.
+2. Full CBGR generation and epoch validation runs on every execution tier
+   including AOT (with no null-only bypass).
+3. On success, `try_deref` / `deref_thin` returns a scoped `affine`
+   `ThinRefGuard<T>` (implementing `Deref<Target = T>`, `as_ref`,
+   `as_ptr`, `release`, and `Drop`) that retains the published hazard
+   slot across all reads until dropped, statically binding derived
+   borrows to the guard's scope.
+4. `Heap<T>.drop` and `cbgr_dealloc` coordinate retirement through
+   `core/mem/hazard.vr`: generation is revoked immediately while payload
+   destruction and physical deallocation are deferred if any hazard slot
+   protects the target, reclaiming deterministically when the last
+   protecting guard drops.
 
 ## VBC opcodes per tier
 

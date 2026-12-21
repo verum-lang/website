@@ -4,7 +4,7 @@ title: 属性注册表
 description: "Verum 声明属性、有效目标、参数及验证规则的完整参考。"
 locale: "zh"
 canonicalId: "reference/attribute-registry"
-canonicalSha256: "ed8d59754bf04bae"
+canonicalSha256: "efe69f5688c50c6b"
 slug: "/zh/docs/reference/attribute-registry"
 ---
 
@@ -31,7 +31,7 @@ slug: "/zh/docs/reference/attribute-registry"
 
 - `@cap` — 不支持作为内置授权注解（参见[能力](/zh/docs/stdlib/security/capabilities)）。
 - `@fuzz` — VCS 模糊测试框架注解（不在编译器的属性表中）。
-- `@requires_runtime` — 计划中的运行时特性依赖标记。
+- `@requires_runtime` — 未注册的运行时特性依赖标记（未实现；在源码中使用会发出 `W0400`）。
 - `@tactic` — 证明策略通过策略语法声明，而非通过属性。
 - `@vbc_direct_lowering` — 内部降级标记，并非已注册的源码属性。
 
@@ -320,7 +320,7 @@ public theorem div_uniqueness(
 |-----------|---------|-----------|
 | `@llvm_only` / `@llvm_only(reason = "...")` | fn | 函数无法在 Tier 0 VBC（Verum 字节码）解释器中运行；`--tier=interpret` 会拒绝到达该函数的调用 |
 | `@vbc_direct_lowering` | fn（内联原语） | 未注册的内部标记（非面向用户的属性；在源码中使用会发出 `W0400`） |
-| `@requires_runtime` | fn | 未注册的计划标记（在源码中使用会发出 `W0400`） |
+| `@requires_runtime` | fn | 未注册的标记（未实现；在源码中使用会发出 `W0400`） |
 
 ## 测试 {#testing}
 

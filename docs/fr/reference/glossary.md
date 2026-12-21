@@ -4,7 +4,7 @@ title: Glossaire
 description: "Documentation Verum : Glossaire."
 locale: "fr"
 canonicalId: "reference/glossary"
-canonicalSha256: "8d873b8bdabc6455"
+canonicalSha256: "e81d6de13174f841"
 slug: "/fr/docs/reference/glossary"
 ---
 
@@ -177,9 +177,8 @@ et non l’implémentation : `List` (et non `Vec`), `Text` (et non `String`).
 
 **SMT** — *Satisfiability Modulo Theories*. La classe de solveurs à laquelle le backend
 de vérification de Verum délègue les obligations. Au niveau du langage, Verum ne se lie
-à aucun solveur SMT particulier ; l’implémentation actuelle regroupe des adaptateurs
-de solveurs derrière le routeur de capacités, et un solveur natif Verum figure sur
-la feuille de route.
+à aucun solveur SMT particulier ; l’implémentation répartit les obligations vers
+des adaptateurs de solveurs derrière le routeur de capacités.
 
 **SSA** — *Static single assignment form* (forme à assignation unique statique). Utilisée par l’analyse CBGR.
 

@@ -55,8 +55,8 @@ channels / mutexes / rwlocks, structured concurrency via `nursery`,
 
 ### Does it work on Windows / macOS / Linux?
 
-All three, plus WASM, embedded, and no-runtime. iOS and Android are
-on the roadmap.
+All three, plus WASM, embedded, and no-runtime. iOS and Android targets
+are not yet supported.
 
 ---
 
@@ -79,11 +79,11 @@ where it matters.
 
 ### Which SMT solver does it use?
 
-The language layer is backend-agnostic. The current release bundles
-solver adapters behind the capability router — different theories
+The language layer is backend-agnostic. The toolchain bundles solver
+adapters behind the capability router — different theories
 (LIA / bitvectors / arrays vs strings, nonlinear arithmetic, SyGuS,
 finite-model-finding) route to different adapters; `@verify(thorough)`
-cross-validates across them. A Verum-native solver is on the roadmap.
+cross-validates across them.
 See [SMT routing](/docs/verification/smt-routing).
 
 ### What happens when the solver times out?
@@ -125,7 +125,7 @@ See [refinement patterns](/docs/cookbook/refinements).
 
 There's no `Vec`. [Semantic honesty](/docs/foundations/semantic-honesty):
 types describe meaning, not layout. `List<T>` is the ordered-
-collection meaning. Today's default implementation is a contiguous
+collection meaning. The default implementation is a contiguous
 growable buffer; tomorrow's might be different — without source
 changes.
 

@@ -73,7 +73,7 @@ for its exact scope.
 |---|---|
 | `allocator.vr` | `Allocator` protocol, `cbgr_alloc`/`cbgr_dealloc`/`cbgr_realloc`, `Layout`, `AllocError` |
 | `header.vr` | `AllocationHeader` (32-byte CBGR metadata), `MemValidationError` / `ValidationError` alias, FLAG_* bits |
-| `thin_ref.vr` | `ThinRef<T>` (16 bytes) |
+| `thin_ref.vr` | `ThinRef<T>` (16 bytes), `ThinRefGuard<T>`, `deref_thin` |
 | `fat_ref.vr` | `FatRef<T>` (32 bytes) |
 | `hazard.vr` | `HazardGuard` — protection for an explicitly retired allocation |
 | `epoch.vr` | `EpochManager` — epoch tracking and invalidation callbacks |
@@ -104,11 +104,14 @@ public type ThinRef<T> is {
 
 Used for `&T` when `T: Sized`. The `generation` and `epoch_and_caps` are
 fixed at reference creation; the CBGR check compares them against the
-allocation's `AllocationHeader` during validation. The native validator checks
-nonzero generation, epoch and the intersection of snapshot and current
-capabilities. Its header must remain addressable throughout that check.
-Validation after the native allocator releases the containing OS page is not
-safe yet; generation checks alone do not keep metadata alive.
+allocation's `AllocationHeader` during validation. Native validation checks
+live allocation membership under the allocation registry's bucket lock
+before reading nonzero generation, epoch, and the intersection of snapshot
+and current capabilities — preventing faults even after the allocator
+releases an OS page. Checked dereference through
+`ThinRef<T>.try_deref(&self)` or `deref_thin` returns a scoped `affine`
+`ThinRefGuard<T>` that retains its published hazard slot across all reads
+until dropped.
 
 The reference packs **capabilities low, epoch high**: `pack_epoch_caps`
 (`capability.vr`) is `((epoch as UInt32) << 16) | (caps as UInt32)`. Read
@@ -476,7 +479,7 @@ A reader calls `acquire_hazard(ptr)`, rechecks the shared source that supplied t
 
 The owning thread removes the allocation from shared publication before calling `unsafe { retire_hazard(ptr, size); }` exactly once. Pass a block obtained from `cbgr_alloc` or `cbgr_allocate` and its original positive size. A scan releases the underlying CBGR storage after the last guard protecting the address has been dropped. `force_reclaim_all()` scans pending retirements from all threads. `cleanup_thread_hazards()` releases the calling thread’s registration. Guards that remain live continue to protect their allocations.
 
-The temporary guard inside `ThinRef.try_deref()` lasts until the method returns. A caller using its returned borrow across concurrent retirement needs an independent guard or an owner that keeps the allocation live.
+Checked dereference through `ThinRef<T>.try_deref(&self) -> Result<ThinRefGuard<T>, UseAfterFreeError>` or `deref_thin<T>(thin: &ThinRef<T>) -> Result<ThinRefGuard<T>, UseAfterFreeError>` returns a scoped `affine` `ThinRefGuard<T>` (implementing `Deref<Target = T>`, `as_ref`, `as_ptr`, `release`, and `Drop`). After rejecting null pointers and missing read capability, `try_deref` publishes a hazard pointer with `SeqCst` ordering before running full generation and epoch validation on every execution tier including AOT (with no null-only bypass), and retains the published hazard slot inside `ThinRefGuard<T>` across all reads until the guard drops. Borrows derived through `*guard` or `guard.as_ref()` are statically bound to the guard's scope (`E312` rejects escaping borrows). `Heap<T>.drop` and `cbgr_dealloc` coordinate retirement through `core.mem.hazard`: generation is revoked immediately while payload destruction and physical deallocation are deferred until all active hazard guards release, reclaiming deterministically when the last protecting guard drops.
 
 ### Observability — `HazardStats`
 

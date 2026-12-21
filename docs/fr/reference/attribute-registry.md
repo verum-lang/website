@@ -4,7 +4,7 @@ title: "Registre des attributs"
 description: "Référence complète des attributs de déclaration de Verum, de leurs cibles valides, arguments et règles de validation."
 locale: "fr"
 canonicalId: "reference/attribute-registry"
-canonicalSha256: "ed8d59754bf04bae"
+canonicalSha256: "efe69f5688c50c6b"
 slug: "/fr/docs/reference/attribute-registry"
 ---
 
@@ -31,7 +31,7 @@ De plus, `@repr` sur une fonction est inconditionnellement rejeté comme erreur 
 
 - `@cap` — non pris en charge en tant qu’annotation d’autorisation intégrée (voir [capacités](/fr/docs/stdlib/security/capabilities)).
 - `@fuzz` — annotation de harnais de fuzzing VCS (absente de la table d’attributs du compilateur).
-- `@requires_runtime` — marqueur prévu de dépendance à une fonctionnalité d’exécution.
+- `@requires_runtime` — marqueur non enregistré de dépendance à une fonctionnalité d’exécution (non implémenté ; émet `W0400` dans le code source).
 - `@tactic` — les tactiques de preuve sont déclarées via la syntaxe des tactiques plutôt que par un attribut.
 - `@vbc_direct_lowering` — marqueur interne d’abaissement, et non un attribut source enregistré.
 
@@ -320,7 +320,7 @@ Les valeurs par défaut à l’échelle du projet et les surcharges par module r
 |----------|--------|------------|
 | `@llvm_only` / `@llvm_only(reason = "...")` | fn | La fonction ne peut pas s’exécuter dans l’interpréteur VBC de Niveau 0 ; `--tier=interpret` rejette les appels qui l’atteignent |
 | `@vbc_direct_lowering` | fn (intrinsic) | Marqueur interne non enregistré (n’est pas un attribut destiné à l’utilisateur ; émet `W0400` dans le code source) |
-| `@requires_runtime` | fn | Marqueur prévu non enregistré (émet `W0400` dans le code source) |
+| `@requires_runtime` | fn | Marqueur non enregistré (non implémenté ; émet `W0400` dans le code source) |
 
 ## Tests {#testing}
 

@@ -5,7 +5,7 @@ description: Capability-basierte Generationenreferenzen — Heap, Shared, Alloka
 status: partial
 locale: "de"
 canonicalId: "stdlib/mem"
-canonicalSha256: "7a1594bd3053fd9a"
+canonicalSha256: "351090953f5ffef0"
 slug: "/de/docs/stdlib/mem"
 ---
 
@@ -71,7 +71,7 @@ nachgewiesen werden. Den genauen Umfang entnehmen Sie der jeweiligen Konformitä
 |---|---|
 | `allocator.vr` | `Allocator`-Protokoll, `cbgr_alloc`/`cbgr_dealloc`/`cbgr_realloc`, `Layout`, `AllocError` |
 | `header.vr` | `AllocationHeader` (32-Byte-CBGR-Metadaten), Alias `MemValidationError` / `ValidationError`, `FLAG_*`-Bits |
-| `thin_ref.vr` | `ThinRef<T>` (16 Bytes) |
+| `thin_ref.vr` | `ThinRef<T>` (16 Bytes), `ThinRefGuard<T>`, `deref_thin` |
 | `fat_ref.vr` | `FatRef<T>` (32 Bytes) |
 | `hazard.vr` | `HazardGuard` — Schutz für eine explizit zurückgezogene Allokation |
 | `epoch.vr` | `EpochManager` — Epochenverfolgung und Invalidierungs-Callbacks |
@@ -102,11 +102,14 @@ public type ThinRef<T> is {
 
 Verwendet für `&T`, wenn `T: Sized` gilt. `generation` und `epoch_and_caps` werden
 bei der Referenzerzeugung festgelegt; die CBGR-Prüfung vergleicht sie während der
-Validierung mit dem `AllocationHeader` der Allokation. Der native Validator prüft auf eine
-Generation ungleich null, die Epoche sowie die Schnittmenge aus Snapshot- und aktuellen
-Capabilities. Sein Header muss während dieser gesamten Prüfung adressierbar bleiben.
-Eine Validierung nach Freigabe der enthaltenden OS-Seite durch den nativen Allokator ist
-derzeit noch nicht sicher; Generationenprüfungen allein halten Metadaten nicht am Leben.
+Validierung mit dem `AllocationHeader` der Allokation. Die native Validierung prüft
+die Zugehörigkeit zu aktiven Allokationen unter der Bucket-Sperre der
+Allokationsregistrierung, bevor sie Generation ungleich null, Epoche und die
+Schnittmenge aus Snapshot- und aktuellen Capabilities liest — dies verhindert
+Fehler selbst nachdem der Allokator eine OS-Seite freigegeben hat. Die geprüfte
+Dereferenzierung über `ThinRef<T>.try_deref(&self)` oder `deref_thin` gibt einen
+bereichsgebundenen `affine`-Guard `ThinRefGuard<T>` zurück, der seinen
+veröffentlichten Hazard-Slot über alle Lesevorgänge bis zum Drop hinweg aktiv hält.
 
 Die Referenz packt **Capabilities in die unteren, die Epoche in die oberen Bits**: `pack_epoch_caps`
 (`capability.vr`) ist `((epoch as UInt32) << 16) | (caps as UInt32)`. Lesen Sie sie
@@ -473,7 +476,7 @@ Ein Leser ruft `acquire_hazard(ptr)` auf, prüft die gemeinsame Quelle, die den 
 
 Der besitzende Thread entfernt die Allokation aus der gemeinsamen Veröffentlichung, bevor er `unsafe { retire_hazard(ptr, size); }` genau einmal aufruft. Übergeben Sie einen über `cbgr_alloc` oder `cbgr_allocate` bezogenen Block und dessen ursprüngliche positive Größe. Ein Scan gibt den zugrunde liegenden CBGR-Speicher frei, nachdem der letzte Guard, der diese Adresse schützt, verworfen wurde. `force_reclaim_all()` durchsucht ausstehende Rückzüge aller Threads. `cleanup_thread_hazards()` gibt die Registrierung des aufrufenden Threads frei. Weiterhin aktive Guards schützen ihre Allokationen auch danach.
 
-Der temporäre Guard innerhalb von `ThinRef.try_deref()` besteht bis zur Rückkehr der Methode. Ein Aufrufer, der die zurückgegebene Ausleihe über einen nebenläufigen Rückzug hinweg verwendet, benötigt einen unabhängigen Guard oder einen Eigentümer, der die Allokation am Leben hält.
+Die geprüfte Dereferenzierung über `ThinRef<T>.try_deref(&self) -> Result<ThinRefGuard<T>, UseAfterFreeError>` oder `deref_thin<T>(thin: &ThinRef<T>) -> Result<ThinRefGuard<T>, UseAfterFreeError>` gibt einen bereichsgebundenen `affine`-Guard `ThinRefGuard<T>` zurück (der `Deref<Target = T>`, `as_ref`, `as_ptr`, `release` und `Drop` implementiert). Nach dem Ablehnen von Nullzeigern und fehlender Leseberechtigung veröffentlicht `try_deref` einen Hazard-Pointer mit `SeqCst`-Ordnung, bevor auf allen Ausführungsstufen einschließlich AOT (ohne reine Null-Prüfungs-Abkürzung) die vollständige Generations- und Epochenvalidierung läuft, und hält den veröffentlichten Hazard-Slot in `ThinRefGuard<T>` über alle Lesevorgänge bis zum Drop des Guards fest. Über `*guard` oder `guard.as_ref()` abgeleitete Ausleihen sind statisch an den Gültigkeitsbereich des Guards gebunden (`E312` lehnt entweichende Ausleihen ab). `Heap<T>.drop` und `cbgr_dealloc` koordinieren den Rückzug über `core.mem.hazard`: Die Generation wird sofort widerrufen, während Nutzlastzerstörung und physische Freigabe aufgeschoben werden, bis alle aktiven Hazard-Guards freigegeben sind, und deterministisch beim Drop des letzten schützenden Guards zurückgefordert werden.
 
 ### Beobachtbarkeit — `HazardStats` {#observability-hazardstats}
 

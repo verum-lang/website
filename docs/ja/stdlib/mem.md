@@ -5,7 +5,7 @@ description: "CBGR（ケイパビリティ付き世代参照） — Heap、Share
 status: partial
 locale: "ja"
 canonicalId: "stdlib/mem"
-canonicalSha256: "7a1594bd3053fd9a"
+canonicalSha256: "351090953f5ffef0"
 slug: "/ja/docs/stdlib/mem"
 ---
 
@@ -64,7 +64,7 @@ for x in xs.iter() { s = s + *x; }
 |---|---|
 | `allocator.vr` | `Allocator` プロトコル、`cbgr_alloc`/`cbgr_dealloc`/`cbgr_realloc`、`Layout`、`AllocError` |
 | `header.vr` | `AllocationHeader`（32 バイト CBGR メタデータ）、`MemValidationError` / `ValidationError` エイリアス、`FLAG_*` ビット |
-| `thin_ref.vr` | `ThinRef<T>`（16 バイト） |
+| `thin_ref.vr` | `ThinRef<T>`（16 バイト）、`ThinRefGuard<T>`、`deref_thin` |
 | `fat_ref.vr` | `FatRef<T>`（32 バイト） |
 | `hazard.vr` | `HazardGuard` — 明示的にリタイアされた割り当てに対する保護 |
 | `epoch.vr` | `EpochManager` — エポック追跡および無効化コールバック |
@@ -93,7 +93,7 @@ public type ThinRef<T> is {
 };
 ```
 
-`T: Sized` の場合の `&T` に使用されます。`generation` と `epoch_and_caps` は参照の作成時に固定されます。CBGR チェックは検証時にこれらを割り当ての `AllocationHeader` と比較します。ネイティブ検証器は、非ゼロの世代、エポック、およびスナップショットのケイパビリティと現在のケイパビリティの積集合をチェックします。そのヘッダはチェック全体を通じてアドレス指定可能でなければなりません。ネイティブアロケータがそれを含む OS ページを解放した後の検証はまだ安全ではありません。世代チェックだけではメタデータは生存し続けません。
+`T: Sized` の場合の `&T` に使用されます。`generation` と `epoch_and_caps` は参照の作成時に固定されます。CBGR チェックは検証時にこれらを割り当ての `AllocationHeader` と比較します。ネイティブ検証は、非ゼロの世代、エポック、およびスナップショットのケイパビリティと現在のケイパビリティの積集合を読み取る前に、割り当てレジストリのバケットロック下で生存中の割り当てメンバーシップを確認するため、アロケータが OS ページを解放した後でもフォルトを防止します。`ThinRef<T>.try_deref(&self)` または `deref_thin` による検証付き参照外しは、ドロップされるまですべての読み取りにわたって公開済みハザードスロットを保持するスコープ付き `affine` 型の `ThinRefGuard<T>` を返します。
 
 参照は**下位にケイパビリティ、上位にエポック**をパックします: `pack_epoch_caps`（`capability.vr`）は `((epoch as UInt32) << 16) | (caps as UInt32)` です。手動でビットシフトするのではなく、`unpack_epoch` / `unpack_caps`、または参照上の `.epoch()` / `.capabilities()` アクセサを使用して読み取ってください。
 
@@ -388,7 +388,7 @@ fn aligned_size(size: Int, align: Int) -> Int   // core.mem.size_class
 
 所有スレッドは `unsafe { retire_hazard(ptr, size); }` をちょうど 1 回呼び出す前に、共有公開状態からその割り当てを取り除きます。`cbgr_alloc` または `cbgr_allocate` から取得したブロックとその元の正のサイズを渡してください。スキャンは、そのアドレスを保護している最後のガードがドロップされた後に、基礎となる CBGR ストレージを解放します。`force_reclaim_all()` は全スレッドから保留中のリタイアをスキャンします。`cleanup_thread_hazards()` は呼び出し元スレッドの登録を解除します。生存しているガードは、引き続きそれぞれの割り当てを保護します。
 
-`ThinRef.try_deref()` 内部の一時ガードは、メソッドがリターンするまで存続します。並行リタイアをまたいでその返された借用を使用する呼び出し側には、独立したガードまたは割り当てを生存させ続ける所有者が必要です。
+`ThinRef<T>.try_deref(&self) -> Result<ThinRefGuard<T>, UseAfterFreeError>` または `deref_thin<T>(thin: &ThinRef<T>) -> Result<ThinRefGuard<T>, UseAfterFreeError>` による検証付き参照外しは、スコープ付きの `affine` 型 `ThinRefGuard<T>`（`Deref<Target = T>`、`as_ref`、`as_ptr`、`release`、`Drop` を実装）を返します。`try_deref` はヌルポインタと読み取りケイパビリティ欠如を拒否した後、AOT を含むすべての実行ティアで完全な世代・エポック検証（ヌルのみチェックの迂回なし）を行う前に `SeqCst` 順序でハザードポインタを公開し、ガードがドロップされるまですべての読み取りの間 `ThinRefGuard<T>` 内に公開済みハザードスロットを保持し続けます。`*guard` や `guard.as_ref()` から派生した借用はガードのスコープに静的に束縛されます（スコープ外へ脱出する借用は `E312` で拒否されます）。`Heap<T>.drop` と `cbgr_dealloc` は `core.mem.hazard` を通じてリタイアを協調させます。世代は即座に失効する一方、ペイロードの破棄と物理的な解放はすべてのアクティブなハザードガードが解放されるまで遅延され、最後の保護ガードがドロップされた時点で決定論的に回収されます。
 
 ### 可観測性 — `HazardStats` {#observability-hazardstats}
 

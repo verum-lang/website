@@ -4,7 +4,7 @@ title: Mécanismes internes de CBGR
 description: "Documentation Verum : mécanismes internes de CBGR."
 locale: "fr"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "79058b2a617719c9"
+canonicalSha256: "df2a846e5b0f44d0"
 slug: "/fr/docs/architecture/cbgr-internals"
 ---
 
@@ -137,9 +137,14 @@ de tas segmenté inspirée de Mimalloc :
   des libérations distantes.
 
 Libérer un objet :
-1. Incrémente atomiquement `header.generation` (en gérant le bouclage
-   par avancement d’époque).
-2. Restitue l’emplacement à la liste libre de la page.
+1. Révoque atomiquement `header.generation` (en l’incrémentant et en gérant le
+   bouclage par avancement d’époque).
+2. Coordonne le retrait via `core/mem/hazard.vr` (`Heap<T>.drop` et
+   `cbgr_dealloc`) : si une garde de danger active protège l’allocation, la
+   destruction de la charge utile et la désallocation physique sont différées
+   jusqu’à la libération de la dernière garde protectrice, qui déclenche une
+   récupération déterministe ; sinon l’emplacement est immédiatement restitué à
+   la liste libre de la page.
 
 Un lecteur peut publier explicitement une allocation CBGR via
 `acquire_hazard`, revérifier sa source et conserver la garde jusqu’au
@@ -149,9 +154,15 @@ conserve une allocation retirée tant qu’une garde protège son adresse.
 Les lecteurs protégés et le propriétaire qui retire doivent participer à
 ce protocole.
 
-La garde locale à `ThinRef.try_deref` prend fin au retour de la méthode.
-Un propriétaire ou une garde détenue séparément doit couvrir les
-utilisations concurrentes ultérieures de l’emprunt retourné.
+Le déréférencement vérifié via `ThinRef<T>.try_deref` et `deref_thin` publie un
+pointeur de danger `SeqCst` avant d’exécuter la validation complète de
+génération et d’époque sur tous les niveaux d’exécution (y compris AOT) et
+renvoie une garde `affine` à portée limitée `ThinRefGuard<T>`
+(`Deref<Target = T>`, `as_ref`, `as_ptr`, `release` et `Drop`). La garde
+conserve son emplacement de danger pendant toutes les lectures jusqu’à sa
+destruction, liant statiquement les emprunts dérivés à la portée de la garde
+tout en différant la destruction et la réutilisation de l’allocation
+sous-jacente jusqu’à sa libération.
 
 ## Bouclage de génération {#generation-wraparound}
 

@@ -5,7 +5,7 @@ description: 基于能力与代际的引用（CBGR）—— Heap、Shared、分�
 status: partial
 locale: "zh"
 canonicalId: "stdlib/mem"
-canonicalSha256: "7a1594bd3053fd9a"
+canonicalSha256: "351090953f5ffef0"
 slug: "/zh/docs/stdlib/mem"
 ---
 
@@ -64,7 +64,7 @@ for x in xs.iter() { s = s + *x; }
 |---|---|
 | `allocator.vr` | `Allocator` 协议、`cbgr_alloc`/`cbgr_dealloc`/`cbgr_realloc`、`Layout`、`AllocError` |
 | `header.vr` | `AllocationHeader`（32 字节 CBGR 元数据）、`MemValidationError` / `ValidationError` 别名、`FLAG_*` 位标志 |
-| `thin_ref.vr` | `ThinRef<T>`（16 字节） |
+| `thin_ref.vr` | `ThinRef<T>`（16 字节）、`ThinRefGuard<T>`、`deref_thin` |
 | `fat_ref.vr` | `FatRef<T>`（32 字节） |
 | `hazard.vr` | `HazardGuard` — 为显式退役的分配提供保护 |
 | `epoch.vr` | `EpochManager` — 纪元追踪与失效回调 |
@@ -93,7 +93,7 @@ public type ThinRef<T> is {
 };
 ```
 
-当 `T: Sized` 时用于 `&T`。`generation` 和 `epoch_and_caps` 在引用创建时固定；CBGR 检查在校验期间将它们与分配的 `AllocationHeader` 进行比较。原生校验器会检查非零代数、纪元以及快照能力与当前能力的交集。在整个检查过程中，其头部必须保持可寻址。当原生分配器释放包含该头部的操作系统页面后，再进行校验尚不安全；仅靠代数检查并不能维持元数据存活。
+当 `T: Sized` 时用于 `&T`。`generation` 和 `epoch_and_caps` 在引用创建时固定；CBGR 检查在校验期间将它们与分配的 `AllocationHeader` 进行比较。原生校验在读取非零代数、纪元以及快照能力与当前能力的交集之前，会在分配注册表的桶锁保护下验证活跃分配成员资格，从而即使在分配器释放操作系统页面后也能防止故障。通过 `ThinRef<T>.try_deref(&self)` 或 `deref_thin` 进行受检解引用会返回一个作用域受限的 `affine` 守卫 `ThinRefGuard<T>`，在释放前的所有读取期间持续保持其已发布的风险槽位。
 
 引用按**低位存能力、高位存纪元**打包：`pack_epoch_caps`（`capability.vr`）的计算方式为 `((epoch as UInt32) << 16) | (caps as UInt32)`。请使用 `unpack_epoch` / `unpack_caps`，或引用上的 `.epoch()` / `.capabilities()` 访问器来读取它们，而不要手动移位。
 
@@ -387,7 +387,7 @@ fn aligned_size(size: Int, align: Int) -> Int   // core.mem.size_class
 
 拥有线程在精确调用一次 `unsafe { retire_hazard(ptr, size); }` 之前，会先将该分配从共享发布位置移除。请传入从 `cbgr_alloc` 或 `cbgr_allocate` 获得的内存块及其原始正数大小。扫描操作会在最后一个保护该地址的守卫被丢弃后释放底层的 CBGR 存储。`force_reclaim_all()` 扫描所有线程的待处理退役项。`cleanup_thread_hazards()` 释放调用线程的注册信息；仍然存活的守卫将继续保护其对应的分配。
 
-`ThinRef.try_deref()` 内部的临时守卫持续到该方法返回为止。若调用方需要跨越并发退役过程使用其返回的借用，则需要一个独立的守卫或一个能维持该分配存活的所有者。
+通过 `ThinRef<T>.try_deref(&self) -> Result<ThinRefGuard<T>, UseAfterFreeError>` 或 `deref_thin<T>(thin: &ThinRef<T>) -> Result<ThinRefGuard<T>, UseAfterFreeError>` 进行的受检解引用会返回一个作用域受限的 `affine` 守卫 `ThinRefGuard<T>`（实现 `Deref<Target = T>`、`as_ref`、`as_ptr`、`release` 和 `Drop`）。在拒绝空指针和缺失读能力后，`try_deref` 会以 `SeqCst` 内存序发布风险指针，随后在包括 AOT 在内的所有执行层级上运行完整的代数与纪元校验（不存在仅检查空指针的绕过路径），并在 `ThinRefGuard<T>` 内部持续保留该已发布风险槽位直至守卫被释放。通过 `*guard` 或 `guard.as_ref()` 派生的借用会静态绑定至该守卫的作用域（逃逸借用会被 `E312` 拒绝）。`Heap<T>.drop` 与 `cbgr_dealloc` 通过 `core.mem.hazard` 协同退役：代数立即撤销，而载荷析构与物理释放则推迟至所有活跃风险守卫释放之后，并在最后一个保护性守卫被释放时确定性地完成回收。
 
 ### 可观测性 — `HazardStats` {#observability-hazardstats}
 

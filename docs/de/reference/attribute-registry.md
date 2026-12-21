@@ -4,7 +4,7 @@ title: Attributregister
 description: "Vollständige Referenz der Deklarationsattribute von Verum, ihrer gültigen Ziele, Argumente und Validierungsregeln."
 locale: "de"
 canonicalId: "reference/attribute-registry"
-canonicalSha256: "ed8d59754bf04bae"
+canonicalSha256: "efe69f5688c50c6b"
 slug: "/de/docs/reference/attribute-registry"
 ---
 
@@ -41,7 +41,7 @@ als Entwurfs- oder nicht unterstützte Annotationen dokumentiert und **nicht** i
 - `@cap` — als eingebaute Autorisierungsannotation nicht unterstützt (siehe
   [Capabilities](/de/docs/stdlib/security/capabilities)).
 - `@fuzz` — VCS-Fuzz-Harness-Annotation (nicht in der Attributtabelle des Compilers enthalten).
-- `@requires_runtime` — geplanter Marker für Laufzeit-Feature-Abhängigkeiten.
+- `@requires_runtime` — nicht registrierter Marker für Laufzeit-Feature-Abhängigkeiten (nicht implementiert; löst `W0400` im Quellcode aus).
 - `@tactic` — Beweistaktiken werden über Taktiksyntax statt über ein Attribut deklariert.
 - `@vbc_direct_lowering` — interner Lowering-Marker, kein registriertes Quellcode-Attribut.
 
@@ -366,7 +366,7 @@ der `verum.toml` — siehe
 |----------|-------|----------|
 | `@llvm_only` / `@llvm_only(reason = "...")` | fn | Funktion kann nicht im VBC-Interpreter der Stufe 0 ausgeführt werden; `--tier=interpret` weist Aufrufe zurück, die sie erreichen |
 | `@vbc_direct_lowering` | fn (intrinsic) | nicht registrierter interner Marker (kein benutzerseitiges Attribut; löst `W0400` im Quellcode aus) |
-| `@requires_runtime` | fn | nicht registrierter geplanter Marker (löst `W0400` im Quellcode aus) |
+| `@requires_runtime` | fn | nicht registrierter Marker (nicht implementiert; löst `W0400` im Quellcode aus) |
 
 ## Testen {#testing}
 

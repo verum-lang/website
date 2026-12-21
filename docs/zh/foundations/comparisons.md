@@ -4,7 +4,7 @@ title: 语言对比
 description: "Verum 与 Rust、OCaml、Swift、Idris、Dafny 及 F* 的定位对比。"
 locale: "zh"
 canonicalId: "foundations/comparisons"
-canonicalSha256: "5ba472384f46196a"
+canonicalSha256: "8db70bf71c9a68d7"
 slug: "/zh/docs/foundations/comparisons"
 ---
 
@@ -49,7 +49,7 @@ slug: "/zh/docs/foundations/comparisons"
 
 **依值类型。** `type Vec is n: Int, data: [Int; n];` 表达了“长度为 `n`，载荷恰好包含 `n` 个 `Int`”——编译器能够证明索引访问的安全性。Rust 虽有常量泛型（const generics），但存在显著限制（不支持依值返回类型，也无法与精化类型交互）。
 
-**作为编译器阶段的 SMT 验证。** Verum 将 SMT 后端集成作为一等编译阶段；`@verify(formal)` 是语法本身的组成部分，而非外部工具钩子。（当前实现通过能力路由器在后台集成多个求解器适配器；Verum 原生求解器已在路线图中。）在 Rust 中，基于 SMT 的验证依赖于需要重新解析源码的外部工具。
+**作为编译器阶段的 SMT 验证。** Verum 将 SMT 后端集成作为一等编译阶段；`@verify(formal)` 是语法本身的组成部分，而非外部工具钩子。（实现通过能力路由器将证明义务分派给背后的求解器适配器。）在 Rust 中，基于 SMT 的验证依赖于需要重新解析源码的外部工具。
 
 **三层引用。** Verum 提供 `&T`（受管引用，受 CBGR（基于能力与代际的引用）检查，**实测 1.2–1.7 ns**）、`&checked T`（编译器证明安全，0 ns）和 `&unsafe T`（程序员证明安全，0 ns）。Rust 只有 `&T`（借用检查，0 ns）和 `unsafe`（程序员证明）。Rust 的单层模型在源码层面更为严格——CBGR 允许许多 Rust 借用检查器会拒绝的模式。同时，Rust 的单层模型也更简单。
 

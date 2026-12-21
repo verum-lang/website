@@ -63,10 +63,9 @@ restrictions (no dependent return types, no refinement interaction).
 
 **SMT-backed verification as a compiler phase.** Verum integrates an
 SMT backend as a first-class compilation phase; `@verify(formal)` is
-grammar, not an external-tool hook. (The current implementation
-bundles solver adapters behind a capability router; a Verum-native solver
-is on the roadmap.) In Rust, SMT-based verification lives in external
-tools that re-parse source.
+grammar, not an external-tool hook. (The implementation dispatches
+obligations to solver adapters behind a capability router.) In Rust,
+SMT-based verification lives in external tools that re-parse source.
 
 **Three-tier references.** Verum has `&T` (managed, CBGR-checked,
 **1.2–1.7 ns measured**), `&checked T` (compiler-proven, 0 ns), `&unsafe T`

@@ -4,7 +4,7 @@ title: 常见问题
 description: 在你安装之前就可能想问的问题解答。
 locale: "zh"
 canonicalId: "guides/faq"
-canonicalSha256: "38a29c3e68d7993f"
+canonicalSha256: "ed41b81f2b38d5f7"
 slug: "/zh/docs/guides/faq"
 ---
 
@@ -35,7 +35,7 @@ LLVM-AOT 构建秉持**与原生 C 对齐（1×）**的基准线——任何低�
 
 ### 支持 Windows / macOS / Linux 吗？ {#does-it-work-on-windows-macos-linux}
 
-三者均支持，此外还支持 WASM、嵌入式和无运行时（no-runtime）目标。iOS 与 Android 已列入路线图。
+三者均支持，此外还支持 WASM、嵌入式和无运行时（no-runtime）目标。iOS 与 Android 目标尚未支持。
 
 ---
 
@@ -51,7 +51,7 @@ LLVM-AOT 构建秉持**与原生 C 对齐（1×）**的基准线——任何低�
 
 ### 它使用哪款 SMT 求解器？ {#which-smt-solver-does-it-use}
 
-语言层与具体后端解耦。当前版本在能力路由器背后集成了多个求解器适配器——不同理论（LIA / 位向量 / 数组 vs 字符串、非线性算术、SyGuS、有限模型查找）会路由至不同的适配器；`@verify(thorough)` 会在多个求解器间交叉验证。Verum 原生求解器已在路线图中。参见 [SMT 路由](/zh/docs/verification/smt-routing)。
+语言层与具体后端解耦。工具链在能力路由器背后集成了多个求解器适配器——不同理论（LIA / 位向量 / 数组 vs 字符串、非线性算术、SyGuS、有限模型查找）会路由至不同的适配器；`@verify(thorough)` 会在多个求解器间交叉验证。参见 [SMT 路由](/zh/docs/verification/smt-routing)。
 
 ### 求解器超时时会发生什么？ {#what-happens-when-the-solver-times-out}
 
@@ -83,7 +83,7 @@ type NonEmpty is List { self.len() > 0 };
 
 ### `List<T>` 和 `Vec<T>` 有什么区别？ {#what-s-the-difference-between-list-and-vec}
 
-Verum 中没有 `Vec`。[语义诚实](/zh/docs/foundations/semantic-honesty)：类型描述的是语义，而非内存布局。`List<T>` 表示“有序集合”这一语义。今天的默认实现是连续的可增长缓冲区；明天的实现或许会改变——而源码无需任何改动。
+Verum 中没有 `Vec`。[语义诚实](/zh/docs/foundations/semantic-honesty)：类型描述的是语义，而非内存布局。`List<T>` 表示“有序集合”这一语义。默认实现是连续的可增长缓冲区；明天的实现或许会改变——而源码无需任何改动。
 
 ### 我还能做底层的非安全操作吗？ {#can-i-still-do-unsafe-low-level-stuff}
 

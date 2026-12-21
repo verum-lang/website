@@ -4,7 +4,7 @@ title: 术语表
 description: "Verum 文档：术语表。"
 locale: "zh"
 canonicalId: "reference/glossary"
-canonicalSha256: "8d873b8bdabc6455"
+canonicalSha256: "e81d6de13174f841"
 slug: "/zh/docs/reference/glossary"
 ---
 
@@ -122,7 +122,7 @@ slug: "/zh/docs/reference/glossary"
 
 **语义诚实（Semantic honesty）**——Verum 的一项原则：类型名称应描述其语义而非底层实现，例如 `List`（而非 `Vec`）、`Text`（而非 `String`）。
 
-**SMT**——可满足性模理论（Satisfiability Modulo Theories）。Verum 验证后端所分派的目标求解器类别。语言层面的 Verum 不绑定于特定的 SMT 求解器；当前实现在能力路由器背后捆绑了多个求解器适配器，Verum 原生求解器也在路线图之中。
+**SMT**——可满足性模理论（Satisfiability Modulo Theories）。Verum 验证后端所分派的目标求解器类别。语言层面的 Verum 不绑定于特定的 SMT 求解器；实现通过能力路由器将证明义务分派给背后的求解器适配器。
 
 **SSA**——静态单赋值形式（Static single assignment form）。用于 CBGR 分析。
 

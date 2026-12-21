@@ -37,7 +37,7 @@ registered in `attr_validation.rs`:
 - `@cap` — unsupported as a built-in authorization annotation (see
   [capabilities](/docs/stdlib/security/capabilities)).
 - `@fuzz` — VCS fuzz-harness annotation (not in the compiler's attribute table).
-- `@requires_runtime` — planned runtime-feature dependency marker.
+- `@requires_runtime` — unregistered runtime-feature dependency marker (not implemented; emits `W0400` in source).
 - `@tactic` — proof tactics are declared via tactic syntax rather than an attribute.
 - `@vbc_direct_lowering` — internal lowering marker, not a registered source attribute.
 
@@ -361,7 +361,7 @@ section of `verum.toml` — see
 |-----------|---------|-----------|
 | `@llvm_only` / `@llvm_only(reason = "...")` | fn | function cannot run in the Tier 0 VBC interpreter; `--tier=interpret` rejects calls reaching it |
 | `@vbc_direct_lowering` | fn (intrinsic) | unregistered internal marker (not a user-facing attribute; emits `W0400` in source) |
-| `@requires_runtime` | fn | unregistered planned marker (emits `W0400` in source) |
+| `@requires_runtime` | fn | unregistered marker (not implemented; emits `W0400` in source) |
 
 ## Testing
 

@@ -128,9 +128,14 @@ Mimalloc-style segmented heap design:
   for lock-free fast-path allocation and remote-free draining.
 
 Freeing an object:
-1. Atomically increments `header.generation` (handling wraparound via
-   epoch advancement).
-2. Returns the slot to the page's free list.
+1. Atomically revokes `header.generation` (incrementing it and handling
+   wraparound via epoch advancement).
+2. Coordinates retirement through `core/mem/hazard.vr` (`Heap<T>.drop` and
+   `cbgr_dealloc`): if any active hazard guard protects the allocation,
+   payload destruction and physical deallocation are deferred until the
+   last protecting guard releases, which triggers deterministic
+   reclamation; otherwise the slot returns to the page's free list
+   immediately.
 
 A reader can explicitly publish a CBGR allocation through
 `acquire_hazard`, recheck its source, and retain the guard until the
@@ -139,9 +144,14 @@ passes it to `retire_hazard`. The process-wide scan keeps a retired
 allocation while any guard protects its address. Guarded readers and
 the retiring owner must participate in this protocol.
 
-The guard local to `ThinRef.try_deref` ends when the method returns.
-An owner or a separately held guard must cover subsequent concurrent
-uses of the returned borrow.
+Checked dereference through `ThinRef<T>.try_deref` and `deref_thin`
+publishes a `SeqCst` hazard pointer before running full generation and
+epoch validation on all execution tiers (including AOT) and returns a
+scoped `affine` `ThinRefGuard<T>` (`Deref<Target = T>`, `as_ref`,
+`as_ptr`, `release`, and `Drop`). The guard retains its hazard slot
+across all reads until dropped, statically binding derived borrows to
+the guard's scope while deferring destruction and reuse of the
+underlying allocation until release.
 
 ## Generation wraparound
 

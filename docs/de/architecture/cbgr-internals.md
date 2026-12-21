@@ -4,7 +4,7 @@ title: "CBGR-Interna"
 description: "Verum-Dokumentation: CBGR-Interna."
 locale: "de"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "79058b2a617719c9"
+canonicalSha256: "df2a846e5b0f44d0"
 slug: "/de/docs/architecture/cbgr-internals"
 ---
 
@@ -134,9 +134,13 @@ segmentierten Heap-Design im Mimalloc-Stil:
   lockfreie Fast-Path-Allokation und das Abarbeiten entfernter Freigaben.
 
 Freigeben eines Objekts:
-1. Erhöht atomar `header.generation` (Überlaufbehandlung über
-   Epochen-Fortschaltung).
-2. Gibt den Slot an die Freiliste der Seite zurück.
+1. Widerruft `header.generation` atomar (durch Inkrementieren und
+   Überlaufbehandlung über Epochen-Fortschaltung).
+2. Koordiniert den Rückzug über `core/mem/hazard.vr` (`Heap<T>.drop` und
+   `cbgr_dealloc`): Schützt ein aktiver Hazard-Guard die Allokation, werden
+   Nutzlastzerstörung und physische Freigabe aufgeschoben, bis der letzte
+   schützende Guard freigegeben wird, was eine deterministische Rückforderung
+   auslöst; andernfalls kehrt der Slot sofort in die Freiliste der Seite zurück.
 
 Ein Leser kann eine CBGR-Allokation explizit über `acquire_hazard`
 veröffentlichen, ihre Quelle erneut prüfen und den Guard bis zum letzten
@@ -146,9 +150,14 @@ prozessweite Scan hält eine zurückgezogene Allokation am Leben, solange ein
 Guard ihre Adresse schützt. Geschützte Leser und der zurückziehende
 Eigentümer müssen an diesem Protokoll teilnehmen.
 
-Der zu `ThinRef.try_deref` lokale Guard endet, wenn die Methode zurückkehrt.
-Ein Eigentümer oder ein separat gehaltener Guard muss nachfolgende
-nebenläufige Verwendungen der zurückgegebenen Ausleihe abdecken.
+Die geprüfte Dereferenzierung über `ThinRef<T>.try_deref` und `deref_thin`
+veröffentlicht einen `SeqCst`-Hazard-Pointer, bevor auf allen Ausführungsstufen
+(einschließlich AOT) die vollständige Generations- und Epochenvalidierung läuft,
+und gibt einen bereichsgebundenen `affine`-Guard `ThinRefGuard<T>` zurück
+(`Deref<Target = T>`, `as_ref`, `as_ptr`, `release` und `Drop`). Der Guard hält
+seinen Hazard-Slot über alle Lesevorgänge bis zum Drop fest, bindet abgeleitete
+Ausleihen statisch an seinen Gültigkeitsbereich und schiebt Zerstörung sowie
+Wiederverwendung der zugrunde liegenden Allokation bis zur Freigabe auf.
 
 ## Generationen-Überlauf {#generation-wraparound}
 

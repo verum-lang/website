@@ -4,7 +4,7 @@ title: CBGR
 description: "Verum 文档：CBGR（基于能力与代际的引用）。"
 locale: "zh"
 canonicalId: "language/cbgr"
-canonicalSha256: "25fedf7de157c76c"
+canonicalSha256: "4045b81ce4a3b72c"
 slug: "/zh/docs/language/cbgr"
 ---
 
@@ -68,6 +68,8 @@ fn deref(r: ThinRef<T>) -> &T {
 三次加载、一次比较、一次条件分支。在 `production_targets` 基准测试（x86_64，release 构建）上，该操作实测仅需 **1.2–1.7 ns**——远低于 ≤ 15 ns 的设计目标，该目标记载于项目自身的 [`CLAUDE.md`](https://github.com/verum-lang/verum/blob/main/CLAUDE.md)（三层引用模型）中。机制本身则详细描述于[架构 → CBGR 内部原理](../architecture/cbgr-internals.md)。
 
 在 Tier 1 原生 AOT 中，运行时校验（`verum_cbgr_validate_ref`、`verum_cbgr_check`、`verum_cbgr_check_write`、`verum_cbgr_check_fat`）与撤销（`verum_cbgr_invalidate`）在读取代数、纪元或能力字段之前，会先在分配注册表的桶锁保护下验证活跃分配成员资格。这可防止访问未映射或已释放分配（包括已被操作系统解除映射的大页）引发故障，并在无需信号屏蔽或校验后未受检查头部读取的情况下消除并发回收 TOCTOU 竞态。
+
+通过 `ThinRef<T>.try_deref` 或 `deref_thin` 进行的受检解引用会返回一个作用域受限的 `affine` 守卫 `ThinRefGuard<T>`（实现 `Deref<Target = T>`、`as_ref`、`as_ptr`、`release` 和 `Drop`）。在拒绝空指针和缺失读能力后，它会以 `SeqCst` 内存序发布风险指针，随后在包括 AOT 在内的所有执行层级上运行完整的代数与纪元校验（不存在仅检查空指针的绕过路径），并在释放前的所有读取期间持续保留该风险槽位，从而将派生借用静态绑定至守卫作用域。`Heap<T>.drop` 与 `cbgr_dealloc` 会立即撤销代数，同时将载荷析构与物理释放推迟至活跃风险守卫释放之后，并在最后一个保护性守卫被释放时确定性地完成回收。
 
 ## 为何不直接做边界检查？ {#why-not-just-bounds-check}
 

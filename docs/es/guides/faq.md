@@ -4,7 +4,7 @@ title: Preguntas frecuentes
 description: Respuestas a las preguntas que te hiciste antes de instalar.
 locale: "es"
 canonicalId: "guides/faq"
-canonicalSha256: "38a29c3e68d7993f"
+canonicalSha256: "ed41b81f2b38d5f7"
 slug: "/es/docs/guides/faq"
 ---
 
@@ -59,8 +59,8 @@ mutexes / rwlocks asíncronos, concurrencia estructurada mediante `nursery` y
 
 ### ¿Funciona en Windows / macOS / Linux? {#does-it-work-on-windows-macos-linux}
 
-En los tres, además de WASM, entornos embebidos y `no_runtime`. iOS y Android están
-en la hoja de ruta.
+En los tres, además de WASM, entornos embebidos y `no_runtime`. Los destinos iOS y Android
+todavía no están soportados.
 
 ---
 
@@ -83,11 +83,11 @@ donde realmente importa.
 
 ### ¿Qué solucionador SMT utiliza? {#which-smt-solver-does-it-use}
 
-La capa del lenguaje es agnóstica al backend. La versión actual incluye
+La capa del lenguaje es agnóstica al backend. La cadena de herramientas incluye
 adaptadores de solucionadores detrás del enrutador de capacidades: distintas teorías
 (LIA / vectores de bits / arreglos frente a cadenas, aritmética no lineal, SyGuS,
 búsqueda de modelos finitos) se enrutan hacia diferentes adaptadores; `@verify(thorough)`
-realiza validación cruzada entre ellos. Un solucionador nativo de Verum está en la hoja de ruta.
+realiza validación cruzada entre ellos.
 Consulta [enrutamiento SMT](/es/docs/verification/smt-routing).
 
 ### ¿Qué ocurre cuando el solucionador excede el tiempo límite? {#what-happens-when-the-solver-times-out}
@@ -128,7 +128,7 @@ Consulta [patrones de refinamiento](/es/docs/cookbook/refinements).
 
 No existe `Vec`. [Honestidad semántica](/es/docs/foundations/semantic-honesty):
 los tipos describen significado, no disposición en memoria. `List<T>` expresa el significado
-de colección ordenada. La implementación predeterminada actual es un búfer contiguo
+de colección ordenada. La implementación predeterminada es un búfer contiguo
 redimensionable; la de mañana podría ser distinta, sin cambios en el código fuente.
 
 ### ¿Puedo seguir haciendo operaciones de bajo nivel con `unsafe`? {#can-i-still-do-unsafe-low-level-stuff}
