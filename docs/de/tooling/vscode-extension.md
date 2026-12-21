@@ -4,13 +4,13 @@ title: VS-Code-Erweiterung
 description: Verum-Sprachunterstützung für Visual Studio Code — Syntax, LSP, Inlay-Hinweise, Debugger, Profil-Dashboard.
 locale: "de"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "a1c23c6a48c429de"
+canonicalSha256: "47b634f3baa6017c"
 slug: "/de/docs/tooling/vscode-extension"
 ---
 
 # VS-Code-Erweiterung {#vs-code-extension}
 
-Die Erweiterung **Verum Language Support** ist die primäre IDE-Integration
+Die Erweiterung **Verum for VS Code** ist die primäre IDE-Integration
 für Verum. Sie ist ein schlanker VS-Code-Wrapper um `verum lsp` und
 `verum dap` — die eigentliche Arbeit (Parsing, Typprüfung, Validierung von
 Verfeinerungstypen, CBGR-Analyse, SMT-gestützte Verifikation) erfolgt im
@@ -22,15 +22,15 @@ Profil-Dashboard und die Debugger-Integration.
 
 ### Aus dem Marketplace {#from-the-marketplace}
 
-```
-ext install verum-lang.verum
+Installieren Sie [Verum for VS Code](https://marketplace.visualstudio.com/items?itemName=MaximSereda.verum-vscode) über den Marketplace oder führen Sie den folgenden Befehl im Terminal aus. Sie benötigen VS Code 1.150 oder höher.
+
+```bash
+code --install-extension MaximSereda.verum-vscode
 ```
 
 ### Aus einer `.vsix`-Datei {#from-a-vsix-file}
 
-```bash
-code --install-extension ./verum-language.vsix
-```
+Öffnen Sie in der Ansicht „Erweiterungen“ das Menü **…**, wählen Sie „Aus VSIX installieren…“ und öffnen Sie die heruntergeladene Datei `verum-vscode-<version>.vsix`.
 
 Die Erweiterung setzt voraus, dass das `verum`-Binary in `$PATH` liegt (oder
 `verum.lsp.serverPath` auf einen absoluten Pfad gesetzt ist). Installieren Sie

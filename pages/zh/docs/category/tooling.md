@@ -5,7 +5,7 @@ title: "工具链"
 description: "“工具链”分类下的 Verum 文档页面索引。"
 locale: "zh"
 canonicalId: "page:/docs/category/tooling"
-canonicalSha256: "66a1303b1760f388"
+canonicalSha256: "fd90503539120aba"
 ---
 
 # 工具链 {#tooling}
@@ -18,7 +18,7 @@ canonicalSha256: "66a1303b1760f388"
 - [测试](/zh/docs/tooling/testing) — Verum 文档：测试。
 - [属性测试](/zh/docs/tooling/property-testing) — Verum 文档：属性测试。
 - [LSP](/zh/docs/tooling/lsp) — Language Server Protocol 3.17——诊断、补全、悬停、精化反例、CBGR（基于能力与代际的引用）提示。
-- [VS Code 扩展](/zh/docs/tooling/vscode-extension) — Visual Studio Code 的 Verum 语言支持——语法、LSP、内嵌提示、调试器、性能分析仪表盘。
+- [VS Code 扩展](/zh/docs/tooling/vscode-extension) — Visual Studio Code 的 Verum 语言支持——语法、LSP、内嵌提示、调试器、性能分析仪表盘。 [Marketplace](https://marketplace.visualstudio.com/items?itemName=MaximSereda.verum-vscode)
 - [Verum Studio（展示）](/zh/studio)
 - [Verum Studio（手册）](/zh/docs/tooling/studio)
 - [原生证明回放](/zh/docs/tooling/native-proof-replay)

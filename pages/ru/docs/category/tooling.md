@@ -5,7 +5,7 @@ title: "Инструментарий"
 description: "Список страниц документации Verum в разделе «Инструментарий»."
 locale: "ru"
 canonicalId: "page:/docs/category/tooling"
-canonicalSha256: "66a1303b1760f388"
+canonicalSha256: "fd90503539120aba"
 ---
 
 # Инструментарий {#tooling}
@@ -18,7 +18,7 @@ canonicalSha256: "66a1303b1760f388"
 - [Тестирование](/ru/docs/tooling/testing) — Документация Verum: Тестирование.
 - [Тестирование на основе свойств](/ru/docs/tooling/property-testing) — Документация Verum: Тестирование на основе свойств.
 - [LSP](/ru/docs/tooling/lsp) — Language Server Protocol 3.17 — диагностика, автодополнение, всплывающие подсказки, контрпримеры типов-уточнений, подсказки CBGR.
-- [Расширение для VS Code](/ru/docs/tooling/vscode-extension) — Поддержка языка Verum для Visual Studio Code — синтаксис, LSP, встроенные подсказки, отладчик, панель профилирования.
+- [Расширение для VS Code](/ru/docs/tooling/vscode-extension) — Поддержка языка Verum для Visual Studio Code — синтаксис, LSP, встроенные подсказки, отладчик, панель профилирования. [Marketplace](https://marketplace.visualstudio.com/items?itemName=MaximSereda.verum-vscode)
 - [Verum Studio (Обзор)](/ru/studio)
 - [Verum Studio (Руководство)](/ru/docs/tooling/studio)
 - [Нативное воспроизведение доказательств](/ru/docs/tooling/native-proof-replay)

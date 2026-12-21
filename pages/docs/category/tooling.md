@@ -15,7 +15,7 @@ Browse all guides and reference pages in **Tooling**:
 - [Testing](/docs/tooling/testing) — Verum documentation: Testing.
 - [Property testing](/docs/tooling/property-testing) — Verum documentation: Property testing.
 - [LSP](/docs/tooling/lsp) — Language Server Protocol 3.17 — diagnostics, completion, hover, refinement counter-examples, CBGR hints.
-- [VS Code Extension](/docs/tooling/vscode-extension) — Verum Language Support for Visual Studio Code — syntax, LSP, inlay hints, debugger, profile dashboard.
+- [VS Code Extension](/docs/tooling/vscode-extension) — Syntax highlighting, LSP, inlay hints, debugger, profile dashboard. [Marketplace](https://marketplace.visualstudio.com/items?itemName=MaximSereda.verum-vscode)
 - [Verum Studio (Showcase)](/studio)
 - [Verum Studio (Manual)](/docs/tooling/studio)
 - [Native Proof Replay](/docs/tooling/native-proof-replay)

@@ -588,10 +588,10 @@ supported — pin the binary at the installation layer instead.
 
 ### VS Code
 
-Install the **Verum Language Support** extension:
+Install [Verum for VS Code](https://marketplace.visualstudio.com/items?itemName=MaximSereda.verum-vscode) from the Marketplace or run the following command in a terminal. The extension requires VS Code 1.150 or later.
 
-```
-ext install verum-lang.verum
+```bash
+code --install-extension MaximSereda.verum-vscode
 ```
 
 The extension auto-detects `verum` on `$PATH` and starts `verum lsp`

@@ -17,14 +17,14 @@ const passages = [
   ['zh', 'getting-started/installation', '格式化工具与测试运行器'],
   ['zh', 'getting-started/first-hour', 'Verum 工具链运行'],
   ['ja', 'getting-started/first-hour', 'Verum ツールチェーンで実行'],
-  ['ja', 'guides/testing-best-practices', 'すべてのコード例がコンパイルでき'],
+  ['ja', 'guides/testing-best-practices', 'ファイル単位でコンパイルするため'],
 ];
 
 // Pagefind used to split these differently at query time and index time.
 // Neither phrase had an exact result, even though both occur verbatim.
 const japanesePhrases = [
   ['architecture-types/red-team', 'フィールドインジェクション'],
-  ['architecture-types/ats-v2-direction', 'を省略した場合はこのサーフェスを制約せず'],
+  ['architecture-types/ats-v2-direction', '再帰呼び出し連鎖のどこかに現れた引用'],
 ];
 const japaneseTable = /^\/pagefind\/lumen-segments\.ja\.[a-f0-9]{16}\.json$/;
 

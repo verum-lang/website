@@ -4,7 +4,7 @@ title: Preguntas frecuentes
 description: Respuestas a las preguntas que te hiciste antes de instalar.
 locale: "es"
 canonicalId: "guides/faq"
-canonicalSha256: "ed41b81f2b38d5f7"
+canonicalSha256: "447b7e531c7b521b"
 slug: "/es/docs/guides/faq"
 ---
 
@@ -143,7 +143,7 @@ asignadores y primitivas dentro de `core.mem`.
 
 ### ¿Soporte para IDE? {#ide-support}
 
-LSP 3.17 completo. Extensión para VS Code (`verum-lang.verum`), configuración para Neovim y
+LSP 3.17 completo. Extensión para VS Code ([Verum for VS Code](https://marketplace.visualstudio.com/items?itemName=MaximSereda.verum-vscode)), configuración para Neovim y
 configuración para `lsp-mode` en Emacs disponibles en [Instalación](/es/docs/getting-started/installation).
 Características: diagnósticos en tiempo real con contraejemplos, completado,
 pistas de tipos intercaladas, pistas de nivel de referencia CBGR, pistas de refinamiento y correcciones

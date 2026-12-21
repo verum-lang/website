@@ -5,7 +5,7 @@ title: "Herramientas"
 description: "Índice de páginas de documentación de Verum bajo Herramientas."
 locale: "es"
 canonicalId: "page:/docs/category/tooling"
-canonicalSha256: "66a1303b1760f388"
+canonicalSha256: "fd90503539120aba"
 ---
 
 # Herramientas {#tooling}
@@ -18,7 +18,7 @@ Explora todas las guías y páginas de referencia en **Herramientas**:
 - [Pruebas](/es/docs/tooling/testing) — Documentación de Verum: Pruebas.
 - [Pruebas basadas en propiedades](/es/docs/tooling/property-testing) — Documentación de Verum: Pruebas basadas en propiedades.
 - [LSP](/es/docs/tooling/lsp) — Language Server Protocol 3.17: diagnósticos, autocompletado, información flotante, contraejemplos de refinamiento, sugerencias de CBGR.
-- [Extensión de VS Code](/es/docs/tooling/vscode-extension) — Soporte del lenguaje Verum para Visual Studio Code: sintaxis, LSP, sugerencias integradas, depurador, panel de perfilado.
+- [Extensión de VS Code](/es/docs/tooling/vscode-extension) — Soporte del lenguaje Verum para Visual Studio Code: sintaxis, LSP, sugerencias integradas, depurador, panel de perfilado. [Marketplace](https://marketplace.visualstudio.com/items?itemName=MaximSereda.verum-vscode)
 - [Verum Studio (Presentación)](/es/studio)
 - [Verum Studio (Manual)](/es/docs/tooling/studio)
 - [Reproducción nativa de pruebas](/es/docs/tooling/native-proof-replay)

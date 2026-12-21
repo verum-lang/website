@@ -5,7 +5,7 @@ title: "Outillage"
 description: "Index des pages de documentation Verum dans la catégorie Outillage."
 locale: "fr"
 canonicalId: "page:/docs/category/tooling"
-canonicalSha256: "66a1303b1760f388"
+canonicalSha256: "fd90503539120aba"
 ---
 
 # Outillage {#tooling}
@@ -18,7 +18,7 @@ Parcourez tous les guides et pages de référence dans **Outillage** :
 - [Tests](/fr/docs/tooling/testing) — Documentation Verum : Tests.
 - [Tests basés sur les propriétés](/fr/docs/tooling/property-testing) — Documentation Verum : Tests basés sur les propriétés.
 - [LSP](/fr/docs/tooling/lsp) — Language Server Protocol 3.17 — diagnostics, complétion, survol, contre-exemples de raffinement, indications CBGR.
-- [Extension VS Code](/fr/docs/tooling/vscode-extension) — Prise en charge du langage Verum pour Visual Studio Code — syntaxe, LSP, indications intégrées, débogueur, tableau de bord de profilage.
+- [Extension VS Code](/fr/docs/tooling/vscode-extension) — Prise en charge du langage Verum pour Visual Studio Code — syntaxe, LSP, indications intégrées, débogueur, tableau de bord de profilage. [Marketplace](https://marketplace.visualstudio.com/items?itemName=MaximSereda.verum-vscode)
 - [Verum Studio (Vitrine)](/fr/studio)
 - [Verum Studio (Manuel)](/fr/docs/tooling/studio)
 - [Rejeu natif de preuves](/fr/docs/tooling/native-proof-replay)

@@ -314,8 +314,10 @@ Complementary client-side surfaces:
 
 ### VS Code
 
-```
-ext install verum-lang.verum
+Install [Verum for VS Code](https://marketplace.visualstudio.com/items?itemName=MaximSereda.verum-vscode) from the Marketplace or run the following command in a terminal. The extension requires VS Code 1.150 or later.
+
+```bash
+code --install-extension MaximSereda.verum-vscode
 ```
 
 Features unique to the VS Code extension:

@@ -4,27 +4,27 @@ title: VS Code 扩展
 description: "Visual Studio Code 的 Verum 语言支持——语法高亮、LSP、内联提示、调试器与性能剖析仪表盘。"
 locale: "zh"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "a1c23c6a48c429de"
+canonicalSha256: "47b634f3baa6017c"
 slug: "/zh/docs/tooling/vscode-extension"
 ---
 
 # VS Code 扩展 {#vs-code-extension}
 
-**Verum Language Support** 扩展是 Verum 的主要 IDE 集成。它是围绕 `verum lsp` 和 `verum dap` 构建的轻量级 VS Code 封装——所有繁重工作（词法/语法解析、类型检查、精化验证、CBGR（基于能力与代际的引用）分析、基于 SMT 的验证）均在 `verum` 二进制文件中完成。该扩展提供编辑器界面层能力：语法高亮、代码片段、命令、内联提示、代码操作、性能剖析仪表盘以及调试集成。
+**Verum for VS Code** 扩展是 Verum 的主要 IDE 集成。它是围绕 `verum lsp` 和 `verum dap` 构建的轻量级 VS Code 封装——所有繁重工作（词法/语法解析、类型检查、精化验证、CBGR（基于能力与代际的引用）分析、基于 SMT 的验证）均在 `verum` 二进制文件中完成。该扩展提供编辑器界面层能力：语法高亮、代码片段、命令、内联提示、代码操作、性能剖析仪表盘以及调试集成。
 
 ## 安装 {#install}
 
 ### 从扩展市场安装 {#from-the-marketplace}
 
-```
-ext install verum-lang.verum
+从 Marketplace 安装 [Verum for VS Code](https://marketplace.visualstudio.com/items?itemName=MaximSereda.verum-vscode)，或在终端中运行以下命令。此扩展需要 VS Code 1.150 或更高版本。
+
+```bash
+code --install-extension MaximSereda.verum-vscode
 ```
 
 ### 从 `.vsix` 文件安装 {#from-a-vsix-file}
 
-```bash
-code --install-extension ./verum-language.vsix
-```
+在“扩展”视图中打开 **…** 菜单，选择“从 VSIX 安装…”，然后打开已下载的 `verum-vscode-<version>.vsix` 文件。
 
 该扩展要求 `$PATH` 中存在 `verum` 二进制文件（或将 `verum.lsp.serverPath` 设为绝对路径）。请按[安装指南](/zh/docs/getting-started/installation)安装工具链。
 

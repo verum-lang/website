@@ -141,7 +141,7 @@ implementations, and primitives inside `core.mem`.
 
 ### IDE support?
 
-Full LSP 3.17. VS Code extension (`verum-lang.verum`), Neovim config,
+Full LSP 3.17. VS Code extension ([Verum for VS Code](https://marketplace.visualstudio.com/items?itemName=MaximSereda.verum-vscode)), Neovim config,
 Emacs `lsp-mode` config in [Installation](/docs/getting-started/installation).
 Features: real-time diagnostics with counter-examples, completion,
 inlay type hints, CBGR reference-tier hints, refinement hints, quick

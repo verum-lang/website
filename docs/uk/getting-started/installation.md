@@ -4,7 +4,7 @@ title: Установлення
 description: "Установлення Verum — завантажте щоденну попередньо зібрану dev-збірку для Linux, macOS чи Windows або зберіть із вихідного коду."
 locale: "uk"
 canonicalId: "getting-started/installation"
-canonicalSha256: "7cafd354d741dca8"
+canonicalSha256: "75883c36ccc650f6"
 slug: "/uk/docs/getting-started/installation"
 ---
 
@@ -603,10 +603,10 @@ target_features = []
 
 ### VS Code {#vs-code}
 
-Установіть розширення **Verum Language Support**:
+Установіть [Verum for VS Code](https://marketplace.visualstudio.com/items?itemName=MaximSereda.verum-vscode) з Marketplace або виконайте команду в терміналі. Потрібна версія VS Code 1.150 або новіша.
 
-```
-ext install verum-lang.verum
+```bash
+code --install-extension MaximSereda.verum-vscode
 ```
 
 Розширення автоматично знаходить `verum` у `$PATH` і запускає `verum lsp`

@@ -5,7 +5,7 @@ title: "ツール"
 description: "「ツール」配下の Verum ドキュメントページ一覧。"
 locale: "ja"
 canonicalId: "page:/docs/category/tooling"
-canonicalSha256: "66a1303b1760f388"
+canonicalSha256: "fd90503539120aba"
 ---
 
 # ツール {#tooling}
@@ -18,7 +18,7 @@ canonicalSha256: "66a1303b1760f388"
 - [テスト](/ja/docs/tooling/testing) — Verum ドキュメント：テスト。
 - [プロパティテスト](/ja/docs/tooling/property-testing) — Verum ドキュメント：プロパティテスト。
 - [LSP](/ja/docs/tooling/lsp) — Language Server Protocol 3.17 — 診断、補完、ホバー、篩型の反例、CBGR（ケイパビリティ付き世代参照）ヒント。
-- [VS Code 拡張機能](/ja/docs/tooling/vscode-extension) — Visual Studio Code 向け Verum 言語サポート — シンタックスハイライト、LSP、インレイヒント、デバッガー、プロファイルダッシュボード。
+- [VS Code 拡張機能](/ja/docs/tooling/vscode-extension) — Visual Studio Code 向け Verum 言語サポート — シンタックスハイライト、LSP、インレイヒント、デバッガー、プロファイルダッシュボード。 [Marketplace](https://marketplace.visualstudio.com/items?itemName=MaximSereda.verum-vscode)
 - [Verum Studio（ショーケース）](/ja/studio)
 - [Verum Studio（マニュアル）](/ja/docs/tooling/studio)
 - [ネイティブ証明リプレイ](/ja/docs/tooling/native-proof-replay)

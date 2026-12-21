@@ -4,13 +4,13 @@ title: Розширення для VS Code
 description: Підтримка мови Verum у Visual Studio Code — синтаксис, LSP, вбудовані підказки (inlay hints), налагоджувач, панель профілювання.
 locale: "uk"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "a1c23c6a48c429de"
+canonicalSha256: "47b634f3baa6017c"
 slug: "/uk/docs/tooling/vscode-extension"
 ---
 
 # Розширення для VS Code {#vs-code-extension}
 
-Розширення **Verum Language Support** є основною інтеграцією Verum з IDE.
+Розширення **Verum for VS Code** є основною інтеграцією Verum з IDE.
 Воно являє собою тонку обгортку для VS Code над `verum lsp` і
 `verum dap` — усю основну роботу (розбір, перевірку типів, валідацію
 уточнень, CBGR-аналіз, верифікацію на основі SMT) виконує виконуваний
@@ -22,15 +22,15 @@ slug: "/uk/docs/tooling/vscode-extension"
 
 ### З Marketplace {#from-the-marketplace}
 
-```
-ext install verum-lang.verum
+Установіть [Verum for VS Code](https://marketplace.visualstudio.com/items?itemName=MaximSereda.verum-vscode) з Marketplace або виконайте команду в терміналі. Потрібна версія VS Code 1.150 або новіша.
+
+```bash
+code --install-extension MaximSereda.verum-vscode
 ```
 
 ### З файлу `.vsix` {#from-a-vsix-file}
 
-```bash
-code --install-extension ./verum-language.vsix
-```
+У розділі «Розширення» відкрийте меню **…**, виберіть «Інсталювати з VSIX…» і вкажіть завантажений файл `verum-vscode-<version>.vsix`.
 
 Для роботи розширення виконуваний файл `verum` має бути у `$PATH` (або вкажіть
 абсолютний шлях у `verum.lsp.serverPath`). Встановіть інструментарій
