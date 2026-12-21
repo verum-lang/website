@@ -1,16 +1,16 @@
 ---
 sidebar_position: 3
 title: Layout-Rezepte
-description: "Häufige Layout-Muster gelöst mit Constraint, Flex und Grid."
+description: "Häufige Layout-Muster gelöst mit TermLayout, FlexLayout und GridLayout."
 locale: "de"
 canonicalId: "stdlib/term/guides/layout-guide"
-canonicalSha256: "c07d1af6ee2ac2da"
+canonicalSha256: "d3ad7c06087765f5"
 slug: "/de/docs/stdlib/term/guides/layout-guide"
 ---
 
 # Layout-Rezepte {#layout-recipes}
 
-Zehn Layouts, auf die Sie immer wieder zurückgreifen werden.
+Zehn Layouts, zu denen Sie immer wieder greifen werden.
 
 ## Kopfzeile / Hauptbereich / Fußzeile {#header-body-footer}
 
@@ -18,7 +18,7 @@ Zehn Layouts, auf die Sie immer wieder zurückgreifen werden.
 let chunks = TermLayout.vertical()
     .constraints([
         LayoutConstraint.Length(3),
-        LayoutConstraint.Min(1),
+        LayoutConstraint.Fill(1),
         LayoutConstraint.Length(1),
     ])
     .split(frame.size());
@@ -32,47 +32,56 @@ Kurzform: `header_body_footer(area, 3, 1)`.
 
 ```verum
 let chunks = TermLayout.horizontal()
-    .constraints([LayoutConstraint.Length(25), LayoutConstraint.Min(1)])
+    .constraints([LayoutConstraint.Length(25), LayoutConstraint.Fill(1)])
     .split(area);
 ```
 
-Kurzform: `sidebar_main(area, 25)`. Für eine **größenveränderbare**
-Seitenleiste verwenden Sie das [`Split`](../widgets/overview.md)-Widget.
+Kurzform: `sidebar_main(area, 25)`. Für eine **größenveränderliche**
+Seitenleiste nutzen Sie das [`Split`](../widgets/overview.md)-Widget
+(`TermSplit`).
 
-## Gleichmäßige Spalten {#equal-columns}
+## Gleichbreite Spalten {#equal-columns}
 
 ```verum
 let cols = TermLayout.horizontal()
     .constraints([
-        LayoutConstraint.Ratio(1, 4), LayoutConstraint.Ratio(1, 4),
-        LayoutConstraint.Ratio(1, 4), LayoutConstraint.Ratio(1, 4),
+        LayoutConstraint.Fill(1), LayoutConstraint.Fill(1),
+        LayoutConstraint.Fill(1), LayoutConstraint.Fill(1),
     ])
+    .spacing(1)
     .split(area);
 ```
 
-Kurzform: `equal_columns(area, 4)`.
+Kurzform: `equal_columns(area, 4)` (verwendet `Fill(1)` mit 1 Zelle
+Abstand; nutzen Sie `LayoutConstraint.Ratio(1, 4)` oder lassen Sie
+`.spacing(1)` weg, wenn kein Abstand gewünscht ist).
 
 ## Zentrierte Box {#centered-box}
 
 ```verum
-let pop = centered(area, 60, 20);       // 60×20-Fenster in `area` zentriert
+let pop = centered(area, 60, 20);       // 60×20-Fenster zentriert in area
 ```
 
-Äquivalentes manuelles Layout mit `Flex`:
+Entsprechende manuelle Zentrierung mit `FlexLayout` (kombiniert ein
+vertikales `FlexLayout.column()` für die Höhe mit einem horizontalen
+`FlexLayout.row()` für die Breite):
 
 ```verum
-FlexLayout.row()
+let rows = FlexLayout.column()
     .justify(JustifyContent.Center)
-    .align_items(AlignItems.Center)
-    .compute(area, &[FlexItem.new().fixed(60).align(AlignItems.Center)]);
+    .compute(area, &[FlexItem.new().fixed(20)]);
+
+let centered_cols = FlexLayout.row()
+    .justify(JustifyContent.Center)
+    .compute(rows[0], &[FlexItem.new().fixed(60)]);
 ```
 
-## Symbolleiste mit flexibler Mitte {#toolbar-with-flexible-middle}
+## Werkzeugleiste mit flexibler Mitte {#toolbar-with-flexible-middle}
 
 ```verum
 let items = [
     FlexItem.new().fixed(10),              // linke Schaltflächen
-    FlexItem.new().grow(1.0),              // Mitte — dehnt sich aus
+    FlexItem.new().grow(1.0),              // Mitte — wächst mit
     FlexItem.new().fixed(15),              // rechter Status
 ];
 let rects = FlexLayout.row().gap(1).compute(area, &items);
@@ -89,7 +98,7 @@ FlexLayout.row()
     .compute(area, &cards)
 ```
 
-Karten brechen in weitere Zeilen um, sobald die Hauptachse überläuft.
+Karten brechen auf weitere Zeilen um, sobald die Hauptachse überläuft.
 
 ## Formular mit Beschriftungsspalte {#form-with-label-column}
 
@@ -99,7 +108,7 @@ let rows = GridLayout.new(
         [GridTrack.Fixed(1), GridTrack.Fixed(1), GridTrack.Fixed(1)],
     )
     .gap(1)
-    .compute(area);
+    .compute(&area);
 
 // rows[0] = [label_rect, input_rect]
 ```
@@ -108,7 +117,7 @@ let rows = GridLayout.new(
 
 ```verum
 let page = TermLayout.vertical()
-    .constraints([LayoutConstraint.Length(3), LayoutConstraint.Min(1)])
+    .constraints([LayoutConstraint.Length(3), LayoutConstraint.Fill(1)])
     .split(area);
 
 let grid = GridLayout.new(
@@ -116,7 +125,7 @@ let grid = GridLayout.new(
         [GridTrack.Fr(1.0), GridTrack.Fr(1.0)],
     )
     .gap(1)
-    .compute(page[1]);
+    .compute(&page[1]);
 
 // grid[0][0], grid[0][1], grid[1][0], grid[1][1] sind die vier Karten
 ```
@@ -124,32 +133,36 @@ let grid = GridLayout.new(
 ## Responsives Dreispalten-Layout {#responsive-three-column}
 
 ```verum
-match current_breakpoint(area.width()) {
-    Mobile | Tablet => {
-        // Vertikal stapeln
-        TermLayout.vertical().constraints([
-            LayoutConstraint.Min(1), LayoutConstraint.Min(1), LayoutConstraint.Min(1),
-        ]).split(area)
-    }
-    _ => {
-        // Nebeneinander anordnen
-        TermLayout.horizontal().constraints([
-            LayoutConstraint.Ratio(1, 3), LayoutConstraint.Ratio(1, 3), LayoutConstraint.Ratio(1, 3),
-        ]).split(area)
-    }
-}
+mount core.term.layout.responsive.{DESKTOP, matches_breakpoint};
+
+let panes = if !matches_breakpoint(area.width(), &DESKTOP) {
+    // Schmaler als 120 Spalten — vertikal stapeln
+    TermLayout.vertical().constraints([
+        LayoutConstraint.Fill(1),
+        LayoutConstraint.Fill(1),
+        LayoutConstraint.Fill(1),
+    ]).split(area)
+} else {
+    // Ab 120 Spalten — nebeneinander
+    TermLayout.horizontal().constraints([
+        LayoutConstraint.Fill(1),
+        LayoutConstraint.Fill(1),
+        LayoutConstraint.Fill(1),
+    ]).split(area)
+};
 ```
 
-## Größenveränderbare geteilte Bereiche {#resizable-split-panes}
+## Größenveränderliche Split-Bereiche {#resizable-split-panes}
 
 ```verum
+// Innerhalb von Widget.render(&self, area: Rect, buf: &mut Buffer):
 let split = TermSplit.horizontal()
     .min_first(15)
     .min_second(20);
 let (left, div, right) = split.layout(area, &self.split_state);
-split.render_divider(div, f.buffer, &self.split_state);
-self.sidebar.render(left, f.buffer);
-self.main.render(right, f.buffer);
+split.render_divider(div, buf, &self.split_state);
+self.sidebar.render(left, buf);
+self.main.render(right, buf);
 
 // In handle_event:
 if let Event.Mouse(me) = event {
@@ -162,12 +175,14 @@ if let Event.Key(ke) = event {
 
 ## Außen- und Innenabstände {#margins-and-padding}
 
-`Rect.inner(margin)` verkleinert auf allen vier Seiten:
+`Rect.inner(margin)` verkleinert auf allen vier Seiten, und
+`Block.padding(margin)` wendet Innenabstand innerhalb des Rahmens an:
 
 ```verum
 let body = Block.new().borders(Borders.ALL).inner(frame.size());
-let content = body.inner(Margin.new(1, 2));   // 1 Zeile, 2 Spalten Innenabstand
+let content = body.inner(Margin.symmetric(2, 1));   // 2 Spalten horizontal, 1 Zeile vertikal
 ```
 
-Die Rahmen von `Block` ziehen bereits eine Zelle pro Seite ab; zusätzlicher
-Innenabstand kommt oben drauf.
+`Block.inner` zieht bereits eine Zelle pro gerahmter Seite sowie ein
+konfiguriertes `Block.padding` ab; `body.inner(...)` fügt zusätzlichen
+Abstand darüber hinaus hinzu.

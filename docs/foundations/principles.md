@@ -45,7 +45,8 @@ this construct cost when I do not use it?* Verum's answer is
 
 This discipline is **load-bearing for embedded use**. A
 microcontroller binary built with Verum carries no runtime that
-the developer did not write. The `@no_std` profile strips even
+the developer did not write. The `no_std` profile (selected via
+target profile configuration and `@cfg(no_std)`) strips even
 the standard library; what remains is what the developer
 imported. The same discipline scales upward: a long-running
 application built at `@verify(formal)` produces a binary
@@ -74,12 +75,10 @@ strategy.
 
 The discipline runs deep:
 
-- `List<T>` is a list — the implementation may be a contiguous
-  buffer, a chunked rope, or a B-tree, depending on the
-  inserted optimisation passes. User code never depends on the
-  representation.
-- `Map<K, V>` is a map — hash table, B-tree, robin-hood, all
-  hidden behind the same surface.
+- `List<T>` is a list — callers depend on ordered indexing and
+  iteration semantics rather than a fixed storage layout.
+- `Map<K, V>` is a map — hashing or tree backing strategies stay
+  behind the same public surface.
 - `Heap<T>` is "this value lives on the heap". If the optimiser
   can prove the heap allocation is unnecessary, it elides it.
 - `Shared<T>` is "this value has shared ownership". The
@@ -97,8 +96,9 @@ implementation. A target where heap allocation is forbidden can
 provide an arena-backed `List` and the user's code does not
 change. A target where hash maps are too expensive can provide
 a B-tree-backed `Map` without source changes. A user who imports
-`core.collections.{List, Map, Text}` writes code that runs on
-any target the standard library supports.
+`core.collections.{List, Map}` and `core.text.Text` (or uses the
+re-exports in `core.prelude`) writes code that runs on any target
+the standard library supports.
 
 ## 3. Three-axis closure — C / V / E
 
@@ -115,12 +115,14 @@ Every claim worth making is worth asking three questions about:
 
 The three axes are *independent*. Different combinations
 produce qualitatively different statuses. Verum's lifecycle
-taxonomy uses the three axes to assign every artefact in the
-codebase to one of seven canonical statuses — Theorem,
-Definition, Conditional, Postulate, Hypothesis, Interpretation,
-Retracted. The status is part of the artefact's externally
-observable interface, surfaced through audit gates and the
-type system, never demoted to a comment.
+taxonomy uses the three axes to classify every artefact into the
+seven canonical epistemic symbols — Theorem (`[T]`), Definition (`[D]`),
+Conditional (`[C]`), Postulate (`[P]`), Hypothesis (`[H]`),
+Interpretation (`[I]`), and Retracted (`[✗]`) — represented in
+`core.architecture.types.Lifecycle` alongside the legacy planning
+and deprecation variants (`Plan` and `Obsolete`). The status is part
+of the artefact's externally observable interface, surfaced through
+audit gates and the type system, never demoted to a comment.
 
 This is the **operational lifecycle** of every claim:
 
@@ -139,7 +141,7 @@ universal pattern that organises:
 - Mathematics (a constructive proof is C-positive; a
   non-constructive existence proof is C-absent).
 - Software engineering (a TODO comment is C-absent; a property
-  test passing 1000 inputs is C-partial / V-partial /
+  test exercising sampled inputs is C-partial / V-partial /
   E-positive).
 - Documentation (a citation to an external source is
   C-external / V-external / E-trivial).
@@ -161,14 +163,16 @@ nowhere prices itself out of the safety-critical space. Verum
 admits both ends and every level between, indexed by a strictly
 monotone ordinal so the strength of each tier is comparable.
 
-The verification ladder runs from runtime assertions through
-static type-level checks, single-solver SMT, portfolio SMT,
-user-supplied tactics with kernel re-check, mandatory
-specifications (decreases / invariant / frame), cross-validated
-multi-solver agreement, certificate export with kernel re-check,
-operational coherence under bidirectional bridges, and
-synthesis. Each tier is **at least as strong** as every weaker
-tier — promoting a function never weakens a guarantee.
+The verification ladder runs from runtime assertions (`runtime`)
+and static type-level checks (`static`) through automated formal
+verification (`fast`, `formal`, `thorough`, `reliable`,
+`complexity_typed`), user-supplied tactics and kernel-checked
+proofs (`proof`), cross-validated multi-backend agreement with
+certificate export (`certified`), operational coherence under
+bidirectional bridges (`coherent`, `coherent_static`,
+`coherent_runtime`), and program synthesis (`synthesize`). Each
+tier is **at least as strong** as every weaker tier — promoting
+a function never weakens a guarantee.
 
 The discipline is per function, per module, or per project. A
 prototype starts at `runtime`. A merged feature climbs to
@@ -181,10 +185,11 @@ attribute change; the function body does not move.
 distinction. A function that "doesn't compile in the verified
 mode" because verification is the language's central use case.
 Verum has no verified mode — verification is opt-in per call
-site, and the unannotated default is what most users live on.
+site, and ordinary code pays no formal-verification cost unless
+it asks for one.
 
 **Consequence:** Verum is comfortable as the implementation
-language for a microcontroller bootloader (zero verification),
+language for a microcontroller bootloader (zero formal verification),
 a network handler (refinement types on the parser),
 cryptographic primitives (`@verify(formal)` on the
 constant-time properties), a payment ledger
@@ -198,18 +203,21 @@ gradual verification](/docs/verification/gradual-verification).**
 Every dependency is **explicit**. A function that needs a
 `Database` declares `using [Database]`. A function that needs a
 `Logger` declares `using [Logger]`. A function that needs the
-current time declares `using [Clock]`. Callers must supply
-matching providers via a `provide { ... }` block; nothing is
-injected implicitly.
+current time declares `using [Clock]`. Callers supply matching
+providers via `provide` statements (such as
+`provide Database = prod;` or `provide Logger = sink in { ... }`);
+nothing is injected implicitly.
 
 The same `using [...]` grammar drives **runtime DI** and
 **compile-time meta**:
 
-- Runtime: `Database`, `Logger`, `Clock`, `FileSystem`, `Random`
-  — providers wired at the application's root.
-- Compile time: `TypeInfo`, `AstAccess`, `CodeSearch`, `Schema`,
-  `DepGraph`, `Hygiene` — providers wired at the metaprogramming
-  call site.
+- Runtime (`core.context.standard`): `Database`, `Logger`,
+  `Clock`, `FileSystem`, `Config`, `Metrics`, `Auth`, `Cache`,
+  `Tracer` — providers wired explicitly via `provide`.
+- Compile time (`core.meta.contexts`): `TypeInfo`, `AstAccess`,
+  `CodeSearch`, `Schema`, `DepGraph`, `Hygiene`, `BuildAssets`,
+  `CompileDiag`, `StageInfo` — compiler-provided capabilities
+  declared at the metaprogramming call site.
 
 One lookup discipline, one cost model. The runtime cost is a
 provider lookup (nanoseconds); the compile-time cost is zero.
@@ -221,9 +229,9 @@ standard library.
 check inside a logger), monkey-patched stdlib (a test that
 silently rewrites the system clock), implicit exceptions
 (throwing changes the function's signature without changing the
-declaration). Verum rejects each of these — every effect a
-function has is part of its type, every dependency is part of
-its signature.
+declaration). Verum rejects each of these — every computational
+property a function has is tracked at compile time, and every
+dependency is part of its signature.
 
 **Consequence:** Refactoring is mechanical. Moving a function to
 a different context is a question of which providers the new
@@ -271,7 +279,7 @@ graph walk. The audit chronicle records the change. **See
 
 ## 7. The trusted base is small enough to read in one sitting
 
-Verum's correctness story is *not* "the SMT solver said so,
+Verum's correctness story is *not* "the automated verifier said so,
 trust us". The trusted base is **explicit, layered, and
 auditable**:
 
@@ -325,7 +333,7 @@ the same `.vr` files. There is no "research dialect" vs
 "strict mode" that disables half the language.
 
 Profiles narrow what the toolchain emits (an embedded profile
-strips the heap-allocator dependency; a `@no_std` profile
+strips the heap-allocator dependency; a `no_std` profile
 strips the standard library), but they do not change the source
 language. A function that works in the desktop profile compiles
 identically in the embedded profile if it does not depend on a
@@ -361,7 +369,7 @@ trust posture.
 
 The audit categories are organised in bands — kernel-soundness,
 architectural typing, framework citations, articulation hygiene,
-cross-format proof export, mechanisation roadmaps, tooling, and
+cross-format proof export, mechanisation plans, tooling, and
 a single bundle aggregator that produces a project-wide
 load-bearing verdict. A green bundle is a structured commitment
 that *every* listed claim is mechanically verified at the time
@@ -390,18 +398,19 @@ where it earns its keep". The language admits:
 
 - **Refinement types** in the type system, not as a separate
   layer. `Int { self > 0 }` is a type; functions over it work
-  through normal type inference; the SMT layer discharges the
-  predicates at use sites; the runtime never sees the
-  refinement.
+  through normal type inference; the verification engine
+  discharges the predicates at use sites; the runtime never sees
+  the refinement.
 - **Dependent types** with Σ, Π, identity types, and cubical
-  paths. A `Vec<T, n: Int>` whose length is a type-level
-  integer composes with normal generic-function call sites. A
-  path `Path<A>(a, b)` between two values is a first-class
-  proof of their equality.
+  paths. A length-indexed array `[T; n]` (or `List<T, n>`) whose
+  length is a type-level integer composes with normal generic
+  call sites. A path `Path<A>(a, b)` between two values is a
+  first-class proof of their equality.
 - **Linear and affine types** for resources that must be used
-  exactly once or at most once. The `@quantity(0|1|omega)`
-  attribute on a binding selects the substructural quantity
-  without leaving the standard type-checking discipline.
+  exactly once or at most once. The `@quantity(0)`, `@quantity(1)`,
+  and `@quantity(omega)` binder attributes select substructural
+  quantities alongside `affine` type declarations without leaving
+  the standard type-checking discipline.
 - **Higher-rank polymorphism** (`fn<R>(...)`) for
   transducer-style abstractions and CPS-transformed code.
 - **Row polymorphism** for structurally-typed records and the
@@ -410,9 +419,10 @@ where it earns its keep". The language admits:
 - **Quotient inductive types and HITs** for reasoning about
   equivalence classes, free monads, and higher-categorical
   structures.
-- **Tactic DSL with metaprogramming** for proofs the SMT layer
-  cannot close. Tactics produce kernel terms; the kernel checks
-  them; nothing escapes the trust boundary.
+- **Tactic DSL with metaprogramming** for proofs the automated
+  verification engine cannot close on its own. Tactics produce
+  kernel terms; the kernel checks them; nothing escapes the trust
+  boundary.
 - **Compile-time evaluation** through the same context system
   the runtime uses. Metaprogramming has access to type
   information, AST access, code search, schema reflection.
@@ -460,7 +470,7 @@ mathematics.
 - The [language tour](/docs/getting-started/tour) shows the
   discipline in code.
 - [Architecture-as-Types](/docs/architecture-types) is where
-  the third-axis-closure and the "architecture is a type"
+  the three-axis-closure and the "architecture is a type"
   principles meet at scale.
 - [Verification](/docs/category/verification) is where the
   spectrum is realised end-to-end.

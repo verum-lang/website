@@ -1,25 +1,27 @@
 ---
 sidebar_position: 5
 title: Mise en page
-description: "Rect, Constraint, Flex, Grid — trois moteurs de mise en page complémentaires."
+description: Rect, LayoutConstraint, FlexLayout, GridLayout — trois moteurs de mise en page complémentaires.
 locale: "fr"
 canonicalId: "stdlib/term/concepts/layout-system"
-canonicalSha256: "b76ef80b5c4bca97"
+canonicalSha256: "a0290552b05bf6a7"
 slug: "/fr/docs/stdlib/term/concepts/layout-system"
 ---
 
 # Mise en page {#layout}
 
-`core.term.layout` fournit trois moteurs de mise en page. Ce ne sont pas des alternatives ;
-chacun est l'outil adapté à une forme de problème différente. Tous trois partagent une
-sortie commune — `List<Rect>` — ce qui vous permet de les combiner librement au sein d'une même
-vue.
+`core.term.layout` fournit trois moteurs de mise en page. Ils ne se
+remplacent pas ; chacun répond à une forme de problème différente. Tous
+trois produisent des zones `Rect` (`List<Rect>` pour `TermLayout` et
+`FlexLayout`, `List<List<Rect>>` pour `GridLayout`), ce qui vous permet
+de les imbriquer et de les combiner librement dans une même vue.
 
 ## `Rect` {#rect}
 
-Les moteurs de mise en page produisent des rectangles en cellules de terminal et les widgets s'affichent à l'intérieur.
-L'origine se trouve en haut à gauche. Augmenter `x` déplace vers la droite et augmenter
-`y` déplace vers le bas. Les bords droit et inférieur sont exclusifs.
+Les moteurs de mise en page produisent des rectangles en cellules de
+terminal dans lesquels les widgets se dessinent. L'origine est en haut à
+gauche. Augmenter `x` déplace vers la droite et augmenter `y` vers le
+bas. Les bords droit et inférieur sont exclusifs.
 
 ```verum
 mount core.term.layout.{Margin, Rect};
@@ -34,11 +36,13 @@ fn main() {
 
 ## `Constraint` — découpage linéaire {#constraint-linear-splitter}
 
-Le moteur le plus simple : découper un `Rect` le long d'un axe selon une liste de règles
-de dimensionnement.
+Le moteur le plus simple : découpe un `Rect` selon un axe à partir d'une
+liste de règles de taille. `core.term.layout` définit `LayoutConstraint`
+et `TermLayout` et les réexporte également sous les alias courts
+`Constraint` et `Layout`.
 
 ```verum
-public type Constraint is
+public type LayoutConstraint is
     | Length(Int)
     | Min(Int)
     | Max(Int)
@@ -47,28 +51,37 @@ public type Constraint is
     | Fill(Int);
 
 let chunks = TermLayout.vertical()
-    .constraints([LayoutConstraint.Length(3), LayoutConstraint.Min(5), LayoutConstraint.Length(1)])
+    .constraints([
+        LayoutConstraint.Length(3),
+        LayoutConstraint.Fill(1),
+        LayoutConstraint.Length(1),
+    ])
     .split(frame.size());
 ```
 
-`Fill(n)` est la variante gloutonne : toutes les contraintes `Fill` se partagent le reste
-pondéré par `n`. `Min` et `Max` bornent la taille. `Percentage(p)` prend `p/100` du
-parent. `Ratio(a, b)` prend `a / (a + b)` du parent.
+Le solveur résout les contraintes en cinq passes gloutonnes par ordre de
+priorité : `Length` → `Min`/`Max` → `Percentage` → `Ratio` → `Fill`.
 
-Utilisez `Constraint` lorsque vous avez un découpage unidimensionnel (barre d'outils / zone principale /
-ligne d'état) et que vous n'avez pas besoin de retour à la ligne.
+- `Length(n)` alloue exactement `n` cellules (borné à l'espace restant).
+- `Min(n)` garantit au moins `n` cellules et `Max(n)` plafonne à `n` cellules.
+- `Percentage(p)` prend `p / 100` de l'espace disponible (borné à `0..100` et au reste).
+- `Ratio(num, den)` prend `num / den` de l'espace restant après les passes précédentes.
+- `Fill(w)` est la variante gloutonne : toutes les contraintes `Fill` se partagent l'espace restant pondéré par `w`, tout reste d'arrondi étant attribué à la dernière entrée `Fill`.
 
-## `Flex` — CSS Flexbox niveau 1 {#flex-css-flexbox-level-1}
+Utilisez `TermLayout` pour un découpage unidimensionnel (barre d'outils
+/ contenu / barre d'état) sans passage à la ligne.
+
+## `Flex` — CSS Flexbox Niveau 1 {#flex-css-flexbox-level-1}
 
 ```mermaid
 flowchart LR
     direction LR
-    C[Rect conteneur] --> Items
-    Items -->|flex-grow/shrink| G[Croissance]
-    Items -->|flex-basis| B[Base]
-    Items -->|justify-content| J[Justifié]
-    Items -->|align-items| A[Aligné sur l'axe secondaire]
-    A --> Out[List&lt;Rect&gt;]
+    C[Container Rect] --> Items
+    Items -->|flex-grow/shrink| G[Growing]
+    Items -->|flex-basis| B[Basis]
+    Items -->|justify-content| J[Justified]
+    Items -->|align-items| A[Cross-aligned]
+    A --> Out["List<Rect>"]
 ```
 
 CSS Flexbox complet :
@@ -76,13 +89,16 @@ CSS Flexbox complet :
 * `FlexDirection` : `Row | RowReverse | Column | ColumnReverse`
 * `FlexWrap` : `NoWrap | Wrap | WrapReverse`
 * `JustifyContent` : `FlexStart | FlexEnd | Center | SpaceBetween | SpaceAround | SpaceEvenly`
-* `AlignItems` / `AlignContent` : `Stretch | FlexStart | FlexEnd | Center | Baseline | SpaceBetween | SpaceAround`
-* Par élément : `basis`, `grow`, `shrink`, `min_size`, `max_size`, `align_self`.
+* `AlignItems` : `Stretch | FlexStart | FlexEnd | Center | Baseline`
+* `AlignContent` : `FlexStart | FlexEnd | Center | Stretch | SpaceBetween | SpaceAround`
+* `FlexBasis` : `Auto | Fixed(Int) | Percentage(Int)`
+* Constructeurs par élément sur `FlexItem` : `.fixed(n)`, `.percentage(p)`, `.grow(g)`, `.shrink(s)`, `.min(n)`, `.max(n)`, `.align(alignment)`.
 
-L'algorithme d'expansion/rétrécissement suit précisément la spécification CSS — les éléments qui atteignent
-une borne `min_size` ou `max_size` sont figés, puis l'espace libre restant
-est redistribué entre les éléments non figés jusqu'à ce que tous soient figés ou qu'il n'y ait
-plus d'espace à distribuer.
+L'algorithme d'extension et de rétrécissement suit la spécification CSS :
+les éléments qui atteignent une borne `min_size` ou `max_size` sont
+figés, puis l'espace libre restant est redistribué aux éléments non
+figés jusqu'à ce que tous soient figés ou qu'il ne reste plus d'espace à
+répartir.
 
 ```verum
 let layout = FlexLayout.row()
@@ -99,19 +115,20 @@ let items = [
 let rects = layout.compute(frame.size(), &items);
 ```
 
-Utilisez `Flex` pour les barres d'outils, les rangées étirées horizontalement et toute mise en page 1-D
-nécessitant un contrôle de croissance par élément.
+Utilisez `FlexLayout` pour les barres d'outils, les lignes étirées
+horizontalement, les grilles de cartes avec retour à la ligne et toute
+mise en page 1D nécessitant un contrôle fin de croissance par élément.
 
-## `Grid` — CSS Grid niveau 1 {#grid-css-grid-level-1}
+## `Grid` — CSS Grid Niveau 1 {#grid-css-grid-level-1}
 
-Pistes bidimensionnelles avec le vocabulaire complet des unités CSS :
+Pistes bidimensionnelles avec dimensionnement à la CSS :
 
 ```verum
 public type GridTrack is
-    | Fixed(Int)            // taille exacte
-    | Fr(Float)               // fraction de l'espace restant
-    | MinMax(Int, Int)      // borne_inf..borne_sup
-    | Auto;                 // taille du contenu (1 par défaut)
+    | Fixed(Int)            // nombre exact de cellules
+    | Fr(Float)             // fraction de l'espace restant
+    | MinMax(Int, Int)      // nombre minimal et maximal de cellules
+    | Auto;                 // traité comme Fr(1.0) lors du calcul
 
 let grid = GridLayout.new(
         [GridTrack.Fr(1.0), GridTrack.Fr(2.0), GridTrack.Fixed(20)],
@@ -119,53 +136,74 @@ let grid = GridLayout.new(
     )
     .gap(1);
 
-let cells = grid.compute(frame.size());  // List<List<Rect>>, [ligne][colonne]
+let area = frame.size();
+let cells = grid.compute(&area);  // List<List<Rect>>, [row][col]
 ```
 
-Utilisez `Grid` pour les tableaux de bord, les formulaires avec colonnes libellé/valeur et partout où
-vous voulez des lignes *et* des colonnes cohérentes simultanément.
+Utilisez `GridLayout` (avec `.gap(n)`, `.column_gap(n)` ou
+`.row_gap(n)`) pour les tableaux de bord, les formulaires avec colonnes
+libellé/champ et partout où vous souhaitez des lignes *et* colonnes
+cohérentes simultanément.
 
 ## Raccourcis {#shortcuts}
 
-Les mises en page les plus courantes sont pré-assemblées :
+Les mises en page les plus courantes sont prêtes à l'emploi dans
+`core.term.layout.shortcuts` :
 
 ```verum
 mount core.term.layout.shortcuts.*;
 
 let (header, body, footer) = header_body_footer(area, 3, 1);
 let (sidebar, main)        = sidebar_main(area, 25);
-let (cells)                = equal_columns(area, 4);
-let (rows)                 = equal_rows(area, 3);
+let cols                   = equal_columns(area, 4);
+let rows                   = equal_rows(area, 3);
 let centered_area          = centered(area, 60, 20);  // boîte 60×20 centrée
 ```
 
-## Adaptatif {#responsive}
+`percentage_split(area, &pcts)` et `percentage_rows(area, &pcts)` sont
+également fournis pour les découpages en pourcentages.
+
+## Mise en page adaptative {#responsive}
+
+`core.term.layout.responsive` définit `Breakpoint` comme un
+enregistrement avec quatre seuils de largeur standard : `MOBILE`
+(`0..79` colonnes), `TABLET` (`80..119` colonnes), `DESKTOP` (`120..159`
+colonnes) et `WIDE` (`160+` colonnes).
 
 ```verum
+mount core.term.layout.responsive.{
+    Breakpoint, MOBILE, TABLET, DESKTOP, WIDE,
+    current_breakpoint, matches_breakpoint, responsive,
+};
+
 public fn current_breakpoint(width: Int) -> Breakpoint;
+public fn matches_breakpoint(width: Int, bp: &Breakpoint) -> Bool;
 ```
 
-Retourne `Breakpoint.Mobile` (<80 colonnes), `Tablet` (<120), `Desktop` (<180),
-`Wide` (≥180). Utilisez cette fonction dans `view()` pour choisir une mise en page différente selon la taille :
+Utilisez `matches_breakpoint` ou `responsive` dans `view()` pour choisir
+une disposition différente selon la largeur du terminal :
 
 ```verum
-match current_breakpoint(area.width()) {
-    Mobile | Tablet => render_stacked(frame),
-    _               => render_side_by_side(frame),
+if !matches_breakpoint(area.width(), &DESKTOP) {
+    render_stacked(frame);
+} else {
+    render_side_by_side(frame);
 }
 ```
 
-Combinez avec `Subscription.interval` pour interroger les changements de taille, ou branchez-vous directement
-sur `Event.Resize`.
+Réagissez aux redimensionnements du terminal via
+`Event.Resize(ResizeEvent)` ou utilisez `Subscription.Interval`
+(`core.term.app.subscription.interval`) pour des mises à jour
+périodiques.
 
 ## Choisir un moteur {#choosing-an-engine}
 
 | Problème | Moteur |
 |---|---|
-| « Barre d'outils + zone principale + barre d'état » | `Constraint` |
-| « Deux colonnes, la partie droite s'agrandit » | `Flex` |
-| « Envelopper des cartes à N par ligne » | `Flex` avec `Wrap` |
-| « Panneau gauche fixe de 30 col., droite remplit l'espace » | raccourci `sidebar_main` |
-| « Tableau de bord avec ligne d'en-tête + grille de cartes » | `Constraint` + `Grid` |
-| « Formulaire avec colonne de libellés et colonne de saisie » | `Grid` |
-| « Panneau divisé en deux volets redimensionnables » | widget [`Split`](../widgets/overview.md) |
+| « Barre d'outils + contenu + barre d'état » | `TermLayout` (`LayoutConstraint`) |
+| « Deux colonnes, le côté droit s'étend » | `FlexLayout` |
+| « Retour à la ligne des cartes à N par rangée » | `FlexLayout` avec `FlexWrap.Wrap` |
+| « Panneau gauche fixe 30 cols, droite remplit » | Raccourci `sidebar_main` |
+| « Tableau de bord avec en-tête + grille de cartes » | `TermLayout` + `GridLayout` |
+| « Formulaire avec colonne libellé et colonne saisie » | `GridLayout` |
+| « Séparation redimensionnable à deux panneaux » | Widget [`Split`](../widgets/overview.md) (`TermSplit`) |

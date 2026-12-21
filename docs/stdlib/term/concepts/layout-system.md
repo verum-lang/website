@@ -1,15 +1,16 @@
 ---
 sidebar_position: 5
 title: Layout
-description: Rect, Constraint, Flex, Grid — three complementary layout engines.
+description: Rect, LayoutConstraint, FlexLayout, GridLayout — three complementary layout engines.
 ---
 
 # Layout
 
 `core.term.layout` ships three layout engines. They are not alternatives;
-each is the right tool for a different shape of problem. All three share a
-common output — `List<Rect>` — so you can freely mix them inside a single
-view.
+each is the right tool for a different shape of problem. All three output
+`Rect` areas (`List<Rect>` from `TermLayout` and `FlexLayout`,
+`List<List<Rect>>` from `GridLayout`), so you can freely nest and mix
+them inside a single view.
 
 ## `Rect`
 
@@ -31,10 +32,11 @@ fn main() {
 ## `Constraint` — linear splitter
 
 The simplest engine: split one `Rect` along one axis by a list of sizing
-rules.
+rules. `core.term.layout` defines `LayoutConstraint` and `TermLayout` and
+also re-exports them under the shorthand aliases `Constraint` and `Layout`.
 
 ```verum
-public type Constraint is
+public type LayoutConstraint is
     | Length(Int)
     | Min(Int)
     | Max(Int)
@@ -43,16 +45,25 @@ public type Constraint is
     | Fill(Int);
 
 let chunks = TermLayout.vertical()
-    .constraints([LayoutConstraint.Length(3), LayoutConstraint.Min(5), LayoutConstraint.Length(1)])
+    .constraints([
+        LayoutConstraint.Length(3),
+        LayoutConstraint.Fill(1),
+        LayoutConstraint.Length(1),
+    ])
     .split(frame.size());
 ```
 
-`Fill(n)` is the greedy variant: all `Fill` constraints share the remainder
-weighted by `n`. `Min` and `Max` clamp. `Percentage(p)` takes `p/100` of the
-parent. `Ratio(a, b)` takes `a / (a + b)` of the parent.
+The solver resolves constraints in five greedy passes in priority order:
+`Length` → `Min`/`Max` → `Percentage` → `Ratio` → `Fill`.
 
-Use `Constraint` when you have a one-dimensional split (toolbar / main /
-status line) and don't need wrapping.
+- `Length(n)` claims an exact `n` cells (clamped to remaining space).
+- `Min(n)` guarantees at least `n` cells and `Max(n)` caps at `n` cells.
+- `Percentage(p)` takes `p / 100` of the available space (clamped to `0..100` and remaining space).
+- `Ratio(num, den)` takes `num / den` of the remaining space after earlier passes.
+- `Fill(w)` is the greedy variant: all `Fill` constraints share the remaining space weighted by `w`, with any rounding remainder assigned to the last `Fill` entry.
+
+Use `TermLayout` when you have a one-dimensional split (toolbar / main /
+status line) and do not need wrapping.
 
 ## `Flex` — CSS Flexbox Level 1
 
@@ -64,7 +75,7 @@ flowchart LR
     Items -->|flex-basis| B[Basis]
     Items -->|justify-content| J[Justified]
     Items -->|align-items| A[Cross-aligned]
-    A --> Out[List&lt;Rect&gt;]
+    A --> Out["List<Rect>"]
 ```
 
 Full CSS Flexbox:
@@ -72,11 +83,13 @@ Full CSS Flexbox:
 * `FlexDirection`: `Row | RowReverse | Column | ColumnReverse`
 * `FlexWrap`: `NoWrap | Wrap | WrapReverse`
 * `JustifyContent`: `FlexStart | FlexEnd | Center | SpaceBetween | SpaceAround | SpaceEvenly`
-* `AlignItems` / `AlignContent`: `Stretch | FlexStart | FlexEnd | Center | Baseline | SpaceBetween | SpaceAround`
-* Per-item: `basis`, `grow`, `shrink`, `min_size`, `max_size`, `align_self`.
+* `AlignItems`: `Stretch | FlexStart | FlexEnd | Center | Baseline`
+* `AlignContent`: `FlexStart | FlexEnd | Center | Stretch | SpaceBetween | SpaceAround`
+* `FlexBasis`: `Auto | Fixed(Int) | Percentage(Int)`
+* Per-item `FlexItem` builders: `.fixed(n)`, `.percentage(p)`, `.grow(g)`, `.shrink(s)`, `.min(n)`, `.max(n)`, `.align(alignment)`.
 
-The grow/shrink algorithm follows the CSS spec precisely — items that hit
-a `min_size` or `max_size` bound are frozen, then the remaining free space
+The grow/shrink algorithm follows the CSS spec — items that hit a
+`min_size` or `max_size` bound are frozen, then the remaining free space
 is redistributed among the unfrozen items until everyone is frozen or there
 is no more space to distribute.
 
@@ -95,19 +108,19 @@ let items = [
 let rects = layout.compute(frame.size(), &items);
 ```
 
-Use `Flex` for toolbars, horizontally-stretched rows, and any 1-D layout
-that needs per-item growth control.
+Use `FlexLayout` for toolbars, horizontally-stretched rows, wrapping card
+grids, and any 1-D layout that needs per-item growth control.
 
 ## `Grid` — CSS Grid Level 1
 
-Two-dimensional tracks with the full CSS unit vocabulary:
+Two-dimensional tracks with CSS-style track sizing:
 
 ```verum
 public type GridTrack is
-    | Fixed(Int)            // exact size
-    | Fr(Float)               // fractional remainder
-    | MinMax(Int, Int)      // lower..upper
-    | Auto;                 // content size (fallback 1)
+    | Fixed(Int)            // exact cell count
+    | Fr(Float)             // fractional remainder
+    | MinMax(Int, Int)      // minimum and maximum cell count
+    | Auto;                 // treated as Fr(1.0) in layout
 
 let grid = GridLayout.new(
         [GridTrack.Fr(1.0), GridTrack.Fr(2.0), GridTrack.Fixed(20)],
@@ -115,53 +128,70 @@ let grid = GridLayout.new(
     )
     .gap(1);
 
-let cells = grid.compute(frame.size());  // List<List<Rect>>, [row][col]
+let area = frame.size();
+let cells = grid.compute(&area);  // List<List<Rect>>, [row][col]
 ```
 
-Use `Grid` for dashboards, forms with label/value columns, and anywhere
-you want consistent rows *and* columns simultaneously.
+Use `GridLayout` (with `.gap(n)`, `.column_gap(n)`, or `.row_gap(n)`) for
+dashboards, forms with label/value columns, and anywhere you want
+consistent rows *and* columns simultaneously.
 
 ## Shortcuts
 
-The most common layouts are pre-cooked:
+The most common layouts are pre-cooked in `core.term.layout.shortcuts`:
 
 ```verum
 mount core.term.layout.shortcuts.*;
 
 let (header, body, footer) = header_body_footer(area, 3, 1);
 let (sidebar, main)        = sidebar_main(area, 25);
-let (cells)                = equal_columns(area, 4);
-let (rows)                 = equal_rows(area, 3);
+let cols                   = equal_columns(area, 4);
+let rows                   = equal_rows(area, 3);
 let centered_area          = centered(area, 60, 20);  // 60×20 box in middle
 ```
 
+`percentage_split(area, &pcts)` and `percentage_rows(area, &pcts)` are
+also provided for percentage-based splits.
+
 ## Responsive
 
+`core.term.layout.responsive` defines `Breakpoint` as a record with four
+standard width thresholds: `MOBILE` (`0..79` cols), `TABLET` (`80..119`
+cols), `DESKTOP` (`120..159` cols), and `WIDE` (`160+` cols).
+
 ```verum
+mount core.term.layout.responsive.{
+    Breakpoint, MOBILE, TABLET, DESKTOP, WIDE,
+    current_breakpoint, matches_breakpoint, responsive,
+};
+
 public fn current_breakpoint(width: Int) -> Breakpoint;
+public fn matches_breakpoint(width: Int, bp: &Breakpoint) -> Bool;
 ```
 
-Returns `Breakpoint.Mobile` (<80 cols), `Tablet` (<120), `Desktop` (<180),
-`Wide` (≥180). Use this in `view()` to pick a different layout per size:
+Use `matches_breakpoint` or `responsive` in `view()` to pick a different
+layout per terminal width:
 
 ```verum
-match current_breakpoint(area.width()) {
-    Mobile | Tablet => render_stacked(frame),
-    _               => render_side_by_side(frame),
+if !matches_breakpoint(area.width(), &DESKTOP) {
+    render_stacked(frame);
+} else {
+    render_side_by_side(frame);
 }
 ```
 
-Combine with `Subscription.interval` to poll size changes, or hook directly
-into `Event.Resize`.
+Respond to terminal resizes through `Event.Resize(ResizeEvent)`, or use
+`Subscription.Interval` (`core.term.app.subscription.interval`) for
+periodic updates.
 
 ## Choosing an engine
 
 | Problem | Engine |
 |---|---|
-| "Toolbar + main + status bar" | `Constraint` |
-| "Two columns, right side grows" | `Flex` |
-| "Wrap cards to N per row" | `Flex` with `Wrap` |
+| "Toolbar + main + status bar" | `TermLayout` (`LayoutConstraint`) |
+| "Two columns, right side grows" | `FlexLayout` |
+| "Wrap cards to N per row" | `FlexLayout` with `FlexWrap.Wrap` |
 | "Left pane fixed 30 cols, right fills" | `sidebar_main` shortcut |
-| "Dashboard with header row + grid of cards" | `Constraint` + `Grid` |
-| "Form with label column and input column" | `Grid` |
-| "Resizable two-pane split" | [`Split`](../widgets/overview.md) widget |
+| "Dashboard with header row + grid of cards" | `TermLayout` + `GridLayout` |
+| "Form with label column and input column" | `GridLayout` |
+| "Resizable two-pane split" | [`Split`](../widgets/overview.md) (`TermSplit`) widget |

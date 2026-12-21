@@ -1,148 +1,175 @@
 ---
 sidebar_position: 1
 title: Contribuer
-description: Comment proposer des modifications, ouvrir des issues et soumettre des pull requests.
+description: Comment proposer des changements, ouvrir des issues et soumettre des pull requests.
 locale: "fr"
 canonicalId: "community/contributing"
-canonicalSha256: "a3e7e883368e78a5"
+canonicalSha256: "385f9e199ba7a723"
 slug: "/fr/docs/community/contributing"
 ---
 
 # Contribuer à Verum {#contributing-to-verum}
 
-Merci de vouloir apporter votre aide. Le projet Verum s'est développé
-grâce à des contributions de toutes tailles — corrections de documentation,
-rapports de bogues, implémentations de fonctionnalités majeures, prototypes
-de recherche.
+Merci de vouloir aider. Le projet Verum progresse grâce à des
+contributions de toute taille — corrections de documentation, rapports
+de bogues, tests de conformité, implémentations du compilateur et de la
+bibliothèque standard, et prototypes de recherche.
 
 ## Par où commencer {#where-to-start}
 
 ### Vous utilisez Verum et avez trouvé un bogue {#using-verum-and-found-a-bug}
 
-Ouvrez une issue sur le dépôt du projet avec :
+Ouvrez une issue sur le dépôt du projet en incluant :
+
 - La sortie de `verum --version`.
-- Un exemple minimal reproductible (moins de 20 lignes si possible).
+- Un reproducteur minimal (moins de 20 lignes si possible).
 - Ce que vous attendiez par rapport à ce qui s'est produit.
 - La commande de compilation, le système d'exploitation et l'architecture CPU.
 
-Des modèles d'étiquettes à la racine du dépôt automatisent le reste.
-
-**Si le compilateur lui-même a planté (panic ou `segmentation fault`),**
-la chaîne d'outils a déjà écrit un rapport structuré dans
-`~/.verum/crashes/`. Joignez-le avec :
+**Si le compilateur lui-même a planté (panic ou
+`segmentation fault`),** la chaîne d'outils a déjà enregistré un rapport
+structuré sous `~/.verum/crashes/`. Joignez-le avec :
 
 ```bash
 verum diagnose bundle --scrub-paths     # archive tar.gz sûre à partager
-# ou, si l'interface CLI `gh` est configurée :
-verum diagnose submit --dry-run         # prévisualisation, puis retirez --dry-run
+# ou, si la CLI `gh` est configurée :
+verum diagnose submit --dry-run         # aperçu, puis retirez --dry-run
 ```
 
-Le rapport contient la phase dans laquelle se trouvait le compilateur, une
-trace d'appel (backtrace), la commande exacte et un environnement filtré
-(les variables d'environnement semblant contenir des secrets sont
-automatiquement masquées ; `--scrub-paths` remplace également `$HOME` par
-`~` et le nom d'utilisateur par `<user>`). Consultez
-**[Outillage → Diagnostics de plantage](/fr/docs/tooling/diagnostics)**
-pour le processus complet.
+Le rapport contient la phase active du compilateur, la pile d'appels, la
+commande exacte et un environnement filtré (les variables ressemblant à
+des secrets sont masquées automatiquement ; `--scrub-paths` remplace en
+plus `$HOME` par `~` et le nom d'utilisateur par `<user>`). Consultez
+**[Outillage → Diagnostic de plantages](/fr/docs/tooling/diagnostics)**
+pour le flux complet.
 
 ### Vous souhaitez proposer une fonctionnalité {#want-to-suggest-a-feature}
 
 Petits ajouts : ouvrez une issue décrivant le cas d'usage.
 
-Tout ce qui touche à la surface du langage, au système de types ou à l'ABI
-de la bibliothèque standard : **rédigez d'abord une RFC**. Modèle :
-`docs/rfcs/TEMPLATE.md` (pas encore présent — rédigez la RFC en format libre
-en attendant son ajout).
+Tout changement touchant la surface du langage, le système de types, le
+modèle de vérification ou l'ABI de la bibliothèque standard : **proposez
+d'abord une RFC** sous forme d'issue de conception ou de pull request
+présentant la motivation, l'impact sur la grammaire, les règles du
+système de types et les alternatives.
 
-Les RFC font l'objet d'une **période de commentaires de deux semaines**
-avant fusion. Les plus importantes (changements du système de types, modèle
-de vérification) peuvent prendre plus de temps.
+Les RFC suivent une **période de commentaires de deux semaines** avant
+fusion. Les propositions majeures (système de types, modèle de
+vérification) peuvent demander davantage de temps.
 
 ### Vous souhaitez implémenter quelque chose {#want-to-implement-something}
 
-1. **Consultez le [suivi des issues](https://github.com/verum-lang/verum/issues)** pour voir les travaux en cours et discuter des priorités avec les mainteneurs.
-2. **Revendiquez-le dans une issue** avant de commencer — cela évite les travaux en double.
-3. **Ouvrez tôt une PR brouillon (draft PR)** — indiquez « WIP » dans le
-   titre, poussez le travail initial et obtenez des retours avant de
-   peaufiner.
-4. **Tests et documentation** obligatoires pour tout changement non trivial.
+1. **Consultez le [suivi des issues](https://github.com/verum-lang/verum/issues)** pour repérer les travaux en cours et discuter des priorités avec les mainteneurs.
+2. **Revendiquez le sujet dans une issue** avant de démarrer — cela évite les doublons.
+3. **Ouvrez tôt une PR brouillon** — ajoutez « WIP » au titre, poussez l'ébauche initiale et recueillez des retours avant de polir.
+4. **Tests et documentation** sont obligatoires pour tout changement non trivial.
 
 ## Configuration de l'environnement de développement {#development-setup}
 
+Prérequis :
+
+- **Chaîne d'outils Rust** : épinglée dans `rust-toolchain.toml` (édition Rust 2024 ; `rustup` installe automatiquement le canal nightly épinglé dès que vous lancez `cargo`).
+- **LLVM 21** : compilé localement dans `llvm/install/` via `./llvm/build.sh` (`verum_llvm_sys` et `verum_codegen` s'y lient).
+- **Moteur de vérification** : intégré directement dans l'espace de travail.
+- **OS hôte** : macOS ou Linux.
+
 ```bash
-git clone <repository-url>
+git clone https://github.com/verum-lang/verum.git
 cd verum
-./scripts/bootstrap.sh           # installe Rust 1.82+, LLVM 21 et les solveurs SMT intégrés
+./llvm/build.sh                  # compile LLVM 21 en local sous llvm/install/
 cargo build --release -p verum_cli
 ./target/release/verum --version
 ```
 
-L'amorçage (bootstrap) prend 20 à 40 minutes lors de la première exécution
-(la compilation de LLVM domine).
+La première compilation de LLVM dure 20 à 40 minutes ; les compilations
+Rust ultérieures sont incrémentales.
 
 ### Travailler sur le compilateur {#working-on-the-compiler}
 
 ```bash
-cargo build -p verum_compiler
+cargo build --workspace
+cargo test --workspace --lib --bins
 cargo test -p verum_compiler
-cargo bench -p verum_compiler --bench smt_obligations
+cargo bench -p verum_compiler --bench compilation_regression
 ```
 
-Carte des crates :
-- `verum_lexer`, `verum_fast_parser`, `verum_ast`, `verum_types`,
-  `verum_cbgr`, `verum_smt`, `verum_vbc`, `verum_codegen`,
-  `verum_verification`, `verum_compiler`, `verum_cli`, `verum_lsp`,
-  `verum_workbench`.
+Les crates clés comprennent `verum_common`, `verum_lexer`,
+`verum_fast_parser`, `verum_parser`, `verum_ast`, `verum_types`,
+`verum_cbgr`, `verum_smt`, `verum_kernel`, `verum_vbc`, `verum_codegen`,
+`verum_verification`, `verum_modules`, `verum_compiler`, `verum_cli`,
+`verum_lsp`, `verum_dap` et `verum_workbench`.
 
 Consultez [Architecture → Carte des crates](/fr/docs/architecture/crate-map)
-pour connaître le rôle de chacune.
+pour la vue complète de l'espace de travail et le rôle de chaque crate.
 
-### Travailler sur la bibliothèque standard {#working-on-the-stdlib}
+### Travailler sur la bibliothèque standard et la suite de conformité {#working-on-the-stdlib-and-conformance-suite}
+
+Les sources de la bibliothèque standard résident dans `core/` et leurs
+suites de conformité dans `core-tests/` et `vcs/specs/` :
 
 ```bash
-cd core
-# fichiers .vr ; modifiez directement sur place
-cd ..
-cargo test -p verum_compiler --test stdlib
+# Valider les contrats de core/ via la suite de tests du compilateur
+cargo test -p verum_compiler --test core_stdlib_validation_test
+
+# Exécuter la Verum Conformance Suite (VCS)
+cd vcs
+make test-l0 test-l1
 ```
 
 ### Travailler sur le site de documentation {#working-on-the-docs-site}
 
-La documentation se trouve dans le dépôt website (dépôt distinct). Le site
-est un projet Docusaurus :
+La documentation publique vit dans le dépôt séparé `website`, construit
+avec **Omnitron Lumen** et **Prism** sous Node 24 et `pnpm` :
 
 ```bash
 cd website
-npm ci
-npm run start
+pnpm install --frozen-lockfile
+pnpm start           # serveur de développement Lumen avec rechargement à chaud
+pnpm check           # portes Lumen de corpus, traduction et conformité
+pnpm build           # compilation complète de production vérifiée
 ```
 
-Consultez le README du site web.
+Consultez le `README.md` du dépôt `website` pour la configuration du
+registre et les portes de vérification de publication.
 
 ## Standards de code {#code-standards}
 
 ### Rust (code du compilateur) {#rust-compiler-code}
 
-- **Formatage** : `cargo fmt` avant de commiter. L'intégration continue (CI) l'impose.
-- **Lints** : `cargo clippy --all-targets --all-features -- -D warnings`
-  doit réussir.
-- **Tests** : tests unitaires dans le fichier avec `#[cfg(test)]` ; tests
-  d'intégration dans `tests/`. Chaque nouvelle fonction `pub fn` nécessite
-  un commentaire rustdoc avec un exemple.
+- **Formatage** : `cargo fmt --all` avant chaque commit.
+- **Avertissements et lints** : `RUSTFLAGS="-D warnings" cargo build --workspace --locked`
+  et `cargo clippy --workspace --all-targets` doivent passer sans erreur.
+- **Tests** : placez les tests dans `tests/` (pas dans des blocs
+  `#[cfg(test)]` inline). Chaque nouvelle `pub fn` doit comporter un
+  commentaire rustdoc.
+- **Types sémantiques** : utilisez `verum_common::{List, Text, Map, Set, Maybe, Shared}`
+  aux frontières orientées Verum plutôt que les collections brutes de la
+  bibliothèque standard Rust.
+- **Parcours borné** : n'utilisez pas de bibliothèques d'extension de
+  pile ni d'augmentation de taille de pile de thread pour contourner la
+  récursion profonde ; utilisez des files explicites bornées et des
+  opérations structurellement bornées.
+- **Intrinsèques VBC** : implémentez les primitives du langage et de la
+  bibliothèque standard sous forme d'intrinsèques VBC abaissés
+  directement dans l'interpréteur et le backend natif — jamais via des
+  couches C/C++ écrites dans le projet.
 - **Politique de panic** : les crates bibliothèques **ne doivent pas**
-  provoquer de panic sur une entrée utilisateur (propagez `Result`). Les
-  crates binaires (`verum_cli`) peuvent provoquer un panic sur des erreurs
-  système irrécupérables avec un message clair.
-- **Unsafe** : accompagné d'un commentaire `// SAFETY:` justifiant
-  l'invariant.
+  paniquer sur des entrées utilisateur (propagez `Result`). Les crates
+  binaires (`verum_cli`) peuvent signaler les erreurs système
+  irrécupérables par un message clair.
+- **Unsafe** : chaque bloc `unsafe` doit être accompagné d'un commentaire
+  `// SAFETY:` justifiant l'invariant.
 
-### Verum (stdlib + tests) {#verum-stdlib-tests}
+### Verum (bibliothèque standard + tests) {#verum-stdlib-tests}
 
-- **`verum fmt`** avant de commiter.
-- **`verum lint --strict`** doit réussir.
-- **Types de raffinement** partout où l'invariant est critique.
-- **`@verify(static)`** est la valeur par défaut ; passez à `@verify(formal)`
-  pour les fonctions critiques pour la sûreté.
+- **Grammaire** : respectez strictement `grammar/verum.ebnf`
+  (`type Name is ...`, `implement`, `mount`, `Heap`, `List`, `Text`,
+  `f"..."`, `@macro(...)`, sans syntaxe de macros `!` à la Rust).
+- **`verum fmt`** avant chaque commit.
+- **`verum lint --deny-warnings`** doit passer.
+- **Types de raffinement** partout où l'invariant est structurant.
+- **`@verify(static)`** est le comportement par défaut ; montez à
+  `@verify(formal)` pour les fonctions critiques.
 
 ### Messages de commit {#commit-messages}
 
@@ -155,103 +182,98 @@ type(scope): <subject>
 ```
 
 Types : `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`,
-`chore`. Exemple :
+`chore`, `ci`. Exemple :
 
 ```
-feat(smt): add SyGuS adapter integration
+feat(verification): route synthesis obligations for @verify(synthesize)
 
-Route synthesis obligations (@verify(synthesize)) to a SyGuS-capable
-adapter. The default adapter doesn't support SyGuS; the router now
-checks the obligation kind at classification time and dispatches
-accordingly.
-
-Closes #1234.
+Dispatch synthesis obligations to the synthesis-capable verification
+adapter based on obligation classification instead of falling back to
+the default refutation path.
 ```
 
 ### Flux des pull requests {#pull-request-flow}
 
 1. Forkez le dépôt.
-2. Créez une branche : `feat/short-description` ou `fix/short-description`.
-3. Poussez tôt, marquez comme brouillon (draft).
-4. Répondez aux retours de revue par des commits supplémentaires ; laissez
-   les relecteurs voir la progression.
-5. Une fois approuvée, le mainteneur effectue un squash et fusionne.
+2. Créez une branche : `feat/description-courte` ou `fix/description-courte`.
+3. Poussez tôt et marquez la PR en brouillon.
+4. Traitez les retours de revue dans des commits additionnels afin que
+   les relecteurs suivent la progression.
+5. Rédigez des messages de commit clairs et autonomes pour l'historique
+   durable du dépôt.
 
-Ne faites **pas** de force-push sur les branches de PR pendant la revue —
-cela fait perdre le contexte de discussion. Les commits additifs sont
-préférés ; le squash a lieu au moment de la fusion.
+**Ne forcez pas** le push sur les branches de PR en cours de revue —
+cela détruit le contexte des échanges.
 
-### Liste de vérification avant revue {#review-checklist}
+### Liste de contrôle avant revue {#review-checklist}
 
 Avant de demander une revue :
 
-- [ ] `cargo fmt` propre.
-- [ ] `cargo clippy -- -D warnings` propre.
-- [ ] `cargo test --workspace` réussi.
+- [ ] `cargo fmt --all -- --check` propre.
+- [ ] `RUSTFLAGS="-D warnings" cargo build --workspace --locked` propre.
+- [ ] `cargo clippy --workspace --all-targets` propre.
+- [ ] `cargo test --workspace --lib --bins` passe.
+- [ ] `cd vcs && make test-l0 test-l1` passe pour les changements langage ou stdlib.
 - [ ] Les messages de commit respectent le format.
-- [ ] Les nouveaux comportements disposent de tests.
-- [ ] Les modifications de l'API publique sont documentées (rustdoc ou documentation du site web).
+- [ ] Tout nouveau comportement est couvert par des tests.
+- [ ] Les changements d'API publique sont documentés (rustdoc et site web).
 
 ## Licence {#licensing}
 
-Verum est sous double licence **Apache-2.0 OR MIT**. Vos contributions
-sont acceptées selon les mêmes termes. En soumettant une PR, vous
-certifiez être en conformité avec le Developer Certificate of Origin.
+Verum est open source (consultez le fichier `LICENSE` du dépôt et le
+manifeste `Cargo.toml` de l'espace de travail pour les conditions
+MIT / Apache-2.0). En soumettant une PR, vous certifiez respecter le
+Developer Certificate of Origin et acceptez de publier votre
+contribution sous la licence du projet.
 
 ## Communication {#communication}
 
-- **GitHub** : issues et PR.
-- **Discussions** : pour les questions ouvertes qui ne sont pas des rapports de bogues.
-- **Matrix** : `#verum:matrix.org`.
-- **Permanence hebdomadaire (office hours)** : le jeudi à 18h00 UTC sur Matrix.
-- **Sécurité** : `security@verum-lang.org` — clé PGP dans `SECURITY.md`.
+- **GitHub** : issues, pull requests et Discussions pour les questions ouvertes.
+- **Zulip** : `verum-lang.zulipchat.com` pour les discussions techniques quotidiennes et les permanences.
+- **Sécurité** : signalez les vulnérabilités en privé à `security@verum-lang.org` plutôt que dans une issue publique.
 
 ## Rétrocompatibilité {#backwards-compatibility}
 
-### Avant la version 1.0 {#before-1-0}
+### Avant 1.0 {#before-1-0}
 
-Verum est en phase pré-1.0. **Des changements incompatibles surviennent.**
-Nous essayons de les limiter au maximum et de les annoncer dans les notes
-de version ; le versionnage sémantique (semver) ne peut pas être garanti
-durant la période pré-1.0.
+Verum est en pré-1.0. **Des changements incompatibles peuvent survenir.**
+Nous cherchons à les limiter et à les annoncer dans les notes de
+version ; semver ne peut pas être considéré comme garanti avant la 1.0.
 
-### Après la version 1.0 {#after-1-0}
+### Après 1.0 {#after-1-0}
 
-Semver stable. `1.x` ne cassera pas les contrats d'API de `1.x-1` sans un
-chemin de dépréciation d'au moins une version mineure.
+Semver stable. `1.x` ne rompra pas les contrats d'API de `1.x-1` sans
+une phase de dépréciation d'au moins une version mineure.
 
 ## Processus de décision de l'équipe centrale {#core-team-decision-process}
 
-- **Consensus paresseux (lazy consensus)** pour les modifications non
-  controversées. Laissez la PR ouverte pendant 48 heures ; aucune objection
-  → fusion.
-- **Vote à la majorité** parmi les mainteneurs principaux pour les
-  modifications du langage ou de l'ABI de la bibliothèque standard.
-- **Approbation par RFC** requise pour tout ce qui modifie la grammaire,
-  le système de types, le modèle de vérification ou l'ensemble des opcodes
-  VBC (Verum Bytecode).
+- **Consensus tacite** pour les changements non litigieux. Laissez la PR
+  ouverte 48 heures ; sans objection → fusion.
+- **Vote majoritaire** des mainteneurs principaux pour les changements
+  de langage ou d'ABI de la bibliothèque standard.
+- **Approbation d'une RFC** requise pour toute modification de la
+  grammaire, du système de types, du modèle de vérification ou du jeu
+  d'opcodes VBC.
 
 ## Attentes {#expectations}
 
-- **Répondre aux revues** : sous une semaine si la modification est en
-  cours de revue active.
-- **Assurer le suivi des issues que vous ouvrez** : fermez les issues
-  rapidement une fois résolues ; mettez à jour leur statut si vous êtes
-  passé à autre chose.
-- **Accueillir les nouveaux venus** : chaque ingénieur Verum a un jour été
-  un nouveau contributeur.
+- **Répondre aux revues** : sous une semaine lorsque le changement est
+  en revue active.
+- **Suivre ses issues** : fermez rapidement les issues résolues ; mettez
+  le statut à jour si vous passez à autre chose.
+- **Accueillir les nouveaux** : chaque ingénieur Verum a commencé par
+  une première contribution.
 
 ## Reconnaissance {#recognition}
 
-Les contributions sont consignées dans les notes de version et dans le
-fichier AUTHORS. Les contributions notables — en particulier les efforts
-soutenus sur des modules de la bibliothèque standard ou sur de nouveaux
-backends de vérification — sont mentionnées dans les articles de blog des
-versions.
+Les contributions sont enregistrées dans l'historique des commits et les
+notes de version. Les contributions notables — en particulier un effort
+soutenu sur les modules de la bibliothèque standard ou l'infrastructure
+de vérification — sont saluées dans les billets de sortie.
 
 ## Voir aussi {#related}
 
-- **[Code de conduite](/fr/docs/community/code-of-conduct)** — les règles
-  que nous appliquons les uns envers les autres.
+- **[Code de conduite](/fr/docs/community/code-of-conduct)** — les
+  règles que nous nous imposons mutuellement.
 - **[Architecture → Carte des crates](/fr/docs/architecture/crate-map)** —
   le rôle de chaque crate.

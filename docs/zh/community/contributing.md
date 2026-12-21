@@ -1,118 +1,134 @@
 ---
 sidebar_position: 1
 title: 参与贡献
-description: 如何提出变更建议、提交 Issue 以及发起 Pull Request。
+description: 如何提出变更、提交 Issue 与发起 Pull Request。
 locale: "zh"
 canonicalId: "community/contributing"
-canonicalSha256: "a3e7e883368e78a5"
+canonicalSha256: "385f9e199ba7a723"
 slug: "/zh/docs/community/contributing"
 ---
 
 # 为 Verum 做出贡献 {#contributing-to-verum}
 
-感谢您愿意伸出援手。Verum 项目正是在各种规模的贡献中不断成长的——无论是文档勘误、Bug 报告、重要特性的实现，还是研究原型。
+感谢你愿意参与建设。Verum 项目的成长离不开各种规模的贡献——无论是文档勘误、缺陷报告、一致性测试，还是编译器与标准库实现以及研究型原型。
 
-## 从何处开始 {#where-to-start}
+## 从哪里开始 {#where-to-start}
 
-### 使用 Verum 时发现了 Bug {#using-verum-and-found-a-bug}
+### 使用 Verum 时发现了缺陷 {#using-verum-and-found-a-bug}
 
-请在项目仓库中提交一个 Issue，并包含以下信息：
+请在项目仓库提交 Issue，并附带以下信息：
+
 - `verum --version` 的输出。
 - 最小复现示例（尽量控制在 20 行以内）。
-- 您的预期结果与实际发生的情况。
-- 构建命令、操作系统以及 CPU 架构。
+- 预期行为与实际行为的差异。
+- 构建命令、操作系统与 CPU 架构。
 
-仓库根目录下的模板会自动引导填写其余标签与字段。
-
-**如果编译器本身发生崩溃（panic 或 `segmentation fault`）**，工具链已经在 `~/.verum/crashes/` 下生成了结构化报告。请通过以下命令将其打包附带：
+**如果编译器本身发生崩溃（panic 或 `segmentation fault`）**，工具链已在 `~/.verum/crashes/` 下生成结构化崩溃报告。可通过以下命令打包提交：
 
 ```bash
-verum diagnose bundle --scrub-paths     # 可安全分享的 tar.gz 压缩包
-# 或者，如果已配置 `gh` CLI：
-verum diagnose submit --dry-run         # 先预览，确认无误后去掉 --dry-run
+verum diagnose bundle --scrub-paths     # 生成可安全分享的 tar.gz
+# 如果已配置 `gh` CLI：
+verum diagnose submit --dry-run         # 先预览，确认后去掉 --dry-run
 ```
 
-该报告包含编译器崩溃时所处的阶段、堆栈回溯（backtrace）、完整命令以及经过过滤的环境变量（疑似敏感密钥的环境变量会自动脱敏；`--scrub-paths` 还会将 `$HOME` 替换为 `~`，并将用户名替换为 `<user>`）。完整工作流请参阅**[工具链 → 崩溃诊断](/zh/docs/tooling/diagnostics)**。
+报告包含崩溃时所处的编译阶段、调用栈、精确命令以及过滤后的环境变量（疑似密钥的变量会自动脱敏；`--scrub-paths` 还会将 `$HOME` 替换为 `~`、用户名替换为 `<user>`）。完整流程请参阅 **[工具链 → 崩溃诊断](/zh/docs/tooling/diagnostics)**。
 
-### 想要提出新特性建议 {#want-to-suggest-a-feature}
+### 想提出新特性建议 {#want-to-suggest-a-feature}
 
-小型补充：提交一个 Issue，描述清楚使用场景即可。
+小型增补可直接提交描述使用场景的 Issue。
 
-任何涉及语言表层语法、类型系统或标准库 ABI 的变更：**请先撰写 RFC**。模板位置：`docs/rfcs/TEMPLATE.md`（目前尚未提供模板——在该文件落地前请先以自由格式撰写 RFC）。
+凡涉及语言表层语法、类型系统、验证模型或标准库 ABI 的变更，请先**提出 RFC**：以设计 Issue 或 Pull Request 形式阐明动机、语法影响、类型系统规则与备选方案。
 
-RFC 在合并前需经过**两周的公开征求意见期**。重大变更（如类型系统改动、验证模型改动）可能需要更长时间。
+RFC 在合并前需经过**为期两周的公开征求意见期**；重大提案（类型系统或验证模型变更）可能耗时更长。
 
-### 想要实现某项功能 {#want-to-implement-something}
+### 想动手实现某项工作 {#want-to-implement-something}
 
-1. **查看 [Issue 追踪器](https://github.com/verum-lang/verum/issues)**，了解当前正在推进的工作并与维护者讨论优先级。
-2. **在动手前先在 Issue 中认领**——避免重复劳动。
-3. **尽早提交草稿 PR**——在标题中标注“WIP”，推送初步代码并在继续打磨前先获取反馈。
-4. **测试与文档**：对于任何非平凡改动，这两项都是强制要求。
+1. **查看 [Issue 跟踪列表](https://github.com/verum-lang/verum/issues)**，了解进行中的任务并与维护者对齐优先级。
+2. **动工前在 Issue 中认领**，避免重复劳动。
+3. **尽早提交 Draft PR**——标题注明 “WIP”，推送初步实现并在打磨细节前收集反馈。
+4. **测试与文档**是任何非平凡变更的必备条件。
 
 ## 开发环境搭建 {#development-setup}
 
+前置条件：
+
+- **Rust 工具链**：由 `rust-toolchain.toml` 锁定（Rust 2024 edition；运行 `cargo` 时 `rustup` 会自动安装锁定的 nightly 版本）。
+- **LLVM 21**：通过 `./llvm/build.sh` 在本地构建至 `llvm/install/`（`verum_llvm_sys` 与 `verum_codegen` 链接于此）。
+- **验证引擎**：直接随工作区内置提供。
+- **宿主操作系统**：macOS 或 Linux。
+
 ```bash
-git clone <repository-url>
+git clone https://github.com/verum-lang/verum.git
 cd verum
-./scripts/bootstrap.sh           # 安装 Rust 1.82+、LLVM 21 及内置 SMT 求解器
+./llvm/build.sh                  # 在 llvm/install/ 构建本地 LLVM 21
 cargo build --release -p verum_cli
 ./target/release/verum --version
 ```
 
-首次运行引导脚本通常需要 20–40 分钟（主要耗时在 LLVM 编译）。
+首次编译 LLVM 约需 20–40 分钟；后续 Rust 编译均为增量构建。
 
-### 编译器开发 {#working-on-the-compiler}
+### 参与编译器开发 {#working-on-the-compiler}
 
 ```bash
-cargo build -p verum_compiler
+cargo build --workspace
+cargo test --workspace --lib --bins
 cargo test -p verum_compiler
-cargo bench -p verum_compiler --bench smt_obligations
+cargo bench -p verum_compiler --bench compilation_regression
 ```
 
-Crate 分布图：
-- `verum_lexer`、`verum_fast_parser`、`verum_ast`、`verum_types`、`verum_cbgr`、`verum_smt`、`verum_vbc`、`verum_codegen`、`verum_verification`、`verum_compiler`、`verum_cli`、`verum_lsp`、`verum_workbench`。
+核心 crate 包括 `verum_common`、`verum_lexer`、`verum_fast_parser`、`verum_parser`、`verum_ast`、`verum_types`、`verum_cbgr`、`verum_smt`、`verum_kernel`、`verum_vbc`、`verum_codegen`、`verum_verification`、`verum_modules`、`verum_compiler`、`verum_cli`、`verum_lsp`、`verum_dap` 与 `verum_workbench`。
 
-各 Crate 的具体职责请参阅[架构 → Crate 分布图](/zh/docs/architecture/crate-map)。
+完整工作区结构与各 crate 职责请参阅[架构 → Crate 地图](/zh/docs/architecture/crate-map)。
 
-### 标准库开发 {#working-on-the-stdlib}
+### 参与标准库与一致性套件开发 {#working-on-the-stdlib-and-conformance-suite}
+
+标准库源码位于 `core/`，一致性测试套件位于 `core-tests/` 与 `vcs/specs/`：
 
 ```bash
-cd core
-# .vr 文件；就地编辑
-cd ..
-cargo test -p verum_compiler --test stdlib
+# 通过编译器测试套件校验 core/ 标准库契约
+cargo test -p verum_compiler --test core_stdlib_validation_test
+
+# 运行 Verum 一致性套件（VCS）
+cd vcs
+make test-l0 test-l1
 ```
 
-### 文档站点开发 {#working-on-the-docs-site}
+### 参与文档站点开发 {#working-on-the-docs-site}
 
-文档托管在单独的 website 仓库中。该站点是一个 Docusaurus 项目：
+公开文档位于独立的 `website` 仓库，采用 **Omnitron Lumen** 与 **Prism** 配合 Node 24 与 `pnpm` 构建：
 
 ```bash
 cd website
-npm ci
-npm run start
+pnpm install --frozen-lockfile
+pnpm start           # 启动带热重载的 Lumen 开发服务器
+pnpm check           # 运行 Lumen 语料、翻译与一致性门禁
+pnpm build           # 执行完整受检生产构建
 ```
 
-详情请参阅 website 仓库的 README。
+包仓库认证与发布验证门禁详见 `website` 仓库的 `README.md`。
 
 ## 代码规范 {#code-standards}
 
 ### Rust（编译器代码） {#rust-compiler-code}
 
-- **代码格式化**：提交前运行 `cargo fmt`。CI 会强制检查。
-- **静态检查**：必须通过 `cargo clippy --all-targets --all-features -- -D warnings`。
-- **测试**：单元测试写在对应文件内的 `#[cfg(test)]` 中；集成测试放在 `tests/` 目录下。每个新增的 `pub fn` 都需要附带包含示例的 rustdoc 文档注释。
-- **Panic 策略**：库 Crate **绝不能**在面对用户输入时发生 panic（应传播 `Result`）。二进制 Crate（`verum_cli`）可在遇到不可恢复的系统错误时携带清晰信息 panic。
-- **Unsafe 代码**：必须配以 `// SAFETY:` 注释，充分说明其不变式依据。
+- **格式化**：提交前运行 `cargo fmt --all`。
+- **警告与静态检查**：`RUSTFLAGS="-D warnings" cargo build --workspace --locked` 与 `cargo clippy --workspace --all-targets` 必须零警告通过。
+- **测试**：将测试放入 `tests/` 目录（而非内联 `#[cfg(test)]` 块）。每个新增 `pub fn` 均需编写 rustdoc 注释。
+- **语义类型**：面向 Verum 的边界统一使用 `verum_common::{List, Text, Map, Set, Maybe, Shared}`，而非原始 Rust 标准库集合。
+- **有界遍历**：禁止使用栈扩容库或增大线程栈来绕过深度递归，应改用显式有界工作队列与结构有界操作。
+- **VBC 内建原语**：语言与标准库原语须实现为在解释器与原生后端直接降级的 VBC 内建操作，禁止编写项目自研 C/C++ 垫片层。
+- **Panic 准则**：库 crate **绝不得**在用户输入上发生 panic（应返回 `Result`）；可执行 crate（`verum_cli`）可在不可恢复的系统错误时输出清晰错误信息。
+- **Unsafe**：每个 `unsafe` 代码块都必须附带说明不变量的 `// SAFETY:` 注释。
 
 ### Verum（标准库与测试） {#verum-stdlib-tests}
 
+- **语法**：严格遵循 `grammar/verum.ebnf`（`type Name is ...`、`implement`、`mount`、`Heap`、`List`、`Text`、`f"..."`、`@macro(...)`，无 Rust 风格 `!` 宏语法）。
 - 提交前运行 **`verum fmt`**。
-- 必须通过 **`verum lint --strict`**。
-- 在任何承担关键不变式约束的位置使用**精化类型**。
-- 默认使用 **`@verify(static)`**；对于安全关键函数，逐步升级为 `@verify(formal)`。
+- **`verum lint --deny-warnings`** 必须通过。
+- 凡涉及核心不变量处均应使用**精化类型**。
+- 默认采用 **`@verify(static)`**，安全关键函数逐步提升至 `@verify(formal)`。
 
-### 提交信息 {#commit-messages}
+### 提交信息规范 {#commit-messages}
 
 ```
 type(scope): <subject>
@@ -122,79 +138,76 @@ type(scope): <subject>
 <footer>
 ```
 
-类型（type）包括：`feat`、`fix`、`perf`、`refactor`、`docs`、`test`、`build`、`chore`。示例：
+类型：`feat`、`fix`、`perf`、`refactor`、`docs`、`test`、`build`、`chore`、`ci`。示例：
 
 ```
-feat(smt): add SyGuS adapter integration
+feat(verification): route synthesis obligations for @verify(synthesize)
 
-Route synthesis obligations (@verify(synthesize)) to a SyGuS-capable
-adapter. The default adapter doesn't support SyGuS; the router now
-checks the obligation kind at classification time and dispatches
-accordingly.
-
-Closes #1234.
+Dispatch synthesis obligations to the synthesis-capable verification
+adapter based on obligation classification instead of falling back to
+the default refutation path.
 ```
 
 ### Pull Request 流程 {#pull-request-flow}
 
-1. Fork 本仓库。
+1. Fork 仓库。
 2. 创建分支：`feat/short-description` 或 `fix/short-description`。
-3. 尽早推送并标记为 Draft（草稿）。
-4. 通过追加新的提交来响应评审反馈，让评审者能够看到演进过程。
-5. 获得批准后，维护者会将提交压缩合并（squash + merge）。
+3. 尽早推送并标记为 Draft。
+4. 通过追加提交回应评审意见，便于评审者追踪演进过程。
+5. 编写清晰、自解释的提交信息以服务长期历史维护。
 
-评审期间**不要**向 PR 分支执行强制推送（force-push）——这会丢失讨论上下文。我们更倾向于追加式提交，合并时再统一压缩。
+评审期间请**不要**向 PR 分支执行 force-push，以免破坏评审上下文。
 
-### 评审检查清单 {#review-checklist}
+### 评审前检查清单 {#review-checklist}
 
 请求评审前请确认：
 
-- [ ] `cargo fmt` 检查无误。
-- [ ] `cargo clippy -- -D warnings` 检查无误。
-- [ ] `cargo test --workspace` 全部通过。
-- [ ] 提交信息符合格式规范。
-- [ ] 新增行为均配有对应测试。
-- [ ] 公共 API 变更已补充文档（rustdoc 或官网文档）。
+- [ ] `cargo fmt --all -- --check` 通过。
+- [ ] `RUSTFLAGS="-D warnings" cargo build --workspace --locked` 无警告通过。
+- [ ] `cargo clippy --workspace --all-targets` 无警告通过。
+- [ ] `cargo test --workspace --lib --bins` 通过。
+- [ ] 涉及语言或标准库变更时 `cd vcs && make test-l0 test-l1` 通过。
+- [ ] 提交信息符合规范。
+- [ ] 新行为配有相应测试。
+- [ ] 公开 API 变更已更新文档（rustdoc 与文档站点）。
 
 ## 许可协议 {#licensing}
 
-Verum 采用 **Apache-2.0 OR MIT** 双重许可。您的贡献也将按相同条款被接纳。提交 PR 即表示您证明自己符合 Developer Certificate of Origin（开发者原创声明，DCO）的要求。
+Verum 为开源项目（MIT / Apache-2.0 许可条款见仓库根目录 `LICENSE` 文件与工作区 `Cargo.toml`）。提交 PR 即表示你遵守 Developer Certificate of Origin，并同意按项目许可协议发布你的贡献。
 
 ## 沟通渠道 {#communication}
 
-- **GitHub**：Issue 与 Pull Request。
-- **Discussions**：用于非 Bug 报告类的开放式讨论与提问。
-- **Matrix**：`#verum:matrix.org`。
-- **每周答疑时间（Office hours）**：每周四 18:00 UTC 在 Matrix 频道举行。
-- **安全问题**：`security@verum-lang.org`——PGP 公钥见 `SECURITY.md`。
+- **GitHub**：Issue、Pull Request 以及用于开放讨论的 Discussions。
+- **Zulip**：`verum-lang.zulipchat.com`，用于日常技术交流与答疑时段。
+- **安全漏洞**：请私下发送至 `security@verum-lang.org`，切勿直接公开提交 Issue。
 
 ## 向后兼容性 {#backwards-compatibility}
 
 ### 1.0 之前 {#before-1-0}
 
-Verum 目前处于 1.0 之前的阶段。**破坏性变更仍会发生**。我们会尽量减少此类变更并在发行说明中公告；在 1.0 之前阶段尚不能依赖语义化版本控制（semver）的兼容性保证。
+Verum 仍处于 1.0 之前的阶段，**可能发生破坏性变更**。我们会尽量减少破坏性改动并在发布说明中提前公告；1.0 之前无法依赖 semver 承诺。
 
 ### 1.0 之后 {#after-1-0}
 
-启用稳定的语义化版本控制（semver）。`1.x` 不会在未经过至少一个次要版本的弃用过渡期之前破坏 `1.x-1` 的 API 契约。
+遵循稳定 semver 承诺：`1.x` 不会在缺少至少一个小版本弃用过渡期的情况下破坏 `1.x-1` 的 API 契约。
 
-## 核心团队决策流程 {#core-team-decision-process}
+## 核心团队决策机制 {#core-team-decision-process}
 
-- **消极共识（Lazy consensus）**：适用于无争议的变更。将 PR 保持开启 48 小时；若无异议即可合并。
-- **多数表决（Majority vote）**：适用于核心维护者之间对语言或标准库 ABI 变更的决策。
-- **RFC 批准**：任何涉及语法、类型系统、验证模型或 VBC（Verum 字节码）操作码集变更的改动，均需经过 RFC 批准。
+- **静默共识**：适用于无争议变更——PR 开放 48 小时无异议即可合并。
+- **多数表决**：核心维护者就语言或标准库 ABI 变更进行表决。
+- **RFC 审批**：凡涉及语法、类型系统、验证模型或 VBC 操作码集合的变更均需 RFC 批准。
 
-## 期望与要求 {#expectations}
+## 社区期望 {#expectations}
 
-- **及时回应评审**：如果变更处于活跃评审中，请在一周内回应。
-- **持续跟进自己提交的 Issue**：问题解决后请及时关闭 Issue；如果已不再继续跟进，请更新状态。
-- **欢迎新人**：每一位 Verum 工程师都曾是初次贡献者。
+- **及时回应评审**：处于活跃评审阶段的 PR 请在一周内响应。
+- **跟进所提 Issue**：问题解决后及时关闭，若不再推进也请更新状态。
+- **友善对待新人**：每位 Verum 开发者都曾有过第一次贡献。
 
-## 致谢与认可 {#recognition}
+## 贡献致谢 {#recognition}
 
-所有贡献都会记录在发行说明和 `AUTHORS` 文件中。重要贡献——尤其是对标准库模块或新验证后端的持续投入——还会在版本发布博客文章中予以特别致谢。
+所有贡献均记录在提交历史与发布说明中。显著贡献——特别是对标准库模块或验证基础设施的持续投入——会在版本发布博客中特别致谢。
 
-## 相关文档 {#related}
+## 相关页面 {#related}
 
-- **[行为准则](/zh/docs/community/code-of-conduct)**——我们共同遵守的社区规范。
-- **[架构 → Crate 分布图](/zh/docs/architecture/crate-map)**——各个 Crate 的职责说明。
+- **[行为准则](/zh/docs/community/code-of-conduct)** — 社区成员共同遵守的规范。
+- **[架构 → Crate 地图](/zh/docs/architecture/crate-map)** — 各个 crate 的职责说明。

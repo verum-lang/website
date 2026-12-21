@@ -4,141 +4,128 @@ title: Konstruktionsprinzipien
 description: Die Konstruktionsprinzipien, die jede Entscheidung in Verum prägen — Pay-for-what-you-use, semantische Ehrlichkeit, dreiachsiger Abschluss, keine versteckte Laufzeit und die Prinzipien, mit denen eine einzige Quelle von Mikrocontroller-Firmware bis zu verifizierten Theoremkorpora reicht.
 locale: "de"
 canonicalId: "foundations/principles"
-canonicalSha256: "ef29d40bbe8675e8"
+canonicalSha256: "926a5db62f70a94f"
 slug: "/de/docs/foundations/principles"
 ---
 
 # Konstruktionsprinzipien {#engineering-principles}
 
-Verum ist eine maximal ausdrucksstarke Allzweck-Systemsprache.
-Seine Prinzipien sind als **Einschränkungen** formuliert —
-technische Gesetze, die eine Grenze ziehen und eine konkrete
-Konsequenz in der Grammatik, dem Typsystem, dem Speichermodell,
-der Laufzeit und der Toolchain haben. Keines davon ist eine bloße
-Stilpräferenz. Jedes einzelne ist dafür verantwortlich, dass die
-Sprache über Embedded-Firmware, Anwendungscode,
-Korrektheits-Engineering und reine Mathematik skaliert — alles aus
-derselben Quelle.
+Verum ist eine maximal ausdrucksstarke, vielseitige Systemsprache. Ihre
+Prinzipien sind als **Constraints** formuliert — Konstruktionsgesetze,
+die eine klare Grenze ziehen und konkrete Folgen in Grammatik,
+Typsystem, Speichermodell, Laufzeit und Toolchain haben. Keines davon
+ist bloße Stilfrage. Jedes einzelne sorgt dafür, dass die Sprache über
+Embedded-Firmware, Anwendungscode, Korrektheitstechnik und reine
+Mathematik hinweg skaliert — alles aus derselben Quelle.
 
-Die Prinzipien greifen ineinander. Entfernt man eines davon,
-verändert sich die Sprache; schwächt man eines ab, verschiebt sich
-das Zielpublikum. Sie werden hier in der Reihenfolge dargestellt,
-in der Lesende ihnen beim Schreiben von Code begegnen.
+Die Prinzipien setzen sich zusammen. Entfernt man eines, verändert man
+die Sprache; schwächt man eines ab, verschiebt sich die Zielgruppe. Sie
+stehen hier in der Reihenfolge, in der Leserinnen und Leser ihnen beim
+Schreiben von Code begegnen.
 
 ## 1. Zahle nur für das, was du nutzt {#1-pay-only-for-what-you-use}
 
-Die bestimmende Kostendisziplin einer Systemsprache lautet: *Was
-kostet dieses Konstrukt, wenn ich es nicht verwende?* Verums
-Antwort lautet: **null, per Konstruktion, auf jeder Schicht**.
+Die prägende Kostendisziplin einer Systemsprache lautet: *Was kostet
+dieses Konstrukt, wenn ich es nicht benutze?* Verums Antwort lautet:
+**null, durch Konstruktion, auf jeder Schicht**.
 
-- Eine Funktion ohne Annotationen führt denselben Maschinencode
-  aus, den die entsprechende C- / Rust- / Zig-Funktion ausführen
-  würde. Es gibt keine versteckte Laufzeitprüfung, keine
-  Schattenallokation, keine implizite Ausnahmemaschinerie, keine
-  Garbage-Collector-Pause.
-- Ein Verfeinerungstyp kompiliert zu einer Verpflichtung zur
-  Kompilierungszeit und verschwindet zur Laufzeit. Die Laufzeit
-  sieht den nackten zugrunde liegenden Typ.
-- Eine Capability-Deklaration kompiliert zu Typsystem-Disziplin und
-  verschwindet zur Laufzeit. Die Binärdatei trägt keine
-  Architektur-Metadaten, sofern Sie dies nicht ausdrücklich
-  anfordern.
+- Eine Funktion ohne Annotationen führt denselben Maschinencode aus wie
+  die entsprechende Funktion in C, Rust oder Zig. Es gibt keine
+  versteckte Laufzeitprüfung, keine Schattenallokation, keine implizite
+  Exception-Maschinerie und keine Garbage-Collector-Pause.
+- Ein Verfeinerungstyp wird zu einer Verpflichtung zur Kompilierzeit und
+  zur Laufzeit ausgelöscht. Die Laufzeit sieht den reinen zugrunde
+  liegenden Typ.
+- Eine Capability-Deklaration wird zur Typprüfungsdisziplin und zur
+  Laufzeit ausgelöscht. Die Binärdatei trägt keine Architektur-Metadaten,
+  sofern Sie diese nicht ausdrücklich anfordern.
 - Eine `using [Logger]`-Klausel wird durch DI-Typprüfung zur
-  Kompilierungszeit aufgelöst; die Laufzeitkosten betragen genau
-  ein Provider-Lookup im Bereich von Nanosekunden.
-- Ein Beweiszertifikat ist ein Kompilierungszeit-Artefakt; die
-  Laufzeit bekommt es nie zu Gesicht. Der Aufstieg von
-  `@verify(formal)` zu `@verify(certified)` verändert die Kosten
-  des Builds, nicht die der Binärdatei.
+  Kompilierzeit aufgelöst; die Laufzeitkosten betragen genau ein
+  Provider-Lookup im Nanosekundenbereich.
+- Ein Beweiszertifikat ist ein Kompilierzeit-Artefakt; die Laufzeit
+  sieht es nie. Der Aufstieg von `@verify(formal)` zu
+  `@verify(certified)` verändert die Build-Kosten, nicht die der
+  Binärdatei.
 
-Diese Disziplin ist **tragend für den Embedded-Einsatz**. Eine mit
-Verum gebaute Mikrocontroller-Binärdatei trägt keine Laufzeit mit
-sich, die die Entwicklerin oder der Entwickler nicht selbst
-geschrieben hat. Das `@no_std`-Profil entfernt sogar die
-Standardbibliothek; übrig bleibt nur, was explizit importiert
-wurde. Dieselbe Disziplin skaliert nach oben: Eine langlebige
-Anwendung, die unter `@verify(formal)` gebaut wurde, erzeugt eine
-Binärdatei, die in Größe und Gestalt nicht von derselben Anwendung
-unter `@verify(runtime)` zu unterscheiden ist — die
-Verifikationsarbeit fand zur Build-Zeit statt und wurde danach
-entfernt.
+Diese Disziplin ist **tragend für den Embedded-Einsatz**. Eine mit Verum
+gebaute Mikrocontroller-Binärdatei enthält keine Laufzeit, die die
+Entwicklung nicht selbst eingebunden hat. Das `no_std`-Profil (gewählt
+über Zielprofil-Konfiguration und `@cfg(no_std)`) entfernt sogar die
+Standardbibliothek; übrig bleibt nur, was ausdrücklich importiert wurde.
+Dieselbe Disziplin skaliert nach oben: Eine langlaufende Anwendung mit
+`@verify(formal)` erzeugt eine Binärdatei, die sich in Größe und Form
+nicht von derselben Anwendung unter `@verify(runtime)` unterscheidet —
+die Verifikationsarbeit erfolgte zur Build-Zeit und wurde ausgelöscht.
 
 **Anti-Pattern:** Sprachen, die Laufzeitkosten in ein „standardmäßig
-sicheres“ Feature schmuggeln. Ein „kostenloses“ Feature, dessen
-Kosten beim Ausführen der Binärdatei auftauchen, ist nicht
-kostenlos. Verum lehnt Features ab, bei denen nicht gezeigt werden
-kann, dass sie null kosten, sofern sie nicht explizit aufgerufen
-werden.
+sicheres“ Feature einschmuggeln. Ein „kostenloses“ Feature, dessen
+Kosten bei der Ausführung auftauchen, ist nicht kostenlos. Verum lehnt
+Features ab, für die nicht gezeigt werden kann, dass sie unbenutzt null
+kosten.
 
 **Konsequenz:** Verums drei Referenzstufen, die Verifikationsleiter,
-die Annotationsoberfläche für Architecture-as-Types und das
-Kontextsystem sind allesamt explizit so entworfen, dass ungenutzte
-Stufen nichts kosten. Der Compiler darf kein Feature akzeptieren,
-dessen Laufzeitkosten sich nicht pro Verwendungsstelle kontrollieren
-lassen.
+die Architecture-as-Types-Annotationsoberfläche und das Kontextsystem
+sind ausdrücklich so entworfen, dass ungenutzte Stufen nichts kosten.
+Der Compiler nimmt kein Feature an, dessen Laufzeitkosten nicht pro
+Aufrufstelle steuerbar sind.
 
 ## 2. Semantische Ehrlichkeit {#2-semantic-honesty}
 
 Typnamen beschreiben **Bedeutung**, nicht **Implementierung**. Eine
-Liste ist eine `List`. Text ist `Text`. Eine Abbildung ist eine
-`Map`. Ein auf dem Heap allokierter Wert ist ein `Heap`. Ein
-referenzgezählter geteilter Wert ist ein `Shared`. Keiner dieser
-Namen verrät die Implementierungsstrategie.
+Liste ist `List`. Text ist `Text`. Eine Zuordnung ist `Map`. Ein auf dem
+Heap allokierter Wert ist `Heap`. Ein referenzgezählter geteilter Wert
+ist `Shared`. Keiner dieser Namen verrät die Implementierungsstrategie.
 
-Diese Disziplin reicht tief:
+Die Disziplin reicht tief:
 
-- `List<T>` ist eine Liste — die Implementierung kann ein
-  zusammenhängender Puffer, ein gestückelter Rope oder ein B-Baum
-  sein, je nach den eingefügten Optimierungsdurchläufen.
-  Benutzercode hängt niemals von der Repräsentation ab.
-- `Map<K, V>` ist eine Abbildung — Hashtabelle, B-Baum, Robin-Hood,
-  alles hinter derselben Oberfläche verborgen.
+- `List<T>` ist eine Liste — Aufrufer verlassen sich auf geordnete
+  Indizierung und Iteration statt auf ein starres Speicherlayout.
+- `Map<K, V>` ist eine Zuordnung — Hash- oder Baum-Implementierungen
+  bleiben hinter derselben öffentlichen Oberfläche verborgen.
 - `Heap<T>` bedeutet „dieser Wert lebt auf dem Heap“. Kann der
-  Optimierer beweisen, dass die Heap-Allokation unnötig ist,
-  elidiert er sie.
-- `Shared<T>` bedeutet „dieser Wert hat geteilte Ownership“. Die
-  Mechanik der Referenzzählung gehört nicht zum Vokabular der
-  Nutzenden.
+  Optimierer beweisen, dass die Heap-Allokation unnötig ist, entfernt
+  er sie.
+- `Shared<T>` bedeutet „dieser Wert hat geteilten Besitz“. Die Mechanik
+  der Referenzzählung gehört nicht zum Vokabular des Benutzercodes.
 
-**Anti-Pattern:** `Vec` (Vektor — eine konkrete
-Implementierungsentscheidung). `String` (ein konkreter
-UTF-8-Bytepuffer). `HashMap` (eine konkrete Hash-Strategie). `Box`
-(ein spezifischer Name für Heap-Allokation, der sich nicht auf
-Embedded-Einzelallokationsmuster oder arena-basierte Kontexte
-verallgemeinern lässt).
+**Anti-Pattern:** `Vec` (Vektor — eine bestimmte
+Implementierungsentscheidung). `String` (ein bestimmter
+UTF-8-Bytepuffer). `HashMap` (eine bestimmte Hash-Strategie). `Box`
+(ein Name für Heap-Allokation, der sich nicht auf eingebettete
+Einzelallokationen oder Arena-Kontexte verallgemeinert).
 
-**Konsequenz:** Verums Standardbibliothek ist in ihrer
-Implementierung *austauschbar*. Ein Zielsystem, auf dem
-Heap-Allokation verboten ist, kann eine arena-gestützte `List`
-bereitstellen, ohne dass sich der Benutzercode ändert. Ein
-Zielsystem, auf dem Hashtabellen zu teuer sind, kann eine
-B-Baum-gestützte `Map` ohne Quellcodeänderungen bereitstellen. Wer
-`core.collections.{List, Map, Text}` importiert, schreibt Code, der
-auf jedem von der Standardbibliothek unterstützten Zielsystem läuft.
+**Konsequenz:** Verums Standardbibliothek ist pro Implementierung
+*austauschbar*. Ein Ziel ohne Heap-Allokation kann eine Arena-gestützte
+`List` bereitstellen, ohne dass sich Benutzercode ändert. Ein Ziel, auf
+dem Hash-Maps zu teuer sind, kann eine B-Baum-gestützte `Map` ohne
+Quellcodeänderung liefern. Wer `core.collections.{List, Map}` und
+`core.text.Text` importiert (oder die Re-Exporte in `core.prelude`
+nutzt), schreibt Code, der auf jedem von der Standardbibliothek
+unterstützten Ziel läuft.
 
 ## 3. Dreiachsiger Abschluss — C / V / E {#3-three-axis-closure-c-v-e}
 
-Bei jeder Behauptung, die es wert ist, aufgestellt zu werden, lohnt
-es sich, drei Fragen zu stellen:
+Für jede ernsthafte Behauptung lohnen sich drei Fragen:
 
-- **Konstruktiv (C) — gibt es einen Zeugen?** Kann Ihnen jemand eine
-  Instanz des Behaupteten in die Hand geben (einen Wert, einen
-  Beweisterm, einen Bewohner des Typs)?
-- **Verifizierbar (V) — gibt es eine Prüfung?** Gibt es ein
-  effektives Verfahren, das anhand eines Kandidatenzeugen
-  entscheidet, ob er die Behauptung erfüllt?
-- **Ausführbar (E) — läuft es?** Reduziert sich der Zeuge zu
-  ausführbarem Code auf einer Zielmaschine?
+- **Konstruktiv (C) — gibt es einen Zeugen?** Kann jemand eine konkrete
+  Instanz des Behaupteten vorlegen (einen Wert, einen Beweisterm, einen
+  Bewohner des Typs)?
+- **Verifizierbar (V) — gibt es eine Prüfung?** Existiert ein effektives
+  Verfahren, das für einen Zeugen entscheidet, ob er die Behauptung
+  erfüllt?
+- **Ausführbar (E) — läuft es?** Reduziert sich der Zeuge zu ausführbarem
+  Code auf einer Zielmaschine?
 
-Die drei Achsen sind *unabhängig*. Verschiedene Kombinationen
-erzeugen qualitativ unterschiedliche Status. Verums
-Lebenszyklus-Taxonomie nutzt die drei Achsen, um jedem Artefakt in
-der Codebasis genau einen von sieben kanonischen Status zuzuweisen
-— Theorem, Definition, Conditional, Postulate, Hypothesis,
-Interpretation, Retracted. Der Status ist Teil der extern
-beobachtbaren Schnittstelle des Artefakts, wird über Audit-Gates
-und das Typsystem sichtbar gemacht und niemals zu einem Kommentar
-degradiert.
+Die drei Achsen sind *unabhängig*. Verschiedene Kombinationen ergeben
+qualitativ unterschiedliche Zustände. Verums Lebenszyklus-Taxonomie
+ordnen jedes Artefakt den sieben kanonischen epistemischen Symbolen zu —
+Theorem (`[T]`), Definition (`[D]`), Conditional (`[C]`), Postulate
+(`[P]`), Hypothesis (`[H]`), Interpretation (`[I]`) und Retracted
+(`[✗]`) —, die in `core.architecture.types.Lifecycle` zusammen mit den
+Planungs- und Veraltungsstufen (`Plan` und `Obsolete`) abgebildet sind.
+Der Status gehört zur extern sichtbaren Schnittstelle des Artefakts,
+wird über Audit-Gates und das Typsystem sichtbar gemacht und nie in
+einen Kommentar verbannt.
 
 Dies ist der **operationale Lebenszyklus** jeder Behauptung:
 
@@ -147,365 +134,338 @@ Hypothesis → Postulate / Conditional → Theorem
    [H]          [P]   /   [C]            [T]
 ```
 
-Ein `[T]`-Theorem kann nicht auf einer `[H]`-Hypothese ruhen. Der
-Compiler durchläuft den Zitationsgraphen und lehnt Regressionen ab.
-Das Hochstufen eines Status ist eine explizite technische Handlung.
+Ein `[T]`-Theorem darf sich nicht auf eine `[H]`-Hypothese stützen. Der
+Compiler durchläuft den Zitationsgraphen und lehnt Rückschritte ab. Das
+Hochstufen eines Status ist eine explizite Ingenieurshandlung.
 
-Die Drei-Achsen-Disziplin ist *nicht* Verum-spezifisch. Sie ist ein
-universelles Muster, das Folgendes ordnet:
+Die Drei-Achsen-Disziplin ist *nicht* auf Verum beschränkt. Sie ist ein
+universelles Muster zur Ordnung von:
 
 - Mathematik (ein konstruktiver Beweis ist C-positiv; ein
   nicht-konstruktiver Existenzbeweis ist C-abwesend).
-- Softwareentwicklung (ein TODO-Kommentar ist C-abwesend; ein
-  Property-Test, der 1000 Eingaben besteht, ist C-partiell /
-  V-partiell / E-positiv).
+- Softwaretechnik (ein TODO-Kommentar ist C-abwesend; ein Property-Test
+  über Stichproben ist C-teilweise / V-teilweise / E-positiv).
 - Dokumentation (ein Verweis auf eine externe Quelle ist C-extern /
   V-extern / E-trivial).
-- Architektur (ein handgezeichnetes Diagramm ist C-partiell /
-  V-abwesend / E-abwesend; eine typisierte
-  `@arch_module(...)`-Annotation ist C-positiv / V-positiv /
-  E-trivial).
+- Architektur (ein handgezeichnetes Diagramm ist C-teilweise /
+  V-abwesend / E-abwesend; eine typisierte `@arch_module(...)`-Annotation
+  ist C-positiv / V-positiv / E-trivial).
 
 Verums Beitrag ist die *Mechanisierung* dieser Disziplin: Der
-C/V/E-Status jedes Artefakts wird vom Compiler berechnet, vom
-Tooling sichtbar gemacht und ist in den Audit-Gates tragend.
-**Siehe [Architecture-as-Types →
-CVE-Übersicht](/de/docs/architecture-types/cve).**
+C/V/E-Status jedes Artefakts wird vom Compiler berechnet, vom Tooling
+sichtbar gemacht und in Audit-Gates durchgesetzt. **Siehe
+[Architecture-as-Types → CVE-Übersicht](/de/docs/architecture-types/cve).**
 
 ## 4. Verifikation ist ein Spektrum {#4-verification-is-a-spectrum}
 
-Eine Sprache, die überall Beweise verlangt, preist sich aus dem
-Bereich des System-Engineerings heraus. Eine Sprache, die nirgends
-Beweise zulässt, preist sich aus dem sicherheitskritischen Bereich
-heraus. Verum lässt beide Enden und jede Stufe dazwischen zu,
-indiziert durch eine streng monotone Ordinalzahl, sodass die Stärke
-jeder Stufe vergleichbar ist.
+Eine Sprache, die überall Beweise verlangt, preist sich aus der
+Systementwicklung hinaus. Eine Sprache, die nirgendwo Beweise zulässt,
+schließt sich aus sicherheitskritischen Bereichen aus. Verum unterstützt
+beide Enden und jede Zwischenstufe, geordnet über eine streng monotone
+Ordinalzahl, sodass die Stärke jeder Stufe vergleichbar bleibt.
 
-Die Verifikationsleiter reicht von Laufzeitzusicherungen über
-statische Prüfungen auf Typebene, Single-Solver-SMT, Portfolio-SMT,
-nutzerseitig gelieferte Taktiken mit Kernel-Nachprüfung,
-verpflichtende Spezifikationen (`decreases` / `invariant` / `frame`),
-kreuzvalidierte Multi-Solver-Übereinstimmung, Zertifikatsexport mit
-Kernel-Nachprüfung und operationale Kohärenz unter bidirektionalen
-Brücken bis hin zur Synthese. Jede Stufe ist **mindestens so
-stark** wie jede schwächere Stufe — das Hochstufen einer Funktion
-schwächt niemals eine Garantie ab.
+Die Verifikationsleiter reicht von Laufzeitzusicherungen (`runtime`) und
+statischen Prüfungen auf Typebene (`static`) über automatisierte formale
+Verifikation (`fast`, `formal`, `thorough`, `reliable`,
+`complexity_typed`), benutzerdefinierte Taktiken und kernelgeprüfte
+Beweise (`proof`), kreuzvalidierte Mehrfach-Backend-Übereinstimmung mit
+Zertifikatexport (`certified`), operationale Kohärenz unter
+bidirektionalen Brücken (`coherent`, `coherent_static`,
+`coherent_runtime`) bis zur Programmsynthese (`synthesize`). Jede Stufe
+ist **mindestens so stark** wie jede schwächere Stufe — das Hochstufen
+einer Funktion schwächt niemals eine Garantie ab.
 
-Die Disziplin gilt pro Funktion, pro Modul oder pro Projekt. Ein
-Prototyp beginnt bei `runtime`. Ein gemergtes Feature steigt auf
-`static` oder `formal` auf. Eine sicherheitskritische Funktion
-steigt auf `certified` auf. Ein Theorem, das für die
-Korrektheitsgeschichte des Projekts zentral ist, steigt auf `proof`
-oder `coherent` auf. Jeder Aufstieg ist eine einzige
-Attributänderung; der Funktionsrumpf bewegt sich nicht.
+Die Disziplin gilt pro Funktion, Modul oder Projekt. Ein Prototyp
+beginnt bei `runtime`. Ein gemergtes Feature steigt auf `static` oder
+`formal`. Eine sicherheitskritische Funktion steigt auf `certified`. Ein
+zentrales Theorem der Korrektheit steigt auf `proof` oder `coherent`.
+Jede Hochstufung ist eine einzige Attributänderung; der Funktionsrumpf
+bleibt unverändert.
 
-**Anti-Pattern:** Eine binäre Unterscheidung zwischen „verifiziert“
-und „unverifiziert“. Eine Funktion, die „im verifizierten Modus
-nicht kompiliert“, weil Verifikation der zentrale Anwendungsfall
-der Sprache ist. Verum hat keinen verifizierten Modus —
-Verifikation ist pro Aufrufstelle opt-in, und der nicht annotierte
-Standard ist das, womit die meisten Nutzenden arbeiten.
+**Anti-Pattern:** Eine binäre Unterscheidung zwischen „verifiziert“ und
+„unverifiziert“. Eine Funktion, die „im verifizierten Modus nicht
+kompiliert“, weil Verifikation der alleinige Anwendungsfall der Sprache
+ist. Verum kennt keinen separaten Verifikationsmodus — Verifikation ist
+pro Aufrufstelle wählbar, und normaler Code zahlt keine formale
+Verifikationslast, sofern er sie nicht anfordert.
 
-**Konsequenz:** Verum fühlt sich als Implementierungssprache für
-einen Mikrocontroller-Bootloader (null Verifikation), einen
-Netzwerk-Handler (Verfeinerungstypen am Parser), kryptographische
-Primitive (`@verify(formal)` für Constant-Time-Eigenschaften), ein
-Zahlungs-Ledger (`@verify(certified)` für die Invariante der
-doppelten Buchführung) und einen Forschungstheorem-Korpus
-(`@verify(proof)` über das gesamte Modul) gleichermaßen wohl — *im
-selben Projekt*. **Siehe [Verifikation → graduelle
+**Konsequenz:** Verum eignet sich gleichermaßen als
+Implementierungssprache für einen Mikrocontroller-Bootloader (ohne
+formale Verifikation), einen Netzwerk-Handler (Verfeinerungstypen am
+Parser), kryptografische Primitive (`@verify(formal)` für
+Konstantzeit-Eigenschaften), ein Zahlungsbuch (`@verify(certified)` für
+die doppelte Buchführungsinvariante) und ein Forschungstheoremkorpus
+(`@verify(proof)` über das gesamte Modul) — *im selben Projekt*.
+**Siehe [Verifikation → schrittweise
 Verifikation](/de/docs/verification/gradual-verification).**
 
 ## 5. Kein versteckter Zustand, keine versteckten Effekte {#5-no-hidden-state-no-hidden-effects}
 
-Jede Abhängigkeit ist **explizit**. Eine Funktion, die eine
-`Database` benötigt, deklariert `using [Database]`. Eine Funktion,
-die einen `Logger` benötigt, deklariert `using [Logger]`. Eine
-Funktion, die die aktuelle Zeit benötigt, deklariert
-`using [Clock]`. Aufrufende müssen passende Provider über einen
-`provide { ... }`-Block bereitstellen; nichts wird implizit
-injiziert.
+Jede Abhängigkeit ist **explizit**. Eine Funktion, die eine `Database`
+braucht, deklariert `using [Database]`. Eine Funktion, die einen
+`Logger` braucht, deklariert `using [Logger]`. Eine Funktion, die die
+aktuelle Zeit braucht, deklariert `using [Clock]`. Aufrufer stellen
+passende Provider über `provide`-Anweisungen bereit (etwa
+`provide Database = prod;` oder `provide Logger = sink in { ... }`);
+nichts wird implizit injiziert.
 
-Dieselbe `using [...]`-Grammatik steuert sowohl **Laufzeit-DI** als
-auch **Metaprogrammierung zur Kompilierungszeit**:
+Dieselbe `using [...]`-Grammatik steuert **Laufzeit-DI** und
+**Kompilierzeit-Meta**:
 
-- Laufzeit: `Database`, `Logger`, `Clock`, `FileSystem`, `Random` —
-  Provider, die am Wurzelpunkt der Anwendung verdrahtet werden.
-- Kompilierungszeit: `TypeInfo`, `AstAccess`, `CodeSearch`, `Schema`,
-  `DepGraph`, `Hygiene` — Provider, die an der Aufrufstelle der
-  Metaprogrammierung verdrahtet werden.
+- Laufzeit (`core.context.standard`): `Database`, `Logger`, `Clock`,
+  `FileSystem`, `Config`, `Metrics`, `Auth`, `Cache`, `Tracer` —
+  Provider werden explizit über `provide` verdrahtet.
+- Kompilierzeit (`core.meta.contexts`): `TypeInfo`, `AstAccess`,
+  `CodeSearch`, `Schema`, `DepGraph`, `Hygiene`, `BuildAssets`,
+  `CompileDiag`, `StageInfo` — vom Compiler bereitgestellte
+  Capabilities an der Metaprogrammierungs-Aufrufstelle.
 
-Eine Lookup-Disziplin, ein Kostenmodell. Die Laufzeitkosten bestehen
-in einem Provider-Lookup (Nanosekunden); die Kosten zur
-Kompilierungszeit sind null. Es gibt keine Thread-Locals, keinen
-Umgebungszustand, keine globalen Singletons, keine
-Umgebungsvariablen, die implizit von der Standardbibliothek gelesen
-werden.
+Eine Nachschlagedisziplin, ein Kostenmodell. Die Laufzeitkosten sind ein
+Provider-Lookup (Nanosekunden); die Kompilierzeit-Laufzeitkosten sind
+null. Es gibt keine versteckten Thread-Locals, keinen umgebenden
+Globalzustand, keine globalen Singletons und keine implizit von der
+Standardbibliothek gelesenen Umgebungsvariablen.
 
-**Anti-Pattern:** Versteckte Globals (eine Prüfung „wenn
-`LOG_LEVEL` gesetzt ist…“ innerhalb eines Loggers), Monkey-Patching
-der Stdlib (ein Test, der stillschweigend die Systemuhr umschreibt),
-implizite Ausnahmen (Werfen verändert die Signatur der Funktion,
-ohne ihre Deklaration zu ändern). Verum lehnt all dies ab — jeder
-Effekt einer Funktion ist Teil ihres Typs, jede Abhängigkeit ist
-Teil ihrer Signatur.
+**Anti-Pattern:** Versteckte globale Zustände (eine „wenn `LOG_LEVEL`
+gesetzt ist...“-Prüfung im Logger), nachträglich gepatchte
+Standardbibliotheken (ein Test, der still die Systemuhr überschreibt),
+implizite Ausnahmen (ein `throw` verändert das Verhalten ohne
+Signaturänderung). Verum lehnt all dies ab — jede rechnerische
+Eigenschaft einer Funktion wird zur Kompilierzeit verfolgt und jede
+Abhängigkeit ist Teil ihrer Signatur.
 
-**Konsequenz:** Refactoring ist mechanisch. Eine Funktion in einen
-anderen Kontext zu verschieben ist eine Frage dessen, welche
-Provider der neue Kontext bereitstellt; die Signatur der Funktion
-sagt Ihnen, ob die Verschiebung zulässig ist. Testen ist mechanisch:
-Der Test verdrahtet die gewünschten Provider. Es gibt keine
-„Test-Modus“-Stdlib — jedes Zielsystem baut mit derselben
-Standardbibliothek.
+**Konsequenz:** Refactoring ist mechanisch. Das Verschieben einer
+Funktion in einen anderen Kontext ist eine Frage der dort verfügbaren
+Provider; die Signatur zeigt sofort, ob der Umzug zulässig ist. Testen
+ist mechanisch: Der Test verdrahtet genau die gewünschten Provider. Es
+gibt keine „Testmodus“-Standardbibliothek — jedes Ziel baut mit
+derselben Standardbibliothek.
 
 ## 6. Architektur ist ein Typ {#6-architecture-is-a-type}
 
-Architektonische Absicht — *was darf dieses Modul tun, wovon hängt
-es ab, welche Invarianten bewahrt es, in welchem Reifestadium
-befindet es sich, auf welcher metatheoretischen Grundlage ruht es*
-— ist eine typisierte Annotation, die der Compiler durchsetzt. Acht
-Primitive (Capability, Boundary, Composition, Lifecycle, Foundation,
-Tier, Stratum, Shape) decken das Vokabular ab; eine
-`@arch_module(...)`-Annotation trägt den vollständigen
-Architekturtyp eines Cogs.
+Architekturabsicht — *was darf dieses Modul tun, wovon hängt es ab,
+welche Invarianten bewahrt es, in welcher Reifestufe befindet es sich,
+auf welcher metatheoretischen Grundlage ruht es* — ist eine typisierte
+Annotation, die der Compiler prüft. Acht Primitive (Capability,
+Boundary, Composition, Lifecycle, Foundation, Tier, Stratum, Shape)
+decken das Vokabular ab; eine `@arch_module(...)`-Annotation trägt den
+vollständigen Architekturtyp eines Cogs.
 
 Capability-Eskalation, Grenzverletzung, Lebenszyklus-Regression,
-Grundlagen-Drift, Stufenvermischung, Registervermischung, Bruch der
-Kompositionsassoziativität, transitive Zitationsregression — jedes
-davon ist eine stabile Diagnose, die zur Build-Zeit mit einem
-stabilen Fehlercode ausgegeben wird, der Prosa-Umformulierungen
-überdauert. Die Diagnose ist strukturierte Ausgabe, die
-nachgelagerte Werkzeuge konsumieren können.
+Grundlagendrift, Tier-Mischung, Register-Mischung, Bruch der
+Kompositionsassoziativität, transitive Zitationsregression — jeder Fall
+erzeugt zur Build-Zeit eine stabile Diagnose mit festem Fehlercode, der
+Textüberarbeitungen überdauert. Die Diagnose ist strukturierte Ausgabe,
+die nachgelagerte Werkzeuge auswerten können.
 
-Dies ist das Prinzip, das Verum auf **föderierte Systeme** skalieren
-lässt, ohne die Disziplin zu verlieren, mit der es auf einem
-einzelnen Embedded-Chip funktioniert. Eine Föderation von Diensten,
-jeder mit eigenen Grenzinvarianten und eigener
-Capability-Oberfläche, ist ein Architekturtyp, den der Compiler
-projektweit validiert. Ein Drift in der Annotation irgendeines
-Dienstes zeigt sich als Diagnose und nicht als Produktionsvorfall.
+Dieses Prinzip ermöglicht es Verum, auf **föderierte Systeme** zu
+skalieren, ohne die Disziplin für einzelne eingebettete Chips zu
+verlieren. Ein Verbund aus Diensten mit eigenen Grenzinvarianten und
+Capability-Flächen ist ein projektweit vom Compiler geprüfter
+Architekturtyp. Abweichungen in der Annotation eines Dienstes zeigen
+sich als Diagnose statt als Produktionsvorfall.
 
-**Anti-Pattern:** Architektur per Diagramm. Diagramme driften vom
-Code weg; der Code ist die Quelle der Wahrheit, und Diagramme
-dokumentieren einen historischen Zustand. Verum schließt die Lücke
-zwischen Diagramm und Code, indem das Diagramm zu einer typisierten
-Annotation wird: Es gibt eine einzige Quelle der Wahrheit, und sie
-wird geprüft.
+**Anti-Pattern:** Architektur per Diagramm. Diagramme driften vom Code
+weg; Code ist die Wahrheitsquelle, und Diagramme dokumentieren einen
+vergangenen Zustand. Verum schließt die Lücke zwischen Diagramm und
+Code, indem das Diagramm eine geprüfte Typannotation ist: Es gibt nur
+eine Quelle der Wahrheit.
 
-**Konsequenz:** Das Code-Review einer Architekturänderung wird zum
-Review eines einzigen Annotations-Diffs. Der Compiler übernimmt den
-Graphdurchlauf. Die Audit-Chronik zeichnet die Änderung auf. **Siehe
+**Konsequenz:** Das Review einer Architekturänderung wird zum Review
+eines einzelnen Annotations-Diffs. Der Compiler führt die
+Graphprüfung durch. Die Audit-Chronik hält die Änderung fest. **Siehe
 [Architecture-as-Types](/de/docs/architecture-types).**
 
-## 7. Die vertrauenswürdige Basis ist klein genug, um sie in einem Zug zu lesen {#7-the-trusted-base-is-small-enough-to-read-in-one-sitting}
+## 7. Die vertrauenswürdige Basis lässt sich an einem Stück lesen {#7-the-trusted-base-is-small-enough-to-read-in-one-sitting}
 
-Verums Korrektheitsgeschichte lautet *nicht* „der SMT-Solver hat es
-gesagt, vertrau uns“. Die vertrauenswürdige Basis ist **explizit,
+Verums Korrektheitsaussage lautet *nicht* „der automatische Prüfer hat
+zugestimmt, vertrau uns“. Die vertrauenswürdige Basis ist **explizit,
 geschichtet und auditierbar**:
 
-- Ein von Hand lesbarer Bootstrap-Kernel in Verum-Quellcode —
-  minimale Inferenzregeln, organisiert als eine Datei pro Regel,
-  samt dem unterstützenden Kontext-, Urteils- und Korrektheitsgerüst.
-  Eine Prüferin oder ein Prüfer kann ihn ohne externe
-  Abhängigkeiten von Anfang bis Ende lesen.
-- Ein minimaler Beweischecker der vertrauenswürdigen Basis, der
-  direktes Regel-Matching mit expliziter Substitution durchführt.
-  Auch ihn können Prüferinnen und Prüfer von Anfang bis Ende lesen.
-- Eine Audit-Registry, die den metatheoretischen Fußabdruck jeder
-  Kernel-Regel zerlegt — auf welchen mengentheoretischen Axiomen sie
-  ruht, welche Grothendieck-Universen sie benötigt, welche externen
-  Zitationen sie zulässt.
+- Ein von Hand lesbarer Bootstrap-Kernel in Verum-Quellcode — minimale
+  Inferenzregeln, eine Datei pro Regel, samt Kontext-, Urteils- und
+  Korrektheitsgerüst. Eine prüfende Person kann ihn ohne externe
+  Abhängigkeiten vollständig durchlesen.
+- Ein minimaler Beweisprüfer der vertrauenswürdigen Basis mit direktem
+  Regelabgleich und expliziter Substitution — ebenfalls vollständig
+  lesbar.
+- Ein Audit-Register, das den metatheoretischen Fußabdruck jeder
+  Kernel-Regel aufschlüsselt — welche mengentheoretischen Axiome sie
+  nutzt, welche Grothendieck-Universen sie erfordert und welche externen
+  Zitate sie zulässt.
 
-Ein zweiter algorithmischer Kernel — Normalisierung durch Auswertung
-(NbE), strukturell verschieden vom ersten — läuft parallel.
-Differentielles Testen lässt das Audit in dem Moment fehlschlagen,
-in dem sich die beiden bei irgendeinem Zertifikat uneinig sind.
-Mutations-Fuzzing erweitert die differentielle Prüfung auf beliebig
-geformte Zertifikate, die der kanonische Bestand nicht abdeckt. Ein
-synthetischer Always-Accept-Liveness-Pin hält die differentielle
-Prüfung nicht-leer.
+Ein zweiter algorithmischer Kernel — Normalisierung durch Auswertung,
+strukturell verschieden vom ersten — läuft parallel. Differentielles
+Testen lässt das Audit sofort fehlschlagen, sobald sich beide bei einem
+Zertifikat uneins sind. Mutations-Fuzzing dehnt den Vergleich auf
+beliebig geformte Zertifikate jenseits der kanonischen Sammlung aus. Ein
+synthetischer Always-Accept-Liveness-Pin verhindert, dass die
+Differentialprüfung leer läuft.
 
-Jede externe Zitation ist mit einem strukturierten Tripel
-registriert (Framework-Name, Lemma-Pfad, Zitationsstring). Das
-Zitieren eines unregistrierten Axioms ist ein Kompilierungsfehler.
-Die Vertrauensgrenze ist *aufzählbar*:
-`verum audit --framework-axioms` listet jede externe Annahme auf,
-von der das Projekt abhängt.
+Jedes externe Zitat ist mit einem strukturierten Tripel registriert
+(Framework-Name, Lemma-Pfad, Zitationszeichenkette). Ein nicht
+registriertes Axiom zu zitieren ist ein Kompilierfehler. Die
+Vertrauensgrenze ist *aufzählbar*: `verum audit --framework-axioms`
+listet jede externe Annahme auf, von der das Projekt abhängt.
 
-**Anti-Pattern:** Eine vertrauenswürdige Basis, die zu groß ist, um
-sie in einem Zug zu lesen. Eine „Wir vertrauen LLVM“-Grenze, die
-dokumentiert, aber nicht aufgezählt ist. Ein Beweissystem, dessen
-zitierte Axiome unsichtbar werden, weil sie Teil des
-Standardbibliotheks-Präludiums sind. Verum lehnt all dies ab — die
-Vertrauensgrenze ist das, was Prüfende auditieren können, und ein
-Audit erfordert Aufzählbarkeit.
+**Anti-Pattern:** Eine vertrauenswürdige Basis, die zu groß ist, um sie
+am Stück zu lesen. Eine pauschale „wir vertrauen LLVM“-Grenze, die zwar
+erwähnt, aber nicht aufgezählt wird. Ein Beweissystem, dessen zitierte
+Axiome im Prelude der Standardbibliothek unsichtbar werden. Verum lehnt
+all dies ab — die Vertrauensgrenze ist das, was Prüfer auditieren
+können, und Audit verlangt Aufzählbarkeit.
 
 **Konsequenz:** Das Hinzufügen eines neuen Framework-Axioms ist eine
-tragende technische Entscheidung, die in der Audit-Chronik sichtbar
-wird. Das Entfernen eines zitierten Axioms ist eine messbare
-Verkleinerung der Vertrauensbasis. Das Hochstufen einer Regel von
-„mit IOU zugelassen“ auf „durch Framework entladen“ ist eine
-konkrete, zuordenbare Verbesserung. **Siehe [Verifikation →
-vertrauenswürdiger Kernel](/de/docs/verification/trusted-kernel).**
+tragende Entscheidung, sichtbar in der Audit-Chronik. Das Entfernen
+eines zitierten Axioms ist eine messbare Verkleinerung der
+Vertrauensbasis. Das Überführen einer mit IOU aufgenommenen Regel in
+einen durch das Framework entladenen Nachweis ist eine konkret
+zurechenbare Verbesserung. **Siehe [Verifikation → vertrauenswürdiger
+Kernel](/de/docs/verification/trusted-kernel).**
 
-## 8. Eine einzige Quelle, keine Abspaltung zwischen Dialekten {#8-single-source-no-fork-between-dialects}
+## 8. Eine einzige Quelle, keine Dialektspaltung {#8-single-source-no-fork-between-dialects}
 
-Der Quellcode eines Verum-Projekts kompiliert für den Interpreter,
-das AOT-Ziel, das GPU-Ziel, das Embedded-Ziel, das
-Verifikations-Audit, den Beweisexport und die Programmextraktion —
-alles aus denselben `.vr`-Dateien. Es gibt keinen
-„Forschungsdialekt“ vs. „Produktionsdialekt“, keinen „geprüften
-Modus“ vs. „ungeprüften Modus“, keinen „strikten Modus“, der die
-halbe Sprache abschaltet.
+Der Quellcode eines Verum-Projekts kompiliert für Interpreter, AOT-Ziel,
+GPU-Ziel, Embedded-Ziel, Verifikationsaudit, Beweisexport und
+Programmextraktion — alles aus denselben `.vr`-Dateien. Es gibt keinen
+„Forschungsdialekt“ gegenüber einem „Produktionsdialekt“, keinen
+„geprüften“ gegenüber einem „ungeprüften“ Modus und keinen
+„Strict-Modus“, der die halbe Sprache abschaltet.
 
-Profile grenzen ein, was die Toolchain ausgibt (ein Embedded-Profil
-entfernt die Heap-Allokator-Abhängigkeit; ein `@no_std`-Profil
-entfernt die Standardbibliothek), aber sie verändern nicht die
-Quellsprache. Eine Funktion, die im Desktop-Profil funktioniert,
-kompiliert identisch im Embedded-Profil, sofern sie nicht von einem
-profilbeschränkten Feature abhängt.
+Profile schränken ein, was die Toolchain erzeugt (ein Embedded-Profil
+entfernt die Heap-Allokator-Abhängigkeit; ein `no_std`-Profil entfernt
+die Standardbibliothek), verändern aber nicht die Quellsprache. Eine
+Funktion aus dem Desktop-Profil kompiliert im Embedded-Profil identisch,
+solange sie kein profilbeschränktes Feature nutzt.
 
-Dieselbe Disziplin gilt für Verifikationsstufen: `@verify(runtime)`
-und `@verify(certified)` sind zwei Attributwerte; der Funktionsrumpf
-ist identisch. Das Hochstufen einer Verifikationsstufe ist eine
-reine Attributänderung, kein Neuschreiben.
+Dieselbe Disziplin gilt für Verifikationsstufen: `@verify(runtime)` und
+`@verify(certified)` sind zwei Attributwerte; der Funktionsrumpf bleibt
+identisch. Das Hochstufen ist eine reine Attributänderung, kein
+Umschreiben.
 
 **Anti-Pattern:** Sprachen, die sich entlang der Verifikations- oder
-Plattformziel-Achse in inkompatible Dialekte aufspalten. Sprachen,
-die neben der Implementierungssprache eine eigene
-„Spezifikationssprache“ verlangen. Sprachen, bei denen die
-verifizierte Teilmenge strikt kleiner als die Implementierungssprache
-ist und bei der Verifikation einer Funktion zum Neuschreiben zwingt.
-Verum lehnt all dies ab.
+Zielplattformachse in inkompatible Dialekte aufspalten. Sprachen, die
+eine separate „Spezifikationssprache“ neben der Implementierungssprache
+verlangen. Sprachen, deren verifizierte Teilmenge strikt kleiner ist als
+die Implementierungssprache und beim Verifizieren zum Neuschreiben
+zwingt. Verum lehnt all dies ab.
 
-**Konsequenz:** Das Refactoring einer Funktion von „unverifiziert
-ausgeliefert“ zu „formal verifiziert ausgeliefert“ ist ein
-Hochstufen der Verifikationsstufe plus gegebenenfalls eine
-Deklaration eines Verfeinerungstyps. Der Funktionsrumpf bewegt sich
-nicht. Dasselbe gilt umgekehrt — das Herabstufen einer Funktion
-(ein Forschungsprototyp, der zurück in ein schnelles Experiment
-fällt) ist eine einzige Attributänderung.
+**Konsequenz:** Der Übergang einer Funktion von „ohne Verifikation
+ausgeliefert“ zu „formal verifiziert ausgeliefert“ besteht aus einer
+Verifikationsstufen-Erhöhung und gegebenenfalls Verfeinerungstypen. Der
+Funktionsrumpf bleibt stehen. Dasselbe gilt umgekehrt — das Herabstufen
+für ein schnelles Experiment ist ebenfalls eine einzige Attributänderung.
 
-## 9. Auditfreundlich per Konstruktion {#9-audit-friendly-by-construction}
+## 9. Von Grund auf auditfreundlich {#9-audit-friendly-by-construction}
 
-Jede Behauptung, die Verum aufstellt, ist **mechanisch
-beobachtbar**. Die Audit-Gates geben strukturiertes JSON aus —
-schemaversioniert, auf eine Kernel-Version festgelegt, zur
-Archivierung geeignet. Vergleichen Sie zwei Berichte über Releases
-hinweg per Diff, um genau zu sehen, was sich an der Vertrauenslage
-des Projekts geändert hat.
+Jede Behauptung von Verum ist **mechanisch beobachtbar**. Die
+Audit-Gates liefern strukturiertes JSON — schemaversioniert, an eine
+Kernel-Version gebunden und archivierbar. Vergleichen Sie zwei Berichte
+über Releases hinweg, um genau zu sehen, was sich an der
+Vertrauenslage des Projekts geändert hat.
 
 Die Audit-Kategorien sind in Bänder gegliedert — Kernel-Korrektheit,
-architektonische Typisierung, Framework-Zitationen,
-Artikulationshygiene, formatübergreifender Beweisexport,
-Mechanisierungs-Roadmaps, Tooling — sowie ein einzelner
-Bundle-Aggregator, der ein projektweites tragendes Gesamturteil
-liefert. Ein grünes Bundle ist eine strukturierte Zusicherung, dass
+Architekturtypisierung, Framework-Zitate, Artikulationshygiene,
+formatübergreifender Beweisexport, Mechanisierungspläne, Tooling sowie
+ein einzelner Bundle-Aggregator, der ein projektweites tragendes Urteil
+erstellt. Ein grünes Bundle ist eine strukturierte Zusicherung, dass
 *jede* aufgeführte Behauptung zum Zeitpunkt des Audits mechanisch
-verifiziert wurde.
+geprüft wurde.
 
-**Anti-Pattern:** Eine „Vertrau mir, es ist verifiziert“-Behauptung,
-die durch kein strukturiertes Artefakt belegt ist. Ein Status-Badge,
-dessen Bedeutung davon abhängt, aus welchem CI-Lauf er stammt. Ein
-Verifikationsmodus, bei dem das Ausbleiben von Warnungen als Erfolg
-interpretiert wird. Verum lehnt all dies ab — ein grünes Audit ist
-ein strukturiertes Artefakt mit stabilem Schema und diff-fähiger
-Form.
+**Anti-Pattern:** Ein „vertrau mir, es ist verifiziert“ ohne
+strukturiertes Artefakt. Ein Status-Badge, dessen Bedeutung davon
+abhängt, aus welchem CI-Lauf er stammt. Ein Verifikationsmodus, bei dem
+das Ausbleiben von Warnungen als Erfolg gedeutet wird. Verum lehnt all
+dies ab — ein grünes Audit ist ein strukturiertes Artefakt mit stabilem
+Schema und vergleichbarer Form.
 
-**Konsequenz:** Die Verifikationslage eines Projekts ist ein
-wartbares Artefakt. Die Einarbeitung neuer Mitwirkender umfasst das
-Lesen der Audit-Chronik statt des Ausfragens leitender
-Ingenieurinnen und Ingenieure über die „wahre“ Vertrauensgrenze des
-Projekts. Compliance-Audits werden zu einem automatisierten
-Chronik-Vergleich. **Siehe [Architecture-as-Types →
+**Konsequenz:** Die Verifikationslage eines Projekts ist ein wartbares
+Artefakt. Das Onboarding neuer Beitragender umfasst das Lesen der
+Audit-Chronik statt Befragungen über die „eigentliche“ Vertrauensgrenze.
+Compliance-Audits werden zu einem automatisierten Chronik-Vergleich.
+**Siehe [Architecture-as-Types →
 Audit-Protokoll](/de/docs/architecture-types/audit-protocol).**
 
-## 10. Radikale Ausdruckskraft, wo sie ihren Platz verdient {#10-radical-expressiveness-where-it-earns-its-keep}
+## 10. Radikale Ausdruckskraft dort, wo sie sich auszahlt {#10-radical-expressiveness-where-it-earns-its-keep}
 
-Die obigen Prinzipien sind Einschränkungen. Die Kehrseite — das, was
-Verum *zulässt* — folgt der Disziplin „Ausdruckskraft, wo sie ihren
-Platz verdient“. Die Sprache erlaubt:
+Die obigen Prinzipien sind Einschränkungen. Die Kehrseite — was Verum
+*zulässt* — folgt der Disziplin „Ausdruckskraft dort, wo sie sich
+auszahlt“. Die Sprache unterstützt:
 
-- **Verfeinerungstypen** im Typsystem, nicht als getrennte Schicht.
-  `Int { self > 0 }` ist ein Typ; Funktionen darüber arbeiten mittels
-  normaler Typinferenz; die SMT-Schicht entlädt die Prädikate an den
-  Verwendungsstellen; die Laufzeit bekommt die Verfeinerung nie zu
-  Gesicht.
-- **Abhängige Typen** mit Σ, Π, Identitätstypen und kubischen
-  Pfaden. Ein `Vec<T, n: Int>`, dessen Länge eine Ganzzahl auf
-  Typebene ist, fügt sich in normale generische Funktionsaufrufe
-  ein. Ein Pfad `Path<A>(a, b)` zwischen zwei Werten ist ein
-  First-Class-Beweis ihrer Gleichheit.
+- **Verfeinerungstypen** direkt im Typsystem, nicht als separate Schicht.
+  `Int { self > 0 }` ist ein regulärer Typ; Funktionen darüber nutzen die
+  normale Typinferenz; die Verifikations-Engine entlädt die Prädikate an
+  den Aufrufstellen; die Laufzeit sieht die Verfeinerung nie.
+- **Abhängige Typen** mit Σ, Π, Identitätstypen und kubischen Pfaden.
+  Ein längenindiziertes Array `[T; n]` (oder `List<T, n>`), dessen Länge
+  eine Ganzzahl auf Typebene ist, fügt sich nahtlos in normale generische
+  Aufrufstellen ein. Ein Pfad `Path<A>(a, b)` zwischen zwei Werten ist
+  ein erstklassiger Beweis ihrer Gleichheit.
 - **Lineare und affine Typen** für Ressourcen, die genau einmal oder
-  höchstens einmal verwendet werden dürfen. Das Attribut
-  `@quantity(0|1|omega)` an einer Bindung wählt die substrukturelle
-  Quantität, ohne die reguläre Typprüfungsdisziplin zu verlassen.
-- **Polymorphismus höherer Ordnung** (`fn<R>(...)`) für
-  Transducer-artige Abstraktionen und CPS-transformierten Code.
-- **Row-Polymorphismus** für strukturell typisierte Records und die
-  offenen Nachrichtentypen, die Frameworks für verteilte Systeme
-  verwenden.
-- **Quotienten-induktive Typen und HITs** für das Schließen über
-  Äquivalenzklassen, freie Monaden und höher-kategoriale Strukturen.
+  höchstens einmal verwendet werden dürfen. Die Binder-Attribute
+  `@quantity(0)`, `@quantity(1)` und `@quantity(omega)` wählen
+  substrukturelle Quantitäten neben `affine`-Typdeklarationen, ohne die
+  reguläre Typprüfungsdisziplin zu verlassen.
+- **Polymorphie höherer Ordnung** (`fn<R>(...)`) für
+  Transducer-Abstraktionen und CPS-transformierten Code.
+- **Zeilenpolymorphie (Row Polymorphism)** für strukturell typisierte
+  Records und offene Nachrichtentypen in verteilten Systemen.
+- **Quotienten-Induktivtypen und HITs** für Äquivalenzklassen, freie
+  Monaden und höherkategoriale Strukturen.
 - **Taktik-DSL mit Metaprogrammierung** für Beweise, die die
-  SMT-Schicht nicht schließen kann. Taktiken erzeugen Kernel-Terme;
-  der Kernel prüft sie; nichts entkommt der Vertrauensgrenze.
-- **Auswertung zur Kompilierungszeit** über dasselbe Kontextsystem,
-  das auch die Laufzeit nutzt. Metaprogrammierung hat Zugriff auf
-  Typinformationen, AST-Zugriff, Codesuche und Schema-Reflexion.
-- **GPU-Lowering** über MLIR für tensorförmige Arbeit, die
-  Parallelität jenseits dessen erfordert, was die SIMD-Schicht der
-  CPU bietet.
+  automatische Verifikations-Engine allein nicht schließt. Taktiken
+  erzeugen Kernel-Terme; der Kernel prüft sie; nichts verlässt die
+  Vertrauensgrenze.
+- **Auswertung zur Kompilierzeit** über dasselbe Kontextsystem wie zur
+  Laufzeit. Metaprogrammierung erhält Zugriff auf Typinformationen,
+  AST-Zugriff, Codesuche und Schema-Reflexion.
+- **GPU-Lowering** über MLIR für tensorförmige Berechnungen, die über
+  CPU-SIMD hinausgehende Parallelität erfordern.
 
-Jedes Feature unterliegt derselben Disziplin wie der Rest der
-Sprache: Zahle nur für das, was du nutzt, kein versteckter Zustand,
-keine versteckte Laufzeit, Maschinerie verschwindet, sofern man sie
-nicht explizit anfordert. Ein Projekt, das keine kubischen Pfade
-benötigt, sieht in seiner kompilierten Binärdatei keinerlei
-Maschinerie für kubische Pfade.
+Jedes Feature unterliegt derselben Disziplin wie der Rest der Sprache:
+Zahle nur für das, was du nutzt, kein versteckter Zustand, keine
+versteckte Laufzeit; die Maschinerie verschwindet, solange sie nicht
+ausdrücklich angefordert wird. Ein Projekt ohne kubische Pfade enthält
+keinerlei Pfad-Maschinerie in seiner kompilierten Binärdatei.
 
-## Wie die Prinzipien zusammenspielen {#how-the-principles-compose}
+## Wie die Prinzipien zusammenwirken {#how-the-principles-compose}
 
-Die Prinzipien setzen sich zu einer einzigen kohärenten Disziplin
-zusammen:
+Die Prinzipien verbinden sich zu einer einzigen kohärenten Disziplin:
 
-- **Pay-for-what-you-use** + **semantische Ehrlichkeit** → eine
-  Standardbibliothek, deren Implementierung pro Zielsystem
-  austauschbar ist, ohne Aufrufstellen zu ändern.
+- **Zahle nur für das, was du nutzt** + **semantische Ehrlichkeit** →
+  eine pro Ziel implementierungsaustauschbare Standardbibliothek ohne
+  Änderungen an Aufrufstellen.
 - **Dreiachsiger Abschluss** + **Architektur ist ein Typ** → eine
-  architektonische Lebenszyklus-Taxonomie, bei der der Status jedes
-  Cogs für den Compiler sichtbar ist und in Audit-Berichten
-  erscheint.
-- **Verifikation ist ein Spektrum** + **eine einzige Quelle, keine
-  Dialekte** → reibungsloser Übergang vom Prototyp zum verifizierten
-  Code, ohne Rümpfe neu zu schreiben.
-- **Kein versteckter Zustand** + **vertrauenswürdige Basis klein
-  genug zum Lesen** → eine Vertrauensgrenze, die aufzählbar und
-  durchgängig prüfbar ist.
-- **Auditfreundlich** + **Architektur ist ein Typ** → diff-fähige
+  Architektur-Lebenszyklus-Taxonomie, in der der Status jedes Cogs für
+  den Compiler sichtbar ist und in Audit-Berichten erscheint.
+- **Verifikation ist ein Spektrum** + **eine einzige Quelle ohne
+  Dialekte** → reibungsloser Übergang vom Prototyp zu verifiziertem Code
+  ohne Umschreiben der Funktionsrümpfe.
+- **Kein versteckter Zustand** + **lesbare vertrauenswürdige Basis** →
+  eine aufzählbare und durchgängig prüfbare Vertrauensgrenze.
+- **Auditfreundlich** + **Architektur ist ein Typ** → vergleichbare
   Audit-Chroniken, in denen jede Architekturänderung eine Spur
   hinterlässt.
-- **Pay-for-what-you-use** + **radikale Ausdruckskraft** → eine
-  Sprache, die abhängige Typen, kubische Pfade, lineare Ressourcen
-  und Metaprogrammierung zulässt, ohne den einfachen Anwendungsfall
-  mit den Kosten zu belasten.
+- **Zahle nur für das, was du nutzt** + **radikale Ausdruckskraft** →
+  eine Sprache mit abhängigen Typen, kubischen Pfaden, linearen
+  Ressourcen und Metaprogrammierung ohne Kosten für den einfachen Fall.
 
-Entfernt man eines der zehn Prinzipien, ändert sich die Sprache.
-Schwächt man eines der zehn ab, verschiebt sich das Zielpublikum.
-Die Kombination ist es, die Verum zu einer einzigen Quellsprache
-über Embedded-Firmware, Anwendungscode, Korrektheits-Engineering und
-reine Mathematik macht.
+Entfernt man eines der zehn Prinzipien, verändert sich die Sprache.
+Schwächt man eines ab, verschiebt sich die Zielgruppe. Erst das
+Zusammenspiel macht Verum zu einer einzigen Quellsprache für
+Embedded-Firmware, Anwendungscode, Korrektheitstechnik und reine
+Mathematik.
 
-## Wie es weitergeht {#where-to-go-next}
+## Nächste Schritte {#where-to-go-next}
 
-- Die [Sprachtour](/de/docs/getting-started/tour) zeigt die
-  Disziplin im Code.
-- [Architecture-as-Types](/de/docs/architecture-types) ist der Ort,
-  an dem der dreiachsige Abschluss und das Prinzip „Architektur ist
-  ein Typ“ im Großen zusammentreffen.
-- [Verifikation](/de/docs/category/verification) zeigt, wie das
-  Spektrum durchgängig umgesetzt ist.
+- Die [Sprachtour](/de/docs/getting-started/tour) zeigt diese Disziplin
+  im Code.
+- [Architecture-as-Types](/de/docs/architecture-types) zeigt, wo
+  dreiachsiger Abschluss und „Architektur ist ein Typ“ im Großen
+  zusammentreffen.
+- [Verifikation](/de/docs/category/verification) erläutert das Spektrum
+  durchgängig.
 - Die [Grammatikreferenz](/de/docs/reference/grammar-ebnf) legt die
-  Oberflächenformen fest.
+  Oberflächenformen verbindlich fest.
 - Das [Audit-Protokoll](/de/docs/architecture-types/audit-protocol)
-  zeigt, wie die mechanische Beobachtbarkeit operationalisiert wird.
+  zeigt die Operationalisierung der mechanischen Beobachtbarkeit.

@@ -6,21 +6,21 @@ description: How to propose changes, open issues, and submit pull requests.
 
 # Contributing to Verum
 
-Thanks for wanting to help. The Verum project has grown through
+Thanks for wanting to help. The Verum project grows through
 contributions of all sizes — documentation fixes, bug reports,
-implementations of substantial features, research prototypes.
+conformance tests, compiler and stdlib implementations, and
+research prototypes.
 
 ## Where to start
 
 ### Using Verum and found a bug
 
 Open an issue on the project repository with:
+
 - `verum --version` output.
 - Minimal reproducer (under 20 lines if possible).
 - What you expected vs what happened.
 - Build command, OS, CPU architecture.
-
-Label templates at the repo root automate the rest.
 
 **If the compiler itself crashed (panic or `segmentation fault`),**
 the toolchain has already written a structured report under
@@ -43,12 +43,12 @@ full workflow.
 
 Small additions: open an issue describing the use case.
 
-Anything touching the language surface, the type system, or the
-stdlib ABI: **write an RFC** first. Template:
-`docs/rfcs/TEMPLATE.md` (not present yet — write the RFC free-form
-until it lands).
+Anything touching the language surface, the type system, the verification
+model, or the stdlib ABI: **propose an RFC** first as a design issue or
+pull request describing the motivation, grammar impact, type-system rules,
+and alternatives.
 
-RFCs undergo a **two-week comment period** before merge. Big ones
+RFCs undergo a **two-week comment period** before merge. Larger proposals
 (type-system changes, verification model) can take longer.
 
 ### Want to implement something
@@ -61,76 +61,102 @@ RFCs undergo a **two-week comment period** before merge. Big ones
 
 ## Development setup
 
+Prerequisites:
+
+- **Rust toolchain**: pinned by `rust-toolchain.toml` (Rust edition 2024; `rustup` auto-installs the pinned nightly channel when you run `cargo`).
+- **LLVM 21**: built locally under `llvm/install/` via `./llvm/build.sh` (`verum_llvm_sys` and `verum_codegen` link against it).
+- **Verification engine**: vendored directly in the workspace.
+- **Host OS**: macOS or Linux.
+
 ```bash
-git clone <repository-url>
+git clone https://github.com/verum-lang/verum.git
 cd verum
-./scripts/bootstrap.sh           # installs Rust 1.82+, LLVM 21, bundled SMT solvers
+./llvm/build.sh                  # builds local LLVM 21 under llvm/install/
 cargo build --release -p verum_cli
 ./target/release/verum --version
 ```
 
-Bootstrap takes 20–40 minutes on first run (LLVM compilation
-dominates).
+The first LLVM build takes 20–40 minutes; subsequent Rust rebuilds are
+incremental.
 
 ### Working on the compiler
 
 ```bash
-cargo build -p verum_compiler
+cargo build --workspace
+cargo test --workspace --lib --bins
 cargo test -p verum_compiler
-cargo bench -p verum_compiler --bench smt_obligations
+cargo bench -p verum_compiler --bench compilation_regression
 ```
 
-Crate map:
-- `verum_lexer`, `verum_fast_parser`, `verum_ast`, `verum_types`,
-  `verum_cbgr`, `verum_smt`, `verum_vbc`, `verum_codegen`,
-  `verum_verification`, `verum_compiler`, `verum_cli`, `verum_lsp`,
-  `verum_workbench`.
+Core crates include `verum_common`, `verum_lexer`, `verum_fast_parser`,
+`verum_parser`, `verum_ast`, `verum_types`, `verum_cbgr`, `verum_smt`,
+`verum_kernel`, `verum_vbc`, `verum_codegen`, `verum_verification`,
+`verum_modules`, `verum_compiler`, `verum_cli`, `verum_lsp`, `verum_dap`,
+and `verum_workbench`.
 
-See [Architecture → Crate map](/docs/architecture/crate-map) for
-what each does.
+See [Architecture → Crate map](/docs/architecture/crate-map) for the full
+workspace map and what each crate owns.
 
-### Working on the stdlib
+### Working on the stdlib and conformance suite
+
+Standard library sources live under `core/` and their conformance suites
+live under `core-tests/` and `vcs/specs/`:
 
 ```bash
-cd core
-# .vr files; edit in place
-cd ..
-cargo test -p verum_compiler --test stdlib
+# Validate core/ stdlib contracts from the compiler test suite
+cargo test -p verum_compiler --test core_stdlib_validation_test
+
+# Run the Verum Conformance Suite (VCS)
+cd vcs
+make test-l0 test-l1
 ```
 
 ### Working on the docs site
 
-Docs live in the website repository
-(separate repo). The site is a Docusaurus project:
+Public documentation lives in the separate `website` repository, built
+with **Omnitron Lumen** and **Prism** using Node 24 and `pnpm`:
 
 ```bash
 cd website
-npm ci
-npm run start
+pnpm install --frozen-lockfile
+pnpm start           # Lumen dev server with live reload
+pnpm check           # Lumen corpus, translation, and conformance gates
+pnpm build           # Full verified production build
 ```
 
-See the website README.
+See the `website` repository `README.md` for registry setup and release
+verification gates.
 
 ## Code standards
 
 ### Rust (compiler code)
 
-- **Formatting**: `cargo fmt` before committing. CI enforces.
-- **Lints**: `cargo clippy --all-targets --all-features -- -D warnings`
-  must pass.
-- **Tests**: unit tests in-file with `#[cfg(test)]`; integration tests
-  in `tests/`. Every new `pub fn` needs a rustdoc comment with an
-  example.
+- **Formatting**: `cargo fmt --all` before committing.
+- **Warnings and lints**: `RUSTFLAGS="-D warnings" cargo build --workspace --locked`
+  and `cargo clippy --workspace --all-targets` must stay clean.
+- **Tests**: place tests in `tests/` (not inline `#[cfg(test)]` blocks).
+  Every new `pub fn` needs a rustdoc comment.
+- **Semantic types**: use `verum_common::{List, Text, Map, Set, Maybe, Shared}`
+  at Verum-facing boundaries rather than raw Rust standard collections.
+- **Bounded traversal**: do not use stack-growing libraries or increased
+  thread stack sizes to work around deep recursion; use explicit bounded
+  work queues and structurally bounded operations.
+- **VBC intrinsics**: implement language and stdlib primitives as VBC
+  intrinsics lowered directly in the interpreter and native backend — never
+  through project-authored C/C++ shims.
 - **Panic policy**: library crates **must not** panic on user input
-  (propagate `Result`). Binary crates (`verum_cli`) may panic on
+  (propagate `Result`). Binary crates (`verum_cli`) may report
   unrecoverable system errors with a clear message.
-- **Unsafe**: paired with a `// SAFETY:` comment justifying the
-  invariant.
+- **Unsafe**: every `unsafe` block must carry a `// SAFETY:` comment
+  justifying the invariant.
 
 ### Verum (stdlib + tests)
 
+- **Grammar**: follow `grammar/verum.ebnf` strictly (`type Name is ...`,
+  `implement`, `mount`, `Heap`, `List`, `Text`, `f"..."`, `@macro(...)`,
+  with no Rust-style `!` macro syntax).
 - **`verum fmt`** before committing.
-- **`verum lint --strict`** must pass.
+- **`verum lint --deny-warnings`** must pass.
 - **Refinement types** wherever the invariant is load-bearing.
 - **`@verify(static)`** is the default; graduate to `@verify(formal)` for
   safety-critical functions.
@@ -146,17 +172,14 @@ type(scope): <subject>
 ```
 
 Types: `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`,
-`chore`. Example:
+`chore`, `ci`. Example:
 
 ```
-feat(smt): add SyGuS adapter integration
+feat(verification): route synthesis obligations for @verify(synthesize)
 
-Route synthesis obligations (@verify(synthesize)) to a SyGuS-capable
-adapter. The default adapter doesn't support SyGuS; the router now
-checks the obligation kind at classification time and dispatches
-accordingly.
-
-Closes #1234.
+Dispatch synthesis obligations to the synthesis-capable verification
+adapter based on obligation classification instead of falling back to
+the default refutation path.
 ```
 
 ### Pull-request flow
@@ -166,36 +189,37 @@ Closes #1234.
 3. Push early, mark as draft.
 4. Address review feedback in additional commits; let reviewers
    see the progression.
-5. When approved, the maintainer squashes + merges.
+5. Keep commit messages clear and self-contained for the long-term
+   repository history.
 
 Do **not** force-push to PR branches during review — it loses the
-discussion context. Additive commits are preferred; squash happens
-at merge time.
+discussion context.
 
 ### Review checklist
 
 Before asking for review:
 
-- [ ] `cargo fmt` clean.
-- [ ] `cargo clippy -- -D warnings` clean.
-- [ ] `cargo test --workspace` passes.
+- [ ] `cargo fmt --all -- --check` clean.
+- [ ] `RUSTFLAGS="-D warnings" cargo build --workspace --locked` clean.
+- [ ] `cargo clippy --workspace --all-targets` clean.
+- [ ] `cargo test --workspace --lib --bins` passes.
+- [ ] `cd vcs && make test-l0 test-l1` passes for language or stdlib changes.
 - [ ] Commit messages follow the format.
 - [ ] New behaviour has tests.
-- [ ] Public API changes documented (rustdoc or website docs).
+- [ ] Public API changes documented (rustdoc and website docs).
 
 ## Licensing
 
-Verum is dual-licensed under **Apache-2.0 OR MIT**. Your
-contributions are accepted under the same terms. By submitting a PR
-you certify compliance with the Developer Certificate of Origin.
+Verum is open source (see the repository `LICENSE` file and workspace
+`Cargo.toml` for the MIT / Apache-2.0 licensing terms). By submitting a
+PR you certify compliance with the Developer Certificate of Origin and
+agree to license your contribution under the project's license.
 
 ## Communication
 
-- **GitHub**: issues and PRs.
-- **Discussions**: for open-ended questions that aren't bug reports.
-- **Matrix**: `#verum:matrix.org`.
-- **Weekly office hours**: Thursday 18:00 UTC on Matrix.
-- **Security**: `security@verum-lang.org` — PGP key in `SECURITY.md`.
+- **GitHub**: issues, pull requests, and Discussions for open-ended questions.
+- **Zulip**: `verum-lang.zulipchat.com` for day-to-day technical discussion and office hours.
+- **Security**: report vulnerabilities privately to `security@verum-lang.org` rather than opening a public issue.
 
 ## Backwards compatibility
 
@@ -230,11 +254,9 @@ deprecation path of at least one minor release.
 
 ## Recognition
 
-Contributions are recorded in the release notes and the
-AUTHORS
-file. Notable contributions — especially sustained effort on stdlib
-modules or new verification backends — are acknowledged in release
-blog posts.
+Contributions are recorded in the commit history and release notes.
+Notable contributions — especially sustained effort on stdlib modules
+or verification infrastructure — are acknowledged in release blog posts.
 
 ## Related
 

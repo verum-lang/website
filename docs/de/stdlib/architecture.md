@@ -1,86 +1,89 @@
 ---
 sidebar_position: 4
 title: Architektur
-description: "Bibliothek für das ATS-V Architectural Type System — kanonische Typen + 32-Muster-Anti-Patterns + MTAC + kontrafaktische Analyse / Adjunktion / Yoneda / Komposition / Korpus / Phasen-Orchestrierung."
+description: "Bibliothek des ATS-V Architectural Type System — kanonische Typen, 46-Muster-Anti-Pattern-Katalog, MTAC sowie Module für kontrafaktische Analyse, Adjunktion, Yoneda, Komposition, Korpus und Phasen-Orchestrierung."
 status: regression-only
 locale: "de"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "0b9f4b909a06ac43"
+canonicalSha256: "c950692efd120ef3"
 slug: "/de/docs/stdlib/architecture"
 ---
 
 # `core.architecture` — ATS-V Architectural Type System {#core-architecture-ats-v-architectural-type-system}
 
-`core.architecture` ist die Verum-native Seite des **Architectural
-Type System v6.5 (ATS-V)**. Es spiegelt die Kernel-seitigen Primitive
-in `crates/verum_kernel::arch*` über den seitenübergreifenden Pin-Test in
-`crates/verum_kernel/tests/k_arch_v_alignment.rs`, der die CI bei jeder
+`core.architecture` ist die Verum-native Seite des **Architectural Type
+System (ATS-V)**. Sie spiegelt die Kernel-seitigen Primitive in
+`crates/verum_kernel/src/arch*.rs` über den zweiseitigen Pin-Test in
+`crates/verum_kernel/tests/k_arch_v_alignment.rs`, der CI bei jeder
 Abweichung fehlschlagen lässt.
 
-## Disziplin der Wiederverwendung vor Neuerfindung {#reuse-over-invention-discipline}
+## Disziplin der Wiederverwendung statt Neuerfindung {#reuse-over-invention-discipline}
 
-Die ATS-V-Erweiterung ist absichtlich KEIN separates Typsystem. Sie
-verwendet die bestehende Sprachoberfläche wieder:
+Die ATS-V-Erweiterung ist bewusst KEIN separates Typsystem. Sie nutzt
+die bestehende Sprachoberfläche wieder:
 
-1. **EIN typisiertes Attribut** — `@arch_module(...)` — erkannt durch
-   compiler-internen Dispatch. Folgt dem Architekturprinzip V8.1 META1
-   und der generischen `identifier(args)`-Form in
-   `grammar/verum.ebnf`.
-2. **DIESE Bibliothek** — Verum-native `type X is variant_list`-Deklarationen,
-   die die Kernel-seitigen Primitive spiegeln.
-3. **Kernel-Entladungsbrücken pro Modul**, deklariert als
-   `@kernel_discharge(<intrinsic>)`-Axiome — eines pro
-   Architektur-Subsystem. Dasselbe Muster wie `core.verify.separation_soundness`
-   und `core.verify.codegen_soundness`.
+1. **Ein typisiertes Attribut** — `@arch_module(...)` — erkannt durch
+   compilerinterne Weiterleitung in der allgemeinen Form
+   `identifier(args)` aus `grammar/verum.ebnf`.
+2. **Diese Bibliothek** — Verum-native `type X is variant_list`- und
+   Record-Deklarationen, die die Kernel-seitigen Primitive spiegeln.
+3. **Modulweise Kernel-Entladungsbrücken**, deklariert als
+   `@kernel_discharge(<intrinsic>)`-Axiome — eine pro Architektur-Teilsystem,
+   nach demselben Muster wie `core.verify.separation_soundness` und
+   `core.verify.codegen_soundness`.
 
-Null neue Schlüsselwörter; null neue Compiler-Phasen; alles nutzt die
-bestehende Attribut-, Axiom- und seitenübergreifende Pin-Maschinerie wieder.
+Keine neuen Schlüsselwörter, keine neuen Grammatikproduktionen; alles
+nutzt die bestehende Attribut-, Axiom- und Alignment-Pin-Maschinerie.
 
 ## Moduldeklarationen und Abdeckung {#module-declarations-and-coverage}
 
-Jedes Modul unter `core/` muss über eine geparste `@arch_module(...)`-Deklaration
-verfügen. Das Gate `pin_universal_arch_module_coverage_in_core` prüft
-Modulattribute und validiert deren Argumente über den Architektur-Attributparser.
-Ein Kommentar mit dem Attributnamen ist keine Deklaration.
-Das Gate meldet fehlende oder fehlerhafte Deklarationen; es weist weder die
-funktionale Korrektheit noch die Vollständigkeit der Architekturanalyse eines Moduls nach.
+Jedes Modul unter `core/` muss eine geparste `@arch_module(...)`-Deklaration
+tragen. Das Gate `pin_universal_arch_module_coverage_in_core` in
+`crates/verum_kernel/tests/k_arch_v_alignment.rs` prüft Modulattribute
+und validiert ihre Argumente mit dem Architektur-Attributparser. Ein
+Kommentar mit dem Attributnamen ist keine Deklaration. Das Gate meldet
+fehlende oder fehlerhafte Deklarationen; es belegt nicht die funktionale
+Korrektheit oder Vollständigkeit der Architekturanalyse eines Moduls.
 
-`Lifecycle.Definition` kennzeichnet eine Definition und kein bewiesenes Theorem.
-Fügen Sie Theorem-Labels, erhaltene Invarianten oder Beweiszeugen nicht allein
-zur Erfüllung der Abdeckung hinzu. Ergänzen Sie nur die Einschränkungen und
-Nachweise, die das Modul tatsächlich liefert. Insbesondere erlegt ein weggelassenes
-Feld `requires` oder `exposes` keine autorisierte Einschränkung auf, während eine
-explizit leere Liste diese Oberfläche auf leer einschränkt. Ein abgeleiteter oder
-Standardwert ist kein Nachweis für eine autorisierte Absicht.
+`Lifecycle.Definition` kennzeichnet eine Definition und kein bewiesenes
+Theorem. Fügen Sie keine Theorem-Etiketten, bewahrten Invarianten oder
+Beweiszeugen allein zur Abdeckung hinzu. Geben Sie nur die Schranken und
+Nachweise an, die das Modul tatsächlich liefert. Insbesondere legt ein
+weggelassenes Feld `requires` oder `exposes` keine verfasste Schranke
+fest, während eine explizit leere Liste diese Oberfläche auf leer
+beschränkt. Ein inferierter oder Standardwert ist kein Nachweis
+verfasster Absicht.
 
-Das typisierte Vokabular wird mit `core.architecture.types` geteilt. Eine Deklaration
-muss weiterhin zusammen mit den aufgelösten Operationen des Compilers, den verfügbaren
-Analyseeingaben und etwaigen unabhängig geprüften Nachweisen interpretiert werden. Siehe
-[abgeleitete und fixierte Architektur](../architecture-types/ats-v2-direction.md) für die
-getrennten Rollen von Deklarationen, abgeleiteten Abhängigkeiten und Beweisverpflichtungen.
+Das typisierte Vokabular wird mit `core.architecture.types` geteilt.
+Eine Deklaration muss stets gemeinsam mit den aufgelösten Operationen
+des Compilers, verfügbaren Analyseeingaben und unabhängig geprüften
+Nachweisen interpretiert werden. Siehe
+[inferierte und fixierte Architektur](../architecture-types/ats-v2-direction.md)
+für die getrennten Rollen von Deklarationen, inferierten Abhängigkeiten
+und Beweisverpflichtungen.
 
-## Modulverzeichnis (12 Dateien, 4 703 Zeilen) {#module-roster-12-files-4-703-lines}
+## Modulverzeichnis {#module-roster}
 
-| Datei | Zeilen | Inhalt |
-|---|---:|---|
-| `types.vr`              | 1767 | Kanonische Primitive — Capability / Boundary / Composition / Lifecycle / Foundation / Tier / MsfsStratum / CveClosure / Shape / CapabilitySchema |
-| `anti_patterns.vr`      |  691 | 32-Muster-Katalog — AntiPatternCode / AntiPatternViolation / Severity / DiagnosticContext + 12 Kernel-Entladungsbrücken |
-| `mtac.vr`               |  458 | Modal-Temporal Architectural Calculus — Modal-/Temporal-/Adjunktionszeugen + kanonischer Beobachterkatalog |
-| `adjunction.vr`         |  294 | Adjunktionsanalysator für Refactorings — CanonicalAdjunction / Refactoring / AdjunctionAnalysis / RefactoringChain |
-| `counterfactual.vr`     |  283 | Nicht-destruktives kontrafaktisches Schließen — ArchMetric / MetricValue / InvariantStatus / CounterfactualReport |
-| `yoneda.vr`             |  244 | Yoneda-Äquivalenzprüfer — ShapeObservation / AgreementStatus / YonedaVerdict |
-| `phase.vr`              |  183 | Orchestrator für ATS-V Phase 6.5 — ModuleArchResult / ArchPhaseReport / CompositionStep / CompositionVerificationReport |
-| `corpus.vr`             |  143 | Cog-übergreifende Invarianten — CorpusInvariant / CorpusViolation / CorpusReport + 4 Basisprüfungen |
-| `composition.vr`        |  128 | Typisierte Operation A ⊗ B — CompositionResult + Assoziativitäts-Pin |
-| `parse.vr`              |  117 | `@arch_module(...)`-Parser-Fehlertyp — ArchParseError (5 Varianten) + Pin für kanonischen Feldkatalog |
-| `capability_ontology.vr`|  112 | Registrierte Custom-Capability-Namen |
-| `mod.vr`                |  283 | Re-Exporte + Modulkopf |
+| Datei | Inhalt |
+|---|---|
+| `types.vr` | Kanonische Primitive — `Capability`, `Boundary`, `Lifecycle`, `Foundation`, `Tier`, `MsfsStratum`, `VerifyStrategy`, `CveClosure`, `ModuleShape`, `CapabilitySchema` sowie CVE-Architektur-Spezifikationstypen (`ExecutabilitySense`, `CognitiveSubstrate`, `FormalAnchoring`, `Purpose`, `SelfReferenceWitness`) |
+| `anti_patterns.vr` | 46-Muster-Katalog — `AntiPatternCode`, `AntiPatternViolation`, `Severity`, `DiagnosticContext`, reine Hilfsfunktionen und 20 Kernel-Entladungsbrücken |
+| `mtac.vr` | Modal-Temporaler Architekturkalkül — `TimePoint`, `Decision`, `Observer`, `ArchProposition`, `ModalAssertion`, `ArchEvolution`, `CounterfactualPair`, `AdjunctionWitness` und das kanonische 5-Beobachter-Register |
+| `adjunction.vr` | Adjunktions-Analysator für Refactorings — `CanonicalAdjunction`, `RefactoringDirection`, `Refactoring`, `AdjunctionVerdict`, `AdjunctionAnalysis`, `RefactoringChain`, `ChainAnalysis` |
+| `counterfactual.vr` | Zerstörungsfreie kontrafaktische Analyse — `ArchMetric`, `MetricValue`, `InvariantStatus`, `MetricComparison`, `InvariantEvaluation`, `CounterfactualReport` |
+| `yoneda.vr` | Yoneda-Äquivalenzprüfer — `ShapeObservation`, `AgreementStatus`, `ObserverAgreement`, `YonedaVerdict` |
+| `phase.vr` | Oberfläche des ATS-V-Kompilierphasen-Orchestrators — `ModuleArchResult`, `ArchPhaseReport`, `CompositionStep`, `CompositionVerificationReport` |
+| `corpus.vr` | Cog-übergreifende Invarianten — `CorpusInvariant`, `CorpusViolation`, `CorpusReport` und 4 Basisprüfungen |
+| `composition.vr` | Typisierte Komposition `A ⊗ B` — `CompositionResult` und Assoziativitäts-Pin |
+| `parse.vr` | Fehlertyp des `@arch_module(...)`-Parsers — `ArchParseError` (5 Varianten) und 13-Felder-Roster-Pin (`arch_module_canonical_fields`) |
+| `capability_ontology.vr` | Registrierte benutzerdefinierte Capability-Namen (`CapabilityRegistration`, `ATS_V_CANONICAL_CAPABILITIES`) |
+| `mod.vr` | Modulwurzel und Re-Exporte |
 
 ## Kanonische Primitive (`types.vr`) {#canonical-primitives-types-vr}
 
-Jede Variante unten ist direkt aus `core/architecture/types.vr` übernommen. Eine
-Capability legt fest, welche Operationen ein Cog auf einer markierten Ressource
-ausführen darf.
+Jede Variante unten ist in `core/architecture/types.vr` deklariert. Eine
+Capability legt fest, welche Operationen ein Cog auf einer markierten
+Ressource ausführen darf.
 
 ```verum
 public type Capability is
@@ -95,7 +98,7 @@ public type Capability is
     | CustomCapability(Text);   // in capability_ontology.vr registriert
 
 public type Foundation is
-    | ZfcTwoInacc               // der Standardwert in @arch_module
+    | ZfcTwoInacc               // Standard in @arch_module
     | Hott
     | Cubical
     | Cic
@@ -104,13 +107,12 @@ public type Foundation is
     | CustomFoundation(Text, Text);
 
 public type MsfsStratum is
-    | LFnd                      // fundamental — die meisten Module liegen hier
+    | LFnd                      // grundlegend — hier liegen die meisten Module
     | LCls
     | LClsTop
     | LAbs;
 
-// Neun Lebenszyklusstufen, und die meisten tragen ein Begründungs-Text.
-// Es gibt kein `Sketch`, `Lemma` oder `Deprecated`.
+// Neun Lebenszyklusstufen; die meisten tragen einen Begründungstext oder eine Bedingungsliste.
 public type Lifecycle is
     | Hypothesis(ConfidenceLevel)
     | Plan(Text)
@@ -123,54 +125,70 @@ public type Lifecycle is
     | Obsolete(Text, Maybe<Text>);
 ```
 
-Ein Modulkopf kann Definitionen beschreiben, ohne einen Beweis zu behaupten. Zum
-Beispiel deklariert das Windows-Fehlercode-Modul:
+Ein Modulkopf kann Definitionen beschreiben, ohne einen Beweis zu
+behaupten. Beispielsweise deklariert das Windows-Fehlercode-Modul:
 
 ```verum
 @arch_module(lifecycle = Lifecycle.Definition)
 module core.sys.windows.winerror;
 ```
 
-## Anti-Pattern-Katalog (`anti_patterns.vr`) {#anti-pattern-roster-antipatterns-vr}
+## Anti-Pattern-Register (`anti_patterns.vr`) {#anti-pattern-roster-antipatterns-vr}
 
-32 kanonische Anti-Patterns, jeweils mit einem stabilen AntiPatternCode (z. B.
-`AP001_GodModule`, `AP017_FoundationDowngrade`,
-`AP032_CorpusObservationGap`). Jede Verletzung erscheint mit einem
-DiagnosticContext (Modul / Span / Schweregrad / Kernel-Entladungszeuge),
-der durch die Standard-Diagnosepipeline fließt — keine
-Seitenkanal-Berichterstattung.
+46 kanonische Anti-Patterns in fünf Bändern, jedes mit einem stabilen
+Code-String `ATS-V-AP-NNN`, den `anti_pattern_code_str` liefert:
 
-Schweregradstufen: `Hint | Info | Warning | Error | KernelBlock`. Die
-oberste Stufe (`KernelBlock`) lässt die Verifikationsphase hart fehlschlagen;
-die übrigen erscheinen als Diagnosen, ohne anzuhalten.
+- **AP-001..010** — Capability- und Kompositionskern (z. B. `CapabilityEscalation`, `CapabilityLeak`, `DependencyCycle`, `LifecycleRegression`).
+- **AP-011..026** — Grenz-, Lebenszyklus- und Capability-Ontologie-Erweiterungen (z. B. `AbsoluteBoundaryAttempt`, `FoundationDowngrade`, `DeclarationDrift`).
+- **AP-027..032** — Modal-temporale MTAC-Zweige (z. B. `TemporalInconsistency`, `CounterfactualBrittleness`, `YonedaInequivalentRefactor`).
+- **AP-033..040** — Band für CVE-Artikulationshygiene (z. B. `RetractedCitationUse`, `BoundlessAudit`, `SelfReferenceWithoutOperator`).
+- **AP-041..046** — Band für Beweisehrlichkeit und Anti-Reward-Hacking (`VacuousContract`, `SilentAdmitLeak`, `BareBoolWitnessField`, `MissingNonVacuityWitness`, `UncertifiedBuiltinOrAxiom`, `MissingNegativeControl`).
 
-## Modal-Temporal Architectural Calculus (`mtac.vr`) {#modal-temporal-architectural-calculus-mtac-vr}
-
-MTAC formalisiert die zeitliche Entwicklung von Architekturformen:
+Jede `AntiPatternViolation` trägt `code`, `severity`, `summary`,
+`human_message` und `auto_fix_suggestion: Maybe<Text>`, während
+`DiagnosticContext` die Felder `cog_name` und `parent_module` liefert.
 
 ```verum
-public type ModalKind is Necessity | Possibility | Strict | Weak;
-public type TemporalKind is Always | Eventually | Until | Since;
+public type Severity is
+    | Error     // harter Fehler — bricht strikte Audits ab
+    | Warning   // nicht blockierend — Standard im Soft-Modus
+    | Hint;     // hinweisende Verbesserung
+```
 
-public fn modal_is_temporal(m: &ModalKind) -> Bool;
-public fn modal_is_modal(m: &ModalKind) -> Bool;
-public fn time_point_precedes(a: &TimePoint, b: &TimePoint) -> Bool;
+## Modal-Temporaler Architekturkalkül (`mtac.vr`) {#modal-temporal-architectural-calculus-mtac-vr}
+
+MTAC formalisiert die zeitliche und entscheidungsverzweigte Entwicklung
+von Architektur-Shapes über `TimePoint`, `Decision`, `Observer`,
+`ArchProposition`, `ModalAssertion`, `ArchEvolution`,
+`CounterfactualPair` und `AdjunctionWitness`:
+
+```verum
+public type ModalAssertion is
+    | Necessity(ArchProposition)
+    | Possibility(ArchProposition)
+    | Eventually(ArchProposition)
+    | Always(ArchProposition)
+    | Until(ArchProposition, ArchProposition)
+    | CounterfactualImpl(ArchProposition, ArchProposition);
+
+public fn modal_is_temporal(m: ModalAssertion) -> Bool;
+public fn modal_is_modal(m: ModalAssertion) -> Bool;
+public fn time_point_precedes(a: TimePoint, b: TimePoint) -> Bool;
 public fn observer_full_canonical_roster() -> List<Observer>;
 public fn adjunction_witness_is_adjoint_of(
-    w: &AdjunctionWitness, f: &Functor, g: &Functor
+    a: AdjunctionWitness, b: AdjunctionWitness
 ) -> Bool;
 ```
 
-## Kontrafaktisches Schließen (`counterfactual.vr`) {#counterfactual-reasoning-counterfactual-vr}
+## Kontrafaktische Analyse (`counterfactual.vr`) {#counterfactual-reasoning-counterfactual-vr}
 
-Nicht-destruktive „Was-wäre-wenn“-Analyse auf Architekturmetriken:
-„Würde dieses Refactoring die Invariante X bewahren, wenn ich es anwende?“ Die
-Engine mutiert niemals die maßgeblichen Register — jedes Kontrafaktum
-wird gegen ein temporäres Overlay berechnet und verworfen.
+Zerstörungsfreie „Was-wäre-wenn“-Analyse über Architekturmetriken:
+„Würde dieses Refactoring Invariante X bewahren, wenn wir eine
+alternative Entscheidung träfen?“ Beide Entscheidungen bleiben typisierte
+Shapes; die Engine berechnet vergleichende Metriken, ohne Quellregister
+zu verändern.
 
 ```verum
-// Zehn Metriken, jeweils ein ZÄHLER oder eine Ordinalzahl über eine Dimension —
-// nicht die fünf Aggregatnamen, die diese Seite früher auflistete.
 public type ArchMetric is
     | ExposedCapabilityCount
     | RequiredCapabilityCount
@@ -181,11 +199,10 @@ public type ArchMetric is
     | CompositionDegree
     | LinearResourceCount
     | StratumOrdinal
-    | CveCompleteness;
+    | CveCompleteness
+    | StrictModeFlag
+    | CustomMetric(Text);
 
-// Der Bericht benennt die beiden ENTSCHEIDUNGEN, die er vergleicht, und enthält
-// Ergebnisse pro Metrik und pro Invariante; es gibt kein Basis-/Kontrafaktum-Map-Paar
-// und kein `is_safe`.
 public type CounterfactualReport is {
     schema_version:          Int,
     pair_name:               Text,
@@ -198,16 +215,25 @@ public type CounterfactualReport is {
 };
 ```
 
-## Adjunktionsanalysator (`adjunction.vr`) {#adjunction-analyzer-adjunction-vr}
+`overall_stable` gilt genau dann, wenn `invariant_evaluations` nicht
+leer ist und jede Auswertung den Status `InvariantStatus.HoldsBoth`
+trägt.
 
-Identifiziert kanonische Adjunktionen in der Codebasis und schlägt
-Refactoring-Ketten vor, die sie bewahren. Das Muster „F ⊣ G“ wird
-strukturell erkannt (Hom-Mengen-Isomorphie, bezeugt an der Aufrufgrenze);
-Refactorings, die die Adjunktion stören, erscheinen als Diagnosen.
+## Adjunktions-Analysator (`adjunction.vr`) {#adjunction-analyzer-adjunction-vr}
+
+Modelliert Architektur-Refactorings als adjungierte Funktorpaare
+`F: Old → New ⊣ G: New → Old` und erkennt vier kanonische Adjunktionen
+(`InlineExtract`, `SpecialiseGeneralise`, `DecomposeCompose`,
+`StrengthenWeaken`) sowie `CustomAdjunction(Text)`. Die Analyse liefert
+eine `AdjunctionAnalysis` mit dem Urteil `Accepted`, `BrokenAdjointPair`,
+`PreservationFailure` oder `GainClaimFailure` und komponiert Ketten über
+`RefactoringChain` / `ChainAnalysis`.
 
 ## Yoneda-Äquivalenzprüfer (`yoneda.vr`) {#yoneda-equivalence-checker-yoneda-vr}
 
-`YonedaVerdict` ist ein RECORD, kein Summentyp:
+`YonedaVerdict` ist ein Record, der die Übereinstimmung über das
+kanonische Fünf-Beobachter-Register (`EndUser`, `PeerCog`,
+`Stakeholder`, `Auditor`, `Adversary`) zusammenfasst:
 
 ```verum
 public type YonedaVerdict is {
@@ -218,62 +244,74 @@ public type YonedaVerdict is {
 };
 ```
 
-Zwei Architekturformen sind genau dann Yoneda-äquivalent, wenn sie bei allen
-Beobachtern übereinstimmen, was `equivalent` meldet; der Prüfer zählt den
-kanonischen Beobachterkatalog auf und protokolliert die Übereinstimmung JEDES
-Beobachters in `agreements`, mit `disagreement_count` als Zusammenfassung.
-Lesen Sie die abweichenden Beobachter aus `agreements` aus — das Urteil
-trägt kein einzelnes Gegenbeispiel.
-
-Das Urteil und die Beobachtungstypen sind in `core/architecture/yoneda.vr` deklariert.
+Zwei Architektur-Shapes sind genau dann Yoneda-äquivalent, wenn
+`agreements` nicht leer ist und jeder kanonische Beobachter
+`AgreementStatus.Agree` projiziert. Prüfen Sie `agreements` direkt, um
+die Basis- und Alternativ-`ShapeObservation` jedes Beobachters zu sehen
+und abweichende Beobachter zu identifizieren; `disagreement_count` zählt
+die `Disagree`-Einträge.
 
 ## Komposition (`composition.vr`) {#composition-composition-vr}
 
-Operation A ⊗ B mit einem Assoziativitäts-Pin: `(A ⊗ B) ⊗ C ≡ A ⊗ (B ⊗ C)`
-muss für jedes komponierbare Tripel gelten. Der Pin-Test lässt die CI bei
-jeder Abweichung der `CompositionResult`-Semantik fehlschlagen.
+Die typisierte Komposition `A ⊗ B` liefert `CompositionResult`
+(`Composed(ModuleShape) | Rejected(List<AntiPatternViolation>)`) und
+unterliegt dem Assoziativitäts-Pin `(A ⊗ B) ⊗ C ≡ A ⊗ (B ⊗ C)` für
+jedes paarweise kompatible Tripel.
 
-## Korpusinvarianten (`corpus.vr`) {#corpus-invariants-corpus-vr}
+## Korpus-Invarianten (`corpus.vr`) {#corpus-invariants-corpus-vr}
 
-Cog-übergreifende Invarianten, die über den gesamten Abhängigkeitsgraphen
-gelten — nicht pro Modul, sondern auf Korpusebene. Vier Basisprüfungen:
-Fundament-Monotonie, Lebenszyklus-Monotonie, Stratum-Einhaltung,
-CVE-Abschluss-Erhaltung. Jede Verletzung trägt die beiden beteiligten Cogs
-plus den Zeugen.
+Cog-übergreifende Invarianten gelten über den gesamten
+Abhängigkeitsgraphen statt nur für ein einzelnes Modul. Die vier
+kanonischen `CorpusInvariant`-Prüfungen sind:
+
+- `NoCircularDependencies` — der Kompositionsgraph ist über alle Cogs hinweg azyklisch.
+- `FoundationConsistency` — alle Cogs teilen dieselbe Grundlage, oder Paare unterschiedlicher Grundlagen deklarieren ein explizites `@framework(bridge_corpus, ...)`.
+- `NoLAbsClaim` — kein Cog deklariert `MsfsStratum.LAbs`.
+- `CapabilityClosure` — jede benötigte Capability wird von einem produzierenden Cog offengelegt oder ist mit `transfers_privilege: true` in `capability_ontology` registriert.
+
+Jede `CorpusViolation` trägt `kind`, `summary`, `human_message` und
+`affected_cogs`.
 
 ## Phasen-Orchestrator (`phase.vr`) {#phase-orchestrator-phase-vr}
 
-Der Einstiegspunkt für ATS-V Phase 6.5. Die Kompilierung pro Modul läuft
-über `phase::run_module(...)`; die modulübergreifende Komposition läuft
-über `phase::compose(...)`. Beide geben strukturierte Berichte mit
-vollständigen Diagnose-Payloads zurück.
+`core.architecture.phase` spiegelt `verum_kernel::arch_phase`, das
+zwischen Typinferenz und VBC-Codegenerierung läuft (verdrahtet in
+`crates/verum_compiler/src/pipeline/ats_v_phase.rs`). Die Verum-Seite
+stellt `ModuleArchResult`, `ArchPhaseReport`, `CompositionStep`,
+`CompositionVerificationReport`, reine Tragfähigkeits- und
+Aggregationshilfsfunktionen (`module_arch_result_is_load_bearing`,
+`arch_phase_report_is_load_bearing`, `arch_phase_report_total_violations`,
+`composition_verification_is_load_bearing`) sowie die Brücke
+`@kernel_discharge("kernel_arch_phase_orchestrator")` bereit, die von
+`verum_kernel::arch_phase::run_arch_phase` getragen wird.
 
 ## Status {#status}
 
 | Datei | Status |
 |---|---|
-| `mod.vr` / `types.vr` | **undokumentiert** — kanonische Primitive + Re-Exporte — noch keine Konformitäts-Suite |
-| `anti_patterns.vr` | **unverifiziert** — vollständiger 32-Muster-Katalog — [core-tests/architecture/anti_patterns](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/anti_patterns) |
-| `mtac.vr` | **unverifiziert** — vollständige MTAC-Primitive + Hilfsfunktionen — [core-tests/architecture/mtac](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/mtac) |
-| `counterfactual.vr` | **unverifiziert** — vollständige Berichtsoberfläche — [core-tests/architecture/counterfactual](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/counterfactual) |
-| `adjunction.vr` | **unverifiziert** — Analysator + Refactoring-Kette — [core-tests/architecture/adjunction](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/adjunction) |
-| `yoneda.vr` | **unverifiziert** — Prüfer + Beobachterkatalog — [core-tests/architecture/yoneda](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/yoneda) |
-| `composition.vr` | **nur Regression** — ⊗ + Assoziativitäts-Pin — [core-tests/architecture/composition](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/composition) |
-| `corpus.vr` | **nur Regression** — 4 Basis-Invarianten — [core-tests/architecture/corpus](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/corpus) |
-| `phase.vr` | **nur Regression** — Orchestrator-Oberfläche — [core-tests/architecture/phase](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/phase) |
-| `parse.vr` | **nur Regression** — Parser-Fehler + Katalog-Pin — [core-tests/architecture/parse](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/parse) |
-| `capability_ontology.vr` | **unverifiziert** — Custom-Capability-Register — [core-tests/architecture/capability_ontology](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/capability_ontology) |
+| `mod.vr` | **undocumented** — Modulwurzel und Re-Exporte |
+| `types.vr` | **unverified** — kanonische Primitive — [core-tests/architecture/types](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/types) |
+| `anti_patterns.vr` | **unverified** — 46-Muster-Katalog und Brücken — [core-tests/architecture/anti_patterns](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/anti_patterns) |
+| `mtac.vr` | **unverified** — MTAC-Primitive und Hilfsfunktionen — [core-tests/architecture/mtac](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/mtac) |
+| `counterfactual.vr` | **unverified** — kontrafaktische Metriken und Bericht — [core-tests/architecture/counterfactual](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/counterfactual) |
+| `adjunction.vr` | **unverified** — Analysator und Refactoring-Kette — [core-tests/architecture/adjunction](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/adjunction) |
+| `yoneda.vr` | **unverified** — Prüfer und Beobachter-Register — [core-tests/architecture/yoneda](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/yoneda) |
+| `composition.vr` | **regression-only** — `⊗`-Komposition und Assoziativitäts-Pin — [core-tests/architecture/composition](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/composition) |
+| `corpus.vr` | **regression-only** — 4 Basis-Invarianten — [core-tests/architecture/corpus](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/corpus) |
+| `phase.vr` | **regression-only** — Orchestrator-Oberfläche — [core-tests/architecture/phase](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/phase) |
+| `parse.vr` | **regression-only** — Parser-Fehler und 13-Felder-Roster-Pin — [core-tests/architecture/parse](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/parse) |
+| `capability_ontology.vr` | **unverified** — Register benutzerdefinierter Capabilities — [core-tests/architecture/capability_ontology](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/capability_ontology) |
 
-## Seitenübergreifende Ausrichtung {#cross-side-alignment}
+## Zweiseitige Ausrichtung {#cross-side-alignment}
 
-Die Kernel-seitigen Primitive liegen in `crates/verum_kernel::arch*`.
-`crates/verum_kernel/tests/k_arch_v_alignment.rs` ist der seitenübergreifende
-Pin: Jede Abweichung (neue Variante auf einer Seite, umbenanntes Feld auf der
-anderen, Umsortierung der Schweregradstufen) lässt die CI vor dem Merge
-fehlschlagen.
+Die Kernel-seitigen Primitive liegen in `crates/verum_kernel/src/arch*.rs`.
+`crates/verum_kernel/tests/k_arch_v_alignment.rs` bildet den zweiseitigen
+Pin: Jede Abweichung (eine neue Variante auf einer Seite, ein
+umbenanntes Feld auf der anderen oder eine Abweichung der
+Schweregrad-Bänder) lässt CI vor dem Merge fehlschlagen.
 
-Dies ist dieselbe Ausrichtungsdisziplin wie
-`crates/verum_common/src/well_known_types.rs`
-↔ `core/base/primitives.vr` — eine einzige kanonische Quelle der Wahrheit auf
-der Kernel-Seite, eine Verum-native Projektion auf der Bibliotheksseite, und ein
-Pin-Test, der bei Abweichungen fehlschlägt.
+Dies folgt derselben Ausrichtungsdisziplin wie
+`crates/verum_common/src/well_known_types.rs` ↔
+`core/base/primitives.vr` — eine einzige kanonische Wahrheitsquelle auf
+der Kernel-Seite, eine Verum-native Projektion auf der Bibliotheksseite
+und ein Pin-Test, der bei Drift anschlägt.

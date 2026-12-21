@@ -1,16 +1,16 @@
 ---
 sidebar_position: 5
 title: レイアウト
-description: Rect、Constraint、Flex、Grid — 相互補完的な 3 つのレイアウトエンジン。
+description: Rect、LayoutConstraint、FlexLayout、GridLayout — 相互補完的な 3 つのレイアウトエンジン。
 locale: "ja"
 canonicalId: "stdlib/term/concepts/layout-system"
-canonicalSha256: "b76ef80b5c4bca97"
+canonicalSha256: "a0290552b05bf6a7"
 slug: "/ja/docs/stdlib/term/concepts/layout-system"
 ---
 
 # レイアウト {#layout}
 
-`core.term.layout` には 3 つのレイアウトエンジンが含まれています。これらは代替関係にあるのではなく、それぞれ異なる形状の問題に適したツールです。3 つすべてが共通の出力である `List<Rect>` を共有しているため、1 つのビュー内で自由に組み合わせることができます。
+`core.term.layout` には 3 つのレイアウトエンジンが含まれています。これらは代替関係にあるのではなく、それぞれ異なる形状の問題に適したツールです。3 つとも `Rect` 領域を出力する（`TermLayout` と `FlexLayout` は `List<Rect>`、`GridLayout` は `List<List<Rect>>`）ため、1 つのビュー内で自由にネストして組み合わせられます。
 
 ## `Rect` {#rect}
 
@@ -29,10 +29,10 @@ fn main() {
 
 ## `Constraint` — 線形スプリッタ {#constraint-linear-splitter}
 
-最もシンプルなエンジンです。サイズ指定ルールのリストに従って、1 つの `Rect` を 1 つの軸に沿って分割します。
+最も単純なエンジンで、1 つの `Rect` をサイズ規則リストに沿って単一軸で分割します。`core.term.layout` は `LayoutConstraint` と `TermLayout` を定義し、短縮エイリアス `Constraint` と `Layout` としても再エクスポートしています。
 
 ```verum
-public type Constraint is
+public type LayoutConstraint is
     | Length(Int)
     | Min(Int)
     | Max(Int)
@@ -41,36 +41,48 @@ public type Constraint is
     | Fill(Int);
 
 let chunks = TermLayout.vertical()
-    .constraints([LayoutConstraint.Length(3), LayoutConstraint.Min(5), LayoutConstraint.Length(1)])
+    .constraints([
+        LayoutConstraint.Length(3),
+        LayoutConstraint.Fill(1),
+        LayoutConstraint.Length(1),
+    ])
     .split(frame.size());
 ```
 
-`Fill(n)` は貪欲（greedy）なバリアントで、すべての `Fill` 制約が `n` で重み付けして残りの領域を分け合います。`Min` と `Max` はクランプを行います。`Percentage(p)` は親の `p/100` を取得します。`Ratio(a, b)` は親の `a / (a + b)` を取得します。
+ソルバーは `Length` → `Min`/`Max` → `Percentage` → `Ratio` → `Fill` の優先順位で 5 回の貪欲パスにより制約を解決します。
 
-折り返しが不要な 1 次元の分割（ツールバー / メイン / ステータス行）がある場合は `Constraint` を使用してください。
+- `Length(n)` は厳密に `n` セルを確保します（残余領域でクランプ）。
+- `Min(n)` は最低 `n` セルを保証し、`Max(n)` は上限を `n` セルに抑えます。
+- `Percentage(p)` は利用可能領域の `p / 100` を取ります（`0..100` および残余領域でクランプ）。
+- `Ratio(num, den)` は先行パス後の残余領域から `num / den` を取ります。
+- `Fill(w)` は貪欲バリアントです。すべての `Fill` 制約が重み `w` に応じて残余領域を分配し、丸め誤差の余りは最後の `Fill` 項目へ割り当てられます。
+
+折り返し不要な 1 次元分割（ツールバー / 本文 / ステータス行）には `TermLayout` を使います。
 
 ## `Flex` — CSS Flexbox Level 1 {#flex-css-flexbox-level-1}
 
 ```mermaid
 flowchart LR
     direction LR
-    C["コンテナ Rect"] --> Items["アイテム"]
-    Items -->|flex-grow/shrink| G["伸縮"]
-    Items -->|flex-basis| B["基底サイズ"]
-    Items -->|justify-content| J["主軸揃え"]
-    Items -->|align-items| A["交差軸揃え"]
-    A --> Out[List&lt;Rect&gt;]
+    C[Container Rect] --> Items
+    Items -->|flex-grow/shrink| G[Growing]
+    Items -->|flex-basis| B[Basis]
+    Items -->|justify-content| J[Justified]
+    Items -->|align-items| A[Cross-aligned]
+    A --> Out["List<Rect>"]
 ```
 
-完全な CSS Flexbox：
+完全な CSS Flexbox を備えています。
 
-* `FlexDirection`: `Row | RowReverse | Column | ColumnReverse`
-* `FlexWrap`: `NoWrap | Wrap | WrapReverse`
-* `JustifyContent`: `FlexStart | FlexEnd | Center | SpaceBetween | SpaceAround | SpaceEvenly`
-* `AlignItems` / `AlignContent`: `Stretch | FlexStart | FlexEnd | Center | Baseline | SpaceBetween | SpaceAround`
-* アイテムごとの指定：`basis`、`grow`、`shrink`、`min_size`、`max_size`、`align_self`。
+* `FlexDirection`：`Row | RowReverse | Column | ColumnReverse`
+* `FlexWrap`：`NoWrap | Wrap | WrapReverse`
+* `JustifyContent`：`FlexStart | FlexEnd | Center | SpaceBetween | SpaceAround | SpaceEvenly`
+* `AlignItems`：`Stretch | FlexStart | FlexEnd | Center | Baseline`
+* `AlignContent`：`FlexStart | FlexEnd | Center | Stretch | SpaceBetween | SpaceAround`
+* `FlexBasis`：`Auto | Fixed(Int) | Percentage(Int)`
+* `FlexItem` ごとのビルダー：`.fixed(n)`、`.percentage(p)`、`.grow(g)`、`.shrink(s)`、`.min(n)`、`.max(n)`、`.align(alignment)`。
 
-grow/shrink アルゴリズムは CSS 仕様に厳密に従います。`min_size` または `max_size` の境界に達したアイテムは固定（freeze）され、すべてのアイテムが固定されるか配分すべき空き領域がなくなるまで、残りの空き領域が未固定のアイテム間で再配分されます。
+伸縮アルゴリズムは CSS 仕様に従います。`min_size` または `max_size` の境界に達した要素を凍結し、すべての要素が凍結されるか残余空間がなくなるまで未凍結要素へ空き領域を再配分します。
 
 ```verum
 let layout = FlexLayout.row()
@@ -87,18 +99,18 @@ let items = [
 let rects = layout.compute(frame.size(), &items);
 ```
 
-ツールバーや水平方向に引き伸ばす行など、アイテムごとの伸縮制御が必要な 1 次元レイアウトには `Flex` を使用してください。
+ツールバー、横に引き伸ばす行、折り返しカード配置など、要素ごとの伸長制御が要る 1 次元レイアウトには `FlexLayout` を使います。
 
 ## `Grid` — CSS Grid Level 1 {#grid-css-grid-level-1}
 
-完全な CSS 単位語彙を備えた 2 次元トラック：
+CSS 風トラックサイズ指定を備えた 2 次元グリッドです。
 
 ```verum
 public type GridTrack is
-    | Fixed(Int)            // 固定サイズ
-    | Fr(Float)               // 残余の比率
-    | MinMax(Int, Int)      // 下限..上限
-    | Auto;                 // コンテンツサイズ（フォールバック 1）
+    | Fixed(Int)            // 厳密なセル数
+    | Fr(Float)             // 残余の比率単位
+    | MinMax(Int, Int)      // 最小・最大セル数
+    | Auto;                 // レイアウト上は Fr(1.0) として扱う
 
 let grid = GridLayout.new(
         [GridTrack.Fr(1.0), GridTrack.Fr(2.0), GridTrack.Fixed(20)],
@@ -106,50 +118,62 @@ let grid = GridLayout.new(
     )
     .gap(1);
 
-let cells = grid.compute(frame.size());  // List<List<Rect>>, [row][col]
+let area = frame.size();
+let cells = grid.compute(&area);  // List<List<Rect>>, [row][col]
 ```
 
-ダッシュボードやラベル列と値列を持つフォームなど、行と列の両方を同時に一貫して揃えたい場所には `Grid` を使用してください。
+ダッシュボードやラベル列・入力列を持つフォームなど、行*と*列を同時に揃えたい場面では `GridLayout`（`.gap(n)`、`.column_gap(n)`、`.row_gap(n)` をサポート）を使います。
 
 ## ショートカット {#shortcuts}
 
-最も一般的なレイアウトはあらかじめ用意されています：
+頻出レイアウトは `core.term.layout.shortcuts` に用意されています。
 
 ```verum
 mount core.term.layout.shortcuts.*;
 
 let (header, body, footer) = header_body_footer(area, 3, 1);
 let (sidebar, main)        = sidebar_main(area, 25);
-let (cells)                = equal_columns(area, 4);
-let (rows)                 = equal_rows(area, 3);
-let centered_area          = centered(area, 60, 20);  // 中央に 60×20 のボックス
+let cols                   = equal_columns(area, 4);
+let rows                   = equal_rows(area, 3);
+let centered_area          = centered(area, 60, 20);  // 中央に 60×20 の箱
 ```
+
+パーセント分割用に `percentage_split(area, &pcts)` と `percentage_rows(area, &pcts)` も提供されています。
 
 ## レスポンシブ {#responsive}
 
+`core.term.layout.responsive` は `Breakpoint` をレコードとして定義し、4 つの標準幅しきい値を用意しています：`MOBILE`（`0..79` 列）、`TABLET`（`80..119` 列）、`DESKTOP`（`120..159` 列）、`WIDE`（`160+` 列）。
+
 ```verum
+mount core.term.layout.responsive.{
+    Breakpoint, MOBILE, TABLET, DESKTOP, WIDE,
+    current_breakpoint, matches_breakpoint, responsive,
+};
+
 public fn current_breakpoint(width: Int) -> Breakpoint;
+public fn matches_breakpoint(width: Int, bp: &Breakpoint) -> Bool;
 ```
 
-`Breakpoint.Mobile`（80 列未満）、`Tablet`（120 未満）、`Desktop`（180 未満）、`Wide`（180 以上）を返します。`view()` 内でこれを使用してサイズごとに異なるレイアウトを選択します：
+`view()` 内で `matches_breakpoint` や `responsive` を使い、端末幅に応じてレイアウトを切り替えます。
 
 ```verum
-match current_breakpoint(area.width()) {
-    Mobile | Tablet => render_stacked(frame),
-    _               => render_side_by_side(frame),
+if !matches_breakpoint(area.width(), &DESKTOP) {
+    render_stacked(frame);
+} else {
+    render_side_by_side(frame);
 }
 ```
 
-`Subscription.interval` と組み合わせてサイズ変更をポーリングするか、`Event.Resize` に直接フックします。
+端末リサイズには `Event.Resize(ResizeEvent)` で応答でき、定期更新には `Subscription.Interval`（`core.term.app.subscription.interval`）を使えます。
 
 ## エンジンの選び方 {#choosing-an-engine}
 
-| 問題 | エンジン |
+| 課題 | エンジン |
 |---|---|
-| 「ツールバー + メイン + ステータスバー」 | `Constraint` |
-| 「2 列、右側が伸縮する」 | `Flex` |
-| 「カードを 1 行あたり N 個で折り返す」 | `Wrap` 付きの `Flex` |
-| 「左ペインを 30 列固定、右側で残りを埋める」 | `sidebar_main` ショートカット |
-| 「ヘッダ行 + カードのグリッドを持つダッシュボード」 | `Constraint` + `Grid` |
-| 「ラベル列と入力列を持つフォーム」 | `Grid` |
-| 「サイズ変更可能な 2 ペイン分割」 | [`Split`](../widgets/overview.md) ウィジェット |
+| 「ツールバー＋本文＋ステータスバー」 | `TermLayout`（`LayoutConstraint`） |
+| 「2 列で右側が伸びる」 | `FlexLayout` |
+| 「カードを 1 行 N 枚で折り返す」 | `FlexWrap.Wrap` 付き `FlexLayout` |
+| 「左ペイン 30 列固定、右側が埋める」 | `sidebar_main` ショートカット |
+| 「ヘッダー行＋カードグリッドのダッシュボード」 | `TermLayout` ＋ `GridLayout` |
+| 「ラベル列と入力列のフォーム」 | `GridLayout` |
+| 「リサイズ可能な 2 ペイン分割」 | [`Split`](../widgets/overview.md)（`TermSplit`）ウィジェット |

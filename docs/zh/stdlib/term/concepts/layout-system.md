@@ -1,20 +1,20 @@
 ---
 sidebar_position: 5
-title: "布局"
-description: "Rect、Constraint、Flex、Grid——三种互补的布局引擎。"
+title: 布局系统
+description: Rect、LayoutConstraint、FlexLayout、GridLayout——三种互补的布局引擎。
 locale: "zh"
 canonicalId: "stdlib/term/concepts/layout-system"
-canonicalSha256: "b76ef80b5c4bca97"
+canonicalSha256: "a0290552b05bf6a7"
 slug: "/zh/docs/stdlib/term/concepts/layout-system"
 ---
 
-# 布局 {#layout}
+# 布局系统 {#layout}
 
-`core.term.layout` 提供了三种布局引擎。它们并非互斥的替代品，而是各自针对不同形态布局问题的恰当工具。三者共享同一种输出类型——`List<Rect>`——因此你可以在同一个视图中自由混用它们。
+`core.term.layout` 内置三种布局引擎。它们并非互相替代，而是各自适用于不同形态的布局问题。三者均产出 `Rect` 区域（`TermLayout` 与 `FlexLayout` 返回 `List<Rect>`，`GridLayout` 返回 `List<List<Rect>>`），因此可以在同一视图中自由嵌套与混用。
 
 ## `Rect` {#rect}
 
-布局引擎在终端单元格坐标系中生成矩形，小部件则在矩形内部进行渲染。原点位于左上角：`x` 增大向右移动，`y` 增大向下移动。右边界与下边界均为左闭右开（exclusive）。
+布局引擎以终端单元格为单位生成矩形，组件在其中完成渲染。原点位于左上角，`x` 向右递增，`y` 向下递增；右边界与下边界均为开区间。
 
 ```verum
 mount core.term.layout.{Margin, Rect};
@@ -27,12 +27,12 @@ fn main() {
 }
 ```
 
-## `Constraint`——线性分割器 {#constraint-linear-splitter}
+## `Constraint` — 线性分割器 {#constraint-linear-splitter}
 
-最简单的引擎：按一组尺寸规则沿单一坐标轴切分一个 `Rect`。
+最简洁的引擎：按尺寸规则列表沿单一坐标轴分割一个 `Rect`。`core.term.layout` 定义了 `LayoutConstraint` 与 `TermLayout`，同时将其重导出为简写别名 `Constraint` 与 `Layout`。
 
 ```verum
-public type Constraint is
+public type LayoutConstraint is
     | Length(Int)
     | Min(Int)
     | Max(Int)
@@ -41,36 +41,48 @@ public type Constraint is
     | Fill(Int);
 
 let chunks = TermLayout.vertical()
-    .constraints([LayoutConstraint.Length(3), LayoutConstraint.Min(5), LayoutConstraint.Length(1)])
+    .constraints([
+        LayoutConstraint.Length(3),
+        LayoutConstraint.Fill(1),
+        LayoutConstraint.Length(1),
+    ])
     .split(frame.size());
 ```
 
-`Fill(n)` 是贪婪变体：所有 `Fill` 约束按权重 `n` 瓜分剩余空间。`Min` 和 `Max` 用于上下限夹紧。`Percentage(p)` 占据父区域的 `p/100`。`Ratio(a, b)` 占据父区域的 `a / (a + b)`。
+求解器按优先级顺序分五轮贪心分配：`Length` → `Min`/`Max` → `Percentage` → `Ratio` → `Fill`。
 
-当你只需要一维切分（如工具栏 / 主区域 / 状态栏）且不需要换行折行时，请使用 `Constraint`。
+- `Length(n)` 分配精确的 `n` 个单元格（不超过剩余空间）。
+- `Min(n)` 保证至少 `n` 个单元格，`Max(n)` 限制上限为 `n` 个单元格。
+- `Percentage(p)` 占用可用空间的 `p / 100`（裁剪到 `0..100` 且不超过剩余空间）。
+- `Ratio(num, den)` 占用前序轮次后剩余空间的 `num / den`。
+- `Fill(w)` 为贪心变体：所有 `Fill` 约束按权重 `w` 分配剩余空间，取整余数归最后一个 `Fill` 项所有。
 
-## `Flex`——CSS Flexbox Level 1 {#flex-css-flexbox-level-1}
+对于无需换行的一维切分（工具栏 / 主体 / 状态栏），优先选用 `TermLayout`。
+
+## `Flex` — CSS Flexbox Level 1 {#flex-css-flexbox-level-1}
 
 ```mermaid
 flowchart LR
     direction LR
-    C["容器 Rect"] --> Items
-    Items -->|flex-grow/shrink| G["伸缩计算"]
-    Items -->|flex-basis| B["基准尺寸"]
-    Items -->|justify-content| J["主轴对齐"]
-    Items -->|align-items| A["交叉轴对齐"]
-    A --> Out["List&lt;Rect&gt;"]
+    C[Container Rect] --> Items
+    Items -->|flex-grow/shrink| G[Growing]
+    Items -->|flex-basis| B[Basis]
+    Items -->|justify-content| J[Justified]
+    Items -->|align-items| A[Cross-aligned]
+    A --> Out["List<Rect>"]
 ```
 
-完整的 CSS Flexbox 支持：
+完整实现 CSS Flexbox：
 
 * `FlexDirection`：`Row | RowReverse | Column | ColumnReverse`
 * `FlexWrap`：`NoWrap | Wrap | WrapReverse`
 * `JustifyContent`：`FlexStart | FlexEnd | Center | SpaceBetween | SpaceAround | SpaceEvenly`
-* `AlignItems` / `AlignContent`：`Stretch | FlexStart | FlexEnd | Center | Baseline | SpaceBetween | SpaceAround`
-* 单项属性：`basis`、`grow`、`shrink`、`min_size`、`max_size`、`align_self`。
+* `AlignItems`：`Stretch | FlexStart | FlexEnd | Center | Baseline`
+* `AlignContent`：`FlexStart | FlexEnd | Center | Stretch | SpaceBetween | SpaceAround`
+* `FlexBasis`：`Auto | Fixed(Int) | Percentage(Int)`
+* `FlexItem` 单项构造器：`.fixed(n)`、`.percentage(p)`、`.grow(g)`、`.shrink(s)`、`.min(n)`、`.max(n)`、`.align(alignment)`。
 
-伸缩（grow/shrink）算法严格遵循 CSS 规范——触及 `min_size` 或 `max_size` 边界的项目会被冻结，随后将剩余可用空间在未冻结项目之间重新分配，直至所有项目都冻结或不再有可分配空间为止。
+伸缩算法遵循 CSS 规范：触及 `min_size` 或 `max_size` 边界的子项会被冻结，随后将剩余自由空间重新分配给未冻结项，直至全部冻结或无空间可分。
 
 ```verum
 let layout = FlexLayout.row()
@@ -87,18 +99,18 @@ let items = [
 let rects = layout.compute(frame.size(), &items);
 ```
 
-对于工具栏、水平拉伸行以及任何需要逐项控制增长权重的一维布局，请使用 `Flex`。
+工具栏、横向拉伸行、自动换行卡片网格以及需要按项控制伸缩的一维布局均适合使用 `FlexLayout`。
 
-## `Grid`——CSS Grid Level 1 {#grid-css-grid-level-1}
+## `Grid` — CSS Grid Level 1 {#grid-css-grid-level-1}
 
-具备完整 CSS 单位词汇表的二维轨道布局：
+具备 CSS 风格轨道尺寸语法的二维网格：
 
 ```verum
 public type GridTrack is
-    | Fixed(Int)            // 固定尺寸
-    | Fr(Float)             // 剩余比例份数
-    | MinMax(Int, Int)      // 下限..上限
-    | Auto;                 // 内容尺寸（回退为 1）
+    | Fixed(Int)            // 精确单元格数
+    | Fr(Float)             // 剩余空间比例份额
+    | MinMax(Int, Int)      // 最小与最大单元格数
+    | Auto;                 // 布局计算中按 Fr(1.0) 处理
 
 let grid = GridLayout.new(
         [GridTrack.Fr(1.0), GridTrack.Fr(2.0), GridTrack.Fixed(20)],
@@ -106,50 +118,62 @@ let grid = GridLayout.new(
     )
     .gap(1);
 
-let cells = grid.compute(frame.size());  // List<List<Rect>>，按 [row][col] 索引
+let area = frame.size();
+let cells = grid.compute(&area);  // List<List<Rect>>, [row][col]
 ```
 
-对于仪表盘、包含标签列与值列的表单，以及任何需要同时保持行列对齐的场景，请使用 `Grid`。
+仪表盘、带标签列与输入列的表单以及需要行列同时对齐的场景适合使用 `GridLayout`（支持 `.gap(n)`、`.column_gap(n)` 与 `.row_gap(n)`）。
 
-## 快捷方式 {#shortcuts}
+## 快捷函数 {#shortcuts}
 
-最常见的布局已预置为快捷函数：
+最常用的布局已预置在 `core.term.layout.shortcuts` 中：
 
 ```verum
 mount core.term.layout.shortcuts.*;
 
 let (header, body, footer) = header_body_footer(area, 3, 1);
 let (sidebar, main)        = sidebar_main(area, 25);
-let (cells)                = equal_columns(area, 4);
-let (rows)                 = equal_rows(area, 3);
-let centered_area          = centered(area, 60, 20);  // 居中放置的 60×20 区域
+let cols                   = equal_columns(area, 4);
+let rows                   = equal_rows(area, 3);
+let centered_area          = centered(area, 60, 20);  // 居中的 60×20 区域
 ```
+
+此外还提供按百分比分割的 `percentage_split(area, &pcts)` 与 `percentage_rows(area, &pcts)`。
 
 ## 响应式布局 {#responsive}
 
+`core.term.layout.responsive` 将 `Breakpoint` 定义为记录类型，并内置四个标准宽度阈值：`MOBILE`（`0..79` 列）、`TABLET`（`80..119` 列）、`DESKTOP`（`120..159` 列）与 `WIDE`（`160+` 列）。
+
 ```verum
+mount core.term.layout.responsive.{
+    Breakpoint, MOBILE, TABLET, DESKTOP, WIDE,
+    current_breakpoint, matches_breakpoint, responsive,
+};
+
 public fn current_breakpoint(width: Int) -> Breakpoint;
+public fn matches_breakpoint(width: Int, bp: &Breakpoint) -> Bool;
 ```
 
-返回值依次为 `Breakpoint.Mobile`（< 80 列）、`Tablet`（< 120 列）、`Desktop`（< 180 列）、`Wide`（≥ 180 列）。可在 `view()` 中借助它针对不同尺寸选择不同布局：
+在 `view()` 中借助 `matches_breakpoint` 或 `responsive` 按终端宽度切换布局：
 
 ```verum
-match current_breakpoint(area.width()) {
-    Mobile | Tablet => render_stacked(frame),
-    _               => render_side_by_side(frame),
+if !matches_breakpoint(area.width(), &DESKTOP) {
+    render_stacked(frame);
+} else {
+    render_side_by_side(frame);
 }
 ```
 
-可配合 `Subscription.interval` 轮询尺寸变化，或直接挂载到 `Event.Resize`。
+可通过 `Event.Resize(ResizeEvent)` 响应终端尺寸变化，或使用 `Subscription.Interval`（`core.term.app.subscription.interval`）驱动周期性刷新。
 
-## 如何选择引擎 {#choosing-an-engine}
+## 引擎选型 {#choosing-an-engine}
 
-| 场景 | 引擎 |
+| 场景 | 推荐引擎 |
 |---|---|
-| “工具栏 + 主区域 + 状态栏” | `Constraint` |
-| “两栏布局，右侧自适应拉宽” | `Flex` |
-| “卡片按每行 N 个自动折行” | 带 `Wrap` 的 `Flex` |
-| “左侧窗格固定 30 列，右侧填满剩余空间” | `sidebar_main` 快捷函数 |
-| “带顶部标题行 + 卡片网格的仪表盘” | `Constraint` + `Grid` |
-| “带标签列和输入列的表单” | `Grid` |
-| “可拖拽调整大小的双窗格分割” | [`Split`](../widgets/overview.md) 小部件 |
+| “工具栏 + 主内容区 + 状态栏” | `TermLayout`（`LayoutConstraint`） |
+| “两栏布局，右侧自动伸展” | `FlexLayout` |
+| “卡片每行排 N 个并自动换行” | 开启 `FlexWrap.Wrap` 的 `FlexLayout` |
+| “左侧固定 30 列，右侧填满” | `sidebar_main` 快捷函数 |
+| “顶部标题栏 + 卡片网格仪表盘” | `TermLayout` + `GridLayout` |
+| “带标签列与输入列的表单” | `GridLayout` |
+| “可拖拽调整的双栏分隔” | [`Split`](../widgets/overview.md)（`TermSplit`）组件 |

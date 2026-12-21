@@ -1,16 +1,16 @@
 ---
 sidebar_position: 3
-title: "布局实用配方"
-description: "使用 Constraint、Flex 与 Grid 解决常见布局模式。"
+title: 布局食谱
+description: 使用 TermLayout、FlexLayout 与 GridLayout 解决常见布局模式。
 locale: "zh"
 canonicalId: "stdlib/term/guides/layout-guide"
-canonicalSha256: "c07d1af6ee2ac2da"
+canonicalSha256: "d3ad7c06087765f5"
 slug: "/zh/docs/stdlib/term/guides/layout-guide"
 ---
 
-# 布局实用配方 {#layout-recipes}
+# 布局食谱 {#layout-recipes}
 
-你会反复用到的十种典型布局。
+十种你会反复用到的经典布局。
 
 ## 页眉 / 主体 / 页脚 {#header-body-footer}
 
@@ -18,7 +18,7 @@ slug: "/zh/docs/stdlib/term/guides/layout-guide"
 let chunks = TermLayout.vertical()
     .constraints([
         LayoutConstraint.Length(3),
-        LayoutConstraint.Min(1),
+        LayoutConstraint.Fill(1),
         LayoutConstraint.Length(1),
     ])
     .split(frame.size());
@@ -26,58 +26,62 @@ let chunks = TermLayout.vertical()
 let (header, body, footer) = (chunks[0], chunks[1], chunks[2]);
 ```
 
-快捷方式：`header_body_footer(area, 3, 1)`。
+快捷函数：`header_body_footer(area, 3, 1)`。
 
 ## 侧边栏 + 主区域 {#sidebar-main}
 
 ```verum
 let chunks = TermLayout.horizontal()
-    .constraints([LayoutConstraint.Length(25), LayoutConstraint.Min(1)])
+    .constraints([LayoutConstraint.Length(25), LayoutConstraint.Fill(1)])
     .split(area);
 ```
 
-快捷方式：`sidebar_main(area, 25)`。若需要**可调整大小**的侧边栏，请使用 [`Split`](../widgets/overview.md) 小部件。
+快捷函数：`sidebar_main(area, 25)`。若需要**可调整宽度**的侧边栏，请使用 [`Split`](../widgets/overview.md)（`TermSplit`）组件。
 
-## 等宽列 {#equal-columns}
+## 等宽分栏 {#equal-columns}
 
 ```verum
 let cols = TermLayout.horizontal()
     .constraints([
-        LayoutConstraint.Ratio(1, 4), LayoutConstraint.Ratio(1, 4),
-        LayoutConstraint.Ratio(1, 4), LayoutConstraint.Ratio(1, 4),
+        LayoutConstraint.Fill(1), LayoutConstraint.Fill(1),
+        LayoutConstraint.Fill(1), LayoutConstraint.Fill(1),
     ])
+    .spacing(1)
     .split(area);
 ```
 
-快捷方式：`equal_columns(area, 4)`。
+快捷函数：`equal_columns(area, 4)`（采用 `Fill(1)` 并带 1 单元格间距；若需零间距，可使用 `LayoutConstraint.Ratio(1, 4)` 或省略 `.spacing(1)`）。
 
-## 居中弹框 {#centered-box}
+## 居中弹窗 {#centered-box}
 
 ```verum
 let pop = centered(area, 60, 20);       // 在 area 中居中放置 60×20 窗口
 ```
 
-使用 `Flex` 的等价手动布局：
+使用 `FlexLayout` 手动居中（组合纵向 `FlexLayout.column()` 与横向 `FlexLayout.row()` 同时约束高度与宽度）：
 
 ```verum
-FlexLayout.row()
+let rows = FlexLayout.column()
     .justify(JustifyContent.Center)
-    .align_items(AlignItems.Center)
-    .compute(area, &[FlexItem.new().fixed(60).align(AlignItems.Center)]);
+    .compute(area, &[FlexItem.new().fixed(20)]);
+
+let centered_cols = FlexLayout.row()
+    .justify(JustifyContent.Center)
+    .compute(rows[0], &[FlexItem.new().fixed(60)]);
 ```
 
-## 带自适应中间区域的工具栏 {#toolbar-with-flexible-middle}
+## 中间弹性伸缩的工具栏 {#toolbar-with-flexible-middle}
 
 ```verum
 let items = [
-    FlexItem.new().fixed(10),              // 左侧按钮
-    FlexItem.new().grow(1.0),              // 中间部分——自动拉伸
-    FlexItem.new().fixed(15),              // 右侧状态
+    FlexItem.new().fixed(10),              // 左侧按钮区
+    FlexItem.new().grow(1.0),              // 中间——弹性伸展
+    FlexItem.new().fixed(15),              // 右侧状态区
 ];
 let rects = FlexLayout.row().gap(1).compute(area, &items);
 ```
 
-## 自动折行卡片 {#wrapping-cards}
+## 自动换行卡片 {#wrapping-cards}
 
 ```verum
 FlexLayout.row()
@@ -88,7 +92,7 @@ FlexLayout.row()
     .compute(area, &cards)
 ```
 
-当主轴空间溢出时，卡片会自动折行到新增的行上。
+当主轴空间不足时，卡片会自动折行至新行。
 
 ## 带标签列的表单 {#form-with-label-column}
 
@@ -98,7 +102,7 @@ let rows = GridLayout.new(
         [GridTrack.Fixed(1), GridTrack.Fixed(1), GridTrack.Fixed(1)],
     )
     .gap(1)
-    .compute(area);
+    .compute(&area);
 
 // rows[0] = [label_rect, input_rect]
 ```
@@ -107,7 +111,7 @@ let rows = GridLayout.new(
 
 ```verum
 let page = TermLayout.vertical()
-    .constraints([LayoutConstraint.Length(3), LayoutConstraint.Min(1)])
+    .constraints([LayoutConstraint.Length(3), LayoutConstraint.Fill(1)])
     .split(area);
 
 let grid = GridLayout.new(
@@ -115,40 +119,44 @@ let grid = GridLayout.new(
         [GridTrack.Fr(1.0), GridTrack.Fr(1.0)],
     )
     .gap(1)
-    .compute(page[1]);
+    .compute(&page[1]);
 
-// grid[0][0]、grid[0][1]、grid[1][0]、grid[1][1] 即为四张卡片区域
+// grid[0][0]、grid[0][1]、grid[1][0]、grid[1][1] 为四张卡片区域
 ```
 
 ## 响应式三栏布局 {#responsive-three-column}
 
 ```verum
-match current_breakpoint(area.width()) {
-    Mobile | Tablet => {
-        // 垂直堆叠
-        TermLayout.vertical().constraints([
-            LayoutConstraint.Min(1), LayoutConstraint.Min(1), LayoutConstraint.Min(1),
-        ]).split(area)
-    }
-    _ => {
-        // 并排显示
-        TermLayout.horizontal().constraints([
-            LayoutConstraint.Ratio(1, 3), LayoutConstraint.Ratio(1, 3), LayoutConstraint.Ratio(1, 3),
-        ]).split(area)
-    }
-}
+mount core.term.layout.responsive.{DESKTOP, matches_breakpoint};
+
+let panes = if !matches_breakpoint(area.width(), &DESKTOP) {
+    // 宽度不足 120 列——纵向堆叠
+    TermLayout.vertical().constraints([
+        LayoutConstraint.Fill(1),
+        LayoutConstraint.Fill(1),
+        LayoutConstraint.Fill(1),
+    ]).split(area)
+} else {
+    // 120 列及以上——横向并排
+    TermLayout.horizontal().constraints([
+        LayoutConstraint.Fill(1),
+        LayoutConstraint.Fill(1),
+        LayoutConstraint.Fill(1),
+    ]).split(area)
+};
 ```
 
-## 可调整大小的分割窗格 {#resizable-split-panes}
+## 可调整大小的分隔面板 {#resizable-split-panes}
 
 ```verum
+// 在 Widget.render(&self, area: Rect, buf: &mut Buffer) 内部：
 let split = TermSplit.horizontal()
     .min_first(15)
     .min_second(20);
 let (left, div, right) = split.layout(area, &self.split_state);
-split.render_divider(div, f.buffer, &self.split_state);
-self.sidebar.render(left, f.buffer);
-self.main.render(right, f.buffer);
+split.render_divider(div, buf, &self.split_state);
+self.sidebar.render(left, buf);
+self.main.render(right, buf);
 
 // 在 handle_event 中：
 if let Event.Mouse(me) = event {
@@ -161,11 +169,11 @@ if let Event.Key(ke) = event {
 
 ## 外边距与内边距 {#margins-and-padding}
 
-`Rect.inner(margin)` 会向内收缩四个边：
+`Rect.inner(margin)` 向内缩进四条边，`Block.padding(margin)` 则在边框内侧施加内边距：
 
 ```verum
 let body = Block.new().borders(Borders.ALL).inner(frame.size());
-let content = body.inner(Margin.new(1, 2));   // 上下各 1 行、左右各 2 列内边距
+let content = body.inner(Margin.symmetric(2, 1));   // 水平 2 列、垂直 1 行
 ```
 
-`Block` 的边框本身已经会在每侧减去 1 个单元格；额外的内边距会在其基础上继续向内缩进。
+`Block.inner` 会扣除有边框各边的 1 个单元格以及配置的 `Block.padding`；再调用 `body.inner(...)` 即可在其内部叠加额外留白。

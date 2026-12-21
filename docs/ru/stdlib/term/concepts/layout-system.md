@@ -1,20 +1,27 @@
 ---
 sidebar_position: 5
 title: Компоновка
-description: Rect, Constraint, Flex, Grid — три взаимодополняющих движка компоновки.
+description: Rect, LayoutConstraint, FlexLayout, GridLayout — три взаимодополняющих движка компоновки.
 locale: "ru"
 canonicalId: "stdlib/term/concepts/layout-system"
-canonicalSha256: "b76ef80b5c4bca97"
+canonicalSha256: "a0290552b05bf6a7"
 slug: "/ru/docs/stdlib/term/concepts/layout-system"
 ---
 
 # Компоновка {#layout}
 
-`core.term.layout` поставляет три движка компоновки. Они не конкурируют друг с другом — каждый из них является подходящим инструментом для своей формы задачи. Все три выдают единый общий результат — `List<Rect>`, поэтому их можно свободно комбинировать внутри одного `view`.
+`core.term.layout` включает три движка компоновки. Они не конкурируют
+друг с другом — каждый лучше подходит для своего класса задач. Все три
+выдают области `Rect` (`List<Rect>` у `TermLayout` и `FlexLayout`,
+`List<List<Rect>>` у `GridLayout`), поэтому их можно свободно вкладывать
+и сочетать в одном представлении.
 
 ## `Rect` {#rect}
 
-Движки компоновки вычисляют прямоугольники в ячейках терминала, а виджеты отрисовываются внутри них. Начало координат находится в левом верхнем углу. Увеличение `x` смещает вправо, увеличение `y` — вниз. Правая и нижняя границы являются исключающими.
+Движки компоновки вычисляют прямоугольники в ячейках терминала, внутри
+которых отрисовываются виджеты. Начало координат — левый верхний угол.
+Рост `x` ведёт вправо, рост `y` — вниз. Правая и нижняя границы
+исключающие.
 
 ```verum
 mount core.term.layout.{Margin, Rect};
@@ -29,10 +36,13 @@ fn main() {
 
 ## `Constraint` — линейный разделитель {#constraint-linear-splitter}
 
-Простейший движок: делит один `Rect` вдоль одной оси по списку правил разбиения.
+Самый простой движок: делит один `Rect` вдоль одной оси по списку правил
+размера. `core.term.layout` определяет `LayoutConstraint` и `TermLayout`
+и дополнительно реэкспортирует их под короткими псевдонимами
+`Constraint` и `Layout`.
 
 ```verum
-public type Constraint is
+public type LayoutConstraint is
     | Length(Int)
     | Min(Int)
     | Max(Int)
@@ -41,36 +51,54 @@ public type Constraint is
     | Fill(Int);
 
 let chunks = TermLayout.vertical()
-    .constraints([LayoutConstraint.Length(3), LayoutConstraint.Min(5), LayoutConstraint.Length(1)])
+    .constraints([
+        LayoutConstraint.Length(3),
+        LayoutConstraint.Fill(1),
+        LayoutConstraint.Length(1),
+    ])
     .split(frame.size());
 ```
 
-`Fill(n)` — жадный вариант: все ограничения `Fill` делят остаток пространства с весами `n`. `Min` и `Max` задают границы. `Percentage(p)` берёт `p/100` от родителя. `Ratio(a, b)` берёт `a / (a + b)` от родителя.
+Решатель распределяет размеры за пять жадных проходов в порядке
+приоритета: `Length` → `Min`/`Max` → `Percentage` → `Ratio` → `Fill`.
 
-Используйте `Constraint`, когда нужно одномерное разбиение (панель инструментов / основная область / строка состояния) без переноса строк.
+- `Length(n)` забирает ровно `n` ячеек (не больше оставшегося места).
+- `Min(n)` гарантирует не менее `n` ячеек, а `Max(n)` ограничивает сверху значением `n`.
+- `Percentage(p)` берёт `p / 100` от доступного пространства (ограничиваясь диапазоном `0..100` и остатком).
+- `Ratio(num, den)` берёт `num / den` от пространства, оставшегося после предыдущих проходов.
+- `Fill(w)` — жадный вариант: все ограничения `Fill` делят остаток пропорционально весу `w`, а остаток от округления достаётся последнему `Fill`.
+
+Используйте `TermLayout`, когда нужно одномерное разбиение (панель
+инструментов / основная область / строка состояния) без переноса строк.
 
 ## `Flex` — CSS Flexbox Level 1 {#flex-css-flexbox-level-1}
 
 ```mermaid
 flowchart LR
     direction LR
-    C["Rect контейнера"] --> Items
-    Items -->|flex-grow/shrink| G["Расширение"]
-    Items -->|flex-basis| B["Базис"]
-    Items -->|justify-content| J["Главная ось"]
-    Items -->|align-items| A["Поперечная ось"]
-    A --> Out[List&lt;Rect&gt;]
+    C[Container Rect] --> Items
+    Items -->|flex-grow/shrink| G[Growing]
+    Items -->|flex-basis| B[Basis]
+    Items -->|justify-content| J[Justified]
+    Items -->|align-items| A[Cross-aligned]
+    A --> Out["List<Rect>"]
 ```
 
-Полный CSS Flexbox:
+Полноценный CSS Flexbox:
 
 * `FlexDirection`: `Row | RowReverse | Column | ColumnReverse`
 * `FlexWrap`: `NoWrap | Wrap | WrapReverse`
 * `JustifyContent`: `FlexStart | FlexEnd | Center | SpaceBetween | SpaceAround | SpaceEvenly`
-* `AlignItems` / `AlignContent`: `Stretch | FlexStart | FlexEnd | Center | Baseline | SpaceBetween | SpaceAround`
-* На каждый элемент: `basis`, `grow`, `shrink`, `min_size`, `max_size`, `align_self`.
+* `AlignItems`: `Stretch | FlexStart | FlexEnd | Center | Baseline`
+* `AlignContent`: `FlexStart | FlexEnd | Center | Stretch | SpaceBetween | SpaceAround`
+* `FlexBasis`: `Auto | Fixed(Int) | Percentage(Int)`
+* Построители элемента `FlexItem`: `.fixed(n)`, `.percentage(p)`, `.grow(g)`, `.shrink(s)`, `.min(n)`, `.max(n)`, `.align(alignment)`.
 
-Алгоритм роста и сжатия точно следует спецификации CSS: элементы, достигшие границы `min_size` или `max_size`, замораживаются, после чего оставшееся свободное пространство перераспределяется между незамороженными элементами до тех пор, пока не будут заморожены все или не закончится доступное место.
+Алгоритм роста и сжатия следует спецификации CSS: элементы, упёршиеся в
+границу `min_size` или `max_size`, замораживаются, а оставшееся
+свободное пространство перераспределяется между незамороженными
+элементами, пока все не будут заморожены или не иссякнет свободное
+место.
 
 ```verum
 let layout = FlexLayout.row()
@@ -87,18 +115,20 @@ let items = [
 let rects = layout.compute(frame.size(), &items);
 ```
 
-Используйте `Flex` для панелей инструментов, горизонтально растягивающихся строк и любой одномерной компоновки, где требуется индивидуальный контроль роста элементов.
+Используйте `FlexLayout` для панелей инструментов, растягивающихся строк,
+переносимых рядов карточек и любых 1D-раскладок с индивидуальным
+управлением ростом.
 
 ## `Grid` — CSS Grid Level 1 {#grid-css-grid-level-1}
 
-Двумерные треки с полным словарём единиц CSS:
+Двумерные дорожки с CSS-подобными единицами размеров:
 
 ```verum
 public type GridTrack is
-    | Fixed(Int)            // точный размер
-    | Fr(Float)             // дробный остаток
-    | MinMax(Int, Int)      // нижняя..верхняя граница
-    | Auto;                 // размер содержимого (резерв 1)
+    | Fixed(Int)            // точное число ячеек
+    | Fr(Float)             // доля оставшегося места
+    | MinMax(Int, Int)      // минимальное и максимальное число ячеек
+    | Auto;                 // трактуется в раскладке как Fr(1.0)
 
 let grid = GridLayout.new(
         [GridTrack.Fr(1.0), GridTrack.Fr(2.0), GridTrack.Fixed(20)],
@@ -106,50 +136,71 @@ let grid = GridLayout.new(
     )
     .gap(1);
 
-let cells = grid.compute(frame.size());  // List<List<Rect>>, [row][col]
+let area = frame.size();
+let cells = grid.compute(&area);  // List<List<Rect>>, [row][col]
 ```
 
-Используйте `Grid` для дашбордов, форм со столбцами «метка / значение» и везде, где одновременно нужны согласованные строки *и* столбцы.
+Используйте `GridLayout` (с `.gap(n)`, `.column_gap(n)` или `.row_gap(n)`)
+для панелей мониторинга, форм со столбцами меток и полей ввода и везде,
+где нужны согласованные строки *и* столбцы одновременно.
 
-## Готовые функции {#shortcuts}
+## Быстрые функции {#shortcuts}
 
-Самые распространённые схемы уже подготовлены:
+Наиболее частые раскладки готовы к применению в `core.term.layout.shortcuts`:
 
 ```verum
 mount core.term.layout.shortcuts.*;
 
 let (header, body, footer) = header_body_footer(area, 3, 1);
 let (sidebar, main)        = sidebar_main(area, 25);
-let (cells)                = equal_columns(area, 4);
-let (rows)                 = equal_rows(area, 3);
-let centered_area          = centered(area, 60, 20);  // область 60×20 по центру
+let cols                   = equal_columns(area, 4);
+let rows                   = equal_rows(area, 3);
+let centered_area          = centered(area, 60, 20);  // окно 60×20 по центру
 ```
+
+Для процентных разбиений также предусмотрены `percentage_split(area, &pcts)`
+и `percentage_rows(area, &pcts)`.
 
 ## Адаптивность {#responsive}
 
+`core.term.layout.responsive` определяет `Breakpoint` как запись с
+четырьмя стандартными порогами ширины: `MOBILE` (`0..79` столбцов),
+`TABLET` (`80..119` столбцов), `DESKTOP` (`120..159` столбцов) и `WIDE`
+(`160+` столбцов).
+
 ```verum
+mount core.term.layout.responsive.{
+    Breakpoint, MOBILE, TABLET, DESKTOP, WIDE,
+    current_breakpoint, matches_breakpoint, responsive,
+};
+
 public fn current_breakpoint(width: Int) -> Breakpoint;
+public fn matches_breakpoint(width: Int, bp: &Breakpoint) -> Bool;
 ```
 
-Возвращает `Breakpoint.Mobile` (<80 столбцов), `Tablet` (<120), `Desktop` (<180), `Wide` (≥180). Используйте её в `view()`, чтобы выбирать разную компоновку под разные размеры:
+Используйте `matches_breakpoint` или `responsive` в `view()`, чтобы
+переключать раскладку в зависимости от ширины терминала:
 
 ```verum
-match current_breakpoint(area.width()) {
-    Mobile | Tablet => render_stacked(frame),
-    _               => render_side_by_side(frame),
+if !matches_breakpoint(area.width(), &DESKTOP) {
+    render_stacked(frame);
+} else {
+    render_side_by_side(frame);
 }
 ```
 
-Сочетайте с `Subscription.interval` для опроса изменений размера или подключайтесь напрямую к `Event.Resize`.
+Реагируйте на изменение размеров терминала через
+`Event.Resize(ResizeEvent)` или используйте `Subscription.Interval`
+(`core.term.app.subscription.interval`) для периодических обновлений.
 
 ## Выбор движка {#choosing-an-engine}
 
 | Задача | Движок |
 |---|---|
-| «Панель инструментов + основная область + строка состояния» | `Constraint` |
-| «Два столбца, правый растягивается» | `Flex` |
-| «Перенос карточек по N в строке» | `Flex` с `Wrap` |
-| «Левая панель фиксирована 30 столбцов, правая заполняет остаток» | функция `sidebar_main` |
-| «Дашборд с заголовком + сеткой карточек» | `Constraint` + `Grid` |
-| «Форма со столбцом меток и столбцом полей ввода» | `Grid` |
-| «Разделение на две панели с изменяемым размером» | виджет [`Split`](../widgets/overview.md) |
+| «Панель инструментов + основная область + строка состояния» | `TermLayout` (`LayoutConstraint`) |
+| «Два столбца, правый растягивается» | `FlexLayout` |
+| «Переносить карточки по N в ряд» | `FlexLayout` с `FlexWrap.Wrap` |
+| «Левая панель 30 столбцов, правая заполняет остаток» | Быстрая функция `sidebar_main` |
+| «Дашборд: шапка + сетка карточек» | `TermLayout` + `GridLayout` |
+| «Форма со столбцом подписей и столбцом ввода» | `GridLayout` |
+| «Изменяемое разделение на две панели» | Виджет [`Split`](../widgets/overview.md) (`TermSplit`) |

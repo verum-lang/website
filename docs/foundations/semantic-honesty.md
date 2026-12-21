@@ -10,8 +10,8 @@ description: Types name what values mean, not how they are stored.
 > is stored**.
 
 This single rule, applied consistently, is why Verum reads the way it
-does — and it is the first of the language's
-[design principles](/docs/foundations/principles). This page explains
+does — and it is the second of the language's
+[engineering principles](/docs/foundations/principles). This page explains
 what it means, what it costs, and what it forbids.
 
 ## The problem with operational names
@@ -37,8 +37,8 @@ When the name *is* the implementation, three costs accumulate:
    you now also push to the front means changing every call site —
    even the ones that only care that the type is ordered.
 2. **Leaky public APIs.** A function signature `fn process(xs:
-   &Vec<Int>)` forbids callers from passing a `SmallVec` even when
-   the body never touches the tail or the capacity.
+   &Vec<Int>)` forbids callers from passing an alternative backing even when
+   the body never depends on the buffer geometry or capacity.
 3. **Documentation drift.** Type names become micro-optimisation
    hints, not behavioural guarantees. Readers can no longer tell
    whether `HashMap` was chosen for its O(1) average or
@@ -49,12 +49,12 @@ does.
 
 ## How Verum names things
 
-| Concept                           | Type            | Rejected name    |
-|-----------------------------------|-----------------|------------------|
+| Concept                           | Type            | Operational name avoided |
+|-----------------------------------|-----------------|--------------------------|
 | Ordered collection                | `List<T>`       | `Vec`, `ArrayList` |
 | Key-value mapping                 | `Map<K, V>`     | `HashMap`, `Dict` |
 | Unordered collection              | `Set<T>`        | `HashSet`         |
-| Ordered mapping                   | `BTreeMap<K,V>` | `TreeMap`         |
+| Ordered mapping                   | `BTreeMap<K, V>` | `TreeMap`         |
 | Double-ended queue                | `Deque<T>`      | `VecDeque`        |
 | Priority queue                    | `BinaryHeap<T>` | `PriorityQueue`   |
 | UTF-8 text                        | `Text`          | `String`, `str`   |
@@ -62,9 +62,9 @@ does.
 | Atomically ref-counted allocation | `Shared<T>`     | `Arc`, `Rc`, `shared_ptr` |
 | Optional value                    | `Maybe<T>`      | `Option`, `Optional` |
 | Fallible result                   | `Result<T, E>`  | —                 |
-| Mutable shared cell               | `Cell<T>`       | `RefCell`         |
-| Scoped lifetime pointer           | `&T`            | `*const T`, `*mut T` |
-| Opaque foreign handle             | `Opaque<T>`     | `c_void*`         |
+| Interior mutability cells         | `Cell<T>`, `RefCell<T>` | —          |
+| Managed scoped reference          | `&T`            | `*const T`, `*mut T` |
+| Raw byte buffer element           | `Byte`, `Bytes` | `u8`, `Vec<u8>`   |
 
 ### The tough cases
 
@@ -72,19 +72,21 @@ A few names in the table above are *still* implementation-flavoured:
 
 - `BTreeMap<K, V>` — the "B-tree" is a concrete data structure.
 - `BinaryHeap<T>` — the "binary heap" is a concrete data structure.
-- `Shared<T>` — single ref-counted handle; the atomic counter is
-  semantic (Verum's threading story is share-by-default), but the
-  word "Shared" still leaks one implementation choice (refcounting).
+- `Shared<T>` — single atomically reference-counted handle (`core.base.memory`);
+  the word "Shared" names shared ownership across threads without exposing
+  `Arc` / `Rc` split vocabulary, while `Weak<T>` names the non-owning handle.
+- `Cell<T>` and `RefCell<T>` — `core.base.cell` keeps the familiar distinction
+  between value-replacement interior mutability (`Cell<T>`) and dynamically
+  borrow-checked interior mutability (`RefCell<T>`), alongside `OnceCell<T>`
+  and `LazyCell<T>`.
 
 The rule is softer than "never mention a data structure". It is:
 *never let the name commit to an implementation detail that could
-reasonably change.* For `Map<K, V>`, the implementation can swap
-between Swiss-table, B-tree, perfect hash, and user-profile-chosen
-strategies; the name stays. For `BTreeMap<K, V>`, the "B-tree" is
-load-bearing — the user chose a B-tree for its ordered traversal, the
-log-time range queries, and its cache behaviour. Calling it just
-`OrderedMap` would be a lie (a skip list would satisfy the name
-without satisfying the contract).
+reasonably change.* For `Map<K, V>`, the internal hash-table strategy can
+evolve without renaming every public signature; the name stays. For
+`BTreeMap<K, V>`, the "B-tree" is load-bearing — the user chose a B-tree for
+its ordered traversal, log-time range queries, and cache behaviour. Calling it
+just `OrderedMap` would hide the algorithmic contract that motivated the choice.
 
 ### `Heap` vs `Box`
 
@@ -104,13 +106,18 @@ lifetimes — *where* a value lives — while `Box` speaks about layout.
 ### Testing is clearer
 
 ```verum
-fn sum(xs: &List<Int>) -> Int { ... }
+fn sum(xs: &List<Int>) -> Int {
+    let mut total = 0;
+    for x in xs {
+        total = total + x;
+    }
+    total
+}
 ```
 
-says nothing about how you pass it in. Mocks, property generators,
-and test fixtures compose freely. In languages where the parameter
-type commits to a buffer, every test adapter has to allocate
-exactly the advertised layout.
+says nothing about how you lay out the backing memory. Mocks, property
+generators, and test fixtures compose freely around the semantic contract
+rather than an allocator or buffer strategy.
 
 ### Documentation is shorter
 
@@ -130,18 +137,19 @@ queue semantics. Code that only iterates does not change.
 
 Refinement predicates talk about logical properties —
 `self.is_sorted()`, `self.len() > 0` — not about buffer geometry.
-SMT solvers have a much easier time with `List` than with
-`Vec<T, A: Allocator>`. The `Allocator` parameter carries no logical
-information; it only exists because the language committed to
-exposing it.
+The verification engine has a much easier time reasoning about `List<T>`
+than about `Vec<T, A: Allocator>`. The `Allocator` parameter carries no
+logical information; it only exists because the language committed to
+exposing it in every collection signature.
 
-### Profile-guided dispatch is possible
+### Representation freedom across targets
 
-Verum's compiler is allowed to substitute a different `List` backing
-based on PGO data: a measured workload of mostly prepends might
-compile `List<Int>` into a ring-buffer; a workload dominated by
-middle-insert might compile the same `List<Int>` into a rope. This
-is only possible *because the user did not write down a commitment*.
+Because user code names `List<T>` and `Map<K, V>` by their semantic
+contract rather than a fixed storage mechanism, standard-library
+implementations and target profiles can tune internal representations
+and allocator backings without breaking caller signatures. That freedom
+exists only *because the user did not write down an unnecessary layout
+commitment*.
 
 ## The escape hatches
 
@@ -149,34 +157,38 @@ When you genuinely care about layout — FFI boundaries, cache-locality
 micro-optimisation, specific alignment — Verum provides explicit
 hatches.
 
-### Request a specific backing via capability attenuation
+### Request a narrower capability contract
 
 ```verum
-// Demand contiguous storage with a growth factor:
-type PackedList<T> is List<T> with [Contiguous, GrowthFactor<2>];
+// Attenuate a resource or context type to the exact capabilities required:
+type ReadOnlyDb is Database with [Read];
 ```
 
-Now `PackedList<Int>` is a `List<Int>` whose implementation *must*
-be contiguous and double-on-growth. The attenuated name expresses a
-stronger contract; callers that merely want ordered access still
-accept `&List<T>` (capability subtyping admits the narrower type).
+Capability attenuation narrows what an API is permitted to do while
+preserving capability subtyping: callers holding a broader capability
+set (such as `Database with [Read, Write]`) can pass it where
+`Database with [Read]` is expected.
 
-### Drop to the raw backing store
+### Drop to fixed arrays or `@repr(C)` layouts
+
+When you need a fixed, packed contiguous layout or must cross a C ABI
+boundary, make the layout decision explicit:
 
 ```verum
 @repr(C)
 type CBuffer is { ptr: *mut Byte, len: Int, cap: Int };
 ```
 
-Use when you need to call C code that expects a specific memory
-layout. The `@repr(C)` makes the layout decision explicit; the type
-does not pretend to be a Verum list.
+The `@repr(C)` attribute and raw pointer `*mut Byte` make the layout
+commitment explicit; the type does not pretend to be a semantic `List<Byte>`.
+Fixed-size stack arrays (`[T; N]`) and slices (`&[T]`) likewise express
+contiguous memory directly when the layout itself is part of the contract.
 
 ### Use a tiered reference for performance
 
 The [three-tier reference system](/docs/language/references) is the
-most common escape from the semantic layer: upgrade a `&List<T>` to
-`&checked List<T>` when escape analysis can prove the CBGR counter
+most common escape from runtime reference checks: upgrade a `&List<T>` to
+`&checked List<T>` when escape analysis can prove the CBGR check
 is unnecessary, or to `&unsafe List<T>` when you own the safety
 proof.
 
@@ -185,10 +197,10 @@ proof.
 - It is not "don't mention implementations anywhere." We mention
   B-trees when the B-tree is the point.
 - It is not "use abstract protocols everywhere." Protocols are a
-  weaker escape — a function that is *only* generic over `Sequence`
-  often pays in both compile time and readability. Concrete
-  semantically-honest types are the default; generic protocols are
-  the generalisation.
+  weaker escape — a function that is *only* generic over an abstract
+  collection protocol often pays in both compile time and readability.
+  Concrete semantically-honest types are the default; generic protocols
+  are the generalisation.
 - It is not "forbid operational names in user code." If your program
   legitimately needs a SwissTable, call it `SwissTable`. The rule
   applies to the *standard library's public surface*.
@@ -197,33 +209,34 @@ proof.
 
 Semantic honesty is not free. Specifically:
 
-- **Slightly more protocol machinery in the stdlib.** `List<T>`
-  implements `Sequence`, `RandomAccess`, `MutableSequence`, and
-  `FromIterator<T>` so that functions can be generic over the
-  guaranteed properties. This costs a little stdlib complexity.
-- **Profile-guided implementation dispatch adds complexity** to the
-  build system. PGO data has to be available. When it isn't, a
-  sensible default is baked.
+- **Explicit protocol wiring in the stdlib.** `List<T>` implements
+  `Index<Int>`, `IndexMut<Int>`, `Length`, `IntoIterator`,
+  `FromIterator<T>`, and `Extend<T>` so that generic functions can
+  depend on the exact behavioural properties they need without coupling
+  to a concrete storage strategy.
+- **Clear separation between semantic types and FFI layout types.**
+  Crossing a C ABI boundary requires explicit `@repr(C)` records, packed
+  `[Byte; N]` arrays, or raw pointers rather than assuming every
+  standard collection has a C-compatible layout.
 - **Teaching cost.** Learners familiar with `Vec` / `HashMap` /
   `Option` spend one or two minutes mapping names. After that they
   read Verum programs faster than they read their origin language.
 
-The trade is deliberate: a small increase in stdlib complexity buys
+The trade is deliberate: a small increase in stdlib discipline buys
 a large reduction in user-code churn over the lifetime of the
 language.
 
 ## Where the rule shows up
 
-- **Collections** — [`stdlib/collections`](/docs/stdlib/collections).
-- **Memory** — [`stdlib/mem`](/docs/stdlib/mem), [Heap, Shared, Rc].
+- **Collections** — [`stdlib/collections`](/docs/stdlib/collections) (`List`, `Map`, `Set`, `Deque`, `BTreeMap`, `BinaryHeap`).
+- **Memory** — [`stdlib/mem`](/docs/stdlib/mem) (CBGR references and allocators) and [`stdlib/base`](/docs/stdlib/base) (`Heap`, `Shared`, `Weak`).
 - **Text** — [`stdlib/text`](/docs/stdlib/text) (`Text`, not `String`).
-- **Errors** — [`stdlib/base`](/docs/stdlib/base)
-  (`Maybe`, `Result`, no `Option`).
+- **Errors and optionality** — [`stdlib/base`](/docs/stdlib/base) (`Maybe`, `Result`, no `Option`).
 - **Allocation** — [`cookbook/arenas`](/docs/cookbook/arenas).
 
 ## See also
 
-- **[Design Principles](/docs/foundations/principles)** — principle 1.
+- **[Engineering Principles](/docs/foundations/principles)** — principle 2.
 - **[Comparisons](/docs/foundations/comparisons)** — how this looks
   next to Rust, Swift, Haskell.
 - **[Language Overview](/docs/language/overview)** — where semantic

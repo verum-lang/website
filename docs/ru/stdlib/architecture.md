@@ -1,87 +1,91 @@
 ---
 sidebar_position: 4
 title: "Архитектурная система типов (architecture)"
-description: "Библиотека архитектурной системы типов ATS-V — канонические типы, 32 шаблона антипаттернов, MTAC, а также модули контрфактуального анализа, сопряжений, Йонеды, композиции, корпуса и оркестрации фазы."
+description: "Библиотека архитектурной системы типов ATS-V — канонические типы, каталог из 46 антипаттернов, MTAC, а также модули контрфактуального анализа, сопряжений, Йонеды, композиции, корпуса и оркестрации фазы."
 status: regression-only
 locale: "ru"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "0b9f4b909a06ac43"
+canonicalSha256: "c950692efd120ef3"
 slug: "/ru/docs/stdlib/architecture"
 ---
 
 # `core.architecture` — архитектурная система типов ATS-V {#core-architecture-ats-v-architectural-type-system}
 
-`core.architecture` — это сторона **архитектурной системы типов v6.5 (ATS-V)**,
-написанная на самом Verum. Она зеркально отражает примитивы стороны ядра из
-`crates/verum_kernel::arch*` через межсторонний тест соответствия в
-`crates/verum_kernel/tests/k_arch_v_alignment.rs`, который валит CI при любом
-расхождении.
+`core.architecture` — это нативная сторона на Verum для **архитектурной
+системы типов (ATS-V)**. Она зеркально отражает примитивы ядра в
+`crates/verum_kernel/src/arch*.rs` через межсторонний тест соответствия
+в `crates/verum_kernel/tests/k_arch_v_alignment.rs`, который валит CI
+при любом расхождении.
 
 ## Дисциплина переиспользования вместо изобретения {#reuse-over-invention-discipline}
 
 Расширение ATS-V намеренно НЕ является отдельной системой типов. Оно
 переиспользует существующую поверхность языка:
 
-1. **ОДИН типизированный атрибут** — `@arch_module(...)` — распознаваемый
-   внутренней диспетчеризацией компилятора. Следует архитектурному принципу
-   V8.1 META1 и общей форме `identifier(args)` в `grammar/verum.ebnf`.
-2. **ЭТА библиотека** — объявления `type X is variant_list` на языке Verum,
-   отражающие примитивы со стороны ядра.
+1. **Один типизированный атрибут** — `@arch_module(...)` —
+   распознаваемый внутренней диспетчеризацией компилятора в общей форме
+   `identifier(args)` из `grammar/verum.ebnf`.
+2. **Эта библиотека** — нативные объявления `type X is variant_list` и
+   записи на Verum, отражающие примитивы со стороны ядра.
 3. **Помодульные мосты разгрузки в ядро**, объявленные как аксиомы
-   `@kernel_discharge(<intrinsic>)` — по одному на архитектурную подсистему.
-   Тот же шаблон, что в `core.verify.separation_soundness` и
+   `@kernel_discharge(<intrinsic>)` — по одному на архитектурную
+   подсистему, по тому же образцу, что и
+   `core.verify.separation_soundness` и
    `core.verify.codegen_soundness`.
 
-Никаких новых ключевых слов; никаких новых фаз компилятора; всё переиспользует
-существующий механизм атрибутов, аксиом и межсторонних проверок соответствия.
+Ни одного нового ключевого слова и ни одной новой продукции грамматики:
+всё опирается на существующие атрибуты, аксиомы и межсторонние тесты
+соответствия.
 
 ## Объявления модулей и покрытие {#module-declarations-and-coverage}
 
-Каждый модуль в `core/` обязан иметь синтаксически разобранное объявление
-`@arch_module(...)`. Вентиль `pin_universal_arch_module_coverage_in_core`
-проверяет атрибуты модулей и валидирует их аргументы через парсер
-архитектурных атрибутов. Комментарий, содержащий имя атрибута, объявлением не
-является. Вентиль сообщает об отсутствующих или некорректных объявлениях; он
-не устанавливает функциональную корректность или полноту архитектурного анализа
-модуля.
+Каждый модуль в `core/` обязан содержать разбираемое объявление
+`@arch_module(...)`. Проверка `pin_universal_arch_module_coverage_in_core`
+в `crates/verum_kernel/tests/k_arch_v_alignment.rs` инспектирует
+атрибуты модулей и проверяет их аргументы через парсер архитектурных
+атрибутов. Комментарий с именем атрибута объявлением не является.
+Проверка выявляет отсутствующие или некорректные объявления, но не
+доказывает функциональную корректность или полноту архитектурного
+анализа модуля.
 
-`Lifecycle.Definition` обозначает определение, а не доказанную теорему. Не
-добавляйте метки теорем, сохраняемые инварианты или свидетельства доказательств
-лишь для выполнения покрытия. Добавляйте только те ограничения и свидетельства,
-которые модуль действительно предоставляет. В частности, опущенное поле
-`requires` или `exposes` не накладывает авторского ограничения, тогда как явно
-пустой список ограничивает эту поверхность пустотой. Выведенное значение или
-значение по умолчанию не является свидетельством авторского замысла.
+`Lifecycle.Definition` обозначает определение, а не доказанную теорему.
+Не добавляйте метки теорем, сохраняемые инварианты или свидетелей
+доказательств исключительно ради покрытия. Указывайте лишь те
+ограничения и свидетельства, которые модуль действительно обеспечивает.
+В частности, опущенное поле `requires` или `exposes` не накладывает
+авторского ограничения, тогда как явно пустой список ограничивает эту
+поверхность пустым множеством. Выведенное значение или значение по
+умолчанию не служит свидетельством авторского замысла.
 
-Типизированный словарь разделяется с `core.architecture.types`. Объявление
-всё равно должно интерпретироваться совместно с разрешёнными операциями
-компилятора, доступными входными данными анализа и любыми независимо
-проверенными свидетельствами. О различных ролях объявлений, выведенных
-зависимостей и обязательств доказательства см.
-[выведенная и закреплённая архитектура](../architecture-types/ats-v2-direction.md).
+Типизированный словарь разделяется с `core.architecture.types`.
+Объявление должно трактоваться совместно с разрешёнными операциями
+компилятора, доступными входными данными анализа и независимо
+проверенными свидетельствами. См.
+[выведенную и закреплённую архитектуру](../architecture-types/ats-v2-direction.md)
+о разграничении ролей объявлений, выведенных зависимостей и обязательств
+доказательства.
 
-## Состав модуля (12 файлов, 4 703 строки) {#module-roster-12-files-4-703-lines}
+## Реестр модулей {#module-roster}
 
-| Файл | Строк | Содержимое |
-|---|---:|---|
-| `types.vr`              | 1767 | Канонические примитивы — Capability / Boundary / Composition / Lifecycle / Foundation / Tier / MsfsStratum / CveClosure / Shape / CapabilitySchema |
-| `anti_patterns.vr`      |  691 | Реестр 32 шаблонов — AntiPatternCode / AntiPatternViolation / Severity / DiagnosticContext + 12 мостов разгрузки в ядро |
-| `mtac.vr`               |  458 | Модально-темпоральное архитектурное исчисление — модальные/темпоральные свидетельства и свидетельства сопряжения + канонический реестр наблюдателей |
-| `adjunction.vr`         |  294 | Анализатор сопряжений для рефакторинга — CanonicalAdjunction / Refactoring / AdjunctionAnalysis / RefactoringChain |
-| `counterfactual.vr`     |  283 | Неразрушающий контрфактуальный анализ — ArchMetric / MetricValue / InvariantStatus / CounterfactualReport |
-| `yoneda.vr`             |  244 | Средство проверки эквивалентности Йонеды — ShapeObservation / AgreementStatus / YonedaVerdict |
-| `phase.vr`              |  183 | Оркестратор фазы 6.5 ATS-V — ModuleArchResult / ArchPhaseReport / CompositionStep / CompositionVerificationReport |
-| `corpus.vr`             |  143 | Межпакетные (cross-cog) инварианты — CorpusInvariant / CorpusViolation / CorpusReport + 4 базовые проверки |
-| `composition.vr`        |  128 | Типизированная операция A ⊗ B — CompositionResult + фиксация ассоциативности |
-| `parse.vr`              |  117 | Тип ошибки парсера `@arch_module(...)` — ArchParseError (5 вариантов) + фиксация канонического реестра полей |
-| `capability_ontology.vr`|  112 | Зарегистрированные имена пользовательских возможностей (`Custom`) |
-| `mod.vr`                |  283 | Реэкспорты + заголовок модуля |
+| Файл | Назначение |
+|---|---|
+| `types.vr` | Канонические примитивы — `Capability`, `Boundary`, `Lifecycle`, `Foundation`, `Tier`, `MsfsStratum`, `VerifyStrategy`, `CveClosure`, `ModuleShape`, `CapabilitySchema`, а также типы спецификации CVE-architecture (`ExecutabilitySense`, `CognitiveSubstrate`, `FormalAnchoring`, `Purpose`, `SelfReferenceWitness`) |
+| `anti_patterns.vr` | Каталог из 46 шаблонов — `AntiPatternCode`, `AntiPatternViolation`, `Severity`, `DiagnosticContext`, чистые вспомогательные функции и 20 мостов разгрузки в ядро |
+| `mtac.vr` | Модально-временное архитектурное исчисление — `TimePoint`, `Decision`, `Observer`, `ArchProposition`, `ModalAssertion`, `ArchEvolution`, `CounterfactualPair`, `AdjunctionWitness` и канонический список из 5 наблюдателей |
+| `adjunction.vr` | Анализатор сопряжений для рефакторинга — `CanonicalAdjunction`, `RefactoringDirection`, `Refactoring`, `AdjunctionVerdict`, `AdjunctionAnalysis`, `RefactoringChain`, `ChainAnalysis` |
+| `counterfactual.vr` | Неразрушающий контрфактуальный анализ — `ArchMetric`, `MetricValue`, `InvariantStatus`, `MetricComparison`, `InvariantEvaluation`, `CounterfactualReport` |
+| `yoneda.vr` | Проверщик эквивалентности Йонеды — `ShapeObservation`, `AgreementStatus`, `ObserverAgreement`, `YonedaVerdict` |
+| `phase.vr` | Поверхность оркестратора фазы ATS-V — `ModuleArchResult`, `ArchPhaseReport`, `CompositionStep`, `CompositionVerificationReport` |
+| `corpus.vr` | Межкожные инварианты корпуса — `CorpusInvariant`, `CorpusViolation`, `CorpusReport` и 4 базовые проверки |
+| `composition.vr` | Типизированная композиция `A ⊗ B` — `CompositionResult` и пин ассоциативности |
+| `parse.vr` | Тип ошибки парсера `@arch_module(...)` — `ArchParseError` (5 вариантов) и пин канонического списка из 13 полей (`arch_module_canonical_fields`) |
+| `capability_ontology.vr` | Зарегистрированные пользовательские имена возможностей (`CapabilityRegistration`, `ATS_V_CANONICAL_CAPABILITIES`) |
+| `mod.vr` | Корень модуля и реэкспорты |
 
 ## Канонические примитивы (`types.vr`) {#canonical-primitives-types-vr}
 
-Каждый вариант ниже взят непосредственно из `core/architecture/types.vr`.
-Возможность (`Capability`) задаёт операции, которые пакет `cog` вправе
-выполнять над помеченным ресурсом.
+Все варианты ниже объявлены в `core/architecture/types.vr`. Возможность
+задаёт операции, которые ког вправе выполнять над помеченным ресурсом.
 
 ```verum
 public type Capability is
@@ -105,13 +109,12 @@ public type Foundation is
     | CustomFoundation(Text, Text);
 
 public type MsfsStratum is
-    | LFnd                      // базовый уровень — здесь живёт большинство модулей
+    | LFnd                      // базовый уровень — здесь большинство модулей
     | LCls
     | LClsTop
     | LAbs;
 
-// Девять стадий жизненного цикла; большинство несёт текстовое обоснование.
-// Вариантов `Sketch`, `Lemma` и `Deprecated` нет.
+// Девять стадий жизненного цикла; большинство несёт текстовое обоснование или список условий.
 public type Lifecycle is
     | Hypothesis(ConfidenceLevel)
     | Plan(Text)
@@ -124,54 +127,70 @@ public type Lifecycle is
     | Obsolete(Text, Maybe<Text>);
 ```
 
-Заголовок модуля может описывать определения, не утверждая доказательства.
-Например, модуль кодов ошибок Windows объявляет:
+Заголовок модуля может описывать определения без утверждения
+доказательства. Например, модуль кодов ошибок Windows объявляет:
 
 ```verum
 @arch_module(lifecycle = Lifecycle.Definition)
 module core.sys.windows.winerror;
 ```
 
-## Реестр антипаттернов (`anti_patterns.vr`) {#anti-pattern-roster-antipatterns-vr}
+## Каталог антипаттернов (`anti_patterns.vr`) {#anti-pattern-roster-antipatterns-vr}
 
-32 канонических антипаттерна, каждый со стабильным `AntiPatternCode` (например,
-`AP001_GodModule`, `AP017_FoundationDowngrade`,
-`AP032_CorpusObservationGap`). Каждое нарушение выдаётся вместе с
-`DiagnosticContext` (модуль / диапазон / серьёзность / свидетель разгрузки в
-ядро), который проходит через стандартный конвейер диагностики — без
-побочных каналов отчётности.
+46 канонических антипаттернов, разделённых на пять групп, каждый со
+стабильной строкой кода `ATS-V-AP-NNN`, возвращаемой функцией
+`anti_pattern_code_str`:
 
-Уровни серьёзности: `Hint | Info | Warning | Error | KernelBlock`. Верхний
-уровень (`KernelBlock`) жёстко завершает фазу верификации ошибкой; остальные
-выдаются как диагностики без остановки.
+- **AP-001..010** — ядро возможностей и композиции (например, `CapabilityEscalation`, `CapabilityLeak`, `DependencyCycle`, `LifecycleRegression`).
+- **AP-011..026** — расширения границ, жизненного цикла и онтологии возможностей (например, `AbsoluteBoundaryAttempt`, `FoundationDowngrade`, `DeclarationDrift`).
+- **AP-027..032** — модально-временные ветви MTAC (например, `TemporalInconsistency`, `CounterfactualBrittleness`, `YonedaInequivalentRefactor`).
+- **AP-033..040** — полоса гигиены артикуляции CVE (например, `RetractedCitationUse`, `BoundlessAudit`, `SelfReferenceWithoutOperator`).
+- **AP-041..046** — полоса честности доказательств и защиты от имитации верификации (`VacuousContract`, `SilentAdmitLeak`, `BareBoolWitnessField`, `MissingNonVacuityWitness`, `UncertifiedBuiltinOrAxiom`, `MissingNegativeControl`).
 
-## Модально-темпоральное архитектурное исчисление (`mtac.vr`) {#modal-temporal-architectural-calculus-mtac-vr}
-
-MTAC формализует темпоральную эволюцию архитектурных форм:
+Каждое `AntiPatternViolation` содержит поля `code`, `severity`,
+`summary`, `human_message` и `auto_fix_suggestion: Maybe<Text>`, а
+`DiagnosticContext` передаёт `cog_name` и `parent_module`.
 
 ```verum
-public type ModalKind is Necessity | Possibility | Strict | Weak;
-public type TemporalKind is Always | Eventually | Until | Since;
+public type Severity is
+    | Error     // жёсткая ошибка — проваливает строгие аудиты
+    | Warning   // не блокирует сборку — режим по умолчанию вне strict
+    | Hint;     // рекомендация по улучшению
+```
 
-public fn modal_is_temporal(m: &ModalKind) -> Bool;
-public fn modal_is_modal(m: &ModalKind) -> Bool;
-public fn time_point_precedes(a: &TimePoint, b: &TimePoint) -> Bool;
+## Модально-временное архитектурное исчисление (`mtac.vr`) {#modal-temporal-architectural-calculus-mtac-vr}
+
+MTAC формализует эволюцию архитектурных форм во времени и по ветвям
+решений через типы `TimePoint`, `Decision`, `Observer`,
+`ArchProposition`, `ModalAssertion`, `ArchEvolution`,
+`CounterfactualPair` и `AdjunctionWitness`:
+
+```verum
+public type ModalAssertion is
+    | Necessity(ArchProposition)
+    | Possibility(ArchProposition)
+    | Eventually(ArchProposition)
+    | Always(ArchProposition)
+    | Until(ArchProposition, ArchProposition)
+    | CounterfactualImpl(ArchProposition, ArchProposition);
+
+public fn modal_is_temporal(m: ModalAssertion) -> Bool;
+public fn modal_is_modal(m: ModalAssertion) -> Bool;
+public fn time_point_precedes(a: TimePoint, b: TimePoint) -> Bool;
 public fn observer_full_canonical_roster() -> List<Observer>;
 public fn adjunction_witness_is_adjoint_of(
-    w: &AdjunctionWitness, f: &Functor, g: &Functor
+    a: AdjunctionWitness, b: AdjunctionWitness
 ) -> Bool;
 ```
 
 ## Контрфактуальный анализ (`counterfactual.vr`) {#counterfactual-reasoning-counterfactual-vr}
 
-Неразрушающий анализ «что если» над архитектурными метриками:
-«сохранит ли этот рефакторинг инвариант X, если я его применю?». Движок
-никогда не изменяет реестры-источники истины — каждый контрфактуал вычисляется
-поверх временного наложения и отбрасывается.
+Неразрушающий анализ «что если» по архитектурным метрикам: «сохранил бы
+этот рефакторинг инвариант X при выборе альтернативного решения?». Оба
+решения остаются типизированными формами; движок вычисляет
+сравнительные метрики без изменения исходных реестров.
 
 ```verum
-// Десять метрик, каждая — СЧЁТЧИК или порядковое значение по одному измерению,
-// а не пять агрегированных имён, которые перечислялись на этой странице ранее.
 public type ArchMetric is
     | ExposedCapabilityCount
     | RequiredCapabilityCount
@@ -182,10 +201,10 @@ public type ArchMetric is
     | CompositionDegree
     | LinearResourceCount
     | StratumOrdinal
-    | CveCompleteness;
+    | CveCompleteness
+    | StrictModeFlag
+    | CustomMetric(Text);
 
-// Отчёт называет два РЕШЕНИЯ, которые сравнивает, и несёт результаты по метрикам
-// и по инвариантам; пары карт baseline/counterfactual и поля `is_safe` нет.
 public type CounterfactualReport is {
     schema_version:          Int,
     pair_name:               Text,
@@ -198,16 +217,25 @@ public type CounterfactualReport is {
 };
 ```
 
+`overall_stable` истинно тогда и только тогда, когда
+`invariant_evaluations` не пуст и каждая оценка имеет статус
+`InvariantStatus.HoldsBoth`.
+
 ## Анализатор сопряжений (`adjunction.vr`) {#adjunction-analyzer-adjunction-vr}
 
-Выявляет канонические сопряжения в кодовой базе и предлагает цепочки
-рефакторинга, которые их сохраняют. Шаблон «F ⊣ G» обнаруживается структурно
-(изоморфизм Hom-множеств, засвидетельствованный на границе вызова);
-рефакторинги, нарушающие сопряжение, выводятся как диагностики.
+Моделирует архитектурные рефакторинги как пары сопряжённых функторов
+`F: Old → New ⊣ G: New → Old`, распознавая четыре канонических
+сопряжения (`InlineExtract`, `SpecialiseGeneralise`, `DecomposeCompose`,
+`StrengthenWeaken`) и `CustomAdjunction(Text)`. Анализ возвращает
+`AdjunctionAnalysis` с вердиктом `Accepted`, `BrokenAdjointPair`,
+`PreservationFailure` или `GainClaimFailure`, а цепочки компонуются
+через `RefactoringChain` / `ChainAnalysis`.
 
-## Проверка эквивалентности Йонеды (`yoneda.vr`) {#yoneda-equivalence-checker-yoneda-vr}
+## Проверщик эквивалентности Йонеды (`yoneda.vr`) {#yoneda-equivalence-checker-yoneda-vr}
 
-`YonedaVerdict` — это ЗАПИСЬ, а не сумма типов:
+`YonedaVerdict` — запись, суммирующая согласие по каноническому списку
+из пяти наблюдателей (`EndUser`, `PeerCog`, `Stakeholder`, `Auditor`,
+`Adversary`):
 
 ```verum
 public type YonedaVerdict is {
@@ -218,61 +246,73 @@ public type YonedaVerdict is {
 };
 ```
 
-Две архитектурные формы эквивалентны по Йонеде тогда и только тогда, когда
-они согласуются по всем наблюдателям, о чём сообщает `equivalent`; средство
-проверки перебирает канонический реестр наблюдателей и записывает согласие
-КАЖДОГО наблюдателя в `agreements` с итогом в `disagreement_count`.
-Расходящиеся наблюдатели читаются из `agreements` — сам вердикт не хранит
-отдельного контрпримера.
-
-Типы вердикта и наблюдения объявлены в `core/architecture/yoneda.vr`.
+Две архитектурные формы эквивалентны по Йонеде тогда и только тогда,
+когда список `agreements` не пуст и каждый канонический наблюдатель даёт
+`AgreementStatus.Agree`. Читайте `agreements` напрямую, чтобы увидеть
+базовую и альтернативную проекции `ShapeObservation` каждого наблюдателя
+и найти расходящиеся точки; `disagreement_count` подсчитывает записи
+`Disagree`.
 
 ## Композиция (`composition.vr`) {#composition-composition-vr}
 
-Операция A ⊗ B с фиксацией ассоциативности: для каждой композируемой тройки
-должно выполняться `(A ⊗ B) ⊗ C ≡ A ⊗ (B ⊗ C)`. Фиксирующий тест валит CI при
-любом сдвиге в семантике `CompositionResult`.
+Типизированная композиция `A ⊗ B` возвращает `CompositionResult`
+(`Composed(ModuleShape) | Rejected(List<AntiPatternViolation>)`) и
+закреплена пином ассоциативности `(A ⊗ B) ⊗ C ≡ A ⊗ (B ⊗ C)` для любой
+попарно совместимой тройки.
 
 ## Инварианты корпуса (`corpus.vr`) {#corpus-invariants-corpus-vr}
 
-Межпакетные (cross-cog) инварианты, действующие на всём графе зависимостей —
-не на уровне отдельного модуля, а на уровне корпуса. Четыре базовые проверки:
-монотонность основания (foundation-monotonicity), монотонность жизненного
-цикла (lifecycle-monotonicity), соблюдение стратума (stratum-respect),
-сохранение замыкания CVE (cve-closure-conservation). Каждое нарушение
-содержит оба вовлечённых `cog` и свидетель.
+Межкожные инварианты действуют на всём графе зависимостей, а не в одном
+модуле. Четыре канонические проверки `CorpusInvariant`:
+
+- `NoCircularDependencies` — граф композиции ацикличен по всем когам.
+- `FoundationConsistency` — все коги разделяют одно основание либо пары с разными основаниями объявляют явный `@framework(bridge_corpus, ...)`.
+- `NoLAbsClaim` — ни один ког не объявляет `MsfsStratum.LAbs`.
+- `CapabilityClosure` — каждая требуемая возможность предоставляется каким-либо когом-производителем или зарегистрирована с `transfers_privilege: true` в `capability_ontology`.
+
+Каждое `CorpusViolation` несёт `kind`, `summary`, `human_message` и
+`affected_cogs`.
 
 ## Оркестратор фазы (`phase.vr`) {#phase-orchestrator-phase-vr}
 
-Точка входа для фазы 6.5 ATS-V. Помодульная компиляция проходит через
-`phase::run_module(...)`; межмодульная композиция проходит через
-`phase::compose(...)`. Обе функции возвращают структурированные отчёты с
-полным набором диагностических данных.
+`core.architecture.phase` отражает `verum_kernel::arch_phase`, который
+исполняется между выводом типов и генерацией байткода VBC (подключён в
+`crates/verum_compiler/src/pipeline/ats_v_phase.rs`). Сторона Verum
+предоставляет типы `ModuleArchResult`, `ArchPhaseReport`,
+`CompositionStep`, `CompositionVerificationReport`, чистые предикаты и
+агрегаторы (`module_arch_result_is_load_bearing`,
+`arch_phase_report_is_load_bearing`, `arch_phase_report_total_violations`,
+`composition_verification_is_load_bearing`), а также мост
+`@kernel_discharge("kernel_arch_phase_orchestrator")`, опирающийся на
+`verum_kernel::arch_phase::run_arch_phase`.
 
 ## Статус {#status}
 
 | Файл | Статус |
 |---|---|
-| `mod.vr` / `types.vr` | **без документации** — канонические примитивы + реэкспорты — набора тестов соответствия пока нет |
-| `anti_patterns.vr` | **не верифицировано** — полный реестр из 32 шаблонов — [core-tests/architecture/anti_patterns](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/anti_patterns) |
-| `mtac.vr` | **не верифицировано** — полный набор примитивов и вспомогательных функций MTAC — [core-tests/architecture/mtac](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/mtac) |
-| `counterfactual.vr` | **не верифицировано** — полная поверхность отчётов — [core-tests/architecture/counterfactual](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/counterfactual) |
-| `adjunction.vr` | **не верифицировано** — анализатор + цепочка рефакторинга — [core-tests/architecture/adjunction](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/adjunction) |
-| `yoneda.vr` | **не верифицировано** — средство проверки + реестр наблюдателей — [core-tests/architecture/yoneda](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/yoneda) |
-| `composition.vr` | **только регрессионные тесты** — ⊗ + фиксация ассоциативности — [core-tests/architecture/composition](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/composition) |
-| `corpus.vr` | **только регрессионные тесты** — 4 базовых инварианта — [core-tests/architecture/corpus](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/corpus) |
-| `phase.vr` | **только регрессионные тесты** — поверхность оркестратора — [core-tests/architecture/phase](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/phase) |
-| `parse.vr` | **только регрессионные тесты** — ошибка парсера + фиксация реестра — [core-tests/architecture/parse](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/parse) |
-| `capability_ontology.vr` | **не верифицировано** — реестр возможностей `Custom` — [core-tests/architecture/capability_ontology](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/capability_ontology) |
+| `mod.vr` | **undocumented** — корень модуля и реэкспорты |
+| `types.vr` | **unverified** — канонические примитивы — [core-tests/architecture/types](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/types) |
+| `anti_patterns.vr` | **unverified** — каталог из 46 шаблонов и мосты — [core-tests/architecture/anti_patterns](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/anti_patterns) |
+| `mtac.vr` | **unverified** — примитивы MTAC и вспомогательные функции — [core-tests/architecture/mtac](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/mtac) |
+| `counterfactual.vr` | **unverified** — контрфактуальные метрики и отчёт — [core-tests/architecture/counterfactual](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/counterfactual) |
+| `adjunction.vr` | **unverified** — анализатор и цепочка рефакторингов — [core-tests/architecture/adjunction](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/adjunction) |
+| `yoneda.vr` | **unverified** — проверщик и список наблюдателей — [core-tests/architecture/yoneda](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/yoneda) |
+| `composition.vr` | **regression-only** — композиция `⊗` и пин ассоциативности — [core-tests/architecture/composition](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/composition) |
+| `corpus.vr` | **regression-only** — 4 базовых инварианта — [core-tests/architecture/corpus](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/corpus) |
+| `phase.vr` | **regression-only** — поверхность оркестратора — [core-tests/architecture/phase](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/phase) |
+| `parse.vr` | **regression-only** — ошибки парсера и пин списка из 13 полей — [core-tests/architecture/parse](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/parse) |
+| `capability_ontology.vr` | **unverified** — реестр пользовательских возможностей — [core-tests/architecture/capability_ontology](https://github.com/verum-lang/verum/tree/main/core-tests/architecture/capability_ontology) |
 
-## Межстороннее выравнивание {#cross-side-alignment}
+## Межстороннее соответствие {#cross-side-alignment}
 
-Примитивы со стороны ядра находятся в `crates/verum_kernel::arch*`.
-`crates/verum_kernel/tests/k_arch_v_alignment.rs` является межсторонним тестом
-соответствия: любое расхождение (новый вариант с одной стороны, переименованное
-поле с другой, перестановка уровней серьёзности) останавливает CI до слияния.
+Примитивы стороны ядра расположены в `crates/verum_kernel/src/arch*.rs`.
+`crates/verum_kernel/tests/k_arch_v_alignment.rs` служит межсторонним
+пином: любое расхождение (новый вариант на одной стороне,
+переименованное поле на другой или несовпадение уровней серьёзности)
+валит CI до слияния.
 
-Это та же дисциплина выравнивания, что и в
-`crates/verum_common/src/well_known_types.rs` ↔ `core/base/primitives.vr` —
-единый канонический источник истины на стороне ядра, проекция на Verum на
-стороне библиотеки и фиксирующий тест, который падает при расхождении.
+Это та же дисциплина соответствия, что и у
+`crates/verum_common/src/well_known_types.rs` ↔
+`core/base/primitives.vr` — единый канонический источник истины на
+стороне ядра, нативная проекция на стороне библиотеки Verum и тест,
+срабатывающий при любом дрейфе.

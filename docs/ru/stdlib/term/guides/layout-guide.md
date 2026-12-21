@@ -1,24 +1,24 @@
 ---
 sidebar_position: 3
 title: Рецепты компоновки
-description: Типовые шаблоны компоновки с использованием Constraint, Flex и Grid.
+description: Распространённые шаблоны компоновки с помощью TermLayout, FlexLayout и GridLayout.
 locale: "ru"
 canonicalId: "stdlib/term/guides/layout-guide"
-canonicalSha256: "c07d1af6ee2ac2da"
+canonicalSha256: "d3ad7c06087765f5"
 slug: "/ru/docs/stdlib/term/guides/layout-guide"
 ---
 
 # Рецепты компоновки {#layout-recipes}
 
-Десять схем компоновки, которые пригодятся снова и снова.
+Десять раскладок, к которым вы будете обращаться снова и снова.
 
-## Заголовок / основная область / подвал {#header-body-footer}
+## Шапка / основная часть / подвал {#header-body-footer}
 
 ```verum
 let chunks = TermLayout.vertical()
     .constraints([
         LayoutConstraint.Length(3),
-        LayoutConstraint.Min(1),
+        LayoutConstraint.Fill(1),
         LayoutConstraint.Length(1),
     ])
     .split(frame.size());
@@ -26,52 +26,62 @@ let chunks = TermLayout.vertical()
 let (header, body, footer) = (chunks[0], chunks[1], chunks[2]);
 ```
 
-Сокращение: `header_body_footer(area, 3, 1)`.
+Быстрая функция: `header_body_footer(area, 3, 1)`.
 
 ## Боковая панель + основная область {#sidebar-main}
 
 ```verum
 let chunks = TermLayout.horizontal()
-    .constraints([LayoutConstraint.Length(25), LayoutConstraint.Min(1)])
+    .constraints([LayoutConstraint.Length(25), LayoutConstraint.Fill(1)])
     .split(area);
 ```
 
-Сокращение: `sidebar_main(area, 25)`. Для боковой панели с **изменяемым размером** используйте виджет [`Split`](../widgets/overview.md).
+Быстрая функция: `sidebar_main(area, 25)`. Для боковой панели с
+**изменяемым размером** используйте виджет
+[`Split`](../widgets/overview.md) (`TermSplit`).
 
 ## Равные столбцы {#equal-columns}
 
 ```verum
 let cols = TermLayout.horizontal()
     .constraints([
-        LayoutConstraint.Ratio(1, 4), LayoutConstraint.Ratio(1, 4),
-        LayoutConstraint.Ratio(1, 4), LayoutConstraint.Ratio(1, 4),
+        LayoutConstraint.Fill(1), LayoutConstraint.Fill(1),
+        LayoutConstraint.Fill(1), LayoutConstraint.Fill(1),
     ])
+    .spacing(1)
     .split(area);
 ```
 
-Сокращение: `equal_columns(area, 4)`.
+Быстрая функция: `equal_columns(area, 4)` (использует `Fill(1)` с
+интервалом в 1 ячейку; примените `LayoutConstraint.Ratio(1, 4)` или
+уберите `.spacing(1)`, если интервал не нужен).
 
-## Центрированный блок {#centered-box}
+## Блок по центру {#centered-box}
 
 ```verum
 let pop = centered(area, 60, 20);       // окно 60×20 по центру area
 ```
 
-Эквивалентная ручная компоновка с `Flex`:
+Эквивалентное ручное центрирование через `FlexLayout` (сочетает
+вертикальный `FlexLayout.column()` для высоты и горизонтальный
+`FlexLayout.row()` для ширины):
 
 ```verum
-FlexLayout.row()
+let rows = FlexLayout.column()
     .justify(JustifyContent.Center)
-    .align_items(AlignItems.Center)
-    .compute(area, &[FlexItem.new().fixed(60).align(AlignItems.Center)]);
+    .compute(area, &[FlexItem.new().fixed(20)]);
+
+let centered_cols = FlexLayout.row()
+    .justify(JustifyContent.Center)
+    .compute(rows[0], &[FlexItem.new().fixed(60)]);
 ```
 
 ## Панель инструментов с гибкой серединой {#toolbar-with-flexible-middle}
 
 ```verum
 let items = [
-    FlexItem.new().fixed(10),              // левые кнопки
-    FlexItem.new().grow(1.0),              // середина — растягивается
+    FlexItem.new().fixed(10),              // кнопки слева
+    FlexItem.new().grow(1.0),              // середина — расширяется
     FlexItem.new().fixed(15),              // статус справа
 ];
 let rects = FlexLayout.row().gap(1).compute(area, &items);
@@ -88,9 +98,9 @@ FlexLayout.row()
     .compute(area, &cards)
 ```
 
-Карточки переносятся на дополнительные строки при переполнении главной оси.
+Карточки переносятся на следующие строки при переполнении главной оси.
 
-## Форма со столбцом меток {#form-with-label-column}
+## Форма со столбцом подписей {#form-with-label-column}
 
 ```verum
 let rows = GridLayout.new(
@@ -98,16 +108,16 @@ let rows = GridLayout.new(
         [GridTrack.Fixed(1), GridTrack.Fixed(1), GridTrack.Fixed(1)],
     )
     .gap(1)
-    .compute(area);
+    .compute(&area);
 
 // rows[0] = [label_rect, input_rect]
 ```
 
-## Дашборд (заголовок + карточки 2×2) {#dashboard-header-2-2-cards}
+## Дашборд (шапка + карточки 2×2) {#dashboard-header-2-2-cards}
 
 ```verum
 let page = TermLayout.vertical()
-    .constraints([LayoutConstraint.Length(3), LayoutConstraint.Min(1)])
+    .constraints([LayoutConstraint.Length(3), LayoutConstraint.Fill(1)])
     .split(area);
 
 let grid = GridLayout.new(
@@ -115,7 +125,7 @@ let grid = GridLayout.new(
         [GridTrack.Fr(1.0), GridTrack.Fr(1.0)],
     )
     .gap(1)
-    .compute(page[1]);
+    .compute(&page[1]);
 
 // grid[0][0], grid[0][1], grid[1][0], grid[1][1] — четыре карточки
 ```
@@ -123,32 +133,36 @@ let grid = GridLayout.new(
 ## Адаптивные три столбца {#responsive-three-column}
 
 ```verum
-match current_breakpoint(area.width()) {
-    Mobile | Tablet => {
-        // Расположить вертикально
-        TermLayout.vertical().constraints([
-            LayoutConstraint.Min(1), LayoutConstraint.Min(1), LayoutConstraint.Min(1),
-        ]).split(area)
-    }
-    _ => {
-        // Рядом по горизонтали
-        TermLayout.horizontal().constraints([
-            LayoutConstraint.Ratio(1, 3), LayoutConstraint.Ratio(1, 3), LayoutConstraint.Ratio(1, 3),
-        ]).split(area)
-    }
-}
+mount core.term.layout.responsive.{DESKTOP, matches_breakpoint};
+
+let panes = if !matches_breakpoint(area.width(), &DESKTOP) {
+    // Уже 120 столбцов — вертикальный стек
+    TermLayout.vertical().constraints([
+        LayoutConstraint.Fill(1),
+        LayoutConstraint.Fill(1),
+        LayoutConstraint.Fill(1),
+    ]).split(area)
+} else {
+    // 120 столбцов и шире — рядом по горизонтали
+    TermLayout.horizontal().constraints([
+        LayoutConstraint.Fill(1),
+        LayoutConstraint.Fill(1),
+        LayoutConstraint.Fill(1),
+    ]).split(area)
+};
 ```
 
 ## Разделяемые панели с изменяемым размером {#resizable-split-panes}
 
 ```verum
+// Внутри Widget.render(&self, area: Rect, buf: &mut Buffer):
 let split = TermSplit.horizontal()
     .min_first(15)
     .min_second(20);
 let (left, div, right) = split.layout(area, &self.split_state);
-split.render_divider(div, f.buffer, &self.split_state);
-self.sidebar.render(left, f.buffer);
-self.main.render(right, f.buffer);
+split.render_divider(div, buf, &self.split_state);
+self.sidebar.render(left, buf);
+self.main.render(right, buf);
 
 // В handle_event:
 if let Event.Mouse(me) = event {
@@ -159,13 +173,16 @@ if let Event.Key(ke) = event {
 }
 ```
 
-## Поля и внутренние отступы {#margins-and-padding}
+## Внешние и внутренние отступы {#margins-and-padding}
 
-`Rect.inner(margin)` сжимает прямоугольник со всех четырёх сторон:
+`Rect.inner(margin)` сжимает область со всех четырёх сторон, а
+`Block.padding(margin)` добавляет внутренний отступ внутри рамки:
 
 ```verum
 let body = Block.new().borders(Borders.ALL).inner(frame.size());
-let content = body.inner(Margin.new(1, 2));   // отступ 1 строка, 2 столбца
+let content = body.inner(Margin.symmetric(2, 1));   // 2 столбца по горизонтали, 1 строка по вертикали
 ```
 
-Рамки `Block` уже вычитают по одной ячейке с каждой стороны; дополнительный внутренний отступ накладывается поверх них.
+`Block.inner` уже вычитает по одной ячейке на каждую сторону с рамкой и
+заданный `Block.padding`; вызов `body.inner(...)` добавляет отступ сверх
+этого.

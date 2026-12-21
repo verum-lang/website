@@ -4,233 +4,254 @@ title: Honestidad semántica
 description: Los tipos nombran lo que significan los valores, no cómo se almacenan.
 locale: "es"
 canonicalId: "foundations/semantic-honesty"
-canonicalSha256: "79bd9957b59478c5"
+canonicalSha256: "be0ba5d51e0132ea"
 slug: "/es/docs/foundations/semantic-honesty"
 ---
 
 # Honestidad semántica {#semantic-honesty}
 
-> El nombre de un tipo es una promesa sobre **lo que significa un valor**, no **cómo
-> se almacena**.
+> Un nombre de tipo es una promesa sobre **lo que significa un valor**,
+> no sobre **cómo se almacena**.
 
-Esta única regla, aplicada de forma consistente, es la razón por la que Verum se lee como
-se lee — y es el primero de los
-[principios de diseño](/es/docs/foundations/principles) del lenguaje. Esta página explica
-qué significa, qué cuesta y qué prohíbe.
+Esta única regla, aplicada con coherencia, explica por qué Verum se lee
+como se lee — y es el segundo de los
+[principios de ingeniería](/es/docs/foundations/principles) del lenguaje.
+Esta página explica qué significa, qué cuesta y qué prohíbe.
 
-## El problema con los nombres operacionales {#the-problem-with-operational-names}
+## El problema de los nombres operacionales {#the-problem-with-operational-names}
 
-En la mayoría de los lenguajes de sistemas, la colección por defecto se llama `Vec<T>`
-(Rust), `vector<T>` (C++) o `ArrayList<T>` (Java). El nombre
-describe la disposición en memoria: un arreglo extensible de almacenamiento contiguo.
+En la mayoría de los lenguajes de sistemas, la colección por defecto se
+llama `Vec<T>` (Rust), `vector<T>` (C++) o `ArrayList<T>` (Java). El
+nombre describe la disposición en memoria: un arreglo dinámico de
+almacenamiento contiguo.
 
-Pero quienes consumen la API rara vez se preocupan por la disposición en memoria. Les importa
-que:
+Sin embargo, quienes consumen la API rara vez se preocupan por esa
+disposición. Lo que les importa es que:
 
 - está ordenada;
-- pueden insertar al final en O(1) amortizado;
+- pueden añadir al final en tiempo amortizado O(1);
 - pueden indexar en O(1).
 
-No les importa si el almacenamiento es contiguo, si usa
-crecimiento geométrico o si asigna en el montículo. Esas son
-elecciones de implementación.
+No les importa si el almacenamiento es contiguo, si crece
+geométricamente o si reserva en el heap. Esas son decisiones de
+implementación.
 
-Cuando el nombre *es* la implementación, se acumulan tres costos:
+Cuando el nombre *es* la implementación, se acumulan tres costes:
 
-1. **Renombrado como refactorización.** Cambiar `Vec` a `VecDeque` porque
-   ahora también inserta al frente implica cambiar cada sitio de llamada —
-   incluso aquellos a los que solo les importa que el tipo esté ordenado.
-2. **APIs públicas con fugas de abstracción.** Una firma de función `fn process(xs:
-   &Vec<Int>)` prohíbe a los llamadores pasar un `SmallVec` incluso cuando
-   el cuerpo nunca toca la cola ni la capacidad.
-3. **Deriva de la documentación.** Los nombres de tipos se convierten en pistas de
-   microoptimización, no en garantías de comportamiento. Los lectores ya no pueden saber
-   si `HashMap` se eligió por su O(1) promedio o
+1. **Renombrado como refactorización.** Cambiar `Vec` por `VecDeque`
+   porque ahora también necesitas insertar al frente obliga a modificar
+   todos los puntos de llamada, incluso los que solo requieren una
+   colección ordenada.
+2. **APIs públicas con fugas de detalle.** Una firma
+   `fn process(xs: &Vec<Int>)` impide pasar un respaldo alternativo
+   incluso cuando el cuerpo nunca depende de la geometría ni de la
+   capacidad del búfer.
+3. **Deriva documental.** Los nombres de tipos se convierten en pistas
+   de microoptimización en lugar de garantías de comportamiento. El
+   lector ya no distingue si `HashMap` se eligió por su O(1) promedio o
    porque el programador solo conocía un tipo de mapa.
 
-Cuando el nombre *es el significado*, la implementación puede evolucionar — y
-lo hace.
+Cuando el nombre *es el significado*, la implementación puede
+evolucionar — y lo hace.
 
-## Cómo nombra las cosas Verum {#how-verum-names-things}
+## Cómo nombra Verum las cosas {#how-verum-names-things}
 
-| Concepto                                   | Tipo            | Nombre rechazado        |
-|--------------------------------------------|-----------------|-------------------------|
-| Colección ordenada                         | `List<T>`       | `Vec`, `ArrayList`      |
-| Mapeo clave-valor                          | `Map<K, V>`     | `HashMap`, `Dict`       |
-| Colección no ordenada                      | `Set<T>`        | `HashSet`               |
-| Mapeo ordenado                             | `BTreeMap<K,V>` | `TreeMap`               |
-| Cola de doble extremo                      | `Deque<T>`      | `VecDeque`              |
-| Cola de prioridad                          | `BinaryHeap<T>` | `PriorityQueue`         |
-| Texto UTF-8                                | `Text`          | `String`, `str`         |
-| Asignación propia                          | `Heap<T>`       | `Box`                   |
-| Asignación con conteo atómico de referencias | `Shared<T>`   | `Arc`, `Rc`, `shared_ptr` |
-| Valor opcional                             | `Maybe<T>`      | `Option`, `Optional`    |
-| Resultado falible                          | `Result<T, E>`  | —                       |
-| Celda mutable compartida                   | `Cell<T>`       | `RefCell`               |
-| Puntero con tiempo de vida acotado         | `&T`            | `*const T`, `*mut T`    |
-| Manejador externo opaco                    | `Opaque<T>`     | `c_void*`               |
+| Concepto                                   | Tipo                    | Nombre operacional evitado |
+|--------------------------------------------|-------------------------|----------------------------|
+| Colección ordenada                         | `List<T>`               | `Vec`, `ArrayList`         |
+| Correspondencia clave-valor                | `Map<K, V>`             | `HashMap`, `Dict`          |
+| Conjunto no ordenado                       | `Set<T>`                | `HashSet`                  |
+| Correspondencia ordenada                   | `BTreeMap<K, V>`        | `TreeMap`                  |
+| Cola doblemente terminada                  | `Deque<T>`              | `VecDeque`                 |
+| Cola de prioridad                          | `BinaryHeap<T>`         | `PriorityQueue`            |
+| Texto UTF-8                                | `Text`                  | `String`, `str`            |
+| Asignación propia en el heap               | `Heap<T>`               | `Box`                      |
+| Asignación compartida con conteo atómico   | `Shared<T>`             | `Arc`, `Rc`, `shared_ptr`  |
+| Valor opcional                             | `Maybe<T>`              | `Option`, `Optional`       |
+| Resultado falible                          | `Result<T, E>`          | —                          |
+| Celdas de mutabilidad interior             | `Cell<T>`, `RefCell<T>` | —                          |
+| Referencia gestionada con alcance          | `&T`                    | `*const T`, `*mut T`       |
+| Elemento de búfer de bytes sin procesar    | `Byte`, `Bytes`         | `u8`, `Vec<u8>`            |
 
 ### Los casos difíciles {#the-tough-cases}
 
-Unos pocos nombres en la tabla anterior *siguen* teniendo sabor a implementación:
+Algunos nombres de la tabla anterior siguen teniendo matiz de
+implementación:
 
-- `BTreeMap<K, V>` — el «árbol B» (B-tree) es una estructura de datos concreta.
-- `BinaryHeap<T>` — el «montículo binario» (binary heap) es una estructura de datos concreta.
-- `Shared<T>` — manejador único con conteo de referencias; el contador atómico es
-  semántico (la propuesta de hilos de Verum es compartir por defecto), pero la
-  palabra «Shared» aún filtra una elección de implementación (conteo de referencias).
+- `BTreeMap<K, V>` — el «árbol B» es una estructura de datos concreta.
+- `BinaryHeap<T>` — el «montículo binario» es una estructura de datos
+  concreta.
+- `Shared<T>` — un único manejador con conteo de referencias atómico
+  (`core.base.memory`); el nombre «Shared» expresa propiedad compartida
+  entre hilos sin dividir el vocabulario en `Arc` / `Rc`, mientras que
+  `Weak<T>` nombra la referencia no propietaria.
+- `Cell<T>` y `RefCell<T>` — `core.base.cell` conserva la distinción
+  clara entre mutabilidad interior por reemplazo de valor (`Cell<T>`) y
+  préstamo comprobado dinámicamente en tiempo de ejecución
+  (`RefCell<T>`), junto con `OnceCell<T>` y `LazyCell<T>`.
 
-La regla es más flexible que «nunca menciones una estructura de datos». Es:
-*nunca permitas que el nombre se comprometa con un detalle de implementación que podría
-cambiar razonablemente*. Para `Map<K, V>`, la implementación puede alternar
-entre tabla Swiss, árbol B, hash perfecto y estrategias elegidas por el
-perfil del usuario; el nombre se mantiene. Para `BTreeMap<K, V>`, el «árbol B» es
-fundamental — el usuario eligió un árbol B por su recorrido ordenado, las
-consultas por rango en tiempo logarítmico y su comportamiento de caché. Llamarlo simplemente
-`OrderedMap` sería mentir (una lista de saltos cumpliría el nombre
-sin cumplir el contrato).
+La regla es más matizada que «no mencionar jamás una estructura de
+datos». Es: *no dejes que el nombre comprometa un detalle de
+implementación que pueda cambiar razonablemente.* En `Map<K, V>`, la
+estrategia interna de la tabla hash puede evolucionar sin renombrar cada
+firma pública; el nombre permanece. En `BTreeMap<K, V>`, el árbol B es
+esencial: se elige por su recorrido ordenado, sus consultas de rango
+logarítmicas y su comportamiento de caché. Llamarlo simplemente
+`OrderedMap` ocultaría el contrato algorítmico que motivó la elección.
 
 ### `Heap` frente a `Box` {#heap-vs-box}
 
-`Heap<T>` es una asignación propia en el montículo. El nombre es honesto:
-*el valor vive en el montículo*. No afirma ser un puntero
-inteligente. No afirma participar en el borrow checker de
-ninguna manera mágica. Es aquello que mantiene vivo un valor en el
-montículo.
+`Heap<T>` es una asignación con propiedad en el heap. El nombre es
+honesto: *el valor vive en el heap*. No pretende ser un puntero
+inteligente ni participar de forma mágica en un comprobador de
+préstamos. Es la construcción que mantiene vivo un valor en el heap.
 
-`Box<T>` tiene la misma semántica pero el nombre — en los lenguajes que
-lo usan — anuncia almacenamiento (una *caja*), no ubicación. Verum prefiere
-`Heap<T>` porque el resto del lenguaje habla de
-tiempos de vida — *dónde* vive un valor — mientras que `Box` habla de disposición en memoria.
+`Box<T>` tiene la misma semántica, pero el nombre — en los lenguajes que
+lo usan — anuncia un envoltorio (una *caja*), no ubicación. Verum
+prefiere `Heap<T>` porque el resto del lenguaje habla de tiempos de vida
+— *dónde* vive un valor —, mientras que `Box` habla de disposición.
 
 ## Consecuencias que se sienten cada día {#consequences-you-feel-every-day}
 
 ### Las pruebas son más claras {#testing-is-clearer}
 
 ```verum
-fn sum(xs: &List<Int>) -> Int { ... }
+fn sum(xs: &List<Int>) -> Int {
+    let mut total = 0;
+    for x in xs {
+        total = total + x;
+    }
+    total
+}
 ```
 
-no dice nada sobre cómo la pasa usted. Simulacros (mocks), generadores de propiedades
-y accesorios de prueba (fixtures) se componen libremente. En lenguajes donde el tipo del
-parámetro compromete a un búfer, cada adaptador de prueba tiene que asignar
-exactamente la disposición anunciada.
+no dice nada sobre cómo se distribuye la memoria subyacente. Mocks,
+generadores de propiedades y fixtures se componen libremente sobre el
+contrato semántico en lugar de atarse a un asignador o a una estrategia
+de búfer.
 
 ### La documentación es más breve {#documentation-is-shorter}
 
-La documentación de la API se lee como prosa. «Devuelve una lista de usuarios» es a la vez
-preciso y exacto. La documentación de `List<T>` no necesita empezar con
-«un búfer propio, extensible, contiguo y asignado en el montículo de elementos
-`T`» — porque la `List<T>` de Verum *es* una lista de `T`, y
-punto.
+La documentación de API se lee como prosa. «Devuelve una lista de
+usuarios» es a la vez exacto y preciso. La documentación de `List<T>` no
+necesita empezar con «un búfer propio, contiguo, redimensionable y
+asignado en el heap de elementos `T`» — porque `List<T>` en Verum *es*
+una lista de `T`, sin más.
 
 ### La refactorización es local {#refactoring-is-local}
 
-Cambiar una `List` interna a una `Deque` porque ahora necesita inserción al frente
-en O(1) toca únicamente la definición y el código que depende de la
-semántica de cola. El código que solo itera no cambia.
+Cambiar un `List` interno por `Deque` porque ahora necesitas inserción
+al frente en O(1) solo toca la definición y el código que depende de la
+semántica de cola. El código que únicamente itera no cambia.
 
-### La verificación es más fácil {#verification-is-easier}
+### La verificación es más sencilla {#verification-is-easier}
 
 Los predicados de refinamiento hablan de propiedades lógicas —
-`self.is_sorted()`, `self.len() > 0` — no de geometría de búferes.
-Los solucionadores SMT lo tienen mucho más fácil con `List` que con
+`self.is_sorted()`, `self.len() > 0` —, no de la geometría del búfer. El
+motor de verificación razona mucho mejor sobre `List<T>` que sobre
 `Vec<T, A: Allocator>`. El parámetro `Allocator` no aporta información
-lógica; solo existe porque el lenguaje se comprometió a
-exponerlo.
+lógica; solo existe porque el lenguaje decidió exponerlo en cada firma
+de colección.
 
-### El despacho guiado por perfiles es posible {#profile-guided-dispatch-is-possible}
+### Libertad de representación entre destinos {#representation-freedom-across-targets}
 
-El compilador de Verum tiene permitido sustituir un respaldo diferente de `List`
-según datos de PGO: una carga de trabajo medida con mayoría de inserciones al principio podría
-compilar `List<Int>` como un búfer circular; una carga de trabajo dominada por
-inserciones en el medio podría compilar el mismo `List<Int>` como una cuerda (rope). Esto
-solo es posible *porque el usuario no dejó escrito un compromiso*.
+Como el código de usuario nombra `List<T>` y `Map<K, V>` por su contrato
+semántico y no por un mecanismo fijo de almacenamiento, las
+implementaciones de la biblioteca estándar y los perfiles de destino
+pueden ajustar representaciones internas y asignadores sin romper las
+firmas de llamada. Esa libertad solo existe *porque el usuario no
+escribió un compromiso innecesario de disposición en memoria*.
 
-## Las salidas de escape {#the-escape-hatches}
+## Las válvulas de escape {#the-escape-hatches}
 
-Cuando realmente le importa la disposición en memoria — fronteras FFI, microoptimización
-de localidad de caché, alineación específica — Verum ofrece salidas
-explícitas.
+Cuando el diseño en memoria sí importa — fronteras FFI, localidad de
+caché o alineación concreta — Verum ofrece mecanismos explícitos.
 
-### Solicitar un respaldo específico mediante atenuación de capacidades {#request-a-specific-backing-via-capability-attenuation}
+### Solicitar un contrato de capacidades más estrecho {#request-a-narrower-capability-contract}
 
 ```verum
-// Exigir almacenamiento contiguo con un factor de crecimiento:
-type PackedList<T> is List<T> with [Contiguous, GrowthFactor<2>];
+// Atenuar un recurso o tipo de contexto a las capacidades exactas requeridas:
+type ReadOnlyDb is Database with [Read];
 ```
 
-Ahora `PackedList<Int>` es una `List<Int>` cuya implementación *debe*
-ser contigua y duplicarse al crecer. El nombre atenuado expresa un
-contrato más fuerte; los llamadores que meramente desean acceso ordenado siguen
-aceptando `&List<T>` (el subtipado de capacidades admite el tipo más estricto).
+La atenuación de capacidades restringe lo que una API puede hacer
+preservando el subtipado de capacidades: quienes poseen un conjunto más
+amplio (como `Database with [Read, Write]`) pueden pasarlo donde se
+espera `Database with [Read]`.
 
-### Bajar al almacenamiento subyacente crudo {#drop-to-the-raw-backing-store}
+### Bajar a arreglos fijos o disposiciones `@repr(C)` {#drop-to-fixed-arrays-or-repr-c-layouts}
+
+Cuando necesitas una disposición contigua fija y empaquetada o cruzar
+una frontera ABI de C, declara la decisión de memoria de forma
+explícita:
 
 ```verum
 @repr(C)
 type CBuffer is { ptr: *mut Byte, len: Int, cap: Int };
 ```
 
-Úselo cuando necesite llamar a código C que espera una disposición de memoria
-específica. `@repr(C)` hace explícita la decisión de disposición; el tipo
-no pretende ser una lista de Verum.
+El atributo `@repr(C)` y el puntero crudo `*mut Byte` hacen explícito el
+compromiso de memoria; el tipo no pretende ser una `List<Byte>`
+semántica. Los arreglos fijos en pila (`[T; N]`) y los slices (`&[T]`)
+expresan igualmente memoria contigua cuando la disposición forma parte
+del contrato.
 
-### Usar una referencia por niveles para rendimiento {#use-a-tiered-reference-for-performance}
+### Usar referencias por niveles para el rendimiento {#use-a-tiered-reference-for-performance}
 
-El [sistema de referencias de tres niveles](/es/docs/language/references) es el
-escape más común de la capa semántica: promueva una `&List<T>` a
-`&checked List<T>` cuando el análisis de escape pueda demostrar que el contador CBGR
-es innecesario, o a `&unsafe List<T>` cuando usted asuma la prueba de
-seguridad.
+El [sistema de referencias en tres niveles](/es/docs/language/references)
+es la salida más habitual frente a las comprobaciones en tiempo de
+ejecución: promueve `&List<T>` a `&checked List<T>` cuando el análisis
+de escape demuestra que la comprobación CBGR es innecesaria, o a
+`&unsafe List<T>` cuando asumes tú la prueba de seguridad.
 
-## Lo que la honestidad semántica *no* es {#what-semantic-honesty-is-not}
+## Qué *no* es la honestidad semántica {#what-semantic-honesty-is-not}
 
-- No es «no menciones implementaciones en ningún sitio». Mencionamos
-  árboles B cuando el árbol B es el objetivo.
-- No es «usa protocolos abstractos en todas partes». Los protocolos son una
-  salida más débil — una función que *solo* es genérica sobre `Sequence`
-  suele pagar tanto en tiempo de compilación como en legibilidad. Los tipos concretos
-  semánticamente honestos son el valor por defecto; los protocolos genéricos son
-  la generalización.
-- No es «prohibir nombres operacionales en código de usuario». Si su programa
-  necesita legítimamente una SwissTable, llámela `SwissTable`. La regla
-  se aplica a la *superficie pública de la biblioteca estándar*.
+- No es «no mencionar implementaciones en ningún sitio». Mencionamos
+  árboles B cuando el árbol B es precisamente el propósito.
+- No es «usar protocolos abstractos en todas partes». Los protocolos son
+  una salida más débil — una función genérica únicamente sobre un
+  protocolo abstracto de colección suele pagar en tiempo de compilación
+  y legibilidad. Los tipos concretos semánticamente honestos son el
+  valor por defecto; los protocolos genéricos son la generalización.
+- No es «prohibir nombres operacionales en código de usuario». Si tu
+  programa necesita legítimamente una `SwissTable`, llámala `SwissTable`.
+  La regla se aplica a la *superficie pública de la biblioteca estándar*.
 
-## Lo que pagamos a cambio {#what-we-pay-for}
+## Qué pagamos por ello {#what-we-pay-for}
 
-La honestidad semántica no es gratuita. Específicamente:
+La honestidad semántica no es gratuita. En concreto:
 
-- **Un poco más de maquinaria de protocolos en la stdlib.** `List<T>`
-  implementa `Sequence`, `RandomAccess`, `MutableSequence` y
-  `FromIterator<T>` para que las funciones puedan ser genéricas sobre las
-  propiedades garantizadas. Esto cuesta un poco de complejidad en la stdlib.
-- **El despacho de implementación guiado por perfiles añade complejidad** al
-  sistema de compilación. Los datos de PGO deben estar disponibles. Cuando no lo están, se
-  incorpora un valor por defecto sensato.
-- **Costo de aprendizaje.** Quienes están familiarizados con `Vec` / `HashMap` /
-  `Option` dedican uno o dos minutos a asociar nombres. Después de eso
-  leen programas Verum más rápido de lo que leen su lenguaje de origen.
+- **Cableado explícito de protocolos en la biblioteca estándar.**
+  `List<T>` implementa `Index<Int>`, `IndexMut<Int>`, `Length`,
+  `IntoIterator`, `FromIterator<T>` y `Extend<T>` para que las funciones
+  genéricas dependan exactamente de las propiedades de comportamiento
+  que necesitan sin acoplarse a una estrategia de almacenamiento.
+- **Separación clara entre tipos semánticos y tipos de disposición FFI.**
+  Cruzar una frontera ABI de C exige registros `@repr(C)` explícitos,
+  arreglos `[Byte; N]` empaquetados o punteros crudos, en lugar de
+  asumir que toda colección estándar tiene disposición compatible con C.
+- **Coste de aprendizaje.** Quienes vienen de `Vec` / `HashMap` /
+  `Option` dedican uno o dos minutos a asociar los nombres. Después,
+  leen programas Verum más rápido que en su lenguaje de origen.
 
-El compromiso es deliberado: un pequeño aumento en la complejidad de la stdlib compra
-una gran reducción en el desgaste del código de usuario a lo largo de la vida útil del
-lenguaje.
+El intercambio es deliberado: un pequeño aumento de disciplina en la
+biblioteca estándar compra una gran reducción de cambios en el código de
+usuario a lo largo de la vida del lenguaje.
 
-## Dónde aparece la regla {#where-the-rule-shows-up}
+## Dónde aparece esta regla {#where-the-rule-shows-up}
 
-- **Colecciones** — [`stdlib/collections`](/es/docs/stdlib/collections).
-- **Memoria** — [`stdlib/mem`](/es/docs/stdlib/mem), [Heap, Shared, Rc].
+- **Colecciones** — [`stdlib/collections`](/es/docs/stdlib/collections) (`List`, `Map`, `Set`, `Deque`, `BTreeMap`, `BinaryHeap`).
+- **Memoria** — [`stdlib/mem`](/es/docs/stdlib/mem) (referencias CBGR y asignadores) y [`stdlib/base`](/es/docs/stdlib/base) (`Heap`, `Shared`, `Weak`).
 - **Texto** — [`stdlib/text`](/es/docs/stdlib/text) (`Text`, no `String`).
-- **Errores** — [`stdlib/base`](/es/docs/stdlib/base)
-  (`Maybe`, `Result`, sin `Option`).
+- **Errores y opcionalidad** — [`stdlib/base`](/es/docs/stdlib/base) (`Maybe`, `Result`, sin `Option`).
 - **Asignación** — [`cookbook/arenas`](/es/docs/cookbook/arenas).
 
 ## Véase también {#see-also}
 
-- **[Principios de diseño](/es/docs/foundations/principles)** — principio 1.
-- **[Comparaciones](/es/docs/foundations/comparisons)** — cómo se ve esto
-  junto a Rust, Swift y Haskell.
-- **[Visión general del lenguaje](/es/docs/language/overview)** — dónde encaja la
-  honestidad semántica en la pila de tipos.
-- **[`stdlib/collections`](/es/docs/stdlib/collections)** — el
-  catálogo de colecciones.
+- **[Principios de ingeniería](/es/docs/foundations/principles)** — principio 2.
+- **[Comparaciones](/es/docs/foundations/comparisons)** — cómo se ve
+  frente a Rust, Swift y Haskell.
+- **[Resumen del lenguaje](/es/docs/language/overview)** — dónde encaja
+  la honestidad semántica en la pila de tipos.
+- **[`stdlib/collections`](/es/docs/stdlib/collections)** — el catálogo
+  de colecciones.

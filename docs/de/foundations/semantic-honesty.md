@@ -4,7 +4,7 @@ title: Semantische Ehrlichkeit
 description: Typen benennen, was Werte bedeuten, nicht wie sie gespeichert sind.
 locale: "de"
 canonicalId: "foundations/semantic-honesty"
-canonicalSha256: "79bd9957b59478c5"
+canonicalSha256: "be0ba5d51e0132ea"
 slug: "/de/docs/foundations/semantic-honesty"
 ---
 
@@ -14,9 +14,10 @@ slug: "/de/docs/foundations/semantic-honesty"
 > nicht **wie er gespeichert ist**.
 
 Diese eine Regel, konsequent angewandt, erklärt, warum sich Verum so
-liest, wie es sich liest — und sie ist das erste der
-[Designprinzipien](/de/docs/foundations/principles) der Sprache. Diese
-Seite erklärt, was sie bedeutet, was sie kostet und was sie verbietet.
+liest, wie es sich liest — und sie ist das zweite der
+[Konstruktionsprinzipien](/de/docs/foundations/principles) der Sprache.
+Diese Seite erklärt, was sie bedeutet, was sie kostet und was sie
+verbietet.
 
 ## Das Problem mit operationalen Namen {#the-problem-with-operational-names}
 
@@ -25,228 +26,236 @@ In den meisten Systemsprachen heißt die Standardkollektion `Vec<T>`
 beschreibt das Speicherlayout: ein wachsendes Array in zusammenhängendem
 Speicher.
 
-Doch Konsumentinnen und Konsumenten der API interessiert das Layout
-selten. Sie interessiert, dass:
+Doch Konsumenten der API interessiert das Layout selten. Sie
+interessiert, dass:
 
-- sie geordnet ist;
-- sie am Ende in amortisiert O(1) anfügen können;
+- die Kollektion geordnet ist;
+- sie am Ende in amortisierter Zeit O(1) anfügen können;
 - sie in O(1) indizieren können.
 
-Es ist ihnen gleichgültig, ob der Speicher zusammenhängend ist, ob
+Sie interessiert nicht, ob der Speicher zusammenhängend ist, ob
 geometrisches Wachstum verwendet wird oder ob auf dem Heap allokiert
 wird. Das sind Implementierungsentscheidungen.
 
-Wenn der Name *die Implementierung* ist, häufen sich drei Arten von
-Kosten an:
+Wenn der Name *die Implementierung ist*, summieren sich drei Kosten:
 
-1. **Umbenennung als Refactoring.** Der Wechsel von `Vec` zu `VecDeque`,
-   weil Sie nun auch am Anfang einfügen, erfordert Änderungen an jeder
-   Aufrufstelle — selbst an jenen, die nur darauf angewiesen sind, dass
-   der Typ geordnet ist.
-2. **Undichte öffentliche APIs.** Eine Funktionssignatur `fn process(xs:
-   &Vec<Int>)` verbietet Aufrufenden, ein `SmallVec` zu übergeben, selbst
-   wenn der Rumpf weder das Ende noch die Kapazität anfasst.
-3. **Dokumentations-Drift.** Typnamen werden zu Mikrooptimierungshinweisen
-   statt zu Verhaltensgarantien. Lesende erkennen nicht mehr, ob
-   `HashMap` wegen seines Durchschnitts von O(1) gewählt wurde oder
-   weil der oder die Programmierende nur einen einzigen Map-Typ kannte.
+1. **Umbenennung als Refactoring.** Ein Wechsel von `Vec` zu `VecDeque`,
+   weil nun auch am Anfang eingefügt wird, erzwingt Änderungen an jeder
+   Aufrufstelle — selbst an denen, die nur eine geordnete Folge
+   erwarten.
+2. **Undichte öffentliche APIs.** Eine Funktionssignatur
+   `fn process(xs: &Vec<Int>)` schließt alternative Speicherstrukturen
+   aus, selbst wenn der Rumpf weder Puffergeometrie noch Kapazität
+   berührt.
+3. **Dokumentationsdrift.** Typnamen werden zu Mikrooptimierungshinweisen
+   statt zu Verhaltensgarantien. Leser erkennen nicht mehr, ob `HashMap`
+   wegen O(1) im Mittel gewählt wurde oder weil nur ein Map-Typ bekannt
+   war.
 
-Wenn der Name *die Bedeutung* ist, kann sich die Implementierung
+Wenn der Name *die Bedeutung ist*, kann sich die Implementierung
 weiterentwickeln — und tut es auch.
 
 ## Wie Verum Dinge benennt {#how-verum-names-things}
 
-| Konzept                              | Typ             | Abgelehnter Name          |
-|--------------------------------------|-----------------|---------------------------|
-| Geordnete Kollektion                 | `List<T>`       | `Vec`, `ArrayList`        |
-| Schlüssel-Wert-Abbildung             | `Map<K, V>`     | `HashMap`, `Dict`         |
-| Ungeordnete Kollektion               | `Set<T>`        | `HashSet`                 |
-| Geordnete Abbildung                  | `BTreeMap<K,V>` | `TreeMap`                 |
-| Doppelseitige Warteschlange          | `Deque<T>`      | `VecDeque`                |
-| Prioritätswarteschlange              | `BinaryHeap<T>` | `PriorityQueue`           |
-| UTF-8-Text                           | `Text`          | `String`, `str`           |
-| Eigene Allokation                    | `Heap<T>`       | `Box`                     |
-| Atomar referenzgezählte Allokation   | `Shared<T>`     | `Arc`, `Rc`, `shared_ptr` |
-| Optionaler Wert                      | `Maybe<T>`      | `Option`, `Optional`      |
-| Fehlschlagfähiges Ergebnis           | `Result<T, E>`  | —                         |
-| Veränderliche geteilte Zelle         | `Cell<T>`       | `RefCell`                 |
-| Zeiger mit bereichsgeb. Lebensdauer  | `&T`            | `*const T`, `*mut T`      |
-| Opakes Fremd-Handle                  | `Opaque<T>`     | `c_void*`                 |
+| Konzept                                  | Typ                     | Vermiedener operationaler Name |
+|------------------------------------------|-------------------------|-------------------------------|
+| Geordnete Kollektion                     | `List<T>`               | `Vec`, `ArrayList`            |
+| Schlüssel-Wert-Zuordnung                 | `Map<K, V>`             | `HashMap`, `Dict`             |
+| Ungeordnete Menge                        | `Set<T>`                | `HashSet`                     |
+| Geordnete Zuordnung                      | `BTreeMap<K, V>`        | `TreeMap`                     |
+| Doppelseitige Warteschlange              | `Deque<T>`              | `VecDeque`                    |
+| Prioritätswarteschlange                  | `BinaryHeap<T>`         | `PriorityQueue`               |
+| UTF-8-Text                               | `Text`                  | `String`, `str`               |
+| Besessene Heap-Allokation                | `Heap<T>`               | `Box`                         |
+| Atomar referenzgezählte Allokation       | `Shared<T>`             | `Arc`, `Rc`, `shared_ptr`     |
+| Optionaler Wert                          | `Maybe<T>`              | `Option`, `Optional`          |
+| Fehlschlagfähiges Ergebnis               | `Result<T, E>`          | —                             |
+| Zellen mit innerer Veränderlichkeit      | `Cell<T>`, `RefCell<T>` | —                             |
+| Verwaltete bereichsgebundene Referenz    | `&T`                    | `*const T`, `*mut T`          |
+| Rohes Byte-Pufferelement                 | `Byte`, `Bytes`         | `u8`, `Vec<u8>`               |
 
 ### Die schwierigen Fälle {#the-tough-cases}
 
-Einige Namen in der obigen Tabelle sind *immer noch*
-implementierungsgefärbt:
+Einige Namen in der Tabelle oben tragen *noch* Implementierungsfärbung:
 
 - `BTreeMap<K, V>` — der „B-Baum“ ist eine konkrete Datenstruktur.
 - `BinaryHeap<T>` — der „binäre Heap“ ist eine konkrete Datenstruktur.
-- `Shared<T>` — ein einzelnes referenzgezähltes Handle; der atomare
-  Zähler ist semantisch (Verums Threading-Modell teilt standardmäßig),
-  aber das Wort „Shared“ verrät noch eine Implementierungsentscheidung
-  (Referenzzählung).
+- `Shared<T>` — ein einzelnes atomar referenzgezähltes Handle
+  (`core.base.memory`); das Wort „Shared“ benennt gemeinsamen Besitz
+  über Threads hinweg ohne eine `Arc`/`Rc`-Aufspaltung, während
+  `Weak<T>` das nicht-besitzende Handle benennt.
+- `Cell<T>` und `RefCell<T>` — `core.base.cell` bewahrt die klare
+  Unterscheidung zwischen werttauschender innerer Veränderlichkeit
+  (`Cell<T>`) und dynamisch zur Laufzeit geprüfter Ausleihe
+  (`RefCell<T>`), neben `OnceCell<T>` und `LazyCell<T>`.
 
-Die Regel ist weicher als „erwähne niemals eine Datenstruktur“. Sie
-lautet: *Lass den Namen niemals auf ein Implementierungsdetail
-festlegen, das sich vernünftigerweise ändern könnte.* Bei `Map<K, V>`
-kann die Implementierung zwischen Swiss-Table, B-Baum, perfektem
-Hashing und nutzerprofilgesteuerten Strategien wechseln; der Name
-bleibt. Bei `BTreeMap<K, V>` ist der „B-Baum“ tragend — man wählt
-einen B-Baum wegen seiner geordneten Traversierung, der logarithmischen
-Bereichsabfragen und seines Cache-Verhaltens. Ihn einfach `OrderedMap`
-zu nennen wäre eine Lüge (eine Skip-List würde dem Namen genügen, ohne
-den Vertrag zu erfüllen).
+Die Regel ist differenzierter als „nenne niemals eine Datenstruktur“.
+Sie lautet: *Lass den Namen niemals auf ein Implementierungsdetail
+festlegen, das sich vernünftigerweise ändern kann.* Bei `Map<K, V>` kann
+sich die interne Hash-Strategie weiterentwickeln, ohne jede öffentliche
+Signatur umzubenennen; der Name bleibt. Bei `BTreeMap<K, V>` ist der
+„B-Baum“ tragend — man wählt ihn wegen geordneter Traversierung,
+logarithmischer Bereichsabfragen und seines Cache-Verhaltens. Ihn bloß
+`OrderedMap` zu nennen, würde den algorithmischen Vertrag verbergen, der
+die Wahl begründet.
 
 ### `Heap` vs. `Box` {#heap-vs-box}
 
-`Heap<T>` ist eine eigene Allokation auf dem Heap. Der Name ist ehrlich:
-*Der Wert lebt auf dem Heap*. Er behauptet nicht, ein Smart Pointer zu
-sein. Er behauptet nicht, auf irgendeine magische Weise am
-Borrow-Checker teilzunehmen. Er ist das, was einen Wert auf dem Heap am
-Leben hält.
+`Heap<T>` ist eine besessene Allokation auf dem Heap. Der Name ist
+ehrlich: *der Wert lebt auf dem Heap*. Er behauptet nicht, ein
+Smart-Pointer zu sein oder auf magische Weise am Borrow-Checker
+teilzunehmen. Er ist das Konstrukt, das einen Wert auf dem Heap am Leben
+hält.
 
-`Box<T>` hat dieselbe Semantik, aber der Name — in den Sprachen, die
-ihn verwenden — wirbt für eine Speicherform (eine *Box*), nicht für den
-Speicherort. Verum bevorzugt `Heap<T>`, weil der Rest der Sprache über
-Lebensdauern spricht — *wo* ein Wert lebt — während `Box` über Layout
-spricht.
+`Box<T>` hat dieselbe Semantik, aber der Name bewirbt in den Sprachen,
+die ihn verwenden, Verpackung (eine *Box*) statt Platzierung. Verum
+bevorzugt `Heap<T>`, weil der Rest der Sprache über Lebensdauern spricht
+— *wo* ein Wert lebt —, während `Box` über Layout spricht.
 
-## Konsequenzen im Alltag {#consequences-you-feel-every-day}
+## Folgen im Entwicklungsalltag {#consequences-you-feel-every-day}
 
-### Testen wird klarer {#testing-is-clearer}
+### Tests werden klarer {#testing-is-clearer}
 
 ```verum
-fn sum(xs: &List<Int>) -> Int { ... }
+fn sum(xs: &List<Int>) -> Int {
+    let mut total = 0;
+    for x in xs {
+        total = total + x;
+    }
+    total
+}
 ```
 
-sagt nichts darüber aus, wie Sie die Werte übergeben. Mocks,
-Property-Generatoren und Test-Fixtures lassen sich frei zusammensetzen.
-In Sprachen, in denen der Parametertyp auf einen Puffer festlegt, muss
-jeder Testadapter exakt das angekündigte Layout allokieren.
+sagt nichts über das interne Speicherlayout aus. Mocks,
+Property-Generatoren und Test-Fixtures setzen frei am semantischen
+Vertrag an, statt an einem Allokator oder einer Pufferstrategie.
 
 ### Dokumentation wird kürzer {#documentation-is-shorter}
 
-API-Dokumentation liest sich wie Prosa. „Gibt eine Liste von Benutzern
-zurück“ ist zugleich exakt und präzise. Die Dokumentation für
-`List<T>` muss nicht mit „ein eigener, wachsender, zusammenhängender,
-auf dem Heap allokierter Puffer von `T`-Elementen“ beginnen — denn
-Verums `List<T>` *ist* eine Liste von `T`, und damit basta.
+API-Dokumentation liest sich wie klare Prosa. „Gibt eine Liste von
+Benutzern zurück“ ist zugleich korrekt und präzise. Die Dokumentation
+von `List<T>` muss nicht mit „ein besessener, wachsender,
+zusammenhängender, auf dem Heap allokierter Puffer von `T`-Elementen“
+beginnen — denn `List<T>` in Verum *ist* schlicht eine Liste von `T`.
 
-### Refactoring bleibt lokal {#refactoring-is-local}
+### Refactorings bleiben lokal {#refactoring-is-local}
 
-Eine interne `List` auf eine `Deque` umzustellen, weil Sie nun
-O(1)-Einfügungen am Anfang benötigen, berührt nur die Definition und
-jenen Code, der sich auf Queue-Semantik stützt. Code, der nur iteriert,
-ändert sich nicht.
+Ein interner Wechsel von `List` zu `Deque`, weil nun O(1)-Einfügen am
+Anfang nötig ist, berührt nur die Definition und den Code, der
+Warteschlangensemantik benötigt. Code, der lediglich iteriert, bleibt
+unverändert.
 
 ### Verifikation wird einfacher {#verification-is-easier}
 
 Verfeinerungsprädikate sprechen über logische Eigenschaften —
-`self.is_sorted()`, `self.len() > 0` — nicht über Puffergeometrie.
-SMT-Solver haben mit `List` wesentlich leichteres Spiel als mit
-`Vec<T, A: Allocator>`. Der `Allocator`-Parameter trägt keinerlei
-logische Information; er existiert nur, weil sich die Sprache
-verpflichtet hat, ihn offenzulegen.
+`self.is_sorted()`, `self.len() > 0` —, nicht über Puffergeometrie. Die
+Verifikations-Engine schließt über `List<T>` deutlich direkter als über
+`Vec<T, A: Allocator>`. Der Parameter `Allocator` trägt keine logische
+Information; er existiert nur, weil sich die Sprache verpflichtet hat,
+ihn in jeder Kollektionssignatur offenzulegen.
 
-### Profilgesteuertes Dispatching wird möglich {#profile-guided-dispatch-is-possible}
+### Darstellungsfreiheit über Ziele hinweg {#representation-freedom-across-targets}
 
-Verums Compiler darf auf Basis von PGO-Daten eine andere
-`List`-Implementierung einsetzen: Eine gemessene Arbeitslast aus
-überwiegenden Voranstellungen kann `List<Int>` zu einem Ringpuffer
-kompilieren; eine von Einfügungen in der Mitte dominierte Arbeitslast
-kann dasselbe `List<Int>` zu einem Rope kompilieren. Das ist nur
-*deshalb* möglich, *weil auf Nutzerseite keine Festlegung
-niedergeschrieben wurde*.
+Weil Benutzercode `List<T>` und `Map<K, V>` nach ihrem semantischen
+Vertrag statt nach einem starren Speichermechanismus benennt, können
+Standardbibliothek-Implementierungen und Zielprofile interne
+Darstellungen und Allokator-Backings anpassen, ohne Aufrufsignaturen zu
+brechen. Diese Freiheit besteht nur, *weil der Benutzer keine unnötige
+Layout-Festlegung niedergeschrieben hat*.
 
-## Die Ausstiegsluken {#the-escape-hatches}
+## Die Ausstiegsmöglichkeiten {#the-escape-hatches}
 
-Wenn es Ihnen tatsächlich auf das Layout ankommt — FFI-Grenzen,
-Mikrooptimierung der Cache-Lokalität, bestimmte Ausrichtung — bietet
-Verum explizite Ausstiegsluken.
+Wenn das Speicherlayout tatsächlich zählt — an FFI-Grenzen, bei
+Cache-Lokalität oder bestimmter Ausrichtung — bietet Verum explizite
+Mechanismen.
 
-### Eine bestimmte Implementierung über Capability-Abschwächung anfordern {#request-a-specific-backing-via-capability-attenuation}
+### Einen engeren Capability-Vertrag anfordern {#request-a-narrower-capability-contract}
 
 ```verum
-// Zusammenhängenden Speicher mit Wachstumsfaktor verlangen:
-type PackedList<T> is List<T> with [Contiguous, GrowthFactor<2>];
+// Ressource oder Kontexttyp auf die exakt benötigten Capabilities einschränken:
+type ReadOnlyDb is Database with [Read];
 ```
 
-Nun ist `PackedList<Int>` eine `List<Int>`, deren Implementierung
-zusammenhängend sein und beim Wachsen verdoppeln *muss*. Der
-abgeschwächte Name drückt einen stärkeren Vertrag aus; Aufrufende, die
-lediglich geordneten Zugriff wünschen, akzeptieren weiterhin
-`&List<T>` (Capability-Subtypisierung lässt den engeren Typ zu).
+Capability-Abschwächung grenzt ein, was eine API tun darf, und bewahrt
+dabei Capability-Subtyping: Aufrufer mit breiterer Berechtigungsmenge
+(etwa `Database with [Read, Write]`) können ihren Wert übergeben, wo
+`Database with [Read]` erwartet wird.
 
-### Auf die rohe Speicherrepräsentation heruntersteigen {#drop-to-the-raw-backing-store}
+### Auf feste Arrays oder `@repr(C)`-Layouts zurückgreifen {#drop-to-fixed-arrays-or-repr-c-layouts}
+
+Wenn ein festes, gepacktes zusammenhängendes Layout oder eine
+C-ABI-Grenze erforderlich ist, machen Sie die Layout-Entscheidung
+explizit:
 
 ```verum
 @repr(C)
 type CBuffer is { ptr: *mut Byte, len: Int, cap: Int };
 ```
 
-Verwenden Sie dies, wenn Sie C-Code aufrufen müssen, der ein bestimmtes
-Speicherlayout erwartet. Das `@repr(C)` macht die Layout-Entscheidung
-explizit; der Typ gibt nicht vor, eine Verum-Liste zu sein.
+Das Attribut `@repr(C)` und der Rohzeiger `*mut Byte` machen die
+Layout-Festlegung explizit; der Typ gibt nicht vor, eine semantische
+`List<Byte>` zu sein. Feste Stack-Arrays (`[T; N]`) und Slices (`&[T]`)
+drücken zusammenhängenden Speicher ebenso direkt aus, wenn das Layout
+selbst Teil des Vertrags ist.
 
-### Eine abgestufte Referenz für Leistung verwenden {#use-a-tiered-reference-for-performance}
+### Gestufte Referenzen für Leistung nutzen {#use-a-tiered-reference-for-performance}
 
 Das [dreistufige Referenzsystem](/de/docs/language/references) ist der
-häufigste Ausstieg aus der semantischen Schicht: Stufen Sie ein
-`&List<T>` auf `&checked List<T>` hoch, wenn die Escape-Analyse beweisen
-kann, dass der CBGR-Zähler (Capability-basierte Generationenreferenzen)
-unnötig ist, oder auf `&unsafe List<T>`, wenn Sie selbst die
-Verantwortung für den Sicherheitsbeweis tragen.
+häufigste Weg aus Laufzeitprüfungen: Stufen Sie `&List<T>` zu
+`&checked List<T>` hoch, wenn die Escape-Analyse beweist, dass die
+CBGR-Prüfung entfallen kann, oder zu `&unsafe List<T>`, wenn Sie den
+Sicherheitsbeweis selbst tragen.
 
 ## Was semantische Ehrlichkeit *nicht* ist {#what-semantic-honesty-is-not}
 
-- Sie bedeutet nicht „erwähne nirgends Implementierungen“. Wir erwähnen
-  B-Bäume, wenn der B-Baum der entscheidende Punkt ist.
+- Sie bedeutet nicht „erwähne niemals Implementierungen“. Wir nennen
+  B-Bäume, wenn der B-Baum der Kern der Sache ist.
 - Sie bedeutet nicht „verwende überall abstrakte Protokolle“. Protokolle
-  sind ein schwächerer Ausweg — eine Funktion, die *nur* über
-  `Sequence` generisch ist, zahlt oft sowohl bei der Kompilierungszeit
-  als auch bei der Lesbarkeit. Konkrete, semantisch ehrliche Typen sind
+  sind eine schwächere Alternative — eine Funktion, die ausschließlich
+  über ein abstraktes Kollektionsprotokoll generisch ist, zahlt oft bei
+  Kompilierzeit und Lesbarkeit. Konkrete semantisch ehrliche Typen sind
   der Standard; generische Protokolle sind die Verallgemeinerung.
-- Sie bedeutet nicht „verbiete operationale Namen im Benutzercode“.
-  Wenn Ihr Programm berechtigterweise ein `SwissTable` benötigt, nennen
-  Sie es `SwissTable`. Die Regel gilt für die *öffentliche Oberfläche
-  der Standardbibliothek*.
+- Sie bedeutet nicht „verbiete operationale Namen im Benutzercode“. Wenn
+  Ihr Programm gezielt eine `SwissTable` benötigt, nennen Sie sie
+  `SwissTable`. Die Regel gilt für die *öffentliche Oberfläche der
+  Standardbibliothek*.
 
-## Was wir dafür bezahlen {#what-we-pay-for}
+## Was wir dafür zahlen {#what-we-pay-for}
 
 Semantische Ehrlichkeit ist nicht kostenlos. Konkret:
 
-- **Etwas mehr Protokollmaschinerie in der Stdlib.** `List<T>`
-  implementiert `Sequence`, `RandomAccess`, `MutableSequence` und
-  `FromIterator<T>`, damit Funktionen über die garantierten
-  Eigenschaften generisch sein können. Das kostet etwas Komplexität in
-  der Stdlib.
-- **Profilgesteuertes Implementierungs-Dispatching erhöht die
-  Komplexität** im Build-System. PGO-Daten müssen vorliegen. Liegen
-  keine vor, wird ein sinnvoller Standard fest einkompiliert.
-- **Lernkosten.** Lernende, die mit `Vec` / `HashMap` / `Option`
-  vertraut sind, verbringen ein bis zwei Minuten damit, die Namen
-  zuzuordnen. Danach lesen sie Verum-Programme schneller als Programme
-  ihrer Ursprungssprache.
+- **Explizite Protokollanbindung in der Standardbibliothek.** `List<T>`
+  implementiert `Index<Int>`, `IndexMut<Int>`, `Length`, `IntoIterator`,
+  `FromIterator<T>` und `Extend<T>`, sodass generische Funktionen genau
+  die benötigten Verhaltenseigenschaften voraussetzen können, ohne sich
+  an eine konkrete Speicherstrategie zu koppeln.
+- **Klare Trennung zwischen semantischen Typen und FFI-Layout-Typen.**
+  Das Überschreiten einer C-ABI-Grenze erfordert explizite
+  `@repr(C)`-Records, gepackte `[Byte; N]`-Arrays oder Rohzeiger, statt
+  anzunehmen, dass jede Standardkollektion C-kompatibel aufgebaut ist.
+- **Einarbeitungskosten.** Lernende mit Erfahrung in `Vec` / `HashMap` /
+  `Option` benötigen ein bis zwei Minuten für die Zuordnung der Namen.
+  Danach lesen sie Verum-Programme oft schneller als ihre
+  Ausgangssprache.
 
-Der Tausch ist bewusst gewählt: Ein kleiner Zuwachs an Komplexität in
-der Stdlib erkauft eine deutliche Verringerung von Umbrüchen im
-Benutzercode über die gesamte Lebensdauer der Sprache hinweg.
+Der Kompromiss ist bewusst: etwas mehr Disziplin in der
+Standardbibliothek erkauft deutlich weniger Umbauten im Benutzercode
+über die Lebensdauer der Sprache.
 
-## Wo die Regel sichtbar wird {#where-the-rule-shows-up}
+## Wo sich die Regel zeigt {#where-the-rule-shows-up}
 
-- **Kollektionen** — [`stdlib/collections`](/de/docs/stdlib/collections).
-- **Speicher** — [`stdlib/mem`](/de/docs/stdlib/mem), [Heap, Shared, Rc].
-- **Text** — [`stdlib/text`](/de/docs/stdlib/text) (`Text`, nicht
-  `String`).
-- **Fehler** — [`stdlib/base`](/de/docs/stdlib/base) (`Maybe`, `Result`,
-  kein `Option`).
+- **Kollektionen** — [`stdlib/collections`](/de/docs/stdlib/collections) (`List`, `Map`, `Set`, `Deque`, `BTreeMap`, `BinaryHeap`).
+- **Speicher** — [`stdlib/mem`](/de/docs/stdlib/mem) (CBGR-Referenzen und Allokatoren) und [`stdlib/base`](/de/docs/stdlib/base) (`Heap`, `Shared`, `Weak`).
+- **Text** — [`stdlib/text`](/de/docs/stdlib/text) (`Text`, nicht `String`).
+- **Fehler und Optionalität** — [`stdlib/base`](/de/docs/stdlib/base) (`Maybe`, `Result`, kein `Option`).
 - **Allokation** — [`cookbook/arenas`](/de/docs/cookbook/arenas).
 
 ## Siehe auch {#see-also}
 
-- **[Designprinzipien](/de/docs/foundations/principles)** — Prinzip 1.
+- **[Konstruktionsprinzipien](/de/docs/foundations/principles)** — Prinzip 2.
 - **[Vergleiche](/de/docs/foundations/comparisons)** — wie dies neben
   Rust, Swift und Haskell aussieht.
-- **[Sprachübersicht](/de/docs/language/overview)** — wo semantische
+- **[Sprachüberblick](/de/docs/language/overview)** — wo semantische
   Ehrlichkeit im Typ-Stack sitzt.
 - **[`stdlib/collections`](/de/docs/stdlib/collections)** — der
   Kollektionskatalog.

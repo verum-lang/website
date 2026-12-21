@@ -1,24 +1,24 @@
 ---
 sidebar_position: 3
 title: レイアウトレシピ
-description: Constraint、Flex、Grid で解決する一般的なレイアウトパターン。
+description: TermLayout、FlexLayout、GridLayout で解く定番レイアウトパターン。
 locale: "ja"
 canonicalId: "stdlib/term/guides/layout-guide"
-canonicalSha256: "c07d1af6ee2ac2da"
+canonicalSha256: "d3ad7c06087765f5"
 slug: "/ja/docs/stdlib/term/guides/layout-guide"
 ---
 
 # レイアウトレシピ {#layout-recipes}
 
-繰り返し使うことになる 10 個のレイアウトパターンです。
+繰り返し使うことになる 10 の定番レイアウトです。
 
-## ヘッダ / ボディ / フッタ {#header-body-footer}
+## ヘッダー / ボディ / フッター {#header-body-footer}
 
 ```verum
 let chunks = TermLayout.vertical()
     .constraints([
         LayoutConstraint.Length(3),
-        LayoutConstraint.Min(1),
+        LayoutConstraint.Fill(1),
         LayoutConstraint.Length(1),
     ])
     .split(frame.size());
@@ -28,51 +28,55 @@ let (header, body, footer) = (chunks[0], chunks[1], chunks[2]);
 
 ショートカット：`header_body_footer(area, 3, 1)`。
 
-## サイドバー + メイン {#sidebar-main}
+## サイドバー＋メイン {#sidebar-main}
 
 ```verum
 let chunks = TermLayout.horizontal()
-    .constraints([LayoutConstraint.Length(25), LayoutConstraint.Min(1)])
+    .constraints([LayoutConstraint.Length(25), LayoutConstraint.Fill(1)])
     .split(area);
 ```
 
-ショートカット：`sidebar_main(area, 25)`。**リサイズ可能な**サイドバーには [`Split`](../widgets/overview.md) ウィジェットを使用してください。
+ショートカット：`sidebar_main(area, 25)`。**リサイズ可能**なサイドバーには [`Split`](../widgets/overview.md)（`TermSplit`）ウィジェットを使います。
 
-## 均等な列 {#equal-columns}
+## 等幅カラム {#equal-columns}
 
 ```verum
 let cols = TermLayout.horizontal()
     .constraints([
-        LayoutConstraint.Ratio(1, 4), LayoutConstraint.Ratio(1, 4),
-        LayoutConstraint.Ratio(1, 4), LayoutConstraint.Ratio(1, 4),
+        LayoutConstraint.Fill(1), LayoutConstraint.Fill(1),
+        LayoutConstraint.Fill(1), LayoutConstraint.Fill(1),
     ])
+    .spacing(1)
     .split(area);
 ```
 
-ショートカット：`equal_columns(area, 4)`。
+ショートカット：`equal_columns(area, 4)`（1 セル間隔付きの `Fill(1)` を使用します。間隔なしにする場合は `LayoutConstraint.Ratio(1, 4)` を使うか `.spacing(1)` を省きます）。
 
-## 中央配置のボックス {#centered-box}
+## 中央配置ボックス {#centered-box}
 
 ```verum
-let pop = centered(area, 60, 20);       // area の中央に 60×20 のウィンドウ
+let pop = centered(area, 60, 20);       // area の中央に 60×20 ウィンドウ
 ```
 
-`Flex` を使った同等の手動レイアウト：
+`FlexLayout` で手動配置する場合（縦方向の `FlexLayout.column()` と横方向の `FlexLayout.row()` を組み合わせて高さと幅の両方を中央寄せします）。
 
 ```verum
-FlexLayout.row()
+let rows = FlexLayout.column()
     .justify(JustifyContent.Center)
-    .align_items(AlignItems.Center)
-    .compute(area, &[FlexItem.new().fixed(60).align(AlignItems.Center)]);
+    .compute(area, &[FlexItem.new().fixed(20)]);
+
+let centered_cols = FlexLayout.row()
+    .justify(JustifyContent.Center)
+    .compute(rows[0], &[FlexItem.new().fixed(60)]);
 ```
 
 ## 中央が伸縮するツールバー {#toolbar-with-flexible-middle}
 
 ```verum
 let items = [
-    FlexItem.new().fixed(10),              // 左側のボタン
-    FlexItem.new().grow(1.0),              // 中央 — 伸縮する
-    FlexItem.new().fixed(15),              // 右側のステータス
+    FlexItem.new().fixed(10),              // 左側ボタン群
+    FlexItem.new().grow(1.0),              // 中央 — 伸縮
+    FlexItem.new().fixed(15),              // 右側ステータス
 ];
 let rects = FlexLayout.row().gap(1).compute(area, &items);
 ```
@@ -88,7 +92,7 @@ FlexLayout.row()
     .compute(area, &cards)
 ```
 
-主軸がオーバーフローすると、カードは次の行に折り返されます。
+主軸があふれるとカードは次の行へ折り返されます。
 
 ## ラベル列付きフォーム {#form-with-label-column}
 
@@ -98,16 +102,16 @@ let rows = GridLayout.new(
         [GridTrack.Fixed(1), GridTrack.Fixed(1), GridTrack.Fixed(1)],
     )
     .gap(1)
-    .compute(area);
+    .compute(&area);
 
 // rows[0] = [label_rect, input_rect]
 ```
 
-## ダッシュボード（ヘッダ + 2×2 カード） {#dashboard-header-2-2-cards}
+## ダッシュボード（ヘッダー＋2×2 カード） {#dashboard-header-2-2-cards}
 
 ```verum
 let page = TermLayout.vertical()
-    .constraints([LayoutConstraint.Length(3), LayoutConstraint.Min(1)])
+    .constraints([LayoutConstraint.Length(3), LayoutConstraint.Fill(1)])
     .split(area);
 
 let grid = GridLayout.new(
@@ -115,7 +119,7 @@ let grid = GridLayout.new(
         [GridTrack.Fr(1.0), GridTrack.Fr(1.0)],
     )
     .gap(1)
-    .compute(page[1]);
+    .compute(&page[1]);
 
 // grid[0][0], grid[0][1], grid[1][0], grid[1][1] が 4 枚のカード
 ```
@@ -123,34 +127,38 @@ let grid = GridLayout.new(
 ## レスポンシブ 3 カラム {#responsive-three-column}
 
 ```verum
-match current_breakpoint(area.width()) {
-    Mobile | Tablet => {
-        // 縦に積む
-        TermLayout.vertical().constraints([
-            LayoutConstraint.Min(1), LayoutConstraint.Min(1), LayoutConstraint.Min(1),
-        ]).split(area)
-    }
-    _ => {
-        // 横に並べる
-        TermLayout.horizontal().constraints([
-            LayoutConstraint.Ratio(1, 3), LayoutConstraint.Ratio(1, 3), LayoutConstraint.Ratio(1, 3),
-        ]).split(area)
-    }
-}
+mount core.term.layout.responsive.{DESKTOP, matches_breakpoint};
+
+let panes = if !matches_breakpoint(area.width(), &DESKTOP) {
+    // 120 列未満 — 縦積み
+    TermLayout.vertical().constraints([
+        LayoutConstraint.Fill(1),
+        LayoutConstraint.Fill(1),
+        LayoutConstraint.Fill(1),
+    ]).split(area)
+} else {
+    // 120 列以上 — 横並び
+    TermLayout.horizontal().constraints([
+        LayoutConstraint.Fill(1),
+        LayoutConstraint.Fill(1),
+        LayoutConstraint.Fill(1),
+    ]).split(area)
+};
 ```
 
 ## リサイズ可能な分割ペイン {#resizable-split-panes}
 
 ```verum
+// Widget.render(&self, area: Rect, buf: &mut Buffer) 内で:
 let split = TermSplit.horizontal()
     .min_first(15)
     .min_second(20);
 let (left, div, right) = split.layout(area, &self.split_state);
-split.render_divider(div, f.buffer, &self.split_state);
-self.sidebar.render(left, f.buffer);
-self.main.render(right, f.buffer);
+split.render_divider(div, buf, &self.split_state);
+self.sidebar.render(left, buf);
+self.main.render(right, buf);
 
-// handle_event 内:
+// handle_event 内で:
 if let Event.Mouse(me) = event {
     self.split_state.handle_mouse(&split, area, me);
 }
@@ -161,11 +169,11 @@ if let Event.Key(ke) = event {
 
 ## マージンとパディング {#margins-and-padding}
 
-`Rect.inner(margin)` は四辺すべてを内側に縮小します：
+`Rect.inner(margin)` は四辺を内側に縮め、`Block.padding(margin)` は枠線の内側にパディングを適用します。
 
 ```verum
 let body = Block.new().borders(Borders.ALL).inner(frame.size());
-let content = body.inner(Margin.new(1, 2));   // 縦 1 行、横 2 列のパディング
+let content = body.inner(Margin.symmetric(2, 1));   // 水平 2 列・垂直 1 行
 ```
 
-`Block` の枠線はすでに各辺から 1 セルを差し引いています。追加のパディングはそのさらに内側に適用されます。
+`Block.inner` は枠線のある各辺 1 セルと設定済みの `Block.padding` を差し引き、`body.inner(...)` でさらに余白を加えられます。
