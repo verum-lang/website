@@ -4,7 +4,7 @@ title: モジュール
 description: "Verum ドキュメント: モジュール。"
 locale: "ja"
 canonicalId: "language/modules"
-canonicalSha256: "e310b1c6e9e046f9"
+canonicalSha256: "909da4fae1d95696"
 slug: "/ja/docs/language/modules"
 ---
 
@@ -86,10 +86,10 @@ fn answer() -> Int { 42 }
 
 あらゆる `implement P for T` について、`P` または `T` の少なくとも一方は、その実装を提供する cog 内で定義されていなければなりません。これが**オーファンルール（orphan rule）**です。このルールがなければ、2 つの cog がそれぞれ `implement Display for ThirdPartyType` を提供できてしまい、下流のユーザーがどのインスタンスを呼び出すべきか曖昧になってしまいます。
 
-Verum の `CoherenceChecker` はコンパイル時に 4 つの保証を検査し、違反を `[coherence]` 警告として報告します — 現在のツールチェーンで計測したところ、オーファン実装と重複する実装のペアはどちらもコンパイルおよび実行が可能です。
+Verum の `CoherenceChecker` は、`[protocols].coherence`（デフォルトは `strict`、他に `lenient` と `unchecked` を選択可能）の下でコンパイル時に 4 つの保証を検査します。
 
-1. **オーファン（Orphan）** — 上記の `P`/`T` 同一箇所配置ルール。
-2. **重複検出（Overlap detection）** — 同じ値に適用され得る 2 つの implement ブロックは、一方が他方より厳密に特殊化されていなくても警告されます。
+1. **オーファン（Orphan）** — 上記の `P`/`T` 同一箇所配置ルール。現在、重複しないオーファン実装はコンパイルを失敗させるのではなく `[coherence]` 警告を報告します。
+2. **重複検出（Overlap detection）** — `@specialize` なしで同じ具象型に適用され得る 2 つの `implement` ブロックは、デフォルトの `strict` モードでは `error<E405>` で拒否されます（`lenient` モードでは警告に格下げされます）。
 3. **特殊化検査（Specialisation checking）** — `implement<T: A> P for List<T>` とより具体的な `implement<T: A + B> P for List<T>` は整礎な階層を形成します。ダイヤモンド継承は警告されます。
 4. **cog 間競合検出（Cross-cog conflict detection）** — 2 つの依存 cog がどちらも実装を提供している場合、リンカは黙ってどちらか一方を選ぶのではなく競合を報告します。
 
@@ -102,7 +102,7 @@ mount third_party.other.Protocol;
 type MyWrapper is (Foreign);
 
 implement Protocol for MyWrapper {
-    ...
+    /* ... */
 }
 ```
 
@@ -117,12 +117,13 @@ public mount .self.util.*;            // `util` 内の公開アイテムをす�
 
 再エクスポートは、ジェネリックパラメータを含め、元の公称型の同一性を保持します。VBC（Verum バイトコード）ソースコンパイルでは、名前空間 mount または名前空間エイリアスを用いて、その公開 API を通じて公開された型を修飾できます。インポートの名前を変更しても、型が変わったり非公開宣言が公開になったりすることはありません。別のモジュールが同じ短縮名を宣言していても、欠落している、あるいは曖昧なエクスポート型は拒否されます。ライブラリメタデータは、名前付きインポート、ワイルドカードインポート、および再エクスポートチェーンを通じて、正規の宣言元モジュールを保持します。宣言を再読み込みする際は、呼び出し元で型名を解決するのではなくそれらの束縛を使用します。未解決の明示的再エクスポートを、2 つ目のワイルドカードインポート由来の同名型で置き換えることはできません。なお、上記のローダ固有の可視性制限は引き続き適用されます。
 
-グロブは — mount されたか再エクスポートされたかにかかわらず — ターゲットの公開型、プロトコル、定数を運び、さらに prelude の再エクスポートチェーンを通じて到達する自由関数も運びます。
+グロブは — mount されたか再エクスポートされたかにかかわらず — ターゲットの公開型、プロトコル、定数、および自由関数を運びます。
 
 * `mount core.prelude.*` の後に `range(0, 5)` — 動作します。
 * `mount core.base.iterator.*` の後に `range(0, 5)` — 動作します。
+* `mount core.text.format.*` の後に `println_empty()` — 動作します。
 
-1 つのケースはまだ**成り立ちません**：自由関数がそのチェーンを経由しないモジュールの直接グロブです。`mount core.text.format.*` に続けて裸の `println_empty()` を呼び出すと、依然として名前解決に失敗します。この問題が解消されるまでは、関数名を明示してください（`mount core.text.format.println_empty;`）。これは設計上の決定ではなく、既知のギャップです。
+上記で説明したローダ固有の可視性制限は引き続き適用されます。
 
 ## mount せずに名前を使用する {#using-a-name-without-mounting-it}
 
@@ -185,7 +186,7 @@ type Tree is
 | `MoveItems`         | 問題のアイテムを移動して依存エッジを断ち切ります。 |
 | `RuntimeDependency` | 実行時ディスパッチ（dyn / `@injectable`）を用いて循環を受け入れます。 |
 
-戦略はリファクタリングの複雑度に基づいて 1〜5 でランク付けされており、状況に合う最もコストの低い選択肢を選べます。
+戦略はリファクタリングの複雑度に基づいて 1〜4 でランク付けされており（`MoveItems` が 1、`LazyInit` と `MergeModules` が 2、`ExtractInterface` と `InvertDependency` が 3、`RuntimeDependency` が 4）、状況に合う最もコストの低い選択肢を選べます。
 
 ## 条件付きモジュール {#conditional-modules}
 
@@ -206,16 +207,15 @@ module async_runtime;
 
 ## 言語プロファイル {#language-profiles}
 
-各 cog は、利用可能な機能を制約する**プロファイル（profile）**を選択します。プロファイルは `verum.toml` で宣言され、cog のすべてのモジュールに伝播します。
+各 cog は、適用される言語機能および検証のデフォルトを制約する**プロファイル（profile）**を選択します。プロファイルは `Verum.toml`（レガシーな小文字の `verum.toml` も受理）の `[language]` 配下で宣言され、cog のすべてのモジュールに伝播します。
 
-| プロファイル  | `async` | `unsafe` | ヒープ     | 典型的なターゲット |
-|---------------|---------|----------|------------|--------------------|
-| `application` | ✓       | — オプトイン | ✓          | サービス、CLI ツール、アプリ |
-| `systems`     | ✓       | ✓        | ✓          | アロケータ、ドライバ、エンジン |
-| `research`    | ✓       | ✓        | ✓          | `cubical`、`hott` を伴う証明中心コード |
-| `embedded`    | —       | ✓        | スタックのみ | MCU、ベアメタル |
+| プロファイル  | `unsafe` | 検証デフォルト | 典型的なターゲット |
+|---------------|----------|----------------|--------------------|
+| `application` | デフォルトで禁止 | 実行時検査 + 篩型 | サービス、CLI ツール、アプリ |
+| `systems`     | 許可     | 実行時検査 + 篩型 | アロケータ、ドライバ、エンジン |
+| `research`    | デフォルトで禁止 | 形式検証が有効 | 依存型、`cubical`・`hott` を伴う証明中心コード |
 
-モジュールのプロファイルにより、ターゲットにできるランタイムが決まります。`embedded` は非同期から同期への変換をトリガし、`application` は `full` または `single_thread` を要求し、`systems` は `no_heap` および生の `@repr(C)` エクスポートを許可します。
+ベアメタルおよびランタイムレスのターゲットは、第 4 の `[language]` プロファイル値ではなく、ターゲット／ランタイム設定および `@cfg(runtime = "embedded")` のような条件付きコンパイル属性によって個別に構成されます。
 
 ## インクリメンタル読み込みと並列読み込み {#incremental-and-parallel-loading}
 
@@ -229,7 +229,7 @@ module async_runtime;
 
 ## `cog` — パッケージ {#cog-the-package}
 
-cog は配布の単位です。cog は `verum.toml` に記述されます。詳細は **[Cog パッケージ](/ja/docs/tooling/cog-packages)** および **[verum.toml リファレンス](/ja/docs/reference/verum-toml)** を参照してください。
+cog は配布の単位です。cog は `Verum.toml`（レガシーな小文字の `verum.toml` も受理）に記述されます。詳細は **[Cog パッケージ](/ja/docs/tooling/cog-packages)** および **[verum.toml リファレンス](/ja/docs/reference/verum-toml)** を参照してください。
 
 修飾パスでは、`cog` は現在のパッケージのルートから始まります。例えば、`cog.api` はその `api` アイテムを指します。値式における裸の `cog` はその名前のローカル束縛を読み取るため、`&cog` はそれを借用します。同じ区別は、裸の `super` と親モジュールから始まるパス（`super.api` など）にも当てはまります。
 

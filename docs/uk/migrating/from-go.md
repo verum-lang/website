@@ -4,7 +4,7 @@ title: З Go
 description: Для розробників на Go — зіставлення ідіом із Verum.
 locale: "uk"
 canonicalId: "migrating/from-go"
-canonicalSha256: "fd266c5fd45da17b"
+canonicalSha256: "7d5209bdcfe3c414"
 slug: "/uk/docs/migrating/from-go"
 ---
 
@@ -19,7 +19,7 @@ Verum іде далі на осі системи типів (узагальне�
 | Go | Verum |
 |---|---|
 | `type Foo struct { X int }` | `type Foo is { x: Int };` |
-| `type Foo interface { Bar() }` | `type Foo is protocol { fn bar(&self); }` |
+| `type Foo interface { Bar() }` | `type Foo is protocol { fn bar(&self); };` |
 | `type MyInt int` (іменований тип) | `type MyInt is (Int);` (newtype) |
 | `[]T`, зріз | `List<T>` — динамічний; `&[T]` — запозичений зріз |
 | `[N]T`, масив | `[T; N]` |
@@ -36,7 +36,7 @@ Verum іде далі на осі системи типів (узагальне�
 | `panic` / `recover` | блок `panic` / `recover` усередині `try` |
 | `func f() (int, error)` | `fn f() -> Result<Int, Error>` |
 | `if err != nil { return err }` | оператор `?` |
-| `errors.Is` / `errors.As` | зіставлення зі зразком на переліках помилок |
+| `errors.Is` / `errors.As` | зіставлення зі зразком на сумарних типах помилок |
 | `fmt.Printf("x=%d", x)` | `print(&f"x={x}")` |
 | `fmt.Sprintf(...)` | форматний літерал `f"..."` |
 | `import "foo/bar"` | `mount foo.bar` |
@@ -68,7 +68,7 @@ func (u User) String() string {
 // Verum
 type User is { id: Int, name: Text, email: Text };
 
-type Stringer is protocol { fn to_string(&self) -> Text; }
+type Stringer is protocol { fn to_string(&self) -> Text; };
 
 implement Stringer for User {
     fn to_string(&self) -> Text {
@@ -227,12 +227,12 @@ if errors.Is(err, ErrNotFound) { ... }
 ```
 
 ```verum
-// Verum: зіставлення зі зразком на переліку помилок
+// Verum: зіставлення зі зразком на сумарному типі помилок
 match result {
-    Result.Err(Error.NotFound(path)) => ...,
-    Result.Err(Error.PermissionDenied)  => ...,
-    Result.Err(e)                        => ...,
-    Result.Ok(value)                     => ...,
+    Result.Err(Error.NotFound(path))   => handle_not_found(path),
+    Result.Err(Error.PermissionDenied) => handle_denied(),
+    Result.Err(e)                      => handle_other(e),
+    Result.Ok(value)                   => use_value(value),
 }
 ```
 
@@ -255,18 +255,20 @@ match result {
 |---|---|
 | `package foo` | Неявно — визначається каталогом |
 | `import "foo/bar"` | `mount foo.bar` |
-| функції `init()` | атрибут `@init` на звичайній функції |
-| `go.mod` | `verum.toml` |
+| функції `init()` | Явна функція ініціалізації, що викликається з `main()` (або лінивий `OnceLock<T>`) |
+| `go.mod` | `Verum.toml` (також приймає `verum.toml`) |
 | `go.sum` | `Verum.lock` |
-| `go mod tidy` | `verum build` (автоматичне впорядкування) |
+| `go mod tidy` | `verum deps` / розв’язання lockfile під час `verum build` |
 | `go get example.com/pkg` | `verum deps add pkg` |
 | `go test` | `verum test` |
 | `go build` | `verum build` |
 
 Коги (пакунки Verum) дотримуються правила сиріт (orphan rule): реалізація
 має міститися в когу, який визначає або протокол, або
-тип, що його реалізує. Для зв’язування між когами використовуйте обгортки newtype. Порушення
-цього правила наразі є попередженням `[coherence]`, а не помилкою компіляції.
+тип, що його реалізує. Для зв’язування між когами використовуйте обгортки newtype.
+Перекривні реалізації без `@specialize` відхиляються з `error<E405>` у типовому
+режимі когерентності `strict`; неперекривні сирітські реалізації наразі видають
+попередження `[coherence]`.
 
 ---
 
@@ -296,8 +298,11 @@ match user.manager {
 - **Нативні двійкові файли через LLVM** з агресивною оптимізацією — очікуйте
   швидкість на рівні 0.9–1.0× C.
 - **Без GC.** Керування пам’яттю через RAII + CBGR. Жодних пауз збирача сміття.
-- **`Mutex<T>` обізнаний про асинхронність**: конкуренція за блокування призупиняє завдання, а не
-  потік — така сама поведінка, як у `sync.Mutex` у планувальнику GMP мови Go.
+- **`Mutex<T>` базується на ОС (futex)**: `core.sync.mutex.Mutex<T>`
+  блокує потік ОС при конкуренції, з низькими накладними витратами без
+  конкуренції та без активного очікування. Уникайте утримання гарда `Mutex<T>`
+  через точки `.await`; використовуйте асинхронні канали (`bounded<T>` / `channel<T>`)
+  для неблокувальної координації завдань.
 
 ---
 
@@ -306,12 +311,12 @@ match user.manager {
 | Go | Verum |
 |---|---|
 | `go test ./...` | `verum test` |
-| `go build -race` | `verum build --profile race` (компілює з детектором гонок) |
+| `go build -race` | Статичне запобігання гонкам даних через CBGR, ексклюзивність `&mut` та `Send`/`Sync` (`verum check` / `verum build`) |
 | `go fmt` | `verum fmt` |
 | `go vet` | `verum lint` |
 | `golangci-lint` | `verum lint` (набір лінтерів) |
 | `godoc -http` | `verum doc --open` |
-| `pprof` | `verum profile` |
+| `pprof` | `verum profile` (вимірювання фаз компілятора та статична модель вартості CBGR) |
 | `go test -bench` | `verum bench` |
 | `testing/quick`, `gopter` | `@property` (вбудовано) |
 | `go test -coverprofile=cover.out` | `verum test --coverage` |

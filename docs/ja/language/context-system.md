@@ -4,7 +4,7 @@ title: コンテキストシステム
 description: "Verum ドキュメント: コンテキストシステム。"
 locale: "ja"
 canonicalId: "language/context-system"
-canonicalSha256: "0da594c6d705a9a5"
+canonicalSha256: "68a7821bd4325b8f"
 slug: "/ja/docs/language/context-system"
 ---
 
@@ -24,11 +24,11 @@ Verum は補完的な 2 つの DI 機構を提供します。
 **これ以外にも利用可能なコンテキストがあります。** 次のコマンドで宣言一覧を表示できます。
 
 ```bash
-grep -rcE '^ *(public |pub )?context +[A-Za-z_]' core/ --include='*.vr' \
+grep -rcE '^ *(public(\([^)]*\))? |pub(\([^)]*\))? )?context +(async +|type +|protocol +)?[A-Za-z_]' core/ --include='*.vr' \
   | grep -v ':0'
 ```
 
-8 つのファイルに 33 個あります。上記の 10 個に加えて、`core/meta/contexts.vr` にある 14 個のコンパイル時コンテキスト（`TypeInfo`、`AstAccess`、`CompileDiag`、`Hygiene`、`StageInfo`、`MacroState`、`MetaRuntime`、`MetaBench`、`BuildAssets`、`CodeSearch`、`DepGraph`、`ProjectInfo`、`Schema`、`SourceMap`）、自動微分用の 3 個（`AutodiffContext`、`GradientTape`、`GradientAccumulation`）、分散処理用の 3 個（`ClusterContext`、`RdmaContext`、`Supervision`）、さらに `PrecisionMode`、`ComputeDevice`、`Benchmark` があります。独自のコンテキストを宣言する前に、まずこの一覧を確認してください。
+10 個のファイルにわたり 34 個の宣言があります。上記の 10 個の標準ランタイムコンテキスト（`core/context/standard.vr` の `context Logger` と並ぶ `core/base/log.vr` の `context type Logger is protocol` を含む）に加えて、`core/meta/contexts.vr` にある 14 個のコンパイル時コンテキスト（`TypeInfo`、`AstAccess`、`CompileDiag`、`Hygiene`、`StageInfo`、`MacroState`、`MetaRuntime`、`MetaBench`、`BuildAssets`、`CodeSearch`、`DepGraph`、`ProjectInfo`、`Schema`、`SourceMap`）、自動微分用の 3 個（`AutodiffContext`、`GradientTape`、`GradientAccumulation`）、分散処理用の 2 個（`RdmaContext`、`Supervision`）、さらに `PrecisionMode`、`ComputeDevice`、`AllocationContext`、`Benchmark` があります。独自のコンテキストを宣言する前に、まずこの一覧を確認してください。
 
 これらのページで目にするその他の名前（`IO`、`Http`、`Store`、`Network` など）はすべて、**その例が独自に宣言している**コンテキストです。それらは説明用の例であり、標準で提供されているものではありません。スコープ内に `context Http { ... }` なしで `using [Http]` と書くとエラーになります。宣言は 1 行で行えます。
 
@@ -137,12 +137,12 @@ fn scoped_reads() -> Int {
 ## コンテキスト節の構文 {#context-clause-syntax}
 
 ```verum
-fn f() using [A, B, C] { ... }           // 必須コンテキスト
-fn f() using [A, !IO] { ... }            // A は必須、IO は禁止
-fn f() using [A if cfg.debug] { ... }    // 条件付き
-fn f() using [A.readonly()] { ... }      // 変換されたケイパビリティ
-fn f() using [A as primary] { ... }      // エイリアス付き
-fn f() using [db: Database] { ... }      // 名前付き（識別子束縛）
+fn f_req() using [A, B, C] { /* ... */ }           // 必須コンテキスト
+fn f_neg() using [A, !IO] { /* ... */ }            // A は必須、IO は禁止
+fn f_cfg() using [A if cfg.debug] { /* ... */ }    // 条件付き
+fn f_tr()  using [A.readonly()] { /* ... */ }      // 変換されたケイパビリティ
+fn f_als() using [A as primary] { /* ... */ }      // エイリアス付き
+fn f_nam() using [db: Database] { /* ... */ }      // 名前付き（識別子束縛）
 ```
 
 完全な文法では、コンテキストリスト内に 5 種類の項目が許可されています。
@@ -163,13 +163,13 @@ extended_context_item = negative_context       (* !Context          *)
     but 'Zlog' is excluded via `using [!Zlog]` in 'caller'
 
 :::info{title="コンパイラの挙動"}
-これは**エラー**となり、ビルドは失敗します。`Verum.toml` の `[context] unresolved_policy` で重大度を選択でき、現在 4 つの設定はすべて異なる挙動をします。
+これは**エラー**となり、ビルドは失敗します。`Verum.toml`（またはレガシーな小文字の `verum.toml`）の `[context] unresolved_policy` で重大度を制御します。
 
 | `unresolved_policy` | 終了コード | 診断 | メッセージ |
 |---|---|---|---|
 | 未指定（デフォルト） | 非ゼロ | error | 表示 |
 | `"error"` | 非ゼロ | error | 表示 |
-| `"warn"` | 0 | なし | 表示 |
+| `"warn"` | 0 | warning | 表示 |
 | `"allow"` | 0 | なし | 非表示 |
 
 また、除外指定にも実在するコンテキストを指定する必要があります。`using [!Databse]` は無言のノーオペレーションではなく `error<E605>: undefined context` となるため、タイプミスが誤って保証として解釈されることはありません。
@@ -190,7 +190,7 @@ fn sum(xs: &List<Int>) -> Int using Pure {
 ```verum
 using WebRequest = [Database, Logger, Cache, Metrics, Clock];
 
-fn handle(req: Request) -> Response using [WebRequest] { ... }
+fn handle(req: Request) -> Response using [WebRequest] { /* ... */ }
 ```
 
 グループは単なる名前付きリストであり、合成可能です。
@@ -206,25 +206,25 @@ context Store {
     fn readonly() -> Store;
 }
 
-fn analyse() using [Store.readonly()] { ... }
+fn analyse() using [Store.readonly()] { /* ... */ }
 ```
 
 各セグメントはコンテキスト上の通常のメソッドであり、文字どおりその通りにローワリングされます。コンパイラは提供されたコンテキストを取得し、そのメソッドを呼び出し、その結果を本体用のコンテキストとして設定します。セグメントは左から右へ連鎖します。
 
 ```verum
-fn audited() using [Store.readonly().traced()] { ... }
+fn audited() using [Store.readonly().traced()] { /* ... */ }
 ```
 
 変換メソッド名の固定リストはありません — コンテキストが宣言しているものなら何でも使用できます。したがって、ある変換が何を意味するかはそれを宣言するコンテキスト次第です。上記の `readonly()` は `write` がノーオペレーションまたはパニックになる `Store` を返しますが、言語側がその約束を強制してくれるわけではありません。
 
-:::note{title="メソッドの存在は検査されます — 以前の注意書きは古い情報でした"}
-コンテキストが宣言していないメソッドを呼び出すと、コンパイル時に専用の診断メッセージで拒否されます。
+:::info{title="コンテキストのメソッドはコンパイル時に検査されます"}
+コンテキストが宣言していないメソッドを呼び出すと、コンパイル時に `error<E606>` で拒否されます。
 
-    context Store { fn read(url: Text) -> Text; }
-    fn f(k: Text) -> Text using [Store] { Store.nonexistent(k) }
-      -> error<E606>: context `Store` has no method `nonexistent`
-
-宣言された `Store.read` のみを使う同じファイルは問題なくコンパイルされるため、この拒否は別の理由で失敗しているのではなく、実際にメソッド検査が機能している結果です。このページは以前逆のことを述べていましたが、それは `E606` が存在する前に書かれたものでした。
+```text
+context Store { fn read(url: Text) -> Text; }
+fn f(k: Text) -> Text using [Store] { Store.nonexistent(k) }
+  -> error<E606>: context `Store` has no method `nonexistent`
+```
 :::
 
 ### 名前付きおよびエイリアス付きコンテキスト {#named-and-aliased-contexts}
@@ -247,7 +247,7 @@ fn maybe_log(msg: &Text)
 }
 ```
 
-`cfg.flag` は `verum.toml` のフィーチャから得られるコンパイル時ブーリアンです。`--features analytics` を付けてコンパイルすると条件付きケイパビリティが有効になり、付けない場合はコンテキストは要求も出力もされません。
+`cfg.flag` は `Verum.toml` のフィーチャから得られるコンパイル時ブーリアンです。`--features analytics` を付けてコンパイルすると条件付きケイパビリティが有効になり、付けない場合はコンテキストは要求も出力もされません。
 
 条件には次のものも指定できます。
 
@@ -289,7 +289,7 @@ context protocol Clock {
 }
 ```
 
-等価な型定義形式は `context type Clock is protocol { ... };` です。どちらの形式も、同じジェネリックパラメータ、関連型、制約、およびコンテキストメソッド契約を保持します。通常のコンテキストレコードはプロトコルではないため、`implement` 宣言のプロトコル側には指定できません。
+等価な型定義形式は `context type Clock is protocol { ... };` です。どちらの形式も、同じジェネリックパラメータ、関連型、制約、およびコンテキストメソッド契約を保持します。通常のコンテキストレコードはプロトコルではないため、`implement` 宣言のプロトコル側には指定できません。逆に、`context` なしで宣言された通常の制約プロトコルを `using [...]` 節で要求することもできません。コンテキストプロトコルのメソッドは、直接呼び出すだけでなくメソッド値として束縛することもできます。
 
 リネームされた `mount` は、選択されたプロトコルの同一性を保持します。その `using` 束縛を通じた呼び出しは、そのメソッドが要求する追加コンテキストを含め、宣言された引数型および結果型を検査します。型をインポートしても、そのフィールドで使われている型やコンテキストまで自動的に `mount` されるわけではありません。自身のソースで使用する名前はそれぞれ明示的に `mount` してください。
 
@@ -300,11 +300,11 @@ context protocol Clock {
 ```verum
 // 実行時コンテキスト — 呼び出し側でプロバイダを明示
 fn handle(req: Request) -> Response
-    using [Database, Logger, Clock] { ... }
+    using [Database, Logger, Clock] { /* ... */ }
 
 // メタコンテキスト — プロバイダはコンパイラであり暗黙
 meta fn derive_eq<T>() -> TokenStream
-    using [TypeInfo, AstAccess, CompileDiag] { ... }
+    using [TypeInfo, AstAccess, CompileDiag] { /* ... */ }
 ```
 
 14 個のメタ専用コンテキストが言語に同梱されています。`BuildAssets`、`TypeInfo`、`AstAccess`、`CompileDiag`、`MetaRuntime`、`MacroState`、`CodeSearch`、`ProjectInfo`、`SourceMap`、`Schema`、`DepGraph`、`MetaBench`、`StageInfo`、`Hygiene` です。`MetaCore = [TypeInfo, AstAccess, CompileDiag]` のような複合グループは、実行時コンテキストにおける `using WebRequest = [...]` パターンと対になるものです。API の全貌については **[標準ライブラリ → meta](/ja/docs/stdlib/meta)** を参照してください。
@@ -394,7 +394,7 @@ provide_stmt    = 'provide' , ( provide_layer | provide_single | provide_multi )
 
 ## 実践例 — Web サービスの配線 {#worked-example-wiring-a-web-service}
 
-典型的なトップレベルのエントリポイントでは、すべてのコンテキストを一度にレイヤリングします。ここに示すのは「雛形（SHAPE）」であり、そのまま貼り付けて動くプログラムではありません。`ConsoleLogger`、`PrometheusMetrics`、`HttpServer`、`Request`/`Response`、`ok_response` は読者側で用意するものであり、`core` が提供しているのは `PgConfig`、`PgAdapter`、`SystemClock`、`LogLevel` のみです。
+典型的なトップレベルのエントリポイントでは、すべてのコンテキストを一度にレイヤリングします。ここに示すのは構造スケッチであり、単体で動作するプログラムではありません。`ConsoleLogger`、`PrometheusMetrics`、`HttpServer`、`Request`/`Response`、`ok_response` はアプリケーション側で用意するものであり、`core` が同梱しているのは `PgConfig`、`PgAdapter`、`LogLevel`、および `SystemClock`（`core.database.sqlite.native.l0_vfs.clock.system_clock()` 経由）です。
 
 ```verum
 fn main() {
@@ -421,13 +421,13 @@ async fn handle(req: Request) -> Response
 
 複数バインド形式の `provide` は、カンマ区切りの束縛と**必須の**ブロックを取ります — 束縛はそのブロック内でのみスコープに入り、それ以外では無効です。単一バインドでは、囲むスコープの終わりまで有効な `provide X = v;`、または `provide X = v { ... }` を使用できます。
 
-`handle` 関数は必要なすべてのケイパビリティをシグネチャで宣言しており、`[Clock]` を宣言していない関数内で `Clock.now()` を呼び出すと拒否されます（`error<E801>: context 'Clock' used but not declared in function signature`）。
+`handle` 関数は必要なすべてのケイパビリティをシグネチャで宣言しています。必要なケイパビリティを宣言せず（または `provide` で供給せず）にコンテキスト操作やコンテキストを要求する関数を呼び出すと、`error<E613>: context 'Database' used but not declared in function signature` で拒否されます。
 
 この義務は伝播します。コンテキストを一切宣言していない関数から `handle(req)` を呼び出すと拒否されます。
 
 ```verum
 fn caller() { handle(req); }
-// error<E801>: context `Database` used but not declared in
+// error<E613>: context `Database` used but not declared in
 //              function signature
 ```
 
@@ -452,7 +452,7 @@ async fn test_handler() {
 ```
 
 :::note{title="上記 4 つのうち同梱されているものと自分で書くもの"}
-`core/` には**コンテキスト**（`Logger`、`Clock`、`Database`、`Metrics` および他の 29 個が `core/context/standard.vr` に宣言されています）と、上記のテストダブルのうちちょうど 1 つである `NullLogger`（`core/base/log.vr:535`）が同梱されています。残りの 3 つはユーザー側で用意するものであり、これは不足ではなく設計上の意図です。テストダブルはライブラリではなく、ユーザー自身のスキーマに対して記述されるものだからです。
+`core/` には標準ランタイムコンテキスト（`core/context/standard.vr` の `Logger`、`Clock`、`Database`、`Metrics` 他 5 個と `core/context/random.vr` の `Random`、さらに `core/` の他モジュールにある 24 個のドメイン／メタコンテキスト）と、上記のテストダブルのうち 1 つである `NullLogger`（`core/base/log.vr`）が同梱されています。残りの 3 つはアプリケーション自身のスキーマに合わせて定義します。
 
 ```verum
 // 例の中で差し替えている 3 つは core ではなくテスト側で宣言する。
@@ -472,5 +472,5 @@ type NullMetrics is {};
 - **[非同期と並行処理](/ja/docs/language/async-concurrency)** — タスクをまたいだコンテキストの受け渡し。
 - **[アーキテクチャ → 実行環境 (θ+)](/ja/docs/architecture/execution-environment)** — コンテキストがメモリ／リカバリ／並行性とどう相互作用するか。
 - **[アーキテクチャ → ランタイムティア](/ja/docs/architecture/runtime-tiers)** — ランタイムがタスクローカルストレージをどう実装しているか。
-- **[HTTP サービスチュートリアル](/ja/docs/tutorials/http-service)** — `Layer.new().with_...(...)` のエンドツーエンドな使用例。
+- **[HTTP サービスチュートリアル](/ja/docs/tutorials/http-service)** — HTTP サービスにおけるエンドツーエンドのコンテキスト注入とモックテスト。
 - **[クックブック → 共有状態](/ja/docs/cookbook/shared-state)** — `Mutex` でラップしたコンテキストが適切な場合。

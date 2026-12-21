@@ -6,7 +6,7 @@ status: regression-only
 slug: "/zh/docs/stdlib/action"
 locale: "zh"
 canonicalId: "stdlib/action"
-canonicalSha256: "373cfe1cb9ba41ed"
+canonicalSha256: "4d1dee639d8c8bf5"
 ---
 
 # `core.action` — DC 侧 Diakrisis 施行 {#core-action-the-dc-side-diakrisis-enactments}
@@ -18,9 +18,9 @@ canonicalSha256: "373cfe1cb9ba41ed"
 
 关于概念背景，请参阅[验证 → actic-dual](../verification/actic-dual.md)。本页记录实际的标准库接口表面。
 
-## 1. 七个 ε-原语 {#1-the-seven-ε-primitives}
+## 1. 八个 ε-原语 {#1-the-eight-ε-primitives}
 
-DC 侧识别七个规范 ε-原语——即一条阐述可以通过其激活的操作动词：
+DC 侧识别八个 ε-原语——七个规范的 Diakrisis Actic 原语，加上用于本体分类的 `EpsilonClassify`：
 
 ```verum
 public type Primitive is
@@ -34,15 +34,16 @@ public type Primitive is
   | EpsilonClassify;   // 将事物归入分类体系
 ```
 
-每个变体都带有 `Epsilon` 前缀，且共有**八个**变体——在编写穷尽 `match` 时很容易遗漏 `EpsilonClassify`。
+每个变体都带有 `Epsilon` 前缀，共有八个——编写穷尽 `match` 时需要将 `EpsilonClassify` 与七个经典原语一并处理。
 
 系统中的每个动作都提升到*恰好一个*原语。审计门控 `verum audit --epsilon` 按原语分组枚举每一个 `@enact(epsilon = ...)` 标记——它是 `--framework-axioms` 在 DC 侧的对应物。
 
 ## 2. 四个核心类型 {#2-the-four-core-types}
 
+除上述 `Primitive` 外，`core.action` 还定义了三个核心数据类型——`Enactment`（`core.action.enactments`）、`Articulation`（`core.action.articulation`）与 `EffectKind`（`core.action.effects`）：
+
 ```verum
-// 施行（enactment）是带有激活秩和其所解除的阐述的命名原语序列——
-// 而不是单个原语加上一个证书。
+// 施行（enactment）是带有激活秩和其所施行的阐述的命名原语序列。
 public type Enactment is {
     name:            Text,
     steps:           List<Primitive>,
@@ -50,14 +51,13 @@ public type Enactment is {
     articulation:    Articulation,
 };
 
-// 第三个字段是 `lineage`，而不是 `payload`。
 public type Articulation is {
     framework: Text,                // 例如 "lurie_htt"
     citation:  Text,                // 例如 "HTT 6.2.2.7"
     lineage:   Text,
 };
 
-// 八种效应类型，按各自表示的单子（Monad）命名。
+// 八种效应类型，按各自表示的单子族命名。
 public type EffectKind is
     PureEffect
   | ReaderEffect
@@ -69,36 +69,38 @@ public type EffectKind is
   | IoEffect;
 ```
 
-`Enactment` 将一个 `Articulation`（所主张的内容）与一个 `Primitive`（如何激活它）关联起来，并附带可选的验证证书以及用于余单位恒等式的规范等价类见证。
+`Enactment` 将一条 `Articulation`（所主张的内容）与其有序步骤列表 `steps: List<Primitive>`（如何施行）及 `activation_rank: Int` 配对。用于余单位恒等式的规范化由 `core.action.gauge.canonicalise` 单独提供。
 
 ## 3. 单子协议——范畴论基础设施 {#3-monad-protocols-the-categorical-infrastructure}
 
-`core.action` 提供了一小组供 ε-原语组合使用的单子协议（protocol）：
+`core.action.effects` 提供 Kleisli 效应目录使用的三个单子协议：
 
 ```verum
-public type Monad is protocol {
-    type T<A>;
-    fn pure<A>(x: A) -> Self.T<A>;
-    fn bind<A, B>(m: Self.T<A>, f: fn(A) -> Self.T<B>) -> Self.T<B>;
+public type EffectMonad is protocol {
+    fn pure<A>(self, a: A) -> Self;
+    fn bind<A, B>(self, f: fn(A) -> Self) -> Self;
 };
 
-public type StrongMonad is protocol extends Monad {
-    fn strength<A, B>(a: A, m: Self.T<B>) -> Self.T<(A, B)>;
+public type StrongMonad is protocol {
+    fn strength<A, B>(self, a: A) -> Self;
 };
 
 public type Commutative is protocol {};
 ```
 
-此外，`core/action/monads/` 中还包含按原语划分的单子：
+具体的单子数据类型及其独立算子位于 `core/action/monads/`：
 
-| 文件 | 单子 | 功能说明 |
+| 文件 | 类型 | 功能说明 |
 |------|-------|--------------|
-| `monads/state.vr` | `State<S, A>` | 将类型为 `S` 的状态从一次计算传递到下一次计算，并产生类型为 `A` 的值 |
-| `monads/writer.vr` | `WriterM<W>` | 在施行链上累积日志 |
-| `monads/reader.vr` | `ReaderM<R>` | 将环境贯通传递至各次施行中 |
-| `monads/nondeterm.vr` | `Nondeterm<A>` | 按顺序枚举有限备选项 |
-| `monads/io.vr` | `IoM` | 运行时 I/O 效应 |
-| `monads/either.vr` | `EitherM<E>` | 失败处理单子 |
+| `monads/pure.vr` | `Pure<A>` | 恒等单子 `Identity(A)`（可交换） |
+| `monads/reader.vr` | `Reader<R, A>` | 将只读环境 `R` 贯通传递至各次施行中（可交换） |
+| `monads/writer.vr` | `Writer<W, A>` | 在施行链上累积幺半群输出 `W`（当 `W` 可交换时可交换） |
+| `monads/state.vr` | `State<S, A>` | 将类型为 `S` 的状态从一次计算传递到下一次计算，并产生类型为 `A` 的值（不可交换） |
+| `monads/probability.vr` | `Probability<A>` | 带权重的有限离散分布（在独立张量下可交换） |
+| `monads/quantum.vr` | `Quantum<A>` | 振幅加权的量子效应单子 |
+| `monads/nondeterm.vr` | `Nondeterm<A>` | 按顺序枚举有限备选项（可交换） |
+| `monads/exception.vr` | `Exception<E, A>` | 短路失败单子 `Throw(E) \| Done(A)`（不可交换） |
+| `monads/io.vr` | `Io<A>` | 延迟执行的运行时 I/O 效应（不可交换） |
 
 `state_run` 返回计算得到的值及其后的最终状态。在此示例中，`state_modify` 使输入递增，`state_bind` 将更新后的状态传递给 `state_get`。调用 `value_and_state(18)` 将返回 `(20, 20)`。
 
@@ -126,8 +128,15 @@ fn value_and_state(initial: Int) -> (Int, Int) {
 `core.action` 提供了一个 **ludics** 层（Girard 的基于交互的证明论），将*博弈（games）*作为一等对象暴露出来：
 
 ```verum
-public type Locus is protocol { ... };
-public type Design is protocol { ... };
+public type Locus is protocol {
+    fn is_positive(self) -> Bool;
+};
+
+public type Design is protocol {
+    fn source(self) -> Locus;
+    fn target(self) -> Locus;
+};
+
 public type Dessein is protocol {};
 
 // 两个轨迹点（locus）以及生产性检查所遍历的共递归调用点。
@@ -138,13 +147,12 @@ public type LazyDesign is {
 };
 ```
 
-三种关联判定结果：
+`core.action.ludics_lazy` 中的两种有界深度判定结果：
 
-| 判定结果 | 含义 |
-|---------|---------|
-| `CutElimVerdict` | 该设计（design）上的切消（cut-elimination）是否终止？ |
-| `OrthogonalityVerdict` | 该设计是否与其对偶正交？ |
-| `AuditVerdict` | 该设计是否遵守审计不变量？ |
+| 判定结果 | 变体与含义 |
+|---------|--------------------|
+| `CutElimVerdict` | `Normalised { steps_taken: Int }` / `DepthExceeded` / `NotBisimilar` —— `bounded_cut_elim` 的结果（默认深度 `CUT_ELIM_DEFAULT_DEPTH = 1000`）。 |
+| `OrthogonalityVerdict` | `Orthogonal` / `NonOrthogonal` / `DepthBoundReached` —— `orthogonal` 的结果。 |
 
 ludics 层由 `coherent` 验证策略（[渐进验证](../verification/gradual-verification.md)）用于识别 α/ε 双向博弈。
 
@@ -164,11 +172,17 @@ public fn canonicalise_idempotent(e: Enactment) -> Bool;
 
 审计门控 `verum audit --round-trip` 会遍历每条定理的 α ⊣ ε 往返过程，并报告其规范等价类成员资格。
 
-## 6. ConsistencyReport + CoherenceMonitor {#6-consistencyreport-coherencemonitor}
+## 6. AuditVerdict、ConsistencyReport 与 CoherenceMonitor {#6-auditverdict-consistencyreport-and-coherencemonitor}
 
-另外两个数据类型用于暴露 DC 侧的*审计*界面：
+`core.action.verify` 暴露 DC 侧的*审计*层：
 
 ```verum
+public type AuditVerdict is
+    Consistent
+  | TooWeak
+  | TooStrong
+  | GaugeMismatch;
+
 // 两者均限定在单个 epsilon 范围内，且只做计数而不收集列表。
 public type ConsistencyReport is {
     epsilon:          Text,
@@ -184,9 +198,14 @@ public type CoherenceMonitor is {
     divergent:      Int,
 };
 
+public fn verify_epsilon(declared: Primitive, observed: Enactment)
+    -> AuditVerdict;
 public fn gauge_consistency(epsilon: Primitive, observed: List<Enactment>)
     -> ConsistencyReport;
 public fn monitor_new(epsilon: Primitive) -> CoherenceMonitor;
+public fn monitor_observe(m: &mut CoherenceMonitor, e: Enactment) -> Bool;
+public fn monitor_report(m: &CoherenceMonitor) -> ConsistencyReport;
+public fn monitor_is_coherent(m: &CoherenceMonitor) -> Bool;
 ```
 
 这两个类型都不会跨原语聚合：每份报告都针对单个 ε（记录在其自身的 `epsilon` 字段中），各项计数是 `Int` 而不是按原语或按框架统计的列表。这里没有 `gauge_violations` 列表——发生分歧时会递增 `divergent_count`，而保留下来的施行是 `representative`，即用来评判其余施行的第一个一致施行。

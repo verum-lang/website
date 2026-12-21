@@ -4,7 +4,7 @@ title: Universen und Stufenprüfung
 description: "Die Type(n)-Hierarchie, Propositions-Universen, Stufenbedingungen und die Grenzen des Universen-Polymorphismus."
 locale: "de"
 canonicalId: "language/universes"
-canonicalSha256: "ffcfac42b98e8c93"
+canonicalSha256: "dc2cf3683b4b964c"
 slug: "/de/docs/language/universes"
 ---
 
@@ -96,6 +96,12 @@ erfordern `universe_polymorphism` in der Typsystem-Konfiguration des Projekts:
 [types]
 universe_polymorphism = true
 ```
+
+Das Aktivieren von `universe_polymorphism` erfordert `[types].dependent = true`
+(standardmäßig aktiviert). Die Typprüfer-API und die semantische Analysephase
+berücksichtigen diese Einstellung; eigenständige CLI-Aufrufe von `verum check`
+und `verum build` lassen `universe_polymorphism` derzeit auch dann deaktiviert,
+wenn die Option in `Verum.toml` gesetzt oder per `--universe-poly` übergeben wird.
 
 Eine Deklaration führt einen Stufennamen ein; Annotationen lösen ihn in diesem
 lexikalischen Gültigkeitsbereich auf:

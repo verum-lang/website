@@ -4,7 +4,7 @@ title: Module
 description: "Verum-Dokumentation: Module."
 locale: "de"
 canonicalId: "language/modules"
-canonicalSha256: "e310b1c6e9e046f9"
+canonicalSha256: "909da4fae1d95696"
 slug: "/de/docs/language/modules"
 ---
 
@@ -150,14 +150,17 @@ Ohne sie könnten zwei Cogs jeweils ein `implement Display for
 ThirdPartyType` bereitstellen, und für nachgelagerte Nutzer wäre mehrdeutig, welche
 Instanz aufzurufen ist.
 
-Verums `CoherenceChecker` prüft zur Kompilierzeit vier Garantien und
-meldet Verstöße als `[coherence]`-Warnungen — auf der aktuellen Toolchain
-kompilieren und laufen sowohl eine verwaiste (Orphan-)Implementierung als auch ein Paar überlappender
-Implementierungen:
+Verums `CoherenceChecker` prüft zur Kompilierzeit vier Garantien unter
+`[protocols].coherence` (standardmäßig `strict`, zudem stehen `lenient`
+und `unchecked` zur Verfügung):
 
-1. **Orphan** — die oben genannte `P`/`T`-Ko-Lokalisierungsregel.
-2. **Überlappungserkennung** — zwei `implement`-Blöcke, die auf denselben Wert zutreffen können,
-   werden markiert, selbst wenn keiner strikt spezialisierter ist.
+1. **Orphan** — die oben genannte `P`/`T`-Ko-Lokalisierungsregel. Derzeit
+   meldet eine nicht überlappende verwaiste Implementierung eine
+   `[coherence]`-Warnung, statt die Kompilierung abzubrechen.
+2. **Überlappungserkennung** — zwei `implement`-Blöcke, die ohne `@specialize`
+   auf denselben konkreten Typ zutreffen können, werden im Standardmodus
+   `strict` mit `error<E405>` abgewiesen (und unter `lenient` zu Warnungen
+   herabgestuft).
 3. **Spezialisierungsprüfung** — ein `implement<T: A> P for List<T>`
    und ein spezifischeres `implement<T: A + B> P for List<T>` bilden eine
    wohlfundierte Hierarchie; Diamanten werden markiert.
@@ -175,7 +178,7 @@ mount third_party.other.Protocol;
 type MyWrapper is (Foreign);
 
 implement Protocol for MyWrapper {
-    ...
+    /* ... */
 }
 ```
 
@@ -202,17 +205,14 @@ zweiten Wildcard-Import ersetzt werden. Die oben genannten ladespezifischen Sich
 weiterhin.
 
 Ein Glob — ob gemountet oder re-exportiert — überträgt die öffentlichen
-Typen, Protokolle und Konstanten des Ziels sowie freie Funktionen, die Sie
-über die Re-Export-Kette des Preludes erreichen:
+Typen, Protokolle, Konstanten und freien Funktionen des Ziels:
 
 * `mount core.prelude.*` und dann `range(0, 5)` — funktioniert;
-* `mount core.base.iterator.*` und dann `range(0, 5)` — funktioniert.
+* `mount core.base.iterator.*` und dann `range(0, 5)` — funktioniert;
+* `mount core.text.format.*` und dann `println_empty()` — funktioniert.
 
-Ein Fall gilt noch **nicht**: ein direkter Glob eines Moduls, dessen freie
-Funktionen nicht über diese Kette laufen. `mount core.text.format.*` gefolgt
-von einem unqualifizierten `println_empty()` schlägt bei der Auflösung noch fehl; benennen Sie die Funktion
-(`mount core.text.format.println_empty;`), bis diese Lücke geschlossen ist. Dies ist
-eine bekannte Lücke, keine Designentscheidung.
+Die oben dokumentierten ladespezifischen Sichtbarkeitseinschränkungen gelten
+weiterhin.
 
 ## Einen Namen verwenden, ohne ihn zu mounten {#using-a-name-without-mounting-it}
 
@@ -288,8 +288,10 @@ von **Auflösungsstrategien**, die aus dem tatsächlichen Abhängigkeitsgraphen 
 | `MoveItems`         | Verlagern Sie die problematischen Elemente, um die Kante aufzubrechen. |
 | `RuntimeDependency` | Akzeptieren Sie den Zyklus mit Laufzeit-Dispatch (dyn / `@injectable`). |
 
-Strategien werden auf einer Skala von 1–5 nach Refactoring-Komplexität eingestuft, damit Sie die
-günstigste passende Option wählen können.
+Strategien werden auf einer Skala von 1–4 nach Refactoring-Komplexität
+eingestuft (`MoveItems` ist 1; `LazyInit` und `MergeModules` sind 2;
+`ExtractInterface` und `InvertDependency` sind 3; `RuntimeDependency` ist 4),
+damit Sie die günstigste passende Option wählen können.
 
 ## Bedingte Module {#conditional-modules}
 
@@ -313,21 +315,21 @@ laufzeitstufenspezifische Implementierungen ohne IFDEF-artiges Rauschen.
 
 ## Sprachprofile {#language-profiles}
 
-Jedes Cog wählt ein **Profil**, das einschränkt, welche Funktionen
-verfügbar sind. Das Profil wird in `verum.toml` deklariert und propagiert sich auf
-jedes Modul des Cogs.
+Jedes Cog wählt ein **Profil**, das festlegt, welche Sprachfunktionen und
+Verifikationsstandards gelten. Das Profil wird unter `[language]` in
+`Verum.toml` deklariert (auch kleingeschriebenes Legacy-`verum.toml` wird
+akzeptiert) und propagiert sich auf jedes Modul des Cogs.
 
-| Profil        | `async` | `unsafe` | Heap | Typisches Ziel |
-|---------------|---------|----------|------|----------------|
-| `application` | ✓       | — opt-in | ✓    | Dienste, CLI-Werkzeuge, Apps |
-| `systems`     | ✓       | ✓        | ✓    | Allokatoren, Treiber, Engines |
-| `research`    | ✓       | ✓        | ✓    | beweisintensiver Code mit `cubical`, `hott` |
-| `embedded`    | —       | ✓        | nur Stack | MCUs, Bare-Metal |
+| Profil        | `unsafe` | Verifikationsstandard | Typisches Ziel |
+|---------------|----------|-----------------------|----------------|
+| `application` | standardmäßig unzulässig | Laufzeitprüfungen + Verfeinerungen | Dienste, CLI-Werkzeuge, Apps |
+| `systems`     | zulässig | Laufzeitprüfungen + Verfeinerungen | Allokatoren, Treiber, Engines |
+| `research`    | standardmäßig unzulässig | formale Verifikation aktiviert | abhängige Typen, beweisintensiver Code (`cubical`, `hott`) |
 
-Das Profil eines Moduls bestimmt, welche Laufzeitumgebung es anvisieren kann:
-`embedded` löst die Async-zu-Sync-Transformation aus, `application`
-erfordert `full` oder `single_thread`, und `systems` erlaubt `no_heap`
-sowie rohe `@repr(C)`-Exporte.
+Bare-Metal- und laufzeitlose Ziele werden separat über Ziel- und
+Laufzeiteinstellungen sowie Attribute zur bedingten Kompilierung wie
+`@cfg(runtime = "embedded")` konfiguriert, nicht als vierter
+`[language]`-Profilwert.
 
 ## Inkrementelles und paralleles Laden {#incremental-and-parallel-loading}
 
@@ -352,8 +354,9 @@ dass jeder qualifizierte Zugriffspfad dieselbe Grenze durchsetzt.
 
 ## `cog` — das Paket {#cog-the-package}
 
-Ein Cog ist die Verteilungseinheit. Cogs werden in `verum.toml` beschrieben;
-siehe **[Cog-Pakete](/de/docs/tooling/cog-packages)** und
+Ein Cog ist die Verteilungseinheit. Cogs werden in `Verum.toml` beschrieben
+(auch kleingeschriebenes Legacy-`verum.toml` wird akzeptiert); siehe
+**[Cog-Pakete](/de/docs/tooling/cog-packages)** und
 **[verum.toml-Referenz](/de/docs/reference/verum-toml)**.
 
 In einem qualifizierten Pfad beginnt `cog` an der Wurzel des aktuellen Pakets.

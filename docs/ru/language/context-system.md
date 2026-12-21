@@ -4,7 +4,7 @@ title: Система контекстов
 description: "Документация Verum: Система контекстов."
 locale: "ru"
 canonicalId: "language/context-system"
-canonicalSha256: "0da594c6d705a9a5"
+canonicalSha256: "68a7821bd4325b8f"
 slug: "/ru/docs/language/context-system"
 ---
 
@@ -24,11 +24,11 @@ Verum предлагает два взаимодополняющих механ�
 **Доступны и другие контексты.** Получить список их объявлений можно так:
 
 ```bash
-grep -rcE '^ *(public |pub )?context +[A-Za-z_]' core/ --include='*.vr' \
+grep -rcE '^ *(public(\([^)]*\))? |pub(\([^)]*\))? )?context +(async +|type +|protocol +)?[A-Za-z_]' core/ --include='*.vr' \
   | grep -v ':0'
 ```
 
-Тридцать три контекста в восьми файлах. Помимо десяти перечисленных выше: четырнадцать контекстов времени компиляции в `core/meta/contexts.vr` — `TypeInfo`, `AstAccess`, `CompileDiag`, `Hygiene`, `StageInfo`, `MacroState`, `MetaRuntime`, `MetaBench`, `BuildAssets`, `CodeSearch`, `DepGraph`, `ProjectInfo`, `Schema`, `SourceMap` — три для автодифференцирования (`AutodiffContext`, `GradientTape`, `GradientAccumulation`), три для распределённой работы (`ClusterContext`, `RdmaContext`, `Supervision`), а также `PrecisionMode`, `ComputeDevice` и `Benchmark`. Объявляйте собственный контекст только после проверки этого списка.
+Тридцать четыре объявления в десяти файлах. Помимо десяти стандартных контекстов времени выполнения (включая `context type Logger is protocol` в `core/base/log.vr` наряду с `context Logger` в `core/context/standard.vr`): четырнадцать контекстов времени компиляции в `core/meta/contexts.vr` — `TypeInfo`, `AstAccess`, `CompileDiag`, `Hygiene`, `StageInfo`, `MacroState`, `MetaRuntime`, `MetaBench`, `BuildAssets`, `CodeSearch`, `DepGraph`, `ProjectInfo`, `Schema`, `SourceMap` — три для автодифференцирования (`AutodiffContext`, `GradientTape`, `GradientAccumulation`), два для распределённой работы (`RdmaContext`, `Supervision`), а также `PrecisionMode`, `ComputeDevice`, `AllocationContext` и `Benchmark`. Объявляйте собственный контекст только после проверки этого списка.
 
 Все остальные имена, которые вы встретите на этих страницах — `IO`, `Http`, `Store`, `Network` и подобные — это контексты, которые **пример объявляет для себя сам**. Они иллюстративные, а не встроенные: запись `using [Http]` без `context Http { ... }` в области видимости является ошибкой. Объявление занимает одну строку:
 
@@ -137,12 +137,12 @@ fn scoped_reads() -> Int {
 ## Синтаксис клаузы контекста {#context-clause-syntax}
 
 ```verum
-fn f() using [A, B, C] { ... }           // требуемые контексты
-fn f() using [A, !IO] { ... }            // требуется A, запрещён IO
-fn f() using [A if cfg.debug] { ... }    // условный
-fn f() using [A.readonly()] { ... }      // преобразованная возможность
-fn f() using [A as primary] { ... }      // с псевдонимом
-fn f() using [db: Database] { ... }      // именованный (связывание идентификатора)
+fn f_req() using [A, B, C] { /* ... */ }           // требуемые контексты
+fn f_neg() using [A, !IO] { /* ... */ }            // требуется A, запрещён IO
+fn f_cfg() using [A if cfg.debug] { /* ... */ }    // условный
+fn f_tr()  using [A.readonly()] { /* ... */ }      // преобразованная возможность
+fn f_als() using [A as primary] { /* ... */ }      // с псевдонимом
+fn f_nam() using [db: Database] { /* ... */ }      // именованный (связывание идентификатора)
 ```
 
 Полная грамматика допускает пять видов элементов в списке контекстов:
@@ -163,13 +163,13 @@ extended_context_item = negative_context       (* !Context          *)
     but 'Zlog' is excluded via `using [!Zlog]` in 'caller'
 
 :::info{title="Что компилятор с этим делает"}
-Это **ошибка**, и сборка завершается неудачей. `[context] unresolved_policy` в `Verum.toml` задаёт строгость, и все четыре настройки теперь различаются:
+Это **ошибка**, и сборка завершается неудачей. `[context] unresolved_policy` в `Verum.toml` (или устаревшем имени в нижнем регистре `verum.toml`) управляет строгостью:
 
 | `unresolved_policy` | код выхода | диагностика | сообщение |
 |---|---|---|---|
 | отсутствует (по умолчанию) | ненулевой | error | показано |
 | `"error"` | ненулевой | error | показано |
-| `"warn"` | 0 | none | показано |
+| `"warn"` | 0 | warning | показано |
 | `"allow"` | 0 | none | скрыто |
 
 Исключение также обязано называть реальный контекст: `using [!Databse]` даёт `error<E605>: undefined context`, а не тихое отсутствие эффекта, поэтому опечатка не может выдаваться за гарантию.
@@ -190,7 +190,7 @@ fn sum(xs: &List<Int>) -> Int using Pure {
 ```verum
 using WebRequest = [Database, Logger, Cache, Metrics, Clock];
 
-fn handle(req: Request) -> Response using [WebRequest] { ... }
+fn handle(req: Request) -> Response using [WebRequest] { /* ... */ }
 ```
 
 Группы — это просто именованные списки. Они компонуются.
@@ -206,25 +206,25 @@ context Store {
     fn readonly() -> Store;
 }
 
-fn analyse() using [Store.readonly()] { ... }
+fn analyse() using [Store.readonly()] { /* ... */ }
 ```
 
 Каждый сегмент — это обычный метод на контексте, и именно так он и понижается: компилятор извлекает переданный контекст, вызывает на нём указанный метод и устанавливает результат как контекст для тела функции. Сегменты связываются в цепочку слева направо:
 
 ```verum
-fn audited() using [Store.readonly().traced()] { ... }
+fn audited() using [Store.readonly().traced()] { /* ... */ }
 ```
 
 Фиксированного списка имён преобразований нет — можно использовать всё, что объявляет контекст. Поэтому смысл преобразования зависит от объявляющего его контекста: `readonly()` выше возвращает `Store`, у которого `write` ничего не делает или паникует, и язык не обеспечивает выполнение этого обещания за вас.
 
-:::note{title="Метод ПРОВЕРЯЕТСЯ — это предостережение устарело"}
-Вызов метода, который контекст не объявляет, отклоняется во время компиляции с собственной диагностикой:
+:::info{title="Методы контекста проверяются во время компиляции"}
+Вызов метода, который контекст не объявляет, отклоняется во время компиляции с ошибкой `error<E606>`:
 
-    context Store { fn read(url: Text) -> Text; }
-    fn f(k: Text) -> Text using [Store] { Store.nonexistent(k) }
-      -> error<E606>: context `Store` has no method `nonexistent`
-
-Тот же файл только с объявленным `Store.read` компилируется чисто, так что отклонение вызвано срабатыванием проверки, а не провалом примера по другой причине. Ранее на странице утверждалось обратное; она была написана до появления `E606`.
+```text
+context Store { fn read(url: Text) -> Text; }
+fn f(k: Text) -> Text using [Store] { Store.nonexistent(k) }
+  -> error<E606>: context `Store` has no method `nonexistent`
+```
 :::
 
 ### Именованные контексты и псевдонимы {#named-and-aliased-contexts}
@@ -247,7 +247,7 @@ fn maybe_log(msg: &Text)
 }
 ```
 
-`cfg.flag` — булево значение времени компиляции из опций возможностей в `verum.toml`. Компиляция с флагом `--features analytics` включает условную возможность; без него контекст ни требуется, ни генерируется.
+`cfg.flag` — булево значение времени компиляции из опций возможностей в `Verum.toml`. Компиляция с флагом `--features analytics` включает условную возможность; без него контекст ни требуется, ни генерируется.
 
 Условием также может быть:
 
@@ -289,7 +289,7 @@ context protocol Clock {
 }
 ```
 
-Эквивалентная форма определения типа — `context type Clock is protocol { ... };`. Обе формы сохраняют одинаковые обобщённые параметры, ассоциированные типы, ограничения и контракты методов контекста. Обычная запись контекста не является протоколом и не может выступать протоколом в объявлении `implement`.
+Эквивалентная форма определения типа — `context type Clock is protocol { ... };`. Обе формы сохраняют одинаковые обобщённые параметры, ассоциированные типы, ограничения и контракты методов контекста. Обычная запись контекста не является протоколом и не может выступать протоколом в объявлении `implement`; и наоборот, обычный протокол-ограничение, объявленный без `context`, нельзя запрашивать в клаузе `using [...]`. Методы протокола контекста можно как вызывать напрямую, так и связывать как значения методов.
 
 Переименованный `mount` сохраняет идентичность выбранного протокола. Вызовы через его связывание `using` проверяют объявленные типы аргументов и результата, включая любые дополнительные контексты, требуемые методом. Импорт типа не подключает автоматически типы или контексты, используемые его полями; подключайте каждое имя, используемое в вашем исходном коде, явно.
 
@@ -300,11 +300,11 @@ context protocol Clock {
 ```verum
 // Контекст времени выполнения — поставщик задаётся явно в месте вызова
 fn handle(req: Request) -> Response
-    using [Database, Logger, Clock] { ... }
+    using [Database, Logger, Clock] { /* ... */ }
 
 // Метаконтекст — поставщиком является компилятор, неявно
 meta fn derive_eq<T>() -> TokenStream
-    using [TypeInfo, AstAccess, CompileDiag] { ... }
+    using [TypeInfo, AstAccess, CompileDiag] { /* ... */ }
 ```
 
 Вместе с языком поставляются четырнадцать метаконтекстов: `BuildAssets`, `TypeInfo`, `AstAccess`, `CompileDiag`, `MetaRuntime`, `MacroState`, `CodeSearch`, `ProjectInfo`, `SourceMap`, `Schema`, `DepGraph`, `MetaBench`, `StageInfo`, `Hygiene`. Составные группы вроде `MetaCore = [TypeInfo, AstAccess, CompileDiag]` зеркально повторяют паттерн `using WebRequest = [...]` для контекстов времени выполнения. Полную поверхность API см. на странице **[stdlib → meta](/ru/docs/stdlib/meta)**.
@@ -394,7 +394,7 @@ provide_stmt    = 'provide' , ( provide_layer | provide_single | provide_multi )
 
 ## Разбор на примере — связывание веб-сервиса {#worked-example-wiring-a-web-service}
 
-Типичная точка входа верхнего уровня настраивает все контексты один раз. Этот пример — ФОРМА, а не готовая программа для вставки: `ConsoleLogger`, `PrometheusMetrics`, `HttpServer`, `Request`/`Response` и `ok_response` вы предоставляете сами — `core` поставляет только `PgConfig`, `PgAdapter`, `SystemClock` и `LogLevel`, и больше ничего из приведённого здесь.
+Типичная точка входа верхнего уровня настраивает все контексты один раз. Этот пример — структурный набросок, а не самостоятельная программа: `ConsoleLogger`, `PrometheusMetrics`, `HttpServer`, `Request`/`Response` и `ok_response` предоставляются приложением — `core` поставляет `PgConfig`, `PgAdapter`, `LogLevel` и `SystemClock` (через `core.database.sqlite.native.l0_vfs.clock.system_clock()`).
 
 ```verum
 fn main() {
@@ -421,13 +421,13 @@ async fn handle(req: Request) -> Response
 
 Форма множественного `provide` принимает связывания через запятую и ОБЯЗАТЕЛЬНЫЙ блок — связывания находятся в области видимости для этого блока и только для него. Одиночное связывание может использовать `provide X = v;`, чтобы действовать до конца объемлющей области видимости, или `provide X = v { ... }`.
 
-Функция `handle` объявляет каждую нужную ей возможность в своей сигнатуре, и вызов `Clock.now()` внутри функции, которая НЕ объявила `[Clock]`, отклоняется — `error<E801>: context 'Clock' used but not declared in function signature`.
+Функция `handle` объявляет каждую нужную ей возможность в своей сигнатуре. Вызов операции контекста или функции, требующей контекст, без объявления требуемой возможности (или её предоставления через `provide`) отклоняется с ошибкой `error<E613>: context 'Database' used but not declared in function signature`.
 
 Обязательство передаётся вверх по стеку вызовов. Вызов `handle(req)` из функции, не объявляющей контекстов, отклоняется:
 
 ```verum
 fn caller() { handle(req); }
-// error<E801>: context `Database` used but not declared in
+// error<E613>: context `Database` used but not declared in
 //              function signature
 ```
 
@@ -452,7 +452,7 @@ async fn test_handler() {
 ```
 
 :::note{title="Что из этих четырёх поставляется, а что пишете вы"}
-`core/` поставляет КОНТЕКСТЫ — `Logger`, `Clock`, `Database`, `Metrics` и ещё 29 других объявлены в `core/context/standard.vr` — и ровно одну из тестовых заглушек выше: `NullLogger` (`core/base/log.vr:535`). Остальные три пишете вы, и это архитектурное решение, а не пробел: заглушка пишется под вашу схему, а не под библиотечную.
+`core/` поставляет стандартные контексты времени выполнения — `Logger`, `Clock`, `Database`, `Metrics` и ещё пять в `core/context/standard.vr`, плюс `Random` в `core/context/random.vr` (а также ещё 24 доменных и метаконтекста в остальных модулях `core/`) — и одну из приведённых выше тестовых заглушек: `NullLogger` (`core/base/log.vr`). Остальные три вы определяете сами под схему вашего приложения:
 
 ```verum
 // Три заглушки, которые подставляет пример, объявляются в тесте, а не в core.
@@ -472,5 +472,5 @@ type NullMetrics is {};
 - **[Асинхронность и конкурентность](/ru/docs/language/async-concurrency)** — как контексты перетекают между задачами.
 - **[Архитектура → среда выполнения (θ+)](/ru/docs/architecture/execution-environment)** — как контекст взаимодействует с памятью / восстановлением / конкурентностью.
 - **[Архитектура → уровни среды выполнения](/ru/docs/architecture/runtime-tiers)** — как среда выполнения реализует локальное хранилище задач.
-- **[Руководство по HTTP-сервису](/ru/docs/tutorials/http-service)** — сквозное использование `Layer.new().with_...(...)`.
+- **[Руководство по HTTP-сервису](/ru/docs/tutorials/http-service)** — сквозное внедрение контекстов и тестирование с заглушками в HTTP-сервисе.
 - **[Книга рецептов → разделяемое состояние](/ru/docs/cookbook/shared-state)** — когда контекст, обёрнутый в `Mutex`, является правильной формой.

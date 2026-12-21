@@ -4,7 +4,7 @@ title: Univers et vérification des niveaux
 description: "La hiérarchie Type(n), les univers de propositions, les contraintes de niveaux et les limites du polymorphisme d’univers."
 locale: "fr"
 canonicalId: "language/universes"
-canonicalSha256: "ffcfac42b98e8c93"
+canonicalSha256: "dc2cf3683b4b964c"
 slug: "/fr/docs/language/universes"
 ---
 
@@ -103,6 +103,12 @@ système de types du projet :
 [types]
 universe_polymorphism = true
 ```
+
+L’activation de `universe_polymorphism` requiert `[types].dependent = true`
+(activé par défaut). L’API du vérificateur de types et la phase d’analyse
+sémantique respectent ce réglage ; les appels CLI autonomes `verum check` et
+`verum build` laissent actuellement `universe_polymorphism` désactivé même
+lorsqu’il est défini dans `Verum.toml` ou transmis via `--universe-poly`.
 
 Une déclaration introduit un nom de niveau ; les annotations le résolvent
 dans cette portée lexicale :

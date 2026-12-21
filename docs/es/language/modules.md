@@ -4,7 +4,7 @@ title: Módulos
 description: "Documentación de Verum: Módulos."
 locale: "es"
 canonicalId: "language/modules"
-canonicalSha256: "e310b1c6e9e046f9"
+canonicalSha256: "909da4fae1d95696"
 slug: "/es/docs/language/modules"
 ---
 
@@ -165,13 +165,16 @@ huérfanos**. Sin ella, dos *cogs* podrían proporcionar ambos un
 ambigüedad sobre qué instancia invocar.
 
 El `CoherenceChecker` de Verum comprueba cuatro garantías en tiempo de
-compilación e informa las infracciones como advertencias `[coherence]` — medido
-en la cadena de herramientas actual, una implementación huérfana y un par de
-implementaciones superpuestas compilan y se ejecutan ambos:
+compilación bajo `[protocols].coherence` (`strict` por defecto, con
+`lenient` y `unchecked` disponibles):
 
-1. **Huérfano** — la regla de coubicación `P`/`T` anterior.
-2. **Detección de solapamiento** — dos bloques `implement` que pueden aplicarse al
-   mismo valor se marcan, incluso si ninguno es estrictamente más especializado.
+1. **Huérfano** — la regla de coubicación `P`/`T` anterior. Actualmente, una
+   implementación huérfana no solapada informa una advertencia `[coherence]`
+   en lugar de hacer fallar la compilación.
+2. **Detección de solapamiento** — dos bloques `implement` que pueden
+   aplicarse al mismo tipo concreto sin `@specialize` se rechazan con
+   `error<E405>` en el modo `strict` por defecto (y se degradan a advertencias
+   en modo `lenient`).
 3. **Comprobación de especialización** — un `implement<T: A> P for List<T>` y
    uno más específico `implement<T: A + B> P for List<T>` forman una jerarquía
    bien fundada; los diamantes se marcan.
@@ -189,7 +192,7 @@ mount third_party.other.Protocol;
 type MyWrapper is (Foreign);
 
 implement Protocol for MyWrapper {
-    ...
+    /* ... */
 }
 ```
 
@@ -217,18 +220,15 @@ por un tipo con el mismo nombre procedente de una segunda importación con
 comodín. Las limitaciones de visibilidad específicas del cargador descritas
 anteriormente siguen aplicándose.
 
-Un comodín (*glob*) — ya sea importado con `mount` o reexportado — transporta los
-tipos, protocolos y constantes públicas del destino, y transporta funciones
-libres que te llegan a través de la cadena de reexportación del preludio:
+Un comodín (*glob*) — ya sea importado con `mount` o reexportado — transporta
+los tipos, protocolos, constantes y funciones libres públicas del destino:
 
 * `mount core.prelude.*` y luego `range(0, 5)` — funciona;
-* `mount core.base.iterator.*` y luego `range(0, 5)` — funciona.
+* `mount core.base.iterator.*` y luego `range(0, 5)` — funciona;
+* `mount core.text.format.*` y luego `println_empty()` — funciona.
 
-Un caso todavía **no** se cumple: un comodín directo de un módulo cuyas
-funciones libres no recorren esa cadena. `mount core.text.format.*` seguido de
-una llamada directa a `println_empty()` sigue fallando al resolverse; nombra la
-función (`mount core.text.format.println_empty;`) hasta que esto se cierre. Se
-trata de una brecha conocida, no de una decisión de diseño.
+Las limitaciones de visibilidad específicas del cargador documentadas
+anteriormente siguen aplicándose.
 
 ## Usar un nombre sin importarlo con `mount` {#using-a-name-without-mounting-it}
 
@@ -304,8 +304,10 @@ Cuando un ciclo no puede resolverse, el diagnóstico incluye una lista ordenada 
 | `MoveItems`         | Reubica los elementos conflictivos para romper la arista. |
 | `RuntimeDependency` | Acepta el ciclo con despacho en tiempo de ejecución (`dyn` / `@injectable`). |
 
-Las estrategias se clasifican de 1 a 5 según la complejidad de refactorización
-para que puedas elegir la opción más económica que encaje.
+Las estrategias se clasifican de 1 a 4 según la complejidad de refactorización
+(`MoveItems` es 1; `LazyInit` y `MergeModules` son 2; `ExtractInterface` e
+`InvertDependency` son 3; `RuntimeDependency` es 4) para que puedas elegir la
+opción más económica que encaje.
 
 ## Módulos condicionales {#conditional-modules}
 
@@ -329,21 +331,21 @@ implementaciones específicas de nivel de ejecución sin ruido al estilo IFDEF.
 
 ## Perfiles del lenguaje {#language-profiles}
 
-Cada *cog* elige un **perfil** que restringe qué características están
-disponibles. El perfil se declara en `verum.toml` y se propaga a cada módulo del
-*cog*.
+Cada *cog* elige un **perfil** que restringe qué características del lenguaje y
+valores predeterminados de verificación se aplican. El perfil se declara bajo
+`[language]` en `Verum.toml` (aceptando también el nombre heredado en minúsculas
+`verum.toml`) y se propaga a cada módulo del *cog*.
 
-| Perfil        | `async` | `unsafe` | Montículo (*Heap*) | Objetivo típico |
-|---------------|---------|----------|--------------------|-----------------|
-| `application` | ✓       | — opcional (`opt-in`) | ✓       | servicios, herramientas CLI, aplicaciones |
-| `systems`     | ✓       | ✓        | ✓                  | asignadores, controladores, motores |
-| `research`    | ✓       | ✓        | ✓                  | código intensivo en pruebas con `cubical`, `hott` |
-| `embedded`    | —       | ✓        | solo pila          | MCU, *bare-metal* |
+| Perfil        | `unsafe` | Verificación por defecto | Objetivo típico |
+|---------------|----------|--------------------------|-----------------|
+| `application` | no permitido por defecto | comprobaciones en tiempo de ejecución + refinamientos | servicios, herramientas CLI, aplicaciones |
+| `systems`     | permitido | comprobaciones en tiempo de ejecución + refinamientos | asignadores, controladores, motores |
+| `research`    | no permitido por defecto | verificación formal habilitada | tipos dependientes, código intensivo en pruebas (`cubical`, `hott`) |
 
-El perfil de un módulo determina a qué entorno de ejecución puede dirigirse:
-`embedded` activa la transformación de `async` a síncrono, `application` requiere
-`full` o `single_thread`, y `systems` permite `no_heap` y exportaciones
-`@repr(C)` sin procesar.
+Los objetivos *bare-metal* y sin entorno de ejecución se configuran por separado
+mediante ajustes de objetivo/entorno de ejecución y atributos de compilación
+condicional como `@cfg(runtime = "embedded")`, en lugar de como un cuarto valor
+de perfil `[language]`.
 
 ## Carga incremental y en paralelo {#incremental-and-parallel-loading}
 
@@ -371,8 +373,9 @@ cumplir el mismo límite.
 
 ## `cog` — el paquete {#cog-the-package}
 
-Un *cog* es la unidad de distribución. Los *cogs* se describen en `verum.toml`;
-consulta **[Paquetes cog](/es/docs/tooling/cog-packages)** y
+Un *cog* es la unidad de distribución. Los *cogs* se describen en `Verum.toml`
+(aceptando también el nombre heredado en minúsculas `verum.toml`); consulta
+**[Paquetes cog](/es/docs/tooling/cog-packages)** y
 **[Referencia de verum.toml](/es/docs/reference/verum-toml)**.
 
 En una ruta cualificada, `cog` comienza en la raíz del paquete actual. Por

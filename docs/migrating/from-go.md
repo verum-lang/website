@@ -15,7 +15,7 @@ sum types are real, errors are values but better).
 | Go | Verum |
 |---|---|
 | `type Foo struct { X int }` | `type Foo is { x: Int };` |
-| `type Foo interface { Bar() }` | `type Foo is protocol { fn bar(&self); }` |
+| `type Foo interface { Bar() }` | `type Foo is protocol { fn bar(&self); };` |
 | `type MyInt int` (named type) | `type MyInt is (Int);` (newtype) |
 | `[]T`, slice | `List<T>` — dynamic; `&[T]` borrowed slice |
 | `[N]T`, array | `[T; N]` |
@@ -32,7 +32,7 @@ sum types are real, errors are values but better).
 | `panic` / `recover` | `panic` / `recover` block inside `try` |
 | `func f() (int, error)` | `fn f() -> Result<Int, Error>` |
 | `if err != nil { return err }` | `?` operator |
-| `errors.Is` / `errors.As` | pattern matching on error enums |
+| `errors.Is` / `errors.As` | pattern matching on error sum types |
 | `fmt.Printf("x=%d", x)` | `print(&f"x={x}")` |
 | `fmt.Sprintf(...)` | `f"..."` format literal |
 | `import "foo/bar"` | `mount foo.bar` |
@@ -64,7 +64,7 @@ func (u User) String() string {
 // Verum
 type User is { id: Int, name: Text, email: Text };
 
-type Stringer is protocol { fn to_string(&self) -> Text; }
+type Stringer is protocol { fn to_string(&self) -> Text; };
 
 implement Stringer for User {
     fn to_string(&self) -> Text {
@@ -223,12 +223,12 @@ if errors.Is(err, ErrNotFound) { ... }
 ```
 
 ```verum
-// Verum: match on the error enum
+// Verum: match on the error sum type
 match result {
-    Result.Err(Error.NotFound(path)) => ...,
-    Result.Err(Error.PermissionDenied)  => ...,
-    Result.Err(e)                        => ...,
-    Result.Ok(value)                     => ...,
+    Result.Err(Error.NotFound(path))   => handle_not_found(path),
+    Result.Err(Error.PermissionDenied) => handle_denied(),
+    Result.Err(e)                      => handle_other(e),
+    Result.Ok(value)                   => use_value(value),
 }
 ```
 
@@ -251,18 +251,20 @@ Go generics (1.18+) are close to Verum's. Differences:
 |---|---|
 | `package foo` | Implicit — determined by directory |
 | `import "foo/bar"` | `mount foo.bar` |
-| `init()` functions | `@init` attribute on a regular function |
-| `go.mod` | `verum.toml` |
+| `init()` functions | Explicit init function called from `main()` (or lazy `OnceLock<T>`) |
+| `go.mod` | `Verum.toml` (also accepts `verum.toml`) |
 | `go.sum` | `Verum.lock` |
-| `go mod tidy` | `verum build` (auto-tidy) |
+| `go mod tidy` | `verum deps` / lockfile resolution on `verum build` |
 | `go get example.com/pkg` | `verum deps add pkg` |
 | `go test` | `verum test` |
 | `go build` | `verum build` |
 
 Cogs (Verum's packages) follow the orphan rule: an implementation
 should live in the cog that defines either the protocol or the
-implementing type. Use newtype wrappers for cross-cog glue. Breaking
-the rule is currently a `[coherence]` warning, not a compile error.
+implementing type. Use newtype wrappers for cross-cog glue. Overlapping
+implementations without `@specialize` are rejected with `error<E405>`
+under default `strict` coherence; non-overlapping orphan implementations
+currently emit a `[coherence]` warning.
 
 ---
 
@@ -292,8 +294,11 @@ No `nil`-pointer dereferences by construction.
 - **Native binaries via LLVM** with aggressive optimisation — expect
   0.9–1.0× C speeds.
 - **No GC.** Memory management via RAII + CBGR. No GC pauses.
-- **`Mutex<T>` is async-aware**: contention suspends the task, not the
-  thread — same behaviour as `sync.Mutex` in Go's GMP scheduler.
+- **`Mutex<T>` is OS-backed (futex)**: `core.sync.mutex.Mutex<T>` blocks
+  the OS thread on contention, with low uncontended overhead and no
+  busy-spinning. Avoid holding a `Mutex<T>` guard across `.await`
+  points; use async channels (`bounded<T>` / `channel<T>`) for
+  non-blocking task coordination.
 
 ---
 
@@ -302,12 +307,12 @@ No `nil`-pointer dereferences by construction.
 | Go | Verum |
 |---|---|
 | `go test ./...` | `verum test` |
-| `go build -race` | `verum build --profile race` (compiles with race detector) |
+| `go build -race` | Static data-race prevention via CBGR, `&mut` exclusivity, and `Send`/`Sync` (`verum check` / `verum build`) |
 | `go fmt` | `verum fmt` |
 | `go vet` | `verum lint` |
 | `golangci-lint` | `verum lint` (linter suite) |
 | `godoc -http` | `verum doc --open` |
-| `pprof` | `verum profile` |
+| `pprof` | `verum profile` (compiler phase timing and static CBGR cost model) |
 | `go test -bench` | `verum bench` |
 | `testing/quick`, `gopter` | `@property` (built in) |
 | `go test -coverprofile=cover.out` | `verum test --coverage` |

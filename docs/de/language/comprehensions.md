@@ -4,7 +4,7 @@ title: Comprehensions
 description: "Listen-, Stream-, Map-, Set- und Generator-Comprehensions mit einheitlicher Klauselsyntax."
 locale: "de"
 canonicalId: "language/comprehensions"
-canonicalSha256: "d547a4f6fbc5f582"
+canonicalSha256: "b7ff7201a486f324"
 slug: "/de/docs/language/comprehensions"
 ---
 
@@ -22,7 +22,7 @@ Verum kennt fünf Formen der Comprehension, die sich alle dieselbe Klauselgramma
 
 Die Klauselgrammatik ist einheitlich:
 
-```verum
+```text
 for pattern in iterable         // Elemente entnehmen
 let pattern [: Type] = expr     // Zwischenwert binden
 if condition                    // filtern
@@ -57,34 +57,29 @@ Der Compiler unifiziert den Ausdruckstyp, um den Elementtyp zu bestimmen; annoti
 
 ## Streams — `stream[expr for ...]` {#streams-stream-expr-for}
 
-Verzögert (lazy), pull-basiert. Gibt einen `Stream<T>` zurück, der Elemente bei Bedarf erzeugt. Verwenden Sie ihn, wenn die Eingabe unendlich oder sehr groß ist.
+Verzögerte (lazy), pull-basierte Comprehension-Syntax (akzeptiert auch ein explizites `yield`, etwa `stream[yield n for n in source]`). Der Ausdruck wird zum Typ `Stream<T>` typgeprüft.
 
 ```verum
-// Eine BEGRENZTE Quelle und `collect()` — das funktioniert heute.
 let primes = stream[n for n in 2..100 if is_prime(n)];
-let found: List<Int> = primes.collect();       // -> List<Int>
 ```
 
-:::caution{title="Drei Einschränkungen bei `stream[...]`"}
-**Keine Kombinatoren.** `primes.take(10)` wird mit `no method named 'take' found for type 'Stream<Int>'` abgewiesen, sodass eine UNBEGRENZTE Quelle — `stream[n for n in 2..]` — nicht auf ein endliches Präfix gekürzt werden kann und gar keinen Konsumenten hat. Begrenzen Sie stattdessen die Range wie oben gezeigt.
+:::caution{title="Aktuelle Einschränkungen bei `stream[...]`-Comprehensions"}
+Im aktuellen Typprüfer erzeugt eine `stream[...]`-Comprehension den generischen Typ `Stream<T>`, der noch keine `StreamExt`-Kombinatoren (`take`, `collect`, `next`, …) und keine `Iterator`-Implementierung direkt bereitstellt:
 
-**Der Guard muss INLINE stehen.** `stream[n for n in 2..100 if even(n)]` mit dem Aufruf einer freien Funktion bricht zur Laufzeit mit `Type mismatch in call_closure: expected closure, got non-pointer` ab. Inline geschrieben — `if n % 2 == 0` — antwortet es korrekt, und die *Listen*-Comprehension `[n for n in 2..100 if even(n)]` akzeptiert die Funktion problemlos. Es liegt speziell am Stream-Lowering.
+- Der Aufruf von `.collect()`, `.take()` oder `.next()` auf einem `stream[...]`-Wert wird mit `error<E400>: no method named ... found for type 'Stream<Int>'` abgelehnt.
+- Das Iterieren über einen `stream[...]`-Wert mit `for` wird mit `error<E405>: no implementation proves Stream<Int>: core::base::iterator::Iterator` abgelehnt.
 
-**`collect()` benötigt eine annotierte Bindung.** `let got = s.collect();` wird als nicht vollständig bestimmt abgewiesen. Schreiben Sie `let got: List<Int> =`.
+Für funktionsfähige asynchrone Streams mit Kombinatoren (`take`, `filter`, `map`, `chunks`, `throttle`, `collect`, …) konstruieren Sie einen konkreten Stream über die Konstruktoren aus `core.async.stream` (`iter`, `stream_from_fn`, `stream_unfold`, `stream_repeat`, …) und die Protokolle `Stream` / `StreamExt`.
 :::
 
-Stream-Comprehensions lassen sich mit stream-erzeugenden Methoden kombinieren:
+Stream-Comprehensions akzeptieren beliebige iterierbare Quellen oder `Stream<T>`, etwa Zeilen aus Text:
 
 ```verum
-// `|> .method(args)` ist echte Syntax (Grammatik: `pipe_method_call`), aber
-// `byte_stream` und `utf8_chunks` existieren nicht — ein Leser erhält Zeilen entweder
-// aus dem Text oder aus einem gepufferten Reader, dessen `lines()` aus
-// dem Protokoll `BufRead` stammt.
 let text  = read_to_string(&path)?;
 let errors = stream[l for l in text.lines() if l.starts_with("ERROR")];
 ```
 
-Siehe [`stdlib/async`](/de/docs/stdlib/async) für `Stream`-Kombinatoren (`take`, `filter`, `map`, `chunk`, `throttle`, …).
+Siehe [`stdlib/async`](/de/docs/stdlib/async) für `Stream`- und `StreamExt`-Kombinatoren (`take`, `filter`, `map`, `chunks`, `throttle`, …).
 
 ## Maps — `{key: val for ... }` {#maps-key-val-for}
 
@@ -120,22 +115,18 @@ let unique_domains = set{
 };
 ```
 
-:::caution{title="Eine `let`-Klausel filtert nicht"}
+:::caution{title="Eine `let`-Klausel muss unwiderlegbar sein — sie filtert nicht"}
 
-`let Maybe.Some((_, domain)) = email.split_once(&"@")` wird geparst — eine `let`-Klausel akzeptiert ein Muster —, aber eine Zeile, deren Muster NICHT passt, wird dennoch erzeugt statt verworfen. Filtern Sie mit einer `if`-Klausel; binden Sie mit einer `let`-Klausel.
+Eine `let`-Klausel einer Comprehension bindet genau einmal pro Zeile und muss immer passen.
+Ein widerlegbares qualifiziertes Variantenmuster wie `let Maybe.Some((_, domain)) = email.split_once(&"@")` wird zur Kompilierzeit mit `error<E429>: a qualified variant pattern cannot bind in a comprehension's 'let' clause — the clause binds once per row and must always match` abgelehnt.
+
+Filtern Sie zuerst mit einer `if`-Klausel und binden Sie danach mit `let`:
 
 ```verum
 fn main() {
     let addresses = ["a@x.test", "b@y.test", "no-at-sign"];
 
-    // Nur `let` — der Eintrag ohne `@` bleibt erhalten.
-    let unfiltered = set{
-        domain
-        for email in addresses
-        let Maybe.Some((_, domain)) = email.split_once(&"@")
-    };
-
-    // Zuerst `if`, dann binden — der Eintrag ohne `@` wird verworfen.
+    // `if` filtert zuerst, danach bindet `let` das gefundene Paar.
     let filtered = set{
         pair.1
         for email in addresses
@@ -143,12 +134,9 @@ fn main() {
         let pair = email.split_once(&"@").unwrap()
     };
 
-    print(unfiltered.len());   // 3
     print(filtered.len());     // 2
 }
 ```
-
-Geprüft mit `verum run`: `3`, dann `2`.
 :::
 
 ## Generatoren — `gen{expr for ... }` {#generators-gen-expr-for}
@@ -162,12 +150,15 @@ fn window_pairs<T: Clone>(xs: &List<T>) -> some I: Iterator<Item = (T, T)> {
 }
 ```
 
-Konsumieren Sie einen Generator wie jeden anderen Iterator — treiben Sie ihn mit `for` an oder materialisieren Sie ihn mit `.collect()`:
+Konsumieren Sie einen Generator über das Iterator-Protokoll (oder verbergen Sie ihn hinter `some I: Iterator<Item = T>`):
 
 ```verum
 let g = gen{ i * i for i in 0..5 };
-let squares: List<Int> = g.collect();   // [0, 1, 4, 9, 16]
 ```
+
+:::caution{title="Aktuelle Einschränkung bei `gen{...}`-Ausdrücken"}
+Obwohl `core.async.generator.Generator<T>` das Protokoll `Iterator` implementiert, verknüpft der für einen `gen{...}`-Ausdruck inferierte generische Typ `Generator<T>` im Typprüfer noch keinen `Iterator`-Methoden-Dispatch: Der Aufruf von `.collect()` oder `.next()` erzeugt `error<E400>`, und eine Iteration mit `for` erzeugt `error<E405>`. Verwenden Sie für lauffähige verzögerte Iteratoren derzeit die Konstruktoren aus `core.async.generator` (`Generator.from_fn`, `generator_from_fn`, `generator_unfold`, `generator_range`, `generator_repeat`, `generator_successors`) oder definieren Sie eine Generatorfunktion (`fn*`).
+:::
 
 Ein Parser-Hinweis: Direkt in einer iterierbaren Position (`for v in gen{…}`) wird `{` als Schleifenrumpf gelesen — binden Sie den Generator zuerst an ein `let` oder klammern Sie `(gen{…})` ein. Das ist dieselbe Desambiguierungsregel wie bei Record-Literalen in `if`-Bedingungen.
 
@@ -231,7 +222,7 @@ let lazy_r = stream[0..100];             // verzögert [0, 100)
 let inc    = stream[0..=100];            // verzögert [0, 100]
 ```
 
-Stream-Literale werden zu Konstruktoren in [`stdlib/async`](/de/docs/stdlib/async) entzuckert; sie sind reine Bequemlichkeit über `Stream.from_iter`, `Stream.range` und Verwandte.
+Stream-Literale werden vom Parser (`stream_literal_expr`) akzeptiert und besitzen ein VBC-Lowering, doch die eigenständige Typinferenz für Stream-Literale erfordert derzeit zusätzlichen Typkontext. Verwenden Sie für lauffähige Streams derzeit die Konstruktoren aus `core.async.stream` (`iter`, `stream_once`, `stream_empty`, `stream_repeat`, `stream_repeat_n`, `stream_from_fn`, `stream_unfold`, `interval`; siehe [`stdlib/async`](/de/docs/stdlib/async)).
 
 ## Stream-Muster {#stream-patterns}
 

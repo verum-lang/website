@@ -4,7 +4,7 @@ title: Protocolos
 description: "Documentación de Verum: Protocolos."
 locale: "es"
 canonicalId: "language/protocols"
-canonicalSha256: "2994f6f0443edc9e"
+canonicalSha256: "acbf5010e255412e"
 slug: "/es/docs/language/protocols"
 ---
 
@@ -41,8 +41,7 @@ type Iterator is protocol {
 :::warning{title="`protocol P { ... }` por sí solo no forma parte de la gramática"}
 
 La gramática llega a `protocol` únicamente a través de una definición de tipo,
-por lo que `type P is protocol { ... }` es la totalidad de la superficie.
-Escribir
+por lo que `type P is protocol { ... };` es la superficie canónica. Escribir
 
 ```verum
 public protocol P {           // no forma parte de la gramática
@@ -50,20 +49,11 @@ public protocol P {           // no forma parte de la gramática
 }
 ```
 
-es sin embargo aceptado por el analizador sintáctico, y el archivo que lo
-contiene pasa la comprobación de tipos sin errores, lo que justifica una
-advertencia en lugar de una nota al pie. Ambas formas difieren en si el
-protocolo se **exporta**.
+sigue siendo aceptado por el analizador sintáctico y puede pasar la comprobación
+de tipos dentro de su propio archivo, pero las declaraciones desnudas de
+`protocol` no se exportan de forma fiable entre importaciones de módulos.
 
-Medido en la biblioteca estándar: de tres protocolos escritos de forma desnuda,
-uno resultó invisible para todo módulo que lo montaba, mientras que los otros dos
-se exportaron con normalidad. Cada nombre se declaró exactamente una vez, así que
-nada ocultaba a nada, y los cuerpos de los protocolos tampoco lo explican: un
-protocolo canónico con los mismos miembros `async fn` y `&mut self` se exporta
-sin problemas. El fallo afloró tres archivos más allá, como una importación que
-no encontraba un símbolo cuya declaración estaba ahí mismo en el código fuente.
-
-Use la forma `type`. Una compuerta de código fuente ahora la exige en todo `core/`.
+Use siempre la forma `type P is protocol { ... };`.
 
 :::
 
@@ -192,34 +182,35 @@ Una implementación genérica puede tener una anulación más específica:
 
 ```verum
 implement<T: Clone> List<T> {
-    fn copy(&self) -> List<T> { ... }        // genérico
+    fn copy(&self) -> List<T> { /* ... */ }        // genérico
 }
 
 @specialize
 implement List<UInt8> {
     fn copy(&self) -> List<UInt8> {
         // ruta rápida con memcpy
-        ...
+        /* ... */
     }
 }
 ```
 
 El compilador ejecuta una fase de coherencia en cada compilación, regida por
-`[protocols].coherence` en `verum.toml` (`strict` por defecto, con `lenient` y
-`unchecked` disponibles). Hace cumplir tres reglas:
+`[protocols].coherence` en `Verum.toml` (`strict` por defecto, con `lenient` y
+`unchecked` disponibles). Comprueba tres reglas:
 
-- **Regla de huérfanos** — una implementación debe residir donde esté definido el
-  protocolo o el tipo.
 - **Solapamiento** — dos implementaciones no pueden aplicarse al mismo par
-  `(protocol, type)`.
-- **Suscripción explícita** — una implementación solapada debe llevar `@specialize`.
+  `(protocol, type)` sin `@specialize`. En el modo `strict` por defecto, las
+  implementaciones solapadas se rechazan con `error<E405>` (y se degradan a
+  advertencias en modo `lenient`).
+- **Suscripción explícita** — una especialización solapada debe llevar `@specialize`.
+- **Regla de huérfanos** — una implementación debe residir donde esté definido
+  el protocolo o el tipo (actualmente notificada como una advertencia
+  `[coherence]`; véase [Coherencia (regla de huérfanos)](#coherence-orphan-rule)).
 
 Lo que **no** comprueba es la equivalencia de contratos. Nada verifica que el
-cuerpo especializado satisfaga los mismos contratos que el genérico: el detector
-de solapamientos, el retículo de especialización y el verificador de coherencia
-SMT existen, pero ninguna fase de compilación descarga ese metateorema. Una
+cuerpo especializado satisfaga los mismos contratos que el genérico: una
 anulación `@specialize` que se comporte de manera distinta a la implementación
-genérica es aceptada: mantener ambas intercambiables queda bajo su garantía.
+genérica es aceptada; mantener ambas intercambiables queda bajo su garantía.
 
 ## Proyecciones de tipos asociados — `Self.Item` {#associated-type-projections-self-item}
 
@@ -331,10 +322,11 @@ un implementador específico.
 
 ## Tipos asociados genéricos (GAT) {#generic-associated-types-gats}
 
-Un tipo asociado puede aceptar parámetros de tipo o de valor. Los proyectos que
-declaren o usen una familia así deben habilitar `generic_associated_types` en la
-sección `[protocols]` de `Verum.toml`. El siguiente protocolo asigna a cada tipo
-de entrada un tipo de salida.
+Un tipo asociado puede aceptar parámetros de tipo o de valor. Los GAT están
+habilitados por defecto (`[protocols].generic_associated_types = true` en
+`Verum.toml`, requiriendo `associated_types = true`); los proyectos que
+deshabiliten la opción rechazan las declaraciones de tipos asociados genéricos.
+El siguiente protocolo asigna a cada tipo de entrada un tipo de salida.
 
 ```verum
 type Mapper is protocol {
@@ -532,7 +524,7 @@ un valor completo a través de una referencia.
 ## Restricciones negativas {#negative-bounds}
 
 ```verum
-fn send_to<T: Send + !Sync>(x: T) { ... }
+fn send_to<T: Send + !Sync>(x: T) { /* ... */ }
 ```
 
 Se lee «`T` debe ser `Send` pero _no_ debe ser `Sync`». Útil para API de un
@@ -557,26 +549,26 @@ registro. Véase **[Sistema de contextos](/es/docs/language/context-system)**.
 
 Una implementación `implement P for T` es coherente solo si ocurre alguna de las
 dos condiciones:
-- El cog que define el protocolo `P` también define `T`, o
-- El cog que define `T` también define la implementación.
+- El cog que proporciona la implementación define el protocolo `P`, o
+- El cog que proporciona la implementación define el tipo `T`.
 
 Que dos cogs proporcionen un `implement P for T` deja ambiguas las llamadas
 aguas abajo, que es precisamente lo que la regla pretende evitar.
 
-**Hoy la comprobación informa, no rechaza.** Una implementación huérfana se
-compila y se ejecuta, con un diagnóstico que nombra los tres cogs implicados y
-sugiere un envoltorio newtype:
+Las implementaciones solapadas del mismo protocolo para el mismo tipo concreto
+sin `@specialize` se rechazan con `error<E405>` en el modo `strict` por defecto.
+Una implementación huérfana no solapada emite actualmente una advertencia
+`[coherence]` que nombra los cogs implicados y sugiere un envoltorio newtype:
 
-```
+```text
 warning: [coherence] Orphan implementation: `implement Display for Text`
 Protocol 'Display' is defined in cog 'Display'
 Type 'Text' is defined in cog 'external'
 Implementation is in cog 'private'
 ```
 
-Escriba el código como si la regla se hiciera cumplir: se espera que una versión
-futura promueva esto a error, y el envoltorio newtype es la forma portable en
-cualquier caso.
+Escriba el código como si la regla de huérfanos se hiciera cumplir
+estrictamente: el envoltorio newtype es la forma portable.
 
 ## Protocolos marcadores {#marker-protocols}
 
@@ -584,11 +576,11 @@ Protocolos sin métodos que comunican un hecho al comprobador de tipos. De
 `core/base/protocols.vr`:
 
 ```verum
-type Send  is protocol { };                       // seguro de mover entre hilos
-type Sync  is protocol { };                       // seguro de compartir entre hilos
-type Copy  is protocol where Self: Clone { };     // semántica de copia trivial
-type Sized is protocol { };                       // tamaño estático conocido
-type Unpin is protocol { };                       // puede moverse estando anclado
+type Send  is protocol {};                  // seguro de mover entre hilos
+type Sync  is protocol {};                  // seguro de compartir entre hilos
+type Copy  is protocol extends Clone {};    // semántica de copia trivial
+type Sized is protocol {};                  // tamaño estático conocido
+type Unpin is protocol {};                  // puede moverse estando anclado
 ```
 
 El compilador los deriva automáticamente donde puede demostrarlos; usted puede

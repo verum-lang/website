@@ -4,7 +4,7 @@ title: プロトコル
 description: "Verum ドキュメント: プロトコル。"
 locale: "ja"
 canonicalId: "language/protocols"
-canonicalSha256: "2994f6f0443edc9e"
+canonicalSha256: "acbf5010e255412e"
 slug: "/ja/docs/language/protocols"
 ---
 
@@ -36,7 +36,7 @@ type Iterator is protocol {
 
 :::warning{title="`protocol P { ... }` 単体は文法として誤り"}
 
-文法上、`protocol` には型定義を経由してのみ到達するため、`type P is protocol { ... }` が唯一の正規構文です。次のように書くこと自体は
+文法上、`protocol` には型定義を経由してのみ到達するため、`type P is protocol { ... };` が正規の構文です。次のように書くことは
 
 ```verum
 public protocol P {           // 文法外
@@ -44,11 +44,9 @@ public protocol P {           // 文法外
 }
 ```
 
-パーサによって受理され、それを含むファイルもエラーなく型検査を通ります — だからこそ単なる脚注ではなく警告に値します。これら2つの形式は、プロトコルが**エクスポート**されるかどうかという点で異なります。
+パーサによって依然として受理され、そのファイル内では型検査を通過する場合もありますが、裸の `protocol` 宣言はモジュールインポートを跨いで確実にエクスポートされません。
 
-標準ライブラリでの実測では、裸の形式で書かれた3つのプロトコルのうち1つはそれをマウントしたすべてのモジュールから不可視となり、他の2つは通常通りエクスポートされました。各名前は一度しか宣言されていないためシャドーイングは起きておらず、プロトコル本体も原因ではありません — 同じ `async fn` と `&mut self` メンバを持つ標準形式のプロトコルは問題なくエクスポートされます。この失敗は3ファイル先で、ソース内に宣言が確かに存在するにもかかわらずシンボルが見つからないインポートエラーとして表面化しました。
-
-必ず `type` 形式を使用してください。現在では `core/` 全体でソースゲートによってこの形式が強制されています。
+常に `type P is protocol { ... };` 形式を使用してください。
 
 :::
 
@@ -150,25 +148,25 @@ implement Eq for Key {}
 
 ```verum
 implement<T: Clone> List<T> {
-    fn copy(&self) -> List<T> { ... }        // ジェネリック版
+    fn copy(&self) -> List<T> { /* ... */ }        // ジェネリック版
 }
 
 @specialize
 implement List<UInt8> {
     fn copy(&self) -> List<UInt8> {
         // memcpy 高速パス
-        ...
+        /* ... */
     }
 }
 ```
 
-コンパイラは毎回のコンパイル時にコヒーレンスフェーズを実行し、`verum.toml` の `[protocols].coherence`（デフォルトは `strict`、他に `lenient` および `unchecked` が選択可能）によって制御されます。これにより以下の3つの規則が強制されます。
+コンパイラは毎回のコンパイル時にコヒーレンスフェーズを実行し、`Verum.toml` の `[protocols].coherence`（デフォルトは `strict`、他に `lenient` および `unchecked` が選択可能）によって制御されます。これにより以下の3つの規則が検査されます。
 
-- **孤児ルール（Orphan rule）** — 実装はプロトコルまたは型のいずれかが定義されている場所に存在しなければなりません。
-- **重複（Overlap）** — 2つの実装が同じ `(protocol, type)` の組に適用されてはなりません。
-- **オプトイン（Opt-in）** — 重複する実装には `@specialize` を付与しなければなりません。
+- **重複（Overlap）** — `@specialize` なしで2つの実装が同じ `(protocol, type)` の組に適用されてはなりません。デフォルトの `strict` モードでは、重複する実装は `error<E405>` で拒否されます（`lenient` モードでは警告に格下げされます）。
+- **オプトイン（Opt-in）** — 重複する特殊化には `@specialize` を付与しなければなりません。
+- **孤児ルール（Orphan rule）** — 実装はプロトコルまたは型のいずれかが定義されている場所に存在しなければなりません（現在は `[coherence]` 警告として報告されます。[コヒーレンス（孤児ルール）](#coherence-orphan-rule)を参照）。
 
-一方で、コヒーレンスフェーズが検査**しない**のは契約の等価性です。特殊化された本体がジェネリック版と同じ契約を満たすことを検証する仕組みはありません。重複検出器、特殊化束（specialisation lattice）、SMT コヒーレンス検証器はいずれも存在しますが、そのメタ定理を証明するコンパイルフェーズは存在しません。ジェネリック実装と異なる振る舞いをする `@specialize` オーバーライドも受理されるため、両者の互換性を保証するのは開発者の責任です。
+一方で、コヒーレンスフェーズが検査**しない**のは契約の等価性です。特殊化された本体がジェネリック版と同じ契約を満たすことを検証する仕組みはありません。ジェネリック実装と異なる振る舞いをする `@specialize` オーバーライドも受理されるため、両者の互換性を保証するのは開発者の責任です。
 
 ## 関連型射影 — `Self.Item` {#associated-type-projections-self-item}
 
@@ -226,7 +224,7 @@ type Iterator is protocol {
 
 ## ジェネリック関連型 (GAT) {#generic-associated-types-gats}
 
-関連型は型パラメータまたは値パラメータを取ることができます。このようなファミリを宣言または使用するプロジェクトは、`Verum.toml` の `[protocols]` セクションで `generic_associated_types` を有効にする必要があります。次のプロトコルは各入力型を出力型に写像します。
+関連型は型パラメータまたは値パラメータを取ることができます。GAT はデフォルトで有効になっています（`Verum.toml` で `[protocols].generic_associated_types = true`、`associated_types = true` が必要）。このフラグを無効にしたプロジェクトではジェネリック関連型の宣言が拒否されます。次のプロトコルは各入力型を出力型に写像します。
 
 ```verum
 type Mapper is protocol {
@@ -321,7 +319,7 @@ VBC ローワリングは、宣言された `Deref` 実装やエイリアスを�
 ## 否定境界 {#negative-bounds}
 
 ```verum
-fn send_to<T: Send + !Sync>(x: T) { ... }
+fn send_to<T: Send + !Sync>(x: T) { /* ... */ }
 ```
 
 これは「`T` は `Send` でなければならないが `Sync` であっては**ならない**」と読みます。スレッドごとの単一所有者 API に有用です。
@@ -343,32 +341,32 @@ context protocol Logger {
 ## コヒーレンス（孤児ルール） {#coherence-orphan-rule}
 
 実装 `implement P for T` は、次のいずれかを満たす場合にのみコヒーレントです。
-- プロトコル `P` を定義する cog が `T` も定義している、または
-- `T` を定義する cog がその実装も定義している。
+- 実装を提供する cog がプロトコル `P` を定義している、または
+- 実装を提供する cog が型 `T` を定義している。
 
 2つの cog がどちらも `implement P for T` を提供すると下流の呼び出しが曖昧になり、この規則はそれを防ぐために存在します。
 
-**現在、この検査は報告を行うのみで拒否はしません。** 孤児実装（orphan implementation）はコンパイル・実行され、関与する3つの cog を挙げてニュータイプラッパーを提案する診断メッセージが出力されます。
+`@specialize` なしで同じ具象型に対して同じプロトコルを重複実装した場合は、デフォルトの `strict` モードでは `error<E405>` で拒否されます。重複しない孤児実装（orphan implementation）は現在、関与する cog を挙げてニュータイプラッパーを提案する `[coherence]` 警告を出力します。
 
-```
+```text
 warning: [coherence] Orphan implementation: `implement Display for Text`
 Protocol 'Display' is defined in cog 'Display'
 Type 'Text' is defined in cog 'external'
 Implementation is in cog 'private'
 ```
 
-この規則が強制されているものとしてコードを書いてください — 将来のリリースではエラーに昇格する予定であり、いずれにせよニュータイプラッパーの方が移植性の高い形式です。
+孤児ルールが厳密に強制されているものとしてコードを書いてください — ニュータイプラッパーが移植性の高い形式です。
 
 ## マーカープロトコル {#marker-protocols}
 
 メソッドを持たず、型検査器に事実を伝えるプロトコルです。`core/base/protocols.vr` より：
 
 ```verum
-type Send  is protocol { };                       // スレッド間を安全に移動可能
-type Sync  is protocol { };                       // スレッド間で安全に共有可能
-type Copy  is protocol where Self: Clone { };     // 自明なコピー意味論
-type Sized is protocol { };                       // 静的サイズを持つ
-type Unpin is protocol { };                       // ピン留めされたまま移動可能
+type Send  is protocol {};                  // スレッド間を安全に移動可能
+type Sync  is protocol {};                  // スレッド間で安全に共有可能
+type Copy  is protocol extends Clone {};    // 自明なコピー意味論
+type Sized is protocol {};                  // 静的サイズを持つ
+type Unpin is protocol {};                  // ピン留めされたまま移動可能
 ```
 
 コンパイラは証明可能な箇所でこれらを自動導出します。`!Send`、`!Sync` などを用いてオプトアウトできます。

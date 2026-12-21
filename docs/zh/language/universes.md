@@ -4,7 +4,7 @@ title: 宇宙与层级检查
 description: "Type(n) 层级结构、命题宇宙、层级约束以及宇宙多态的边界。"
 locale: "zh"
 canonicalId: "language/universes"
-canonicalSha256: "ffcfac42b98e8c93"
+canonicalSha256: "dc2cf3683b4b964c"
 slug: "/zh/docs/language/universes"
 ---
 
@@ -83,6 +83,8 @@ succ(max(u,v)) = max(succ(u), succ(v))
 [types]
 universe_polymorphism = true
 ```
+
+启用 `universe_polymorphism` 需要同时启用 `[types].dependent = true`（默认开启）。类型检查器 API 与语义分析阶段会遵循此配置；独立的 `verum check` 与 `verum build` CLI 调用目前即便在 `Verum.toml` 中配置或传入 `--universe-poly`，仍会保持 `universe_polymorphism` 处于关闭状态。
 
 声明会引入一个层级名称；注解会在该词法作用域内解析它：
 

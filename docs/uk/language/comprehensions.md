@@ -4,7 +4,7 @@ title: "Вирази включення"
 description: "Вирази включення для списків, потоків, відображень, множин і генераторів з уніфікованим синтаксисом клауз."
 locale: "uk"
 canonicalId: "language/comprehensions"
-canonicalSha256: "d547a4f6fbc5f582"
+canonicalSha256: "b7ff7201a486f324"
 slug: "/uk/docs/language/comprehensions"
 ---
 
@@ -24,7 +24,7 @@ slug: "/uk/docs/language/comprehensions"
 
 Граматика клауз є спільною:
 
-```verum
+```text
 for pattern in iterable         // отримання елементів
 let pattern [: Type] = expr     // зв'язування проміжного значення
 if condition                    // фільтрація
@@ -70,45 +70,30 @@ let cartesian = [(a, b)
 
 ## Потоки — `stream[expr for ...]` {#streams-stream-expr-for}
 
-Лінивий, за запитом (pull-based). Повертає `Stream<T>`, який видає елементи
-на вимогу. Використовуйте, коли вхідні дані нескінченні або великі.
+Лінивий синтаксис включення за запитом (pull-based; також підтримує явний `yield`, як у `stream[yield n for n in source]`). Вираз перевіряється з типом `Stream<T>`.
 
 ```verum
-// ОБМЕЖЕНЕ джерело та `collect()` — саме це працює сьогодні.
 let primes = stream[n for n in 2..100 if is_prime(n)];
-let found: List<Int> = primes.collect();       // -> List<Int>
 ```
 
-:::caution{title="Три обмеження для `stream[...]`"}
-**Без комбінаторів.** `primes.take(10)` відхиляється з помилкою `no method named
-'take' found for type 'Stream<Int>'`, тож НЕОБМЕЖЕНЕ джерело —
-`stream[n for n in 2..]` — неможливо обрізати до скінченного префікса, і воно
-взагалі не має споживача. Натомість обмежуйте діапазон, як показано вище.
+:::caution{title="Поточні обмеження потокових включень `stream[...]`"}
+У поточному перевірнику типів потокове включення `stream[...]` має узагальнений тип `Stream<T>`, для якого безпосередньо ще не підключені комбінатори `StreamExt` (`take`, `collect`, `next`, …) та реалізація `Iterator`:
 
-**Обмежувач має бути ВБУДОВАНИМ (INLINE).** `stream[n for n in 2..100 if even(n)]`,
-який викликає вільну функцію, падає під час виконання з помилкою `Type mismatch in
-call_closure: expected closure, got non-pointer`. Записаний вбудовано —
-`if n % 2 == 0` — він дає правильну відповідь, а *спискове* включення
-`[n for n in 2..100 if even(n)]` приймає функцію без проблем. Це стосується
-саме пониження потоків.
+- Виклик `.collect()`, `.take()` або `.next()` на значенні `stream[...]` відхиляється з помилкою `error<E400>: no method named ... found for type 'Stream<Int>'`.
+- Ітерація по значенню `stream[...]` за допомогою `for` відхиляється з помилкою `error<E405>: no implementation proves Stream<Int>: core::base::iterator::Iterator`.
 
-**`collect()` потребує анотації типу зв'язування.** `let got = s.collect();`
-відхиляється як не повністю визначений. Пишіть `let got: List<Int> =`.
+Для робочих асинхронних потоків із комбінаторами (`take`, `filter`, `map`, `chunks`, `throttle`, `collect`, …) створюйте конкретний потік за допомогою конструкторів із `core.async.stream` (`iter`, `stream_from_fn`, `stream_unfold`, `stream_repeat`, …) та протоколів `Stream` / `StreamExt`.
 :::
 
-Потокові включення поєднуються з методами, що породжують потоки:
+Потокові включення приймають будь-яке ітероване джерело або `Stream<T>`, наприклад рядки з тексту:
 
 ```verum
-// `|> .method(args)` — реальний синтаксис (граматика: `pipe_method_call`), але
-// `byte_stream` та `utf8_chunks` не існують — читач отримує рядки або з
-// тексту, або з буферизованого читача, чий метод `lines()` походить із
-// протоколу `BufRead`.
 let text  = read_to_string(&path)?;
 let errors = stream[l for l in text.lines() if l.starts_with("ERROR")];
 ```
 
-Див. [`stdlib/async`](/uk/docs/stdlib/async) для комбінаторів `Stream`
-(`take`, `filter`, `map`, `chunk`, `throttle`, …).
+Див. [`stdlib/async`](/uk/docs/stdlib/async) для комбінаторів `Stream` та `StreamExt`
+(`take`, `filter`, `map`, `chunks`, `throttle`, …).
 
 ## Відображення — `{key: val for ... }` {#maps-key-val-for}
 
@@ -148,25 +133,22 @@ let unique_domains = set{
 };
 ```
 
-:::caution{title="Клауза `let` не фільтрує"}
+:::caution{title="Клауза `let` має бути неспростовною — вона не фільтрує"}
 
-`let Maybe.Some((_, domain)) = email.split_once(&"@")` розбирається — клауза
-`let` приймає патерн — але рядок, чий патерн НЕ збігається, усе одно
-породжується, а не відкидається. Фільтруйте клаузою `if`; зв'язуйте
-клаузою `let`.
+Клауза `let` у виразі включення зв'язується один раз для кожного рядка й має
+завжди збігатися. Запис спростовного кваліфікованого патерна варіанта на кшталт
+`let Maybe.Some((_, domain)) = email.split_once(&"@")` відхиляється на етапі
+компіляції з помилкою `error<E429>: a qualified variant pattern cannot bind in
+a comprehension's 'let' clause — the clause binds once per row and must always
+match`.
+
+Спершу фільтруйте клаузою `if`, а потім зв'язуйте через `let`:
 
 ```verum
 fn main() {
     let addresses = ["a@x.test", "b@y.test", "no-at-sign"];
 
-    // Лише `let` — рядок без `@` зберігається.
-    let unfiltered = set{
-        domain
-        for email in addresses
-        let Maybe.Some((_, domain)) = email.split_once(&"@")
-    };
-
-    // Спочатку `if`, потім зв'язування — рядок без `@` відкидається.
+    // `if` спершу фільтрує, потім `let` зв'язує знайдену пару.
     let filtered = set{
         pair.1
         for email in addresses
@@ -174,12 +156,9 @@ fn main() {
         let pair = email.split_once(&"@").unwrap()
     };
 
-    print(unfiltered.len());   // 3
     print(filtered.len());     // 2
 }
 ```
-
-Перевірено через `verum run`: `3`, потім `2`.
 :::
 
 ## Генератори — `gen{expr for ... }` {#generators-gen-expr-for}
@@ -198,13 +177,23 @@ fn window_pairs<T: Clone>(xs: &List<T>) -> some I: Iterator<Item = (T, T)> {
 }
 ```
 
-Споживайте генератор як будь-який ітератор — проходьте його через `for`
-або матеріалізуйте через `.collect()`:
+Споживайте генератор через протокол ітератора (або приховуйте його за
+`some I: Iterator<Item = T>`):
 
 ```verum
 let g = gen{ i * i for i in 0..5 };
-let squares: List<Int> = g.collect();   // [0, 1, 4, 9, 16]
 ```
+
+:::caution{title="Поточне обмеження виразів `gen{...}`"}
+Хоча `core.async.generator.Generator<T>` реалізує `Iterator`, узагальнений тип
+`Generator<T>`, виведений для виразу `gen{...}`, поки що не підключає
+диспетчеризацію методів `Iterator` у перевірнику типів: виклик `.collect()` або
+`.next()` дає `error<E400>`, а обхід циклом `for` дає `error<E405>`. Для
+працездатних лінивих ітераторів сьогодні використовуйте конструктори з
+`core.async.generator` (`Generator.from_fn`, `generator_from_fn`,
+`generator_unfold`, `generator_range`, `generator_repeat`,
+`generator_successors`) або визначайте функцію-генератор (`fn*`).
+:::
 
 Одне зауваження щодо парсера: безпосередньо в позиції ітерованого об'єкта
 (`for v in gen{…}`) символ `{` читається як початок тіла циклу — спершу
@@ -278,8 +267,12 @@ let lazy_r = stream[0..100];             // лінивий [0, 100)
 let inc    = stream[0..=100];            // лінивий [0, 100]
 ```
 
-Потокові літерали розгортаються у виклики конструкторів зі [`stdlib/async`](/uk/docs/stdlib/async);
-вони є суто зручним записом для `Stream.from_iter`, `Stream.range` та подібних.
+Потокові літерали приймаються парсером (`stream_literal_expr`) і мають
+пониження до VBC, однак автономне виведення типів для потокових літералів
+наразі потребує додаткового контексту типів. Для працездатних потоків сьогодні
+використовуйте конструктори з `core.async.stream` (`iter`, `stream_once`,
+`stream_empty`, `stream_repeat`, `stream_repeat_n`, `stream_from_fn`,
+`stream_unfold`, `interval`; див. [`stdlib/async`](/uk/docs/stdlib/async)).
 
 ## Потокові патерни {#stream-patterns}
 

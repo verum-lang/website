@@ -27,19 +27,22 @@ The ten you will reach for in ordinary code are `Logger`, `Database`,
 **Other contexts are available.** List their declarations with:
 
 ```bash
-grep -rcE '^ *(public |pub )?context +[A-Za-z_]' core/ --include='*.vr' \
+grep -rcE '^ *(public(\([^)]*\))? |pub(\([^)]*\))? )?context +(async +|type +|protocol +)?[A-Za-z_]' core/ --include='*.vr' \
   | grep -v ':0'
 ```
 
-Thirty-three, in eight files. Besides the ten above: fourteen
-compile-time contexts in `core/meta/contexts.vr` — `TypeInfo`,
-`AstAccess`, `CompileDiag`, `Hygiene`, `StageInfo`, `MacroState`,
-`MetaRuntime`, `MetaBench`, `BuildAssets`, `CodeSearch`, `DepGraph`,
-`ProjectInfo`, `Schema`, `SourceMap` — three for autodiff
-(`AutodiffContext`, `GradientTape`, `GradientAccumulation`), three for
-distributed work (`ClusterContext`, `RdmaContext`, `Supervision`), plus
-`PrecisionMode`, `ComputeDevice` and `Benchmark`. Declare your own only
-after checking that list.
+Thirty-four declarations across ten files. Besides the ten standard
+runtime contexts (including `context type Logger is protocol` in
+`core/base/log.vr` alongside `context Logger` in
+`core/context/standard.vr`): fourteen compile-time contexts in
+`core/meta/contexts.vr` — `TypeInfo`, `AstAccess`, `CompileDiag`,
+`Hygiene`, `StageInfo`, `MacroState`, `MetaRuntime`, `MetaBench`,
+`BuildAssets`, `CodeSearch`, `DepGraph`, `ProjectInfo`, `Schema`,
+`SourceMap` — three for autodiff (`AutodiffContext`, `GradientTape`,
+`GradientAccumulation`), two for distributed work (`RdmaContext`,
+`Supervision`), plus `PrecisionMode`, `ComputeDevice`,
+`AllocationContext`, and `Benchmark`. Declare your own only after
+checking that list.
 
 Every other name you meet in these pages — `IO`, `Http`, `Store`,
 `Network` and friends — is a context **the example declares for
@@ -182,12 +185,12 @@ per-request; a `Metrics` context might be a compile-time singleton.
 ## Context clause syntax
 
 ```verum
-fn f() using [A, B, C] { ... }           // required contexts
-fn f() using [A, !IO] { ... }            // required A, forbidden IO
-fn f() using [A if cfg.debug] { ... }    // conditional
-fn f() using [A.readonly()] { ... }      // transformed capability
-fn f() using [A as primary] { ... }      // aliased
-fn f() using [db: Database] { ... }      // named (identifier binding)
+fn f_req() using [A, B, C] { /* ... */ }           // required contexts
+fn f_neg() using [A, !IO] { /* ... */ }            // required A, forbidden IO
+fn f_cfg() using [A if cfg.debug] { /* ... */ }    // conditional
+fn f_tr()  using [A.readonly()] { /* ... */ }      // transformed capability
+fn f_als() using [A as primary] { /* ... */ }      // aliased
+fn f_nam() using [db: Database] { /* ... */ }      // named (identifier binding)
 ```
 
 The full grammar allows five kinds of item in a context list:
@@ -212,13 +215,13 @@ compiler says so:
 
 :::info{title="What the compiler does with that"}
 It is an **error**, and the build fails. `[context] unresolved_policy`
-in `Verum.toml` chooses the severity, and all four settings now differ:
+in `Verum.toml` (or legacy lowercase `verum.toml`) controls the severity:
 
 | `unresolved_policy` | exit | diagnostic | message |
 |---|---|---|---|
 | absent (default) | non-zero | error | shown |
 | `"error"` | non-zero | error | shown |
-| `"warn"` | 0 | none | shown |
+| `"warn"` | 0 | warning | shown |
 | `"allow"` | 0 | none | silent |
 
 The exclusion also names a real context: `using [!Databse]` is
@@ -241,7 +244,7 @@ fn sum(xs: &List<Int>) -> Int using Pure {
 ```verum
 using WebRequest = [Database, Logger, Cache, Metrics, Clock];
 
-fn handle(req: Request) -> Response using [WebRequest] { ... }
+fn handle(req: Request) -> Response using [WebRequest] { /* ... */ }
 ```
 
 Groups are just named lists. They compose.
@@ -259,7 +262,7 @@ context Store {
     fn readonly() -> Store;
 }
 
-fn analyse() using [Store.readonly()] { ... }
+fn analyse() using [Store.readonly()] { /* ... */ }
 ```
 
 Each segment is an ordinary method on the context, and that is
@@ -268,7 +271,7 @@ calls the named method on it, and installs the result as the context
 for the body. Segments chain left to right:
 
 ```verum
-fn audited() using [Store.readonly().traced()] { ... }
+fn audited() using [Store.readonly().traced()] { /* ... */ }
 ```
 
 There is no fixed list of transform names — whatever the context
@@ -277,18 +280,15 @@ context that declares it: `readonly()` above returns a `Store` whose
 `write` is a no-op or a panic, and the language does not enforce that
 promise for you.
 
-:::note{title="The method IS checked — this caution was stale"}
-Calling a method the context does not declare is
-refused at compile time with its own diagnostic:
+:::info{title="Context methods are checked at compile time"}
+Calling a method the context does not declare is refused at compile time
+with `error<E606>`:
 
-    context Store { fn read(url: Text) -> Text; }
-    fn f(k: Text) -> Text using [Store] { Store.nonexistent(k) }
-      -> error<E606>: context `Store` has no method `nonexistent`
-
-The same file with only the declared `Store.read` compiles clean, so
-the refusal is the check firing and not the example failing for another
-reason. The page previously said the opposite; it was written before
-`E606` existed.
+```text
+context Store { fn read(url: Text) -> Text; }
+fn f(k: Text) -> Text using [Store] { Store.nonexistent(k) }
+  -> error<E606>: context `Store` has no method `nonexistent`
+```
 :::
 
 ### Named and aliased contexts
@@ -316,7 +316,7 @@ fn maybe_log(msg: &Text)
 }
 ```
 
-`cfg.flag` is a compile-time boolean from `verum.toml` features.
+`cfg.flag` is a compile-time boolean from `Verum.toml` features.
 Compiling with `--features analytics` enables the conditional
 capability; without it the context is neither required nor emitted.
 
@@ -368,7 +368,10 @@ context protocol Clock {
 The equivalent type-definition form is `context type Clock is protocol { ... };`.
 Both forms preserve the same generic parameters, associated types, constraints
 and context method contracts. A plain context record is not a protocol and
-cannot be the protocol in an `implement` declaration.
+cannot be the protocol in an `implement` declaration; conversely, a plain
+constraint protocol declared without `context` cannot be requested in a
+`using [...]` clause. Context protocol methods can also be bound as method
+values as well as called directly.
 
 A renamed mount retains the selected protocol's identity. Calls through its
 `using` binding check the declared argument and result types, including any
@@ -386,11 +389,11 @@ and execute at compile time with zero runtime cost.
 ```verum
 // Runtime context — provider explicit at the call site
 fn handle(req: Request) -> Response
-    using [Database, Logger, Clock] { ... }
+    using [Database, Logger, Clock] { /* ... */ }
 
 // Meta context — provider is the compiler, implicit
 meta fn derive_eq<T>() -> TokenStream
-    using [TypeInfo, AstAccess, CompileDiag] { ... }
+    using [TypeInfo, AstAccess, CompileDiag] { /* ... */ }
 ```
 
 Fourteen meta-specific contexts ship with the language: `BuildAssets`,
@@ -528,10 +531,11 @@ provide_stmt    = 'provide' , ( provide_layer | provide_single | provide_multi )
 ## Worked example — wiring a web service
 
 A typical top-level entry point layers every context once. This one is
-a SHAPE, not a programme you can paste: `ConsoleLogger`,
+a structural sketch, not a standalone programme: `ConsoleLogger`,
 `PrometheusMetrics`, `HttpServer`, `Request`/`Response` and
-`ok_response` are yours to supply — `core` provides `PgConfig`,
-`PgAdapter`, `SystemClock` and `LogLevel`, and nothing else here.
+`ok_response` are application-supplied — `core` ships `PgConfig`,
+`PgAdapter`, `LogLevel`, and `SystemClock` (via
+`core.database.sqlite.native.l0_vfs.clock.system_clock()`).
 
 ```verum
 fn main() {
@@ -562,16 +566,17 @@ nothing else. A single binding may use `provide X = v;` to run to
 the end of the enclosing scope, or `provide X = v { ... }`.
 
 The `handle` function declares every capability it needs in its
-signature, and `Clock.now()` inside a function that did NOT declare
-`[Clock]` is refused — `error<E801>: context 'Clock' used but not
-declared in function signature`.
+signature. Calling a context operation or a context-requiring function
+without declaring the required capability (or supplying it via `provide`)
+is refused with `error<E613>: context 'Database' used but not declared in
+function signature`.
 
 The obligation travels. Calling `handle(req)` from a function that
 declares no contexts is refused:
 
 ```verum
 fn caller() { handle(req); }
-// error<E801>: context `Database` used but not declared in
+// error<E613>: context `Database` used but not declared in
 //              function signature
 ```
 
@@ -599,11 +604,12 @@ async fn test_handler() {
 ```
 
 :::note{title="Which of those four ships, and which you write"}
-`core/` ships the CONTEXTS — `Logger`, `Clock`, `Database`, `Metrics` and
-29 others are declared in `core/context/standard.vr` — and exactly one of
-the doubles above: `NullLogger` (`core/base/log.vr:535`).  The other three
-are yours, and that is the design rather than a gap: a double is written
-against your schema, not the library's.
+`core/` ships the standard runtime contexts — `Logger`, `Clock`,
+`Database`, `Metrics`, and five others in `core/context/standard.vr`,
+plus `Random` in `core/context/random.vr` (with 24 further domain and
+meta contexts across the rest of `core/`) — and one of the test doubles
+above: `NullLogger` (`core/base/log.vr`). The other three are yours to
+define against your application's schema:
 
 ```verum
 // The three the example swaps in are declared by the test, not by core.
@@ -629,6 +635,6 @@ Full build in [HTTP service tutorial](/docs/tutorials/http-service).
 - **[Architecture → runtime tiers](/docs/architecture/runtime-tiers)**
   — how the runtime implements task-local storage.
 - **[HTTP service tutorial](/docs/tutorials/http-service)** —
-  end-to-end use of `Layer.new().with_...(...)`.
+  end-to-end context injection and mock testing in an HTTP service.
 - **[Cookbook → shared state](/docs/cookbook/shared-state)** — when
   a `Mutex`-wrapped context is the right shape.

@@ -4,7 +4,7 @@ title: 模块
 description: "Verum 文档：模块。"
 locale: "zh"
 canonicalId: "language/modules"
-canonicalSha256: "e310b1c6e9e046f9"
+canonicalSha256: "909da4fae1d95696"
 slug: "/zh/docs/language/modules"
 ---
 
@@ -86,10 +86,10 @@ fn answer() -> Int { 42 }
 
 对于任意 `implement P for T`，`P` 和 `T` 中至少有一个必须定义在提供该实现的 cog 中。这就是**孤儿规则（orphan rule）**。如果没有该规则，两个 cog 可能都会提供 `implement Display for ThirdPartyType`，下游用户将无法消除到底调用哪一个实例的歧义。
 
-Verum 的 `CoherenceChecker` 在编译期检查四项保证，并将违规报告为 `[coherence]` 警告——在当前工具链上实测，孤儿实现与一对重叠实现均能通过编译并运行：
+Verum 的 `CoherenceChecker` 在 `[protocols].coherence`（默认为 `strict`，另提供 `lenient` 与 `unchecked`）控制下，于编译期检查四项保证：
 
-1. **孤儿检查（Orphan）** — 上述 `P`/`T` 同置规则。
-2. **重叠检测（Overlap detection）** — 若两个 implement 块可能作用于同一个值，即使两者都不严格比对方更特化，也会被标出。
+1. **孤儿检查（Orphan）** — 上述 `P`/`T` 同置规则。目前，不重叠的孤儿实现会报告 `[coherence]` 警告，而不是使编译失败。
+2. **重叠检测（Overlap detection）** — 若两个不带 `@specialize` 的 `implement` 块可作用于同一具体类型，则在默认的 `strict` 模式下会被以 `error<E405>` 拒绝（在 `lenient` 模式下则降级为警告）。
 3. **特化检查（Specialisation checking）** — `implement<T: A> P for List<T>` 与更具体的 `implement<T: A + B> P for List<T>` 构成良基层次结构；菱形重叠将被标出。
 4. **跨 cog 冲突检测（Cross-cog conflict detection）** — 当两个依赖 cog 都提供了实现时，链接器会标出冲突，而不是静默择一。
 
@@ -102,7 +102,7 @@ mount third_party.other.Protocol;
 type MyWrapper is (Foreign);
 
 implement Protocol for MyWrapper {
-    ...
+    /* ... */
 }
 ```
 
@@ -117,12 +117,13 @@ public mount .self.util.*;            // 重导出 `util` 中的所有公开项
 
 重导出会保留原始的名义类型标识，包括其泛型参数。在 VBC（Verum 字节码）源码编译中，命名空间 mount 或命名空间别名可以限定通过该公开 API 暴露出的类型。重命名导入不会改变类型本身，也不会将私有声明变成公开声明。即使另一个模块声明了相同的短名称，缺失或存在歧义的导出类型也会被拒绝。库元数据会在具名导入、通配导入与重导出链中保留规范的声明模块。重新加载声明时会使用这些绑定，而不是在调用方重新解析其类型名称。未解析的显式重导出不能由第二个通配导入中的同名类型替代。前文所述的特定加载器可见性限制在此依然适用。
 
-通配导入（glob）——无论是 mount 还是重导出——都会携带目标模块的公开类型、协议与常量，并会携带经由 prelude 重导出链到达调用方的自由函数：
+通配导入（glob）——无论是 mount 还是重导出——都会携带目标模块的公开类型、协议、常量与自由函数：
 
 * `mount core.prelude.*` 后调用 `range(0, 5)` —— 可行；
-* `mount core.base.iterator.*` 后调用 `range(0, 5)` —— 可行。
+* `mount core.base.iterator.*` 后调用 `range(0, 5)` —— 可行；
+* `mount core.text.format.*` 后调用 `println_empty()` —— 可行。
 
-目前仍存在一种**尚不成立**的情况：对一个其自由函数不经过该重导出链的模块直接执行通配导入。执行 `mount core.text.format.*` 后直接调用裸名 `println_empty()` 仍会解析失败；在解决该问题之前，请显式写出函数名（`mount core.text.format.println_empty;`）。这是一个已知缺口，而非设计决策。
+前文所述的特定加载器可见性限制在此依然适用。
 
 ## 不经 mount 直接使用名称 {#using-a-name-without-mounting-it}
 
@@ -185,7 +186,7 @@ type Tree is
 | `MoveItems` | 迁移引发依赖边的声明项以打破循环。 |
 | `RuntimeDependency` | 通过运行时分发（dyn / `@injectable`）接受该循环。 |
 
-策略按重构复杂度从 1 到 5 排序，以便你选择最合适且成本最低的方案。
+策略按重构复杂度从 1 到 4 排序（`MoveItems` 为 1；`LazyInit` 与 `MergeModules` 为 2；`ExtractInterface` 与 `InvertDependency` 为 3；`RuntimeDependency` 为 4），以便你选择最合适且成本最低的方案。
 
 ## 条件模块 {#conditional-modules}
 
@@ -206,16 +207,15 @@ module async_runtime;
 
 ## 语言配置文件 {#language-profiles}
 
-每个 cog 都会选择一个**配置文件（profile）**，用于约束可用的特性。配置文件在 `verum.toml` 中声明，并传播到该 cog 的每个模块。
+每个 cog 都会选择一个**配置文件（profile）**，用于约束适用的语言特性与默认验证设置。配置文件在 `Verum.toml`（同样接受历史小写文件名 `verum.toml`）的 `[language]` 节中声明，并传播到该 cog 的每个模块。
 
-| 配置文件 | `async` | `unsafe` | 堆（Heap） | 典型目标 |
-|----------|---------|----------|------------|----------|
-| `application` | ✓ | — 按需启用 | ✓ | 服务、CLI 工具、应用 |
-| `systems` | ✓ | ✓ | ✓ | 分配器、驱动、引擎 |
-| `research` | ✓ | ✓ | ✓ | 使用 `cubical`、`hott` 的重证明代码 |
-| `embedded` | — | ✓ | 仅栈内存 | MCU、裸机 |
+| 配置文件 | `unsafe` | 默认验证设置 | 典型目标 |
+|----------|----------|--------------|----------|
+| `application` | 默认禁止 | 运行时检查 + 精化类型 | 服务、CLI 工具、应用 |
+| `systems` | 允许 | 运行时检查 + 精化类型 | 分配器、驱动、引擎 |
+| `research` | 默认禁止 | 启用形式化验证 | 依赖类型、使用 `cubical` 与 `hott` 的重证明代码 |
 
-模块的配置文件决定了它可以面向哪种运行时：`embedded` 会触发 async-to-sync 变换，`application` 要求 `full` 或 `single_thread`，而 `systems` 允许 `no_heap` 与原始 `@repr(C)` 导出。
+裸机与无运行时目标通过独立的目标／运行时设置以及诸如 `@cfg(runtime = "embedded")` 的条件编译属性来配置，而不是作为第四种 `[language]` 配置文件值。
 
 ## 增量与并行加载 {#incremental-and-parallel-loading}
 
@@ -229,7 +229,7 @@ module async_runtime;
 
 ## `cog` — 包 {#cog-the-package}
 
-cog 是分发的基本单元。cog 在 `verum.toml` 中描述；请参阅 **[Cog 包](/zh/docs/tooling/cog-packages)** 与 **[verum.toml 参考](/zh/docs/reference/verum-toml)**。
+cog 是分发的基本单元。cog 在 `Verum.toml`（同样接受历史小写文件名 `verum.toml`）中描述；请参阅 **[Cog 包](/zh/docs/tooling/cog-packages)** 与 **[verum.toml 参考](/zh/docs/reference/verum-toml)**。
 
 在限定路径中，`cog` 从当前包的根路径开始。例如，`cog.api` 指代其 `api` 项。而在值表达式中的裸 `cog` 会读取该名称的局部绑定，因此 `&cog` 会借用该局部变量。同样的区分也适用于裸 `super` 与从父模块开始的路径（例如 `super.api`）。
 

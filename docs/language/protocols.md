@@ -38,7 +38,7 @@ type Iterator is protocol {
 :::warning{title="`protocol P { ... }` on its own is not the grammar"}
 
 The grammar reaches `protocol` only through a type definition, so
-`type P is protocol { ... }` is the whole of the surface. Writing
+`type P is protocol { ... };` is the canonical surface. Writing
 
 ```verum
 public protocol P {           // not the grammar
@@ -46,19 +46,11 @@ public protocol P {           // not the grammar
 }
 ```
 
-is nonetheless accepted by the parser, and the file that contains it
-type-checks clean — which is what makes it worth a warning rather than a
-footnote. The two forms differ in whether the protocol is **exported**.
+is still accepted by the parser and may type-check within its own file,
+but bare `protocol` declarations do not export reliably across module
+imports.
 
-Measured in the standard library: of three protocols written the bare way,
-one was invisible to every module that mounted it while the other two
-exported normally. Each name was declared exactly once, so nothing was
-shadowing anything, and the protocol bodies explain nothing either — a
-canonical protocol with the same `async fn` and `&mut self` members exports
-fine. The failure surfaced three files away, as an import that could not
-find a symbol whose declaration was sitting right there in the source.
-
-Use the `type` form. A source gate now enforces it across `core/`.
+Always use the `type P is protocol { ... };` form.
 
 :::
 
@@ -184,35 +176,36 @@ A generic implementation can have a more specific override:
 
 ```verum
 implement<T: Clone> List<T> {
-    fn copy(&self) -> List<T> { ... }        // generic
+    fn copy(&self) -> List<T> { /* ... */ }        // generic
 }
 
 @specialize
 implement List<UInt8> {
     fn copy(&self) -> List<UInt8> {
         // memcpy fast path
-        ...
+        /* ... */
     }
 }
 ```
 
 The compiler runs a coherence phase on every compile, governed by
-`[protocols].coherence` in `verum.toml` (`strict` by default, with
-`lenient` and `unchecked` available). It enforces three rules:
+`[protocols].coherence` in `Verum.toml` (`strict` by default, with
+`lenient` and `unchecked` available). It checks three rules:
 
-- **Orphan rule** — an implementation must live where either the
-  protocol or the type is defined.
 - **Overlap** — two implementations may not apply to the same
-  `(protocol, type)` pair.
-- **Opt-in** — an overlapping implementation must carry `@specialize`.
+  `(protocol, type)` pair without `@specialize`. Under default `strict`
+  mode, overlapping implementations are rejected with `error<E405>` (and
+  downgraded to warnings under `lenient`).
+- **Opt-in** — an overlapping specialisation must carry `@specialize`.
+- **Orphan rule** — an implementation must live where either the
+  protocol or the type is defined (currently reported as a `[coherence]`
+  warning; see [Coherence (orphan rule)](#coherence-orphan-rule)).
 
 What it does **not** check is contract equivalence. Nothing verifies
 that the specialised body satisfies the same contracts as the generic
-one: the overlap detector, the specialisation lattice, and the SMT
-coherence verifier all exist, but no compilation phase discharges that
-metatheorem. A `@specialize` override that behaves differently from the
-generic implementation is accepted — keeping the two interchangeable is
-yours to guarantee.
+one: a `@specialize` override that behaves differently from the generic
+implementation is accepted — keeping the two interchangeable is yours to
+guarantee.
 
 ## Associated-type projections — `Self.Item`
 
@@ -307,10 +300,11 @@ implementer's `Item` choice.
 
 ## Generic associated types (GATs)
 
-An associated type can take type or value parameters. Projects that
-declare or use such a family must enable `generic_associated_types`
-in the `[protocols]` section of `Verum.toml`. The following protocol
-maps each input type to an output type.
+An associated type can take type or value parameters. GATs are enabled by
+default (`[protocols].generic_associated_types = true` in `Verum.toml`,
+requiring `associated_types = true`); projects that disable the flag
+reject generic associated-type declarations. The following protocol maps
+each input type to an output type.
 
 ```verum
 type Mapper is protocol {
@@ -486,7 +480,7 @@ value through a reference.
 ## Negative bounds
 
 ```verum
-fn send_to<T: Send + !Sync>(x: T) { ... }
+fn send_to<T: Send + !Sync>(x: T) { /* ... */ }
 ```
 
 Reads "`T` must be `Send` but must _not_ be `Sync`." Useful for
@@ -510,26 +504,27 @@ See **[Context system](/docs/language/context-system)**.
 ## Coherence (orphan rule)
 
 An implementation `implement P for T` is coherent only if either:
-- The cog defining the protocol `P` also defines `T`, or
-- The cog defining `T` also defines the implementation.
+- The cog providing the implementation defines the protocol `P`, or
+- The cog providing the implementation defines the type `T`.
 
 Two cogs both providing an `implement P for T` leaves downstream calls
 ambiguous, which is what the rule exists to prevent.
 
-**Today the check reports, it does not reject.** An orphan
-implementation compiles and runs, with a diagnostic naming the three
-cogs involved and suggesting a newtype wrapper:
+Overlapping implementations of the same protocol for the same concrete
+type without `@specialize` are rejected with `error<E405>` under default
+`strict` mode. A non-overlapping orphan implementation currently emits a
+`[coherence]` warning naming the cogs involved and suggesting a newtype
+wrapper:
 
-```
+```text
 warning: [coherence] Orphan implementation: `implement Display for Text`
 Protocol 'Display' is defined in cog 'Display'
 Type 'Text' is defined in cog 'external'
 Implementation is in cog 'private'
 ```
 
-Write code as though the rule were enforced — a future release is
-expected to promote this to an error, and the newtype wrapper is the
-portable form either way.
+Write code as though the orphan rule were strictly enforced — the
+newtype wrapper is the portable form.
 
 ## Marker protocols
 
@@ -537,11 +532,11 @@ Protocols with no methods that communicate a fact to the type
 checker. From `core/base/protocols.vr`:
 
 ```verum
-type Send  is protocol { };                       // safe to move across threads
-type Sync  is protocol { };                       // safe to share across threads
-type Copy  is protocol where Self: Clone { };     // trivial copy semantics
-type Sized is protocol { };                       // statically sized
-type Unpin is protocol { };                       // can be moved while pinned
+type Send  is protocol {};                  // safe to move across threads
+type Sync  is protocol {};                  // safe to share across threads
+type Copy  is protocol extends Clone {};    // trivial copy semantics
+type Sized is protocol {};                  // statically sized
+type Unpin is protocol {};                  // can be moved while pinned
 ```
 
 The compiler auto-derives these where it can prove them; you can opt

@@ -325,30 +325,23 @@ Refinements are:
 - **Discharged** by the SMT layer (capability router picks the adapter);
 - **Erased** from the final binary.
 
-When the solver cannot prove an obligation, `verum verify` reports it
-per-function with a raw counter-example — not the source-anchored
-`error[...]` transcript shown in earlier drafts of this page, which
-did not match real output in either format or content.
-
-**This example's transcript has been removed, not corrected, and the
-underlying claim is now an open question rather than a documented
-fact.** Tested directly: a function with `requires b != 0`, called
-with a literal `0` argument, was checked with `verum verify` and
-**did not fail** — both the callee and the caller reported `Proved`.
-Whether caller-side obligations like `input != 0` above are actually
-enforced at the call site is unconfirmed on the current binary; don't
-rely on this page's specific claim until that's resolved.
+When the compiler disproves a direct refinement against a statically
+known value (such as passing `0` to `b: Int { self != 0 }`), `verum
+check` rejects the call with `error<E500>: refinement constraint failed`.
+Function contract clauses (`requires` / `ensures`) are discharged by
+`verum verify`, which reports per-function verdicts and identifies the
+violated obligation on failure — for example, calling a function with
+`requires b != 0` on `0` fails `verum verify` with `Violates: call to
+'...' requires b != 0 (precondition)`.
 
 ## Limitations
 
 - **Predicates outside the decidable fragment are reported, not
-  rejected.** The compiler accepts the predicate, warns that the
-  constraint is unenforced, and continues — which is gradual
-  verification working as designed, but it is not the same thing as a
-  rejection, and this page previously said "rejected". Checked on the current binary. Each row was run at BOTH polarities —
-  once with a field value that satisfies the predicate and once with one
-  that violates it — because a diagnostic on the violating case alone
-  cannot tell a decision from a blanket refusal.
+  rejected.** The compiler parses the predicate, emits `warning<W0500>`
+  to state that the constraint is not enforced at that site, and
+  continues — matching Verum's gradual verification model. Both
+  violating and satisfying values are shown below so decided checks are
+  distinguished from undecided predicates:
 
   | predicate | violated | satisfied |
   |---|---|---|
@@ -359,25 +352,13 @@ rely on this page's specific claim until that's resolved.
   | `Int{[it][0] >= 10}` | `warning<W0500>` | `warning<W0500>` |
   | `Int{twice(it) >= 10}` | `warning<W0500>` | `warning<W0500>` |
 
-  The first four are decided: they refuse a value that violates them and
-  accept one that satisfies them. The last two are not, and they say so
-  at both polarities rather than guessing — a predicate that reaches for
-  a function the solver cannot unfold, or indexes a list, is parsed and
-  left unenforced.
-
-  The table shows both satisfying and violating values. A diagnostic on
-  the violating case alone cannot distinguish a valid decision from a
-  blanket refusal of the predicate.
-
-  Two smaller gaps closed with it, both found by varying the VALUE
-  rather than the predicate. A negative or parenthesised value used to
-  lose the verdict entirely — `Int{[it][0] >= 10}` warned at `5` and
-  said nothing at `-5` or at `(5)`, because the check asked whether the
-  expression was a literal and `-5` is a negation OF one. And a
-  predicate that is a bare NAME rather than a call —
-  `Int{is_positive}`, or the `where` spelling `Int where is_positive` —
-  was refused at a satisfying value for the same reason the call form
-  was. Both now warn `W0500` at every value.
+  The first four predicates are decided: they refuse a value that
+  violates them and accept one that satisfies them. The last two are
+  not, and warn at both polarities rather than guessing — a predicate
+  that calls a function the solver cannot unfold, or indexes a list, is
+  parsed and left unenforced. The same `W0500` warning fires for
+  negative or parenthesised compile-time values (`-5`, `(5)`) and for
+  bare predicate names (`Int{is_positive}` or `Int where is_positive`).
 
   The warning names the predicate and says what to do:
 
@@ -473,13 +454,13 @@ for the `Refine` rule and the surrounding trust story.
 
 ## Configuration knobs
 
-The `RefinementChecker` exposes four user-facing config fields,
-all of which are honoured by the consumer (no inert defenses):
+`RefinementConfig` (passed to `RefinementChecker::new`) exposes four
+configuration fields, all of which are honoured by the checker:
 
 | Field            | Default | What it gates                                           |
 |------------------|---------|---------------------------------------------------------|
 | `enable_smt`     | `true`  | Master switch for SMT-based subsumption. When `false`, only the syntactic checker fires; SMT-only obligations return `Unknown`. |
-| `timeout_ms`     | `100`   | Per-query SMT timeout, forwarded to the backend through the `SmtBackend::set_timeout_ms(ms)` trait method **before every `check` invocation**. Backends propagate the value to the underlying solver via `set_params({"timeout": ms})`. |
+| `timeout_ms`     | `100`   | Per-query SMT timeout, forwarded to the backend through `SmtBackend::set_timeout_ms(ms)` **before every `check` invocation**. Backends propagate the per-query timeout budget to the underlying solver. |
 | `enable_cache`   | `true`  | Verification-condition memoization. Cache key is `hash(predicate, value)`; identical obligations short-circuit. |
 | `max_cache_size` | `10000` | Evicts the lowest-1/10th when the cache reaches this many entries (LRU-style trim). |
 

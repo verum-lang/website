@@ -4,7 +4,7 @@ title: 内包表記
 description: "統一された節構文によるリスト・ストリーム・マップ・セット・ジェネレータの内包表記。"
 locale: "ja"
 canonicalId: "language/comprehensions"
-canonicalSha256: "d547a4f6fbc5f582"
+canonicalSha256: "b7ff7201a486f324"
 slug: "/ja/docs/language/comprehensions"
 ---
 
@@ -22,7 +22,7 @@ Verum には 5 種類の内包表記があり、すべて同じ節（clause）�
 
 節文法は共通です。
 
-```verum
+```text
 for pattern in iterable         // 要素を取り出す
 let pattern [: Type] = expr     // 中間値を束縛する
 if condition                    // フィルタリングする
@@ -57,33 +57,29 @@ let cartesian = [(a, b)
 
 ## ストリーム — `stream[expr for ...]` {#streams-stream-expr-for}
 
-遅延評価・プル型です。必要に応じて要素を生成する `Stream<T>` を返します。入力が無限である場合や巨大な場合に使用します。
+遅延評価・プル型の内包表記構文です（`stream[yield n for n in source]` のように明示的な `yield` も受け付けます）。式は `Stream<T>` として型検査されます。
 
 ```verum
-// 有界なソースと `collect()` — 現在動作するのはこれらです。
 let primes = stream[n for n in 2..100 if is_prime(n)];
-let found: List<Int> = primes.collect();       // -> List<Int>
 ```
 
-:::caution{title="`stream[...]` における 3 つの制限"}
-**コンビネータがない。** `primes.take(10)` は `no method named 'take' found for type 'Stream<Int>'` で拒否されるため、非有界なソース（`stream[n for n in 2..]`）を有限のプレフィックスに切り詰めることができず、消費手段がまったくありません。代わりに上記のように範囲を有界にしてください。
+:::caution{title="`stream[...]` 内包表記における現在の制限"}
+現在の型チェッカーでは、`stream[...]` 内包表記はジェネリック型 `Stream<T>` を生成しますが、この型には `StreamExt` コンビネータ（`take`、`collect`、`next`、…）や `Iterator` 実装が直接接続されていません。
 
-**ガードはインラインで記述する必要がある。** 自由関数を呼び出す `stream[n for n in 2..100 if even(n)]` は、実行時に `Type mismatch in call_closure: expected closure, got non-pointer` で失敗します。インラインで `if n % 2 == 0` と書けば正しく動作し、また*リスト*内包表記 `[n for n in 2..100 if even(n)]` は関数を受け付けます。これはストリームのローワリング固有の問題です。
+- `stream[...]` 値に対して `.collect()`、`.take()`、`.next()` を呼び出すと、`error<E400>: no method named ... found for type 'Stream<Int>'` で拒否されます。
+- `stream[...]` 値を `for` で反復すると、`error<E405>: no implementation proves Stream<Int>: core::base::iterator::Iterator` で拒否されます。
 
-**`collect()` には束縛への型注釈が必要。** `let got = s.collect();` は完全に決定されていないとして拒否されます。`let got: List<Int> =` のように記述してください。
+コンビネータ（`take`、`filter`、`map`、`chunks`、`throttle`、`collect`、…）を備えた動作する非同期ストリームには、`core.async.stream` のコンストラクタ（`iter`、`stream_from_fn`、`stream_unfold`、`stream_repeat`、…）と `Stream` / `StreamExt` プロトコルを使用してください。
 :::
 
-ストリーム内包表記はストリームを生成するメソッドと合成できます。
+ストリーム内包表記は、テキストの行など任意の反復可能ソースまたは `Stream<T>` を受け取ります。
 
 ```verum
-// `|> .method(args)` は実際の構文（文法: `pipe_method_call`）ですが、
-// `byte_stream` や `utf8_chunks` は存在しません — リーダーはテキストから直接、
-// あるいは `BufRead` プロトコル由来の `lines()` を持つバッファ付きリーダーから行を取得します。
 let text  = read_to_string(&path)?;
 let errors = stream[l for l in text.lines() if l.starts_with("ERROR")];
 ```
 
-`Stream` コンビネータ（`take`、`filter`、`map`、`chunk`、`throttle`、…）については [`stdlib/async`](/ja/docs/stdlib/async) を参照してください。
+`Stream` および `StreamExt` コンビネータ（`take`、`filter`、`map`、`chunks`、`throttle`、…）については [`stdlib/async`](/ja/docs/stdlib/async) を参照してください。
 
 ## マップ — `{key: val for ... }` {#maps-key-val-for}
 
@@ -119,22 +115,17 @@ let unique_domains = set{
 };
 ```
 
-:::caution{title="`let` 節はフィルタリングを行わない"}
+:::caution{title="`let` 節は反駁不能である必要がある — フィルタリングは行わない"}
 
-`let Maybe.Some((_, domain)) = email.split_once(&"@")` はパースに成功します — `let` 節はパターンを受け付けるためです — しかしパターンにマッチ**しない**行も破棄されずに生成されてしまいます。フィルタリングには `if` 節を、束縛には `let` 節を使用してください。
+内包表記の `let` 節は各行で 1 回束縛され、常にマッチしなければなりません。`let Maybe.Some((_, domain)) = email.split_once(&"@")` のような反駁可能な修飾バリアントパターンは、コンパイル時に `error<E429>: a qualified variant pattern cannot bind in a comprehension's 'let' clause — the clause binds once per row and must always match` で拒否されます。
+
+先に `if` 節でフィルタリングし、その後に `let` で束縛してください。
 
 ```verum
 fn main() {
     let addresses = ["a@x.test", "b@y.test", "no-at-sign"];
 
-    // `let` のみ — `@` のない行も残る。
-    let unfiltered = set{
-        domain
-        for email in addresses
-        let Maybe.Some((_, domain)) = email.split_once(&"@")
-    };
-
-    // 先に `if`、次に束縛 — `@` のない行は除外される。
+    // 先に `if` でフィルタし、次に `let` で一致したペアを束縛する。
     let filtered = set{
         pair.1
         for email in addresses
@@ -142,12 +133,9 @@ fn main() {
         let pair = email.split_once(&"@").unwrap()
     };
 
-    print(unfiltered.len());   // 3
     print(filtered.len());     // 2
 }
 ```
-
-`verum run` で確認済み: `3` の後に `2` が出力されます。
 :::
 
 ## ジェネレータ — `gen{expr for ... }` {#generators-gen-expr-for}
@@ -161,12 +149,15 @@ fn window_pairs<T: Clone>(xs: &List<T>) -> some I: Iterator<Item = (T, T)> {
 }
 ```
 
-ジェネレータは他のイテレータと同様に消費します — `for` で駆動するか、`.collect()` で実体化します。
+ジェネレータはイテレータプロトコルを通じて消費します（または `some I: Iterator<Item = T>` の背後に隠蔽します）。
 
 ```verum
 let g = gen{ i * i for i in 0..5 };
-let squares: List<Int> = g.collect();   // [0, 1, 4, 9, 16]
 ```
+
+:::caution{title="`gen{...}` 式における現在の制限"}
+`core.async.generator.Generator<T>` は `Iterator` を実装していますが、`gen{...}` 式に対して推論されるジェネリック型 `Generator<T>` はまだ型チェッカー内で `Iterator` のメソッドディスパッチに接続されていません。`.collect()` や `.next()` を呼び出すと `error<E400>` となり、`for` で駆動すると `error<E405>` となります。現在実行可能な遅延イテレータには、`core.async.generator` のコンストラクタ（`Generator.from_fn`、`generator_from_fn`、`generator_unfold`、`generator_range`、`generator_repeat`、`generator_successors`）またはジェネレータ関数（`fn*`）を使用してください。
+:::
 
 パーサ上の注意点が 1 つあります。反復対象の位置に直接書いた場合（`for v in gen{…}`）、`{` がループ本体として読み取られます。まずジェネレータを `let` に束縛するか、丸括弧で `(gen{…})` のように囲んでください。これは `if` 条件内のレコードリテラルと同じ曖昧さ解消ルールです。
 
@@ -230,7 +221,7 @@ let lazy_r = stream[0..100];             // 遅延評価 [0, 100)
 let inc    = stream[0..=100];            // 遅延評価 [0, 100]
 ```
 
-ストリームリテラルは [`stdlib/async`](/ja/docs/stdlib/async) のコンストラクタへ脱糖されます。これらは純粋に `Stream.from_iter` や `Stream.range` などのための簡便記法です。
+ストリームリテラルはパーサ（`stream_literal_expr`）で受理され VBC ローワリングも備えていますが、単体のストリームリテラルの型推論には現在追加の型コンテキストが必要です。現在実行可能なストリームには、`core.async.stream` のコンストラクタ（`iter`、`stream_once`、`stream_empty`、`stream_repeat`、`stream_repeat_n`、`stream_from_fn`、`stream_unfold`、`interval`。[`stdlib/async`](/ja/docs/stdlib/async) を参照）を使用してください。
 
 ## ストリームパターン {#stream-patterns}
 

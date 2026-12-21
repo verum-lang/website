@@ -4,7 +4,7 @@ title: Универсумы и проверка уровней
 description: "Иерархия Type(n), универсумы высказываний, ограничения на уровни и границы полиморфизма универсумов."
 locale: "ru"
 canonicalId: "language/universes"
-canonicalSha256: "ffcfac42b98e8c93"
+canonicalSha256: "dc2cf3683b4b964c"
 slug: "/ru/docs/language/universes"
 ---
 
@@ -96,6 +96,12 @@ succ(max(u,v)) = max(succ(u), succ(v))
 [types]
 universe_polymorphism = true
 ```
+
+Включение `universe_polymorphism` требует `[types].dependent = true` (включено
+по умолчанию). API проверки типов и фаза семантического анализа учитывают этот
+параметр; отдельные вызовы CLI `verum check` и `verum build` в настоящее время
+оставляют `universe_polymorphism` отключённым, даже если он задан в `Verum.toml`
+или передан через `--universe-poly`.
 
 Объявление вводит имя уровня; аннотации разрешают его в этой лексической области
 видимости:

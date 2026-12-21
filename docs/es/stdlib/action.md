@@ -6,7 +6,7 @@ status: regression-only
 slug: "/es/docs/stdlib/action"
 locale: "es"
 canonicalId: "stdlib/action"
-canonicalSha256: "373cfe1cb9ba41ed"
+canonicalSha256: "4d1dee639d8c8bf5"
 ---
 
 # `core.action` — las actuaciones Diakrisis del lado DC {#core-action-the-dc-side-diakrisis-enactments}
@@ -29,10 +29,10 @@ Para la exposición conceptual, consulte
 [Verificación → actic-dual](../verification/actic-dual.md). Esta
 página documenta la superficie real de la biblioteca estándar.
 
-## 1. Las siete primitivas ε {#1-the-seven-ε-primitives}
+## 1. Las ocho primitivas ε {#1-the-eight-ε-primitives}
 
-El lado DC reconoce siete primitivas ε canónicas: los
-verbos operativos mediante los cuales puede activarse una articulación:
+El lado DC reconoce ocho primitivas ε — las siete primitivas canónicas
+Actic de Diakrisis más `EpsilonClassify` para clasificación de ontologías:
 
 ```verum
 public type Primitive is
@@ -46,8 +46,9 @@ public type Primitive is
   | EpsilonClassify;   // situar un elemento en una taxonomía
 ```
 
-Cada variante lleva el prefijo `Epsilon`, y hay OCHO —
-es fácil pasar por alto `EpsilonClassify` al escribir un `match` exhaustivo.
+Cada variante lleva el prefijo `Epsilon`, y hay ocho en total:
+`EpsilonClassify` debe contemplarse junto con las siete primitivas clásicas
+en un `match` exhaustivo.
 
 Toda acción del sistema se eleva a *exactamente una* primitiva. La
 puerta de auditoría `verum audit --epsilon` enumera cada
@@ -56,10 +57,13 @@ equivalente del lado DC a `--framework-axioms`.
 
 ## 2. Los cuatro tipos centrales {#2-the-four-core-types}
 
+Junto con `Primitive` arriba, `core.action` define tres tipos de datos
+centrales: `Enactment` (`core.action.enactments`), `Articulation`
+(`core.action.articulation`) y `EffectKind` (`core.action.effects`):
+
 ```verum
-// Una actuación es una SECUENCIA NOMBRADA de primitivas con un rango
-// de activación y la articulación que descarga — no una única primitiva más
-// un certificado.
+// Una actuación es una secuencia nombrada de primitivas con un rango
+// de activación y la articulación que ejecuta.
 public type Enactment is {
     name:            Text,
     steps:           List<Primitive>,
@@ -67,14 +71,13 @@ public type Enactment is {
     articulation:    Articulation,
 };
 
-// El tercer campo es `lineage`, no `payload`.
 public type Articulation is {
     framework: Text,                // p. ej. "lurie_htt"
     citation:  Text,                // p. ej. "HTT 6.2.2.7"
     lineage:   Text,
 };
 
-// Ocho efectos nombrados según la MÓNADA que cada uno denota.
+// Ocho efectos nombrados según la familia de mónadas que cada uno denota.
 public type EffectKind is
     PureEffect
   | ReaderEffect
@@ -86,40 +89,43 @@ public type EffectKind is
   | IoEffect;
 ```
 
-`Enactment` vincula una `Articulation` (lo que se afirma) con una
-`Primitive` (cómo se activa), además de un certificado de verificación
-opcional y un testigo de clase de equivalencia canónica de gauge
-para la identidad de counidad.
+`Enactment` empareja una `Articulation` (lo que se afirma) con su secuencia
+ordenada `steps: List<Primitive>` (cómo se ejecuta) y `activation_rank: Int`.
+La canonización de gauge para la identidad de counidad la proporciona por
+separado `core.action.gauge.canonicalise`.
 
 ## 3. Protocolos de mónadas — la infraestructura categórica {#3-monad-protocols-the-categorical-infrastructure}
 
-`core.action` incluye un pequeño conjunto de protocolos de mónadas utilizados por las
-primitivas ε para componerse:
+`core.action.effects` proporciona tres protocolos de mónadas utilizados por el
+catálogo de efectos de Kleisli:
 
 ```verum
-public type Monad is protocol {
-    type T<A>;
-    fn pure<A>(x: A) -> Self.T<A>;
-    fn bind<A, B>(m: Self.T<A>, f: fn(A) -> Self.T<B>) -> Self.T<B>;
+public type EffectMonad is protocol {
+    fn pure<A>(self, a: A) -> Self;
+    fn bind<A, B>(self, f: fn(A) -> Self) -> Self;
 };
 
-public type StrongMonad is protocol extends Monad {
-    fn strength<A, B>(a: A, m: Self.T<B>) -> Self.T<(A, B)>;
+public type StrongMonad is protocol {
+    fn strength<A, B>(self, a: A) -> Self;
 };
 
 public type Commutative is protocol {};
 ```
 
-Además de una mónada por primitiva en `core/action/monads/`:
+Los tipos de datos concretos de mónadas y sus operadores independientes viven en
+`core/action/monads/`:
 
-| Archivo | Mónada | Qué hace |
+| Archivo | Tipo | Qué hace |
 |---|---|---|
-| `monads/state.vr` | `State<S, A>` | pasa el estado de tipo `S` de un cálculo al siguiente y produce un valor de tipo `A` |
-| `monads/writer.vr` | `WriterM<W>` | acumula un registro a lo largo de cadenas de actuaciones |
-| `monads/reader.vr` | `ReaderM<R>` | propaga un entorno a través de actuaciones |
-| `monads/nondeterm.vr` | `Nondeterm<A>` | enumera alternativas finitas en orden |
-| `monads/io.vr` | `IoM` | efecto de E/S en tiempo de ejecución |
-| `monads/either.vr` | `EitherM<E>` | mónada de manejo de fallos |
+| `monads/pure.vr` | `Pure<A>` | mónada identidad `Identity(A)` (conmutativa) |
+| `monads/reader.vr` | `Reader<R, A>` | propaga un entorno de solo lectura `R` a través de actuaciones (conmutativa) |
+| `monads/writer.vr` | `Writer<W, A>` | acumula una salida monoidal `W` a lo largo de cadenas de actuaciones (conmutativa cuando `W` es conmutativo) |
+| `monads/state.vr` | `State<S, A>` | pasa el estado de tipo `S` de un cálculo al siguiente y produce un valor de tipo `A` (no conmutativa) |
+| `monads/probability.vr` | `Probability<A>` | distribuciones discretas finitas ponderadas (conmutativa bajo tensor independiente) |
+| `monads/quantum.vr` | `Quantum<A>` | mónada de efecto cuántico ponderada por amplitudes |
+| `monads/nondeterm.vr` | `Nondeterm<A>` | enumera alternativas finitas en orden (conmutativa) |
+| `monads/exception.vr` | `Exception<E, A>` | mónada de fallo con cortocircuito `Throw(E) \| Done(A)` (no conmutativa) |
+| `monads/io.vr` | `Io<A>` | efecto de E/S diferido en tiempo de ejecución (no conmutativa) |
 
 `state_run` devuelve el valor calculado seguido del estado final. En este ejemplo, `state_modify` incrementa la entrada y `state_bind` pasa el estado actualizado a `state_get`. Llamar a `value_and_state(18)` devuelve `(20, 20)`.
 
@@ -158,8 +164,15 @@ del callback en ese orden.
 la interacción de Girard) que expone los *juegos* como objetos de primera clase:
 
 ```verum
-public type Locus is protocol { ... };
-public type Design is protocol { ... };
+public type Locus is protocol {
+    fn is_positive(self) -> Bool;
+};
+
+public type Design is protocol {
+    fn source(self) -> Locus;
+    fn target(self) -> Locus;
+};
+
 public type Dessein is protocol {};
 
 // Dos loci y los sitios de correcusión que recorre una comprobación de productividad.
@@ -170,13 +183,12 @@ public type LazyDesign is {
 };
 ```
 
-Tres veredictos asociados:
+Dos veredictos de profundidad acotada en `core.action.ludics_lazy`:
 
-| Veredicto | Significado |
+| Veredicto | Variantes y significado |
 |---|---|
-| `CutElimVerdict` | ¿termina la eliminación de cortes en este diseño? |
-| `OrthogonalityVerdict` | ¿es el diseño ortogonal a su dual? |
-| `AuditVerdict` | ¿respeta el diseño el invariante de auditoría? |
+| `CutElimVerdict` | `Normalised { steps_taken: Int }` / `DepthExceeded` / `NotBisimilar` — resultado de `bounded_cut_elim` (profundidad predeterminada `CUT_ELIM_DEFAULT_DEPTH = 1000`). |
+| `OrthogonalityVerdict` | `Orthogonal` / `NonOrthogonal` / `DepthBoundReached` — resultado de `orthogonal`. |
 
 La capa de lúdica es utilizada por la estrategia de verificación `coherent`
 ([gradual-verification](../verification/gradual-verification.md))
@@ -206,12 +218,18 @@ La puerta de auditoría `verum audit --round-trip` recorre el viaje de ida y vue
 α ⊣ ε de cada teorema e informa la pertenencia a la clase de equivalencia
 canónica de gauge.
 
-## 6. ConsistencyReport + CoherenceMonitor {#6-consistencyreport-coherencemonitor}
+## 6. AuditVerdict, ConsistencyReport y CoherenceMonitor {#6-auditverdict-consistencyreport-and-coherencemonitor}
 
-Otros dos tipos de datos exponen la superficie de *auditoría* del lado DC:
+`core.action.verify` expone la capa de *auditoría* del lado DC:
 
 ```verum
-// Ambos tienen como alcance UNA sola epsilon, y ambos cuentan en lugar de recopilar.
+public type AuditVerdict is
+    Consistent
+  | TooWeak
+  | TooStrong
+  | GaugeMismatch;
+
+// Ambos tienen como alcance una sola epsilon, y ambos cuentan en lugar de recopilar.
 public type ConsistencyReport is {
     epsilon:          Text,
     declared_count:   Int,
@@ -226,9 +244,14 @@ public type CoherenceMonitor is {
     divergent:      Int,
 };
 
+public fn verify_epsilon(declared: Primitive, observed: Enactment)
+    -> AuditVerdict;
 public fn gauge_consistency(epsilon: Primitive, observed: List<Enactment>)
     -> ConsistencyReport;
 public fn monitor_new(epsilon: Primitive) -> CoherenceMonitor;
+public fn monitor_observe(m: &mut CoherenceMonitor, e: Enactment) -> Bool;
+public fn monitor_report(m: &CoherenceMonitor) -> ConsistencyReport;
+public fn monitor_is_coherent(m: &CoherenceMonitor) -> Bool;
 ```
 
 Ninguno de los dos tipos agrega datos entre primitivas: un informe corresponde a una sola

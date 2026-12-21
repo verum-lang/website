@@ -4,7 +4,7 @@ title: 从 Go 迁移
 description: 面向 Go 开发者的指南 —— 将惯用法映射到 Verum。
 locale: "zh"
 canonicalId: "migrating/from-go"
-canonicalSha256: "fd266c5fd45da17b"
+canonicalSha256: "7d5209bdcfe3c414"
 slug: "/zh/docs/migrating/from-go"
 ---
 
@@ -17,7 +17,7 @@ Go 与 Verum 都偏好精简的核心与显式的依赖。但在类型系统维�
 | Go | Verum |
 |---|---|
 | `type Foo struct { X int }` | `type Foo is { x: Int };` |
-| `type Foo interface { Bar() }` | `type Foo is protocol { fn bar(&self); }` |
+| `type Foo interface { Bar() }` | `type Foo is protocol { fn bar(&self); };` |
 | `type MyInt int`（命名类型） | `type MyInt is (Int);`（newtype） |
 | `[]T`，切片 | `List<T>` —— 动态列表；`&[T]` 借用切片 |
 | `[N]T`，数组 | `[T; N]` |
@@ -34,7 +34,7 @@ Go 与 Verum 都偏好精简的核心与显式的依赖。但在类型系统维�
 | `panic` / `recover` | `try` 内部的 `panic` / `recover` 代码块 |
 | `func f() (int, error)` | `fn f() -> Result<Int, Error>` |
 | `if err != nil { return err }` | `?` 运算符 |
-| `errors.Is` / `errors.As` | 对错误枚举进行模式匹配 |
+| `errors.Is` / `errors.As` | 对错误和类型进行模式匹配 |
 | `fmt.Printf("x=%d", x)` | `print(&f"x={x}")` |
 | `fmt.Sprintf(...)` | `f"..."` 格式化字面量 |
 | `import "foo/bar"` | `mount foo.bar` |
@@ -66,7 +66,7 @@ func (u User) String() string {
 // Verum
 type User is { id: Int, name: Text, email: Text };
 
-type Stringer is protocol { fn to_string(&self) -> Text; }
+type Stringer is protocol { fn to_string(&self) -> Text; };
 
 implement Stringer for User {
     fn to_string(&self) -> Text {
@@ -210,12 +210,12 @@ if errors.Is(err, ErrNotFound) { ... }
 ```
 
 ```verum
-// Verum：对错误枚举进行模式匹配
+// Verum：对错误和类型进行模式匹配
 match result {
-    Result.Err(Error.NotFound(path)) => ...,
-    Result.Err(Error.PermissionDenied)  => ...,
-    Result.Err(e)                        => ...,
-    Result.Ok(value)                     => ...,
+    Result.Err(Error.NotFound(path))   => handle_not_found(path),
+    Result.Err(Error.PermissionDenied) => handle_denied(),
+    Result.Err(e)                      => handle_other(e),
+    Result.Ok(value)                   => use_value(value),
 }
 ```
 
@@ -238,15 +238,15 @@ Go 泛型（1.18+）与 Verum 较为接近。主要差异如下：
 |---|---|
 | `package foo` | 隐式 —— 由目录结构决定 |
 | `import "foo/bar"` | `mount foo.bar` |
-| `init()` 函数 | 普通函数上的 `@init` 属性 |
-| `go.mod` | `verum.toml` |
+| `init()` 函数 | 在 `main()` 中显式调用初始化函数（或使用惰性 `OnceLock<T>`） |
+| `go.mod` | `Verum.toml`（同样兼容 `verum.toml`） |
 | `go.sum` | `Verum.lock` |
-| `go mod tidy` | `verum build`（自动整理） |
+| `go mod tidy` | `verum deps` / 在 `verum build` 时解析锁文件 |
 | `go get example.com/pkg` | `verum deps add pkg` |
 | `go test` | `verum test` |
 | `go build` | `verum build` |
 
-Cog（Verum 的包单元）遵循孤儿规则（orphan rule）：协议实现应当位于定义该协议或被实现类型的 cog 中。跨 cog 粘合请使用 newtype 包装器。违反该规则目前会触发 `[coherence]` 警告，而非编译错误。
+Cog（Verum 的包单元）遵循孤儿规则（orphan rule）：协议实现应当位于定义该协议或被实现类型的 cog 中。跨 cog 粘合请使用 newtype 包装器。在默认的 `strict` 一致性模式下，未标注 `@specialize` 的重叠实现会被 `error<E405>` 拒绝；不重叠的孤儿实现目前会发出 `[coherence]` 警告。
 
 ---
 
@@ -272,7 +272,7 @@ match user.manager {
 - **CBGR（基于能力与代际的引用）检查（每次检查 1.2–1.7 ns）** 大致相当于 Go 一次边界检查的开销 —— 远低于引用计数递增。对于可提升为 `&checked T` 的引用，逃逸分析会彻底消除该检查。
 - **通过 LLVM 生成原生二进制文件**并辅以激进优化 —— 预期可达到 C 语言 0.9–1.0× 的运行速度。
 - **无 GC。** 内存管理通过 RAII + CBGR 完成，没有 GC 停顿。
-- **`Mutex<T>` 具备异步感知能力**：发生锁竞争时挂起的是任务而非线程 —— 行为与 Go GMP 调度器中的 `sync.Mutex` 相同。
+- **`Mutex<T>` 基于操作系统 futex 实现**：`core.sync.mutex.Mutex<T>` 在锁竞争时会阻塞操作系统线程，无竞争时开销低且不会忙等自旋。请避免跨 `.await` 点持有 `Mutex<T>` 守卫；非阻塞的任务协调请使用异步通道（`bounded<T>` / `channel<T>`）。
 
 ---
 
@@ -281,12 +281,12 @@ match user.manager {
 | Go | Verum |
 |---|---|
 | `go test ./...` | `verum test` |
-| `go build -race` | `verum build --profile race`（启用竞态检测器编译） |
+| `go build -race` | 通过 CBGR、`&mut` 独占性与 `Send`/`Sync` 在编译期静态预防数据竞争（`verum check` / `verum build`） |
 | `go fmt` | `verum fmt` |
 | `go vet` | `verum lint` |
 | `golangci-lint` | `verum lint`（lint 检查套件） |
 | `godoc -http` | `verum doc --open` |
-| `pprof` | `verum profile` |
+| `pprof` | `verum profile`（编译器阶段耗时与静态 CBGR 开销模型） |
 | `go test -bench` | `verum bench` |
 | `testing/quick`, `gopter` | `@property`（内置） |
 | `go test -coverprofile=cover.out` | `verum test --coverage` |

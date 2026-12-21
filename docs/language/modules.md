@@ -147,14 +147,17 @@ Without it, two cogs could both provide an `implement Display for
 ThirdPartyType`, and downstream users would be ambiguous about which
 instance to call.
 
-Verum's `CoherenceChecker` checks four guarantees at compile time and
-reports violations as `[coherence]` warnings — measured on the current
-toolchain, an orphan implementation and a pair of overlapping
-implementations both compile and run:
+Verum's `CoherenceChecker` checks four guarantees at compile time under
+`[protocols].coherence` (`strict` by default, with `lenient` and
+`unchecked` available):
 
-1. **Orphan** — the `P`/`T` co-location rule above.
-2. **Overlap detection** — two implement blocks that can apply to the same value
-   are flagged, even if neither is strictly more specialised.
+1. **Orphan** — the `P`/`T` co-location rule above. Currently, a
+   non-overlapping orphan implementation reports a `[coherence]` warning
+   rather than failing compilation.
+2. **Overlap detection** — two implement blocks that can apply to the same
+   concrete type without `@specialize` are rejected with `error<E405>`
+   under default `strict` mode (and downgraded to warnings under
+   `lenient`).
 3. **Specialisation checking** — an `implement<T: A> P for List<T>`
    and a more specific `implement<T: A + B> P for List<T>` form a
    well-founded hierarchy; diamonds are flagged.
@@ -172,7 +175,7 @@ mount third_party.other.Protocol;
 type MyWrapper is (Foreign);
 
 implement Protocol for MyWrapper {
-    ...
+    /* ... */
 }
 ```
 
@@ -199,17 +202,13 @@ second wildcard import. The loader-specific visibility limitations above still
 apply.
 
 A glob — whether mounted or re-exported — carries the target's public
-types, protocols and constants, and carries free functions that reach
-you through the prelude's re-export chain:
+types, protocols, constants, and free functions:
 
 * `mount core.prelude.*` then `range(0, 5)` — works;
-* `mount core.base.iterator.*` then `range(0, 5)` — works.
+* `mount core.base.iterator.*` then `range(0, 5)` — works;
+* `mount core.text.format.*` then `println_empty()` — works.
 
-One case does **not** yet hold: a direct glob of a module whose free
-functions do not travel that chain. `mount core.text.format.*` followed
-by a bare `println_empty()` still fails to resolve; name the function
-(`mount core.text.format.println_empty;`) until that is closed. This is
-a known gap, not a design decision.
+The loader-specific visibility limitations documented above still apply.
 
 ## Using a name without mounting it
 
@@ -285,7 +284,9 @@ of **break strategies** drawn from the actual dependency graph:
 | `MoveItems`         | Relocate the offending items to break the edge. |
 | `RuntimeDependency` | Accept the cycle with runtime dispatch (dyn / `@injectable`). |
 
-Strategies are ranked 1–5 on refactor complexity so you can pick the
+Strategies are ranked 1–4 on refactor complexity (`MoveItems` is 1;
+`LazyInit` and `MergeModules` are 2; `ExtractInterface` and
+`InvertDependency` are 3; `RuntimeDependency` is 4) so you can pick the
 cheapest option that fits.
 
 ## Conditional modules
@@ -310,21 +311,21 @@ runtime-tier-specific implementations without IFDEF-style noise.
 
 ## Language profiles
 
-Every cog picks a **profile** that constrains which features are
-available. The profile is declared in `verum.toml` and propagates to
-every module of the cog.
+Every cog picks a **profile** that constrains which language features and
+verification defaults apply. The profile is declared under `[language]`
+in `Verum.toml` (also accepting legacy lowercase `verum.toml`) and
+propagates to every module of the cog.
 
-| Profile       | `async` | `unsafe` | Heap | Typical target |
-|---------------|---------|----------|------|----------------|
-| `application` | ✓       | — opt-in | ✓    | services, CLI tools, apps |
-| `systems`     | ✓       | ✓        | ✓    | allocators, drivers, engines |
-| `research`    | ✓       | ✓        | ✓    | proof-heavy code with `cubical`, `hott` |
-| `embedded`    | —       | ✓        | stack-only | MCUs, bare-metal |
+| Profile       | `unsafe` | Verification default | Typical target |
+|---------------|----------|----------------------|----------------|
+| `application` | disallowed by default | runtime checks + refinements | services, CLI tools, apps |
+| `systems`     | allowed  | runtime checks + refinements | allocators, drivers, engines |
+| `research`    | disallowed by default | formal verification enabled | dependent types, proof-heavy code (`cubical`, `hott`) |
 
-A module's profile determines which runtime it can target:
-`embedded` triggers the async-to-sync transformation, `application`
-requires `full` or `single_thread`, and `systems` permits `no_heap`
-and raw `@repr(C)` exports.
+Bare-metal and no-runtime targets are configured separately through
+target/runtime settings and conditional compilation attributes such as
+`@cfg(runtime = "embedded")`, rather than as a fourth `[language]`
+profile value.
 
 ## Incremental and parallel loading
 
@@ -349,8 +350,9 @@ that every qualified access path enforces the same boundary.
 
 ## `cog` — the package
 
-A cog is the unit of distribution. Cogs are described in `verum.toml`;
-see **[Cog Packages](/docs/tooling/cog-packages)** and
+A cog is the unit of distribution. Cogs are described in `Verum.toml`
+(also accepting legacy lowercase `verum.toml`); see
+**[Cog Packages](/docs/tooling/cog-packages)** and
 **[verum.toml reference](/docs/reference/verum-toml)**.
 
 In a qualified path, `cog` starts at the root of the current package.

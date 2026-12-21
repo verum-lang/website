@@ -4,7 +4,7 @@ title: ユニバースとレベル検査
 description: "Type(n) の階層構造、命題ユニバース、レベル制約、およびユニバース多相の境界。"
 locale: "ja"
 canonicalId: "language/universes"
-canonicalSha256: "ffcfac42b98e8c93"
+canonicalSha256: "dc2cf3683b4b964c"
 slug: "/ja/docs/language/universes"
 ---
 
@@ -75,6 +75,8 @@ succ(max(u,v)) = max(succ(u), succ(v))
 [types]
 universe_polymorphism = true
 ```
+
+`universe_polymorphism` を有効にするには `[types].dependent = true`（デフォルトで有効）が必要です。型チェッカー API および意味解析フェーズはこの設定を反映しますが、単体の `verum check` および `verum build` CLI 実行では、`Verum.toml` で設定した場合や `--universe-poly` を指定した場合でも、現在は `universe_polymorphism` が無効のままになります。
 
 宣言がレベル名を導入し、注釈はそのレキシカルスコープ内でそれを解決します。
 

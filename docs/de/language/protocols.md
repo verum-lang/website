@@ -4,7 +4,7 @@ title: Protokolle
 description: "Verum-Dokumentation: Protokolle."
 locale: "de"
 canonicalId: "language/protocols"
-canonicalSha256: "2994f6f0443edc9e"
+canonicalSha256: "acbf5010e255412e"
 slug: "/de/docs/language/protocols"
 ---
 
@@ -42,8 +42,8 @@ type Iterator is protocol {
 :::warning{title="`protocol P { ... }` allein entspricht nicht der Grammatik"}
 
 Die Grammatik erreicht `protocol` nur über eine Typdefinition, sodass
-`type P is protocol { ... }` die gesamte Sprachoberfläche darstellt. Dennoch
-wird das Schreiben von
+`type P is protocol { ... };` die kanonische Sprachoberfläche darstellt.
+Das Schreiben von
 
 ```verum
 public protocol P {           // entspricht nicht der Grammatik
@@ -51,21 +51,11 @@ public protocol P {           // entspricht nicht der Grammatik
 }
 ```
 
-vom Parser akzeptiert, und die enthaltende Datei durchläuft die Typprüfung
-ohne Fehler — genau das macht dies eher zu einer Warnung als zu einer Fußnote.
-Die beiden Formen unterscheiden sich darin, ob das Protokoll **exportiert** wird.
+wird vom Parser zwar noch akzeptiert und kann innerhalb der eigenen Datei
+typgeprüft werden, bloße `protocol`-Deklarationen exportieren jedoch nicht
+zuverlässig über Modulimporte hinweg.
 
-In der Standardbibliothek gemessen: Von drei Protokollen, die auf die bloße
-Weise geschrieben wurden, war eines für jedes Modul unsichtbar, das es
-einband (`mount`), während die anderen beiden normal exportierten. Jeder Name
-war genau einmal deklariert, sodass nichts etwas anderes verschattete, und
-die Protokollrümpfe erklären ebenfalls nichts — ein kanonisches Protokoll mit
-denselben `async fn`- und `&mut self`-Membern exportiert einwandfrei. Der
-Fehler trat drei Dateien entfernt als Import auf, der ein Symbol nicht finden
-konnte, dessen Deklaration direkt im Quelltext stand.
-
-Verwenden Sie die `type`-Form. Ein Quelltext-Gate erzwingt sie inzwischen
-durchgängig in `core/`.
+Verwenden Sie stets die Form `type P is protocol { ... };`.
 
 :::
 
@@ -196,32 +186,33 @@ Eine generische Implementierung kann eine spezifischere Überschreibung erhalten
 
 ```verum
 implement<T: Clone> List<T> {
-    fn copy(&self) -> List<T> { ... }        // generisch
+    fn copy(&self) -> List<T> { /* ... */ }        // generisch
 }
 
 @specialize
 implement List<UInt8> {
     fn copy(&self) -> List<UInt8> {
         // schneller memcpy-Pfad
-        ...
+        /* ... */
     }
 }
 ```
 
 Der Compiler führt bei jeder Übersetzung eine Kohärenzphase aus, gesteuert über
-`[protocols].coherence` in `verum.toml` (standardmäßig `strict`, mit `lenient`
-und `unchecked` als weiteren Optionen). Sie erzwingt drei Regeln:
+`[protocols].coherence` in `Verum.toml` (standardmäßig `strict`, mit `lenient`
+und `unchecked` als weiteren Optionen). Sie prüft drei Regeln:
 
+- **Überlappung** — zwei Implementierungen dürfen nicht ohne `@specialize` für
+  dasselbe `(protocol, type)`-Paar gelten. Im Standardmodus `strict` werden
+  überlappende Implementierungen mit `error<E405>` abgewiesen (und unter
+  `lenient` zu Warnungen herabgestuft).
+- **Opt-in** — eine überlappende Spezialisierung muss `@specialize` tragen.
 - **Orphan-Regel** — eine Implementierung muss dort stehen, wo entweder das
-  Protokoll oder der Typ definiert ist.
-- **Überlappung** — zwei Implementierungen dürfen nicht für dasselbe
-  `(protocol, type)`-Paar gelten.
-- **Opt-in** — eine überlappende Implementierung muss `@specialize` tragen.
+  Protokoll oder der Typ definiert ist (derzeit als `[coherence]`-Warnung
+  gemeldet; siehe [Kohärenz (Orphan-Regel)](#coherence-orphan-rule)).
 
-Was sie **nicht** prüft, ist Vertragsäquivalenz. Nichts verifiziert, dass
-der spezialisierte Rumpf dieselben Verträge wie der generische erfüllt: Der
-Überlappungsdetektor, der Spezialisierungsverband und der SMT-Kohärenzverifizierer
-existieren alle, aber keine Kompilierungsphase entlädt dieses Metatheorem. Eine
+Was sie **nicht** prüft, ist Vertragsäquivalenz. Nichts verifiziert, dass der
+spezialisierte Rumpf dieselben Verträge wie der generische erfüllt: Eine
 `@specialize`-Überschreibung, die sich anders verhält als die generische
 Implementierung, wird akzeptiert — die Austauschbarkeit beider liegt in Ihrer
 Verantwortung.
@@ -336,10 +327,11 @@ Rumpf kann nicht von einer spezifischen `Item`-Wahl des Implementierers abhänge
 
 ## Generische assoziierte Typen (GATs) {#generic-associated-types-gats}
 
-Ein assoziierter Typ kann Typ- oder Wertparameter annehmen. Projekte, die
-eine solche Familie deklarieren oder nutzen, müssen `generic_associated_types`
-im Abschnitt `[protocols]` von `Verum.toml` aktivieren. Das folgende Protokoll
-bildet jeden Eingabetyp auf einen Ausgabetyp ab.
+Ein assoziierter Typ kann Typ- oder Wertparameter annehmen. GATs sind
+standardmäßig aktiviert (`[protocols].generic_associated_types = true` in
+`Verum.toml`, wofür `associated_types = true` erforderlich ist); Projekte, die
+das Flag deaktivieren, weisen Deklarationen generischer assoziierter Typen ab.
+Das folgende Protokoll bildet jeden Eingabetyp auf einen Ausgabetyp ab.
 
 ```verum
 type Mapper is protocol {
@@ -537,7 +529,7 @@ Referenz kopieren oder ersetzen.
 ## Negative Schranken {#negative-bounds}
 
 ```verum
-fn send_to<T: Send + !Sync>(x: T) { ... }
+fn send_to<T: Send + !Sync>(x: T) { /* ... */ }
 ```
 
 Lesart: „`T` muss `Send` sein, darf aber _nicht_ `Sync` sein.“ Nützlich für
@@ -561,26 +553,27 @@ Siehe **[Kontextsystem](/de/docs/language/context-system)**.
 ## Kohärenz (Orphan-Regel) {#coherence-orphan-rule}
 
 Eine Implementierung `implement P for T` ist nur dann kohärent, wenn entweder:
-- Das Cog, das das Protokoll `P` definiert, auch `T` definiert, oder
-- das Cog, das `T` definiert, auch die Implementierung definiert.
+- Das Cog, das die Implementierung bereitstellt, das Protokoll `P` definiert, oder
+- das Cog, das die Implementierung bereitstellt, den Typ `T` definiert.
 
 Wenn zwei Cogs beide ein `implement P for T` bereitstellen, bleiben
 nachgelagerte Aufrufe mehrdeutig — genau dies soll die Regel verhindern.
 
-**Heute meldet die Prüfung nur, sie weist nicht ab.** Eine verwaiste
-(*Orphan-*)Implementierung kompiliert und läuft, begleitet von einer Diagnose,
-die die drei beteiligten Cogs nennt und einen Newtype-Wrapper vorschlägt:
+Überlappende Implementierungen desselben Protokolls für denselben konkreten Typ
+ohne `@specialize` werden im Standardmodus `strict` mit `error<E405>`
+abgewiesen. Eine nicht überlappende verwaiste (*Orphan-*)Implementierung gibt
+derzeit eine `[coherence]`-Warnung aus, die die beteiligten Cogs nennt und
+einen Newtype-Wrapper vorschlägt:
 
-```
+```text
 warning: [coherence] Orphan implementation: `implement Display for Text`
 Protocol 'Display' is defined in cog 'Display'
 Type 'Text' is defined in cog 'external'
 Implementation is in cog 'private'
 ```
 
-Schreiben Sie Code so, als wäre die Regel durchgesetzt — eine künftige Version
-wird dies voraussichtlich zu einem Fehler hochstufen, und der Newtype-Wrapper ist
-ohnehin die portablere Form.
+Schreiben Sie Code so, als wäre die Orphan-Regel strikt durchgesetzt — der
+Newtype-Wrapper ist die portable Form.
 
 ## Marker-Protokolle {#marker-protocols}
 
@@ -588,11 +581,11 @@ Protokolle ohne Methoden, die dem Typprüfer eine Tatsache mitteilen. Aus
 `core/base/protocols.vr`:
 
 ```verum
-type Send  is protocol { };                       // sicher über Threads hinweg bewegbar
-type Sync  is protocol { };                       // sicher zwischen Threads teilbar
-type Copy  is protocol where Self: Clone { };     // triviale Kopiersemantik
-type Sized is protocol { };                       // statisch bemessene Größe
-type Unpin is protocol { };                       // im gepinnten Zustand bewegbar
+type Send  is protocol {};                  // sicher über Threads hinweg bewegbar
+type Sync  is protocol {};                  // sicher zwischen Threads teilbar
+type Copy  is protocol extends Clone {};    // triviale Kopiersemantik
+type Sized is protocol {};                  // statisch bemessene Größe
+type Unpin is protocol {};                  // im gepinnten Zustand bewegbar
 ```
 
 Der Compiler leitet diese automatisch ab, wo er sie beweisen kann; Sie können sie

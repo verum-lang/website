@@ -4,7 +4,7 @@ title: Verfeinerungstypen
 description: "Verum-Dokumentation: Verfeinerungstypen."
 locale: "de"
 canonicalId: "language/refinement-types"
-canonicalSha256: "42073edfaecc35f6"
+canonicalSha256: "4ce93c7b70ae1474"
 slug: "/de/docs/language/refinement-types"
 ---
 
@@ -329,30 +329,23 @@ Verfeinerungen werden:
 - **Entladen** durch die SMT-Schicht (der Capability-Router wählt den Adapter);
 - **Gelöscht** aus dem endgültigen Binärprogramm.
 
-Wenn der Solver eine Verpflichtung nicht beweisen kann, meldet `verum verify` dies
-pro Funktion mit einem rohen Gegenbeispiel — nicht mit dem quellverankerten
-`error[...]`-Transkript, das in früheren Entwürfen dieser Seite gezeigt wurde und
-weder im Format noch im Inhalt zur realen Ausgabe passte.
-
-**Das Transkript dieses Beispiels wurde entfernt, nicht korrigiert, und die
-zugrunde liegende Behauptung ist nun eine offene Frage statt einer dokumentierten
-Tatsache.** Direkt getestet: Eine Funktion mit `requires b != 0`, aufgerufen
-mit einem literalen Argument `0`, wurde mit `verum verify` geprüft und
-**schlug nicht fehl** — sowohl die aufgerufene Funktion als auch der Aufrufer meldeten `Proved`.
-Ob aufruferseitige Verpflichtungen wie `input != 0` oben tatsächlich
-an der Aufrufstelle durchgesetzt werden, ist mit dem aktuellen Binary unbestätigt; verlassen Sie sich
-nicht auf diese spezifische Behauptung der Seite, bis dies geklärt ist.
+Wenn der Compiler eine direkte Verfeinerung gegen einen statisch bekannten
+Wert widerlegt (etwa die Übergabe von `0` an `b: Int { self != 0 }`), lehnt
+`verum check` den Aufruf mit `error<E500>: refinement constraint failed` ab.
+Funktionsvertragsklauseln (`requires` / `ensures`) werden von `verum verify`
+entladen, das Urteile pro Funktion ausgibt und bei Fehlschlag die verletzte
+Verpflichtung benennt — beispielsweise schlägt der Aufruf einer Funktion mit
+`requires b != 0` für `0` in `verum verify` mit `Violates: call to '...'
+requires b != 0 (precondition)` fehl.
 
 ## Einschränkungen {#limitations}
 
 - **Prädikate außerhalb des entscheidbaren Fragments werden gemeldet, nicht
-  abgelehnt.** Der Compiler akzeptiert das Prädikat, warnt, dass die
-  Einschränkung nicht durchgesetzt wird, und fährt fort — was genau dem Design
-  der graduellen Verifikation entspricht, aber nicht dasselbe ist wie eine
-  Ablehnung, und diese Seite sagte zuvor „rejected“. Mit dem aktuellen Binary geprüft. Jede Zeile wurde bei BEIDEN Polaritäten ausgeführt —
-  einmal mit einem Feldwert, der das Prädikat erfüllt, und einmal mit einem,
-  der es verletzt — weil eine Diagnose allein für den verletzenden Fall
-  keine Entscheidung von einer pauschalen Ablehnung unterscheiden kann.
+  abgelehnt.** Der Compiler parst das Prädikat, gibt `warning<W0500>` aus, um
+  anzuzeigen, dass die Einschränkung an dieser Stelle nicht durchgesetzt wird,
+  und fährt fort — entsprechend Verums Modell der graduellen Verifikation.
+  Unten sind sowohl verletzende als auch erfüllende Werte dargestellt, damit
+  entschiedene Prüfungen von unentschiedenen Prädikaten unterschieden werden:
 
   | Prädikat | verletzt | erfüllt |
   |---|---|---|
@@ -363,25 +356,14 @@ nicht auf diese spezifische Behauptung der Seite, bis dies geklärt ist.
   | `Int{[it][0] >= 10}` | `warning<W0500>` | `warning<W0500>` |
   | `Int{twice(it) >= 10}` | `warning<W0500>` | `warning<W0500>` |
 
-  Die ersten vier sind entschieden: Sie lehnen einen Wert ab, der sie verletzt, und
-  akzeptieren einen, der sie erfüllt. Die letzten beiden sind es nicht, und sie teilen dies
-  bei beiden Polaritäten mit, statt zu raten — ein Prädikat, das nach
-  einer Funktion greift, die der Solver nicht entfalten kann, oder eine Liste indiziert, wird geparst und
-  bleibt undurchgesetzt.
-
-  Die Tabelle zeigt sowohl erfüllende als auch verletzende Werte. Eine Diagnose allein
-  beim verletzenden Fall kann keine gültige Entscheidung von einer
-  pauschalen Ablehnung des Prädikats unterscheiden.
-
-  Zwei kleinere Lücken wurden damit geschlossen, beide gefunden durch Variation des WERTS
-  statt des Prädikats. Ein negativer oder geklammerter Wert verlor früher
-  das Urteil vollständig — `Int{[it][0] >= 10}` warnte bei `5` und
-  sagte nichts bei `-5` oder `(5)`, weil die Prüfung fragte, ob der
-  Ausdruck ein Literal sei, und `-5` eine Negation EINES Literals ist. Und ein
-  Prädikat, das ein bloßer NAME statt eines Aufrufs ist —
-  `Int{is_positive}` oder die `where`-Schreibweise `Int where is_positive` —
-  wurde bei einem erfüllenden Wert aus demselben Grund abgelehnt wie die
-  Aufrufform. Beide warnen nun bei jedem Wert mit `W0500`.
+  Die ersten vier Prädikate sind entschieden: Sie lehnen einen Wert ab, der
+  sie verletzt, und akzeptieren einen, der sie erfüllt. Die letzten beiden
+  sind es nicht und warnen bei beiden Polaritäten, statt zu raten — ein
+  Prädikat, das eine Funktion aufruft, die der Solver nicht entfalten kann,
+  oder eine Liste indiziert, wird geparst und bleibt undurchgesetzt. Dieselbe
+  Warnung `W0500` wird auch bei negativen oder geklammerten
+  Kompilierzeitwerten (`-5`, `(5)`) sowie bei bloßen Prädikatsnamen
+  (`Int{is_positive}` oder `Int where is_positive`) ausgelöst.
 
   Die Warnung benennt das Prädikat und sagt, was zu tun ist:
 
@@ -476,13 +458,13 @@ für die `Refine`-Regel und die zugehörige Vertrauensarchitektur.
 
 ## Konfigurationsschalter {#configuration-knobs}
 
-Der `RefinementChecker` stellt vier benutzerseitige Konfigurationsfelder bereit,
-die allesamt vom Konsumenten berücksichtigt werden (keine wirkungslosen Schutzschalter):
+`RefinementConfig` (übergeben an `RefinementChecker::new`) stellt vier
+Konfigurationsfelder bereit, die allesamt vom Prüfer berücksichtigt werden:
 
 | Feld             | Standard | Was es steuert                                          |
 |------------------|---------|---------------------------------------------------------|
 | `enable_smt`     | `true`  | Hauptschalter für SMT-basierte Subsumption. Wenn `false`, greift nur der syntaktische Prüfer; reine SMT-Verpflichtungen geben `Unknown` zurück. |
-| `timeout_ms`     | `100`   | SMT-Zeitlimit pro Abfrage, über die Trait-Methode `SmtBackend::set_timeout_ms(ms)` **vor jedem `check`-Aufruf** an das Backend weitergereicht. Backends propagieren den Wert über `set_params({"timeout": ms})` an den zugrunde liegenden Solver. |
+| `timeout_ms`     | `100`   | SMT-Zeitlimit pro Abfrage, über `SmtBackend::set_timeout_ms(ms)` **vor jedem `check`-Aufruf** an das Backend weitergereicht. Backends propagieren das Zeitlimit pro Abfrage an den zugrunde liegenden Solver. |
 | `enable_cache`   | `true`  | Memoisierung von Verifikationsbedingungen. Cache-Schlüssel ist `hash(predicate, value)`; identische Verpflichtungen werden abgekürzt. |
 | `max_cache_size` | `10000` | Verdrängt das unterste Zehntel, sobald der Cache diese Anzahl an Einträgen erreicht (LRU-artige Bereinigung). |
 

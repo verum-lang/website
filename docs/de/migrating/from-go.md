@@ -4,7 +4,7 @@ title: Von Go
 description: "Für Go-Entwickler — Übertragung von Idiomen nach Verum."
 locale: "de"
 canonicalId: "migrating/from-go"
-canonicalSha256: "fd266c5fd45da17b"
+canonicalSha256: "7d5209bdcfe3c414"
 slug: "/de/docs/migrating/from-go"
 ---
 
@@ -20,7 +20,7 @@ sind Werte – nur besser).
 | Go | Verum |
 |---|---|
 | `type Foo struct { X int }` | `type Foo is { x: Int };` |
-| `type Foo interface { Bar() }` | `type Foo is protocol { fn bar(&self); }` |
+| `type Foo interface { Bar() }` | `type Foo is protocol { fn bar(&self); };` |
 | `type MyInt int` (benannter Typ) | `type MyInt is (Int);` (Newtype) |
 | `[]T`, Slice | `List<T>` — dynamisch; `&[T]` entliehener Slice |
 | `[N]T`, Array | `[T; N]` |
@@ -37,7 +37,7 @@ sind Werte – nur besser).
 | `panic` / `recover` | `panic` / `recover`-Block innerhalb von `try` |
 | `func f() (int, error)` | `fn f() -> Result<Int, Error>` |
 | `if err != nil { return err }` | `?`-Operator |
-| `errors.Is` / `errors.As` | Pattern Matching auf Fehler-Enums |
+| `errors.Is` / `errors.As` | Pattern Matching auf Fehler-Summentypen |
 | `fmt.Printf("x=%d", x)` | `print(&f"x={x}")` |
 | `fmt.Sprintf(...)` | `f"..."`-Formatliteral |
 | `import "foo/bar"` | `mount foo.bar` |
@@ -69,7 +69,7 @@ func (u User) String() string {
 // Verum
 type User is { id: Int, name: Text, email: Text };
 
-type Stringer is protocol { fn to_string(&self) -> Text; }
+type Stringer is protocol { fn to_string(&self) -> Text; };
 
 implement Stringer for User {
     fn to_string(&self) -> Text {
@@ -233,12 +233,12 @@ if errors.Is(err, ErrNotFound) { ... }
 ```
 
 ```verum
-// Verum: Match auf dem Fehler-Enum
+// Verum: Match auf dem Fehler-Summentyp
 match result {
-    Result.Err(Error.NotFound(path)) => ...,
-    Result.Err(Error.PermissionDenied)  => ...,
-    Result.Err(e)                        => ...,
-    Result.Ok(value)                     => ...,
+    Result.Err(Error.NotFound(path))   => handle_not_found(path),
+    Result.Err(Error.PermissionDenied) => handle_denied(),
+    Result.Err(e)                      => handle_other(e),
+    Result.Ok(value)                   => use_value(value),
 }
 ```
 
@@ -261,10 +261,10 @@ Go-Generics (ab 1.18) ähneln denen von Verum. Unterschiede:
 |---|---|
 | `package foo` | Implizit — durch das Verzeichnis bestimmt |
 | `import "foo/bar"` | `mount foo.bar` |
-| `init()`-Funktionen | `@init`-Attribut an einer regulären Funktion |
-| `go.mod` | `verum.toml` |
+| `init()`-Funktionen | Explizite Init-Funktion aus `main()` aufrufen (oder verzögertes `OnceLock<T>`) |
+| `go.mod` | `Verum.toml` (akzeptiert auch `verum.toml`) |
 | `go.sum` | `Verum.lock` |
-| `go mod tidy` | `verum build` (automatisches Tidy) |
+| `go mod tidy` | `verum deps` / Lockfile-Auflösung bei `verum build` |
 | `go get example.com/pkg` | `verum deps add pkg` |
 | `go test` | `verum test` |
 | `go build` | `verum build` |
@@ -272,8 +272,10 @@ Go-Generics (ab 1.18) ähneln denen von Verum. Unterschiede:
 Cogs (Verums Pakete) folgen der Orphan-Regel: Eine Implementierung
 sollte in dem Cog liegen, das entweder das Protokoll oder den
 implementierenden Typ definiert. Verwenden Sie Newtype-Wrapper für
-Cog-übergreifenden Glue-Code. Ein Verstoß gegen diese Regel ist derzeit
-eine `[coherence]`-Warnung, kein Compile-Fehler.
+Cog-übergreifenden Glue-Code. Überlappende Implementierungen ohne
+`@specialize` werden im Standardmodus `strict` mit `error<E405>`
+abgelehnt; nicht-überlappende Orphan-Implementierungen geben derzeit
+eine `[coherence]`-Warnung aus.
 
 ---
 
@@ -303,9 +305,12 @@ Konstruktionsbedingt keine `nil`-Pointer-Dereferenzierungen.
 - **Native Binärdateien über LLVM** mit aggressiver Optimierung —
   erwarten Sie das 0,9–1,0-Fache der Geschwindigkeit von C.
 - **Kein GC.** Speicherverwaltung über RAII + CBGR. Keine GC-Pausen.
-- **`Mutex<T>` ist async-fähig**: Bei Konflikten (Contention) wird der
-  Task suspendiert, nicht der Thread — gleiches Verhalten wie
-  `sync.Mutex` in Gos GMP-Scheduler.
+- **`Mutex<T>` ist OS-basiert (Futex)**: `core.sync.mutex.Mutex<T>`
+  blockiert den OS-Thread bei Konflikten (Contention), mit geringem
+  Overhead ohne Konkurrenz und ohne Busy-Spinning. Halten Sie keinen
+  `Mutex<T>`-Guard über `.await`-Punkte hinweg; nutzen Sie asynchrone
+  Channels (`bounded<T>` / `channel<T>`) für nicht-blockierende
+  Task-Koordination.
 
 ---
 
@@ -314,12 +319,12 @@ Konstruktionsbedingt keine `nil`-Pointer-Dereferenzierungen.
 | Go | Verum |
 |---|---|
 | `go test ./...` | `verum test` |
-| `go build -race` | `verum build --profile race` (kompiliert mit Race-Detector) |
+| `go build -race` | Statische Data-Race-Prävention über CBGR, `&mut`-Exklusivität und `Send`/`Sync` (`verum check` / `verum build`) |
 | `go fmt` | `verum fmt` |
 | `go vet` | `verum lint` |
 | `golangci-lint` | `verum lint` (Linter-Suite) |
 | `godoc -http` | `verum doc --open` |
-| `pprof` | `verum profile` |
+| `pprof` | `verum profile` (Compiler-Phasenzeitmessung und statisches CBGR-Kostenmodell) |
 | `go test -bench` | `verum bench` |
 | `testing/quick`, `gopter` | `@property` (integriert) |
 | `go test -coverprofile=cover.out` | `verum test --coverage` |

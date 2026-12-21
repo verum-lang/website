@@ -6,7 +6,7 @@ status: regression-only
 slug: "/uk/docs/stdlib/action"
 locale: "uk"
 canonicalId: "stdlib/action"
-canonicalSha256: "373cfe1cb9ba41ed"
+canonicalSha256: "4d1dee639d8c8bf5"
 ---
 
 # `core.action` — DC-бічні втілення Diakrisis {#core-action-the-dc-side-diakrisis-enactments}
@@ -28,10 +28,10 @@ AC/OC-дуальності Verum. Там, де `core.math` надає *об'єк
 [Верифікація → actic-dual](../verification/actic-dual.md). Ця
 сторінка документує фактичний інтерфейс стандартної бібліотеки.
 
-## 1. Сім ε-примітивів {#1-the-seven-ε-primitives}
+## 1. Вісім ε-примітивів {#1-the-eight-ε-primitives}
 
-DC-сторона розрізняє сім канонічних ε-примітивів — операційних
-дієслів, через які можна активувати артикуляцію:
+DC-сторона розрізняє вісім ε-примітивів — сім канонічних актичних
+примітивів Diakrisis плюс `EpsilonClassify` для класифікації онтологій:
 
 ```verum
 public type Primitive is
@@ -45,8 +45,8 @@ public type Primitive is
   | EpsilonClassify;   // розмістити об'єкт у таксономії
 ```
 
-Кожен варіант має префікс `Epsilon`, і їх ВІСІМ —
-`EpsilonClassify` легко пропустити під час написання вичерпного `match`.
+Кожен варіант має префікс `Epsilon`, і загалом їх вісім — `EpsilonClassify`
+потрібно обробляти поряд із сімома класичними примітивами у вичерпному `match`.
 
 Кожна дія в системі підіймається *рівно до одного* примітива. Ворота
 аудиту `verum audit --epsilon` перелічують кожен маркер
@@ -55,10 +55,13 @@ public type Primitive is
 
 ## 2. Чотири базові типи {#2-the-four-core-types}
 
+Поряд із `Primitive` вище, `core.action` визначає три базові типи даних —
+`Enactment` (`core.action.enactments`), `Articulation`
+(`core.action.articulation`) та `EffectKind` (`core.action.effects`):
+
 ```verum
-// Втілення — це ІМЕНОВАНА ПОСЛІДОВНІСТЬ примітивів із рангом
-// активації та артикуляцією, яку вона розв'язує, — а не окремий
-// примітив із сертифікатом.
+// Втілення — це іменована послідовність примітивів із рангом
+// активації та артикуляцією, яку воно реалізує.
 public type Enactment is {
     name:            Text,
     steps:           List<Primitive>,
@@ -66,14 +69,13 @@ public type Enactment is {
     articulation:    Articulation,
 };
 
-// Третє поле — `lineage`, а не `payload`.
 public type Articulation is {
     framework: Text,                // напр. "lurie_htt"
     citation:  Text,                // напр. "HTT 6.2.2.7"
     lineage:   Text,
 };
 
-// Вісім ефектів, названих за МОНАДОЮ, яку позначає кожен із них.
+// Вісім ефектів, названих за родиною монад, яку позначає кожен із них.
 public type EffectKind is
     PureEffect
   | ReaderEffect
@@ -85,40 +87,43 @@ public type EffectKind is
   | IoEffect;
 ```
 
-`Enactment` пов'язує `Articulation` (що саме стверджується) з
-`Primitive` (як саме воно активується), а також з необов'язковим
-сертифікатом верифікації та свідком калібрувально-канонічного класу
-еквівалентності для тотожності коодиниці.
+`Enactment` поєднує `Articulation` (що саме стверджується) з упорядкованим
+списком `steps: List<Primitive>` (як саме воно втілюється) та
+`activation_rank: Int`. Калібрувальну канонізацію для тотожності коодиниці
+окремо забезпечує `core.action.gauge.canonicalise`.
 
 ## 3. Протоколи монад — категорійна інфраструктура {#3-monad-protocols-the-categorical-infrastructure}
 
-`core.action` містить невеликий набір протоколів монад, які
-використовуються ε-примітивами для композиції:
+`core.action.effects` надає три протоколи монад, які використовуються
+каталогом ефектів Клейслі:
 
 ```verum
-public type Monad is protocol {
-    type T<A>;
-    fn pure<A>(x: A) -> Self.T<A>;
-    fn bind<A, B>(m: Self.T<A>, f: fn(A) -> Self.T<B>) -> Self.T<B>;
+public type EffectMonad is protocol {
+    fn pure<A>(self, a: A) -> Self;
+    fn bind<A, B>(self, f: fn(A) -> Self) -> Self;
 };
 
-public type StrongMonad is protocol extends Monad {
-    fn strength<A, B>(a: A, m: Self.T<B>) -> Self.T<(A, B)>;
+public type StrongMonad is protocol {
+    fn strength<A, B>(self, a: A) -> Self;
 };
 
 public type Commutative is protocol {};
 ```
 
-А також монаду для кожного примітива в `core/action/monads/`:
+Конкретні типи даних монад та окремі оператори розташовані в
+`core/action/monads/`:
 
-| Файл | Монада | Що робить |
-|------|--------|-----------|
-| `monads/state.vr` | `State<S, A>` | передає стан типу `S` від одного обчислення до наступного та повертає значення типу `A` |
-| `monads/writer.vr` | `WriterM<W>` | накопичує журнал уздовж ланцюжків втілень |
-| `monads/reader.vr` | `ReaderM<R>` | протягує середовище крізь втілення |
-| `monads/nondeterm.vr` | `Nondeterm<A>` | перелічує скінченні альтернативи по порядку |
-| `monads/io.vr` | `IoM` | ефект вводу-виводу часу виконання |
-| `monads/either.vr` | `EitherM<E>` | монада обробки помилок |
+| Файл | Тип | Що робить |
+|------|-----|-----------|
+| `monads/pure.vr` | `Pure<A>` | тотожна монада `Identity(A)` (комутативна) |
+| `monads/reader.vr` | `Reader<R, A>` | протягує середовище лише для читання `R` крізь втілення (комутативна) |
+| `monads/writer.vr` | `Writer<W, A>` | накопичує моноїдальний вивід `W` уздовж ланцюжків втілень (комутативна, коли комутативний `W`) |
+| `monads/state.vr` | `State<S, A>` | передає стан типу `S` від одного обчислення до наступного та повертає значення типу `A` (некомутативна) |
+| `monads/probability.vr` | `Probability<A>` | зважені скінченні дискретні розподіли (комутативна за незалежного тензора) |
+| `monads/quantum.vr` | `Quantum<A>` | зважена за амплітудами квантова монада ефектів |
+| `monads/nondeterm.vr` | `Nondeterm<A>` | перелічує скінченні альтернативи по порядку (комутативна) |
+| `monads/exception.vr` | `Exception<E, A>` | монада швидкого завершення при помилці `Throw(E) \| Done(A)` (некомутативна) |
+| `monads/io.vr` | `Io<A>` | відкладений ефект вводу-виводу часу виконання (некомутативна) |
 
 `state_run` повертає обчислене значення, за яким іде кінцевий стан. У цьому прикладі `state_modify` збільшує вхідне значення, а `state_bind` передає оновлений стан до `state_get`. Виклик `value_and_state(18)` повертає `(20, 20)`.
 
@@ -157,8 +162,15 @@ fn value_and_state(initial: Int) -> (Int, Int) {
 Жирара), який представляє *ігри* як об'єкти першого класу:
 
 ```verum
-public type Locus is protocol { ... };
-public type Design is protocol { ... };
+public type Locus is protocol {
+    fn is_positive(self) -> Bool;
+};
+
+public type Design is protocol {
+    fn source(self) -> Locus;
+    fn target(self) -> Locus;
+};
+
 public type Dessein is protocol {};
 
 // Два локуси та сайти корекурсії, які обходить перевірка продуктивності.
@@ -169,13 +181,12 @@ public type LazyDesign is {
 };
 ```
 
-Три пов'язані вердикти:
+Два вердикти обмеженої глибини в `core.action.ludics_lazy`:
 
-| Вердикт | Значення |
-|---------|----------|
-| `CutElimVerdict` | чи завершується елімінація перерізу на цьому дизайні? |
-| `OrthogonalityVerdict` | чи є дизайн ортогональним до свого дуального? |
-| `AuditVerdict` | чи дотримується дизайн інваріанта аудиту? |
+| Вердикт | Варіанти та значення |
+|---------|----------------------|
+| `CutElimVerdict` | `Normalised { steps_taken: Int }` / `DepthExceeded` / `NotBisimilar` — результат `bounded_cut_elim` (типова глибина `CUT_ELIM_DEFAULT_DEPTH = 1000`). |
+| `OrthogonalityVerdict` | `Orthogonal` / `NonOrthogonal` / `DepthBoundReached` — результат `orthogonal`. |
 
 Шар людики використовується стратегією верифікації `coherent`
 ([поступова верифікація](../verification/gradual-verification.md))
@@ -204,12 +215,18 @@ public fn canonicalise_idempotent(e: Enactment) -> Bool;
 Ворота аудиту `verum audit --round-trip` обходять цикл α ⊣ ε кожної теореми
 та звітують про належність до калібрувально-канонічного класу еквівалентності.
 
-## 6. ConsistencyReport + CoherenceMonitor {#6-consistencyreport-coherencemonitor}
+## 6. AuditVerdict, ConsistencyReport і CoherenceMonitor {#6-auditverdict-consistencyreport-and-coherencemonitor}
 
-Ще два типи даних формують *інтерфейс аудиту* DC-сторони:
+`core.action.verify` надає шар *аудиту* DC-сторони:
 
 ```verum
-// Обидва обмежені ОДНИМ epsilon та підраховують, а не збирають.
+public type AuditVerdict is
+    Consistent
+  | TooWeak
+  | TooStrong
+  | GaugeMismatch;
+
+// Обидва обмежені одним epsilon та підраховують, а не збирають.
 public type ConsistencyReport is {
     epsilon:          Text,
     declared_count:   Int,
@@ -224,9 +241,14 @@ public type CoherenceMonitor is {
     divergent:      Int,
 };
 
+public fn verify_epsilon(declared: Primitive, observed: Enactment)
+    -> AuditVerdict;
 public fn gauge_consistency(epsilon: Primitive, observed: List<Enactment>)
     -> ConsistencyReport;
 public fn monitor_new(epsilon: Primitive) -> CoherenceMonitor;
+public fn monitor_observe(m: &mut CoherenceMonitor, e: Enactment) -> Bool;
+public fn monitor_report(m: &CoherenceMonitor) -> ConsistencyReport;
+public fn monitor_is_coherent(m: &CoherenceMonitor) -> Bool;
 ```
 
 Жоден із типів не агрегує дані за кількома примітивами: звіт стосується одного

@@ -4,7 +4,7 @@ title: Types de raffinement
 description: "Documentation Verum : Types de raffinement."
 locale: "fr"
 canonicalId: "language/refinement-types"
-canonicalSha256: "42073edfaecc35f6"
+canonicalSha256: "4ce93c7b70ae1474"
 slug: "/fr/docs/language/refinement-types"
 ---
 
@@ -329,29 +329,23 @@ Les raffinements sont :
 - **Déchargés** par la couche SMT (le routeur de capacités choisit l’adaptateur) ;
 - **Effacés** du binaire final.
 
-Lorsque le solveur ne parvient pas à prouver une obligation, `verum verify` la signale
-par fonction avec un contre-exemple brut — et non la transcription `error[...]` ancrée dans la source
-montrée dans d’anciennes ébauches de cette page, qui ne correspondait à la sortie réelle ni dans son format ni dans son contenu.
-
-**La transcription de cet exemple a été retirée, et non corrigée, et l’affirmation
-sous-jacente est désormais une question ouverte plutôt qu’un fait
-documenté.** Testé directement : une fonction avec `requires b != 0`, appelée
-avec un argument littéral `0`, a été vérifiée avec `verum verify` et
-**n’a pas échoué** — l’appelée et l’appelant ont tous deux rapporté `Proved`.
-Le fait que des obligations côté appelant comme `input != 0` ci-dessus soient réellement
-appliquées au site d’appel n’est pas confirmé sur le binaire actuel ; ne vous
-fiez pas à cette affirmation particulière de la page tant que ce point n’est pas résolu.
+Lorsque le compilateur réfute un raffinement direct face à une valeur connue
+statiquement (comme passer `0` à `b: Int { self != 0 }`), `verum check` rejette
+l’appel avec `error<E500>: refinement constraint failed`. Les clauses de
+contrat de fonction (`requires` / `ensures`) sont déchargées par `verum
+verify`, qui rapporte un verdict par fonction et identifie l’obligation violée
+en cas d’échec — par exemple, appeler une fonction portant `requires b != 0`
+avec `0` fait échouer `verum verify` avec `Violates: call to '...' requires
+b != 0 (precondition)`.
 
 ## Limitations {#limitations}
 
 - **Les prédicats hors du fragment décidable sont signalés, et non
-  rejetés.** Le compilateur accepte le prédicat, avertit que la
-  contrainte n’est pas appliquée et poursuit — ce qui correspond au fonctionnement normal de la
-  vérification graduelle, mais ce n’est pas la même chose qu’un
-  rejet, alors que cette page disait auparavant « rejetés ». Vérifié sur le binaire actuel. Chaque ligne a été exécutée aux DEUX polarités —
-  une fois avec une valeur de champ qui satisfait le prédicat et une fois avec une valeur
-  qui le viole — car un diagnostic sur le seul cas fautif
-  ne permet pas de distinguer une décision d’un refus systématique.
+  rejetés.** Le compilateur analyse le prédicat, émet `warning<W0500>` pour
+  indiquer que la contrainte n’est pas appliquée à cet endroit et poursuit —
+  conformément au modèle de vérification graduelle de Verum. Les valeurs
+  violantes et satisfaisantes sont présentées ci-dessous afin de distinguer
+  les vérifications décidées des prédicats non décidés :
 
   | prédicat | violé | satisfait |
   |---|---|---|
@@ -362,25 +356,14 @@ fiez pas à cette affirmation particulière de la page tant que ce point n’est
   | `Int{[it][0] >= 10}` | `warning<W0500>` | `warning<W0500>` |
   | `Int{twice(it) >= 10}` | `warning<W0500>` | `warning<W0500>` |
 
-  Les quatre premiers sont décidés : ils refusent une valeur qui les viole et
-  acceptent une valeur qui les satisfait. Les deux derniers ne le sont pas, et ils l’indiquent
-  aux deux polarités plutôt que de deviner — un prédicat qui recourt à
-  une fonction que le solveur ne peut pas déplier, ou qui indexe une liste, est analysé et
-  laissé non appliqué.
-
-  Le tableau montre à la fois des valeurs satisfaisantes et des valeurs violantes. Un diagnostic sur
-  le seul cas violant ne peut pas distinguer une décision valide d’un
-  refus systématique du prédicat.
-
-  Deux lacunes plus modestes ont été comblées avec lui, toutes deux découvertes en faisant varier la VALEUR
-  plutôt que le prédicat. Une valeur négative ou parenthésée perdait auparavant
-  totalement le verdict — `Int{[it][0] >= 10}` avertissait sur `5` et
-  ne disait rien sur `-5` ou sur `(5)`, parce que la vérification demandait si
-  l’expression était un littéral alors que `-5` est une négation D’un littéral. Et un
-  prédicat qui est un simple NOM plutôt qu’un appel —
-  `Int{is_positive}`, ou la syntaxe `where` `Int where is_positive` —
-  était refusé pour une valeur satisfaisante pour la même raison que la forme
-  d’appel. Les deux émettent désormais `W0500` pour toute valeur.
+  Les quatre premiers prédicats sont décidés : ils refusent une valeur qui les
+  viole et acceptent une valeur qui les satisfait. Les deux derniers ne le sont
+  pas, et avertissent aux deux polarités plutôt que de deviner — un prédicat
+  qui appelle une fonction que le solveur ne peut pas déplier, ou qui indexe
+  une liste, est analysé et laissé non appliqué. Le même avertissement `W0500`
+  se déclenche pour les valeurs négatives ou parenthésées connues à la
+  compilation (`-5`, `(5)`) et pour les noms nus de prédicats
+  (`Int{is_positive}` ou `Int where is_positive`).
 
   L’avertissement nomme le prédicat et indique quoi faire :
 
@@ -475,13 +458,13 @@ pour la règle `Refine` et l’architecture de confiance associée.
 
 ## Paramètres de configuration {#configuration-knobs}
 
-Le `RefinementChecker` expose quatre champs de configuration destinés à l’utilisateur,
-tous honorés par le consommateur (aucune défense inerte) :
+`RefinementConfig` (passé à `RefinementChecker::new`) expose quatre champs de
+configuration, tous honorés par le vérificateur :
 
 | Champ            | Défaut  | Ce qu’il contrôle                                       |
 |------------------|---------|---------------------------------------------------------|
 | `enable_smt`     | `true`  | Interrupteur principal pour la subsomption par SMT. Lorsque `false`, seul le vérificateur syntaxique s’exécute ; les obligations purement SMT renvoient `Unknown`. |
-| `timeout_ms`     | `100`   | Délai maximal SMT par requête, transmis au backend via la méthode de trait `SmtBackend::set_timeout_ms(ms)` **avant chaque invocation de `check`**. Les backends propagent la valeur au solveur sous-jacent via `set_params({"timeout": ms})`. |
+| `timeout_ms`     | `100`   | Délai maximal SMT par requête, transmis au backend via `SmtBackend::set_timeout_ms(ms)` **avant chaque invocation de `check`**. Les backends propagent le budget de délai maximal par requête au solveur sous-jacent. |
 | `enable_cache`   | `true`  | Mémoïsation des conditions de vérification (VC). La clé de cache est `hash(predicate, value)` ; les obligations identiques court-circuitent. |
 | `max_cache_size` | `10000` | Évince le dixième le plus bas lorsque le cache atteint ce nombre d’entrées (élagage de style LRU). |
 

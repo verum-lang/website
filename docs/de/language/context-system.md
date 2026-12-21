@@ -4,7 +4,7 @@ title: Kontextsystem
 description: "Verum-Dokumentation: Kontextsystem."
 locale: "de"
 canonicalId: "language/context-system"
-canonicalSha256: "0da594c6d705a9a5"
+canonicalSha256: "68a7821bd4325b8f"
 slug: "/de/docs/language/context-system"
 ---
 
@@ -24,11 +24,11 @@ Die zehn Kontexte, zu denen Sie im normalen Code greifen werden, sind `Logger`, 
 **Weitere Kontexte sind verfügbar.** Listen Sie deren Deklarationen auf mit:
 
 ```bash
-grep -rcE '^ *(public |pub )?context +[A-Za-z_]' core/ --include='*.vr' \
+grep -rcE '^ *(public(\([^)]*\))? |pub(\([^)]*\))? )?context +(async +|type +|protocol +)?[A-Za-z_]' core/ --include='*.vr' \
   | grep -v ':0'
 ```
 
-Dreiunddreißig in acht Dateien. Neben den zehn oben genannten gibt es: vierzehn Kompilierzeit-Kontexte in `core/meta/contexts.vr` — `TypeInfo`, `AstAccess`, `CompileDiag`, `Hygiene`, `StageInfo`, `MacroState`, `MetaRuntime`, `MetaBench`, `BuildAssets`, `CodeSearch`, `DepGraph`, `ProjectInfo`, `Schema`, `SourceMap` —, drei für automatische Differenzierung (`AutodiffContext`, `GradientTape`, `GradientAccumulation`), drei für verteilte Ausführung (`ClusterContext`, `RdmaContext`, `Supervision`) sowie `PrecisionMode`, `ComputeDevice` und `Benchmark`. Deklarieren Sie erst dann einen eigenen Kontext, nachdem Sie diese Liste geprüft haben.
+Vierunddreißig Deklarationen in zehn Dateien. Neben den zehn Standard-Laufzeitkontexten (einschließlich `context type Logger is protocol` in `core/base/log.vr` neben `context Logger` in `core/context/standard.vr`) gibt es: vierzehn Kompilierzeit-Kontexte in `core/meta/contexts.vr` — `TypeInfo`, `AstAccess`, `CompileDiag`, `Hygiene`, `StageInfo`, `MacroState`, `MetaRuntime`, `MetaBench`, `BuildAssets`, `CodeSearch`, `DepGraph`, `ProjectInfo`, `Schema`, `SourceMap` —, drei für automatische Differenzierung (`AutodiffContext`, `GradientTape`, `GradientAccumulation`), zwei für verteilte Ausführung (`RdmaContext`, `Supervision`) sowie `PrecisionMode`, `ComputeDevice`, `AllocationContext` und `Benchmark`. Deklarieren Sie erst dann einen eigenen Kontext, nachdem Sie diese Liste geprüft haben.
 
 Jeder andere Name, dem Sie auf diesen Seiten begegnen — `IO`, `Http`, `Store`, `Network` und Ähnliche —, ist ein Kontext, **den das Beispiel für sich selbst deklariert**. Sie dienen der Veranschaulichung und werden nicht mitgeliefert: `using [Http]` ohne ein `context Http { ... }` im Gültigkeitsbereich zu schreiben, ist ein Fehler. Die Deklaration umfasst eine einzige Zeile:
 
@@ -137,12 +137,12 @@ Sie können beide kombinieren. Ein `Database`-Kontext kann dynamisch pro Anfrage
 ## Syntax der Kontextklausel {#context-clause-syntax}
 
 ```verum
-fn f() using [A, B, C] { ... }           // erforderliche Kontexte
-fn f() using [A, !IO] { ... }            // A erforderlich, IO verboten
-fn f() using [A if cfg.debug] { ... }    // bedingt
-fn f() using [A.readonly()] { ... }      // transformierte Fähigkeit
-fn f() using [A as primary] { ... }      // mit Alias
-fn f() using [db: Database] { ... }      // benannt (Bezeichnerbindung)
+fn f_req() using [A, B, C] { /* ... */ }           // erforderliche Kontexte
+fn f_neg() using [A, !IO] { /* ... */ }            // A erforderlich, IO verboten
+fn f_cfg() using [A if cfg.debug] { /* ... */ }    // bedingt
+fn f_tr()  using [A.readonly()] { /* ... */ }      // transformierte Fähigkeit
+fn f_als() using [A as primary] { /* ... */ }      // mit Alias
+fn f_nam() using [db: Database] { /* ... */ }      // benannt (Bezeichnerbindung)
 ```
 
 Die vollständige Grammatik erlaubt fünf Arten von Einträgen in einer Kontextliste:
@@ -163,13 +163,13 @@ extended_context_item = negative_context       (* !Context          *)
     but 'Zlog' is excluded via `using [!Zlog]` in 'caller'
 
 :::info{title="Wie der Compiler damit umgeht"}
-Es ist ein **Fehler**, und der Build schlägt fehl. `[context] unresolved_policy` in `Verum.toml` bestimmt den Schweregrad, und alle vier Einstellungen verhalten sich inzwischen unterschiedlich:
+Es ist ein **Fehler**, und der Build schlägt fehl. `[context] unresolved_policy` in `Verum.toml` (oder kleingeschriebenem Legacy-`verum.toml`) steuert den Schweregrad:
 
 | `unresolved_policy` | Exit-Code | Diagnose | Meldung |
 |---|---|---|---|
 | nicht gesetzt (Standard) | ungleich null | Fehler | angezeigt |
 | `"error"` | ungleich null | Fehler | angezeigt |
-| `"warn"` | 0 | keine | angezeigt |
+| `"warn"` | 0 | Warnung | angezeigt |
 | `"allow"` | 0 | keine | stumm |
 
 Der Ausschluss muss ebenfalls einen echten Kontext benennen: `using [!Databse]` ergibt `error<E605>: undefined context` und keinen stillen No-op, sodass ein Tippfehler niemals wie eine Garantie wirken kann.
@@ -190,7 +190,7 @@ fn sum(xs: &List<Int>) -> Int using Pure {
 ```verum
 using WebRequest = [Database, Logger, Cache, Metrics, Clock];
 
-fn handle(req: Request) -> Response using [WebRequest] { ... }
+fn handle(req: Request) -> Response using [WebRequest] { /* ... */ }
 ```
 
 Gruppen sind schlicht benannte Listen. Sie lassen sich frei zusammensetzen.
@@ -206,25 +206,25 @@ context Store {
     fn readonly() -> Store;
 }
 
-fn analyse() using [Store.readonly()] { ... }
+fn analyse() using [Store.readonly()] { /* ... */ }
 ```
 
 Jedes Segment ist eine gewöhnliche Methode auf dem Kontext, und genau so wird es auch heruntergebrochen: Der Compiler holt den bereitgestellten Kontext, ruft die benannte Methode darauf auf und installiert das Ergebnis als Kontext für den Rumpf. Segmente werden von links nach rechts verkettet:
 
 ```verum
-fn audited() using [Store.readonly().traced()] { ... }
+fn audited() using [Store.readonly().traced()] { /* ... */ }
 ```
 
 Es gibt keine feste Liste von Transformationsnamen — alles, was der Kontext deklariert, kann verwendet werden. Was eine Transformation bedeutet, liegt daher bei dem Kontext, der sie deklariert: `readonly()` oben gibt einen `Store` zurück, dessen `write` ein No-op oder ein Panic ist, und die Sprache erzwingt dieses Versprechen nicht für Sie.
 
-:::note{title="Die Methode WIRD geprüft — dieser Warnhinweis war veraltet"}
-Der Aufruf einer Methode, die der Kontext nicht deklariert, wird zur Kompilierzeit mit einer eigenen Diagnosemeldung abgewiesen:
+:::info{title="Kontextmethoden werden zur Kompilierzeit geprüft"}
+Der Aufruf einer Methode, die der Kontext nicht deklariert, wird zur Kompilierzeit mit `error<E606>` abgewiesen:
 
-    context Store { fn read(url: Text) -> Text; }
-    fn f(k: Text) -> Text using [Store] { Store.nonexistent(k) }
-      -> error<E606>: context `Store` has no method `nonexistent`
-
-Dieselbe Datei mit ausschließlich dem deklarierten `Store.read` kompiliert sauber; die Zurückweisung stammt also aus dieser Prüfung und nicht aus einem anderen Fehler des Beispiels. Die Seite behauptete früher das Gegenteil; das wurde geschrieben, bevor `E606` existierte.
+```text
+context Store { fn read(url: Text) -> Text; }
+fn f(k: Text) -> Text using [Store] { Store.nonexistent(k) }
+  -> error<E606>: context `Store` has no method `nonexistent`
+```
 :::
 
 ### Benannte und mit Alias versehene Kontexte {#named-and-aliased-contexts}
@@ -247,7 +247,7 @@ fn maybe_log(msg: &Text)
 }
 ```
 
-`cfg.flag` ist ein Kompilierzeit-Boolean aus den Features in `verum.toml`. Das Kompilieren mit `--features analytics` aktiviert die bedingte Fähigkeit; ohne sie wird der Kontext weder angefordert noch emittiert.
+`cfg.flag` ist ein Kompilierzeit-Boolean aus den Features in `Verum.toml`. Das Kompilieren mit `--features analytics` aktiviert die bedingte Fähigkeit; ohne sie wird der Kontext weder angefordert noch emittiert.
 
 Die Bedingung kann außerdem sein:
 
@@ -289,7 +289,7 @@ context protocol Clock {
 }
 ```
 
-Die äquivalente Typdefinitionsform lautet `context type Clock is protocol { ... };`. Beide Formen bewahren dieselben generischen Parameter, assoziierten Typen, Einschränkungen und Kontextmethoden-Verträge. Ein einfacher Kontext-Record ist kein Protokoll und kann nicht das Protokoll in einer `implement`-Deklaration sein.
+Die äquivalente Typdefinitionsform lautet `context type Clock is protocol { ... };`. Beide Formen bewahren dieselben generischen Parameter, assoziierten Typen, Einschränkungen und Kontextmethoden-Verträge. Ein einfacher Kontext-Record ist kein Protokoll und kann nicht das Protokoll in einer `implement`-Deklaration sein; umgekehrt kann ein normales Constraint-Protokoll, das ohne `context` deklariert wurde, nicht in einer `using [...]`-Klausel angefordert werden. Methoden von Kontextprotokollen können sowohl direkt aufgerufen als auch als Methodenwerte gebunden werden.
 
 Ein umbenannter `mount`-Import behält die Identität des gewählten Protokolls bei. Aufrufe über seine `using`-Bindung prüfen die deklarierten Argument- und Ergebnistypen einschließlich aller weiteren von der Methode benötigten Kontexte. Das Importieren eines Typs bindet nicht automatisch die von seinen Feldern verwendeten Typen oder Kontexte mit ein; importieren Sie jeden in Ihrem eigenen Quellcode verwendeten Namen explizit.
 
@@ -300,11 +300,11 @@ Das Kontextsystem erstreckt sich auch auf die Programmierung zur Kompilierzeit: 
 ```verum
 // Laufzeitkontext — Provider explizit am Aufrufort
 fn handle(req: Request) -> Response
-    using [Database, Logger, Clock] { ... }
+    using [Database, Logger, Clock] { /* ... */ }
 
 // Meta-Kontext — Provider ist der Compiler, implizit
 meta fn derive_eq<T>() -> TokenStream
-    using [TypeInfo, AstAccess, CompileDiag] { ... }
+    using [TypeInfo, AstAccess, CompileDiag] { /* ... */ }
 ```
 
 Vierzehn Meta-spezifische Kontexte werden mit der Sprache ausgeliefert: `BuildAssets`, `TypeInfo`, `AstAccess`, `CompileDiag`, `MetaRuntime`, `MacroState`, `CodeSearch`, `ProjectInfo`, `SourceMap`, `Schema`, `DepGraph`, `MetaBench`, `StageInfo`, `Hygiene`. Zusammengesetzte Gruppen wie `MetaCore = [TypeInfo, AstAccess, CompileDiag]` spiegeln das Muster `using WebRequest = [...]` für Laufzeitkontexte wider. Siehe **[Stdlib → meta](/de/docs/stdlib/meta)** für die vollständige API-Oberfläche.
@@ -394,7 +394,7 @@ provide_stmt    = 'provide' , ( provide_layer | provide_single | provide_multi )
 
 ## Ausgearbeitetes Beispiel — Verdrahtung eines Webdienstes {#worked-example-wiring-a-web-service}
 
-Ein typischer Einstiegspunkt auf oberster Ebene schichtet jeden Kontext genau einmal. Dies ist eine SKIZZE, kein direkt lauffähiges Programm: `ConsoleLogger`, `PrometheusMetrics`, `HttpServer`, `Request`/`Response` und `ok_response` müssen Sie selbst beisteuern — `core` stellt `PgConfig`, `PgAdapter`, `SystemClock` und `LogLevel` bereit und nichts weiteres hier.
+Ein typischer Einstiegspunkt auf oberster Ebene schichtet jeden Kontext genau einmal. Dies ist eine Strukturskizze, kein eigenständiges Programm: `ConsoleLogger`, `PrometheusMetrics`, `HttpServer`, `Request`/`Response` und `ok_response` werden von der Anwendung bereitgestellt — `core` liefert `PgConfig`, `PgAdapter`, `LogLevel` und `SystemClock` (über `core.database.sqlite.native.l0_vfs.clock.system_clock()`).
 
 ```verum
 fn main() {
@@ -421,13 +421,13 @@ async fn handle(req: Request) -> Response
 
 Die Mehrfach-`provide`-Form nimmt kommagetrennte Bindungen und einen OBLIGATORISCHEN Block entgegen — die Bindungen gelten ausschließlich für diesen Block und für nichts anderes. Eine einzelne Bindung kann `provide X = v;` verwenden, um bis zum Ende des umschließenden Gültigkeitsbereichs zu laufen, oder `provide X = v { ... }`.
 
-Die Funktion `handle` deklariert jede benötigte Fähigkeit in ihrer Signatur, und `Clock.now()` innerhalb einer Funktion, die `[Clock]` NICHT deklariert hat, wird abgewiesen — `error<E801>: context 'Clock' used but not declared in function signature`.
+Die Funktion `handle` deklariert jede benötigte Fähigkeit in ihrer Signatur. Der Aufruf einer Kontextoperation oder einer kontextpflichtigen Funktion ohne Deklaration der erforderlichen Fähigkeit (oder deren Bereitstellung über `provide`) wird mit `error<E613>: context 'Database' used but not declared in function signature` abgewiesen.
 
 Die Verpflichtung wandert mit. Der Aufruf von `handle(req)` aus einer Funktion heraus, die keine Kontexte deklariert, wird abgewiesen:
 
 ```verum
 fn caller() { handle(req); }
-// error<E801>: context `Database` used but not declared in
+// error<E613>: context `Database` used but not declared in
 //              function signature
 ```
 
@@ -452,7 +452,7 @@ async fn test_handler() {
 ```
 
 :::note{title="Was davon mitgeliefert wird und was Sie selbst schreiben"}
-`core/` liefert die KONTEXTE — `Logger`, `Clock`, `Database`, `Metrics` und 29 weitere sind in `core/context/standard.vr` deklariert — sowie genau eines der obigen Test-Doubles: `NullLogger` (`core/base/log.vr:535`). Die anderen drei schreiben Sie selbst, und das ist Design statt Lücke: Ein Test-Double wird gegen Ihr Schema geschrieben, nicht gegen das der Bibliothek.
+`core/` liefert die Standard-Laufzeitkontexte — `Logger`, `Clock`, `Database`, `Metrics` und fünf weitere in `core/context/standard.vr` sowie `Random` in `core/context/random.vr` (zuzüglich 24 weiterer Domänen- und Meta-Kontexte im übrigen `core/`) — und eines der obigen Test-Doubles: `NullLogger` (`core/base/log.vr`). Die anderen drei definieren Sie selbst gegen das Schema Ihrer Anwendung:
 
 ```verum
 // Die drei vom Test eingesetzten Doubles werden vom Test deklariert, nicht von core.
@@ -472,5 +472,5 @@ Der vollständige Aufbau findet sich im [HTTP-Service-Tutorial](/de/docs/tutoria
 - **[Async und Nebenläufigkeit](/de/docs/language/async-concurrency)** — wie Kontexte über Tasks hinweg fließen.
 - **[Architektur → Ausführungsumgebung (θ+)](/de/docs/architecture/execution-environment)** — wie der Kontext mit Speicher, Wiederherstellung und Nebenläufigkeit zusammenspielt.
 - **[Architektur → Laufzeitstufen](/de/docs/architecture/runtime-tiers)** — wie die Laufzeit task-lokalen Speicher implementiert.
-- **[HTTP-Service-Tutorial](/de/docs/tutorials/http-service)** — durchgängiger Einsatz von `Layer.new().with_...(...)`.
+- **[HTTP-Service-Tutorial](/de/docs/tutorials/http-service)** — durchgängige Kontextinjektion und Mock-Tests in einem HTTP-Service.
 - **[Kochbuch → geteilter Zustand](/de/docs/cookbook/shared-state)** — wann ein mit `Mutex` ummantelter Kontext die richtige Form ist.

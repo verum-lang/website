@@ -4,7 +4,7 @@ title: Go からの移行
 description: "Go 開発者向け — イディオムを Verum へマッピングします。"
 locale: "ja"
 canonicalId: "migrating/from-go"
-canonicalSha256: "fd266c5fd45da17b"
+canonicalSha256: "7d5209bdcfe3c414"
 slug: "/ja/docs/migrating/from-go"
 ---
 
@@ -19,7 +19,7 @@ Verum は型システムの軸でさらに踏み込んでいます（ジェネ�
 | Go | Verum |
 |---|---|
 | `type Foo struct { X int }` | `type Foo is { x: Int };` |
-| `type Foo interface { Bar() }` | `type Foo is protocol { fn bar(&self); }` |
+| `type Foo interface { Bar() }` | `type Foo is protocol { fn bar(&self); };` |
 | `type MyInt int`（名前付き型） | `type MyInt is (Int);`（newtype） |
 | `[]T`（スライス） | `List<T>` — 動的配列；`&[T]` は借用スライス |
 | `[N]T`（配列） | `[T; N]` |
@@ -36,7 +36,7 @@ Verum は型システムの軸でさらに踏み込んでいます（ジェネ�
 | `panic` / `recover` | `try` 内の `panic` / `recover` ブロック |
 | `func f() (int, error)` | `fn f() -> Result<Int, Error>` |
 | `if err != nil { return err }` | `?` 演算子 |
-| `errors.Is` / `errors.As` | エラーの enum に対するパターンマッチング |
+| `errors.Is` / `errors.As` | エラーの直和型に対するパターンマッチング |
 | `fmt.Printf("x=%d", x)` | `print(&f"x={x}")` |
 | `fmt.Sprintf(...)` | `f"..."` フォーマットリテラル |
 | `import "foo/bar"` | `mount foo.bar` |
@@ -68,7 +68,7 @@ func (u User) String() string {
 // Verum
 type User is { id: Int, name: Text, email: Text };
 
-type Stringer is protocol { fn to_string(&self) -> Text; }
+type Stringer is protocol { fn to_string(&self) -> Text; };
 
 implement Stringer for User {
     fn to_string(&self) -> Text {
@@ -212,12 +212,12 @@ if errors.Is(err, ErrNotFound) { ... }
 ```
 
 ```verum
-// Verum: エラー enum に対する match
+// Verum: エラー直和型に対する match
 match result {
-    Result.Err(Error.NotFound(path)) => ...,
-    Result.Err(Error.PermissionDenied)  => ...,
-    Result.Err(e)                        => ...,
-    Result.Ok(value)                     => ...,
+    Result.Err(Error.NotFound(path))   => handle_not_found(path),
+    Result.Err(Error.PermissionDenied) => handle_denied(),
+    Result.Err(e)                      => handle_other(e),
+    Result.Ok(value)                   => use_value(value),
 }
 ```
 
@@ -240,15 +240,15 @@ Go のジェネリクス（1.18 以降）は Verum とよく似ています。�
 |---|---|
 | `package foo` | 暗黙的 — ディレクトリによって決定されます |
 | `import "foo/bar"` | `mount foo.bar` |
-| `init()` 関数 | 通常の関数に `@init` 属性を付与 |
-| `go.mod` | `verum.toml` |
+| `init()` 関数 | `main()` から明示的な初期化関数を呼び出す（または遅延 `OnceLock<T>`） |
+| `go.mod` | `Verum.toml`（`verum.toml` も受理） |
 | `go.sum` | `Verum.lock` |
-| `go mod tidy` | `verum build`（自動整理） |
+| `go mod tidy` | `verum deps` / `verum build` 時のロックファイル解決 |
 | `go get example.com/pkg` | `verum deps add pkg` |
 | `go test` | `verum test` |
 | `go build` | `verum build` |
 
-Cog（Verum のパッケージ）は孤児ルール（orphan rule）に従います：実装はプロトコルまたは実装対象の型のいずれかを定義している cog に配置する必要があります。複数の cog をまたぐ接着コードには newtype ラッパーを使用してください。現在、このルールに違反してもコンパイルエラーではなく `[coherence]` 警告となります。
+Cog（Verum のパッケージ）は孤児ルール（orphan rule）に従います：実装はプロトコルまたは実装対象の型のいずれかを定義している cog に配置する必要があります。複数の cog をまたぐ接着コードには newtype ラッパーを使用してください。デフォルトの `strict` コヒーレンスでは、`@specialize` のない重複実装は `error<E405>` で拒否されます。重複しない孤児実装は現在 `[coherence]` 警告を出力します。
 
 ---
 
@@ -274,7 +274,7 @@ match user.manager {
 - **CBGR（ケイパビリティ付き世代参照）の参照（チェック 1 回あたり 1.2–1.7 ns）** は、Go の境界チェックとほぼ同じコストであり、参照カウントのインクリメントよりはるかに高速です。エスケープ解析により、`&checked T` に昇格できる参照からはチェックが完全に除去されます。
 - 積極的な最適化を伴う **LLVM 経由のネイティブバイナリ** — C 言語の 0.9–1.0 倍の速度が期待できます。
 - **GC なし。** RAII + CBGR によるメモリ管理のため、GC ポーズは発生しません。
-- **`Mutex<T>` は非同期対応**：競合時はスレッドではなくタスクをサスペンドします — Go の GMP スケジューラにおける `sync.Mutex` と同じ振る舞いです。
+- **`Mutex<T>` は OS ベース（futex）**：`core.sync.mutex.Mutex<T>` は競合時に OS スレッドをブロックします（非競合時のオーバーヘッドは小さく、ビジースピンは行いません）。`.await` ポイントをまたいで `Mutex<T>` ガードを保持することは避け、ノンブロッキングなタスク間協調には非同期チャネル（`bounded<T>` / `channel<T>`）を使用してください。
 
 ---
 
@@ -283,12 +283,12 @@ match user.manager {
 | Go | Verum |
 |---|---|
 | `go test ./...` | `verum test` |
-| `go build -race` | `verum build --profile race`（レースディテクタ付きでコンパイル） |
+| `go build -race` | CBGR、`&mut` の排他性、および `Send`/`Sync` による静的データ競合防止（`verum check` / `verum build`） |
 | `go fmt` | `verum fmt` |
 | `go vet` | `verum lint` |
 | `golangci-lint` | `verum lint`（リンタースイート） |
 | `godoc -http` | `verum doc --open` |
-| `pprof` | `verum profile` |
+| `pprof` | `verum profile`（コンパイラフェーズの計測と静的 CBGR コストモデル） |
 | `go test -bench` | `verum bench` |
 | `testing/quick`, `gopter` | `@property`（組み込み） |
 | `go test -coverprofile=cover.out` | `verum test --coverage` |

@@ -6,7 +6,7 @@ status: regression-only
 slug: "/ja/docs/stdlib/action"
 locale: "ja"
 canonicalId: "stdlib/action"
-canonicalSha256: "373cfe1cb9ba41ed"
+canonicalSha256: "4d1dee639d8c8bf5"
 ---
 
 # `core.action` — DC 側の Diakrisis エンアクトメント {#core-action-the-dc-side-diakrisis-enactments}
@@ -17,9 +17,9 @@ canonicalSha256: "373cfe1cb9ba41ed"
 
 概念的な背景については[検証 → actic-dual](../verification/actic-dual.md) を参照してください。このページでは実際の標準ライブラリ（stdlib）のサーフェスを解説します。
 
-## 1. 7 つの ε プリミティブ {#1-the-seven-ε-primitives}
+## 1. 8 つの ε プリミティブ {#1-the-eight-ε-primitives}
 
-DC 側は、アーティキュレーションを活性化するための操作動詞として、7 つの規範的な ε プリミティブを認識します。
+DC 側は、7 つの規範的な Diakrisis Actic プリミティブにオントロジー分類用の `EpsilonClassify` を加えた 8 つの ε プリミティブを認識します。
 
 ```verum
 public type Primitive is
@@ -33,15 +33,17 @@ public type Primitive is
   | EpsilonClassify;   // 対象を分類体系に配置する
 ```
 
-すべてのバリアントには `Epsilon` 接頭辞が付き、全部で 8 つ存在します — 網羅的な `match` を書く際、`EpsilonClassify` を見落としやすいため注意してください。
+すべてのバリアントには `Epsilon` 接頭辞が付き、全部で 8 つ存在します — 網羅的な `match` では、古典的な 7 つのプリミティブとあわせて `EpsilonClassify` も処理する必要があります。
 
 システム内のすべてのアクションは*厳密に 1 つ*のプリミティブへ持ち上げられます。監査ゲート `verum audit --epsilon` は、すべての `@enact(epsilon = ...)` マーカーをプリミティブごとにグループ化して列挙します — これは `--framework-axioms` に対する DC 側の対応物です。
 
 ## 2. 4 つのコア型 {#2-the-four-core-types}
 
+上記の `Primitive` に加えて、`core.action` は `Enactment`（`core.action.enactments`）、`Articulation`（`core.action.articulation`）、`EffectKind`（`core.action.effects`）の 3 つのコアデータ型を定義します。
+
 ```verum
-// エンアクトメントは、活性化ランクとそれが解消するアーティキュレーションを伴う
-// プリミティブの「名前付き列」であり、単一のプリミティブと証明書の組ではありません。
+// エンアクトメントは、活性化ランクとそれが遂行するアーティキュレーションを持つ
+// プリミティブの名前付き列です。
 public type Enactment is {
     name:            Text,
     steps:           List<Primitive>,
@@ -49,14 +51,13 @@ public type Enactment is {
     articulation:    Articulation,
 };
 
-// 3 番目のフィールドは `payload` ではなく `lineage` です。
 public type Articulation is {
     framework: Text,                // 例: "lurie_htt"
     citation:  Text,                // 例: "HTT 6.2.2.7"
     lineage:   Text,
 };
 
-// それぞれが表すモナドにちなんで名付けられた 8 つのエフェクト。
+// それぞれが表すモナド族にちなんで名付けられた 8 つのエフェクト。
 public type EffectKind is
     PureEffect
   | ReaderEffect
@@ -68,36 +69,38 @@ public type EffectKind is
   | IoEffect;
 ```
 
-`Enactment` は `Articulation`（何が主張されているか）と `Primitive`（どのように活性化されているか）を結び付け、さらに任意の検証証明書および余単位恒等式に対するゲージ正規同値類の証人を伴います。
+`Enactment` は `Articulation`（何が主張されているか）を、順序付きの `steps: List<Primitive>`（どのように遂行されるか）および `activation_rank: Int` と対にします。余単位恒等式に対するゲージ正規化は、`core.action.gauge.canonicalise` によって別途提供されます。
 
 ## 3. モナドプロトコル — 圏論的基盤 {#3-monad-protocols-the-categorical-infrastructure}
 
-`core.action` は、ε プリミティブが合成を行うために使用する小さなモナドプロトコル群を提供します。
+`core.action.effects` は、Kleisli エフェクトカタログが使用する 3 つのモナドプロトコルを提供します。
 
 ```verum
-public type Monad is protocol {
-    type T<A>;
-    fn pure<A>(x: A) -> Self.T<A>;
-    fn bind<A, B>(m: Self.T<A>, f: fn(A) -> Self.T<B>) -> Self.T<B>;
+public type EffectMonad is protocol {
+    fn pure<A>(self, a: A) -> Self;
+    fn bind<A, B>(self, f: fn(A) -> Self) -> Self;
 };
 
-public type StrongMonad is protocol extends Monad {
-    fn strength<A, B>(a: A, m: Self.T<B>) -> Self.T<(A, B)>;
+public type StrongMonad is protocol {
+    fn strength<A, B>(self, a: A) -> Self;
 };
 
 public type Commutative is protocol {};
 ```
 
-さらに `core/action/monads/` 内にプリミティブごとのモナドが用意されています。
+具体的なモナドデータ型と独立した演算子は `core/action/monads/` に配置されています。
 
-| ファイル | モナド | 役割 |
+| ファイル | 型 | 役割 |
 |------|-------|--------------|
-| `monads/state.vr` | `State<S, A>` | 型 `S` の状態をある計算から次の計算へ受け渡し、型 `A` の値を生成します |
-| `monads/writer.vr` | `WriterM<W>` | エンアクトメント連鎖にわたってログを蓄積します |
-| `monads/reader.vr` | `ReaderM<R>` | エンアクトメントを通じて環境を引き回します |
-| `monads/nondeterm.vr` | `Nondeterm<A>` | 有限個の選択肢を順序通りに列挙します |
-| `monads/io.vr` | `IoM` | 実行時 I/O エフェクト |
-| `monads/either.vr` | `EitherM<E>` | 失敗処理モナド |
+| `monads/pure.vr` | `Pure<A>` | 恒等モナド `Identity(A)`（可換） |
+| `monads/reader.vr` | `Reader<R, A>` | 読み取り専用環境 `R` をエンアクトメントへ引き回す（可換） |
+| `monads/writer.vr` | `Writer<W, A>` | エンアクトメント連鎖にわたってモノイド出力 `W` を蓄積する（`W` が可換なとき可換） |
+| `monads/state.vr` | `State<S, A>` | 型 `S` の状態をある計算から次の計算へ受け渡し、型 `A` の値を生成する（非可換） |
+| `monads/probability.vr` | `Probability<A>` | 重み付き有限離散分布（独立テンソル下で可換） |
+| `monads/quantum.vr` | `Quantum<A>` | 振幅重み付き量子エフェクトモナド |
+| `monads/nondeterm.vr` | `Nondeterm<A>` | 有限個の選択肢を順序通りに列挙する（可換） |
+| `monads/exception.vr` | `Exception<E, A>` | 短絡失敗モナド `Throw(E) \| Done(A)`（非可換） |
+| `monads/io.vr` | `Io<A>` | 遅延実行時 I/O エフェクト（非可換） |
 
 `state_run` は計算された値に続いて最終状態を返します。次の例では、`state_modify` が入力をインクリメントし、`state_bind` が更新後の状態を `state_get` に渡します。`value_and_state(18)` を呼び出すと `(20, 20)` が返ります。
 
@@ -125,8 +128,15 @@ fn value_and_state(initial: Int) -> (Int, Int) {
 `core.action` は、*ゲーム*を第一級オブジェクトとして表に出す**ルディクス（ludics）**層（ジラールの相互作用に基づく証明論）を提供します。
 
 ```verum
-public type Locus is protocol { ... };
-public type Design is protocol { ... };
+public type Locus is protocol {
+    fn is_positive(self) -> Bool;
+};
+
+public type Design is protocol {
+    fn source(self) -> Locus;
+    fn target(self) -> Locus;
+};
+
 public type Dessein is protocol {};
 
 // 2 つの位置（locus）と、生産性チェックが走査する余再帰サイト。
@@ -137,13 +147,12 @@ public type LazyDesign is {
 };
 ```
 
-関連する 3 つの判定結果（verdict）：
+`core.action.ludics_lazy` における 2 つの有界深さ判定結果：
 
-| 判定結果 | 意味 |
-|---------|---------|
-| `CutElimVerdict` | このデザイン上でカット除去は停止するか？ |
-| `OrthogonalityVerdict` | このデザインはその双対と直交するか？ |
-| `AuditVerdict` | このデザインは監査不変条件を遵守しているか？ |
+| 判定結果 | バリアントと意味 |
+|---------|--------------------|
+| `CutElimVerdict` | `Normalised { steps_taken: Int }` / `DepthExceeded` / `NotBisimilar` — `bounded_cut_elim` の結果（デフォルト深さ `CUT_ELIM_DEFAULT_DEPTH = 1000`）。 |
+| `OrthogonalityVerdict` | `Orthogonal` / `NonOrthogonal` / `DepthBoundReached` — `orthogonal` の結果。 |
 
 ルディクス層は、α/ε 双方向ゲームを認識するために `coherent` 検証戦略（[gradual-verification](../verification/gradual-verification.md)）によって使用されます。
 
@@ -163,12 +172,18 @@ public fn canonicalise_idempotent(e: Enactment) -> Bool;
 
 監査ゲート `verum audit --round-trip` はすべての定理の α ⊣ ε ラウンドトリップを走査し、ゲージ正規同値類への所属を報告します。
 
-## 6. ConsistencyReport と CoherenceMonitor {#6-consistencyreport-coherencemonitor}
+## 6. AuditVerdict、ConsistencyReport、および CoherenceMonitor {#6-auditverdict-consistencyreport-and-coherencemonitor}
 
-さらに 2 つのデータ型が DC 側の*監査*サーフェスを公開します。
+`core.action.verify` が DC 側の*監査*層を公開します。
 
 ```verum
-// どちらも「1 つの」epsilon にスコープされ、収集ではなくカウントを行います。
+public type AuditVerdict is
+    Consistent
+  | TooWeak
+  | TooStrong
+  | GaugeMismatch;
+
+// どちらも 1 つの epsilon にスコープされ、収集ではなくカウントを行います。
 public type ConsistencyReport is {
     epsilon:          Text,
     declared_count:   Int,
@@ -183,9 +198,14 @@ public type CoherenceMonitor is {
     divergent:      Int,
 };
 
+public fn verify_epsilon(declared: Primitive, observed: Enactment)
+    -> AuditVerdict;
 public fn gauge_consistency(epsilon: Primitive, observed: List<Enactment>)
     -> ConsistencyReport;
 public fn monitor_new(epsilon: Primitive) -> CoherenceMonitor;
+public fn monitor_observe(m: &mut CoherenceMonitor, e: Enactment) -> Bool;
+public fn monitor_report(m: &CoherenceMonitor) -> ConsistencyReport;
+public fn monitor_is_coherent(m: &CoherenceMonitor) -> Bool;
 ```
 
 どちらの型もプリミティブをまたいだ集計は行いません。レポートは独自の `epsilon` フィールドで指定された単一の ε に関するものであり、カウントはプリミティブ別やフレームワーク別の集計リストではなく `Int` です。`gauge_violations` リストは存在しません — 乖離すると `divergent_count` がインクリメントされ、保持されるエンアクトメントは、残りを判定する基準となった最初の一貫したエンアクトメントである `representative` です。

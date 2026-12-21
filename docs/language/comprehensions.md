@@ -20,7 +20,7 @@ expression produces.
 
 The clause grammar is shared:
 
-```verum
+```text
 for pattern in iterable         // draw elements
 let pattern [: Type] = expr     // bind an intermediate
 if condition                    // filter
@@ -56,45 +56,30 @@ annotate the target binding to disambiguate if inference fails.
 
 ## Streams — `stream[expr for ...]`
 
-Lazy, pull-based. Returns a `Stream<T>` that produces elements on
-demand. Use when the input is infinite or large.
+Lazy, pull-based comprehension syntax (also accepting an explicit `yield`, as in `stream[yield n for n in source]`). The expression type-checks to `Stream<T>`.
 
 ```verum
-// A BOUNDED source, and `collect()` — those are what work today.
 let primes = stream[n for n in 2..100 if is_prime(n)];
-let found: List<Int> = primes.collect();       // -> List<Int>
 ```
 
-:::caution{title="Three limits on `stream[...]`"}
-**No combinators.** `primes.take(10)` is refused with `no method named
-'take' found for type 'Stream<Int>'`, so an UNBOUNDED source —
-`stream[n for n in 2..]` — cannot be cut down to a finite prefix and has
-no consumer at all. Bound the range instead, as above.
+:::caution{title="Current limits on `stream[...]` comprehensions"}
+In the current type checker, a `stream[...]` comprehension produces the generic type `Stream<T>`, which does not yet expose `StreamExt` combinators (`take`, `collect`, `next`, …) or an `Iterator` implementation directly:
 
-**The guard must be INLINE.** `stream[n for n in 2..100 if even(n)]`,
-calling a free function, dies at run time with `Type mismatch in
-call_closure: expected closure, got non-pointer`. Written inline —
-`if n % 2 == 0` — it answers correctly, and the *list* comprehension
-`[n for n in 2..100 if even(n)]` takes the function fine. It is the
-stream lowering specifically.
+- Calling `.collect()`, `.take()`, or `.next()` on a `stream[...]` value is rejected with `error<E400>: no method named ... found for type 'Stream<Int>'`.
+- Iterating over a `stream[...]` value with `for` is rejected with `error<E405>: no implementation proves Stream<Int>: core::base::iterator::Iterator`.
 
-**`collect()` needs its binding annotated.** `let got = s.collect();` is
-refused as not fully determined. Write `let got: List<Int> =`.
+For working asynchronous streams with combinators (`take`, `filter`, `map`, `chunks`, `throttle`, `collect`, …), construct a concrete stream using the `core.async.stream` constructors (`iter`, `stream_from_fn`, `stream_unfold`, `stream_repeat`, …) and the `Stream` / `StreamExt` protocols.
 :::
 
-Stream comprehensions compose with stream-producing methods:
+Stream comprehensions accept any iterable or `Stream<T>` source, such as lines from text:
 
 ```verum
-// `|> .method(args)` is real syntax (grammar: `pipe_method_call`), but
-// `byte_stream` and `utf8_chunks` are not — a reader gets lines either
-// from the text or from a buffered reader, whose `lines()` comes from
-// the `BufRead` protocol.
 let text  = read_to_string(&path)?;
 let errors = stream[l for l in text.lines() if l.starts_with("ERROR")];
 ```
 
-See [`stdlib/async`](/docs/stdlib/async) for `Stream` combinators
-(`take`, `filter`, `map`, `chunk`, `throttle`, …).
+See [`stdlib/async`](/docs/stdlib/async) for `Stream` and `StreamExt` combinators
+(`take`, `filter`, `map`, `chunks`, `throttle`, …).
 
 ## Maps — `{key: val for ... }`
 
@@ -133,25 +118,22 @@ let unique_domains = set{
 };
 ```
 
-:::caution{title="A `let` clause does not filter"}
+:::caution{title="A `let` clause must be irrefutable — it does not filter"}
 
-`let Maybe.Some((_, domain)) = email.split_once(&"@")` parses — a `let`
-clause takes a pattern — but a row whose pattern does NOT match is still
-produced rather than dropped. Filter with an `if` clause; bind with a
-`let` one.
+A comprehension's `let` clause binds once per row and must always match.
+Writing a refutable qualified variant pattern such as
+`let Maybe.Some((_, domain)) = email.split_once(&"@")` is rejected at
+compile time with `error<E429>: a qualified variant pattern cannot bind
+in a comprehension's 'let' clause — the clause binds once per row and
+must always match`.
+
+Filter with an `if` clause first, then bind with `let`:
 
 ```verum
 fn main() {
     let addresses = ["a@x.test", "b@y.test", "no-at-sign"];
 
-    // `let` only — the row with no `@` is kept.
-    let unfiltered = set{
-        domain
-        for email in addresses
-        let Maybe.Some((_, domain)) = email.split_once(&"@")
-    };
-
-    // `if` first, then bind — the row with no `@` is dropped.
+    // `if` filters first, then `let` binds the matched pair.
     let filtered = set{
         pair.1
         for email in addresses
@@ -159,12 +141,9 @@ fn main() {
         let pair = email.split_once(&"@").unwrap()
     };
 
-    print(unfiltered.len());   // 3
     print(filtered.len());     // 2
 }
 ```
-
-Checked with `verum run`: `3` then `2`.
 :::
 
 ## Generators — `gen{expr for ... }`
@@ -184,13 +163,24 @@ fn window_pairs<T: Clone>(xs: &List<T>) -> some I: Iterator<Item = (T, T)> {
 }
 ```
 
-Consume a generator like any iterator — drive it with `for`, or
-materialise it with `.collect()`:
+Consume a generator through the iterator protocol (or hide it behind
+`some I: Iterator<Item = T>`):
 
 ```verum
 let g = gen{ i * i for i in 0..5 };
-let squares: List<Int> = g.collect();   // [0, 1, 4, 9, 16]
 ```
+
+:::caution{title="Current limit on `gen{...}` expressions"}
+Although `core.async.generator.Generator<T>` implements `Iterator`, the
+generic `Generator<T>` type inferred for a `gen{...}` expression does not
+yet wire `Iterator` method dispatch in the type checker: calling
+`.collect()` or `.next()` produces `error<E400>` and driving it with
+`for` produces `error<E405>`. For runnable lazy iterators today, use the
+constructors in `core.async.generator` (`Generator.from_fn`,
+`generator_from_fn`, `generator_unfold`, `generator_range`,
+`generator_repeat`, `generator_successors`) or define a generator
+function (`fn*`).
+:::
 
 One parser note: directly in an iterable position (`for v in gen{…}`)
 the `{` reads as the loop body — bind the generator to a `let` first,
@@ -262,9 +252,12 @@ let lazy_r = stream[0..100];             // lazy [0, 100)
 let inc    = stream[0..=100];            // lazy [0, 100]
 ```
 
-Stream literals are desugared to constructors in [`stdlib/async`](/docs/stdlib/async);
-they are strictly convenience over `Stream.from_iter`, `Stream.range`,
-and friends.
+Stream literals are accepted by the parser (`stream_literal_expr`) and
+have VBC lowering, though standalone type inference for stream literals
+currently requires additional type context. For runnable streams today,
+use the constructors in `core.async.stream` (`iter`, `stream_once`,
+`stream_empty`, `stream_repeat`, `stream_repeat_n`, `stream_from_fn`,
+`stream_unfold`, `interval`; see [`stdlib/async`](/docs/stdlib/async)).
 
 ## Stream patterns
 

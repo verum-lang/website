@@ -4,7 +4,7 @@ title: Comprensiones
 description: Comprensiones de listas, flujos, mapas, conjuntos y generadores con sintaxis de cláusulas unificada.
 locale: "es"
 canonicalId: "language/comprehensions"
-canonicalSha256: "d547a4f6fbc5f582"
+canonicalSha256: "b7ff7201a486f324"
 slug: "/es/docs/language/comprehensions"
 ---
 
@@ -24,7 +24,7 @@ expresión produce.
 
 La gramática de cláusulas es compartida:
 
-```verum
+```text
 for pattern in iterable         // extrae elementos
 let pattern [: Type] = expr     // vincula un valor intermedio
 if condition                    // filtra
@@ -60,45 +60,30 @@ anota la vinculación de destino para desambiguar si la inferencia falla.
 
 ## Flujos — `stream[expr for ...]` {#streams-stream-expr-for}
 
-Perezoso, basado en extracción (*pull*). Devuelve un `Stream<T>` que produce elementos bajo
-demanda. Úsalo cuando la entrada sea infinita o grande.
+Sintaxis de comprensión perezosa basada en extracción (*pull*), que también acepta un `yield` explícito como en `stream[yield n for n in source]`. La expresión se comprueba con el tipo `Stream<T>`.
 
 ```verum
-// Una fuente ACOTADA y `collect()` — eso es lo que funciona hoy.
 let primes = stream[n for n in 2..100 if is_prime(n)];
-let found: List<Int> = primes.collect();       // -> List<Int>
 ```
 
-:::caution{title="Tres límites en `stream[...]`"}
-**Sin combinadores.** `primes.take(10)` es rechazado con `no method named
-'take' found for type 'Stream<Int>'`, por lo que una fuente NO ACOTADA —
-`stream[n for n in 2..]` — no puede recortarse a un prefijo finito y no tiene
-ningún consumidor en absoluto. Acota el rango en su lugar, como arriba.
+:::caution{title="Límites actuales en comprensiones `stream[...]`"}
+En el comprobador de tipos actual, una comprensión `stream[...]` produce el tipo genérico `Stream<T>`, que todavía no expone directamente combinadores de `StreamExt` (`take`, `collect`, `next`, …) ni una implementación de `Iterator`:
 
-**La guarda debe estar EN LÍNEA.** `stream[n for n in 2..100 if even(n)]`,
-llamando a una función libre, falla en tiempo de ejecución con `Type mismatch in
-call_closure: expected closure, got non-pointer`. Escrito en línea —
-`if n % 2 == 0` — responde correctamente, y la comprensión de *lista*
-`[n for n in 2..100 if even(n)]` acepta la función sin problemas. Se trata
-específicamente del descenso (*lowering*) de flujos.
+- Llamar a `.collect()`, `.take()` o `.next()` sobre un valor `stream[...]` se rechaza con `error<E400>: no method named ... found for type 'Stream<Int>'`.
+- Iterar sobre un valor `stream[...]` con `for` se rechaza con `error<E405>: no implementation proves Stream<Int>: core::base::iterator::Iterator`.
 
-**`collect()` necesita su vinculación anotada.** `let got = s.collect();` es
-rechazado por no estar completamente determinado. Escribe `let got: List<Int> =`.
+Para flujos asíncronos operativos con combinadores (`take`, `filter`, `map`, `chunks`, `throttle`, `collect`, …), construye un flujo concreto con los constructores de `core.async.stream` (`iter`, `stream_from_fn`, `stream_unfold`, `stream_repeat`, …) y los protocolos `Stream` / `StreamExt`.
 :::
 
-Las comprensiones de flujo se componen con métodos que producen flujos:
+Las comprensiones de flujo aceptan cualquier fuente iterable o `Stream<T>`, como las líneas de un texto:
 
 ```verum
-// `|> .method(args)` es sintaxis real (gramática: `pipe_method_call`), pero
-// `byte_stream` y `utf8_chunks` no lo son — un lector obtiene líneas ya sea
-// del texto o de un lector con búfer, cuyo `lines()` proviene del
-// protocolo `BufRead`.
 let text  = read_to_string(&path)?;
 let errors = stream[l for l in text.lines() if l.starts_with("ERROR")];
 ```
 
-Consulta [`stdlib/async`](/es/docs/stdlib/async) para los combinadores de `Stream`
-(`take`, `filter`, `map`, `chunk`, `throttle`, …).
+Consulta [`stdlib/async`](/es/docs/stdlib/async) para los combinadores de `Stream` y `StreamExt`
+(`take`, `filter`, `map`, `chunks`, `throttle`, …).
 
 ## Mapas — `{key: val for ... }` {#maps-key-val-for}
 
@@ -137,25 +122,22 @@ let unique_domains = set{
 };
 ```
 
-:::caution{title="Una cláusula `let` no filtra"}
+:::caution{title="Una cláusula `let` debe ser irrefutable — no filtra"}
 
-`let Maybe.Some((_, domain)) = email.split_once(&"@")` se analiza sintácticamente — una cláusula
-`let` acepta un patrón — pero una fila cuyo patrón NO coincide se sigue
-produciendo en lugar de descartarse. Filtra con una cláusula `if`; vincula con una
-cláusula `let`.
+La cláusula `let` de una comprensión se vincula una vez por fila y debe
+coincidir siempre. Escribir un patrón de variante calificado refutable como
+`let Maybe.Some((_, domain)) = email.split_once(&"@")` se rechaza en tiempo
+de compilación con `error<E429>: a qualified variant pattern cannot bind in
+a comprehension's 'let' clause — the clause binds once per row and must
+always match`.
+
+Filtra primero con una cláusula `if` y vincula después con `let`:
 
 ```verum
 fn main() {
     let addresses = ["a@x.test", "b@y.test", "no-at-sign"];
 
-    // Solo `let` — la fila sin `@` se conserva.
-    let unfiltered = set{
-        domain
-        for email in addresses
-        let Maybe.Some((_, domain)) = email.split_once(&"@")
-    };
-
-    // `if` primero, luego vincular — la fila sin `@` se descarta.
+    // `if` filtra primero y luego `let` vincula el par coincidente.
     let filtered = set{
         pair.1
         for email in addresses
@@ -163,12 +145,9 @@ fn main() {
         let pair = email.split_once(&"@").unwrap()
     };
 
-    print(unfiltered.len());   // 3
     print(filtered.len());     // 2
 }
 ```
-
-Verificado con `verum run`: `3` y luego `2`.
 :::
 
 ## Generadores — `gen{expr for ... }` {#generators-gen-expr-for}
@@ -188,13 +167,23 @@ fn window_pairs<T: Clone>(xs: &List<T>) -> some I: Iterator<Item = (T, T)> {
 }
 ```
 
-Consume un generador como cualquier iterador — recórrelo con `for`, o
-materialízalo con `.collect()`:
+Consume un generador mediante el protocolo iterador (u ocúltalo detrás de
+`some I: Iterator<Item = T>`):
 
 ```verum
 let g = gen{ i * i for i in 0..5 };
-let squares: List<Int> = g.collect();   // [0, 1, 4, 9, 16]
 ```
+
+:::caution{title="Límite actual en expresiones `gen{...}`"}
+Aunque `core.async.generator.Generator<T>` implementa `Iterator`, el tipo
+genérico `Generator<T>` inferido para una expresión `gen{...}` aún no conecta
+el despacho de métodos de `Iterator` en el comprobador de tipos: llamar a
+`.collect()` o `.next()` produce `error<E400>` y recorrerlo con `for` produce
+`error<E405>`. Para iteradores perezosos ejecutables hoy, usa los constructores
+de `core.async.generator` (`Generator.from_fn`, `generator_from_fn`,
+`generator_unfold`, `generator_range`, `generator_repeat`,
+`generator_successors`) o define una función generadora (`fn*`).
+:::
 
 Una nota sobre el analizador sintáctico: directamente en posición de iterable (`for v in gen{…}`)
 el `{` se lee como el cuerpo del bucle — vincula primero el generador a un `let`,
@@ -266,9 +255,12 @@ let lazy_r = stream[0..100];             // perezoso [0, 100)
 let inc    = stream[0..=100];            // perezoso [0, 100]
 ```
 
-Los literales de flujo se desazucaran a constructores en [`stdlib/async`](/es/docs/stdlib/async);
-son estrictamente una conveniencia sobre `Stream.from_iter`, `Stream.range`
-y similares.
+El analizador acepta los literales de flujo (`stream_literal_expr`) y existe
+descenso a VBC, aunque la inferencia de tipos independiente para literales de
+flujo requiere actualmente contexto de tipo adicional. Para flujos ejecutables
+hoy, utiliza los constructores de `core.async.stream` (`iter`, `stream_once`,
+`stream_empty`, `stream_repeat`, `stream_repeat_n`, `stream_from_fn`,
+`stream_unfold`, `interval`; consulta [`stdlib/async`](/es/docs/stdlib/async)).
 
 ## Patrones de flujo {#stream-patterns}
 

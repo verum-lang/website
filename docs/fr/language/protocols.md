@@ -4,7 +4,7 @@ title: Protocoles
 description: "Documentation Verum : Protocoles."
 locale: "fr"
 canonicalId: "language/protocols"
-canonicalSha256: "2994f6f0443edc9e"
+canonicalSha256: "acbf5010e255412e"
 slug: "/fr/docs/language/protocols"
 ---
 
@@ -42,7 +42,7 @@ type Iterator is protocol {
 :::warning{title="`protocol P { ... }` seul ne fait pas partie de la grammaire"}
 
 La grammaire n'atteint `protocol` que via une définition de type, donc
-`type P is protocol { ... }` constitue toute la surface syntaxique. Écrire
+`type P is protocol { ... };` constitue la surface canonique. Écrire
 
 ```verum
 public protocol P {           // hors grammaire
@@ -50,19 +50,11 @@ public protocol P {           // hors grammaire
 }
 ```
 
-est néanmoins accepté par l'analyseur syntaxique, et le fichier qui le contient passe
-la vérification de types sans erreur — c'est précisément ce qui justifie un avertissement plutôt
-qu'une note de bas de page. Les deux formes diffèrent par le fait que le protocole soit **exporté** ou non.
+reste accepté par l'analyseur syntaxique et peut passer la vérification de
+types au sein de son propre fichier, mais les déclarations nues de `protocol`
+ne s'exportent pas de manière fiable à travers les importations de modules.
 
-Mesuré dans la bibliothèque standard : sur trois protocoles écrits de la manière nue,
-l'un était invisible pour chaque module qui le montait tandis que les deux autres
-s'exportaient normalement. Chaque nom n'était déclaré qu'une seule fois, rien n'en
-masquait donc un autre, et les corps des protocoles n'expliquent rien non plus — un
-protocole canonique doté des mêmes membres `async fn` et `&mut self` s'exporte sans
-problème. L'échec se manifestait trois fichiers plus loin, sous forme d'un import incapable
-de trouver un symbole dont la déclaration figurait pourtant juste là dans le code source.
-
-Utilisez la forme `type`. Une porte sur les sources l'impose désormais dans tout `core/`.
+Utilisez toujours la forme `type P is protocol { ... };`.
 
 :::
 
@@ -187,35 +179,37 @@ Une implémentation générique peut disposer d'une surcharge plus spécifique :
 
 ```verum
 implement<T: Clone> List<T> {
-    fn copy(&self) -> List<T> { ... }        // générique
+    fn copy(&self) -> List<T> { /* ... */ }        // générique
 }
 
 @specialize
 implement List<UInt8> {
     fn copy(&self) -> List<UInt8> {
         // chemin rapide par memcpy
-        ...
+        /* ... */
     }
 }
 ```
 
 Le compilateur exécute une phase de cohérence à chaque compilation, régie par
-`[protocols].coherence` dans `verum.toml` (`strict` par défaut, avec `lenient` et
-`unchecked` disponibles). Elle impose trois règles :
+`[protocols].coherence` dans `Verum.toml` (`strict` par défaut, avec `lenient`
+et `unchecked` disponibles). Elle vérifie trois règles :
 
-- **Règle de l'orphelin** — une implémentation doit résider là où soit le
-  protocole, soit le type est défini.
 - **Chevauchement** — deux implémentations ne peuvent pas s'appliquer à la même
-  paire `(protocole, type)`.
-- **Adhésion explicite** — une implémentation qui chevauche doit porter `@specialize`.
+  paire `(protocole, type)` sans `@specialize`. En mode `strict` par défaut,
+  les implémentations qui se chevauchent sont rejetées avec `error<E405>` (et
+  rétrogradées en avertissements en mode `lenient`).
+- **Adhésion explicite** — une spécialisation qui chevauche doit porter `@specialize`.
+- **Règle de l'orphelin** — une implémentation doit résider là où soit le
+  protocole, soit le type est défini (actuellement signalée par un
+  avertissement `[coherence]` ; voir
+  [Cohérence (règle de l'orphelin)](#coherence-orphan-rule)).
 
 Ce qu'elle ne vérifie **pas**, c'est l'équivalence de contrat. Rien ne vérifie
 que le corps spécialisé satisfait les mêmes contrats que le corps générique :
-le détecteur de chevauchement, le treillis de spécialisation et le vérificateur de
-cohérence SMT existent tous, mais aucune phase de compilation ne décharge ce
-métathéorème. Une surcharge `@specialize` qui se comporte différemment de
-l'implémentation générique est acceptée — il vous appartient de garantir que les deux
-restent interchangeables.
+une surcharge `@specialize` qui se comporte différemment de l'implémentation
+générique est acceptée — il vous appartient de garantir que les deux restent
+interchangeables.
 
 ## Projections de types associés — `Self.Item` {#associated-type-projections-self-item}
 
@@ -309,10 +303,12 @@ fait par un implémenteur.
 
 ## Types associés génériques (GAT) {#generic-associated-types-gats}
 
-Un type associé peut prendre des paramètres de type ou de valeur. Les projets qui
-déclarent ou utilisent une telle famille doivent activer `generic_associated_types`
-dans la section `[protocols]` de `Verum.toml`. Le protocole suivant
-associe chaque type d'entrée à un type de sortie.
+Un type associé peut prendre des paramètres de type ou de valeur. Les GAT sont
+activés par défaut (`[protocols].generic_associated_types = true` dans
+`Verum.toml`, nécessitant `associated_types = true`) ; les projets qui
+désactivent cet indicateur rejettent les déclarations de types associés
+génériques. Le protocole suivant associe chaque type d'entrée à un type de
+sortie.
 
 ```verum
 type Mapper is protocol {
@@ -484,7 +480,7 @@ entière à travers une référence.
 ## Bornes négatives {#negative-bounds}
 
 ```verum
-fn send_to<T: Send + !Sync>(x: T) { ... }
+fn send_to<T: Send + !Sync>(x: T) { /* ... */ }
 ```
 
 Se lit : « `T` doit être `Send` mais ne doit _pas_ être `Sync`. » Utile pour
@@ -508,26 +504,27 @@ Voir **[Système de contextes](/fr/docs/language/context-system)**.
 ## Cohérence (règle de l'orphelin) {#coherence-orphan-rule}
 
 Une implémentation `implement P for T` n'est cohérente que si :
-- Le cog définissant le protocole `P` définit également `T`, ou
-- Le cog définissant `T` définit également l'implémentation.
+- Le cog fournissant l'implémentation définit le protocole `P`, ou
+- Le cog fournissant l'implémentation définit le type `T`.
 
 Deux cogs fournissant chacun un `implement P for T` rendent les appels en aval
 ambigus, ce que la règle vise justement à prévenir.
 
-**Aujourd'hui, la vérification signale mais ne rejette pas.** Une implémentation orpheline
-compile et s'exécute, avec un diagnostic nommant les trois cogs impliqués et
-suggérant une enveloppe newtype :
+Les implémentations qui se chevauchent d'un même protocole pour un même type
+concret sans `@specialize` sont rejetées avec `error<E405>` en mode `strict`
+par défaut. Une implémentation orpheline sans chevauchement émet actuellement
+un avertissement `[coherence]` nommant les cogs impliqués et suggérant une
+enveloppe newtype :
 
-```
+```text
 warning: [coherence] Orphan implementation: `implement Display for Text`
 Protocol 'Display' is defined in cog 'Display'
 Type 'Text' is defined in cog 'external'
 Implementation is in cog 'private'
 ```
 
-Écrivez le code comme si la règle était appliquée — une future version devrait
-promouvoir cela en erreur, et l'enveloppe newtype reste de toute façon la forme
-portable.
+Écrivez le code comme si la règle de l'orphelin était strictement appliquée —
+l'enveloppe newtype constitue la forme portable.
 
 ## Protocoles marqueurs {#marker-protocols}
 
@@ -535,11 +532,11 @@ Protocoles sans méthode qui communiquent un fait au vérificateur de types.
 Tirés de `core/base/protocols.vr` :
 
 ```verum
-type Send  is protocol { };                       // sûr à déplacer entre fils d'exécution
-type Sync  is protocol { };                       // sûr à partager entre fils d'exécution
-type Copy  is protocol where Self: Clone { };     // sémantique de copie triviale
-type Sized is protocol { };                       // taille connue statiquement
-type Unpin is protocol { };                       // peut être déplacé tout en étant épinglé
+type Send  is protocol {};                  // sûr à déplacer entre fils d'exécution
+type Sync  is protocol {};                  // sûr à partager entre fils d'exécution
+type Copy  is protocol extends Clone {};    // sémantique de copie triviale
+type Sized is protocol {};                  // taille connue statiquement
+type Unpin is protocol {};                  // peut être déplacé tout en étant épinglé
 ```
 
 Le compilateur dérive automatiquement ces protocoles là où il peut les prouver ; vous

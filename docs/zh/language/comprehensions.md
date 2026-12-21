@@ -4,7 +4,7 @@ title: 推导式
 description: 统一子句语法下的列表、流、映射、集合与生成器推导式。
 locale: "zh"
 canonicalId: "language/comprehensions"
-canonicalSha256: "d547a4f6fbc5f582"
+canonicalSha256: "b7ff7201a486f324"
 slug: "/zh/docs/language/comprehensions"
 ---
 
@@ -22,7 +22,7 @@ Verum 提供了五种形式的推导式，它们共享完全相同的子句语�
 
 共享的子句语法如下：
 
-```verum
+```text
 for pattern in iterable         // 抽取元素
 let pattern [: Type] = expr     // 绑定中间值
 if condition                    // 过滤条件
@@ -57,33 +57,29 @@ let cartesian = [(a, b)
 
 ## 流 —— `stream[expr for ...]` {#streams-stream-expr-for}
 
-惰性、基于拉取（pull-based）。返回一个按需产出元素的 `Stream<T>`。适用于输入为无限流或数据量庞大的场景。
+惰性、基于拉取（pull-based）的推导式语法（也接受显式 `yield`，例如 `stream[yield n for n in source]`）。该表达式的类型检查结果为 `Stream<T>`。
 
 ```verum
-// 有界源与 `collect()` —— 这些是目前可正常工作的部分。
 let primes = stream[n for n in 2..100 if is_prime(n)];
-let found: List<Int> = primes.collect();       // -> List<Int>
 ```
 
-:::caution{title="`stream[...]` 的三项限制"}
-**不支持组合子。** `primes.take(10)` 会被拒绝，报错 `no method named 'take' found for type 'Stream<Int>'`，因此无界源（`stream[n for n in 2..]`）无法被截断为有限前缀，也完全没有消费者可用。请如上所示改用有界区间。
+:::caution{title="`stream[...]` 推导式的当前限制"}
+在当前的类型检查器中，`stream[...]` 推导式产出泛型类型 `Stream<T>`，而该类型尚未直接挂载 `StreamExt` 组合子（`take`、`collect`、`next` 等）或 `Iterator` 实现：
 
-**守卫条件必须内联书写。** 调用自由函数的 `stream[n for n in 2..100 if even(n)]` 会在运行时报错崩溃：`Type mismatch in call_closure: expected closure, got non-pointer`。而写成内联形式 `if n % 2 == 0` 则能给出正确结果，并且*列表*推导式 `[n for n in 2..100 if even(n)]` 可以正常接收该函数。问题具体出在流的降级（lowering）实现上。
+- 在 `stream[...]` 值上调用 `.collect()`、`.take()` 或 `.next()` 会被拒绝，报错 `error<E400>: no method named ... found for type 'Stream<Int>'`。
+- 使用 `for` 遍历 `stream[...]` 值会被拒绝，报错 `error<E405>: no implementation proves Stream<Int>: core::base::iterator::Iterator`。
 
-**`collect()` 需要为其绑定添加类型注解。** `let got = s.collect();` 会因类型未完全确定而被拒绝。请写作 `let got: List<Int> =`。
+如需使用带有组合子（`take`、`filter`、`map`、`chunks`、`throttle`、`collect` 等）的可用异步流，请使用 `core.async.stream` 中的构造器（`iter`、`stream_from_fn`、`stream_unfold`、`stream_repeat` 等）以及 `Stream` / `StreamExt` 协议。
 :::
 
-流推导式可以与产出流的方法组合使用：
+流推导式接受任意可迭代源或 `Stream<T>`，例如文本的行序列：
 
 ```verum
-// `|> .method(args)` 是真实语法（语法规则：`pipe_method_call`），但
-// `byte_stream` 与 `utf8_chunks` 并不是——读取者可以从文本获取行，
-// 或从带缓冲读取器获取行，其 `lines()` 来自 `BufRead` 协议。
 let text  = read_to_string(&path)?;
 let errors = stream[l for l in text.lines() if l.starts_with("ERROR")];
 ```
 
-有关 `Stream` 组合子（`take`、`filter`、`map`、`chunk`、`throttle` 等），请参阅 [`stdlib/async`](/zh/docs/stdlib/async)。
+有关 `Stream` 与 `StreamExt` 组合子（`take`、`filter`、`map`、`chunks`、`throttle` 等），请参阅 [`stdlib/async`](/zh/docs/stdlib/async)。
 
 ## 映射 —— `{key: val for ... }` {#maps-key-val-for}
 
@@ -119,22 +115,17 @@ let unique_domains = set{
 };
 ```
 
-:::caution{title="`let` 子句不会进行过滤"}
+:::caution{title="`let` 子句必须是不可反驳的——它不会进行过滤"}
 
-`let Maybe.Some((_, domain)) = email.split_once(&"@")` 可以通过解析——`let` 子句接收一个模式——但模式**不匹配**的那一行仍然会被产出，而不会被丢弃。过滤请用 `if` 子句；绑定请用 `let` 子句。
+推导式的 `let` 子句对每一行执行一次绑定，并且必须总是匹配成功。编写诸如 `let Maybe.Some((_, domain)) = email.split_once(&"@")` 这样的可反驳限定变体模式会在编译期被拒绝，报错 `error<E429>: a qualified variant pattern cannot bind in a comprehension's 'let' clause — the clause binds once per row and must always match`。
+
+请先用 `if` 子句过滤，再用 `let` 绑定：
 
 ```verum
 fn main() {
     let addresses = ["a@x.test", "b@y.test", "no-at-sign"];
 
-    // 仅使用 `let` —— 不含 `@` 的那一行仍会被保留。
-    let unfiltered = set{
-        domain
-        for email in addresses
-        let Maybe.Some((_, domain)) = email.split_once(&"@")
-    };
-
-    // 先 `if` 后绑定 —— 不含 `@` 的那一行会被丢弃。
+    // 先用 `if` 过滤，再用 `let` 绑定匹配到的二元组。
     let filtered = set{
         pair.1
         for email in addresses
@@ -142,12 +133,9 @@ fn main() {
         let pair = email.split_once(&"@").unwrap()
     };
 
-    print(unfiltered.len());   // 3
     print(filtered.len());     // 2
 }
 ```
-
-经 `verum run` 实测：输出依次为 `3` 与 `2`。
 :::
 
 ## 生成器 —— `gen{expr for ... }` {#generators-gen-expr-for}
@@ -161,12 +149,15 @@ fn window_pairs<T: Clone>(xs: &List<T>) -> some I: Iterator<Item = (T, T)> {
 }
 ```
 
-像使用任何其他迭代器一样消费生成器——用 `for` 驱动它，或者用 `.collect()` 将其物化：
+通过迭代器协议消费生成器（或将其隐藏在 `some I: Iterator<Item = T>` 之后）：
 
 ```verum
 let g = gen{ i * i for i in 0..5 };
-let squares: List<Int> = g.collect();   // [0, 1, 4, 9, 16]
 ```
+
+:::caution{title="`gen{...}` 表达式的当前限制"}
+尽管 `core.async.generator.Generator<T>` 实现了 `Iterator`，但 `gen{...}` 表达式推断出的泛型类型 `Generator<T>` 在类型检查器中尚未接入 `Iterator` 的方法分派：调用 `.collect()` 或 `.next()` 会产生 `error<E400>`，用 `for` 遍历会产生 `error<E405>`。当前如需可运行的惰性迭代器，请使用 `core.async.generator` 中的构造器（`Generator.from_fn`、`generator_from_fn`、`generator_unfold`、`generator_range`、`generator_repeat`、`generator_successors`），或定义生成器函数（`fn*`）。
+:::
 
 有一点解析规则需要注意：直接放在可迭代位置上（`for v in gen{…}`）时，`{` 会被解析为循环体——请先将生成器绑定到 `let` 变量，或者用圆括号括起来 `(gen{…})`。这与在 `if` 条件中使用记录字面量时的消歧规则相同。
 
@@ -230,7 +221,7 @@ let lazy_r = stream[0..100];             // 惰性 [0, 100)
 let inc    = stream[0..=100];            // 惰性 [0, 100]
 ```
 
-流字面量会脱糖为 [`stdlib/async`](/zh/docs/stdlib/async) 中的构造器；它们严格来说只是 `Stream.from_iter`、`Stream.range` 等函数的语法便利。
+流字面量已被解析器接受（`stream_literal_expr`）并具有 VBC 降级实现，但独立的流字面量类型推断目前需要额外的类型上下文。当前如需可运行的流，请使用 `core.async.stream` 中的构造器（`iter`、`stream_once`、`stream_empty`、`stream_repeat`、`stream_repeat_n`、`stream_from_fn`、`stream_unfold`、`interval`；见 [`stdlib/async`](/zh/docs/stdlib/async)）。
 
 ## 流模式 {#stream-patterns}
 

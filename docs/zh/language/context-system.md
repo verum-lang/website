@@ -4,7 +4,7 @@ title: 上下文系统
 description: "Verum 文档：上下文系统。"
 locale: "zh"
 canonicalId: "language/context-system"
-canonicalSha256: "0da594c6d705a9a5"
+canonicalSha256: "68a7821bd4325b8f"
 slug: "/zh/docs/language/context-system"
 ---
 
@@ -24,11 +24,11 @@ Verum 提供两种互补的依赖注入机制。
 **还有其他内置上下文可用。** 可通过以下命令列出它们的声明：
 
 ```bash
-grep -rcE '^ *(public |pub )?context +[A-Za-z_]' core/ --include='*.vr' \
+grep -rcE '^ *(public(\([^)]*\))? |pub(\([^)]*\))? )?context +(async +|type +|protocol +)?[A-Za-z_]' core/ --include='*.vr' \
   | grep -v ':0'
 ```
 
-一共三十三个，分布在八个文件中。除上述十个之外，还包括：`core/meta/contexts.vr` 中的十四个编译期上下文——`TypeInfo`、`AstAccess`、`CompileDiag`、`Hygiene`、`StageInfo`、`MacroState`、`MetaRuntime`、`MetaBench`、`BuildAssets`、`CodeSearch`、`DepGraph`、`ProjectInfo`、`Schema`、`SourceMap`；三个用于自动微分的上下文（`AutodiffContext`、`GradientTape`、`GradientAccumulation`）；三个用于分布式计算的上下文（`ClusterContext`、`RdmaContext`、`Supervision`）；以及 `PrecisionMode`、`ComputeDevice` 和 `Benchmark`。在确认这些内置上下文都不满足需求后，再自行声明新的上下文。
+一共三十四项声明，分布在十个文件中。除上述十个标准运行时上下文（包括 `core/base/log.vr` 中的 `context type Logger is protocol` 以及 `core/context/standard.vr` 中的 `context Logger`）之外，还包括：`core/meta/contexts.vr` 中的十四个编译期上下文——`TypeInfo`、`AstAccess`、`CompileDiag`、`Hygiene`、`StageInfo`、`MacroState`、`MetaRuntime`、`MetaBench`、`BuildAssets`、`CodeSearch`、`DepGraph`、`ProjectInfo`、`Schema`、`SourceMap`；三个用于自动微分的上下文（`AutodiffContext`、`GradientTape`、`GradientAccumulation`）；两个用于分布式计算的上下文（`RdmaContext`、`Supervision`）；以及 `PrecisionMode`、`ComputeDevice`、`AllocationContext` 和 `Benchmark`。在确认这些内置上下文都不满足需求后，再自行声明新的上下文。
 
 在这些文档页面中遇到的所有其他名称——如 `IO`、`Http`、`Store`、`Network` 等——都是**示例自行声明的**上下文。它们仅用于演示，并非标准库内置提供：若作用域内没有 `context Http { ... }` 声明，直接写 `using [Http]` 会触发编译错误。声明一个上下文只需一行代码：
 
@@ -137,12 +137,12 @@ fn scoped_reads() -> Int {
 ## 上下文子句语法 {#context-clause-syntax}
 
 ```verum
-fn f() using [A, B, C] { ... }           // 必需的上下文
-fn f() using [A, !IO] { ... }            // 需要 A，禁止 IO
-fn f() using [A if cfg.debug] { ... }    // 条件上下文
-fn f() using [A.readonly()] { ... }      // 经转换的能力
-fn f() using [A as primary] { ... }      // 别名上下文
-fn f() using [db: Database] { ... }      // 命名绑定（标识符绑定）
+fn f_req() using [A, B, C] { /* ... */ }           // 必需的上下文
+fn f_neg() using [A, !IO] { /* ... */ }            // 需要 A，禁止 IO
+fn f_cfg() using [A if cfg.debug] { /* ... */ }    // 条件上下文
+fn f_tr()  using [A.readonly()] { /* ... */ }      // 经转换的能力
+fn f_als() using [A as primary] { /* ... */ }      // 别名上下文
+fn f_nam() using [db: Database] { /* ... */ }      // 命名绑定（标识符绑定）
 ```
 
 完整文法允许上下文列表中出现五种条目：
@@ -163,13 +163,13 @@ extended_context_item = negative_context       (* !Context          *)
     but 'Zlog' is excluded via `using [!Zlog]` in 'caller'
 
 :::info{title="编译器如何处理该违约"}
-这是一项**错误**，会导致构建失败。`Verum.toml` 中的 `[context] unresolved_policy` 用于选择严重级别，四个配置选项如今各有不同行为：
+这是一项**错误**，会导致构建失败。`Verum.toml`（或历史小写文件名 `verum.toml`）中的 `[context] unresolved_policy` 控制严重级别：
 
 | `unresolved_policy` | 退出码 | 诊断级别 | 消息输出 |
 |---|---|---|---|
 | 未设置（默认） | 非零 | error | 显示 |
 | `"error"` | 非零 | error | 显示 |
-| `"warn"` | 0 | none | 显示 |
+| `"warn"` | 0 | warning | 显示 |
 | `"allow"` | 0 | none | 静默 |
 
 被排除的名称也必须是真实存在的上下文：`using [!Databse]` 会触发 `error<E605>: undefined context`，而不是被静默忽略，从而防止拼写错误被误认为有效保证。
@@ -190,7 +190,7 @@ fn sum(xs: &List<Int>) -> Int using Pure {
 ```verum
 using WebRequest = [Database, Logger, Cache, Metrics, Clock];
 
-fn handle(req: Request) -> Response using [WebRequest] { ... }
+fn handle(req: Request) -> Response using [WebRequest] { /* ... */ }
 ```
 
 上下文组本质上就是命名列表，可以相互组合。
@@ -206,25 +206,25 @@ context Store {
     fn readonly() -> Store;
 }
 
-fn analyse() using [Store.readonly()] { ... }
+fn analyse() using [Store.readonly()] { /* ... */ }
 ```
 
 每个片段都是上下文上的普通方法，其实际降级（lowering）方式也正是如此：编译器取出提供的上下文，调用指定的转换方法，并将返回值安装为函数体作用域内的上下文。多个片段从左到右链式调用：
 
 ```verum
-fn audited() using [Store.readonly().traced()] { ... }
+fn audited() using [Store.readonly().traced()] { /* ... */ }
 ```
 
 转换方法没有固定清单——上下文声明了什么方法就可以使用什么方法。因此转换的语义完全由声明它的上下文决定：上面的 `readonly()` 返回一个 `write` 为空操作或 panic 的 `Store`，语言本身并不会替你强制执行这一承诺。
 
-:::note{title="该方法确实会受检查——此前的警告已过时"}
-调用上下文未声明的方法会在编译期被拒绝，并给出专属诊断信息：
+:::info{title="上下文方法会在编译期受到检查"}
+调用上下文未声明的方法会在编译期以 `error<E606>` 拒绝：
 
-    context Store { fn read(url: Text) -> Text; }
-    fn f(k: Text) -> Text using [Store] { Store.nonexistent(k) }
-      -> error<E606>: context `Store` has no method `nonexistent`
-
-同一个文件中如果只使用已声明的 `Store.read` 则可干净地通过编译，说明确实是该检查触发了拒绝，而非示例因其他原因失败。本页早先曾给出相反的说法，那是在 `E606` 诊断存在之前写的。
+```text
+context Store { fn read(url: Text) -> Text; }
+fn f(k: Text) -> Text using [Store] { Store.nonexistent(k) }
+  -> error<E606>: context `Store` has no method `nonexistent`
+```
 :::
 
 ### 命名与别名上下文 {#named-and-aliased-contexts}
@@ -247,7 +247,7 @@ fn maybe_log(msg: &Text)
 }
 ```
 
-`cfg.flag` 是来自 `verum.toml` 特性配置的编译期布尔值。使用 `--features analytics` 编译会启用该条件能力；未启用时，既不要求提供该上下文，也不会生成相关代码。
+`cfg.flag` 是来自 `Verum.toml` 特性配置的编译期布尔值。使用 `--features analytics` 编译会启用该条件能力；未启用时，既不要求提供该上下文，也不会生成相关代码。
 
 条件还可以是：
 
@@ -289,7 +289,7 @@ context protocol Clock {
 }
 ```
 
-等价的类型定义形式是 `context type Clock is protocol { ... };`。这两种形式保留相同的泛型参数、关联类型、约束条件和上下文方法契约。普通的上下文记录不是协议，不能作为 `implement` 声明中的协议。
+等价的类型定义形式是 `context type Clock is protocol { ... };`。这两种形式保留相同的泛型参数、关联类型、约束条件和上下文方法契约。普通的上下文记录不是协议，不能作为 `implement` 声明中的协议；反过来，未带 `context` 声明的普通约束协议也不能在 `using [...]` 子句中请求。上下文协议的方法既可以直接调用，也可以绑定为方法值。
 
 重命名挂载会保留所选协议的身份。通过其 `using` 绑定发起的调用会检查声明的参数与返回类型，包括该方法所需的任何额外上下文。导入一个类型并不会连带挂载其字段所使用的类型或上下文；请在自己的源码中显式挂载所使用的每一个名称。
 
@@ -300,11 +300,11 @@ context protocol Clock {
 ```verum
 // 运行时上下文——在调用点显式指定提供者
 fn handle(req: Request) -> Response
-    using [Database, Logger, Clock] { ... }
+    using [Database, Logger, Clock] { /* ... */ }
 
 // 元上下文——提供者是编译器，隐式提供
 meta fn derive_eq<T>() -> TokenStream
-    using [TypeInfo, AstAccess, CompileDiag] { ... }
+    using [TypeInfo, AstAccess, CompileDiag] { /* ... */ }
 ```
 
 语言内置了十四个元编程专用上下文：`BuildAssets`、`TypeInfo`、`AstAccess`、`CompileDiag`、`MetaRuntime`、`MacroState`、`CodeSearch`、`ProjectInfo`、`SourceMap`、`Schema`、`DepGraph`、`MetaBench`、`StageInfo`、`Hygiene`。像 `MetaCore = [TypeInfo, AstAccess, CompileDiag]` 这样的复合组对应运行时上下文的 `using WebRequest = [...]` 模式。完整的 API 界面请参阅 **[标准库 → meta](/zh/docs/stdlib/meta)**。
@@ -394,7 +394,7 @@ provide_stmt    = 'provide' , ( provide_layer | provide_single | provide_multi )
 
 ## 综合示例——装配一个 Web 服务 {#worked-example-wiring-a-web-service}
 
-典型的顶层入口点会一次性分层装配所有上下文。下面展示的是一个**结构示意**，而非可直接粘贴运行的完整程序：`ConsoleLogger`、`PrometheusMetrics`、`HttpServer`、`Request`/`Response` 和 `ok_response` 需要由你自行提供——`core` 仅提供 `PgConfig`、`PgAdapter`、`SystemClock` 和 `LogLevel`，此处其余类型均非内置。
+典型的顶层入口点会一次性分层装配所有上下文。下面展示的是一个结构示意，而非可独立运行的完整程序：`ConsoleLogger`、`PrometheusMetrics`、`HttpServer`、`Request`/`Response` 和 `ok_response` 需要由应用自行提供——`core` 提供了 `PgConfig`、`PgAdapter`、`LogLevel` 以及 `SystemClock`（通过 `core.database.sqlite.native.l0_vfs.clock.system_clock()`）。
 
 ```verum
 fn main() {
@@ -421,13 +421,13 @@ async fn handle(req: Request) -> Response
 
 多绑定形式的 `provide` 接收逗号分隔的绑定列表以及一个**强制的代码块**——这些绑定仅在该块的作用域内有效。单个绑定可以使用 `provide X = v;` 使其持续到外围作用域结束，也可以使用 `provide X = v { ... }`。
 
-`handle` 函数在签名中声明了它所需的每一项能力；如果在未声明 `[Clock]` 的函数中调用 `Clock.now()`，编译器会予以拒绝——报错 `error<E801>: context 'Clock' used but not declared in function signature`。
+`handle` 函数在签名中声明了它所需的每一项能力。在未声明所需能力（或未通过 `provide` 提供）的情况下调用上下文操作或需要上下文的函数，编译器会以 `error<E613>: context 'Database' used but not declared in function signature` 拒绝。
 
 该能力义务会向上传播。在未声明任何上下文的函数中调用 `handle(req)` 会被拒绝：
 
 ```verum
 fn caller() { handle(req); }
-// error<E801>: context `Database` used but not declared in
+// error<E613>: context `Database` used but not declared in
 //              function signature
 ```
 
@@ -452,7 +452,7 @@ async fn test_handler() {
 ```
 
 :::note{title="这四个之中哪些由标准库提供，哪些由你编写"}
-`core/` 提供了这些**上下文声明**——`Logger`、`Clock`、`Database`、`Metrics` 以及其他 29 个上下文都声明在 `core/context/standard.vr` 中——而在上述替身实现中，标准库仅提供了其中一个：`NullLogger`（`core/base/log.vr:535`）。其余三个需要由你自行编写，这正是设计使然而非功能缺失：测试替身应当针对你自己的数据模式编写，而不是针对库作者的假设。
+`core/` 提供了标准运行时上下文——`Logger`、`Clock`、`Database`、`Metrics` 以及另外五个在 `core/context/standard.vr` 中，外加 `core/context/random.vr` 中的 `Random`（以及 `core/` 其余模块中的 24 个领域与元上下文）——以及上述测试替身中的一个：`NullLogger`（`core/base/log.vr`）。其余三个需要由你针对自己的应用数据模式自行定义：
 
 ```verum
 // 示例中换入的这三个类型由测试代码自行声明，而非来自 core。
@@ -472,5 +472,5 @@ type NullMetrics is {};
 - **[异步与并发](/zh/docs/language/async-concurrency)** —— 上下文如何在任务间流动。
 - **[架构 → 执行环境 (θ+)](/zh/docs/architecture/execution-environment)** —— 上下文如何与内存 / 恢复 / 并发模型交互。
 - **[架构 → 运行时层级](/zh/docs/architecture/runtime-tiers)** —— 运行时如何实现任务局部存储。
-- **[HTTP 服务教程](/zh/docs/tutorials/http-service)** —— `Layer.new().with_...(...)` 的端到端用法。
+- **[HTTP 服务教程](/zh/docs/tutorials/http-service)** —— HTTP 服务中端到端的上下文注入与模拟测试。
 - **[实践指南 → 共享状态](/zh/docs/cookbook/shared-state)** —— 何时适合用 `Mutex` 包装上下文。

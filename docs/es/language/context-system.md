@@ -4,7 +4,7 @@ title: Sistema de contextos
 description: "Documentación de Verum: Sistema de contextos."
 locale: "es"
 canonicalId: "language/context-system"
-canonicalSha256: "0da594c6d705a9a5"
+canonicalSha256: "68a7821bd4325b8f"
 slug: "/es/docs/language/context-system"
 ---
 
@@ -31,18 +31,20 @@ Los diez que utilizarás en el código habitual son `Logger`, `Database`,
 **Hay otros contextos disponibles.** Lista sus declaraciones con:
 
 ```bash
-grep -rcE '^ *(public |pub )?context +[A-Za-z_]' core/ --include='*.vr' \
+grep -rcE '^ *(public(\([^)]*\))? |pub(\([^)]*\))? )?context +(async +|type +|protocol +)?[A-Za-z_]' core/ --include='*.vr' \
   | grep -v ':0'
 ```
 
-Treinta y tres, en ocho archivos. Además de los diez anteriores: catorce
-contextos de tiempo de compilación en `core/meta/contexts.vr` —`TypeInfo`,
+Treinta y cuatro declaraciones en diez archivos. Además de los diez contextos
+estándar de tiempo de ejecución (incluido `context type Logger is protocol` en
+`core/base/log.vr` junto a `context Logger` en `core/context/standard.vr`):
+catorce contextos de tiempo de compilación en `core/meta/contexts.vr` —`TypeInfo`,
 `AstAccess`, `CompileDiag`, `Hygiene`, `StageInfo`, `MacroState`,
 `MetaRuntime`, `MetaBench`, `BuildAssets`, `CodeSearch`, `DepGraph`,
 `ProjectInfo`, `Schema`, `SourceMap`—, tres para diferenciación automática
-(`AutodiffContext`, `GradientTape`, `GradientAccumulation`), tres para
-trabajo distribuido (`ClusterContext`, `RdmaContext`, `Supervision`), más
-`PrecisionMode`, `ComputeDevice` y `Benchmark`. Declara los tuyos propios
+(`AutodiffContext`, `GradientTape`, `GradientAccumulation`), dos para trabajo
+distribuido (`RdmaContext`, `Supervision`), más `PrecisionMode`,
+`ComputeDevice`, `AllocationContext` y `Benchmark`. Declara los tuyos propios
 solo después de revisar esa lista.
 
 Cualquier otro nombre que encuentres en estas páginas —`IO`, `Http`, `Store`,
@@ -190,12 +192,12 @@ compilación.
 ## Sintaxis de la cláusula de contexto {#context-clause-syntax}
 
 ```verum
-fn f() using [A, B, C] { ... }           // contextos requeridos
-fn f() using [A, !IO] { ... }            // A requerido, IO prohibido
-fn f() using [A if cfg.debug] { ... }    // condicional
-fn f() using [A.readonly()] { ... }      // capacidad transformada
-fn f() using [A as primary] { ... }      // con alias
-fn f() using [db: Database] { ... }      // nombrado (enlace a identificador)
+fn f_req() using [A, B, C] { /* ... */ }           // contextos requeridos
+fn f_neg() using [A, !IO] { /* ... */ }            // A requerido, IO prohibido
+fn f_cfg() using [A if cfg.debug] { /* ... */ }    // condicional
+fn f_tr()  using [A.readonly()] { /* ... */ }      // capacidad transformada
+fn f_als() using [A as primary] { /* ... */ }      // con alias
+fn f_nam() using [db: Database] { /* ... */ }      // nombrado (enlace a identificador)
 ```
 
 La gramática completa permite cinco clases de elementos en una lista de contextos:
@@ -219,13 +221,14 @@ llame». Una función que declara `using [!Ctx]` y llama a otra cuya cláusula
 
 :::info{title="Qué hace el compilador con esto"}
 Es un **error** y la compilación falla. `[context] unresolved_policy` en
-`Verum.toml` elige la severidad, y ahora los cuatro ajustes difieren:
+`Verum.toml` (o el nombre heredado en minúsculas `verum.toml`) controla la
+severidad:
 
 | `unresolved_policy` | código de salida | diagnóstico | mensaje |
 |---|---|---|---|
 | ausente (predeterminado) | distinto de cero | error | mostrado |
 | `"error"` | distinto de cero | error | mostrado |
-| `"warn"` | 0 | ninguno | mostrado |
+| `"warn"` | 0 | advertencia | mostrado |
 | `"allow"` | 0 | ninguno | silencioso |
 
 La exclusión también debe nombrar un contexto real: `using [!Databse]` es
@@ -248,7 +251,7 @@ fn sum(xs: &List<Int>) -> Int using Pure {
 ```verum
 using WebRequest = [Database, Logger, Cache, Metrics, Clock];
 
-fn handle(req: Request) -> Response using [WebRequest] { ... }
+fn handle(req: Request) -> Response using [WebRequest] { /* ... */ }
 ```
 
 Los grupos son simplemente listas con nombre. Se componen entre sí.
@@ -266,7 +269,7 @@ context Store {
     fn readonly() -> Store;
 }
 
-fn analyse() using [Store.readonly()] { ... }
+fn analyse() using [Store.readonly()] { /* ... */ }
 ```
 
 Cada segmento es un método ordinario sobre el contexto, y así es exactamente
@@ -275,7 +278,7 @@ nombrado sobre él e instala el resultado como contexto para el cuerpo. Los
 segmentos se encadenan de izquierda a derecha:
 
 ```verum
-fn audited() using [Store.readonly().traced()] { ... }
+fn audited() using [Store.readonly().traced()] { /* ... */ }
 ```
 
 No existe una lista fija de nombres de transformación: puede usarse cualquier
@@ -284,18 +287,15 @@ tanto, del contexto que la declara: `readonly()` arriba devuelve un `Store` cuyo
 `write` es una operación nula o un `panic`, y el lenguaje no hace cumplir esa
 promesa por ti.
 
-:::note{title="El método SÍ se verifica — esta advertencia estaba desactualizada"}
+:::info{title="Los métodos de contexto se verifican en tiempo de compilación"}
 Llamar a un método que el contexto no declara se rechaza en tiempo de
-compilación con su propio diagnóstico:
+compilación con `error<E606>`:
 
-    context Store { fn read(url: Text) -> Text; }
-    fn f(k: Text) -> Text using [Store] { Store.nonexistent(k) }
-      -> error<E606>: context `Store` has no method `nonexistent`
-
-El mismo archivo solo con el `Store.read` declarado compila limpio, de modo
-que el rechazo se debe a que la comprobación se dispara y no a que el ejemplo
-falle por otra razón. La página decía anteriormente lo contrario; fue escrita
-antes de que existiera `E606`.
+```text
+context Store { fn read(url: Text) -> Text; }
+fn f(k: Text) -> Text using [Store] { Store.nonexistent(k) }
+  -> error<E606>: context `Store` has no method `nonexistent`
+```
 :::
 
 ### Contextos nombrados y con alias {#named-and-aliased-contexts}
@@ -325,7 +325,7 @@ fn maybe_log(msg: &Text)
 ```
 
 `cfg.flag` es un booleano en tiempo de compilación procedente de las
-características (*features*) de `verum.toml`. Compilar con `--features analytics`
+características (*features*) de `Verum.toml`. Compilar con `--features analytics`
 habilita la capacidad condicional; sin ella, el contexto no se requiere ni se emite.
 
 La condición también puede ser:
@@ -376,7 +376,10 @@ La forma equivalente de definición de tipo es `context type Clock is protocol {
 Ambas formas preservan los mismos parámetros genéricos, tipos asociados,
 restricciones y contratos de métodos de contexto. Un registro de contexto
 simple no es un protocolo y no puede usarse como protocolo en una declaración
-`implement`.
+`implement`; a la inversa, un protocolo de restricción simple declarado sin
+`context` no puede solicitarse en una cláusula `using [...]`. Los métodos de
+protocolo de contexto también pueden enlazarse como valores de método además de
+invocarse directamente.
 
 Un `mount` renombrado conserva la identidad del protocolo seleccionado. Las
 llamadas a través de su enlace `using` comprueban los tipos de argumentos y
@@ -396,11 +399,11 @@ tiempo de ejecución.
 ```verum
 // Contexto en tiempo de ejecución — proveedor explícito en el sitio de llamada
 fn handle(req: Request) -> Response
-    using [Database, Logger, Clock] { ... }
+    using [Database, Logger, Clock] { /* ... */ }
 
 // Metacontexto — el proveedor es el compilador, implícito
 meta fn derive_eq<T>() -> TokenStream
-    using [TypeInfo, AstAccess, CompileDiag] { ... }
+    using [TypeInfo, AstAccess, CompileDiag] { /* ... */ }
 ```
 
 Catorce contextos específicos de metaprogramación vienen integrados en el
@@ -538,10 +541,11 @@ provide_stmt    = 'provide' , ( provide_layer | provide_single | provide_multi )
 ## Ejemplo resuelto — cableado de un servicio web {#worked-example-wiring-a-web-service}
 
 Un punto de entrada de nivel superior típico organiza cada contexto una sola vez.
-Este es una FORMA, no un programa que puedas pegar directamente: `ConsoleLogger`,
-`PrometheusMetrics`, `HttpServer`, `Request`/`Response` y `ok_response` te
-corresponde suministrarlos a ti — `core` provee `PgConfig`, `PgAdapter`,
-`SystemClock` y `LogLevel`, y nada más aquí.
+Este es un boceto estructural, no un programa independiente: `ConsoleLogger`,
+`PrometheusMetrics`, `HttpServer`, `Request`/`Response` y `ok_response` los
+suministra la aplicación — `core` incluye `PgConfig`, `PgAdapter`, `LogLevel`
+y `SystemClock` (mediante
+`core.database.sqlite.native.l0_vfs.clock.system_clock()`).
 
 ```verum
 fn main() {
@@ -571,16 +575,17 @@ OBLIGATORIO: los enlaces están en ámbito para el bloque y nada más. Un único
 enlace puede usar `provide X = v;` para extenderse hasta el final del ámbito
 circundante, o `provide X = v { ... }`.
 
-La función `handle` declara todas las capacidades que necesita en su firma, y
-`Clock.now()` dentro de una función que NO declaró `[Clock]` se rechaza —
-`error<E801>: context 'Clock' used but not declared in function signature`.
+La función `handle` declara todas las capacidades que necesita en su firma.
+Invocar una operación de contexto o una función que requiere contexto sin
+declarar la capacidad necesaria (o suministrarla mediante `provide`) se rechaza
+con `error<E613>: context 'Database' used but not declared in function signature`.
 
 La obligación se propaga. Llamar a `handle(req)` desde una función que no
 declara contextos se rechaza:
 
 ```verum
 fn caller() { handle(req); }
-// error<E801>: context `Database` used but not declared in
+// error<E613>: context `Database` used but not declared in
 //              function signature
 ```
 
@@ -608,11 +613,12 @@ async fn test_handler() {
 ```
 
 :::note{title="Cuál de esos cuatro viene incluido y cuáles escribes tú"}
-`core/` incluye los CONTEXTOS —`Logger`, `Clock`, `Database`, `Metrics` y otros
-29 están declarados en `core/context/standard.vr`— y exactamente uno de los
-dobles anteriores: `NullLogger` (`core/base/log.vr:535`). Los otros tres son
-tuyos, y esto es por diseño más que una carencia: un doble se escribe contra
-tu esquema, no contra el de la biblioteca.
+`core/` incluye los contextos estándar de tiempo de ejecución —`Logger`,
+`Clock`, `Database`, `Metrics` y otros cinco en `core/context/standard.vr`, más
+`Random` en `core/context/random.vr` (junto con otros 24 contextos de dominio y
+meta en el resto de `core/`)— y uno de los dobles de prueba anteriores:
+`NullLogger` (`core/base/log.vr`). Los otros tres te corresponde definirlos
+contra el esquema de tu aplicación:
 
 ```verum
 // Los tres que el ejemplo intercambia los declara la prueba, no core.
@@ -638,6 +644,6 @@ Compilación completa en [tutorial de servicio HTTP](/es/docs/tutorials/http-ser
 - **[Arquitectura → niveles de ejecución](/es/docs/architecture/runtime-tiers)**
   — cómo implementa el entorno de ejecución el almacenamiento local a la tarea.
 - **[Tutorial de servicio HTTP](/es/docs/tutorials/http-service)** —
-  uso integral de `Layer.new().with_...(...)`.
+  inyección de contextos de extremo a extremo y pruebas con dobles (*mocks*) en un servicio HTTP.
 - **[Recetario → estado compartido](/es/docs/cookbook/shared-state)** — cuándo
   un contexto envuelto en `Mutex` es la forma adecuada.

@@ -26,10 +26,11 @@ For the conceptual story see
 [Verification → actic-dual](../verification/actic-dual.md). This
 page documents the actual stdlib surface.
 
-## 1. The seven ε-primitives
+## 1. The eight ε-primitives
 
-The DC-side recognises seven canonical ε-primitives — the
-operational verbs an articulation can be activated through:
+The DC-side recognises eight ε-primitives — the seven canonical
+Diakrisis Actic primitives plus `EpsilonClassify` for ontology
+classification:
 
 ```verum
 public type Primitive is
@@ -43,8 +44,9 @@ public type Primitive is
   | EpsilonClassify;   // place a thing in a taxonomy
 ```
 
-Every variant carries the `Epsilon` prefix, and there are EIGHT —
-`EpsilonClassify` is easy to miss when writing an exhaustive `match`.
+Every variant carries the `Epsilon` prefix, and there are eight in
+total — `EpsilonClassify` must be handled alongside the seven classic
+primitives in an exhaustive `match`.
 
 Every action in the system lifts to *exactly one* primitive. The
 audit gate `verum audit --epsilon` enumerates every
@@ -53,10 +55,13 @@ DC-side counterpart of `--framework-axioms`.
 
 ## 2. The four core types
 
+Alongside `Primitive` above, `core.action` defines three core data
+types — `Enactment` (`core.action.enactments`), `Articulation`
+(`core.action.articulation`), and `EffectKind` (`core.action.effects`):
+
 ```verum
-// An enactment is a NAMED SEQUENCE of primitives with an activation
-// rank and the articulation it discharges — not a single primitive plus
-// a certificate.
+// An enactment is a named sequence of primitives with an activation
+// rank and the articulation it enacts.
 public type Enactment is {
     name:            Text,
     steps:           List<Primitive>,
@@ -64,14 +69,13 @@ public type Enactment is {
     articulation:    Articulation,
 };
 
-// The third field is `lineage`, not `payload`.
 public type Articulation is {
     framework: Text,                // e.g. "lurie_htt"
     citation:  Text,                // e.g. "HTT 6.2.2.7"
     lineage:   Text,
 };
 
-// Eight effects named after the MONAD each denotes.
+// Eight effects named after the monad family each denotes.
 public type EffectKind is
     PureEffect
   | ReaderEffect
@@ -83,40 +87,43 @@ public type EffectKind is
   | IoEffect;
 ```
 
-`Enactment` ties an `Articulation` (what is being claimed) to a
-`Primitive` (how it is being activated) plus an optional
-verification certificate and a gauge-canonical equivalence-class
-witness for the counit identity.
+`Enactment` pairs an `Articulation` (what is being claimed) with its
+ordered `steps: List<Primitive>` (how it is enacted) and
+`activation_rank: Int`. Gauge canonicalisation for the counit identity
+is provided separately by `core.action.gauge.canonicalise`.
 
 ## 3. Monad protocols — the categorical infrastructure
 
-`core.action` ships a small set of monad protocols used by the
-ε-primitives to compose:
+`core.action.effects` ships three monad protocols used by the Kleisli
+effect catalogue:
 
 ```verum
-public type Monad is protocol {
-    type T<A>;
-    fn pure<A>(x: A) -> Self.T<A>;
-    fn bind<A, B>(m: Self.T<A>, f: fn(A) -> Self.T<B>) -> Self.T<B>;
+public type EffectMonad is protocol {
+    fn pure<A>(self, a: A) -> Self;
+    fn bind<A, B>(self, f: fn(A) -> Self) -> Self;
 };
 
-public type StrongMonad is protocol extends Monad {
-    fn strength<A, B>(a: A, m: Self.T<B>) -> Self.T<(A, B)>;
+public type StrongMonad is protocol {
+    fn strength<A, B>(self, a: A) -> Self;
 };
 
 public type Commutative is protocol {};
 ```
 
-Plus a per-primitive monad in `core/action/monads/`:
+Concrete monad data types and standalone operators live in
+`core/action/monads/`:
 
-| File | Monad | What it does |
-|------|-------|--------------|
-| `monads/state.vr` | `State<S, A>` | pass state of type `S` from one computation to the next and produce a value of type `A` |
-| `monads/writer.vr` | `WriterM<W>` | accumulate a log over enactment chains |
-| `monads/reader.vr` | `ReaderM<R>` | thread environment through enactments |
-| `monads/nondeterm.vr` | `Nondeterm<A>` | enumerate finite alternatives in order |
-| `monads/io.vr` | `IoM` | runtime I/O effect |
-| `monads/either.vr` | `EitherM<E>` | failure-handling monad |
+| File | Type | What it does |
+|------|------|--------------|
+| `monads/pure.vr` | `Pure<A>` | identity monad `Identity(A)` (commutative) |
+| `monads/reader.vr` | `Reader<R, A>` | thread read-only environment `R` through enactments (commutative) |
+| `monads/writer.vr` | `Writer<W, A>` | accumulate a monoidal output `W` over enactment chains (commutative when `W` is commutative) |
+| `monads/state.vr` | `State<S, A>` | pass state of type `S` from one computation to the next and produce a value of type `A` (non-commutative) |
+| `monads/probability.vr` | `Probability<A>` | weighted finite discrete distributions (commutative under independent tensor) |
+| `monads/quantum.vr` | `Quantum<A>` | amplitude-weighted quantum effect monad |
+| `monads/nondeterm.vr` | `Nondeterm<A>` | enumerate finite alternatives in order (commutative) |
+| `monads/exception.vr` | `Exception<E, A>` | short-circuiting failure monad `Throw(E) \| Done(A)` (non-commutative) |
+| `monads/io.vr` | `Io<A>` | deferred runtime I/O effect (non-commutative) |
 
 `state_run` returns the computed value followed by the final state. In this example, `state_modify` increments the input and `state_bind` passes the updated state to `state_get`. Calling `value_and_state(18)` returns `(20, 20)`.
 
@@ -155,8 +162,15 @@ output in that order.
 proof theory) that surfaces *games* as first-class objects:
 
 ```verum
-public type Locus is protocol { ... };
-public type Design is protocol { ... };
+public type Locus is protocol {
+    fn is_positive(self) -> Bool;
+};
+
+public type Design is protocol {
+    fn source(self) -> Locus;
+    fn target(self) -> Locus;
+};
+
 public type Dessein is protocol {};
 
 // Two loci and the corecursion sites a productivity check walks.
@@ -167,13 +181,12 @@ public type LazyDesign is {
 };
 ```
 
-Three associated verdicts:
+Two bounded-depth verdicts in `core.action.ludics_lazy`:
 
-| Verdict | Meaning |
-|---------|---------|
-| `CutElimVerdict` | does cut-elimination terminate on this design? |
-| `OrthogonalityVerdict` | is the design orthogonal to its dual? |
-| `AuditVerdict` | does the design respect the audit invariant? |
+| Verdict | Variants & meaning |
+|---------|--------------------|
+| `CutElimVerdict` | `Normalised { steps_taken: Int }` / `DepthExceeded` / `NotBisimilar` — outcome of `bounded_cut_elim` (default depth `CUT_ELIM_DEFAULT_DEPTH = 1000`). |
+| `OrthogonalityVerdict` | `Orthogonal` / `NonOrthogonal` / `DepthBoundReached` — outcome of `orthogonal`. |
 
 The ludics layer is used by the `coherent` verification strategy
 ([gradual-verification](../verification/gradual-verification.md))
@@ -203,12 +216,18 @@ The audit gate `verum audit --round-trip` walks every theorem's
 α ⊣ ε round-trip and reports the gauge-canonical equivalence-class
 membership.
 
-## 6. ConsistencyReport + CoherenceMonitor
+## 6. AuditVerdict, ConsistencyReport, and CoherenceMonitor
 
-Two further data types surface the DC-side *audit* surface:
+`core.action.verify` surfaces the DC-side *audit* layer:
 
 ```verum
-// Both are scoped to ONE epsilon, and both count rather than collect.
+public type AuditVerdict is
+    Consistent
+  | TooWeak
+  | TooStrong
+  | GaugeMismatch;
+
+// Both are scoped to one epsilon, and both count rather than collect.
 public type ConsistencyReport is {
     epsilon:          Text,
     declared_count:   Int,
@@ -223,9 +242,14 @@ public type CoherenceMonitor is {
     divergent:      Int,
 };
 
+public fn verify_epsilon(declared: Primitive, observed: Enactment)
+    -> AuditVerdict;
 public fn gauge_consistency(epsilon: Primitive, observed: List<Enactment>)
     -> ConsistencyReport;
 public fn monitor_new(epsilon: Primitive) -> CoherenceMonitor;
+public fn monitor_observe(m: &mut CoherenceMonitor, e: Enactment) -> Bool;
+public fn monitor_report(m: &CoherenceMonitor) -> ConsistencyReport;
+public fn monitor_is_coherent(m: &CoherenceMonitor) -> Bool;
 ```
 
 Neither type aggregates across primitives: a report is about a single

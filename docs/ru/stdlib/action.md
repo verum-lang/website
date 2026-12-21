@@ -6,7 +6,7 @@ status: regression-only
 slug: "/ru/docs/stdlib/action"
 locale: "ru"
 canonicalId: "stdlib/action"
-canonicalSha256: "373cfe1cb9ba41ed"
+canonicalSha256: "4d1dee639d8c8bf5"
 ---
 
 # `core.action` — акты исполнения стороны DC в Diakrisis {#core-action-the-dc-side-diakrisis-enactments}
@@ -28,10 +28,10 @@ Verum через пару операторов `epsilon` / `alpha_of`: тожд�
 [Верификация → actic-dual](../verification/actic-dual.md). На этой странице
 документирована фактическая поверхность стандартной библиотеки.
 
-## 1. Семь ε-примитивов {#1-the-seven-ε-primitives}
+## 1. Восемь ε-примитивов {#1-the-eight-ε-primitives}
 
-Сторона DC выделяет семь канонических ε-примитивов — операционных глаголов,
-через которые может быть активирована артикуляция:
+Сторона DC выделяет восемь ε-примитивов — семь канонических актических
+примитивов Diakrisis плюс `EpsilonClassify` для классификации онтологий:
 
 ```verum
 public type Primitive is
@@ -45,8 +45,9 @@ public type Primitive is
   | EpsilonClassify;   // отнести сущность к таксономии
 ```
 
-Каждый вариант имеет префикс `Epsilon`, и всего их ВОСЕМЬ —
-`EpsilonClassify` легко упустить при написании исчерпывающего `match`.
+Каждый вариант имеет префикс `Epsilon`, и всего их восемь — `EpsilonClassify`
+необходимо обрабатывать наряду с семью классическими примитивами в
+исчерпывающем `match`.
 
 Каждое действие в системе поднимается *ровно к одному* примитиву. Вентиль
 аудита `verum audit --epsilon` перечисляет все маркеры `@enact(epsilon = ...)`,
@@ -54,10 +55,13 @@ public type Primitive is
 
 ## 2. Четыре базовых типа {#2-the-four-core-types}
 
+Наряду с `Primitive` выше, `core.action` определяет три основных типа данных —
+`Enactment` (`core.action.enactments`), `Articulation`
+(`core.action.articulation`) и `EffectKind` (`core.action.effects`):
+
 ```verum
-// Акт исполнения (Enactment) — это ИМЕНОВАННАЯ ПОСЛЕДОВАТЕЛЬНОСТЬ примитивов
-// с рангом активации и разряжаемой ею артикуляцией, а не одиночный примитив
-// с сертификатом.
+// Акт исполнения (Enactment) — это именованная последовательность примитивов
+// с рангом активации и артикуляцией, которую она исполняет.
 public type Enactment is {
     name:            Text,
     steps:           List<Primitive>,
@@ -65,14 +69,13 @@ public type Enactment is {
     articulation:    Articulation,
 };
 
-// Третье поле называется `lineage`, а не `payload`.
 public type Articulation is {
     framework: Text,                // напр., "lurie_htt"
     citation:  Text,                // напр., "HTT 6.2.2.7"
     lineage:   Text,
 };
 
-// Восемь эффектов, названных по МОНАДЕ, которую каждый из них обозначает.
+// Восемь эффектов, названных по семейству монад, которое каждый обозначает.
 public type EffectKind is
     PureEffect
   | ReaderEffect
@@ -84,40 +87,43 @@ public type EffectKind is
   | IoEffect;
 ```
 
-`Enactment` связывает `Articulation` (что утверждается) с `Primitive` (как
-оно активируется), а также с необязательным сертификатом верификации и
-свидетелем класса эквивалентности калибровочной канонизации для тождества
-коединицы.
+`Enactment` объединяет `Articulation` (что утверждается) с упорядоченным
+списком `steps: List<Primitive>` (как оно исполняется) и
+`activation_rank: Int`. Калибровочная канонизация для тождества коединицы
+предоставляется отдельно функцией `core.action.gauge.canonicalise`.
 
 ## 3. Протоколы монад — категориальная инфраструктура {#3-monad-protocols-the-categorical-infrastructure}
 
-`core.action` предоставляет небольшой набор протоколов монад, используемых
-ε-примитивами для композиции:
+`core.action.effects` предоставляет три протокола монад для каталога эффектов
+Клейсли:
 
 ```verum
-public type Monad is protocol {
-    type T<A>;
-    fn pure<A>(x: A) -> Self.T<A>;
-    fn bind<A, B>(m: Self.T<A>, f: fn(A) -> Self.T<B>) -> Self.T<B>;
+public type EffectMonad is protocol {
+    fn pure<A>(self, a: A) -> Self;
+    fn bind<A, B>(self, f: fn(A) -> Self) -> Self;
 };
 
-public type StrongMonad is protocol extends Monad {
-    fn strength<A, B>(a: A, m: Self.T<B>) -> Self.T<(A, B)>;
+public type StrongMonad is protocol {
+    fn strength<A, B>(self, a: A) -> Self;
 };
 
 public type Commutative is protocol {};
 ```
 
-А также по одной монаде на примитив в `core/action/monads/`:
+Конкретные типы данных монад и отдельные операторы находятся в
+`core/action/monads/`:
 
-| Файл | Монада | Назначение |
-|------|--------|------------|
-| `monads/state.vr` | `State<S, A>` | передаёт состояние типа `S` от одного вычисления к следующему и возвращает значение типа `A` |
-| `monads/writer.vr` | `WriterM<W>` | накапливает журнал по цепочкам актов исполнения |
-| `monads/reader.vr` | `ReaderM<R>` | пробрасывает окружение через акты исполнения |
-| `monads/nondeterm.vr` | `Nondeterm<A>` | перечисляет конечные альтернативы по порядку |
-| `monads/io.vr` | `IoM` | эффект ввода-вывода времени выполнения |
-| `monads/either.vr` | `EitherM<E>` | монада обработки ошибок |
+| Файл | Тип | Назначение |
+|------|-----|------------|
+| `monads/pure.vr` | `Pure<A>` | тождественная монада `Identity(A)` (коммутативная) |
+| `monads/reader.vr` | `Reader<R, A>` | пробрасывает доступное только для чтения окружение `R` через акты исполнения (коммутативная) |
+| `monads/writer.vr` | `Writer<W, A>` | накапливает моноидальный вывод `W` по цепочкам актов исполнения (коммутативна, когда коммутативен `W`) |
+| `monads/state.vr` | `State<S, A>` | передаёт состояние типа `S` от одного вычисления к следующему и возвращает значение типа `A` (некоммутативная) |
+| `monads/probability.vr` | `Probability<A>` | взвешенные конечные дискретные распределения (коммутативна при независимом тензоре) |
+| `monads/quantum.vr` | `Quantum<A>` | взвешенная по амплитудам квантовая монада эффектов |
+| `monads/nondeterm.vr` | `Nondeterm<A>` | перечисляет конечные альтернативы по порядку (коммутативная) |
+| `monads/exception.vr` | `Exception<E, A>` | монада досрочного завершения при ошибке `Throw(E) \| Done(A)` (некоммутативная) |
+| `monads/io.vr` | `Io<A>` | отложенный эффект ввода-вывода времени выполнения (некоммутативная) |
 
 `state_run` возвращает вычисленное значение, за которым следует итоговое состояние. В этом примере `state_modify` увеличивает входное значение, а `state_bind` передаёт обновлённое состояние в `state_get`. Вызов `value_and_state(18)` возвращает `(20, 20)`.
 
@@ -157,8 +163,15 @@ fn value_and_state(initial: Int) -> (Int, Int) {
 Жирара), который выводит *игры* как объекты первого класса:
 
 ```verum
-public type Locus is protocol { ... };
-public type Design is protocol { ... };
+public type Locus is protocol {
+    fn is_positive(self) -> Bool;
+};
+
+public type Design is protocol {
+    fn source(self) -> Locus;
+    fn target(self) -> Locus;
+};
+
 public type Dessein is protocol {};
 
 // Два локуса и точки корекурсии, которые обходит проверка продуктивности.
@@ -169,13 +182,12 @@ public type LazyDesign is {
 };
 ```
 
-Три сопутствующих вердикта:
+Два вердикта ограниченной глубины в `core.action.ludics_lazy`:
 
-| Вердикт | Значение |
-|---------|----------|
-| `CutElimVerdict` | завершается ли устранение сечений на этом дизайне? |
-| `OrthogonalityVerdict` | ортогонален ли дизайн своему двойственному? |
-| `AuditVerdict` | соблюдает ли дизайн инвариант аудита? |
+| Вердикт | Варианты и значение |
+|---------|---------------------|
+| `CutElimVerdict` | `Normalised { steps_taken: Int }` / `DepthExceeded` / `NotBisimilar` — результат `bounded_cut_elim` (глубина по умолчанию `CUT_ELIM_DEFAULT_DEPTH = 1000`). |
+| `OrthogonalityVerdict` | `Orthogonal` / `NonOrthogonal` / `DepthBoundReached` — результат `orthogonal`. |
 
 Слой людики используется стратегией верификации `coherent`
 ([постепенная верификация](../verification/gradual-verification.md))
@@ -206,12 +218,18 @@ public fn canonicalise_idempotent(e: Enactment) -> Bool;
 каждой теоремы и сообщает принадлежность к классу эквивалентности
 калибровочной канонизации.
 
-## 6. ConsistencyReport и CoherenceMonitor {#6-consistencyreport-coherencemonitor}
+## 6. AuditVerdict, ConsistencyReport и CoherenceMonitor {#6-auditverdict-consistencyreport-and-coherencemonitor}
 
-Ещё два типа данных предоставляют поверхность *аудита* стороны DC:
+`core.action.verify` предоставляет слой *аудита* стороны DC:
 
 ```verum
-// Оба ограничены ОДНИМ эпсилоном и оба подсчитывают, а не собирают.
+public type AuditVerdict is
+    Consistent
+  | TooWeak
+  | TooStrong
+  | GaugeMismatch;
+
+// Оба ограничены одним эпсилоном и оба подсчитывают, а не собирают.
 public type ConsistencyReport is {
     epsilon:          Text,
     declared_count:   Int,
@@ -226,9 +244,14 @@ public type CoherenceMonitor is {
     divergent:      Int,
 };
 
+public fn verify_epsilon(declared: Primitive, observed: Enactment)
+    -> AuditVerdict;
 public fn gauge_consistency(epsilon: Primitive, observed: List<Enactment>)
     -> ConsistencyReport;
 public fn monitor_new(epsilon: Primitive) -> CoherenceMonitor;
+public fn monitor_observe(m: &mut CoherenceMonitor, e: Enactment) -> Bool;
+public fn monitor_report(m: &CoherenceMonitor) -> ConsistencyReport;
+public fn monitor_is_coherent(m: &CoherenceMonitor) -> Bool;
 ```
 
 Ни один из этих типов не агрегирует данные по нескольким примитивам: отчёт

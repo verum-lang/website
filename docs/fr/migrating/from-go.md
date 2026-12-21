@@ -4,7 +4,7 @@ title: Depuis Go
 description: Pour les développeurs Go — correspondance des idiomes vers Verum.
 locale: "fr"
 canonicalId: "migrating/from-go"
-canonicalSha256: "fd266c5fd45da17b"
+canonicalSha256: "7d5209bdcfe3c414"
 slug: "/fr/docs/migrating/from-go"
 ---
 
@@ -19,7 +19,7 @@ les types somme sont natifs, les erreurs sont des valeurs, en mieux).
 | Go | Verum |
 |---|---|
 | `type Foo struct { X int }` | `type Foo is { x: Int };` |
-| `type Foo interface { Bar() }` | `type Foo is protocol { fn bar(&self); }` |
+| `type Foo interface { Bar() }` | `type Foo is protocol { fn bar(&self); };` |
 | `type MyInt int` (type nommé) | `type MyInt is (Int);` (newtype) |
 | `[]T`, tranche | `List<T>` — dynamique ; `&[T]` tranche empruntée |
 | `[N]T`, tableau | `[T; N]` |
@@ -36,7 +36,7 @@ les types somme sont natifs, les erreurs sont des valeurs, en mieux).
 | `panic` / `recover` | `panic` / bloc `recover` dans `try` |
 | `func f() (int, error)` | `fn f() -> Result<Int, Error>` |
 | `if err != nil { return err }` | opérateur `?` |
-| `errors.Is` / `errors.As` | filtrage par motif sur les énumérations d'erreurs |
+| `errors.Is` / `errors.As` | filtrage par motif sur les types somme d'erreurs |
 | `fmt.Printf("x=%d", x)` | `print(&f"x={x}")` |
 | `fmt.Sprintf(...)` | littéral de formatage `f"..."` |
 | `import "foo/bar"` | `mount foo.bar` |
@@ -68,7 +68,7 @@ func (u User) String() string {
 // Verum
 type User is { id: Int, name: Text, email: Text };
 
-type Stringer is protocol { fn to_string(&self) -> Text; }
+type Stringer is protocol { fn to_string(&self) -> Text; };
 
 implement Stringer for User {
     fn to_string(&self) -> Text {
@@ -227,12 +227,12 @@ if errors.Is(err, ErrNotFound) { ... }
 ```
 
 ```verum
-// Verum : filtrage par motif sur l'énumération d'erreur
+// Verum : filtrage par motif sur le type somme d'erreurs
 match result {
-    Result.Err(Error.NotFound(path)) => ...,
-    Result.Err(Error.PermissionDenied)  => ...,
-    Result.Err(e)                        => ...,
-    Result.Ok(value)                     => ...,
+    Result.Err(Error.NotFound(path))   => handle_not_found(path),
+    Result.Err(Error.PermissionDenied) => handle_denied(),
+    Result.Err(e)                      => handle_other(e),
+    Result.Ok(value)                   => use_value(value),
 }
 ```
 
@@ -255,18 +255,20 @@ Les génériques de Go (1.18+) sont proches de ceux de Verum. Différences :
 |---|---|
 | `package foo` | Implicite — déterminé par le répertoire |
 | `import "foo/bar"` | `mount foo.bar` |
-| fonctions `init()` | attribut `@init` sur une fonction ordinaire |
-| `go.mod` | `verum.toml` |
+| fonctions `init()` | Fonction d'initialisation explicite appelée depuis `main()` (ou `OnceLock<T>` paresseux) |
+| `go.mod` | `Verum.toml` (accepte aussi `verum.toml`) |
 | `go.sum` | `Verum.lock` |
-| `go mod tidy` | `verum build` (nettoyage automatique) |
+| `go mod tidy` | `verum deps` / résolution du fichier de verrouillage lors de `verum build` |
 | `go get example.com/pkg` | `verum deps add pkg` |
 | `go test` | `verum test` |
 | `go build` | `verum build` |
 
 Les cogs (les paquets de Verum) suivent la règle de l'orphelin : une implémentation
 doit résider dans le cog qui définit soit le protocole, soit le type qui
-l'implémente. Utilisez des enveloppes newtype pour la colle inter-cogs. Enfreindre
-la règle produit actuellement un avertissement `[coherence]`, pas une erreur de compilation.
+l'implémente. Utilisez des enveloppes newtype pour la colle inter-cogs. Les
+implémentations qui se chevauchent sans `@specialize` sont rejetées avec
+`error<E405>` en mode de cohérence `strict` par défaut ; les implémentations
+orphelines sans chevauchement émettent actuellement un avertissement `[coherence]`.
 
 ---
 
@@ -296,8 +298,11 @@ Aucun déréférencement de pointeur `nil` par construction.
 - **Binaires natifs via LLVM** avec optimisation agressive — attendez-vous à
   0,9–1,0× la vitesse du C.
 - **Pas de ramasse-miettes.** Gestion mémoire via RAII + CBGR. Aucune pause de GC.
-- **`Mutex<T>` est sensible à l'asynchrone** : la contention suspend la tâche, pas le
-  thread — même comportement que `sync.Mutex` dans l'ordonnanceur GMP de Go.
+- **`Mutex<T>` repose sur l'OS (futex)** : `core.sync.mutex.Mutex<T>` bloque
+  le thread système en cas de contention, avec un faible surcoût sans contention
+  et sans attente active. Évitez de conserver un verrou `Mutex<T>` à travers un
+  point `.await` ; utilisez des canaux asynchrones (`bounded<T>` / `channel<T>`)
+  pour une coordination non bloquante entre tâches.
 
 ---
 
@@ -306,12 +311,12 @@ Aucun déréférencement de pointeur `nil` par construction.
 | Go | Verum |
 |---|---|
 | `go test ./...` | `verum test` |
-| `go build -race` | `verum build --profile race` (compile avec le détecteur de courses) |
+| `go build -race` | Prévention statique des courses de données via CBGR, l'exclusivité de `&mut` et `Send`/`Sync` (`verum check` / `verum build`) |
 | `go fmt` | `verum fmt` |
 | `go vet` | `verum lint` |
 | `golangci-lint` | `verum lint` (suite de linters) |
 | `godoc -http` | `verum doc --open` |
-| `pprof` | `verum profile` |
+| `pprof` | `verum profile` (mesure des phases du compilateur et modèle de coût CBGR statique) |
 | `go test -bench` | `verum bench` |
 | `testing/quick`, `gopter` | `@property` (intégré) |
 | `go test -coverprofile=cover.out` | `verum test --coverage` |

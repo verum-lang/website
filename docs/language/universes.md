@@ -90,6 +90,12 @@ universe polymorphism. Symbolic annotations such as `Type(u)` require
 universe_polymorphism = true
 ```
 
+Enabling `universe_polymorphism` requires `[types].dependent = true`
+(enabled by default). The type-checker API and semantic-analysis phase
+honour this setting; standalone `verum check` and `verum build` CLI
+invocations currently leave `universe_polymorphism` disabled even when
+set in `Verum.toml` or passed via `--universe-poly`.
+
 A declaration introduces a level name; annotations resolve it in that
 lexical scope:
 

@@ -4,7 +4,7 @@ title: 协议
 description: "Verum 文档：协议。"
 locale: "zh"
 canonicalId: "language/protocols"
-canonicalSha256: "2994f6f0443edc9e"
+canonicalSha256: "acbf5010e255412e"
 slug: "/zh/docs/language/protocols"
 ---
 
@@ -38,8 +38,8 @@ type Iterator is protocol {
 
 :::warning{title="单独的 `protocol P { ... }` 并不是合法文法"}
 
-文法仅通过类型定义进入 `protocol`，因此 `type P is protocol { ... }`
-才是完整的表层语法。写成
+文法仅通过类型定义进入 `protocol`，因此 `type P is protocol { ... };`
+才是规范的表层语法。写成
 
 ```verum
 public protocol P {           // 非法文法写法
@@ -47,19 +47,10 @@ public protocol P {           // 非法文法写法
 }
 ```
 
-尽管解析器仍会接受它，并且包含它的文件也能通过类型检查——这正是它
-值得专门发出警告而非仅作脚注的原因。两种形式的区别在于协议是否会被
-**导出**。
+虽然仍会被解析器接受，且可能在其自身文件内通过类型检查，但裸写的
+`protocol` 声明无法在跨模块导入时可靠地导出。
 
-在标准库中的实测表明：在以裸形式书写的三个协议中，有一个对所有
-挂载它的模块不可见，而另外两个则正常导出。每个名称都只声明了一次，
-因此不存在遮蔽问题，协议体本身也无法解释这一现象——一个带有相同
-`async fn` 和 `&mut self` 成员的规范协议可以正常导出。该故障在
-三个文件之外才暴露出来，表现为导入语句找不到一个明明就写在源码中
-的符号。
-
-请使用 `type` 形式。现在已有源码检查门禁在 `core/` 全范围内强制
-执行此规范。
+请始终使用 `type P is protocol { ... };` 形式。
 
 :::
 
@@ -178,33 +169,33 @@ implement Eq for Key {}
 
 ```verum
 implement<T: Clone> List<T> {
-    fn copy(&self) -> List<T> { ... }        // 泛型版本
+    fn copy(&self) -> List<T> { /* ... */ }        // 泛型版本
 }
 
 @specialize
 implement List<UInt8> {
     fn copy(&self) -> List<UInt8> {
         // memcpy 快速路径
-        ...
+        /* ... */
     }
 }
 ```
 
-编译器在每次编译时都会运行一致性（coherence）阶段，由 `verum.toml`
+编译器在每次编译时都会运行一致性（coherence）阶段，由 `Verum.toml`
 中的 `[protocols].coherence` 控制（默认为 `strict`，也可选 `lenient`
-与 `unchecked`）。它强制执行三条规则：
+与 `unchecked`）。它检查三条规则：
 
-- **孤儿规则（Orphan rule）** —— 实现必须位于定义协议或定义类型的
-  所在位置。
-- **重叠规则（Overlap）** —— 两个实现不得同时适用于同一个
-  `(protocol, type)` 对。
-- **显式选择（Opt-in）** —— 重叠的实现必须带有 `@specialize`。
+- **重叠规则（Overlap）** —— 不带 `@specialize` 的两个实现不得同时适用
+  于同一个 `(protocol, type)` 对。在默认的 `strict` 模式下，重叠实现会
+  被以 `error<E405>` 拒绝（在 `lenient` 模式下则降级为警告）。
+- **显式选择（Opt-in）** —— 重叠的特化必须带有 `@specialize`。
+- **孤儿规则（Orphan rule）** —— 实现必须位于定义协议或定义类型的所在
+  位置（目前报告为 `[coherence]` 警告；参见
+  [一致性（孤儿规则）](#coherence-orphan-rule)）。
 
 它**不会**检查的是契约等价性。没有任何机制会验证特化后的函数体是否
-满足与泛型版本相同的契约：重叠检测器、特化格（specialisation lattice）
-与 SMT 一致性验证器都已存在，但没有编译阶段去消解该元定理。行为与
-泛型实现不同的 `@specialize` 重写会被接受——保持两者的可互换性需要由
-你自己来保证。
+满足与泛型版本相同的契约：行为与泛型实现不同的 `@specialize` 重写会
+被接受——保持两者的可互换性需要由你自己来保证。
 
 ## 关联类型投影 —— `Self.Item` {#associated-type-projections-self-item}
 
@@ -297,10 +288,10 @@ type Iterator is protocol {
 
 ## 泛型关联类型（GAT） {#generic-associated-types-gats}
 
-关联类型可以接受类型参数或值参数。声明或使用此类类型族的项目
-必须在 `Verum.toml` 的 `[protocols]` 节中启用
-`generic_associated_types`。下面的协议将每个输入类型映射到一个
-输出类型。
+关联类型可以接受类型参数或值参数。GAT 默认已启用（`Verum.toml` 中
+`[protocols].generic_associated_types = true`，要求
+`associated_types = true`）；禁用该标志的项目会拒绝泛型关联类型声明。
+下面的协议将每个输入类型映射到一个输出类型。
 
 ```verum
 type Mapper is protocol {
@@ -460,7 +451,7 @@ fn main() -> Int {
 ## 否定约束 {#negative-bounds}
 
 ```verum
-fn send_to<T: Send + !Sync>(x: T) { ... }
+fn send_to<T: Send + !Sync>(x: T) { /* ... */ }
 ```
 
 读作“`T` 必须满足 `Send`，但**不得**满足 `Sync`。”适用于每线程
@@ -483,24 +474,25 @@ context protocol Logger {
 ## 一致性（孤儿规则） {#coherence-orphan-rule}
 
 实现 `implement P for T` 仅在满足以下任一条件时才是一致的：
-- 定义协议 `P` 的 cog 也定义了 `T`，或者
-- 定义 `T` 的 cog 也定义了该实现。
+- 提供该实现的 cog 定义了协议 `P`，或者
+- 提供该实现的 cog 定义了类型 `T`。
 
 如果两个 cog 都提供了 `implement P for T`，下游调用就会出现歧义——
 这正是该规则存在的意义。
 
-**目前该检查仅报告警告，不会拒绝编译。** 孤儿实现仍可编译并运行，
-同时给出一条诊断信息，指出涉及的三个 cog 并建议使用 newtype 包装器：
+针对同一具体类型、针对同一协议且不带 `@specialize` 的重叠实现，在默
+认的 `strict` 模式下会被以 `error<E405>` 拒绝。不重叠的孤儿实现目前会
+发出 `[coherence]` 警告，指出涉及的 cog 并建议使用 newtype 包装器：
 
-```
+```text
 warning: [coherence] Orphan implementation: `implement Display for Text`
 Protocol 'Display' is defined in cog 'Display'
 Type 'Text' is defined in cog 'external'
 Implementation is in cog 'private'
 ```
 
-请按照规则已强制执行的标准来编写代码——预计未来版本会将其升级为
-错误，而无论如何 newtype 包装器都是更具可移植性的写法。
+请按照孤儿规则已严格执行的标准来编写代码——newtype 包装器是更具可移植
+性的写法。
 
 ## 标记协议 {#marker-protocols}
 
@@ -508,11 +500,11 @@ Implementation is in cog 'private'
 `core/base/protocols.vr`：
 
 ```verum
-type Send  is protocol { };                       // 可安全跨线程移动
-type Sync  is protocol { };                       // 可安全跨线程共享
-type Copy  is protocol where Self: Clone { };     // 平凡复制语义
-type Sized is protocol { };                       // 静态已知大小
-type Unpin is protocol { };                       // 在固定（pinned）状态下仍可移动
+type Send  is protocol {};                  // 可安全跨线程移动
+type Sync  is protocol {};                  // 可安全跨线程共享
+type Copy  is protocol extends Clone {};    // 平凡复制语义
+type Sized is protocol {};                  // 静态已知大小
+type Unpin is protocol {};                  // 在固定（pinned）状态下仍可移动
 ```
 
 编译器会在能够证明时自动派生这些协议；你也可以通过 `!Send`、`!Sync`
