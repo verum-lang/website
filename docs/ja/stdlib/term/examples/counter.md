@@ -1,32 +1,33 @@
 ---
 sidebar_position: 1
 title: カウンタ
-description: TEA の「Hello World」— 40 行で作るインクリメントカウンタ。
+description: "TEA の「Hello World」— 対話型のインクリメントカウンタ。"
 locale: "ja"
 canonicalId: "stdlib/term/examples/counter"
-canonicalSha256: "255fc6619c1bae96"
+canonicalSha256: "60404df3b528cc8d"
 slug: "/ja/docs/stdlib/term/examples/counter"
 ---
 
 # カウンタ {#counter}
 
 ```verum
-mount core.term.app.*;
-mount core.term.widget.*;
+mount core.io.IoResult;
+mount core.term.*;
+mount core.term.app.{none, quit};
 
-type Model is { count: Int };
+type Counter is { count: Int };
 
 type Msg is Increment | Decrement | Reset | Quit;
 
-implement Model for Model {
+implement Model for Counter {
     type Msg = Msg;
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
         match msg {
-            Increment => { self.count = self.count + 1; none() }
-            Decrement => { self.count = self.count - 1; none() }
-            Reset     => { self.count = 0;               none() }
-            Quit      => quit(),
+            Msg.Increment => { self.count = self.count + 1; none() }
+            Msg.Decrement => { self.count = self.count - 1; none() }
+            Msg.Reset     => { self.count = 0;               none() }
+            Msg.Quit      => quit(),
         }
     }
 
@@ -41,49 +42,70 @@ implement Model for Model {
             .text([Line.raw("↑ increment · ↓ decrement · r reset · q quit")])
             .alignment(Alignment.Center);
 
-        block.render(area, f.buffer);
-        hint.render(block.inner(area), f.buffer);
+        f.render_widget(&block, area);
+        f.render_widget(&hint, block.inner(area));
     }
 
     fn handle_event(&self, event: Event) -> Maybe<Msg> {
         match event {
-            Event.Key(ke) => match ke.code() {
-                KeyCode.Up    | KeyCode.Char('+') => Some(Msg.Increment),
-                KeyCode.Down  | KeyCode.Char('-') => Some(Msg.Decrement),
-                KeyCode.Char('r')                 => Some(Msg.Reset),
-                KeyCode.Char('q') | KeyCode.Escape   => Some(Msg.Quit),
-                _ => None,
-            },
-            _ => None,
+            Event.Key(ke) => {
+                let k: KeyEvent = ke;
+                match k.code() {
+                    KeyCode.Up    | KeyCode.Char('+') => Maybe.Some(Msg.Increment),
+                    KeyCode.Down  | KeyCode.Char('-') => Maybe.Some(Msg.Decrement),
+                    KeyCode.Char('r')                 => Maybe.Some(Msg.Reset),
+                    KeyCode.Char('q') | KeyCode.Escape => Maybe.Some(Msg.Quit),
+                    _ => Maybe.None,
+                }
+            }
+            _ => Maybe.None,
         }
     }
 }
 
 fn main() -> IoResult<()> {
-    run(Model { count: 0 })
+    run(Counter { count: 0 })
 }
 ```
 
 ## 注目すべきポイント {#what-to-notice}
 
-* **`run(model)`** が起動シーケンス全体を担います。端末の初期化、イベントループ、非同期ランタイム、終了時の復元がすべて含まれています。
-* **`update` は純粋です。** フィールドを増減して `none()` を返すことで、すべての状態遷移を単独でテスト可能な状態に保ちます。
-* **`Esc` と `q` の両方で終了します。** `handle_event` が `Quit` を返し、それが `quit()` にマッピングされてクリーンに終了処理が行われるためです。
-* **リサイズに安全です。** `view` は毎フレーム `f.size()` を読み取るため、端末をリサイズしてもヒント行が中央に再配置されるだけで表示が崩れません。
+* **`run(model)`** が起動シーケンス全体を完結させます — ターミナルの初期化、16 ms フレーム予算での描画／コマンド／イベントループ、`on_quit()` の実行、終了時のターミナル復元がすべて含まれます。
+* **`update` は純粋です。** フィールドを更新して `none()` を返す構成により、各状態遷移を単体でテストできます。
+* **`Esc` と `q` のどちらでも終了できます。** `handle_event` がこれらを `Msg.Quit` に対応付け、`quit()`（`Command.Quit`）を返してクリーンに終了します。さらに `Ctrl+C` もランタイムが無条件で捕捉します。
+* **リサイズに強い設計です。** `view` はフレームごとに `f.size()` を読み取るため、ターミナルをリサイズするとヒント行が自動的に再中央揃えされます。
 
 ## 永続化の追加 {#adding-persistence}
 
+`core.io.file.{read_to_string, write}` を使用して、`init`（`AppFuture<Msg>` をラップした `Command.Async`）で保存済みカウントを読み込み、`on_quit` で書き戻します：
+
 ```verum
+mount core.async.poll.Poll;
+mount core.async.waker.Context;
+mount core.base.memory.Heap;
+mount core.io.file.{read_to_string, write};
+mount core.term.app.{AppFuture, Command};
+
+type LoadCounter is { path: Text };
+
+implement AppFuture<Msg> for LoadCounter {
+    fn poll_msg(@noescape &mut self, @noescape _cx: &mut Context) -> Poll<Msg> {
+        let count = match read_to_string(&self.path) {
+            Result.Ok(text) => text.trim().parse_int().unwrap_or(0),
+            Result.Err(_)   => 0,
+        };
+        Poll.Ready(Msg.Loaded(count))
+    }
+}
+
+// implement Model for Counter 内:
 fn init(&self) -> Command<Msg> {
-    perform(|| match fs.read_text("counter.txt") {
-        Ok(t) => Msg.Loaded(t.parse<Int>().unwrap_or(0)),
-        Err(_) => Msg.Loaded(0),
-    })
+    Command.Async(Heap.new(LoadCounter { path: "counter.txt" }) as Heap<dyn AppFuture<Msg>>)
 }
 
 fn on_quit(&mut self) {
-    let _ = fs.write_text("counter.txt", &f"{self.count}");
+    let _ = write(&"counter.txt", &f"{self.count}");
 }
 ```
 
-`Msg` に `Loaded(Int)` を追加し、`update` 内で処理してください。
+`Msg` に `Loaded(Int)` を追加し、`update` で `self.count = n` を代入してください。

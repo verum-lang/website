@@ -7,18 +7,18 @@ description: The Verum TUI framework — seven layers from raw terminal to appli
 # `core.term` — Terminal / TUI framework
 
 Verum's TUI framework is a seven-layer stack. Each layer is self-contained:
-use raw mode for a shell, the rendering engine for a scripted output, or the
+use raw mode for a shell, the rendering engine for scripted output, or the
 full application framework for an interactive app.
 
 ```mermaid
 flowchart TB
     L6["Layer 6 — App framework<br/>Model · Update · View · Subscriptions · Commands"]
-    L5["Layer 5 — Widget library<br/>Block · Paragraph · List · Table · Tree · Canvas · …"]
+    L5["Layer 5 — Widget library<br/>Block · Paragraph · SelectableList · Table · Tree · Canvas · …"]
     L4["Layer 4 — Layout engine<br/>Rect · Constraint · Flex · Grid · Responsive"]
     L3["Layer 3 — Rendering engine<br/>Cell · Buffer · Frame · Diff · Viewport"]
     L2["Layer 2 — Style &amp; color<br/>Color · Rgb · Hsl · Style · Theme · Modifier"]
     L1["Layer 1 — Event system<br/>Event · Key · Mouse · Resize · Paste · Focus"]
-    L0["Layer 0 — Raw terminal I/O<br/>termios · escape sequences · capabilities"]
+    L0["Layer 0 — Raw terminal I/O<br/>termios / WinCon · escape sequences · capabilities"]
     L6 --> L5 --> L4 --> L3 --> L2 --> L1 --> L0
 ```
 
@@ -26,36 +26,38 @@ flowchart TB
 
 | Area | Verum `core.term` |
 |---|---|
-| **Async** | First-class: `Command.Async(Future)` lands directly in the runtime via `core.async`. Subscriptions run as detached tasks. |
-| **Cancellation** | Every spawned task observes a `CancellationToken`; cleanup on `Quit` is automatic. |
-| **Unicode** | Grapheme-cluster cursor & width (UAX #29 + UTS #51 approximation) — ZWJ emoji, skin tones, flags all render correctly. |
-| **Layout** | CSS Flexbox Level 1 (`flex-grow`/`shrink`/`basis`) and CSS Grid Level 1, not just `Constraint`. |
+| **Async** | `Command.Async(Heap<dyn AppFuture<Msg>>)` and `Subscription` (`Interval`, `Every`, `Once`, `StreamSub`, `Batch`) step cooperatively inside the application loop alongside terminal input. |
+| **Cancellation** | On `Command.Quit` or `Ctrl+C`, active command and subscription plans are dropped, `model.on_quit()` runs, and `Terminal.restore()` restores the cursor, alternate screen, and raw mode. |
+| **Unicode** | Grapheme-cluster cursor & width (UAX #11 / UAX #29 / UTS #51 approximation) — handles CJK wide characters, combining marks, ZWJ sequences, VS15/VS16 presentation overrides, and regional-indicator flags. |
+| **Layout** | `TermLayout` (`LayoutConstraint`), CSS Flexbox Level 1 (`FlexLayout`), and CSS Grid Level 1 (`GridLayout`), plus shortcuts and width breakpoints. |
 | **Style** | CIELAB-perceptual adaptive color downscaling; TrueColor → 256 → 16 without perceptible drift. |
 | **Graphics** | Kitty, Sixel, iTerm2, and Braille fallback — auto-detected from `TermCapabilities`. |
 | **Diff render** | Double-buffered, row-level fast-path skip, cursor-motion minimisation, synchronized output (Mode 2026). |
 | **Mouse / paste / focus** | SGR extended mouse, bracketed paste (Mode 2004), focus events (Mode 1004). |
-| **Clipboard** | OSC 52 read & write, built into `raw.clipboard`. |
-| **Accessibility** | OSC 133 semantic zones (Prompt / CommandInput / CommandOutput / CommandEnd / Live regions). |
+| **Clipboard** | OSC 52 read & write, built into `core.term.raw.clipboard`. |
+| **Accessibility** | OSC 133 semantic zones (`Prompt` / `CommandInput` / `CommandOutput` / `CommandEnd` / `Region` / `Live`). |
 
 ## Quick start
 
 ```verum
-mount core.term.app.*;
-mount core.term.widget.*;
+mount core.io.IoResult;
+mount core.term.*;
+mount core.term.app.{none, quit};
 
-type Model is {
+type Counter is {
     counter: Int,
 };
 
-type Msg is Increment | Decrement;
+type Msg is Increment | Decrement | Quit;
 
-implement Model for Model {
+implement Model for Counter {
     type Msg = Msg;
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
         match msg {
-            Increment => { self.counter = self.counter + 1; none() }
-            Decrement => { self.counter = self.counter - 1; none() }
+            Msg.Increment => { self.counter = self.counter + 1; none() }
+            Msg.Decrement => { self.counter = self.counter - 1; none() }
+            Msg.Quit      => quit(),
         }
     }
 
@@ -67,18 +69,22 @@ implement Model for Model {
 
     fn handle_event(&self, event: Event) -> Maybe<Msg> {
         match event {
-            Event.Key(ke) => match ke.code() {
-                KeyCode.Up   => Some(Increment),
-                KeyCode.Down => Some(Decrement),
-                _ => None,
-            },
-            _ => None,
+            Event.Key(ke) => {
+                let k: KeyEvent = ke;
+                match k.code() {
+                    KeyCode.Up                         => Maybe.Some(Msg.Increment),
+                    KeyCode.Down                       => Maybe.Some(Msg.Decrement),
+                    KeyCode.Char('q') | KeyCode.Escape => Maybe.Some(Msg.Quit),
+                    _ => Maybe.None,
+                }
+            }
+            _ => Maybe.None,
         }
     }
 }
 
 fn main() -> IoResult<()> {
-    run(Model { counter: 0 })
+    run(Counter { counter: 0 })
 }
 ```
 

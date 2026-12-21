@@ -1,20 +1,22 @@
 ---
 title: 基于 Elm 循环的简易 TUI
-description: Model / update / view —— 40 行代码实现交互式计数器。
+description: "Model / update / view —— 使用 core.term 构建交互式计数器。"
 locale: "zh"
 canonicalId: "cookbook/tui"
-canonicalSha256: "28e2ff0d5543fe2c"
+canonicalSha256: "a7f49f744395e277"
 slug: "/zh/docs/cookbook/tui"
 ---
 
 # 极简 TUI {#a-minimal-tui}
 
-Verum 的 `term` 模块遵循 Elm 架构：**Model** 保存状态，**update(msg)** 返回新模型，**view** 将模型渲染为一帧画面。
+Verum 的 `core.term` 模块遵循 Elm 架构：**Model** 保存状态，**`update(&mut self, msg)`** 更新状态并返回 `Command`，**`view(&self, frame)`** 将模型渲染到 `Frame` 中。
 
 ### 完整程序 {#the-whole-program}
 
 ```verum
+mount core.io.IoResult;
 mount core.term.*;
+mount core.term.app.{none, quit};
 
 type Counter is { count: Int };
 
@@ -29,53 +31,55 @@ implement Counter {
 }
 
 implement Model for Counter {
-    type Message = Msg;
+    type Msg = Msg;
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
         match msg {
-            Msg.Increment => { self.count += 1;       none() }
-            Msg.Decrement => { self.count -= 1;       none() }
-            Msg.Reset     => { self.count = 0;        none() }
-            Msg.Quit      => Command.exit(),
+            Msg.Increment => { self.count += 1; none() }
+            Msg.Decrement => { self.count -= 1; none() }
+            Msg.Reset     => { self.count = 0;  none() }
+            Msg.Quit      => quit(),
         }
     }
 
     fn view(&self, f: &mut Frame) {
-        let area = f.area();
+        let area = f.size();
         let color = if self.count >= 0 { Color.Green } else { Color.Red };
 
-        // `new()` 不接受文本参数——`text(List<Line>)` 才是构建器步骤。
-        Paragraph.new().text([Line.raw(&f"Count: {self.count}")])
-            .block(Block.new()
-                .title(&" counter ")
-                .borders(Borders.All)
-                .border_style(Style.new().fg(Color.Cyan)))
-            .alignment(Alignment.Centre)
-            .style(Style.new().fg(color).bold())
-            .render(f, area);
+        let block = Block.new()
+            .title(" counter ")
+            .borders(Borders.ALL)
+            .border_type(BorderType.Rounded)
+            .border_style(Style.new().fg(Color.Cyan));
+
+        let body = Paragraph.new()
+            .block(block)
+            .text([Line.raw(f"Count: {self.count}")])
+            .alignment(Alignment.Center)
+            .style(Style.new().fg(color).bold());
+
+        f.render_widget(&body, area);
     }
 
-    // 终端输入通过 `handle_event` 到达，而非通过订阅（subscription）：
-    // `Subscription` 承载定时器和流（`interval`、`every`、`once`、
-    // `sub_from_stream`、`sub_batch`），且没有事件变体。协议方法为
-    // `fn handle_event(&self, event: Event) -> Maybe<Self.Msg>`，
-    // 返回 `Maybe.None` 表示“该事件不由我处理”。
-    fn handle_event(&self, e: Event) -> Maybe<Msg> {
-        match e {
-            Event.Key(k) => match k.code() {
-                KeyCode.Char('+') | KeyCode.Up    => Maybe.Some(Msg.Increment),
-                KeyCode.Char('-') | KeyCode.Down  => Maybe.Some(Msg.Decrement),
-                KeyCode.Char('r') | KeyCode.Char('R') => Maybe.Some(Msg.Reset),
-                KeyCode.Char('q') | KeyCode.Escape   => Maybe.Some(Msg.Quit),
-                _ => Maybe.None,
-            },
+    fn handle_event(&self, event: Event) -> Maybe<Msg> {
+        match event {
+            Event.Key(ke) => {
+                let k: KeyEvent = ke;
+                match k.code() {
+                    KeyCode.Char('+') | KeyCode.Up        => Maybe.Some(Msg.Increment),
+                    KeyCode.Char('-') | KeyCode.Down      => Maybe.Some(Msg.Decrement),
+                    KeyCode.Char('r') | KeyCode.Char('R') => Maybe.Some(Msg.Reset),
+                    KeyCode.Char('q') | KeyCode.Escape    => Maybe.Some(Msg.Quit),
+                    _ => Maybe.None,
+                }
+            }
             _ => Maybe.None,
         }
     }
 }
 
-async fn main() {
-    run(Counter.new()).await.expect("tui");
+fn main() -> IoResult<()> {
+    run(Counter.new())
 }
 ```
 
@@ -87,7 +91,7 @@ $ verum run --release
 
 你会看到：
 
-```
+```text
 ╭──────────── counter ────────────╮
 │                                 │
 │            Count: 0             │
@@ -95,143 +99,152 @@ $ verum run --release
 ╰─────────────────────────────────╯
 ```
 
-按 **Up** / **Down**（或 `+` / `-`）增减计数，按 **R** 重置，按 **Q** / **Esc** 退出。
+按 **上** / **下**（或 `+` / `-`）增减计数，按 **R** 重置，按 **Q** / **Esc**（或 **Ctrl+C**）退出。若需在 `async` 入口中驱动 TUI，请使用 `run_async(model).await`。
 
-### 三个核心组成部分 {#the-three-pieces}
+### 三个核心部分 {#the-three-pieces}
 
-**1. Model + Message**。`Counter` 记录类型与 `Msg` 变体枚举了所有可能的状态转换。
+**1. Model + `Msg`**。`Counter` 记录与 `Msg` 和类型枚举出每一种状态迁移。`Model` 协议声明关联类型 `type Msg;`。
 
-**2. `update`**。纯函数：旧状态 + 消息 → 新状态 + `Command`（副作用）。`none()` 表示无副作用。`Command.exit()` 表示退出应用。
+**2. `update`**。状态迁移函数：修改 `self` 并返回描述副作用的 `Command<Msg>`。`none()` 返回 `Command.Noop`；`quit()` 返回 `Command.Quit` 以干净退出。
 
-**3. `view`**。纯函数：状态 → 绘制好的 `Frame`。组件使用 `layout` 子模块进行堆叠与排布。
+**3. `view`**。纯渲染函数：状态 → 绘制好的 `Frame`。无状态组件通过 `f.render_widget(&widget, area)` 渲染，区域划分使用 `core.term.layout`。
 
-**4. `subscriptions`**。映射为消息的事件源。大多数 TUI 只需订阅按键事件；你也可以订阅定时器（`interval(1.secs(), |_| Msg.Tick)`）或数据流。
+终端输入（键盘、鼠标、窗口尺寸变化、粘贴、焦点）通过 `handle_event(&self, event: Event) -> Maybe<Self.Msg>` 传入。定时与流事件源通过 `subscriptions(&self) -> Subscription<Self.Msg>` 声明，配合 `core.term.app.subscription.interval(1.secs(), on_tick)`、`every`、`once`、`sub_from_stream` 和 `sub_batch` 使用。
 
-### 组件分层布局 {#layering-widgets}
+### 分层布局组件 {#layering-widgets}
 
 ```verum
+mount core.term.layout.{LayoutConstraint, TermLayout};
+
 fn view(&self, f: &mut Frame) {
-    let area = f.area();
-    let layout = Flex.new(Direction.Vertical)
-        .constraints(&[
+    let chunks = TermLayout.vertical()
+        .constraints([
             LayoutConstraint.Length(3),     // 页眉
-            Constraint.Fill,          // 主体
+            LayoutConstraint.Fill(1),       // 主体
             LayoutConstraint.Length(1),     // 状态栏
         ])
-        .split(area);
+        .split(f.size());
 
-    render_header(f, layout[0]);
-    render_body(f, layout[1], self);
-    render_status(f, layout[2], self);
+    render_header(f, chunks[0]);
+    render_body(f, chunks[1], self);
+    render_status(f, chunks[2], self);
 }
 ```
 
 ### 可滚动列表 {#scrollable-list}
 
+`SelectableList` 实现了 `StatefulWidget`（`render(self, area: Rect, buf: &mut Buffer, state: &mut ListState)`），并接收拥有所有权的 `List<Line>`。由于 `Frame` 的内部缓冲区是私有的，请用 `Widget` 适配器包装有状态组件，在其 `render` 方法中接收 `buf: &mut Buffer`，再通过 `f.render_widget(&adapter, area)` 绘制：
+
 ```verum
-type AppState is { items: List<Text>, list_state: ListState };
+mount core.term.*;
+mount core.term.app.none;
+mount core.term.widget.protocol.{StatefulWidget, Widget};
 
-implement Model for AppState {
-    type Message = Msg;
+type ListView is { items: List<Text>, selected: Int };
 
-    fn view(&self, f: &mut Frame) {
-        SelectableList.new(&self.items)
-            .block(Block.new().title(&"Files").borders(Borders.All))
-            .highlight_style(Style.new().reversed())
-            .highlight_symbol(&">> ")
-            .render(f.area(), f.buffer, &mut self.list_state.clone());
-    }
-
-    fn update(&mut self, msg: Msg) -> Command<Msg> {
-        match msg {
-            Msg.Up   => self.list_state.previous(self.items.len()),
-            Msg.Down => self.list_state.next(self.items.len()),
-            _ => (),
+implement Widget for ListView {
+    fn render(&self, area: Rect, buf: &mut Buffer) {
+        let mut lines: List<Line> = List.new();
+        for item in &self.items {
+            lines.push(Line.raw(item.clone()));
         }
-        none()
+        let mut state = ListState.with_selected(self.selected);
+        SelectableList.new(lines)
+            .block(Block.new().title("Files").borders(Borders.ALL))
+            .highlight_style(Style.new().reversed())
+            .highlight_symbol(">> ")
+            .render(area, buf, &mut state);
     }
-    // ... subscriptions ...
 }
 ```
+
+在模型中维护选中索引（或在直接绘制到 `Buffer` 时调用 `ListState.previous(total)` / `ListState.next(total)`），并在 `Model.view` 中将适配器传入 `f.render_widget(&list_view, f.size())`。
 
 ### 异步命令 {#async-commands}
 
-在 `update` 中触发异步工作：
+在 `update` 中触发延迟任务时，可返回包装了 `AppFuture<Msg>` 实现类型的 `Command.Async`（运行时循环通过 `poll_msg` 协作轮询），或使用 `Command.Perform(fn)` 执行同步函数：
 
 ```verum
-Msg.Load(path) => {
-    let path = path.clone();
-    task(async move {
-        match fs.read_to_string_async(&path).await {
+mount core.async.poll.Poll;
+mount core.async.waker.Context;
+mount core.base.memory.Heap;
+mount core.io.file.read_to_string;
+mount core.term.app.{AppFuture, Command};
+
+type ReadFileJob is { path: Text };
+
+implement AppFuture<Msg> for ReadFileJob {
+    fn poll_msg(@noescape &mut self, @noescape _cx: &mut Context) -> Poll<Msg> {
+        let msg = match read_to_string(&self.path) {
             Result.Ok(text) => Msg.Loaded(text),
-            Result.Err(e)   => Msg.Error(e.to_string()),
-        }
-    })
+            Result.Err(e)   => Msg.Error(f"{e}"),
+        };
+        Poll.Ready(msg)
+    }
+}
+
+fn load_file(path: Text) -> Command<Msg> {
+    Command.Async(Heap.new(ReadFileJob { path: path }) as Heap<dyn AppFuture<Msg>>)
 }
 ```
 
-`task(async { … })` 会派生异步任务；当任务完成时，其结果会作为消息投递回 `update`。
+当 `poll_msg` 返回 `Poll.Ready(msg)` 时，运行时会将 `msg` 路由回 `Model.update`。
 
 ### 文本输入 {#text-input}
+
+`TextInputState` 通过 `handle_key(ke: KeyEvent) -> Bool` 提供 Emacs 风格的单行编辑，并提供 `select_all()`、`copy()` 和 `clear()`。在 `handle_event` 中转发键盘事件：
 
 ```verum
 type AppState is { input: TextInputState };
 
-fn view(&self, f: &mut Frame) {
-    TextInput.new()
-        .placeholder(&"type a name")
-        .render(area, f.buffer, &mut self.input.clone());
-}
-
-// 逐字转发每个事件。`handle_event` 是处理终端输入的协议方法；
-// `subscriptions` 承载定时器与流，且返回单个 `Subscription` 而非列表。
-fn handle_event(&self, e: Event) -> Maybe<Msg> {
-    Maybe.Some(Msg.InputEvent(e))
+fn handle_event(&self, event: Event) -> Maybe<Msg> {
+    match event {
+        Event.Key(ke) => Maybe.Some(Msg.InputKey(ke)),
+        _ => Maybe.None,
+    }
 }
 
 fn update(&mut self, msg: Msg) -> Command<Msg> {
     match msg {
-        Msg.InputEvent(e) => {
-            self.input.handle_event(&e);
-            if e.is_enter() {
-                // ... 提交 self.input.buffer ...
+        Msg.InputKey(ke) => {
+            if ke.is_enter() {
+                self.input.select_all();
+                let submitted = self.input.copy();
                 self.input.clear();
+                let _ = submitted;
+            } else {
+                let _ = self.input.handle_key(ke);
             }
             none()
         }
-        _ => none()
+        _ => none(),
     }
 }
 ```
 
+与 `SelectableList` 一样，`TextInput` 也实现了 `StatefulWidget`，可通过 `TextInput.new().placeholder("type a name").render(area, buf, &mut state)` 渲染到 `&mut Buffer`。
+
 ### 配色主题 {#colour-themes}
+
+`Theme` 提供 `Theme.dark()`、`Theme.light()` 和 `Theme.auto_detect(bg_color: Maybe<Rgb>)`。通过 `theme.role(&name)` 按语义角色名查询样式（`surface`、`surface_dim`、`on_surface`、`primary`、`on_primary`、`secondary`、`on_secondary`、`error`、`warning`、`success`、`info`、`border`、`border_focused`、`divider`、`text`、`text_dim`、`text_muted`、`text_highlight`、`selection`、`cursor`；未知名称返回 `Style.new()`）。
 
 ```verum
 let theme = Theme.dark();          // 或 Theme.light()
-// 或跟随终端上报的背景色
-let theme = Theme.auto_detect(Maybe.Some(Rgb.new(12, 12, 16)));
+// 或根据终端通过 OSC 11 报告的背景色自动选择
+let detected = Theme.auto_detect(Maybe.Some(Rgb.new(12, 12, 16)));
 
-// 主题是一个包含 Style 字段的记录；`role` 按名称查找对应样式。
-// 可用角色：surface、surface_dim、on_surface、primary、on_primary、
-// secondary、on_secondary、error、warning、success、info、border、
-// border_focused、divider、text、text_dim、text_muted、
-// text_highlight、selection、cursor。未知名称将返回 Style.new()。
-Paragraph.new().text(lines)
-    .style(theme.role(&"text"))
-    .render(f, area);
+let body = Paragraph.new()
+    .text(lines)
+    .style(theme.role(&"text"));
+f.render_widget(&body, area);
 
-// 自定义主题是一个记录字面量——每个角色都必须显式命名。
-// Verum 没有记录更新语法糖：请从内置主题出发，重新绑定你希望修改的字段。
-let base = Theme.dark();
-let branded = Theme {
-    primary: Style.new().fg(Color.TrueColor(Rgb.new(255, 140, 0))),
-    text:    base.text,
-    surface: base.surface,
-    // ... 其余角色，均取自 `base`
-};
+// 通过覆盖或叠加角色的 Style 自定义单个组件
+let accent = theme.role(&"primary").fg(Color.TrueColor(Rgb.new(255, 140, 0)));
 ```
 
-### 延伸阅读 {#see-also}
+`Theme` 的角色字段对 `core.term.style.theme` 私有；如需自定义组件外观，请基于 `theme.role(&name)` 使用 `Style` 构建器与 `.patch(...)` 派生样式。
 
-- **[term](/zh/docs/stdlib/term)** — 包含全部组件的 7 层 TUI 框架。
-- **[语言 → 异步与并发](/zh/docs/language/async-concurrency)** — `Command.task` 与 `Subscription` 所依托的底层机制。
+### 另请参阅 {#see-also}
+
+- **[term](/zh/docs/stdlib/term)** —— 包含全部内置组件的 7 层 TUI 框架。
+- **[语言 → 异步与并发](/zh/docs/language/async-concurrency)** —— `Command.Async` 与 `Subscription` 所基于的 Future、流和协作调度机制。

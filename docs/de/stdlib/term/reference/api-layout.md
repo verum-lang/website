@@ -4,7 +4,7 @@ title: "API-Referenz – Layout"
 description: "Rect, LayoutConstraint, TermLayout, Flex, FlexLayout, GridLayout, Responsives Layout."
 locale: "de"
 canonicalId: "stdlib/term/reference/api-layout"
-canonicalSha256: "5584a32f65edce21"
+canonicalSha256: "ad7094700fe21787"
 slug: "/de/docs/stdlib/term/reference/api-layout"
 ---
 
@@ -18,7 +18,10 @@ finden Sie auf [der Konzeptseite zum Layout](../concepts/layout-system.md).
 Ein Rechteck deckt einen halboffenen Bereich von Terminalzellen ab. Erstellen
 Sie es mit `Rect.new(x, y, width, height)`. Der Ursprung ist vorzeichenbehaftet
 und beschreibbar. Der Konstruktor klemmt negative Dimensionen auf null ab. Lesen
-Sie die Dimensionen mit `width()` und `height()`.
+Sie die Dimensionen mit `width()` und `height()`. `core.term.layout.rect`
+stellt außerdem `Position` (`{ public x: Int, public y: Int }`) mit
+`Position.new(x, y)`, `Position.origin()` und `distance(&other)` für die
+Manhattan-Distanz bereit.
 
 ```verum
 mount core.term.layout.Rect;
@@ -52,8 +55,12 @@ Verwenden Sie `Margin.ZERO`, `Margin.uniform(n)`, `Margin.horizontal(n)`,
 
 ## `LayoutConstraint` {#layoutconstraint}
 
-Verwenden Sie `LayoutConstraint` für das Terminal-Layout.
-`core.database.Constraint` ist ein separater Typ.
+Verwenden Sie `LayoutConstraint` und `TermLayout` für das Terminal-Layout.
+`core.term.layout` re-exportiert zusätzlich die Kurzformen `Constraint` und
+`Layout`, allerdings existieren bare Namen wie `Constraint` und `Layout` auch
+in anderen Stdlib-Modulen (`core.database.Constraint`, `core.mem.Layout` und
+`core.math.tensor.Layout`). Wählen Sie die Teilungsachse über den Konstruktor
+(`TermLayout.horizontal()` oder `TermLayout.vertical()`).
 
 ```verum
 public type LayoutConstraint is
@@ -68,27 +75,24 @@ public type Direction is Horizontal | Vertical;
 
 public type Flex is Start | Center | End | SpaceBetween | SpaceAround;
 
-// Aus core/term/layout/constraint.vr. Der Typ heißt `TermLayout`, nicht
-// `Layout` — `Layout` ist an zwei anderen Stellen in der Stdlib belegt
-// (`core/math/tensor.vr` definiert es als Alias auf `TensorLayout`, und
-// `core/mem/allocator.vr` deklariert ein eigenes), und ein bloßes `Layout`
-// würde hier zu einem dieser Typen aufgelöst werden.
-//
-// Die Richtung wird über den KONSTRUKTOR gewählt, daher gibt es keinen
-// `.direction(...)`-Builder.
 public type TermLayout is {
-    direction: Direction, constraints: List<LayoutConstraint>,
-    margin: Margin, flex: Flex, spacing: Int,
+    direction: Direction,
+    constraints: List<LayoutConstraint>,
+    margin: Margin,
+    flex: Flex,
+    spacing: Int,
 };
-
-TermLayout.horizontal() -> TermLayout
-TermLayout.vertical()   -> TermLayout
-    .constraints(cs: List<LayoutConstraint>) -> TermLayout
-    .margin(m: Margin) -> TermLayout
-    .flex(f: Flex) -> TermLayout
-    .spacing(n: Int) -> TermLayout
-    .split(&self, area: Rect) -> List<Rect>
 ```
+
+| Methode | Wirkung |
+| --- | --- |
+| `TermLayout.horizontal() -> TermLayout` | Erstellt ein horizontales Layout, das die Breite in Spalten teilt |
+| `TermLayout.vertical() -> TermLayout` | Erstellt ein vertikales Layout, das die Höhe in Zeilen teilt |
+| `.constraints(cs: List<LayoutConstraint>) -> TermLayout` | Legt die Größenbedingungen pro Bereich fest |
+| `.margin(m: Margin) -> TermLayout` | Setzt den Außenrand vor dem Aufteilen |
+| `.flex(f: Flex) -> TermLayout` | Legt den Verteilungsmodus für freien Platz fest |
+| `.spacing(n: Int) -> TermLayout` | Setzt den Abstand in Zellen zwischen benachbarten Bereichen |
+| `.split(&self, area: Rect) -> List<Rect>` | Löst Constraints in fünf Prioritätsdurchläufen und liefert ein `Rect` pro Constraint |
 
 ## Flex-Layout {#flex-layout}
 
@@ -109,7 +113,7 @@ public type JustifyContent is
     | FlexStart | FlexEnd | Center
     | SpaceBetween | SpaceAround | SpaceEvenly;
 
-public type AlignItems  is Stretch | FlexStart | FlexEnd | Center | Baseline;
+public type AlignItems is Stretch | FlexStart | FlexEnd | Center | Baseline;
 public type AlignContent is FlexStart | FlexEnd | Center | Stretch | SpaceBetween | SpaceAround;
 
 public type FlexBasis is Auto | Fixed(Int) | Percentage(Int);
@@ -124,22 +128,24 @@ public type FlexItem is {
 };
 ```
 
-| | |
-|---|---|
-| `FlexLayout.row()` |  |
-| `FlexLayout.column()` |  |
-| `.wrap(w)` |  |
-| `.justify(j)` |  |
-| `.align_items(a)` |  |
-| `.align_content(ac)  .gap(n)` |  |
-| `.compute(container: Rect, items: &List<FlexItem>) -> List<Rect>` |  |
-| `FlexItem.new()` |  |
-| `.grow(f: Float)` |  |
-| `.shrink(f: Float)` |  |
-| `.fixed(n: Int)` |  |
-| `.percentage(p: Int) .min(n: Int)` |  |
-| `.max(n: Int)` |  |
-| `.align(a: AlignItems)` |  |
+| Methode | Wirkung |
+| --- | --- |
+| `FlexLayout.row() -> FlexLayout` | Erstellt einen Zeilen-Flex-Container mit Standardausrichtung ohne Umbruch |
+| `FlexLayout.column() -> FlexLayout` | Erstellt einen Spalten-Flex-Container |
+| `.wrap(w: FlexWrap) -> FlexLayout` | Steuert einzeilige vs. umbrechende Flex-Zeilen |
+| `.justify(j: JustifyContent) -> FlexLayout` | Verteilt verbleibenden Platz entlang der Hauptachse |
+| `.align_items(a: AlignItems) -> FlexLayout` | Setzt die Standardausrichtung auf der Querachse |
+| `.align_content(ac: AlignContent) -> FlexLayout` | Verteilt umgebrochene Zeilen auf der Querachse |
+| `.gap(n: Int) -> FlexLayout` | Setzt den Abstand in Zellen zwischen benachbarten Elementen |
+| `.compute(&self, container: Rect, items: &List<FlexItem>) -> List<Rect>` | Berechnet positionierte Rechtecke für alle Elemente |
+| `FlexItem.new() -> FlexItem` | Erstellt ein Standardelement (`Auto`-Basis, `grow: 0.0`, `shrink: 1.0`) |
+| `.grow(f: Float) -> FlexItem` | Setzt den Flex-Grow-Faktor |
+| `.shrink(f: Float) -> FlexItem` | Setzt den Flex-Shrink-Faktor |
+| `.fixed(n: Int) -> FlexItem` | Setzt `FlexBasis.Fixed(n)` |
+| `.percentage(p: Int) -> FlexItem` | Setzt `FlexBasis.Percentage(p)` |
+| `.min(n: Int) -> FlexItem` | Setzt die Mindestgröße auf der Hauptachse |
+| `.max(n: Int) -> FlexItem` | Setzt die Maximalgröße auf der Hauptachse |
+| `.align(a: AlignItems) -> FlexItem` | Überschreibt die Querachsen-Ausrichtung für dieses Element |
 
 ## Grid-Layout {#grid-layout}
 
@@ -150,14 +156,27 @@ public type GridTrack is
     | MinMax(Int, Int)
     | Auto;
 
-public type GridLayout is { ... };
-
-GridLayout.new(columns: List<GridTrack>, rows: List<GridTrack>)
-    .gap(n: Int)                  // oder .column_gap(n) / .row_gap(n)
-    .compute(area: &Rect) -> List<List<Rect>>   // [Zeile][Spalte]
+public type GridLayout is {
+    columns: List<GridTrack>,
+    rows: List<GridTrack>,
+    column_gap: Int,
+    row_gap: Int,
+};
 ```
 
+| Methode | Wirkung |
+| --- | --- |
+| `GridLayout.new(columns: List<GridTrack>, rows: List<GridTrack>) -> GridLayout` | Erstellt ein Raster aus expliziten Spalten- und Zeilenspuren |
+| `.column_gap(gap: Int) -> GridLayout` | Setzt den Spaltenabstand in Zellen (geklemmt auf `>= 0`) |
+| `.row_gap(gap: Int) -> GridLayout` | Setzt den Zeilenabstand in Zellen (geklemmt auf `>= 0`) |
+| `.gap(gap: Int) -> GridLayout` | Setzt sowohl Spalten- als auch Zeilenabstand (geklemmt auf `>= 0`) |
+| `.compute(&self, area: &Rect) -> List<List<Rect>>` | Löst Spuren auf und liefert ein 2D-Raster mit Index `[Zeile][Spalte]` |
+
 ## Kurzformen {#shortcuts}
+
+Alle Hilfsfunktionen befinden sich in `core.term.layout.shortcuts` und werden
+aus `core.term.layout` re-exportiert. `equal_columns` fügt 1 Zelle Abstand
+zwischen Spalten ein; `equal_rows` verwendet keinen Abstand.
 
 ```verum
 mount core.term.layout.shortcuts.*;
@@ -173,9 +192,12 @@ fn percentage_rows(area: Rect, percentages: &List<Int>) -> List<Rect>;
 
 ## Responsives Layout {#responsive}
 
-`Breakpoint` ist ein RECORD, der seinen eigenen Schwellenwert und Namen trägt,
-kein viervariantiger Summentyp. Die vier Standardwerte sind Modul-KONSTANTEN,
-sodass ein Projekt daneben eigene definieren kann.
+`Breakpoint` ist ein Record mit Mindestbreite und Namen; die vier
+Standardstufen sind Modulkonstanten, sodass Anwendungen eigene Breakpoints
+daneben definieren können. `core.term.layout` re-exportiert `Breakpoint`,
+`MOBILE`, `TABLET`, `DESKTOP`, `WIDE`, `current_breakpoint` und `responsive`;
+`matches_breakpoint` und `responsive4` werden aus `core.term.layout.responsive`
+importiert.
 
 ```verum
 public type Breakpoint is { min_width: Int, name: Text };
@@ -186,8 +208,11 @@ public const DESKTOP: Breakpoint = Breakpoint { min_width: 120, name: "desktop" 
 public const WIDE:    Breakpoint = Breakpoint { min_width: 160, name: "wide"    };
 
 public fn current_breakpoint(width: Int) -> Breakpoint;
+public fn matches_breakpoint(width: Int, bp: &Breakpoint) -> Bool;
+public fn responsive<T>(width: Int, mobile: T, tablet: T, desktop: T) -> T;
+public fn responsive4<T>(width: Int, mobile: T, tablet: T, desktop: T, wide: T) -> T;
 ```
 
 Schwellenwerte: `mobile < 80 ≤ tablet < 120 ≤ desktop < 160 ≤ wide` – die
-letzte Grenze liegt bei 160, und `current_breakpoint` vergleicht von der
-breitesten Stufe abwärts gegen `min_width`.
+breiteste Grenze liegt bei 160 Spalten, und `current_breakpoint` vergleicht von
+der breitesten Stufe abwärts gegen `min_width`.

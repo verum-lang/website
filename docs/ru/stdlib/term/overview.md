@@ -1,65 +1,67 @@
 ---
 sidebar_position: 1
 title: Обзор
-description: "TUI-фреймворк Verum — семь слоёв от низкоуровневого терминала до среды выполнения приложений."
+description: TUI-фреймворк Verum — семь слоёв от низкоуровневого терминала до среды выполнения приложений.
 locale: "ru"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "b47b5fafedaaa7d9"
+canonicalSha256: "045490bd415b50cf"
 slug: "/ru/docs/stdlib/term/overview"
 ---
 
 # `core.term` — фреймворк терминала / TUI {#core-term-terminal-tui-framework}
 
-TUI-фреймворк Verum представляет собой семислойный стек. Каждый слой самодостаточен:
-используйте raw-режим для оболочки, движок рендеринга для сценарного вывода или
-полноценный фреймворк приложений для интерактивного приложения.
+TUI-фреймворк Verum представляет собой семиуровневый стек. Каждый слой
+самодостаточен: используйте сырой режим для оболочки, движок рендеринга для
+сценарного вывода или полный фреймворк приложений для интерактивного интерфейса.
 
 ```mermaid
 flowchart TB
     L6["Слой 6 — Фреймворк приложений<br/>Model · Update · View · Subscriptions · Commands"]
-    L5["Слой 5 — Библиотека виджетов<br/>Block · Paragraph · List · Table · Tree · Canvas · …"]
+    L5["Слой 5 — Библиотека виджетов<br/>Block · Paragraph · SelectableList · Table · Tree · Canvas · …"]
     L4["Слой 4 — Движок компоновки<br/>Rect · Constraint · Flex · Grid · Responsive"]
     L3["Слой 3 — Движок рендеринга<br/>Cell · Buffer · Frame · Diff · Viewport"]
-    L2["Слой 2 — Стили и цвет<br/>Color · Rgb · Hsl · Style · Theme · Modifier"]
+    L2["Слой 2 — Стиль и цвет<br/>Color · Rgb · Hsl · Style · Theme · Modifier"]
     L1["Слой 1 — Система событий<br/>Event · Key · Mouse · Resize · Paste · Focus"]
-    L0["Слой 0 — Низкоуровневый ввод-вывод терминала<br/>termios · escape-последовательности · возможности"]
+    L0["Слой 0 — Сырой терминальный ввод-вывод<br/>termios / WinCon · escape-последовательности · возможности"]
     L6 --> L5 --> L4 --> L3 --> L2 --> L1 --> L0
 ```
 
-## Что делает его готовым к промышленной эксплуатации {#what-makes-it-production-grade}
+## Что делает его пригодным для промышленного использования {#what-makes-it-production-grade}
 
-| Область | `core.term` в Verum |
+| Область | Verum `core.term` |
 |---|---|
-| **Асинхронность** | Полноценная поддержка: `Command.Async(Future)` напрямую попадает в среду выполнения через `core.async`. Подписки работают как отсоединённые (detached) задачи. |
-| **Отмена** | Каждая порождённая задача отслеживает `CancellationToken`; очистка при `Quit` выполняется автоматически. |
-| **Unicode** | Курсор и ширина по кластерам графем (приближение UAX #29 + UTS #51) — ZWJ-эмодзи, модификаторы тона кожи и флаги отображаются корректно. |
-| **Компоновка** | CSS Flexbox Level 1 (`flex-grow`/`shrink`/`basis`) и CSS Grid Level 1, а не только `Constraint`. |
-| **Стили** | Адаптивное понижение разрядности цвета с учётом восприятия в пространстве CIELAB; переход TrueColor → 256 → 16 без заметного искажения оттенка. |
-| **Графика** | Kitty, Sixel, iTerm2 и запасной вариант на символах Брайля — автоматическое определение по `TermCapabilities`. |
-| **Дифференциальный рендеринг** | Двойная буферизация, быстрый пропуск неизменённых строк, минимизация перемещений курсора, синхронизированный вывод (Mode 2026). |
-| **Мышь / вставка / фокус** | Расширенный протокол мыши SGR, вставка в скобках (bracketed paste, Mode 2004), события фокуса (Mode 1004). |
-| **Буфер обмена** | Чтение и запись через OSC 52, встроено в `raw.clipboard`. |
-| **Доступность** | Семантические зоны OSC 133 (Prompt / CommandInput / CommandOutput / CommandEnd / Live-области). |
+| **Асинхронность** | `Command.Async(Heap<dyn AppFuture<Msg>>)` и `Subscription` (`Interval`, `Every`, `Once`, `StreamSub`, `Batch`) кооперативно продвигаются внутри цикла приложения наряду с терминальным вводом. |
+| **Отмена** | При `Command.Quit` или `Ctrl+C` активные планы команд и подписок освобождаются, выполняется `model.on_quit()`, а `Terminal.restore()` восстанавливает курсор, альтернативный экран и сырой режим. |
+| **Юникод** | Курсор и ширина по кластерам графем (аппроксимация UAX #11 / UAX #29 / UTS #51) — поддерживаются широкие символы CJK, комбинируемые диакритики, ZWJ-последовательности, переопределения VS15/VS16 и флаги региональных индикаторов. |
+| **Компоновка** | `TermLayout` (`LayoutConstraint`), CSS Flexbox Level 1 (`FlexLayout`) и CSS Grid Level 1 (`GridLayout`), а также готовые шаблоны и контрольные точки ширины. |
+| **Стили** | Перцептивное адаптивное понижение глубины цвета на базе CIELAB; переход TrueColor → 256 → 16 без заметного искажения оттенка. |
+| **Графика** | Kitty, Sixel, iTerm2 и резервный режим Брайля — автоматическое определение через `TermCapabilities`. |
+| **Дифференциальный рендеринг** | Двойная буферизация, быстрый пропуск неизменённых строк, минимизация перемещений курсора, синхронизированный вывод (режим 2026). |
+| **Мышь / вставка / фокус** | Расширенный протокол мыши SGR, вставка в скобках (режим 2004), события фокуса (режим 1004). |
+| **Буфер обмена** | Чтение и запись по OSC 52, встроенные в `core.term.raw.clipboard`. |
+| **Доступность** | Семантические зоны OSC 133 (`Prompt` / `CommandInput` / `CommandOutput` / `CommandEnd` / `Region` / `Live`). |
 
 ## Быстрый старт {#quick-start}
 
 ```verum
-mount core.term.app.*;
-mount core.term.widget.*;
+mount core.io.IoResult;
+mount core.term.*;
+mount core.term.app.{none, quit};
 
-type Model is {
+type Counter is {
     counter: Int,
 };
 
-type Msg is Increment | Decrement;
+type Msg is Increment | Decrement | Quit;
 
-implement Model for Model {
+implement Model for Counter {
     type Msg = Msg;
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
         match msg {
-            Increment => { self.counter = self.counter + 1; none() }
-            Decrement => { self.counter = self.counter - 1; none() }
+            Msg.Increment => { self.counter = self.counter + 1; none() }
+            Msg.Decrement => { self.counter = self.counter - 1; none() }
+            Msg.Quit      => quit(),
         }
     }
 
@@ -71,26 +73,30 @@ implement Model for Model {
 
     fn handle_event(&self, event: Event) -> Maybe<Msg> {
         match event {
-            Event.Key(ke) => match ke.code() {
-                KeyCode.Up   => Some(Increment),
-                KeyCode.Down => Some(Decrement),
-                _ => None,
-            },
-            _ => None,
+            Event.Key(ke) => {
+                let k: KeyEvent = ke;
+                match k.code() {
+                    KeyCode.Up                         => Maybe.Some(Msg.Increment),
+                    KeyCode.Down                       => Maybe.Some(Msg.Decrement),
+                    KeyCode.Char('q') | KeyCode.Escape => Maybe.Some(Msg.Quit),
+                    _ => Maybe.None,
+                }
+            }
+            _ => Maybe.None,
         }
     }
 }
 
 fn main() -> IoResult<()> {
-    run(Model { counter: 0 })
+    run(Counter { counter: 0 })
 }
 ```
 
 ## Карта чтения {#reading-map}
 
-* **Концепции** — [архитектура](./concepts/architecture.md), [паттерн Elm](./concepts/elm-pattern.md), [цикл событий](./concepts/event-loop.md), [рендеринг](./concepts/rendering.md), [система компоновки](./concepts/layout-system.md).
-* **Виджеты** — [указатель всех встроенных виджетов](./widgets/overview.md) с минимальными примерами.
-* **Руководства** — [асинхронные команды и подписки](./guides/async-commands.md), [стили и темы](./guides/styling-theming.md), [рецепты компоновки](./guides/layout-guide.md).
-* **Примеры** — [счётчик](./examples/counter.md), [приложение TODO](./examples/todo-app.md), [панель мониторинга](./examples/dashboard.md).
-* **Справочник** — полный состав API по слоям в [справочном разделе](./reference/api-widgets.md).
-* **Сравнения** — [как `core.term` сопоставляется с Ratatui, Textual, Ink и Bubble Tea](./comparisons.md).
+* **Концепции** — [архитектура](./concepts/architecture.md), [паттерн Elm](./concepts/elm-pattern.md), [цикл событий](./concepts/event-loop.md), [рендеринг](./concepts/rendering.md), [компоновка](./concepts/layout-system.md).
+* **Виджеты** — [каталог всех встроенных виджетов](./widgets/overview.md) с минимальными примерами.
+* **Руководства** — [асинхронные команды и подписки](./guides/async-commands.md), [стилизация и темы](./guides/styling-theming.md), [рецепты компоновки](./guides/layout-guide.md).
+* **Примеры** — [счётчик](./examples/counter.md), [приложение TODO](./examples/todo-app.md), [дашборд](./examples/dashboard.md).
+* **Справочник** — полный набор API, сгруппированный по слоям, в [разделе справочника](./reference/api-widgets.md).
+* **Сравнения** — [сравнение `core.term` с Ratatui, Textual, Ink и Bubble Tea](./comparisons.md).

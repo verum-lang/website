@@ -1,32 +1,33 @@
 ---
 sidebar_position: 1
 title: Счётчик
-description: «Hello world» архитектуры TEA — инкрементируемый счётчик в 40 строках.
+description: "«Hello world» архитектуры TEA — интерактивный счётчик с инкрементом."
 locale: "ru"
 canonicalId: "stdlib/term/examples/counter"
-canonicalSha256: "255fc6619c1bae96"
+canonicalSha256: "60404df3b528cc8d"
 slug: "/ru/docs/stdlib/term/examples/counter"
 ---
 
 # Счётчик {#counter}
 
 ```verum
-mount core.term.app.*;
-mount core.term.widget.*;
+mount core.io.IoResult;
+mount core.term.*;
+mount core.term.app.{none, quit};
 
-type Model is { count: Int };
+type Counter is { count: Int };
 
 type Msg is Increment | Decrement | Reset | Quit;
 
-implement Model for Model {
+implement Model for Counter {
     type Msg = Msg;
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
         match msg {
-            Increment => { self.count = self.count + 1; none() }
-            Decrement => { self.count = self.count - 1; none() }
-            Reset     => { self.count = 0;               none() }
-            Quit      => quit(),
+            Msg.Increment => { self.count = self.count + 1; none() }
+            Msg.Decrement => { self.count = self.count - 1; none() }
+            Msg.Reset     => { self.count = 0;               none() }
+            Msg.Quit      => quit(),
         }
     }
 
@@ -41,49 +42,80 @@ implement Model for Model {
             .text([Line.raw("↑ increment · ↓ decrement · r reset · q quit")])
             .alignment(Alignment.Center);
 
-        block.render(area, f.buffer);
-        hint.render(block.inner(area), f.buffer);
+        f.render_widget(&block, area);
+        f.render_widget(&hint, block.inner(area));
     }
 
     fn handle_event(&self, event: Event) -> Maybe<Msg> {
         match event {
-            Event.Key(ke) => match ke.code() {
-                KeyCode.Up    | KeyCode.Char('+') => Some(Msg.Increment),
-                KeyCode.Down  | KeyCode.Char('-') => Some(Msg.Decrement),
-                KeyCode.Char('r')                 => Some(Msg.Reset),
-                KeyCode.Char('q') | KeyCode.Escape   => Some(Msg.Quit),
-                _ => None,
-            },
-            _ => None,
+            Event.Key(ke) => {
+                let k: KeyEvent = ke;
+                match k.code() {
+                    KeyCode.Up    | KeyCode.Char('+') => Maybe.Some(Msg.Increment),
+                    KeyCode.Down  | KeyCode.Char('-') => Maybe.Some(Msg.Decrement),
+                    KeyCode.Char('r')                 => Maybe.Some(Msg.Reset),
+                    KeyCode.Char('q') | KeyCode.Escape => Maybe.Some(Msg.Quit),
+                    _ => Maybe.None,
+                }
+            }
+            _ => Maybe.None,
         }
     }
 }
 
 fn main() -> IoResult<()> {
-    run(Model { count: 0 })
+    run(Counter { count: 0 })
 }
 ```
 
 ## На что обратить внимание {#what-to-notice}
 
-* **`run(model)`** — это вся последовательность запуска: инициализация терминала, цикл событий, асинхронная среда выполнения и восстановление состояния при выходе уже включены.
-* **`update` является чистым.** Увеличение поля и возврат `none()` позволяют тестировать каждый переход изолированно.
-* **И `Esc`, и `q` выходят из программы**, поскольку `handle_event` возвращает `Quit`, который отображается в `quit()` и чисто завершает работу.
-* **Безопасность при изменении размера.** `view` считывает `f.size()` на каждом кадре; изменение размера терминала не приводит ни к каким видимым сбоям, кроме перецентровки строки подсказки.
+* **`run(model)`** выполняет всю последовательность запуска — инициализацию
+  терминала, цикл отрисовки/команд/событий с бюджетом кадра 16 мс, вызов
+  `on_quit()` и восстановление терминала при завершении.
+* **`update` чиста.** Обновление поля и возврат `none()` позволяют легко
+  тестировать каждый переход изолированно.
+* **И `Esc`, и `q` завершают приложение**, поскольку `handle_event` отображает
+  их в `Msg.Quit`, что возвращает `quit()` (`Command.Quit`) и корректно
+  завершает работу. `Ctrl+C` дополнительно перехватывается средой выполнения
+  безусловно.
+* **Устойчивость к изменению размера.** `view` запрашивает `f.size()` на каждом
+  кадре; при изменении размеров терминала строка подсказки автоматически
+  центрируется заново.
 
 ## Добавление сохранения состояния {#adding-persistence}
 
+Используйте `core.io.file.{read_to_string, write}`, чтобы загрузить сохранённое
+значение в `init` (через `Command.Async` с `AppFuture<Msg>`) и записать его
+обратно в `on_quit`:
+
 ```verum
+mount core.async.poll.Poll;
+mount core.async.waker.Context;
+mount core.base.memory.Heap;
+mount core.io.file.{read_to_string, write};
+mount core.term.app.{AppFuture, Command};
+
+type LoadCounter is { path: Text };
+
+implement AppFuture<Msg> for LoadCounter {
+    fn poll_msg(@noescape &mut self, @noescape _cx: &mut Context) -> Poll<Msg> {
+        let count = match read_to_string(&self.path) {
+            Result.Ok(text) => text.trim().parse_int().unwrap_or(0),
+            Result.Err(_)   => 0,
+        };
+        Poll.Ready(Msg.Loaded(count))
+    }
+}
+
+// Внутри implement Model for Counter:
 fn init(&self) -> Command<Msg> {
-    perform(|| match fs.read_text("counter.txt") {
-        Ok(t) => Msg.Loaded(t.parse<Int>().unwrap_or(0)),
-        Err(_) => Msg.Loaded(0),
-    })
+    Command.Async(Heap.new(LoadCounter { path: "counter.txt" }) as Heap<dyn AppFuture<Msg>>)
 }
 
 fn on_quit(&mut self) {
-    let _ = fs.write_text("counter.txt", &f"{self.count}");
+    let _ = write(&"counter.txt", &f"{self.count}");
 }
 ```
 
-Добавьте `Loaded(Int)` в `Msg` и обработайте его в `update`.
+Добавьте `Loaded(Int)` в `Msg` и присвойте `self.count = n` в `update`.

@@ -5,10 +5,11 @@ description: Build a QUIC client advertisement and encode its transport paramete
 
 # QUIC client
 
-`QuicClientOptions.default()` constructs the client's TLS offer and transport
-parameters. The default trust store is empty. Use
-`QuicClientOptions.with_system_trust()` to request system trust anchors, and
-`with_alpn(protocols)` to set the application protocols to offer.
+`QuicClientOptions.default()` constructs the client's TLS 1.3 offer and QUIC
+transport parameters. The default trust store is empty (`TrustStore.empty()`).
+Use `QuicClientOptions.with_system_trust()` to request system trust anchors,
+and `with_alpn(protocols)` (`List<List<Byte>>`) to set the wire-encoded
+application protocols to offer.
 
 ## Encode the client advertisement
 
@@ -32,11 +33,15 @@ timeout is 30 seconds and the active connection ID limit is two.
 
 ## Connecting
 
-`QuicClient.connect(authority, opts).await` resolves the authority. Resolution
-errors produce `QuicClientError.Resolve`. After resolution the facade reports
-`QuicClientError.Handshake` because the UDP/TLS connection driver is
-unavailable. Opening streams and sending datagrams require a negotiated
-connection and peer flow-control credit.
+`QuicClient.connect(authority, opts).await` splits `authority` (`"host:port"`,
+defaulting to port 443 when omitted) and resolves it through
+`core.net.dns.resolve_async`. Resolution errors produce
+`QuicClientError.Resolve`. After resolution, the high-level facade reports
+`QuicClientError.Handshake` because the UDP/TLS client handshake transport is
+unavailable. Opening streams (`open_bidi_stream`, `open_uni_stream`), sending
+datagrams (`send_datagram`), and closing (`close`) return
+`QuicClientError.Closed` until a negotiated connection and peer flow-control
+credit exist.
 
 ## Observability
 
@@ -62,8 +67,8 @@ The rendered samples carry the connection label `conn="conn-1"`.
 
 ## See also
 
-- [`core.net.quic`](/docs/stdlib/net/quic/) — module reference + V-theorem
-  discharge matrix.
+- [`core.net.quic`](/docs/stdlib/net/quic/) — module reference and
+  refinement-contract matrix.
 - [Packets](/docs/stdlib/net/quic/packets) — QUIC wire formats.
-- [`core.net.h3.client`](/docs/stdlib/net/http3/) — H3 request/response
+- [`core.net.h3.client`](/docs/stdlib/net/http3/) — HTTP/3 request/response
   API built on top.

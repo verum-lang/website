@@ -4,21 +4,23 @@ title: "Довідник API — розмітка"
 description: "Rect, LayoutConstraint, TermLayout, Flex, FlexLayout, GridLayout, адаптивна розмітка."
 locale: "uk"
 canonicalId: "stdlib/term/reference/api-layout"
-canonicalSha256: "5584a32f65edce21"
+canonicalSha256: "ad7094700fe21787"
 slug: "/uk/docs/stdlib/term/reference/api-layout"
 ---
 
 # Довідник API — розмітка {#api-reference-layout}
 
-Усі типи містяться в `core.term.layout`. Посібник із використання див. на
+Усі типи містяться в `core.term.layout`. Покрокове пояснення див. на
 [сторінці концепції розмітки](../concepts/layout-system.md).
 
 ## `Rect` {#rect}
 
-Прямокутник охоплює напіввідкритий діапазон комірок термінала.
-Створюйте його через `Rect.new(x, y, width, height)`. Початок координат
-має знаковий тип і доступний для запису. Конструктор обмежує від'ємні
-розміри нулем. Розміри зчитуються методами `width()` та `height()`.
+Прямокутник охоплює напіввідкритий діапазон комірок термінала. Створюйте його
+за допомогою `Rect.new(x, y, width, height)`. Початкова точка має знак і
+доступна для запису. Конструктор обмежує від’ємні розміри нулем. Зчитуйте
+розміри через `width()` і `height()`. Модуль `core.term.layout.rect` також
+надає `Position` (`{ public x: Int, public y: Int }`) із `Position.new(x, y)`,
+`Position.origin()` і `distance(&other)` для манхеттенської відстані.
 
 ```verum
 mount core.term.layout.Rect;
@@ -37,23 +39,27 @@ fn main() {
 | --- | --- |
 | `left()`, `top()` | Координати першої комірки |
 | `right()`, `bottom()` | Виключні кінцеві координати |
-| `area()`, `is_empty()` | Кількість комірок і перевірка, чи дорівнює нулю будь-який вимір |
-| `contains(x, y)`, `clamp_position(x, y)` | Перевірка належності або обмеження позиції межами. Порожня вісь фіксується до свого початку. |
-| `inner(margin)`, `centered(width, height)` | Зменшення меж на відступи або центрування прямокутника, розміри якого вміщуються всередині |
-| `intersection(&other)`, `union(&other)` | Перетин або охоплюючий прямокутник |
-| `split_horizontal(at)`, `split_vertical(at)` | Два прямокутники, розділені на обмеженому зміщенні від лівого або верхнього краю |
+| `area()`, `is_empty()` | Кількість комірок і ознака нульового розміру по одній з осей |
+| `contains(x, y)`, `clamp_position(x, y)` | Перевірка належності або обмеження точки межами; порожня вісь обмежується до початку координат |
+| `inner(margin)`, `centered(width, height)` | Внутрішня область із відступами або центрування прямокутника, що вміщується всередині |
+| `intersection(&other)`, `union(&other)` | Перетин або охоплювальний прямокутник |
+| `split_horizontal(at)`, `split_vertical(at)` | Два прямокутники, розділені за обмеженим зміщенням від лівого або верхнього краю |
 
 ## `Margin` {#margin}
 
-Знакові поля: `top`, `right`, `bottom` і `left`. Використовуйте
-`Margin.ZERO`, `Margin.uniform(n)`, `Margin.horizontal(n)`,
-`Margin.vertical(n)` або `Margin.symmetric(horizontal, vertical)`. Методи
-`total_horizontal()` і `total_vertical()` підсумовують відповідні сторони.
+Знакові поля: `top`, `right`, `bottom` і `left`. Використовуйте `Margin.ZERO`,
+`Margin.uniform(n)`, `Margin.horizontal(n)`, `Margin.vertical(n)` або
+`Margin.symmetric(horizontal, vertical)`. Методи `total_horizontal()` і
+`total_vertical()` підсумовують відповідні сторони.
 
 ## `LayoutConstraint` {#layoutconstraint}
 
-Для розмітки термінала використовуйте `LayoutConstraint`.
-`core.database.Constraint` — це окремий тип.
+Для термінальної розмітки використовуйте `LayoutConstraint` і `TermLayout`.
+Модуль `core.term.layout` також реекспортує короткі псевдоніми `Constraint` і
+`Layout`, однак некваліфіковані `Constraint` і `Layout` існують і в інших
+модулях стандартної бібліотеки (`core.database.Constraint`, `core.mem.Layout`
+і `core.math.tensor.Layout`). Вісь поділу задається конструктором
+(`TermLayout.horizontal()` або `TermLayout.vertical()`).
 
 ```verum
 public type LayoutConstraint is
@@ -68,27 +74,24 @@ public type Direction is Horizontal | Vertical;
 
 public type Flex is Start | Center | End | SpaceBetween | SpaceAround;
 
-// Із core/term/layout/constraint.vr. Тип називається `TermLayout`, а не
-// `Layout` — ім'я `Layout` уже зайняте у двох інших місцях стандартної
-// бібліотеки (`core/math/tensor.vr` робить його псевдонімом `TensorLayout`,
-// а `core/mem/allocator.vr` оголошує власний тип), і некваліфікований
-// `Layout` тут розв'язався б в один із них.
-//
-// Напрямок обирається КОНСТРУКТОРОМ, тому будівельника `.direction(...)`
-// немає.
 public type TermLayout is {
-    direction: Direction, constraints: List<LayoutConstraint>,
-    margin: Margin, flex: Flex, spacing: Int,
+    direction: Direction,
+    constraints: List<LayoutConstraint>,
+    margin: Margin,
+    flex: Flex,
+    spacing: Int,
 };
-
-TermLayout.horizontal() -> TermLayout
-TermLayout.vertical()   -> TermLayout
-    .constraints(cs: List<LayoutConstraint>) -> TermLayout
-    .margin(m: Margin) -> TermLayout
-    .flex(f: Flex) -> TermLayout
-    .spacing(n: Int) -> TermLayout
-    .split(&self, area: Rect) -> List<Rect>
 ```
+
+| Метод | Дія |
+| --- | --- |
+| `TermLayout.horizontal() -> TermLayout` | Створює горизонтальну розмітку, що ділить ширину на стовпці |
+| `TermLayout.vertical() -> TermLayout` | Створює вертикальну розмітку, що ділить висоту на рядки |
+| `.constraints(cs: List<LayoutConstraint>) -> TermLayout` | Задає обмеження розмірів для кожної панелі |
+| `.margin(m: Margin) -> TermLayout` | Задає зовнішні відступи перед поділом |
+| `.flex(f: Flex) -> TermLayout` | Задає режим розподілу вільного простору |
+| `.spacing(n: Int) -> TermLayout` | Задає проміжок у комірках між сусідніми панелями |
+| `.split(&self, area: Rect) -> List<Rect>` | Розв’язує обмеження за п’ять пріоритетних проходів і повертає по `Rect` на кожне обмеження |
 
 ## Flex-розмітка {#flex-layout}
 
@@ -109,7 +112,7 @@ public type JustifyContent is
     | FlexStart | FlexEnd | Center
     | SpaceBetween | SpaceAround | SpaceEvenly;
 
-public type AlignItems  is Stretch | FlexStart | FlexEnd | Center | Baseline;
+public type AlignItems is Stretch | FlexStart | FlexEnd | Center | Baseline;
 public type AlignContent is FlexStart | FlexEnd | Center | Stretch | SpaceBetween | SpaceAround;
 
 public type FlexBasis is Auto | Fixed(Int) | Percentage(Int);
@@ -124,22 +127,24 @@ public type FlexItem is {
 };
 ```
 
-| | |
-|---|---|
-| `FlexLayout.row()` |  |
-| `FlexLayout.column()` |  |
-| `.wrap(w)` |  |
-| `.justify(j)` |  |
-| `.align_items(a)` |  |
-| `.align_content(ac)  .gap(n)` |  |
-| `.compute(container: Rect, items: &List<FlexItem>) -> List<Rect>` |  |
-| `FlexItem.new()` |  |
-| `.grow(f: Float)` |  |
-| `.shrink(f: Float)` |  |
-| `.fixed(n: Int)` |  |
-| `.percentage(p: Int) .min(n: Int)` |  |
-| `.max(n: Int)` |  |
-| `.align(a: AlignItems)` |  |
+| Метод | Дія |
+| --- | --- |
+| `FlexLayout.row() -> FlexLayout` | Створює рядковий flex-контейнер зі стандартним вирівнюванням без перенесення |
+| `FlexLayout.column() -> FlexLayout` | Створює стовпцевий flex-контейнер |
+| `.wrap(w: FlexWrap) -> FlexLayout` | Керує однорядковим режимом або перенесенням рядків |
+| `.justify(j: JustifyContent) -> FlexLayout` | Розподіляє залишковий простір уздовж головної осі |
+| `.align_items(a: AlignItems) -> FlexLayout` | Задає стандартне вирівнювання елементів уздовж поперечної осі |
+| `.align_content(ac: AlignContent) -> FlexLayout` | Розподіляє перенесені лінії уздовж поперечної осі |
+| `.gap(n: Int) -> FlexLayout` | Задає проміжок у комірках між сусідніми елементами |
+| `.compute(&self, container: Rect, items: &List<FlexItem>) -> List<Rect>` | Обчислює розташовані прямокутники для всіх елементів |
+| `FlexItem.new() -> FlexItem` | Створює типовий елемент (база `Auto`, `grow: 0.0`, `shrink: 1.0`) |
+| `.grow(f: Float) -> FlexItem` | Задає коефіцієнт розширення (`flex-grow`) |
+| `.shrink(f: Float) -> FlexItem` | Задає коефіцієнт стискання (`flex-shrink`) |
+| `.fixed(n: Int) -> FlexItem` | Задає `FlexBasis.Fixed(n)` |
+| `.percentage(p: Int) -> FlexItem` | Задає `FlexBasis.Percentage(p)` |
+| `.min(n: Int) -> FlexItem` | Задає мінімальний розмір уздовж головної осі |
+| `.max(n: Int) -> FlexItem` | Задає максимальний розмір уздовж головної осі |
+| `.align(a: AlignItems) -> FlexItem` | Перевизначає вирівнювання вздовж поперечної осі для цього елемента |
 
 ## Grid-розмітка {#grid-layout}
 
@@ -150,14 +155,27 @@ public type GridTrack is
     | MinMax(Int, Int)
     | Auto;
 
-public type GridLayout is { ... };
-
-GridLayout.new(columns: List<GridTrack>, rows: List<GridTrack>)
-    .gap(n: Int)                  // або .column_gap(n) / .row_gap(n)
-    .compute(area: &Rect) -> List<List<Rect>>   // [рядок][стовпець]
+public type GridLayout is {
+    columns: List<GridTrack>,
+    rows: List<GridTrack>,
+    column_gap: Int,
+    row_gap: Int,
+};
 ```
 
-## Швидкі помічники {#shortcuts}
+| Метод | Дія |
+| --- | --- |
+| `GridLayout.new(columns: List<GridTrack>, rows: List<GridTrack>) -> GridLayout` | Створює сітку з явних доріжок стовпців і рядків |
+| `.column_gap(gap: Int) -> GridLayout` | Задає проміжок у комірках між стовпцями (обмежується `>= 0`) |
+| `.row_gap(gap: Int) -> GridLayout` | Задає проміжок у комірках між рядками (обмежується `>= 0`) |
+| `.gap(gap: Int) -> GridLayout` | Задає обидва проміжки між стовпцями та рядками (`>= 0`) |
+| `.compute(&self, area: &Rect) -> List<List<Rect>>` | Розв’язує доріжки й повертає двовимірну сітку `[рядок][стовпець]` |
+
+## Готові шаблони {#shortcuts}
+
+Усі допоміжні функції розташовані в `core.term.layout.shortcuts` і
+реекспортуються з `core.term.layout`. `equal_columns` додає проміжок в 1
+комірку між стовпцями; `equal_rows` має нульовий проміжок.
 
 ```verum
 mount core.term.layout.shortcuts.*;
@@ -173,9 +191,12 @@ fn percentage_rows(area: Rect, percentages: &List<Int>) -> List<Rect>;
 
 ## Адаптивна розмітка {#responsive}
 
-`Breakpoint` — це ЗАПИС, що зберігає власний поріг і назву, а не
-чотириваріантна сума. Чотири стандартні значення є КОНСТАНТАМИ модуля,
-тож проєкт може визначати власні поруч із ними.
+`Breakpoint` — це запис із мінімальною шириною та назвою, а чотири стандартні
+рівні визначені як константи модуля, щоб застосунки могли додавати власні
+контрольні точки поруч із ними. `core.term.layout` реекспортує `Breakpoint`,
+`MOBILE`, `TABLET`, `DESKTOP`, `WIDE`, `current_breakpoint` і `responsive`;
+`matches_breakpoint` і `responsive4` імпортуються з
+`core.term.layout.responsive`.
 
 ```verum
 public type Breakpoint is { min_width: Int, name: Text };
@@ -186,8 +207,11 @@ public const DESKTOP: Breakpoint = Breakpoint { min_width: 120, name: "desktop" 
 public const WIDE:    Breakpoint = Breakpoint { min_width: 160, name: "wide"    };
 
 public fn current_breakpoint(width: Int) -> Breakpoint;
+public fn matches_breakpoint(width: Int, bp: &Breakpoint) -> Bool;
+public fn responsive<T>(width: Int, mobile: T, tablet: T, desktop: T) -> T;
+public fn responsive4<T>(width: Int, mobile: T, tablet: T, desktop: T, wide: T) -> T;
 ```
 
-Пороги: `mobile < 80 ≤ tablet < 120 ≤ desktop < 160 ≤ wide` — остання
-межа дорівнює 160, і `current_breakpoint` порівнює з `min_width`,
-починаючи з найширшого вниз.
+Пороги: `mobile < 80 ≤ tablet < 120 ≤ desktop < 160 ≤ wide` — найширша межа
+дорівнює 160 стовпцям, а `current_breakpoint` порівнює `min_width` від
+найширшого рівня донизу.

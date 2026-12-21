@@ -1,22 +1,24 @@
 ---
 title: Простий TUI із циклом Elm
-description: Model / update / view — інтерактивний лічильник у 40 рядків.
+description: "Model / update / view — інтерактивний лічильник на core.term."
 locale: "uk"
 canonicalId: "cookbook/tui"
-canonicalSha256: "28e2ff0d5543fe2c"
+canonicalSha256: "a7f49f744395e277"
 slug: "/uk/docs/cookbook/tui"
 ---
 
 # Мінімальний TUI {#a-minimal-tui}
 
-Модуль `term` у Verum дотримується архітектури Elm: **Model**
-зберігає стан, **update(msg)** повертає оновлену модель, **view** рендерить
-модель як кадр.
+Модуль `core.term` у Verum дотримується архітектури Elm: **Model** зберігає
+стан, **`update(&mut self, msg)`** оновлює стан і повертає `Command`, а
+**`view(&self, frame)`** відмальовує модель у `Frame`.
 
-### Повна програма {#the-whole-program}
+### Уся програма {#the-whole-program}
 
 ```verum
+mount core.io.IoResult;
 mount core.term.*;
+mount core.term.app.{none, quit};
 
 type Counter is { count: Int };
 
@@ -31,66 +33,67 @@ implement Counter {
 }
 
 implement Model for Counter {
-    type Message = Msg;
+    type Msg = Msg;
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
         match msg {
-            Msg.Increment => { self.count += 1;       none() }
-            Msg.Decrement => { self.count -= 1;       none() }
-            Msg.Reset     => { self.count = 0;        none() }
-            Msg.Quit      => Command.exit(),
+            Msg.Increment => { self.count += 1; none() }
+            Msg.Decrement => { self.count -= 1; none() }
+            Msg.Reset     => { self.count = 0;  none() }
+            Msg.Quit      => quit(),
         }
     }
 
     fn view(&self, f: &mut Frame) {
-        let area = f.area();
+        let area = f.size();
         let color = if self.count >= 0 { Color.Green } else { Color.Red };
 
-        // `new()` не приймає тексту — `text(List<Line>)` є кроком будівельника.
-        Paragraph.new().text([Line.raw(&f"Count: {self.count}")])
-            .block(Block.new()
-                .title(&" counter ")
-                .borders(Borders.All)
-                .border_style(Style.new().fg(Color.Cyan)))
-            .alignment(Alignment.Centre)
-            .style(Style.new().fg(color).bold())
-            .render(f, area);
+        let block = Block.new()
+            .title(" counter ")
+            .borders(Borders.ALL)
+            .border_type(BorderType.Rounded)
+            .border_style(Style.new().fg(Color.Cyan));
+
+        let body = Paragraph.new()
+            .block(block)
+            .text([Line.raw(f"Count: {self.count}")])
+            .alignment(Alignment.Center)
+            .style(Style.new().fg(color).bold());
+
+        f.render_widget(&body, area);
     }
 
-    // Введення з термінала надходить через `handle_event`, а не через
-    // підписку: `Subscription` несе таймери й потоки
-    // (`interval`, `every`, `once`, `sub_from_stream`, `sub_batch`) і
-    // не має варіанта події. Метод протоколу —
-    // `fn handle_event(&self, event: Event) -> Maybe<Self.Msg>`, і
-    // повернення `Maybe.None` означає «не для мене».
-    fn handle_event(&self, e: Event) -> Maybe<Msg> {
-        match e {
-            Event.Key(k) => match k.code() {
-                KeyCode.Char('+') | KeyCode.Up    => Maybe.Some(Msg.Increment),
-                KeyCode.Char('-') | KeyCode.Down  => Maybe.Some(Msg.Decrement),
-                KeyCode.Char('r') | KeyCode.Char('R') => Maybe.Some(Msg.Reset),
-                KeyCode.Char('q') | KeyCode.Escape   => Maybe.Some(Msg.Quit),
-                _ => Maybe.None,
-            },
+    fn handle_event(&self, event: Event) -> Maybe<Msg> {
+        match event {
+            Event.Key(ke) => {
+                let k: KeyEvent = ke;
+                match k.code() {
+                    KeyCode.Char('+') | KeyCode.Up        => Maybe.Some(Msg.Increment),
+                    KeyCode.Char('-') | KeyCode.Down      => Maybe.Some(Msg.Decrement),
+                    KeyCode.Char('r') | KeyCode.Char('R') => Maybe.Some(Msg.Reset),
+                    KeyCode.Char('q') | KeyCode.Escape    => Maybe.Some(Msg.Quit),
+                    _ => Maybe.None,
+                }
+            }
             _ => Maybe.None,
         }
     }
 }
 
-async fn main() {
-    run(Counter.new()).await.expect("tui");
+fn main() -> IoResult<()> {
+    run(Counter.new())
 }
 ```
 
-Запустіть:
+Запуск:
 
 ```bash
 $ verum run --release
 ```
 
-Ви побачите:
+Результат:
 
-```
+```text
 ╭──────────── counter ────────────╮
 │                                 │
 │            Count: 0             │
@@ -98,155 +101,187 @@ $ verum run --release
 ╰─────────────────────────────────╯
 ```
 
-Натискайте **Up** / **Down** (або `+` / `-`), щоб змінювати лічильник, **R** —
-щоб скинути, **Q** / **Esc** — щоб вийти.
+Натискайте **Вгору** / **Вниз** (або `+` / `-`), щоб змінювати лічильник, **R**
+для скидання та **Q** / **Esc** (або **Ctrl+C**) для виходу. Щоб запускати TUI
+з асинхронної точки входу, використовуйте `run_async(model).await`.
 
 ### Три складові {#the-three-pieces}
 
-**1. Model + Message**. Запис `Counter` + варіанти `Msg`
-перелічують кожен можливий перехід.
+**1. Model + `Msg`**. Запис `Counter` і тип-сума `Msg` перелічують усі можливі
+переходи стану. Протокол `Model` оголошує `type Msg;`.
 
-**2. `update`**. Чиста функція: старий стан + повідомлення → новий стан +
-`Command` (побічна дія). `none()` = без побічної дії.
-`Command.exit()` = вихід із програми.
+**2. `update`**. Перехід стану: змінює `self` і повертає `Command<Msg>`, що
+описує побічний ефект. `none()` повертає `Command.Noop`; `quit()` повертає
+`Command.Quit` для коректного завершення.
 
-**3. `view`**. Чиста функція: стан → відмальований `Frame`. Віджети
-компонуються та розміщуються за допомогою підмодуля `layout`.
+**3. `view`**. Чиста функція відображення: стан → кадр `Frame`. Віджети без
+стану рендеряться через `f.render_widget(&widget, area)`, а області екрана
+поділяються за допомогою `core.term.layout`.
 
-**4. `subscriptions`**. Джерела подій, відображені у повідомлення. Більшість TUI
-лише підписуються на клавіші; ви також можете підписатися на таймери
-(`interval(1.secs(), |_| Msg.Tick)`) або потоки.
+Ввід термінала (клавіатура, миша, зміна розміру, вставка, фокус) надходить у
+`handle_event(&self, event: Event) -> Maybe<Self.Msg>`. Джерела за таймером і
+потоками підключаються через `subscriptions(&self) -> Subscription<Self.Msg>`
+за допомогою `core.term.app.subscription.interval(1.secs(), on_tick)`, `every`,
+`once`, `sub_from_stream` і `sub_batch`.
 
-### Розміщення віджетів шарами {#layering-widgets}
+### Компонування віджетів {#layering-widgets}
 
 ```verum
+mount core.term.layout.{LayoutConstraint, TermLayout};
+
 fn view(&self, f: &mut Frame) {
-    let area = f.area();
-    let layout = Flex.new(Direction.Vertical)
-        .constraints(&[
+    let chunks = TermLayout.vertical()
+        .constraints([
             LayoutConstraint.Length(3),     // заголовок
-            Constraint.Fill,          // основна область
+            LayoutConstraint.Fill(1),       // основна частина
             LayoutConstraint.Length(1),     // рядок стану
         ])
-        .split(area);
+        .split(f.size());
 
-    render_header(f, layout[0]);
-    render_body(f, layout[1], self);
-    render_status(f, layout[2], self);
+    render_header(f, chunks[0]);
+    render_body(f, chunks[1], self);
+    render_status(f, chunks[2], self);
 }
 ```
 
 ### Прокручуваний список {#scrollable-list}
 
+`SelectableList` реалізує `StatefulWidget` (`render(self, area: Rect, buf: &mut Buffer, state: &mut ListState)`)
+і приймає володіємий `List<Line>`. Оскільки внутрішній буфер `Frame` приватний,
+обгорніть віджет зі станом в адаптер `Widget`, чий метод `render` отримує
+`buf: &mut Buffer`, і викличте `f.render_widget(&adapter, area)`:
+
 ```verum
-type AppState is { items: List<Text>, list_state: ListState };
+mount core.term.*;
+mount core.term.app.none;
+mount core.term.widget.protocol.{StatefulWidget, Widget};
 
-implement Model for AppState {
-    type Message = Msg;
+type ListView is { items: List<Text>, selected: Int };
 
-    fn view(&self, f: &mut Frame) {
-        SelectableList.new(&self.items)
-            .block(Block.new().title(&"Files").borders(Borders.All))
-            .highlight_style(Style.new().reversed())
-            .highlight_symbol(&">> ")
-            .render(f.area(), f.buffer, &mut self.list_state.clone());
-    }
-
-    fn update(&mut self, msg: Msg) -> Command<Msg> {
-        match msg {
-            Msg.Up   => self.list_state.previous(self.items.len()),
-            Msg.Down => self.list_state.next(self.items.len()),
-            _ => (),
+implement Widget for ListView {
+    fn render(&self, area: Rect, buf: &mut Buffer) {
+        let mut lines: List<Line> = List.new();
+        for item in &self.items {
+            lines.push(Line.raw(item.clone()));
         }
-        none()
+        let mut state = ListState.with_selected(self.selected);
+        SelectableList.new(lines)
+            .block(Block.new().title("Files").borders(Borders.ALL))
+            .highlight_style(Style.new().reversed())
+            .highlight_symbol(">> ")
+            .render(area, buf, &mut state);
     }
-    // ... підписки ...
 }
 ```
+
+Відстежуйте вибраний індекс у моделі (або використовуйте
+`ListState.previous(total)` / `ListState.next(total)` під час прямого
+рендерингу в `Buffer`) і передавайте адаптер у
+`f.render_widget(&list_view, f.size())` всередині `Model.view`.
 
 ### Асинхронні команди {#async-commands}
 
-Запускайте роботу з `update`:
+Запускайте відкладену роботу з `update`, повертаючи `Command.Async` із типом,
+що реалізує `AppFuture<Msg>` (цикл середовища виконання кооперативно опитує
+його через `poll_msg`), або `Command.Perform(fn)` для синхронної функції:
 
 ```verum
-Msg.Load(path) => {
-    let path = path.clone();
-    task(async move {
-        match fs.read_to_string_async(&path).await {
+mount core.async.poll.Poll;
+mount core.async.waker.Context;
+mount core.base.memory.Heap;
+mount core.io.file.read_to_string;
+mount core.term.app.{AppFuture, Command};
+
+type ReadFileJob is { path: Text };
+
+implement AppFuture<Msg> for ReadFileJob {
+    fn poll_msg(@noescape &mut self, @noescape _cx: &mut Context) -> Poll<Msg> {
+        let msg = match read_to_string(&self.path) {
             Result.Ok(text) => Msg.Loaded(text),
-            Result.Err(e)   => Msg.Error(e.to_string()),
-        }
-    })
+            Result.Err(e)   => Msg.Error(f"{e}"),
+        };
+        Poll.Ready(msg)
+    }
+}
+
+fn load_file(path: Text) -> Command<Msg> {
+    Command.Async(Heap.new(ReadFileJob { path: path }) as Heap<dyn AppFuture<Msg>>)
 }
 ```
 
-`task(async { … })` породжує асинхронну роботу; коли вона
-завершується, її результат доставляється назад до `update` як повідомлення.
+Коли `poll_msg` повертає `Poll.Ready(msg)`, середовище виконання передає `msg`
+назад у `Model.update`.
 
-### Текстове введення {#text-input}
+### Введення тексту {#text-input}
+
+`TextInputState` забезпечує однорядкове редагування в стилі Emacs через
+`handle_key(ke: KeyEvent) -> Bool`, а також `select_all()`, `copy()` і
+`clear()`. Пересилайте події клавіатури з `handle_event`:
 
 ```verum
 type AppState is { input: TextInputState };
 
-fn view(&self, f: &mut Frame) {
-    TextInput.new()
-        .placeholder(&"type a name")
-        .render(area, f.buffer, &mut self.input.clone());
-}
-
-// Кожна подія передається без змін. `handle_event` — метод протоколу
-// для введення з термінала; `subscriptions` переносить таймери й
-// потоки та повертає ОДНУ `Subscription`, а не список.
-fn handle_event(&self, e: Event) -> Maybe<Msg> {
-    Maybe.Some(Msg.InputEvent(e))
+fn handle_event(&self, event: Event) -> Maybe<Msg> {
+    match event {
+        Event.Key(ke) => Maybe.Some(Msg.InputKey(ke)),
+        _ => Maybe.None,
+    }
 }
 
 fn update(&mut self, msg: Msg) -> Command<Msg> {
     match msg {
-        Msg.InputEvent(e) => {
-            self.input.handle_event(&e);
-            if e.is_enter() {
-                // ... надіслати self.input.buffer ...
+        Msg.InputKey(ke) => {
+            if ke.is_enter() {
+                self.input.select_all();
+                let submitted = self.input.copy();
                 self.input.clear();
+                let _ = submitted;
+            } else {
+                let _ = self.input.handle_key(ke);
             }
             none()
         }
-        _ => none()
+        _ => none(),
     }
 }
 ```
 
-### Колірні теми {#colour-themes}
+Як і `SelectableList`, `TextInput` реалізує `StatefulWidget` і рендериться
+викликом `TextInput.new().placeholder("type a name").render(area, buf, &mut state)`
+у `&mut Buffer`.
+
+### Кольорові теми {#colour-themes}
+
+`Theme` надає `Theme.dark()`, `Theme.light()` і
+`Theme.auto_detect(bg_color: Maybe<Rgb>)`. Отримуйте семантичні стилі за назвою
+ролі через `theme.role(&name)` (`surface`, `surface_dim`, `on_surface`,
+`primary`, `on_primary`, `secondary`, `on_secondary`, `error`, `warning`,
+`success`, `info`, `border`, `border_focused`, `divider`, `text`, `text_dim`,
+`text_muted`, `text_highlight`, `selection`, `cursor`; невідома назва повертає
+`Style.new()`).
 
 ```verum
 let theme = Theme.dark();          // або Theme.light()
-// або дотримуватися кольору фону, про який повідомив термінал
-let theme = Theme.auto_detect(Maybe.Some(Rgb.new(12, 12, 16)));
+// або вибір за кольором тла термінала, отриманим через OSC 11
+let detected = Theme.auto_detect(Maybe.Some(Rgb.new(12, 12, 16)));
 
-// Тема — це запис полів Style; `role` знаходить одне за назвою.
-// Ролі: surface, surface_dim, on_surface, primary, on_primary,
-// secondary, on_secondary, error, warning, success, info, border,
-// border_focused, divider, text, text_dim, text_muted,
-// text_highlight, selection, cursor. Невідома назва повертає Style.new().
-Paragraph.new().text(lines)
-    .style(theme.role(&"text"))
-    .render(f, area);
+let body = Paragraph.new()
+    .text(lines)
+    .style(theme.role(&"text"));
+f.render_widget(&body, area);
 
-// Власна тема — це літерал запису: кожна роль називається явно.
-// Verum не має скорочення оновлення запису: почніть із вбудованої теми та
-// перевизначте поля, які хочете змінити.
-let base = Theme.dark();
-let branded = Theme {
-    primary: Style.new().fg(Color.TrueColor(Rgb.new(255, 140, 0))),
-    text:    base.text,
-    surface: base.surface,
-    // ... решта ролей, кожна взята з `base`
-};
+// Налаштування окремого віджета зміною Style обраної ролі
+let accent = theme.role(&"primary").fg(Color.TrueColor(Rgb.new(255, 140, 0)));
 ```
 
-### Дивіться також {#see-also}
+Поля ролей `Theme` приватні в `core.term.style.theme`; налаштовуйте оформлення
+окремих віджетів, змінюючи стиль із `theme.role(&name)` за допомогою методів
+`Style` і `.patch(...)`.
 
-- **[term](/uk/docs/stdlib/term)** — 7-рівневий TUI-фреймворк з усіма
+### Див. також {#see-also}
+
+- **[term](/uk/docs/stdlib/term)** — семишаровий TUI-фреймворк з усіма
   віджетами.
-- **[Мова → async і конкурентність](/uk/docs/language/async-concurrency)**
-  — поверх чого компонуються `Command.task` і `Subscription`.
+- **[Мова → асинхронність і конкурентність](/uk/docs/language/async-concurrency)**
+  — футури, потоки та кооперативне планування, на яких побудовані
+  `Command.Async` і `Subscription`.

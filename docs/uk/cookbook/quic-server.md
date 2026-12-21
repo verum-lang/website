@@ -3,48 +3,62 @@ title: "Сервер QUIC"
 description: "Закодуйте транспортні параметри сервера QUIC та ознайомтеся з API слухача."
 locale: "uk"
 canonicalId: "cookbook/quic-server"
-canonicalSha256: "1a34b14d0fe8715e"
+canonicalSha256: "44884f638f0ccc06"
 slug: "/uk/docs/cookbook/quic-server"
 ---
 
 # Сервер QUIC {#quic-server}
 
-`QuicServerOptions.from_cert(chain, signer)` приймає ланцюжок DER-сертифікатів
-від листка до кореня та `Heap<dyn CertSigner>`. Реалізуйте протокол
-підписувача з `core.net.tls13.handshake.server_sm`, щоб вибрати схему
-підпису TLS і підписати вхідні дані CertificateVerify. Читання
-оголошуваних транспортних параметрів не використовує ключ підпису.
-Інтерпретатор може повідомити про помилку знищення при звільненні
-обгорнутого (`boxed`) підписувача протоколу. Щоб оглянути оголошення
-сервера незалежно від облікових даних, використовуйте
+`QuicServerOptions.from_cert(chain, signer)` приймає ланцюжок DER-сертифікатів,
+починаючи з кінцевого (`List<List<Byte>>`), і `Heap<dyn CertSigner>`.
+Реалізуйте протокол `CertSigner` із `core.net.tls13.handshake.server_sm`, щоб
+вибрати схему підпису TLS (`scheme(&self) -> SignatureScheme`) і підписувати
+вхідні дані `CertificateVerify` (`sign(&self, scheme, signed_input)`). Читання
+оголошених транспортних параметрів не викликає ключ підпису. Щоб перевірити
+серверне оголошення незалежно від облікових даних, використовуйте
 `TransportParams.server_defaults()`.
 
-Для ланцюжків сертифікатів у форматі PEM функція
-`Certificate.from_pem_chain` у `core.security.x509.credential` зберігає
-порядок блоків сертифікатів.
+Для PEM-ланцюжків сертифікатів функція `Certificate.from_pem_chain` у
+`core.security.x509.credential` зберігає порядок блоків сертифікатів.
 
 ## Оголошення сервера {#server-advertisement}
 
 `opts.transport_params()` позичає параметри для передавання в
-`core.net.quic.transport_params.encode`. Сервер надає своєму
-співрозмовнику вікно приймання з’єднання 10 МіБ і 1 МіБ для кожного
-потоку. Він оголошує по 128 потоків кожного напрямку, 30-секундний
-тайм-аут простою та ліміт активних ідентифікаторів з’єднання, що
-дорівнює чотирьом. Використовуйте `opts.with_alpn(protocols)`, щоб задати
-переваги ALPN сервера.
+`core.net.quic.transport_params.encode`. Сервер надає співрозмовнику вікно
+приймання з’єднання 10 МіБ і 1 МіБ на кожний потік. Він оголошує 128 потоків у
+кожному напрямку, 30-секундний таймаут простою та ліміт у чотири активні
+ідентифікатори з’єднання. Використовуйте `opts.with_alpn(protocols)`
+(`List<List<Byte>>`), щоб задати пріоритети ALPN сервера.
+
+```verum
+mount core.collections.list.{List};
+mount core.net.quic.transport_params.{TransportParams, encode};
+
+fn main() {
+    let params = TransportParams.server_defaults();
+    let mut wire: List<Byte> = [];
+    encode(&params, &mut wire);
+    print(wire.len());
+}
+```
+
+Закодоване стандартне оголошення сервера займає 53 байти.
 
 ## Прослуховування {#listening}
 
-`QuicServer.bind(addr, opts).await` розбирає адресу слухача. Фасад
-повертає `QuicServerError.Bind` у разі помилки розбору або недоступності
-транспорту слухача UDP. Успішний запуск слухача та завершене
-рукостискання TLS є передумовами для прийняття з’єднання та його потоків.
+`QuicServer.bind(addr, opts).await` розбирає `addr` через
+`SocketAddr.from_text`. Високорівневий фасад повертає `QuicServerError.Bind`
+у разі помилки розбору адреси або недоступності UDP-транспорту слухача. Без
+прив’язаного слухача `accept().await` повертає `QuicServerError.Closed`, а
+`accept_loop(handler)` викликає `accept()` до отримання
+`QuicServerError.Closed`. Прив’язаний транспорт слухача та завершене
+рукостискання TLS є передумовами для прийнятого з’єднання та його потоків.
 
 ## Спостережуваність {#observability}
 
-Зберігайте `EndpointStats` у компоненті, який збирає вимірювання.
-Зливайте фінальний знімок кожного з’єднання один раз і оновлюйте шкалу
-активних з’єднань при зміні їх кількості.
+Зберігайте `EndpointStats` у компоненті, що збирає вимірювання. Об’єднуйте
+підсумковий знімок кожного закритого з’єднання один раз і оновлюйте вимірювач
+активних з’єднань при зміні їхньої кількості.
 
 ```verum
 mount core.net.quic.stats.{EndpointStats, QuicStats};
@@ -56,13 +70,13 @@ fn record_closed_connection(endpoint: &mut EndpointStats, final_stats: &QuicStat
 ```
 
 Передайте знімок кінцевої точки у `render_endpoint` з
-`core.net.quic.stats_prometheus`, щоб сформувати текст для відповіді з
-метриками.
+`core.net.quic.stats_prometheus`, щоб сформувати текстовий вивід Prometheus
+для відповіді з метриками.
 
-## Дивіться також {#see-also}
+## Див. також {#see-also}
 
 - [`core.net.quic`](/uk/docs/stdlib/net/quic/) — довідник модуля.
-- [Транспортні параметри](/uk/docs/stdlib/net/quic/transport-params) —
-  що саме оголошується в серверному `EncryptedExtensions`.
-- [Рукостискання TLS 1.3](/uk/docs/stdlib/net/tls/handshake) — серверний
-  типізований скінченний автомат, що керує кожним рукостисканням.
+- [Транспортні параметри](/uk/docs/stdlib/net/quic/transport-params) — що
+  оголошується в серверному повідомленні `EncryptedExtensions`.
+- [Рукостискання TLS 1.3](/uk/docs/stdlib/net/tls/handshake) — типізований
+  скінченний автомат сервера, що керує кожним рукостисканням.

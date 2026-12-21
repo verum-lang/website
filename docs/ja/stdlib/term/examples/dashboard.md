@@ -4,109 +4,130 @@ title: ダッシュボード
 description: チャート、非同期サブスクリプションストリーム、分割ペインを備えたライブメトリクスダッシュボード。
 locale: "ja"
 canonicalId: "stdlib/term/examples/dashboard"
-canonicalSha256: "38a8aac11cb612ed"
+canonicalSha256: "ee014a2519671782"
 slug: "/ja/docs/stdlib/term/examples/dashboard"
 ---
 
 # ダッシュボード {#dashboard}
 
-次を表示するライブシステムダッシュボードです：
+以下を組み合わせたライブシステムダッシュボードです：
 
-* CPU / メモリ履歴用の `Sparkline`
-* ボリューム別ディスク使用量用の `BarChart`
-* ネットワークスループットの点字折れ線グラフを持つ `Canvas`
-* プロセス一覧を表示するサイドバーを備えた `Split`
-* 毎秒ティックを発火し新しいサンプルを取得する `Subscription.interval`
+* CPU とメモリ履歴用の `Sparkline`
+* ボリュームごとのディスク使用率を示す `BarChart`
+* ネットワークスループットを点字折れ線グラフで描く `Canvas`
+* プロセス一覧を表示するリサイズ可能なサイドバーを持つ `TermSplit`（`Split`）
+* 一定間隔でティックを発生させ新しいサンプルを取得する `Subscription.Interval`（`core.term.app.subscription.interval`）
 
 ```verum
-mount core.term.app.*;
-// `interval` は core.term.app によって再エクスポートされていますが、修飾なしの呼び出しは
-// 現在 core.async の 1 引数の `interval` に解決されます。
-// エイリアスを使うことでこの衝突を回避します。
+mount core.base.memory.Heap;
+mount core.io.IoResult;
+mount core.time.Duration;
+mount core.term.*;
+mount core.term.app.{none, quit, sub_batch};
+// `core.async` の 1 引数 `interval` と区別するためエイリアスを付与します。
 mount core.term.app.subscription.{interval as sub_interval};
-mount core.term.widget.*;
+mount core.term.widget.canvas.{Canvas, CanvasMode, LineSeries, Shape};
+mount core.term.widget.split.{TermSplit, SplitState};
+mount core.term.widget.protocol.Widget;
 
 // ---------- メトリクス状態 ------------------------------------------------
 type Sample is { cpu: Float, mem: Float, net_kb: Float };
 
-type Model is {
-    history: List<Sample>,      // 直近 120 サンプル（1Hz で約 2 分間）
+type Dashboard is {
+    history: List<Sample>,      // 直近 120 サンプル（1 Hz で約 2 分）
     procs:   List<Text>,
     split:   SplitState,
-    list:    ListState,
+    area:    Rect,
 };
 
 type Msg is
     | Tick
+    | RefreshProcs
     | NewSample(Sample)
     | ProcsReady(List<Text>)
+    | Resized(ResizeEvent)
     | SplitMouse(MouseEvent)
     | SplitKey(KeyEvent)
     | Quit;
 
+// ---------- 分割線用 Widget アダプタ -------------------------------------
+type DividerView is { split: TermSplit, state: SplitState };
+
+implement Widget for DividerView {
+    fn render(&self, area: Rect, buf: &mut Buffer) {
+        self.split.render_divider(area, buf, &self.state);
+    }
+}
+
 // ---------- Model --------------------------------------------------------
-implement Model for Model {
+implement Model for Dashboard {
     type Msg = Msg;
 
     fn init(&self) -> Command<Msg> {
-        task(async { Msg.ProcsReady(list_processes().await) })
+        Command.Perform(probe_procs)
     }
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
         match msg {
-            Tick => {
-                task(async { Msg.NewSample(sample().await) })
-            }
-            NewSample(s) => {
+            Msg.Tick         => Command.Perform(probe_sample),
+            Msg.RefreshProcs => Command.Perform(probe_procs),
+            Msg.NewSample(s) => {
                 self.history.push(s);
                 if self.history.len() > 120 { self.history.remove(0); }
                 none()
             }
-            ProcsReady(ps) => { self.procs = ps; none() }
-            SplitMouse(me) => none(),
-            SplitKey(ke)   => none(),
-            Quit           => quit(),
+            Msg.ProcsReady(ps) => { self.procs = ps; none() }
+            Msg.Resized(r)     => { self.area = Rect.new(0, 0, r.columns, r.rows); none() }
+            Msg.SplitMouse(me) => {
+                let split = TermSplit.horizontal().min_first(20);
+                let _ = self.split.handle_mouse(&split, self.area, me);
+                none()
+            }
+            Msg.SplitKey(ke) => {
+                let split = TermSplit.horizontal().min_first(20);
+                let _ = self.split.handle_resize_key(&split, self.area, ke, 2);
+                none()
+            }
+            Msg.Quit => quit(),
         }
     }
 
     fn subscriptions(&self) -> Subscription<Msg> {
         sub_batch([
-            sub_interval(Duration.from_secs(1), || Msg.Tick),
-            sub_interval(Duration.from_secs(5), || Msg.Tick),  // プロセス一覧を更新
+            sub_interval(Duration.from_secs(1), emit_tick),
+            sub_interval(Duration.from_secs(5), emit_refresh),
         ])
     }
 
     fn handle_event(&self, event: Event) -> Maybe<Msg> {
         match event {
-            Event.Key(ke) => match ke.code() {
-                KeyCode.Char('q') | KeyCode.Escape => Some(Msg.Quit),
-                _ => Some(Msg.SplitKey(ke)),
-            },
-            Event.Mouse(me) => Some(Msg.SplitMouse(me)),
-            _ => None,
+            Event.Key(ke) => {
+                let k: KeyEvent = ke;
+                match k.code() {
+                    KeyCode.Char('q') | KeyCode.Escape => Maybe.Some(Msg.Quit),
+                    _ => Maybe.Some(Msg.SplitKey(k)),
+                }
+            }
+            Event.Mouse(me) => Maybe.Some(Msg.SplitMouse(me)),
+            Event.Resize(r) => Maybe.Some(Msg.Resized(r)),
+            _ => Maybe.None,
         }
     }
 
     fn view(&self, f: &mut Frame) {
-        // `TermSplit` は純粋なウィジェット設定であり、比率は STATE
-        // （core/term/widget/split.vr の `SplitState.ratio(0.25)`）です。
-        // そのため、split 自体が位置を保持するのではなく、下で `&self.split` を渡しています。
+        // `TermSplit` は純粋なウィジェット設定で、比率は `SplitState` に保持されます。
         let split = TermSplit.horizontal().min_first(20);
         let (left, div, right) = split.layout(f.size(), &self.split);
-        split.render_divider(div, f.buffer, &self.split);
 
-        // サイドバー — プロセス
-        // `SelectableList` は `List<Text>` ではなく `List<Line>` を受け取ります。
-        // 1 行はスタイル付きスパンの列です。`Line.raw(t)` はスタイルなしの
-        // リフト関数です（core/term/widget/paragraph.vr:83）。
-        let rows: List<Line> = self.procs.iter().map(|p| Line.raw(p.clone())).collect();
-        SelectableList.new(&rows)
+        // サイドバー — 枠付きペイン内にプロセス一覧を表示
+        let mut rows: List<Line> = List.new();
+        for p in &self.procs { rows.push(Line.raw(p.clone())); }
+        let proc_pane = Paragraph.new()
             .block(Block.new().title(" Processes ").borders(Borders.ALL))
-            .render(left, f.buffer, &mut self.list.clone());
+            .text(rows);
+        f.render_widget(&proc_pane, left);
 
-        // メインペイン — チャートのグリッド
-        // `GridLayout.new` はトラックを直接受け取ります。
-        // `.columns()` や `.rows()` ビルダーはありません（core/term/layout/grid.vr:66）。
+        // メインペイン — 2x2 のチャートグリッド
         let grid = GridLayout.new(
                 [GridTrack.Fr(1.0), GridTrack.Fr(1.0)],
                 [GridTrack.Fr(1.0), GridTrack.Fr(1.0)],
@@ -123,67 +144,75 @@ implement Model for Model {
 
 // ---------- チャート -----------------------------------------------------
 fn render_cpu(f: &mut Frame, area: Rect, history: &List<Sample>) {
-    let data = history.iter().map(|s| s.cpu as Float).collect();
-    Sparkline.new(data)
+    let mut data: List<Float> = List.new();
+    for s in history { data.push(s.cpu); }
+    let chart = Sparkline.new(data)
         .block(Block.new().title(" CPU % ").borders(Borders.ALL))
-        .bar_style(Style.new().fg(Color.Green))
-        .render(area, f.buffer);
+        .bar_style(Style.new().fg(Color.Green));
+    f.render_widget(&chart, area);
 }
 
 fn render_mem(f: &mut Frame, area: Rect, history: &List<Sample>) {
-    let data = history.iter().map(|s| s.mem as Float).collect();
-    Sparkline.new(data)
+    let mut data: List<Float> = List.new();
+    for s in history { data.push(s.mem); }
+    let chart = Sparkline.new(data)
         .block(Block.new().title(" Memory % ").borders(Borders.ALL))
-        .bar_style(Style.new().fg(Color.Cyan))
-        .render(area, f.buffer);
+        .bar_style(Style.new().fg(Color.Cyan));
+    f.render_widget(&chart, area);
 }
 
 fn render_net(f: &mut Frame, area: Rect, history: &List<Sample>) {
-    // 滑らかな折れ線グラフ用の点字キャンバス
-    let pts: List<(Float, Float)> = history.iter().enumerate()
-        .map(|(i, s)| (i as Float, s.net_kb))
-        .collect();
+    let mut pts: List<(Float, Float)> = List.new();
+    let mut max_y = 1.0;
+    let mut i = 0;
+    for s in history {
+        pts.push((i.to_f64(), s.net_kb));
+        if s.net_kb > max_y { max_y = s.net_kb; }
+        i = i + 1;
+    }
 
-    let max_y = history.iter().map(|s| s.net_kb).max().unwrap_or(1.0);
-
-    Canvas.new()
+    let series = Heap.new(LineSeries.new(pts, Color.Yellow)) as Heap<dyn Shape>;
+    let canvas = Canvas.new()
         .block(Block.new().title(" Network KB/s ").borders(Borders.ALL))
-        .x_bounds(0.0, history.len().max(1) as Float)
+        .x_bounds(0.0, history.len().max(1).to_f64())
         .y_bounds(0.0, max_y)
-        .marker(Marker.Braille)
-        .paint(Heap.new(LineSeries.new(pts, Color.Yellow)))
-        .render(area, f.buffer);
+        .mode(CanvasMode.Braille)
+        .paint(series);
+    f.render_widget(&canvas, area);
 }
 
 fn render_disk(f: &mut Frame, area: Rect) {
-    BarChart.new([
+    let chart = BarChart.new([
         BarGroup.new([Bar.new(85.0).label("/").style(Style.new().fg(Color.Red))]),
         BarGroup.new([Bar.new(42.0).label("/home")]),
         BarGroup.new([Bar.new(13.0).label("/mnt")]),
     ])
         .block(Block.new().title(" Disk % ").borders(Borders.ALL))
-        .bar_width(4).group_gap(2)
-        .render(area, f.buffer);
+        .bar_width(4)
+        .group_gap(2);
+    f.render_widget(&chart, area);
 }
 
-// ---------- サンプラー（ダミー） -----------------------------------------
-async fn sample() -> Sample { /* …システムを計測… */ Sample { cpu: 0.0, mem: 0.0, net_kb: 0.0 } }
-async fn list_processes() -> List<Text> { /* … */ List.new() }
+// ---------- サンプラーとティック生成 -------------------------------------
+fn emit_tick() -> Msg    { Msg.Tick }
+fn emit_refresh() -> Msg { Msg.RefreshProcs }
+fn probe_sample() -> Msg { Msg.NewSample(Sample { cpu: 0.0, mem: 0.0, net_kb: 0.0 }) }
+fn probe_procs() -> Msg  { Msg.ProcsReady([]) }
 
 // ---------- main ---------------------------------------------------------
 fn main() -> IoResult<()> {
-    run(Model {
+    run(Dashboard {
         history: List.new(),
-        procs: List.new(),
-        split: SplitState.ratio(0.25),
-        list: ListState.new(),
+        procs:   List.new(),
+        split:   SplitState.ratio(0.25),
+        area:    Rect.new(0, 0, 120, 40),
     })
 }
 ```
 
-## 優れたリファレンスである理由 {#why-this-is-a-good-reference}
+## 良いリファレンスである理由 {#why-this-is-a-good-reference}
 
-* **Subscription と Command の組み合わせ。** 定期的なサンプリングは `Subscription.interval` で行い、各サンプルが実際に作業を行う `task(...)` をトリガーします。この分離により、低速なサンプラーがティックをブロックするのを防ぎます。
-* **`Grid` レイアウト。** チャートの 2×2 グリッドは 1 行のコードで書けます。
-* **滑らかな線のための `Canvas`。** 点字（Braille）は 1 セルあたり 2×4 のピクセル密度を提供するため、80×24 の端末でも十分実用的な折れ線グラフを描画できます。
-* **マウスでリサイズ可能なサイドバー。** `SplitState.handle_mouse` でドラッグを接続すれば、ユーザーはマウスで境界線をドラッグしたり、Ctrl+Left / Right でサイズを変更したりできます。
+* **Subscription と Command の併用。** 定期ティックは `Subscription.Interval`（`core.term.app.subscription.interval`）から供給され、各ティックがコマンド（軽量なプローブには `Command.Perform`、複数ステップの I/O には `AppFuture<Msg>` を用いる `Command.Async`）を発行することで、タイマー周期とサンプリング処理を分離します。
+* **`GridLayout`。** 2×2 のチャートグリッドは `GridLayout.new(columns, rows).gap(1).compute(&right)` で簡潔に構成できます。
+* **滑らかな線のための `Canvas`。** `CanvasMode.Braille` は 1 セルあたり 2 × 4 ドットの密度を提供し、80×24 ターミナルでも見やすい折れ線グラフを描画できます。
+* **マウスとキーボードでリサイズ可能なサイドバー。** `SplitState.handle_mouse` がドラッグ操作を処理し、`SplitState.handle_resize_key` が Ctrl+左／右キーでのリサイズを行います。`DividerView` は `Widget` アダプタを介して `TermSplit.render_divider` が `&mut Buffer` に描画する方法を示しています。

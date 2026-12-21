@@ -4,60 +4,62 @@ title: 概览
 description: "Verum TUI 框架 —— 从原始终端到应用运行时的七层架构。"
 locale: "zh"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "b47b5fafedaaa7d9"
+canonicalSha256: "045490bd415b50cf"
 slug: "/zh/docs/stdlib/term/overview"
 ---
 
 # `core.term` —— 终端 / TUI 框架 {#core-term-terminal-tui-framework}
 
-Verum 的 TUI 框架采用七层架构栈。每一层都独立自洽：你可以仅使用原始模式（raw mode）实现交互式 Shell，仅使用渲染引擎输出脚本化界面，或使用完整的应用框架构建交互式终端应用。
+Verum 的 TUI 框架是一个七层栈。每一层都自包含：可以单独使用原始模式构建 Shell、使用渲染引擎生成脚本输出，或使用完整的应用框架开发交互式程序。
 
 ```mermaid
 flowchart TB
     L6["第 6 层 —— 应用框架<br/>Model · Update · View · Subscriptions · Commands"]
-    L5["第 5 层 —— 组件库<br/>Block · Paragraph · List · Table · Tree · Canvas · …"]
+    L5["第 5 层 —— 组件库<br/>Block · Paragraph · SelectableList · Table · Tree · Canvas · …"]
     L4["第 4 层 —— 布局引擎<br/>Rect · Constraint · Flex · Grid · Responsive"]
     L3["第 3 层 —— 渲染引擎<br/>Cell · Buffer · Frame · Diff · Viewport"]
     L2["第 2 层 —— 样式与颜色<br/>Color · Rgb · Hsl · Style · Theme · Modifier"]
     L1["第 1 层 —— 事件系统<br/>Event · Key · Mouse · Resize · Paste · Focus"]
-    L0["第 0 层 —— 原始终端 I/O<br/>termios · 转义序列 · 能力探测"]
+    L0["第 0 层 —— 原始终端 I/O<br/>termios / WinCon · 转义序列 · 能力检测"]
     L6 --> L5 --> L4 --> L3 --> L2 --> L1 --> L0
 ```
 
-## 为何具备生产级能力 {#what-makes-it-production-grade}
+## 为什么它达到生产级标准 {#what-makes-it-production-grade}
 
 | 领域 | Verum `core.term` |
 |---|---|
-| **异步** | 一等公民支持：`Command.Async(Future)` 通过 `core.async` 直接调度至运行时。Subscription 作为独立任务运行。 |
-| **取消机制** | 每个派生任务都会监听 `CancellationToken`；触发 `Quit` 时自动执行清理。 |
-| **Unicode** | 基于字素簇（grapheme-cluster）的光标与宽度计算（UAX #29 + UTS #51 近似）—— ZWJ 绘文字、肤色修饰符与国旗符号均可正确渲染。 |
-| **布局** | 支持 CSS Flexbox Level 1（`flex-grow`/`shrink`/`basis`）与 CSS Grid Level 1，而不只是 `Constraint`。 |
-| **样式** | 基于 CIELAB 感知色彩空间的自适应颜色降级；TrueColor → 256 → 16 色平滑过渡且无明显色差漂移。 |
-| **图形** | 支持 Kitty、Sixel、iTerm2 与盲文点阵（Braille）回退——根据 `TermCapabilities` 自动检测。 |
-| **差异渲染** | 双缓冲机制、行级快速跳过路径、光标移动最小化以及同步输出（Mode 2026）。 |
-| **鼠标 / 粘贴 / 焦点** | SGR 扩展鼠标协议、括号粘贴模式（Mode 2004）以及焦点事件（Mode 1004）。 |
-| **剪贴板** | 内置于 `raw.clipboard` 的 OSC 52 读写支持。 |
-| **无障碍** | OSC 133 语义区域标记（Prompt / CommandInput / CommandOutput / CommandEnd / Live 区域）。 |
+| **异步** | `Command.Async(Heap<dyn AppFuture<Msg>>)` 与 `Subscription`（`Interval`、`Every`、`Once`、`StreamSub`、`Batch`）在应用循环中与终端输入协作步进。 |
+| **取消与清理** | 收到 `Command.Quit` 或 `Ctrl+C` 时，活动的命令与订阅计划会被丢弃，执行 `model.on_quit()`，并由 `Terminal.restore()` 恢复光标、备用屏幕和原始模式。 |
+| **Unicode** | 字素簇级光标与显示宽度（UAX #11 / UAX #29 / UTS #51 近似实现）—— 支持 CJK 宽字符、组合附加符号、ZWJ 序列、VS15/VS16 显示切换和区域指示符国旗。 |
+| **布局** | `TermLayout`（`LayoutConstraint`）、CSS Flexbox Level 1（`FlexLayout`）与 CSS Grid Level 1（`GridLayout`），以及快捷函数和宽度断点。 |
+| **样式** | 基于 CIELAB 感知距离的自适应降色；TrueColor → 256 → 16 无明显色偏。 |
+| **图形** | Kitty、Sixel、iTerm2 与盲文回退 —— 通过 `TermCapabilities` 自动检测。 |
+| **差分渲染** | 双缓冲、行级快速跳过、光标移动最小化、同步输出（Mode 2026）。 |
+| **鼠标 / 粘贴 / 焦点** | SGR 扩展鼠标、括号粘贴（Mode 2004）、焦点事件（Mode 1004）。 |
+| **剪贴板** | 内置于 `core.term.raw.clipboard` 的 OSC 52 读写支持。 |
+| **无障碍** | OSC 133 语义区域（`Prompt` / `CommandInput` / `CommandOutput` / `CommandEnd` / `Region` / `Live`）。 |
 
 ## 快速开始 {#quick-start}
 
 ```verum
-mount core.term.app.*;
-mount core.term.widget.*;
+mount core.io.IoResult;
+mount core.term.*;
+mount core.term.app.{none, quit};
 
-type Model is {
+type Counter is {
     counter: Int,
 };
 
-type Msg is Increment | Decrement;
+type Msg is Increment | Decrement | Quit;
 
-implement Model for Model {
+implement Model for Counter {
     type Msg = Msg;
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
         match msg {
-            Increment => { self.counter = self.counter + 1; none() }
-            Decrement => { self.counter = self.counter - 1; none() }
+            Msg.Increment => { self.counter = self.counter + 1; none() }
+            Msg.Decrement => { self.counter = self.counter - 1; none() }
+            Msg.Quit      => quit(),
         }
     }
 
@@ -69,26 +71,30 @@ implement Model for Model {
 
     fn handle_event(&self, event: Event) -> Maybe<Msg> {
         match event {
-            Event.Key(ke) => match ke.code() {
-                KeyCode.Up   => Some(Increment),
-                KeyCode.Down => Some(Decrement),
-                _ => None,
-            },
-            _ => None,
+            Event.Key(ke) => {
+                let k: KeyEvent = ke;
+                match k.code() {
+                    KeyCode.Up                         => Maybe.Some(Msg.Increment),
+                    KeyCode.Down                       => Maybe.Some(Msg.Decrement),
+                    KeyCode.Char('q') | KeyCode.Escape => Maybe.Some(Msg.Quit),
+                    _ => Maybe.None,
+                }
+            }
+            _ => Maybe.None,
         }
     }
 }
 
 fn main() -> IoResult<()> {
-    run(Model { counter: 0 })
+    run(Counter { counter: 0 })
 }
 ```
 
 ## 阅读导图 {#reading-map}
 
-* **核心概念** —— [架构设计](./concepts/architecture.md)、[Elm 模式](./concepts/elm-pattern.md)、[事件循环](./concepts/event-loop.md)、[渲染机制](./concepts/rendering.md)、[布局系统](./concepts/layout-system.md)。
-* **组件库** —— [所有内置组件索引](./widgets/overview.md)及最小化示例。
-* **开发指南** —— [异步命令与订阅](./guides/async-commands.md)、[样式与主题](./guides/styling-theming.md)、[布局实用技巧](./guides/layout-guide.md)。
+* **概念** —— [架构](./concepts/architecture.md)、[Elm 模式](./concepts/elm-pattern.md)、[事件循环](./concepts/event-loop.md)、[渲染](./concepts/rendering.md)、[布局](./concepts/layout-system.md)。
+* **组件** —— 附带极简示例的[全部内置组件索引](./widgets/overview.md)。
+* **指南** —— [异步命令与订阅](./guides/async-commands.md)、[样式与主题](./guides/styling-theming.md)、[布局配方](./guides/layout-guide.md)。
 * **示例** —— [计数器](./examples/counter.md)、[TODO 应用](./examples/todo-app.md)、[仪表盘](./examples/dashboard.md)。
-* **API 参考** —— 按层次组织的完整 API 接口，见 [参考文档章节](./reference/api-widgets.md)。
-* **横向对比** —— [`core.term` 与 Ratatui、Textual、Ink 和 Bubble Tea 的对比](./comparisons.md)。
+* **参考** —— 按层组织的完整 API 文档见[参考章节](./reference/api-widgets.md)。
+* **对比** —— [`core.term` 与 Ratatui、Textual、Ink、Bubble Tea 的对比](./comparisons.md)。

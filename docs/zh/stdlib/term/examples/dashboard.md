@@ -4,108 +4,130 @@ title: "仪表盘"
 description: "包含图表、异步订阅流和分割窗格的实时指标仪表盘。"
 locale: "zh"
 canonicalId: "stdlib/term/examples/dashboard"
-canonicalSha256: "38a8aac11cb612ed"
+canonicalSha256: "ee014a2519671782"
 slug: "/zh/docs/stdlib/term/examples/dashboard"
 ---
 
 # 仪表盘 {#dashboard}
 
-一个实时系统仪表盘，展示了以下组件：
+一个实时系统仪表盘示例，展示：
 
-* 用于显示 CPU / 内存历史曲线的 `Sparkline`
-* 用于按卷显示磁盘使用率的 `BarChart`
-* 使用盲文点阵折线图展示网络吞吐量的 `Canvas`
-* 带进程列表侧边栏的 `Split` 分割窗格
-* 每秒触发一次以拉取新采样数据的 `Subscription.interval`
+* 用 `Sparkline` 绘制 CPU 与内存历史曲线
+* 用 `BarChart` 按卷显示磁盘占用
+* 用 `Canvas` 的盲文点阵绘制网络吞吐量折线图
+* 用 `TermSplit`（`Split`）构建可调整宽度的进程列表侧边栏
+* 用 `Subscription.Interval`（`core.term.app.subscription.interval`）定时触发采样并拉取新指标
 
 ```verum
-mount core.term.app.*;
-// `interval` 由 core.term.app 重导出，但当前裸调用会解析为
-// core.async 的单参数 `interval`。使用别名即可规避此命名冲突。
+mount core.base.memory.Heap;
+mount core.io.IoResult;
+mount core.time.Duration;
+mount core.term.*;
+mount core.term.app.{none, quit, sub_batch};
+// 为 `interval` 起别名，以区别于 `core.async` 中的单参数 `interval`。
 mount core.term.app.subscription.{interval as sub_interval};
-mount core.term.widget.*;
+mount core.term.widget.canvas.{Canvas, CanvasMode, LineSeries, Shape};
+mount core.term.widget.split.{TermSplit, SplitState};
+mount core.term.widget.protocol.Widget;
 
-// ---------- 指标状态 ------------------------------------------------------
+// ---------- 指标状态 -----------------------------------------------------
 type Sample is { cpu: Float, mem: Float, net_kb: Float };
 
-type Model is {
-    history: List<Sample>,      // 最近 120 个采样点（1Hz 下约 2 分钟）
+type Dashboard is {
+    history: List<Sample>,      // 最近 120 个样本（1 Hz 下约 2 分钟）
     procs:   List<Text>,
     split:   SplitState,
-    list:    ListState,
+    area:    Rect,
 };
 
 type Msg is
     | Tick
+    | RefreshProcs
     | NewSample(Sample)
     | ProcsReady(List<Text>)
+    | Resized(ResizeEvent)
     | SplitMouse(MouseEvent)
     | SplitKey(KeyEvent)
     | Quit;
 
+// ---------- 分隔线 Widget 适配器 -----------------------------------------
+type DividerView is { split: TermSplit, state: SplitState };
+
+implement Widget for DividerView {
+    fn render(&self, area: Rect, buf: &mut Buffer) {
+        self.split.render_divider(area, buf, &self.state);
+    }
+}
+
 // ---------- Model --------------------------------------------------------
-implement Model for Model {
+implement Model for Dashboard {
     type Msg = Msg;
 
     fn init(&self) -> Command<Msg> {
-        task(async { Msg.ProcsReady(list_processes().await) })
+        Command.Perform(probe_procs)
     }
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
         match msg {
-            Tick => {
-                task(async { Msg.NewSample(sample().await) })
-            }
-            NewSample(s) => {
+            Msg.Tick         => Command.Perform(probe_sample),
+            Msg.RefreshProcs => Command.Perform(probe_procs),
+            Msg.NewSample(s) => {
                 self.history.push(s);
                 if self.history.len() > 120 { self.history.remove(0); }
                 none()
             }
-            ProcsReady(ps) => { self.procs = ps; none() }
-            SplitMouse(me) => none(),
-            SplitKey(ke)   => none(),
-            Quit           => quit(),
+            Msg.ProcsReady(ps) => { self.procs = ps; none() }
+            Msg.Resized(r)     => { self.area = Rect.new(0, 0, r.columns, r.rows); none() }
+            Msg.SplitMouse(me) => {
+                let split = TermSplit.horizontal().min_first(20);
+                let _ = self.split.handle_mouse(&split, self.area, me);
+                none()
+            }
+            Msg.SplitKey(ke) => {
+                let split = TermSplit.horizontal().min_first(20);
+                let _ = self.split.handle_resize_key(&split, self.area, ke, 2);
+                none()
+            }
+            Msg.Quit => quit(),
         }
     }
 
     fn subscriptions(&self) -> Subscription<Msg> {
         sub_batch([
-            sub_interval(Duration.from_secs(1), || Msg.Tick),
-            sub_interval(Duration.from_secs(5), || Msg.Tick),  // 刷新进程列表
+            sub_interval(Duration.from_secs(1), emit_tick),
+            sub_interval(Duration.from_secs(5), emit_refresh),
         ])
     }
 
     fn handle_event(&self, event: Event) -> Maybe<Msg> {
         match event {
-            Event.Key(ke) => match ke.code() {
-                KeyCode.Char('q') | KeyCode.Escape => Some(Msg.Quit),
-                _ => Some(Msg.SplitKey(ke)),
-            },
-            Event.Mouse(me) => Some(Msg.SplitMouse(me)),
-            _ => None,
+            Event.Key(ke) => {
+                let k: KeyEvent = ke;
+                match k.code() {
+                    KeyCode.Char('q') | KeyCode.Escape => Maybe.Some(Msg.Quit),
+                    _ => Maybe.Some(Msg.SplitKey(k)),
+                }
+            }
+            Event.Mouse(me) => Maybe.Some(Msg.SplitMouse(me)),
+            Event.Resize(r) => Maybe.Some(Msg.Resized(r)),
+            _ => Maybe.None,
         }
     }
 
     fn view(&self, f: &mut Frame) {
-        // `TermSplit` 是纯小部件配置；分割比例属于状态
-        // （见 core/term/widget/split.vr 中的 `SplitState.ratio(0.25)`），
-        // 因此下面将 `&self.split` 传给布局方法，而非由小部件自身保存位置。
+        // `TermSplit` 为纯组件配置，比例保存在 `SplitState` 中。
         let split = TermSplit.horizontal().min_first(20);
         let (left, div, right) = split.layout(f.size(), &self.split);
-        split.render_divider(div, f.buffer, &self.split);
 
-        // 侧边栏 — 进程列表
-        // `SelectableList` 接收 `List<Line>` 而非 `List<Text>` ——
-        // Line 是带样式 Span 的序列，`Line.raw(t)` 是无样式提升构造函数
-        // （core/term/widget/paragraph.vr:83）。
-        let rows: List<Line> = self.procs.iter().map(|p| Line.raw(p.clone())).collect();
-        SelectableList.new(&rows)
+        // 侧边栏 —— 在带边框的面板中显示进程列表
+        let mut rows: List<Line> = List.new();
+        for p in &self.procs { rows.push(Line.raw(p.clone())); }
+        let proc_pane = Paragraph.new()
             .block(Block.new().title(" Processes ").borders(Borders.ALL))
-            .render(left, f.buffer, &mut self.list.clone());
+            .text(rows);
+        f.render_widget(&proc_pane, left);
 
-        // 主窗格 — 图表网格
-        // `GridLayout.new` 直接接收轨道列表 —— 没有
-        // `.columns()` / `.rows()` 构建器（core/term/layout/grid.vr:66）。
+        // 主窗格 —— 2x2 图表网格
         let grid = GridLayout.new(
                 [GridTrack.Fr(1.0), GridTrack.Fr(1.0)],
                 [GridTrack.Fr(1.0), GridTrack.Fr(1.0)],
@@ -122,67 +144,75 @@ implement Model for Model {
 
 // ---------- 图表 ---------------------------------------------------------
 fn render_cpu(f: &mut Frame, area: Rect, history: &List<Sample>) {
-    let data = history.iter().map(|s| s.cpu as Float).collect();
-    Sparkline.new(data)
+    let mut data: List<Float> = List.new();
+    for s in history { data.push(s.cpu); }
+    let chart = Sparkline.new(data)
         .block(Block.new().title(" CPU % ").borders(Borders.ALL))
-        .bar_style(Style.new().fg(Color.Green))
-        .render(area, f.buffer);
+        .bar_style(Style.new().fg(Color.Green));
+    f.render_widget(&chart, area);
 }
 
 fn render_mem(f: &mut Frame, area: Rect, history: &List<Sample>) {
-    let data = history.iter().map(|s| s.mem as Float).collect();
-    Sparkline.new(data)
+    let mut data: List<Float> = List.new();
+    for s in history { data.push(s.mem); }
+    let chart = Sparkline.new(data)
         .block(Block.new().title(" Memory % ").borders(Borders.ALL))
-        .bar_style(Style.new().fg(Color.Cyan))
-        .render(area, f.buffer);
+        .bar_style(Style.new().fg(Color.Cyan));
+    f.render_widget(&chart, area);
 }
 
 fn render_net(f: &mut Frame, area: Rect, history: &List<Sample>) {
-    // 使用盲文点阵画布绘制平滑折线图
-    let pts: List<(Float, Float)> = history.iter().enumerate()
-        .map(|(i, s)| (i as Float, s.net_kb))
-        .collect();
+    let mut pts: List<(Float, Float)> = List.new();
+    let mut max_y = 1.0;
+    let mut i = 0;
+    for s in history {
+        pts.push((i.to_f64(), s.net_kb));
+        if s.net_kb > max_y { max_y = s.net_kb; }
+        i = i + 1;
+    }
 
-    let max_y = history.iter().map(|s| s.net_kb).max().unwrap_or(1.0);
-
-    Canvas.new()
+    let series = Heap.new(LineSeries.new(pts, Color.Yellow)) as Heap<dyn Shape>;
+    let canvas = Canvas.new()
         .block(Block.new().title(" Network KB/s ").borders(Borders.ALL))
-        .x_bounds(0.0, history.len().max(1) as Float)
+        .x_bounds(0.0, history.len().max(1).to_f64())
         .y_bounds(0.0, max_y)
-        .marker(Marker.Braille)
-        .paint(Heap.new(LineSeries.new(pts, Color.Yellow)))
-        .render(area, f.buffer);
+        .mode(CanvasMode.Braille)
+        .paint(series);
+    f.render_widget(&canvas, area);
 }
 
 fn render_disk(f: &mut Frame, area: Rect) {
-    BarChart.new([
+    let chart = BarChart.new([
         BarGroup.new([Bar.new(85.0).label("/").style(Style.new().fg(Color.Red))]),
         BarGroup.new([Bar.new(42.0).label("/home")]),
         BarGroup.new([Bar.new(13.0).label("/mnt")]),
     ])
         .block(Block.new().title(" Disk % ").borders(Borders.ALL))
-        .bar_width(4).group_gap(2)
-        .render(area, f.buffer);
+        .bar_width(4)
+        .group_gap(2);
+    f.render_widget(&chart, area);
 }
 
-// ---------- 采样器（模拟） -----------------------------------------------
-async fn sample() -> Sample { /* …探测系统状态… */ Sample { cpu: 0.0, mem: 0.0, net_kb: 0.0 } }
-async fn list_processes() -> List<Text> { /* … */ List.new() }
+// ---------- 采样器与定时消息源 -------------------------------------------
+fn emit_tick() -> Msg    { Msg.Tick }
+fn emit_refresh() -> Msg { Msg.RefreshProcs }
+fn probe_sample() -> Msg { Msg.NewSample(Sample { cpu: 0.0, mem: 0.0, net_kb: 0.0 }) }
+fn probe_procs() -> Msg  { Msg.ProcsReady([]) }
 
 // ---------- main ---------------------------------------------------------
 fn main() -> IoResult<()> {
-    run(Model {
+    run(Dashboard {
         history: List.new(),
-        procs: List.new(),
-        split: SplitState.ratio(0.25),
-        list: ListState.new(),
+        procs:   List.new(),
+        split:   SplitState.ratio(0.25),
+        area:    Rect.new(0, 0, 120, 40),
     })
 }
 ```
 
-## 为何这是一个优秀的参考示例 {#why-this-is-a-good-reference}
+## 为什么这是一个很好的参考示例 {#why-this-is-a-good-reference}
 
-* **订阅与命令协同工作。** 周期性采样由 `Subscription.interval` 驱动；每次采样触发一个实际执行工作的 `task(...)`。这种拆分避免慢速采样器阻塞事件循环 tick。
-* **`Grid` 布局。** 2×2 的图表网格仅需一行配置代码即可完成。
-* **使用 `Canvas` 绘制平滑曲线。** 盲文点阵为每个单元格提供 2×4 的像素密度——足以在 80×24 的终端中呈现清晰的折线图。
-* **支持鼠标拖拽调整的侧边栏。** `SplitState.handle_mouse` 接管拖拽交互；用户可以用鼠标拖动分隔条，也可以通过 Ctrl+Left/Right 调整窗格大小。
+* **订阅与命令协同工作。** 周期性节拍由 `Subscription.Interval`（`core.term.app.subscription.interval`）产生；每次节拍派发一条命令（快速探测用 `Command.Perform`，多步 I/O 用携带 `AppFuture<Msg>` 的 `Command.Async`），将定时节奏与采样逻辑解耦。
+* **`GridLayout`。** 2×2 图表网格通过 `GridLayout.new(columns, rows).gap(1).compute(&right)` 直接声明。
+* **用 `Canvas` 绘制平滑折线。** `CanvasMode.Braille` 提供每单元格 2 × 4 的点阵密度，在 80×24 终端中即可呈现清晰的折线图。
+* **支持鼠标与键盘调整的侧边栏。** `SplitState.handle_mouse` 处理分隔线拖拽，`SplitState.handle_resize_key` 支持 Ctrl+左/右微调；`DividerView` 展示了如何通过 `Widget` 适配器调用 `TermSplit.render_divider` 向 `&mut Buffer` 绘制。

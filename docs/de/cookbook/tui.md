@@ -1,22 +1,25 @@
 ---
 title: Eine einfache TUI mit der Elm-Schleife
-description: Model / Update / View — ein interaktiver Zähler in 40 Zeilen.
+description: "Model / Update / View — ein interaktiver Zähler mit core.term."
 locale: "de"
 canonicalId: "cookbook/tui"
-canonicalSha256: "28e2ff0d5543fe2c"
+canonicalSha256: "a7f49f744395e277"
 slug: "/de/docs/cookbook/tui"
 ---
 
 # Eine minimale TUI {#a-minimal-tui}
 
-Verums `term`-Modul folgt der Elm-Architektur: Ein **Model** hält den
-Zustand, **update(msg)** liefert ein neues Model, **view** rendert das Model
-als Frame.
+Verums Modul `core.term` folgt der Elm-Architektur: Ein **Model** hält den
+Zustand, **`update(&mut self, msg)`** aktualisiert den Zustand und gibt ein
+`Command` zurück, und **`view(&self, frame)`** zeichnet das Modell in einen
+`Frame`.
 
 ### Das gesamte Programm {#the-whole-program}
 
 ```verum
+mount core.io.IoResult;
 mount core.term.*;
+mount core.term.app.{none, quit};
 
 type Counter is { count: Int };
 
@@ -31,54 +34,55 @@ implement Counter {
 }
 
 implement Model for Counter {
-    type Message = Msg;
+    type Msg = Msg;
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
         match msg {
-            Msg.Increment => { self.count += 1;       none() }
-            Msg.Decrement => { self.count -= 1;       none() }
-            Msg.Reset     => { self.count = 0;        none() }
-            Msg.Quit      => Command.exit(),
+            Msg.Increment => { self.count += 1; none() }
+            Msg.Decrement => { self.count -= 1; none() }
+            Msg.Reset     => { self.count = 0;  none() }
+            Msg.Quit      => quit(),
         }
     }
 
     fn view(&self, f: &mut Frame) {
-        let area = f.area();
+        let area = f.size();
         let color = if self.count >= 0 { Color.Green } else { Color.Red };
 
-        // `new()` nimmt keinen Text entgegen — `text(List<Line>)` ist der Builder-Schritt.
-        Paragraph.new().text([Line.raw(&f"Count: {self.count}")])
-            .block(Block.new()
-                .title(&" counter ")
-                .borders(Borders.All)
-                .border_style(Style.new().fg(Color.Cyan)))
-            .alignment(Alignment.Centre)
-            .style(Style.new().fg(color).bold())
-            .render(f, area);
+        let block = Block.new()
+            .title(" counter ")
+            .borders(Borders.ALL)
+            .border_type(BorderType.Rounded)
+            .border_style(Style.new().fg(Color.Cyan));
+
+        let body = Paragraph.new()
+            .block(block)
+            .text([Line.raw(f"Count: {self.count}")])
+            .alignment(Alignment.Center)
+            .style(Style.new().fg(color).bold());
+
+        f.render_widget(&body, area);
     }
 
-    // Terminaleingaben treffen über `handle_event` ein, nicht über eine
-    // Subscription: `Subscription` trägt Timer und Streams
-    // (`interval`, `every`, `once`, `sub_from_stream`, `sub_batch`) und
-    // hat keine Event-Variante. Die Protokollmethode lautet
-    // `fn handle_event(&self, event: Event) -> Maybe<Self.Msg>`, und die
-    // Rückgabe von `Maybe.None` bedeutet „nicht für mich“.
-    fn handle_event(&self, e: Event) -> Maybe<Msg> {
-        match e {
-            Event.Key(k) => match k.code() {
-                KeyCode.Char('+') | KeyCode.Up    => Maybe.Some(Msg.Increment),
-                KeyCode.Char('-') | KeyCode.Down  => Maybe.Some(Msg.Decrement),
-                KeyCode.Char('r') | KeyCode.Char('R') => Maybe.Some(Msg.Reset),
-                KeyCode.Char('q') | KeyCode.Escape   => Maybe.Some(Msg.Quit),
-                _ => Maybe.None,
-            },
+    fn handle_event(&self, event: Event) -> Maybe<Msg> {
+        match event {
+            Event.Key(ke) => {
+                let k: KeyEvent = ke;
+                match k.code() {
+                    KeyCode.Char('+') | KeyCode.Up        => Maybe.Some(Msg.Increment),
+                    KeyCode.Char('-') | KeyCode.Down      => Maybe.Some(Msg.Decrement),
+                    KeyCode.Char('r') | KeyCode.Char('R') => Maybe.Some(Msg.Reset),
+                    KeyCode.Char('q') | KeyCode.Escape    => Maybe.Some(Msg.Quit),
+                    _ => Maybe.None,
+                }
+            }
             _ => Maybe.None,
         }
     }
 }
 
-async fn main() {
-    run(Counter.new()).await.expect("tui");
+fn main() -> IoResult<()> {
+    run(Counter.new())
 }
 ```
 
@@ -88,9 +92,9 @@ Ausführen:
 $ verum run --release
 ```
 
-Sie sehen:
+Ausgabe:
 
-```
+```text
 ╭──────────── counter ────────────╮
 │                                 │
 │            Count: 0             │
@@ -98,155 +102,189 @@ Sie sehen:
 ╰─────────────────────────────────╯
 ```
 
-Drücken Sie **Hoch** / **Runter** (oder `+` / `-`), um den Zähler zu ändern,
-**R** zum Zurücksetzen, **Q** / **Esc** zum Beenden.
+Drücken Sie **Up** / **Down** (oder `+` / `-`), um den Zähler zu ändern, **R**
+zum Zurücksetzen und **Q** / **Esc** (oder **Ctrl+C**) zum Beenden. Verwenden
+Sie `run_async(model).await`, wenn Sie eine TUI aus einem `async`-Einstiegspunkt
+heraus betreiben.
 
 ### Die drei Teile {#the-three-pieces}
 
-**1. Model + Message**. Der `Counter`-Record + die `Msg`-Varianten zählen
-jeden möglichen Übergang auf.
+**1. Model + `Msg`**. Der Record `Counter` und der Summentyp `Msg` beschreiben
+jeden möglichen Zustandsübergang. `Model` deklariert `type Msg;`.
 
-**2. `update`**. Reine Funktion: alter Zustand + Nachricht → neuer Zustand +
-`Command` (Seiteneffekt). `none()` = kein Seiteneffekt.
-`Command.exit()` = App beenden.
+**2. `update`**. Zustandsübergang: verändert `self` und liefert ein
+`Command<Msg>`, das eventuelle Nebeneffekte beschreibt. `none()` liefert
+`Command.Noop`; `quit()` liefert `Command.Quit` für ein sauberes Beenden.
 
-**3. `view`**. Reine Funktion: Zustand → gezeichnetes `Frame`. Widgets werden
-mithilfe des Untermoduls `layout` gestapelt und angeordnet.
+**3. `view`**. Reine Zeichenfunktion: Zustand → gezeichneter `Frame`.
+Zustandslose Widgets werden über `f.render_widget(&widget, area)` gerendert,
+und Bereiche werden mit `core.term.layout` aufgeteilt.
 
-**4. `subscriptions`**. Ereignisquellen, die auf Nachrichten abgebildet
-werden. Die meisten TUIs abonnieren nur Tastenereignisse; Sie können auch
-Timer (`interval(1.secs(), |_| Msg.Tick)`) oder Streams abonnieren.
+Terminaleingaben (Tastatur, Maus, Größenänderung, Einfügen, Fokus) treffen über
+`handle_event(&self, event: Event) -> Maybe<Self.Msg>` ein. Zeit- und
+Stream-basierte Quellen nutzen `subscriptions(&self) -> Subscription<Self.Msg>`
+mit `core.term.app.subscription.interval(1.secs(), on_tick)`, `every`, `once`,
+`sub_from_stream` und `sub_batch`.
 
 ### Widgets schichten {#layering-widgets}
 
 ```verum
+mount core.term.layout.{LayoutConstraint, TermLayout};
+
 fn view(&self, f: &mut Frame) {
-    let area = f.area();
-    let layout = Flex.new(Direction.Vertical)
-        .constraints(&[
+    let chunks = TermLayout.vertical()
+        .constraints([
             LayoutConstraint.Length(3),     // Kopfzeile
-            Constraint.Fill,                // Hauptbereich
+            LayoutConstraint.Fill(1),       // Hauptbereich
             LayoutConstraint.Length(1),     // Statuszeile
         ])
-        .split(area);
+        .split(f.size());
 
-    render_header(f, layout[0]);
-    render_body(f, layout[1], self);
-    render_status(f, layout[2], self);
+    render_header(f, chunks[0]);
+    render_body(f, chunks[1], self);
+    render_status(f, chunks[2], self);
 }
 ```
 
 ### Scrollbare Liste {#scrollable-list}
 
+`SelectableList` implementiert `StatefulWidget` (`render(self, area: Rect, buf: &mut Buffer, state: &mut ListState)`)
+und übernimmt eine eigene `List<Line>`. Da der interne Puffer von `Frame`
+privat ist, kapseln Sie zustandsbehaftete Widgets in einem `Widget`-Adapter,
+dessen `render`-Methode `buf: &mut Buffer` erhält, und rufen dann
+`f.render_widget(&adapter, area)` auf:
+
 ```verum
-type AppState is { items: List<Text>, list_state: ListState };
+mount core.term.*;
+mount core.term.app.none;
+mount core.term.widget.protocol.{StatefulWidget, Widget};
 
-implement Model for AppState {
-    type Message = Msg;
+type ListView is { items: List<Text>, selected: Int };
 
-    fn view(&self, f: &mut Frame) {
-        SelectableList.new(&self.items)
-            .block(Block.new().title(&"Files").borders(Borders.All))
-            .highlight_style(Style.new().reversed())
-            .highlight_symbol(&">> ")
-            .render(f.area(), f.buffer, &mut self.list_state.clone());
-    }
-
-    fn update(&mut self, msg: Msg) -> Command<Msg> {
-        match msg {
-            Msg.Up   => self.list_state.previous(self.items.len()),
-            Msg.Down => self.list_state.next(self.items.len()),
-            _ => (),
+implement Widget for ListView {
+    fn render(&self, area: Rect, buf: &mut Buffer) {
+        let mut lines: List<Line> = List.new();
+        for item in &self.items {
+            lines.push(Line.raw(item.clone()));
         }
-        none()
+        let mut state = ListState.with_selected(self.selected);
+        SelectableList.new(lines)
+            .block(Block.new().title("Files").borders(Borders.ALL))
+            .highlight_style(Style.new().reversed())
+            .highlight_symbol(">> ")
+            .render(area, buf, &mut state);
     }
-    // ... subscriptions ...
 }
 ```
+
+Führen Sie den ausgewählten Index im Modell mit (oder nutzen Sie
+`ListState.previous(total)` / `ListState.next(total)` beim direkten Zeichnen
+in einen `Buffer`) und übergeben Sie den Adapter in `Model.view` an
+`f.render_widget(&list_view, f.size())`.
 
 ### Asynchrone Commands {#async-commands}
 
-Arbeit aus `update` anstoßen:
+Lösen Sie verzögerte Arbeit aus `update` aus, indem Sie `Command.Async` mit
+einem Typ zurückgeben, der `AppFuture<Msg>` implementiert (kooperativ von der
+Laufzeitschleife über `poll_msg` abgefragt), oder `Command.Perform(fn)` für
+einen synchronen Thunk:
 
 ```verum
-Msg.Load(path) => {
-    let path = path.clone();
-    task(async move {
-        match fs.read_to_string_async(&path).await {
+mount core.async.poll.Poll;
+mount core.async.waker.Context;
+mount core.base.memory.Heap;
+mount core.io.file.read_to_string;
+mount core.term.app.{AppFuture, Command};
+
+type ReadFileJob is { path: Text };
+
+implement AppFuture<Msg> for ReadFileJob {
+    fn poll_msg(@noescape &mut self, @noescape _cx: &mut Context) -> Poll<Msg> {
+        let msg = match read_to_string(&self.path) {
             Result.Ok(text) => Msg.Loaded(text),
-            Result.Err(e)   => Msg.Error(e.to_string()),
-        }
-    })
+            Result.Err(e)   => Msg.Error(f"{e}"),
+        };
+        Poll.Ready(msg)
+    }
+}
+
+fn load_file(path: Text) -> Command<Msg> {
+    Command.Async(Heap.new(ReadFileJob { path: path }) as Heap<dyn AppFuture<Msg>>)
 }
 ```
 
-`task(async { … })` spawnt die asynchrone Arbeit; sobald sie abgeschlossen
-ist, wird ihr Ergebnis als Nachricht zurück an `update` geliefert.
+Sobald `poll_msg` den Wert `Poll.Ready(msg)` liefert, leitet die Laufzeit
+`msg` zurück an `Model.update`.
 
 ### Texteingabe {#text-input}
+
+`TextInputState` bietet einzeiliges Bearbeiten im Emacs-Stil über
+`handle_key(ke: KeyEvent) -> Bool` sowie `select_all()`, `copy()` und
+`clear()`. Leiten Sie Tastaturereignisse aus `handle_event` weiter:
 
 ```verum
 type AppState is { input: TextInputState };
 
-fn view(&self, f: &mut Frame) {
-    TextInput.new()
-        .placeholder(&"type a name")
-        .render(area, f.buffer, &mut self.input.clone());
-}
-
-// Jedes Ereignis, unverändert weitergeleitet. `handle_event` ist die
-// Protokollmethode für Terminaleingaben; `subscriptions` trägt Timer und
-// Streams und gibt EIN `Subscription` zurück, keine Liste.
-fn handle_event(&self, e: Event) -> Maybe<Msg> {
-    Maybe.Some(Msg.InputEvent(e))
+fn handle_event(&self, event: Event) -> Maybe<Msg> {
+    match event {
+        Event.Key(ke) => Maybe.Some(Msg.InputKey(ke)),
+        _ => Maybe.None,
+    }
 }
 
 fn update(&mut self, msg: Msg) -> Command<Msg> {
     match msg {
-        Msg.InputEvent(e) => {
-            self.input.handle_event(&e);
-            if e.is_enter() {
-                // ... self.input.buffer absenden ...
+        Msg.InputKey(ke) => {
+            if ke.is_enter() {
+                self.input.select_all();
+                let submitted = self.input.copy();
                 self.input.clear();
+                let _ = submitted;
+            } else {
+                let _ = self.input.handle_key(ke);
             }
             none()
         }
-        _ => none()
+        _ => none(),
     }
 }
 ```
 
+Wie `SelectableList` implementiert `TextInput` das Protokoll `StatefulWidget`
+und rendert über `TextInput.new().placeholder("type a name").render(area, buf, &mut state)`
+in einen `&mut Buffer`.
+
 ### Farbthemes {#colour-themes}
+
+`Theme` stellt `Theme.dark()`, `Theme.light()` und
+`Theme.auto_detect(bg_color: Maybe<Rgb>)` bereit. Fragen Sie semantische Stile
+über `theme.role(&name)` ab (`surface`, `surface_dim`, `on_surface`, `primary`,
+`on_primary`, `secondary`, `on_secondary`, `error`, `warning`, `success`,
+`info`, `border`, `border_focused`, `divider`, `text`, `text_dim`, `text_muted`,
+`text_highlight`, `selection`, `cursor`; unbekannte Namen liefern `Style.new()`).
 
 ```verum
 let theme = Theme.dark();          // oder Theme.light()
-// oder der vom Terminal gemeldeten Hintergrundfarbe folgen
-let theme = Theme.auto_detect(Maybe.Some(Rgb.new(12, 12, 16)));
+// oder einer per OSC 11 gemeldeten Terminal-Hintergrundfarbe folgen
+let detected = Theme.auto_detect(Maybe.Some(Rgb.new(12, 12, 16)));
 
-// Ein Theme ist ein Record aus Style-Feldern; `role` schlägt eines per Namen nach.
-// Rollen: surface, surface_dim, on_surface, primary, on_primary,
-// secondary, on_secondary, error, warning, success, info, border,
-// border_focused, divider, text, text_dim, text_muted,
-// text_highlight, selection, cursor. Ein unbekannter Name liefert Style.new().
-Paragraph.new().text(lines)
-    .style(theme.role(&"text"))
-    .render(f, area);
+let body = Paragraph.new()
+    .text(lines)
+    .style(theme.role(&"text"));
+f.render_widget(&body, area);
 
-// Ein eigenes Theme ist ein Record-Literal — jede Rolle wird explizit benannt.
-// Verum hat keine Kurzform für Record-Updates: Starten Sie von einem eingebauten
-// Theme und binden Sie die Felder neu, die Sie ändern möchten.
-let base = Theme.dark();
-let branded = Theme {
-    primary: Style.new().fg(Color.TrueColor(Rgb.new(255, 140, 0))),
-    text:    base.text,
-    surface: base.surface,
-    // ... die übrigen Rollen, jeweils aus `base` übernommen
-};
+// Einzelne Widgets durch Patchen oder Überschreiben eines Rollen-Stils anpassen
+let accent = theme.role(&"primary").fg(Color.TrueColor(Rgb.new(255, 140, 0)));
 ```
+
+Die Rollenfelder von `Theme` sind privat innerhalb von `core.term.style.theme`;
+passen Sie Widget-Stile an, indem Sie von `theme.role(&name)` mit
+`Style`-Buildern und `.patch(...)` ableiten.
 
 ### Siehe auch {#see-also}
 
 - **[term](/de/docs/stdlib/term)** — 7-Schichten-TUI-Framework mit jedem
   Widget.
 - **[Sprache → Async & Nebenläufigkeit](/de/docs/language/async-concurrency)**
-  — worauf `Command.task` und `Subscription` aufbauen.
+  — Futures, Streams und kooperative Ablaufplanung, auf denen `Command.Async`
+  und `Subscription` aufbauen.

@@ -14,7 +14,9 @@ page](../concepts/layout-system.md) for guided usage.
 A rectangle covers a half-open range of terminal cells. Construct it with
 `Rect.new(x, y, width, height)`. The origin is signed and writable. The
 constructor clamps negative dimensions to zero. Read the dimensions with
-`width()` and `height()`.
+`width()` and `height()`. `core.term.layout.rect` also provides `Position`
+(`{ public x: Int, public y: Int }`) with `Position.new(x, y)`,
+`Position.origin()`, and `distance(&other)` for Manhattan distance.
 
 ```verum
 mount core.term.layout.Rect;
@@ -41,15 +43,19 @@ fn main() {
 
 ## `Margin`
 
-The signed fields are `top`, `right`, `bottom` and `left`. Use `Margin.ZERO`,
-`Margin.uniform(n)`, `Margin.horizontal(n)`, `Margin.vertical(n)` or
+The signed fields are `top`, `right`, `bottom`, and `left`. Use `Margin.ZERO`,
+`Margin.uniform(n)`, `Margin.horizontal(n)`, `Margin.vertical(n)`, or
 `Margin.symmetric(horizontal, vertical)`. The methods `total_horizontal()`
 and `total_vertical()` sum the corresponding sides.
 
 ## `LayoutConstraint`
 
-Use `LayoutConstraint` for terminal layout. `core.database.Constraint` is
-a separate type.
+Use `LayoutConstraint` and `TermLayout` for terminal layout.
+`core.term.layout` also re-exports shorthand aliases `Constraint` and
+`Layout`, though bare `Constraint` and `Layout` also exist in other stdlib
+modules (`core.database.Constraint`, `core.mem.Layout`, and
+`core.math.tensor.Layout`). Choose the split axis via the constructor
+(`TermLayout.horizontal()` or `TermLayout.vertical()`).
 
 ```verum
 public type LayoutConstraint is
@@ -64,27 +70,24 @@ public type Direction is Horizontal | Vertical;
 
 public type Flex is Start | Center | End | SpaceBetween | SpaceAround;
 
-// From core/term/layout/constraint.vr. The type is `TermLayout`, not
-// `Layout` — `Layout` is taken twice elsewhere in the stdlib
-// (`core/math/tensor.vr` aliases it to `TensorLayout`, and
-// `core/mem/allocator.vr` declares its own), and a bare `Layout` here
-// resolves to one of those.
-//
-// Direction is chosen by the CONSTRUCTOR, so there is no
-// `.direction(...)` builder.
 public type TermLayout is {
-    direction: Direction, constraints: List<LayoutConstraint>,
-    margin: Margin, flex: Flex, spacing: Int,
+    direction: Direction,
+    constraints: List<LayoutConstraint>,
+    margin: Margin,
+    flex: Flex,
+    spacing: Int,
 };
-
-TermLayout.horizontal() -> TermLayout
-TermLayout.vertical()   -> TermLayout
-    .constraints(cs: List<LayoutConstraint>) -> TermLayout
-    .margin(m: Margin) -> TermLayout
-    .flex(f: Flex) -> TermLayout
-    .spacing(n: Int) -> TermLayout
-    .split(&self, area: Rect) -> List<Rect>
 ```
+
+| Method | Effect |
+| --- | --- |
+| `TermLayout.horizontal() -> TermLayout` | Create a horizontal layout splitting width into columns |
+| `TermLayout.vertical() -> TermLayout` | Create a vertical layout splitting height into rows |
+| `.constraints(cs: List<LayoutConstraint>) -> TermLayout` | Set the per-pane sizing constraints |
+| `.margin(m: Margin) -> TermLayout` | Set outer margin inset before splitting |
+| `.flex(f: Flex) -> TermLayout` | Set the free-space distribution mode |
+| `.spacing(n: Int) -> TermLayout` | Set gap in cells between adjacent panes |
+| `.split(&self, area: Rect) -> List<Rect>` | Solve constraints in five priority passes and return one `Rect` per constraint |
 
 ## Flex layout
 
@@ -105,7 +108,7 @@ public type JustifyContent is
     | FlexStart | FlexEnd | Center
     | SpaceBetween | SpaceAround | SpaceEvenly;
 
-public type AlignItems  is Stretch | FlexStart | FlexEnd | Center | Baseline;
+public type AlignItems is Stretch | FlexStart | FlexEnd | Center | Baseline;
 public type AlignContent is FlexStart | FlexEnd | Center | Stretch | SpaceBetween | SpaceAround;
 
 public type FlexBasis is Auto | Fixed(Int) | Percentage(Int);
@@ -120,22 +123,24 @@ public type FlexItem is {
 };
 ```
 
-| | |
-|---|---|
-| `FlexLayout.row()` |  |
-| `FlexLayout.column()` |  |
-| `.wrap(w)` |  |
-| `.justify(j)` |  |
-| `.align_items(a)` |  |
-| `.align_content(ac)  .gap(n)` |  |
-| `.compute(container: Rect, items: &List<FlexItem>) -> List<Rect>` |  |
-| `FlexItem.new()` |  |
-| `.grow(f: Float)` |  |
-| `.shrink(f: Float)` |  |
-| `.fixed(n: Int)` |  |
-| `.percentage(p: Int) .min(n: Int)` |  |
-| `.max(n: Int)` |  |
-| `.align(a: AlignItems)` |  |
+| Method | Effect |
+| --- | --- |
+| `FlexLayout.row() -> FlexLayout` | Create a row-direction flex container with default alignment and no wrap |
+| `FlexLayout.column() -> FlexLayout` | Create a column-direction flex container |
+| `.wrap(w: FlexWrap) -> FlexLayout` | Control single-line vs wrapping flex lines |
+| `.justify(j: JustifyContent) -> FlexLayout` | Distribute remaining space along the main axis |
+| `.align_items(a: AlignItems) -> FlexLayout` | Set default cross-axis alignment for items |
+| `.align_content(ac: AlignContent) -> FlexLayout` | Distribute wrapped lines along the cross axis |
+| `.gap(n: Int) -> FlexLayout` | Set gap in cells between adjacent items |
+| `.compute(&self, container: Rect, items: &List<FlexItem>) -> List<Rect>` | Compute positioned rectangles for all items |
+| `FlexItem.new() -> FlexItem` | Create a default item (`Auto` basis, `grow: 0.0`, `shrink: 1.0`) |
+| `.grow(f: Float) -> FlexItem` | Set the flex-grow weight |
+| `.shrink(f: Float) -> FlexItem` | Set the flex-shrink weight |
+| `.fixed(n: Int) -> FlexItem` | Set `FlexBasis.Fixed(n)` |
+| `.percentage(p: Int) -> FlexItem` | Set `FlexBasis.Percentage(p)` |
+| `.min(n: Int) -> FlexItem` | Set minimum main-axis size |
+| `.max(n: Int) -> FlexItem` | Set maximum main-axis size |
+| `.align(a: AlignItems) -> FlexItem` | Override cross-axis alignment for this item |
 
 ## Grid layout
 
@@ -146,14 +151,27 @@ public type GridTrack is
     | MinMax(Int, Int)
     | Auto;
 
-public type GridLayout is { ... };
-
-GridLayout.new(columns: List<GridTrack>, rows: List<GridTrack>)
-    .gap(n: Int)                  // or .column_gap(n) / .row_gap(n)
-    .compute(area: &Rect) -> List<List<Rect>>   // [row][column]
+public type GridLayout is {
+    columns: List<GridTrack>,
+    rows: List<GridTrack>,
+    column_gap: Int,
+    row_gap: Int,
+};
 ```
 
+| Method | Effect |
+| --- | --- |
+| `GridLayout.new(columns: List<GridTrack>, rows: List<GridTrack>) -> GridLayout` | Create a grid from explicit column and row tracks |
+| `.column_gap(gap: Int) -> GridLayout` | Set spacing in cells between columns (clamped to `>= 0`) |
+| `.row_gap(gap: Int) -> GridLayout` | Set spacing in cells between rows (clamped to `>= 0`) |
+| `.gap(gap: Int) -> GridLayout` | Set both column and row gaps (clamped to `>= 0`) |
+| `.compute(&self, area: &Rect) -> List<List<Rect>>` | Resolve tracks and return a 2D grid indexed as `[row][column]` |
+
 ## Shortcuts
+
+All convenience helpers live in `core.term.layout.shortcuts` and are
+re-exported from `core.term.layout`. `equal_columns` applies a 1-cell spacing
+between columns; `equal_rows` uses zero spacing.
 
 ```verum
 mount core.term.layout.shortcuts.*;
@@ -169,9 +187,12 @@ fn percentage_rows(area: Rect, percentages: &List<Int>) -> List<Rect>;
 
 ## Responsive
 
-`Breakpoint` is a RECORD carrying its own threshold and name, not a
-four-variant sum. The four standard ones are module CONSTANTS, so a
-project can define its own beside them.
+`Breakpoint` is a record carrying a minimum width and a label, and the four
+standard tiers are module constants so applications can define custom
+breakpoints beside them. `core.term.layout` re-exports `Breakpoint`, `MOBILE`,
+`TABLET`, `DESKTOP`, `WIDE`, `current_breakpoint`, and `responsive`;
+`matches_breakpoint` and `responsive4` are imported from
+`core.term.layout.responsive`.
 
 ```verum
 public type Breakpoint is { min_width: Int, name: Text };
@@ -182,8 +203,11 @@ public const DESKTOP: Breakpoint = Breakpoint { min_width: 120, name: "desktop" 
 public const WIDE:    Breakpoint = Breakpoint { min_width: 160, name: "wide"    };
 
 public fn current_breakpoint(width: Int) -> Breakpoint;
+public fn matches_breakpoint(width: Int, bp: &Breakpoint) -> Bool;
+public fn responsive<T>(width: Int, mobile: T, tablet: T, desktop: T) -> T;
+public fn responsive4<T>(width: Int, mobile: T, tablet: T, desktop: T, wide: T) -> T;
 ```
 
-Thresholds: `mobile < 80 ≤ tablet < 120 ≤ desktop < 160 ≤ wide` — the
-last boundary is 160, and `current_breakpoint` compares against
-`min_width` from the widest down.
+Thresholds: `mobile < 80 ≤ tablet < 120 ≤ desktop < 160 ≤ wide` — the widest
+boundary is 160 columns, and `current_breakpoint` compares against `min_width`
+from widest down.

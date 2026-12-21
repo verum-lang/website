@@ -4,7 +4,7 @@ title: "Überblick"
 description: "Das Verum-TUI-Framework – sieben Schichten vom Raw-Terminal bis zur Anwendungs-Laufzeit."
 locale: "de"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "b47b5fafedaaa7d9"
+canonicalSha256: "045490bd415b50cf"
 slug: "/de/docs/stdlib/term/overview"
 ---
 
@@ -18,12 +18,12 @@ Anwendungs-Framework für eine interaktive App.
 ```mermaid
 flowchart TB
     L6["Schicht 6 — App-Framework<br/>Model · Update · View · Subscriptions · Commands"]
-    L5["Schicht 5 — Widget-Bibliothek<br/>Block · Paragraph · List · Table · Tree · Canvas · …"]
+    L5["Schicht 5 — Widget-Bibliothek<br/>Block · Paragraph · SelectableList · Table · Tree · Canvas · …"]
     L4["Schicht 4 — Layout-Engine<br/>Rect · Constraint · Flex · Grid · Responsive"]
     L3["Schicht 3 — Rendering-Engine<br/>Cell · Buffer · Frame · Diff · Viewport"]
     L2["Schicht 2 — Stil &amp; Farbe<br/>Color · Rgb · Hsl · Style · Theme · Modifier"]
     L1["Schicht 1 — Ereignissystem<br/>Event · Key · Mouse · Resize · Paste · Focus"]
-    L0["Schicht 0 — Raw-Terminal-E/A<br/>termios · Escape-Sequenzen · Fähigkeiten"]
+    L0["Schicht 0 — Raw-Terminal-E/A<br/>termios / WinCon · Escape-Sequenzen · Fähigkeiten"]
     L6 --> L5 --> L4 --> L3 --> L2 --> L1 --> L0
 ```
 
@@ -31,36 +31,38 @@ flowchart TB
 
 | Bereich | Verum `core.term` |
 |---|---|
-| **Async** | Erstklassig: `Command.Async(Future)` landet über `core.async` direkt in der Laufzeit. Subscriptions laufen als abgekoppelte Tasks. |
-| **Abbruch** | Jeder gestartete Task beobachtet ein `CancellationToken`; die Bereinigung bei `Quit` erfolgt automatisch. |
-| **Unicode** | Graphem-Cluster-Cursor & -Breite (UAX #29 + UTS #51-Approximation) – ZWJ-Emojis, Hauttöne und Flaggen werden korrekt gerendert. |
-| **Layout** | CSS Flexbox Level 1 (`flex-grow`/`shrink`/`basis`) und CSS Grid Level 1, nicht nur `Constraint`. |
+| **Async** | `Command.Async(Heap<dyn AppFuture<Msg>>)` und `Subscription` (`Interval`, `Every`, `Once`, `StreamSub`, `Batch`) werden kooperativ in der Anwendungsschleife zusammen mit Terminaleingaben fortgeschaltet. |
+| **Abbruch** | Bei `Command.Quit` oder `Ctrl+C` werden aktive Command- und Subscription-Pläne verworfen, `model.on_quit()` läuft ab, und `Terminal.restore()` stellt Cursor, Alternativbildschirm und Raw-Modus wieder her. |
+| **Unicode** | Graphem-Cluster-Cursor & -Breite (Approximation nach UAX #11 / UAX #29 / UTS #51) — verarbeitet breite CJK-Zeichen, kombinierende Zeichen, ZWJ-Sequenzen, VS15/VS16-Darstellungsüberschreibungen und Regional-Indikator-Flaggen. |
+| **Layout** | `TermLayout` (`LayoutConstraint`), CSS Flexbox Level 1 (`FlexLayout`) und CSS Grid Level 1 (`GridLayout`) sowie Kurzformen und Breiten-Breakpoints. |
 | **Stil** | Wahrnehmungsgerechte CIELAB-adaptive Farbskalierung; TrueColor → 256 → 16 ohne wahrnehmbare Farbverschiebung. |
 | **Grafik** | Kitty, Sixel, iTerm2 und Braille-Fallback – automatisch über `TermCapabilities` erkannt. |
 | **Diff-Rendering** | Doppelt gepuffert, zeilenbasiertes Fast-Path-Überspringen, Minimierung der Cursorbewegung, synchronisierte Ausgabe (Modus 2026). |
 | **Maus / Einfügen / Fokus** | Erweiterte SGR-Mausereignisse, Bracketed Paste (Modus 2004), Fokus-Ereignisse (Modus 1004). |
-| **Zwischenablage** | OSC 52 Lesen & Schreiben, integriert in `raw.clipboard`. |
-| **Barrierefreiheit** | Semantische OSC-133-Zonen (Prompt / CommandInput / CommandOutput / CommandEnd / Live-Regionen). |
+| **Zwischenablage** | OSC 52 Lesen & Schreiben, integriert in `core.term.raw.clipboard`. |
+| **Barrierefreiheit** | Semantische OSC-133-Zonen (`Prompt` / `CommandInput` / `CommandOutput` / `CommandEnd` / `Region` / `Live`). |
 
 ## Schnellstart {#quick-start}
 
 ```verum
-mount core.term.app.*;
-mount core.term.widget.*;
+mount core.io.IoResult;
+mount core.term.*;
+mount core.term.app.{none, quit};
 
-type Model is {
+type Counter is {
     counter: Int,
 };
 
-type Msg is Increment | Decrement;
+type Msg is Increment | Decrement | Quit;
 
-implement Model for Model {
+implement Model for Counter {
     type Msg = Msg;
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
         match msg {
-            Increment => { self.counter = self.counter + 1; none() }
-            Decrement => { self.counter = self.counter - 1; none() }
+            Msg.Increment => { self.counter = self.counter + 1; none() }
+            Msg.Decrement => { self.counter = self.counter - 1; none() }
+            Msg.Quit      => quit(),
         }
     }
 
@@ -72,18 +74,22 @@ implement Model for Model {
 
     fn handle_event(&self, event: Event) -> Maybe<Msg> {
         match event {
-            Event.Key(ke) => match ke.code() {
-                KeyCode.Up   => Some(Increment),
-                KeyCode.Down => Some(Decrement),
-                _ => None,
-            },
-            _ => None,
+            Event.Key(ke) => {
+                let k: KeyEvent = ke;
+                match k.code() {
+                    KeyCode.Up                         => Maybe.Some(Msg.Increment),
+                    KeyCode.Down                       => Maybe.Some(Msg.Decrement),
+                    KeyCode.Char('q') | KeyCode.Escape => Maybe.Some(Msg.Quit),
+                    _ => Maybe.None,
+                }
+            }
+            _ => Maybe.None,
         }
     }
 }
 
 fn main() -> IoResult<()> {
-    run(Model { counter: 0 })
+    run(Counter { counter: 0 })
 }
 ```
 
