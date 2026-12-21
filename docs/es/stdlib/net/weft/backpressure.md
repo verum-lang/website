@@ -4,7 +4,7 @@ title: "Contrapresión y descarte de carga"
 description: "Contrapresión en tres capas (poll_ready / canales acotados / control de flujo). ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, AdaptiveConcurrencyLayer (Vegas), CoDelLayer (admisión por tiempo de permanencia), WFQ consciente de inquilinos."
 locale: "es"
 canonicalId: "stdlib/net/weft/backpressure"
-canonicalSha256: "6dc8b82ad3e29ae5"
+canonicalSha256: "ed5dcd6d83f60e56"
 slug: "/es/docs/stdlib/net/weft/backpressure"
 ---
 
@@ -243,11 +243,10 @@ por defecto una constante específica de la capa.
 ## Estado {#status}
 
 - **Implementación**: ConcurrencyLimit, RateLimit, LoadShed, adaptativo Vegas,
-  CoDel, WFQ — todos completos.
+  CoDel y WFQ están implementados; la priorización SLA entre inquilinos aún no
+  está implementada.
 - **Conformidad**: pasan las pruebas `backpressure_basic`, `adaptive_basic`,
   `codel_wfq_admission`, `slow_loris_pool_exhaustion`.
-- **Fase**: 2 cerrada; la priorización SLA entre inquilinos es un seguimiento de
-  la Fase 6.
 
 ## Documentación relacionada {#related-documentation}
 

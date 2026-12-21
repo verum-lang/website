@@ -5,7 +5,7 @@ description: 基于能力与代际的引用（CBGR）—— Heap、Shared、分�
 status: partial
 locale: "zh"
 canonicalId: "stdlib/mem"
-canonicalSha256: "056adac76ac4ec38"
+canonicalSha256: "7a1594bd3053fd9a"
 slug: "/zh/docs/stdlib/mem"
 ---
 
@@ -159,7 +159,7 @@ public type AllocationHeader is {
 
 安全访问要求分配元数据在整个校验及随后的内存访问期间保持存活。对于存活的分配，检查会将引用中的非零代数和纪元与分配头进行比较，然后将引用的能力与所有者的当前能力求交集。读取需要 `Read` 权限；修改还需要 `Write` 权限。已撤销的能力无法通过从旧快照创建字段引用来恢复。
 
-原生校验器实现了快照检查，但在分配器释放操作系统页面后尚不能维持元数据存活。对这类引用调用校验可能会访问未映射的内存。解释器在读取桥接分配头部之前会先检查其分配注册表；但这并不等同于建立原生生命周期安全性。
+在 Tier 1 原生 AOT 中，CBGR 校验（`verum_cbgr_validate_ref`、`verum_cbgr_check`、`verum_cbgr_check_write`、`verum_cbgr_check_fat`）与撤销（`verum_cbgr_invalidate`）在读取代数、纪元或能力字段之前，会先在分配注册表的桶锁保护下验证活跃分配成员资格。在持锁状态下验证成员资格可防止访问未映射或已释放分配（包括已被操作系统解除映射的大页）引发故障，并在无需信号屏蔽或校验后未受检查头部读取的情况下消除并发回收 TOCTOU 竞态。解释器同样会在读取桥接分配头部之前检查其分配注册表。
 
 运行时设计的目标是将 CBGR 检查控制在 15 ns 以下。这是一个性能预算，而非对所有后端的保证，也不是内存安全性的证明。
 

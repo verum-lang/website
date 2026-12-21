@@ -320,13 +320,11 @@ before any chaos run is wasted on it.
 
 ## Status
 
-- **Implementation**: simulator primitives complete (TestClock,
-  SeededRng, SimNetworkConfig, TaskSchedule, WeftSimulator).
+- **Implementation**: simulator primitives (`TestClock`, `SeededRng`,
+  `SimNetworkConfig`, `TaskSchedule`, `WeftSimulator`) are implemented;
+  distributed multi-node CI execution, per-property corpus auto-curation,
+  and counterexample shrinking are not yet implemented.
 - **Conformance**: `dst_basic` test passing.
-- **Phase**: 6 closed for primitives; the 1000-core CI farm is a
-  Phase 7 deployment goal.
-- **Next**: per-property regression corpus auto-curation; shrinking
-  pass for counterexample minimisation.
 
 ## Related documentation
 

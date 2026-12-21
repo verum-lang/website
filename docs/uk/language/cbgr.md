@@ -4,7 +4,7 @@ title: "CBGR"
 description: "Документація Verum: CBGR."
 locale: "uk"
 canonicalId: "language/cbgr"
-canonicalSha256: "a4d386520c90dc4c"
+canonicalSha256: "25fedf7de157c76c"
 slug: "/uk/docs/language/cbgr"
 ---
 
@@ -92,6 +92,15 @@ fn deref(r: ThinRef<T>) -> &T {
 [`CLAUDE.md`](https://github.com/verum-lang/verum/blob/main/CLAUDE.md)
 (трирівнева модель посилань). Сам механізм описано в розділі
 [Архітектура → Внутрішня будова CBGR](../architecture/cbgr-internals.md).
+
+У нативному AOT рівня 1 валідація під час виконання (`verum_cbgr_validate_ref`,
+`verum_cbgr_check`, `verum_cbgr_check_write`, `verum_cbgr_check_fat`) та
+відкликання (`verum_cbgr_invalidate`) перевіряють належність до живих алокацій
+під блокуванням кошика реєстру алокацій до читання полів покоління, епохи або
+повноважень. Це запобігає збоям на невідображених або звільнених алокаціях
+(включно з великими сторінками, повернутими ОС) та усуває гонитви TOCTOU при
+паралельному виведенні з обігу без маскування сигналів і без неперевірених
+читань заголовка після валідації.
 
 ## Чому не обмежитися перевіркою меж? {#why-not-just-bounds-check}
 

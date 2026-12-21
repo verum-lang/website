@@ -5,7 +5,7 @@ description: "700+ 个编译器内建函数——涵盖算术、位运算、浮�
 status: partial
 locale: "zh"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "1d176cc11b3a2217"
+canonicalSha256: "1b73145f16777128"
 slug: "/zh/docs/stdlib/intrinsics"
 ---
 
@@ -311,7 +311,7 @@ atomic_cmpxchg_int / atomic_fetch_add_int
 
 ### 一致性状态 — atomic（partial） {#conformance-status-atomic-partial}
 
-测试套件：`core-tests/intrinsics/atomic/`。单线程一致性测试在解释器下验证 load/store、`fetch_add`/`sub`/`and`/`or`/`xor`、`exchange`、compare-and-swap 以及内存屏障的值语义（读-改-写结果与返回的旧值）。
+测试套件：`core-tests/intrinsics/atomic/`。单线程一致性测试在解释器下验证 load/store、`fetch_add`/`sub`/`and`/`or`/`xor`、`exchange`、compare-and-swap 以及内存屏障的值语义（读-改-写结果与返回的旧值）。原子加载、存储、比较并交换与 RMW 操作也在 Tier 0 与 Tier 1 上跨调用边界统一支持暴露的局部标量寄存器与记录字段，并在访问内存前干净地拒绝不兼容的载体（托管堆对象头部、不匹配的标量位宽、已回收的暴露寄存器地址、非整数操作数以及通过只读借用发起的写入）。
 
 **已知限制 —— 仅限 AOT：** 通过 `List.as_mut_ptr()` 获得的原始指针驱动原子操作的操作测试在 AOT 下会失败（包括普通的 `store` 与 `load`），其原因在于 AOT 中由 `List` 支持的原始指针存储路径，而非原子指令本身。`MemoryOrder` 类型、`ORDERING_*` 常量与内存屏障在双层均已通过。跨线程内存序语义属于并发测试套件（不在此处范围之内）。
 

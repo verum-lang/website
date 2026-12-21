@@ -4,7 +4,7 @@ title: "Deterministisches Simulationstesting"
 description: "Qualitätssicherung auf TigerBeetle-Niveau. Geseedeter Taktgeber, RNG, simuliertes Netzwerk mit Chaos-Injektion, bitgenaues Replay aus einem einzigen Seed. Findet Logikfehler, die Unit-Tests übersehen."
 locale: "de"
 canonicalId: "stdlib/net/weft/dst"
-canonicalSha256: "d36f386a5196275c"
+canonicalSha256: "ddb3bb8d62d7b2eb"
 slug: "/de/docs/stdlib/net/weft/dst"
 ---
 
@@ -322,13 +322,11 @@ bevor ein Chaos-Lauf daran verschwendet wird.
 
 ## Status {#status}
 
-- **Implementierung**: Simulator-Primitive vollständig (TestClock,
-  SeededRng, SimNetworkConfig, TaskSchedule, WeftSimulator).
+- **Implementierung**: Simulator-Primitive (`TestClock`, `SeededRng`,
+  `SimNetworkConfig`, `TaskSchedule`, `WeftSimulator`) sind implementiert;
+  verteilte Mehrknoten-CI-Ausführung, automatische eigenschaftsbezogene
+  Korpus-Kuratierung und Gegenbeispiel-Shrinking sind noch nicht implementiert.
 - **Konformität**: Test `dst_basic` besteht.
-- **Phase**: 6 für Primitive abgeschlossen; die 1000-Kern-CI-Farm ist ein
-  Phase-7-Deployment-Ziel.
-- **Nächste Schritte**: automatische Kuratierung des eigenschaftsbezogenen Regressionskorpus;
-  Shrinking-Durchlauf zur Minimierung von Gegenbeispielen.
 
 ## Verwandte Dokumentation {#related-documentation}
 

@@ -5,7 +5,7 @@ description: "Références générationnelles à capacités (CBGR) — Heap, Sha
 status: partial
 locale: "fr"
 canonicalId: "stdlib/mem"
-canonicalSha256: "056adac76ac4ec38"
+canonicalSha256: "7a1594bd3053fd9a"
 slug: "/fr/docs/stdlib/mem"
 ---
 
@@ -187,11 +187,16 @@ intersecte les capacités de la référence avec les capacités actuelles du pro
 La lecture requiert Read ; la mutation requiert également Write. Une capacité révoquée
 ne peut pas être récupérée en créant une référence de champ à partir d’un instantané antérieur.
 
-Le validateur natif implémente les contrôles d’instantané mais ne maintient pas encore
-les métadonnées en vie après que l’allocateur a libéré une page système. L’appeler sur une telle
-référence peut accéder à de la mémoire non mappée. L’interpréteur vérifie son registre
-d’allocations avant de lire les en-têtes d’allocation passerelle ; cela n’établit pas
-la sûreté de durée de vie native.
+En AOT natif de niveau 1, la validation CBGR (`verum_cbgr_validate_ref`,
+`verum_cbgr_check`, `verum_cbgr_check_write`, `verum_cbgr_check_fat`) et la
+révocation (`verum_cbgr_invalidate`) vérifient l'appartenance aux allocations
+actives sous le verrou du compartiment du registre d'allocations avant de lire
+les champs de génération, d'époque ou de capacités. Vérifier l'appartenance
+sous verrou prévient les fautes sur les allocations non mappées ou libérées
+(y compris les grandes pages rendues au système) et élimine les courses TOCTOU
+de retrait concurrent sans masquage de signaux ni lectures d'en-tête non
+contrôlées après validation. L'interpréteur vérifie de même son registre
+d'allocations avant de lire les en-têtes d'allocation passerelle.
 
 La conception du runtime vise un contrôle CBGR inférieur à 15 ns. Il s’agit d’un budget
 de performance, et non d’une garantie pour chaque backend ni d’une preuve de sûreté mémoire.

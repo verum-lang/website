@@ -5,7 +5,7 @@ description: "Más de 700 intrínsecos del compilador: aritmética, operaciones 
 status: partial
 locale: "es"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "1d176cc11b3a2217"
+canonicalSha256: "1b73145f16777128"
 slug: "/es/docs/stdlib/intrinsics"
 ---
 
@@ -418,7 +418,13 @@ por ancho; el tipo algebraico `MemoryOrder` es la superficie tipada sobre ellas.
 Conjunto: `core-tests/intrinsics/atomic/`. Las pruebas de conformidad de un solo hilo
 verifican la semántica de valores (resultado de lectura-modificación-escritura y valor
 previo devuelto) para load/store, `fetch_add`/`sub`/`and`/`or`/`xor`, `exchange`,
-comparación e intercambio y barreras bajo el intérprete.
+comparación e intercambio y barreras bajo el intérprete. Las operaciones atómicas de
+carga, escritura, comparación e intercambio y RMW también funcionan de forma uniforme a
+través de límites de llamada tanto en registros escalares locales expuestos como en
+campos de registros en el Nivel 0 y el Nivel 1, rechazando limpiamente antes del acceso
+a memoria los soportes incompatibles (encabezados de objetos gestionados del montón,
+anchos escalares discordantes, direcciones retiradas de registros expuestos, operandos
+no enteros y escrituras a través de préstamos de solo lectura).
 
 **Limitaciones conocidas — solo AOT:** las pruebas operativas que ejecutan operaciones
 atómicas mediante un puntero sin procesar obtenido de `List.as_mut_ptr()`

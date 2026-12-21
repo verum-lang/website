@@ -412,7 +412,13 @@ consume; the `MemoryOrder` ADT is the typed surface over them.
 Suite: `core-tests/intrinsics/atomic/`. Single-threaded conformance tests
 verify value semantics (read-modify-write result and returned previous value)
 for load/store, `fetch_add`/`sub`/`and`/`or`/`xor`, `exchange`,
-compare-and-swap, and fences under the interpreter.
+compare-and-swap, and fences under the interpreter. Atomic load, store,
+compare-exchange, and RMW operations also operate uniformly across call
+boundaries on both exposed local scalar registers and record fields across
+Tier 0 and Tier 1, while cleanly refusing incompatible carriers (managed heap
+object headers, mismatched scalar widths, retired exposed register addresses,
+non-integer operands, and writes through read-only borrows) before memory
+access.
 
 **Known limitations — AOT only:** operational tests that drive atomic operations through a
 raw pointer obtained from `List.as_mut_ptr()` fail under AOT (including plain

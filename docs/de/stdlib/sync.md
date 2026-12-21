@@ -13,7 +13,7 @@ status_defects:
     summary: "Die native Kompilierung kann Aufrufe über einen generischen Initialisierer ablehnen. Ein Wrapper, der eine Referenz auf einen gespeicherten Record weiterleitet, kann fehlschlagen, wenn der Aufrufer ein Feld liest."
 locale: "de"
 canonicalId: "stdlib/sync"
-canonicalSha256: "a176fa34c670d77b"
+canonicalSha256: "b7791d19f15a9bd1"
 slug: "/de/docs/stdlib/sync"
 ---
 
@@ -111,6 +111,14 @@ modulo 65.536 über. Ein erfolgreiches `compare_exchange` gibt den vorherigen
 Wert in `Ok` zurück. Ein fehlgeschlagener Vergleich gibt den beobachteten Wert
 in `Err` zurück und lässt den Zähler unverändert. Jede Operation greift auf
 den adressierten Zähler zu.
+
+Atomare Lade-, Speicher-, Compare-Exchange- und Read-Modify-Write-Operationen
+funktionieren über Aufrufgrenzen hinweg einheitlich sowohl auf freigelegten
+lokalen Skalarregistern als auch auf Datensatzfeldern auf Ebene 0 und Ebene 1,
+während inkompatible Träger (Header verwalteter Heap-Objekte, abweichende
+Skalarbreiten, zurückgezogene Adressen freigelegter Register, nicht-ganzzahlige
+Operanden und Schreibvorgänge über Nur-Lese-Ausleihen) sauber vor dem
+Speicherzugriff abgewiesen werden.
 
 ### Speicherbarriere {#memory-fence}
 

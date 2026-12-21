@@ -4,7 +4,7 @@ title: 错误模型 — IntoResponse、WeftError、ExtractRejection
 description: 始终可渲染的类型化错误。五轴分类（Transient / Permanent / Security / Client / Upstream）自动驱动重试、熔断器与负载削减策略。
 locale: "zh"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "75fcad402a6a71d2"
+canonicalSha256: "7dc7be8ddb77d1c2"
 slug: "/zh/docs/stdlib/net/weft/error"
 ---
 
@@ -209,9 +209,8 @@ Weft 在热路径上使用此机制（获取缓冲区 -> errdefer 释放 -> 使�
 
 ## 状态 {#status}
 
-- **实现**：已完成。
+- **实现**：`WeftError` 已完成；带有 `source()` 和 `backtrace()` 的一等 `Error` 协议尚未实现。
 - **一致性**：`error_shape` 测试已通过。
-- **阶段**：第 1 阶段已结束；带有 `source()` / `backtrace()` 的一等 `Error` 协议属于第 6 阶段后续工作。
 
 ## 相关文档 {#related-documentation}
 

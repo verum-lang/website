@@ -5,7 +5,7 @@ description: "700+ Compiler-Intrinsics — Arithmetik, Bitoperationen, Gleitkomm
 status: partial
 locale: "de"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "1d176cc11b3a2217"
+canonicalSha256: "1b73145f16777128"
 slug: "/de/docs/stdlib/intrinsics"
 ---
 
@@ -420,7 +420,13 @@ verwendet werden; der `MemoryOrder`-ADT ist die typisierte Oberfläche darüber.
 Suite: `core-tests/intrinsics/atomic/`. Einthreadige Konformitätstests prüfen
 die Wertesemantik (Read-Modify-Write-Ergebnis und zurückgegebener vorheriger
 Wert) für `load`/`store`, `fetch_add`/`sub`/`and`/`or`/`xor`, `exchange`,
-Compare-and-Swap und Barrieren unter dem Interpreter.
+Compare-and-Swap und Barrieren unter dem Interpreter. Atomare Lade-, Speicher-,
+Compare-Exchange- und RMW-Operationen funktionieren zudem über Aufrufgrenzen
+hinweg einheitlich sowohl auf freigelegten lokalen Skalarregistern als auch auf
+Datensatzfeldern auf Ebene 0 und Ebene 1, während inkompatible Träger (Header
+verwalteter Heap-Objekte, abweichende Skalarbreiten, zurückgezogene Adressen
+freigelegter Register, nicht-ganzzahlige Operanden und Schreibvorgänge über
+Nur-Lese-Ausleihen) vor dem Speicherzugriff sauber abgewiesen werden.
 
 **Bekannte Einschränkungen — nur AOT:** Operative Tests, die atomare Operationen über einen von
 `List.as_mut_ptr()` bezogenen Rohzeiger ausführen, schlagen unter AOT fehl

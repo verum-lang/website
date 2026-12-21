@@ -4,7 +4,7 @@ title: Connexion — pipeline HTTP/1.1
 description: Boucle keep-alive HTTP/1.1 par connexion avec encodage de transfert en morceaux, plafond de taille de charge utile, négociation de fermeture sensible à la vidange et annulation à chaque lecture.
 locale: "fr"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "14d8be6c8f9b0bba"
+canonicalSha256: "a66b8fe7b0078ffc"
 slug: "/fr/docs/stdlib/net/weft/connection"
 ---
 
@@ -133,8 +133,8 @@ Un client malveillant ou défectueux ne peut pas épuiser la mémoire en envoyan
 des morceaux indéfiniment.
 
 Le découpage en morceaux en sortie (streaming de réponse côté serveur) est
-actuellement un flux à `content-length` fixe ; la sortie en morceaux est un
-suivi de la phase 2.
+actuellement un flux à `content-length` fixe ; le streaming de réponses en morceaux
+n'est pas encore implémenté.
 
 ## Décision keep-alive {#keep-alive-decision}
 

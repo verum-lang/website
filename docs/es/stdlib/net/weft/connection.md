@@ -4,7 +4,7 @@ title: "Conexión — tubería HTTP/1.1"
 description: "Bucle keep-alive HTTP/1.1 por conexión con codificación de transferencia fragmentada, límite de tamaño de carga útil, negociación de cierre de conexión consciente del drenado y cancelación en cada lectura."
 locale: "es"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "14d8be6c8f9b0bba"
+canonicalSha256: "a66b8fe7b0078ffc"
 slug: "/es/docs/stdlib/net/weft/connection"
 ---
 
@@ -130,8 +130,8 @@ El tope estricto sobre el tamaño total del cuerpo decodificado es
 enviando fragmentos indefinidamente.
 
 La fragmentación de salida (transmisión en flujo de respuestas del lado del
-servidor) sigue actualmente un flujo de longitud de contenido fija; la salida
-fragmentada es un seguimiento de la Fase 2.
+servidor) sigue actualmente un flujo de longitud de contenido fija; la transmisión
+de respuestas fragmentadas aún no está implementada.
 
 ## Decisión de keep-alive {#keep-alive-decision}
 

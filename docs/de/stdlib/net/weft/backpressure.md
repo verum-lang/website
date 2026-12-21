@@ -4,7 +4,7 @@ title: "Backpressure & Lastabwurf"
 description: "Dreistufiges Backpressure (poll_ready / begrenzte Kanäle / Flusskontrolle). ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, AdaptiveConcurrencyLayer (Vegas), CoDelLayer (Verweilzeit-Zulassung), mandantenfähiges WFQ."
 locale: "de"
 canonicalId: "stdlib/net/weft/backpressure"
-canonicalSha256: "6dc8b82ad3e29ae5"
+canonicalSha256: "ed5dcd6d83f60e56"
 slug: "/de/docs/stdlib/net/weft/backpressure"
 ---
 
@@ -239,11 +239,10 @@ fällt auf eine schichtspezifische Konstante zurück.
 ## Status {#status}
 
 - **Implementierung**: ConcurrencyLimit, RateLimit, LoadShed, Vegas
-  adaptiv, CoDel, WFQ — alle vollständig.
+  adaptiv, CoDel und WFQ sind implementiert; mandantenübergreifende
+  SLA-Priorisierung ist noch nicht implementiert.
 - **Konformität**: Tests `backpressure_basic`, `adaptive_basic`,
   `codel_wfq_admission`, `slow_loris_pool_exhaustion` bestehen.
-- **Phase**: 2 abgeschlossen; mandantenübergreifende SLA-Priorisierung ist eine
-  Phase-6-Folgeaufgabe.
 
 ## Verwandte Dokumentation {#related-documentation}
 

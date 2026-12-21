@@ -4,7 +4,7 @@ title: CBGR（ケイパビリティ付き世代参照）
 description: "Verum ドキュメント: CBGR（ケイパビリティ付き世代参照）。"
 locale: "ja"
 canonicalId: "language/cbgr"
-canonicalSha256: "a4d386520c90dc4c"
+canonicalSha256: "25fedf7de157c76c"
 slug: "/ja/docs/language/cbgr"
 ---
 
@@ -66,6 +66,8 @@ fn deref(r: ThinRef<T>) -> &T {
 ```
 
 3 回のロード、1 回の比較、1 回の条件分岐です。`production_targets` ベンチマーク（x86_64、リリースビルド）では **1.2–1.7 ns** と計測されており、プロジェクトの [`CLAUDE.md`](https://github.com/verum-lang/verum/blob/main/CLAUDE.md)（3 ティア参照モデル）に定められた ≤ 15 ns の設計目標を十分に下回っています。メカニズム自体は [アーキテクチャ → CBGR 内部構造](../architecture/cbgr-internals.md) で解説しています。
+
+Tier 1 ネイティブ AOT では、実行時検証（`verum_cbgr_validate_ref`、`verum_cbgr_check`、`verum_cbgr_check_write`、`verum_cbgr_check_fat`）および失効（`verum_cbgr_invalidate`）が、世代・エポック・ケイパビリティの各フィールドを読み取る前に割り当てレジストリのバケットロック下で生存中の割り当てメンバーシップを確認します。これにより、未マップまたは解放済みの割り当て（OS に返却された大きなページを含む）に対するフォルトを防ぎ、シグナルマスキングや検証後の未チェックなヘッダ読み取りなしで並行回収時の TOCTOU 競合を排除します。
 
 ## なぜ境界チェックだけでは不十分なのか {#why-not-just-bounds-check}
 

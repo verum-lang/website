@@ -4,7 +4,7 @@ title: "Зворотний тиск і скидання навантаження
 description: "Трирівневий зворотний тиск (poll_ready / обмежені канали / керування потоком). ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, AdaptiveConcurrencyLayer (Vegas), CoDelLayer (допуск за часом перебування), WFQ з урахуванням орендарів."
 locale: "uk"
 canonicalId: "stdlib/net/weft/backpressure"
-canonicalSha256: "6dc8b82ad3e29ae5"
+canonicalSha256: "ed5dcd6d83f60e56"
 slug: "/uk/docs/stdlib/net/weft/backpressure"
 ---
 
@@ -241,10 +241,10 @@ let svc = ServiceBuilder.new(handler)
 ## Статус {#status}
 
 - **Реалізація**: ConcurrencyLimit, RateLimit, LoadShed, адаптивний
-  Vegas, CoDel, WFQ — усі завершено.
+  Vegas, CoDel, WFQ реалізовано; міжорендарська пріоритизація SLA
+  ще не реалізована.
 - **Відповідність**: тести `backpressure_basic`, `adaptive_basic`,
   `codel_wfq_admission`, `slow_loris_pool_exhaustion` проходять.
-- **Фаза**: 2 закрито; міжорендарська пріоритизація SLA є наступним кроком Фази 6.
 
 ## Пов'язана документація {#related-documentation}
 

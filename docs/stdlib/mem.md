@@ -189,11 +189,15 @@ intersects the reference's capabilities with the owner's current capabilities.
 Reading requires Read; mutation also requires Write. A revoked capability
 cannot be recovered by creating a field reference from an older snapshot.
 
-The native validator implements the snapshot checks but does not yet keep
-metadata alive after the allocator releases an OS page. Calling it on such a
-reference can access unmapped memory. The interpreter checks its allocation
-registry before reading bridge-allocation headers; this does not establish
-native lifetime safety.
+In Tier 1 native AOT, CBGR validation (`verum_cbgr_validate_ref`,
+`verum_cbgr_check`, `verum_cbgr_check_write`, `verum_cbgr_check_fat`) and
+revocation (`verum_cbgr_invalidate`) verify live allocation membership under
+the allocation registry's bucket lock before reading generation, epoch, or
+capability fields. Checking membership under the lock prevents faults on
+unmapped or released allocations (including large OS-unmapped pages) and
+eliminates concurrent retirement TOCTOU races without signal masking or
+unchecked post-validate header reads. The interpreter likewise checks its
+allocation registry before reading bridge-allocation headers.
 
 The runtime design targets a CBGR check below 15 ns. That is a performance
 budget, not a guarantee for every backend or a proof of memory safety.

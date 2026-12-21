@@ -4,7 +4,7 @@ title: "Модель помилок — IntoResponse, WeftError, ExtractRejectio
 description: "Типізовані помилки, що завжди формують відповідь. П'ятивісна класифікація (Transient / Permanent / Security / Client / Upstream) автоматично керує політиками повторних спроб, запобіжників і скидання навантаження."
 locale: "uk"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "75fcad402a6a71d2"
+canonicalSha256: "7dc7be8ddb77d1c2"
 slug: "/uk/docs/stdlib/net/weft/error"
 ---
 
@@ -238,10 +238,8 @@ Weft використовує це на гарячих шляхах (отрим�
 
 ## Статус {#status}
 
-- **Реалізація**: завершена.
+- **Реалізація**: завершена для `WeftError`; першокласний протокол `Error` із `source()` та `backtrace()` ще не реалізований.
 - **Відповідність**: тест `error_shape` проходить.
-- **Етап**: Етап 1 закрито; першокласний протокол `Error` із `source()`
-  / `backtrace()` заплановано на Етап 6.
 
 ## Пов'язана документація {#related-documentation}
 

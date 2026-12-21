@@ -4,7 +4,7 @@ title: Contre-pression et délestage
 description: Contre-pression à trois couches (poll_ready / canaux bornés / contrôle de flux). ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, AdaptiveConcurrencyLayer (Vegas), CoDelLayer (admission par temps de séjour), WFQ sensible aux locataires.
 locale: "fr"
 canonicalId: "stdlib/net/weft/backpressure"
-canonicalSha256: "6dc8b82ad3e29ae5"
+canonicalSha256: "ed5dcd6d83f60e56"
 slug: "/fr/docs/stdlib/net/weft/backpressure"
 ---
 
@@ -245,11 +245,10 @@ prend par défaut une constante propre à la couche.
 ## Statut {#status}
 
 - **Implémentation** : ConcurrencyLimit, RateLimit, LoadShed, Vegas adaptatif,
-  CoDel, WFQ — tous complets.
+  CoDel et WFQ sont implémentés ; la priorisation SLA inter-locataires n'est pas
+  encore implémentée.
 - **Conformité** : tests `backpressure_basic`, `adaptive_basic`,
   `codel_wfq_admission`, `slow_loris_pool_exhaustion` réussis.
-- **Phase** : 2 close ; la priorisation SLA inter-locataires est un suivi de
-  la phase 6.
 
 ## Documentation connexe {#related-documentation}
 

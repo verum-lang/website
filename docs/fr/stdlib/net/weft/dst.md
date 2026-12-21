@@ -4,7 +4,7 @@ title: Tests par simulation déterministe
 description: Ingénierie qualité de classe TigerBeetle. Horloge initialisée par graine, PRNG, réseau simulé avec injection de chaos, rejeu exact au bit près à partir d'une seule graine. Détecte des bogues logiques hors de portée des tests unitaires.
 locale: "fr"
 canonicalId: "stdlib/net/weft/dst"
-canonicalSha256: "d36f386a5196275c"
+canonicalSha256: "ddb3bb8d62d7b2eb"
 slug: "/fr/docs/stdlib/net/weft/dst"
 ---
 
@@ -330,13 +330,11 @@ gaspillée dessus.
 
 ## Statut {#status}
 
-- **Implémentation** : primitives du simulateur complètes (`TestClock`,
-  `SeededRng`, `SimNetworkConfig`, `TaskSchedule`, `WeftSimulator`).
+- **Implémentation** : les primitives du simulateur (`TestClock`, `SeededRng`,
+  `SimNetworkConfig`, `TaskSchedule`, `WeftSimulator`) sont implémentées ;
+  l'exécution distribuée multinœud en IC, la curation automatique du corpus par
+  propriété et la réduction de contre-exemples ne sont pas encore implémentées.
 - **Conformité** : test `dst_basic` réussi.
-- **Phase** : 6 close pour les primitives ; la ferme d'IC de 1 000 cœurs est
-  un objectif de déploiement de la phase 7.
-- **Suite** : curation automatique du corpus de régression par propriété ;
-  passe de réduction pour la minimisation des contre-exemples.
 
 ## Documentation connexe {#related-documentation}
 

@@ -4,7 +4,7 @@ title: CBGR
 description: "Verum-Dokumentation: CBGR."
 locale: "de"
 canonicalId: "language/cbgr"
-canonicalSha256: "a4d386520c90dc4c"
+canonicalSha256: "25fedf7de157c76c"
 slug: "/de/docs/language/cbgr"
 ---
 
@@ -98,6 +98,16 @@ deutlich unter dem Entwurfsziel von ≤ 15 ns, das in der eigenen
 des Projekts (Dreistufiges Referenzmodell) festgelegt ist. Der
 Mechanismus selbst ist unter
 [Architektur → CBGR-Interna](../architecture/cbgr-internals.md) beschrieben.
+
+Im nativen Ebene-1-AOT prüfen Laufzeitvalidierung (`verum_cbgr_validate_ref`,
+`verum_cbgr_check`, `verum_cbgr_check_write`, `verum_cbgr_check_fat`) und
+Widerruf (`verum_cbgr_invalidate`) die Zugehörigkeit zu aktiven Allokationen
+unter der Bucket-Sperre der Allokationsregistrierung, bevor Generations-,
+Epochen- oder Capability-Felder gelesen werden. Dies verhindert Fehler bei
+nicht gemappten oder freigegebenen Allokationen (einschließlich großer vom
+Betriebssystem entmappter Seiten) und eliminiert nebenläufige
+Rückzugs-TOCTOU-Races ohne Signalmaskierung oder ungeprüfte Header-Lesevorgänge
+nach der Validierung.
 
 ## Warum nicht einfach eine Bereichsprüfung? {#why-not-just-bounds-check}
 

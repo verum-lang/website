@@ -4,7 +4,7 @@ title: "Connection — HTTP/1.1 パイプライン"
 description: "チャンク転送エンコーディング、ペイロードサイズ上限、ドレイン対応の connection-close ネゴシエーション、およびすべての読み取りにおけるキャンセル伝播を備えた、接続単位の HTTP/1.1 keep-alive ループ。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "14d8be6c8f9b0bba"
+canonicalSha256: "a66b8fe7b0078ffc"
 slug: "/ja/docs/stdlib/net/weft/connection"
 ---
 
@@ -96,7 +96,7 @@ public type ConnError is
 
 デコードされたボディの総サイズに対するハード上限は `max_request_size` です。悪意あるクライアントやバグのあるクライアントがチャンクを無期限にストリーミングしてメモリを枯渇させることはできません。
 
-出力チャンキング（サーバー側レスポンスのストリーミング）は現在固定 content-length フローとなっており、チャンク出力は Phase 2 のフォローアップ事項です。
+出力チャンキング（サーバー側レスポンスのストリーミング）は現在固定 content-length フローとなっており、チャンク形式のレスポンスストリーミングは未実装です。
 
 ## Keep-alive の決定 {#keep-alive-decision}
 

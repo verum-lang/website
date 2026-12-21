@@ -105,6 +105,13 @@ modulo 65,536. A successful `compare_exchange` returns the previous value
 in `Ok`. A failed comparison returns the observed value in `Err` and leaves
 the counter unchanged. Each operation accesses the addressed counter.
 
+Atomic load, store, compare-exchange, and read-modify-write operations work
+uniformly across call boundaries on both exposed local scalar registers and
+record fields across Tier 0 and Tier 1, while refusing incompatible carriers
+(managed heap object headers, mismatched scalar widths, retired exposed
+register addresses, non-integer operands, and writes through read-only
+borrows) cleanly before memory access.
+
 ### Memory fence
 
 ```verum

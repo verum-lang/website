@@ -4,7 +4,7 @@ title: "Connection — HTTP/1.1-Pipeline"
 description: "Verbindungsbezogene HTTP/1.1-Keep-Alive-Schleife mit Chunked Transfer Encoding, Nutzlast-Obergrenze, Drain-bewusster Connection-Close-Aushandlung und Abbruchprüfung bei jedem Lesevorgang."
 locale: "de"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "14d8be6c8f9b0bba"
+canonicalSha256: "a66b8fe7b0078ffc"
 slug: "/de/docs/stdlib/net/weft/connection"
 ---
 
@@ -131,7 +131,7 @@ böswilliger oder fehlerhafter Client kann den Speicher nicht durch endloses Str
 sprengen.
 
 Ausgabe-Chunking (serverseitiges Antwort-Streaming) ist derzeit ein Ablauf mit
-fester `Content-Length`; Chunked-Ausgabe ist eine Phase-2-Folgeaufgabe.
+fester `Content-Length`; Chunked-Antwort-Streaming ist noch nicht implementiert.
 
 ## Keep-Alive-Entscheidung {#keep-alive-decision}
 

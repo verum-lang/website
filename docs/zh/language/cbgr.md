@@ -4,7 +4,7 @@ title: CBGR
 description: "Verum 文档：CBGR（基于能力与代际的引用）。"
 locale: "zh"
 canonicalId: "language/cbgr"
-canonicalSha256: "a4d386520c90dc4c"
+canonicalSha256: "25fedf7de157c76c"
 slug: "/zh/docs/language/cbgr"
 ---
 
@@ -66,6 +66,8 @@ fn deref(r: ThinRef<T>) -> &T {
 ```
 
 三次加载、一次比较、一次条件分支。在 `production_targets` 基准测试（x86_64，release 构建）上，该操作实测仅需 **1.2–1.7 ns**——远低于 ≤ 15 ns 的设计目标，该目标记载于项目自身的 [`CLAUDE.md`](https://github.com/verum-lang/verum/blob/main/CLAUDE.md)（三层引用模型）中。机制本身则详细描述于[架构 → CBGR 内部原理](../architecture/cbgr-internals.md)。
+
+在 Tier 1 原生 AOT 中，运行时校验（`verum_cbgr_validate_ref`、`verum_cbgr_check`、`verum_cbgr_check_write`、`verum_cbgr_check_fat`）与撤销（`verum_cbgr_invalidate`）在读取代数、纪元或能力字段之前，会先在分配注册表的桶锁保护下验证活跃分配成员资格。这可防止访问未映射或已释放分配（包括已被操作系统解除映射的大页）引发故障，并在无需信号屏蔽或校验后未受检查头部读取的情况下消除并发回收 TOCTOU 竞态。
 
 ## 为何不直接做边界检查？ {#why-not-just-bounds-check}
 

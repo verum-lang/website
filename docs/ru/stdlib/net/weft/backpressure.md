@@ -4,7 +4,7 @@ title: "Обратное давление и сброс нагрузки"
 description: "Трёхуровневое обратное давление (poll_ready / ограниченные каналы / управление потоком). ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, AdaptiveConcurrencyLayer (Vegas), CoDelLayer (допуск по времени пребывания), WFQ с учётом арендаторов."
 locale: "ru"
 canonicalId: "stdlib/net/weft/backpressure"
-canonicalSha256: "6dc8b82ad3e29ae5"
+canonicalSha256: "ed5dcd6d83f60e56"
 slug: "/ru/docs/stdlib/net/weft/backpressure"
 ---
 
@@ -241,11 +241,10 @@ let svc = ServiceBuilder.new(handler)
 ## Статус {#status}
 
 - **Реализация**: ConcurrencyLimit, RateLimit, LoadShed, адаптивный
-  Vegas, CoDel, WFQ — все завершены.
+  Vegas, CoDel, WFQ реализованы; меж-арендаторная приоритизация SLA
+  пока не реализована.
 - **Соответствие**: тесты `backpressure_basic`, `adaptive_basic`,
   `codel_wfq_admission`, `slow_loris_pool_exhaustion` проходят.
-- **Фаза**: 2 закрыта; меж-арендаторная приоритизация SLA запланирована на
-  Фазу 6.
 
 ## Связанная документация {#related-documentation}
 

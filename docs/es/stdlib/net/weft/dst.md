@@ -4,7 +4,7 @@ title: "Pruebas de simulación determinista"
 description: "Ingeniería de calidad al nivel de TigerBeetle. Reloj con semilla, RNG, red simulada con inyección de caos, reproducción exacta bit a bit a partir de una sola semilla. Detecta errores lógicos que las pruebas unitarias no alcanzan."
 locale: "es"
 canonicalId: "stdlib/net/weft/dst"
-canonicalSha256: "d36f386a5196275c"
+canonicalSha256: "ddb3bb8d62d7b2eb"
 slug: "/es/docs/stdlib/net/weft/dst"
 ---
 
@@ -322,13 +322,11 @@ unitarias pasan por alto antes de desperdiciar una ejecución de caos en ello.
 
 ## Estado {#status}
 
-- **Implementación**: primitivas del simulador completas (`TestClock`,
-  `SeededRng`, `SimNetworkConfig`, `TaskSchedule`, `WeftSimulator`).
+- **Implementación**: las primitivas del simulador (`TestClock`, `SeededRng`,
+  `SimNetworkConfig`, `TaskSchedule`, `WeftSimulator`) están implementadas; la
+  ejecución distribuida multinodo en CI, la curación automática del corpus por
+  propiedad y la reducción de contraejemplos aún no están implementadas.
 - **Conformidad**: pasa la prueba `dst_basic`.
-- **Fase**: 6 cerrada para primitivas; la granja de CI de 1000 núcleos es un
-  objetivo de despliegue de la Fase 7.
-- **Siguiente**: curación automática del corpus de regresión por propiedad;
-  pasada de reducción para minimización de contraejemplos.
 
 ## Documentación relacionada {#related-documentation}
 

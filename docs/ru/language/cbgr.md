@@ -4,7 +4,7 @@ title: CBGR
 description: "Документация Verum: CBGR (ссылки с поколениями и возможностями)."
 locale: "ru"
 canonicalId: "language/cbgr"
-canonicalSha256: "a4d386520c90dc4c"
+canonicalSha256: "25fedf7de157c76c"
 slug: "/ru/docs/language/cbgr"
 ---
 
@@ -87,6 +87,16 @@ fn deref(r: ThinRef<T>) -> &T {
 в файле [`CLAUDE.md`](https://github.com/verum-lang/verum/blob/main/CLAUDE.md) самого проекта
 (трёхуровневая модель ссылок). Сам механизм описан в разделе
 [Архитектура → Внутреннее устройство CBGR](../architecture/cbgr-internals.md).
+
+В нативном AOT уровня 1 валидация во время выполнения
+(`verum_cbgr_validate_ref`, `verum_cbgr_check`, `verum_cbgr_check_write`,
+`verum_cbgr_check_fat`) и отзыв (`verum_cbgr_invalidate`) проверяют
+принадлежность к живым аллокациям под блокировкой корзины реестра аллокаций до
+чтения полей поколения, эпохи или возможностей. Это предотвращает сбои на
+неотображённых или освобождённых аллокациях (включая крупные страницы,
+возвращённые ОС) и устраняет гонки TOCTOU при параллельном выводе из
+эксплуатации без маскирования сигналов и без непроверенных чтений заголовков
+после валидации.
 
 ## Почему недостаточно простой проверки границ? {#why-not-just-bounds-check}
 

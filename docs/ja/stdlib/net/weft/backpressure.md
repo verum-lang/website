@@ -4,7 +4,7 @@ title: "バックプレッシャーと負荷制限"
 description: "3 層のバックプレッシャー（poll_ready / 有界チャネル / フロー制御）。ConcurrencyLimitLayer、RateLimitLayer、LoadShedLayer、AdaptiveConcurrencyLayer (Vegas)、CoDelLayer（滞在時間アドミッション）、テナント対応 WFQ。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/backpressure"
-canonicalSha256: "6dc8b82ad3e29ae5"
+canonicalSha256: "ed5dcd6d83f60e56"
 slug: "/ja/docs/stdlib/net/weft/backpressure"
 ---
 
@@ -202,9 +202,8 @@ retry-after 値は失敗したレイヤーのヒントから取得されるか�
 
 ## ステータス {#status}
 
-- **実装**: ConcurrencyLimit、RateLimit、LoadShed、Vegas 適応制御、CoDel、WFQ — すべて完了。
+- **実装**: ConcurrencyLimit、RateLimit、LoadShed、Vegas 適応制御、CoDel、WFQ は実装済み。クロステナント SLA 優先順位付けは未実装。
 - **適合性**: `backpressure_basic`、`adaptive_basic`、`codel_wfq_admission`、`slow_loris_pool_exhaustion` テストが合格。
-- **フェーズ**: Phase 2 完了。クロステナント SLA 優先順位付けは Phase 6 のフォローアップ事項です。
 
 ## 関連ドキュメント {#related-documentation}
 

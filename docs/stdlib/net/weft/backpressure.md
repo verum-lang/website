@@ -238,11 +238,10 @@ defaults to a layer-specific constant.
 ## Status
 
 - **Implementation**: ConcurrencyLimit, RateLimit, LoadShed, Vegas
-  adaptive, CoDel, WFQ — all complete.
+  adaptive, CoDel, WFQ are implemented; cross-tenant SLA prioritisation
+  is not yet implemented.
 - **Conformance**: `backpressure_basic`, `adaptive_basic`,
   `codel_wfq_admission`, `slow_loris_pool_exhaustion` tests passing.
-- **Phase**: 2 closed; cross-tenant SLA prioritisation is a Phase 6
-  follow-up.
 
 ## Related documentation
 

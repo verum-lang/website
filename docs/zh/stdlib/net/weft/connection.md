@@ -4,7 +4,7 @@ title: "连接 —— HTTP/1.1 流水线"
 description: "单连接 HTTP/1.1 保活循环，支持分块传输编码、载荷大小上限、感知排空的连接关闭协商以及贯穿每次读取的取消传播。"
 locale: "zh"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "14d8be6c8f9b0bba"
+canonicalSha256: "a66b8fe7b0078ffc"
 slug: "/zh/docs/stdlib/net/weft/connection"
 ---
 
@@ -96,7 +96,7 @@ public type ConnError is
 
 已解码请求体总大小的硬性上限为 `max_request_size`。恶意或有缺陷的客户端无法通过无限流式发送分块来耗尽内存。
 
-输出分块（服务端响应流式传输）目前为固定 `content-length` 流程；分块输出是第 2 阶段的后续工作。
+输出分块（服务端响应流式传输）目前为固定 `content-length` 流程；分块响应流式传输尚未实现。
 
 ## 保活决策 {#keep-alive-decision}
 

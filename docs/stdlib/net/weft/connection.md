@@ -128,7 +128,7 @@ malicious or buggy client cannot blow memory by streaming chunks
 indefinitely.
 
 Output chunking (server-side response streaming) is currently a
-fixed-content-length flow; chunked output is a Phase 2 follow-up.
+fixed-content-length flow; chunked response streaming is not yet implemented.
 
 ## Keep-alive decision
 

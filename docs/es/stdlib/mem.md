@@ -5,7 +5,7 @@ description: Referencias generacionales basadas en capacidades — Heap, Shared,
 status: partial
 locale: "es"
 canonicalId: "stdlib/mem"
-canonicalSha256: "056adac76ac4ec38"
+canonicalSha256: "7a1594bd3053fd9a"
 slug: "/es/docs/stdlib/mem"
 ---
 
@@ -191,11 +191,16 @@ la referencia con las capacidades actuales del propietario. La lectura requiere
 `Read`; la mutación también requiere `Write`. Una capacidad revocada no puede
 recuperarse creando una referencia de campo a partir de una instantánea más antigua.
 
-El validador nativo implementa las comprobaciones de instantánea, pero aún no
-mantiene vivos los metadatos después de que el asignador libera una página del SO.
-Invocarlo sobre dicha referencia puede acceder a memoria no mapeada. El intérprete
-comprueba su registro de asignaciones antes de leer los encabezados de asignación
-puente; esto no establece seguridad de tiempo de vida nativa.
+En AOT nativo de Nivel 1, la validación CBGR (`verum_cbgr_validate_ref`,
+`verum_cbgr_check`, `verum_cbgr_check_write`, `verum_cbgr_check_fat`) y la
+revocación (`verum_cbgr_invalidate`) verifican la pertenencia a asignaciones
+activas bajo el bloqueo del segmento del registro de asignaciones antes de leer
+los campos de generación, época o capacidades. Comprobar la pertenencia bajo el
+bloqueo evita fallos en asignaciones no mapeadas o liberadas (incluidas páginas
+grandes devueltas al SO) y elimina las condiciones de carrera TOCTOU por retiro
+concurrente sin enmascaramiento de señales ni lecturas de encabezado sin
+comprobar tras la validación. El intérprete comprueba igualmente su registro de
+asignaciones antes de leer los encabezados de asignación puente.
 
 El diseño en tiempo de ejecución apunta a una comprobación CBGR por debajo de
 15 ns. Ese es un presupuesto de rendimiento, no una garantía para todos los

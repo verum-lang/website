@@ -4,7 +4,7 @@ title: Fehlermodell — IntoResponse, WeftError, ExtractRejection
 description: Typisierte Fehler, die immer eine Antwort liefern. Eine fünfachsige Klassifikation (Transient / Permanent / Security / Client / Upstream) steuert Wiederholungsversuche, Circuit-Breaker und Lastabwurf automatisch.
 locale: "de"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "75fcad402a6a71d2"
+canonicalSha256: "7dc7be8ddb77d1c2"
 slug: "/de/docs/stdlib/net/weft/error"
 ---
 
@@ -244,10 +244,8 @@ verwenden -> bei Erfolg freigeben). Kein `try-finally`-Boilerplate nötig.
 
 ## Status {#status}
 
-- **Implementierung**: vollständig.
+- **Implementierung**: vollständig für `WeftError`; ein erstklassiges `Error`-Protokoll mit `source()` und `backtrace()` ist noch nicht implementiert.
 - **Konformität**: `error_shape`-Test bestanden.
-- **Phase**: 1 abgeschlossen; das erstklassige `Error`-Protokoll mit `source()`
-  / `backtrace()` ist ein Folgeschritt in Phase 6.
 
 ## Weiterführende Dokumentation {#related-documentation}
 

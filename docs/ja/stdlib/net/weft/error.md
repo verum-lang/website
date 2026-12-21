@@ -4,7 +4,7 @@ title: "エラーモデル — IntoResponse、WeftError、ExtractRejection"
 description: "常にレスポンスへレンダリングされる型付きエラー。5軸分類（Transient / Permanent / Security / Client / Upstream）がリトライ、サーキットブレーカ、負荷制限ポリシーを自動的に駆動します。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "75fcad402a6a71d2"
+canonicalSha256: "7dc7be8ddb77d1c2"
 slug: "/ja/docs/stdlib/net/weft/error"
 ---
 
@@ -209,9 +209,8 @@ Weft はこれをホットパス（バッファ取得 -> errdefer 解放 -> 使�
 
 ## ステータス {#status}
 
-- **実装**: 完了。
+- **実装**: `WeftError` について完了。`source()` および `backtrace()` を備えた第一級 `Error` プロトコルは未実装。
 - **適合性**: `error_shape` テストが合格。
-- **フェーズ**: フェーズ 1 完了済み。`source()` / `backtrace()` を備えた第一級 `Error` プロトコルはフェーズ 6 のフォローアップです。
 
 ## 関連ドキュメント {#related-documentation}
 

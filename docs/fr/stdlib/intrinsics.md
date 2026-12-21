@@ -5,7 +5,7 @@ description: "Plus de 700 intrinsèques du compilateur — arithmétique, opéra
 status: partial
 locale: "fr"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "1d176cc11b3a2217"
+canonicalSha256: "1b73145f16777128"
 slug: "/fr/docs/stdlib/intrinsics"
 ---
 
@@ -430,7 +430,13 @@ constitue la surface typée au-dessus d'elles.
 Suite : `core-tests/intrinsics/atomic/`. Les tests de conformité mono-thread vérifient la
 sémantique de valeur (résultat read-modify-write et valeur précédente renvoyée) pour
 load/store, `fetch_add`/`sub`/`and`/`or`/`xor`, `exchange`, compare-and-swap et les
-barrières sous l'interpréteur.
+barrières sous l'interpréteur. Les opérations atomiques de lecture, d'écriture, de
+comparaison-échange et RMW fonctionnent également de manière uniforme à travers les
+frontières d'appel sur les registres scalaires locaux exposés comme sur les champs
+d'enregistrements aux niveaux 0 et 1, tout en rejetant proprement avant l'accès mémoire
+les supports incompatibles (en-têtes d'objets gérés du tas, largeurs scalaires
+incompatibles, adresses retirées de registres exposés, opérandes non entiers et écritures
+via des emprunts en lecture seule).
 
 **Limitations connues — AOT uniquement :** les tests opérationnels qui exécutent des
 opérations atomiques via un pointeur brut obtenu depuis `List.as_mut_ptr()`

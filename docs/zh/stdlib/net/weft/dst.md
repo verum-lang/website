@@ -4,7 +4,7 @@ title: "确定性仿真测试"
 description: "TigerBeetle 级别的质量工程。带种子的时钟、随机数生成器、支持混沌注入的仿真网络，以及基于单个种子的逐比特精确回放。捕获单元测试无法发现的逻辑缺陷。"
 locale: "zh"
 canonicalId: "stdlib/net/weft/dst"
-canonicalSha256: "d36f386a5196275c"
+canonicalSha256: "ddb3bb8d62d7b2eb"
 slug: "/zh/docs/stdlib/net/weft/dst"
 ---
 
@@ -281,10 +281,8 @@ public const PROPERTY_CANCEL_REACHES_ALL_CHILDREN: Text =
 
 ## 状态 {#status}
 
-- **实现**：仿真器原语已完成（TestClock、SeededRng、SimNetworkConfig、TaskSchedule、WeftSimulator）。
+- **实现**：仿真器原语（`TestClock`、`SeededRng`、`SimNetworkConfig`、`TaskSchedule`、`WeftSimulator`）已实现；分布式多节点 CI 执行、按属性自动整理语料库以及反例缩减尚未实现。
 - **一致性**：`dst_basic` 测试已通过。
-- **阶段**：第 6 阶段的原语部分已关闭；1000 核 CI 集群是第 7 阶段的部署目标。
-- **下一步**：按属性自动整理回归语料库；用于反例最小化的缩减（shrinking）阶段。
 
 ## 相关文档 {#related-documentation}
 

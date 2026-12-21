@@ -4,7 +4,7 @@ title: CBGR
 description: "Documentation Verum : CBGR (références générationnelles à capacités)."
 locale: "fr"
 canonicalId: "language/cbgr"
-canonicalSha256: "a4d386520c90dc4c"
+canonicalSha256: "25fedf7de157c76c"
 slug: "/fr/docs/language/cbgr"
 ---
 
@@ -91,6 +91,15 @@ Trois chargements, une comparaison, un branchement conditionnel. Sur le banc d�
 dans le propre [`CLAUDE.md`](https://github.com/verum-lang/verum/blob/main/CLAUDE.md)
 du projet (modèle de références à trois niveaux). Le mécanisme lui-même est décrit dans
 [Architecture → fonctionnement interne de CBGR](../architecture/cbgr-internals.md).
+
+En AOT natif de niveau 1, la validation à l'exécution (`verum_cbgr_validate_ref`,
+`verum_cbgr_check`, `verum_cbgr_check_write`, `verum_cbgr_check_fat`) et la
+révocation (`verum_cbgr_invalidate`) vérifient l'appartenance aux allocations
+actives sous le verrou du compartiment du registre d'allocations avant de lire
+les champs de génération, d'époque ou de capacités. Cela prévient les fautes
+sur les allocations non mappées ou libérées (y compris les grandes pages
+rendues au système) et élimine les courses TOCTOU de retrait concurrent sans
+masquage de signaux ni lectures d'en-tête non contrôlées après validation.
 
 ## Pourquoi ne pas se contenter de vérifier les bornes ? {#why-not-just-bounds-check}
 

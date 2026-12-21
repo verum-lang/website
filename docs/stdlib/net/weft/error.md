@@ -235,10 +235,9 @@ use -> release on success). No `try-finally` boilerplate needed.
 
 ## Status
 
-- **Implementation**: complete.
+- **Implementation**: complete for `WeftError`; a first-class `Error`
+  protocol with `source()` and `backtrace()` is not yet implemented.
 - **Conformance**: `error_shape` test passing.
-- **Phase**: 1 closed; first-class `Error` protocol with `source()`
-  / `backtrace()` is a Phase 6 follow-up.
 
 ## Related documentation
 

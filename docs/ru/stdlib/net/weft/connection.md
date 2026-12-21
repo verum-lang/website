@@ -4,7 +4,7 @@ title: "Connection — конвейер HTTP/1.1"
 description: "Посоединенный цикл keep-alive HTTP/1.1 с декодированием chunked transfer encoding, ограничением размера полезной нагрузки, согласованием закрытия соединения при дренировании и отменой на каждом чтении."
 locale: "ru"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "14d8be6c8f9b0bba"
+canonicalSha256: "a66b8fe7b0078ffc"
 slug: "/ru/docs/stdlib/net/weft/connection"
 ---
 
@@ -129,7 +129,7 @@ public type ConnError is
 фрагменты бесконечно.
 
 Исходящая фрагментация (потоковая отдача ответа сервером) сейчас работает
-по схеме с фиксированным content-length; потоковый chunked-вывод — задача Фазы 2.
+по схеме с фиксированным content-length; потоковая передача ответов с chunked-кодированием пока не реализована.
 
 ## Решение о keep-alive {#keep-alive-decision}
 

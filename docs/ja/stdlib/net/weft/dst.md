@@ -4,7 +4,7 @@ title: "決定論的シミュレーションテスト"
 description: "TigerBeetle クラスの品質エンジニアリング。シード付きクロック、RNG、カオス注入付きシミュレートネットワーク、単一シードからのビット一致リプレイ。単体テストでは捕捉できないロジックバグを検出します。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/dst"
-canonicalSha256: "d36f386a5196275c"
+canonicalSha256: "ddb3bb8d62d7b2eb"
 slug: "/ja/docs/stdlib/net/weft/dst"
 ---
 
@@ -281,10 +281,8 @@ public const PROPERTY_CANCEL_REACHES_ALL_CHILDREN: Text =
 
 ## ステータス {#status}
 
-- **実装**: シミュレータプリミティブ完了（TestClock、SeededRng、SimNetworkConfig、TaskSchedule、WeftSimulator）。
+- **実装**: シミュレータプリミティブ（`TestClock`、`SeededRng`、`SimNetworkConfig`、`TaskSchedule`、`WeftSimulator`）は実装済み。分散マルチノード CI 実行、プロパティごとのコーパス自動キュレーション、反例シュリンクは未実装。
 - **適合性**: `dst_basic` テストが合格。
-- **フェーズ**: プリミティブについては Phase 6 完了。1000 コア CI ファームは Phase 7 のデプロイ目標です。
-- **次期予定**: プロパティごとの回帰テストコーパス自動キュレーション、反例最小化のためのシュリンクパス。
 
 ## 関連ドキュメント {#related-documentation}
 

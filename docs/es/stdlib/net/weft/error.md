@@ -4,7 +4,7 @@ title: "Modelo de errores — IntoResponse, WeftError, ExtractRejection"
 description: "Errores tipados que siempre se renderizan. La clasificación en cinco ejes (Transient / Permanent / Security / Client / Upstream) controla automáticamente las políticas de reintentos, disyuntores (circuit breakers) y reducción de carga."
 locale: "es"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "75fcad402a6a71d2"
+canonicalSha256: "7dc7be8ddb77d1c2"
 slug: "/es/docs/stdlib/net/weft/error"
 ---
 
@@ -239,10 +239,8 @@ usar -> liberar en caso de éxito). No se necesita código repetitivo `try-final
 
 ## Estado {#status}
 
-- **Implementación**: completa.
+- **Implementación**: completa para `WeftError`; aún no está implementado un protocolo `Error` de primera clase con `source()` y `backtrace()`.
 - **Conformidad**: la prueba `error_shape` pasa.
-- **Fase**: 1 cerrada; el protocolo `Error` de primera clase con `source()`
-  / `backtrace()` es un seguimiento de la Fase 6.
 
 ## Documentación relacionada {#related-documentation}
 

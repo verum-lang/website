@@ -4,7 +4,7 @@ title: "背压与过载丢弃"
 description: "三层背压模型（poll_ready / 有界通道 / 流量控制）。涵盖 ConcurrencyLimitLayer、RateLimitLayer、LoadShedLayer、AdaptiveConcurrencyLayer (Vegas)、CoDelLayer（驻留时间准入）以及租户感知的 WFQ。"
 locale: "zh"
 canonicalId: "stdlib/net/weft/backpressure"
-canonicalSha256: "6dc8b82ad3e29ae5"
+canonicalSha256: "ed5dcd6d83f60e56"
 slug: "/zh/docs/stdlib/net/weft/backpressure"
 ---
 
@@ -202,9 +202,8 @@ let svc = ServiceBuilder.new(handler)
 
 ## 状态 {#status}
 
-- **实现**：ConcurrencyLimit、RateLimit、LoadShed、Vegas 自适应、CoDel、WFQ —— 全部完成。
+- **实现**：ConcurrencyLimit、RateLimit、LoadShed、Vegas 自适应、CoDel、WFQ 已实现；跨租户 SLA 优先级划分尚未实现。
 - **一致性**：`backpressure_basic`、`adaptive_basic`、`codel_wfq_admission`、`slow_loris_pool_exhaustion` 测试均已通过。
-- **阶段**：第 2 阶段已关闭；跨租户 SLA 优先级划分是第 6 阶段的后续工作。
 
 ## 相关文档 {#related-documentation}
 

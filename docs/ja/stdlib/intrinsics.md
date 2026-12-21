@@ -5,7 +5,7 @@ description: "700以上のコンパイラ組み込み関数 — 算術、ビッ�
 status: partial
 locale: "ja"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "1d176cc11b3a2217"
+canonicalSha256: "1b73145f16777128"
 slug: "/ja/docs/stdlib/intrinsics"
 ---
 
@@ -305,7 +305,7 @@ atomic_cmpxchg_int / atomic_fetch_add_int
 
 ### 適合性ステータス — atomic（一部対応） {#conformance-status-atomic-partial}
 
-スイート: `core-tests/intrinsics/atomic/`。シングルスレッドの適合性テストは、インタープリタ上で `load`/`store`、`fetch_add`/`sub`/`and`/`or`/`xor`、`exchange`、compare-and-swap、およびフェンスの値セマンティクス（Read-Modify-Write の結果と返される直前の値）を検証します。
+スイート: `core-tests/intrinsics/atomic/`。シングルスレッドの適合性テストは、インタープリタ上で `load`/`store`、`fetch_add`/`sub`/`and`/`or`/`xor`、`exchange`、compare-and-swap、およびフェンスの値セマンティクス（Read-Modify-Write の結果と返される直前の値）を検証します。アトミックなロード、ストア、コンペア・アンド・エクスチェンジ、および RMW 演算は、Tier 0 と Tier 1 の双方で呼び出し境界をまたいで露出したローカルスカラーレジスタとレコードフィールドのどちらに対しても一貫して動作し、互換性のないキャリア（マネージドヒープオブジェクトヘッダ、一致しないスカラー幅、回収済みの露出レジスタアドレス、非整数オペランド、読み取り専用借用を通じた書き込み）はメモリアクセス前に確実に拒否されます。
 
 **既知の制限 — AOT のみ:** `List.as_mut_ptr()` から取得した生ポインタ経由でアトミック演算を実行する操作テストは、アトミック命令自体ではなく AOT の `List` バッキング生ポインタ格納パスに起因して AOT で失敗します（通常の `store` や `load` も含む）。`MemoryOrder` 型、`ORDERING_*` 定数、およびフェンスは両 Tier でパスします。スレッド間順序付けセマンティクスは並行性スイートの範囲です（ここでは対象外）。
 

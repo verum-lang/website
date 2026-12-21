@@ -13,7 +13,7 @@ status_defects:
     summary: "原生编译可能会拒绝通过泛型初始化器发起的调用。当调用方读取字段时，转发指向已存储记录的引用的包装器可能会失败。"
 locale: "zh"
 canonicalId: "stdlib/sync"
-canonicalSha256: "a176fa34c670d77b"
+canonicalSha256: "b7791d19f15a9bd1"
 slug: "/zh/docs/stdlib/sync"
 ---
 
@@ -88,6 +88,8 @@ a.into_inner() -> V                                     // 消耗所有权
 ```
 
 在 `AtomicU16` 上，`swap`、`fetch_add`、`fetch_sub`、`fetch_and` 和 `fetch_or` 返回先前的 16 位值。加法和减法对 65,536 取模回绕。成功的 `compare_exchange` 在 `Ok` 中返回先前的值；失败的比较则在 `Err` 中返回观测到的当前值，并保持计数器不变。每次操作都会访问所寻址的计数器。
+
+原子加载、存储、比较并交换以及读-改-写操作在 Tier 0 与 Tier 1 上均可跨调用边界统一作用于暴露的局部标量寄存器与记录字段，同时在发生内存访问前干净地拒绝不兼容的载体（托管堆对象头部、不匹配的标量位宽、已回收的暴露寄存器地址、非整数操作数以及通过只读借用发起的写入）。
 
 ### 内存屏障 {#memory-fence}
 

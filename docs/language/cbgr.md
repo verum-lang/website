@@ -88,6 +88,14 @@ in the project's own [`CLAUDE.md`](https://github.com/verum-lang/verum/blob/main
 (Three-Tier Reference Model). The mechanism itself is described in
 [Architecture → CBGR internals](../architecture/cbgr-internals.md).
 
+In Tier 1 native AOT, runtime validation (`verum_cbgr_validate_ref`,
+`verum_cbgr_check`, `verum_cbgr_check_write`, `verum_cbgr_check_fat`) and
+revocation (`verum_cbgr_invalidate`) verify live allocation membership under
+the allocation registry's bucket lock before reading generation, epoch, or
+capability fields. This prevents faults on unmapped or released allocations
+(including large OS-unmapped pages) and eliminates concurrent retirement
+TOCTOU races without signal masking or unchecked post-validate header reads.
+
 ## Why not just bounds-check?
 
 Bounds checking prevents out-of-range indexing; it does nothing about

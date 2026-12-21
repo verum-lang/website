@@ -4,7 +4,7 @@ title: CBGR
 description: "Documentación de Verum: CBGR."
 locale: "es"
 canonicalId: "language/cbgr"
-canonicalSha256: "a4d386520c90dc4c"
+canonicalSha256: "25fedf7de157c76c"
 slug: "/es/docs/language/cbgr"
 ---
 
@@ -91,6 +91,16 @@ Tres cargas, una comparación y un salto condicional. En la prueba de rendimient
 en el propio [`CLAUDE.md`](https://github.com/verum-lang/verum/blob/main/CLAUDE.md)
 del proyecto (Modelo de referencias de tres niveles). El mecanismo en sí se describe en
 [Arquitectura → Aspectos internos de CBGR](../architecture/cbgr-internals.md).
+
+En AOT nativo de Nivel 1, la validación en tiempo de ejecución
+(`verum_cbgr_validate_ref`, `verum_cbgr_check`, `verum_cbgr_check_write`,
+`verum_cbgr_check_fat`) y la revocación (`verum_cbgr_invalidate`) verifican la
+pertenencia a asignaciones activas bajo el bloqueo del segmento del registro de
+asignaciones antes de leer los campos de generación, época o capacidades. Esto
+evita fallos en asignaciones no mapeadas o liberadas (incluidas páginas grandes
+devueltas al SO) y elimina las condiciones de carrera TOCTOU por retiro
+concurrente sin enmascaramiento de señales ni lecturas de encabezado sin
+comprobar tras la validación.
 
 ## ¿Por qué no limitarse a comprobar límites? {#why-not-just-bounds-check}
 

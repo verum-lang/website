@@ -13,7 +13,7 @@ status_defects:
     summary: "La compilación nativa puede rechazar llamadas a través de un inicializador genérico. Un envoltorio que reenvía una referencia a un registro almacenado puede fallar cuando su llamador lee un campo."
 locale: "es"
 canonicalId: "stdlib/sync"
-canonicalSha256: "a176fa34c670d77b"
+canonicalSha256: "b7791d19f15a9bd1"
 slug: "/es/docs/stdlib/sync"
 ---
 
@@ -108,6 +108,15 @@ En un `AtomicU16`, `swap`, `fetch_add`, `fetch_sub`, `fetch_and` y
 módulo 65 536. Un `compare_exchange` exitoso devuelve el valor anterior
 en `Ok`. Una comparación fallida devuelve el valor observado en `Err` y deja
 el contador sin cambios. Cada operación accede al contador direccionado.
+
+Las operaciones atómicas de carga, escritura, comparación e intercambio y
+lectura-modificación-escritura funcionan de manera uniforme a través de límites
+de llamada tanto en registros escalares locales expuestos como en campos de
+registros en el Nivel 0 y el Nivel 1, a la vez que rechazan limpiamente antes
+del acceso a memoria los soportes incompatibles (encabezados de objetos
+gestionados del montón, anchos escalares discordantes, direcciones retiradas de
+registros expuestos, operandos no enteros y escrituras mediante préstamos de
+solo lectura).
 
 ### Barrera de memoria {#memory-fence}
 

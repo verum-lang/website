@@ -5,7 +5,7 @@ description: Capability-basierte Generationenreferenzen — Heap, Shared, Alloka
 status: partial
 locale: "de"
 canonicalId: "stdlib/mem"
-canonicalSha256: "056adac76ac4ec38"
+canonicalSha256: "7a1594bd3053fd9a"
 slug: "/de/docs/stdlib/mem"
 ---
 
@@ -188,11 +188,16 @@ Referenz mit den aktuellen Capabilities des Eigentümers. Lesen erfordert Read; 
 erfordert zusätzlich Write. Eine widerrufene Capability lässt sich nicht wiederherstellen,
 indem eine Feldreferenz aus einem älteren Snapshot erzeugt wird.
 
-Der native Validator implementiert die Snapshot-Prüfungen, hält Metadaten nach der Freigabe
-einer OS-Seite durch den Allokator jedoch noch nicht am Leben. Ein Aufruf auf einer solchen
-Referenz kann auf nicht gemappten Speicher zugreifen. Der Interpreter prüft seine
-Allokationsregistrierung, bevor er Bridge-Allokations-Header liest; dies begründet keine
-native Lebensdauersicherheit.
+Im nativen Ebene-1-AOT prüfen die CBGR-Validierung (`verum_cbgr_validate_ref`,
+`verum_cbgr_check`, `verum_cbgr_check_write`, `verum_cbgr_check_fat`) und der
+Widerruf (`verum_cbgr_invalidate`) die Zugehörigkeit zu aktiven Allokationen
+unter der Bucket-Sperre der Allokationsregistrierung, bevor Generations-,
+Epochen- oder Capability-Felder gelesen werden. Die Mitgliedschaftsprüfung
+unter der Sperre verhindert Fehler bei nicht gemappten oder freigegebenen
+Allokationen (einschließlich großer vom Betriebssystem entmappter Seiten) und
+eliminiert nebenläufige Rückzugs-TOCTOU-Races ohne Signalmaskierung oder
+ungeprüfte Header-Lesevorgänge nach der Validierung. Der Interpreter prüft
+ebenso seine Allokationsregistrierung, bevor er Bridge-Allokations-Header liest.
 
 Das Laufzeitdesign zielt auf eine CBGR-Prüfung unter 15 ns ab. Das ist ein Leistungsbudget,
 keine Garantie für jedes Backend und kein Beweis der Speichersicherheit.
