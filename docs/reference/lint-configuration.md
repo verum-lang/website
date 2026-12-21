@@ -26,7 +26,7 @@ rules are **language-aware** in ways a generic AST visitor cannot be:
   vs `&unsafe` shows up in the diagnostics, with budget rules
   enforcing per-module cost ceilings.
 
-The reference below covers everything `verum lint` accepts today.
+The reference below documents the complete `verum lint` configuration schema.
 
 ## Quick start
 
@@ -378,8 +378,8 @@ fills the screen. ANSI colour is added through the existing
 diagnostic in monochrome — useful for CI logs that strip ANSI.
 
 This format is the recommended default for human readers. The
-`pretty` format remains available (and is currently the default)
-for back-compat with existing scripts that grep its output.
+`pretty` format remains available (and is the default)
+for compatibility with existing scripts that parse its output.
 
 ### `--format json` — newline-delimited JSON
 
@@ -406,7 +406,7 @@ bumps the version. The allocation diagnostic below is expanded for readability.
 | Field | Type | Notes |
 |-------|------|-------|
 | `event` | string | Always `"lint"` for diagnostic lines |
-| `schema_version` | integer | Currently `1` |
+| `schema_version` | integer | `1` |
 | `rule` | string | Kebab-case rule name |
 | `level` | string | `error` \| `warning` \| `info` \| `hint` \| `off` |
 | `file` | string | Path relative to invocation directory |
@@ -515,13 +515,12 @@ The deprecation cycle:
    the catalogue and the deprecated map. Configs that still
    reference the old name fail `--validate-config`.
 
-The framework today ships with an EMPTY deprecated list — no rule
-has been renamed yet. The plumbing is in place for the first
-deprecation to land cleanly.
+The deprecated rule list is empty until rules are renamed or
+retired through this deprecation workflow.
 
 ## Lint groups
 
-`extends` accepts the four built-in presets *and* `verum<group>`
+`extends` accepts the four built-in presets *and* `verum::<group>`
 handles for opt-in rule families. Use a group when you want a
 named bundle of rules switched on without enumerating each name in
 `[lint.severity]`.
@@ -535,11 +534,11 @@ Available groups:
 
 | Group | Members |
 |-------|---------|
-| `verum.correctness` | every error-level rule. The bare-minimum gate that catches actual bugs. |
-| `verum.strict` | every safety + verification rule, plus every error-level rule. CI-grade. |
-| `verum.pedantic` | every hint-level rule. Refactor-the-codebase mode. |
-| `verum.nursery` | experimental rules (`inconsistent-public-doc`, `unused-public`, `mount-cycle-via-stdlib`). Off by default in every other preset. |
-| `verum.deprecated` | rules slated for removal. Empty today; populated via the deprecation framework as renames land. |
+| `verum::correctness` | every error-level rule. The bare-minimum gate that catches actual bugs. |
+| `verum::strict` | every safety + verification rule, plus every error-level rule. CI-grade. |
+| `verum::pedantic` | every hint-level rule. Refactor-the-codebase mode. |
+| `verum::nursery` | experimental rules (`inconsistent-public-doc`, `unused-public`, `mount-cycle-via-stdlib`). Off by default in every other preset. |
+| `verum::deprecated` | rules slated for removal; empty when no rules are deprecated. |
 
 Run `verum lint --list-groups` to print every group with its
 current member rules — the registry is the source of truth, so

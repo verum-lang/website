@@ -49,12 +49,10 @@ strategy controls the solver.
 
 The grammar production `verify_strategy` (see the
 [Grammar reference — Functions](../reference/grammar-ebnf.md#2-5-functions))
-admits exactly these **thirteen** keywords today. Each has a
-**distinct** operational behaviour (no aliases — `proof` and
-`reliable` are no longer collapsed into `formal` and `thorough` per
-the verification surface). The baseline shipped nine; a later revision added three
-*coherence* strategies and a later revision added one *complexity-typed*
-strategy:
+admits thirteen canonical keywords, covering the nine core strategies, three
+*coherence* strategies, and one *complexity-typed* strategy. Each has a
+**distinct** operational behaviour (with no alias collapsing of `proof` into
+`formal` or `reliable` into `thorough`):
 
 | Strategy            | ν-ordinal      | Gradient | What it does | When to use |
 |---------------------|:--------------:|----------|--------------|-------------|
@@ -70,7 +68,7 @@ strategy:
 | `coherent_static`   | ω · 2 + 3      | Proof    | α-cert + symbolic ε-claim; polynomial in `\|P\|·\|φ\|`; CI ≤ 60 s | weak coherence; production fallback |
 | `coherent_runtime`  | ω · 2 + 4      | Hybrid   | α-cert + runtime ε-monitor; trace-bounded; CI ≤ 5 min | hybrid coherence; runtime monitoring |
 | `coherent`          | ω · 2 + 5      | Proof    | α/ε bidirectional check via 108.T-bridge; single-exponential; CI ≤ 30 min | critical-safety code requiring full operational coherence |
-| `synthesize`        | ≤ ω · 3 + 1    | Proof    | treat goal as synthesis problem; capability router dispatches to a synthesis-capable adapter (SyGuS-based today) | program synthesis, hole filling, invariant generation |
+| `synthesize`        | ≤ ω · 3 + 1    | Proof    | treat goal as synthesis problem; capability router dispatches to a synthesis-capable adapter (SyGuS-based) | program synthesis, hole filling, invariant generation |
 
 **Strict monotonicity.** The ν-ordinals are pinned to make the
 ladder strictly monotone:
@@ -111,11 +109,7 @@ pair rather than a Bool verdict, so its ν is an **upper bound**,
 not a fixed value. A successful synthesis collapses to the
 witness-strategy's ν (per MSFS Thm 4.4).
 
-`formal` is the recommended default today and is what `verum verify`
-selects when no `--mode` is passed; `@verify` without an argument
-behaves the same.
-
-`formal` is the recommended default today and is what `verum verify`
+`formal` is the recommended default and is what `verum verify`
 selects when no `--mode` is passed; `@verify` without an argument
 behaves the same.
 
@@ -145,16 +139,20 @@ see the `[verify]` / `[verify.modules."..."]` schema below.
 
 ```verum
 @verify(runtime)    fn prototype()  { ... }
+@verify(formal)     fn standard()   { ... }
 @verify(proof)      fn critical()   { ... }
-@verify(cubical)    fn path_proof() { ... }
-@verify(dependent)  fn sigma_proof(){ ... }
+@verify(thorough)   fn invariant()  { ... }
+@verify(certified)  fn audited()    { ... }
 ```
 
-The corresponding CLI invocations:
+The corresponding CLI invocations (including the `compare`, `cubical`, and
+`dependent` CLI driver modes):
 
 ```bash
 verum verify --mode runtime      # runtime assertions only
 verum verify --mode proof        # full SMT (default)
+verum verify --mode thorough     # portfolio race + mandatory termination/invariants
+verum verify --mode certified    # cross-validated + kernel-rechecked certificates
 verum verify --mode compare      # runtime + proof side-by-side
 verum verify --mode cubical      # cubical-tactic focused proof
 verum verify --mode dependent    # dependent-type focused proof
@@ -226,7 +224,7 @@ Runs `thorough` *and* cross-validates the result with an orthogonal
 verification technique. A disagreement between the two pipelines is a
 hard build error. The resulting proof is embedded in the VBC archive
 as a certificate exportable to Coq, Lean, Dedukti, or Metamath. Use
-this for code that will be externally audited.
+this for code subject to external audit.
 
 ### `synthesize`
 
@@ -376,8 +374,7 @@ Two implications flow from this boundary:
    re-checks. A buggy tactic can refuse to build, or build an
    ill-typed term, but it can never lie to the kernel.
 
-The explicit trusted computing base after the kernel lands is
-therefore exactly:
+The explicit trusted computing base is therefore exactly:
 
 - the host compiler and its linked dependencies (unavoidable),
 - the `verum_kernel::{check, infer, verify_full}` loop and its

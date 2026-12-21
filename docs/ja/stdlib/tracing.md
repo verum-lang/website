@@ -4,7 +4,7 @@ description: "識別子、スパンコンテキスト、スパン、サンプラ
 status: partial
 locale: "ja"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "61f5cf63ba14e1a5"
+canonicalSha256: "8216ada8e674812d"
 slug: "/ja/docs/stdlib/tracing"
 ---
 
@@ -27,7 +27,7 @@ OpenTelemetry 互換のトレーシングプリミティブです。`core.tracin
 公開プロトコル（`Sampler`、`SpanProcessor`、`SpanExporter`、`IdGenerator`）の
 ユーザー実装を保持する `…Custom` バリアントを備えています。ハンドルは静的ディスパッチを行い、
 `…Custom` バリアントはプロトコルオブジェクトディスパッチのための将来互換の継ぎ目
-（[現在の制限事項](#current-limitations)を参照）となっています。
+（[制限事項](#current-limitations)を参照）となっています。
 
 ## 仕様との整合性 {#spec-alignment}
 
@@ -155,7 +155,7 @@ public type IdGenerator is protocol {
 `IdGeneratorHandle` はソースを選択します：
 `default_id_generator()`（SplitMix64 ストリーム）または
 `custom_id_generator(Shared.new(MyGen {}) as Shared<dyn IdGenerator>)`
-（[現在の制限事項](#current-limitations)のカスタムステージに関する注記を参照）。
+（[制限事項](#current-limitations)のカスタムステージに関する注記を参照）。
 
 ## `SpanContext`、`TraceFlags`、`TraceState` {#spancontext-traceflags-tracestate}
 
@@ -474,8 +474,8 @@ public type SpanExporter is protocol extends Send + Sync {
 
 `shutdown` 後のエクスポートは `ExportErrorKind.ShutDown` で失敗します。
 ワイヤプロトコルエクスポーター（OTLP/gRPC、OTLP/HTTP、Jaeger、Zipkin、ベンダー形式）は
-設計上ツリー外に配置されます：それらは別個の cog に置かれ、この 3 メソッドのプロトコルを実装します。
-現在 `core.tracing` に同梱されているものはありません。
+設計上ツリー外に配置されます：`core.tracing` に同梱するのではなく、別個の cog として
+この 3 メソッドのプロトコルを実装します。
 
 ### 構造化されたパイプラインエラー {#structured-pipeline-errors}
 
@@ -568,8 +568,8 @@ fn process_order(order: Order) using [Tracer, Database] {
 
 このコンテキストの `Span` 型は `core.tracing.span.Span` **そのもの**であり、並行する別定義はありません。
 テストではモックを提供し、本番環境では `core.tracing.get_tracer(...)` に委譲するプロバイダをインストールします。
-このコンテキストをグローバルの `TracerProvider` に橋渡しする既製の本番プロバイダはまだ実装されていないため、
-現時点ではアプリケーション側でその委譲を配線します。コンテキストシステム自体については
+このコンテキストをグローバルの `TracerProvider` に橋渡しする既製の本番プロバイダは `core.tracing` には含まれないため、
+アプリケーション側でその委譲を直接配線します。コンテキストシステム自体については
 [`stdlib/context`](/ja/docs/stdlib/context) を参照してください。
 
 ## 制限値リファレンス {#limits-reference}
@@ -602,27 +602,26 @@ fn process_order(order: Order) using [Tracer, Database] {
 | `W3CTraceContext.inject` | 2 つのヘッダー文字列への固定幅 16 進エンコード |
 | `SpanContext.clone()` | ID とフラグをコピー；トレース状態エントリをディープコピー（通常はゼロ個） |
 
-## 現在の制限事項 {#current-limitations}
+## 制限事項 {#current-limitations}
 
-1. **カスタム（`…Custom`）パイプラインステージはまだ呼び出せません。**
+1. **カスタム（`…Custom`）パイプラインステージは呼び出せません。**
    プロトコルオブジェクトディスパッチ（`Shared<dyn Sampler>` など）は
-   VBC（Verum バイトコード）インタプリタでまだ動作しません：カスタムステージの構築と設定は
+   VBC（Verum バイトコード）インタプリタで未実装です：カスタムステージの構築と設定は
    機能しますが、最初の呼び出し時にパニックします。閉世界ハンドルバリアントはツリー内の
-   すべてのステージをカバーしており、言語側のギャップが解消され次第、`…Custom` バリアントも
-   API 変更なしで動作するようになります。それまでは、サードパーティのサンプラー／プロセッサ／
-   エクスポーターは実行できません。
+   すべてのステージをカバーしており、サードパーティのサンプラー、プロセッサ、および
+   エクスポーターの実行にはプロトコルオブジェクトディスパッチが必要です。
 2. **`SpanProcessor.on_start` はライブな `Span` ではなくスパンのコンテキストを受け取ります** —
-   カスタムプロセッサは（ディスパッチ可能になった後も）スパンの開始を観測できますが、
+   カスタムプロセッサはスパンの開始を観測できますが、
    その場でスパンを拡充することはできません。
 3. **ツリー内のエクスポーターは `noop`、`stdout`、`in_memory` です。** OTLP およびベンダー
-   エクスポーターは `SpanExporter` プロトコルの背後にある別個の cog であり、当面は制限事項 1 を継承します。
+   エクスポーターは `SpanExporter` プロトコルの背後にある別個の cog であり、制限事項 1 を継承します。
 4. **プロセス内の「現在のスパン」伝播はありません。** 親子関係は明示的です — 親の `SpanContext` を
    `start_span` に渡してください。W3C ヘッダーを介したプロセス間伝播は完全にサポートされています。
-5. **`Tracer` DI コンテキストには既製の本番プロバイダがありません** — アプリケーション側で
-   `get_tracer` へ橋渡しします。
-6. **バッチワーカーのランタイム挙動と AOT ティアの一部は適合性固定の進行中です。**
-   識別子、コンテキスト、スパン、サンプラーのスイートは AOT でグリーンであり、残りのスイートは
-   進行中のコンパイラ作業に追従しています。
+5. **`Tracer` DI コンテキストには組み込みの本番プロバイダがありません** — アプリケーション側で
+   直接 `get_tracer` へ橋渡しします。
+6. **バッチワーカーのランタイム挙動と AOT ティアの一部は適合性カバレッジが部分的です。**
+   識別子、コンテキスト、スパン、サンプラーのスイートは AOT で合格していますが、残りのスイートは
+   部分的な状態です。
 
 ## 関連項目 {#see-also}
 

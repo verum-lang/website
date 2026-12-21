@@ -4,7 +4,7 @@ title: Lint-Konfiguration
 description: "Verum-Dokumentation: Lint-Konfiguration."
 locale: "de"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "06b837ceb087a6e3"
+canonicalSha256: "6dc0d45c19e06867"
 slug: "/de/docs/reference/lint-configuration"
 ---
 
@@ -32,8 +32,8 @@ nicht sein kann:
   `&checked` (0 ns) gegenüber `&unsafe` erscheint in den Diagnosen, und
   Budgetregeln setzen Kostenobergrenzen pro Modul durch.
 
-Die folgende Referenz deckt alles ab, was `verum lint` heute
-akzeptiert.
+Die folgende Referenz dokumentiert das vollständige Konfigurationsschema
+von `verum lint`.
 
 ## Schnellstart {#quick-start}
 
@@ -389,9 +389,9 @@ den Bildschirm füllt. ANSI-Farbe wird über den bestehenden
 dieselbe Diagnose monochrom — nützlich für CI-Logs, die ANSI entfernen.
 
 Dieses Format ist der empfohlene Standard für menschliche Leser. Das
-`pretty`-Format bleibt (und ist derzeit der Standard) aus
-Rückwärtskompatibilitätsgründen für bestehende Skripte verfügbar, die
-seine Ausgabe per `grep` durchsuchen.
+`pretty`-Format bleibt (und ist der Standard) aus
+Kompatibilitätsgründen für bestehende Skripte verfügbar, die seine
+Ausgabe parsen.
 
 ### `--format json` — zeilenweise getrenntes JSON {#format-json-newline-delimited-json}
 
@@ -419,7 +419,7 @@ Allokationsdiagnose ist zur besseren Lesbarkeit formatiert dargestellt.
 | Feld | Typ | Hinweise |
 |------|-----|----------|
 | `event` | Zeichenkette | Für Diagnosezeilen immer `"lint"` |
-| `schema_version` | Ganzzahl | Derzeit `1` |
+| `schema_version` | Ganzzahl | `1` |
 | `rule` | Zeichenkette | Regelname in Kebab-Case |
 | `level` | Zeichenkette | `error` \| `warning` \| `info` \| `hint` \| `off` |
 | `file` | Zeichenkette | Pfad relativ zum Aufrufverzeichnis |
@@ -535,14 +535,13 @@ Der Veraltungszyklus:
    die noch auf den alten Namen verweisen, scheitern bei
    `--validate-config`.
 
-Das Framework wird heute mit einer LEEREN Veraltungsliste ausgeliefert —
-noch wurde keine Regel umbenannt. Die Infrastruktur steht bereit, damit
-die erste Veraltung sauber landen kann.
+Die Liste der veralteten Regeln ist leer, solange keine Regeln über
+diesen Veraltungs-Workflow umbenannt oder zurückgezogen wurden.
 
 ## Lint-Gruppen {#lint-groups}
 
 `extends` akzeptiert die vier integrierten Voreinstellungen *sowie*
-`verum<group>`-Handles für optionale Regelfamilien. Verwenden Sie eine
+`verum::<group>`-Handles für optionale Regelfamilien. Verwenden Sie eine
 Gruppe, wenn Sie ein benanntes Bündel von Regeln einschalten möchten,
 ohne jeden Namen einzeln in `[lint.severity]` aufzuzählen.
 
@@ -555,11 +554,11 @@ Verfügbare Gruppen:
 
 | Gruppe | Mitglieder |
 |--------|------------|
-| `verum.correctness` | jede Regel auf Fehlerstufe. Das Mindest-Gate, das echte Bugs abfängt. |
-| `verum.strict` | jede Sicherheits- + Verifikationsregel sowie jede Regel auf Fehlerstufe. CI-tauglich. |
-| `verum.pedantic` | jede Regel auf Hinweisstufe. Modus für Codebasis-Refactoring. |
-| `verum.nursery` | experimentelle Regeln (`inconsistent-public-doc`, `unused-public`, `mount-cycle-via-stdlib`). In jeder anderen Voreinstellung standardmäßig aus. |
-| `verum.deprecated` | Regeln, die zur Entfernung vorgesehen sind. Heute leer; wird über das Veraltungs-Framework gefüllt, sobald Umbenennungen erfolgen. |
+| `verum::correctness` | jede Regel auf Fehlerstufe. Das Mindest-Gate, das echte Bugs abfängt. |
+| `verum::strict` | jede Sicherheits- + Verifikationsregel sowie jede Regel auf Fehlerstufe. CI-tauglich. |
+| `verum::pedantic` | jede Regel auf Hinweisstufe. Modus für Codebasis-Refactoring. |
+| `verum::nursery` | experimentelle Regeln (`inconsistent-public-doc`, `unused-public`, `mount-cycle-via-stdlib`). In jeder anderen Voreinstellung standardmäßig aus. |
+| `verum::deprecated` | Regeln, die zur Entfernung vorgesehen sind; leer, wenn keine Regeln als veraltet markiert sind. |
 
 Führen Sie `verum lint --list-groups` aus, um jede Gruppe mit ihren
 aktuellen Mitgliedsregeln auszugeben — die Registry ist die

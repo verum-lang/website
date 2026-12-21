@@ -4,7 +4,7 @@ title: Configuración de lint
 description: "Documentación de Verum: Configuración de lint."
 locale: "es"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "06b837ceb087a6e3"
+canonicalSha256: "6dc0d45c19e06867"
 slug: "/es/docs/reference/lint-configuration"
 ---
 
@@ -33,7 +33,7 @@ genérico del AST no puede alcanzar:
   diagnósticos, con reglas de presupuesto que hacen cumplir límites de
   coste por módulo.
 
-La referencia siguiente cubre todo lo que `verum lint` acepta actualmente.
+La referencia siguiente documenta el esquema completo de configuración de `verum lint`.
 
 ## Inicio rápido {#quick-start}
 
@@ -389,8 +389,8 @@ mediante la ruta habitual compatible con `--color`; establecer
 registros de CI que eliminan códigos ANSI.
 
 Este formato es el predeterminado recomendado para lectores humanos. El
-formato `pretty` sigue disponible (y es actualmente el predeterminado) por
-compatibilidad retroactiva con scripts existentes que filtran su salida.
+formato `pretty` sigue disponible (y es el predeterminado) por
+compatibilidad con scripts existentes que analizan su salida.
 
 ### `--format json` — JSON delimitado por saltos de línea {#format-json-newline-delimited-json}
 
@@ -418,7 +418,7 @@ siguiente se muestra expandido para facilitar su lectura.
 | Campo | Tipo | Notas |
 |-------|------|-------|
 | `event` | cadena | Siempre `"lint"` para líneas de diagnóstico |
-| `schema_version` | entero | Actualmente `1` |
+| `schema_version` | entero | `1` |
 | `rule` | cadena | Nombre de regla en kebab-case |
 | `level` | cadena | `error` \| `warning` \| `info` \| `hint` \| `off` |
 | `file` | cadena | Ruta relativa al directorio de invocación |
@@ -533,14 +533,13 @@ El ciclo de obsolescencia:
    del catálogo como del mapa de obsoletas. Las configuraciones que aún
    referencien el nombre antiguo fallan en `--validate-config`.
 
-Actualmente el marco se distribuye con una lista de obsoletas VACÍA —
-todavía no se ha renombrado ninguna regla. La infraestructura está lista
-para que la primera obsolescencia aterrice limpiamente.
+La lista de reglas obsoletas permanece vacía hasta que se renombren o
+retiren reglas mediante este flujo de obsolescencia.
 
 ## Grupos de lint {#lint-groups}
 
 `extends` acepta los cuatro ajustes predefinidos integrados *y*
-identificadores `verum<group>` para familias de reglas opcionales. Use un
+identificadores `verum::<group>` para familias de reglas opcionales. Use un
 grupo cuando desee activar un conjunto con nombre de reglas sin enumerar
 cada nombre en `[lint.severity]`.
 
@@ -553,11 +552,11 @@ Grupos disponibles:
 
 | Grupo | Miembros |
 |-------|----------|
-| `verum.correctness` | toda regla de nivel `error`. La barrera mínima que detecta errores reales. |
-| `verum.strict` | toda regla de seguridad y verificación, más toda regla de nivel `error`. Apta para CI. |
-| `verum.pedantic` | toda regla de nivel `hint`. Modo para refactorizar la base de código. |
-| `verum.nursery` | reglas experimentales (`inconsistent-public-doc`, `unused-public`, `mount-cycle-via-stdlib`). Desactivadas por defecto en el resto de ajustes predefinidos. |
-| `verum.deprecated` | reglas programadas para su eliminación. Vacío actualmente; se poblará mediante el marco de obsolescencia a medida que lleguen los renombramientos. |
+| `verum::correctness` | toda regla de nivel `error`. La barrera mínima que detecta errores reales. |
+| `verum::strict` | toda regla de seguridad y verificación, más toda regla de nivel `error`. Apta para CI. |
+| `verum::pedantic` | toda regla de nivel `hint`. Modo para refactorizar la base de código. |
+| `verum::nursery` | reglas experimentales (`inconsistent-public-doc`, `unused-public`, `mount-cycle-via-stdlib`). Desactivadas por defecto en el resto de ajustes predefinidos. |
+| `verum::deprecated` | reglas programadas para su eliminación; vacío cuando no hay reglas obsoletas. |
 
 Ejecute `verum lint --list-groups` para imprimir cada grupo con sus
 reglas miembro actuales — el registro es la fuente de verdad, por lo que

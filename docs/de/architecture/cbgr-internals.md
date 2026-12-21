@@ -4,7 +4,7 @@ title: "CBGR-Interna"
 description: "Verum-Dokumentation: CBGR-Interna."
 locale: "de"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "df2a846e5b0f44d0"
+canonicalSha256: "cf15cece95c4488d"
 slug: "/de/docs/architecture/cbgr-internals"
 ---
 
@@ -136,28 +136,50 @@ segmentierten Heap-Design im Mimalloc-Stil:
 Freigeben eines Objekts:
 1. Widerruft `header.generation` atomar (durch Inkrementieren und
    Überlaufbehandlung über Epochen-Fortschaltung).
-2. Koordiniert den Rückzug über `core/mem/hazard.vr` (`Heap<T>.drop` und
-   `cbgr_dealloc`): Schützt ein aktiver Hazard-Guard die Allokation, werden
-   Nutzlastzerstörung und physische Freigabe aufgeschoben, bis der letzte
-   schützende Guard freigegeben wird, was eine deterministische Rückforderung
-   auslöst; andernfalls kehrt der Slot sofort in die Freiliste der Seite zurück.
+2. Koordiniert den Rückzug über `core/mem/hazard.vr`:
+   - `Heap<T>.drop` prüft das Schnellpfad-Prädikat `hazard_domain_active()`
+     (`TABLE != 0`). Wenn noch kein Thread einen Hazard-Pointer veröffentlicht
+     hat, führt es `@intrinsic("heap_slot_drop", self.ptr)` und `cbgr_dealloc`
+     direkt aus; bei aktiver Domäne delegiert es an
+     `retire_cbgr_with_drop(ptr, drop_fn)`, das zunächst die Generation
+     widerruft (`cbgr_invalidate`, `SeqCst`) und sowohl Nutzlastzerstörung als
+     auch physische Freigabe aufschiebt, solange ein aktiver `HazardGuard` /
+     `ThinRefGuard<T>` `ptr` schützt.
+   - `cbgr_dealloc` leitet über `retire_cbgr_raw(ptr)` weiter, das bei
+     inaktiver Hazard-Domäne direkt zu `cbgr_deallocate` verzweigt und
+     andernfalls die Generation widerruft (`cbgr_invalidate`) sowie die
+     physische Freigabe aufschiebt, solange `ptr` durch einen Hazard-Guard
+     geschützt ist.
+   - Schlägt die Allokation eines `RetiredNode` unter Speichermangel (OOM)
+     fehl, während `ptr` geschützt ist, lassen sowohl `retire_cbgr_raw` als
+     auch `retire_cbgr_with_drop` die Allokation widerrufen und unfreigegeben,
+     statt aus `Drop` heraus abzuwickeln oder einen geschützten Block
+     freizugeben.
 
-Ein Leser kann eine CBGR-Allokation explizit über `acquire_hazard`
-veröffentlichen, ihre Quelle erneut prüfen und den Guard bis zum letzten
-Zugriff behalten. Ein Eigentümer, der die Allokation aus der
-Veröffentlichung entfernt, übergibt sie an `retire_hazard`. Der
-prozessweite Scan hält eine zurückgezogene Allokation am Leben, solange ein
-Guard ihre Adresse schützt. Geschützte Leser und der zurückziehende
+Die prozessweite Hazard-Domäne (`GLOBAL_HAZARD_DOMAIN` / `HazardDomain`)
+verwaltet bis zu `MAX_THREADS = 256` Cache-Line-ausgerichtete Thread-Zeilen
+mit jeweils `HAZARD_POINTERS_PER_THREAD = 8` atomaren Zeiger-Slots sowie eine
+lockfreie Rückzugsliste, die in Chargen ab `RETIRED_THRESHOLD = 64` (oder
+explizit über `force_reclaim_all()` und `cleanup_thread_hazards()`) gescannt
+wird. Ein Leser kann eine CBGR-Allokation explizit über `acquire_hazard`
+veröffentlichen, ihre Quelle erneut prüfen und den `affine`-`HazardGuard`
+(`ptr`, `is_protecting`, `release`, `release_in_place`, `Drop`) bis zum
+letzten Zugriff behalten; ein Eigentümer, der eine Allokation aus der
+gemeinsamen Veröffentlichung entfernt, übergibt sie an
+`retire_hazard(ptr, size)`. Geschützte Leser und der zurückziehende
 Eigentümer müssen an diesem Protokoll teilnehmen.
 
 Die geprüfte Dereferenzierung über `ThinRef<T>.try_deref` und `deref_thin`
 veröffentlicht einen `SeqCst`-Hazard-Pointer, bevor auf allen Ausführungsstufen
 (einschließlich AOT) die vollständige Generations- und Epochenvalidierung läuft,
 und gibt einen bereichsgebundenen `affine`-Guard `ThinRefGuard<T>` zurück
-(`Deref<Target = T>`, `as_ref`, `as_ptr`, `release` und `Drop`). Der Guard hält
-seinen Hazard-Slot über alle Lesevorgänge bis zum Drop fest, bindet abgeleitete
-Ausleihen statisch an seinen Gültigkeitsbereich und schiebt Zerstörung sowie
-Wiederverwendung der zugrunde liegenden Allokation bis zur Freigabe auf.
+(`Deref<Target = T>`, `as_ref`, `as_ptr`, `release` und `Drop`). Beim Drop von
+`ThinRefGuard<T>` wird `HazardGuard.release_in_place()` aufgerufen, das den
+Hazard-Slot (`SeqCst`) löscht und bei `RETIRED_COUNT != 0`
+`force_reclaim_all()` ausführt, sodass aufgeschobene Nutzlastzerstörung und
+physische Freigabe deterministisch erfolgen, sobald der letzte schützende
+Guard freigegeben wird, während abgeleitete Ausleihen statisch an den
+Gültigkeitsbereich des Guards gebunden bleiben.
 
 ## Generationen-Überlauf {#generation-wraparound}
 
@@ -425,7 +447,7 @@ Die Konfigurationen teilen eine einheitliche Struktur:
 | `enable_promotion`     | `true`   | Hauptschalter. Bei `false` fällt jede Referenz unabhängig von der Analyse auf `KeepManagedConservative` zurück. |
 | `extra_conservative`   | `false`  | Fügt dem Hochstufungsurteil die Sicherheitsprüfungen für Async/Await-Übergänge und Ausnahmepfade hinzu. `aggressive()` löscht es; `conservative()` setzt es. |
 | `allow_heap_promotion` | `false`  | Bei `false` (Standard) fällt eine Referenz mit `is_stack_allocated == false` auf `KeepManagedConservative` zurück, selbst wenn Dominanz- und Escape-Analyse zustimmen. Der sichere Standard — Heap-verwurzelte Hochstufungen benötigen eine zusätzliche Lebendigkeitsanalyse, die der Analysator für diese Referenz nicht erzeugt hat. `PromotionConfig::aggressive()` schaltet dies auf `true`. |
-| `confidence_threshold` | `0.95`   | Reserviert für den zukünftigen konfidenzmarkierten Entscheidungspfad. Derzeit informativ. |
+| `confidence_threshold` | `0.95`   | Informativer Konfidenzschwellenwert in der Hochstufungskonfiguration. |
 
 Komfort-Konstruktoren:
 

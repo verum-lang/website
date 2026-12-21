@@ -4,7 +4,7 @@ title: 执行环境（θ+）
 description: 内存、能力、错误恢复与并发如何在单一运行时结构中统一——对照实现记录 Verum 运行时的内部机制。
 locale: "zh"
 canonicalId: "architecture/execution-environment"
-canonicalSha256: "91041527b083c0ad"
+canonicalSha256: "02f6dbe8f1feb6c7"
 slug: "/zh/docs/architecture/execution-environment"
 ---
 
@@ -81,7 +81,7 @@ public type CapabilityContext is {
 
 ### 提供与获取值 {#providing-and-retrieving-a-value}
 
-从现有值创建一个 `CapabilityLoan<T>`，并将该持有者的引用传递给 `provide`。绑定会保持对该持有者的借用。持有者及其内部值都必须至少存活到最后一次使用该环境之后。`get<T>()` 返回 `Maybe<&T>`，并将请求的类型与持有者注册的类型进行核对。即使字段完全相同，不同的记录类型也是不同的类型。目前这种带检查的查找在原生编译路径上止步于运行时类型测试。解释器在源码编译与已保存字节码中均支持该查找。
+从现有值创建一个 `CapabilityLoan<T>`，并将该持有者的引用传递给 `provide`。绑定会保持对该持有者的借用。持有者及其内部值都必须至少存活到最后一次使用该环境之后。`get<T>()` 返回 `Maybe<&T>`，并将请求的类型与持有者注册的类型进行核对。即使字段完全相同，不同的记录类型也是不同的类型。这种带检查的查找在原生编译路径上止步于运行时类型测试。解释器在源码编译与已保存字节码中均支持该查找。
 
 ### 编号槽位 {#numbered-slots}
 
@@ -107,11 +107,11 @@ public type RecoveryContext is {
 };
 ```
 
-### `InlineCircuitBreaker` —— 64 字节 {#inlinecircuitbreaker-64-bytes}
+### `EnvInlineCircuitBreaker` —— 64 字节 {#inlinecircuitbreaker-64-bytes}
 
 ```verum
 @repr(C) @size(64)
-public type InlineCircuitBreaker is {
+public type EnvInlineCircuitBreaker is {
     name: [Byte; 24], name_len: UInt8,     // 最多 24 字节的内联名称
     state: UInt8,                          // 0=Closed, 1=Open, 2=HalfOpen
     failure_count:       UInt16,
@@ -124,9 +124,9 @@ public type InlineCircuitBreaker is {
 };
 ```
 
-每个环境拥有八个紧凑型熔断器槽位以及一张溢出表。一个紧凑槽位可容纳最多 24 个 UTF-8 字节的名称、16 位失败与试探计数，以及 32 位毫秒级冷却时间。更宽泛的策略、更长的名称和额外条目则使用溢出表。查找未注册的名称会返回 `Maybe.None`。
+每个环境拥有八个紧凑型 `EnvInlineCircuitBreaker` 槽位以及一张溢出表（`EnvCircuitBreakers.overflow: Maybe<Map<Text, CircuitBreaker>>`）。紧凑槽位可容纳最多 24 个 UTF-8 字节的服务名、16 位失败（`<= 65535`）与试探（`<= 65535`）计数，以及 32 位毫秒级冷却时间（`<= 4294967295`）。更宽泛的策略、更长的名称和超出八个的额外条目会溢出到溢出映射；使用超出紧凑上限的参数重新注册内联服务时，会移除其内联槽位并迁移至 `overflow`。服务通过 `register_circuit_breaker` 注册，通过 `get_circuit_breaker` 查询（未注册的名称返回 `Maybe.None`）。
 
-### `InlineRetryPolicy` —— 32 字节 {#inlineretrypolicy-32-bytes}
+### `EnvInlineRetryPolicy` / `InlineRetryPolicy` —— 32 字节 {#inlineretrypolicy-32-bytes}
 
 ```verum
 @repr(C) @size(32)
@@ -142,7 +142,7 @@ public type InlineRetryPolicy is {
 };
 ```
 
-四个槽位用于存放内联重试策略。可选的溢出映射归属于该环境。
+四个槽位用于存放内联重试策略（`core/runtime/env.vr` 中 `RecoveryContext` 使用 `EnvInlineRetryPolicy`，对应 `core/runtime/recovery.vr` 中独立的 `InlineRetryPolicy`）。可选的溢出映射归属于该环境。
 
 ### 继承规则 {#inheritance-rules}
 
@@ -170,14 +170,14 @@ public type ConcurrencyContext is {
 
 ## 隔离模型 {#isolation-models}
 
-`Shared`、`SendOnly` 和 `Full` 是环境设置。在 `SupervisorSpawnConfig` 中设置隔离或优先级覆盖用于描述一个受作用域限制的子任务。对于其调度器无法应用的设置，分离式提交 API 目前会将 future 返回给调用方。
+`Shared`、`SendOnly` 和 `Full` 是环境设置。在 `SupervisorSpawnConfig` 中设置隔离或优先级覆盖用于描述一个受作用域限制的子任务。对于其调度器无法应用的设置，分离式提交 API 会将 future 返回给调用方。
 
 ## 运行时配置文件 {#runtime-profiles}
 
 标准库在 `core/runtime/` 和 `core/sys/` 中围绕带有 `@cfg(runtime = "...")` 标记的**六种运行时配置文件**进行组织。该分类对应**[运行时层级与配置文件](/zh/docs/architecture/runtime-tiers#axis-3-runtime-profiles)**：
 
 :::caution{title="运行时配置文件选择"}
-这六种配置文件定义了标准库的预期分类，各模块也相应带有 `@cfg(runtime = "...")` 属性。不过，目前**尚无用于选择配置文件的 CLI 标志或 `[build] runtime` 清单配置项**，且对不受支持特性的构建期拒绝（例如在 `no_heap` 下拒绝链接 `Heap<T>`）也尚未实现。如今，标准库预编译器通过 `verum_compiler::module_utils` 中的 `DEFAULT_EXCLUDED_RUNTIMES = ["embedded", "none"]` 排除了 `embedded` 和 `none` 配置文件，而其余四种仍会被编译进去。
+这六种配置文件定义了标准库的预期分类，各模块也相应带有 `@cfg(runtime = "...")` 属性。不存在用于选择配置文件的 CLI 标志或 `[build] runtime` 清单配置项，对不受支持特性的构建期拒绝（例如在 `no_heap` 下拒绝链接 `Heap<T>`）也未实现。标准库预编译器通过 `verum_compiler::module_utils` 中的 `DEFAULT_EXCLUDED_RUNTIMES = ["embedded", "none"]` 排除 `embedded` 和 `none` 配置文件，而其余四种保持编译。
 :::
 
 | 配置文件 | 执行器 | 堆 | 线程 | I/O 驱动 | 使用场景 |
@@ -191,7 +191,7 @@ public type ConcurrencyContext is {
 
 ## 作用域与任务生命周期 {#scope-and-task-lifecycle}
 
-`core.runtime.is_initialized()` 报告调用线程是否已进入显式的环境作用域。`run` 和 `run_operation` 会持有一个帧令牌（frame token），直到同步回调完成。嵌套作用域会进入各自的帧。在返回或栈展开时，解释器会恢复先前的线程局部上下文槽位。在原生路径下，栈展开仍有可能在到达回调前失败。
+`core.runtime.is_initialized()` 通过检测 `ctx_has(RUNTIME_SCOPE_SLOT)`（槽位 `12_u8`）报告调用线程是否处于活跃的运行时作用域中。`run`、`run_operation`（基于 `RuntimeOperation`）以及 `with_runtime<R, F>` 会进入仿射类型 `RuntimeFrame`，压入一个线程局部上下文帧并将其令牌写入 `RUNTIME_SCOPE_SLOT`，返回 `Result<(), RuntimeScopeError>`（`Initialization(RuntimeInitError) | Context(SysContextError)`）。`with_runtime` 还会将已初始化的配置文件封装在仿射类型 `RuntimeOwner<R>` 中，在回调与环境退出后由其 `Drop` 调用 `profile.shutdown()`。嵌套作用域压入独立帧并接收各自独立的环境；在返回或栈展开时，解释器会恢复先前的线程局部上下文槽位。原生路径的栈展开可能在到达回调前失败。
 
 `SupervisorSpawnConfig.apply_to_env(parent.fork())` 会将带类型的绑定以及受支持的环境设置应用到受作用域限制的子环境。返回的环境会保留其提供者借用，并保持在其作用域内。分离式提交使用当前活跃的 `AsyncRuntime` 和带类型的 `JoinHandle`。被拒绝的提交会通过 `ConfiguredSpawnError` 返回其原始 future。请参阅[标准库运行时参考](/zh/docs/stdlib/runtime#execution-environment-runtime-env)。
 

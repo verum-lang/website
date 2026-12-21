@@ -4,7 +4,7 @@ title: "Entorno de ejecución (θ+)"
 description: "Cómo se unifican la memoria, las capacidades, la recuperación ante errores y la concurrencia en una sola estructura en tiempo de ejecución — los detalles internos del entorno de ejecución de Verum, documentados frente a la implementación."
 locale: "es"
 canonicalId: "architecture/execution-environment"
-canonicalSha256: "91041527b083c0ad"
+canonicalSha256: "02f6dbe8f1feb6c7"
 slug: "/es/docs/architecture/execution-environment"
 ---
 
@@ -99,7 +99,7 @@ ese contenedor a `provide`. Un enlace mantiene prestado al contenedor. Tanto el 
 como su valor deben permanecer vivos hasta el último uso del entorno. `get<T>()`
 devuelve `Maybe<&T>` y comprueba el tipo solicitado frente al registrado
 por el contenedor. Un tipo registro diferente con campos idénticos es un tipo distinto.
-La compilación nativa de esta búsqueda verificada se detiene actualmente en la prueba de tipo
+La compilación nativa de esta búsqueda verificada se detiene en la prueba de tipo
 en tiempo de ejecución. El intérprete la soporta tanto en bytecode compilado desde el código fuente como en bytecode guardado.
 
 ### Ranuras numeradas {#numbered-slots}
@@ -132,11 +132,11 @@ public type RecoveryContext is {
 };
 ```
 
-### `InlineCircuitBreaker` — 64 bytes {#inlinecircuitbreaker-64-bytes}
+### `EnvInlineCircuitBreaker` — 64 bytes {#inlinecircuitbreaker-64-bytes}
 
 ```verum
 @repr(C) @size(64)
-public type InlineCircuitBreaker is {
+public type EnvInlineCircuitBreaker is {
     name: [Byte; 24], name_len: UInt8,     // nombre en línea de hasta 24 caracteres
     state: UInt8,                          // 0=Cerrado, 1=Abierto, 2=Semiabierto
     failure_count:       UInt16,
@@ -149,13 +149,18 @@ public type InlineCircuitBreaker is {
 };
 ```
 
-Cada entorno posee ocho ranuras compactas de disyuntor y una tabla de desbordamiento. Una
-ranura compacta puede almacenar un nombre de hasta 24 bytes UTF-8, contadores de fallos y
-pruebas de 16 bits, y un tiempo de espera de 32 bits en milisegundos. Las políticas más amplias, los nombres
-más largos y las entradas adicionales usan la tabla. Buscar un nombre no registrado
-devuelve `Maybe.None`.
+Cada entorno posee ocho ranuras compactas `EnvInlineCircuitBreaker` y una tabla
+de desbordamiento (`EnvCircuitBreakers.overflow: Maybe<Map<Text, CircuitBreaker>>`).
+Una ranura compacta almacena un nombre de servicio de hasta 24 bytes UTF-8,
+contadores de 16 bits para fallos (`<= 65535`) y pruebas (`<= 65535`), y un
+tiempo de espera de 32 bits en milisegundos (`<= 4294967295`). Las políticas más
+amplias, los nombres más largos y las entradas adicionales pasan al mapa de
+desbordamiento; volver a registrar un servicio en línea con parámetros fuera de
+los límites compactos elimina su ranura en línea y lo migra a `overflow`. Los
+servicios se registran mediante `register_circuit_breaker` y se consultan con
+`get_circuit_breaker`, que devuelve `Maybe.None` para un nombre no registrado.
 
-### `InlineRetryPolicy` — 32 bytes {#inlineretrypolicy-32-bytes}
+### `EnvInlineRetryPolicy` / `InlineRetryPolicy` — 32 bytes {#inlineretrypolicy-32-bytes}
 
 ```verum
 @repr(C) @size(32)
@@ -171,7 +176,10 @@ public type InlineRetryPolicy is {
 };
 ```
 
-Cuatro ranuras almacenan políticas de reintento en línea. El mapa opcional de desbordamiento pertenece al entorno.
+Cuatro ranuras almacenan políticas de reintento en línea (`EnvInlineRetryPolicy`
+dentro de `RecoveryContext` en `core/runtime/env.vr`, en paralelo al tipo
+independiente `InlineRetryPolicy` de `core/runtime/recovery.vr`). El mapa opcional
+de desbordamiento pertenece al entorno.
 
 ### Reglas de herencia {#inheritance-rules}
 
@@ -206,7 +214,7 @@ tarea. Una raíz independiente deja vacíos el ejecutor y el controlador de E/S.
 
 `Shared`, `SendOnly` y `Full` son configuraciones del entorno. Establecer una anulación de
 aislamiento o prioridad en un `SupervisorSpawnConfig` describe a un hijo con ámbito.
-La API de envío desacoplado devuelve actualmente el futuro al llamador para aquellas
+La API de envío desacoplado devuelve el futuro al llamador para aquellas
 configuraciones que su planificador no puede aplicar.
 
 ## Perfiles de tiempo de ejecución {#runtime-profiles}
@@ -217,11 +225,11 @@ coincide con **[Niveles y perfiles de ejecución](/es/docs/architecture/runtime-
 
 :::caution{title="Selección del perfil de tiempo de ejecución"}
 Estos seis perfiles definen la taxonomía prevista para la biblioteca estándar, y
-los módulos llevan atributos `@cfg(runtime = "...")` en consecuencia. Sin embargo,
-**todavía no existe una opción de CLI ni una clave `[build] runtime` en el manifiesto para
-seleccionar un perfil**, y aún no está implementado el rechazo en tiempo de compilación de
-funcionalidades no soportadas (como rechazar el enlace de `Heap<T>` bajo `no_heap`). Hoy en día,
-el precompilador de la stdlib excluye los perfiles `embedded` y `none` mediante
+los módulos llevan atributos `@cfg(runtime = "...")` en consecuencia. No existe
+una opción de CLI ni una clave `[build] runtime` en el manifiesto para seleccionar
+un perfil, y el rechazo en tiempo de compilación de funcionalidades no soportadas
+(como rechazar el enlace de `Heap<T>` bajo `no_heap`) no está implementado. El
+precompilador de la stdlib excluye los perfiles `embedded` y `none` mediante
 `DEFAULT_EXCLUDED_RUNTIMES = ["embedded", "none"]` en
 `verum_compiler::module_utils`, mientras que los otros cuatro permanecen compilados.
 :::
@@ -237,11 +245,18 @@ el precompilador de la stdlib excluye los perfiles `embedded` y `none` mediante
 
 ## Ámbito y ciclo de vida de tareas {#scope-and-task-lifecycle}
 
-`core.runtime.is_initialized()` informa si el hilo llamante ha entrado en
-un ámbito de entorno explícito. `run` y `run_operation` mantienen un token de marco
-hasta que la retrollamada síncrona finaliza. Los ámbitos anidados entran en sus propios
-marcos. Al retornar o desenrollar la pila, el intérprete restaura las ranuras de contexto
-locales al hilo precedentes. Un desenrollado nativo aún puede fallar antes de alcanzar la retrollamada.
+`core.runtime.is_initialized()` comprueba `ctx_has(RUNTIME_SCOPE_SLOT)` (ranura
+`12_u8`) para informar si el hilo llamante se encuentra dentro de un ámbito de
+tiempo de ejecución activo. `run`, `run_operation` (sobre `RuntimeOperation`) y
+`with_runtime<R, F>` entran en un `RuntimeFrame` afín que apila un marco de
+contexto local al hilo e instala su token en `RUNTIME_SCOPE_SLOT`, devolviendo
+`Result<(), RuntimeScopeError>` (`Initialization(RuntimeInitError) | Context(SysContextError)`).
+`with_runtime` también envuelve el perfil inicializado en un `RuntimeOwner<R>`
+afín cuyo `Drop` ejecuta `profile.shutdown()` al terminar la retrollamada y el
+entorno. Los ámbitos anidados apilan marcos independientes y reciben entornos
+distintos; al retornar o desenrollar la pila, el intérprete restaura las ranuras
+de contexto locales al hilo precedentes. Un desenrollado nativo puede fallar
+antes de alcanzar la retrollamada.
 
 `SupervisorSpawnConfig.apply_to_env(parent.fork())` aplica enlaces tipados
 y configuraciones de entorno soportadas a un hijo con ámbito. El entorno devuelto

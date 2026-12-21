@@ -4,7 +4,7 @@ title: 框架公理
 description: "将外部数学结论假定为带明确归属的可信公理，并通过 `verum audit --framework-axioms` 枚举由此形成的可信边界。"
 locale: "zh"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "3de38a0d76639a58"
+canonicalSha256: "5e05a2dd06216496"
 slug: "/zh/docs/verification/framework-axioms"
 ---
 
@@ -21,7 +21,7 @@ slug: "/zh/docs/verification/framework-axioms"
 
 - **HTT 6.2.2.7**（Lurie 所著《*Higher Topos Theory*》）指出，
   小 ∞-景（∞-site）上的层（sheaf）构成的 ∞-范畴是一个 ∞-意象（∞-topos）。
-  目前在任何证明助手中都不存在 HTT 的机械化证明。
+  在任何证明助手中都不存在 HTT 的机械化证明。
 - **Connes 2008 公理 (vii)**（Connes–Chamseddine 谱三元组重构定理中的一阶条件）
   是一个著名的 7 公理包；同样尚无人机械化其周边的重构证明。
 - **Petz 1996** 对矩阵空间上的单调度量进行了分类——同样是已知但尚未机械化的结论。
@@ -56,7 +56,7 @@ axiom petz_monotone<N: Nat>(rho: DensityMatrix<N>) -> Bool
 
 1. **框架标识符**——简短、机器可读的 `snake_case` 名称。
    约定：与 `core/math/frameworks/<name>.vr` 下存放该框架完整公理包的文件名匹配。
-   标准库目前内置了十一个规范包；最右列标明了各自包含的公理数量：
+   标准库提供十一个规范包；最右列列出了各自包含的公理数量：
 
    | 标识符 | 来源 | 标准库文件 | 公理数 |
    |---------------------------|-----------------------------------------------------------|------------------------------------------------------|-------:|
@@ -72,8 +72,7 @@ axiom petz_monotone<N: Nat>(rho: DensityMatrix<N>) -> Bool
    | `diakrisis_extensions`    | Diakrisis 基础扩展                                        | `core/math/frameworks/diakrisis_extensions.vr`       | 4      |
    | `diakrisis_stack_model`   | Diakrisis 栈模型定理                                      | `core/math/frameworks/diakrisis_stack_model.vr`      | 6      |
 
-   标准库目前内置了**跨 11 个框架的 71 条框架公理**
-   （通过 `grep -c "@framework(" core/math/frameworks/*.vr` 验证）。
+   标准库在 `core/math/frameworks/` 下提供**跨 11 个框架的 71 条框架公理**。
    添加新框架只需向 `core/math/frameworks/` 放入一个新文件并在证明中引用它。
    审计 CLI 会自动发现它们；`verum audit --framework-axioms`
    会枚举完整清单。
@@ -140,7 +139,7 @@ Framework-axiom trusted boundary
   ```bash
   $ verum audit --framework-axioms
   ...
-  ⚠  1 malformed @framework(...) marker(s) found:
+  Warning: 1 malformed @framework(...) marker(s) found:
     · src/bad.vr on missing_second_arg  —  expected @framework(<ident>, "<citation>")
 
   Error: 1 malformed @framework(...) attribute(s) — expected
@@ -249,7 +248,7 @@ theorem bures_topology_is_topos(c: BuresSite) -> Bool
 ## 另请参阅 {#see-also}
 
 - **[渐进式验证](/zh/docs/verification/gradual-verification#framework-axioms-making-trusted-boundaries-visible)**
-  ——在 9 策略光谱的语境中介绍该属性的章节。
+  ——在 13 策略光谱的语境中介绍该属性的章节。
 - **[架构 → 可信内核](/zh/docs/architecture/verification-pipeline#trusted-kernel)**
   ——`AxiomRegistry::register` 如何接入 LCF 检查循环。
 - **[契约](/zh/docs/verification/contracts)**——公理声明所使用的 `requires` / `ensures` 语法。

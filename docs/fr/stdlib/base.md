@@ -5,7 +5,7 @@ description: "Le prélude Verum — Maybe, Result, Iterator, protocoles d'opéra
 status: partial
 locale: "fr"
 canonicalId: "stdlib/base"
-canonicalSha256: "8ed5bbbaea0d4684"
+canonicalSha256: "fa6b98581b57b22b"
 slug: "/fr/docs/stdlib/base"
 ---
 
@@ -37,15 +37,15 @@ Cette page énumère **chaque** élément public.
 
 ## Statut des modules {#module-status}
 
-Chaque module `core.base.*` porte un statut de conformité explicite afin que vous sachiez ce sur quoi vous pouvez compter dès aujourd'hui par rapport à ce qui est encore en cours de développement. Le statut constitue la table de vérité de la surface d'API publique du module telle qu'exercée par `core-tests/base/<module>/` sous `verum test --interp` (interpréteur VBC (Verum Bytecode) de Niveau 0) et `verum test --aot` (LLVM AOT de Niveau 1). Le même fichier source DOIT réussir les deux — toute divergence entre l'interpréteur et l'AOT constitue en soi un échec de test (voir [`core-tests/`](https://github.com/verum-lang/verum/tree/main/core-tests) pour le contrat de découverte).
+Chaque module `core.base.*` porte un statut de conformité explicite indiquant ce qui est vérifié et ce qui reste partiel. Le statut constitue la table de vérité de la surface d'API publique du module telle qu'exercée par `core-tests/base/<module>/` sous `verum test --interp` (interpréteur VBC (Verum Bytecode) de Niveau 0) et `verum test --aot` (LLVM AOT de Niveau 1). Le même fichier source DOIT réussir les deux — toute divergence entre l'interpréteur et l'AOT constitue en soi un échec de test (voir [`core-tests/`](https://github.com/verum-lang/verum/tree/main/core-tests) pour le contrat de découverte).
 
 | Statut | Signification |
 |---|---|
 | **complet** | Tout ce qu'exige **stable**, plus le seuil de couverture fixé par l'inventaire de conformité pour sa note maximale : lois algébriques figées par des tests basés sur les propriétés, intégration inter-stdlib vérifiée, et conclusions d'audit du module intégrées ou aiguillées. Un module **stable** passe à **complet** lorsque ces éléments aboutissent — les deux termes ne sont pas synonymes. |
 | **stable** | Chaque méthode publique est testée en conformité sous `--interp` et `--aot`. Les lois algébriques sont vérifiées par des tests de propriétés exhaustifs ou sur de grands domaines. L'intégration inter-stdlib est vérifiée. Sûr pour une utilisation en production. |
 | **partiel** | Un sous-ensemble de l'API publique est testé en conformité et stable. Le reste est exercé dans `regression_test.vr` via des tests marqués `@ignore` qui épinglent les défauts spécifiques bloquant la couverture. La surface d'API non ignorée est sûre ; tout le reste est documenté par module sous « Défauts ouverts ». |
-| **régression uniquement** | Le module est bloqué par des défauts en amont de la bibliothèque standard ou du langage (remappage d'identifiants de fonctions, dispatch des méthodes par défaut piloté par l'archive, suivi de génération CBGR (références générationnelles à capacités) sur un `&Text` retourné, …). Les tests d'API publique ne passent pas encore — seules des régressions `@ignore` existent pour figer la forme des bogues. À éviter en production jusqu'à sa promotion. |
-| **non documenté** | La documentation de cette référence fait autorité, mais le module n'a pas encore été intégré à la suite de conformité `core-tests/`. La page actuelle est un instantané au mieux du code source ; elle peut diverger du comportement à l'exécution. |
+| **régression uniquement** | Le module est bloqué par des défauts en amont de la bibliothèque standard ou du langage (remappage d'identifiants de fonctions, dispatch des méthodes par défaut piloté par l'archive, suivi de génération CBGR (références générationnelles à capacités) sur un `&Text` retourné, …). Les tests d'API publique ne passent pas — seules des régressions `@ignore` existent pour figer la forme des bogues. À éviter en production jusqu'à sa promotion. |
+| **non documenté** | La documentation de cette référence fait autorité, mais le module n'a pas été intégré à la suite de conformité `core-tests/`. Cette page est un instantané au mieux du code source ; elle peut diverger du comportement à l'exécution. |
 | **non vérifié** | La suite de conformité n'a pas été exécutée sur ce module, donc rien sur cette ligne n'est une mesure. Distinct de **non documenté** : le module EST intégré dans `core-tests/`, mais aucun résultat n'a été enregistré depuis la vérification de vivacité qui a commencé à en exiger un. |
 
 | Module | Statut | Suite de conformité |
@@ -55,8 +55,8 @@ Chaque module `core.base.*` porte un statut de conformité explicite afin que vo
 | `ordering.vr`        | **partiel** | [core-tests/base/ordering](https://github.com/verum-lang/verum/tree/main/core-tests/base/ordering) — le répartiteur intègre en ligne `Int.cmp`, `Float.cmp` (NaN se compare comme `Equal`), `Bool.cmp` (`false` &lt; `true`) et `Text.cmp`. Les comparaisons via une référence — `xs[0].cmp(&xs[1])`, `a.cmp(&record.f)` — empruntent le même chemin que les comparaisons sur valeurs. `f"{x}"` passe par une implémentation utilisateur `implement Display for T` lorsqu'il en existe une. |
 | `ops.vr`             | **partiel** | [core-tests/base/ops](https://github.com/verum-lang/verum/tree/main/core-tests/base/ops) — les suites unitaires, de propriétés, d'intégration et de régression passent sous `--interp`, couvrant `ControlFlow<B, C>` / `Try` / `FromResidual` / `Never` / `Drop`. |
 | `protocols.vr`       | **partiel** | [core-tests/base/protocols](https://github.com/verum-lang/verum/tree/main/core-tests/base/protocols) — les suites unitaires, de propriétés, d'intégration et agnostiques aux protocoles passent sous `--interp`, couvrant `Eq`, `Ord`, `Hash`, `Clone`, `Copy`, `Default`, `Debug`, `Display`, `From`, `Into` et `Add` jusqu'à `Shr`. |
-| `iterator.vr`        | **partiel** | [core-tests/base/iterator](https://github.com/verum-lang/verum/tree/main/core-tests/base/iterator) — les suites de base, de propriétés, d'intégration, agnostiques aux protocoles et de régression passent sous `--interp` ; la suite unitaire conserve une liste documentée de cas différés. **Les transducteurs fonctionnent de bout en bout :** `Transducer.map`, `.filter`, `.filter_map`, `.take_while`, `.identity`, `.inspect` et `.compose2` passent par `.transduce(…)`, et `.take`, `.drop`, `.drop_while` et `.dedupe` par `.transduce_stateful(…)`. `Range.reduce_with` fonctionne directement ; **limitation :** `reduce_with` sur des récepteurs `Iterator` inter-modules (`xs.iter()`, `xs.into_iter()`, `Deque.iter()`, `"ab".chars()`) nécessite actuellement un adaptateur intermédiaire (tel que `.map`, `.take`, `.rev` ou `.filter`). |
-| `cell.vr`            | **partiel** | [core-tests/base/cell](https://github.com/verum-lang/verum/tree/main/core-tests/base/cell) — `Cell`, `RefCell`, `OnceCell` et `LazyCell` passent sous `--interp`. Déréférencer une garde `RefCell` (`*rc.borrow()`) et un `LazyCell` (`*cell`) produit directement la valeur interne ; appeler des méthodes de la valeur interne à travers une garde `Ref` / `RefMut` nécessite actuellement un déréférencement explicite `*`. |
+| `iterator.vr`        | **partiel** | [core-tests/base/iterator](https://github.com/verum-lang/verum/tree/main/core-tests/base/iterator) — les suites de base, de propriétés, d'intégration, agnostiques aux protocoles et de régression passent sous `--interp` ; la suite unitaire conserve une liste documentée de cas différés. **Les transducteurs fonctionnent de bout en bout :** `Transducer.map`, `.filter`, `.filter_map`, `.take_while`, `.identity`, `.inspect` et `.compose2` passent par `.transduce(…)`, et `.take`, `.drop`, `.drop_while` et `.dedupe` par `.transduce_stateful(…)`. `Range.reduce_with` fonctionne directement ; **limitation :** `reduce_with` sur des récepteurs `Iterator` inter-modules (`xs.iter()`, `xs.into_iter()`, `Deque.iter()`, `"ab".chars()`) nécessite un adaptateur intermédiaire (tel que `.map`, `.take`, `.rev` ou `.filter`). |
+| `cell.vr`            | **partiel** | [core-tests/base/cell](https://github.com/verum-lang/verum/tree/main/core-tests/base/cell) — `Cell`, `RefCell`, `OnceCell` et `LazyCell` passent sous `--interp`. Déréférencer une garde `RefCell` (`*rc.borrow()`) et un `LazyCell` (`*cell`) produit directement la valeur interne ; appeler des méthodes de la valeur interne à travers une garde `Ref` / `RefMut` nécessite un déréférencement explicite `*`. |
 | `memory.vr`          | **partiel** | L'interpréteur et le backend natif exercent la construction de `Heap<T>`, les emprunts et mutations de la charge utile, les transferts de propriété bruts et la destruction. [Tests du cycle de vie de Heap](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/tests/heap_lifecycle.rs) · [Suite de conformité mémoire](https://github.com/verum-lang/verum/tree/main/core-tests/base/memory) |
 | `panic.vr`           | **partiel** | [core-tests/base/panic](https://github.com/verum-lang/verum/tree/main/core-tests/base/panic) — les suites unitaires, de propriétés, d'intégration et de régression passent sous `--interp`, couvrant `panic`, `abort`, `exit`, `unreachable`, `todo`, la famille `assert*`, `Location`, `PanicInfo`, `catch_unwind`, `CatchResult` et `PanicHook`. |
 | `env.vr`             | **partiel** | [core-tests/base/env](https://github.com/verum-lang/verum/tree/main/core-tests/base/env) — les suites unitaires, de propriétés, d'intégration et de régression passent sous `--interp`, couvrant les arguments de processus, les variables d'environnement (`var`, `var_opt`, `set_var`, `remove_var`, `VarError`), les utilitaires de code de sortie et les accesseurs de répertoires standard (`home_dir`, `user`, `path`, `temp_dir`, `shell`, `locale`). La cohérence d'`arg(0)` avec `args_count()` reste partielle sous les harnais de test de l'interpréteur. |
@@ -64,12 +64,12 @@ Chaque module `core.base.*` porte un statut de conformité explicite afin que vo
 | `serde.vr`           | **partiel** | [core-tests/base/serde](https://github.com/verum-lang/verum/tree/main/core-tests/base/serde) — les suites unitaires, de propriétés, d'intégration et de régression passent sous `--interp`, couvrant les fabriques `SerdeError`, `SerdeResult<T>` et les protocoles `Serialize` / `Deserialize` / `Serializer` / `Deserializer`. Les allers-retours de formats filaires sont exercés sous `core-tests/encoding/`. |
 | `error.vr`           | **partiel** | [core-tests/base/error](https://github.com/verum-lang/verum/tree/main/core-tests/base/error) — `StackFrame.new`, l'égalité et le formatage passent ; le formatage des charges utiles de variantes et le dispatch de formateur `Display`/`Debug` via `f"{...}"` restent partiels. |
 | `log.vr`             | **partiel** | [core-tests/base/log](https://github.com/verum-lang/verum/tree/main/core-tests/base/log) — les suites unitaires, de propriétés, d'intégration et de régression passent sous `--interp`, couvrant `LogLevel` (`Trace`..`Error`), les constructeurs `level_*()`, `LogRecord`, `LogRecordBuilder` et `NullLogger`. L'accès direct aux champs sur la valeur de retour d'une chaîne `LogRecordBuilder.new()...build()` reste partiel ; liez d'abord l'enregistrement construit à une variable locale typée. |
-| `coinductive.vr`     | **partiel** | [core-tests/base/coinductive](https://github.com/verum-lang/verum/tree/main/core-tests/base/coinductive) — les suites unitaires, de propriétés, d'intégration et de régression passent sous `--interp`, couvrant `CorecursiveCall`, `ProductivityResult`, `Observation` et `ObservationTrace`. L'accès direct à un champ imbriqué via `t.steps[i].payload` nécessite actuellement de lier d'abord `t.steps[i]` à une variable locale typée. |
+| `coinductive.vr`     | **partiel** | [core-tests/base/coinductive](https://github.com/verum-lang/verum/tree/main/core-tests/base/coinductive) — les suites unitaires, de propriétés, d'intégration et de régression passent sous `--interp`, couvrant `CorecursiveCall`, `ProductivityResult`, `Observation` et `ObservationTrace`. L'accès direct à un champ imbriqué via `t.steps[i].payload` nécessite de lier d'abord `t.steps[i]` à une variable locale typée. |
 | `primitives.vr`      | **partiel** | [core-tests/base/primitives](https://github.com/verum-lang/verum/tree/main/core-tests/base/primitives) — `Int.checked_add` / `checked_sub`, les familles `wrapping_*` et `saturating_*`, ainsi que les constantes numériques (`Int.MAX`, `Int.BITS`, `Float.BITS`, `Float.NAN`, `Float.INFINITY`, `Float.PI`, `Float.MAX`, `Float.MIN`, `Float.EPSILON`, `Float.NEG_INFINITY`) passent. Une méthode appelée sur un récepteur transtypé, `(n as Byte).count_ones()`, conserve la sémantique du type cible. **Limites :** la parité AOT des conversions d'endianness reste soumise aux [limites de conversion d'octets](/fr/docs/stdlib/intrinsics#byte-conversion-limitations) ; la propagation de largeur via `saturating_add` sur les entiers dimensionnés et le repliement des transtypages liés par `let` restent partiels. |
 | `glob.vr`            | **partiel** | [core-tests/base/glob](https://github.com/verum-lang/verum/tree/main/core-tests/base/glob) — les suites unitaires, de propriétés, d'intégration et de régression passent sous `--interp`, couvrant `compile`, `compile_with` et `GlobPattern.matches_path` pour `*`, `**`, `?`, les classes de caractères (`[abc]`, `[a-z]`, `[!abc]`), les échappements et la sensibilité à la casse. |
 | `coercion.vr`        | **partiel** | [core-tests/base/coercion](https://github.com/verum-lang/verum/tree/main/core-tests/base/coercion) — les protocoles marqueurs `IntCoercible`, `Indexable`, `RangeLike`, `TensorLike` et `BytewiseFfi` sont couverts ; la coercition numérique de champs reste partielle. |
 | `mod.vr`             | **partiel** | [core-tests/base/mod](https://github.com/verum-lang/verum/tree/main/core-tests/base/mod) — les suites unitaires, de propriétés, d'intégration, de prélude et de régression passent sous `--interp`, couvrant les réexports du prélude (`Maybe`, `Result`, `Ordering`, `List`, `Map`, `Set`, `Heap`), les alias de types (`Byte`, `Bytes`, `TextResult`), les constantes de version et l'accessibilité de `Eq`/`Ord`/`Clone`. Limites connues : `(1..=10).sum()` inclusif et la réinitialisation de `take(&mut x)` restent partiels. |
-| `string_distance.vr` | **partiel** | [core-tests/base/string_distance](https://github.com/verum-lang/verum/tree/main/core-tests/base/string_distance) — les suites unitaires, de propriétés, d'intégration et de régression passent sous `--interp`, couvrant la distance de Levenshtein complète et bornée, la similarité de Jaro et Jaro-Winkler, ainsi que `closest_text` / `closest_n`. L'accès direct aux composantes d'un tuple via `List<(Text, Int)>[i].0` nécessite actuellement une déstructuration préalable via une variable locale typée. |
+| `string_distance.vr` | **partiel** | [core-tests/base/string_distance](https://github.com/verum-lang/verum/tree/main/core-tests/base/string_distance) — les suites unitaires, de propriétés, d'intégration et de régression passent sous `--interp`, couvrant la distance de Levenshtein complète et bornée, la similarité de Jaro et Jaro-Winkler, ainsi que `closest_text` / `closest_n`. L'accès direct aux composantes d'un tuple via `List<(Text, Int)>[i].0` nécessite une déstructuration préalable via une variable locale typée. |
 | `semver.vr`          | **partiel** | [core-tests/base/semver](https://github.com/verum-lang/verum/tree/main/core-tests/base/semver) — les suites unitaires, de propriétés, d'intégration et de régression passent sous `--interp`, couvrant l'enregistrement `SemVer` à cinq champs, l'ordre de précédence et `SemVerError`. |
 | `semver_constraint.vr` | **partiel** | [core-tests/base/semver_constraint](https://github.com/verum-lang/verum/tree/main/core-tests/base/semver_constraint) — les suites unitaires, de propriétés, d'intégration et de régression passent sous `--interp`, couvrant `SemVerConstraint` à neuf variantes, les constructeurs de commodité (`exact`, `caret`, `tilde`, `tilde_major`, `tilde_minor`, `x_range_major`, `x_range_minor`), la composition aplatissement-et-absorption (`and` / `or`) et `MatchOptions`. |
 | `retry.vr`           | **partiel** | [Tests de conformité des nouvelles tentatives](https://github.com/verum-lang/verum/tree/main/core-tests/base/retry). Les utilitaires de nouvelle tentative retournent le premier succès ou l'erreur de la tentative qui a arrêté l'opération. Les types d'erreur peuvent être utilisés sans implémentation de `Clone`. |
@@ -145,14 +145,14 @@ m.unwrap_or_else(|| compute())
 m.unwrap_or_default()      // exige T: Default
 ```
 
-Si un `Maybe<&T>` contient une référence, `expect` retourne cette référence. Sa durée de vie provient de la valeur stockée. Le message d'erreur peut être un `Text` local qui sort de la portée avant que l'appelant n'utilise la référence.
+Si un `Maybe<&T>` contient une référence, `expect` retourne cette référence. Sa durée de vie provient de la valeur stockée ; `expect` marque son paramètre de message `@noescape msg: &Text`, de sorte qu'un message d'erreur `Text` local peut sortir de la portée avant que l'appelant n'utilise la référence renvoyée.
 
 ### Transformation {#transforming}
 
 | | |
 |---|---|
 | `m.map(\|x\| x + 1)` | Maybe<U> |
-| `m.and_then(\|x\| if x > 0 { Some(x) } else { None })` |  |
+| `m.and_then(\|x\| if x > 0 { Some(x) } else { None })` | liaison monadique (`flat_map` est fourni comme alias) |
 | `m.or_else(\|\| compute_fallback())` |  |
 | `m.map_or(default, \|x\| x + 1)` |  |
 | `m.map_or_else(\|\| default(), \|x\| x + 1)` |  |
@@ -257,8 +257,8 @@ r.err()      // Result<T,E> -> Maybe<E>
 |---|---|
 | `r.unwrap()` | E: Debug ; panique sur Err |
 | `r.unwrap_err()` | T: Debug ; panique sur Ok |
-| `r.expect("must succeed")` |  |
-| `r.expect_err("must fail")` |  |
+| `r.expect("must succeed")` | `@noescape msg: &Text` ; ne lie pas les emprunts retournés à `msg` |
+| `r.expect_err("must fail")` | `@noescape msg: &Text` ; ne lie pas les emprunts retournés à `msg` |
 | `r.unwrap_or(default)` |  |
 | `r.unwrap_or_else(\|e\| recover(e))` |  |
 | `r.unwrap_or_default()` | T: Default |
@@ -270,7 +270,7 @@ r.map(|t| t + 1)                       // Result<U,E>
 r.map_err(|e| ApiError.wrap(e))       // Result<T,F>
 r.map_or(default, |t| t + 1)
 r.map_or_else(|e| handle_err(e), |t| t + 1)
-r.and_then(|t| further(t))             // flatmap sur Ok
+r.and_then(|t| further(t))             // flatmap sur Ok (alias : r.flat_map(...))
 r.or_else(|e| recover(e))              // flatmap sur Err
 r.and(other)                           // (Ok(_), x) -> x; (Err(e), _) -> Err(e)
 r.or(other)
@@ -302,7 +302,7 @@ type Error is { message: Text };
 let e = Error.new("something broke");
 ```
 
-Implémente `Debug + Display + Describable + Eq + Clone`. Utile lorsque vous ne disposez pas encore d'une hiérarchie d'erreurs typée. Remplacez-le par un type somme d'erreur dédié (`type MyError is | NotFound | Timeout(Duration)`) une fois les modes d'échec stabilisés.
+Implémente `Debug + Display + Describable + Eq + Clone`. Utile avant d'introduire une hiérarchie d'erreurs typée. Remplacez-le par un type somme d'erreur dédié (`type MyError is | NotFound | Timeout(Duration)`) une fois les modes d'échec stabilisés.
 
 ### Opérateur `?` {#operator-1}
 
@@ -612,7 +612,7 @@ Les méthodes par défaut `sum_by(map)` et `product_by(map)` appellent `map` une
 fn next_value(item: &Int) -> Int { *item + 1 }
 ```
 
-Une fonction de transformation peut transmettre une référence déjà stockée dans l'élément lorsque son référent survit au résultat. Une référence vers le propre champ d'un élément temporaire ne peut pas s'échapper de l'appel. Un enregistrement accumulateur personnalisé portant une référence partagée peut encore lever une erreur de destruction typée dans l'interpréteur pendant `sum_by`.
+Une fonction de transformation peut transmettre une référence déjà stockée dans l'élément lorsque son référent survit au résultat. Une référence vers le propre champ d'un élément temporaire ne peut pas s'échapper de l'appel. Un enregistrement accumulateur personnalisé portant une référence partagée peut lever une erreur de destruction typée dans l'interpréteur pendant `sum_by`.
 
 ```verum
 .count()                 // -> Int
@@ -668,7 +668,7 @@ La méthode par défaut `min_max()` trouve les deux extrema en un seul parcours.
 
 ### Méthodes d'adaptation (paresseuses — retournent de nouveaux itérateurs) {#adapter-methods-lazy-return-new-iterators}
 
-Construire un cycle appelle `clone()` sur le curseur et stocke le curseur d'origine aux côtés de la copie. Un curseur peut copier une référence vers des données externes. Si son `clone` prend l'adresse d'un champ en ligne du curseur d'origine, le compilateur rejette la construction. L'étape de redémarrage générique échoue actuellement à la vérification de types stricte lorsqu'elle remplace le curseur actif.
+Construire un cycle appelle `clone()` sur le curseur et stocke le curseur d'origine aux côtés de la copie. Un curseur peut copier une référence vers des données externes. Si son `clone` prend l'adresse d'un champ en ligne du curseur d'origine, le compilateur rejette la construction. L'étape de redémarrage générique échoue à la vérification de types stricte lorsqu'elle remplace le curseur actif.
 
 ```verum
 .map(|x| f(x))                // MappedIter
@@ -892,7 +892,7 @@ h.header_generation()  -> UInt32     // relit l'en-tête de manière atomique (A
 h.current_epoch()      -> UInt16     // relit l'époque depuis l'en-tête
 h.header_epoch()       -> UInt32     // alias de current_epoch (forme UInt32)
 h.capabilities()       -> UInt16     // bits de capacité de l'en-tête
-h.header_size()        -> Int        // taille en octets de l'en-tête CBGR — actuellement 32
+h.header_size()        -> Int        // taille en octets de l'en-tête CBGR (32)
 ```
 
 `generation()` et `epoch()` lisent les valeurs stockées sur le propriétaire. `header_generation()` et `current_epoch()` lisent les valeurs correspondantes depuis l'en-tête d'allocation avec un ordonnancement `Acquire`.
@@ -902,7 +902,7 @@ h.header_size()        -> Int        // taille en octets de l'en-tête CBGR — 
 | Protocole | Contrainte | Comportement |
 |---|---|---|
 | `Deref` / `DerefMut` | toujours | `*h` appelle `as_ref` / `as_mut` (vérifié par CBGR) |
-| `Drop` | toujours | Détruit la charge utile possédée, puis libère son allocation. |
+| `Drop` | toujours | Emprunte le chemin rapide vers la destruction de la charge utile et `cbgr_dealloc` lorsqu'aucun domaine de danger n'est actif ; sinon délègue à `core.mem.hazard.retire_cbgr_with_drop`, révoquant immédiatement la génération et différant la destruction et la désallocation tant qu'un `HazardGuard` / `ThinRefGuard<T>` épingle le bloc. |
 | `Clone` | `T: Clone` | `Heap.new((**self).clone())` — allocation indépendante |
 | `Debug` | `T: Debug` | encapsule sous la forme `Heap(<inner>)` |
 | `Display` | `T: Display` | transparent — délègue à `T.fmt`, enveloppe invisible |
@@ -1029,7 +1029,7 @@ debug_assert_ne(a, b, "msg")
 ```verum
 unreachable("dead branch") -> !
 unreachable_unchecked("dead in release; UB hint") -> !
-unimplemented("phase 2") -> !
+unimplemented("not implemented") -> !
 todo("write me") -> !
 ```
 
@@ -1490,7 +1490,7 @@ let parts = snowflake.parse(id, DEFAULT_EPOCH_MS);
 Disposition des bits : `[ 0 | 41 bits unix-ms | 10 bits worker | 12 bits seq ]`. Croissant de manière monotone au sein d'un travailleur ; le générateur remonte deux erreurs distinctes de régression d'horloge afin que des horloges murales non monotones ne produisent jamais silencieusement des identifiants non monotones :
 
 - `ClockRegressed(delta_ms)` — l'horloge murale a reculé par rapport au dernier identifiant émis par ce générateur.
-- `ClockBeforeEpoch(delta_ms)` — l'horloge murale est **antérieure** à l'époque configurée (par ex. systèmes embarqués avec une RTC non initialisée lisant 1970 par rapport à l'époque Twitter de 2010, ou tests utilisant une époque future). Avant le correctif, la soustraction sous-jacente provoquait un sous-dépassement silencieux d'`UInt64` et la valeur décalée bit à bit résultante produisait des identifiants corrompus et non triables sans qu'aucune erreur ne soit remontée.
+- `ClockBeforeEpoch(delta_ms)` — l'horloge murale est **antérieure** à l'époque configurée (par ex. systèmes embarqués avec une RTC non initialisée lisant 1970 par rapport à l'époque Twitter de 2010, ou tests utilisant une époque future), évitant le sous-dépassement silencieux d'`UInt64` et la production d'identifiants corrompus et non triables.
 
 La source d'horloge murale est `core.time.system_time.SystemTime.now().timestamp_millis()` — `clock_gettime(CLOCK_REALTIME)` sous Linux/macOS, `GetSystemTimePreciseAsFileTime` sous Windows.
 

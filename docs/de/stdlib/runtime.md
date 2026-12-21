@@ -8,9 +8,9 @@ status_defects:
   - area: "Native Threads im Interpreter"
     summary: "pthread-Erstellung, join und detach lehnen explizit ab. Der Interpreter bietet keine isolierte nebenläufige Ausführung nativer Thread-Callbacks."
   - area: "Thread-Pool"
-    summary: "Das Einreichen und Abwarten (join) von Arbeit läuft unter dem Interpreter. Das Abrufen eines Wertes über ein Task-Handle wird noch vervollständigt — verwenden Sie zwischenzeitlich einen Channel zur Übermittlung des Ergebnisses."
+    summary: "Das Einreichen und Abwarten (join) von Arbeit läuft unter dem Interpreter. Das Abrufen eines Wertes über ein Task-Handle ist nicht implementiert; übergeben Sie Ergebnisse stattdessen über einen Channel."
   - area: "Kontext-Brücke"
-    summary: "Kontext-Slots lesen und schreiben aus einem einzelnen Task heraus korrekt. Das parallele Schreiben zweier Tasks in denselben Slot ist noch nicht kohärent; beschränken Sie einen Kontext auf den Task, der ihn bereitgestellt hat."
+    summary: "Kontext-Slots lesen und schreiben aus einem einzelnen Task heraus korrekt. Das parallele Schreiben zweier Tasks in denselben Slot ist nicht kohärent; beschränken Sie einen Kontext auf den Task, der ihn bereitgestellt hat."
   - area: "Stack-Allokation"
     summary: "Die Allokatoren sind eigenständig und verfügbar, aber eine Methode auf einem durch ein Const-Generic parametrisierten implement-Block wird nicht aufgelöst, was den Großteil der ergonomischen Oberfläche betrifft. Rufen Sie die freien Funktionen direkt auf."
   - area: "Text"
@@ -19,7 +19,7 @@ status_defects:
     summary: "Das Messen der verstrichenen Zeit über ein sleep hinweg ist unter dem Interpreter unzuverlässig. Lesen Sie stattdessen die Uhr auf beiden Seiten direkt aus."
 locale: "de"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "d31a429f205d533a"
+canonicalSha256: "55c66eb68efd6879"
 slug: "/de/docs/stdlib/runtime"
 ---
 
@@ -56,9 +56,9 @@ Die folgende Tabelle fasst den Konformitätsstatus der Submodule unter
 | `runtime.text` | partial | ein Unicode-Groß-/Kleinschreibungs-Kategorienpaar falsch klassifiziert |
 | `runtime.async_ops` | partial | verstrichene Zeit über ein Sleep ist unzuverlässig |
 | `runtime.ctx_bridge` | partial | parallele Schreibzugriffe auf denselben Kontext-Slot sind nicht kohärent |
-| `runtime.pool` | partial | Submit und Join laufen; Wertabruf über ein Handle wird noch vervollständigt |
+| `runtime.pool` | partial | Submit und Join laufen; Wertabruf über ein Handle ist nicht implementiert |
 | `runtime.thread` | partial | Explizit auf `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))` begrenzt (FreeBSD ist an der Modulgrenze ausgeschlossen). Native macOS-Threads unterstützen Spawn, Join und Detach; der Interpreter erfasst seinen Aufruf-Stack und lehnt native Thread-Erstellung ab. |
-| `runtime.config` | partial | zwei Display-Pfade ausstehend |
+| `runtime.config` | partial | zwei Display-Pfade unvollständig |
 | `runtime.stack_alloc` | partial | Stack-, Arena- und Pool-Allokationen laufen in quellkompiliertem und gespeichertem VBC (Verum Bytecode); die Archivsuche für Const-Generic-Methoden hat eine separate Einschränkung. |
 | `runtime.recovery` | partial | eine fremde `Drop`-Implementierung auf einem Scope-Guard wird nicht ausgeführt |
 | `runtime.spawn` | partial | konfigurierte losgelöste Tasks erfordern Scheduler-Unterstützung für ihre Optionen |
@@ -80,7 +80,7 @@ garantiert noch keinen sicheren Zugriff auf die zurückgegebene Referenz.
 Die Lebensdauer von Mutex-Guards bleibt ebenfalls unvollständig: Eine
 Interpreter-Prüfung kann den Mutex als entsperrt melden, während der Guard noch
 im Gültigkeitsbereich ist. Allgemeine native Destruktion besessener Ressourcen
-und Lock-Guard-Bereinigung sind noch nicht zuverlässig. Siehe
+und Lock-Guard-Bereinigung bleiben unvollständig. Siehe
 [Mutex-Einschränkungen](./sync.md#mutex) und
 [Ressourcen-Lebensdauer](/de/docs/language/references#resource-lifetime).
 
@@ -106,21 +106,34 @@ und Lock-Guard-Bereinigung sind noch nicht zuverlässig. Siehe
 
 ## Ausführungsumgebung — `runtime.env` {#execution-environment-runtime-env}
 
-`ExecutionEnv.new()` erstellt eine Wurzel. `root.fork()` erzeugt ein Kind mit
-eigener Identität und eigenen Bindungstabellen. Um eine Umgebung auf eine
-synchrone Operation einzugrenzen, rufen Sie `core.runtime.run` mit einer
-Funktion auf, die `&mut ExecutionEnv` entgegennimmt, oder implementieren Sie
-`RuntimeOperation` und übergeben Sie den Wert an `run_operation`.
-Verschachtelte Aufrufe besitzen unabhängige Umgebungen. Der Interpreter stellt
-die umschließenden Kontext-Slots bei normaler Rückkehr und bei Panic wieder her.
-Ein nativer Callback-Eintritt kann weiterhin beim Kopieren eines besessenen
-Wertes fehlschlagen.
+`ExecutionEnv.new()` erstellt eine eigenständige Wurzel ohne angehängten
+Allokator, Executor oder I/O-Treiber; `root.fork()` erzeugt ein Kind mit neuer
+ID, eigenem Generationen-Tracker, eigener Circuit-Breaker-Tabelle und neuem
+Defer-Stack, während Capability-Bindungen, Retry-Richtlinien und konfigurierte
+Laufzeitdienste geerbt werden.
 
-Ein Capability-Holder entleiht seinen ursprünglichen Wert. Halten Sie den Wert
-und den Holder für jede Umgebung am Leben, die sie verwendet. Dieses Beispiel
-ersetzt eine Quote in einem Kind und liest beide Quoten zurück. Die geprüfte
-Suche läuft im Interpreter. Die native Kompilierung stoppt derzeit beim
-dynamischen Typtest.
+Um eine Umgebung auf eine synchrone Operation einzugrenzen, rufen Sie
+`core.runtime.run(operation: fn(&mut ExecutionEnv)) -> Result<(), RuntimeScopeError>`
+auf oder implementieren Sie das Protokoll `RuntimeOperation`
+(`fn apply(self, env: &mut ExecutionEnv)`) und übergeben Sie den Wert an
+`run_operation`. Der Eintritt in den Scope legt einen thread-lokalen
+Kontext-Frame auf den Stack und speichert dessen Token in `RUNTIME_SCOPE_SLOT`
+(Slot `12_u8`), sodass `core.runtime.is_initialized()` meldet, ob sich der
+aufrufende Thread in einem aktiven Laufzeit-Scope befindet. Verschachtelte
+Aufrufe legen unabhängige Frames an und erhalten eigene Umgebungen; das
+Verwerfen des internen affinen `RuntimeFrame`-Guards entfernt den Frame im
+Interpreter sowohl bei normaler Rückkehr als auch beim Unwind. Initialisierungs-
+und Kontext-Frame-Fehler geben `RuntimeScopeError` zurück
+(`Initialization(RuntimeInitError) | Context(SysContextError)`). Ein nativer
+Callback-Eintritt kann beim Kopieren eines besessenen Wertes fehlschlagen.
+
+Ein `CapabilityLoan<T>` (`CapabilityLoan.new(&value)`) hält eine typisierte
+Ausleihe, die `CapabilityBinding.from(&loan)` in den nummerierten `slots`- oder
+dynamischen `dynamic_ctx`-Tabellen von `CapabilityContext` ablegt. Halten Sie
+sowohl den Wert als auch den Loan-Holder für jede Umgebung am Leben, die sie
+ausleiht. Dieses Beispiel überschreibt eine Quote in einem Kind und liest beide
+Quoten zurück. Die geprüfte Suche läuft im Interpreter; die native Kompilierung
+stoppt beim dynamischen Typtest.
 
 ```verum
 mount core.runtime.env.{CapabilityContext, CapabilityLoan};
@@ -141,6 +154,25 @@ fn main() {
 }
 ```
 
+`RecoveryContext` bettet Task-lokalen Fehlertoleranz-Zustand inline ein, um
+Heap-Allokationen auf dem Hot-Path zu vermeiden:
+
+- **Circuit Breaker (`EnvCircuitBreakers`):** acht 64-Byte-Inline-Slots
+  `EnvInlineCircuitBreaker` speichern Dienste mit Namen bis zu 24 UTF-8-Bytes
+  und Richtliniengrenzen `failures_to_open <= 65535`, `trial_limit <= 65535`
+  sowie `cooldown_ms <= 4294967295`. Größere Richtlinien, längere Namen und
+  weitere Einträge ab dem neunten laufen in eine besessene Heap-Map über
+  (`overflow: Maybe<Map<Text, CircuitBreaker>>`); die erneute Registrierung
+  eines Inline-Dienstes mit Parametern außerhalb der kompakten Grenzen entfernt
+  seinen Inline-Slot und migriert ihn nach `overflow`. Dienste werden über
+  `register_circuit_breaker(name, config)` registriert und über
+  `get_circuit_breaker(&name)` abgefragt.
+- **Retry-Richtlinien und Defers:** vier 32-Byte-Inline-Slots
+  `EnvInlineRetryPolicy` mit optionalem
+  `retry_policies_overflow: Maybe<Map<TypeId, RecoveryRetryPolicy>>` sowie ein
+  LIFO-`defer_stack`, der über `push_defer` / `run_defers` gesteuert wird
+  (automatisch ausgeführt durch `ExecutionEnv.cleanup` beim `Drop`).
+
 `SupervisorSpawnConfig.with_context(&holder)` liefert dieselbe Art von Bindung
 an `apply_to_env(parent.fork())`. Losgelöstes `spawn_with` akzeptiert ein
 `Send`-Future mit einem `Send`-Ausgabetyp und gibt ein `Result` zurück. Sein
@@ -153,12 +185,21 @@ Polls hinweg beibehalten kann. Siehe
 
 ## Laufzeitkonfiguration {#runtime-configuration}
 
-`with_runtime<R>(callback)` initialisiert das gewählte Profil und verleiht
-dessen Dienste an einen synchronen Callback. Das `shutdown` des Profils läuft
-einmal nach dem Callback bei normaler Rückkehr oder Panic im Interpreter. Das
-erste Argument des Callbacks entleiht das Profil, das zweite entleiht die
-Umgebung. `run` und `run_operation` erstellen einen Scope ohne
-benutzerdefiniertes Profil.
+`with_runtime<R, F>(operation)` initialisiert das Profil `R: RuntimeConfig`,
+betritt einen `RUNTIME_SCOPE_SLOT`-Frame, erstellt ein `ExecutionEnv` mit
+entliehenen Handles auf den Allokator des Profils (sowie Executor und
+I/O-Treiber bei aktiven `async`- / `io`-Features) und verleiht
+`(&R, &mut ExecutionEnv)` an den synchronen Callback. Ein interner affiner
+`RuntimeOwner<R>`-Guard stellt sicher, dass `profile.shutdown()` im Interpreter
+nach Abschluss des Callbacks und der Umgebung genau einmal läuft, sowohl bei
+normaler Rückkehr als auch beim Unwind. `run` und `run_operation` erstellen
+einen Scope ohne Initialisierung eines benutzerdefinierten Profils.
+
+Host-Profile (`FullRuntime`, `SingleThreadRuntime`, `SyncRuntime`) hinterlegen
+ihren `RuntimeAllocator` mit `TieredAllocator` oder `SimpleAllocator` (unter
+macOS kombiniert mit thread-lokalem `ProfileTls`-Lease-Tracking);
+`EmbeddedRuntime` verwendet einen Inline-`StackAllocator<4096>` mit
+`NoopExecutor` und `NoopDriver`.
 
 `core.runtime.config.RuntimeConfig` ordnet jedem Profil einen Allokator, einen
 Executor und einen I/O-Treiber zu. Jeder Executor besitzt einen Lebenszyklus.
@@ -680,7 +721,7 @@ fn main() {
 Der Interpreter führt Jobs, die mit `submit` und `global_submit` eingereicht
 wurden, auf dem aufrufenden Thread aus. Unter Darwin führen native Worker den
 Callback auf Betriebssystem-Threads aus. Andere native Ziele stellen diesen
-Pool noch nicht bereit. Eine positive Worker-Anzahl wählt die Größe eines
+Pool nicht bereit. Eine positive Worker-Anzahl wählt die Größe eines
 lokalen Pools. Die Übergabe von null oder einer negativen Anzahl wählt vier
 Worker.
 
@@ -823,7 +864,7 @@ fn pooled_byte() -> Bool {
 
 Die konkreten Typen und Aufrufe über `Alloc` funktionieren in quellkompiliertem
 und gespeichertem VBC (Verum Bytecode). Das Laden einer Const-Generic-Methode
-über das Standardbibliotheks-Archiv hat weiterhin eine separate
+über das Standardbibliotheks-Archiv hat eine separate
 Methodensuch-Einschränkung.
 
 ```verum

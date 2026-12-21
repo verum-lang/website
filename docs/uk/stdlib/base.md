@@ -5,7 +5,7 @@ description: "Прелюдія Verum — Maybe, Result, Iterator, протоко
 status: partial
 locale: "uk"
 canonicalId: "stdlib/base"
-canonicalSha256: "8ed5bbbaea0d4684"
+canonicalSha256: "fa6b98581b57b22b"
 slug: "/uk/docs/stdlib/base"
 ---
 
@@ -39,8 +39,8 @@ slug: "/uk/docs/stdlib/base"
 
 ## Статус модулів {#module-status}
 
-Кожен модуль `core.base.*` має явний статус відповідності, щоб ви знали,
-на що можна покластися вже сьогодні, а що ще перебуває в роботі. Статус
+Кожен модуль `core.base.*` має явний статус відповідності, що показує,
+що перевірено, а що залишається частковим. Статус
 є таблицею істинності для поверхні публічного API модуля під час виконання
 `core-tests/base/<module>/` як під `verum test --interp` (інтерпретатор
 VBC Рівня 0), так і під `verum test --aot` (нативний AOT LLVM Рівня 1).
@@ -54,8 +54,8 @@ VBC Рівня 0), так і під `verum test --aot` (нативний AOT LLV
 | **complete** | Усе, чого вимагає **stable**, плюс поріг покриття, встановлений реєстром відповідності для найвищої оцінки: алгебраїчні закони зафіксовані тестами властивостей, міжмодульну інтеграцію зі стандартною бібліотекою перевірено, а висновки аудиту модуля впроваджено або маршрутизовано. Модуль зі статусом **stable** переходить у **complete** після виконання цих вимог — ці два статуси не є синонімами. |
 | **stable** | Кожен публічний метод перевірено на відповідність під `--interp` і `--aot`. Алгебраїчні закони зафіксовано вичерпними тестами властивостей або тестами на великих доменах. Міжмодульну інтеграцію зі стандартною бібліотекою перевірено. Безпечно покладатися у виробничому середовищі. |
 | **partial** | Підмножина публічного API перевірена на відповідність і стабільна. Решта перевіряється в `regression_test.vr` через тести з `@ignore`, які фіксують конкретні дефекти, що блокують покриття. Непроігнорована поверхня API безпечна; усе інше задокументовано для кожного модуля в розділі «Відкриті дефекти». |
-| **regression-only** | Модуль заблокований висхідними дефектами стандартної бібліотеки / рівня мови (перепризначення ідентифікаторів функцій, диспетчеризація стандартних методів з архіву, відстеження поколінь CBGR для повернутого `&Text`, …). Тести публічного API ще не проходять — існують лише регресійні тести з `@ignore` для фіксації форми помилок. Уникайте у виробництві до підвищення статусу. |
-| **undocumented** | Документація в цьому довіднику є авторитетною, але модуль ще не пройшов через набір тестів відповідності `core-tests/`. Поточна сторінка є знімком початкового коду за найкращою оцінкою; вона може розходитися з поведінкою під час виконання. |
+| **regression-only** | Модуль заблокований висхідними дефектами стандартної бібліотеки / рівня мови (перепризначення ідентифікаторів функцій, диспетчеризація стандартних методів з архіву, відстеження поколінь CBGR для повернутого `&Text`, …). Тести публічного API не проходять — існують лише регресійні тести з `@ignore` для фіксації форми помилок. Уникайте у виробництві до підвищення статусу. |
+| **undocumented** | Документація в цьому довіднику є авторитетною, але модуль не пройшов через набір тестів відповідності `core-tests/`. Ця сторінка є знімком початкового коду за найкращою оцінкою; вона може розходитися з поведінкою під час виконання. |
 | **unverified** | Набір тестів відповідності не запускався для цього модуля, тому жоден запис у цьому рядку не є вимірюванням. На відміну від **undocumented**: модуль Є підключеним до `core-tests/`, але жодного результату не зафіксовано від часу перевірки активності, яка почала його вимагати. |
 
 | Модуль | Статус | Набір відповідності |
@@ -65,8 +65,8 @@ VBC Рівня 0), так і під `verum test --aot` (нативний AOT LLV
 | `ordering.vr`        | **partial** | [core-tests/base/ordering](https://github.com/verum-lang/verum/tree/main/core-tests/base/ordering) — диспетчер вбудовує `Int.cmp`, `Float.cmp` (NaN порівнюється як Equal), `Bool.cmp` (false &lt; true) та `Text.cmp`. Порівняння через посилання — `xs[0].cmp(&xs[1])`, `a.cmp(&record.f)` — проходять тим самим шляхом, що й порівняння значень. `f"{x}"` маршрутизується через визначену користувачем реалізацію `implement Display for T`, коли вона існує. |
 | `ops.vr`             | **partial** | [core-tests/base/ops](https://github.com/verum-lang/verum/tree/main/core-tests/base/ops) — модульний, властивісний, інтеграційний та регресійний набори проходять під `--interp`, охоплюючи `ControlFlow<B, C>` / `Try` / `FromResidual` / `Never` / `Drop`. |
 | `protocols.vr`       | **partial** | [core-tests/base/protocols](https://github.com/verum-lang/verum/tree/main/core-tests/base/protocols) — модульний, властивісний, інтеграційний та незалежний від протоколів набори проходять під `--interp`, охоплюючи `Eq`, `Ord`, `Hash`, `Clone`, `Copy`, `Default`, `Debug`, `Display`, `From`, `Into` і від `Add` до `Shr`. |
-| `iterator.vr`        | **partial** | [core-tests/base/iterator](https://github.com/verum-lang/verum/tree/main/core-tests/base/iterator) — базовий, властивісний, інтеграційний, незалежний від протоколів та регресійний набори проходять під `--interp`; модульний набір зберігає задокументований перелік відкладених випадків. **Трансдюсери працюють наскрізно:** `Transducer.map`, `.filter`, `.filter_map`, `.take_while`, `.identity`, `.inspect` і `.compose2` виконуються через `.transduce(…)`, а `.take`, `.drop`, `.drop_while` і `.dedupe` — через `.transduce_stateful(…)`. `Range.reduce_with` працює напряму; **обмеження:** `reduce_with` для міжмодульних отримувачів `Iterator` (`xs.iter()`, `xs.into_iter()`, `Deque.iter()`, `"ab".chars()`) наразі потребує проміжного адаптера (наприклад, `.map`, `.take`, `.rev` або `.filter`). |
-| `cell.vr`            | **partial** | [core-tests/base/cell](https://github.com/verum-lang/verum/tree/main/core-tests/base/cell) — `Cell`, `RefCell`, `OnceCell` і `LazyCell` проходять під `--interp`. Розіменування охоронця `RefCell` (`*rc.borrow()`) і `LazyCell` (`*cell`) повертає внутрішнє значення напряму; виклик методів внутрішнього значення через охоронець `Ref` / `RefMut` наразі потребує явного розіменування `*`. |
+| `iterator.vr`        | **partial** | [core-tests/base/iterator](https://github.com/verum-lang/verum/tree/main/core-tests/base/iterator) — базовий, властивісний, інтеграційний, незалежний від протоколів та регресійний набори проходять під `--interp`; модульний набір зберігає задокументований перелік відкладених випадків. **Трансдюсери працюють наскрізно:** `Transducer.map`, `.filter`, `.filter_map`, `.take_while`, `.identity`, `.inspect` і `.compose2` виконуються через `.transduce(…)`, а `.take`, `.drop`, `.drop_while` і `.dedupe` — через `.transduce_stateful(…)`. `Range.reduce_with` працює напряму; **обмеження:** `reduce_with` для міжмодульних отримувачів `Iterator` (`xs.iter()`, `xs.into_iter()`, `Deque.iter()`, `"ab".chars()`) потребує проміжного адаптера (наприклад, `.map`, `.take`, `.rev` або `.filter`). |
+| `cell.vr`            | **partial** | [core-tests/base/cell](https://github.com/verum-lang/verum/tree/main/core-tests/base/cell) — `Cell`, `RefCell`, `OnceCell` і `LazyCell` проходять під `--interp`. Розіменування охоронця `RefCell` (`*rc.borrow()`) і `LazyCell` (`*cell`) повертає внутрішнє значення напряму; виклик методів внутрішнього значення через охоронець `Ref` / `RefMut` потребує явного розіменування `*`. |
 | `memory.vr`          | **partial** | Інтерпретатор і нативний бекенд перевіряють конструювання `Heap<T>`, запозичення й мутацію корисного навантаження, передачу сирого володіння та знищення. [Тести життєвого циклу Heap](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/tests/heap_lifecycle.rs) · [Набір відповідності пам'яті](https://github.com/verum-lang/verum/tree/main/core-tests/base/memory) |
 | `panic.vr`           | **partial** | [core-tests/base/panic](https://github.com/verum-lang/verum/tree/main/core-tests/base/panic) — модульний, властивісний, інтеграційний і регресійний набори проходять під `--interp`, охоплюючи `panic`, `abort`, `exit`, `unreachable`, `todo`, сімейство `assert*`, `Location`, `PanicInfo`, `catch_unwind`, `CatchResult` і `PanicHook`. |
 | `env.vr`             | **partial** | [core-tests/base/env](https://github.com/verum-lang/verum/tree/main/core-tests/base/env) — модульний, властивісний, інтеграційний і регресійний набори проходять під `--interp`, охоплюючи аргументи процесу, змінні середовища (`var`, `var_opt`, `set_var`, `remove_var`, `VarError`), допоміжні функції коду виходу та стандартні каталоги (`home_dir`, `user`, `path`, `temp_dir`, `shell`, `locale`). Узгодженість `arg(0)` з `args_count()` залишається частковою в тестових обв'язках інтерпретатора. |
@@ -74,12 +74,12 @@ VBC Рівня 0), так і під `verum test --aot` (нативний AOT LLV
 | `serde.vr`           | **partial** | [core-tests/base/serde](https://github.com/verum-lang/verum/tree/main/core-tests/base/serde) — модульний, властивісний, інтеграційний і регресійний набори проходять під `--interp`, охоплюючи фабрики `SerdeError`, `SerdeResult<T>` і протоколи `Serialize` / `Deserialize` / `Serializer` / `Deserializer`. Повні цикли серіалізації форматів перевіряються в `core-tests/encoding/`. |
 | `error.vr`           | **partial** | [core-tests/base/error](https://github.com/verum-lang/verum/tree/main/core-tests/base/error) — `StackFrame.new`, рівність і форматування проходять; форматування корисних навантажень варіантів і диспетчеризація форматерів `Display`/`Debug` через `f"{...}"` залишаються частковими. |
 | `log.vr`             | **partial** | [core-tests/base/log](https://github.com/verum-lang/verum/tree/main/core-tests/base/log) — модульний, властивісний, інтеграційний і регресійний набори проходять під `--interp`, охоплюючи `LogLevel` (`Trace`..`Error`), конструктори `level_*()`, `LogRecord`, `LogRecordBuilder` і `NullLogger`. Прямий доступ до полів поверненого значення ланцюжка `LogRecordBuilder.new()...build()` залишається частковим; спершу прив'язуйте побудований запис до типізованої локальної змінної. |
-| `coinductive.vr`     | **partial** | [core-tests/base/coinductive](https://github.com/verum-lang/verum/tree/main/core-tests/base/coinductive) — модульний, властивісний, інтеграційний і регресійний набори проходять під `--interp`, охоплюючи `CorecursiveCall`, `ProductivityResult`, `Observation` і `ObservationTrace`. Прямий доступ до вкладеного поля через `t.steps[i].payload` наразі вимагає спершу прив'язати `t.steps[i]` до типізованої локальної змінної. |
+| `coinductive.vr`     | **partial** | [core-tests/base/coinductive](https://github.com/verum-lang/verum/tree/main/core-tests/base/coinductive) — модульний, властивісний, інтеграційний і регресійний набори проходять під `--interp`, охоплюючи `CorecursiveCall`, `ProductivityResult`, `Observation` і `ObservationTrace`. Прямий доступ до вкладеного поля через `t.steps[i].payload` вимагає спершу прив'язати `t.steps[i]` до типізованої локальної змінної. |
 | `primitives.vr`      | **partial** | [core-tests/base/primitives](https://github.com/verum-lang/verum/tree/main/core-tests/base/primitives) — `Int.checked_add` / `checked_sub`, сімейства `wrapping_*` і `saturating_*`, а також числові константи (`Int.MAX`, `Int.BITS`, `Float.BITS`, `Float.NAN`, `Float.INFINITY`, `Float.PI`, `Float.MAX`, `Float.MIN`, `Float.EPSILON`, `Float.NEG_INFINITY`) проходять. Метод, викликаний на отримувачі після приведення типу, `(n as Byte).count_ones()`, зберігає семантику приведеного типу. **Обмеження:** паритет перетворення порядку байтів в AOT регулюється [обмеженнями перетворення байтів](/uk/docs/stdlib/intrinsics#byte-conversion-limitations); поширення розрядності через `saturating_add` для цілих фіксованої ширини та згортання приведень через `let` залишаються частковими. |
 | `glob.vr`            | **partial** | [core-tests/base/glob](https://github.com/verum-lang/verum/tree/main/core-tests/base/glob) — модульний, властивісний, інтеграційний і регресійний набори проходять під `--interp`, охоплюючи `compile`, `compile_with` і `GlobPattern.matches_path` для `*`, `**`, `?`, класів символів (`[abc]`, `[a-z]`, `[!abc]`), екранування та режимів чутливості до регістру. |
 | `coercion.vr`        | **partial** | [core-tests/base/coercion](https://github.com/verum-lang/verum/tree/main/core-tests/base/coercion) — маркерні протоколи `IntCoercible`, `Indexable`, `RangeLike`, `TensorLike` і `BytewiseFfi` покрито; числове приведення полів залишається частковим. |
 | `mod.vr`             | **partial** | [core-tests/base/mod](https://github.com/verum-lang/verum/tree/main/core-tests/base/mod) — модульний, властивісний, інтеграційний, прелюдійний і регресійний набори проходять під `--interp`, охоплюючи реекспорти прелюдії (`Maybe`, `Result`, `Ordering`, `List`, `Map`, `Set`, `Heap`), псевдоніми типів (`Byte`, `Bytes`, `TextResult`), константи версій і доступність `Eq`/`Ord`/`Clone`. Відомі обмеження: включний діапазон `(1..=10).sum()` і семантика скидання `take(&mut x)` залишаються частковими. |
-| `string_distance.vr` | **partial** | [core-tests/base/string_distance](https://github.com/verum-lang/verum/tree/main/core-tests/base/string_distance) — модульний, властивісний, інтеграційний і регресійний набори проходять під `--interp`, охоплюючи повну й обмежену відстань Левенштейна, подібність Джаро та Джаро–Вінклера, а також `closest_text` / `closest_n`. Прямий доступ до компонентів кортежа через `List<(Text, Int)>[i].0` наразі вимагає спершу деструктуризувати його через типізовану локальну змінну. |
+| `string_distance.vr` | **partial** | [core-tests/base/string_distance](https://github.com/verum-lang/verum/tree/main/core-tests/base/string_distance) — модульний, властивісний, інтеграційний і регресійний набори проходять під `--interp`, охоплюючи повну й обмежену відстань Левенштейна, подібність Джаро та Джаро–Вінклера, а також `closest_text` / `closest_n`. Прямий доступ до компонентів кортежа через `List<(Text, Int)>[i].0` вимагає спершу деструктуризувати його через типізовану локальну змінну. |
 | `semver.vr`          | **partial** | [core-tests/base/semver](https://github.com/verum-lang/verum/tree/main/core-tests/base/semver) — модульний, властивісний, інтеграційний і регресійний набори проходять під `--interp`, охоплюючи п'ятипольний запис `SemVer`, упорядкування за пріоритетом і `SemVerError`. |
 | `semver_constraint.vr` | **partial** | [core-tests/base/semver_constraint](https://github.com/verum-lang/verum/tree/main/core-tests/base/semver_constraint) — модульний, властивісний, інтеграційний і регресійний набори проходять під `--interp`, охоплюючи дев'ятиваріантний `SemVerConstraint`, зручні конструктори (`exact`, `caret`, `tilde`, `tilde_major`, `tilde_minor`, `x_range_major`, `x_range_minor`), композицію зі згладжуванням і поглинанням (`and` / `or`) та `MatchOptions`. |
 | `retry.vr`           | **partial** | [Тести відповідності повторних спроб](https://github.com/verum-lang/verum/tree/main/core-tests/base/retry). Допоміжні функції повторних спроб повертають перший успіх або помилку зі спроби, яка зупинила операцію. Типи помилок можна використовувати без реалізації `Clone`. |
@@ -182,16 +182,16 @@ m.unwrap_or_default()      // вимагає T: Default
 ```
 
 Якщо `Maybe<&T>` містить посилання, `expect` повертає це посилання.
-Його час життя походить від збереженого значення. Повідомлення про помилку може
-бути локальним `Text`, який виходить з області видимості до того, як викликач
-використає посилання.
+Його час життя походить від збереженого значення; `expect` позначає параметр
+повідомлення як `@noescape msg: &Text`, тому локальний `Text` із текстом помилки
+може вийти з області видимості до того, як викликач використає повернуте посилання.
 
 ### Перетворення {#transforming}
 
 | | |
 |---|---|
 | `m.map(\|x\| x + 1)` | Maybe<U> |
-| `m.and_then(\|x\| if x > 0 { Some(x) } else { None })` |  |
+| `m.and_then(\|x\| if x > 0 { Some(x) } else { None })` | монадичне зв'язування (також доступний псевдонім `flat_map`) |
 | `m.or_else(\|\| compute_fallback())` |  |
 | `m.map_or(default, \|x\| x + 1)` |  |
 | `m.map_or_else(\|\| default(), \|x\| x + 1)` |  |
@@ -306,8 +306,8 @@ r.err()      // Result<T,E> -> Maybe<E>
 |---|---|
 | `r.unwrap()` | E: Debug; панікує на Err |
 | `r.unwrap_err()` | T: Debug; панікує на Ok |
-| `r.expect("must succeed")` |  |
-| `r.expect_err("must fail")` |  |
+| `r.expect("must succeed")` | `@noescape msg: &Text`; не прив'язує повернуті запозичення до `msg` |
+| `r.expect_err("must fail")` | `@noescape msg: &Text`; не прив'язує повернуті запозичення до `msg` |
 | `r.unwrap_or(default)` |  |
 | `r.unwrap_or_else(\|e\| recover(e))` |  |
 | `r.unwrap_or_default()` | T: Default |
@@ -319,7 +319,7 @@ r.map(|t| t + 1)                       // Result<U,E>
 r.map_err(|e| ApiError.wrap(e))       // Result<T,F>
 r.map_or(default, |t| t + 1)
 r.map_or_else(|e| handle_err(e), |t| t + 1)
-r.and_then(|t| further(t))             // flatmap на Ok
+r.and_then(|t| further(t))             // flatmap на Ok (псевдонім: r.flat_map(...))
 r.or_else(|e| recover(e))              // flatmap на Err
 r.and(other)                           // (Ok(_), x) -> x; (Err(e), _) -> Err(e)
 r.or(other)
@@ -351,8 +351,8 @@ type Error is { message: Text };
 let e = Error.new("something broke");
 ```
 
-Реалізує `Debug + Display + Describable + Eq + Clone`. Корисний, коли у вас
-ще немає типізованої ієрархії помилок. Замініть на спеціалізований перелік
+Реалізує `Debug + Display + Describable + Eq + Clone`. Корисний перед
+запровадженням типізованої ієрархії помилок. Замініть на спеціалізований перелік
 помилок (`type MyError is | NotFound | Timeout(Duration)`), щойно режими
 відмов стабілізуються.
 
@@ -716,7 +716,7 @@ fn reduce_item(item: &Int) -> Maybe<&Int> {
 fn next_value(item: &Int) -> Int { *item + 1 }
 ```
 
-Перетворювач може пересилати посилання, вже збережене в елементі, коли його референт переживає результат. Посилання на власне поле тимчасового елемента не може вийти за межі виклику. Користувацький запис-акумулятор, що несе спільне посилання, досі може викликати типізовану помилку знищення в інтерпретаторі під час `sum_by`.
+Перетворювач може пересилати посилання, вже збережене в елементі, коли його референт переживає результат. Посилання на власне поле тимчасового елемента не може вийти за межі виклику. Користувацький запис-акумулятор, що несе спільне посилання, може викликати типізовану помилку знищення в інтерпретаторі під час `sum_by`.
 
 ```verum
 .count()                 // -> Int
@@ -772,7 +772,7 @@ let high = match l.iter().max_by_key(|x| *(*x)) { Maybe.Some(v) => *v, Maybe.Non
 
 ### Методи-адаптери (ліниві — повертають нові ітератори) {#adapter-methods-lazy-return-new-iterators}
 
-Побудова циклу викликає `clone()` курсора і зберігає початковий курсор поряд із копією. Курсор може копіювати посилання на зовнішні дані. Якщо його `clone` бере адресу вбудованого поля початкового курсора, компілятор відхиляє побудову. Узагальнений крок перезапуску наразі не проходить суворої перевірки типів, коли замінює активний курсор.
+Побудова циклу викликає `clone()` курсора і зберігає початковий курсор поряд із копією. Курсор може копіювати посилання на зовнішні дані. Якщо його `clone` бере адресу вбудованого поля початкового курсора, компілятор відхиляє побудову. Узагальнений крок перезапуску не проходить суворої перевірки типів, коли замінює активний курсор.
 
 ```verum
 .map(|x| f(x))                // MappedIter
@@ -1021,7 +1021,7 @@ h.header_generation()  -> UInt32     // повторно читає заголо
 h.current_epoch()      -> UInt16     // повторно читає епоху із заголовка
 h.header_epoch()       -> UInt32     // псевдонім current_epoch (форма UInt32)
 h.capabilities()       -> UInt16     // біти повноважень заголовка
-h.header_size()        -> Int        // розмір заголовка CBGR у байтах — наразі 32
+h.header_size()        -> Int        // розмір заголовка CBGR у байтах (32)
 ```
 
 `generation()` та `epoch()` читають значення, збережені у власнику.
@@ -1033,7 +1033,7 @@ h.header_size()        -> Int        // розмір заголовка CBGR у 
 | Протокол | Обмеження | Поведінка |
 |---|---|---|
 | `Deref` / `DerefMut` | завжди | `*h` викликає `as_ref` / `as_mut` (перевірено CBGR) |
-| `Drop` | завжди | Знищує власне корисне навантаження, потім звільняє його алокацію. |
+| `Drop` | завжди | За неактивного домену небезпеки виконує швидкий шлях до знищення корисного навантаження та `cbgr_dealloc`; інакше делегує у `core.mem.hazard.retire_cbgr_with_drop`, негайно відкликаючи покоління та відкладаючи знищення й звільнення, доки будь-який `HazardGuard` / `ThinRefGuard<T>` утримує блок. |
 | `Clone` | `T: Clone` | `Heap.new((**self).clone())` — незалежна алокація |
 | `Debug` | `T: Debug` | обгортає як `Heap(<inner>)` |
 | `Display` | `T: Display` | прозорий — делегує `T.fmt`, обгортка невидима |
@@ -1186,7 +1186,7 @@ debug_assert_ne(a, b, "msg")
 ```verum
 unreachable("dead branch") -> !
 unreachable_unchecked("dead in release; UB hint") -> !
-unimplemented("phase 2") -> !
+unimplemented("not implemented") -> !
 todo("write me") -> !
 ```
 
@@ -1737,9 +1737,8 @@ let parts = snowflake.parse(id, DEFAULT_EPOCH_MS);
 - `ClockBeforeEpoch(delta_ms)` — настінний годинник **раніший**, ніж
   налаштована епоха (напр., вбудовані системи з ненастроєним RTC, що
   читає 1970 рік проти епохи Twitter 2010 року, або тести з майбутньою
-  епохою). До виправлення відповідне віднімання непомітно переповнювало
-  `UInt64` донизу, і отримане зсунуте за бітами значення породжувало
-  пошкоджені несортовані ідентифікатори без жодної помилки.
+  епохою), що запобігає непомітному переповненню `UInt64` донизу та
+  генерації пошкоджених несортованих ідентифікаторів.
 
 Джерелом настінного годинника є `core.time.system_time.SystemTime.now()
 .timestamp_millis()` — `clock_gettime(CLOCK_REALTIME)` на

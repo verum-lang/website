@@ -5,7 +5,7 @@ description: Das Verum-Präludium — Maybe, Result, Iterator, Operatorprotokoll
 status: partial
 locale: "de"
 canonicalId: "stdlib/base"
-canonicalSha256: "8ed5bbbaea0d4684"
+canonicalSha256: "fa6b98581b57b22b"
 slug: "/de/docs/stdlib/base"
 ---
 
@@ -39,8 +39,8 @@ Diese Seite listet **jedes** öffentliche Element auf.
 
 ## Modulstatus {#module-status}
 
-Jedes `core.base.*`-Modul trägt einen expliziten Konformitätsstatus, damit Sie
-wissen, worauf Sie sich heute verlassen können und was noch in Arbeit ist. Der
+Jedes `core.base.*`-Modul trägt einen expliziten Konformitätsstatus, der
+zeigt, was verifiziert ist und was partiell bleibt. Der
 Status ist die Wahrheitstabelle über die öffentliche API-Oberfläche des Moduls,
 wie sie durch `core-tests/base/<module>/` sowohl unter `verum test --interp`
 (Stufe-0-VBC-Interpreter) als auch `verum test --aot` (Stufe-1-LLVM-AOT)
@@ -53,8 +53,8 @@ für den Erkennungsvertrag).
 | **complete** | Alles, was **stable** erfordert, plus die Abdeckungsschwelle, die das Konformitätsinventar für die Bestnote festlegt: algebraische Gesetze durch Property-Tests abgesichert, modulübergreifende Standardbibliotheks-Integration verifiziert und alle Audit-Befunde behoben oder weitergeleitet. Ein **stable**-Modul steigt zu **complete** auf, wenn diese Punkte erfüllt sind — beide Begriffe sind keine Synonyme. |
 | **stable** | Jede öffentliche Methode ist unter `--interp` und `--aot` konformitätsgetestet. Algebraische Gesetze sind durch erschöpfende oder großskalige Property-Tests abgesichert. Modulübergreifende Standardbibliotheks-Integration ist verifiziert. Sicher für den Produktiveinsatz. |
 | **partial** | Eine Teilmenge der öffentlichen API ist konformitätsgetestet und stabil. Der Rest wird in `regression_test.vr` über `@ignore`-markierte Tests abgedeckt, welche die spezifischen Defekte festhalten, die eine vollständige Abdeckung blockieren. Die nicht-ignorierte API-Oberfläche ist sicher; alles Weitere ist pro Modul unter „Offene Defekte“ dokumentiert. |
-| **regression-only** | Das Modul wird durch vorgelagerte Defekte in der Standardbibliothek oder auf Sprachebene blockiert (Neuzuordnung von Funktions-IDs, archivgesteuerter Dispatch von Standardmethoden, CBGR-Generationsverfolgung bei zurückgegebenem `&Text`, …). Tests der öffentlichen API bestehen noch nicht — es existieren lediglich `@ignore`-markierte Regressionstests, um die Fehlerformen festzuhalten. Bis zur Hochstufung im Produktiveinsatz vermeiden. |
-| **undocumented** | Die Dokumentation in dieser Referenz ist maßgeblich, aber das Modul wurde noch nicht durch die `core-tests/`-Konformitätssuite geleitet. Die aktuelle Seite ist eine bestmögliche Momentaufnahme des Quellcodes; sie kann vom Laufzeitverhalten abweichen. |
+| **regression-only** | Das Modul wird durch vorgelagerte Defekte in der Standardbibliothek oder auf Sprachebene blockiert (Neuzuordnung von Funktions-IDs, archivgesteuerter Dispatch von Standardmethoden, CBGR-Generationsverfolgung bei zurückgegebenem `&Text`, …). Tests der öffentlichen API bestehen nicht — es existieren lediglich `@ignore`-markierte Regressionstests, um die Fehlerformen festzuhalten. Bis zur Hochstufung im Produktiveinsatz vermeiden. |
+| **undocumented** | Die Dokumentation in dieser Referenz ist maßgeblich, aber das Modul wurde nicht durch die `core-tests/`-Konformitätssuite geleitet. Diese Seite ist eine bestmögliche Momentaufnahme des Quellcodes; sie kann vom Laufzeitverhalten abweichen. |
 | **unverified** | Die Konformitätssuite wurde für dieses Modul noch nicht ausgeführt, daher ist kein Eintrag in dieser Zeile eine Messung. Unterschied zu **undocumented**: Das Modul IST in `core-tests/` eingebunden, aber seit Einführung der Liveness-Prüfung, die ein Ergebnis verlangt, wurde keines aufgezeichnet. |
 
 | Modul | Status | Konformitätssuite |
@@ -64,8 +64,8 @@ für den Erkennungsvertrag).
 | `ordering.vr`        | **partial** | [core-tests/base/ordering](https://github.com/verum-lang/verum/tree/main/core-tests/base/ordering) — der Dispatcher bettet `Int.cmp`, `Float.cmp` (NaN wird als `Equal` verglichen), `Bool.cmp` (false &lt; true) und `Text.cmp` inline ein. Vergleiche über eine Referenz — `xs[0].cmp(&xs[1])`, `a.cmp(&record.f)` — nehmen denselben Pfad wie Vergleiche auf Werten. `f"{x}"` wird über ein benutzerdefiniertes `implement Display for T` geleitet, sofern eines existiert. |
 | `ops.vr`             | **partial** | [core-tests/base/ops](https://github.com/verum-lang/verum/tree/main/core-tests/base/ops) — Unit-, Property-, Integrations- und Regressionssuiten bestehen unter `--interp` und decken `ControlFlow<B, C>` / `Try` / `FromResidual` / `Never` / `Drop` ab. |
 | `protocols.vr`       | **partial** | [core-tests/base/protocols](https://github.com/verum-lang/verum/tree/main/core-tests/base/protocols) — Unit-, Property-, Integrations- und protokollagnostische Suiten bestehen unter `--interp` und decken `Eq`, `Ord`, `Hash`, `Clone`, `Copy`, `Default`, `Debug`, `Display`, `From`, `Into` und `Add` bis `Shr` ab. |
-| `iterator.vr`        | **partial** | [core-tests/base/iterator](https://github.com/verum-lang/verum/tree/main/core-tests/base/iterator) — Basis-, Property-, Integrations-, protokollagnostische und Regressionssuiten bestehen unter `--interp`; die Unit-Suite behält eine dokumentierte Liste zurückgestellter Fälle. **Transducer funktionieren Ende-zu-Ende:** `Transducer.map`, `.filter`, `.filter_map`, `.take_while`, `.identity`, `.inspect` und `.compose2` laufen über `.transduce(…)`, und `.take`, `.drop`, `.drop_while` sowie `.dedupe` über `.transduce_stateful(…)`. `Range.reduce_with` funktioniert direkt; **Einschränkung:** `reduce_with` auf modulübergreifenden `Iterator`-Empfängern (`xs.iter()`, `xs.into_iter()`, `Deque.iter()`, `"ab".chars()`) erfordert derzeit einen Zwischenadapter (z. B. `.map`, `.take`, `.rev` oder `.filter`). |
-| `cell.vr`            | **partial** | [core-tests/base/cell](https://github.com/verum-lang/verum/tree/main/core-tests/base/cell) — `Cell`, `RefCell`, `OnceCell` und `LazyCell` bestehen unter `--interp`. Das Dereferenzieren eines `RefCell`-Guards (`*rc.borrow()`) und eines `LazyCell` (`*cell`) liefert direkt den inneren Wert; Methodenaufrufe auf dem inneren Wert über einen `Ref`- / `RefMut`-Guard erfordern derzeit ein explizites `*`. |
+| `iterator.vr`        | **partial** | [core-tests/base/iterator](https://github.com/verum-lang/verum/tree/main/core-tests/base/iterator) — Basis-, Property-, Integrations-, protokollagnostische und Regressionssuiten bestehen unter `--interp`; die Unit-Suite behält eine dokumentierte Liste zurückgestellter Fälle. **Transducer funktionieren Ende-zu-Ende:** `Transducer.map`, `.filter`, `.filter_map`, `.take_while`, `.identity`, `.inspect` und `.compose2` laufen über `.transduce(…)`, und `.take`, `.drop`, `.drop_while` sowie `.dedupe` über `.transduce_stateful(…)`. `Range.reduce_with` funktioniert direkt; **Einschränkung:** `reduce_with` auf modulübergreifenden `Iterator`-Empfängern (`xs.iter()`, `xs.into_iter()`, `Deque.iter()`, `"ab".chars()`) erfordert einen Zwischenadapter (z. B. `.map`, `.take`, `.rev` oder `.filter`). |
+| `cell.vr`            | **partial** | [core-tests/base/cell](https://github.com/verum-lang/verum/tree/main/core-tests/base/cell) — `Cell`, `RefCell`, `OnceCell` und `LazyCell` bestehen unter `--interp`. Das Dereferenzieren eines `RefCell`-Guards (`*rc.borrow()`) und eines `LazyCell` (`*cell`) liefert direkt den inneren Wert; Methodenaufrufe auf dem inneren Wert über einen `Ref`- / `RefMut`-Guard erfordern ein explizites `*`. |
 | `memory.vr`          | **partial** | Der Interpreter und das native Backend prüfen die Konstruktion von `Heap<T>`, Payload-Ausleihen und -Mutation, rohe Besitzübertragungen und die Zerstörung. [Heap-Lebenszyklus-Tests](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/tests/heap_lifecycle.rs) · [Memory-Konformitätssuite](https://github.com/verum-lang/verum/tree/main/core-tests/base/memory) |
 | `panic.vr`           | **partial** | [core-tests/base/panic](https://github.com/verum-lang/verum/tree/main/core-tests/base/panic) — Unit-, Property-, Integrations- und Regressionssuiten bestehen unter `--interp` und decken `panic`, `abort`, `exit`, `unreachable`, `todo`, die `assert*`-Familie, `Location`, `PanicInfo`, `catch_unwind`, `CatchResult` und `PanicHook` ab. |
 | `env.vr`             | **partial** | [core-tests/base/env](https://github.com/verum-lang/verum/tree/main/core-tests/base/env) — Unit-, Property-, Integrations- und Regressionssuiten bestehen unter `--interp` und decken Prozessargumente, Umgebungsvariablen (`var`, `var_opt`, `set_var`, `remove_var`, `VarError`), Exit-Status-Helfer und Standardverzeichnisse (`home_dir`, `user`, `path`, `temp_dir`, `shell`, `locale`) ab. Die Konsistenz zwischen `arg(0)` und `args_count()` bleibt in Interpreter-Testumgebungen partiell. |
@@ -73,12 +73,12 @@ für den Erkennungsvertrag).
 | `serde.vr`           | **partial** | [core-tests/base/serde](https://github.com/verum-lang/verum/tree/main/core-tests/base/serde) — Unit-, Property-, Integrations- und Regressionssuiten bestehen unter `--interp` und decken `SerdeError`-Fabriken, `SerdeResult<T>` sowie die Protokolle `Serialize` / `Deserialize` / `Serializer` / `Deserializer` ab. Wire-Format-Roundtrips werden unter `core-tests/encoding/` geprüft. |
 | `error.vr`           | **partial** | [core-tests/base/error](https://github.com/verum-lang/verum/tree/main/core-tests/base/error) — `StackFrame.new`, Gleichheit und Formatierung bestehen; Varianten-Payload-Formatierung und `Display`/`Debug`-Formatter-Dispatch über `f"{...}"` bleiben partiell. |
 | `log.vr`             | **partial** | [core-tests/base/log](https://github.com/verum-lang/verum/tree/main/core-tests/base/log) — Unit-, Property-, Integrations- und Regressionssuiten bestehen unter `--interp` und decken `LogLevel` (`Trace`..`Error`), `level_*()`-Konstruktoren, `LogRecord`, `LogRecordBuilder` und `NullLogger` ab. Der direkte Feldzugriff auf den Rückgabewert einer `LogRecordBuilder.new()...build()`-Kette bleibt partiell; binden Sie den erzeugten Record zuerst an eine typisierte lokale Variable. |
-| `coinductive.vr`     | **partial** | [core-tests/base/coinductive](https://github.com/verum-lang/verum/tree/main/core-tests/base/coinductive) — Unit-, Property-, Integrations- und Regressionssuiten bestehen unter `--interp` und decken `CorecursiveCall`, `ProductivityResult`, `Observation` und `ObservationTrace` ab. Der direkte Zugriff auf ein verschachteltes Feld über `t.steps[i].payload` erfordert derzeit, `t.steps[i]` zuerst an eine typisierte lokale Variable zu binden. |
+| `coinductive.vr`     | **partial** | [core-tests/base/coinductive](https://github.com/verum-lang/verum/tree/main/core-tests/base/coinductive) — Unit-, Property-, Integrations- und Regressionssuiten bestehen unter `--interp` und decken `CorecursiveCall`, `ProductivityResult`, `Observation` und `ObservationTrace` ab. Der direkte Zugriff auf ein verschachteltes Feld über `t.steps[i].payload` erfordert, `t.steps[i]` zuerst an eine typisierte lokale Variable zu binden. |
 | `primitives.vr`      | **partial** | [core-tests/base/primitives](https://github.com/verum-lang/verum/tree/main/core-tests/base/primitives) — `Int.checked_add` / `checked_sub`, die `wrapping_*`- und `saturating_*`-Familien sowie numerische Konstanten (`Int.MAX`, `Int.BITS`, `Float.BITS`, `Float.NAN`, `Float.INFINITY`, `Float.PI`, `Float.MAX`, `Float.MIN`, `Float.EPSILON`, `Float.NEG_INFINITY`) bestehen. Eine Methode auf einem gecasteten Empfänger, `(n as Byte).count_ones()`, behält die Semantik des Cast-Typs. **Einschränkungen:** AOT-Parität bei Endian-Konvertierungen unterliegt weiterhin den [Einschränkungen bei der Byte-Konvertierung](/de/docs/stdlib/intrinsics#byte-conversion-limitations); Breitenpropagierung durch `saturating_add` auf Ganzzahlen fester Breite sowie das Falten von `let`-gebundenen Casts bleiben partiell. |
 | `glob.vr`            | **partial** | [core-tests/base/glob](https://github.com/verum-lang/verum/tree/main/core-tests/base/glob) — Unit-, Property-, Integrations- und Regressionssuiten bestehen unter `--interp` und decken `compile`, `compile_with` sowie `GlobPattern.matches_path` für `*`, `**`, `?`, Zeichenklassen (`[abc]`, `[a-z]`, `[!abc]`), Maskierungen und Groß-/Kleinschreibungsmodi ab. |
 | `coercion.vr`        | **partial** | [core-tests/base/coercion](https://github.com/verum-lang/verum/tree/main/core-tests/base/coercion) — die Marker-Protokolle `IntCoercible`, `Indexable`, `RangeLike`, `TensorLike` und `BytewiseFfi` sind abgedeckt; numerische Feldkoerzion bleibt partiell. |
 | `mod.vr`             | **partial** | [core-tests/base/mod](https://github.com/verum-lang/verum/tree/main/core-tests/base/mod) — Unit-, Property-, Integrations-, Präludium- und Regressionssuiten bestehen unter `--interp` und decken Präludium-Re-Exporte (`Maybe`, `Result`, `Ordering`, `List`, `Map`, `Set`, `Heap`), Typaliase (`Byte`, `Bytes`, `TextResult`), Versionskonstanten und `Eq`/`Ord`/`Clone`-Zugänglichkeit ab. Bekannte Einschränkungen: inklusives `(1..=10).sum()` und die Rücksetzsemantik von `take(&mut x)` bleiben partiell. |
-| `string_distance.vr` | **partial** | [core-tests/base/string_distance](https://github.com/verum-lang/verum/tree/main/core-tests/base/string_distance) — Unit-, Property-, Integrations- und Regressionssuiten bestehen unter `--interp` und decken vollständige und begrenzte Levenshtein-Distanz, Jaro- und Jaro-Winkler-Ähnlichkeit sowie `closest_text` / `closest_n` ab. Der direkte Zugriff auf Tupelkomponenten über `List<(Text, Int)>[i].0` erfordert derzeit zuerst eine Destrukturierung über eine typisierte lokale Variable. |
+| `string_distance.vr` | **partial** | [core-tests/base/string_distance](https://github.com/verum-lang/verum/tree/main/core-tests/base/string_distance) — Unit-, Property-, Integrations- und Regressionssuiten bestehen unter `--interp` und decken vollständige und begrenzte Levenshtein-Distanz, Jaro- und Jaro-Winkler-Ähnlichkeit sowie `closest_text` / `closest_n` ab. Der direkte Zugriff auf Tupelkomponenten über `List<(Text, Int)>[i].0` erfordert zuerst eine Destrukturierung über eine typisierte lokale Variable. |
 | `semver.vr`          | **partial** | [core-tests/base/semver](https://github.com/verum-lang/verum/tree/main/core-tests/base/semver) — Unit-, Property-, Integrations- und Regressionssuiten bestehen unter `--interp` und decken den fünffeldrigen Record `SemVer`, Präzedenzordnung und `SemVerError` ab. |
 | `semver_constraint.vr` | **partial** | [core-tests/base/semver_constraint](https://github.com/verum-lang/verum/tree/main/core-tests/base/semver_constraint) — Unit-, Property-, Integrations- und Regressionssuiten bestehen unter `--interp` und decken das neunvariantige `SemVerConstraint`, Komfortkonstruktoren (`exact`, `caret`, `tilde`, `tilde_major`, `tilde_minor`, `x_range_major`, `x_range_minor`), Flatten-and-Absorb-Komposition (`and` / `or`) und `MatchOptions` ab. |
 | `retry.vr`           | **partial** | [Retry-Konformitätstests](https://github.com/verum-lang/verum/tree/main/core-tests/base/retry). Die Retry-Hilfsfunktionen geben den ersten Erfolg oder den Fehler des Versuchs zurück, der die Operation beendet hat. Fehlertypen können ohne eine `Clone`-Implementierung verwendet werden. |
@@ -181,15 +181,16 @@ m.unwrap_or_default()      // erfordert T: Default
 ```
 
 Wenn ein `Maybe<&T>` eine Referenz enthält, gibt `expect` diese Referenz zurück.
-Ihre Lebensdauer stammt vom gespeicherten Wert. Die Fehlermeldung kann ein lokaler
-`Text` sein, der den Gültigkeitsbereich verlässt, bevor der Aufrufer die Referenz nutzt.
+Ihre Lebensdauer stammt vom gespeicherten Wert; `expect` markiert seinen
+Nachrichtenparameter mit `@noescape msg: &Text`, sodass eine lokale `Text`-Fehlermeldung
+den Gültigkeitsbereich verlassen kann, bevor der Aufrufer die zurückgegebene Referenz nutzt.
 
 ### Transformation {#transforming}
 
 | | |
 |---|---|
 | `m.map(\|x\| x + 1)` | Maybe<U> |
-| `m.and_then(\|x\| if x > 0 { Some(x) } else { None })` |  |
+| `m.and_then(\|x\| if x > 0 { Some(x) } else { None })` | monadisches Bind (`flat_map` steht als Alias bereit) |
 | `m.or_else(\|\| compute_fallback())` |  |
 | `m.map_or(default, \|x\| x + 1)` |  |
 | `m.map_or_else(\|\| default(), \|x\| x + 1)` |  |
@@ -303,8 +304,8 @@ r.err()      // Result<T,E> -> Maybe<E>
 |---|---|
 | `r.unwrap()` | E: Debug; gerät bei Err in Panic |
 | `r.unwrap_err()` | T: Debug; gerät bei Ok in Panic |
-| `r.expect("must succeed")` |  |
-| `r.expect_err("must fail")` |  |
+| `r.expect("must succeed")` | `@noescape msg: &Text`; bindet zurückgegebene Ausleihen nicht an `msg` |
+| `r.expect_err("must fail")` | `@noescape msg: &Text`; bindet zurückgegebene Ausleihen nicht an `msg` |
 | `r.unwrap_or(default)` |  |
 | `r.unwrap_or_else(\|e\| recover(e))` |  |
 | `r.unwrap_or_default()` | T: Default |
@@ -316,7 +317,7 @@ r.map(|t| t + 1)                       // Result<U,E>
 r.map_err(|e| ApiError.wrap(e))       // Result<T,F>
 r.map_or(default, |t| t + 1)
 r.map_or_else(|e| handle_err(e), |t| t + 1)
-r.and_then(|t| further(t))             // Flatmap auf Ok
+r.and_then(|t| further(t))             // Flatmap auf Ok (Alias: r.flat_map(...))
 r.or_else(|e| recover(e))              // Flatmap auf Err
 r.and(other)                           // (Ok(_), x) -> x; (Err(e), _) -> Err(e)
 r.or(other)
@@ -348,8 +349,8 @@ type Error is { message: Text };
 let e = Error.new("something broke");
 ```
 
-Implementiert `Debug + Display + Describable + Eq + Clone`. Nützlich, wenn
-Sie noch keine typisierte Fehlerhierarchie haben. Ersetzen Sie ihn durch einen
+Implementiert `Debug + Display + Describable + Eq + Clone`. Nützlich vor der
+Einführung einer typisierten Fehlerhierarchie. Ersetzen Sie ihn durch einen
 dedizierten Fehler-Summentyp (`type MyError is | NotFound | Timeout(Duration)`),
 sobald sich die Fehlerfälle stabilisiert haben.
 
@@ -711,7 +712,7 @@ Die Standardmethoden `sum_by(map)` und `product_by(map)` rufen `map` einmal mit 
 fn next_value(item: &Int) -> Int { *item + 1 }
 ```
 
-Ein Mapper kann eine bereits im Element gespeicherte Referenz weiterleiten, wenn ihr Referent das Ergebnis überlebt. Eine Referenz auf ein eigenes Feld eines temporären Elements kann dem Aufruf nicht entkommen. Ein benutzerdefinierter Akkumulator-Record, der eine geteilte Referenz trägt, kann im Interpreter während `sum_by` noch einen typisierten Destruktionsfehler auslösen.
+Ein Mapper kann eine bereits im Element gespeicherte Referenz weiterleiten, wenn ihr Referent das Ergebnis überlebt. Eine Referenz auf ein eigenes Feld eines temporären Elements kann dem Aufruf nicht entkommen. Ein benutzerdefinierter Akkumulator-Record, der eine geteilte Referenz trägt, kann im Interpreter während `sum_by` einen typisierten Destruktionsfehler auslösen.
 
 ```verum
 .count()                 // -> Int
@@ -767,7 +768,7 @@ Das standardmäßige `min_max()` findet beide Extrema in einem Durchlauf. Für d
 
 ### Adaptermethoden (verzögert — geben neue Iteratoren zurück) {#adapter-methods-lazy-return-new-iterators}
 
-Das Konstruieren eines Zyklus ruft `clone()` des Cursors auf und speichert den ursprünglichen Cursor zusammen mit der Kopie. Ein Cursor kann eine Referenz auf externe Daten kopieren. Wenn sein `clone` die Adresse eines Inline-Feldes des ursprünglichen Cursors nimmt, weist der Compiler die Konstruktion zurück. Der generische Neustartschritt schlägt derzeit bei der strikten Typprüfung fehl, wenn er den aktiven Cursor ersetzt.
+Das Konstruieren eines Zyklus ruft `clone()` des Cursors auf und speichert den ursprünglichen Cursor zusammen mit der Kopie. Ein Cursor kann eine Referenz auf externe Daten kopieren. Wenn sein `clone` die Adresse eines Inline-Feldes des ursprünglichen Cursors nimmt, weist der Compiler die Konstruktion zurück. Der generische Neustartschritt schlägt bei der strikten Typprüfung fehl, wenn er den aktiven Cursor ersetzt.
 
 ```verum
 .map(|x| f(x))                // MappedIter
@@ -1018,7 +1019,7 @@ h.header_generation()  -> UInt32     // Header atomar neu lesen (Acquire)
 h.current_epoch()      -> UInt16     // Epoche aus Header neu lesen
 h.header_epoch()       -> UInt32     // Alias von current_epoch (UInt32-Form)
 h.capabilities()       -> UInt16     // Header-Capability-Bits
-h.header_size()        -> Int        // CBGR-Header-Bytegröße — aktuell 32
+h.header_size()        -> Int        // CBGR-Header-Bytegröße (32)
 ```
 
 `generation()` und `epoch()` lesen die am Besitzer gespeicherten Werte.
@@ -1030,7 +1031,7 @@ mit Acquire-Ordnung aus dem Allokations-Header.
 | Protokoll | Bound | Verhalten |
 |---|---|---|
 | `Deref` / `DerefMut` | immer | `*h` ruft `as_ref` / `as_mut` auf (CBGR-geprüft) |
-| `Drop` | immer | Zerstört die besessene Payload und gibt dann ihre Allokation frei. |
+| `Drop` | immer | Geht auf dem Schnellpfad direkt zu Nutzlast-Drop und `cbgr_dealloc`, wenn keine Hazard-Domäne aktiv ist; delegiert andernfalls an `core.mem.hazard.retire_cbgr_with_drop`, widerruft die Generation sofort und schiebt Nutzlast-Drop und Freigabe auf, solange ein `HazardGuard` / `ThinRefGuard<T>` den Block schützt. |
 | `Clone` | `T: Clone` | `Heap.new((**self).clone())` — unabhängige Allokation |
 | `Debug` | `T: Debug` | kapselt als `Heap(<inner>)` |
 | `Display` | `T: Display` | transparent — delegiert an `T.fmt`, Wrapper unsichtbar |
@@ -1184,7 +1185,7 @@ debug_assert_ne(a, b, "msg")
 ```verum
 unreachable("dead branch") -> !
 unreachable_unchecked("dead in release; UB hint") -> !
-unimplemented("phase 2") -> !
+unimplemented("not implemented") -> !
 todo("write me") -> !
 ```
 
@@ -1733,9 +1734,8 @@ niemals stillschweigend nicht-monotone IDs erzeugen:
 - `ClockBeforeEpoch(delta_ms)` — die Wanduhr liegt **vor** der
   konfigurierten Epoche (z. B. eingebettete Systeme mit einer ungesetzten RTC,
   die 1970 gegenüber der Twitter-Epoche 2010 liest, oder Tests mit einer
-  zukünftigen Epoche). Vor der Korrektur lief die zugrunde liegende Subtraktion
-  bei `UInt64` stillschweigend unter und der resultierende bitverschobene Wert
-  erzeugte korrupte, nicht sortierbare IDs ohne gemeldeten Fehler.
+  zukünftigen Epoche) und verhindert so einen stillen `UInt64`-Unterlauf
+  sowie beschädigte, nicht sortierbare IDs.
 
 Die Quelle der Wanduhrzeit ist `core.time.system_time.SystemTime.now()
 .timestamp_millis()` — `clock_gettime(CLOCK_REALTIME)` unter

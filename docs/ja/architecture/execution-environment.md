@@ -4,7 +4,7 @@ title: "実行環境 (θ+)"
 description: "メモリ、ケイパビリティ、エラー回復、並行性が 1 つのランタイム構造にどう統合されるか — 実装に照らし合わせて文書化した Verum ランタイムの内部構造。"
 locale: "ja"
 canonicalId: "architecture/execution-environment"
-canonicalSha256: "91041527b083c0ad"
+canonicalSha256: "02f6dbe8f1feb6c7"
 slug: "/ja/docs/architecture/execution-environment"
 ---
 
@@ -81,7 +81,7 @@ public type CapabilityContext is {
 
 ### 値の提供と取得 {#providing-and-retrieving-a-value}
 
-既存の値から `CapabilityLoan<T>` を作成し、そのホルダーへの参照を `provide` に渡します。バインディングはホルダーを借用した状態に保ちます。ホルダーとその値の双方が、その環境の最後の使用まで生存していなければなりません。`get<T>()` は `Maybe<&T>` を返し、要求された型をホルダーによって登録された型と照合します。同一のフィールドを持つ別のレコードであっても、型としては別の型になります。このチェック付きルックアップのネイティブコンパイルは、現在実行時型テストの段階で停止します。インタープリタはソースコンパイル済みおよび保存済みのバイトコードの両方でこれをサポートしています。
+既存の値から `CapabilityLoan<T>` を作成し、そのホルダーへの参照を `provide` に渡します。バインディングはホルダーを借用した状態に保ちます。ホルダーとその値の双方が、その環境の最後の使用まで生存していなければなりません。`get<T>()` は `Maybe<&T>` を返し、要求された型をホルダーによって登録された型と照合します。同一のフィールドを持つ別のレコードであっても、型としては別の型になります。このチェック付きルックアップのネイティブコンパイルは、実行時型テストの段階で停止します。インタープリタはソースコンパイル済みおよび保存済みのバイトコードの両方でこれをサポートしています。
 
 ### 番号付きスロット {#numbered-slots}
 
@@ -107,11 +107,11 @@ public type RecoveryContext is {
 };
 ```
 
-### `InlineCircuitBreaker` — 64 バイト {#inlinecircuitbreaker-64-bytes}
+### `EnvInlineCircuitBreaker` — 64 バイト {#inlinecircuitbreaker-64-bytes}
 
 ```verum
 @repr(C) @size(64)
-public type InlineCircuitBreaker is {
+public type EnvInlineCircuitBreaker is {
     name: [Byte; 24], name_len: UInt8,     // 最大 24 バイトのインライン名
     state: UInt8,                          // 0=Closed, 1=Open, 2=HalfOpen
     failure_count:       UInt16,
@@ -124,9 +124,9 @@ public type InlineCircuitBreaker is {
 };
 ```
 
-各環境は 8 つのコンパクトなブレーカスロットと 1 つのオーバーフローテーブルを所有します。コンパクトスロットには、最大 24 UTF-8 バイトの名前、16 ビットの失敗回数および試行回数、そしてミリ秒単位の 32 ビットクールダウン時間を保持できます。より広いポリシー、より長い名前、および追加のエントリにはテーブルが使用されます。未登録の名前を検索すると `Maybe.None` が返されます。
+各環境は 8 つのコンパクトな `EnvInlineCircuitBreaker` スロットとオーバーフローテーブル（`EnvCircuitBreakers.overflow: Maybe<Map<Text, CircuitBreaker>>`）を所有します。コンパクトスロットは最大 24 UTF-8 バイトのサービス名、16 ビットの失敗回数（`<= 65535`）および試行回数（`<= 65535`）、ミリ秒単位の 32 ビットクールダウン時間（`<= 4294967295`）を保持します。より広いポリシー、より長い名前、および 9 件目以降のエントリはオーバーフローマップへ退避し、コンパクト範囲を超えるパラメータで既存のインラインサービスを再登録すると、インラインスロットから削除されて `overflow` へ移行します。サービスは `register_circuit_breaker` で登録し、`get_circuit_breaker` で照会します（未登録の名前は `Maybe.None` を返します）。
 
-### `InlineRetryPolicy` — 32 バイト {#inlineretrypolicy-32-bytes}
+### `EnvInlineRetryPolicy` / `InlineRetryPolicy` — 32 バイト {#inlineretrypolicy-32-bytes}
 
 ```verum
 @repr(C) @size(32)
@@ -142,7 +142,7 @@ public type InlineRetryPolicy is {
 };
 ```
 
-4 つのスロットがインラインのリトライポリシーを保持します。オプションのオーバーフローマップはこの環境に属します。
+4 つのスロットがインラインのリトライポリシー（`core/runtime/env.vr` の `RecoveryContext` 内にある `EnvInlineRetryPolicy`。`core/runtime/recovery.vr` の独立型 `InlineRetryPolicy` と対になります）を保持します。オプションのオーバーフローマップはこの環境に属します。
 
 ### 継承ルール {#inheritance-rules}
 
@@ -170,14 +170,14 @@ public type ConcurrencyContext is {
 
 ## 分離モデル {#isolation-models}
 
-`Shared`、`SendOnly`、`Full` は環境設定です。`SupervisorSpawnConfig` で分離レベルや優先度の上書きを設定すると、スコープ付きの子タスクを記述できます。デタッチ済み投入（detached submission）API は、スケジューラが適用できない設定については、現在そのフューチャを呼び出し元へ返します。
+`Shared`、`SendOnly`、`Full` は環境設定です。`SupervisorSpawnConfig` で分離レベルや優先度の上書きを設定すると、スコープ付きの子タスクを記述できます。デタッチ済み投入（detached submission）API は、スケジューラが適用できない設定についてそのフューチャを呼び出し元へ返します。
 
 ## ランタイムプロファイル {#runtime-profiles}
 
 標準ライブラリは、`core/runtime/` および `core/sys/` 全体で `@cfg(runtime = "...")` タグを付けた **6 つのランタイムプロファイル**を中心に構成されています。この分類は **[ランタイムティアとプロファイル](/ja/docs/architecture/runtime-tiers#axis-3-runtime-profiles)** と一致します。
 
 :::caution{title="ランタイムプロファイルの選択"}
-これら 6 つのプロファイルは標準ライブラリの意図された分類を定義しており、各モジュールにはそれに応じた `@cfg(runtime = "...")` 属性が付与されています。しかし、**プロファイルを選択するための CLI フラグや `[build] runtime` マニフェストキーはまだ存在せず**、サポートされていない機能のビルド時拒否（たとえば `no_heap` 下での `Heap<T>` のリンク拒否など）もまだ実装されていません。現在、標準ライブラリプリコンパイラは `verum_compiler::module_utils` 内の `DEFAULT_EXCLUDED_RUNTIMES = ["embedded", "none"]` によって `embedded` と `none` プロファイルを除外し、残りの 4 つをコンパイル対象に含めています。
+これら 6 つのプロファイルは標準ライブラリの意図された分類を定義しており、各モジュールにはそれに応じた `@cfg(runtime = "...")` 属性が付与されています。プロファイルを選択する CLI フラグや `[build] runtime` マニフェストキーはなく、非対応機能のビルド時拒否（たとえば `no_heap` 下での `Heap<T>` リンク拒否など）も未実装です。標準ライブラリプリコンパイラは `verum_compiler::module_utils` の `DEFAULT_EXCLUDED_RUNTIMES = ["embedded", "none"]` によって `embedded` と `none` プロファイルを除外し、残りの 4 つをコンパイル対象に含めます。
 :::
 
 | プロファイル | エグゼキュータ | ヒープ | スレッド | I/O ドライバ | 用途 |
@@ -191,7 +191,7 @@ public type ConcurrencyContext is {
 
 ## スコープとタスクのライフサイクル {#scope-and-task-lifecycle}
 
-`core.runtime.is_initialized()` は、呼び出し元スレッドが明示的な環境スコープに入っているかどうかを報告します。`run` と `run_operation` は同期コールバックが完了するまでフレームトークンを保持します。ネストされたスコープはそれぞれ独自のフレームに入ります。リターン時またはアンワインド時に、インタープリタは直前のスレッドローカルコンテキストスロットを復元します。ネイティブアンワインドでは、コールバックに到達する前に失敗する場合があります。
+`core.runtime.is_initialized()` は `ctx_has(RUNTIME_SCOPE_SLOT)`（スロット `12_u8`）を検査し、呼び出し元スレッドがアクティブなランタイムスコープ内にあるかどうかを報告します。`run`、`run_operation`（`RuntimeOperation` 経由）、および `with_runtime<R, F>` はアフィンな `RuntimeFrame` に入ってスレッドローカルコンテキストフレームをプッシュし、そのトークンを `RUNTIME_SCOPE_SLOT` に設定して `Result<(), RuntimeScopeError>`（`Initialization(RuntimeInitError) | Context(SysContextError)`）を返します。`with_runtime` は初期化したプロファイルをアフィンな `RuntimeOwner<R>` でラップし、コールバックと環境の終了後に `Drop` で `profile.shutdown()` を実行します。ネストされたスコープは独立したフレームに入り、個別の環境を受け取ります。リターン時またはアンワインド時に、インタープリタは直前のスレッドローカルコンテキストスロットを復元します。ネイティブアンワインドはコールバックに到達する前に失敗する場合があります。
 
 `SupervisorSpawnConfig.apply_to_env(parent.fork())` は、型付きバインディングとサポートされている環境設定をスコープ付きの子環境へ適用します。返される環境はプロバイダの借用を保持し、そのスコープ内に留まります。デタッチ済み投入はアクティブな `AsyncRuntime` と型付き `JoinHandle` を使用します。拒否された投入は `ConfiguredSpawnError` を通じて元のフューチャを返します。[標準ライブラリ ランタイムリファレンス](/ja/docs/stdlib/runtime#execution-environment-runtime-env) を参照してください。
 

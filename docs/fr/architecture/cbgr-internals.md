@@ -4,7 +4,7 @@ title: Mécanismes internes de CBGR
 description: "Documentation Verum : mécanismes internes de CBGR."
 locale: "fr"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "df2a846e5b0f44d0"
+canonicalSha256: "cf15cece95c4488d"
 slug: "/fr/docs/architecture/cbgr-internals"
 ---
 
@@ -139,30 +139,48 @@ de tas segmenté inspirée de Mimalloc :
 Libérer un objet :
 1. Révoque atomiquement `header.generation` (en l’incrémentant et en gérant le
    bouclage par avancement d’époque).
-2. Coordonne le retrait via `core/mem/hazard.vr` (`Heap<T>.drop` et
-   `cbgr_dealloc`) : si une garde de danger active protège l’allocation, la
-   destruction de la charge utile et la désallocation physique sont différées
-   jusqu’à la libération de la dernière garde protectrice, qui déclenche une
-   récupération déterministe ; sinon l’emplacement est immédiatement restitué à
-   la liste libre de la page.
+2. Coordonne le retrait via `core/mem/hazard.vr` :
+   - `Heap<T>.drop` teste le prédicat de chemin rapide `hazard_domain_active()`
+     (`TABLE != 0`). Lorsqu’aucun fil n’a publié de pointeur de danger, il
+     exécute directement `@intrinsic("heap_slot_drop", self.ptr)` et
+     `cbgr_dealloc` ; lorsque le domaine est actif, il délègue à
+     `retire_cbgr_with_drop(ptr, drop_fn)`, qui révoque d’abord la génération
+     (`cbgr_invalidate`, `SeqCst`) et diffère à la fois la destruction de la
+     charge utile et la désallocation physique tant qu’une garde active
+     `HazardGuard` / `ThinRefGuard<T>` protège `ptr`.
+   - `cbgr_dealloc` passe par `retire_cbgr_raw(ptr)`, qui emprunte le chemin
+     rapide directement vers `cbgr_deallocate` lorsqu’aucun domaine de danger
+     n’est actif, et sinon révoque la génération (`cbgr_invalidate`) et diffère
+     la désallocation physique tant que `ptr` reste protégé.
+   - Si l’allocation d’un `RetiredNode` échoue par manque de mémoire (OOM)
+     pendant que `ptr` est protégé, `retire_cbgr_raw` et `retire_cbgr_with_drop`
+     conservent l’allocation révoquée et non libérée plutôt que de dérouler
+     depuis `Drop` ou de libérer un bloc protégé.
 
-Un lecteur peut publier explicitement une allocation CBGR via
-`acquire_hazard`, revérifier sa source et conserver la garde jusqu’au
-dernier accès. Un propriétaire qui retire l’allocation de la publication
-la transmet à `retire_hazard`. Le balayage à l’échelle du processus
-conserve une allocation retirée tant qu’une garde protège son adresse.
-Les lecteurs protégés et le propriétaire qui retire doivent participer à
-ce protocole.
+Le domaine de danger à l’échelle du processus (`GLOBAL_HAZARD_DOMAIN` /
+`HazardDomain`) maintient jusqu’à `MAX_THREADS = 256` lignes par fil alignées
+sur une ligne de cache contenant chacune `HAZARD_POINTERS_PER_THREAD = 8`
+emplacements atomiques de pointeurs, ainsi qu’une liste de retrait sans verrou
+balayée par lots dès `RETIRED_THRESHOLD = 64` (ou à la demande via
+`force_reclaim_all()` et `cleanup_thread_hazards()`). Un lecteur peut publier
+explicitement une allocation CBGR via `acquire_hazard`, revérifier sa source
+et conserver la garde `affine` `HazardGuard` (`ptr`, `is_protecting`,
+`release`, `release_in_place`, `Drop`) jusqu’au dernier accès ; un propriétaire
+qui retire une allocation de la publication partagée la transmet à
+`retire_hazard(ptr, size)`. Les lecteurs protégés et le propriétaire qui retire
+doivent participer à ce protocole.
 
 Le déréférencement vérifié via `ThinRef<T>.try_deref` et `deref_thin` publie un
 pointeur de danger `SeqCst` avant d’exécuter la validation complète de
 génération et d’époque sur tous les niveaux d’exécution (y compris AOT) et
 renvoie une garde `affine` à portée limitée `ThinRefGuard<T>`
-(`Deref<Target = T>`, `as_ref`, `as_ptr`, `release` et `Drop`). La garde
-conserve son emplacement de danger pendant toutes les lectures jusqu’à sa
-destruction, liant statiquement les emprunts dérivés à la portée de la garde
-tout en différant la destruction et la réutilisation de l’allocation
-sous-jacente jusqu’à sa libération.
+(`Deref<Target = T>`, `as_ref`, `as_ptr`, `release` et `Drop`). La destruction
+de `ThinRefGuard<T>` appelle `HazardGuard.release_in_place()`, qui efface
+l’emplacement de danger (`SeqCst`) et exécute `force_reclaim_all()` dès que
+`RETIRED_COUNT != 0`, assurant la récupération déterministe de la destruction
+et de la désallocation différées dès que la dernière garde protectrice est
+libérée, tandis que les emprunts dérivés restent statiquement liés à la portée
+de la garde.
 
 ## Bouclage de génération {#generation-wraparound}
 
@@ -435,7 +453,7 @@ Les configurations partagent une forme uniforme :
 | `enable_promotion`     | `true`  | Interrupteur principal. À `false`, chaque référence retombe sur `KeepManagedConservative` quelle que soit l’analyse. |
 | `extra_conservative`   | `false` | Ajoute les vérifications de sûreté pour le franchissement async/await et les chemins d’exception au verdict de promotion. `aggressive()` le désactive ; `conservative()` l’active. |
 | `allow_heap_promotion` | `false` | À `false` (par défaut), une référence ayant `is_stack_allocated == false` retombe sur `KeepManagedConservative` même lorsque l’analyse de dominance + analyse d’échappement approuvent. C’est le choix par défaut sûr — les promotions enracinées sur le tas nécessitent une analyse de vivacité supplémentaire que l’analyseur n’a pas produite pour cette référence. `PromotionConfig::aggressive()` le passe à `true`. |
-| `confidence_threshold` | `0.95`  | Réservé pour le futur chemin de décision étiqueté par confiance. Actuellement informatif. |
+| `confidence_threshold` | `0.95`  | Seuil de confiance informatif enregistré dans la configuration de promotion. |
 
 Constructeurs de commodité :
 

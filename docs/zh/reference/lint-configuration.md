@@ -4,7 +4,7 @@ title: Lint 配置
 description: "Verum 文档：Lint 配置。"
 locale: "zh"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "06b837ceb087a6e3"
+canonicalSha256: "6dc0d45c19e06867"
 slug: "/zh/docs/reference/lint-configuration"
 ---
 
@@ -19,7 +19,7 @@ slug: "/zh/docs/reference/lint-configuration"
 - **上下文感知（Context-aware）** — `using [Database, Logger]` 子句是一等规则输入。
 - **CBGR 层级感知（CBGR-tier-aware）** — 受管 `&`（约 15 ns）、`&checked`（0 ns）与 `&unsafe` 都会体现在诊断信息中，并可通过预算规则强制执行每模块的开销上限。
 
-下文参考涵盖当前 `verum lint` 支持的全部配置项。
+下文参考记录了 `verum lint` 的完整配置模式。
 
 ## 快速开始 {#quick-start}
 
@@ -339,7 +339,7 @@ error[deprecated-syntax]: Use 'Heap.new(x)' instead of 'Box::new(x)'
 
 脱字符的长度会沿着起始列处的类标识符词法单元延伸，上限为 80 个字符，以免超长行占满整个屏幕。ANSI 颜色通过现有的 `--color` 感知路径添加；设置 `NO_COLOR=1` 会生成完全相同的单色诊断输出——非常适用于会剥离 ANSI 转义码的 CI 日志。
 
-此格式是面向人类读者的推荐默认格式。`pretty` 格式仍然可用（且目前为默认值），以向后兼容依赖 grep 解析其输出的现有脚本。
+此格式是面向人类读者的推荐默认格式。`pretty` 格式仍然可用（且为默认值），以兼容解析其输出的现有脚本。
 
 ### `--format json` — 换行分隔的 JSON {#format-json-newline-delimited-json}
 
@@ -363,7 +363,7 @@ error[deprecated-syntax]: Use 'Heap.new(x)' instead of 'Box::new(x)'
 | 字段 | 类型 | 说明 |
 |------|------|------|
 | `event` | 字符串 | 诊断行固定为 `"lint"` |
-| `schema_version` | 整数 | 当前为 `1` |
+| `schema_version` | 整数 | `1` |
 | `rule` | 字符串 | kebab-case 规则名称 |
 | `level` | 字符串 | `error` \| `warning` \| `info` \| `hint` \| `off` |
 | `file` | 字符串 | 相对于调用目录的路径 |
@@ -435,11 +435,11 @@ fn experiment() { … }
 2. **一个版本的宽限期。** 在此窗口期内两个名称均有效；旧名称上的抑制配置仍会作用于新规则触发的诊断。
 3. **移除。** 下一个次版本会同时从规则目录和已弃用映射表中删除该条目。仍引用旧名称的配置将在 `--validate-config` 时失败。
 
-目前框架自带的弃用列表为空——尚未有规则被重命名。相关基础设施已经就绪，以确保首次弃用能够平稳落地。
+在通过此弃用流程重命名或退役规则之前，已弃用规则列表为空。
 
 ## Lint 规则组 {#lint-groups}
 
-`extends` 既接受四个内置预设，也接受用于按需启用规则族的 `verum<group>` 句柄。当你希望一次性开启一组具名规则而无需在 `[lint.severity]` 中逐一列举规则名时，可以使用规则组。
+`extends` 既接受四个内置预设，也接受用于按需启用规则族的 `verum::<group>` 句柄。当你希望一次性开启一组具名规则而无需在 `[lint.severity]` 中逐一列举规则名时，可以使用规则组。
 
 ```toml
 [lint]
@@ -450,11 +450,11 @@ extends = "verum::strict"
 
 | 规则组 | 成员 |
 |--------|------|
-| `verum.correctness` | 所有 error 级别的规则。用于捕获实际 bug 的最低限度门禁。 |
-| `verum.strict` | 所有 safety + verification 规则，外加所有 error 级别的规则。CI 级别严格度。 |
-| `verum.pedantic` | 所有 hint 级别的规则。适用于代码库重构模式。 |
-| `verum.nursery` | 实验性规则（`inconsistent-public-doc`、`unused-public`、`mount-cycle-via-stdlib`）。在所有其他预设中默认关闭。 |
-| `verum.deprecated` | 计划移除的规则。目前为空；随着规则重命名落地，将通过弃用框架逐步填充。 |
+| `verum::correctness` | 所有 error 级别的规则。用于捕获实际 bug 的最低限度门禁。 |
+| `verum::strict` | 所有 safety + verification 规则，外加所有 error 级别的规则。CI 级别严格度。 |
+| `verum::pedantic` | 所有 hint 级别的规则。适用于代码库重构模式。 |
+| `verum::nursery` | 实验性规则（`inconsistent-public-doc`、`unused-public`、`mount-cycle-via-stdlib`）。在所有其他预设中默认关闭。 |
+| `verum::deprecated` | 计划移除的规则；当没有规则被弃用时为空。 |
 
 运行 `verum lint --list-groups` 可打印每个规则组及其当前成员规则——注册表是唯一权威来源，因此该命令的输出始终与二进制文件实际应用的规则保持一致。
 

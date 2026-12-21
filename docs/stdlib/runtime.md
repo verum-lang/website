@@ -8,9 +8,9 @@ status_defects:
   - area: "native threads in the interpreter"
     summary: "pthread creation, join and detach refuse explicitly. The interpreter does not provide isolated concurrent execution of native thread callbacks."
   - area: "thread pool"
-    summary: "Submitting and joining work runs under the interpreter. Retrieving a value through a task handle is still being filled in — use a channel to carry the result meanwhile."
+    summary: "Submitting and joining work runs under the interpreter. Retrieving a value through a task handle is unimplemented; pass results through a channel instead."
   - area: "context bridge"
-    summary: "Context slots read and write correctly from one task. Two tasks writing the same slot in parallel is not yet coherent; confine a context to the task that provided it."
+    summary: "Context slots read and write correctly from one task. Two tasks writing the same slot in parallel is not coherent; confine a context to the task that provided it."
   - area: "stack allocation"
     summary: "The allocators are self-contained and available, but a method on an `implement` block parameterised by a const generic does not resolve, which is most of the ergonomic surface. Call the free functions directly."
   - area: "text"
@@ -53,9 +53,9 @@ The table below summarizes per-submodule conformance status across
 | `runtime.text` | partial | one Unicode case-category pair classified wrongly |
 | `runtime.async_ops` | partial | elapsed time measured across a sleep is unreliable |
 | `runtime.ctx_bridge` | partial | parallel writes to one context slot are not coherent |
-| `runtime.pool` | partial | submit and join run; retrieving a value through a handle is being filled in |
+| `runtime.pool` | partial | submit and join run; retrieving a value through a handle is unimplemented |
 | `runtime.thread` | partial | Explicitly scoped to `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))` (FreeBSD is excluded at the module boundary). macOS native threads support spawn, join and detach; the interpreter captures its call stack and refuses native thread creation. |
-| `runtime.config` | partial | two display paths pending |
+| `runtime.config` | partial | two display paths incomplete |
 | `runtime.stack_alloc` | partial | Stack, arena and pool allocations run in source-compiled and saved VBC; archive lookup for const-generic methods has a separate limitation. |
 | `runtime.recovery` | partial | a foreign `Drop` implementation on a scope guard is not run |
 | `runtime.spawn` | partial | configured detached tasks require scheduler support for their options |
@@ -75,8 +75,8 @@ safe access to the returned reference.
 
 Mutex guard lifetime also remains incomplete: an interpreter check can
 report the mutex unlocked while the guard is still in scope. General
-native owned-resource destruction and lock-guard cleanup are not yet
-reliable. See [mutex limitations](./sync.md#mutex) and
+native owned-resource destruction and lock-guard cleanup remain
+incomplete. See [mutex limitations](./sync.md#mutex) and
 [resource lifetime](/docs/language/references#resource-lifetime).
 
 ## Module map
@@ -101,18 +101,30 @@ reliable. See [mutex limitations](./sync.md#mutex) and
 
 ## Execution environment — `runtime.env`
 
-`ExecutionEnv.new()` creates a root. `root.fork()` creates a child with a
-separate identity and binding tables. To scope an environment to a synchronous
-operation, call `core.runtime.run` with a function taking `&mut ExecutionEnv`,
-or implement `RuntimeOperation` and pass the value to `run_operation`.
-Nested calls have independent environments. The interpreter restores the
-enclosing context slots on normal return and panic. Native callback entry
-can still fail during an owned-value copy.
+`ExecutionEnv.new()` creates a standalone root with no attached allocator,
+executor, or I/O driver; `root.fork()` creates a child with a fresh ID,
+generation tracker, circuit-breaker table, and defer stack while inheriting
+capability bindings, retry policies, and configured runtime services.
 
-A capability holder borrows its original value. Keep the value and the holder
-alive for every environment that uses them. This example replaces a quota in
-a child and reads both quotas back. The checked lookup runs in the interpreter.
-Native compilation currently stops at the dynamic type test.
+To scope an environment to a synchronous operation, call
+`core.runtime.run(operation: fn(&mut ExecutionEnv)) -> Result<(), RuntimeScopeError>`,
+or implement the `RuntimeOperation` protocol (`fn apply(self, env: &mut ExecutionEnv)`)
+and pass the value to `run_operation`. Scoped entry pushes a thread-local
+context frame and records its frame token in `RUNTIME_SCOPE_SLOT` (slot
+`12_u8`), so `core.runtime.is_initialized()` reports whether the calling
+thread is inside an active runtime scope. Nested calls push independent frames
+and receive distinct environments; dropping the internal affine `RuntimeFrame`
+guard pops the frame on both normal return and unwind in the interpreter.
+Initialization and context-frame failures return `RuntimeScopeError`
+(`Initialization(RuntimeInitError) | Context(SysContextError)`). Native
+callback entry can fail during an owned-value copy.
+
+A `CapabilityLoan<T>` (`CapabilityLoan.new(&value)`) holds a typed borrow that
+`CapabilityBinding.from(&loan)` stores in `CapabilityContext`'s numbered
+`slots` or dynamic `dynamic_ctx` tables. Keep both the value and the loan
+holder alive for every environment that borrows them. This example overrides a
+quota in a child and reads both quotas back. The checked lookup runs in the
+interpreter; native compilation stops at the dynamic type test.
 
 ```verum
 mount core.runtime.env.{CapabilityContext, CapabilityLoan};
@@ -133,6 +145,23 @@ fn main() {
 }
 ```
 
+`RecoveryContext` embeds task-local fault-tolerance state inline to avoid
+heap allocation on the hot path:
+
+- **Circuit breakers (`EnvCircuitBreakers`):** eight inline 64-byte
+  `EnvInlineCircuitBreaker` slots store services whose names fit in 24 UTF-8
+  bytes and whose policy bounds fit `failures_to_open <= 65535`,
+  `trial_limit <= 65535`, and `cooldown_ms <= 4294967295`. Wider policies,
+  longer names, and entries beyond eight spill into an owned heap map
+  (`overflow: Maybe<Map<Text, CircuitBreaker>>`); re-registering an inline
+  service with parameters outside the compact limits removes its inline slot
+  and moves it into `overflow`. Register and query services through
+  `register_circuit_breaker(name, config)` and `get_circuit_breaker(&name)`.
+- **Retry policies and defers:** four inline 32-byte `EnvInlineRetryPolicy`
+  slots with an optional `retry_policies_overflow: Maybe<Map<TypeId, RecoveryRetryPolicy>>`,
+  plus a LIFO `defer_stack` driven by `push_defer` / `run_defers` (executed
+  automatically by `ExecutionEnv.cleanup` on `Drop`).
+
 `SupervisorSpawnConfig.with_context(&holder)` supplies the same kind of
 binding to `apply_to_env(parent.fork())`. Detached `spawn_with` accepts a
 `Send` future with a `Send` output and returns a `Result`. Its success value
@@ -143,11 +172,19 @@ executor cannot retain across polls. See [environment fields and fork semantics]
 
 ## Runtime configuration
 
-`with_runtime<R>(callback)` initializes the selected profile and lends its
-services to a synchronous callback. The profile's `shutdown` runs once after
-the callback on ordinary return or panic in the interpreter. The callback's
-first argument borrows the profile and its second borrows the environment.
-`run` and `run_operation` create a scope without a custom profile.
+`with_runtime<R, F>(operation)` initializes profile `R: RuntimeConfig`, enters
+a `RUNTIME_SCOPE_SLOT` frame, builds an `ExecutionEnv` configured with borrowed
+handles to the profile's allocator (plus executor and I/O driver when the
+`async` / `io` features are active), and lends `(&R, &mut ExecutionEnv)` to the
+synchronous callback. An internal affine `RuntimeOwner<R>` guard guarantees
+`profile.shutdown()` runs once after the callback and its environment finish,
+on both normal return and unwind in the interpreter. `run` and `run_operation`
+create a scope without initializing a custom profile.
+
+Host profiles (`FullRuntime`, `SingleThreadRuntime`, `SyncRuntime`) back their
+`RuntimeAllocator` with `TieredAllocator` or `SimpleAllocator` (pairing with
+`ProfileTls` thread-local lease tracking on macOS); `EmbeddedRuntime` uses an
+inline `StackAllocator<4096>` with `NoopExecutor` and `NoopDriver`.
 
 `core.runtime.config.RuntimeConfig` associates each profile with an allocator,
 an executor and an I/O driver. Every executor has a lifecycle. Code generic over
@@ -642,7 +679,7 @@ fn main() {
 
 The interpreter executes jobs submitted with `submit` and `global_submit` on the calling thread. On Darwin, native workers
 execute the callback on operating-system threads. Other native targets do not
-yet provide this pool. A positive worker count selects the size of a local
+provide this pool. A positive worker count selects the size of a local
 pool. Passing zero or a negative count selects four workers.
 
 For a job that publishes its own completion, use `pool.dispatch(callback, arg)`
@@ -767,7 +804,7 @@ fn pooled_byte() -> Bool {
 }
 ```
 
-The concrete types and calls through `Alloc` work in source-compiled and saved VBC. Loading a const-generic method through the standard-library archive still has a separate method-lookup limitation.
+The concrete types and calls through `Alloc` work in source-compiled and saved VBC. Loading a const-generic method through the standard-library archive has a separate method-lookup limitation.
 
 ```verum
 public type Arena is { /* stack-backed */ };

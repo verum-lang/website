@@ -18,7 +18,7 @@ Not every theorem can, or should, be re-proved from first principles.
 
 - **HTT 6.2.2.7** (Lurie's *Higher Topos Theory*) states that the
   ∞-category of sheaves on a small ∞-site is an ∞-topos. No
-  mechanised proof of HTT exists in any proof assistant today.
+  mechanised proof of HTT exists in any proof assistant.
 - **Connes 2008 axiom (vii)** (the first-order condition in
   Connes–Chamseddine's spectral-triple reconstruction theorem) is a
   well-known 7-axiom package; nobody has mechanised the surrounding
@@ -59,9 +59,9 @@ Two arguments, always in this order:
 
 1. A **framework identifier** — short, machine-readable, `snake_case`.
    Convention: match the file under `core/math/frameworks/<name>.vr`
-   where the framework's full axiom package lives. The stdlib ships
-   eleven canonical packages today; the right-hand column says how
-   many axioms ship in each:
+   where the framework's full axiom package lives. The stdlib provides
+   eleven canonical packages; the right-hand column lists the axiom
+   count in each:
 
    | Identifier                | Source                                                    | Stdlib file                                          | Axioms |
    |---------------------------|-----------------------------------------------------------|------------------------------------------------------|-------:|
@@ -77,8 +77,8 @@ Two arguments, always in this order:
    | `diakrisis_extensions`    | Diakrisis foundational extensions                         | `core/math/frameworks/diakrisis_extensions.vr`       | 4      |
    | `diakrisis_stack_model`   | Diakrisis stack-model theorems                            | `core/math/frameworks/diakrisis_stack_model.vr`      | 6      |
 
-   **71 framework axioms across 11 frameworks** ship in the stdlib
-   today (verified via `grep -c "@framework(" core/math/frameworks/*.vr`).
+   The stdlib provides **71 framework axioms across 11 frameworks**
+   under `core/math/frameworks/`.
    Adding a new framework is a matter of dropping a new file into
    `core/math/frameworks/` and citing it from proofs. The audit CLI
    discovers them automatically; `verum audit --framework-axioms`
@@ -154,7 +154,7 @@ Framework-axiom trusted boundary
   ```bash
   $ verum audit --framework-axioms
   ...
-  ⚠  1 malformed @framework(...) marker(s) found:
+  Warning: 1 malformed @framework(...) marker(s) found:
     · src/bad.vr on missing_second_arg  —  expected @framework(<ident>, "<citation>")
 
   Error: 1 malformed @framework(...) attribute(s) — expected
@@ -283,7 +283,7 @@ before accepting `bures_topology_is_topos` as a valid result.
 
 - **[Gradual verification](/docs/verification/gradual-verification#framework-axioms-making-trusted-boundaries-visible)**
   — the section that introduces the attribute in the context of the
-  9-strategy spectrum.
+  13-strategy spectrum.
 - **[Architecture → trusted kernel](/docs/architecture/verification-pipeline#trusted-kernel)**
   — how `AxiomRegistry::register` plugs into the LCF check loop.
 - **[Contracts](/docs/verification/contracts)** — `requires` /

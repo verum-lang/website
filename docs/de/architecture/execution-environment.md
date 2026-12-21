@@ -4,7 +4,7 @@ title: "Ausführungsumgebung (θ+)"
 description: "Wie Speicher, Capabilities, Fehlerbehebung und Nebenläufigkeit in einer Laufzeitstruktur zusammenwirken — die Interna der Verum-Laufzeit, dokumentiert anhand der Implementierung."
 locale: "de"
 canonicalId: "architecture/execution-environment"
-canonicalSha256: "91041527b083c0ad"
+canonicalSha256: "02f6dbe8f1feb6c7"
 slug: "/de/docs/architecture/execution-environment"
 ---
 
@@ -99,7 +99,7 @@ diesen Halter an `provide`. Eine Bindung hält den Halter ausgeliehen. Sowohl de
 als auch sein Wert müssen bis zur letzten Verwendung der Umgebung leben. `get<T>()`
 gibt `Maybe<&T>` zurück und prüft den angeforderten Typ gegen den vom Halter
 registrierten Typ. Ein anderer Record mit identischen Feldern ist ein anderer Typ.
-Die native Kompilierung dieses geprüften Lookups stoppt derzeit beim Laufzeit-Typtest.
+Die native Kompilierung dieses geprüften Lookups stoppt beim Laufzeit-Typtest.
 Der Interpreter unterstützt ihn in quellkompiliertem sowie in gespeichertem Bytecode.
 
 ### Nummerierte Slots {#numbered-slots}
@@ -132,11 +132,11 @@ public type RecoveryContext is {
 };
 ```
 
-### `InlineCircuitBreaker` — 64 Bytes {#inlinecircuitbreaker-64-bytes}
+### `EnvInlineCircuitBreaker` — 64 Bytes {#inlinecircuitbreaker-64-bytes}
 
 ```verum
 @repr(C) @size(64)
-public type InlineCircuitBreaker is {
+public type EnvInlineCircuitBreaker is {
     name: [Byte; 24], name_len: UInt8,     // bis zu 24 Zeichen Inline-Name
     state: UInt8,                          // 0=Closed, 1=Open, 2=HalfOpen
     failure_count:       UInt16,
@@ -149,13 +149,19 @@ public type InlineCircuitBreaker is {
 };
 ```
 
-Jede Umgebung besitzt acht kompakte Breaker-Slots und eine Überlauftabelle. Ein
-kompakter Slot kann einen Namen von bis zu 24 UTF-8-Bytes, 16-Bit-Fehler- und
-Versuchszähler sowie eine 32-Bit-Abklingzeit in Millisekunden aufnehmen. Größere Richtlinien, längere
-Namen und zusätzliche Einträge nutzen die Tabelle. Die Abfrage eines unregistrierten Namens
-gibt `Maybe.None` zurück.
+Jede Umgebung besitzt acht kompakte `EnvInlineCircuitBreaker`-Slots und eine
+Überlauftabelle (`EnvCircuitBreakers.overflow: Maybe<Map<Text, CircuitBreaker>>`).
+Ein kompakter Slot speichert einen Dienstnamen von bis zu 24 UTF-8-Bytes,
+16-Bit-Fehler- (`<= 65535`) und Versuchszähler (`<= 65535`) sowie eine
+32-Bit-Abklingzeit in Millisekunden (`<= 4294967295`). Größere Richtlinien,
+längere Namen und zusätzliche Einträge laufen in die Überlauf-Map über; die
+erneute Registrierung eines Inline-Dienstes mit Parametern außerhalb der
+kompakten Grenzen entfernt seinen Inline-Slot und migriert ihn in `overflow`.
+Dienste werden über `register_circuit_breaker` registriert und über
+`get_circuit_breaker` abgefragt, das für unregistrierte Namen `Maybe.None`
+zurückgibt.
 
-### `InlineRetryPolicy` — 32 Bytes {#inlineretrypolicy-32-bytes}
+### `EnvInlineRetryPolicy` / `InlineRetryPolicy` — 32 Bytes {#inlineretrypolicy-32-bytes}
 
 ```verum
 @repr(C) @size(32)
@@ -171,7 +177,10 @@ public type InlineRetryPolicy is {
 };
 ```
 
-Vier Slots nehmen Inline-Wiederholungsrichtlinien auf. Die optionale Überlauf-Map gehört zur Umgebung.
+Vier Slots nehmen Inline-Wiederholungsrichtlinien auf (`EnvInlineRetryPolicy`
+in `RecoveryContext` in `core/runtime/env.vr`, als Gegenstück zum eigenständigen
+`InlineRetryPolicy` in `core/runtime/recovery.vr`). Die optionale Überlauf-Map
+gehört zur Umgebung.
 
 ### Vererbungsregeln {#inheritance-rules}
 
@@ -206,7 +215,7 @@ Speicher. Eine eigenständige Wurzel lässt Executor und I/O-Treiber leer.
 
 `Shared`, `SendOnly` und `Full` sind Umgebungseinstellungen. Das Setzen einer Isolations-
 oder Prioritätsüberschreibung in einer `SupervisorSpawnConfig` beschreibt ein gescoptes Kind.
-Die abgekoppelte Einreichungs-API (Detached Submission) gibt das Future derzeit an den Aufrufer zurück,
+Die abgekoppelte Einreichungs-API (Detached Submission) gibt das Future an den Aufrufer zurück,
 wenn der Scheduler Einstellungen nicht anwenden kann.
 
 ## Laufzeitprofile {#runtime-profiles}
@@ -217,11 +226,11 @@ entspricht **[Laufzeitstufen und -profile](/de/docs/architecture/runtime-tiers#a
 
 :::caution{title="Auswahl des Laufzeitprofils"}
 Diese sechs Profile definieren die vorgesehene Taxonomie der Standardbibliothek, und
-Module tragen entsprechend `@cfg(runtime = "...")`-Attribute. Es gibt jedoch
-**noch kein CLI-Flag und keinen `[build] runtime`-Manifestschlüssel zur Auswahl eines Profils**,
-und eine Zurückweisung nicht unterstützter Features zur Build-Zeit (wie etwa die Weigerung,
-`Heap<T>` unter `no_heap` zu linken) ist noch nicht implementiert. Heute schließt der
-Stdlib-Precompiler die Profile `embedded` und `none` über
+Module tragen entsprechend `@cfg(runtime = "...")`-Attribute. Ein CLI-Flag oder ein
+`[build] runtime`-Manifestschlüssel zur Auswahl eines Profils existiert nicht, und
+eine Zurückweisung nicht unterstützter Features zur Build-Zeit (wie die Weigerung,
+`Heap<T>` unter `no_heap` zu linken) ist nicht implementiert. Der Stdlib-Precompiler
+schließt die Profile `embedded` und `none` über
 `DEFAULT_EXCLUDED_RUNTIMES = ["embedded", "none"]` in
 `verum_compiler::module_utils` aus, während die übrigen vier einkompiliert bleiben.
 :::
@@ -237,11 +246,18 @@ Stdlib-Precompiler die Profile `embedded` und `none` über
 
 ## Gültigkeitsbereich und Task-Lebenszyklus {#scope-and-task-lifecycle}
 
-`core.runtime.is_initialized()` meldet, ob der aufrufende Thread einen expliziten
-Umgebungs-Scope betreten hat. `run` und `run_operation` halten ein Frame-Token,
-bis der synchrone Callback abgeschlossen ist. Verschachtelte Scopes betreten ihre eigenen
-Frames. Bei Rückkehr oder Unwind stellt der Interpreter die vorherigen Thread-lokalen
-Kontext-Slots wieder her. Ein nativer Unwind kann noch fehlschlagen, bevor er den Callback erreicht.
+`core.runtime.is_initialized()` prüft `ctx_has(RUNTIME_SCOPE_SLOT)` (Slot `12_u8`),
+um zu melden, ob sich der aufrufende Thread in einem aktiven Laufzeit-Scope befindet.
+`run`, `run_operation` (über `RuntimeOperation`) und `with_runtime<R, F>` treten in
+einen affinen `RuntimeFrame` ein, der einen thread-lokalen Kontext-Frame auf den
+Stack legt und dessen Token in `RUNTIME_SCOPE_SLOT` einträgt; der Rückgabetyp ist
+`Result<(), RuntimeScopeError>` (`Initialization(RuntimeInitError) | Context(SysContextError)`).
+`with_runtime` kapselt das initialisierte Profil zusätzlich in einem affinen
+`RuntimeOwner<R>`, dessen `Drop` nach Abschluss des Callbacks und der Umgebung
+`profile.shutdown()` ausführt. Verschachtelte Scopes legen unabhängige Frames an und
+erhalten eigene Umgebungen; bei Rückkehr oder Unwind stellt der Interpreter die
+vorherigen thread-lokalen Kontext-Slots wieder her. Ein nativer Unwind kann
+fehlschlagen, bevor der Callback erreicht wird.
 
 `SupervisorSpawnConfig.apply_to_env(parent.fork())` wendet typisierte Bindungen
 und unterstützte Umgebungseinstellungen auf ein gescoptes Kind an. Die zurückgegebene Umgebung

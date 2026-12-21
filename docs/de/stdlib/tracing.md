@@ -4,7 +4,7 @@ description: "Identifikatoren, Span-Kontexte, Spans, Sampler, Prozessoren, Expor
 status: partial
 locale: "de"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "61f5cf63ba14e1a5"
+canonicalSha256: "8216ada8e674812d"
 slug: "/de/docs/stdlib/tracing"
 ---
 
@@ -30,7 +30,7 @@ jeweils mit einer `…Custom`-Variante, die eine Benutzerimplementierung des
 zugehörigen öffentlichen Protokolls (`Sampler`, `SpanProcessor`, `SpanExporter`,
 `IdGenerator`) trägt. Die Handles dispatchen statisch; die
 `…Custom`-Varianten bilden die Vorwärtskompatibilitäts-Nahtstelle für
-Protokollobjekt-Dispatch (siehe [Aktuelle Einschränkungen](#current-limitations)).
+Protokollobjekt-Dispatch (siehe [Einschränkungen](#current-limitations)).
 
 ## Spezifikationsabgleich {#spec-alignment}
 
@@ -169,7 +169,7 @@ public type IdGenerator is protocol {
 `IdGeneratorHandle` wählt die Quelle: `default_id_generator()` (der
 SplitMix64-Stream) oder `custom_id_generator(Shared.new(MyGen {}) as Shared<dyn IdGenerator>)`
 (siehe den Hinweis zu benutzerdefinierten Stufen unter
-[Aktuelle Einschränkungen](#current-limitations)).
+[Einschränkungen](#current-limitations)).
 
 ## `SpanContext`, `TraceFlags`, `TraceState` {#spancontext-traceflags-tracestate}
 
@@ -532,8 +532,8 @@ Zeilenformat von `ExporterHandle.stdout()`:
 Exporte nach `shutdown` schlagen mit `ExportErrorKind.ShutDown` fehl.
 Übertragungsprotokoll-Exporter (OTLP/gRPC, OTLP/HTTP, Jaeger, Zipkin,
 Anbieterformate) liegen bewusst außerhalb des Kernbaums: Sie leben in eigenen
-Cogs und implementieren das Drei-Methoden-Protokoll. Derzeit wird keiner davon
-innerhalb von `core.tracing` ausgeliefert.
+Cogs und implementieren das Drei-Methoden-Protokoll, statt innerhalb von
+`core.tracing` ausgeliefert zu werden.
 
 ### Strukturierte Pipeline-Fehler {#structured-pipeline-errors}
 
@@ -637,9 +637,9 @@ fn process_order(order: Order) using [Tracer, Database] {
 Der `Span`-Typ des Kontexts **ist** `core.tracing.span.Span` — es gibt keine
 parallele Definition. Tests stellen einen Mock bereit; die Produktion
 installiert einen Provider, der an `core.tracing.get_tracer(...)` delegiert.
-Ein fertiger Produktions-Provider, der den Kontext mit dem globalen
-`TracerProvider` verbindet, ist noch nicht gelandet, daher verdrahten
-Anwendungen diese Delegation vorerst selbst. Siehe
+In `core.tracing` ist kein vorgefertigter Produktions-Provider enthalten, der
+den Kontext mit dem globalen `TracerProvider` verbindet; Anwendungen verdrahten
+diese Delegation daher direkt. Siehe
 [`stdlib/context`](/de/docs/stdlib/context) für das Kontextsystem selbst.
 
 ## Grenzwerte {#limits-reference}
@@ -674,33 +674,32 @@ Entwurfsbudgets für den heißen Pfad:
 | `W3CTraceContext.inject` | Hex-Kodierung fester Breite in zwei Header-Zeichenketten |
 | `SpanContext.clone()` | kopiert IDs + Flags; tiefe Kopie der `trace_state`-Einträge (meist null) |
 
-## Aktuelle Einschränkungen {#current-limitations}
+## Einschränkungen {#current-limitations}
 
-1. **Benutzerdefinierte (`…Custom`) Pipeline-Stufen können noch nicht aufgerufen werden.**
+1. **Benutzerdefinierte (`…Custom`) Pipeline-Stufen können nicht aufgerufen werden.**
    Protokollobjekt-Dispatch (`Shared<dyn Sampler>` und Verwandte) ist im
-   VBC-Interpreter noch nicht betriebsbereit: Das Konstruieren und
+   VBC-Interpreter nicht implementiert: Das Konstruieren und
    Konfigurieren einer benutzerdefinierten Stufe funktioniert, aber der erste
    Aufruf hinein löst eine Panic aus. Die Closed-World-Handle-Varianten decken
-   jede Stufe im Quellbaum ab; die `…Custom`-Varianten werden ohne
-   API-Änderung aktiv, sobald die Sprachlücke geschlossen ist. Bis dahin können
-   Sampler / Prozessoren / Exporter von Drittanbietern nicht ausgeführt werden.
+   jede Stufe im Quellbaum ab; Sampler, Prozessoren und Exporter von
+   Drittanbietern setzen Protokollobjekt-Dispatch voraus, bevor sie ausgeführt
+   werden können.
 2. **`SpanProcessor.on_start` erhält den Kontext des Spans, nicht den
-   aktiven `Span`** — benutzerdefinierte Prozessoren können (sobald sie
-   dispatchfähig sind) Span-Starts beobachten, den Span aber nicht an Ort und
-   Stelle anreichern.
+   aktiven `Span`** — benutzerdefinierte Prozessoren können Span-Starts
+   beobachten, den Span aber nicht an Ort und Stelle anreichern.
 3. **Im Quellbaum enthaltene Exporter sind `noop`, `stdout` und `in_memory`.**
    OTLP- und Anbieter-Exporter sind separate Cogs hinter dem
-   `SpanExporter`-Protokoll und erben vorerst Einschränkung 1.
+   `SpanExporter`-Protokoll und erben Einschränkung 1.
 4. **Keine prozessinterne Propagierung des „aktuellen Spans“.** Eltern-Kind-Beziehungen
    sind explizit — übergeben Sie den Eltern-`SpanContext` an `start_span`;
    prozessübergreifende Propagierung über W3C-Header wird vollständig
    unterstützt.
-5. **Der `Tracer`-DI-Kontext besitzt keinen fertigen Produktions-Provider** —
-   Anwendungen überbrücken ihn selbst zu `get_tracer`.
-6. **Das Laufzeitverhalten des Batch-Workers und ein Teil der AOT-Stufe werden
-   noch konformitätsseitig abgesichert.** Die Suiten für Identifikatoren,
-   Kontext, Spans und Sampler sind unter AOT grün; die übrigen Suiten folgen
-   laufenden Compiler-Arbeiten.
+5. **Der `Tracer`-DI-Kontext besitzt keinen integrierten Produktions-Provider** —
+   Anwendungen überbrücken ihn direkt zu `get_tracer`.
+6. **Das Laufzeitverhalten des Batch-Workers und Teile der AOT-Stufe haben nur
+   teilweise Konformitätsabdeckung.** Die Suiten für Identifikatoren,
+   Kontext, Spans und Sampler bestehen unter AOT; die übrigen Suiten bleiben
+   teilweise abgedeckt.
 
 ## Siehe auch {#see-also}
 

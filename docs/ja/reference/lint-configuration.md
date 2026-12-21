@@ -4,7 +4,7 @@ title: Lint 設定
 description: "Verum ドキュメント: Lint 設定。"
 locale: "ja"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "06b837ceb087a6e3"
+canonicalSha256: "6dc0d45c19e06867"
 slug: "/ja/docs/reference/lint-configuration"
 ---
 
@@ -19,7 +19,7 @@ slug: "/ja/docs/reference/lint-configuration"
 - **コンテキスト対応（Context-aware）** — `using [Database, Logger]` 節が第一級のルール入力として扱われます。
 - **CBGR ティア対応（CBGR-tier-aware）** — 管理された `&`（約 15 ns）と `&checked`（0 ns）と `&unsafe` の違いが診断に表れ、バジェットルールによってモジュールごとのコスト上限が強制されます。
 
-以下のリファレンスでは、現在の `verum lint` が受け付けるすべての設定項目を網羅しています。
+以下のリファレンスでは、`verum lint` の完全な設定スキーマを解説します。
 
 ## クイックスタート {#quick-start}
 
@@ -338,7 +338,7 @@ error[deprecated-syntax]: Use 'Heap.new(x)' instead of 'Box::new(x)'
 
 キャレットの長さはその列から始まる識別子様トークンを辿り、極端に長い行で画面が埋め尽くされないよう最大 80 文字に制限されます。ANSI カラーは既存の `--color` 対応パスを通じて付加されます。`NO_COLOR=1` を設定すると、同じ診断がモノクロで出力されます — ANSI を除去する CI ログで便利です。
 
-人間が読む場合はこの形式が推奨デフォルトです。`pretty` 形式は、その出力を grep する既存スクリプトとの後方互換性のために引き続き利用可能です（現在はこれがデフォルトです）。
+人間が読む場合はこの形式が推奨デフォルトです。`pretty` 形式は、その出力を解析する既存スクリプトとの互換性のために引き続き利用可能です（デフォルトはこの形式です）。
 
 ### `--format json` — 改行区切り JSON {#format-json-newline-delimited-json}
 
@@ -362,7 +362,7 @@ error[deprecated-syntax]: Use 'Heap.new(x)' instead of 'Box::new(x)'
 | フィールド | 型 | 備考 |
 |-------|------|-------|
 | `event` | string | 診断行では常に `"lint"` |
-| `schema_version` | integer | 現在は `1` |
+| `schema_version` | integer | `1` |
 | `rule` | string | ケバブケース（kebab-case）のルール名 |
 | `level` | string | `error` \| `warning` \| `info` \| `hint` \| `off` |
 | `file` | string | 実行ディレクトリからの相対パス |
@@ -434,11 +434,11 @@ fn experiment() { … }
 2. **1 リリースの猶予期間。** この期間中は新旧どちらの名前も機能し、古い名前への抑制指定も新しいルールの発火に引き続き適用されます。
 3. **削除。** 次のマイナーリリースで、カタログと非推奨マップの両方からエントリが削除されます。まだ古い名前を参照している設定は `--validate-config` で失敗します。
 
-現在のフレームワークは空の非推奨リストで出荷されており、まだ名前が変更されたルールはありません。最初の非推奨化をクリーンに導入するための基盤はすでに整っています。
+この非推奨化ワークフローを通じてルールが名前変更または廃止されるまで、非推奨ルール一覧は空です。
 
 ## リントグループ {#lint-groups}
 
-`extends` は 4 つの組み込みプリセットに*加えて*、オプトインのルール群を指定する `verum<group>` ハンドルを受け付けます。`[lint.severity]` に各ルール名を列挙することなく、名前付きのルール一式を有効にしたい場合にグループを使用します。
+`extends` は 4 つの組み込みプリセットに*加えて*、オプトインのルール群を指定する `verum::<group>` ハンドルを受け付けます。`[lint.severity]` に各ルール名を列挙することなく、名前付きのルール一式を有効にしたい場合にグループを使用します。
 
 ```toml
 [lint]
@@ -449,11 +449,11 @@ extends = "verum::strict"
 
 | グループ | メンバー |
 |-------|---------|
-| `verum.correctness` | すべての error レベルのルール。実際のバグを捕捉する最小限のゲートです。 |
-| `verum.strict` | すべての安全性および検証ルール、ならびにすべての error レベルのルール。CI 向けです。 |
-| `verum.pedantic` | すべての hint レベルのルール。コードベースのリファクタリング向けモードです。 |
-| `verum.nursery` | 実験的ルール（`inconsistent-public-doc`、`unused-public`、`mount-cycle-via-stdlib`）。他のすべてのプリセットではデフォルトでオフです。 |
-| `verum.deprecated` | 削除予定のルール。現在は空であり、名前変更が行われる際に非推奨化フレームワークを通じて追加されます。 |
+| `verum::correctness` | すべての error レベルのルール。実際のバグを捕捉する最小限のゲートです。 |
+| `verum::strict` | すべての安全性および検証ルール、ならびにすべての error レベルのルール。CI 向けです。 |
+| `verum::pedantic` | すべての hint レベルのルール。コードベースのリファクタリング向けモードです。 |
+| `verum::nursery` | 実験的ルール（`inconsistent-public-doc`、`unused-public`、`mount-cycle-via-stdlib`）。他のすべてのプリセットではデフォルトでオフです。 |
+| `verum::deprecated` | 削除予定のルール。非推奨化されたルールがない場合は空です。 |
 
 `verum lint --list-groups` を実行すると、各グループと現在のメンバールール一覧が出力されます — レジストリが唯一の信頼できる情報源であるため、このコマンドはバイナリが実際に適用する内容と常に一致します。
 

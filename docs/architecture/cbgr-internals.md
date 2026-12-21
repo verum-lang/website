@@ -130,28 +130,46 @@ Mimalloc-style segmented heap design:
 Freeing an object:
 1. Atomically revokes `header.generation` (incrementing it and handling
    wraparound via epoch advancement).
-2. Coordinates retirement through `core/mem/hazard.vr` (`Heap<T>.drop` and
-   `cbgr_dealloc`): if any active hazard guard protects the allocation,
-   payload destruction and physical deallocation are deferred until the
-   last protecting guard releases, which triggers deterministic
-   reclamation; otherwise the slot returns to the page's free list
-   immediately.
+2. Coordinates retirement through `core/mem/hazard.vr`:
+   - `Heap<T>.drop` checks the fast-path predicate `hazard_domain_active()`
+     (`TABLE != 0`). When no thread has published a hazard pointer, it runs
+     `@intrinsic("heap_slot_drop", self.ptr)` and `cbgr_dealloc` directly;
+     when the domain is active, it delegates to
+     `retire_cbgr_with_drop(ptr, drop_fn)`, which revokes the generation
+     (`cbgr_invalidate`, `SeqCst`) and defers both payload destruction and
+     physical deallocation while any live `HazardGuard` / `ThinRefGuard<T>`
+     protects `ptr`.
+   - `cbgr_dealloc` routes through `retire_cbgr_raw(ptr)`, which fast-paths
+     directly to `cbgr_deallocate` when no hazard domain is active, and
+     otherwise revokes generation (`cbgr_invalidate`) and defers physical
+     deallocation while `ptr` is hazard-protected.
+   - If allocating a `RetiredNode` fails under OOM while `ptr` is protected,
+     both `retire_cbgr_raw` and `retire_cbgr_with_drop` keep the allocation
+     revoked and leaked rather than unwinding out of `Drop` or freeing a
+     protected block.
 
-A reader can explicitly publish a CBGR allocation through
-`acquire_hazard`, recheck its source, and retain the guard until the
-final access. An owner that removes the allocation from publication
-passes it to `retire_hazard`. The process-wide scan keeps a retired
-allocation while any guard protects its address. Guarded readers and
-the retiring owner must participate in this protocol.
+The process-wide hazard domain (`GLOBAL_HAZARD_DOMAIN` / `HazardDomain`)
+maintains up to `MAX_THREADS = 256` cache-line-aligned thread rows with
+`HAZARD_POINTERS_PER_THREAD = 8` atomic pointer slots each, plus a lock-free
+retirement list scanned in batches at `RETIRED_THRESHOLD = 64` (or on demand
+via `force_reclaim_all()` and `cleanup_thread_hazards()`). A reader can
+explicitly publish a CBGR allocation through `acquire_hazard`, recheck its
+source, and retain the `affine` `HazardGuard` (`ptr`, `is_protecting`,
+`release`, `release_in_place`, `Drop`) until the final access; an owner that
+removes an allocation from shared publication passes it to
+`retire_hazard(ptr, size)`. Guarded readers and the retiring owner must
+participate in this protocol.
 
 Checked dereference through `ThinRef<T>.try_deref` and `deref_thin`
 publishes a `SeqCst` hazard pointer before running full generation and
 epoch validation on all execution tiers (including AOT) and returns a
 scoped `affine` `ThinRefGuard<T>` (`Deref<Target = T>`, `as_ref`,
-`as_ptr`, `release`, and `Drop`). The guard retains its hazard slot
-across all reads until dropped, statically binding derived borrows to
-the guard's scope while deferring destruction and reuse of the
-underlying allocation until release.
+`as_ptr`, `release`, and `Drop`). Dropping `ThinRefGuard<T>` calls
+`HazardGuard.release_in_place()`, which clears the hazard slot (`SeqCst`)
+and runs `force_reclaim_all()` whenever `RETIRED_COUNT != 0` so deferred
+payload destruction and physical release reclaim deterministically when the
+last protecting guard releases, while derived borrows remain statically
+bound to the guard's scope.
 
 ## Generation wraparound
 
@@ -413,7 +431,7 @@ The configs share a uniform shape:
 | `enable_promotion`     | `true`  | Master switch. When `false`, every reference falls to `KeepManagedConservative` regardless of analysis. |
 | `extra_conservative`   | `false` | Adds the async/await-crossing + exception-path safety checks to the promotion verdict. `aggressive()` clears it; `conservative()` sets it. |
 | `allow_heap_promotion` | `false` | When `false` (default), a reference with `is_stack_allocated == false` falls back to `KeepManagedConservative` even when dominance + escape analysis approves. The safe default — heap-rooted promotions need additional liveness analysis the analyzer hasn't produced for that reference. `PromotionConfig::aggressive()` flips it to `true`. |
-| `confidence_threshold` | `0.95`  | Reserved for the future confidence-tagged decision path. Currently informational. |
+| `confidence_threshold` | `0.95`  | Informational confidence threshold recorded on the promotion configuration. |
 
 Convenience constructors:
 

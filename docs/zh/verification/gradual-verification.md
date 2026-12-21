@@ -4,7 +4,7 @@ title: 渐进式验证
 description: "Verum 文档：渐进式验证。"
 locale: "zh"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "6c7e49a969d9565e"
+canonicalSha256: "4ef3fbfe54a0e5f2"
 slug: "/zh/docs/verification/gradual-verification"
 ---
 
@@ -45,10 +45,9 @@ Verum 中的验证意图会经过**两个截然不同的层级**。
 
 语法产生式 `verify_strategy`（参见
 [语法参考 — 函数](../reference/grammar-ebnf.md#2-5-functions)）
-目前恰好接受以下**十三种**关键字。每一种都具有**截然不同**的运行行为
-（不存在别名——依据验证接口规范，`proof` 与 `reliable` 不再被折叠为 `formal` 和 `thorough`）。
-基线版本提供了九种策略；后续修订版增加了三种*一致性（coherence）*策略，
-再后续的修订版又增加了一种*复杂度类型化（complexity-typed）*策略：
+接受十三个规范关键字，涵盖九种核心策略、三种*一致性（coherence）*策略和一种
+*复杂度类型化（complexity-typed）*策略。每一种都具有**截然不同**的运行行为
+（不会通过别名将 `proof` 折叠到 `formal`，也不会将 `reliable` 折叠到 `thorough`）：
 
 | 策略 | ν-序数 | 梯度 | 执行内容 | 适用场景 |
 |---------------------|:--------------:|----------|--------------|-------------|
@@ -64,7 +63,7 @@ Verum 中的验证意图会经过**两个截然不同的层级**。
 | `coherent_static`   | ω · 2 + 3      | Proof    | α 证书 + 符号 ε 断言；复杂度为 `\|P\|·\|φ\|` 的多项式级；CI ≤ 60 s | 弱一致性；生产回退方案 |
 | `coherent_runtime`  | ω · 2 + 4      | Hybrid   | α 证书 + 运行时 ε 监控器；轨迹有界；CI ≤ 5 min | 混合一致性；运行时监控 |
 | `coherent`          | ω · 2 + 5      | Proof    | 经由 108.T 桥的 α/ε 双向检查；单指数级；CI ≤ 30 min | 需要完整操作一致性的安全关键代码 |
-| `synthesize`        | ≤ ω · 3 + 1    | Proof    | 将目标视为合成问题；能力路由器调度至支持合成的适配器（当前基于 SyGuS） | 程序合成、空洞填充、不变量生成 |
+| `synthesize`        | ≤ ω · 3 + 1    | Proof    | 将目标视为合成问题；能力路由器调度至支持合成的适配器（基于 SyGuS） | 程序合成、空洞填充、不变量生成 |
 
 **严格单调性。** ν-序数经过固定设计，使该阶梯保持严格单调：
 
@@ -97,10 +96,7 @@ Verum 的 `verum_smt::verify_strategy::NuOrdinal` 枚举精确编码了这十三
 因此它的 ν 是一个**上界**，而不是固定值。
 一次成功的合成会坍缩到见证策略的 ν（依据 MSFS 定理 4.4）。
 
-`formal` 是当前推荐的默认策略，也是在未传入 `--mode` 时
-`verum verify` 所选择的策略；不带参数的 `@verify` 行为相同。
-
-`formal` 是当前推荐的默认策略，也是在未传入 `--mode` 时
+`formal` 是推荐的默认策略，也是在未传入 `--mode` 时
 `verum verify` 所选择的策略；不带参数的 `@verify` 行为相同。
 
 ### 调度发生的位置 {#where-the-dispatch-lives}
@@ -125,16 +121,19 @@ Verum 的 `verum_smt::verify_strategy::NuOrdinal` 枚举精确编码了这十三
 
 ```verum
 @verify(runtime)    fn prototype()  { ... }
+@verify(formal)     fn standard()   { ... }
 @verify(proof)      fn critical()   { ... }
-@verify(cubical)    fn path_proof() { ... }
-@verify(dependent)  fn sigma_proof(){ ... }
+@verify(thorough)   fn invariant()  { ... }
+@verify(certified)  fn audited()    { ... }
 ```
 
-对应的 CLI 调用方式：
+对应的 CLI 调用方式（包含 `compare`、`cubical` 和 `dependent` CLI 驱动模式）：
 
 ```bash
 verum verify --mode runtime      # 仅运行时断言
 verum verify --mode proof        # 完整 SMT（默认）
+verum verify --mode thorough     # 组合竞速 + 强制终止性/不变量检查
+verum verify --mode certified    # 交叉验证 + 内核复核证书
 verum verify --mode compare      # 运行时与证明并排对比
 verum verify --mode cubical      # 聚焦立方策略（cubical-tactic）的证明
 verum verify --mode dependent    # 聚焦依赖类型的证明
@@ -324,7 +323,7 @@ Framework-axiom trusted boundary
    都会生成一个 `CoreTerm`，并交由内核重新检查。存在缺陷的策略可能会拒绝构造项，
    或构造出非良类型的项，但它绝无可能欺骗内核。
 
-因此，在内核到位之后，显式可信计算基恰好仅为：
+因此，显式可信计算基恰好仅为：
 
 - 宿主编译器及其链接依赖（不可避免），
 - `verum_kernel::{check, infer, verify_full}` 检查循环及其子例程（`substitute`、`structural_eq`、宇宙规则），以及

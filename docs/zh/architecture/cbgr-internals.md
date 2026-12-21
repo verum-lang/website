@@ -4,7 +4,7 @@ title: CBGR 内部实现
 description: "Verum 文档：CBGR 内部实现。"
 locale: "zh"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "df2a846e5b0f44d0"
+canonicalSha256: "cf15cece95c4488d"
 slug: "/zh/docs/architecture/cbgr-internals"
 ---
 
@@ -105,11 +105,14 @@ CBGR 校验热路径的目标是每次 Tier 0 解引用 **`< 15 ns` 的设计预
 
 释放对象时：
 1. 原子地撤销 `header.generation`（递增代数并通过推进纪元处理回绕）。
-2. 通过 `core/mem/hazard.vr`（`Heap<T>.drop` 与 `cbgr_dealloc`）协同退役：如果有任何活跃风险守卫正在保护该分配，载荷析构与物理释放将被推迟，直到最后一个保护性守卫释放并触发确定性回收；否则槽位会立即归还到页的空闲链表。
+2. 通过 `core/mem/hazard.vr` 协同退役：
+   - `Heap<T>.drop` 先检查快速路径谓词 `hazard_domain_active()`（`TABLE != 0`）。当尚未有任何线程发布风险指针时，直接执行 `@intrinsic("heap_slot_drop", self.ptr)` 与 `cbgr_dealloc`；当风险域活跃时，委托给 `retire_cbgr_with_drop(ptr, drop_fn)`，先以 `SeqCst` 顺序撤销代数（`cbgr_invalidate`），并在仍有活跃的 `HazardGuard` / `ThinRefGuard<T>` 保护 `ptr` 期间同时推迟载荷析构与物理释放。
+   - `cbgr_dealloc` 通过 `retire_cbgr_raw(ptr)` 路由：在风险域未激活时走快速路径直达 `cbgr_deallocate`，否则先撤销代数（`cbgr_invalidate`）并在 `ptr` 受保护期间推迟物理释放。
+   - 若在 `ptr` 受保护期间因内存不足（OOM）导致 `RetiredNode` 分配失败，`retire_cbgr_raw` 与 `retire_cbgr_with_drop` 均保持该分配处于已撤销且不释放的状态，而不会从 `Drop` 展开栈或释放受保护的内存块。
 
-读取方可以通过 `acquire_hazard` 显式发布一个 CBGR 分配，重新检查其来源，并保持该守卫直到最后一次访问结束。将分配从公开状态移除的所有者则将其传递给 `retire_hazard`。全局进程扫描会在任何守卫仍保护其地址期间保留已退役的分配。受守卫保护的读取方与执行退役的所有者都必须遵守此协议。
+进程级风险域（`GLOBAL_HAZARD_DOMAIN` / `HazardDomain`）维护最多 `MAX_THREADS = 256` 个按缓存行对齐的线程行，每行包含 `HAZARD_POINTERS_PER_THREAD = 8` 个原子指针槽位，以及一个无锁退役链表，在达到 `RETIRED_THRESHOLD = 64` 时（或按需通过 `force_reclaim_all()` 与 `cleanup_thread_hazards()`）按批扫描。读取方可通过 `acquire_hazard` 显式发布 CBGR 分配，重新校验来源并持有 `affine` 类型的 `HazardGuard`（`ptr`、`is_protecting`、`release`、`release_in_place`、`Drop`）直至最后一次访问结束；将分配移出共享发布状态的所有者则将其交给 `retire_hazard(ptr, size)`。受保护的读取方与执行退役的所有者都必须遵守此协议。
 
-通过 `ThinRef<T>.try_deref` 与 `deref_thin` 进行的受检解引用会在所有执行层级（包括 AOT）上执行完整的代数与纪元校验之前发布一个 `SeqCst` 风险指针，并返回一个作用域受限的 `affine` 守卫 `ThinRefGuard<T>`（实现 `Deref<Target = T>`、`as_ref`、`as_ptr`、`release` 和 `Drop`）。该守卫在释放前的所有读取期间持续保留其风险槽位，将派生借用静态绑定到守卫作用域，同时将底层分配的析构与复用推迟至释放之时。
+通过 `ThinRef<T>.try_deref` 与 `deref_thin` 进行的受检解引用会在所有执行层级（包括 AOT）上执行完整的代数与纪元校验之前发布一个 `SeqCst` 风险指针，并返回一个作用域受限的 `affine` 守卫 `ThinRefGuard<T>`（实现 `Deref<Target = T>`、`as_ref`、`as_ptr`、`release` 和 `Drop`）。析构 `ThinRefGuard<T>` 时会调用 `HazardGuard.release_in_place()`，以 `SeqCst` 清除风险槽位并在 `RETIRED_COUNT != 0` 时调用 `force_reclaim_all()`，确保在最后一个保护性守卫释放时确定性地完成推迟的载荷析构与物理回收，同时派生借用始终静态绑定在守卫作用域内。
 
 ## 代际回绕 {#generation-wraparound}
 
@@ -315,7 +318,7 @@ CBGR 在每个静态分析遍之间提供统一的配置接口。**以下列出�
 | `enable_promotion` | `true` | 总开关。当为 `false` 时，无论分析结果如何，每个引用都会落入 `KeepManagedConservative`。 |
 | `extra_conservative` | `false` | 向晋升判定添加跨 async/await + 异常路径安全检查。`aggressive()` 会清除它；`conservative()` 会设置它。 |
 | `allow_heap_promotion` | `false` | 当为 `false`（默认）时，即使支配分析 + 逃逸分析均批准，具有 `is_stack_allocated == false` 的引用仍会回退到 `KeepManagedConservative`。这是安全默认值——基于堆根的晋升需要分析器尚未为该引用生成的额外活跃性分析。`PromotionConfig::aggressive()` 会将其翻转为 `true`。 |
-| `confidence_threshold` | `0.95` | 保留给未来带置信度标记的决策路径。当前仅作信息参考。 |
+| `confidence_threshold` | `0.95` | 记录在晋升配置中的信息性置信度阈值。 |
 
 便捷构造函数：
 

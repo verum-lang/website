@@ -26,7 +26,7 @@ carries a user implementation of the corresponding public protocol
 (`Sampler`, `SpanProcessor`, `SpanExporter`, `IdGenerator`). The
 handles dispatch statically; the `…Custom` variants are the
 forward-compatibility seam for protocol-object dispatch (see
-[Current limitations](#current-limitations)).
+[Limitations](#current-limitations)).
 
 ## Spec alignment
 
@@ -163,7 +163,7 @@ public type IdGenerator is protocol {
 `default_id_generator()` (the SplitMix64 stream) or
 `custom_id_generator(Shared.new(MyGen {}) as Shared<dyn IdGenerator>)`
 (see the custom-stage note under
-[Current limitations](#current-limitations)).
+[Limitations](#current-limitations)).
 
 ## `SpanContext`, `TraceFlags`, `TraceState`
 
@@ -520,8 +520,8 @@ public type SpanExporter is protocol extends Send + Sync {
 Exports after `shutdown` fail with `ExportErrorKind.ShutDown`.
 Wire-protocol exporters (OTLP/gRPC, OTLP/HTTP, Jaeger, Zipkin,
 vendor formats) are out-of-tree by design: they live in separate
-cogs and implement the three-method protocol. None ship inside
-`core.tracing` today.
+cogs and implement the three-method protocol rather than shipping inside
+`core.tracing`.
 
 ### Structured pipeline errors
 
@@ -624,10 +624,10 @@ fn process_order(order: Order) using [Tracer, Database] {
 
 The context's `Span` type **is** `core.tracing.span.Span` — there is
 no parallel definition. Tests provide a mock; production installs a
-provider that delegates to `core.tracing.get_tracer(...)`. A
+provider that delegates to `core.tracing.get_tracer(...)`. No
 ready-made production provider bridging the context to the global
-`TracerProvider` has not landed yet, so applications wire that
-delegation themselves for now. See
+`TracerProvider` ships in `core.tracing`, so applications wire that
+delegation directly. See
 [`stdlib/context`](/docs/stdlib/context) for the context system
 itself.
 
@@ -662,31 +662,30 @@ Design budgets for the hot path:
 | `W3CTraceContext.inject` | fixed-width hex encode into two header strings |
 | `SpanContext.clone()` | copies ids + flags; deep-copies trace-state entries (usually zero) |
 
-## Current limitations
+## Limitations {#current-limitations}
 
-1. **Custom2. **Custom (`…Custom`) pipeline stages cannot be invoked yet.**
+1. **Custom (`…Custom`) pipeline stages cannot be invoked.**
    Protocol-object dispatch (`Shared<dyn Sampler>` and friends) is
-   not operational in the VBC interpreter: constructing and
+   unimplemented in the VBC interpreter: constructing and
    configuring a custom stage works, but the first call into it
    panics. The closed-world handle variants cover every in-tree
-   stage; the `…Custom` variants become live the moment the language
-   gap closes, with no API change. Until then, third-party samplers
-   / processors / exporters cannot run.
+   stage; third-party samplers, processors, and exporters require
+   protocol-object dispatch before they can run.
 2. **`SpanProcessor.on_start` receives the span's context, not the
-   live `Span`** — custom processors (once dispatchable) can
-   observe span starts but not enrich the span in-place.
+   live `Span`** — custom processors can observe span starts
+   but cannot enrich the span in-place.
 3. **In-tree exporters are `noop`, `stdout`, and `in_memory`.** OTLP
    and vendor exporters are separate cogs behind the `SpanExporter`
-   protocol and inherit limitation 1 for now.
+   protocol and inherit limitation 1.
 4. **No in-process "current span" propagation.** Parenting is
    explicit — pass the parent `SpanContext` to `start_span`;
    cross-process propagation via W3C headers is fully supported.
-5. **The `Tracer` DI context has no ready-made production
-   provider** — applications bridge it to `get_tracer` themselves.
-6. **Batch-worker runtime behaviour and part of the AOT tier are
-   still being conformance-pinned.** The identifier, context, span
-   and sampler suites are green under AOT; the remaining suites track
-   compiler work in flight.
+5. **The `Tracer` DI context has no built-in production
+   provider** — applications bridge it to `get_tracer` directly.
+6. **Batch-worker runtime behaviour and parts of the AOT tier have
+   partial conformance coverage.** The identifier, context, span
+   and sampler suites pass under AOT; the remaining suites remain
+   partial.
 
 ## See also
 

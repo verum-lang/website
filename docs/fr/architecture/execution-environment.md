@@ -4,7 +4,7 @@ title: "Environnement d’exécution (θ+)"
 description: "Comment la mémoire, les capacités, la reprise sur erreur et la concurrence s’unifient dans une même structure d’exécution — les rouages internes du runtime de Verum, documentés d’après l’implémentation."
 locale: "fr"
 canonicalId: "architecture/execution-environment"
-canonicalSha256: "91041527b083c0ad"
+canonicalSha256: "02f6dbe8f1feb6c7"
 slug: "/fr/docs/architecture/execution-environment"
 ---
 
@@ -99,7 +99,7 @@ ce détenteur à `provide`. Une liaison maintient l’emprunt sur le détenteur.
 et sa valeur doivent tous deux vivre au-delà de la dernière utilisation de l’environnement. `get<T>()`
 renvoie `Maybe<&T>` et vérifie que le type demandé correspond à celui enregistré
 par le détenteur. Un autre type enregistrement ayant des champs identiques reste un type distinct.
-La compilation native de cette recherche vérifiée s’arrête actuellement au test de type
+La compilation native de cette recherche vérifiée s’arrête au test de type
 à l’exécution. L’interpréteur la prend en charge dans le bytecode compilé depuis les sources comme dans le bytecode sauvegardé.
 
 ### Emplacements numérotés {#numbered-slots}
@@ -132,11 +132,11 @@ public type RecoveryContext is {
 };
 ```
 
-### `InlineCircuitBreaker` — 64 octets {#inlinecircuitbreaker-64-bytes}
+### `EnvInlineCircuitBreaker` — 64 octets {#inlinecircuitbreaker-64-bytes}
 
 ```verum
 @repr(C) @size(64)
-public type InlineCircuitBreaker is {
+public type EnvInlineCircuitBreaker is {
     name: [Byte; 24], name_len: UInt8,     // nom en ligne jusqu'à 24 caractères
     state: UInt8,                          // 0=Closed, 1=Open, 2=HalfOpen
     failure_count:       UInt16,
@@ -149,13 +149,18 @@ public type InlineCircuitBreaker is {
 };
 ```
 
-Chaque environnement possède huit emplacements compacts de disjoncteur et une table de débordement. Un
-emplacement compact peut contenir un nom jusqu’à 24 octets UTF-8, des compteurs d’échecs et
-d’essais sur 16 bits, ainsi qu’un délai de refroidissement sur 32 bits en millisecondes. Les politiques plus larges, les noms
-plus longs et les entrées supplémentaires utilisent la table. Rechercher un nom non enregistré
-renvoie `Maybe.None`.
+Chaque environnement possède huit emplacements compacts `EnvInlineCircuitBreaker`
+et une table de débordement (`EnvCircuitBreakers.overflow: Maybe<Map<Text, CircuitBreaker>>`).
+Un emplacement compact stocke un nom de service jusqu’à 24 octets UTF-8, des
+compteurs sur 16 bits pour les échecs (`<= 65535`) et essais (`<= 65535`), ainsi
+qu’un délai de refroidissement sur 32 bits en millisecondes (`<= 4294967295`). Les
+politiques plus larges, les noms plus longs et les entrées supplémentaires basculent
+dans la table de débordement ; réenregistrer un service en ligne avec des paramètres
+hors limites compactes libère son emplacement en ligne et le migre vers `overflow`.
+Les services sont enregistrés via `register_circuit_breaker` et interrogés via
+`get_circuit_breaker`, qui renvoie `Maybe.None` pour un nom non enregistré.
 
-### `InlineRetryPolicy` — 32 octets {#inlineretrypolicy-32-bytes}
+### `EnvInlineRetryPolicy` / `InlineRetryPolicy` — 32 octets {#inlineretrypolicy-32-bytes}
 
 ```verum
 @repr(C) @size(32)
@@ -171,7 +176,10 @@ public type InlineRetryPolicy is {
 };
 ```
 
-Quatre emplacements hébergent des politiques de nouvelle tentative en ligne. La table de débordement optionnelle appartient à l’environnement.
+Quatre emplacements hébergent des politiques de nouvelle tentative en ligne
+(`EnvInlineRetryPolicy` dans `RecoveryContext` dans `core/runtime/env.vr`, en
+miroir du type autonome `InlineRetryPolicy` de `core/runtime/recovery.vr`). La
+table de débordement optionnelle appartient à l’environnement.
 
 ### Règles d’héritage {#inheritance-rules}
 
@@ -206,7 +214,7 @@ Une racine autonome laisse l’exécuteur et le pilote d’E/S vides.
 
 `Shared`, `SendOnly` et `Full` sont des paramètres d’environnement. Définir un remplacement d’isolation
 ou de priorité dans un `SupervisorSpawnConfig` décrit un enfant à portée restreinte.
-L’API de soumission détachée renvoie actuellement la future à l’appelant pour les paramètres
+L’API de soumission détachée renvoie la future à l’appelant pour les paramètres
 que son ordonnanceur ne peut pas appliquer.
 
 ## Profils d’exécution {#runtime-profiles}
@@ -217,11 +225,11 @@ correspond à **[Niveaux et profils d’exécution](/fr/docs/architecture/runtim
 
 :::caution{title="Sélection du profil d’exécution"}
 Ces six profils définissent la taxonomie prévue pour la bibliothèque standard, et
-les modules portent les attributs `@cfg(runtime = "...")` en conséquence. Toutefois,
-il n’existe **pas encore d’option CLI ni de clé `[build] runtime` dans le manifeste pour sélectionner un profil**,
-et le rejet à la compilation des fonctionnalités non prises en charge (comme refuser de
-lier `Heap<T>` sous `no_heap`) n’est pas encore implémenté. Aujourd’hui, le précompilateur
-de la stdlib exclut les profils `embedded` et `none` via
+les modules portent les attributs `@cfg(runtime = "...")` en conséquence. Aucune
+option CLI ni clé `[build] runtime` dans le manifeste ne permet de sélectionner un
+profil, et le rejet à la compilation des fonctionnalités non prises en charge
+(comme refuser de lier `Heap<T>` sous `no_heap`) n’est pas implémenté. Le
+précompilateur de la stdlib exclut les profils `embedded` et `none` via
 `DEFAULT_EXCLUDED_RUNTIMES = ["embedded", "none"]` dans
 `verum_compiler::module_utils`, tandis que les quatre autres restent compilés.
 :::
@@ -237,11 +245,18 @@ de la stdlib exclut les profils `embedded` et `none` via
 
 ## Portée et cycle de vie des tâches {#scope-and-task-lifecycle}
 
-`core.runtime.is_initialized()` indique si le thread appelant est entré dans
-une portée d’environnement explicite. `run` et `run_operation` maintiennent un jeton de trame
-jusqu’à la fin du rappel synchrone. Les portées imbriquées ouvrent leurs propres
-trames. Au retour ou lors d’un déroulement (*unwind*), l’interpréteur restaure les emplacements
-de contexte locaux au thread précédents. Un déroulement natif peut encore échouer avant d’atteindre le rappel.
+`core.runtime.is_initialized()` teste `ctx_has(RUNTIME_SCOPE_SLOT)` (emplacement
+`12_u8`) pour indiquer si le thread appelant se trouve dans une portée d’exécution
+active. `run`, `run_operation` (via `RuntimeOperation`) et `with_runtime<R, F>`
+entrent dans un `RuntimeFrame` affine qui empile une trame de contexte locale au
+thread et enregistre son jeton dans `RUNTIME_SCOPE_SLOT`, en renvoyant
+`Result<(), RuntimeScopeError>` (`Initialization(RuntimeInitError) | Context(SysContextError)`).
+`with_runtime` encapsule également le profil initialisé dans un `RuntimeOwner<R>`
+affine dont le `Drop` exécute `profile.shutdown()` une fois le rappel et
+l’environnement terminés. Les portées imbriquées ouvrent des trames indépendantes
+et reçoivent des environnements distincts ; au retour ou lors d’un déroulement
+(*unwind*), l’interpréteur restaure les emplacements de contexte locaux au thread
+précédents. Un déroulement natif peut échouer avant d’atteindre le rappel.
 
 `SupervisorSpawnConfig.apply_to_env(parent.fork())` applique des liaisons typées
 et les paramètres d’environnement pris en charge à un enfant à portée restreinte. L’environnement renvoyé

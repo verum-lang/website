@@ -5,7 +5,7 @@ description: "Verum プレリュード — Maybe、Result、Iterator、演算子
 status: partial
 locale: "ja"
 canonicalId: "stdlib/base"
-canonicalSha256: "8ed5bbbaea0d4684"
+canonicalSha256: "fa6b98581b57b22b"
 slug: "/ja/docs/stdlib/base"
 ---
 
@@ -37,15 +37,15 @@ slug: "/ja/docs/stdlib/base"
 
 ## モジュールステータス {#module-status}
 
-各 `core.base.*` モジュールには明示的な適合性ステータスが付与されており、現時点で信頼して利用できる機能と開発途上の機能を把握できます。このステータスは、`verum test --interp`（Tier 0 VBC（Verum バイトコード）インタプリタ）および `verum test --aot`（Tier 1 LLVM AOT）の両方で `core-tests/base/<module>/` が検証するモジュールの公開 API サーフェスに対する真理値表です。同じソースファイルは両方でパスしなければならず、インタプリタと AOT の挙動の乖離自体がテスト失敗となります（検出規約については [`core-tests/`](https://github.com/verum-lang/verum/tree/main/core-tests) を参照してください）。
+各 `core.base.*` モジュールには明示的な適合性ステータスが付与されており、検証済みの範囲と部分対応の範囲を区別できます。このステータスは、`verum test --interp`（Tier 0 VBC（Verum バイトコード）インタプリタ）および `verum test --aot`（Tier 1 LLVM AOT）の両方で `core-tests/base/<module>/` が検証するモジュールの公開 API サーフェスに対する真理値表です。同じソースファイルは両方でパスしなければならず、インタプリタと AOT の挙動の乖離自体がテスト失敗となります（検出規約については [`core-tests/`](https://github.com/verum-lang/verum/tree/main/core-tests) を参照してください）。
 
 | ステータス | 意味 |
 |---|---|
 | **complete** | **stable** が要求するすべての要件に加え、適合性インベントリが最高評価に設定するカバレッジ基準を満たしています。すなわち、代数的法則がプロパティテストで固定され、標準ライブラリ間の統合が検証されており、モジュールの監査指摘事項が解決またはルーティング済みです。**stable** モジュールはこれらが揃った時点で **complete** に昇格します。両者は同義ではありません。 |
 | **stable** | すべての公開メソッドが `--interp` と `--aot` の両方で適合性テスト済みです。代数的法則は網羅的または大規模ドメインのプロパティテストによって固定されています。標準ライブラリ間の統合も検証済みです。本番環境で安全に依存できます。 |
 | **partial** | 公開 API の一部が適合性テスト済みで安定しています。残りの部分は `regression_test.vr` 内の `@ignore` 指定されたテストで検証されており、カバレッジを妨げている具体的な不具合を固定しています。無視されていない API サーフェスは安全です。それ以外の部分はモジュールごとに「未解決の不具合（Open defects）」として文書化されています。 |
-| **regression-only** | モジュールは上流の標準ライブラリや言語レベルの不具合（関数 ID の再マップ、アーカイブ駆動のデフォルトメソッドディスパッチ、返された `&Text` に対する CBGR（ケイパビリティ付き世代参照）世代追跡など）によってブロックされています。公開 API テストはまだパスしておらず、バグの形状を固定するための `@ignore` 指定された回帰テストのみが存在します。昇格されるまでは本番環境での使用を避けてください。 |
-| **undocumented** | このリファレンスのドキュメントは公式なものですが、モジュールはまだ `core-tests/` 適合性スイートを通過していません。現在のページはソースに基づくベストエフォートのスナップショットであり、実行時の挙動と乖離している可能性があります。 |
+| **regression-only** | モジュールは上流の標準ライブラリや言語レベルの不具合（関数 ID の再マップ、アーカイブ駆動のデフォルトメソッドディスパッチ、返された `&Text` に対する CBGR（ケイパビリティ付き世代参照）世代追跡など）によってブロックされています。公開 API テストはパスせず、バグの形状を固定するための `@ignore` 指定された回帰テストのみが存在します。昇格されるまでは本番環境での使用を避けてください。 |
+| **undocumented** | このリファレンスのドキュメントは公式なものですが、モジュールは `core-tests/` 適合性スイートを通過していません。このページはソースに基づくベストエフォートのスナップショットであり、実行時の挙動と乖離している可能性があります。 |
 | **unverified** | このモジュールに対して適合性スイートがまだ実行されていないため、この行に実測値は含まれません。**undocumented** とは異なり、モジュールは `core-tests/` にルーティング済みですが、実行結果を要求するライブネスチェック導入以降、結果が記録されていません。 |
 
 | モジュール | ステータス | 適合性スイート |
@@ -55,8 +55,8 @@ slug: "/ja/docs/stdlib/base"
 | `ordering.vr`        | **partial** | [core-tests/base/ordering](https://github.com/verum-lang/verum/tree/main/core-tests/base/ordering) — ディスパッチャは `Int.cmp`、`Float.cmp`（NaN は Equal として比較）、`Bool.cmp`（false &lt; true）、および `Text.cmp` をインライン化します。参照を介した比較（`xs[0].cmp(&xs[1])`、`a.cmp(&record.f)`）も値に対する比較と同じパスを通ります。ユーザー定義の `implement Display for T` が存在する場合、`f"{x}"` はそれを経由してルーティングされます。 |
 | `ops.vr`             | **partial** | [core-tests/base/ops](https://github.com/verum-lang/verum/tree/main/core-tests/base/ops) — ユニット、プロパティ、統合、回帰の各スイートが `--interp` 下でパスし、`ControlFlow<B, C>` / `Try` / `FromResidual` / `Never` / `Drop` のサーフェスをカバーします。 |
 | `protocols.vr`       | **partial** | [core-tests/base/protocols](https://github.com/verum-lang/verum/tree/main/core-tests/base/protocols) — ユニット、プロパティ、統合、プロトコル非依存の各スイートが `--interp` 下でパスし、`Eq`, `Ord`, `Hash`, `Clone`, `Copy`, `Default`, `Debug`, `Display`, `From`, `Into`, および `Add` から `Shr` までをカバーします。 |
-| `iterator.vr`        | **partial** | [core-tests/base/iterator](https://github.com/verum-lang/verum/tree/main/core-tests/base/iterator) — 基本、プロパティ、統合、プロトコル非依存、回帰の各スイートが `--interp` 下でパスします。ユニットスイートには文書化された先送りケースが残っています。**トランスデューサはエンドツーエンドで動作します:** `Transducer.map`, `.filter`, `.filter_map`, `.take_while`, `.identity`, `.inspect`, `.compose2` が `.transduce(…)` を通じて動作し、`.take`, `.drop`, `.drop_while`, `.dedupe` が `.transduce_stateful(…)` を通じて動作します。`Range.reduce_with` は直接動作します。**制限事項:** 別モジュールに `Iterator` 実装があるレシーバ（`xs.iter()`, `xs.into_iter()`, `Deque.iter()`, `"ab".chars()`）で `reduce_with` を呼ぶには、現時点では中間アダプタ（`.map`, `.take`, `.rev`, `.filter` など）を挟む必要があります。 |
-| `cell.vr`            | **partial** | [core-tests/base/cell](https://github.com/verum-lang/verum/tree/main/core-tests/base/cell) — `Cell`, `RefCell`, `OnceCell`, および `LazyCell` が `--interp` 下でパスします。`RefCell` ガード（`*rc.borrow()`）と `LazyCell`（`*cell`）の参照外しは内部値を直接返します。`Ref` / `RefMut` ガード経由で内部値のメソッドを呼び出すには現時点で明示的な `*` が必要です。 |
+| `iterator.vr`        | **partial** | [core-tests/base/iterator](https://github.com/verum-lang/verum/tree/main/core-tests/base/iterator) — 基本、プロパティ、統合、プロトコル非依存、回帰の各スイートが `--interp` 下でパスします。ユニットスイートには文書化された先送りケースが残っています。**トランスデューサはエンドツーエンドで動作します:** `Transducer.map`, `.filter`, `.filter_map`, `.take_while`, `.identity`, `.inspect`, `.compose2` が `.transduce(…)` を通じて動作し、`.take`, `.drop`, `.drop_while`, `.dedupe` が `.transduce_stateful(…)` を通じて動作します。`Range.reduce_with` は直接動作します。**制限事項:** 別モジュールに `Iterator` 実装があるレシーバ（`xs.iter()`, `xs.into_iter()`, `Deque.iter()`, `"ab".chars()`）で `reduce_with` を呼ぶには、中間アダプタ（`.map`, `.take`, `.rev`, `.filter` など）を挟む必要があります。 |
+| `cell.vr`            | **partial** | [core-tests/base/cell](https://github.com/verum-lang/verum/tree/main/core-tests/base/cell) — `Cell`, `RefCell`, `OnceCell`, および `LazyCell` が `--interp` 下でパスします。`RefCell` ガード（`*rc.borrow()`）と `LazyCell`（`*cell`）の参照外しは内部値を直接返します。`Ref` / `RefMut` ガード経由で内部値のメソッドを呼び出すには明示的な `*` が必要です。 |
 | `memory.vr`          | **partial** | インタプリタとネイティブバックエンドは、`Heap<T>` の構築、ペイロードの借用とミューテーション、生の所有権移転、および破棄を実行します。[Heap ライフサイクルテスト](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/tests/heap_lifecycle.rs) · [Memory 適合性スイート](https://github.com/verum-lang/verum/tree/main/core-tests/base/memory) |
 | `panic.vr`           | **partial** | [core-tests/base/panic](https://github.com/verum-lang/verum/tree/main/core-tests/base/panic) — ユニット、プロパティ、統合、回帰の各スイートが `--interp` 下でパスし、`panic`, `abort`, `exit`, `unreachable`, `todo`, `assert*` ファミリ, `Location`, `PanicInfo`, `catch_unwind`, `CatchResult`, および `PanicHook` をカバーします。 |
 | `env.vr`             | **partial** | [core-tests/base/env](https://github.com/verum-lang/verum/tree/main/core-tests/base/env) — ユニット、プロパティ、統合、回帰の各スイートが `--interp` 下でパスし、プロセス引数、環境変数（`var`, `var_opt`, `set_var`, `remove_var`, `VarError`）、終了ステータスヘルパー、標準ディレクトリ（`home_dir`, `user`, `path`, `temp_dir`, `shell`, `locale`）をカバーします。インタプリタのテストハーネス下では `arg(0)` と `args_count()` の整合性は引き続き部分的です。 |
@@ -64,12 +64,12 @@ slug: "/ja/docs/stdlib/base"
 | `serde.vr`           | **partial** | [core-tests/base/serde](https://github.com/verum-lang/verum/tree/main/core-tests/base/serde) — ユニット、プロパティ、統合、回帰の各スイートが `--interp` 下でパスし、`SerdeError` ファクトリ、`SerdeResult<T>`、および `Serialize` / `Deserialize` / `Serializer` / `Deserializer` プロトコルをカバーします。ワイヤーフォーマットのラウンドトリップは `core-tests/encoding/` で検証されます。 |
 | `error.vr`           | **partial** | [core-tests/base/error](https://github.com/verum-lang/verum/tree/main/core-tests/base/error) — `StackFrame.new`、等価比較、フォーマットがパスします。バリアントペイロードのフォーマットと `f"{...}"` 経由の `Display`/`Debug` フォーマッタディスパッチは引き続き部分的です。 |
 | `log.vr`             | **partial** | [core-tests/base/log](https://github.com/verum-lang/verum/tree/main/core-tests/base/log) — ユニット、プロパティ、統合、回帰の各スイートが `--interp` 下でパスし、`LogLevel`（`Trace`..`Error`）、`level_*()` コンストラクタ、`LogRecord`、`LogRecordBuilder`、および `NullLogger` をカバーします。連鎖した `LogRecordBuilder.new()...build()` 戻り値への直接フィールドアクセスは部分的であるため、構築済みレコードを先に型付きローカル変数へ束縛してください。 |
-| `coinductive.vr`     | **partial** | [core-tests/base/coinductive](https://github.com/verum-lang/verum/tree/main/core-tests/base/coinductive) — ユニット、プロパティ、統合、回帰の各スイートが `--interp` 下でパスし、`CorecursiveCall`、`ProductivityResult`、`Observation`、および `ObservationTrace` をカバーします。`t.steps[i].payload` によるネストしたフィールドへの直接アクセスには、現時点で `t.steps[i]` を先に型付きローカル変数へ束縛する必要があります。 |
+| `coinductive.vr`     | **partial** | [core-tests/base/coinductive](https://github.com/verum-lang/verum/tree/main/core-tests/base/coinductive) — ユニット、プロパティ、統合、回帰の各スイートが `--interp` 下でパスし、`CorecursiveCall`、`ProductivityResult`、`Observation`、および `ObservationTrace` をカバーします。`t.steps[i].payload` によるネストしたフィールドへの直接アクセスには、`t.steps[i]` を先に型付きローカル変数へ束縛する必要があります。 |
 | `primitives.vr`      | **partial** | [core-tests/base/primitives](https://github.com/verum-lang/verum/tree/main/core-tests/base/primitives) — `Int.checked_add` / `checked_sub`、`wrapping_*` と `saturating_*` ファミリ、および数値定数（`Int.MAX`, `Int.BITS`, `Float.BITS`, `Float.NAN`, `Float.INFINITY`, `Float.PI`, `Float.MAX`, `Float.MIN`, `Float.EPSILON`, `Float.NEG_INFINITY`）がパスします。キャストされたレシーバに対するメソッド `(n as Byte).count_ones()` はキャスト先の型のセマンティクスを保持します。**制限事項:** エンディアン変換の AOT パリティは[バイト変換の制限事項](/ja/docs/stdlib/intrinsics#byte-conversion-limitations)に従います。固定幅整数での `saturating_add` を通じた幅伝播や `let` 束縛キャストの畳み込みも引き続き部分的です。 |
 | `glob.vr`            | **partial** | [core-tests/base/glob](https://github.com/verum-lang/verum/tree/main/core-tests/base/glob) — ユニット、プロパティ、統合、回帰の各スイートが `--interp` 下でパスし、`*`、`**`、`?`、文字クラス（`[abc]`, `[a-z]`, `[!abc]`）、エスケープ、大文字小文字区別モードにわたる `compile`、`compile_with`、`GlobPattern.matches_path` をカバーします。 |
 | `coercion.vr`        | **partial** | [core-tests/base/coercion](https://github.com/verum-lang/verum/tree/main/core-tests/base/coercion) — `IntCoercible`、`Indexable`、`RangeLike`、`TensorLike`、`BytewiseFfi` マーカープロトコルがカバーされています。数値フィールドの強制変換は引き続き部分的です。 |
 | `mod.vr`             | **partial** | [core-tests/base/mod](https://github.com/verum-lang/verum/tree/main/core-tests/base/mod) — ユニット、プロパティ、統合、プレリュード、回帰の各スイートが `--interp` 下でパスし、プレリュード再エクスポート（`Maybe`, `Result`, `Ordering`, `List`, `Map`, `Set`, `Heap`）、型エイリアス（`Byte`, `Bytes`, `TextResult`）、バージョン定数、および `Eq`/`Ord`/`Clone` へのアクセス可能性をカバーします。既知の制限事項: 両端包含の `(1..=10).sum()` と `take(&mut x)` のリセット挙動は引き続き部分的です。 |
-| `string_distance.vr` | **partial** | [core-tests/base/string_distance](https://github.com/verum-lang/verum/tree/main/core-tests/base/string_distance) — ユニット、プロパティ、統合、回帰の各スイートが `--interp` 下でパスし、完全および上限付き Levenshtein 距離、Jaro / Jaro-Winkler 類似度、および `closest_text` / `closest_n` をカバーします。`List<(Text, Int)>[i].0` 経由でのタプル要素への直接アクセスには、現時点で型付きローカル変数経由の分配束縛が必要です。 |
+| `string_distance.vr` | **partial** | [core-tests/base/string_distance](https://github.com/verum-lang/verum/tree/main/core-tests/base/string_distance) — ユニット、プロパティ、統合、回帰の各スイートが `--interp` 下でパスし、完全および上限付き Levenshtein 距離、Jaro / Jaro-Winkler 類似度、および `closest_text` / `closest_n` をカバーします。`List<(Text, Int)>[i].0` 経由でのタプル要素への直接アクセスには、型付きローカル変数経由の分配束縛が必要です。 |
 | `semver.vr`          | **partial** | [core-tests/base/semver](https://github.com/verum-lang/verum/tree/main/core-tests/base/semver) — ユニット、プロパティ、統合、回帰の各スイートが `--interp` 下でパスし、5 フィールドの `SemVer` レコード、優先順位による順序付け、および `SemVerError` をカバーします。 |
 | `semver_constraint.vr` | **partial** | [core-tests/base/semver_constraint](https://github.com/verum-lang/verum/tree/main/core-tests/base/semver_constraint) — ユニット、プロパティ、統合、回帰の各スイートが `--interp` 下でパスし、9 バリアントの `SemVerConstraint`、コンビニエンスコンストラクタ（`exact`, `caret`, `tilde`, `tilde_major`, `tilde_minor`, `x_range_major`, `x_range_minor`）、平坦化と吸収による合成（`and` / `or`）、および `MatchOptions` をカバーします。 |
 | `retry.vr`           | **partial** | [Retry 適合性テスト](https://github.com/verum-lang/verum/tree/main/core-tests/base/retry)。リトライヘルパーは最初の成功、または操作を停止させた試行からのエラーを返します。エラー型は `Clone` 実装なしでも使用できます。 |
@@ -145,14 +145,14 @@ m.unwrap_or_else(|| compute())
 m.unwrap_or_default()      // T: Default が必要
 ```
 
-`Maybe<&T>` が参照を含んでいる場合、`expect` はその参照を返します。そのライフタイムは格納されている値に由来します。エラーメッセージは、呼び出し側がその参照を使用する前にスコープを抜けるローカルな `Text` であっても構いません。
+`Maybe<&T>` が参照を含んでいる場合、`expect` はその参照を返します。そのライフタイムは格納されている値に由来します。`expect` のメッセージ引数には `@noescape msg: &Text` が付与されているため、呼び出し側が返された参照を使用する前にスコープを抜けるローカルな `Text` を渡すことができます。
 
 ### 変換 {#transforming}
 
 | | |
 |---|---|
 | `m.map(\|x\| x + 1)` | Maybe<U> |
-| `m.and_then(\|x\| if x > 0 { Some(x) } else { None })` |  |
+| `m.and_then(\|x\| if x > 0 { Some(x) } else { None })` | モナド結合（エイリアスとして `flat_map` も提供） |
 | `m.or_else(\|\| compute_fallback())` |  |
 | `m.map_or(default, \|x\| x + 1)` |  |
 | `m.map_or_else(\|\| default(), \|x\| x + 1)` |  |
@@ -257,8 +257,8 @@ r.err()      // Result<T,E> -> Maybe<E>
 |---|---|
 | `r.unwrap()` | E: Debug; Err 時にパニック |
 | `r.unwrap_err()` | T: Debug; Ok 時にパニック |
-| `r.expect("must succeed")` |  |
-| `r.expect_err("must fail")` |  |
+| `r.expect("must succeed")` | `@noescape msg: &Text`；返却される借用を `msg` に束縛しない |
+| `r.expect_err("must fail")` | `@noescape msg: &Text`；返却される借用を `msg` に束縛しない |
 | `r.unwrap_or(default)` |  |
 | `r.unwrap_or_else(\|e\| recover(e))` |  |
 | `r.unwrap_or_default()` | T: Default |
@@ -270,7 +270,7 @@ r.map(|t| t + 1)                       // Result<U,E>
 r.map_err(|e| ApiError.wrap(e))       // Result<T,F>
 r.map_or(default, |t| t + 1)
 r.map_or_else(|e| handle_err(e), |t| t + 1)
-r.and_then(|t| further(t))             // Ok に対する flatmap
+r.and_then(|t| further(t))             // Ok に対する flatmap（エイリアス: r.flat_map(...)）
 r.or_else(|e| recover(e))              // Err に対する flatmap
 r.and(other)                           // (Ok(_), x) -> x; (Err(e), _) -> Err(e)
 r.or(other)
@@ -302,7 +302,7 @@ type Error is { message: Text };
 let e = Error.new("something broke");
 ```
 
-`Debug + Display + Describable + Eq + Clone` を実装します。型付きのエラー階層がまだない場合に便利です。失敗モードが安定したら、専用のエラー直和型（`type MyError is | NotFound | Timeout(Duration)`）に置き換えてください。
+`Debug + Display + Describable + Eq + Clone` を実装します。型付きのエラー階層を導入する前の用途に便利です。失敗モードが安定したら、専用のエラー直和型（`type MyError is | NotFound | Timeout(Duration)`）に置き換えてください。
 
 ### `?` 演算子 {#operator-1}
 
@@ -666,7 +666,7 @@ let high = match l.iter().max_by_key(|x| *(*x)) { Maybe.Some(v) => *v, Maybe.Non
 
 ### アダプタメソッド（遅延 — 新しいイテレータを返す） {#adapter-methods-lazy-return-new-iterators}
 
-サイクルを構築すると、カーソルの `clone()` が呼び出され、元のカーソルとコピーが並んで保存されます。カーソルは外部データへの参照をコピーできます。そのクローンが元のカーソルのインラインフィールドのアドレスを取得する場合、コンパイラは構築を拒否します。ジェネリックなリスタートステップは現在、アクティブなカーソルを置き換える際に厳格な型チェックに失敗します。
+サイクルを構築すると、カーソルの `clone()` が呼び出され、元のカーソルとコピーが並んで保存されます。カーソルは外部データへの参照をコピーできます。そのクローンが元のカーソルのインラインフィールドのアドレスを取得する場合、コンパイラは構築を拒否します。ジェネリックなリスタートステップは、アクティブなカーソルを置き換える際に厳格な型チェックに失敗します。
 
 ```verum
 .map(|x| f(x))                // MappedIter
@@ -890,7 +890,7 @@ h.header_generation()  -> UInt32     // ヘッダをアトミックに再読み�
 h.current_epoch()      -> UInt16     // ヘッダからエポックを再読み取り
 h.header_epoch()       -> UInt32     // current_epoch のエイリアス（UInt32 形状）
 h.capabilities()       -> UInt16     // ヘッダのケイパビリティビット
-h.header_size()        -> Int        // CBGR ヘッダのバイトサイズ — 現在は 32
+h.header_size()        -> Int        // CBGR ヘッダのバイトサイズ（32）
 ```
 
 `generation()` と `epoch()` は所有者に保存されている値を読み取ります。`header_generation()` と `current_epoch()` は acquire オーダリングで割り当てヘッダから対応する値を読み取ります。
@@ -900,7 +900,7 @@ h.header_size()        -> Int        // CBGR ヘッダのバイトサイズ — 
 | プロトコル | 境界 | 挙動 |
 |---|---|---|
 | `Deref` / `DerefMut` | 常時 | `*h` は `as_ref` / `as_mut` を呼び出す（CBGR チェック付き） |
-| `Drop` | 常時 | 所有しているペイロードを破棄し、その後割り当てを解放します。 |
+| `Drop` | 常時 | ハザードドメインが非活性であればペイロード破棄と `cbgr_dealloc` のファストパスを直接実行し、活性な場合は `core.mem.hazard.retire_cbgr_with_drop` へ委譲して世代を即時失効させ、任意の `HazardGuard` / `ThinRefGuard<T>` がブロックを保護している間はペイロード破棄と解放を遅延します。 |
 | `Clone` | `T: Clone` | `Heap.new((**self).clone())` — 独立した割り当て |
 | `Debug` | `T: Debug` | `Heap(<inner>)` としてラップ |
 | `Display` | `T: Display` | 透過的 — `T.fmt` に委譲、ラッパーは見えない |
@@ -1025,7 +1025,7 @@ debug_assert_ne(a, b, "msg")
 ```verum
 unreachable("dead branch") -> !
 unreachable_unchecked("dead in release; UB hint") -> !
-unimplemented("phase 2") -> !
+unimplemented("not implemented") -> !
 todo("write me") -> !
 ```
 
@@ -1486,7 +1486,7 @@ let parts = snowflake.parse(id, DEFAULT_EPOCH_MS);
 ビットレイアウト：`[ 0 | 41-bit unix-ms | 10-bit worker | 12-bit seq ]`。ワーカー内で単調増加します。非単調な壁時計が静かに非単調な ID を生成しないように、ジェネレータは 2 つの異なる時計逆行エラーを報告します。
 
 - `ClockRegressed(delta_ms)` — このジェネレータが最後に発行した ID に対して壁時計が逆行しました。
-- `ClockBeforeEpoch(delta_ms)` — 壁時計が設定されたエポックより**前**です（例：未設定の RTC が 1970 年を返す組み込みシステムと 2010 年の Twitter エポックの組み合わせ、または未来のエポックを使用するテスト）。修正前は、背後の減算が `UInt64` で静かにアンダーフローし、結果のビットシフト値がエラーを出さずに壊れたソート不能な ID を生成していました。
+- `ClockBeforeEpoch(delta_ms)` — 壁時計が設定されたエポックより**前**です（例：未設定の RTC が 1970 年を返す組み込みシステムと 2010 年の Twitter エポックの組み合わせ、または未来のエポックを使用するテスト）。これにより、`UInt64` 減算のサイレントなアンダーフローとソート不能な破損 ID の生成を防ぎます。
 
 壁時計のソースは `core.time.system_time.SystemTime.now().timestamp_millis()`（Linux/macOS では `clock_gettime(CLOCK_REALTIME)`、Windows では `GetSystemTimePreciseAsFileTime`）です。
 

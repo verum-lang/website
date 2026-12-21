@@ -4,7 +4,7 @@ description: "标识符、Span 上下文、Span、采样器、处理器、导出
 status: partial
 locale: "zh"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "61f5cf63ba14e1a5"
+canonicalSha256: "8216ada8e674812d"
 slug: "/zh/docs/stdlib/tracing"
 ---
 
@@ -14,7 +14,7 @@ slug: "/zh/docs/stdlib/tracing"
 
 本模块遵循 OpenTelemetry 将 **API**（埋点代码接触的类型：`Span`、`SpanContext`、属性）与 **SDK**（可配置的流水线：采样器 → 处理器 → 导出器，通过 `TracerProvider` 装配）分离的设计。
 
-流水线各阶段通过**句柄枚举**进行选择——`SamplerHandle`、`ProcessorHandle`、`ExporterHandle`、`IdGeneratorHandle`、`TracerHandle`——它们是覆盖树内全部实现的封闭变体类型，并且各自含有一个 `…Custom` 变体，用于承载用户对相应公开协议（`Sampler`、`SpanProcessor`、`SpanExporter`、`IdGenerator`）的实现。内置句柄采用静态分派；`…Custom` 变体则是面向协议对象动态分派的前向兼容接缝（参见[当前限制](#current-limitations)）。
+流水线各阶段通过**句柄枚举**进行选择——`SamplerHandle`、`ProcessorHandle`、`ExporterHandle`、`IdGeneratorHandle`、`TracerHandle`——它们是覆盖树内全部实现的封闭变体类型，并且各自含有一个 `…Custom` 变体，用于承载用户对相应公开协议（`Sampler`、`SpanProcessor`、`SpanExporter`、`IdGenerator`）的实现。内置句柄采用静态分派；`…Custom` 变体则是面向协议对象动态分派的前向兼容接缝（参见[限制](#current-limitations)）。
 
 ## 规范对齐 {#spec-alignment}
 
@@ -114,7 +114,7 @@ public type IdGenerator is protocol {
 };
 ```
 
-`IdGeneratorHandle` 用于选择生成器来源：`default_id_generator()`（SplitMix64 流）或 `custom_id_generator(Shared.new(MyGen {}) as Shared<dyn IdGenerator>)`（关于自定义阶段，参见[当前限制](#current-limitations)）。
+`IdGeneratorHandle` 用于选择生成器来源：`default_id_generator()`（SplitMix64 流）或 `custom_id_generator(Shared.new(MyGen {}) as Shared<dyn IdGenerator>)`（关于自定义阶段，参见[限制](#current-limitations)）。
 
 ## `SpanContext`、`TraceFlags`、`TraceState` {#spancontext-traceflags-tracestate}
 
@@ -393,7 +393,7 @@ public type SpanExporter is protocol extends Send + Sync {
 [<trace_id>:<span_id>] <name> kind=SERVER status=OK dur_ns=1523000 attrs={http.method="GET", http.status_code=200}
 ```
 
-在 `shutdown` 之后发起的导出会失败并返回 `ExportErrorKind.ShutDown`。线缆协议导出器（OTLP/gRPC、OTLP/HTTP、Jaeger、Zipkin 及各厂商格式）按设计位于树外：它们位于独立的 cog 中，并实现上述三方法协议。目前 `core.tracing` 内部不内置任何线缆协议导出器。
+在 `shutdown` 之后发起的导出会失败并返回 `ExportErrorKind.ShutDown`。线缆协议导出器（OTLP/gRPC、OTLP/HTTP、Jaeger、Zipkin 及各厂商格式）按设计位于树外：它们位于独立的 cog 中并实现上述三方法协议，而非内置于 `core.tracing` 中。
 
 ### 结构化流水线错误 {#structured-pipeline-errors}
 
@@ -475,7 +475,7 @@ fn process_order(order: Order) using [Tracer, Database] {
 }
 ```
 
-该上下文的 `Span` 类型**就是** `core.tracing.span.Span`——不存在另一套并行定义。测试代码可提供模拟实现；生产环境则安装委托给 `core.tracing.get_tracer(...)` 的 provider。目前尚未提供将该上下文桥接到全局 `TracerProvider` 的现成生产级 provider，因此应用程序暂需自行编写该层委托桥接。有关上下文系统本身的详细信息，请参阅 [`stdlib/context`](/zh/docs/stdlib/context)。
+该上下文的 `Span` 类型**就是** `core.tracing.span.Span`——不存在另一套并行定义。测试代码可提供模拟实现；生产环境则安装委托给 `core.tracing.get_tracer(...)` 的 provider。`core.tracing` 不内置将该上下文桥接到全局 `TracerProvider` 的现成生产级 provider，因此应用程序直接编写该层委托桥接。有关上下文系统本身的详细信息，请参阅 [`stdlib/context`](/zh/docs/stdlib/context)。
 
 ## 限制参考 {#limits-reference}
 
@@ -505,20 +505,20 @@ fn process_order(order: Order) using [Tracer, Database] {
 | `W3CTraceContext.inject` | 固定宽度的十六进制编码，写入两个请求头字符串 |
 | `SpanContext.clone()` | 复制 ID 与标志位；深拷贝 trace-state 条目（通常为零条） |
 
-## 当前限制 {#current-limitations}
+## 限制 {#current-limitations}
 
-1. **自定义（`…Custom`）流水线阶段尚无法调用。**
-   协议对象动态分派（`Shared<dyn Sampler>` 及相关类型）在 VBC（Verum 字节码）解释器中尚未就绪：构造和配置自定义阶段可以工作，但首次调用其方法时会触发 panic。封闭世界的句柄变体已覆盖所有内置阶段；一旦该语言级缺口补齐，`…Custom` 变体无需任何 API 变更即可生效。在此之前，第三方采样器 / 处理器 / 导出器尚无法运行。
+1. **自定义（`…Custom`）流水线阶段无法调用。**
+   协议对象动态分派（`Shared<dyn Sampler>` 及相关类型）在 VBC（Verum 字节码）解释器中未实现：构造和配置自定义阶段可以工作，但首次调用其方法时会触发 panic。封闭世界的句柄变体已覆盖所有内置阶段；第三方采样器、处理器与导出器需要协议对象动态分派支持后方可运行。
 2. **`SpanProcessor.on_start` 接收的是 Span 的上下文，而非活跃的 `Span`。**
-   自定义处理器（一旦具备分派能力）可以观测 Span 的启动，但无法原地向该 Span 补充数据。
+   自定义处理器可以观测 Span 的启动，但无法原地向该 Span 补充数据。
 3. **内置导出器仅包含 `noop`、`stdout` 与 `in_memory`。**
-   OTLP 与厂商导出器位于实现 `SpanExporter` 协议的独立 cog 中，目前同样受限于第 1 条限制。
-4. **尚无进程内“当前 Span”自动传播机制。**
+   OTLP 与厂商导出器位于实现 `SpanExporter` 协议的独立 cog 中，同样继承第 1 条限制。
+4. **无进程内“当前 Span”自动传播机制。**
    父子关联需显式传递——请将父级 `SpanContext` 传入 `start_span`；通过 W3C 请求头的跨进程传播则已完整支持。
-5. **`Tracer` 依赖注入上下文尚无现成的生产级 provider。**
-   应用程序需自行将其桥接到 `get_tracer`。
-6. **批处理工作线程的运行时行为以及部分 AOT 层级仍在补齐一致性固定测试。**
-   标识符、上下文、Span 与采样器测试套件在 AOT 下已全绿通过；其余套件正随编译器开发工作同步推进。
+5. **`Tracer` 依赖注入上下文无内置生产级 provider。**
+   应用程序直接将其桥接到 `get_tracer`。
+6. **批处理工作线程的运行时行为以及部分 AOT 层级仅具备部分一致性测试覆盖。**
+   标识符、上下文、Span 与采样器测试套件在 AOT 下已通过；其余套件仍为部分覆盖。
 
 ## 另见 {#see-also}
 

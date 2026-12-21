@@ -4,7 +4,7 @@ title: CBGR 内部構造
 description: "Verum ドキュメント: CBGR 内部構造。"
 locale: "ja"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "df2a846e5b0f44d0"
+canonicalSha256: "cf15cece95c4488d"
 slug: "/ja/docs/architecture/cbgr-internals"
 ---
 
@@ -105,11 +105,14 @@ CBGR 検証のファストパスは、Tier 0 の参照外し 1 回あたり **`<
 
 オブジェクトの解放手順：
 1. `header.generation` をアトミックに失効させます（インクリメントし、ラップアラウンドはエポック進行により処理）。
-2. `core/mem/hazard.vr`（`Heap<T>.drop` および `cbgr_dealloc`）を通じてリタイアを協調させます。アクティブなハザードガードがそのアロケーションを保護している場合、ペイロードの破棄と物理的な解放は最後の保護ガードが解放されるまで遅延され、解放時に決定論的な回収が実行されます。そうでなければ、スロットは即座にページのフリーリストへ返却されます。
+2. `core/mem/hazard.vr` を通じてリタイアを協調させます。
+   - `Heap<T>.drop` はファストパス述語 `hazard_domain_active()`（`TABLE != 0`）を確認します。どのスレッドもハザードポインタを公開していない場合は `@intrinsic("heap_slot_drop", self.ptr)` と `cbgr_dealloc` を直接実行し、ドメインが有効な場合は `retire_cbgr_with_drop(ptr, drop_fn)` へ委譲して世代を先に失効させ（`cbgr_invalidate`、`SeqCst`）、いずれかの有効な `HazardGuard` / `ThinRefGuard<T>` が `ptr` を保護している間はペイロードの破棄と物理的解放の双方を遅延させます。
+   - `cbgr_dealloc` は `retire_cbgr_raw(ptr)` を経由し、ハザードドメインが非活性であれば `cbgr_deallocate` へ直接進み、そうでなければ世代を失効させて（`cbgr_invalidate`）`ptr` がハザード保護されている間は物理的解放を遅延させます。
+   - `ptr` が保護されている間に OOM で `RetiredNode` の確保に失敗した場合、`retire_cbgr_raw` と `retire_cbgr_with_drop` のいずれも `Drop` からアンワインドしたり保護中のブロックを解放したりせず、アロケーションを失効・リーク状態に保ちます。
 
-リーダーは `acquire_hazard` を通じて CBGR アロケーションを明示的に公開し、そのソースを再チェックして、最終アクセスまでガードを保持することができます。公開からそのアロケーションを取り除く所有者は、それを `retire_hazard` に渡します。プロセス全体のスキャンは、いずれかのガードがそのアドレスを保護している間、リタイアされたアロケーションを保持します。ガード付きリーダーとリタイアを行う所有者の双方がこのプロトコルに参加する必要があります。
+プロセス全体のハザードドメイン（`GLOBAL_HAZARD_DOMAIN` / `HazardDomain`）は、キャッシュライン境界にアラインされた最大 `MAX_THREADS = 256` 個のスレッド行（各行に `HAZARD_POINTERS_PER_THREAD = 8` 個のアトミックポインタスロット）と、`RETIRED_THRESHOLD = 64` ごと（または `force_reclaim_all()` や `cleanup_thread_hazards()` による明示要求時）にバッチスキャンされるロックフリーのリタイアリストを保持します。リーダーは `acquire_hazard` を通じて CBGR アロケーションを明示的に公開し、そのソースを再チェックして、最終アクセスまで `affine` 型の `HazardGuard`（`ptr`、`is_protecting`、`release`、`release_in_place`、`Drop`）を保持できます。共有公開からアロケーションを取り除く所有者はそれを `retire_hazard(ptr, size)` に渡します。ガード付きリーダーとリタイアを行う所有者の双方がこのプロトコルに参加する必要があります。
 
-`ThinRef<T>.try_deref` および `deref_thin` による検証付き参照外しは、AOT を含むすべての実行ティアで完全な世代・エポック検証を実行する前に `SeqCst` ハザードポインタを公開し、スコープ付きの `affine` 型 `ThinRefGuard<T>`（`Deref<Target = T>`、`as_ref`、`as_ptr`、`release`、`Drop`）を返します。このガードはドロップされるまですべての読み取りにわたってハザードスロットを保持し、派生した借用をガードのスコープに静的に束縛しつつ、解放されるまで基盤アロケーションの破棄と再利用を遅延させます。
+`ThinRef<T>.try_deref` および `deref_thin` による検証付き参照外しは、AOT を含むすべての実行ティアで完全な世代・エポック検証を実行する前に `SeqCst` ハザードポインタを公開し、スコープ付きの `affine` 型 `ThinRefGuard<T>`（`Deref<Target = T>`、`as_ref`、`as_ptr`、`release`、`Drop`）を返します。`ThinRefGuard<T>` のドロップ時に `HazardGuard.release_in_place()` が呼ばれ、ハザードスロットをクリア（`SeqCst`）したうえで `RETIRED_COUNT != 0` の場合に `force_reclaim_all()` を実行するため、最後の保護ガードが解放された時点で遅延されていたペイロード破棄と物理的解放が決定論的に回収され、派生した借用はガードのスコープへ静的に束縛されます。
 
 ## 世代のラップアラウンド {#generation-wraparound}
 
@@ -315,7 +318,7 @@ CBGR はすべての静的解析パスにわたって統一された設定サー
 | `enable_promotion`     | `true`  | マスタースイッチ。`false` の場合、解析結果に関わらずすべての参照が `KeepManagedConservative` にフォールバックします。 |
 | `extra_conservative`   | `false` | async/await 境界越え＋例外パスの安全性チェックを昇格判定に追加します。`aggressive()` でクリアされ、`conservative()` でセットされます。 |
 | `allow_heap_promotion` | `false` | `false`（デフォルト）の場合、`is_stack_allocated == false` の参照は、支配解析＋エスケープ解析が承認しても `KeepManagedConservative` にフォールバックします。安全なデフォルトです — ヒープをルートとする昇格には、アナライザがその参照に対して生成していない追加の生存性解析が必要です。`PromotionConfig::aggressive()` はこれを `true` に切り替えます。 |
-| `confidence_threshold` | `0.95`  | 将来の信頼度タグ付き決定パスのために予約されています。現在は情報提供のみです。 |
+| `confidence_threshold` | `0.95`  | 昇格設定に記録される情報提供用の信頼度しきい値。 |
 
 簡易コンストラクタ：
 

@@ -8,9 +8,9 @@ status_defects:
   - area: "解释器中的原生线程"
     summary: "pthread 的创建、join 与 detach 会显式拒绝执行。解释器不提供原生线程回调的隔离并发执行。"
   - area: "线程池"
-    summary: "在解释器下支持提交任务和 join 等待任务完成。通过任务句柄获取返回值的功能仍在完善中——在此期间请使用通道（channel）传递结果。"
+    summary: "在解释器下支持提交任务和 join 等待任务完成。通过任务句柄获取返回值的功能尚未实现；请使用通道（channel）传递结果。"
   - area: "上下文桥接"
-    summary: "在单个任务中读取与写入上下文槽位可正常工作。两个任务并行写入同一槽位尚未保证一致性；请将上下文限制在提供它的任务内部使用。"
+    summary: "在单个任务中读取与写入上下文槽位可正常工作。两个任务并行写入同一槽位不保证一致性；请将上下文限制在提供它的任务内部使用。"
   - area: "栈分配"
     summary: "各分配器本身自包含且可用，但以 const 泛型参数化的 `implement` 块上的方法无法解析，而这构成了大部分易用性接口。请直接调用自由函数。"
   - area: "文本"
@@ -19,7 +19,7 @@ status_defects:
     summary: "在解释器下跨休眠（sleep）测量经过的时间并不可靠。请改为直接在两端读取时钟。"
 locale: "zh"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "d31a429f205d533a"
+canonicalSha256: "55c66eb68efd6879"
 slug: "/zh/docs/stdlib/runtime"
 ---
 
@@ -46,9 +46,9 @@ slug: "/zh/docs/stdlib/runtime"
 | `runtime.text` | partial | 有一对 Unicode 大小写分类映射存在误判 |
 | `runtime.async_ops` | partial | 跨 sleep 测量经过的时间不可靠 |
 | `runtime.ctx_bridge` | partial | 多个任务并行写入同一上下文槽位尚未保证一致性 |
-| `runtime.pool` | partial | 提交与 join 可运行；通过句柄获取返回值的功能仍在完善中 |
+| `runtime.pool` | partial | 提交与 join 可运行；通过句柄获取返回值的功能未实现 |
 | `runtime.thread` | partial | 显式限定于 `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))`（FreeBSD 在模块边界被排除）。macOS 原生线程支持 spawn、join 与 detach；解释器可捕获调用栈并拒绝创建原生线程。 |
-| `runtime.config` | partial | 仍有两条展示路径待完善 |
+| `runtime.config` | partial | 有两条展示路径不完整 |
 | `runtime.stack_alloc` | partial | 栈、区域和对象池分配可在源码编译与已保存的 VBC 中运行；通过归档文件查找 const 泛型方法存在单独的限制。 |
 | `runtime.recovery` | partial | 作用域守卫上的外部 `Drop` 实现不会被执行 |
 | `runtime.spawn` | partial | 带配置的分离（detached）任务需要调度器对其选项的支持 |
@@ -60,7 +60,7 @@ slug: "/zh/docs/stdlib/runtime"
 
 **已知限制：**在解释器下，重复访问根监督器可以正常工作。在原生执行中，惰性初始化能够成功生成一次预期值，但通过 `root_supervisor()` 所使用的访问器链使用该借用结果时可能会失败。仅初始化成功并不足以保证对所返回引用的安全访问。
 
-互斥锁守卫的生命周期也仍未完善：解释器检查可能会在守卫仍处于作用域内时报告互斥锁已解锁。通用的原生自有资源销毁与锁守卫清理尚不可靠。请参阅[互斥锁限制](./sync.md#mutex)与[资源生命周期](/zh/docs/language/references#resource-lifetime)。
+互斥锁守卫的生命周期也仍不完整：解释器检查可能会在守卫仍处于作用域内时报告互斥锁已解锁。通用的原生自有资源销毁与锁守卫清理同样不完整。请参阅[互斥锁限制](./sync.md#mutex)与[资源生命周期](/zh/docs/language/references#resource-lifetime)。
 
 ## 模块地图 {#module-map}
 
@@ -84,9 +84,11 @@ slug: "/zh/docs/stdlib/runtime"
 
 ## 执行环境 — `runtime.env` {#execution-environment-runtime-env}
 
-`ExecutionEnv.new()` 创建一个根环境。`root.fork()` 创建一个具有独立标识与绑定表的子环境。若要将环境作用域限定于某个同步操作，请使用接收 `&mut ExecutionEnv` 的函数调用 `core.runtime.run`，或实现 `RuntimeOperation` 并将其值传入 `run_operation`。嵌套调用拥有相互独立的环境。在解释器中，正常返回或发生 panic 时都会恢复外层上下文槽位。原生回调入口在执行自有值复制时仍可能失败。
+`ExecutionEnv.new()` 创建一个不附带分配器、执行器或 I/O 驱动的独立根环境；`root.fork()` 会继承能力绑定、重试策略及已配置的运行时服务，同时为子环境分配新的 ID、代际追踪器、熔断器表和延迟栈。
 
-能力持有者会借用其原始值。对于使用它们的每一个环境，都必须保证原始值与持有者处于存活状态。以下示例在子环境中覆盖配额并分别读取父子配额。该带检查的查找可在解释器中运行；原生编译目前会在动态类型测试处中止。
+若要将环境作用域限定于同步操作，请调用 `core.runtime.run(operation: fn(&mut ExecutionEnv)) -> Result<(), RuntimeScopeError>`，或实现 `RuntimeOperation` 协议（`fn apply(self, env: &mut ExecutionEnv)`）并将值传入 `run_operation`。进入带作用域的入口会压入一个线程局部上下文帧，并将其帧令牌写入 `RUNTIME_SCOPE_SLOT`（槽位 `12_u8`），因此 `core.runtime.is_initialized()` 可报告调用线程是否处于活跃的运行时作用域内。嵌套调用会压入独立帧并获得各自独立的环境；内部仿射守卫 `RuntimeFrame` 在析构时会弹出帧，从而在解释器下于正常返回与栈展开时均能恢复外层状态。初始化失败与上下文帧错误返回 `RuntimeScopeError`（`Initialization(RuntimeInitError) | Context(SysContextError)`）。原生回调入口在执行自有值复制时可能失败。
+
+`CapabilityLoan<T>`（`CapabilityLoan.new(&value)`）持有带类型的借用，由 `CapabilityBinding.from(&loan)` 存入 `CapabilityContext` 的编号 `slots` 或动态 `dynamic_ctx` 表中。对于借用它们的每一个环境，都必须保证原始值与借用持有者保持存活。以下示例在子环境中覆盖配额并分别读取父子配额；该带检查的查找可在解释器中运行，而原生编译会在动态类型测试处中止。
 
 ```verum
 mount core.runtime.env.{CapabilityContext, CapabilityLoan};
@@ -107,11 +109,18 @@ fn main() {
 }
 ```
 
+`RecoveryContext` 将任务局部的容错状态内联嵌入结构中，以避免热路径上的堆分配：
+
+- **熔断器（`EnvCircuitBreakers`）：** 八个 64 字节内联 `EnvInlineCircuitBreaker` 槽位用于存放名称不超过 24 UTF-8 字节且策略上限满足 `failures_to_open <= 65535`、`trial_limit <= 65535`、`cooldown_ms <= 4294967295` 的服务。更宽泛的策略、更长的名称以及超出八个的条目会溢出至自有堆映射（`overflow: Maybe<Map<Text, CircuitBreaker>>`）；使用超出紧凑上限的参数重新注册内联服务时，会移除其内联槽位并迁移到 `overflow`。通过 `register_circuit_breaker(name, config)` 与 `get_circuit_breaker(&name)` 注册和查询服务。
+- **重试策略与延迟栈：** 四个 32 字节内联 `EnvInlineRetryPolicy` 槽位配合可选的 `retry_policies_overflow: Maybe<Map<TypeId, RecoveryRetryPolicy>>`，外加由 `push_defer` / `run_defers` 驱动的 LIFO `defer_stack`（在 `Drop` 时由 `ExecutionEnv.cleanup` 自动执行）。
+
 `SupervisorSpawnConfig.with_context(&holder)` 为 `apply_to_env(parent.fork())` 提供同类绑定。分离式 `spawn_with` 接受输出类型为 `Send` 的 `Send` Future 并返回 `Result`。其成功值为活动执行器的类型化 join 句柄。每种错误变体均拥有输入 Future 的所有权。`NoActiveExecutor` 报告缺少执行器，`ScopedEnvironment` 报告存在显式激活的借用环境，`UnsupportedConfiguration` 报告执行器无法跨 poll 保留的覆盖配置。请参阅[环境字段与 fork 语义](/zh/docs/architecture/execution-environment)。
 
 ## 运行时配置 {#runtime-configuration}
 
-`with_runtime<R>(callback)` 会初始化所选配置文件，并将其服务借用给同步回调。在解释器中，配置文件的 `shutdown` 会在回调正常返回或 panic 后运行一次。回调的第一个参数借用配置文件，第二个参数借用执行环境。`run` 与 `run_operation` 则用于创建不带自定义配置文件的作用域。
+`with_runtime<R, F>(operation)` 会初始化配置文件 `R: RuntimeConfig`，进入一个 `RUNTIME_SCOPE_SLOT` 帧，构造带有该配置文件分配器借用句柄（以及在启用 `async` / `io` 特性时附带执行器和 I/O 驱动）的 `ExecutionEnv`，并将 `(&R, &mut ExecutionEnv)` 借用给同步回调。内部仿射守卫 `RuntimeOwner<R>` 保证在解释器中无论正常返回还是栈展开，回调及其环境结束后都会执行一次 `profile.shutdown()`。`run` 与 `run_operation` 则用于创建不初始化自定义配置文件的作用域。
+
+宿主配置文件（`FullRuntime`、`SingleThreadRuntime`、`SyncRuntime`）的 `RuntimeAllocator` 由 `TieredAllocator` 或 `SimpleAllocator` 支撑（在 macOS 上搭配线程级 `ProfileTls` 租约追踪）；`EmbeddedRuntime` 使用内联的 `StackAllocator<4096>` 以及 `NoopExecutor` 和 `NoopDriver`。
 
 `core.runtime.config.RuntimeConfig` 将每个配置文件与一个分配器、一个执行器和一个 I/O 驱动关联起来。每个执行器都有生命周期。针对 `RuntimeExecutor` 编写的泛型代码可以检查其任务计数并关闭它。例如，同步配置文件中没有任何被调度的异步任务。
 
@@ -498,7 +507,7 @@ fn main() {
 }
 ```
 
-解释器会在调用线程上执行通过 `submit` 与 `global_submit` 提交的任务。在 Darwin 平台上，原生工作线程会在操作系统线程上执行该回调；其他原生目标平台尚未提供此线程池。正数工作线程计数决定局部线程池大小；传入零或负数则会选择四个工作线程。
+解释器会在调用线程上执行通过 `submit` 与 `global_submit` 提交的任务。在 Darwin 平台上，原生工作线程会在操作系统线程上执行该回调；其他原生目标平台不提供此线程池。正数工作线程计数决定局部线程池大小；传入零或负数则会选择四个工作线程。
 
 对于自行发布完成结果的任务，请使用 `pool.dispatch(callback, arg)` 或 `ThreadPool.global_dispatch(callback, arg)`。两者均接收 `fn(Int)` 并返回 `Unit`。公开线程池的回调必须在无挂起的情况下完成。在 Darwin 平台上，当队列接纳任务后 dispatch 即返回；队列已满时会等待容量空出。解释器会在提交期间直接运行局部回调，并将嵌套的全局回调排入下一轮调度器轮次。关闭局部线程池会排空其已接纳的任务。
 
@@ -597,7 +606,7 @@ fn pooled_byte() -> Bool {
 }
 ```
 
-具体类型以及通过 `Alloc` 进行的调用在源码编译与已保存的 VBC（Verum 字节码）中均可正常工作。通过标准库归档加载 const 泛型方法仍存在单独的方法查找限制。
+具体类型以及通过 `Alloc` 进行的调用在源码编译与已保存的 VBC（Verum 字节码）中均可正常工作。通过标准库归档加载 const 泛型方法存在单独的方法查找限制。
 
 ```verum
 public type Arena is { /* 基于栈缓冲区 */ };

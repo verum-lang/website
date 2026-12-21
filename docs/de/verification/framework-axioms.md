@@ -4,7 +4,7 @@ title: Framework-Axiome
 description: "Externe mathematische Resultate als vertrauenswürdige Axiome mit expliziter Quellenangabe postulieren und die resultierende Vertrauensgrenze über `verum audit --framework-axioms` auflisten."
 locale: "de"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "3de38a0d76639a58"
+canonicalSha256: "5e05a2dd06216496"
 slug: "/de/docs/verification/framework-axioms"
 ---
 
@@ -22,7 +22,7 @@ Nicht jedes Theorem kann oder sollte aus ersten Prinzipien neu bewiesen werden.
 
 - **HTT 6.2.2.7** (Luries *Higher Topos Theory*) besagt, dass die
   ∞-Kategorie der Garben auf einem kleinen ∞-Situs ein ∞-Topos ist. Ein
-  mechanisierter Beweis von HTT existiert heute in keinem Beweisassistenten.
+  mechanisierter Beweis von HTT existiert in keinem Beweisassistenten.
 - **Connes 2008 Axiom (vii)** (die Bedingung erster Ordnung im
   Rekonstruktionstheorem von Connes–Chamseddine für Spektraltripel) gehört zu einem
   bekannten 7-Axiome-Paket; auch den umgebenden Rekonstruktionsbeweis hat
@@ -63,9 +63,9 @@ Zwei Argumente, stets in dieser Reihenfolge:
 
 1. Ein **Framework-Bezeichner** — kurz, maschinenlesbar, `snake_case`.
    Konvention: Entspricht der Datei unter `core/math/frameworks/<name>.vr`,
-   in der das vollständige Axiom-Paket des Frameworks liegt. Die Stdlib liefert
-   heute elf kanonische Pakete aus; die rechte Spalte gibt an, wie
-   viele Axiome jeweils enthalten sind:
+   in der das vollständige Axiom-Paket des Frameworks liegt. Die Stdlib stellt
+   elf kanonische Pakete bereit; die rechte Spalte führt die Anzahl der
+   jeweiligen Axiome auf:
 
    | Bezeichner                | Quelle                                                    | Stdlib-Datei                                         | Axiome |
    |---------------------------|-----------------------------------------------------------|------------------------------------------------------|-------:|
@@ -81,8 +81,8 @@ Zwei Argumente, stets in dieser Reihenfolge:
    | `diakrisis_extensions`    | Diakrisis-Grundlagenerweiterungen                         | `core/math/frameworks/diakrisis_extensions.vr`       | 4      |
    | `diakrisis_stack_model`   | Diakrisis-Stack-Modell-Theoreme                           | `core/math/frameworks/diakrisis_stack_model.vr`      | 6      |
 
-   **71 Framework-Axiome über 11 Frameworks** werden heute in der Stdlib
-   ausgeliefert (verifiziert über `grep -c "@framework(" core/math/frameworks/*.vr`).
+   Die Stdlib stellt **71 Framework-Axiome über 11 Frameworks** unter
+   `core/math/frameworks/` bereit.
    Das Hinzufügen eines neuen Frameworks erfordert lediglich das Ablegen einer
    neuen Datei in `core/math/frameworks/` und deren Referenzierung in Beweisen.
    Die Audit-CLI erkennt sie automatisch; `verum audit --framework-axioms`
@@ -158,7 +158,7 @@ Framework-axiom trusted boundary
   ```bash
   $ verum audit --framework-axioms
   ...
-  ⚠  1 malformed @framework(...) marker(s) found:
+  Warning: 1 malformed @framework(...) marker(s) found:
     · src/bad.vr on missing_second_arg  —  expected @framework(<ident>, "<citation>")
 
   Error: 1 malformed @framework(...) attribute(s) — expected
@@ -289,7 +289,7 @@ benötigt, bevor er `bures_topology_is_topos` als gültiges Resultat akzeptiert.
 
 - **[Graduelle Verifikation](/de/docs/verification/gradual-verification#framework-axioms-making-trusted-boundaries-visible)**
   — der Abschnitt, der das Attribut im Kontext des
-  9-Strategien-Spektrums einführt.
+  13-Strategien-Spektrums einführt.
 - **[Architektur → Vertrauenswürdiger Kernel](/de/docs/architecture/verification-pipeline#trusted-kernel)**
   — wie `AxiomRegistry::register` in die LCF-Prüfschleife eingreift.
 - **[Verträge](/de/docs/verification/contracts)** — `requires`- /

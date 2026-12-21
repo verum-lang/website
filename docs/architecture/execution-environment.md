@@ -95,7 +95,7 @@ that holder to `provide`. A binding keeps the holder borrowed. Both the holder
 and its value must live through the last use of the environment. `get<T>()`
 returns `Maybe<&T>` and checks the requested type against the one registered
 by the holder. A different record with identical fields is a different type.
-Native compilation of this checked lookup currently stops at the runtime type
+Native compilation of this checked lookup stops at the runtime type
 test. The interpreter supports it in source-compiled and saved bytecode.
 
 ### Numbered slots
@@ -128,11 +128,11 @@ public type RecoveryContext is {
 };
 ```
 
-### `InlineCircuitBreaker` — 64 bytes
+### `EnvInlineCircuitBreaker` — 64 bytes {#inlinecircuitbreaker-64-bytes}
 
 ```verum
 @repr(C) @size(64)
-public type InlineCircuitBreaker is {
+public type EnvInlineCircuitBreaker is {
     name: [Byte; 24], name_len: UInt8,     // up to 24-char inline name
     state: UInt8,                          // 0=Closed, 1=Open, 2=HalfOpen
     failure_count:       UInt16,
@@ -145,13 +145,18 @@ public type InlineCircuitBreaker is {
 };
 ```
 
-Each environment owns eight compact breaker slots and an overflow table. A
-compact slot can hold a name of up to 24 UTF-8 bytes, 16-bit failure and
-trial counts, and a 32-bit cooldown in milliseconds. Wider policies, longer
-names and additional entries use the table. Looking up an unregistered name
-returns `Maybe.None`.
+Each environment owns eight compact `EnvInlineCircuitBreaker` slots and an
+overflow table (`EnvCircuitBreakers.overflow: Maybe<Map<Text, CircuitBreaker>>`).
+A compact slot holds a service name of up to 24 UTF-8 bytes, 16-bit failure
+(`<= 65535`) and trial (`<= 65535`) counts, and a 32-bit cooldown in
+milliseconds (`<= 4294967295`). Wider policies, longer names, and additional
+entries spill to the overflow map; re-registering an inline service with
+parameters outside the compact bounds removes its inline slot and migrates it
+into `overflow`. Services are registered with `register_circuit_breaker` and
+queried with `get_circuit_breaker`, which returns `Maybe.None` for an
+unregistered name.
 
-### `InlineRetryPolicy` — 32 bytes
+### `EnvInlineRetryPolicy` / `InlineRetryPolicy` — 32 bytes {#inlineretrypolicy-32-bytes}
 
 ```verum
 @repr(C) @size(32)
@@ -167,7 +172,7 @@ public type InlineRetryPolicy is {
 };
 ```
 
-Four slots hold inline retry policies. The optional overflow map belongs to the environment.
+Four slots hold inline retry policies (`EnvInlineRetryPolicy` inside `RecoveryContext` in `core/runtime/env.vr`, mirroring `core/runtime/recovery.vr`'s standalone `InlineRetryPolicy`). The optional overflow map belongs to the environment.
 
 ### Inheritance rules
 
@@ -202,7 +207,7 @@ storage. A standalone root leaves the executor and I/O driver empty.
 
 `Shared`, `SendOnly` and `Full` are environment settings. Setting an isolation
 or priority override in a `SupervisorSpawnConfig` describes a scoped child.
-The detached submission API currently returns the future to the caller for
+The detached submission API returns the future to the caller for
 settings that its scheduler cannot apply.
 
 ## Runtime profiles
@@ -213,12 +218,11 @@ matches **[Runtime tiers and profiles](/docs/architecture/runtime-tiers#axis-3-r
 
 :::caution{title="Runtime profile selection"}
 These six profiles define the standard library's intended taxonomy, and
-modules carry `@cfg(runtime = "...")` attributes accordingly. However,
-there is **no CLI flag or `[build] runtime` manifest key to select a profile
-yet**, and build-time rejection of unsupported features (such as refusing to
-link `Heap<T>` under `no_heap`) is not yet implemented. Today the stdlib
-precompiler excludes the `embedded` and `none` profiles via
-`DEFAULT_EXCLUDED_RUNTIMES = ["embedded", "none"]` in
+modules carry `@cfg(runtime = "...")` attributes accordingly. There is no CLI
+flag or `[build] runtime` manifest key to select a profile, and build-time
+rejection of unsupported features (such as refusing to link `Heap<T>` under
+`no_heap`) is unimplemented. The stdlib precompiler excludes the `embedded`
+and `none` profiles via `DEFAULT_EXCLUDED_RUNTIMES = ["embedded", "none"]` in
 `verum_compiler::module_utils`, while the other four remain compiled in.
 :::
 
@@ -233,11 +237,18 @@ precompiler excludes the `embedded` and `none` profiles via
 
 ## Scope and task lifecycle
 
-`core.runtime.is_initialized()` reports whether the calling thread has entered
-an explicit environment scope. `run` and `run_operation` hold a frame token
-until the synchronous callback completes. Nested scopes enter their own
-frames. On return or unwind the interpreter restores the preceding thread-local
-context slots. A native unwind can still fail before reaching the callback.
+`core.runtime.is_initialized()` tests `ctx_has(RUNTIME_SCOPE_SLOT)` (slot
+`12_u8`) to report whether the calling thread is inside an active runtime
+scope. `run`, `run_operation` (over `RuntimeOperation`), and
+`with_runtime<R, F>` enter an affine `RuntimeFrame` that pushes a thread-local
+context frame and installs its token in `RUNTIME_SCOPE_SLOT`, returning
+`Result<(), RuntimeScopeError>` (`Initialization(RuntimeInitError) | Context(SysContextError)`).
+`with_runtime` also wraps the initialized profile in an affine
+`RuntimeOwner<R>` whose `Drop` runs `profile.shutdown()` after the callback and
+environment exit. Nested scopes push independent frames and receive distinct
+environments; on return or unwind the interpreter restores the preceding
+thread-local context slots. A native unwind can fail before reaching the
+callback.
 
 `SupervisorSpawnConfig.apply_to_env(parent.fork())` applies typed bindings
 and supported environment settings to a scoped child. The returned environment

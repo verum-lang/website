@@ -4,7 +4,7 @@ title: Aspectos internos de CBGR
 description: "Documentación de Verum: Aspectos internos de CBGR."
 locale: "es"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "df2a846e5b0f44d0"
+canonicalSha256: "cf15cece95c4488d"
 slug: "/es/docs/architecture/cbgr-internals"
 ---
 
@@ -105,11 +105,14 @@ La capa de memoria de la biblioteca estándar (`core/mem/segment.vr`, `core/mem/
 
 Al liberar un objeto:
 1. Revoca atómicamente `header.generation` (incrementándolo y manejando el desbordamiento mediante avance de época).
-2. Coordina el retiro mediante `core/mem/hazard.vr` (`Heap<T>.drop` y `cbgr_dealloc`): si alguna guarda de riesgo activa protege la asignación, la destrucción de la carga útil y la desasignación física se difieren hasta que se libere la última guarda protectora, lo que dispara una reclamación determinista; de lo contrario, la ranura regresa de inmediato a la lista libre de la página.
+2. Coordina el retiro mediante `core/mem/hazard.vr`:
+   - `Heap<T>.drop` comprueba el predicado de ruta rápida `hazard_domain_active()` (`TABLE != 0`). Cuando ningún hilo ha publicado un puntero de riesgo, ejecuta directamente `@intrinsic("heap_slot_drop", self.ptr)` y `cbgr_dealloc`; cuando el dominio está activo, delega en `retire_cbgr_with_drop(ptr, drop_fn)`, que revoca primero la generación (`cbgr_invalidate`, `SeqCst`) y difiere tanto la destrucción de la carga útil como la desasignación física mientras alguna guarda activa `HazardGuard` / `ThinRefGuard<T>` proteja `ptr`.
+   - `cbgr_dealloc` se enruta a través de `retire_cbgr_raw(ptr)`, que toma la ruta rápida directamente hacia `cbgr_deallocate` cuando ningún dominio de riesgo está activo, y en caso contrario revoca la generación (`cbgr_invalidate`) y difiere la desasignación física mientras `ptr` esté protegido.
+   - Si la asignación de un `RetiredNode` falla por falta de memoria (OOM) mientras `ptr` está protegido, tanto `retire_cbgr_raw` como `retire_cbgr_with_drop` mantienen la asignación revocada y sin liberar en lugar de desenrollar desde `Drop` o liberar un bloque protegido.
 
-Un lector puede publicar explícitamente una asignación CBGR mediante `acquire_hazard`, volver a comprobar su origen y retener la guarda hasta el acceso final. Un propietario que retira la asignación de la publicación la pasa a `retire_hazard`. El escaneo a nivel de proceso mantiene una asignación retirada mientras alguna guarda proteja su dirección. Los lectores con guarda y el propietario que retira deben participar en este protocolo.
+El dominio de riesgo a nivel de proceso (`GLOBAL_HAZARD_DOMAIN` / `HazardDomain`) mantiene hasta `MAX_THREADS = 256` filas por hilo alineadas a línea de caché con `HAZARD_POINTERS_PER_THREAD = 8` ranuras atómicas de puntero cada una, además de una lista de retiro libre de bloqueos escaneada por lotes al alcanzar `RETIRED_THRESHOLD = 64` (o bajo demanda mediante `force_reclaim_all()` y `cleanup_thread_hazards()`). Un lector puede publicar explícitamente una asignación CBGR mediante `acquire_hazard`, volver a comprobar su origen y retener el `HazardGuard` `affine` (`ptr`, `is_protecting`, `release`, `release_in_place`, `Drop`) hasta el acceso final; un propietario que retira una asignación de la publicación compartida la pasa a `retire_hazard(ptr, size)`. Los lectores con guarda y el propietario que retira deben participar en este protocolo.
 
-La desreferenciación comprobada mediante `ThinRef<T>.try_deref` y `deref_thin` publica un puntero de riesgo `SeqCst` antes de ejecutar la validación completa de generación y época en todos los niveles de ejecución (incluido AOT) y devuelve una guarda `affine` acotada al ámbito `ThinRefGuard<T>` (`Deref<Target = T>`, `as_ref`, `as_ptr`, `release` y `Drop`). La guarda retiene su ranura de riesgo durante todas las lecturas hasta ser descartada, vinculando estáticamente los préstamos derivados al ámbito de la guarda mientras difiere la destrucción y reutilización de la asignación subyacente hasta su liberación.
+La desreferenciación comprobada mediante `ThinRef<T>.try_deref` y `deref_thin` publica un puntero de riesgo `SeqCst` antes de ejecutar la validación completa de generación y época en todos los niveles de ejecución (incluido AOT) y devuelve una guarda `affine` acotada al ámbito `ThinRefGuard<T>` (`Deref<Target = T>`, `as_ref`, `as_ptr`, `release` y `Drop`). Al descartar `ThinRefGuard<T>`, se invoca `HazardGuard.release_in_place()`, que limpia la ranura de riesgo (`SeqCst`) y ejecuta `force_reclaim_all()` siempre que `RETIRED_COUNT != 0`, de modo que la destrucción diferida de la carga útil y la liberación física se reclaman determinísticamente cuando se libera la última guarda protectora, mientras los préstamos derivados permanecen vinculados estáticamente al ámbito de la guarda.
 
 ## Desbordamiento de generación {#generation-wraparound}
 
@@ -316,7 +319,7 @@ Las configuraciones comparten una forma uniforme:
 | `enable_promotion`     | `true`         | Interruptor principal. Cuando es `false`, toda referencia cae en `KeepManagedConservative` sin importar el análisis. |
 | `extra_conservative`   | `false`        | Añade las comprobaciones de seguridad de cruce async/await + ruta de excepción al veredicto de promoción. `aggressive()` lo desactiva; `conservative()` lo activa. |
 | `allow_heap_promotion` | `false`        | Cuando es `false` (predeterminado), una referencia con `is_stack_allocated == false` recae en `KeepManagedConservative` incluso cuando el análisis de dominancia + escape lo aprueba. El valor predeterminado seguro — las promociones con raíz en montículo requieren un análisis de vivacidad adicional que el analizador no ha producido para esa referencia. `PromotionConfig::aggressive()` lo cambia a `true`. |
-| `confidence_threshold` | `0.95`         | Reservado para la futura ruta de decisión etiquetada con confianza. Actualmente informativo. |
+| `confidence_threshold` | `0.95`         | Umbral de confianza informativo registrado en la configuración de promoción. |
 
 Constructores de conveniencia:
 

@@ -5,7 +5,7 @@ description: "Verum 预导入模块（prelude）—— Maybe、Result、Iterator
 status: partial
 locale: "zh"
 canonicalId: "stdlib/base"
-canonicalSha256: "8ed5bbbaea0d4684"
+canonicalSha256: "fa6b98581b57b22b"
 slug: "/zh/docs/stdlib/base"
 ---
 
@@ -37,15 +37,15 @@ slug: "/zh/docs/stdlib/base"
 
 ## 模块状态 {#module-status}
 
-每个 `core.base.*` 模块都带有明确的一致性状态标识，以便你了解当前哪些功能可稳定依赖、哪些仍在完善中。该状态是模块公开 API 表面在 `verum test --interp`（Tier 0 VBC（Verum 字节码）解释器）与 `verum test --aot`（Tier 1 LLVM AOT）下由 `core-tests/base/<module>/` 验证得到的真值表。同一份源文件必须同时通过两者——解释器与 AOT 之间的行为分歧本身即视为测试失败（发现契约详见 [`core-tests/`](https://github.com/verum-lang/verum/tree/main/core-tests)）。
+每个 `core.base.*` 模块都带有明确的一致性状态标识，标明已验证覆盖与部分支持范围。该状态是模块公开 API 表面在 `verum test --interp`（Tier 0 VBC（Verum 字节码）解释器）与 `verum test --aot`（Tier 1 LLVM AOT）下由 `core-tests/base/<module>/` 验证得到的真值表。同一份源文件必须同时通过两者——解释器与 AOT 之间的行为分歧本身即视为测试失败（发现契约详见 [`core-tests/`](https://github.com/verum-lang/verum/tree/main/core-tests)）。
 
 | 状态 | 含义 |
 |---|---|
 | **complete** | 满足 **stable** 的全部要求，并达到一致性清单为其最高评级设定的覆盖标准：代数定律由基于属性的测试（property tests）锁定、跨标准库集成已验证、且模块的审计发现均已落地或完成分流。**stable** 模块在这些条件落地后方能晋升为 **complete**——二者并非同义词。 |
 | **stable** | 每个公开方法均在 `--interp` 与 `--aot` 下完成一致性测试；代数定律由穷举或大域属性测试锁定；跨标准库集成已验证；可在生产环境中安全依赖。 |
 | **partial** | 公开 API 的部分子集已通过一致性测试且稳定；其余部分在 `regression_test.vr` 中通过标记为 `@ignore` 的测试锁定阻碍覆盖的具体缺陷。未被忽略的 API 表面可安全使用，其余问题均在各模块的“已知缺陷”下记录。 |
-| **regression-only** | 模块受限于上游标准库或语言级缺陷（如函数 ID 重映射、基于归档的默认方法分派、返回 `&Text` 上的 CBGR（基于能力与代际的引用）代际追踪等）。公开 API 测试尚不能通过——仅存在 `@ignore` 回归测试以锁定缺陷形态。在升级状态前应避免在生产中使用。 |
-| **undocumented** | 本参考文档具有权威性，但该模块尚未接入 `core-tests/` 一致性测试套件。当前页面为基于源码的尽力快照，可能与运行时行为存在偏差。 |
+| **regression-only** | 模块受限于上游标准库或语言级缺陷（如函数 ID 重映射、基于归档的默认方法分派、返回 `&Text` 上的 CBGR（基于能力与代际的引用）代际追踪等）。公开 API 测试未通过——仅存在 `@ignore` 回归测试以锁定缺陷形态。在升级状态前应避免在生产中使用。 |
+| **undocumented** | 本参考文档具有权威性，但该模块未接入 `core-tests/` 一致性测试套件。该页面为基于源码的尽力快照，可能与运行时行为存在偏差。 |
 | **unverified** | 一致性测试套件尚未针对该模块运行，因此该行不代表任何实测结果。与 **undocumented** 不同之处在于：该模块**已经**接入 `core-tests/`，但自活跃性检查开始要求记录结果以来尚未产生过测试记录。 |
 
 | 模块 | 状态 | 一致性测试套件 |
@@ -55,8 +55,8 @@ slug: "/zh/docs/stdlib/base"
 | `ordering.vr`        | **partial** | [core-tests/base/ordering](https://github.com/verum-lang/verum/tree/main/core-tests/base/ordering) —— 分派器内联处理 `Int.cmp`、`Float.cmp`（`NaN` 比较结果为 `Equal`）、`Bool.cmp`（`false` &lt; `true`）与 `Text.cmp`。通过引用进行的比较（如 `xs[0].cmp(&xs[1])`、`a.cmp(&record.f)`）与对值进行的比较走同一路径。当存在用户定义的 `implement Display for T` 时，`f"{x}"` 会路由至该实现。 |
 | `ops.vr`             | **partial** | [core-tests/base/ops](https://github.com/verum-lang/verum/tree/main/core-tests/base/ops) —— 单元、属性、集成与回归测试套件在 `--interp` 下通过，覆盖 `ControlFlow<B, C>` / `Try` / `FromResidual` / `Never` / `Drop` 表面。 |
 | `protocols.vr`       | **partial** | [core-tests/base/protocols](https://github.com/verum-lang/verum/tree/main/core-tests/base/protocols) —— 单元、属性、集成与协议无关测试套件在 `--interp` 下通过，覆盖 `Eq`、`Ord`、`Hash`、`Clone`、`Copy`、`Default`、`Debug`、`Display`、`From`、`Into` 以及 `Add` 至 `Shr`。 |
-| `iterator.vr`        | **partial** | [core-tests/base/iterator](https://github.com/verum-lang/verum/tree/main/core-tests/base/iterator) —— 基础、属性、集成、协议无关与回归测试套件在 `--interp` 下通过；单元测试套件中保留一批已记录的延后用例。**转换器（Transducer）端到端可用：** `Transducer.map`、`.filter`、`.filter_map`、`.take_while`、`.identity`、`.inspect` 与 `.compose2` 可通过 `.transduce(…)` 驱动，`.take`、`.drop`、`.drop_while` 与 `.dedupe` 可通过 `.transduce_stateful(…)` 驱动。`Range.reduce_with` 可直接使用；**限制：** 在跨模块 `Iterator` 接收者（`xs.iter()`、`xs.into_iter()`、`Deque.iter()`、`"ab".chars()`）上调用 `reduce_with` 目前需要先插入中间适配器（如 `.map`、`.take`、`.rev` 或 `.filter`）。 |
-| `cell.vr`            | **partial** | [core-tests/base/cell](https://github.com/verum-lang/verum/tree/main/core-tests/base/cell) —— `Cell`、`RefCell`、`OnceCell` 与 `LazyCell` 在 `--interp` 下通过。解引用 `RefCell` 守卫（`*rc.borrow()`）与 `LazyCell`（`*cell`）可直接得到内部值；经由 `Ref` / `RefMut` 守卫调用内部值的方法目前仍需显式 `*` 解引用。 |
+| `iterator.vr`        | **partial** | [core-tests/base/iterator](https://github.com/verum-lang/verum/tree/main/core-tests/base/iterator) —— 基础、属性、集成、协议无关与回归测试套件在 `--interp` 下通过；单元测试套件中保留一批已记录的延后用例。**转换器（Transducer）端到端可用：** `Transducer.map`、`.filter`、`.filter_map`、`.take_while`、`.identity`、`.inspect` 与 `.compose2` 可通过 `.transduce(…)` 驱动，`.take`、`.drop`、`.drop_while` 与 `.dedupe` 可通过 `.transduce_stateful(…)` 驱动。`Range.reduce_with` 可直接使用；**限制：** 在跨模块 `Iterator` 接收者（`xs.iter()`、`xs.into_iter()`、`Deque.iter()`、`"ab".chars()`）上调用 `reduce_with` 需要先插入中间适配器（如 `.map`、`.take`、`.rev` 或 `.filter`）。 |
+| `cell.vr`            | **partial** | [core-tests/base/cell](https://github.com/verum-lang/verum/tree/main/core-tests/base/cell) —— `Cell`、`RefCell`、`OnceCell` 与 `LazyCell` 在 `--interp` 下通过。解引用 `RefCell` 守卫（`*rc.borrow()`）与 `LazyCell`（`*cell`）可直接得到内部值；经由 `Ref` / `RefMut` 守卫调用内部值的方法需要显式 `*` 解引用。 |
 | `memory.vr`          | **partial** | 解释器与原生后端均已验证 `Heap<T>` 构造、载荷借用与修改、裸指针所有权转移及销毁。[Heap 生命周期测试](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/tests/heap_lifecycle.rs) · [内存一致性套件](https://github.com/verum-lang/verum/tree/main/core-tests/base/memory) |
 | `panic.vr`           | **partial** | [core-tests/base/panic](https://github.com/verum-lang/verum/tree/main/core-tests/base/panic) —— 单元、属性、集成与回归测试套件在 `--interp` 下通过，覆盖 `panic`、`abort`、`exit`、`unreachable`、`todo`、`assert*` 家族、`Location`、`PanicInfo`、`catch_unwind`、`CatchResult` 与 `PanicHook`。 |
 | `env.vr`             | **partial** | [core-tests/base/env](https://github.com/verum-lang/verum/tree/main/core-tests/base/env) —— 单元、属性、集成与回归测试套件在 `--interp` 下通过，覆盖进程参数、环境变量（`var`、`var_opt`、`set_var`、`remove_var`、`VarError`）、退出码辅助函数以及标准目录访问器（`home_dir`、`user`、`path`、`temp_dir`、`shell`、`locale`）。解释器测试框架下 `arg(0)` 与 `args_count()` 的一致性仍处于部分支持状态。 |
@@ -64,12 +64,12 @@ slug: "/zh/docs/stdlib/base"
 | `serde.vr`           | **partial** | [core-tests/base/serde](https://github.com/verum-lang/verum/tree/main/core-tests/base/serde) —— 单元、属性、集成与回归测试套件在 `--interp` 下通过，覆盖 `SerdeError` 工厂方法、`SerdeResult<T>` 以及 `Serialize` / `Deserialize` / `Serializer` / `Deserializer` 协议。线格式往返测试位于 `core-tests/encoding/`。 |
 | `error.vr`           | **partial** | [core-tests/base/error](https://github.com/verum-lang/verum/tree/main/core-tests/base/error) —— `StackFrame.new`、相等性比较与格式化已通过；变体载荷格式化与经由 `f"{...}"` 触发的 `Display`/`Debug` 格式化器分派仍处于部分支持状态。 |
 | `log.vr`             | **partial** | [core-tests/base/log](https://github.com/verum-lang/verum/tree/main/core-tests/base/log) —— 单元、属性、集成与回归测试套件在 `--interp` 下通过，覆盖 `LogLevel`（`Trace`..`Error`）、`level_*()` 构造器、`LogRecord`、`LogRecordBuilder` 与 `NullLogger`。直接访问链式 `LogRecordBuilder.new()...build()` 返回值的字段仍处于部分支持状态；请先将构建出的记录绑定到带类型的局部变量。 |
-| `coinductive.vr`     | **partial** | [core-tests/base/coinductive](https://github.com/verum-lang/verum/tree/main/core-tests/base/coinductive) —— 单元、属性、集成与回归测试套件在 `--interp` 下通过，覆盖 `CorecursiveCall`、`ProductivityResult`、`Observation` 与 `ObservationTrace`。通过 `t.steps[i].payload` 直接访问嵌套字段目前需先将 `t.steps[i]` 绑定到带类型的局部变量。 |
+| `coinductive.vr`     | **partial** | [core-tests/base/coinductive](https://github.com/verum-lang/verum/tree/main/core-tests/base/coinductive) —— 单元、属性、集成与回归测试套件在 `--interp` 下通过，覆盖 `CorecursiveCall`、`ProductivityResult`、`Observation` 与 `ObservationTrace`。通过 `t.steps[i].payload` 直接访问嵌套字段需先将 `t.steps[i]` 绑定到带类型的局部变量。 |
 | `primitives.vr`      | **partial** | [core-tests/base/primitives](https://github.com/verum-lang/verum/tree/main/core-tests/base/primitives) —— `Int.checked_add` / `checked_sub`、`wrapping_*` 与 `saturating_*` 家族及数值常量（`Int.MAX`、`Int.BITS`、`Float.BITS`、`Float.NAN`、`Float.INFINITY`、`Float.PI`、`Float.MAX`、`Float.MIN`、`Float.EPSILON`、`Float.NEG_INFINITY`）均已通过。在类型转换接收者上调用方法，如 `(n as Byte).count_ones()`，会保留转换后类型的语义。**限制：** 端序转换的 AOT 对等支持仍受限于[字节转换限制](/zh/docs/stdlib/intrinsics#byte-conversion-limitations)；定长整数经由 `saturating_add` 的位宽传播以及 `let` 绑定转换的折叠仍处于部分支持状态。 |
 | `glob.vr`            | **partial** | [core-tests/base/glob](https://github.com/verum-lang/verum/tree/main/core-tests/base/glob) —— 单元、属性、集成与回归测试套件在 `--interp` 下通过，覆盖 `compile`、`compile_with` 以及 `GlobPattern.matches_path` 对 `*`、`**`、`?`、字符类（`[abc]`、`[a-z]`、`[!abc]`）、转义和大小写敏感模式的处理。 |
 | `coercion.vr`        | **partial** | [core-tests/base/coercion](https://github.com/verum-lang/verum/tree/main/core-tests/base/coercion) —— 已覆盖 `IntCoercible`、`Indexable`、`RangeLike`、`TensorLike` 与 `BytewiseFfi` 标记协议；数值字段强制转换仍处于部分支持状态。 |
 | `mod.vr`             | **partial** | [core-tests/base/mod](https://github.com/verum-lang/verum/tree/main/core-tests/base/mod) —— 单元、属性、集成、预导入与回归测试套件在 `--interp` 下通过，覆盖预导入重导出（`Maybe`、`Result`、`Ordering`、`List`、`Map`、`Set`、`Heap`）、类型别名（`Byte`、`Bytes`、`TextResult`）、版本常量以及 `Eq`/`Ord`/`Clone` 可访问性。已知限制：闭区间 `(1..=10).sum()` 与 `take(&mut x)` 重置语义仍处于部分支持状态。 |
-| `string_distance.vr` | **partial** | [core-tests/base/string_distance](https://github.com/verum-lang/verum/tree/main/core-tests/base/string_distance) —— 单元、属性、集成与回归测试套件在 `--interp` 下通过，覆盖全量与有界 Levenshtein 距离、Jaro 与 Jaro-Winkler 相似度以及 `closest_text` / `closest_n`。通过 `List<(Text, Int)>[i].0` 直接访问元组分量目前需先通过带类型的局部变量解构。 |
+| `string_distance.vr` | **partial** | [core-tests/base/string_distance](https://github.com/verum-lang/verum/tree/main/core-tests/base/string_distance) —— 单元、属性、集成与回归测试套件在 `--interp` 下通过，覆盖全量与有界 Levenshtein 距离、Jaro 与 Jaro-Winkler 相似度以及 `closest_text` / `closest_n`。通过 `List<(Text, Int)>[i].0` 直接访问元组分量需先通过带类型的局部变量解构。 |
 | `semver.vr`          | **partial** | [core-tests/base/semver](https://github.com/verum-lang/verum/tree/main/core-tests/base/semver) —— 单元、属性、集成与回归测试套件在 `--interp` 下通过，覆盖五字段 `SemVer` 记录、优先级排序与 `SemVerError`。 |
 | `semver_constraint.vr` | **partial** | [core-tests/base/semver_constraint](https://github.com/verum-lang/verum/tree/main/core-tests/base/semver_constraint) —— 单元、属性、集成与回归测试套件在 `--interp` 下通过，覆盖九变体 `SemVerConstraint`、便捷构造器（`exact`、`caret`、`tilde`、`tilde_major`、`tilde_minor`、`x_range_major`、`x_range_minor`）、扁平化与吸收组合（`and` / `or`）以及 `MatchOptions`。 |
 | `retry.vr`           | **partial** | [重试一致性测试](https://github.com/verum-lang/verum/tree/main/core-tests/base/retry)。重试辅助函数返回首次成功的结果，或返回中止该操作的尝试所产生的错误。错误类型无需实现 `Clone` 即可使用。 |
@@ -145,14 +145,14 @@ m.unwrap_or_else(|| compute())
 m.unwrap_or_default()      // 要求 T: Default
 ```
 
-若 `Maybe<&T>` 中包含一个引用，则 `expect` 返回该引用，其生命周期源于所存储的值。错误消息可以是局部的 `Text`，并在调用方使用该引用之前离开作用域。
+若 `Maybe<&T>` 中包含一个引用，则 `expect` 返回该引用，其生命周期源于所存储的值。`expect` 将消息参数标记为 `@noescape msg: &Text`，因此局部的 `Text` 错误消息可以在调用方使用返回引用之前离开作用域。
 
 ### 转换 {#transforming}
 
 | | |
 |---|---|
 | `m.map(\|x\| x + 1)` | Maybe<U> |
-| `m.and_then(\|x\| if x > 0 { Some(x) } else { None })` |  |
+| `m.and_then(\|x\| if x > 0 { Some(x) } else { None })` | 单子绑定（同时提供别名 `flat_map`） |
 | `m.or_else(\|\| compute_fallback())` |  |
 | `m.map_or(default, \|x\| x + 1)` |  |
 | `m.map_or_else(\|\| default(), \|x\| x + 1)` |  |
@@ -257,8 +257,8 @@ r.err()      // Result<T,E> -> Maybe<E>
 |---|---|
 | `r.unwrap()` | E: Debug；遇到 Err 时 panic |
 | `r.unwrap_err()` | T: Debug；遇到 Ok 时 panic |
-| `r.expect("must succeed")` |  |
-| `r.expect_err("must fail")` |  |
+| `r.expect("must succeed")` | `@noescape msg: &Text`；不会将返回的借用绑定到 `msg` |
+| `r.expect_err("must fail")` | `@noescape msg: &Text`；不会将返回的借用绑定到 `msg` |
 | `r.unwrap_or(default)` |  |
 | `r.unwrap_or_else(\|e\| recover(e))` |  |
 | `r.unwrap_or_default()` | T: Default |
@@ -270,7 +270,7 @@ r.map(|t| t + 1)                       // Result<U,E>
 r.map_err(|e| ApiError.wrap(e))       // Result<T,F>
 r.map_or(default, |t| t + 1)
 r.map_or_else(|e| handle_err(e), |t| t + 1)
-r.and_then(|t| further(t))             // 对 Ok 执行 flatmap
+r.and_then(|t| further(t))             // 对 Ok 执行 flatmap（别名：r.flat_map(...)）
 r.or_else(|e| recover(e))              // 对 Err 执行 flatmap
 r.and(other)                           // (Ok(_), x) -> x; (Err(e), _) -> Err(e)
 r.or(other)
@@ -302,7 +302,7 @@ type Error is { message: Text };
 let e = Error.new("something broke");
 ```
 
-实现了 `Debug + Display + Describable + Eq + Clone`。当你尚未建立起带类型的错误体系时非常实用。一旦失败模式趋于稳定，应替换为专用的错误枚举（如 `type MyError is | NotFound | Timeout(Duration)`）。
+实现了 `Debug + Display + Describable + Eq + Clone`。在引入带类型的错误体系之前非常实用。一旦失败模式趋于稳定，应替换为专用的错误枚举（如 `type MyError is | NotFound | Timeout(Duration)`）。
 
 ### `?` 运算符 {#operator-1}
 
@@ -609,7 +609,7 @@ fn reduce_item(item: &Int) -> Maybe<&Int> {
 fn next_value(item: &Int) -> Int { *item + 1 }
 ```
 
-映射器可以转发早已存储在元素中的引用（只要其被引用对象长于结果生命周期），但指向临时元素自身字段的引用不能逃逸该调用。携带共享引用的自定义累加器记录在 `sum_by` 期间在解释器中仍可能触发类型化的析构错误。
+映射器可以转发早已存储在元素中的引用（只要其被引用对象长于结果生命周期），但指向临时元素自身字段的引用不能逃逸该调用。携带共享引用的自定义累加器记录在 `sum_by` 期间在解释器中可能触发类型化的析构错误。
 
 ```verum
 .count()                 // -> Int
@@ -665,7 +665,7 @@ let high = match l.iter().max_by_key(|x| *(*x)) { Maybe.Some(v) => *v, Maybe.Non
 
 ### 适配器方法（惰性 — 返回新迭代器） {#adapter-methods-lazy-return-new-iterators}
 
-构造循环迭代器（cycle）会调用游标的 `clone()`，并将原始游标与副本一同保存。游标可以复制指向外部数据的引用；若其 `clone` 获取了原始游标内联字段的地址，编译器将拒绝构造。泛型重启步骤在替换当前活动游标时，目前还无法通过严格类型检查。
+构造循环迭代器（cycle）会调用游标的 `clone()`，并将原始游标与副本一同保存。游标可以复制指向外部数据的引用；若其 `clone` 获取了原始游标内联字段的地址，编译器将拒绝构造。泛型重启步骤在替换当前活动游标时无法通过严格类型检查。
 
 ```verum
 .map(|x| f(x))                // MappedIter
@@ -889,7 +889,7 @@ h.header_generation()  -> UInt32     // 以原子语义（Acquire）重读头部
 h.current_epoch()      -> UInt16     // 从头部重读纪元
 h.header_epoch()       -> UInt32     // current_epoch 的别名（UInt32 形态）
 h.capabilities()       -> UInt16     // 头部能力位
-h.header_size()        -> Int        // CBGR 头部字节大小 — 当前为 32
+h.header_size()        -> Int        // CBGR 头部字节大小（32）
 ```
 
 `generation()` 与 `epoch()` 读取所有者上存储的值；`header_generation()` 与 `current_epoch()` 则以 acquire 内存序从分配头部读取相应的值。
@@ -899,7 +899,7 @@ h.header_size()        -> Int        // CBGR 头部字节大小 — 当前为 32
 | 协议 | 约束 | 行为 |
 |---|---|---|
 | `Deref` / `DerefMut` | 始终实现 | `*h` 调用 `as_ref` / `as_mut`（受 CBGR 检查） |
-| `Drop` | 始终实现 | 销毁所拥有的载荷，随后释放其堆分配。 |
+| `Drop` | 始终实现 | 当风险域未激活时走快速路径直接执行载荷析构与 `cbgr_dealloc`；否则委托给 `core.mem.hazard.retire_cbgr_with_drop`，立即撤销代数并在任意 `HazardGuard` / `ThinRefGuard<T>` 固定该块期间推迟载荷析构与物理释放。 |
 | `Clone` | `T: Clone` | `Heap.new((**self).clone())` —— 独立的堆分配 |
 | `Debug` | `T: Debug` | 包装渲染为 `Heap(<inner>)` |
 | `Display` | `T: Display` | 透明转发 —— 委托给 `T.fmt`，包装层不可见 |
@@ -1024,7 +1024,7 @@ debug_assert_ne(a, b, "msg")
 ```verum
 unreachable("dead branch") -> !
 unreachable_unchecked("dead in release; UB hint") -> !
-unimplemented("phase 2") -> !
+unimplemented("not implemented") -> !
 todo("write me") -> !
 ```
 
@@ -1485,7 +1485,7 @@ let parts = snowflake.parse(id, DEFAULT_EPOCH_MS);
 位布局：`[ 0 | 41 位 unix-ms | 10 位 worker | 12 位 seq ]`。在同一 worker 内单调递增；生成器会显式抛出两种不同的时钟回拨错误，从而确保非单调的挂钟绝不会静默生成非单调的 ID：
 
 - `ClockRegressed(delta_ms)` —— 挂钟相对于该生成器上一次发出的 ID 发生了向后回拨。
-- `ClockBeforeEpoch(delta_ms)` —— 挂钟**早于**配置的纪元时间（例如未设置 RTC 的嵌入式系统读取到 1970 年而配置了 2010 年的 Twitter 纪元，或者使用了未来纪元的测试）。在修复之前，底层的减法会在 `UInt64` 上静默下溢，随后的移位运算会生成损坏且不可排序的 ID，却不报任何错误。
+- `ClockBeforeEpoch(delta_ms)` —— 挂钟**早于**配置的纪元时间（例如未设置 RTC 的嵌入式系统读取到 1970 年而配置了 2010 年的 Twitter 纪元，或者使用了未来纪元的测试），从而避免 `UInt64` 减法静默下溢并生成损坏且不可排序的 ID。
 
 挂钟数据源为 `core.time.system_time.SystemTime.now().timestamp_millis()`——Linux/macOS 上为 `clock_gettime(CLOCK_REALTIME)`，Windows 上为 `GetSystemTimePreciseAsFileTime`。
 

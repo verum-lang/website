@@ -8,9 +8,9 @@ status_defects:
   - area: "インタプリタにおけるネイティブスレッド"
     summary: "pthread の生成、join、および detach は明示的に拒否されます。インタプリタはネイティブスレッドのコールバックの分離された並行実行を提供しません。"
   - area: "スレッドプール"
-    summary: "タスクの投入と join はインタプリタ下で動作します。タスクハンドルを通じた値の取得は現在実装を補完中であるため、それまでは結果の受け渡しにチャネルを使用してください。"
+    summary: "タスクの投入と join はインタプリタ下で動作します。タスクハンドルを通じた値の取得は未実装のため、結果の受け渡しにはチャネルを使用してください。"
   - area: "コンテキストブリッジ"
-    summary: "1 つのタスクからのコンテキストスロットの読み書きは正常に動作します。2 つのタスクが同じスロットへ並列に書き込む処理はまだ整合性が取れていません。コンテキストはそれを提供したタスク内に限定してください。"
+    summary: "1 つのタスクからのコンテキストスロットの読み書きは正常に動作します。2 つのタスクが同じスロットへ並列に書き込む処理には整合性がありません。コンテキストはそれを提供したタスク内に限定してください。"
   - area: "スタックアロケーション"
     summary: "アロケータ自体は自己完結しており利用可能ですが、定数ジェネリックでパラメータ化された implement ブロック上のメソッドが解決されないため、エルゴノミクスな API の大部分が利用できません。自由関数を直接呼び出してください。"
   - area: "テキスト"
@@ -19,7 +19,7 @@ status_defects:
     summary: "sleep を跨いだ経過時間の計測はインタプリタ下で信頼性がありません。代わりに両側で直接クロックを読み取ってください。"
 locale: "ja"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "d31a429f205d533a"
+canonicalSha256: "55c66eb68efd6879"
 slug: "/ja/docs/stdlib/runtime"
 ---
 
@@ -46,9 +46,9 @@ runtime モジュールは、言語がオペレーティングシステムと接
 | `runtime.text` | partial | Unicode の大文字・小文字カテゴリのペアが 1 組誤って分類されている |
 | `runtime.async_ops` | partial | sleep を跨いで計測した経過時間の信頼性がない |
 | `runtime.ctx_bridge` | partial | 1 つのコンテキストスロットへの並列書き込みに整合性がない |
-| `runtime.pool` | partial | submit と join は動作。ハンドルを通じた値の取得は補完中 |
+| `runtime.pool` | partial | submit と join は動作。ハンドルを通じた値の取得は未実装 |
 | `runtime.thread` | partial | `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))` に明示的に限定（FreeBSD はモジュール境界で除外）。macOS ネイティブスレッドは spawn、join、detach をサポートし、インタプリタはコールスタックをキャプチャしてネイティブスレッドの生成を拒否する |
-| `runtime.config` | partial | 2 つの表示パスが未完了 |
+| `runtime.config` | partial | 2 つの表示パスが不完全 |
 | `runtime.stack_alloc` | partial | スタック、アリーナ、プールの各アロケーションはソースコンパイルおよび保存済み VBC（Verum バイトコード）で動作。定数ジェネリックメソッドのアーカイブ検索には別途制限あり |
 | `runtime.recovery` | partial | スコープガード上の外部 `Drop` 実装が実行されない |
 | `runtime.spawn` | partial | 設定付きのデタッチ済みタスクでは、そのオプションに対するスケジューラのサポートが必要 |
@@ -60,7 +60,7 @@ runtime モジュールは、言語がオペレーティングシステムと接
 
 **既知の制限事項:** ルートスーパーバイザへの反復アクセスはインタプリタ下では動作します。ネイティブ実行では、遅延初期化によって期待どおりの値が一度生成されますが、`root_supervisor()` が使用するアクセサチェーンを通じてその借用結果を利用すると失敗する場合があります。初期化が成功しただけでは、返された参照への安全なアクセスは確立されません。
 
-ミューテックスガードのライフタイムも依然として不完全です。ガードがまだスコープ内にあるにもかかわらず、インタプリタのチェックがミューテックスをアンロック済みとして報告する場合があります。一般的なネイティブ所有リソースの破棄やロックガードのクリーンアップもまだ信頼性が十分ではありません。[ミューテックスの制限事項](./sync.md#mutex)および[リソースのライフタイム](/ja/docs/language/references#resource-lifetime)を参照してください。
+ミューテックスガードのライフタイムも不完全です。ガードがスコープ内にあるにもかかわらず、インタプリタのチェックがミューテックスをアンロック済みとして報告する場合があります。一般的なネイティブ所有リソースの破棄やロックガードのクリーンアップも不完全です。[ミューテックスの制限事項](./sync.md#mutex)および[リソースのライフタイム](/ja/docs/language/references#resource-lifetime)を参照してください。
 
 ## モジュールマップ {#module-map}
 
@@ -84,9 +84,11 @@ runtime モジュールは、言語がオペレーティングシステムと接
 
 ## 実行環境 — `runtime.env` {#execution-environment-runtime-env}
 
-`ExecutionEnv.new()` はルートを作成します。`root.fork()` は独立した識別子とバインディングテーブルを持つ子を作成します。環境を同期操作にスコープするには、`&mut ExecutionEnv` を受け取る関数で `core.runtime.run` を呼び出すか、`RuntimeOperation` を実装してその値を `run_operation` に渡します。ネストされた呼び出しは独立した環境を持ちます。インタプリタは通常のリターン時およびパニック時に外側のコンテキストスロットを復元します。ネイティブコールバックのエントリは、所有値のコピー中に依然として失敗する可能性があります。
+`ExecutionEnv.new()` はアロケータ・エグゼキュータ・I/O ドライバが接続されていない独立したルートを作成します。`root.fork()` はケイパビリティバインディング、リトライポリシー、および構成済みランタイムサービスを継承しつつ、新しい ID、世代トラッカ、サーキットブレーカテーブル、および遅延スタックを持つ子を作成します。
 
-ケイパビリティホルダは元の値を借用します。それらを使用するすべての環境の間、元の値とホルダを生かしたままにしてください。次の例では、子環境でクォータを置き換え、両方のクォータを読み戻しています。チェック付きルックアップはインタプリタで実行されます。ネイティブコンパイルは現在、動的型テストの箇所で停止します。
+環境を同期操作にスコープするには `core.runtime.run(operation: fn(&mut ExecutionEnv)) -> Result<(), RuntimeScopeError>` を呼び出すか、`RuntimeOperation` プロトコル（`fn apply(self, env: &mut ExecutionEnv)`）を実装して値を `run_operation` に渡します。スコープ付きエントリはスレッドローカルコンテキストフレームをプッシュしてそのフレームトークンを `RUNTIME_SCOPE_SLOT`（スロット `12_u8`）に記録するため、`core.runtime.is_initialized()` は呼び出し元スレッドがアクティブなランタイムスコープ内にあるかを報告します。ネストされた呼び出しは独立したフレームをプッシュし、個別の環境を受け取ります。内部のアフィンガード `RuntimeFrame` がドロップされると、インタプリタでは通常リターン時・アンワインド時の双方でフレームがポップされます。初期化やコンテキストフレームの失敗は `RuntimeScopeError`（`Initialization(RuntimeInitError) | Context(SysContextError)`）を返します。ネイティブコールバックのエントリは、所有値のコピー中に失敗する可能性があります。
+
+`CapabilityLoan<T>`（`CapabilityLoan.new(&value)`）は型付き借用を保持し、`CapabilityBinding.from(&loan)` がそれを `CapabilityContext` の番号付き `slots` または動的 `dynamic_ctx` テーブルに格納します。これらを借用するすべての環境の間、元の値とローンホルダの双方を生かしたままにしてください。次の例では子環境でクォータを上書きし、両方のクォータを読み戻しています。チェック付きルックアップはインタプリタで実行され、ネイティブコンパイルは動的型テストの箇所で停止します。
 
 ```verum
 mount core.runtime.env.{CapabilityContext, CapabilityLoan};
@@ -107,11 +109,18 @@ fn main() {
 }
 ```
 
+`RecoveryContext` はホットパスでのヒープ確保を避けるため、タスクローカルの耐障害性状態をインラインに埋め込みます。
+
+- **サーキットブレーカ（`EnvCircuitBreakers`）：** 8 つの 64 バイトインラインスロット `EnvInlineCircuitBreaker` に、最大 24 UTF-8 バイトの名前かつ `failures_to_open <= 65535`、`trial_limit <= 65535`、`cooldown_ms <= 4294967295` を満たすサービスを格納します。より広いポリシー、より長い名前、および 9 件目以降のエントリはヒープ上のオーバーフローマップ（`overflow: Maybe<Map<Text, CircuitBreaker>>`）へ退避します。コンパクト上限を超えるパラメータで既存のインラインサービスを再登録すると、インラインスロットから削除されて `overflow` へ移行します。登録と照会は `register_circuit_breaker(name, config)` と `get_circuit_breaker(&name)` で行います。
+- **リトライポリシーと遅延処理：** 4 つの 32 バイトインラインスロット `EnvInlineRetryPolicy` とオプションの `retry_policies_overflow: Maybe<Map<TypeId, RecoveryRetryPolicy>>`、さらに `push_defer` / `run_defers` で駆動される LIFO の `defer_stack`（`Drop` 時に `ExecutionEnv.cleanup` が自動実行）を保持します。
+
 `SupervisorSpawnConfig.with_context(&holder)` は同じ種類のバインディングを `apply_to_env(parent.fork())` に供給します。デタッチされた `spawn_with` は `Send` な出力を持つ `Send` Future を受け取り、`Result` を返します。成功値はアクティブなエグゼキュータの型付きジョインハンドルです。各エラーは入力 Future を所有します。`NoActiveExecutor` はエグゼキュータの不在を、`ScopedEnvironment` は明示的にアクティブな借用済み環境を、`UnsupportedConfiguration` はエグゼキュータがポーリングを跨いで保持できないオーバーライドをそれぞれ報告します。[環境フィールドと fork セマンティクス](/ja/docs/architecture/execution-environment)を参照してください。
 
 ## ランタイム設定 {#runtime-configuration}
 
-`with_runtime<R>(callback)` は選択されたプロファイルを初期化し、そのサービスを同期コールバックに貸与します。インタプリタでは、通常のリターン時またはパニック時にコールバックの後でプロファイルの `shutdown` が一度実行されます。コールバックの第 1 引数はプロファイルを借用し、第 2 引数は環境を借用します。`run` と `run_operation` はカスタムプロファイルなしでスコープを作成します。
+`with_runtime<R, F>(operation)` はプロファイル `R: RuntimeConfig` を初期化し、`RUNTIME_SCOPE_SLOT` フレームに入り、プロファイルのアロケータ（および `async` / `io` 機能が有効な場合はエグゼキュータと I/O ドライバ）への借用ハンドルで構成した `ExecutionEnv` を構築して、`(&R, &mut ExecutionEnv)` を同期コールバックに貸与します。内部のアフィンガード `RuntimeOwner<R>` により、インタプリタでは通常リターン時・アンワインド時の双方でコールバックと環境の終了後に `profile.shutdown()` が 1 回だけ実行されます。`run` と `run_operation` はカスタムプロファイルを初期化せずにスコープを作成します。
+
+ホストプロファイル（`FullRuntime`、`SingleThreadRuntime`、`SyncRuntime`）は `RuntimeAllocator` の背後に `TieredAllocator` または `SimpleAllocator` を配置し（macOS ではスレッドごとの `ProfileTls` リース追跡と併用）、`EmbeddedRuntime` はインラインの `StackAllocator<4096>` と `NoopExecutor`、`NoopDriver` を使用します。
 
 `core.runtime.config.RuntimeConfig` は各プロファイルをアロケータ、エグゼキュータ、および I/O ドライバと関連付けます。すべてのエグゼキュータにはライフサイクルがあります。`RuntimeExecutor` に対してジェネリックなコードは、タスク数を検査してシャットダウンできます。たとえば、同期プロファイルにはスケジュールされた非同期ワークが存在しません。
 
@@ -499,7 +508,7 @@ fn main() {
 }
 ```
 
-インタプリタは `submit` と `global_submit` で投入されたジョブを呼び出し元スレッド上で実行します。Darwin では、ネイティブワーカーが OS スレッド上でコールバックを実行します。その他のネイティブターゲットはまだこのプールを提供していません。正のワーカー数を渡すとローカルプールのサイズが選択されます。0 または負の数を渡すと 4 ワーカーが選択されます。
+インタプリタは `submit` と `global_submit` で投入されたジョブを呼び出し元スレッド上で実行します。Darwin では、ネイティブワーカーが OS スレッド上でコールバックを実行します。その他のネイティブターゲットはこのプールを提供していません。正のワーカー数を渡すとローカルプールのサイズが選択されます。0 または負の数を渡すと 4 ワーカーが選択されます。
 
 完了を自身で公開するジョブには、`pool.dispatch(callback, arg)` または `ThreadPool.global_dispatch(callback, arg)` を使用してください。どちらも `fn(Int)` を受け取り、`Unit` を返します。公開プールのコールバックは中断（suspend）せずに完了しなければなりません。Darwin では、キューがジョブを受け付けた時点で dispatch が戻ります。満杯のキューは空き容量を待機します。インタプリタは投入中にローカルコールバックを実行し、ネストされたグローバルコールバックは次のスケジューラターンへキューイングします。ローカルプールを閉じると、受付済みのジョブがドレインされます。
 
@@ -598,7 +607,7 @@ fn pooled_byte() -> Bool {
 }
 ```
 
-具象型および `Alloc` を通じた呼び出しは、ソースコンパイル済みおよび保存済み VBC（Verum バイトコード）で動作します。標準ライブラリアーカイブを通じて定数ジェネリックメソッドを読み込む処理には、別途メソッドルックアップの制限が依然として存在します。
+具象型および `Alloc` を通じた呼び出しは、ソースコンパイル済みおよび保存済み VBC（Verum バイトコード）で動作します。標準ライブラリアーカイブを通じて定数ジェネリックメソッドを読み込む処理には、別途メソッドルックアップの制限があります。
 
 ```verum
 public type Arena is { /* スタックバックエンド */ };

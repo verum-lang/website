@@ -4,7 +4,7 @@ title: Configuration du linter
 description: "Documentation Verum : Configuration du linter."
 locale: "fr"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "06b837ceb087a6e3"
+canonicalSha256: "6dc0d45c19e06867"
 slug: "/fr/docs/reference/lint-configuration"
 ---
 
@@ -32,7 +32,7 @@ générique :
   (0 ns) et `&unsafe` apparaissent dans les diagnostics, avec des règles de
   budget imposant des plafonds de coût par module.
 
-La référence ci-dessous couvre tout ce que `verum lint` accepte aujourd'hui.
+La référence ci-dessous documente le schéma complet de configuration de `verum lint`.
 
 ## Démarrage rapide {#quick-start}
 
@@ -386,8 +386,8 @@ définir `NO_COLOR=1` produit le même diagnostic en monochrome — utile pour l
 journaux CI qui suppriment les codes ANSI.
 
 Ce format est la valeur par défaut recommandée pour les lecteurs humains. Le
-format `pretty` reste disponible (et demeure actuellement celui par défaut) pour
-la rétrocompatibilité avec les scripts existants qui filtrent sa sortie.
+format `pretty` reste disponible (et est la valeur par défaut) pour
+la compatibilité avec les scripts existants qui analysent sa sortie.
 
 ### `--format json` — JSON délimité par saut de ligne {#format-json-newline-delimited-json}
 
@@ -415,7 +415,7 @@ la lisibilité.
 | Champ | Type | Notes |
 |-------|------|-------|
 | `event` | chaîne | Toujours `"lint"` pour les lignes de diagnostic |
-| `schema_version` | entier | Actuellement `1` |
+| `schema_version` | entier | `1` |
 | `rule` | chaîne | Nom de la règle en kebab-case |
 | `level` | chaîne | `error` \| `warning` \| `info` \| `hint` \| `off` |
 | `file` | chaîne | Chemin relatif au répertoire d'invocation |
@@ -522,14 +522,13 @@ Le cycle de dépréciation :
    que de la table des règles dépréciées. Les configurations qui référencent
    encore l'ancien nom échouent à `--validate-config`.
 
-Le framework est aujourd'hui livré avec une liste de dépréciations VIDE — aucune
-règle n'a encore été renommée. L'infrastructure est en place pour que la
-première dépréciation arrive proprement.
+La liste des règles dépréciées reste vide tant qu'aucune règle n'est
+renommée ou retirée via ce processus de dépréciation.
 
 ## Groupes de règles de lint {#lint-groups}
 
 `extends` accepte les quatre préréglages intégrés *ainsi que* des identifiants
-`verum<group>` pour des familles de règles activables sur demande. Utilisez un
+`verum::<group>` pour des familles de règles activables sur demande. Utilisez un
 groupe lorsque vous souhaitez activer un ensemble nommé de règles sans
 énumérer chaque nom dans `[lint.severity]`.
 
@@ -542,11 +541,11 @@ Groupes disponibles :
 
 | Groupe | Membres |
 |--------|---------|
-| `verum.correctness` | chaque règle de niveau erreur. Le garde-fou minimal qui intercepte les vrais bogues. |
-| `verum.strict` | chaque règle de sûreté + vérification, plus chaque règle de niveau erreur. Niveau CI. |
-| `verum.pedantic` | chaque règle de niveau hint. Mode refactorisation de base de code. |
-| `verum.nursery` | règles expérimentales (`inconsistent-public-doc`, `unused-public`, `mount-cycle-via-stdlib`). Désactivé par défaut dans tous les autres préréglages. |
-| `verum.deprecated` | règles prévues pour suppression. Vide aujourd'hui ; alimenté via le framework de dépréciation à mesure des renommages. |
+| `verum::correctness` | chaque règle de niveau erreur. Le garde-fou minimal qui intercepte les vrais bogues. |
+| `verum::strict` | chaque règle de sûreté + vérification, plus chaque règle de niveau erreur. Niveau CI. |
+| `verum::pedantic` | chaque règle de niveau hint. Mode refactorisation de base de code. |
+| `verum::nursery` | règles expérimentales (`inconsistent-public-doc`, `unused-public`, `mount-cycle-via-stdlib`). Désactivé par défaut dans tous les autres préréglages. |
+| `verum::deprecated` | règles prévues pour suppression ; vide lorsqu'aucune règle n'est dépréciée. |
 
 Exécutez `verum lint --list-groups` pour afficher chaque groupe avec ses
 règles membres actuelles — le registre fait autorité, si bien que cette

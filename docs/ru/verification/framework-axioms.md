@@ -4,7 +4,7 @@ title: Аксиомы фреймворков
 description: "Постулирование внешних математических результатов в качестве доверенных аксиом с явной атрибуцией и перечисление итоговой доверенной границы через `verum audit --framework-axioms`."
 locale: "ru"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "3de38a0d76639a58"
+canonicalSha256: "5e05a2dd06216496"
 slug: "/ru/docs/verification/framework-axioms"
 ---
 
@@ -21,8 +21,8 @@ slug: "/ru/docs/verification/framework-axioms"
 Не каждую теорему можно или нужно передоказывать из первых принципов.
 
 - **HTT 6.2.2.7** (из книги Лурье *Higher Topos Theory*) утверждает, что
-  ∞-категория пучков на малом ∞-сайте является ∞-топосом. На сегодняшний
-  день ни в одном ассистенте доказательств нет механизированного доказательства HTT.
+  ∞-категория пучков на малом ∞-сайте является ∞-топосом. Ни в одном
+  ассистенте доказательств не существует механизированного доказательства HTT.
 - **Аксиома Connes 2008 (vii)** (условие первого порядка в теореме
   реконструкции спектральных троек Конна–Шамседдина) — хорошо известный пакет
   из 7 аксиом; сопутствующее доказательство реконструкции также никем не
@@ -66,7 +66,7 @@ axiom petz_monotone<N: Nat>(rho: DensityMatrix<N>) -> Bool
 1. **Идентификатор фреймворка** — короткий, машиночитаемый, в стиле `snake_case`.
    Соглашение: должен совпадать с файлом `core/math/frameworks/<name>.vr`,
    где хранится полный пакет аксиом данного фреймворка. Стандартная библиотека
-   сейчас поставляет одиннадцать канонических пакетов; правый столбец указывает
+   предоставляет одиннадцать канонических пакетов; правый столбец указывает
    количество аксиом в каждом из них:
 
    | Идентификатор             | Источник                                                  | Файл стандартной библиотеки                          | Аксиомы |
@@ -83,8 +83,8 @@ axiom petz_monotone<N: Nat>(rho: DensityMatrix<N>) -> Bool
    | `diakrisis_extensions`    | Основополагающие расширения Diakrisis                     | `core/math/frameworks/diakrisis_extensions.vr`       | 4       |
    | `diakrisis_stack_model`   | Теоремы стековой модели Diakrisis                         | `core/math/frameworks/diakrisis_stack_model.vr`      | 6       |
 
-   На сегодняшний день в стандартной библиотеке поставляется **71 аксиома
-   фреймворков в 11 фреймворках** (проверяется командой `grep -c "@framework(" core/math/frameworks/*.vr`).
+   Стандартная библиотека предоставляет **71 аксиому фреймворков в 11 фреймворках**
+   в каталоге `core/math/frameworks/`.
    Добавить новый фреймворк просто: достаточно поместить новый файл в
    `core/math/frameworks/` и ссылаться на него из доказательств. CLI-инструмент
    аудита обнаруживает их автоматически; команда `verum audit --framework-axioms`
@@ -159,7 +159,7 @@ Framework-axiom trusted boundary
   ```bash
   $ verum audit --framework-axioms
   ...
-  ⚠  1 malformed @framework(...) marker(s) found:
+  Warning: 1 malformed @framework(...) marker(s) found:
     · src/bad.vr on missing_second_arg  —  expected @framework(<ident>, "<citation>")
 
   Error: 1 malformed @framework(...) attribute(s) — expected
@@ -288,7 +288,7 @@ theorem bures_topology_is_topos(c: BuresSite) -> Bool
 ## См. также {#see-also}
 
 - **[Постепенная верификация](/ru/docs/verification/gradual-verification#framework-axioms-making-trusted-boundaries-visible)**
-  — раздел, представляющий этот атрибут в контексте спектра из 9 стратегий.
+  — раздел, представляющий этот атрибут в контексте спектра из 13 стратегий.
 - **[Архитектура → доверенное ядро](/ru/docs/architecture/verification-pipeline#trusted-kernel)**
   — как `AxiomRegistry::register` встраивается в цикл проверки LCF.
 - **[Контракты](/ru/docs/verification/contracts)** — синтаксис `requires` /

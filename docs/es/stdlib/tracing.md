@@ -4,7 +4,7 @@ description: "Identificadores, contextos de span, spans, muestreadores, procesad
 status: partial
 locale: "es"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "61f5cf63ba14e1a5"
+canonicalSha256: "8216ada8e674812d"
 slug: "/es/docs/stdlib/tracing"
 ---
 
@@ -30,7 +30,7 @@ transporta una implementación de usuario del protocolo público correspondiente
 (`Sampler`, `SpanProcessor`, `SpanExporter`, `IdGenerator`). Los
 manejadores despachan estáticamente; las variantes `…Custom` constituyen el
 punto de sutura de compatibilidad futura para el despacho mediante objetos de protocolo (véase
-[Limitaciones actuales](#current-limitations)).
+[Limitaciones](#current-limitations)).
 
 ## Alineación con especificaciones {#spec-alignment}
 
@@ -166,7 +166,7 @@ public type IdGenerator is protocol {
 `default_id_generator()` (el flujo SplitMix64) o
 `custom_id_generator(Shared.new(MyGen {}) as Shared<dyn IdGenerator>)`
 (véase la nota sobre etapas personalizadas en
-[Limitaciones actuales](#current-limitations)).
+[Limitaciones](#current-limitations)).
 
 ## `SpanContext`, `TraceFlags`, `TraceState` {#spancontext-traceflags-tracestate}
 
@@ -523,8 +523,8 @@ Formato de línea de `ExporterHandle.stdout()`:
 Las exportaciones posteriores a `shutdown` fallan con `ExportErrorKind.ShutDown`.
 Los exportadores de protocolos de red (OTLP/gRPC, OTLP/HTTP, Jaeger, Zipkin,
 formatos de proveedores) quedan fuera del árbol por diseño: viven en cogs
-separados e implementan el protocolo de tres métodos. Ninguno se incluye dentro de
-`core.tracing` actualmente.
+separados e implementan el protocolo de tres métodos en lugar de distribuirse
+dentro de `core.tracing`.
 
 ### Errores estructurados de la canalización {#structured-pipeline-errors}
 
@@ -627,10 +627,9 @@ fn process_order(order: Order) using [Tracer, Database] {
 
 El tipo `Span` del contexto **es** `core.tracing.span.Span` — no hay
 ninguna definición paralela. Las pruebas proporcionan un simulacro; producción instala un
-proveedor que delega en `core.tracing.get_tracer(...)`. Aún no ha
-aterrizado un proveedor de producción listo para usar que conecte el contexto con el
-`TracerProvider` global, por lo que por ahora las aplicaciones enlazan esa
-delegación por su cuenta. Consulta
+proveedor que delega en `core.tracing.get_tracer(...)`. `core.tracing` no incluye un proveedor de producción listo para usar que conecte
+el contexto con el `TracerProvider` global, por lo que las aplicaciones enlazan
+esa delegación directamente. Consulta
 [`stdlib/context`](/es/docs/stdlib/context) para conocer el propio sistema de contextos.
 
 ## Referencia de límites {#limits-reference}
@@ -664,31 +663,29 @@ Presupuestos de diseño para la ruta crítica:
 | `W3CTraceContext.inject` | codificación hexadecimal de ancho fijo en dos cadenas de encabezado |
 | `SpanContext.clone()` | copia identificadores + banderas; realiza copia profunda de entradas de trace-state (habitualmente cero) |
 
-## Limitaciones actuales {#current-limitations}
+## Limitaciones {#current-limitations}
 
-1. **Las etapas de canalización personalizadas (`…Custom`) aún no se pueden invocar.**
+1. **Las etapas de canalización personalizadas (`…Custom`) no se pueden invocar.**
    El despacho de objetos de protocolo (`Shared<dyn Sampler>` y afines)
-   no está operativo en el intérprete VBC: construir y
+   no está implementado en el intérprete VBC: construir y
    configurar una etapa personalizada funciona, pero la primera llamada entra en
    pánico. Las variantes de manejador de mundo cerrado cubren todas las etapas
-   integradas; las variantes `…Custom` cobrarán vida en cuanto se cierre la brecha
-   del lenguaje, sin cambios en la API. Hasta entonces, los muestreadores /
-   procesadores / exportadores de terceros no pueden ejecutarse.
+   integradas; los muestreadores, procesadores y exportadores de terceros
+   requieren despacho de objetos de protocolo antes de poder ejecutarse.
 2. **`SpanProcessor.on_start` recibe el contexto del span, no el
-   `Span` activo** — los procesadores personalizados (una vez despachables) pueden
-   observar inicios de span, pero no enriquecer el span en su lugar.
+   `Span` activo** — los procesadores personalizados pueden
+   observar inicios de span, pero no pueden enriquecer el span en su lugar.
 3. **Los exportadores integrados son `noop`, `stdout` e `in_memory`.** OTLP
    y los exportadores de proveedores son cogs separados tras el protocolo `SpanExporter`
-   y heredan la limitación 1 por ahora.
+   y heredan la limitación 1.
 4. **Sin propagación en proceso del «span actual».** La filiación es
    explícita — pasa el `SpanContext` padre a `start_span`;
    la propagación entre procesos mediante encabezados W3C está totalmente soportada.
 5. **El contexto de inyección de dependencias `Tracer` no tiene un proveedor de producción
-   listo para usar** — las aplicaciones lo enlazan por su cuenta con `get_tracer`.
-6. **El comportamiento en tiempo de ejecución del trabajador por lotes y parte del Nivel AOT aún
-   están siendo fijados por conformidad.** Las suites de identificadores, contexto, span
-   y muestreador están en verde bajo AOT; las suites restantes siguen el trabajo
-   del compilador en curso.
+   integrado** — las aplicaciones lo enlazan directamente con `get_tracer`.
+6. **El comportamiento en tiempo de ejecución del trabajador por lotes y partes del Nivel AOT
+   tienen cobertura de conformidad parcial.** Las suites de identificadores, contexto, span
+   y muestreador pasan bajo AOT; las suites restantes siguen siendo parciales.
 
 ## Véase también {#see-also}
 

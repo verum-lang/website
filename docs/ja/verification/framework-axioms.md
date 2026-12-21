@@ -4,7 +4,7 @@ title: "フレームワーク公理"
 description: "外部の数学的結果を明示的な帰属表示付きの信頼公理として要請し、それによって生じる信頼境界を `verum audit --framework-axioms` で列挙する仕組み。"
 locale: "ja"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "3de38a0d76639a58"
+canonicalSha256: "5e05a2dd06216496"
 slug: "/ja/docs/verification/framework-axioms"
 ---
 
@@ -16,7 +16,7 @@ slug: "/ja/docs/verification/framework-axioms"
 
 すべての定理を第一原理から再証明できるわけではなく、またそうすべきとも限りません。
 
-- **HTT 6.2.2.7**（Lurie 著 *Higher Topos Theory*）は、小さい ∞-サイト上の層の ∞-圏が ∞-トポスであることを述べています。今日、どの証明支援系にも HTT の機械化された証明は存在しません。
+- **HTT 6.2.2.7**（Lurie 著 *Higher Topos Theory*）は、小さい ∞-サイト上の層の ∞-圏が ∞-トポスであることを述べています。どの証明支援系にも HTT の機械化された証明は存在しません。
 - **Connes 2008 公理 (vii)**（Connes–Chamseddine のスペクトル三組再構成定理における一次条件）はよく知られた 7 公理パッケージですが、周辺の再構成証明を機械化した例もまだありません。
 - **Petz 1996** は行列空間上の単調計量を分類しています。これも既知の結果ですが、機械化されてはいません。
 
@@ -46,7 +46,7 @@ axiom petz_monotone<N: Nat>(rho: DensityMatrix<N>) -> Bool
 引数は常に 2 つで、順序は次のとおりです。
 
 1. **フレームワーク識別子** — 短く、機械可読な `snake_case` 形式です。
-   規約として、そのフレームワークの完全な公理パッケージが置かれている `core/math/frameworks/<name>.vr` のファイル名と一致させます。現在、標準ライブラリには 11 個の正規パッケージが同梱されており、右端の列に各パッケージに含まれる公理数を示しています。
+   規約として、そのフレームワークの完全な公理パッケージが置かれている `core/math/frameworks/<name>.vr` のファイル名と一致させます。標準ライブラリは 11 個の正規パッケージを提供しており、右端の列に各パッケージの公理数を示しています。
 
    | 識別子                    | 出典                                                      | 標準ライブラリファイル                               | 公理数 |
    |---------------------------|-----------------------------------------------------------|------------------------------------------------------|-------:|
@@ -62,7 +62,7 @@ axiom petz_monotone<N: Nat>(rho: DensityMatrix<N>) -> Bool
    | `diakrisis_extensions`    | Diakrisis 基礎拡張                                        | `core/math/frameworks/diakrisis_extensions.vr`       | 4      |
    | `diakrisis_stack_model`   | Diakrisis スタックモデル定理群                            | `core/math/frameworks/diakrisis_stack_model.vr`      | 6      |
 
-   現在、**11 個のフレームワークにまたがる 71 個のフレームワーク公理**が標準ライブラリに同梱されています（`grep -c "@framework(" core/math/frameworks/*.vr` で検証済み）。新しいフレームワークを追加するには、`core/math/frameworks/` に新しいファイルを配置し、証明からそれを参照するだけです。監査 CLI が自動的に検出し、`verum audit --framework-axioms` が完全なインベントリを列挙します。
+   標準ライブラリは `core/math/frameworks/` 配下で **11 個のフレームワークにまたがる 71 個のフレームワーク公理**を提供しています。新しいフレームワークを追加するには、`core/math/frameworks/` に新しいファイルを配置し、証明からそれを参照するだけです。監査 CLI が自動的に検出し、`verum audit --framework-axioms` が完全なインベントリを列挙します。
 
    各標準ライブラリファイルは共通の構造に従います。
 
@@ -112,7 +112,7 @@ Framework-axiom trusted boundary
   ```bash
   $ verum audit --framework-axioms
   ...
-  ⚠  1 malformed @framework(...) marker(s) found:
+  Warning: 1 malformed @framework(...) marker(s) found:
     · src/bad.vr on missing_second_arg  —  expected @framework(<ident>, "<citation>")
 
   Error: 1 malformed @framework(...) attribute(s) — expected
@@ -205,7 +205,7 @@ theorem bures_topology_is_topos(c: BuresSite) -> Bool
 ## 関連項目 {#see-also}
 
 - **[段階的検証](/ja/docs/verification/gradual-verification#framework-axioms-making-trusted-boundaries-visible)**
-  — 9 戦略スペクトルの文脈でこの属性を紹介するセクション。
+  — 13 戦略スペクトルの文脈でこの属性を紹介するセクション。
 - **[アーキテクチャ → 信頼カーネル](/ja/docs/architecture/verification-pipeline#trusted-kernel)**
   — `AxiomRegistry::register` が LCF チェックループにどのように組み込まれるか。
 - **[契約](/ja/docs/verification/contracts)** — 公理宣言で使われる `requires` / `ensures` 構文。

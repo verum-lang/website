@@ -4,7 +4,7 @@ title: Axiomas de marco
 description: "Postulación de resultados matemáticos externos como axiomas confiables con atribución explícita y enumeración de la frontera de confianza resultante mediante `verum audit --framework-axioms`."
 locale: "es"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "3de38a0d76639a58"
+canonicalSha256: "5e05a2dd06216496"
 slug: "/es/docs/verification/framework-axioms"
 ---
 
@@ -21,8 +21,8 @@ slug: "/es/docs/verification/framework-axioms"
 No todo teorema puede —ni debe— volver a demostrarse desde primeros principios.
 
 - **HTT 6.2.2.7** (*Higher Topos Theory* de Lurie) establece que la
-  ∞-categoría de haces sobre un ∞-sitio pequeño es un ∞-topos. Hoy en día no
-  existe ninguna prueba mecanizada de HTT en ningún asistente de pruebas.
+  ∞-categoría de haces sobre un ∞-sitio pequeño es un ∞-topos. No existe
+  ninguna prueba mecanizada de HTT en ningún asistente de pruebas.
 - **El axioma (vii) de Connes 2008** (la condición de primer orden en el
   teorema de reconstrucción de triples espectrales de Connes–Chamseddine) es un
   conocido paquete de 7 axiomas; tampoco nadie ha mecanizado la prueba de
@@ -64,8 +64,8 @@ Dos argumentos, siempre en este orden:
 1. Un **identificador de marco** — corto, legible por máquina, en `snake_case`.
    Convención: coincidir con el archivo bajo `core/math/frameworks/<name>.vr`
    donde vive el paquete completo de axiomas del marco. La biblioteca estándar
-   incluye hoy once paquetes canónicos; la columna de la derecha indica cuántos
-   axiomas incluye cada uno:
+   proporciona once paquetes canónicos; la columna de la derecha enumera el
+   número de axiomas en cada uno:
 
    | Identificador             | Fuente                                                    | Archivo stdlib                                       | Axiomas |
    |---------------------------|-----------------------------------------------------------|------------------------------------------------------|--------:|
@@ -81,8 +81,8 @@ Dos argumentos, siempre en este orden:
    | `diakrisis_extensions`    | Extensiones fundacionales de Diakrisis                    | `core/math/frameworks/diakrisis_extensions.vr`       | 4       |
    | `diakrisis_stack_model`   | Teoremas del modelo de pila de Diakrisis                  | `core/math/frameworks/diakrisis_stack_model.vr`      | 6       |
 
-   **71 axiomas de marco en 11 marcos** se distribuyen hoy en la biblioteca
-   estándar (verificado mediante `grep -c "@framework(" core/math/frameworks/*.vr`).
+   La biblioteca estándar proporciona **71 axiomas de marco en 11 marcos**
+   bajo `core/math/frameworks/`.
    Añadir un nuevo marco consiste en colocar un nuevo archivo en
    `core/math/frameworks/` y citarlo desde las pruebas. La CLI de auditoría los
    descubre automáticamente; `verum audit --framework-axioms` enumera el
@@ -159,7 +159,7 @@ Framework-axiom trusted boundary
   ```bash
   $ verum audit --framework-axioms
   ...
-  ⚠  1 malformed @framework(...) marker(s) found:
+  Warning: 1 malformed @framework(...) marker(s) found:
     · src/bad.vr on missing_second_arg  —  expected @framework(<ident>, "<citation>")
 
   Error: 1 malformed @framework(...) attribute(s) — expected
@@ -292,7 +292,7 @@ válido.
 ## Véase también {#see-also}
 
 - **[Verificación gradual](/es/docs/verification/gradual-verification#framework-axioms-making-trusted-boundaries-visible)**
-  — la sección que introduce el atributo en el contexto del espectro de 9
+  — la sección que introduce el atributo en el contexto del espectro de 13
   estrategias.
 - **[Arquitectura → núcleo confiable](/es/docs/architecture/verification-pipeline#trusted-kernel)**
   — cómo se conecta `AxiomRegistry::register` en el bucle de verificación LCF.

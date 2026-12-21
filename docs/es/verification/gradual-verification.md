@@ -4,7 +4,7 @@ title: Verificación gradual
 description: "Documentación de Verum: Verificación gradual."
 locale: "es"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "6c7e49a969d9565e"
+canonicalSha256: "4ef3fbfe54a0e5f2"
 slug: "/es/docs/verification/gradual-verification"
 ---
 
@@ -53,12 +53,10 @@ solucionador.
 
 La producción gramatical `verify_strategy` (véase la
 [Referencia de gramática — Funciones](../reference/grammar-ebnf.md#2-5-functions))
-admite hoy exactamente estas **trece** palabras clave. Cada una tiene un
-comportamiento operacional **distinto** (sin alias: `proof` y `reliable` ya no
-se colapsan en `formal` y `thorough` según la superficie de verificación). La
-línea base incluía nueve; una revisión posterior añadió tres estrategias de
-*coherencia* y otra revisión posterior añadió una estrategia *con tipado de
-complejidad*:
+admite trece palabras clave canónicas que abarcan las nueve estrategias base,
+tres estrategias de *coherencia* y una estrategia *con tipado de complejidad*.
+Cada una tiene un comportamiento operacional **distinto** (sin colapso por alias
+de `proof` en `formal` ni de `reliable` en `thorough`):
 
 | Estrategia          | Ordinal ν      | Gradiente | Qué hace | Cuándo usarla |
 |---------------------|:--------------:|-----------|----------|---------------|
@@ -74,7 +72,7 @@ complejidad*:
 | `coherent_static`   | ω · 2 + 3      | Proof     | certificado α + afirmación ε simbólica; polinómica en `\|P\|·\|φ\|`; CI ≤ 60 s | coherencia débil; alternativa de producción |
 | `coherent_runtime`  | ω · 2 + 4      | Hybrid    | certificado α + monitor ε en tiempo de ejecución; acotado por traza; CI ≤ 5 min | coherencia híbrida; monitorización en tiempo de ejecución |
 | `coherent`          | ω · 2 + 5      | Proof     | comprobación bidireccional α/ε vía puente 108.T; exponencial simple; CI ≤ 30 min | código de seguridad crítica que requiere coherencia operacional completa |
-| `synthesize`        | ≤ ω · 3 + 1    | Proof     | trata el objetivo como problema de síntesis; el enrutador de capacidades despacha a un adaptador capaz de síntesis (hoy basado en SyGuS) | síntesis de programas, relleno de huecos, generación de invariantes |
+| `synthesize`        | ≤ ω · 3 + 1    | Proof     | trata el objetivo como problema de síntesis; el enrutador de capacidades despacha a un adaptador capaz de síntesis (basado en SyGuS) | síntesis de programas, relleno de huecos, generación de invariantes |
 
 **Monotonicidad estricta.** Los ordinales ν están fijados para hacer que la
 escalera sea estrictamente monótona:
@@ -115,11 +113,7 @@ escalera lineal: devuelve un par `(GoalShape, WitnessShape)` en lugar de un
 veredicto Bool, por lo que su ν es una **cota superior**, no un valor fijo. Una
 síntesis exitosa colapsa al ν de la estrategia del testigo (según MSFS Thm 4.4).
 
-`formal` es hoy el valor predeterminado recomendado y es lo que `verum verify`
-selecciona cuando no se pasa `--mode`; `@verify` sin argumento se comporta de
-la misma manera.
-
-`formal` es hoy el valor predeterminado recomendado y es lo que `verum verify`
+`formal` es el valor predeterminado recomendado y es lo que `verum verify`
 selecciona cuando no se pasa `--mode`; `@verify` sin argumento se comporta de
 la misma manera.
 
@@ -149,16 +143,20 @@ módulo, véase el esquema `[verify]` / `[verify.modules."..."]` más abajo.
 
 ```verum
 @verify(runtime)    fn prototype()  { ... }
+@verify(formal)     fn standard()   { ... }
 @verify(proof)      fn critical()   { ... }
-@verify(cubical)    fn path_proof() { ... }
-@verify(dependent)  fn sigma_proof(){ ... }
+@verify(thorough)   fn invariant()  { ... }
+@verify(certified)  fn audited()    { ... }
 ```
 
-Las invocaciones de CLI correspondientes:
+Las invocaciones de CLI correspondientes (incluidos los modos de controlador CLI
+`compare`, `cubical` y `dependent`):
 
 ```bash
 verum verify --mode runtime      # solo aserciones en tiempo de ejecución
 verum verify --mode proof        # SMT completo (predeterminado)
+verum verify --mode thorough     # carrera de portafolio + terminación/invariantes obligatorios
+verum verify --mode certified    # certificados con validación cruzada y reverificación del núcleo
 verum verify --mode compare      # tiempo de ejecución + prueba en paralelo
 verum verify --mode cubical      # prueba enfocada en tácticas cúbicas
 verum verify --mode dependent    # prueba enfocada en tipos dependientes
@@ -232,7 +230,7 @@ Ejecuta `thorough` *y* realiza una validación cruzada del resultado con una
 técnica de verificación ortogonal. Un desacuerdo entre ambos pipelines es un
 error duro de compilación. La prueba resultante se incrusta en el archivo VBC
 (Verum Bytecode) como un certificado exportable a Coq, Lean, Dedukti o Metamath.
-Úsala para código que vaya a ser auditado externamente.
+Úsala para código sujeto a auditoría externa.
 
 ### `synthesize` {#synthesize}
 
@@ -382,8 +380,8 @@ De esta frontera se desprenden dos implicaciones:
    Una táctica defectuosa puede negarse a construir o construir un término mal
    tipado, pero nunca puede mentir al núcleo.
 
-La base de cómputo confiable (*trusted computing base*) explícita tras la
-incorporación del núcleo es, por lo tanto, exactamente:
+La base de cómputo confiable (*trusted computing base*) explícita es, por lo
+tanto, exactamente:
 
 - el compilador anfitrión y sus dependencias enlazadas (inevitable),
 - el bucle `verum_kernel::{check, infer, verify_full}` y sus subrutinas

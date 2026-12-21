@@ -4,7 +4,7 @@ title: "段階的検証"
 description: "Verum ドキュメント: 段階的検証"
 locale: "ja"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "6c7e49a969d9565e"
+canonicalSha256: "4ef3fbfe54a0e5f2"
 slug: "/ja/docs/verification/gradual-verification"
 ---
 
@@ -30,7 +30,7 @@ Verum における検証の意図は、**2 つの明確に分かれた層**を�
 
 ## 13 の戦略 {#the-thirteen-strategies}
 
-文法生成規則 `verify_strategy`（[文法リファレンス — 関数](../reference/grammar-ebnf.md#2-5-functions) を参照）は、現在まさに以下の **13 個**のキーワードを受理します。それぞれが**異なる**運用上の振る舞いを持ちます（別名はありません — 検証サーフェスに従い、`proof` と `reliable` はもはや `formal` と `thorough` に統合されていません）。ベースラインでは 9 つが出荷され、後の改訂で 3 つの*コヒーレンス*戦略が追加され、さらにその後の改訂で 1 つの*計算量型付き*戦略が追加されました。
+文法生成規則 `verify_strategy`（[文法リファレンス — 関数](../reference/grammar-ebnf.md#2-5-functions) を参照）は、9 つの基本戦略、3 つの*コヒーレンス*戦略、および 1 つの*計算量型付き*戦略から成る 13 個の正規キーワードを受理します。それぞれが**異なる**運用上の振る舞いを持ちます（`proof` を `formal` に、あるいは `reliable` を `thorough` に統合する別名はありません）。
 
 | 戦略                | ν-順序数       | グラデーション | 動作内容 | 使用場面 |
 |---------------------|:--------------:|----------|--------------|-------------|
@@ -46,7 +46,7 @@ Verum における検証の意図は、**2 つの明確に分かれた層**を�
 | `coherent_static`   | ω · 2 + 3      | Proof    | α 証明書 + 記号的 ε 主張。`\|P\|·\|φ\|` に対して多項式時間。CI ≤ 60 s | 弱コヒーレンス。本番フォールバック |
 | `coherent_runtime`  | ω · 2 + 4      | Hybrid   | α 証明書 + 実行時 ε モニタ。トレース有界。CI ≤ 5 min | ハイブリッドコヒーレンス。実行時監視 |
 | `coherent`          | ω · 2 + 5      | Proof    | 108.T ブリッジを介した α/ε 双方向チェック。単一指数時間。CI ≤ 30 min | 完全な運用的コヒーレンスを要する安全性最重要コード |
-| `synthesize`        | ≤ ω · 3 + 1    | Proof    | ゴールを合成問題として扱う。ケイパビリティルータが合成対応アダプタ（現在は SyGuS ベース）へディスパッチ | プログラム合成、ホール補完、不変条件生成 |
+| `synthesize`        | ≤ ω · 3 + 1    | Proof    | ゴールを合成問題として扱う。ケイパビリティルータが合成対応アダプタ（SyGuS ベース）へディスパッチ | プログラム合成、ホール補完、不変条件生成 |
 
 **狭義単調性。** ν-順序数は、ラダーが狭義単調になるように固定されています。
 
@@ -64,9 +64,7 @@ Diakrisis の ν 不変量は可算順序数のレベルに存在します。Ver
 
 **`synthesize` の直交性。** `synthesize` は線形ラダーに対して*様相的に直交*しています。Bool 判定ではなく `(GoalShape, WitnessShape)` ペアを返すため、その ν は固定値ではなく**上界**となります。合成が成功すると、証人戦略の ν へと畳み込まれます（MSFS 定理 4.4 に準拠）。
 
-現在推奨されるデフォルトは `formal` であり、`--mode` を渡さずに `verum verify` を実行した場合に選択されます。引数のない `@verify` も同様に振る舞います。
-
-現在推奨されるデフォルトは `formal` であり、`--mode` を渡さずに `verum verify` を実行した場合に選択されます。引数のない `@verify` も同様に振る舞います。
+推奨されるデフォルトは `formal` であり、`--mode` を渡さずに `verum verify` を実行した場合に選択されます。引数のない `@verify` も同様に振る舞います。
 
 ### ディスパッチの実装箇所 {#where-the-dispatch-lives}
 
@@ -87,16 +85,19 @@ Diakrisis の ν 不変量は可算順序数のレベルに存在します。Ver
 
 ```verum
 @verify(runtime)    fn prototype()  { ... }
+@verify(formal)     fn standard()   { ... }
 @verify(proof)      fn critical()   { ... }
-@verify(cubical)    fn path_proof() { ... }
-@verify(dependent)  fn sigma_proof(){ ... }
+@verify(thorough)   fn invariant()  { ... }
+@verify(certified)  fn audited()    { ... }
 ```
 
-対応する CLI 呼び出しは次のとおりです。
+対応する CLI 呼び出し（CLI ドライバモードである `compare`、`cubical`、`dependent` を含む）は次のとおりです。
 
 ```bash
 verum verify --mode runtime      # 実行時アサーションのみ
 verum verify --mode proof        # 完全な SMT（デフォルト）
+verum verify --mode thorough     # ポートフォリオ競合 + 必須の停止性／不変条件
+verum verify --mode certified    # クロス検証済み + カーネル再検査済みの証明書
 verum verify --mode compare      # 実行時と証明を並べて実行
 verum verify --mode cubical      # キュービカルタクティク重視の証明
 verum verify --mode dependent    # 依存型重視の証明
@@ -255,7 +256,7 @@ Framework-axiom trusted boundary
 
 2. **タクティクは TCB の外部にある。** 22 個の組み込みタクティクのすべてを含むすべてのタクティクは `CoreTerm` を生成し、カーネルがそれを再検査します。バグのあるタクティクは構築に失敗するか不正な型の項を構築することはあっても、カーネルに嘘をつくことは決してできません。
 
-したがって、カーネルが介入した後の明示的な信頼計算基盤は厳密に次のものだけになります。
+したがって、明示的な信頼計算基盤は厳密に次のものだけになります。
 
 - ホストコンパイラとそのリンク済み依存関係（不可避）、
 - `verum_kernel::{check, infer, verify_full}` ループとそのサブルーチン（`substitute`、`structural_eq`、宇宙規則）、および

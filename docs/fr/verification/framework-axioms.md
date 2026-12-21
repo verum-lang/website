@@ -4,7 +4,7 @@ title: Axiomes de cadre
 description: "Postuler des résultats mathématiques externes en tant qu'axiomes de confiance avec attribution explicite, et énumérer la frontière de confiance résultante via `verum audit --framework-axioms`."
 locale: "fr"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "3de38a0d76639a58"
+canonicalSha256: "5e05a2dd06216496"
 slug: "/fr/docs/verification/framework-axioms"
 ---
 
@@ -22,7 +22,7 @@ Tous les théorèmes ne peuvent pas, et ne doivent pas, être redémontrés à p
 
 - **HTT 6.2.2.7** (*Higher Topos Theory* de Lurie) énonce que
   l’∞-catégorie des faisceaux sur un petit ∞-site est un ∞-topos. Aucune
-  preuve mécanisée de HTT n’existe dans aucun assistant de preuve aujourd’hui.
+  preuve mécanisée de HTT n’existe dans aucun assistant de preuve.
 - **L’axiome (vii) de Connes 2008** (la condition du premier ordre dans
   le théorème de reconstruction des triplets spectraux de Connes–Chamseddine) est un
   ensemble bien connu de 7 axiomes ; personne n’a non plus mécanisé la
@@ -63,9 +63,9 @@ Deux arguments, toujours dans cet ordre :
 
 1. Un **identifiant de cadre** — court, lisible par machine, en `snake_case`.
    Convention : correspondre au fichier sous `core/math/frameworks/<name>.vr`
-   où réside l’ensemble complet d’axiomes du cadre. La bibliothèque standard fournit
-   onze ensembles canoniques aujourd’hui ; la colonne de droite indique combien
-   d’axiomes sont fournis dans chacun :
+   où réside l’ensemble complet d’axiomes du cadre. La bibliothèque standard
+   fournit onze ensembles canoniques ; la colonne de droite indique le nombre
+   d’axiomes dans chacun :
 
    | Identifiant               | Source                                                    | Fichier stdlib                                       | Axiomes |
    |---------------------------|-----------------------------------------------------------|------------------------------------------------------|--------:|
@@ -81,8 +81,8 @@ Deux arguments, toujours dans cet ordre :
    | `diakrisis_extensions`    | Extensions fondationnelles de Diakrisis                   | `core/math/frameworks/diakrisis_extensions.vr`       | 4       |
    | `diakrisis_stack_model`   | Théorèmes de modèle en champs de Diakrisis                | `core/math/frameworks/diakrisis_stack_model.vr`      | 6       |
 
-   **71 axiomes de cadre répartis sur 11 cadres** sont fournis dans la bibliothèque standard
-   aujourd’hui (vérifié via `grep -c "@framework(" core/math/frameworks/*.vr`).
+   La bibliothèque standard fournit **71 axiomes de cadre répartis sur 11 cadres**
+   sous `core/math/frameworks/`.
    Ajouter un nouveau cadre consiste simplement à déposer un nouveau fichier dans
    `core/math/frameworks/` et à le citer depuis les preuves. L’outil CLI d’audit
    les découvre automatiquement ; `verum audit --framework-axioms`
@@ -158,7 +158,7 @@ Framework-axiom trusted boundary
   ```bash
   $ verum audit --framework-axioms
   ...
-  ⚠  1 malformed @framework(...) marker(s) found:
+  Warning: 1 malformed @framework(...) marker(s) found:
     · src/bad.vr on missing_second_arg  —  expected @framework(<ident>, "<citation>")
 
   Error: 1 malformed @framework(...) attribute(s) — expected
@@ -287,7 +287,7 @@ avant d’accepter `bures_topology_is_topos` comme un résultat valide.
 
 - **[Vérification graduelle](/fr/docs/verification/gradual-verification#framework-axioms-making-trusted-boundaries-visible)**
   — la section qui introduit l’attribut dans le contexte du
-  spectre à 9 stratégies.
+  spectre à 13 stratégies.
 - **[Architecture → noyau de confiance](/fr/docs/architecture/verification-pipeline#trusted-kernel)**
   — comment `AxiomRegistry::register` s’intègre dans la boucle de vérification LCF.
 - **[Contrats](/fr/docs/verification/contracts)** — syntaxe `requires` /

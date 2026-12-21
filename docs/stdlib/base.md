@@ -35,8 +35,8 @@ This page enumerates **every** public item.
 
 ## Module status
 
-Each `core.base.*` module carries an explicit conformance status so you
-know what you can rely on today versus what is still in flight. The
+Each `core.base.*` module carries an explicit conformance status showing what
+is verified versus what remains partial. The
 status is the truth-table over the module's public-API surface as
 exercised by `core-tests/base/<module>/` under both `verum test
 --interp` (Tier 0 VBC interpreter) and `verum test --aot` (Tier 1 LLVM
@@ -49,8 +49,8 @@ for the discovery contract).
 | **complete** | Everything **stable** requires, plus the coverage bar the conformance inventory sets for its top mark: algebraic laws pinned by property tests, cross-stdlib integration verified, and the module's audit findings landed or routed. A **stable** module graduates to **complete** when those land — the two are not synonyms. |
 | **stable** | Every public method is conformance-tested under `--interp` and `--aot`. Algebraic laws are pinned by exhaustive or large-domain property tests. Cross-stdlib integration is verified. Safe to depend on in production. |
 | **partial** | Subset of the public API is conformance-tested and stable. The rest is exercised in `regression_test.vr` via `@ignore`d tests pinning the specific defects that block coverage. The non-ignored API surface is safe; everything else is documented per-module under "Open defects". |
-| **regression-only** | Module is gated by upstream stdlib / language-level defects (function-id remap, archive-driven default-method dispatch, CBGR generation tracking on returned `&Text`, …). Public-API tests do not pass yet — only `@ignore`d regressions exist to lock the bug shapes. Avoid in production until promoted. |
-| **undocumented** | Documentation in this reference is authoritative, but the module has not yet been routed through the `core-tests/` conformance suite. The current page is a best-effort snapshot of the source; it may drift from runtime behaviour. |
+| **regression-only** | Module is gated by upstream stdlib / language-level defects (function-id remap, archive-driven default-method dispatch, CBGR generation tracking on returned `&Text`, …). Public-API tests do not pass — only `@ignore`d regressions exist to lock the bug shapes. Avoid in production until promoted. |
+| **undocumented** | Documentation in this reference is authoritative, but the module has not been routed through the `core-tests/` conformance suite. The page is a best-effort snapshot of the source; it may drift from runtime behaviour. |
 | **unverified** | The conformance suite has not been run against this module, so nothing on this row is a measurement. Distinct from **undocumented**: the module IS routed into `core-tests/`, but no result has been recorded since the liveness check that began demanding one. |
 
 | Module | Status | Conformance suite |
@@ -60,8 +60,8 @@ for the discovery contract).
 | `ordering.vr`        | **partial** | [core-tests/base/ordering](https://github.com/verum-lang/verum/tree/main/core-tests/base/ordering) — the dispatcher inlines `Int.cmp`, `Float.cmp` (NaN compares Equal), `Bool.cmp` (false &lt; true) and `Text.cmp`. Comparisons through a reference — `xs[0].cmp(&xs[1])`, `a.cmp(&record.f)` — go through the same path as comparisons on values. `f"{x}"` routes through a user-defined `implement Display for T` when one exists. |
 | `ops.vr`             | **partial** | [core-tests/base/ops](https://github.com/verum-lang/verum/tree/main/core-tests/base/ops) — unit, property, integration, and regression suites pass under `--interp`, covering the `ControlFlow<B, C>` / `Try` / `FromResidual` / `Never` / `Drop` surface. |
 | `protocols.vr`       | **partial** | [core-tests/base/protocols](https://github.com/verum-lang/verum/tree/main/core-tests/base/protocols) — unit, property, integration, and protocol-agnostic suites pass under `--interp`, covering `Eq`, `Ord`, `Hash`, `Clone`, `Copy`, `Default`, `Debug`, `Display`, `From`, `Into`, and `Add` through `Shr`. |
-| `iterator.vr`        | **partial** | [core-tests/base/iterator](https://github.com/verum-lang/verum/tree/main/core-tests/base/iterator) — basic, property, integration, protocol-agnostic, and regression suites pass under `--interp`; the unit suite retains a documented tail of deferred cases. **Transducers work end to end:** `Transducer.map`, `.filter`, `.filter_map`, `.take_while`, `.identity`, `.inspect`, and `.compose2` drive through `.transduce(…)`, and `.take`, `.drop`, `.drop_while`, and `.dedupe` drive through `.transduce_stateful(…)`. `Range.reduce_with` works directly; **limitation:** `reduce_with` on cross-module `Iterator` receivers (`xs.iter()`, `xs.into_iter()`, `Deque.iter()`, `"ab".chars()`) currently requires an intermediate adapter (such as `.map`, `.take`, `.rev`, or `.filter`). |
-| `cell.vr`            | **partial** | [core-tests/base/cell](https://github.com/verum-lang/verum/tree/main/core-tests/base/cell) — `Cell`, `RefCell`, `OnceCell`, and `LazyCell` pass under `--interp`. Dereferencing a `RefCell` guard (`*rc.borrow()`) and a `LazyCell` (`*cell`) yields the inner value directly; calling methods on the inner value through a `Ref` / `RefMut` guard currently requires an explicit `*` dereference. |
+| `iterator.vr`        | **partial** | [core-tests/base/iterator](https://github.com/verum-lang/verum/tree/main/core-tests/base/iterator) — basic, property, integration, protocol-agnostic, and regression suites pass under `--interp`; the unit suite retains a documented tail of deferred cases. **Transducers work end to end:** `Transducer.map`, `.filter`, `.filter_map`, `.take_while`, `.identity`, `.inspect`, and `.compose2` drive through `.transduce(…)`, and `.take`, `.drop`, `.drop_while`, and `.dedupe` drive through `.transduce_stateful(…)`. `Range.reduce_with` works directly; **limitation:** `reduce_with` on cross-module `Iterator` receivers (`xs.iter()`, `xs.into_iter()`, `Deque.iter()`, `"ab".chars()`) requires an intermediate adapter (such as `.map`, `.take`, `.rev`, or `.filter`). |
+| `cell.vr`            | **partial** | [core-tests/base/cell](https://github.com/verum-lang/verum/tree/main/core-tests/base/cell) — `Cell`, `RefCell`, `OnceCell`, and `LazyCell` pass under `--interp`. Dereferencing a `RefCell` guard (`*rc.borrow()`) and a `LazyCell` (`*cell`) yields the inner value directly; calling methods on the inner value through a `Ref` / `RefMut` guard requires an explicit `*` dereference. |
 | `memory.vr`          | **partial** | The interpreter and native backend exercise `Heap<T>` construction, payload borrows and mutation, raw ownership transfers, and destruction. [Heap lifecycle tests](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/tests/heap_lifecycle.rs) · [Memory conformance suite](https://github.com/verum-lang/verum/tree/main/core-tests/base/memory) |
 | `panic.vr`           | **partial** | [core-tests/base/panic](https://github.com/verum-lang/verum/tree/main/core-tests/base/panic) — unit, property, integration, and regression suites pass under `--interp`, covering `panic`, `abort`, `exit`, `unreachable`, `todo`, the `assert*` family, `Location`, `PanicInfo`, `catch_unwind`, `CatchResult`, and `PanicHook`. |
 | `env.vr`             | **partial** | [core-tests/base/env](https://github.com/verum-lang/verum/tree/main/core-tests/base/env) — unit, property, integration, and regression suites pass under `--interp`, covering process arguments, environment variables (`var`, `var_opt`, `set_var`, `remove_var`, `VarError`), exit status helpers, and standard directory accessors (`home_dir`, `user`, `path`, `temp_dir`, `shell`, `locale`). `arg(0)` consistency with `args_count()` remains partial under interpreter test harnesses. |
@@ -69,12 +69,12 @@ for the discovery contract).
 | `serde.vr`           | **partial** | [core-tests/base/serde](https://github.com/verum-lang/verum/tree/main/core-tests/base/serde) — unit, property, integration, and regression suites pass under `--interp`, covering `SerdeError` factories, `SerdeResult<T>`, and the `Serialize` / `Deserialize` / `Serializer` / `Deserializer` protocols. Wire-format round-trips are exercised under `core-tests/encoding/`. |
 | `error.vr`           | **partial** | [core-tests/base/error](https://github.com/verum-lang/verum/tree/main/core-tests/base/error) — `StackFrame.new`, equality, and formatting pass; variant-payload formatting and `Display`/`Debug` formatter dispatch via `f"{...}"` remain partial. |
 | `log.vr`             | **partial** | [core-tests/base/log](https://github.com/verum-lang/verum/tree/main/core-tests/base/log) — unit, property, integration, and regression suites pass under `--interp`, covering `LogLevel` (`Trace`..`Error`), `level_*()` constructors, `LogRecord`, `LogRecordBuilder`, and `NullLogger`. Accessing fields directly on a chained `LogRecordBuilder.new()...build()` return value remains partial; bind the built record to a typed local first. |
-| `coinductive.vr`     | **partial** | [core-tests/base/coinductive](https://github.com/verum-lang/verum/tree/main/core-tests/base/coinductive) — unit, property, integration, and regression suites pass under `--interp`, covering `CorecursiveCall`, `ProductivityResult`, `Observation`, and `ObservationTrace`. Accessing a nested field directly through `t.steps[i].payload` currently requires binding `t.steps[i]` to a typed local first. |
+| `coinductive.vr`     | **partial** | [core-tests/base/coinductive](https://github.com/verum-lang/verum/tree/main/core-tests/base/coinductive) — unit, property, integration, and regression suites pass under `--interp`, covering `CorecursiveCall`, `ProductivityResult`, `Observation`, and `ObservationTrace`. Accessing a nested field directly through `t.steps[i].payload` requires binding `t.steps[i]` to a typed local first. |
 | `primitives.vr`      | **partial** | [core-tests/base/primitives](https://github.com/verum-lang/verum/tree/main/core-tests/base/primitives) — `Int.checked_add` / `checked_sub`, the `wrapping_*` and `saturating_*` families, and numeric constants (`Int.MAX`, `Int.BITS`, `Float.BITS`, `Float.NAN`, `Float.INFINITY`, `Float.PI`, `Float.MAX`, `Float.MIN`, `Float.EPSILON`, `Float.NEG_INFINITY`) pass. A method called on a cast receiver, `(n as Byte).count_ones()`, preserves the cast type's semantics. **Limitations:** endian conversion AOT parity remains subject to [byte conversion limitations](/docs/stdlib/intrinsics#byte-conversion-limitations); width propagation through `saturating_add` on sized integers and folding of `let`-bound casts remain partial. |
 | `glob.vr`            | **partial** | [core-tests/base/glob](https://github.com/verum-lang/verum/tree/main/core-tests/base/glob) — unit, property, integration, and regression suites pass under `--interp`, covering `compile`, `compile_with`, and `GlobPattern.matches_path` across `*`, `**`, `?`, character classes (`[abc]`, `[a-z]`, `[!abc]`), escapes, and case-sensitivity modes. |
 | `coercion.vr`        | **partial** | [core-tests/base/coercion](https://github.com/verum-lang/verum/tree/main/core-tests/base/coercion) — `IntCoercible`, `Indexable`, `RangeLike`, `TensorLike`, and `BytewiseFfi` marker protocols are covered; numeric field coercion remains partial. |
 | `mod.vr`             | **partial** | [core-tests/base/mod](https://github.com/verum-lang/verum/tree/main/core-tests/base/mod) — unit, property, integration, prelude, and regression suites pass under `--interp`, covering prelude re-exports (`Maybe`, `Result`, `Ordering`, `List`, `Map`, `Set`, `Heap`), type aliases (`Byte`, `Bytes`, `TextResult`), version constants, and `Eq`/`Ord`/`Clone` accessibility. Known limitations: inclusive `(1..=10).sum()` and `take(&mut x)` reset semantics remain partial. |
-| `string_distance.vr` | **partial** | [core-tests/base/string_distance](https://github.com/verum-lang/verum/tree/main/core-tests/base/string_distance) — unit, property, integration, and regression suites pass under `--interp`, covering full and bounded Levenshtein distance, Jaro and Jaro-Winkler similarity, and `closest_text` / `closest_n`. Accessing tuple components directly through `List<(Text, Int)>[i].0` currently requires destructuring through a typed local first. |
+| `string_distance.vr` | **partial** | [core-tests/base/string_distance](https://github.com/verum-lang/verum/tree/main/core-tests/base/string_distance) — unit, property, integration, and regression suites pass under `--interp`, covering full and bounded Levenshtein distance, Jaro and Jaro-Winkler similarity, and `closest_text` / `closest_n`. Accessing tuple components directly through `List<(Text, Int)>[i].0` requires destructuring through a typed local first. |
 | `semver.vr`          | **partial** | [core-tests/base/semver](https://github.com/verum-lang/verum/tree/main/core-tests/base/semver) — unit, property, integration, and regression suites pass under `--interp`, covering the five-field `SemVer` record, precedence ordering, and `SemVerError`. |
 | `semver_constraint.vr` | **partial** | [core-tests/base/semver_constraint](https://github.com/verum-lang/verum/tree/main/core-tests/base/semver_constraint) — unit, property, integration, and regression suites pass under `--interp`, covering the nine-variant `SemVerConstraint`, convenience constructors (`exact`, `caret`, `tilde`, `tilde_major`, `tilde_minor`, `x_range_major`, `x_range_minor`), flatten-and-absorb composition (`and` / `or`), and `MatchOptions`. |
 | `retry.vr`           | **partial** | [Retry conformance tests](https://github.com/verum-lang/verum/tree/main/core-tests/base/retry). The retry helpers return the first success or the error from the attempt that stopped the operation. Error types can be used without a `Clone` implementation. |
@@ -174,15 +174,16 @@ m.unwrap_or_default()      // requires T: Default
 ```
 
 If a `Maybe<&T>` contains a reference, `expect` returns that reference.
-Its lifetime comes from the stored value. The error message may be a local
-`Text` that goes out of scope before the caller uses the reference.
+Its lifetime comes from the stored value; `expect` marks its message parameter
+`@noescape msg: &Text`, so a local `Text` error message can go out of scope
+before the caller uses the returned reference.
 
 ### Transforming
 
 | | |
 |---|---|
 | `m.map(\|x\| x + 1)` | Maybe<U> |
-| `m.and_then(\|x\| if x > 0 { Some(x) } else { None })` |  |
+| `m.and_then(\|x\| if x > 0 { Some(x) } else { None })` | monadic bind (`flat_map` is provided as an alias) |
 | `m.or_else(\|\| compute_fallback())` |  |
 | `m.map_or(default, \|x\| x + 1)` |  |
 | `m.map_or_else(\|\| default(), \|x\| x + 1)` |  |
@@ -296,8 +297,8 @@ r.err()      // Result<T,E> -> Maybe<E>
 |---|---|
 | `r.unwrap()` | E: Debug; panics on Err |
 | `r.unwrap_err()` | T: Debug; panics on Ok |
-| `r.expect("must succeed")` |  |
-| `r.expect_err("must fail")` |  |
+| `r.expect("must succeed")` | `@noescape msg: &Text`; does not tie returned borrows to `msg` |
+| `r.expect_err("must fail")` | `@noescape msg: &Text`; does not tie returned borrows to `msg` |
 | `r.unwrap_or(default)` |  |
 | `r.unwrap_or_else(\|e\| recover(e))` |  |
 | `r.unwrap_or_default()` | T: Default |
@@ -309,7 +310,7 @@ r.map(|t| t + 1)                       // Result<U,E>
 r.map_err(|e| ApiError.wrap(e))       // Result<T,F>
 r.map_or(default, |t| t + 1)
 r.map_or_else(|e| handle_err(e), |t| t + 1)
-r.and_then(|t| further(t))             // flatmap on Ok
+r.and_then(|t| further(t))             // flatmap on Ok (alias: r.flat_map(...))
 r.or_else(|e| recover(e))              // flatmap on Err
 r.and(other)                           // (Ok(_), x) -> x; (Err(e), _) -> Err(e)
 r.or(other)
@@ -341,8 +342,8 @@ type Error is { message: Text };
 let e = Error.new("something broke");
 ```
 
-Implements `Debug + Display + Describable + Eq + Clone`. Useful when
-you do not yet have a typed error hierarchy. Replace with a dedicated
+Implements `Debug + Display + Describable + Eq + Clone`. Useful before
+introducing a typed error hierarchy. Replace with a dedicated
 error enum (`type MyError is | NotFound | Timeout(Duration)`) once
 the failure modes stabilise.
 
@@ -703,7 +704,7 @@ The defaults `sum_by(map)` and `product_by(map)` call `map` once with a shared r
 fn next_value(item: &Int) -> Int { *item + 1 }
 ```
 
-A mapper can forward a reference already stored in the item when its referent outlives the result. A reference to a temporary item’s own field cannot escape the call. A custom accumulator record carrying a shared reference can still raise a typed destruction error in the interpreter during `sum_by`.
+A mapper can forward a reference already stored in the item when its referent outlives the result. A reference to a temporary item’s own field cannot escape the call. A custom accumulator record carrying a shared reference can raise a typed destruction error in the interpreter during `sum_by`.
 
 ```verum
 .count()                 // -> Int
@@ -759,7 +760,7 @@ The default `min_max()` finds both extrema in one traversal. For the integers 7,
 
 ### Adapter methods (lazy — return new iterators)
 
-Constructing a cycle calls the cursor's `clone()` and stores the original cursor alongside the copy. A cursor can copy a reference to external data. If its clone takes the address of an inline field of the original cursor, the compiler rejects construction. The generic restart step currently fails strict type checking when it replaces the active cursor.
+Constructing a cycle calls the cursor's `clone()` and stores the original cursor alongside the copy. A cursor can copy a reference to external data. If its clone takes the address of an inline field of the original cursor, the compiler rejects construction. The generic restart step fails strict type checking when it replaces the active cursor.
 
 ```verum
 .map(|x| f(x))                // MappedIter
@@ -1009,7 +1010,7 @@ h.header_generation()  -> UInt32     // re-read header atomically (Acquire)
 h.current_epoch()      -> UInt16     // re-read epoch from header
 h.header_epoch()       -> UInt32     // alias of current_epoch (UInt32 shape)
 h.capabilities()       -> UInt16     // header capability bits
-h.header_size()        -> Int        // CBGR header byte size — currently 32
+h.header_size()        -> Int        // CBGR header byte size (32)
 ```
 
 `generation()` and `epoch()` read the values stored on the owner.
@@ -1021,7 +1022,7 @@ values from the allocation header with acquire ordering.
 | Protocol | Bound | Behaviour |
 |---|---|---|
 | `Deref` / `DerefMut` | always | `*h` calls `as_ref` / `as_mut` (CBGR-checked) |
-| `Drop` | always | Destroys the owned payload, then releases its allocation. |
+| `Drop` | always | Fast-paths to payload drop and `cbgr_dealloc` when no hazard domain is active; otherwise delegates to `core.mem.hazard.retire_cbgr_with_drop`, revoking generation immediately and deferring payload drop and deallocation while any `HazardGuard` / `ThinRefGuard<T>` pins the block. |
 | `Clone` | `T: Clone` | `Heap.new((**self).clone())` — independent allocation |
 | `Debug` | `T: Debug` | wraps as `Heap(<inner>)` |
 | `Display` | `T: Display` | transparent — delegates to `T.fmt`, wrapper invisible |
@@ -1174,7 +1175,7 @@ debug_assert_ne(a, b, "msg")
 ```verum
 unreachable("dead branch") -> !
 unreachable_unchecked("dead in release; UB hint") -> !
-unimplemented("phase 2") -> !
+unimplemented("not implemented") -> !
 todo("write me") -> !
 ```
 
@@ -1724,9 +1725,8 @@ never silently produce non-monotone IDs:
 - `ClockBeforeEpoch(delta_ms)` — wall clock is **earlier** than
   the configured epoch (e.g. embedded systems with an unset RTC
   reading 1970 against the 2010 Twitter epoch, or tests using a
-  future epoch). Pre-fix, the underlying subtraction underflowed
-  `UInt64` silently and the resulting bit-shifted value produced
-  corrupt non-sortable IDs with no error surfaced.
+  future epoch), preventing silent `UInt64` subtraction underflow
+  and corrupt non-sortable IDs.
 
 The wall-clock source is `core.time.system_time.SystemTime.now()
 .timestamp_millis()` — `clock_gettime(CLOCK_REALTIME)` on
