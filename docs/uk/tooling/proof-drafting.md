@@ -4,7 +4,7 @@ title: Складання доведень
 description: "Документація Verum: складання доведень."
 locale: "uk"
 canonicalId: "tooling/proof-drafting"
-canonicalSha256: "4e06cae364032315"
+canonicalSha256: "6b9891f7941457c5"
 slug: "/uk/docs/tooling/proof-drafting"
 ---
 
@@ -33,7 +33,7 @@ slug: "/uk/docs/tooling/proof-drafting"
 - `snippet` — готовий виклик тактики (наприклад, `apply succ_pos`).
 - `rationale` — однорядкове обґрунтування.
 - `score` — імовірність у діапазоні `[0, 1]`.
-- `category` — `lemma` / `tactic` / `navigation` / `rewriting` / `llm`.
+- `category` — `lemma` / `tactic` / `navigation` / `rewrite` / `llm`.
 
 CLI виступає транспортним шаром: ваш редактор / скрипт збірки /
 оболонка викликає команду й зчитує структурований вивід. Ті самі
@@ -70,14 +70,18 @@ $ verum proof-draft \
     --max 5
 Goal: forall x. x > 0 -> succ(x) > 0
 Theorem: thm
-Suggestions (3):
+Suggestions (5):
 
-  1. [1.00 | lemma]      apply succ_pos;
-     ↪ direct match — lemma's conclusion unifies with the goal
+  1. [1.00 | lemma] apply succ_pos;
+     ↪ lemma succ_pos (core) — score 1.00, signature forall x. x > 0 -> succ(x) > 0
   2. [0.60 | navigation] intro h;
-     ↪ Π-shaped goal — introducing the antecedent simplifies further dispatch
-  3. [0.20 | tactic]     apply auto;
-     ↪ fallback portfolio dispatch
+     ↪ goal is a Π-type / implication — introduce the hypothesis as `h`
+  3. [0.20 | tactic] apply auto;
+     ↪ automated formal verification + tactic-registry search (verify=formal)
+  4. [0.18 | tactic] apply lia;
+     ↪ linear-integer-arithmetic decision procedure (kernel-checkable witness)
+  5. [0.16 | tactic] apply decide;
+     ↪ boolean-tautology truth-table decision (kernel-checkable witness)
 ```
 
 `--max` обрізає ранжований список (за замовчуванням 5). `--format json`
@@ -88,14 +92,13 @@ Suggestions (3):
   "schema_version": 1,
   "theorem": "thm",
   "goal": "forall x. x > 0 -> succ(x) > 0",
-  "suggestion_count": 3,
+  "suggestion_count": 5,
   "suggestions": [
-    { "snippet": "apply succ_pos;", "rationale": "...",
-      "score": 1.0, "category": "lemma" },
-    { "snippet": "intro h;",         "rationale": "...",
-      "score": 0.6, "category": "navigation" },
-    { "snippet": "apply auto;",      "rationale": "...",
-      "score": 0.2, "category": "tactic" }
+    { "snippet": "apply succ_pos;", "rationale": "lemma succ_pos (core) — score 1.00, signature forall x. x > 0 -> succ(x) > 0", "score": 1.0000, "category": "lemma" },
+    { "snippet": "intro h;", "rationale": "goal is a Π-type / implication — introduce the hypothesis as `h`", "score": 0.6000, "category": "navigation" },
+    { "snippet": "apply auto;", "rationale": "automated formal verification + tactic-registry search (verify=formal)", "score": 0.2000, "category": "tactic" },
+    { "snippet": "apply lia;", "rationale": "linear-integer-arithmetic decision procedure (kernel-checkable witness)", "score": 0.1800, "category": "tactic" },
+    { "snippet": "apply decide;", "rationale": "boolean-tautology truth-table decision (kernel-checkable witness)", "score": 0.1600, "category": "tactic" }
   ]
 }
 ```
@@ -110,8 +113,9 @@ Suggestions (3):
    імплікація, рушій пропонує відповідний крок
    навігації (`intro h`, `witness e` тощо) з оцінкою ≥ 0.6.
 3. **Завжди присутній запасний варіант.** Навіть коли прямого збігу немає,
-   рушій видає щонайменше `apply auto;` з оцінкою 0.2, щоб користувач
-   ніколи не залишався з порожнім списком.
+   рушій видає запасні кандидати тактик (`apply auto;` з оцінкою 0.20,
+   `apply lia;` з оцінкою 0.18 та `apply decide;` з оцінкою 0.16), щоб
+   користувач ніколи не залишався з порожнім списком.
 
 Пропозиції з нульовою оцінкою відфільтровуються: леми, чиї сигнатури не
 мають спільних структурних елементів із ціллю, відкидаються (без
@@ -127,8 +131,8 @@ Suggestions (3):
 | `--theorem` порожній | `--theorem must be non-empty` |
 | `--goal` порожній | `--goal must be non-empty` |
 | `--max 0` | `--max must be > 0` |
-| `--format` не `plain` / `json` | `--format must be 'plain' or 'json'` |
-| `--lemma` некоректний (немає `:::`) | `--lemma must be name:::signature[:::lineage]` |
+| `--format` не `plain` / `json` | `--format must be 'plain' or 'json', got '<value>'` |
+| `--lemma` некоректний (немає `:::`) | ``--lemma must be `name:::signature[:::lineage]`, got `<value>` `` |
 | `--lemma` порожній `name` | `--lemma name component must be non-empty` |
 | `--lemma` порожній `signature` | `--lemma signature component must be non-empty` |
 
@@ -175,11 +179,11 @@ theorem succ_strictly_positive(x: Int)
 
 ## Компонування власних рушіїв підказок {#composing-custom-suggestion-engines}
 
-Поряд із типовим рушієм можуть працювати локальні для проєкту рушії:
-адаптер LLM-тактик, що запитує доповнення в мовної моделі,
-адаптер пошуку в реєстрі, що виконує нечіткий пошук імен лем, тощо.
-CLI використовує ті рушії, які налаштовано у проєкті; об'єднані
-пропозиції переранжовуються за оцінкою, а рівні оцінки впорядковуються за порядком джерел.
+CLI `verum proof-draft` запускає `DefaultSuggestionEngine`. Інтеграції на рівні
+бібліотек та IDE можуть реалізовувати й компонувати додаткові бекенди
+`verum_verification::proof_drafting::SuggestionEngine` — наприклад, адаптер
+пропозицій або засіб нечіткого пошуку в реєстрі — об'єднуючи та
+переранжовуючи їхні списки `Suggestion` за оцінкою перед показом користувачеві.
 
 ## Пов'язані розділи {#cross-references}
 

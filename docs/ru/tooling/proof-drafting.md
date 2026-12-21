@@ -4,7 +4,7 @@ title: Черновики доказательств
 description: "Документация Verum: Черновики доказательств."
 locale: "ru"
 canonicalId: "tooling/proof-drafting"
-canonicalSha256: "4e06cae364032315"
+canonicalSha256: "6b9891f7941457c5"
 slug: "/ru/docs/tooling/proof-drafting"
 ---
 
@@ -33,7 +33,7 @@ slug: "/ru/docs/tooling/proof-drafting"
 - `snippet` — готовый вызов тактики (например, `apply succ_pos`).
 - `rationale` — однострочное обоснование.
 - `score` — правдоподобие в диапазоне `[0, 1]`.
-- `category` — `lemma` / `tactic` / `navigation` / `rewriting` / `llm`.
+- `category` — `lemma` / `tactic` / `navigation` / `rewrite` / `llm`.
 
 CLI выступает транспортным уровнем: ваш редактор / сборочный скрипт /
 оболочка запускает процесс и считывает структурированный вывод. Те же
@@ -70,14 +70,18 @@ $ verum proof-draft \
     --max 5
 Goal: forall x. x > 0 -> succ(x) > 0
 Theorem: thm
-Suggestions (3):
+Suggestions (5):
 
-  1. [1.00 | lemma]      apply succ_pos;
-     ↪ direct match — lemma's conclusion unifies with the goal
+  1. [1.00 | lemma] apply succ_pos;
+     ↪ lemma succ_pos (core) — score 1.00, signature forall x. x > 0 -> succ(x) > 0
   2. [0.60 | navigation] intro h;
-     ↪ Π-shaped goal — introducing the antecedent simplifies further dispatch
-  3. [0.20 | tactic]     apply auto;
-     ↪ fallback portfolio dispatch
+     ↪ goal is a Π-type / implication — introduce the hypothesis as `h`
+  3. [0.20 | tactic] apply auto;
+     ↪ automated formal verification + tactic-registry search (verify=formal)
+  4. [0.18 | tactic] apply lia;
+     ↪ linear-integer-arithmetic decision procedure (kernel-checkable witness)
+  5. [0.16 | tactic] apply decide;
+     ↪ boolean-tautology truth-table decision (kernel-checkable witness)
 ```
 
 `--max` ограничивает длину ранжированного списка (по умолчанию 5). `--format json`
@@ -88,14 +92,13 @@ Suggestions (3):
   "schema_version": 1,
   "theorem": "thm",
   "goal": "forall x. x > 0 -> succ(x) > 0",
-  "suggestion_count": 3,
+  "suggestion_count": 5,
   "suggestions": [
-    { "snippet": "apply succ_pos;", "rationale": "...",
-      "score": 1.0, "category": "lemma" },
-    { "snippet": "intro h;",         "rationale": "...",
-      "score": 0.6, "category": "navigation" },
-    { "snippet": "apply auto;",      "rationale": "...",
-      "score": 0.2, "category": "tactic" }
+    { "snippet": "apply succ_pos;", "rationale": "lemma succ_pos (core) — score 1.00, signature forall x. x > 0 -> succ(x) > 0", "score": 1.0000, "category": "lemma" },
+    { "snippet": "intro h;", "rationale": "goal is a Π-type / implication — introduce the hypothesis as `h`", "score": 0.6000, "category": "navigation" },
+    { "snippet": "apply auto;", "rationale": "automated formal verification + tactic-registry search (verify=formal)", "score": 0.2000, "category": "tactic" },
+    { "snippet": "apply lia;", "rationale": "linear-integer-arithmetic decision procedure (kernel-checkable witness)", "score": 0.1800, "category": "tactic" },
+    { "snippet": "apply decide;", "rationale": "boolean-tautology truth-table decision (kernel-checkable witness)", "score": 0.1600, "category": "tactic" }
   ]
 }
 ```
@@ -110,7 +113,8 @@ Suggestions (3):
    импликацию, движок выводит соответствующий шаг навигации
    (`intro h`, `witness e` и т. д.) с оценкой ≥ 0.6.
 3. **Запасной вариант всегда присутствует.** Даже если прямого совпадения нет,
-   движок выдаёт как минимум `apply auto;` с оценкой 0.2, чтобы пользователь
+   движок выдаёт запасных кандидатов тактик (`apply auto;` с оценкой 0.20,
+   `apply lia;` с оценкой 0.18 и `apply decide;` с оценкой 0.16), чтобы пользователь
    никогда не остался с пустым списком.
 
 Предложения с нулевой оценкой отфильтровываются: леммы, чьи сигнатуры не
@@ -127,8 +131,8 @@ Suggestions (3):
 | `--theorem` пуст | `--theorem must be non-empty` |
 | `--goal` пуст | `--goal must be non-empty` |
 | `--max 0` | `--max must be > 0` |
-| `--format` не `plain` / `json` | `--format must be 'plain' or 'json'` |
-| `--lemma` некорректен (нет `:::`) | `--lemma must be name:::signature[:::lineage]` |
+| `--format` не `plain` / `json` | `--format must be 'plain' or 'json', got '<value>'` |
+| `--lemma` некорректен (нет `:::`) | ``--lemma must be `name:::signature[:::lineage]`, got `<value>` `` |
 | В `--lemma` пустой `name` | `--lemma name component must be non-empty` |
 | В `--lemma` пустая `signature` | `--lemma signature component must be non-empty` |
 
@@ -175,11 +179,11 @@ theorem succ_strictly_positive(x: Int)
 
 ## Композиция пользовательских движков предложений {#composing-custom-suggestion-engines}
 
-Локальные для проекта движки могут работать параллельно с движком по умолчанию:
-адаптер LLM-тактик, запрашивающий автодополнения у языковой модели,
-адаптер поиска по реестру с нечётким сопоставлением имён лемм и т. д.
-CLI использует тот движок, который настроен в проекте; объединённые
-предложения переранжируются по оценке, при равенстве предпочтение отдаётся порядку источников.
+CLI `verum proof-draft` запускает `DefaultSuggestionEngine`. Библиотечные и
+IDE-интеграции могут реализовывать и объединять дополнительные бэкенды
+`verum_verification::proof_drafting::SuggestionEngine` — например, адаптер
+предложений или нечёткий поиск по реестру — сливая и переранжируя их списки
+`Suggestion` по оценке перед показом пользователю.
 
 ## Перекрёстные ссылки {#cross-references}
 

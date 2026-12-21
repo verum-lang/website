@@ -29,7 +29,7 @@ The suggestion engine projects this state to a ranked list of
 - `snippet` — a drop-in tactic invocation (e.g. `apply succ_pos`).
 - `rationale` — one-line justification.
 - `score` — likelihood in `[0, 1]`.
-- `category` — `lemma` / `tactic` / `navigation` / `rewriting` / `llm`.
+- `category` — `lemma` / `tactic` / `navigation` / `rewrite` / `llm`.
 
 The CLI is the transport layer: your editor / build script /
 shell shells out and reads the structured output.  The same
@@ -66,14 +66,18 @@ $ verum proof-draft \
     --max 5
 Goal: forall x. x > 0 -> succ(x) > 0
 Theorem: thm
-Suggestions (3):
+Suggestions (5):
 
-  1. [1.00 | lemma]      apply succ_pos;
-     ↪ direct match — lemma's conclusion unifies with the goal
+  1. [1.00 | lemma] apply succ_pos;
+     ↪ lemma succ_pos (core) — score 1.00, signature forall x. x > 0 -> succ(x) > 0
   2. [0.60 | navigation] intro h;
-     ↪ Π-shaped goal — introducing the antecedent simplifies further dispatch
-  3. [0.20 | tactic]     apply auto;
-     ↪ fallback portfolio dispatch
+     ↪ goal is a Π-type / implication — introduce the hypothesis as `h`
+  3. [0.20 | tactic] apply auto;
+     ↪ automated formal verification + tactic-registry search (verify=formal)
+  4. [0.18 | tactic] apply lia;
+     ↪ linear-integer-arithmetic decision procedure (kernel-checkable witness)
+  5. [0.16 | tactic] apply decide;
+     ↪ boolean-tautology truth-table decision (kernel-checkable witness)
 ```
 
 `--max` truncates the ranked list (default 5).  `--format json`
@@ -84,14 +88,13 @@ emits a structured payload suitable for IDE integration:
   "schema_version": 1,
   "theorem": "thm",
   "goal": "forall x. x > 0 -> succ(x) > 0",
-  "suggestion_count": 3,
+  "suggestion_count": 5,
   "suggestions": [
-    { "snippet": "apply succ_pos;", "rationale": "...",
-      "score": 1.0, "category": "lemma" },
-    { "snippet": "intro h;",         "rationale": "...",
-      "score": 0.6, "category": "navigation" },
-    { "snippet": "apply auto;",      "rationale": "...",
-      "score": 0.2, "category": "tactic" }
+    { "snippet": "apply succ_pos;", "rationale": "lemma succ_pos (core) — score 1.00, signature forall x. x > 0 -> succ(x) > 0", "score": 1.0000, "category": "lemma" },
+    { "snippet": "intro h;", "rationale": "goal is a Π-type / implication — introduce the hypothesis as `h`", "score": 0.6000, "category": "navigation" },
+    { "snippet": "apply auto;", "rationale": "automated formal verification + tactic-registry search (verify=formal)", "score": 0.2000, "category": "tactic" },
+    { "snippet": "apply lia;", "rationale": "linear-integer-arithmetic decision procedure (kernel-checkable witness)", "score": 0.1800, "category": "tactic" },
+    { "snippet": "apply decide;", "rationale": "boolean-tautology truth-table decision (kernel-checkable witness)", "score": 0.1600, "category": "tactic" }
   ]
 }
 ```
@@ -106,7 +109,8 @@ The default engine follows three rules:
    implication, the engine surfaces the corresponding navigation
    step (`intro h`, `witness e`, etc.) at score ≥ 0.6.
 3. **Always-offer fallback.** Even when no direct match exists, the
-   engine emits at least `apply auto;` at score 0.2 so the user is
+   engine emits fallback tactic candidates (`apply auto;` at 0.20,
+   `apply lia;` at 0.18, and `apply decide;` at 0.16) so the user is
    never left with an empty list.
 
 Zero-score suggestions are filtered: lemmas whose signatures don't
@@ -123,8 +127,8 @@ errors:
 | `--theorem` empty | `--theorem must be non-empty` |
 | `--goal` empty | `--goal must be non-empty` |
 | `--max 0` | `--max must be > 0` |
-| `--format` not `plain` / `json` | `--format must be 'plain' or 'json'` |
-| `--lemma` malformed (no `:::`) | `--lemma must be name:::signature[:::lineage]` |
+| `--format` not `plain` / `json` | `--format must be 'plain' or 'json', got '<value>'` |
+| `--lemma` malformed (no `:::`) | ``--lemma must be `name:::signature[:::lineage]`, got `<value>` `` |
 | `--lemma` empty `name` | `--lemma name component must be non-empty` |
 | `--lemma` empty `signature` | `--lemma signature component must be non-empty` |
 
@@ -172,11 +176,12 @@ auto-refresh on every keystroke.
 
 ## Composing custom suggestion engines
 
-Project-local engines can run alongside the default engine: an
-LLM-tactic adapter that asks a language model for completions, a
-registry-search adapter that fuzzy-matches lemma names, etc.  The
-CLI consumes whichever engine the project configures; merged
-suggestions are re-ranked by score with ties broken by source order.
+The `verum proof-draft` CLI runs `DefaultSuggestionEngine`. Library
+and IDE integrations can implement and compose additional
+`verum_verification::proof_drafting::SuggestionEngine` backends —
+such as a proposal adapter or a registry-search fuzzy matcher —
+merging and re-ranking their `Suggestion` lists by score before
+presenting them to the user.
 
 ## Cross-references
 

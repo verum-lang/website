@@ -5,7 +5,7 @@ description: Mehrstufige geführte Projekte. Von null bis zum lauffähigen Progr
 slug: "/de/docs/tutorials"
 locale: "de"
 canonicalId: "tutorials/overview"
-canonicalSha256: "615f5b0b147d6b06"
+canonicalSha256: "5e56947b897a4ba4"
 ---
 
 # Tutorials {#tutorials}
@@ -27,7 +27,8 @@ Siehe **[Cookbook](/de/docs/cookbook)**.
 | Wenn Sie Folgendes lernen möchten…                               | Beginnen Sie mit                                                      |
 |------------------------------------------------------------------|-----------------------------------------------------------------------|
 | Die Sprache durchgängig anhand eines kleinen Projekts            | **[Typisiertes CLI-Werkzeug](/de/docs/tutorials/cli-tool)**           |
-| Verfeinerungstypen und SMT-Verifikation                          | **[Verfeinerungstypen](/de/docs/tutorials/refinement-types)**         |
+| Unit-Tests, `@test_case`, Property-Testing und Benchmarks        | **[Testing-Walkthrough](/de/docs/tutorials/testing-walkthrough)**     |
+| Verfeinerungstypen und formale Verifikation                      | **[Verfeinerungstypen](/de/docs/tutorials/refinement-types)**         |
 | Pattern Matching, `match`, aktive Muster                         | **[Pattern Matching](/de/docs/tutorials/pattern-matching)**           |
 | Protokolle und generische Programmierung nach Trait-Art          | **[Protokolle](/de/docs/tutorials/protocols)**                        |
 | Kontext-Injektion (DI)                                           | **[Kontextsystem](/de/docs/tutorials/context-system)**                |
@@ -39,15 +40,30 @@ Siehe **[Cookbook](/de/docs/cookbook)**.
 
 ### [Ein typisiertes CLI-Werkzeug bauen](/de/docs/tutorials/cli-tool) — 30 Min. {#build-a-typed-cli-tool-30-min}
 
-Bauen Sie ein kleines Kommandozeilen-Werkzeug zur Protokollanalyse, das eine Konfigurationsdatei liest und
-einen JSON-Bericht ausgibt.
+Bauen Sie `wordcount`, einen Kommandozeilen-Zähler für Zeilen, Wörter und Bytes mit
+Flags, Text-/JSON-/CSV-Ausgabeformaten, Unit-Tests und einem Benchmark.
 
-- **Vermittelt**: `Result`, `?`-Fehlerweitergabe, Datei-I/O, Kontext-Injektion
-  (`using [FileSystem, IO]`), Format-Strings, Unit-Tests.
+- **Vermittelt**: `Result`, `?`-Fehlerweitergabe, Kommandozeilenargumente
+  (`core.base.env`), Datei-I/O (`core.io.fs`, `Path`), Format-Strings,
+  Unit-Tests in `tests/` und `@bench`.
 - **Setzt voraus**: keine.
-- **Siehe auch**: [cookbook/file-io](/de/docs/cookbook/file-io),
-  [cookbook/json](/de/docs/cookbook/json),
+- **Siehe auch**: [cookbook/cli-tool](/de/docs/cookbook/cli-tool),
+  [cookbook/file-io](/de/docs/cookbook/file-io),
   [language/error-handling](/de/docs/language/error-handling).
+
+### [Testing-Walkthrough](/de/docs/tutorials/testing-walkthrough) — 30 Min. {#testing-walkthrough-30-min}
+
+Bauen Sie eine kleine Bibliothek mit Text-Hilfsfunktionen und entwickeln Sie ihre Suite
+von einem einzelnen `@test` über `@test_case`-Tabellen, `@property`-Shrinking und
+Regressionssicherung bis hin zu CI-Formaten und `@bench`-Baselines weiter.
+
+- **Vermittelt**: `@test`, `@test_case`, `@property`, integriertes
+  Shrinking, `pbt-regressions.json`, `--interp` vs. `--aot`, JUnit- /
+  SARIF- / TAP-Ausgabe sowie `verum bench`-Baselines.
+- **Setzt voraus**: keine.
+- **Siehe auch**: [tooling/testing](/de/docs/tooling/testing),
+  [tooling/property-testing](/de/docs/tooling/property-testing),
+  [guides/testing-best-practices](/de/docs/guides/testing-best-practices).
 
 ### [Pattern Matching](/de/docs/tutorials/pattern-matching) — 30 Min. {#pattern-matching-30-min}
 
@@ -101,6 +117,18 @@ Speicher und strukturierter Nebenläufigkeit.
 - **Setzt voraus**: CLI-Tutorial (für die Projektstruktur).
 - **Siehe auch**: [cookbook/http-server](/de/docs/cookbook/http-server),
   [language/async-concurrency](/de/docs/language/async-concurrency).
+
+### [Einen verifizierten HTTP/3-Dienst bauen](/de/docs/tutorials/h3-service) — 75 Min. {#build-a-verified-http-3-service-75-min}
+
+Bauen Sie `tickr`, einen ereignisstreamenden HTTP/3-Dienst über QUIC und TLS 1.3
+mit verfeinerungstypisierten Topics und `nursery`-begrenztem Fanout.
+
+- **Vermittelt**: TLS-1.3-Zertifikatseinrichtung, `H3Server`, QUIC-Listener,
+  verfeinerungstypisierte Abonnement-Topics, Server-Sent-Events-Streaming
+  und Observability.
+- **Setzt voraus**: HTTP-Dienst-Tutorial oder HTTP/3-Server-Rezept.
+- **Siehe auch**: [cookbook/h3-server](/de/docs/cookbook/h3-server),
+  [cookbook/refinements](/de/docs/cookbook/refinements).
 
 ### [Kontextsystem](/de/docs/tutorials/context-system) — 30 Min. {#context-system-30-min}
 
@@ -194,4 +222,4 @@ MNIST-Klassifikator mit `math.nn` und Autodiff.
 - **[Standardbibliothek](/de/docs/stdlib/overview)** — der vollständige
   API-Katalog.
 - **[Architektur](/de/docs/architecture/overview)** — wie Compiler,
-  VBC, Laufzeitstufen und SMT-Backends zusammenspielen.
+  VBC, Laufzeitstufen und SMT-Solver-Backends zusammenspielen.

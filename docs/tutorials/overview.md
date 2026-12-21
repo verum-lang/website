@@ -24,7 +24,8 @@ See **[Cookbook](/docs/cookbook)**.
 | If you want to learn…                                    | Start with                                                            |
 |----------------------------------------------------------|-----------------------------------------------------------------------|
 | The language end-to-end via a small project              | **[Typed CLI tool](/docs/tutorials/cli-tool)**                        |
-| Refinement types and SMT verification                    | **[Refinement types](/docs/tutorials/refinement-types)**              |
+| Unit tests, `@test_case`, property testing, and benches  | **[Testing walkthrough](/docs/tutorials/testing-walkthrough)**        |
+| Refinement types and formal verification                 | **[Refinement types](/docs/tutorials/refinement-types)**              |
 | Pattern matching, `match`, active patterns               | **[Pattern matching](/docs/tutorials/pattern-matching)**              |
 | Protocols and trait-like generic programming             | **[Protocols](/docs/tutorials/protocols)**                            |
 | Context injection (DI)                                   | **[Context system](/docs/tutorials/context-system)**                  |
@@ -36,15 +37,30 @@ See **[Cookbook](/docs/cookbook)**.
 
 ### [Build a typed CLI tool](/docs/tutorials/cli-tool) — 30 min
 
-Build a small command-line log analyser that reads a config file and
-emits a JSON report.
+Build `wordcount`, a command-line line, word, and byte counter with
+flags, text/JSON/CSV output formats, unit tests, and a benchmark.
 
-- **Teaches**: `Result`, `?` error propagation, file I/O, context
-  injection (`using [FileSystem, IO]`), format strings, unit tests.
+- **Teaches**: `Result`, `?` error propagation, command-line arguments
+  (`core.base.env`), file I/O (`core.io.fs`, `Path`), format strings,
+  unit tests in `tests/`, and `@bench`.
 - **Assumes**: none.
-- **See also**: [cookbook/file-io](/docs/cookbook/file-io),
-  [cookbook/json](/docs/cookbook/json),
+- **See also**: [cookbook/cli-tool](/docs/cookbook/cli-tool),
+  [cookbook/file-io](/docs/cookbook/file-io),
   [language/error-handling](/docs/language/error-handling).
+
+### [Testing walkthrough](/docs/tutorials/testing-walkthrough) — 30 min
+
+Build a small text-utility library and grow its suite from a single
+`@test` through `@test_case` tables, `@property` shrinking and
+regression locking, CI formats, and `@bench` baselines.
+
+- **Teaches**: `@test`, `@test_case`, `@property`, integrated
+  shrinking, `pbt-regressions.json`, `--interp` vs `--aot`, JUnit /
+  SARIF / TAP output, and `verum bench` baselines.
+- **Assumes**: none.
+- **See also**: [tooling/testing](/docs/tooling/testing),
+  [tooling/property-testing](/docs/tooling/property-testing),
+  [guides/testing-best-practices](/docs/guides/testing-best-practices).
 
 ### [Pattern matching](/docs/tutorials/pattern-matching) — 30 min
 
@@ -98,6 +114,18 @@ storage, and structured concurrency.
 - **Assumes**: CLI tutorial (for project structure).
 - **See also**: [cookbook/http-server](/docs/cookbook/http-server),
   [language/async-concurrency](/docs/language/async-concurrency).
+
+### [Build a verified HTTP/3 service](/docs/tutorials/h3-service) — 75 min
+
+Build `tickr`, an event-streaming HTTP/3 service over QUIC and TLS 1.3
+with refinement-typed topics and `nursery`-bounded fanout.
+
+- **Teaches**: TLS 1.3 certificate setup, `H3Server`, QUIC listeners,
+  refinement-typed subscription topics, Server-Sent Events streaming,
+  and observability.
+- **Assumes**: HTTP service tutorial or HTTP/3 server recipe.
+- **See also**: [cookbook/h3-server](/docs/cookbook/h3-server),
+  [cookbook/refinements](/docs/cookbook/refinements).
 
 ### [Context system](/docs/tutorials/context-system) — 30 min
 

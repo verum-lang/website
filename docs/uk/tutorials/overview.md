@@ -5,7 +5,7 @@ description: Багатокрокові покрокові розробки. П�
 slug: "/uk/docs/tutorials"
 locale: "uk"
 canonicalId: "tutorials/overview"
-canonicalSha256: "615f5b0b147d6b06"
+canonicalSha256: "5e56947b897a4ba4"
 ---
 
 # Посібники {#tutorials}
@@ -26,8 +26,9 @@ canonicalSha256: "615f5b0b147d6b06"
 
 | Якщо ви хочете вивчити…                                      | Почніть із                                                                |
 |---------------------------------------------------------------|---------------------------------------------------------------------------|
-| Мову наскрізно на прикладі невеликого проєкту                 | **[Типізована утиліта CLI](/uk/docs/tutorials/cli-tool)**                 |
-| Типи-уточнення та SMT-верифікацію                             | **[Типи-уточнення](/uk/docs/tutorials/refinement-types)**                 |
+| Мову наскрізно на прикладі невеликого проєкту                       | **[Типізована утиліта CLI](/uk/docs/tutorials/cli-tool)**                         |
+| Модульні тести, `@test_case`, тестування властивостей і бенчмарки   | **[Покроковий вступ до тестування](/uk/docs/tutorials/testing-walkthrough)**      |
+| Типи-уточнення та формальна верифікація                             | **[Типи-уточнення](/uk/docs/tutorials/refinement-types)**                         |
 | Зіставлення зі зразком, `match`, активні зразки               | **[Зіставлення зі зразком](/uk/docs/tutorials/pattern-matching)**         |
 | Протоколи та узагальнене програмування у стилі типажів        | **[Протоколи](/uk/docs/tutorials/protocols)**                             |
 | Впровадження контекстів (DI)                                  | **[Система контекстів](/uk/docs/tutorials/context-system)**               |
@@ -39,15 +40,31 @@ canonicalSha256: "615f5b0b147d6b06"
 
 ### [Створіть типізовану утиліту CLI](/uk/docs/tutorials/cli-tool) — 30 хв {#build-a-typed-cli-tool-30-min}
 
-Створіть невеликий аналізатор журналів командного рядка, який зчитує файл
-конфігурації та формує звіт у форматі JSON.
+Створіть `wordcount` — утиліту командного рядка для підрахунку рядків, слів і
+байтів із прапорцями, форматами виводу text/JSON/CSV, модульними тестами та
+бенчмарком.
 
-- **Чого навчає**: `Result`, поширення помилок через `?`, файлове введення/виведення,
-  впровадження контекстів (`using [FileSystem, IO]`), форматовані рядки, модульні тести.
+- **Чого навчає**: `Result`, поширення помилок через `?`, аргументи командного
+  рядка (`core.base.env`), файлове введення/виведення (`core.io.fs`, `Path`),
+  форматовані рядки, модульні тести в `tests/` та `@bench`.
 - **Що потрібно знати**: нічого.
-- **Дивіться також**: [cookbook/file-io](/uk/docs/cookbook/file-io),
-  [cookbook/json](/uk/docs/cookbook/json),
+- **Дивіться також**: [cookbook/cli-tool](/uk/docs/cookbook/cli-tool),
+  [cookbook/file-io](/uk/docs/cookbook/file-io),
   [language/error-handling](/uk/docs/language/error-handling).
+
+### [Покроковий вступ до тестування](/uk/docs/tutorials/testing-walkthrough) — 30 хв {#testing-walkthrough-30-min}
+
+Створіть невелику бібліотеку утиліт для роботи з текстом і розширте її набір
+тестів від одного `@test` через таблиці `@test_case`, стиснення `@property` і
+фіксацію регресій до форматів CI та базових ліній `@bench`.
+
+- **Чого навчає**: `@test`, `@test_case`, `@property`, інтегроване стиснення
+  (shrinking), `pbt-regressions.json`, `--interp` проти `--aot`, вивід
+  JUnit / SARIF / TAP та базові лінії `verum bench`.
+- **Що потрібно знати**: нічого.
+- **Дивіться також**: [tooling/testing](/uk/docs/tooling/testing),
+  [tooling/property-testing](/uk/docs/tooling/property-testing),
+  [guides/testing-best-practices](/uk/docs/guides/testing-best-practices).
 
 ### [Зіставлення зі зразком](/uk/docs/tutorials/pattern-matching) — 30 хв {#pattern-matching-30-min}
 
@@ -101,6 +118,19 @@ Scheme: лексичний аналіз, парсинг, обчислення.
 - **Що потрібно знати**: посібник із CLI (для розуміння структури проєкту).
 - **Дивіться також**: [cookbook/http-server](/uk/docs/cookbook/http-server),
   [language/async-concurrency](/uk/docs/language/async-concurrency).
+
+### [Створіть верифікований сервіс HTTP/3](/uk/docs/tutorials/h3-service) — 75 хв {#build-a-verified-http-3-service-75-min}
+
+Створіть `tickr` — сервіс потокового передавання подій HTTP/3 поверх QUIC і
+TLS 1.3 із темами на типах-уточненнях та розгалуженням, обмеженим через
+`nursery`.
+
+- **Чого навчає**: налаштування сертифікатів TLS 1.3, `H3Server`, слухачі QUIC,
+  теми підписок на типах-уточненнях, потокова передача Server-Sent Events та
+  спостережуваність.
+- **Що потрібно знати**: посібник із HTTP-сервісу або рецепт HTTP/3-сервера.
+- **Дивіться також**: [cookbook/h3-server](/uk/docs/cookbook/h3-server),
+  [cookbook/refinements](/uk/docs/cookbook/refinements).
 
 ### [Система контекстів](/uk/docs/tutorials/context-system) — 30 хв {#context-system-30-min}
 

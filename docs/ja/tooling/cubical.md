@@ -4,7 +4,7 @@ title: キュビカル型理論 / HoTT カタログ
 description: "Verum ドキュメント：キュビカル型理論 / HoTT カタログ。"
 locale: "ja"
 canonicalId: "tooling/cubical"
-canonicalSha256: "07feac1cecf44043"
+canonicalSha256: "a765628ddd6fb777"
 slug: "/ja/docs/tooling/cubical"
 ---
 
@@ -55,24 +55,26 @@ $ verum cubical primitives
 Cubical primitive catalogue (17):
 
   Name           Category       Semantics
-  ──────────────  ──────────────  ──────────────────────────────
-  path           identity       Typed equality.  ...
-  refl           identity       Reflexivity.  ...
+  ────────────── ────────────── ────────────────────────────────────────────────────────────
+  path           identity       Typed equality.  `Path A x y` is the type of paths from `x` to `y` in `A`.  ...
+  path_over      identity       Heterogeneous path: equality between terms in fibres over a path.
+  refl           identity       Reflexivity.  Identity path on `x`.
   sym            path_ops       Path symmetry; reverse direction.
-  trans          path_ops       Path transitivity / composition.
-  ap             path_ops       Functorial action on paths.
-  apd            path_ops       Dependent functorial action.
-  j_rule         induction      Path induction.  Eliminator for `Path`.
-  transp         transport      Transport along a line of types.
-  coe            transport      Coerce a term across a path of types.
-  subst          transport      Substitute along a path.
-  hcomp          composition    Homogeneous composition (CCHM).
-  comp           composition    Heterogeneous composition.
-  glue           glue           Glue at face — univalence-enabling.
-  unglue         glue           Destructor for glue terms.
-  equiv          universe       Type of typed equivalences.
-  univalence     universe       Equivalence → path on the universe.
-  path_over      identity       Heterogeneous path over a base path.
+  trans          path_ops       Path transitivity / composition.  ...
+  ap             path_ops       Functorial action of a function on paths (congruence).
+  apd            path_ops       Dependent functorial action — produces a `PathOver` rather than a flat `Path`.
+  j_rule         induction      Path induction.  Eliminator for `Path` types — ...
+  transp         transport      Transport along a line of types.  ...
+  coe            transport      Coerce a term across a path of types.  ...
+  subst          transport      Substitute `x` for `y` along `p`.  ...
+  hcomp          composition    Homogeneous composition.  CCHM primitive that drives Kan-fibrancy: ...
+  comp           composition    Heterogeneous composition.  Dependent generalisation of `hcomp` — ...
+  glue           glue           Glue at face φ.  The univalence-enabling primitive: ...
+  unglue         glue           Destructor for glue terms — extract the underlying A-term.
+  equiv          universe       Type of typed equivalences.  ...
+  univalence     universe       Univalence.  Constructively derivable from `Glue`: ...
+
+Total: 17 primitive(s).  Inspect a single entry with `verum cubical explain <name>`.
 ```
 
 ### `explain` {#explain}
@@ -105,11 +107,11 @@ Doc anchor: #cubical-hcomp
 
 ### `rules` {#rules}
 
-完全な計算規則インベントリ — カタログが文書化しているすべての簡約規則です。V0 には **30 個の標準規則**が含まれており、
-恒等性（path-refl、path-J）、パス演算（sym-refl、trans-assoc、ap-trans、apd-refl）、
-輸送（transp-fill、coe-uncurry、subst-refl）、合成（hcomp-id-when-empty-system、comp-collapses-to-hcomp）、
-貼り合わせ（glue-on-true-face、unglue-glue）、同値（equiv-id、equiv-trans、equiv-sym）、および
-一価性（ua-id、ua-trans、ua-sym、ua-unique）を網羅しています。
+完全な計算規則インベントリ — カタログが文書化しているすべての簡約規則です。カタログには **32 個の標準規則**が記載されており、
+恒等性（`path-refl`、`path-J`、`path-J-refl-elim`）、パス演算（`sym-sym-id`、`sym-refl`、`trans-assoc`、`ap-trans`、`apd-refl`）、
+輸送（`transp-const`、`transp-fill`、`coe-uncurry`、`subst-refl`）、合成（`hcomp-id-when-empty-system`、`comp-collapses-to-hcomp`）、
+貼り合わせ（`glue-on-true-face`、`glue-on-false-face`、`glue-equiv`、`unglue-glue`）、同値（`equiv-id`、`equiv-trans`、`equiv-sym`）、および
+一価性（`ua-id`、`ua-trans`、`ua-sym`、`ua-unique`）を網羅しています。
 
 ```bash
 $ verum cubical rules --output markdown
@@ -192,10 +194,7 @@ CLI はプリミティブカタログ、名前付き計算規則、および Uni
 検査し、カーネルの標準的な面代数へとローワリング（lowering）できます。未知の次元は簡約前に拒否されます。
 正規化は 2 つの端点面と区間全体の区別を保持します。
 
-名前付きカーネルは通常のパス輸送と依存パス形成をサポートしています。`HComp`、`Glue`、および高次帰納的消去は、
-それぞれの境界判断およびコヒーレンス判断が実装されるまで拒否されます。カタログの数学的規則はこれらの演算を
-記述するものであり、すべての演算が実装されていることを証明するものではありません。
-[キュビカル証明の境界](/ja/docs/verification/cubical-hott#computational-univalence) を参照してください。
+名前付きカーネルは通常のパス輸送と依存パス形成をサポートしています。一般的な `CoreTerm::HComp`、任意の `CoreTerm::Glue`、および高次帰納的消去は、それぞれの完全な境界判断およびコヒーレンス判断が実装されるまで `verum_kernel::infer` によって拒否されます。一方、`verum_kernel::total_glue` は全被覆面（total faces）および有限の部分被覆（finite partial covers）に対する導出済み厳密同型 Glue 規則（`TotalGlue`、`PartialGlue`、`GlueCover`）を提供します。カタログの数学的規則は完全なキュビカル演算を記述するものであり、すべての演算が一般的に実装されていることを証明するものではありません。[キュビカル証明の境界](/ja/docs/verification/cubical-hott#computational-univalence) を参照してください。
 
 ## CI での利用 {#ci-usage}
 
@@ -203,7 +202,7 @@ CLI はプリミティブカタログ、名前付き計算規則、および Uni
 
 ```bash
 verum cubical primitives --output json | jq '.count' | grep -q '^17$'
-verum cubical rules      --output json | jq '.count' | grep -q '^30$'
+verum cubical rules      --output json | jq '.count' | grep -q '^32$'
 ```
 
 ## 相互参照 {#cross-references}
@@ -214,5 +213,3 @@ verum cubical rules      --output json | jq '.count' | grep -q '^30$'
   — 検証側の統合：キュビカルプリミティブが `@verify(formal)` にどのように関与するか。
 - **[自動論文生成ツール](/ja/docs/tooling/auto-paper)** — 各プリミティブの `doc_anchor` は、
   レンダリングされた論文におけるフォーマット横断の安定したハイパーリンクに利用されます。
-- **[タクティックカタログ](/ja/docs/tooling/tactic-catalogue)** — 証明本体内で `transp`、`J`、`glue` などを
-  参照するためのサーフェスです。

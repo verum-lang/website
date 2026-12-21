@@ -4,7 +4,7 @@ title: "Assistance à la rédaction de preuves"
 description: "Documentation Verum : Assistance à la rédaction de preuves."
 locale: "fr"
 canonicalId: "tooling/proof-drafting"
-canonicalSha256: "4e06cae364032315"
+canonicalSha256: "6b9891f7941457c5"
 slug: "/fr/docs/tooling/proof-drafting"
 ---
 
@@ -34,7 +34,7 @@ Le moteur de suggestion projette cet état en une liste classée de
 - `snippet` — une invocation de tactique prête à insérer (par ex. `apply succ_pos`).
 - `rationale` — justification en une ligne.
 - `score` — vraisemblance dans `[0, 1]`.
-- `category` — `lemma` / `tactic` / `navigation` / `rewriting` / `llm`.
+- `category` — `lemma` / `tactic` / `navigation` / `rewrite` / `llm`.
 
 La CLI sert de couche de transport : votre éditeur, script de build ou
 shell l’invoque et lit la sortie structurée. Les mêmes suggestions
@@ -71,14 +71,18 @@ $ verum proof-draft \
     --max 5
 Goal: forall x. x > 0 -> succ(x) > 0
 Theorem: thm
-Suggestions (3):
+Suggestions (5):
 
-  1. [1.00 | lemma]      apply succ_pos;
-     ↪ direct match — lemma's conclusion unifies with the goal
+  1. [1.00 | lemma] apply succ_pos;
+     ↪ lemma succ_pos (core) — score 1.00, signature forall x. x > 0 -> succ(x) > 0
   2. [0.60 | navigation] intro h;
-     ↪ Π-shaped goal — introducing the antecedent simplifies further dispatch
-  3. [0.20 | tactic]     apply auto;
-     ↪ fallback portfolio dispatch
+     ↪ goal is a Π-type / implication — introduce the hypothesis as `h`
+  3. [0.20 | tactic] apply auto;
+     ↪ automated formal verification + tactic-registry search (verify=formal)
+  4. [0.18 | tactic] apply lia;
+     ↪ linear-integer-arithmetic decision procedure (kernel-checkable witness)
+  5. [0.16 | tactic] apply decide;
+     ↪ boolean-tautology truth-table decision (kernel-checkable witness)
 ```
 
 `--max` tronque la liste classée (5 par défaut). `--format json` émet
@@ -89,14 +93,13 @@ une charge utile structurée adaptée à l’intégration dans un IDE :
   "schema_version": 1,
   "theorem": "thm",
   "goal": "forall x. x > 0 -> succ(x) > 0",
-  "suggestion_count": 3,
+  "suggestion_count": 5,
   "suggestions": [
-    { "snippet": "apply succ_pos;", "rationale": "...",
-      "score": 1.0, "category": "lemma" },
-    { "snippet": "intro h;",         "rationale": "...",
-      "score": 0.6, "category": "navigation" },
-    { "snippet": "apply auto;",      "rationale": "...",
-      "score": 0.2, "category": "tactic" }
+    { "snippet": "apply succ_pos;", "rationale": "lemma succ_pos (core) — score 1.00, signature forall x. x > 0 -> succ(x) > 0", "score": 1.0000, "category": "lemma" },
+    { "snippet": "intro h;", "rationale": "goal is a Π-type / implication — introduce the hypothesis as `h`", "score": 0.6000, "category": "navigation" },
+    { "snippet": "apply auto;", "rationale": "automated formal verification + tactic-registry search (verify=formal)", "score": 0.2000, "category": "tactic" },
+    { "snippet": "apply lia;", "rationale": "linear-integer-arithmetic decision procedure (kernel-checkable witness)", "score": 0.1800, "category": "tactic" },
+    { "snippet": "apply decide;", "rationale": "boolean-tautology truth-table decision (kernel-checkable witness)", "score": 0.1600, "category": "tactic" }
   ]
 }
 ```
@@ -113,8 +116,9 @@ Le moteur par défaut suit trois règles :
    navigation correspondante (`intro h`, `witness e`, etc.) avec un
    score ≥ 0.6.
 3. **Solution de repli systématique.** Même lorsqu’aucune correspondance
-   directe n’existe, le moteur émet au moins `apply auto;` au score 0.2
-   afin que l’utilisateur ne se retrouve jamais face à une liste vide.
+   directe n’existe, le moteur émet des tactiques candidates de repli
+   (`apply auto;` au score 0.20, `apply lia;` à 0.18 et `apply decide;`
+   à 0.16) afin que l’utilisateur ne se retrouve jamais face à une liste vide.
 
 Les suggestions de score nul sont filtrées : les lemmes dont la
 signature ne partage aucun élément structurel avec le but sont écartés
@@ -130,8 +134,8 @@ exploitables :
 | `--theorem` vide | `--theorem must be non-empty` |
 | `--goal` vide | `--goal must be non-empty` |
 | `--max 0` | `--max must be > 0` |
-| `--format` différent de `plain` / `json` | `--format must be 'plain' or 'json'` |
-| `--lemma` malformé (sans `:::`) | `--lemma must be name:::signature[:::lineage]` |
+| `--format` différent de `plain` / `json` | `--format must be 'plain' or 'json', got '<value>'` |
+| `--lemma` malformé (sans `:::`) | ``--lemma must be `name:::signature[:::lineage]`, got `<value>` `` |
 | `--lemma` avec `name` vide | `--lemma name component must be non-empty` |
 | `--lemma` avec `signature` vide | `--lemma signature component must be non-empty` |
 
@@ -180,13 +184,12 @@ rafraîchissent automatiquement à chaque frappe.
 
 ## Composer des moteurs de suggestion personnalisés {#composing-custom-suggestion-engines}
 
-Des moteurs locaux au projet peuvent tourner en parallèle du moteur par
-défaut : un adaptateur `llm-tactic` qui demande des complétions à un
-modèle de langage, un adaptateur de recherche dans le registre qui fait
-une correspondance approximative des noms de lemmes, etc. La CLI
-consomme les moteurs configurés par le projet ; les suggestions
-fusionnées sont reclassées par score, les ex æquo étant départagés selon
-l’ordre des sources.
+La CLI `verum proof-draft` exécute `DefaultSuggestionEngine`. Les
+intégrations bibliothèque et IDE peuvent implémenter et composer des
+moteurs `verum_verification::proof_drafting::SuggestionEngine`
+supplémentaires — tels qu’un adaptateur de propositions ou un moteur de
+recherche floue dans le registre — en fusionnant et reclassant leurs
+listes de `Suggestion` par score avant de les présenter à l’utilisateur.
 
 ## Références croisées {#cross-references}
 

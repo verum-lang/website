@@ -4,7 +4,7 @@ title: 测试实战演练
 description: "Verum 文档：测试实战演练。"
 locale: "zh"
 canonicalId: "tutorials/testing-walkthrough"
-canonicalSha256: "1f0f236a473554a3"
+canonicalSha256: "dd02b68203500900"
 slug: "/zh/docs/tutorials/testing-walkthrough"
 ---
 
@@ -17,16 +17,14 @@ slug: "/zh/docs/tutorials/testing-walkthrough"
 ## 环境搭建 {#setup}
 
 ```bash
-verum new tx --profile application
+verum new tx --lib --profile application
 cd tx
 ```
 
-我们将实现一个微型文本处理库：`reverse`、`is_palindrome`、`title_case`。将 `src/lib.vr` 替换为（或新建为）如下内容：
+我们将实现一个微型文本处理库：`reverse`、`is_palindrome`、`title_case`。将 `src/lib.vr` 替换为如下内容：
 
 ```verum
 // src/lib.vr
-module tx;
-
 public fn reverse(s: &Text) -> Text {
     let mut chars: List<Char> = [];
     for c in s.chars() {
@@ -52,25 +50,21 @@ public fn title_case(s: &Text) -> Text {
         if c.is_whitespace() {
             out.push(c);
             start_of_word = true;
-        } else if start_of_word {
-            for cu in c.to_uppercase() { out.push(cu); }
+        } else if start_of_word && !c.is_uppercase() {
+            out.push(c.to_uppercase());
             start_of_word = false;
         } else {
-            for cl in c.to_lowercase() { out.push(cl); }
+            out.push(c.to_lowercase());
+            start_of_word = false;
         }
     }
     out
 }
 ```
 
-我们还需要一个简单的 `main` 函数，以便 `verum build` 能够顺利构建：
+注意 `title_case` 中隐藏的一个微妙 Bug：我们试图跳过对本已大写的字符执行大写转换，但这反而使它们落入了 `else` 分支并被转换为小写。第 4 步将让基于属性的测试自动发现并收缩这个 Bug。
 
-```verum
-// src/main.vr
-fn main() {
-    print("tx — text utilities\n");
-}
-```
+在添加我们的测试文件之前，请先删除脚手架生成的 `tests/lib_test.vr`。
 
 ## 第 1 步 — 第一个 `@test` {#step-1-the-first-test}
 
@@ -78,7 +72,7 @@ fn main() {
 
 ```verum
 // tests/reverse.vr
-mount tx.{reverse};
+mount tx.lib.{reverse};
 
 @test
 fn reverse_hello() {
@@ -92,23 +86,21 @@ fn reverse_hello() {
 $ verum test
      Testing tx v0.1.0 (aot)
 
-running 1 test (tier=aot, parallel=false)
-test reverse.reverse_hello ... ok (210ms)
+running 1 test (tier=aot, threads=4)
+test reverse::reverse_hello ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 1 total; finished in 220ms
+test result: ok. 1 passed; 0 failed; 0 ignored; 1 total
 ```
 
 需要了解两点：
 
-- 测试运行器凭借 `@test` 属性发现了 `reverse_hello`，并将其命名为 `reverse.reverse_hello`（即 `文件.函数`）。
-- `(210ms)` 是**包含 AOT 编译在内的总挂钟时间**。在日常快速迭代的内部循环中，请使用 `--interp`：
+- 测试运行器凭借 `@test` 属性发现了 `reverse_hello`，并将其命名为 `reverse::reverse_hello`（即 `文件::函数`）。
+- 默认的 AOT 层级会为每个测试文件编译一个原生二进制文件。在日常快速迭代的内部循环中，请使用 `--interp`：
 
 ```bash
 $ verum test --interp
-test reverse.reverse_hello ... ok (0.21ms)
+test reverse::reverse_hello ... ok
 ```
-
-对于小型测试而言速度快了两个数量级——在开发过程中可以充分利用这一点。
 
 ## 第 2 步 — 使用 `@test_case` 编写多组用例 {#step-2-many-cases-with-testcase}
 
@@ -129,27 +121,27 @@ fn reverse_table(input: Text, expected: Text) {
 每一组用例都会生成独立的测试名称：
 
 ```text
-test reverse.reverse_table[0] ... ok
-test reverse.reverse_table[1] ... ok
-test reverse.reverse_table[2] ... ok
-test reverse.reverse_table[3] ... ok
-test reverse.reverse_table[4] ... ok
+test reverse::reverse_table[0] ... ok
+test reverse::reverse_table[1] ... ok
+test reverse::reverse_table[2] ... ok
+test reverse::reverse_table[3] ... ok
+test reverse::reverse_table[4] ... ok
 ```
 
-如果第 3 行失败，你会直接看到 `reverse_table[3] ... FAILED`——不用翻看失败详情就能立刻知道哪一行坏了。对比一下写在一个大 `for` 循环里的反模式：第一次失败就会中止循环，并掩盖后面所有用例的结果。
+如果第 3 行失败，你会直接看到 `reverse::reverse_table[3] ... FAILED`——不用翻看失败详情就能立刻知道哪一行坏了。对比一下写在一个大 `for` 循环里的反模式：第一次失败就会中止循环，并掩盖后面所有用例的结果。
 
-按预期只筛选某一行来运行也很简单：
+按精确字符串匹配只筛选某一行来运行：
 
 ```bash
-verum test --filter "reverse_table\[3\]" --exact
+verum test --filter "reverse::reverse_table[3]" --exact
 ```
 
 ## 第 3 步 — 第一个属性测试 {#step-3-the-first-property-test}
 
-我们注意到*对于任意 `Text`*，都满足 `reverse(reverse(x)) == x`。这就是一条性质——让测试框架自动生成 100 个随机输入来验证它：
+我们注意到*对于任意 `Text`*，都满足 `reverse(reverse(x)) == x`。这就是一条性质——让测试框架自动生成随机输入（默认为 256 组，可通过 `verum.toml` 中的 `[test].proptest_cases` 配置）：
 
 ```verum
-mount tx.{reverse};
+mount tx.lib.{reverse};
 
 @property
 fn reverse_is_involutive(s: Text) {
@@ -159,24 +151,27 @@ fn reverse_is_involutive(s: Text) {
 
 ```bash
 $ verum test --interp --filter reverse_is_involutive
-test reverse.reverse_is_involutive ... ok (0.94ms)
+test reverse::reverse_is_involutive ... ok
 ```
 
-一百组输入在不到一毫秒内完成。测试框架从 `Text` 生成器中抽取了随机字符串（包含 ASCII 可打印字符与各类 Unicode 特殊字符——emoji、组合变音标记、BMP 字符）。
+测试框架从 `Text` 生成器中抽取随机字符串（包含 ASCII 可打印字符以及多字节 Unicode 码点）。
 
 如果你想进行更深入的探索：
 
 ```verum
 @property(runs = 10_000)
-fn reverse_is_involutive(s: Text) { … }
+fn reverse_is_involutive(s: Text) {
+    assert_eq(reverse(&reverse(&s)), s);
+}
 ```
 
 ## 第 4 步 — 用 PBT 发现 Bug {#step-4-find-a-bug-with-pbt}
 
-现在来测试 `is_palindrome` 和 `title_case`。添加以下测试：
+现在来测试 `is_palindrome` 和 `title_case`。创建 `tests/props.vr`：
 
 ```verum
-mount tx.{is_palindrome, title_case};
+// tests/props.vr
+mount tx.lib.{reverse, is_palindrome, title_case};
 
 @property
 fn palindrome_after_reverse(s: Text) {
@@ -197,35 +192,36 @@ fn title_case_idempotent(s: Text) {
 
 ```bash
 $ verum test --interp
-running 7 tests (tier=interpret, parallel=false)
-test reverse.reverse_hello                    ... ok
-test reverse.reverse_table[0]                 ... ok
-test reverse.reverse_table[1]                 ... ok
-test reverse.reverse_table[2]                 ... ok
-test reverse.reverse_table[3]                 ... ok
-test reverse.reverse_table[4]                 ... ok
-test reverse.reverse_is_involutive            ... ok
-test props.palindrome_after_reverse           ... ok
-test props.title_case_idempotent              ... FAILED (3ms)
+     Testing tx v0.1.0 (interpret)
+
+running 9 tests (tier=interpret, threads=16)
+test reverse::reverse_hello                   ... ok
+test reverse::reverse_table[0]                ... ok
+test reverse::reverse_table[1]                ... ok
+test reverse::reverse_table[2]                ... ok
+test reverse::reverse_table[3]                ... ok
+test reverse::reverse_table[4]                ... ok
+test reverse::reverse_is_involutive           ... ok
+test props::palindrome_after_reverse          ... ok
+test props::title_case_idempotent             ... FAILED
 
 failures:
 
-  --- props.title_case_idempotent ---
-  property failed after 7 iterations
-    seed: 0xa1b2c3d4e5f6a7b8
-    original: ("É̀😀a")           ← 随机 Unicode 暴露了该 Bug
-    shrunk: ("É̀")                ← 收缩为两个组合标记码点
-    error: AssertionFailed { message: "assertion failed", pc: 73 }
-    replay: verum test --filter 'props.title_case_idempotent' \
-            -Z test.property_seed=0xa1b2c3d4e5f6a7b8
+  --- props::title_case_idempotent ---
+  property failed after 4 iterations
+  seed: 0x81940c8c2cace531
+  original: ("c6 2A1.l`G(QmXVI")
+  shrunk: ("c") [9 shrink steps]
+  error: AssertionFailed { message: "assertion failed: left != right\n  left:  C6 2a1.l`g(qmxvi\n  right: c6 2a1.l`g(qmxvi", ... }
+  replay: verum test --exact --filter 'props::title_case_idempotent' -Z test.property_seed=0x81940c8c2cace531
 
 test result: FAILED. 8 passed; 1 failed; 0 ignored; 9 total
 ```
 
 测试框架依次完成了以下操作：
 
-1. 不断抽取随机字符串，直到在第 7 次迭代触发属性失败。
-2. 将输入收缩为一个仅含 2 个码点的大小写映射边界用例。
+1. 不断抽取随机字符串，直到在第 4 次迭代触发属性失败。
+2. 将 16 个字符的失败输入收缩为单个字符 `("c")`。
 3. 把对应的种子保存到 `target/test/pbt-regressions.json`。
 4. 打印出一条单行重放命令。
 
@@ -238,9 +234,9 @@ $ cat target/test/pbt-regressions.json
   "entries": [
     {
       "test": "props::title_case_idempotent",
-      "seed": "0xa1b2c3d4e5f6a7b8",
-      "first_seen": "2026-04-25T08:11:33Z",
-      "shrunk_input": "(\"É̀\")"
+      "seed": "0x81940c8c2cace531",
+      "first_seen": "2026-01-15T08:11:33+00:00",
+      "shrunk_input": "(\"c\")"
     }
   ]
 }
@@ -250,7 +246,7 @@ $ cat target/test/pbt-regressions.json
 
 ## 第 5 步 — 修复 Bug 并观察回归库自动清理 {#step-5-fix-the-bug-watch-the-db-prune}
 
-收缩后的输入把问题精准指向了 `to_lowercase().next()` 调用——`É̀`（带抑音符的 E 加上组合抑音符）由两个码点组成，而 `to_lowercase()` 返回的迭代器可能会产出多个字符。修复代码如下：
+收缩后的输入 `("c")` 立刻暴露了缺陷所在：第一遍处理将 `"c"` 转为 `"C"`，而在第二遍处理时 `start_of_word && !c.is_uppercase()` 为 `false`，导致 `else` 分支把 `"C"` 又转换回了小写 `"c"`。在 `src/lib.vr` 中修复 `title_case`：
 
 ```verum
 public fn title_case(s: &Text) -> Text {
@@ -258,13 +254,13 @@ public fn title_case(s: &Text) -> Text {
     let mut start_of_word = true;
     for c in s.chars() {
         if c.is_whitespace() {
-            out.push_char(c);
+            out.push(c);
             start_of_word = true;
         } else if start_of_word {
-            for cu in c.to_uppercase() { out.push_char(cu); }
+            out.push(c.to_uppercase());
             start_of_word = false;
         } else {
-            for cl in c.to_lowercase() { out.push_char(cl); }
+            out.push(c.to_lowercase());
         }
     }
     out
@@ -275,10 +271,10 @@ public fn title_case(s: &Text) -> Text {
 
 ```bash
 $ verum test --interp --filter title_case
-test props.title_case_idempotent ... ok (1ms)
+test props::title_case_idempotent ... ok
 ```
 
-回归库中的种子被优先重放（仍固定在原先触发 Bug 的输入上），修复后的代码通过了验证，该条目随即被**自动清理**：
+回归库中的种子被优先重放（仍固定在原先触发失败的种子上），修复后的代码通过了验证，该条目随即被**自动清理**：
 
 ```bash
 $ cat target/test/pbt-regressions.json
@@ -302,7 +298,7 @@ fn reverse_preserves_length(s: Text) {
 
 ```verum
 fn fast_path_only(n: Int{ it >= 1 && it <= 64 }) -> Int {
-    // … 针对小规模 n 手工调优；边界由类型系统保证
+    // 针对小规模 n 手工调优；边界由类型系统保证。
     n * n
 }
 
@@ -317,12 +313,12 @@ fn small_squares_in_bound(n: Int{ it >= 1 && it <= 64 }) {
 
 ## 第 7 步 — 使用 `seed` 锁定历史回归用例 {#step-7-locking-down-a-regression-with-seed}
 
-假设那个标题大小写转换的 Bug 在一次重构中再次出现。修复之后，你希望将这个*精确的*历史输入永久固化进测试套件：
+假设那个标题大小写转换的 Bug 在一次重构中再次出现。修复之后，你希望将这个*精确的*历史种子永久固化进测试套件：
 
 ```verum
-// issue #1234 回归测试 — title_case 中的组合标记
-@property(seed = 0xa1b2c3d4e5f6a7b8)
-fn title_case_idempotent_for_combining_marks(s: Text) {
+// 回归测试 — title_case 中的词首大写字符
+@property(seed = 0x81940c8c2cace531)
+fn title_case_idempotent_regression(s: Text) {
     let t1 = title_case(&s);
     let t2 = title_case(&t1);
     assert_eq(t1, t2);
@@ -383,11 +379,11 @@ verum test --aot --format tap | prove -e cat -
 
 ## 第 10 步 — 编写基准测试 {#step-10-write-a-benchmark}
 
-为了衡量 `reverse` 的开销，在相同输入上反复运行它，并在代码改动前后对比结果。
+为了衡量 `reverse` 的开销，在相同输入上反复运行它，并在代码改动前后对比结果。`verum bench` 会在预热与测量阶段反复调用每个无参 `@bench` 函数：
 
 ```verum
 // benches/reverse_bench.vr
-mount tx.{reverse};
+mount tx.lib.{reverse};
 
 const ITERS: Int = 10_000;
 
@@ -433,19 +429,19 @@ verum bench --aot --baseline pre-opt --noise-threshold 5.0
 每次失败时打印的种子让复现与调试只需一行命令：
 
 ```bash
-verum test --filter 'props.title_case_idempotent' \
-  -Z test.property_seed=0xa1b2c3d4e5f6a7b8
+verum test --exact --filter 'props::title_case_idempotent' \
+  -Z test.property_seed=0x81940c8c2cace531
 ```
 
 借助交互式解释器进一步排查——打印中间值，缩小问题范围：
 
 ```verum
-@property(seed = 0xa1b2c3d4e5f6a7b8)
+@property(seed = 0x81940c8c2cace531)
 fn title_case_idempotent_repro(s: Text) {
     let t1 = title_case(&s);
-    print(f"first pass: {t1:?}\n");          // 单次迭代 → 可安全打印
+    print(f"first pass: {t1:?}");          // 单次迭代 -> 可安全打印
     let t2 = title_case(&t1);
-    print(f"second pass: {t2:?}\n");
+    print(f"second pass: {t2:?}");
     assert_eq(t1, t2);
 }
 ```
@@ -462,7 +458,7 @@ verum test --interp --filter repro --nocapture
 |------|------|
 | 本地快速反馈 | `verum test --interp` |
 | 仅运行单个测试 | `verum test --interp --filter foo` |
-| 仅重放单个属性失败 | `verum test --filter foo -Z test.property_seed=0x…` |
+| 仅重放单个属性失败 | `verum test --exact --filter 'suite::test' -Z test.property_seed=0x…` |
 | 合并前检查 | `verum test --aot` |
 | 列出已发现的测试 | `verum test --list` |
 | 仅运行已忽略测试 | `verum test --ignored` |

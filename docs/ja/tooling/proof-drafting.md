@@ -4,7 +4,7 @@ title: 証明ドラフティング
 description: "Verum ドキュメント：証明ドラフティング。"
 locale: "ja"
 canonicalId: "tooling/proof-drafting"
-canonicalSha256: "4e06cae364032315"
+canonicalSha256: "6b9891f7941457c5"
 slug: "/ja/docs/tooling/proof-drafting"
 ---
 
@@ -25,7 +25,7 @@ slug: "/ja/docs/tooling/proof-drafting"
 - `snippet` — そのまま挿入できるタクティック呼び出し（例：`apply succ_pos`）。
 - `rationale` — 1 行の根拠説明。
 - `score` — `[0, 1]` の範囲の尤度。
-- `category` — `lemma` / `tactic` / `navigation` / `rewriting` / `llm`。
+- `category` — `lemma` / `tactic` / `navigation` / `rewrite` / `llm`。
 
 CLI はトランスポート層として機能し、エディタやビルドスクリプト、シェルから呼び出して構造化出力を読み取ります。同じ提案は IDE のホバーパネル、コードアクション一覧、補完候補にも表示されます。
 
@@ -57,14 +57,18 @@ $ verum proof-draft \
     --max 5
 Goal: forall x. x > 0 -> succ(x) > 0
 Theorem: thm
-Suggestions (3):
+Suggestions (5):
 
-  1. [1.00 | lemma]      apply succ_pos;
-     ↪ direct match — lemma's conclusion unifies with the goal
+  1. [1.00 | lemma] apply succ_pos;
+     ↪ lemma succ_pos (core) — score 1.00, signature forall x. x > 0 -> succ(x) > 0
   2. [0.60 | navigation] intro h;
-     ↪ Π-shaped goal — introducing the antecedent simplifies further dispatch
-  3. [0.20 | tactic]     apply auto;
-     ↪ fallback portfolio dispatch
+     ↪ goal is a Π-type / implication — introduce the hypothesis as `h`
+  3. [0.20 | tactic] apply auto;
+     ↪ automated formal verification + tactic-registry search (verify=formal)
+  4. [0.18 | tactic] apply lia;
+     ↪ linear-integer-arithmetic decision procedure (kernel-checkable witness)
+  5. [0.16 | tactic] apply decide;
+     ↪ boolean-tautology truth-table decision (kernel-checkable witness)
 ```
 
 `--max` はランク付きリストの上限件数を指定します（デフォルトは 5）。`--format json` は IDE 統合に適した構造化ペイロードを出力します。
@@ -74,14 +78,13 @@ Suggestions (3):
   "schema_version": 1,
   "theorem": "thm",
   "goal": "forall x. x > 0 -> succ(x) > 0",
-  "suggestion_count": 3,
+  "suggestion_count": 5,
   "suggestions": [
-    { "snippet": "apply succ_pos;", "rationale": "...",
-      "score": 1.0, "category": "lemma" },
-    { "snippet": "intro h;",         "rationale": "...",
-      "score": 0.6, "category": "navigation" },
-    { "snippet": "apply auto;",      "rationale": "...",
-      "score": 0.2, "category": "tactic" }
+    { "snippet": "apply succ_pos;", "rationale": "lemma succ_pos (core) — score 1.00, signature forall x. x > 0 -> succ(x) > 0", "score": 1.0000, "category": "lemma" },
+    { "snippet": "intro h;", "rationale": "goal is a Π-type / implication — introduce the hypothesis as `h`", "score": 0.6000, "category": "navigation" },
+    { "snippet": "apply auto;", "rationale": "automated formal verification + tactic-registry search (verify=formal)", "score": 0.2000, "category": "tactic" },
+    { "snippet": "apply lia;", "rationale": "linear-integer-arithmetic decision procedure (kernel-checkable witness)", "score": 0.1800, "category": "tactic" },
+    { "snippet": "apply decide;", "rationale": "boolean-tautology truth-table decision (kernel-checkable witness)", "score": 0.1600, "category": "tactic" }
   ]
 }
 ```
@@ -92,7 +95,7 @@ Suggestions (3):
 
 1. **直接単一化が最優先。** 結論がゴールと構造的に一致する補題はスコア 1.0 となり、1 位にランク付けされます。
 2. **Π 型のゴールには `intro` を提示。** ゴールが限量子または含意である場合、エンジンは対応するナビゲーションステップ（`intro h`、`witness e` など）をスコア ≥ 0.6 で提示します。
-3. **常にフォールバックを提示。** 直接一致するものがなくても、ユーザーに空のリストを返さないよう、エンジンは少なくともスコア 0.2 で `apply auto;` を出力します。
+3. **常にフォールバックを提示。** 直接一致するものがなくても、ユーザーに空のリストを返さないよう、エンジンはフォールバックのタクティック候補（スコア 0.20 で `apply auto;`、0.18 で `apply lia;`、0.16 で `apply decide;`）を出力します。
 
 スコア 0 の提案は除外されます。シグネチャがゴールと構造的要素を一切共有しない補題は破棄されます（`apply unrelated_lemma;` のようなノイズが出ないようにするためです）。
 
@@ -105,8 +108,8 @@ Suggestions (3):
 | `--theorem` が空 | `--theorem must be non-empty` |
 | `--goal` が空 | `--goal must be non-empty` |
 | `--max 0` | `--max must be > 0` |
-| `--format` が `plain` / `json` でない | `--format must be 'plain' or 'json'` |
-| `--lemma` の書式不正（`:::` がない） | `--lemma must be name:::signature[:::lineage]` |
+| `--format` が `plain` / `json` でない | `--format must be 'plain' or 'json', got '<value>'` |
+| `--lemma` の書式不正（`:::` がない） | ``--lemma must be `name:::signature[:::lineage]`, got `<value>` `` |
 | `--lemma` の `name` が空 | `--lemma name component must be non-empty` |
 | `--lemma` の `signature` が空 | `--lemma signature component must be non-empty` |
 
@@ -147,7 +150,7 @@ theorem succ_strictly_positive(x: Int)
 
 ## カスタム提案エンジンの合成 {#composing-custom-suggestion-engines}
 
-プロジェクトローカルのエンジンをデフォルトエンジンと並列に実行できます。たとえば、言語モデルに補完を問い合わせる LLM タクティックアダプタや、補題名をあいまい検索するレジストリ検索アダプタなどです。CLI はプロジェクトで設定されたエンジンを利用し、統合された提案はスコア順に再ランク付けされ、同点の場合はソースの順序で並び替えられます。
+`verum proof-draft` CLI は `DefaultSuggestionEngine` を実行します。ライブラリや IDE 統合では、提案アダプタやレジストリ検索のあいまい一致マッチャーといった追加の `verum_verification::proof_drafting::SuggestionEngine` バックエンドを実装・合成し、それぞれの `Suggestion` リストを統合してスコア順に再ランク付けしたうえでユーザーに提示できます。
 
 ## 相互参照 {#cross-references}
 

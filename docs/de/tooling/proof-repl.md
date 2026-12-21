@@ -4,7 +4,7 @@ title: Beweis-REPL
 description: "Verum-Dokumentation: Beweis-REPL."
 locale: "de"
 canonicalId: "tooling/proof-repl"
-canonicalSha256: "169fb748c1ad9d44"
+canonicalSha256: "995ac8463532cf4a"
 slug: "/de/docs/tooling/proof-repl"
 ---
 
@@ -26,7 +26,9 @@ Eine REPL-Sitzung besitzt drei Bestandteile:
 2. Einen **Verlaufsstapel** akzeptierter Taktiken — jedes erfolgreiche `apply` legt oben auf. `undo` verschiebt das oberste Element auf einen Redo-Stapel; ein neues `apply` nach `undo` leert den Redo-Stapel.
 3. Einen **Beweisbaum** — den gerichteten azyklischen Graphen der akzeptierten Schritte, geeignet zur Visualisierung als Graphviz DOT.
 
-Jeder Befehl liefert eine typisierte Antwort mit einem Schnappschuss des neuen Zustands sowie dem Kernel-Urteil (Accepted / Rejected mit Ursache / NoOp / Hints / Tree). Abgelehnte Schritte **verändern den Zustand nicht** — der Fail-Closed-Vertrag nach LCF bleibt vollständig gewahrt.
+Jeder Befehl liefert eine typisierte Antwort mit einem Schnappschuss des neuen Zustands sowie dem Schritturteil (Accepted / Rejected mit Ursache / NoOp / Hints / Tree). Abgelehnte Schritte **verändern den Zustand nicht** — der Fail-Closed-Vertrag nach LCF bleibt vollständig gewahrt.
+
+Die Batch-CLI-Sitzung (`DefaultReplSession`) validiert jeden Taktikschritt über `PatternKernelChecker` (Prüfung kanonischer Taktikformen und Auflösung von `apply NAME` gegen den übergebenen `--lemma`-Gültigkeitsbereich). Die vollständige semantische Beweisentlastung erfolgt durch `verum verify` und `verum elaborate-proof`.
 
 ## Unterbefehlsreferenz {#subcommand-reference}
 
@@ -101,13 +103,18 @@ Die strukturierte Nutzlast eignet sich für die Nutzung in IDEs und in der CI:
   "count": 4,
   "responses": [
     { "kind": "Accepted", "tactic": "intro h", "elapsed_ms": 0,
-      "snapshot": { "theorem_name": "succ_pos", ... } },
-    { "kind": "Accepted", "tactic": "apply succ_pos_lemma", ... },
-    { "kind": "Accepted", "tactic": "auto", ... },
-    { "kind": "Tree", "dot": "digraph proof_tree { ... }" }
+      "snapshot": { "theorem_name": "succ_pos", "goals": [...], "focused_goal_id": 0,
+        "focused_proposition": "succ(x) > 0", "open_goals": ["succ(x) > 0"],
+        "applied_steps": ["intro h"], "history_depth": 1, "redo_depth": 0 } },
+    { "kind": "Accepted", "tactic": "apply succ_pos_lemma", "elapsed_ms": 0, ... },
+    { "kind": "Accepted", "tactic": "auto", "elapsed_ms": 0, ... },
+    { "kind": "Tree", "dot": "digraph proof_tree {\n  ...\n}" }
   ],
   "summary": { "Accepted": 3, "Tree": 1 },
-  "final_state": { "history_depth": 3, "redo_depth": 0, ... }
+  "final_state": { "theorem_name": "succ_pos", "goals": [], "focused_goal_id": null,
+    "focused_proposition": "", "open_goals": [],
+    "applied_steps": ["intro h", "apply succ_pos_lemma", "auto"],
+    "history_depth": 3, "redo_depth": 0 }
 }
 ```
 
@@ -137,11 +144,13 @@ Exit-Code ungleich null bei jeder Kernel-Ablehnung.
 |---|---|
 | `--theorem` leer | `--theorem must be non-empty` |
 | `--goal` leer | `--goal must be non-empty` |
-| `--format` weder `plain` noch `json` | `--format must be 'plain' or 'json'` |
-| `--lemma` fehlerhaft formatiert (kein `:::`) | `--lemma must be 'name:::signature[:::lineage]'` |
+| `--format` weder `plain` noch `json` | `--format must be 'plain' or 'json', got '<value>'` |
+| `--lemma` fehlerhaft formatiert (kein `:::`) | ``--lemma must be `name:::signature[:::lineage]`, got `<value>` `` |
+| `--lemma` mit leerem Namen oder leerer Signatur | `--lemma name + signature must be non-empty` |
+| Bloßes `apply` ohne Taktik | `line <N>: apply: tactic must be non-empty` |
 | Syntaxfehler im Befehlsskript | `line <N>: <error>` |
-| Beliebige Kernel-Ablehnung in `batch` | Exit-Code ≠ 0, `REPL rejected '<tactic>': <reason>` |
-| Beliebige Kernel-Ablehnung in `tree` | Exit-Code ≠ 0, `tree: kernel rejected '<tactic>': <reason>` |
+| Beliebige Ablehnung in `batch` | Exit-Code ≠ 0, ``REPL rejected `<tactic>`: <reason>`` |
+| Beliebige Ablehnung in `tree` | Exit-Code ≠ 0, ``tree: kernel rejected `<tactic>`: <reason>`` |
 
 ## Lemma-Gültigkeitsbereich {#lemma-scope}
 

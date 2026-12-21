@@ -4,7 +4,7 @@ title: "OC / DC 双対標準ライブラリ (Actic)"
 description: "Verum ドキュメント: OC / DC 双対標準ライブラリ (Actic)。"
 locale: "ja"
 canonicalId: "verification/actic-dual"
-canonicalSha256: "f86b38d8b5e5d7e8"
+canonicalSha256: "503fdfed7719e2af"
 slug: "/ja/docs/verification/actic-dual"
 ---
 
@@ -33,7 +33,7 @@ Verum はこの双対の**両方**を標準ライブラリとして提供する�
 
 ## 2. 8 つの ε プリミティブ {#2-the-eight-ε-primitives}
 
-`core.action.primitives` は Diakrisis の 7 つの正準プリミティブ行為と、（OWL 2 V1 エコシステムで導入された）カタログ拡張 `ε_classify` を提供します。これら 8 つすべてが Actic 双対の葉（leaf）です：
+`core.action.primitives` は Diakrisis の 7 つの正準プリミティブ行為と、オントロジーの分類および包摂検査のためのカタログ拡張 `ε_classify` を提供します。これら 8 つすべてが Actic 双対の葉（leaf）です：
 
 | プリミティブ | 表面名 | Diakrisis における意図 |
 |---|---|---|
@@ -49,12 +49,22 @@ Verum はこの双対の**両方**を標準ライブラリとして提供する�
 分類述語（`is_observational`、`is_constructive`、`is_proof_producing`、`is_decision_point`、`is_translation`、`is_classification`）は各プリミティブを Bool へ持ち上げるため、ユーザーコードは 8 つのケースすべてを列挙せずに ε の*種類*でパターンマッチできます。
 
 ```verum
-mount core.action.primitives;
+mount core.action.primitives.{
+    EpsilonProve,
+    EpsilonObserve,
+    EpsilonMath,
+    primitive_as_text,
+    is_proof_producing,
+    is_observational,
+    is_constructive,
+};
 
-assert(primitive_as_text(EpsilonProve) == "ε_prove");
-assert(is_proof_producing(EpsilonProve));
-assert(is_observational(EpsilonObserve));
-assert(is_constructive(EpsilonMath));
+fn check_primitives() {
+    assert(primitive_as_text(EpsilonProve) == "ε_prove");
+    assert(is_proof_producing(EpsilonProve));
+    assert(is_observational(EpsilonObserve));
+    assert(is_constructive(EpsilonMath));
+}
 ```
 
 ---
@@ -112,14 +122,16 @@ Diakrisis 正準名（`enact_then`、`enact_par`、`activate`、`activate_n`、`
 ```verum
 public fn epsilon(alpha: Articulation) -> Enactment {
     Enactment {
-        name:            "ε(".concat(articulation_as_text(alpha)).concat(")"),
+        name:            "ε(".concat(articulation_as_text(alpha.clone())).concat(")"),
         steps:           List.new(),
         activation_rank: 0,
         articulation:    alpha,
     }
 }
 
-public fn alpha_of(e: Enactment) -> Articulation = e.articulation;
+public fn alpha_of(e: Enactment) -> Articulation {
+    e.articulation
+}
 
 public fn is_adjoint(alpha: Articulation, e: Enactment) -> Bool {
     articulation_eq(alpha, alpha_of(e))
@@ -167,7 +179,13 @@ public type AuditVerdict is
 
 public fn verify_epsilon(declared: Primitive, observed: Enactment) -> AuditVerdict;
 
-public type ConsistencyReport is { ... };
+public type ConsistencyReport is {
+    epsilon: Text,
+    declared_count: Int,
+    consistent_count: Int,
+    divergent_count: Int,
+};
+
 public fn gauge_consistency(epsilon: Primitive, observed: List<Enactment>) -> ConsistencyReport;
 ```
 
@@ -179,13 +197,13 @@ public fn gauge_consistency(epsilon: Primitive, observed: List<Enactment>) -> Co
 
 ```verum
 @enact(epsilon: "ε_prove")
-public fn prove_yoneda() -> Proven<Yoneda> using [Theorem] { ... }
+public fn prove_yoneda() -> Proven<Yoneda> using [Theorem];
 
 @enact(epsilon = "ε_observe")
-public fn read_state() -> State using [Database] { ... }
+public fn read_state() -> State using [Database];
 
 @enact("ε_construct")
-public fn build_witness() -> Witness { ... }
+public fn build_witness() -> Witness;
 ```
 
 3 つの等価な表面構文形式があります：
@@ -196,15 +214,15 @@ public fn build_witness() -> Witness { ... }
 | `@enact(epsilon = "...")` | 名前付き引数イコール ⇒ 同じ Binary Assign 形状 |
 | `@enact("...")` | 位置引数 ⇒ 裸の文字列リテラル |
 
-`EnactAttr::from_attribute` パーサーは 3 つすべてを受け付けます。正準化では ASCII フォールバック名（`epsilon_prove`、`epsilon_decide`、…）が対応する Unicode プリミティブ（`ε_prove`、`ε_decide`）へ写像されます。
+`EnactAttr::from_attribute` パーサーは 3 つすべてを受け付けます。正準化は、8 つのプリミティブ名（`epsilon_prove` や `epsilon_decide` などの ASCII フォールバックを `ε_prove`、`ε_decide`、… へ写像）と、カントール標準形の順序数座標（`"0"`、`"ω"`、`"ω+k"`、`"ω·n+k"`、`"ω²"`、`"Ω"`、および `"omega"` や `"omega^2"` といった ASCII 表記）の両方を受け付けます。
 
-`verum audit --epsilon src/` はプロジェクトを走査し、ε 分布（各 ε バケットにいくつの関数が存在するか）を表示します。不正な形式のマーカー（未知のプリミティブ、引数の欠落）には、修正案として正準プリミティブ一覧とともにフラグが立てられます。
+`verum audit --epsilon`（オプションで `--format json` を指定可能）は `verum.toml` をルートとするプロジェクトを走査し、ε 分布（各 ε バケットにいくつの宣言が存在するか）を表示します。不正な形式のマーカー（未知のプリミティブまたは順序数、引数の欠落）には、修正案として正準プリミティブ一覧とともにフラグが立てられます。
 
 ---
 
 ## 6. Diakrisis 仕様との照合 {#6-cross-checking-against-the-diakrisis-specification}
 
-DC レイヤーの Diakrisis 仕様は 6 つの章で構成されています：基本双対プリミティブ（Ch 02）、7 つの正準演算（Ch 03–05）、Actic 側の定理（Ch 06）、健全性の議論（Ch 07–08）、および Verum 標準ライブラリへのマッピング（Ch 09）です。Verum の実装は 7 つのプリミティブと正準演算名について Ch 09 のマッピングと一字一句一致しており、次の点で意図的に異なります：
+DC レイヤーの Diakrisis 仕様は 6 つの章で構成されています：基本双対プリミティブ（Ch 02）、7 つの正準演算（Ch 03–05）、Actic 側の定理（Ch 06）、健全性の議論（Ch 07–08）、および Verum 標準ライブラリへのマッピング（Ch 09）です。Verum の実装は 7 つのプリミティブと正準演算名について Ch 09 のマッピングと一字一句一致しており、次の 3 点で意図的に異なります：
 
 | 観点 | Diakrisis スケッチ | Verum 実装 |
 |---|---|---|
@@ -219,40 +237,45 @@ DC レイヤーの Diakrisis 仕様は 6 つの章で構成されています：
 ## 7. 具体例 — `prove_yoneda` の発動 {#7-worked-example-the-proveyoneda-enactment}
 
 ```verum
-mount core.action.*;
+mount core.action.primitives.{EpsilonObserve, EpsilonMath, EpsilonProve};
+mount core.action.articulation.{Articulation, articulation_new};
+mount core.action.enactments.{Enactment, compose, primitive_enact, epsilon, is_adjoint};
+mount core.action.verify.{verify_epsilon, verdict_as_text, Consistent};
 
-let alpha: Articulation = articulation_new(
-    "lurie_htt",
-    "Lurie 2009 — HTT 6.2.2.7",
-    "yoneda_embedding_fully_faithful",
-);
+fn main() {
+    let alpha: Articulation = articulation_new(
+        "lurie_htt",
+        "Lurie 2009 — HTT 6.2.2.7",
+        "yoneda_embedding_fully_faithful",
+    );
 
-// Lurie HTT アーティキュレーション上で証明を生成する発動を構築する。
-let e: Enactment = compose(
-    primitive_enact(EpsilonObserve),    // 図式を観測する
-    compose(
-        primitive_enact(EpsilonMath),   // 数学的推論ステップ
-        primitive_enact(EpsilonProve),  // 証人を生成する
-    ),
-);
+    // Lurie HTT アーティキュレーション上で証明を生成する発動を構築する。
+    let e: Enactment = compose(
+        primitive_enact(EpsilonObserve),    // 図式を観測する
+        compose(
+            primitive_enact(EpsilonMath),   // 数学的推論ステップ
+            primitive_enact(EpsilonProve),  // 証人を生成する
+        ),
+    );
 
-// 生のプリミティブから連鎖を構築したため alpha_of は "actic.raw" を返す —
-// Lurie HTT アーティキュレーションを紐付けるには epsilon(alpha) と合成する：
-let attached: Enactment = compose(epsilon(alpha.clone()), e);
+    // 生のプリミティブから連鎖を構築したため alpha_of は "actic.raw" を返す —
+    // Lurie HTT アーティキュレーションを紐付けるには epsilon(alpha) と合成する：
+    let attached: Enactment = compose(epsilon(alpha.clone()), e);
 
-// 随伴の単位：alpha_of はアーティキュレーションを往復保存する。
-assert(is_adjoint(alpha.clone(), attached.clone()));
+    // 随伴の単位：alpha_of はアーティキュレーションを往復保存する。
+    assert(is_adjoint(alpha.clone(), attached.clone()));
 
-// ε-監査：宣言された ε_prove は観測された連鎖と一致しなければならない。
-match verify_epsilon(EpsilonProve, attached) {
-    Consistent => print("ok"),
-    other      => panic(verdict_as_text(other)),
+    // ε-監査：宣言された ε_prove は観測された連鎖と一致しなければならない。
+    match verify_epsilon(EpsilonProve, attached) {
+        Consistent => print("ok"),
+        other      => panic(verdict_as_text(other)),
+    }
 }
 ```
 
 この例は 3 つの運用レイヤーを示しています：
 
-1. **プリミティブ合成** — 7 つの ε プリミティブの逐次 `then` 連鎖。
+1. **プリミティブ合成** — ε プリミティブの逐次 `then` 連鎖。
 2. **アーティキュレーション紐付け** — `compose(epsilon(α), e)` により、生の連鎖を特定の Rich 基礎体系に紐付いた連鎖へ持ち上げます。
 3. **監査** — `verify_epsilon` により、宣言された意図（`ε_prove`）が観測された連鎖と整合するかを判定します。
 
@@ -272,8 +295,8 @@ match verify_epsilon(EpsilonProve, attached) {
 
 ## 9. 関連資料 {#9-further-reading}
 
-- [操作的コヒーレンス（VVA-6 標準ライブラリプレビュー）](coherence.md) — M4.E `core/verify/coherence.vr`：`@verify(coherent)` 戦略レイヤーで AC/OC 双対性を運用化する `CoherenceCert` キャリアプロトコル。`verum audit --coherent` が消費する双方向 α-cert ⟺ ε-cert 証人を提供します。
-- [座標整合性 ＋ フレームワーク健全性監査](coord-consistency-audit.md) — コーパス監査時に Articulation の引用をクロスチェックする M4.A / M4.B 監査ウォーカー。
+- [操作的コヒーレンス](coherence.md) — `core/verify/coherence.vr`：`@verify(coherent)` 戦略レイヤーで AC/OC 双対性を運用化する `CoherenceCert` キャリアプロトコル。`verum audit --coherent` が消費する双方向 α-cert ⟺ ε-cert 証人を提供します。
+- [座標整合性 ＋ フレームワーク健全性監査](coord-consistency-audit.md) — コーパス監査時に Articulation の引用をクロスチェックする監査ウォーカー。
 - [MSFS 座標](msfs-coord.md) — Articulation を消費する `core.theory_interop` および `(Framework, ν, τ)` 束射影。
 - [アーティキュレーション衛生](articulation-hygiene.md) — 型レベルで OC/DC 標準ライブラリと対になる表面衛生検査。
 - [フレームワーク公理](framework-axioms.md) — `@framework(name, citation)` 公理がどのように Articulation をカーネルへ組み込むか。
@@ -284,11 +307,10 @@ match verify_epsilon(EpsilonProve, attached) {
 
 | モジュール | 役割 |
 |---|---|
-| `verum_kernel::eps_mu` | ε-μ スタイルのコヒーレンス機構；`@verify(coherent_*)` 戦略が呼び出す `check_eps_mu_coherence` および `check_eps_mu_coherence_v3_final` 述語を提供します。 |
+| `verum_kernel::eps_mu` | ε-μ スタイルのコヒーレンス機構；`@verify(coherent_*)` 戦略が呼び出す `check_eps_mu_coherence`（厳密フェイルクローズド）、`check_eps_mu_coherence_with_witness`、および `check_eps_mu_coherence_v3_final`（監査記録付き）述語を提供します。 |
 | `verum_kernel::diakrisis_bridge` | K-Round-Trip の普遍的正準化のための信頼境界。各 `BridgeId` admit は特定の Diakrisis プレプリント結果（段落＋定理番号）を指定します — 例：`BridgeId::ConfluenceOfModalRewrite` は Diakrisis Theorem 16.10 を引用します。プレプリントが確定しその結果が構造的アルゴリズムとして実装されると、対応する admit は削除され、呼び出し箇所は導出可能になった補題に対して再検証されます。 |
 | `verum_kernel::adjoint_functor` | 随伴対 L ⊣ R — α ⊣ ε 対がインスタンス化する圏論的基盤。 |
 
 `verum audit --bridge-discharge` および `verum audit --bridge-admits` ゲートはアクティブなすべての BridgeId admit を列挙し、リリースごとに IOU マニフェストを可視化することで、どの Diakrisis プレプリント結果がまだ admit されており、どれが解決（discharge）されたかをユーザーが追跡できるようにします。[監査プロトコル](../architecture-types/audit-protocol.md)を参照してください。
 
-- 
 - Diakrisis Ch 12-actic — このレイヤーが実装する上流仕様。主要章：Ch 02（AC プリミティブと ε プリミティブ一覧）、Ch 04（108.T 双対定理）、Ch 09（このモジュールが一字一句従っている Verum 標準ライブラリマッピング処方）。

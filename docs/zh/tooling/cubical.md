@@ -4,7 +4,7 @@ title: 立方类型论 / HoTT 原语目录
 description: "Verum 文档：立方类型论 / HoTT 原语目录。"
 locale: "zh"
 canonicalId: "tooling/cubical"
-canonicalSha256: "07feac1cecf44043"
+canonicalSha256: "a765628ddd6fb777"
 slug: "/zh/docs/tooling/cubical"
 ---
 
@@ -43,24 +43,26 @@ $ verum cubical primitives
 Cubical primitive catalogue (17):
 
   Name           Category       Semantics
-  ──────────────  ──────────────  ──────────────────────────────
-  path           identity       Typed equality.  ...
-  refl           identity       Reflexivity.  ...
+  ────────────── ────────────── ────────────────────────────────────────────────────────────
+  path           identity       Typed equality.  `Path A x y` is the type of paths from `x` to `y` in `A`.  ...
+  path_over      identity       Heterogeneous path: equality between terms in fibres over a path.
+  refl           identity       Reflexivity.  Identity path on `x`.
   sym            path_ops       Path symmetry; reverse direction.
-  trans          path_ops       Path transitivity / composition.
-  ap             path_ops       Functorial action on paths.
-  apd            path_ops       Dependent functorial action.
-  j_rule         induction      Path induction.  Eliminator for `Path`.
-  transp         transport      Transport along a line of types.
-  coe            transport      Coerce a term across a path of types.
-  subst          transport      Substitute along a path.
-  hcomp          composition    Homogeneous composition (CCHM).
-  comp           composition    Heterogeneous composition.
-  glue           glue           Glue at face — univalence-enabling.
-  unglue         glue           Destructor for glue terms.
-  equiv          universe       Type of typed equivalences.
-  univalence     universe       Equivalence → path on the universe.
-  path_over      identity       Heterogeneous path over a base path.
+  trans          path_ops       Path transitivity / composition.  ...
+  ap             path_ops       Functorial action of a function on paths (congruence).
+  apd            path_ops       Dependent functorial action — produces a `PathOver` rather than a flat `Path`.
+  j_rule         induction      Path induction.  Eliminator for `Path` types — ...
+  transp         transport      Transport along a line of types.  ...
+  coe            transport      Coerce a term across a path of types.  ...
+  subst          transport      Substitute `x` for `y` along `p`.  ...
+  hcomp          composition    Homogeneous composition.  CCHM primitive that drives Kan-fibrancy: ...
+  comp           composition    Heterogeneous composition.  Dependent generalisation of `hcomp` — ...
+  glue           glue           Glue at face φ.  The univalence-enabling primitive: ...
+  unglue         glue           Destructor for glue terms — extract the underlying A-term.
+  equiv          universe       Type of typed equivalences.  ...
+  univalence     universe       Univalence.  Constructively derivable from `Glue`: ...
+
+Total: 17 primitive(s).  Inspect a single entry with `verum cubical explain <name>`.
 ```
 
 ### `explain` {#explain}
@@ -91,7 +93,7 @@ Doc anchor: #cubical-hcomp
 
 ### `rules` {#rules}
 
-完整的计算规则清单——目录中所记录的每一条归约规则。V0 收录了 **30 条标准规则**，涵盖同一性（path-refl、path-J）、路径运算（sym-refl、trans-assoc、ap-trans、apd-refl）、传输（transp-fill、coe-uncurry、subst-refl）、复合（hcomp-id-when-empty-system、comp-collapses-to-hcomp）、粘合（glue-on-true-face、unglue-glue）、等价（equiv-id、equiv-trans、equiv-sym）以及单价性（ua-id、ua-trans、ua-sym、ua-unique）。
+完整的计算规则清单——目录中所记录的每一条归约规则。目录共收录了 **32 条标准规则**，涵盖同一性（`path-refl`、`path-J`、`path-J-refl-elim`）、路径运算（`sym-sym-id`、`sym-refl`、`trans-assoc`、`ap-trans`、`apd-refl`）、传输（`transp-const`、`transp-fill`、`coe-uncurry`、`subst-refl`）、复合（`hcomp-id-when-empty-system`、`comp-collapses-to-hcomp`）、粘合（`glue-on-true-face`、`glue-on-false-face`、`glue-equiv`、`unglue-glue`）、等价（`equiv-id`、`equiv-trans`、`equiv-sym`）以及单价性（`ua-id`、`ua-trans`、`ua-sym`、`ua-unique`）。
 
 ```bash
 $ verum cubical rules --output markdown
@@ -166,7 +168,7 @@ CLI 公开了原语目录、具名计算规则，以及支持 Unicode 和 ASCII 
 
 库调用方可使用 `verum_verification::cubical` 中的 `FaceFormula::lower_scoped` 检查显式维度作用域并降级到内核的规范面代数中。未知维度会在化简前被拒绝。规范化会保留两个端点面与整个区间之间的区分。
 
-所述内核支持普通路径传输与依赖路径构造。在相应的边界与相干性（coherence）判断尚未实现之前，它会拒绝 `HComp`、`Glue` 和高阶归纳消去。目录中的数学规则描述的是这些运算的定义，而非“所有运算均已实现”的证明。请参阅[立方证明边界](/zh/docs/verification/cubical-hott#computational-univalence)。
+所述内核支持普通路径传输与依赖路径构造。在完整的边界与相干性（coherence）判断尚未实现之前，`verum_kernel::infer` 会拒绝一般形式的 `CoreTerm::HComp`、任意 `CoreTerm::Glue` 以及高阶归纳消去；同时，`verum_kernel::total_glue` 为全面（total faces）和有限偏覆盖（finite partial covers）提供了派生的严格同构粘合规则（`TotalGlue`、`PartialGlue`、`GlueCover`）。目录中的数学规则描述的是完整的立方运算，而非“所有运算在一般情形下均已实现”的证明。请参阅[立方证明边界](/zh/docs/verification/cubical-hott#computational-univalence)。
 
 ## CI 用法 {#ci-usage}
 
@@ -174,7 +176,7 @@ CLI 公开了原语目录、具名计算规则，以及支持 Unicode 和 ASCII 
 
 ```bash
 verum cubical primitives --output json | jq '.count' | grep -q '^17$'
-verum cubical rules      --output json | jq '.count' | grep -q '^30$'
+verum cubical rules      --output json | jq '.count' | grep -q '^32$'
 ```
 
 ## 交叉参考 {#cross-references}
@@ -182,4 +184,3 @@ verum cubical rules      --output json | jq '.count' | grep -q '^30$'
 - **[策略目录](/zh/docs/tooling/tactic-catalogue)** —— 驱动证明体的组合子接口；立方原语是策略所操纵的内核级操作。
 - **[验证 → cubical-hott](/zh/docs/verification/cubical-hott)** —— 验证侧集成：立方原语如何参与 `@verify(formal)`。
 - **[自动论文生成器](/zh/docs/tooling/auto-paper)** —— 每个原语的 `doc_anchor` 都会在渲染论文时用于生成跨格式稳定的超链接。
-- **[策略目录](/zh/docs/tooling/tactic-catalogue)** —— 你在证明体中引用 `transp`、`J`、`glue` 等原语的接口。

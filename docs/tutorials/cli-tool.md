@@ -1,67 +1,80 @@
 ---
 sidebar_position: 2
 title: Build a typed CLI tool
-description: Parse arguments, read a config file, generate output — with tests.
+description: Parse command-line arguments, read files, format output, and add tests and a benchmark.
 ---
 
 # Build a typed CLI tool
 
 **Time: 30 minutes. Prerequisites: [Hello, World](/docs/getting-started/hello-world).**
 
-We'll build `wordcount` — counts lines, words, bytes in input files,
-with flags, a configurable output format, tests, and a bench.
+We'll build `wordcount` — counts lines, words, and bytes in input files,
+with flags, a configurable output format, unit tests, and a benchmark.
 
 ## 1. Scaffold
 
 ```bash
-$ verum new wordcount
+$ verum new wordcount --profile application
 $ cd wordcount
 ```
 
-`verum.toml`:
+Key sections of the generated `verum.toml`:
 
 ```toml
 [cog]
 name = "wordcount"
 version = "0.1.0"
-edition = "2026"
+
+[language]
 profile = "application"
 ```
 
 ## 2. Parse arguments
 
-Replace `src/main.vr`:
+Place the reusable library logic in `src/lib.vr` so both `src/main.vr`
+and `tests/wordcount_test.vr` can mount it. Mark record fields `public`
+when external modules read or construct them:
 
 ```verum
-type OutputFormat is Text | Json | Csv;
+mount core.io.{fs, Path, IoResult};
 
-type Args is {
-    paths: List<Text>,
-    format: OutputFormat,
-    show_help: Bool,
+public type OutputFormat is Text | Json | Csv;
+
+public type Args is {
+    public paths: List<Text>,
+    public format: OutputFormat,
+    public show_help: Bool,
 };
 
-fn parse_args(argv: &List<Text>) -> Result<Args, Text> {
-    let mut paths = [];
+public fn parse_args(argv: &List<Text>) -> Result<Args, Text> {
+    let mut paths: List<Text> = [];
     let mut format = OutputFormat.Text;
     let mut show_help = false;
 
     let mut i = 1;
     while i < argv.len() {
-        match argv[i].as_str() {
-            "-h" | "--help"   => show_help = true,
-            "--json"          => format = OutputFormat.Json,
-            "--csv"           => format = OutputFormat.Csv,
-            s if s.starts_with("--format=") => {
-                match &s[9..] {
-                    "text" => format = OutputFormat.Text,
-                    "json" => format = OutputFormat.Json,
-                    "csv"  => format = OutputFormat.Csv,
-                    f      => return Result.Err(f"unknown format: {f}".to_string()),
-                }
+        let arg = argv[i].clone();
+        if arg == "-h" || arg == "--help" {
+            show_help = true;
+        } else if arg == "--json" {
+            format = OutputFormat.Json;
+        } else if arg == "--csv" {
+            format = OutputFormat.Csv;
+        } else if arg.starts_with("--format=") {
+            let fmt = arg.slice(9, arg.len());
+            if fmt == "text" {
+                format = OutputFormat.Text;
+            } else if fmt == "json" {
+                format = OutputFormat.Json;
+            } else if fmt == "csv" {
+                format = OutputFormat.Csv;
+            } else {
+                return Result.Err(f"unknown format: {fmt}");
             }
-            s if s.starts_with("-")  => return Result.Err(f"unknown flag: {s}".to_string()),
-            s                         => paths.push(s.to_string()),
+        } else if arg.starts_with("-") {
+            return Result.Err(f"unknown flag: {arg}");
+        } else {
+            paths.push(arg);
         }
         i += 1;
     }
@@ -71,19 +84,26 @@ fn parse_args(argv: &List<Text>) -> Result<Args, Text> {
 
 ## 3. Count
 
-```verum
-type Counts is { lines: Int, words: Int, bytes: Int, path: Text };
+Add the file-counting functions to `src/lib.vr`:
 
-fn count_one(path: &Path) -> IoResult<Counts> {
+```verum
+public type Counts is {
+    public lines: Int,
+    public words: Int,
+    public bytes: Int,
+    public path: Text,
+};
+
+public fn count_one(path: &Path) -> IoResult<Counts> {
     let text = fs.read_to_string(path)?;
     let bytes = text.len();
     let lines = text.lines().count();
-    let words = text.split_whitespace().count();
-    Result.Ok(Counts { lines, words, bytes, path: path.to_text().to_string() })
+    let words = text.split_whitespace().len();
+    Result.Ok(Counts { lines, words, bytes, path: path.to_text() })
 }
 
-fn count_all(paths: &List<Text>) -> IoResult<List<Counts>> {
-    let mut out = [];
+public fn count_all(paths: &List<Text>) -> IoResult<List<Counts>> {
+    let mut out: List<Counts> = [];
     for p in paths {
         let path = Path.from_str(p);
         out.push(count_one(&path)?);
@@ -94,8 +114,10 @@ fn count_all(paths: &List<Text>) -> IoResult<List<Counts>> {
 
 ## 4. Format output
 
+Add the output formatter to `src/lib.vr`:
+
 ```verum
-fn format_counts(counts: &List<Counts>, fmt: OutputFormat) -> Text {
+public fn format_counts(counts: &List<Counts>, fmt: OutputFormat) -> Text {
     match fmt {
         OutputFormat.Text => {
             let mut s = Text.with_capacity(256);
@@ -105,17 +127,20 @@ fn format_counts(counts: &List<Counts>, fmt: OutputFormat) -> Text {
             s
         }
         OutputFormat.Csv => {
-            let mut s = "path,lines,words,bytes\n".to_string();
+            let mut s = Text.from("path,lines,words,bytes\n");
             for c in counts {
                 s.push_str(&f"{c.path},{c.lines},{c.words},{c.bytes}\n");
             }
             s
         }
         OutputFormat.Json => {
-            let mut s = "[\n".to_string();
-            for (i, c) in counts.iter().enumerate() {
+            let mut s = Text.from("[\n");
+            let mut i = 0;
+            while i < counts.len() {
+                let c = &counts[i];
                 let sep = if i + 1 == counts.len() { "" } else { "," };
                 s.push_str(&f"  {{\"path\": \"{c.path}\", \"lines\": {c.lines}, \"words\": {c.words}, \"bytes\": {c.bytes}}}{sep}\n");
+                i += 1;
             }
             s.push_str("]\n");
             s
@@ -126,36 +151,39 @@ fn format_counts(counts: &List<Counts>, fmt: OutputFormat) -> Text {
 
 ## 5. Main
 
-:::note{title="`env.args()` compiles — with its `mount`"}
-`core.base.env` declares `args() -> List<Text>` and that is the
-intended way to read command-line arguments. Without `mount
-core.base.env;` the bare `env` resolves to a prelude-visible
-`fn env(key: Text) -> Maybe<Text>` from `core/meta/contexts.vr`, and the
-error is a type error about that function rather than an unknown name.
-An earlier version of this note called it a compiler defect; the mount
-was missing. See the [CLI cookbook page](/docs/cookbook/cli-tool).
+:::note{title="`env.args()` requires mounting `core.base.env`"}
+`core.base.env` declares `args() -> List<Text>`, which is the standard
+way to read command-line arguments. Without `mount core.base.env;`,
+bare `env` resolves to the prelude-visible `fn env(key: Text) -> Maybe<Text>`
+from `core/meta/contexts.vr`, producing a type error on that function
+rather than an unknown-name diagnostic. See the
+[CLI cookbook page](/docs/cookbook/cli-tool).
 :::
+
+Replace `src/main.vr`:
 
 ```verum
 mount core.base.env;
+mount core.io.stdio.{eprintln};
+mount wordcount.lib.{parse_args, count_all, format_counts};
 
 fn print_help() {
-    print(&"usage: wordcount [--format=text|json|csv] FILE...\n");
+    print("usage: wordcount [--format=text|json|csv] [--json] [--csv] FILE...");
 }
 
 fn main() {
     let argv = env.args();
     let args = match parse_args(&argv) {
         Result.Ok(a) => a,
-        Result.Err(e) => { eprint(&f"error: {e}"); exit(2); }
+        Result.Err(e) => { eprintln(&f"error: {e}"); env.exit(2); }
     };
 
     if args.show_help { print_help(); return; }
-    if args.paths.is_empty() { print_help(); exit(2); }
+    if args.paths.is_empty() { print_help(); env.exit(2); }
 
     match count_all(&args.paths) {
-        Result.Ok(counts) => print(&format_counts(&counts, args.format)),
-        Result.Err(e) => { eprint(&f"error: {e}"); exit(1); }
+        Result.Ok(counts) => print(format_counts(&counts, args.format)),
+        Result.Err(e) => { eprintln(&f"error: {e}"); env.exit(1); }
     }
 }
 ```
@@ -163,80 +191,81 @@ fn main() {
 ## 6. Run it
 
 ```bash
-$ echo "hello world\nsecond line" > /tmp/a.txt
-$ verum run -- /tmp/a.txt
-     2      4       22  /tmp/a.txt
+$ printf 'hello world\nsecond line\n' > /tmp/a.txt
+$ verum run --interp src/main.vr -- /tmp/a.txt
+     2      4       24  /tmp/a.txt
 
-$ verum run -- --json /tmp/a.txt
+$ verum run --interp src/main.vr -- --json /tmp/a.txt
 [
-  {"path": "/tmp/a.txt", "lines": 2, "words": 4, "bytes": 22}
+  {"path": "/tmp/a.txt", "lines": 2, "words": 4, "bytes": 24}
 ]
 ```
 
 ## 7. Add tests
 
+`verum test` discovers `@test` functions in `tests/`. Replace
+`tests/main_test.vr` with `tests/wordcount_test.vr`:
+
 ```verum
-@cfg(test)
-module tests {
-    mount .super.*;
+mount core.base.env;
+mount core.io.{fs, Path};
+mount wordcount.lib.{OutputFormat, Counts, parse_args, count_one, format_counts};
 
-    @test
-    fn parses_format_flag() {
-        let args = parse_args(&["prog".to_string(), "--json".to_string(), "a.txt".to_string()])
-            .expect("should parse");
-        assert(args.format is OutputFormat.Json);
-        assert_eq(args.paths.len(), 1);
-    }
+@test
+fn parses_format_flag() {
+    let argv: List<Text> = [Text.from("prog"), Text.from("--json"), Text.from("a.txt")];
+    let args = parse_args(&argv).expect("should parse");
+    assert(args.format is OutputFormat.Json);
+    assert_eq(args.paths.len(), 1);
+}
 
-    @test
-    fn counts_simple_file() {
-        let tmp = Path.from(&env.temp_dir()).join(&Path.from("wc_test.txt"));
-        fs.write_text(&tmp, &"hello world\nfoo bar baz").unwrap();
-        let c = count_one(&tmp).unwrap();
-        assert_eq(c.lines, 2);
-        assert_eq(c.words, 5);
-        fs.remove_file(&tmp).ok();
-    }
+@test
+fn counts_simple_file() {
+    let tmp = Path.from_str(&env.temp_dir()).join_str(&"wc_test.txt");
+    let path = tmp.as_path();
+    fs.write_str(&path, &"hello world\nfoo bar baz").unwrap();
+    let c = count_one(&path).unwrap();
+    assert_eq(c.lines, 2);
+    assert_eq(c.words, 5);
+    fs.remove_file(&path).ok();
+}
 
-    @test
-    fn formats_csv_header() {
-        let counts = [Counts { lines: 1, words: 2, bytes: 10, path: "x".to_string() }];
-        let out = format_counts(&counts, OutputFormat.Csv);
-        assert(out.starts_with("path,lines,words,bytes\n"));
-    }
+@test
+fn formats_csv_header() {
+    let counts = [Counts { lines: 1, words: 2, bytes: 10, path: Text.from("x") }];
+    let out = format_counts(&counts, OutputFormat.Csv);
+    assert(out.starts_with("path,lines,words,bytes\n"));
 }
 ```
 
 ```bash
-$ verum test
-   running 3 tests
-   test tests.parses_format_flag      ... ok
-   test tests.counts_simple_file      ... ok
-   test tests.formats_csv_header      ... ok
-   all 3 tests passed
+$ verum test --interp
+     Testing wordcount v0.1.0 (interpret)
+
+running 3 tests (tier=interpret, threads=16)
+test wordcount_test::parses_format_flag ... ok
+test wordcount_test::counts_simple_file ... ok
+test wordcount_test::formats_csv_header ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 3 total
 ```
 
 ## 8. Benchmark
 
-```verum
-@cfg(bench)
-module benches {
-    mount .super.*;
-    mount core.runtime.Bencher;
+`verum bench` discovers zero-argument `@bench` functions across `src/`,
+`tests/`, and `benches/`. Create `benches/wordcount_bench.vr`:
 
-    @bench
-    fn bench_count_1kb(b: &mut Bencher) {
-        let tmp = Path.from(&env.temp_dir()).join(&Path.from("bench.txt"));
-        fs.write_text(&tmp, &"lorem ipsum ".repeat(80)).unwrap();
-        b.iter(|| count_one(&tmp).unwrap());
-        fs.remove_file(&tmp).ok();
-    }
+```verum
+@bench
+fn bench_count_1kb() {
+    let sample = "lorem ipsum ".repeat(80);
+    let _lines = sample.lines().count();
+    let _words = sample.split_whitespace().len();
 }
 ```
 
 ```bash
-$ verum bench
-   bench_count_1kb    ... 12,450 ns/iter  (+/- 430)
+$ verum bench --aot --warm-up-time 0.5 --measurement-time 1.5
 ```
 
 ## 9. Ship it
@@ -248,12 +277,14 @@ $ cp target/release/wordcount ~/bin/
 
 ## What you learned
 
-- Parsing flags by hand (for small tools; use a cog for complex CLIs).
-- Built-ins like `print` used directly in `count_one` and
-  `format_counts` — no `using` clause needed for standard output.
-- `@cfg(test)` and `@cfg(bench)` modules co-located with code.
-- `fs.read_to_string`, `text.split_whitespace().count()`,
-  `text.lines().count()`.
+- Splitting reusable logic into `src/lib.vr` with `public` types and fields,
+  and wiring the CLI entry point in `src/main.vr`.
+- Reading command-line arguments via `mount core.base.env;` and `env.args()`,
+  and reporting errors with `eprintln` and `env.exit`.
+- Placing tests in `tests/` and benchmarks as zero-argument `@bench`
+  functions in `benches/`.
+- File and text operations: `fs.read_to_string`, `fs.write_str`,
+  `text.split_whitespace().len()`, and `text.lines().count()`.
 - Format specs in `f"{c.lines:>6}"` for aligned output.
 
 ## Next

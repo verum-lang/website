@@ -4,7 +4,7 @@ title: LLM 策略协议
 description: "Verum 文档：LLM 策略协议。"
 locale: "zh"
 canonicalId: "tooling/llm-tactic"
-canonicalSha256: "baee186b09bdc21f"
+canonicalSha256: "68942a2bfccb69ee"
 slug: "/zh/docs/tooling/llm-tactic"
 ---
 
@@ -44,7 +44,7 @@ verum llm-tactic models [--format plain|json]
 
 ### `propose` {#propose}
 
-执行一轮协议：向已配置的适配器请求一条策略序列；使用内核重新检查每一步；输出判定结果。
+执行一轮协议：向已配置的适配器请求一条策略序列；通过检查门禁重新检查每一步；输出判定结果。传入 `--hint <TEXT>` 会运行 `echo` 适配器（按 `--model` 标注，默认为 `mock`）；省略 `--hint` 则会运行 `mock` 适配器及其默认序列（`intro`、`auto`）。
 
 ```bash
 $ verum llm-tactic propose \
@@ -67,9 +67,14 @@ Verdict      : ACCEPTED (3 step(s) kernel-checked)
 ```bash
 $ verum llm-tactic propose --theorem t --goal P \
     --hint "completely_invalid_step"
+Theorem      : t
+Goal         : P
+Model        : mock
+Prompt hash  : 7ef935c142f7d30b8f10757742bc366df6633c2dbe63ec2ef24fe43cf2a90ea4
+
 Verdict      : REJECTED
   failed at step #1
-  reason : unrecognised tactic shape 'completely_invalid_step' …
+  reason : unrecognised tactic shape 'completely_invalid_step' — accept only `apply NAME` or canonical tactics
 ```
 
 （内核拒绝会产生非零退出码；CI 会自动捕获这一点。）
@@ -137,9 +142,11 @@ without CLI changes.
 |---|---|
 | `--theorem` 为空 | `--theorem must be non-empty` |
 | `--goal` 为空 | `--goal must be non-empty` |
-| `--format` 不是 `plain`/`json` | `--format must be 'plain' or 'json'` |
-| `--lemma` 格式错误（缺少 `:::`） | `--lemma must be 'name:::signature'` |
-| `--hyp` 格式错误（缺少 `:`） | `--hyp must be 'name:type'` |
+| `--format` 不是 `plain`/`json` | `--format must be 'plain' or 'json', got '<value>'` |
+| `--lemma` 格式错误（缺少 `:::`） | ``--lemma must be `name:::signature`, got `<value>` `` |
+| `--lemma` 的名称或签名为空 | `--lemma name + signature must be non-empty` |
+| `--hyp` 格式错误（缺少 `:`） | ``--hyp must be `name:type`, got `<value>` `` |
+| `--hyp` 的名称或类型为空 | `--hyp name + type must be non-empty` |
 | 内核拒绝了该提议 | 非零退出码，`kernel rejected the LLM proposal` |
 
 ## 持久化 {#persistence}
@@ -165,21 +172,20 @@ verum llm-tactic propose --theorem foo --goal P \
 
 在每一种失败模式下，**内核都是唯一事实来源**。
 
+### 检查边界 {#checking-boundary}
+
+在 CLI 中，`verum llm-tactic propose` 运行来自 `verum_verification::llm_tactic` 的 `PatternKernelChecker`，对照标准策略清单校验每一步的策略头（tactic head），并验证每个 `apply NAME` 目标均出现在所传入的 `--lemma` 列表中。持有活动 `verum_kernel::AxiomRegistry` 的库与编译器调用方可使用 `KernelInferChecker`，依据已注册的公理与定义强制执行经内核认证的 `apply NAME` 解析；完整的语义证明消解则通过 `verum verify` 与 `verum elaborate-proof` 完成。
+
 ## 本地与云端 {#local-vs-cloud}
 
-V0 自带两个参考适配器（用于测试的 `mock`，以及用于人工输入序列的 `echo`）。生产环境适配器通过同一 trait 接口接入：
-
-- **本地端侧运行** — `llama.cpp` 风格的集成，完全离线。适用于不能离开用户机器的敏感证明。
-- **云端** — 可选的 HTTP 适配器，通过 `verum.toml [llm]` 配置 API 密钥。审计追踪会记录模型 ID + 提示词哈希 + 补全哈希，因此无需共享提示词本身即可保证证明的可复现性。
-
-任一适配器都会经过**完全相同的**内核重检，因此无论证明是由 GPT-4o、本地 7B 参数的 Llama 模型还是人工传入的提示所提议，你都能获得同等的可靠性保证。
+CLI 当前自带两个参考适配器（用于确定性测试运行的 `mock`，以及用于通过 `--hint` 手动传入序列的 `echo`）。外部的本地端侧适配器或远程 HTTP 适配器通过同一 Rust 接口 `verum_verification::llm_tactic::LlmTacticAdapter` 接入，并经过完全相同的 `KernelGate` 重检与 JSONL `AuditTrail` 记录（包含 `model_id`、`prompt_hash` 和 `completion_hash`）。
 
 ## CI 用法 {#ci-usage}
 
-在回归测试语料库中固定审计追踪的事件计数，以便第一时间发现未来的 LLM 回归问题：
+在回归测试语料库中固定审计追踪的事件计数，以便第一时间发现未来的提议回归问题：
 
 ```bash
-# 在启用 LLM-tactic 的情况下对语料库运行 `verum verify` 之后：
+# 在使用 `verum llm-tactic propose --persist` 记录提议之后：
 EXPECTED_ACCEPTS=42
 ACCEPTS=$(verum llm-tactic audit-trail --format json \
           | jq '[.events[] | select(.kind == "KernelAccepted")] | length')

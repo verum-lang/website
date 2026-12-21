@@ -4,7 +4,7 @@ title: 证明草拟
 description: "Verum 文档：证明草拟。"
 locale: "zh"
 canonicalId: "tooling/proof-drafting"
-canonicalSha256: "4e06cae364032315"
+canonicalSha256: "6b9891f7941457c5"
 slug: "/zh/docs/tooling/proof-drafting"
 ---
 
@@ -25,7 +25,7 @@ slug: "/zh/docs/tooling/proof-drafting"
 - `snippet` —— 可直接插入的策略调用（例如 `apply succ_pos`）。
 - `rationale` —— 单行依据说明。
 - `score` —— 位于 `[0, 1]` 之间的可能性评分。
-- `category` —— `lemma` / `tactic` / `navigation` / `rewriting` / `llm`。
+- `category` —— `lemma` / `tactic` / `navigation` / `rewrite` / `llm`。
 
 CLI 充当传输层：你的编辑器 / 构建脚本 / shell 通过调用它并读取结构化输出即可获取结果。同样的建议也会出现在 IDE 悬停面板、代码操作列表和自动补全项中。
 
@@ -57,14 +57,18 @@ $ verum proof-draft \
     --max 5
 Goal: forall x. x > 0 -> succ(x) > 0
 Theorem: thm
-Suggestions (3):
+Suggestions (5):
 
-  1. [1.00 | lemma]      apply succ_pos;
-     ↪ direct match — lemma's conclusion unifies with the goal
+  1. [1.00 | lemma] apply succ_pos;
+     ↪ lemma succ_pos (core) — score 1.00, signature forall x. x > 0 -> succ(x) > 0
   2. [0.60 | navigation] intro h;
-     ↪ Π-shaped goal — introducing the antecedent simplifies further dispatch
-  3. [0.20 | tactic]     apply auto;
-     ↪ fallback portfolio dispatch
+     ↪ goal is a Π-type / implication — introduce the hypothesis as `h`
+  3. [0.20 | tactic] apply auto;
+     ↪ automated formal verification + tactic-registry search (verify=formal)
+  4. [0.18 | tactic] apply lia;
+     ↪ linear-integer-arithmetic decision procedure (kernel-checkable witness)
+  5. [0.16 | tactic] apply decide;
+     ↪ boolean-tautology truth-table decision (kernel-checkable witness)
 ```
 
 `--max` 用于截断排序列表（默认为 5）。`--format json` 会输出适合 IDE 集成的结构化载荷：
@@ -74,14 +78,13 @@ Suggestions (3):
   "schema_version": 1,
   "theorem": "thm",
   "goal": "forall x. x > 0 -> succ(x) > 0",
-  "suggestion_count": 3,
+  "suggestion_count": 5,
   "suggestions": [
-    { "snippet": "apply succ_pos;", "rationale": "...",
-      "score": 1.0, "category": "lemma" },
-    { "snippet": "intro h;",         "rationale": "...",
-      "score": 0.6, "category": "navigation" },
-    { "snippet": "apply auto;",      "rationale": "...",
-      "score": 0.2, "category": "tactic" }
+    { "snippet": "apply succ_pos;", "rationale": "lemma succ_pos (core) — score 1.00, signature forall x. x > 0 -> succ(x) > 0", "score": 1.0000, "category": "lemma" },
+    { "snippet": "intro h;", "rationale": "goal is a Π-type / implication — introduce the hypothesis as `h`", "score": 0.6000, "category": "navigation" },
+    { "snippet": "apply auto;", "rationale": "automated formal verification + tactic-registry search (verify=formal)", "score": 0.2000, "category": "tactic" },
+    { "snippet": "apply lia;", "rationale": "linear-integer-arithmetic decision procedure (kernel-checkable witness)", "score": 0.1800, "category": "tactic" },
+    { "snippet": "apply decide;", "rationale": "boolean-tautology truth-table decision (kernel-checkable witness)", "score": 0.1600, "category": "tactic" }
   ]
 }
 ```
@@ -92,7 +95,7 @@ Suggestions (3):
 
 1. **直接合一优先。** 结论在结构上与目标匹配的引理得分为 1.0 并排在第一位。
 2. **Π 形目标提供 `intro`。** 当目标为量词或蕴含式时，引擎会以 ≥ 0.6 的评分提供相应的导航步骤（如 `intro h`、`witness e` 等）。
-3. **始终提供兜底方案。** 即使不存在直接匹配，引擎也至少会以 0.2 的评分输出 `apply auto;`，确保用户不会收到空列表。
+3. **始终提供兜底方案。** 即使不存在直接匹配，引擎也会输出兜底策略候选（评分为 0.20 的 `apply auto;`、评分为 0.18 的 `apply lia;` 以及评分为 0.16 的 `apply decide;`），确保用户不会收到空列表。
 
 零分建议会被过滤：签名与目标不共享任何结构元素的引理会被丢弃（避免出现杂乱的 `apply unrelated_lemma;`）。
 
@@ -105,8 +108,8 @@ Suggestions (3):
 | `--theorem` 为空 | `--theorem must be non-empty` |
 | `--goal` 为空 | `--goal must be non-empty` |
 | `--max 0` | `--max must be > 0` |
-| `--format` 不是 `plain` / `json` | `--format must be 'plain' or 'json'` |
-| `--lemma` 格式错误（缺少 `:::`） | `--lemma must be name:::signature[:::lineage]` |
+| `--format` 不是 `plain` / `json` | `--format must be 'plain' or 'json', got '<value>'` |
+| `--lemma` 格式错误（缺少 `:::`） | ``--lemma must be `name:::signature[:::lineage]`, got `<value>` `` |
 | `--lemma` 的 `name` 为空 | `--lemma name component must be non-empty` |
 | `--lemma` 的 `signature` 为空 | `--lemma signature component must be non-empty` |
 
@@ -147,7 +150,7 @@ theorem succ_strictly_positive(x: Int)
 
 ## 组合自定义建议引擎 {#composing-custom-suggestion-engines}
 
-项目本地引擎可以与默认引擎并行运行：例如请求语言模型给出补全的 LLM 策略适配器、对引理名称进行模糊匹配的注册表搜索适配器等。CLI 会消费项目配置的任意引擎；合并后的建议会按评分重新排序，同分项则按来源顺序排列。
+`verum proof-draft` CLI 运行的是 `DefaultSuggestionEngine`。库与 IDE 集成可以实现并组合额外的 `verum_verification::proof_drafting::SuggestionEngine` 后端——例如提议适配器或注册表搜索模糊匹配器——并在向用户展示之前按评分合并并重新排序其 `Suggestion` 列表。
 
 ## 交叉引用 {#cross-references}
 

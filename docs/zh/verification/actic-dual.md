@@ -4,7 +4,7 @@ title: "OC / DC 对偶标准库 (Actic)"
 description: "Verum 文档：OC / DC 对偶标准库 (Actic)。"
 locale: "zh"
 canonicalId: "verification/actic-dual"
-canonicalSha256: "f86b38d8b5e5d7e8"
+canonicalSha256: "503fdfed7719e2af"
 slug: "/zh/docs/verification/actic-dual"
 ---
 
@@ -38,7 +38,7 @@ Verum 是首个将这一对偶的**两侧**都作为标准库内置的证明助�
 
 ## 2. 八个 ε-原语 {#2-the-eight-ε-primitives}
 
-`core.action.primitives` 提供了七个典范的 Diakrisis 原语动作，外加由（OWL 2 V1 生态）引入的目录扩展 `ε_classify`。这八个原语构成了 Actic 对偶的全部叶子节点：
+`core.action.primitives` 提供了七个典范的 Diakrisis 原语动作，外加用于本体分类与包含关系检查的目录扩展 `ε_classify`。这八个原语构成了 Actic 对偶的全部叶子节点：
 
 | 原语 | 表层名称 | Diakrisis 意图 |
 |---|---|---|
@@ -54,12 +54,22 @@ Verum 是首个将这一对偶的**两侧**都作为标准库内置的证明助�
 分类器谓词（`is_observational`、`is_constructive`、`is_proof_producing`、`is_decision_point`、`is_translation`、`is_classification`）将每个原语提升为 `Bool`，使用户代码无需穷举全部八种情况即可按 ε 的*种类*进行模式匹配。
 
 ```verum
-mount core.action.primitives;
+mount core.action.primitives.{
+    EpsilonProve,
+    EpsilonObserve,
+    EpsilonMath,
+    primitive_as_text,
+    is_proof_producing,
+    is_observational,
+    is_constructive,
+};
 
-assert(primitive_as_text(EpsilonProve) == "ε_prove");
-assert(is_proof_producing(EpsilonProve));
-assert(is_observational(EpsilonObserve));
-assert(is_constructive(EpsilonMath));
+fn check_primitives() {
+    assert(primitive_as_text(EpsilonProve) == "ε_prove");
+    assert(is_proof_producing(EpsilonProve));
+    assert(is_observational(EpsilonObserve));
+    assert(is_constructive(EpsilonMath));
+}
 ```
 
 ---
@@ -117,14 +127,16 @@ Diakrisis 典范名称（`enact_then`、`enact_par`、`activate`、`activate_n`�
 ```verum
 public fn epsilon(alpha: Articulation) -> Enactment {
     Enactment {
-        name:            "ε(".concat(articulation_as_text(alpha)).concat(")"),
+        name:            "ε(".concat(articulation_as_text(alpha.clone())).concat(")"),
         steps:           List.new(),
         activation_rank: 0,
         articulation:    alpha,
     }
 }
 
-public fn alpha_of(e: Enactment) -> Articulation = e.articulation;
+public fn alpha_of(e: Enactment) -> Articulation {
+    e.articulation
+}
 
 public fn is_adjoint(alpha: Articulation, e: Enactment) -> Bool {
     articulation_eq(alpha, alpha_of(e))
@@ -172,7 +184,13 @@ public type AuditVerdict is
 
 public fn verify_epsilon(declared: Primitive, observed: Enactment) -> AuditVerdict;
 
-public type ConsistencyReport is { ... };
+public type ConsistencyReport is {
+    epsilon: Text,
+    declared_count: Int,
+    consistent_count: Int,
+    divergent_count: Int,
+};
+
 public fn gauge_consistency(epsilon: Primitive, observed: List<Enactment>) -> ConsistencyReport;
 ```
 
@@ -184,13 +202,13 @@ public fn gauge_consistency(epsilon: Primitive, observed: List<Enactment>) -> Co
 
 ```verum
 @enact(epsilon: "ε_prove")
-public fn prove_yoneda() -> Proven<Yoneda> using [Theorem] { ... }
+public fn prove_yoneda() -> Proven<Yoneda> using [Theorem];
 
 @enact(epsilon = "ε_observe")
-public fn read_state() -> State using [Database] { ... }
+public fn read_state() -> State using [Database];
 
 @enact("ε_construct")
-public fn build_witness() -> Witness { ... }
+public fn build_witness() -> Witness;
 ```
 
 三种等价的表层形式：
@@ -201,15 +219,15 @@ public fn build_witness() -> Witness { ... }
 | `@enact(epsilon = "...")` | 命名参数等号 ⇒ 相同的 Binary Assign 形态 |
 | `@enact("...")` | 位置参数 ⇒ 裸字符串字面量 |
 
-`EnactAttr::from_attribute` 解析器接受上述全部三种形式；典范化会将 ASCII 回退名称（`epsilon_prove`、`epsilon_decide`、…）映射到对应的 Unicode 原语（`ε_prove`、`ε_decide`）。
+`EnactAttr::from_attribute` 解析器接受上述全部三种形式。典范化同时接受八个原语名称（将 `epsilon_prove`、`epsilon_decide` 等 ASCII 回退名称映射到对应的 `ε_prove`、`ε_decide`、…）以及康托尔范式（Cantor normal form）序数坐标（`"0"`、`"ω"`、`"ω+k"`、`"ω·n+k"`、`"ω²"`、`"Ω"`，以及 `"omega"`、`"omega^2"` 等 ASCII 拼写）。
 
-`verum audit --epsilon src/` 会遍历项目并打印 ε-分布：每个 ε 桶中有多少个函数。格式错误的标记（未知原语、缺少参数）会被标出，并附带典范原语列表作为修复建议。
+`verum audit --epsilon`（可选配合 `--format json`）会遍历以 `verum.toml` 为根目录的项目并打印 ε-分布：每个 ε 桶中有多少个声明。格式错误的标记（未知原语或序数、缺少参数）会被标出，并附带典范原语列表作为修复建议。
 
 ---
 
 ## 6. 与 Diakrisis 规范的交叉核对 {#6-cross-checking-against-the-diakrisis-specification}
 
-DC 层的 Diakrisis 规范分为六章：基础对偶原语（Ch 02）、七个典范操作（Ch 03–05）、Actic 侧定理（Ch 06）、可靠性论证（Ch 07–08）以及 Verum 标准库映射（Ch 09）。Verum 的实现在七个原语和典范操作名称上与 Ch 09 映射逐字吻合；在以下地方存在刻意差异：
+DC 层的 Diakrisis 规范分为六章：基础对偶原语（Ch 02）、七个典范操作（Ch 03–05）、Actic 侧定理（Ch 06）、可靠性论证（Ch 07–08）以及 Verum 标准库映射（Ch 09）。Verum 的实现在七个原语和典范操作名称上与 Ch 09 映射逐字吻合；在以下三处存在刻意差异：
 
 | 方面 | Diakrisis 纲要 | Verum 实现 |
 |---|---|---|
@@ -224,40 +242,45 @@ DC 层的 Diakrisis 规范分为六章：基础对偶原语（Ch 02）、七个�
 ## 7. 实战示例——`prove_yoneda` 践行 {#7-worked-example-the-proveyoneda-enactment}
 
 ```verum
-mount core.action.*;
+mount core.action.primitives.{EpsilonObserve, EpsilonMath, EpsilonProve};
+mount core.action.articulation.{Articulation, articulation_new};
+mount core.action.enactments.{Enactment, compose, primitive_enact, epsilon, is_adjoint};
+mount core.action.verify.{verify_epsilon, verdict_as_text, Consistent};
 
-let alpha: Articulation = articulation_new(
-    "lurie_htt",
-    "Lurie 2009 — HTT 6.2.2.7",
-    "yoneda_embedding_fully_faithful",
-);
+fn main() {
+    let alpha: Articulation = articulation_new(
+        "lurie_htt",
+        "Lurie 2009 — HTT 6.2.2.7",
+        "yoneda_embedding_fully_faithful",
+    );
 
-// 基于 Lurie HTT 表述构建一个生成证明的践行。
-let e: Enactment = compose(
-    primitive_enact(EpsilonObserve),    // 观测图表
-    compose(
-        primitive_enact(EpsilonMath),   // 数学推理步骤
-        primitive_enact(EpsilonProve),  // 生成见证
-    ),
-);
+    // 基于 Lurie HTT 表述构建一个生成证明的践行。
+    let e: Enactment = compose(
+        primitive_enact(EpsilonObserve),    // 观测图表
+        compose(
+            primitive_enact(EpsilonMath),   // 数学推理步骤
+            primitive_enact(EpsilonProve),  // 生成见证
+        ),
+    );
 
-// 由于该链条由裸原语构建，alpha_of 返回 "actic.raw" ——
-// 要附着 Lurie HTT 表述，请与 epsilon(alpha) 组合：
-let attached: Enactment = compose(epsilon(alpha.clone()), e);
+    // 由于该链条由裸原语构建，alpha_of 返回 "actic.raw" ——
+    // 要附着 Lurie HTT 表述，请与 epsilon(alpha) 组合：
+    let attached: Enactment = compose(epsilon(alpha.clone()), e);
 
-// 伴随单位：alpha_of 往返保留表述。
-assert(is_adjoint(alpha.clone(), attached.clone()));
+    // 伴随单位：alpha_of 往返保留表述。
+    assert(is_adjoint(alpha.clone(), attached.clone()));
 
-// ε-审计：声明的 ε_prove 必须与观测到的链条一致。
-match verify_epsilon(EpsilonProve, attached) {
-    Consistent => print("ok"),
-    other      => panic(verdict_as_text(other)),
+    // ε-审计：声明的 ε_prove 必须与观测到的链条一致。
+    match verify_epsilon(EpsilonProve, attached) {
+        Consistent => print("ok"),
+        other      => panic(verdict_as_text(other)),
+    }
 }
 ```
 
 该示例展示了三个操作层次：
 
-1. **原语组合**——七个 ε-原语的顺序 `then` 链接。
+1. **原语组合**——ε-原语的顺序 `then` 链接。
 2. **表述附着**——`compose(epsilon(α), e)` 将裸链条提升为附着到特定 Rich 基础的链条。
 3. **审计**——`verify_epsilon` 判定声明的意图（`ε_prove`）是否与观测到的链条一致。
 
@@ -277,8 +300,8 @@ match verify_epsilon(EpsilonProve, attached) {
 
 ## 9. 延伸阅读 {#9-further-reading}
 
-- [操作相干性（VVA-6 标准库预览）](coherence.md) —— M4.E `core/verify/coherence.vr`：在 `@verify(coherent)` 策略层将 AC/OC 对偶操作化的 `CoherenceCert` 承载协议。提供供 `verum audit --coherent` 消费的双向 α-cert ⟺ ε-cert 见证。
-- [坐标一致性与框架可靠性审计](coord-consistency-audit.md) —— M4.A / M4.B 审计遍历器，在语料库审计时交叉检查 Articulation 引文。
+- [操作相干性](coherence.md) —— `core/verify/coherence.vr`：在 `@verify(coherent)` 策略层将 AC/OC 对偶操作化的 `CoherenceCert` 承载协议。提供供 `verum audit --coherent` 消费的双向 α-cert ⟺ ε-cert 见证。
+- [坐标一致性与框架可靠性审计](coord-consistency-audit.md) —— 在语料库审计时交叉检查 Articulation 引文的审计遍历器。
 - [MSFS 坐标](msfs-coord.md) —— `core.theory_interop` 以及消费 Articulation 的 `(Framework, ν, τ)` 格投影。
 - [表述卫生性](articulation-hygiene.md) —— 在类型层与 OC/DC 标准库配对的表层卫生性检查。
 - [框架公理](framework-axioms.md) —— `@framework(name, citation)` 公理如何将 Articulation 安装到内核中。
@@ -289,11 +312,10 @@ match verify_epsilon(EpsilonProve, attached) {
 
 | 模块 | 职责 |
 |--------|------|
-| `verum_kernel::eps_mu` | ε-μ 风格相干性机制；提供供 `@verify(coherent_*)` 策略调用的 `check_eps_mu_coherence` 和 `check_eps_mu_coherence_v3_final` 谓词。 |
+| `verum_kernel::eps_mu` | ε-μ 风格相干性机制；提供供 `@verify(coherent_*)` 策略调用的 `check_eps_mu_coherence`（严格失败关闭）、`check_eps_mu_coherence_with_witness` 和 `check_eps_mu_coherence_v3_final`（审计记录）谓词。 |
 | `verum_kernel::diakrisis_bridge` | K-Round-Trip 全称典范化的可信边界。每个 `BridgeId` admit 都命名了一个具体的 Diakrisis 预印本结果（段落 + 定理编号）——例如 `BridgeId::ConfluenceOfModalRewrite` 引用 Diakrisis 定理 16.10。当预印本定稿且该结果作为结构化算法落地时，相应的 admit 会被移除，调用点将依据现已可推导的引理重新检查。 |
 | `verum_kernel::adjoint_functor` | 伴随对 L ⊣ R——α ⊣ ε 配对所实例化的范畴基础设施。 |
 
 `verum audit --bridge-discharge` 与 `verum audit --bridge-admits` 门禁会枚举每一个活跃的 `BridgeId` admit，在每次发布时输出 IOU 清单，以便用户追踪哪些 Diakrisis 预印本结果仍处于 admitted 状态、哪些已完成消除（discharged）。参见[审计协议](../architecture-types/audit-protocol.md)。
 
-- 
 - Diakrisis Ch 12-actic —— 本层所实现的上游规范。关键章节：Ch 02（AC 原语与 ε-原语列表）、Ch 04（108.T 对偶定理）、Ch 09（本模块逐字遵循的 Verum 标准库映射规范）。

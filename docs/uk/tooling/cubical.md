@@ -4,7 +4,7 @@ title: Каталог кубічної теорії типів / HoTT
 description: "Документація Verum: Каталог кубічної теорії типів / HoTT."
 locale: "uk"
 canonicalId: "tooling/cubical"
-canonicalSha256: "07feac1cecf44043"
+canonicalSha256: "a765628ddd6fb777"
 slug: "/uk/docs/tooling/cubical"
 ---
 
@@ -43,24 +43,26 @@ $ verum cubical primitives
 Cubical primitive catalogue (17):
 
   Name           Category       Semantics
-  ──────────────  ──────────────  ──────────────────────────────
-  path           identity       Typed equality.  ...
-  refl           identity       Reflexivity.  ...
+  ────────────── ────────────── ────────────────────────────────────────────────────────────
+  path           identity       Typed equality.  `Path A x y` is the type of paths from `x` to `y` in `A`.  ...
+  path_over      identity       Heterogeneous path: equality between terms in fibres over a path.
+  refl           identity       Reflexivity.  Identity path on `x`.
   sym            path_ops       Path symmetry; reverse direction.
-  trans          path_ops       Path transitivity / composition.
-  ap             path_ops       Functorial action on paths.
-  apd            path_ops       Dependent functorial action.
-  j_rule         induction      Path induction.  Eliminator for `Path`.
-  transp         transport      Transport along a line of types.
-  coe            transport      Coerce a term across a path of types.
-  subst          transport      Substitute along a path.
-  hcomp          composition    Homogeneous composition (CCHM).
-  comp           composition    Heterogeneous composition.
-  glue           glue           Glue at face — univalence-enabling.
-  unglue         glue           Destructor for glue terms.
-  equiv          universe       Type of typed equivalences.
-  univalence     universe       Equivalence → path on the universe.
-  path_over      identity       Heterogeneous path over a base path.
+  trans          path_ops       Path transitivity / composition.  ...
+  ap             path_ops       Functorial action of a function on paths (congruence).
+  apd            path_ops       Dependent functorial action — produces a `PathOver` rather than a flat `Path`.
+  j_rule         induction      Path induction.  Eliminator for `Path` types — ...
+  transp         transport      Transport along a line of types.  ...
+  coe            transport      Coerce a term across a path of types.  ...
+  subst          transport      Substitute `x` for `y` along `p`.  ...
+  hcomp          composition    Homogeneous composition.  CCHM primitive that drives Kan-fibrancy: ...
+  comp           composition    Heterogeneous composition.  Dependent generalisation of `hcomp` — ...
+  glue           glue           Glue at face φ.  The univalence-enabling primitive: ...
+  unglue         glue           Destructor for glue terms — extract the underlying A-term.
+  equiv          universe       Type of typed equivalences.  ...
+  univalence     universe       Univalence.  Constructively derivable from `Glue`: ...
+
+Total: 17 primitive(s).  Inspect a single entry with `verum cubical explain <name>`.
 ```
 
 ### `explain` {#explain}
@@ -91,7 +93,7 @@ Doc anchor: #cubical-hcomp
 
 ### `rules` {#rules}
 
-Повний перелік правил обчислення — кожне правило редукції, задокументоване в каталозі. V0 містить **30 канонічних правил**, що охоплюють тотожність (`path-refl`, `path-J`), операції над шляхами (`sym-refl`, `trans-assoc`, `ap-trans`, `apd-refl`), транспорт (`transp-fill`, `coe-uncurry`, `subst-refl`), композицію (`hcomp-id-when-empty-system`, `comp-collapses-to-hcomp`), склеювання (`glue-on-true-face`, `unglue-glue`), еквівалентність (`equiv-id`, `equiv-trans`, `equiv-sym`) та унівалентність (`ua-id`, `ua-trans`, `ua-sym`, `ua-unique`).
+Повний перелік правил обчислення — кожне правило редукції, задокументоване в каталозі. Каталог документує **32 канонічні правила**, що охоплюють тотожність (`path-refl`, `path-J`, `path-J-refl-elim`), операції над шляхами (`sym-sym-id`, `sym-refl`, `trans-assoc`, `ap-trans`, `apd-refl`), транспорт (`transp-const`, `transp-fill`, `coe-uncurry`, `subst-refl`), композицію (`hcomp-id-when-empty-system`, `comp-collapses-to-hcomp`), склеювання (`glue-on-true-face`, `glue-on-false-face`, `glue-equiv`, `unglue-glue`), еквівалентність (`equiv-id`, `equiv-trans`, `equiv-sym`) та унівалентність (`ua-id`, `ua-trans`, `ua-sym`, `ua-unique`).
 
 ```bash
 $ verum cubical rules --output markdown
@@ -166,7 +168,7 @@ CLI надає каталог примітивів, іменовані прав�
 
 Користувачі бібліотеки можуть застосовувати `FaceFormula::lower_scoped` із `verum_verification::cubical` для перевірки явної області вимірів і пониження в канонічну алгебру граней ядра. Невідомі виміри відхиляються до спрощення. Нормалізація зберігає відмінність між двома кінцевими гранями та всім інтервалом.
 
-Назване ядро підтримує звичайний транспорт шляхів і формування залежних шляхів. Воно відхиляє `HComp`, `Glue` та елімінацію вищих індуктивних типів, доки не буде реалізовано відповідні судження про межі та когерентність. Математичні правила каталогу описують ці операції; вони не є доведенням того, що кожна операція вже реалізована. Див. [межі кубічних доведень](/uk/docs/verification/cubical-hott#computational-univalence).
+Назване ядро підтримує звичайний транспорт шляхів і формування залежних шляхів. Загальний `CoreTerm::HComp`, довільний `CoreTerm::Glue` та елімінація вищих індуктивних типів відхиляються в `verum_kernel::infer`, доки не буде реалізовано повні судження про межі та когерентність, тоді як `verum_kernel::total_glue` надає похідні правила склеювання зі строгим ізоморфізмом (`TotalGlue`, `PartialGlue`, `GlueCover`) над тотальними гранями та скінченними частковими покриттями. Математичні правила каталогу описують повний набір кубічних операцій; вони не є доведенням того, що кожна операція реалізована в загальному випадку. Див. [межі кубічних доведень](/uk/docs/verification/cubical-hott#computational-univalence).
 
 ## Використання в CI {#ci-usage}
 
@@ -174,7 +176,7 @@ CLI надає каталог примітивів, іменовані прав�
 
 ```bash
 verum cubical primitives --output json | jq '.count' | grep -q '^17$'
-verum cubical rules      --output json | jq '.count' | grep -q '^30$'
+verum cubical rules      --output json | jq '.count' | grep -q '^32$'
 ```
 
 ## Перехресні посилання {#cross-references}
@@ -182,4 +184,3 @@ verum cubical rules      --output json | jq '.count' | grep -q '^30$'
 - **[Каталог тактик](/uk/docs/tooling/tactic-catalogue)** — поверхня комбінаторів, що керує тілами доведень; кубічні примітиви є операціями рівня ядра, якими оперують тактики.
 - **[Верифікація → cubical-hott](/uk/docs/verification/cubical-hott)** — інтеграція з боку верифікації: як кубічні примітиви беруть участь у `@verify(formal)`.
 - **[Автоматичний генератор публікацій](/uk/docs/tooling/auto-paper)** — `doc_anchor` кожного примітива використовується для стабільних міжформатних гіперпосилань у згенерованих статтях.
-- **[Каталог тактик](/uk/docs/tooling/tactic-catalogue)** — поверхня, де в тілі доведення можна посилатися на `transp`, `J`, `glue` тощо.

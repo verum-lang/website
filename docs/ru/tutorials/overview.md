@@ -5,7 +5,7 @@ description: Многошаговые практические руководс�
 slug: "/ru/docs/tutorials"
 locale: "ru"
 canonicalId: "tutorials/overview"
-canonicalSha256: "615f5b0b147d6b06"
+canonicalSha256: "5e56947b897a4ba4"
 ---
 
 # Руководства {#tutorials}
@@ -23,8 +23,9 @@ canonicalSha256: "615f5b0b147d6b06"
 
 | Если вы хотите изучить…                                  | Начните с                                                                  |
 |----------------------------------------------------------|----------------------------------------------------------------------------|
-| Язык целиком на примере небольшого проекта               | **[Типизированная CLI-утилита](/ru/docs/tutorials/cli-tool)**              |
-| Типы-уточнения и SMT-верификацию                         | **[Типы-уточнения](/ru/docs/tutorials/refinement-types)**                  |
+| Язык целиком на примере небольшого проекта                        | **[Типизированная CLI-утилита](/ru/docs/tutorials/cli-tool)**                         |
+| Модульные тесты, `@test_case`, тестирование свойств и бенчмарки   | **[Пошаговое руководство по тестированию](/ru/docs/tutorials/testing-walkthrough)**   |
+| Типы-уточнения и формальную верификацию                           | **[Типы-уточнения](/ru/docs/tutorials/refinement-types)**                             |
 | Сопоставление с образцом, `match`, активные образцы      | **[Сопоставление с образцом](/ru/docs/tutorials/pattern-matching)**        |
 | Протоколы и обобщённое программирование                  | **[Протоколы](/ru/docs/tutorials/protocols)**                              |
 | Внедрение контекстов (DI)                                | **[Система контекстов](/ru/docs/tutorials/context-system)**                |
@@ -36,13 +37,23 @@ canonicalSha256: "615f5b0b147d6b06"
 
 ### [Создание типизированной CLI-утилиты](/ru/docs/tutorials/cli-tool) — 30 мин {#build-a-typed-cli-tool-30-min}
 
-Создайте небольшой консольный анализатор логов, который читает файл конфигурации и формирует JSON-отчёт.
+Создайте `wordcount` — консольную утилиту для подсчёта строк, слов и байтов с флагами, форматами вывода text/JSON/CSV, модульными тестами и бенчмарком.
 
-- **Чему учит**: `Result`, проброс ошибок через `?`, файловый ввод-вывод, внедрение контекстов (`using [FileSystem, IO]`), форматные строки, модульные тесты.
+- **Чему учит**: `Result`, проброс ошибок через `?`, аргументы командной строки (`core.base.env`), файловый ввод-вывод (`core.io.fs`, `Path`), форматные строки, модульные тесты в `tests/` и `@bench`.
 - **Предполагает**: не требуется предварительной подготовки.
-- **См. также**: [cookbook/file-io](/ru/docs/cookbook/file-io),
-  [cookbook/json](/ru/docs/cookbook/json),
+- **См. также**: [cookbook/cli-tool](/ru/docs/cookbook/cli-tool),
+  [cookbook/file-io](/ru/docs/cookbook/file-io),
   [language/error-handling](/ru/docs/language/error-handling).
+
+### [Пошаговое руководство по тестированию](/ru/docs/tutorials/testing-walkthrough) — 30 мин {#testing-walkthrough-30-min}
+
+Создайте небольшую библиотеку текстовых утилит и вырастите её набор тестов от одного `@test` до таблиц `@test_case`, сжатия и фиксации регрессий `@property`, форматов CI и базовых линий `@bench`.
+
+- **Чему учит**: `@test`, `@test_case`, `@property`, встроенное сжатие, `pbt-regressions.json`, `--interp` и `--aot`, вывод JUnit / SARIF / TAP и базовые линии `verum bench`.
+- **Предполагает**: не требуется предварительной подготовки.
+- **См. также**: [tooling/testing](/ru/docs/tooling/testing),
+  [tooling/property-testing](/ru/docs/tooling/property-testing),
+  [guides/testing-best-practices](/ru/docs/guides/testing-best-practices).
 
 ### [Сопоставление с образцом](/ru/docs/tutorials/pattern-matching) — 30 мин {#pattern-matching-30-min}
 
@@ -86,6 +97,15 @@ canonicalSha256: "615f5b0b147d6b06"
 - **Предполагает**: руководство по CLI (для понимания структуры проекта).
 - **См. также**: [cookbook/http-server](/ru/docs/cookbook/http-server),
   [language/async-concurrency](/ru/docs/language/async-concurrency).
+
+### [Создание верифицированного HTTP/3-сервиса](/ru/docs/tutorials/h3-service) — 75 мин {#build-a-verified-http-3-service-75-min}
+
+Создайте `tickr` — HTTP/3-сервис потоковой передачи событий поверх QUIC и TLS 1.3 с темами на типах-уточнениях и рассылкой, ограниченной `nursery`.
+
+- **Чему учит**: настройка сертификата TLS 1.3, `H3Server`, QUIC-слушатели, темы подписки на типах-уточнениях, потоковая передача Server-Sent Events и наблюдаемость.
+- **Предполагает**: руководство по HTTP-сервису или рецепт HTTP/3-сервера.
+- **См. также**: [cookbook/h3-server](/ru/docs/cookbook/h3-server),
+  [cookbook/refinements](/ru/docs/cookbook/refinements).
 
 ### [Система контекстов](/ru/docs/tutorials/context-system) — 30 мин {#context-system-30-min}
 
@@ -150,7 +170,7 @@ canonicalSha256: "615f5b0b147d6b06"
 Классификатор MNIST на базе `math.nn` с автоматическим дифференцированием.
 
 - **Чему учит**: тензоры, статические формы, `autodiff.value_and_grad`, `nn.Linear`, `AdamW`, цикл обучения, верификация форм с помощью зависимых типов.
-- **Предполагает**: знакомство с типами-уточнениям полезно, но не обязательно.
+- **Предполагает**: знакомство с типами-уточнениями полезно, но не обязательно.
 - **См. также**: [`stdlib/math`](/ru/docs/stdlib/math),
   [cookbook/shape-safe](/ru/docs/cookbook/shape-safe).
 

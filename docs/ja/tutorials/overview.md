@@ -5,7 +5,7 @@ description: ゼロから動くプログラムを作る、複数ステップの�
 slug: "/ja/docs/tutorials"
 locale: "ja"
 canonicalId: "tutorials/overview"
-canonicalSha256: "615f5b0b147d6b06"
+canonicalSha256: "5e56947b897a4ba4"
 ---
 
 # チュートリアル {#tutorials}
@@ -24,7 +24,8 @@ canonicalSha256: "615f5b0b147d6b06"
 | 学びたい内容                                             | 最初に読むべきページ                                                  |
 |----------------------------------------------------------|-----------------------------------------------------------------------|
 | 小さなプロジェクトを通じて言語を端から端まで学ぶ         | **[型安全な CLI ツール](/ja/docs/tutorials/cli-tool)**                |
-| 篩型と SMT 検証                                          | **[篩型](/ja/docs/tutorials/refinement-types)**                       |
+| ユニットテスト、`@test_case`、プロパティテスト、ベンチマーク | **[テスト実践ガイド](/ja/docs/tutorials/testing-walkthrough)**        |
+| 篩型と形式検証                                           | **[篩型](/ja/docs/tutorials/refinement-types)**                       |
 | パターンマッチング、`match`、アクティブパターン          | **[パターンマッチング](/ja/docs/tutorials/pattern-matching)**         |
 | プロトコルとトレイト風のジェネリックプログラミング       | **[プロトコル](/ja/docs/tutorials/protocols)**                        |
 | コンテキスト注入 (DI)                                    | **[コンテキストシステム](/ja/docs/tutorials/context-system)**         |
@@ -36,13 +37,23 @@ canonicalSha256: "615f5b0b147d6b06"
 
 ### [型安全な CLI ツールを作る](/ja/docs/tutorials/cli-tool) — 30 分 {#build-a-typed-cli-tool-30-min}
 
-設定ファイルを読み込み、JSON レポートを出力する小さなコマンドラインのログ解析ツールを作成します。
+フラグ、テキスト／JSON／CSV 出力形式、ユニットテスト、ベンチマークを備えたコマンドラインの行数・単語数・バイト数カウンター `wordcount` を作成します。
 
-- **学べること**: `Result`、`?` によるエラー伝播、ファイル I/O、コンテキスト注入（`using [FileSystem, IO]`）、フォーマット文字列、ユニットテスト。
+- **学べること**: `Result`、`?` によるエラー伝播、コマンドライン引数（`core.base.env`）、ファイル I/O（`core.io.fs`、`Path`）、フォーマット文字列、`tests/` 内のユニットテスト、`@bench`。
 - **前提条件**: なし。
-- **関連ページ**: [cookbook/file-io](/ja/docs/cookbook/file-io)、
-  [cookbook/json](/ja/docs/cookbook/json)、
+- **関連ページ**: [cookbook/cli-tool](/ja/docs/cookbook/cli-tool)、
+  [cookbook/file-io](/ja/docs/cookbook/file-io)、
   [language/error-handling](/ja/docs/language/error-handling)。
+
+### [テスト実践ガイド](/ja/docs/tutorials/testing-walkthrough) — 30 分 {#testing-walkthrough-30-min}
+
+小さなテキストユーティリティライブラリを構築し、1 つの `@test` から `@test_case` テーブル、`@property` による縮小とリグレッション固定、CI 向け出力形式、`@bench` ベースラインへとテストスイートを育てていきます。
+
+- **学べること**: `@test`、`@test_case`、`@property`、統合シュリンキング、`pbt-regressions.json`、`--interp` と `--aot` の使い分け、JUnit / SARIF / TAP 出力、`verum bench` のベースライン比較。
+- **前提条件**: なし。
+- **関連ページ**: [tooling/testing](/ja/docs/tooling/testing)、
+  [tooling/property-testing](/ja/docs/tooling/property-testing)、
+  [guides/testing-best-practices](/ja/docs/guides/testing-best-practices)。
 
 ### [パターンマッチング](/ja/docs/tutorials/pattern-matching) — 30 分 {#pattern-matching-30-min}
 
@@ -86,6 +97,15 @@ canonicalSha256: "615f5b0b147d6b06"
 - **前提条件**: CLI ツールチュートリアル（プロジェクト構成の理解のため）。
 - **関連ページ**: [cookbook/http-server](/ja/docs/cookbook/http-server)、
   [language/async-concurrency](/ja/docs/language/async-concurrency)。
+
+### [検証済み HTTP/3 サービスを作る](/ja/docs/tutorials/h3-service) — 75 分 {#build-a-verified-http-3-service-75-min}
+
+篩型付きのトピックと `nursery` で境界付けられたファンアウトを備え、QUIC と TLS 1.3 上でイベントをストリーミングする HTTP/3 サービス `tickr` を構築します。
+
+- **学べること**: TLS 1.3 証明書の設定、`H3Server`、QUIC リスナー、篩型によるサブスクリプショントピック、Server-Sent Events ストリーミング、可観測性。
+- **前提条件**: HTTP サービスチュートリアルまたは HTTP/3 サーバーレシピ。
+- **関連ページ**: [cookbook/h3-server](/ja/docs/cookbook/h3-server)、
+  [cookbook/refinements](/ja/docs/cookbook/refinements)。
 
 ### [コンテキストシステム](/ja/docs/tutorials/context-system) — 30 分 {#context-system-30-min}
 

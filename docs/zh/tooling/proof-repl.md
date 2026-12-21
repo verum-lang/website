@@ -4,7 +4,7 @@ title: 证明 REPL
 description: "Verum 文档：证明 REPL。"
 locale: "zh"
 canonicalId: "tooling/proof-repl"
-canonicalSha256: "169fb748c1ad9d44"
+canonicalSha256: "995ac8463532cf4a"
 slug: "/zh/docs/tooling/proof-repl"
 ---
 
@@ -26,7 +26,9 @@ slug: "/zh/docs/tooling/proof-repl"
 2. 一个记录已接受策略的**历史栈**——每次 `apply` 成功时入栈。`undo` 将栈顶弹出至重做栈；在 `undo` 之后执行新的 `apply` 会清空重做栈。
 3. 一棵**证明树**——由已接受步骤构成的有向无环图，适合可视化为 Graphviz DOT。
 
-每条命令都会产生一条带类型的响应，其中包含新状态的快照以及内核裁决（Accepted / 附带原因的 Rejected / NoOp / Hints / Tree）。被拒绝的步骤**不会修改状态**——LCF 的失败关闭（fail-closed）契约贯穿始终。
+每条命令都会产生一条带类型的响应，其中包含新状态的快照以及步骤裁决（Accepted / 附带原因的 Rejected / NoOp / Hints / Tree）。被拒绝的步骤**不会修改状态**——LCF 的失败关闭（fail-closed）契约贯穿始终。
+
+批处理 CLI 会话（`DefaultReplSession`）通过 `PatternKernelChecker` 校验每一步策略（检查标准策略形态，并依据传入的 `--lemma` 作用域解析 `apply NAME`）。完整的语义证明消解由 `verum verify` 与 `verum elaborate-proof` 执行。
 
 ## 子命令参考 {#subcommand-reference}
 
@@ -101,13 +103,18 @@ Final state:
   "count": 4,
   "responses": [
     { "kind": "Accepted", "tactic": "intro h", "elapsed_ms": 0,
-      "snapshot": { "theorem_name": "succ_pos", ... } },
-    { "kind": "Accepted", "tactic": "apply succ_pos_lemma", ... },
-    { "kind": "Accepted", "tactic": "auto", ... },
-    { "kind": "Tree", "dot": "digraph proof_tree { ... }" }
+      "snapshot": { "theorem_name": "succ_pos", "goals": [...], "focused_goal_id": 0,
+        "focused_proposition": "succ(x) > 0", "open_goals": ["succ(x) > 0"],
+        "applied_steps": ["intro h"], "history_depth": 1, "redo_depth": 0 } },
+    { "kind": "Accepted", "tactic": "apply succ_pos_lemma", "elapsed_ms": 0, ... },
+    { "kind": "Accepted", "tactic": "auto", "elapsed_ms": 0, ... },
+    { "kind": "Tree", "dot": "digraph proof_tree {\n  ...\n}" }
   ],
   "summary": { "Accepted": 3, "Tree": 1 },
-  "final_state": { "history_depth": 3, "redo_depth": 0, ... }
+  "final_state": { "theorem_name": "succ_pos", "goals": [], "focused_goal_id": null,
+    "focused_proposition": "", "open_goals": [],
+    "applied_steps": ["intro h", "apply succ_pos_lemma", "auto"],
+    "history_depth": 3, "redo_depth": 0 }
 }
 ```
 
@@ -137,11 +144,13 @@ verum proof-repl tree \
 |---|---|
 | `--theorem` 为空 | `--theorem must be non-empty` |
 | `--goal` 为空 | `--goal must be non-empty` |
-| `--format` 不是 `plain`/`json` | `--format must be 'plain' or 'json'` |
-| `--lemma` 格式错误（缺少 `:::`） | `--lemma must be 'name:::signature[:::lineage]'` |
+| `--format` 不是 `plain`/`json` | `--format must be 'plain' or 'json', got '<value>'` |
+| `--lemma` 格式错误（缺少 `:::`） | ``--lemma must be `name:::signature[:::lineage]`, got `<value>` `` |
+| `--lemma` 的名称或签名为空 | `--lemma name + signature must be non-empty` |
+| 裸 `apply` 缺少策略 | `line <N>: apply: tactic must be non-empty` |
 | 命令脚本语法错误 | `line <N>: <error>` |
-| 批处理期间发生任何内核拒绝 | 非零退出码，`REPL rejected '<tactic>': <reason>` |
-| 生成证明树期间发生任何内核拒绝 | 非零退出码，`tree: kernel rejected '<tactic>': <reason>` |
+| `batch` 期间发生任何拒绝 | 非零退出码，``REPL rejected `<tactic>`: <reason>`` |
+| `tree` 期间发生任何拒绝 | 非零退出码，``tree: kernel rejected `<tactic>`: <reason>`` |
 
 ## 引理作用域 {#lemma-scope}
 

@@ -4,7 +4,7 @@ title: "Protocole de tactiques LLM"
 description: "Documentation Verum : Protocole de tactiques LLM."
 locale: "fr"
 canonicalId: "tooling/llm-tactic"
-canonicalSha256: "baee186b09bdc21f"
+canonicalSha256: "68942a2bfccb69ee"
 slug: "/fr/docs/tooling/llm-tactic"
 ---
 
@@ -64,7 +64,10 @@ verum llm-tactic models [--format plain|json]
 ### `propose` {#propose}
 
 Exécute un tour : demande à l’adaptateur configuré une séquence de
-tactiques ; revérifie chaque étape avec le noyau ; émet le verdict.
+tactiques ; revérifie chaque étape via le sas de validation ; émet le verdict.
+Passer `--hint <TEXT>` exécute l’adaptateur `echo` (étiqueté avec `--model`,
+qui vaut `mock` par défaut) ; omettre `--hint` exécute l’adaptateur `mock`
+avec sa séquence par défaut (`intro`, `auto`).
 
 ```bash
 $ verum llm-tactic propose \
@@ -87,9 +90,14 @@ Une proposition invalide :
 ```bash
 $ verum llm-tactic propose --theorem t --goal P \
     --hint "completely_invalid_step"
+Theorem      : t
+Goal         : P
+Model        : mock
+Prompt hash  : 7ef935c142f7d30b8f10757742bc366df6633c2dbe63ec2ef24fe43cf2a90ea4
+
 Verdict      : REJECTED
   failed at step #1
-  reason : unrecognised tactic shape 'completely_invalid_step' …
+  reason : unrecognised tactic shape 'completely_invalid_step' — accept only `apply NAME` or canonical tactics
 ```
 
 (Le rejet par le noyau produit un code de sortie non nul ; la CI
@@ -163,9 +171,11 @@ d’adaptateur émettent uniquement `ProtocolError`.
 |---|---|
 | `--theorem` vide | `--theorem must be non-empty` |
 | `--goal` vide | `--goal must be non-empty` |
-| `--format` différent de `plain`/`json` | `--format must be 'plain' or 'json'` |
-| `--lemma` malformé (sans `:::`) | `--lemma must be 'name:::signature'` |
-| `--hyp` malformé (sans `:`) | `--hyp must be 'name:type'` |
+| `--format` différent de `plain`/`json` | `--format must be 'plain' or 'json', got '<value>'` |
+| `--lemma` malformé (sans `:::`) | ``--lemma must be `name:::signature`, got `<value>` `` |
+| `--lemma` nom ou signature vide | `--lemma name + signature must be non-empty` |
+| `--hyp` malformé (sans `:`) | ``--hyp must be `name:type`, got `<value>` `` |
+| `--hyp` nom ou type vide | `--hyp name + type must be non-empty` |
 | Le noyau a rejeté la proposition | code de sortie non nul, `kernel rejected the LLM proposal` |
 
 ## Persistance {#persistence}
@@ -204,33 +214,36 @@ Cela signifie que :
 
 Dans tous les modes de défaillance, **le noyau est la source de vérité**.
 
+### Périmètre de vérification {#checking-boundary}
+
+Dans la CLI, `verum llm-tactic propose` exécute `PatternKernelChecker`
+depuis `verum_verification::llm_tactic`, qui valide l’en-tête de tactique
+de chaque étape par rapport au répertoire canonique des tactiques et vérifie
+que chaque cible `apply NAME` figure dans la liste `--lemma` fournie.
+Les consommateurs bibliothèque et compilateur qui disposent d’un
+`verum_kernel::AxiomRegistry` actif peuvent utiliser `KernelInferChecker`
+pour imposer une résolution `apply NAME` attestée par le noyau vis-à-vis
+des axiomes et définitions enregistrés ; la décharge sémantique complète
+des preuves passe par `verum verify` et `verum elaborate-proof`.
+
 ## Local vs cloud {#local-vs-cloud}
 
-La V0 embarque deux adaptateurs de référence (`mock` pour les tests,
-`echo` pour les séquences fournies à la main). Les adaptateurs de
-production s’intègrent via la même interface de trait :
-
-- **Local sur appareil** — intégration de style `llama.cpp`, entièrement
-  hors ligne. Adapté aux preuves sensibles qui ne peuvent pas quitter la
-  machine de l’utilisateur.
-- **Cloud** — adaptateur HTTP optionnel avec configuration de clé API
-  via `verum.toml [llm]`. La piste d’audit capture l’identifiant du
-  modèle + le hachage de l’invite + le hachage de la complétion afin
-  que la preuve reste reproductible sans partager l’invite elle-même.
-
-Chaque adaptateur passe par la **même** revérification par le noyau ; vous
-obtenez donc la même garantie de sûreté, que la preuve ait été proposée
-par GPT-4o, un Llama local à 7 milliards de paramètres ou une indication
-fournie manuellement.
+La CLI embarque actuellement deux adaptateurs de référence (`mock` pour
+des exécutions de tests déterministes et `echo` pour les séquences fournies
+à la main via `--hint`). Les adaptateurs externes locaux sur appareil ou
+HTTP distants s’intègrent via la même interface Rust
+`verum_verification::llm_tactic::LlmTacticAdapter` et passent par la même
+revérification `KernelGate` ainsi que le même enregistrement JSONL
+`AuditTrail` (`model_id`, `prompt_hash` et `completion_hash`).
 
 ## Utilisation en CI {#ci-usage}
 
 Figez le nombre d’événements de la piste d’audit pour un corpus de
-tests de non-régression afin qu’une future régression de LLM apparaisse
+tests de non-régression afin qu’une future régression de proposition apparaisse
 immédiatement :
 
 ```bash
-# Après avoir exécuté `verum verify` sur le corpus avec LLM-tactic activé :
+# Après avoir enregistré des propositions avec `verum llm-tactic propose --persist` :
 EXPECTED_ACCEPTS=42
 ACCEPTS=$(verum llm-tactic audit-trail --format json \
           | jq '[.events[] | select(.kind == "KernelAccepted")] | length')

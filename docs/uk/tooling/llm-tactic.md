@@ -4,7 +4,7 @@ title: Протокол LLM-тактик
 description: "Документація Verum: протокол LLM-тактик."
 locale: "uk"
 canonicalId: "tooling/llm-tactic"
-canonicalSha256: "baee186b09bdc21f"
+canonicalSha256: "68942a2bfccb69ee"
 slug: "/uk/docs/tooling/llm-tactic"
 ---
 
@@ -61,7 +61,10 @@ verum llm-tactic models [--format plain|json]
 ### `propose` {#propose}
 
 Виконує один раунд: запитує в налаштованого адаптера послідовність тактик;
-повторно перевіряє кожен крок за допомогою ядра; видає вердикт.
+повторно перевіряє кожен крок через шлюз; видає вердикт. Передання
+`--hint <TEXT>` запускає адаптер `echo` (позначений прапорцем `--model`,
+який за замовчуванням дорівнює `mock`); без `--hint` запускається адаптер
+`mock` зі своєю типовою послідовністю (`intro`, `auto`).
 
 ```bash
 $ verum llm-tactic propose \
@@ -84,9 +87,14 @@ Verdict      : ACCEPTED (3 step(s) kernel-checked)
 ```bash
 $ verum llm-tactic propose --theorem t --goal P \
     --hint "completely_invalid_step"
+Theorem      : t
+Goal         : P
+Model        : mock
+Prompt hash  : 7ef935c142f7d30b8f10757742bc366df6633c2dbe63ec2ef24fe43cf2a90ea4
+
 Verdict      : REJECTED
   failed at step #1
-  reason : unrecognised tactic shape 'completely_invalid_step' …
+  reason : unrecognised tactic shape 'completely_invalid_step' — accept only `apply NAME` or canonical tactics
 ```
 
 (Відхилення ядром дає ненульовий код виходу; CI перехоплює це
@@ -160,9 +168,11 @@ without CLI changes.
 |---|---|
 | `--theorem` порожній | `--theorem must be non-empty` |
 | `--goal` порожній | `--goal must be non-empty` |
-| `--format` не `plain`/`json` | `--format must be 'plain' or 'json'` |
-| `--lemma` некоректний (немає `:::`) | `--lemma must be 'name:::signature'` |
-| `--hyp` некоректний (немає `:`) | `--hyp must be 'name:type'` |
+| `--format` не `plain`/`json` | `--format must be 'plain' or 'json', got '<value>'` |
+| `--lemma` некоректний (немає `:::`) | ``--lemma must be `name:::signature`, got `<value>` `` |
+| `--lemma` порожнє ім'я або сигнатура | `--lemma name + signature must be non-empty` |
+| `--hyp` некоректний (немає `:`) | ``--hyp must be `name:type`, got `<value>` `` |
+| `--hyp` порожнє ім'я або тип | `--hyp name + type must be non-empty` |
 | Ядро відхилило пропозицію | ненульовий код виходу, `kernel rejected the LLM proposal` |
 
 ## Збереження журналу {#persistence}
@@ -200,31 +210,35 @@ verum llm-tactic propose --theorem foo --goal P \
 
 За будь-якого режиму відмови **єдиним джерелом істини є ядро**.
 
+### Межа перевірки {#checking-boundary}
+
+У CLI команда `verum llm-tactic propose` запускає `PatternKernelChecker`
+із `verum_verification::llm_tactic`, який перевіряє заголовок тактики
+кожного кроку за канонічним реєстром тактик і переконується, що кожна
+ціль `apply NAME` присутня у переданому списку `--lemma`. Споживачі на
+рівні бібліотеки та компілятора, які мають активний
+`verum_kernel::AxiomRegistry`, можуть використовувати `KernelInferChecker`
+для примусового розв'язання `apply NAME`, засвідченого ядром, за
+зареєстрованими аксіомами й визначеннями; повне семантичне закриття
+доведень виконується через `verum verify` та `verum elaborate-proof`.
+
 ## Локальне та хмарне виконання {#local-vs-cloud}
 
-V0 постачається з двома еталонними адаптерами (`mock` для тестів, `echo` для
-переданих вручну послідовностей). Промислові адаптери підключаються через той самий
-інтерфейс трейту:
-
-- **Локально на пристрої** — інтеграція в стилі `llama.cpp`, повністю
-  офлайн. Підходить для чутливих доведень, які не можуть залишати
-  машину користувача.
-- **У хмарі** — добровільно вмиканий HTTP-адаптер із налаштуванням API-ключа через
-  `verum.toml [llm]`. Журнал аудиту фіксує ідентифікатор моделі +
-  хеш запиту + хеш завершення, щоб доведення залишалося
-  відтворюваним без передачі самого запиту.
-
-Обидва адаптери проходять ту **саму** повторну перевірку ядром, тож ви
-отримуєте однакову гарантію коректності незалежно від того, чи доведення запропонувала
-GPT-4o, локальна 7B-параметрова Llama чи вручну подана підказка.
+Наразі CLI постачається з двома еталонними адаптерами (`mock` для
+детермінованих тестових прогонів та `echo` для послідовностей, поданих
+вручну через `--hint`). Зовнішні локальні адаптери на пристрої або
+віддалені HTTP-адаптери інтегруються через той самий Rust-інтерфейс
+`verum_verification::llm_tactic::LlmTacticAdapter` і проходять через ту
+саму повторну перевірку `KernelGate` та запис у JSONL `AuditTrail`
+(`model_id`, `prompt_hash` і `completion_hash`).
 
 ## Використання в CI {#ci-usage}
 
 Зафіксуйте кількість подій у журналі аудиту для корпусу регресійних тестів, щоб
-майбутня регресія LLM виявлялася негайно:
+майбутня регресія пропозицій виявлялася негайно:
 
 ```bash
-# Після запуску `verum verify` на корпусі з увімкненим llm-tactic:
+# Після запису пропозицій командою `verum llm-tactic propose --persist`:
 EXPECTED_ACCEPTS=42
 ACCEPTS=$(verum llm-tactic audit-trail --format json \
           | jq '[.events[] | select(.kind == "KernelAccepted")] | length')

@@ -5,7 +5,7 @@ description: Proyectos guiados de varios pasos. Ve de cero a un programa funcion
 slug: "/es/docs/tutorials"
 locale: "es"
 canonicalId: "tutorials/overview"
-canonicalSha256: "615f5b0b147d6b06"
+canonicalSha256: "5e56947b897a4ba4"
 ---
 
 # Tutoriales {#tutorials}
@@ -27,7 +27,8 @@ Consulta **[Recetas](/es/docs/cookbook)**.
 | Si quieres aprender…                                          | Empieza por                                                                    |
 |---------------------------------------------------------------|--------------------------------------------------------------------------------|
 | El lenguaje de principio a fin mediante un proyecto pequeño   | **[Herramienta CLI tipada](/es/docs/tutorials/cli-tool)**                      |
-| Tipos de refinamiento y verificación SMT                      | **[Tipos de refinamiento](/es/docs/tutorials/refinement-types)**               |
+| Pruebas unitarias, `@test_case`, pruebas de propiedades y *benchmarks* | **[Guía práctica de pruebas](/es/docs/tutorials/testing-walkthrough)**         |
+| Tipos de refinamiento y verificación formal                   | **[Tipos de refinamiento](/es/docs/tutorials/refinement-types)**               |
 | Concordancia de patrones, `match`, patrones activos           | **[Concordancia de patrones](/es/docs/tutorials/pattern-matching)**            |
 | Protocolos y programación genérica similar a *traits*         | **[Protocolos](/es/docs/tutorials/protocols)**                                 |
 | Inyección de contextos (DI)                                   | **[Sistema de contextos](/es/docs/tutorials/context-system)**                  |
@@ -39,15 +40,30 @@ Consulta **[Recetas](/es/docs/cookbook)**.
 
 ### [Construir una herramienta CLI tipada](/es/docs/tutorials/cli-tool) — 30 min {#build-a-typed-cli-tool-30-min}
 
-Construye un pequeño analizador de registros por línea de comandos que lee un archivo de configuración y
-emite un informe JSON.
+Construye `wordcount`, un contador por línea de comandos de líneas, palabras y bytes con
+opciones (*flags*), formatos de salida texto/JSON/CSV, pruebas unitarias y un *benchmark*.
 
-- **Enseña**: `Result`, propagación de errores con `?`, E/S de archivos, inyección
-  de contextos (`using [FileSystem, IO]`), cadenas con formato y pruebas unitarias.
+- **Enseña**: `Result`, propagación de errores con `?`, argumentos de línea de comandos
+  (`core.base.env`), E/S de archivos (`core.io.fs`, `Path`), cadenas con formato,
+  pruebas unitarias en `tests/` y `@bench`.
 - **Asume**: ninguno.
-- **Véase también**: [cookbook/file-io](/es/docs/cookbook/file-io),
-  [cookbook/json](/es/docs/cookbook/json),
+- **Véase también**: [cookbook/cli-tool](/es/docs/cookbook/cli-tool),
+  [cookbook/file-io](/es/docs/cookbook/file-io),
   [language/error-handling](/es/docs/language/error-handling).
+
+### [Guía práctica de pruebas](/es/docs/tutorials/testing-walkthrough) — 30 min {#testing-walkthrough-30-min}
+
+Construye una pequeña biblioteca de utilidades de texto y haz crecer su suite desde un único
+`@test` pasando por tablas de `@test_case`, reducción (*shrinking*) con `@property` y
+bloqueo de regresiones, formatos de CI y líneas base de `@bench`.
+
+- **Enseña**: `@test`, `@test_case`, `@property`, reducción
+  integrada, `pbt-regressions.json`, `--interp` frente a `--aot`, salida JUnit /
+  SARIF / TAP y líneas base de `verum bench`.
+- **Asume**: ninguno.
+- **Véase también**: [tooling/testing](/es/docs/tooling/testing),
+  [tooling/property-testing](/es/docs/tooling/property-testing),
+  [guides/testing-best-practices](/es/docs/guides/testing-best-practices).
 
 ### [Concordancia de patrones](/es/docs/tutorials/pattern-matching) — 30 min {#pattern-matching-30-min}
 
@@ -101,6 +117,18 @@ inyectado por contexto y concurrencia estructurada.
 - **Asume**: tutorial de CLI (para la estructura del proyecto).
 - **Véase también**: [cookbook/http-server](/es/docs/cookbook/http-server),
   [language/async-concurrency](/es/docs/language/async-concurrency).
+
+### [Construir un servicio HTTP/3 verificado](/es/docs/tutorials/h3-service) — 75 min {#build-a-verified-http-3-service-75-min}
+
+Construye `tickr`, un servicio HTTP/3 de transmisión de eventos sobre QUIC y TLS 1.3
+con temas tipados mediante refinamientos y *fan-out* acotado por `nursery`.
+
+- **Enseña**: configuración de certificados TLS 1.3, `H3Server`, escuchas QUIC,
+  temas de suscripción tipados mediante refinamientos, transmisión de *Server-Sent Events*
+  y observabilidad.
+- **Asume**: tutorial de servicio HTTP o receta de servidor HTTP/3.
+- **Véase también**: [cookbook/h3-server](/es/docs/cookbook/h3-server),
+  [cookbook/refinements](/es/docs/cookbook/refinements).
 
 ### [Sistema de contextos](/es/docs/tutorials/context-system) — 30 min {#context-system-30-min}
 

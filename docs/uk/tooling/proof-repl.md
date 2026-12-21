@@ -4,7 +4,7 @@ title: REPL доведень
 description: "Документація Verum: інтерактивний REPL доведень."
 locale: "uk"
 canonicalId: "tooling/proof-repl"
-canonicalSha256: "169fb748c1ad9d44"
+canonicalSha256: "995ac8463532cf4a"
 slug: "/uk/docs/tooling/proof-repl"
 ---
 
@@ -37,9 +37,15 @@ slug: "/uk/docs/tooling/proof-repl"
    придатного для візуалізації через Graphviz DOT.
 
 Кожна команда повертає типізовану відповідь зі знімком нового стану та
-вердиктом ядра (Accepted / Rejected із зазначенням причини / NoOp / Hints /
+вердиктом кроку (Accepted / Rejected із зазначенням причини / NoOp / Hints /
 Tree). Відхилені кроки **не змінюють стан** — контракт fail-closed у стилі
 LCF діє наскрізно.
+
+Пакетна CLI-сесія (`DefaultReplSession`) перевіряє кожен крок тактики за
+допомогою `PatternKernelChecker` (перевіряючи канонічні форми тактик і
+розв’язуючи `apply NAME` у переданій області видимості `--lemma`). Повне
+семантичне закриття доведень виконують `verum verify` та
+`verum elaborate-proof`.
 
 ## Довідник підкоманд {#subcommand-reference}
 
@@ -117,13 +123,18 @@ Final state:
   "count": 4,
   "responses": [
     { "kind": "Accepted", "tactic": "intro h", "elapsed_ms": 0,
-      "snapshot": { "theorem_name": "succ_pos", ... } },
-    { "kind": "Accepted", "tactic": "apply succ_pos_lemma", ... },
-    { "kind": "Accepted", "tactic": "auto", ... },
-    { "kind": "Tree", "dot": "digraph proof_tree { ... }" }
+      "snapshot": { "theorem_name": "succ_pos", "goals": [...], "focused_goal_id": 0,
+        "focused_proposition": "succ(x) > 0", "open_goals": ["succ(x) > 0"],
+        "applied_steps": ["intro h"], "history_depth": 1, "redo_depth": 0 } },
+    { "kind": "Accepted", "tactic": "apply succ_pos_lemma", "elapsed_ms": 0, ... },
+    { "kind": "Accepted", "tactic": "auto", "elapsed_ms": 0, ... },
+    { "kind": "Tree", "dot": "digraph proof_tree {\n  ...\n}" }
   ],
   "summary": { "Accepted": 3, "Tree": 1 },
-  "final_state": { "history_depth": 3, "redo_depth": 0, ... }
+  "final_state": { "theorem_name": "succ_pos", "goals": [], "focused_goal_id": null,
+    "focused_proposition": "", "open_goals": [],
+    "applied_steps": ["intro h", "apply succ_pos_lemma", "auto"],
+    "history_depth": 3, "redo_depth": 0 }
 }
 ```
 
@@ -158,11 +169,13 @@ verum proof-repl tree \
 |---|---|
 | Порожній `--theorem` | `--theorem must be non-empty` |
 | Порожній `--goal` | `--goal must be non-empty` |
-| `--format` не `plain`/`json` | `--format must be 'plain' or 'json'` |
-| Некоректний `--lemma` (без `:::`) | `--lemma must be 'name:::signature[:::lineage]'` |
+| `--format` не `plain`/`json` | `--format must be 'plain' or 'json', got '<value>'` |
+| Некоректний `--lemma` (без `:::`) | ``--lemma must be `name:::signature[:::lineage]`, got `<value>` `` |
+| Порожнє ім’я або сигнатура `--lemma` | `--lemma name + signature must be non-empty` |
+| Голий `apply` без тактики | `line <N>: apply: tactic must be non-empty` |
 | Синтаксична помилка командного скрипту | `line <N>: <error>` |
-| Будь-яке відхилення ядром у `batch` | ненульовий вихід, `REPL rejected '<tactic>': <reason>` |
-| Будь-яке відхилення ядром у `tree` | ненульовий вихід, `tree: kernel rejected '<tactic>': <reason>` |
+| Будь-яке відхилення у `batch` | ненульовий вихід, ``REPL rejected `<tactic>`: <reason>`` |
+| Будь-яке відхилення у `tree` | ненульовий вихід, ``tree: kernel rejected `<tactic>`: <reason>`` |
 
 ## Область видимості лем {#lemma-scope}
 

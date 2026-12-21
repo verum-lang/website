@@ -57,7 +57,10 @@ verum llm-tactic models [--format plain|json]
 ### `propose`
 
 Run one round: ask the configured adapter for a tactic sequence;
-re-check every step with the kernel; emit the verdict.
+re-check every step through the gate; emit the verdict. Passing
+`--hint <TEXT>` runs the `echo` adapter (labelled with `--model`,
+which defaults to `mock`); omitting `--hint` runs the `mock`
+adapter with its default sequence (`intro`, `auto`).
 
 ```bash
 $ verum llm-tactic propose \
@@ -80,9 +83,14 @@ A garbage proposal:
 ```bash
 $ verum llm-tactic propose --theorem t --goal P \
     --hint "completely_invalid_step"
+Theorem      : t
+Goal         : P
+Model        : mock
+Prompt hash  : 7ef935c142f7d30b8f10757742bc366df6633c2dbe63ec2ef24fe43cf2a90ea4
+
 Verdict      : REJECTED
   failed at step #1
-  reason : unrecognised tactic shape 'completely_invalid_step' …
+  reason : unrecognised tactic shape 'completely_invalid_step' — accept only `apply NAME` or canonical tactics
 ```
 
 (Kernel rejection produces non-zero exit; CI catches this
@@ -156,9 +164,11 @@ just `ProtocolError`.
 |---|---|
 | `--theorem` empty | `--theorem must be non-empty` |
 | `--goal` empty | `--goal must be non-empty` |
-| `--format` not `plain`/`json` | `--format must be 'plain' or 'json'` |
-| `--lemma` malformed (no `:::`) | `--lemma must be 'name:::signature'` |
-| `--hyp` malformed (no `:`) | `--hyp must be 'name:type'` |
+| `--format` not `plain`/`json` | `--format must be 'plain' or 'json', got '<value>'` |
+| `--lemma` malformed (no `:::`) | ``--lemma must be `name:::signature`, got `<value>` `` |
+| `--lemma` empty name or signature | `--lemma name + signature must be non-empty` |
+| `--hyp` malformed (no `:`) | ``--hyp must be `name:type`, got `<value>` `` |
+| `--hyp` empty name or type | `--hyp name + type must be non-empty` |
 | Kernel rejected the proposal | non-zero exit, `kernel rejected the LLM proposal` |
 
 ## Persistence
@@ -196,31 +206,35 @@ This means:
 
 In every failure mode, **the kernel is the source of truth**.
 
+### Checking boundary
+
+In the CLI, `verum llm-tactic propose` runs `PatternKernelChecker`
+from `verum_verification::llm_tactic`, which validates each step's
+tactic head against the canonical tactic roster and verifies that
+every `apply NAME` target appears in the supplied `--lemma` list.
+Library and compiler consumers that hold a live
+`verum_kernel::AxiomRegistry` can use `KernelInferChecker` to enforce
+kernel-attested `apply NAME` resolution against registered axioms and
+definitions; full semantic proof discharge runs through
+`verum verify` and `verum elaborate-proof`.
+
 ## Local vs. cloud
 
-V0 ships two reference adapters (`mock` for tests, `echo` for
-hand-fed sequences).  Production adapters land via the same trait
-surface:
-
-- **Local on-device** — `llama.cpp`-style integration, fully
-  offline.  Suitable for sensitive proofs that can't leave the
-  user's machine.
-- **Cloud** — opt-in HTTP adapter with API-key configuration via
-  `verum.toml [llm]`.  Audit trail captures the model id +
-  hash-of-prompt + hash-of-completion so the proof remains
-  reproducible without sharing the prompt itself.
-
-Either adapter goes through the **same** kernel re-check, so you
-get the same soundness guarantee whether the proof was proposed by
-GPT-4o, a 7B-parameter local Llama, or a hand-fed hint.
+The CLI currently ships two reference adapters (`mock` for
+deterministic test runs and `echo` for hand-fed sequences supplied
+via `--hint`). External local on-device or remote HTTP adapters
+integrate through the same `verum_verification::llm_tactic::LlmTacticAdapter`
+Rust interface and pass through the same `KernelGate` re-check and
+JSONL `AuditTrail` recording (`model_id`, `prompt_hash`, and
+`completion_hash`).
 
 ## CI usage
 
 Pin the audit-trail event-count for a regression-test corpus so a
-future LLM regression surfaces immediately:
+future proposal regression surfaces immediately:
 
 ```bash
-# After running `verum verify` on the corpus with LLM-tactic enabled:
+# After recording proposals with `verum llm-tactic propose --persist`:
 EXPECTED_ACCEPTS=42
 ACCEPTS=$(verum llm-tactic audit-trail --format json \
           | jq '[.events[] | select(.kind == "KernelAccepted")] | length')

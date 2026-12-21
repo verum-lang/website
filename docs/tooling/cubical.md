@@ -57,24 +57,26 @@ $ verum cubical primitives
 Cubical primitive catalogue (17):
 
   Name           Category       Semantics
-  ──────────────  ──────────────  ──────────────────────────────
-  path           identity       Typed equality.  ...
-  refl           identity       Reflexivity.  ...
+  ────────────── ────────────── ────────────────────────────────────────────────────────────
+  path           identity       Typed equality.  `Path A x y` is the type of paths from `x` to `y` in `A`.  ...
+  path_over      identity       Heterogeneous path: equality between terms in fibres over a path.
+  refl           identity       Reflexivity.  Identity path on `x`.
   sym            path_ops       Path symmetry; reverse direction.
-  trans          path_ops       Path transitivity / composition.
-  ap             path_ops       Functorial action on paths.
-  apd            path_ops       Dependent functorial action.
-  j_rule         induction      Path induction.  Eliminator for `Path`.
-  transp         transport      Transport along a line of types.
-  coe            transport      Coerce a term across a path of types.
-  subst          transport      Substitute along a path.
-  hcomp          composition    Homogeneous composition (CCHM).
-  comp           composition    Heterogeneous composition.
-  glue           glue           Glue at face — univalence-enabling.
-  unglue         glue           Destructor for glue terms.
-  equiv          universe       Type of typed equivalences.
-  univalence     universe       Equivalence → path on the universe.
-  path_over      identity       Heterogeneous path over a base path.
+  trans          path_ops       Path transitivity / composition.  ...
+  ap             path_ops       Functorial action of a function on paths (congruence).
+  apd            path_ops       Dependent functorial action — produces a `PathOver` rather than a flat `Path`.
+  j_rule         induction      Path induction.  Eliminator for `Path` types — ...
+  transp         transport      Transport along a line of types.  ...
+  coe            transport      Coerce a term across a path of types.  ...
+  subst          transport      Substitute `x` for `y` along `p`.  ...
+  hcomp          composition    Homogeneous composition.  CCHM primitive that drives Kan-fibrancy: ...
+  comp           composition    Heterogeneous composition.  Dependent generalisation of `hcomp` — ...
+  glue           glue           Glue at face φ.  The univalence-enabling primitive: ...
+  unglue         glue           Destructor for glue terms — extract the underlying A-term.
+  equiv          universe       Type of typed equivalences.  ...
+  univalence     universe       Univalence.  Constructively derivable from `Glue`: ...
+
+Total: 17 primitive(s).  Inspect a single entry with `verum cubical explain <name>`.
 ```
 
 ### `explain`
@@ -110,13 +112,13 @@ names produce a non-zero exit.
 ### `rules`
 
 The full computation-rule inventory — every reduction rule the
-catalogue documents.  V0 ships **30 canonical rules** covering
-identity (path-refl, path-J), path operations (sym-refl,
-trans-assoc, ap-trans, apd-refl), transport (transp-fill,
-coe-uncurry, subst-refl), composition (hcomp-id-when-empty-system,
-comp-collapses-to-hcomp), glue (glue-on-true-face, unglue-glue),
-equivalence (equiv-id, equiv-trans, equiv-sym), and univalence
-(ua-id, ua-trans, ua-sym, ua-unique).
+catalogue documents.  The catalogue documents **32 canonical rules** covering
+identity (`path-refl`, `path-J`, `path-J-refl-elim`), path operations (`sym-sym-id`,
+`sym-refl`, `trans-assoc`, `ap-trans`, `apd-refl`), transport (`transp-const`,
+`transp-fill`, `coe-uncurry`, `subst-refl`), composition (`hcomp-id-when-empty-system`,
+`comp-collapses-to-hcomp`), glue (`glue-on-true-face`, `glue-on-false-face`,
+`glue-equiv`, `unglue-glue`), equivalence (`equiv-id`, `equiv-trans`, `equiv-sym`),
+and univalence (`ua-id`, `ua-trans`, `ua-sym`, `ua-unique`).
 
 ```bash
 $ verum cubical rules --output markdown
@@ -217,10 +219,14 @@ before simplification. Normalization preserves the distinction between the
 two endpoint faces and the whole interval.
 
 The named kernel supports ordinary path transport and dependent-path
-formation. It refuses `HComp`, `Glue` and higher inductive elimination until
-their respective boundary and coherence judgments are implemented. The
-catalogue's mathematical rules describe these operations; they are not
-proofs that every operation is implemented. See
+formation. General `CoreTerm::HComp`, arbitrary `CoreTerm::Glue`, and higher
+inductive elimination are refused by `verum_kernel::infer` until their
+full boundary and coherence judgments are implemented, while
+`verum_kernel::total_glue` provides derived strict-isomorphism Glue rules
+(`TotalGlue`, `PartialGlue`, `GlueCover`) over total faces and finite
+partial covers. The catalogue's mathematical rules describe the full
+cubical operations; they are not proofs that every operation is
+implemented in general. See
 [cubical proof boundaries](/docs/verification/cubical-hott#computational-univalence).
 
 ## CI usage
@@ -230,7 +236,7 @@ removes a primitive without updating downstream consumers fails:
 
 ```bash
 verum cubical primitives --output json | jq '.count' | grep -q '^17$'
-verum cubical rules      --output json | jq '.count' | grep -q '^30$'
+verum cubical rules      --output json | jq '.count' | grep -q '^32$'
 ```
 
 ## Cross-references
@@ -244,6 +250,3 @@ verum cubical rules      --output json | jq '.count' | grep -q '^30$'
 - **[Auto-paper generator](/docs/tooling/auto-paper)** — every
   primitive's `doc_anchor` is consumed for stable cross-format
   hyperlinks in rendered papers.
-- **[Tactic catalogue](/docs/tooling/tactic-catalogue)** — the
-  surface where you'd cite `transp`, `J`, `glue`, etc. in a
-  proof body.

@@ -4,7 +4,7 @@ title: Beweisentwurf
 description: "Verum-Dokumentation: Beweisentwurf."
 locale: "de"
 canonicalId: "tooling/proof-drafting"
-canonicalSha256: "4e06cae364032315"
+canonicalSha256: "6b9891f7941457c5"
 slug: "/de/docs/tooling/proof-drafting"
 ---
 
@@ -33,7 +33,7 @@ Die Vorschlags-Engine projiziert diesen Zustand auf eine rangierte Liste von
 - `snippet` — einen direkt einfügbaren Taktikaufruf (z. B. `apply succ_pos`).
 - `rationale` — eine einzeilige Begründung.
 - `score` — Wahrscheinlichkeit in `[0, 1]`.
-- `category` — `lemma` / `tactic` / `navigation` / `rewriting` / `llm`.
+- `category` — `lemma` / `tactic` / `navigation` / `rewrite` / `llm`.
 
 Die CLI ist die Transportschicht: Ihr Editor, Build-Skript oder Ihre Shell
 ruft den Befehl auf und liest die strukturierte Ausgabe ein. Dieselben
@@ -70,14 +70,18 @@ $ verum proof-draft \
     --max 5
 Goal: forall x. x > 0 -> succ(x) > 0
 Theorem: thm
-Suggestions (3):
+Suggestions (5):
 
-  1. [1.00 | lemma]      apply succ_pos;
-     ↪ direct match — lemma's conclusion unifies with the goal
+  1. [1.00 | lemma] apply succ_pos;
+     ↪ lemma succ_pos (core) — score 1.00, signature forall x. x > 0 -> succ(x) > 0
   2. [0.60 | navigation] intro h;
-     ↪ Π-shaped goal — introducing the antecedent simplifies further dispatch
-  3. [0.20 | tactic]     apply auto;
-     ↪ fallback portfolio dispatch
+     ↪ goal is a Π-type / implication — introduce the hypothesis as `h`
+  3. [0.20 | tactic] apply auto;
+     ↪ automated formal verification + tactic-registry search (verify=formal)
+  4. [0.18 | tactic] apply lia;
+     ↪ linear-integer-arithmetic decision procedure (kernel-checkable witness)
+  5. [0.16 | tactic] apply decide;
+     ↪ boolean-tautology truth-table decision (kernel-checkable witness)
 ```
 
 `--max` kürzt die rangierte Liste (Standard: 5). `--format json` gibt eine
@@ -88,14 +92,13 @@ strukturierte Nutzlast für die IDE-Integration aus:
   "schema_version": 1,
   "theorem": "thm",
   "goal": "forall x. x > 0 -> succ(x) > 0",
-  "suggestion_count": 3,
+  "suggestion_count": 5,
   "suggestions": [
-    { "snippet": "apply succ_pos;", "rationale": "...",
-      "score": 1.0, "category": "lemma" },
-    { "snippet": "intro h;",         "rationale": "...",
-      "score": 0.6, "category": "navigation" },
-    { "snippet": "apply auto;",      "rationale": "...",
-      "score": 0.2, "category": "tactic" }
+    { "snippet": "apply succ_pos;", "rationale": "lemma succ_pos (core) — score 1.00, signature forall x. x > 0 -> succ(x) > 0", "score": 1.0000, "category": "lemma" },
+    { "snippet": "intro h;", "rationale": "goal is a Π-type / implication — introduce the hypothesis as `h`", "score": 0.6000, "category": "navigation" },
+    { "snippet": "apply auto;", "rationale": "automated formal verification + tactic-registry search (verify=formal)", "score": 0.2000, "category": "tactic" },
+    { "snippet": "apply lia;", "rationale": "linear-integer-arithmetic decision procedure (kernel-checkable witness)", "score": 0.1800, "category": "tactic" },
+    { "snippet": "apply decide;", "rationale": "boolean-tautology truth-table decision (kernel-checkable witness)", "score": 0.1600, "category": "tactic" }
   ]
 }
 ```
@@ -111,7 +114,8 @@ Die Standard-Engine folgt drei Regeln:
    Implikation, bietet die Engine den entsprechenden Navigationsschritt
    (`intro h`, `witness e` usw.) mit einem Score ≥ 0.6 an.
 3. **Immer ein Rückfall-Vorschlag.** Selbst wenn kein direkter Treffer
-   existiert, gibt die Engine mindestens `apply auto;` mit Score 0.2 aus, damit
+   existiert, gibt die Engine Rückfall-Taktikkandidaten aus (`apply auto;`
+   mit 0.20, `apply lia;` mit 0.18 und `apply decide;` mit 0.16), damit
    der Benutzer niemals vor einer leeren Liste steht.
 
 Vorschläge mit Score 0 werden herausgefiltert: Lemmata, deren Signaturen
@@ -127,8 +131,8 @@ Der Handler validiert Eingaben vorab und liefert umsetzbare Fehlermeldungen:
 | `--theorem` leer | `--theorem must be non-empty` |
 | `--goal` leer | `--goal must be non-empty` |
 | `--max 0` | `--max must be > 0` |
-| `--format` nicht `plain` / `json` | `--format must be 'plain' or 'json'` |
-| `--lemma` fehlerhaft formatiert (kein `:::`) | `--lemma must be name:::signature[:::lineage]` |
+| `--format` nicht `plain` / `json` | `--format must be 'plain' or 'json', got '<value>'` |
+| `--lemma` fehlerhaft formatiert (kein `:::`) | ``--lemma must be `name:::signature[:::lineage]`, got `<value>` `` |
 | `--lemma` mit leerem `name` | `--lemma name component must be non-empty` |
 | `--lemma` mit leerer `signature` | `--lemma signature component must be non-empty` |
 
@@ -177,12 +181,12 @@ IDE-Integrationen aktualisieren bei jedem Tastenanschlag automatisch.
 
 ## Komposition benutzerdefinierter Vorschlags-Engines {#composing-custom-suggestion-engines}
 
-Projektlokale Engines können neben der Standard-Engine laufen: ein
-LLM-Taktik-Adapter, der ein Sprachmodell nach Vervollständigungen fragt, ein
-Registry-Suchadapter, der Lemmanamen per Fuzzy-Suche abgleicht, usw. Die CLI
-verwendet die vom Projekt konfigurierte Engine; zusammengeführte Vorschläge
-werden nach Score neu sortiert, wobei Gleichstände nach Quellreihenfolge
-aufgelöst werden.
+Die CLI `verum proof-draft` führt `DefaultSuggestionEngine` aus. Bibliotheks-
+und IDE-Integrationen können zusätzliche Backends für
+`verum_verification::proof_drafting::SuggestionEngine` implementieren und
+kombinieren — etwa einen Vorschlagsadapter oder einen Fuzzy-Matcher für die
+Registry-Suche — und deren `Suggestion`-Listen zusammenführen sowie nach
+Score neu sortieren, bevor sie dem Benutzer präsentiert werden.
 
 ## Querverweise {#cross-references}
 

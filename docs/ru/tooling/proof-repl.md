@@ -4,7 +4,7 @@ title: "REPL для доказательств"
 description: "Документация Verum: REPL для доказательств."
 locale: "ru"
 canonicalId: "tooling/proof-repl"
-canonicalSha256: "169fb748c1ad9d44"
+canonicalSha256: "995ac8463532cf4a"
 slug: "/ru/docs/tooling/proof-repl"
 ---
 
@@ -26,7 +26,9 @@ slug: "/ru/docs/tooling/proof-repl"
 2. **Стек истории** принятых тактик — каждый успешный вызов `apply` помещает шаг в стек. Команда `undo` переносит верхний элемент в стек повтора; новый `apply` после `undo` очищает стек повтора.
 3. **Дерево доказательства** — ориентированный ациклический граф принятых шагов, пригодный для визуализации в формате Graphviz DOT.
 
-Каждая команда возвращает типизированный ответ, содержащий снимок нового состояния и вердикт ядра (Accepted / Rejected с причиной / NoOp / Hints / Tree). Отклонённые шаги **не изменяют состояние** — сохраняется контракт LCF с безопасным отказом при ошибке.
+Каждая команда возвращает типизированный ответ, содержащий снимок нового состояния и вердикт шага (Accepted / Rejected с причиной / NoOp / Hints / Tree). Отклонённые шаги **не изменяют состояние** — сохраняется контракт LCF с безопасным отказом при ошибке.
+
+Пакетная сессия CLI (`DefaultReplSession`) проверяет каждый шаг тактики через `PatternKernelChecker` (проверяя канонические формы тактик и разрешая `apply NAME` в переданной области видимости `--lemma`). Полная семантическая проверка доказательства выполняется командами `verum verify` и `verum elaborate-proof`.
 
 ## Справочник подкоманд {#subcommand-reference}
 
@@ -101,13 +103,18 @@ Final state:
   "count": 4,
   "responses": [
     { "kind": "Accepted", "tactic": "intro h", "elapsed_ms": 0,
-      "snapshot": { "theorem_name": "succ_pos", ... } },
-    { "kind": "Accepted", "tactic": "apply succ_pos_lemma", ... },
-    { "kind": "Accepted", "tactic": "auto", ... },
-    { "kind": "Tree", "dot": "digraph proof_tree { ... }" }
+      "snapshot": { "theorem_name": "succ_pos", "goals": [...], "focused_goal_id": 0,
+        "focused_proposition": "succ(x) > 0", "open_goals": ["succ(x) > 0"],
+        "applied_steps": ["intro h"], "history_depth": 1, "redo_depth": 0 } },
+    { "kind": "Accepted", "tactic": "apply succ_pos_lemma", "elapsed_ms": 0, ... },
+    { "kind": "Accepted", "tactic": "auto", "elapsed_ms": 0, ... },
+    { "kind": "Tree", "dot": "digraph proof_tree {\n  ...\n}" }
   ],
   "summary": { "Accepted": 3, "Tree": 1 },
-  "final_state": { "history_depth": 3, "redo_depth": 0, ... }
+  "final_state": { "theorem_name": "succ_pos", "goals": [], "focused_goal_id": null,
+    "focused_proposition": "", "open_goals": [],
+    "applied_steps": ["intro h", "apply succ_pos_lemma", "auto"],
+    "history_depth": 3, "redo_depth": 0 }
 }
 ```
 
@@ -137,11 +144,13 @@ verum proof-repl tree \
 |---|---|
 | `--theorem` пустой | `--theorem must be non-empty` |
 | `--goal` пустой | `--goal must be non-empty` |
-| `--format` не `plain`/`json` | `--format must be 'plain' or 'json'` |
-| `--lemma` некорректен (нет `:::`) | `--lemma must be 'name:::signature[:::lineage]'` |
+| `--format` не `plain`/`json` | `--format must be 'plain' or 'json', got '<value>'` |
+| `--lemma` некорректен (нет `:::`) | ``--lemma must be `name:::signature[:::lineage]`, got `<value>` `` |
+| `--lemma` с пустым именем или сигнатурой | `--lemma name + signature must be non-empty` |
+| Голый `apply` без тактики | `line <N>: apply: tactic must be non-empty` |
 | Синтаксическая ошибка в командном сценарии | `line <N>: <error>` |
-| Любое отклонение ядром в режиме `batch` | ненулевой код выхода, `REPL rejected '<tactic>': <reason>` |
-| Любое отклонение ядром в режиме `tree` | ненулевой код выхода, `tree: kernel rejected '<tactic>': <reason>` |
+| Любое отклонение в режиме `batch` | ненулевой код выхода, ``REPL rejected `<tactic>`: <reason>`` |
+| Любое отклонение в режиме `tree` | ненулевой код выхода, ``tree: kernel rejected `<tactic>`: <reason>`` |
 
 ## Область видимости лемм {#lemma-scope}
 

@@ -4,7 +4,7 @@ title: Biblioteca estándar dual OC / DC (Actic)
 description: "Documentación de Verum: Biblioteca estándar dual OC / DC (Actic)."
 locale: "es"
 canonicalId: "verification/actic-dual"
-canonicalSha256: "f86b38d8b5e5d7e8"
+canonicalSha256: "503fdfed7719e2af"
 slug: "/es/docs/verification/actic-dual"
 ---
 
@@ -53,8 +53,8 @@ mitades de la dualidad como biblioteca estándar. El lado DC permite:
 ## 2. Las ocho primitivas ε {#2-the-eight-ε-primitives}
 
 `core.action.primitives` proporciona siete actos primitivos canónicos
-de Diakrisis más la extensión de catálogo `ε_classify` introducida por
-(ecosistema OWL 2 V1). Los ocho son hojas del dual Actic:
+de Diakrisis más la extensión de catálogo `ε_classify` para clasificación
+ontológica y comprobaciones de subsunción. Los ocho son hojas del dual Actic:
 
 | Primitiva | Nombre de superficie | Intención en Diakrisis |
 |---|---|---|
@@ -74,12 +74,22 @@ código de usuario pueda hacer concordancia de patrones sobre la *clase*
 de ε sin enumerar los ocho casos.
 
 ```verum
-mount core.action.primitives;
+mount core.action.primitives.{
+    EpsilonProve,
+    EpsilonObserve,
+    EpsilonMath,
+    primitive_as_text,
+    is_proof_producing,
+    is_observational,
+    is_constructive,
+};
 
-assert(primitive_as_text(EpsilonProve) == "ε_prove");
-assert(is_proof_producing(EpsilonProve));
-assert(is_observational(EpsilonObserve));
-assert(is_constructive(EpsilonMath));
+fn check_primitives() {
+    assert(primitive_as_text(EpsilonProve) == "ε_prove");
+    assert(is_proof_producing(EpsilonProve));
+    assert(is_observational(EpsilonObserve));
+    assert(is_constructive(EpsilonMath));
+}
 ```
 
 ---
@@ -154,14 +164,16 @@ los dos.
 ```verum
 public fn epsilon(alpha: Articulation) -> Enactment {
     Enactment {
-        name:            "ε(".concat(articulation_as_text(alpha)).concat(")"),
+        name:            "ε(".concat(articulation_as_text(alpha.clone())).concat(")"),
         steps:           List.new(),
         activation_rank: 0,
         articulation:    alpha,
     }
 }
 
-public fn alpha_of(e: Enactment) -> Articulation = e.articulation;
+public fn alpha_of(e: Enactment) -> Articulation {
+    e.articulation
+}
 
 public fn is_adjoint(alpha: Articulation, e: Enactment) -> Bool {
     articulation_eq(alpha, alpha_of(e))
@@ -228,7 +240,13 @@ public type AuditVerdict is
 
 public fn verify_epsilon(declared: Primitive, observed: Enactment) -> AuditVerdict;
 
-public type ConsistencyReport is { ... };
+public type ConsistencyReport is {
+    epsilon: Text,
+    declared_count: Int,
+    consistent_count: Int,
+    divergent_count: Int,
+};
+
 public fn gauge_consistency(epsilon: Primitive, observed: List<Enactment>) -> ConsistencyReport;
 ```
 
@@ -246,13 +264,13 @@ producir un testigo de prueba devuelve `TooStrong`; declarar
 
 ```verum
 @enact(epsilon: "ε_prove")
-public fn prove_yoneda() -> Proven<Yoneda> using [Theorem] { ... }
+public fn prove_yoneda() -> Proven<Yoneda> using [Theorem];
 
 @enact(epsilon = "ε_observe")
-public fn read_state() -> State using [Database] { ... }
+public fn read_state() -> State using [Database];
 
 @enact("ε_construct")
-public fn build_witness() -> Witness { ... }
+public fn build_witness() -> Witness;
 ```
 
 Tres formas de superficie equivalentes:
@@ -263,16 +281,18 @@ Tres formas de superficie equivalentes:
 | `@enact(epsilon = "...")` | argumento nominal con signo igual ⇒ la misma forma `Binary Assign` |
 | `@enact("...")` | posicional ⇒ literal de cadena simple |
 
-El analizador `EnactAttr::from_attribute` acepta las tres; la
-canonización mapea los nombres alternativos en ASCII (`epsilon_prove`,
-`epsilon_decide`, …) a sus primitivas Unicode (`ε_prove`,
-`ε_decide`).
+El analizador `EnactAttr::from_attribute` acepta las tres.
+La canonización acepta tanto los ocho nombres de primitivas (mapeando
+formas alternativas en ASCII como `epsilon_prove` y `epsilon_decide` a `ε_prove`,
+`ε_decide`, …) como coordenadas ordinales en forma normal de Cantor (`"0"`,
+`"ω"`, `"ω+k"`, `"ω·n+k"`, `"ω²"`, `"Ω"`, además de grafías ASCII como
+`"omega"` y `"omega^2"`).
 
-`verum audit --epsilon src/` recorre el proyecto e imprime la
-distribución ε: cuántas funciones residen en cada categoría ε. Los
-marcadores mal formados (primitiva desconocida, argumento faltante) se
-señalan junto con la lista canónica de primitivas como sugerencia de
-corrección.
+`verum audit --epsilon` (opcionalmente con `--format json`) recorre el
+proyecto con raíz en `verum.toml` e imprime la distribución ε: cuántas
+declaraciones residen en cada categoría ε. Los marcadores mal formados
+(primitiva u ordinal desconocidos, argumento faltante) se señalan junto con la
+lista canónica de primitivas como sugerencia de corrección.
 
 ---
 
@@ -284,7 +304,7 @@ canónicas (Caps. 03–05), los teoremas del lado Actic (Cap. 06), el
 argumento de solidez (Caps. 07–08) y un mapeo a la biblioteca estándar
 de Verum (Cap. 09). La implementación de Verum coincide literalmente
 con el mapeo del Cap. 09 para las siete primitivas y los nombres de las
-operaciones canónicas; diverge en dos puntos:
+operaciones canónicas; diverge en tres puntos:
 
 | Aspecto | Esbozo de Diakrisis | Implementación en Verum |
 |---|---|---|
@@ -302,42 +322,47 @@ la maquinaria para las formas estrictas y transfinitas.
 ## 7. Ejemplo práctico — la actualización `prove_yoneda` {#7-worked-example-the-proveyoneda-enactment}
 
 ```verum
-mount core.action.*;
+mount core.action.primitives.{EpsilonObserve, EpsilonMath, EpsilonProve};
+mount core.action.articulation.{Articulation, articulation_new};
+mount core.action.enactments.{Enactment, compose, primitive_enact, epsilon, is_adjoint};
+mount core.action.verify.{verify_epsilon, verdict_as_text, Consistent};
 
-let alpha: Articulation = articulation_new(
-    "lurie_htt",
-    "Lurie 2009 — HTT 6.2.2.7",
-    "yoneda_embedding_fully_faithful",
-);
+fn main() {
+    let alpha: Articulation = articulation_new(
+        "lurie_htt",
+        "Lurie 2009 — HTT 6.2.2.7",
+        "yoneda_embedding_fully_faithful",
+    );
 
-// Construir una actualización productora de pruebas sobre la articulación Lurie HTT.
-let e: Enactment = compose(
-    primitive_enact(EpsilonObserve),    // observar el diagrama
-    compose(
-        primitive_enact(EpsilonMath),   // paso de razonamiento matemático
-        primitive_enact(EpsilonProve),  // producir el testigo
-    ),
-);
+    // Construir una actualización productora de pruebas sobre la articulación Lurie HTT.
+    let e: Enactment = compose(
+        primitive_enact(EpsilonObserve),    // observar el diagrama
+        compose(
+            primitive_enact(EpsilonMath),   // paso de razonamiento matemático
+            primitive_enact(EpsilonProve),  // producir el testigo
+        ),
+    );
 
-// alpha_of devuelve "actic.raw" porque la cadena se construyó a partir de
-// primitivas puras; para adjuntar la articulación Lurie HTT, componer con
-// epsilon(alpha):
-let attached: Enactment = compose(epsilon(alpha.clone()), e);
+    // alpha_of devuelve "actic.raw" porque la cadena se construyó a partir de
+    // primitivas puras; para adjuntar la articulación Lurie HTT, componer con
+    // epsilon(alpha):
+    let attached: Enactment = compose(epsilon(alpha.clone()), e);
 
-// Unidad de la adjunción: alpha_of realiza el viaje de ida y vuelta de la articulación.
-assert(is_adjoint(alpha.clone(), attached.clone()));
+    // Unidad de la adjunción: alpha_of realiza el viaje de ida y vuelta de la articulación.
+    assert(is_adjoint(alpha.clone(), attached.clone()));
 
-// Auditoría ε: ε_prove declarado debe coincidir con la cadena observada.
-match verify_epsilon(EpsilonProve, attached) {
-    Consistent => print("ok"),
-    other      => panic(verdict_as_text(other)),
+    // Auditoría ε: ε_prove declarado debe coincidir con la cadena observada.
+    match verify_epsilon(EpsilonProve, attached) {
+        Consistent => print("ok"),
+        other      => panic(verdict_as_text(other)),
+    }
 }
 ```
 
 El ejemplo ilustra las tres capas operacionales:
 
 1. **Composición de primitivas** — encadenamiento secuencial `then` de
-   las siete primitivas ε.
+   las primitivas ε.
 2. **Adjunto de articulación** — `compose(epsilon(α), e)` eleva una
    cadena pura a una cadena asociada a un fundamento Rich específico.
 3. **Auditoría** — `verify_epsilon` decide si la intención declarada
@@ -359,15 +384,14 @@ El ejemplo ilustra las tres capas operacionales:
 
 ## 9. Lecturas adicionales {#9-further-reading}
 
-- [Coherencia operacional (avance de biblioteca estándar VVA-6)](coherence.md) —
-  M4.E `core/verify/coherence.vr`: el protocolo portador
-  `CoherenceCert` que operacionaliza la dualidad AC/OC en la capa de
-  estrategia `@verify(coherent)`. Proporciona el testigo bidireccional
-  α-cert ⟺ ε-cert consumido por `verum audit --coherent`.
+- [Coherencia operacional](coherence.md) — `core/verify/coherence.vr`:
+  el protocolo portador `CoherenceCert` que operacionaliza la dualidad
+  AC/OC en la capa de estrategia `@verify(coherent)`. Proporciona el
+  testigo bidireccional α-cert ⟺ ε-cert consumido por
+  `verum audit --coherent`.
 - [Auditorías de consistencia de coordenadas + solidez de marcos](coord-consistency-audit.md)
-  — los analizadores de auditoría M4.A / M4.B que realizan validación
-  cruzada de las citas de `Articulation` en tiempo de auditoría del
-  corpus.
+  — analizadores de auditoría que realizan validación cruzada de las citas
+  de `Articulation` en tiempo de auditoría del corpus.
 - [Coordenada MSFS](msfs-coord.md) — `core.theory_interop` y la
   proyección sobre el retículo `(Framework, ν, τ)` que consume
   `Articulation`.
@@ -385,7 +409,7 @@ completa de confianza):
 
 | Módulo | Rol |
 |---|---|
-| `verum_kernel::eps_mu` | Maquinaria de coherencia estilo ε-μ; incluye los predicados `check_eps_mu_coherence` y `check_eps_mu_coherence_v3_final` que invocan las estrategias `@verify(coherent_*)`. |
+| `verum_kernel::eps_mu` | Maquinaria de coherencia estilo ε-μ; incluye los predicados `check_eps_mu_coherence` (estrictamente de fallo cerrado), `check_eps_mu_coherence_with_witness` y `check_eps_mu_coherence_v3_final` (con registro de auditoría) que invocan las estrategias `@verify(coherent_*)`. |
 | `verum_kernel::diakrisis_bridge` | Frontera confiable para la canonización universal de K-Round-Trip. Cada `BridgeId` admitido nombra un resultado específico de un preprint de Diakrisis (párrafo + número de teorema) — p. ej. `BridgeId::ConfluenceOfModalRewrite` cita el Teorema 16.10 de Diakrisis. Cuando el preprint se resuelve y el resultado aterriza como algoritmo estructural, se elimina la admisión correspondiente y los sitios de llamada se vuelven a comprobar contra el lema ya derivable. |
 | `verum_kernel::adjoint_functor` | Pares adjuntos L ⊣ R — la infraestructura categórica que instancia el par α ⊣ ε. |
 
@@ -396,7 +420,6 @@ rastrear qué resultados de preprints de Diakrisis siguen admitidos frente
 a los ya descargados. Véase
 [Protocolo de auditoría](../architecture-types/audit-protocol.md).
 
-- 
 - Diakrisis Cap. 12-actic — la especificación previa que esta capa
   implementa. Capítulos clave: Cap. 02 (la primitiva AC y la lista de
   primitivas ε), Cap. 04 (el teorema de dualidad 108.T), Cap. 09

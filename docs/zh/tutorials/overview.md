@@ -5,7 +5,7 @@ description: 多步骤引导式实战构建。从零开始打造可运行的程�
 slug: "/zh/docs/tutorials"
 locale: "zh"
 canonicalId: "tutorials/overview"
-canonicalSha256: "615f5b0b147d6b06"
+canonicalSha256: "5e56947b897a4ba4"
 ---
 
 # 教程 {#tutorials}
@@ -24,7 +24,8 @@ canonicalSha256: "615f5b0b147d6b06"
 | 如果你想学习……                                            | 请从这里开始                                                            |
 |----------------------------------------------------------|-----------------------------------------------------------------------|
 | 通过一个小项目端到端体验这门语言                          | **[带类型的 CLI 工具](/zh/docs/tutorials/cli-tool)**                   |
-| 精化类型与 SMT 验证                                       | **[精化类型](/zh/docs/tutorials/refinement-types)**                    |
+| 单元测试、`@test_case`、属性测试与基准测试                 | **[测试实战演练](/zh/docs/tutorials/testing-walkthrough)**             |
+| 精化类型与形式化验证                                       | **[精化类型](/zh/docs/tutorials/refinement-types)**                    |
 | 模式匹配、`match`、活跃模式                               | **[模式匹配](/zh/docs/tutorials/pattern-matching)**                    |
 | 协议与类 trait 的泛型编程                                 | **[协议](/zh/docs/tutorials/protocols)**                               |
 | 上下文注入（依赖注入）                                    | **[上下文系统](/zh/docs/tutorials/context-system)**                    |
@@ -36,13 +37,23 @@ canonicalSha256: "615f5b0b147d6b06"
 
 ### [构建一个带类型的 CLI 工具](/zh/docs/tutorials/cli-tool) — 30 分钟 {#build-a-typed-cli-tool-30-min}
 
-构建一个小型命令行日志分析器，读取配置文件并输出 JSON 报告。
+构建 `wordcount`——一个命令行行数、单词数与字节数统计工具，支持命令行标志、文本/JSON/CSV 输出格式、单元测试以及基准测试。
 
-- **学到什么**：`Result`、`?` 错误传播、文件 I/O、上下文注入（`using [FileSystem, IO]`）、格式化字符串、单元测试。
+- **学到什么**：`Result`、`?` 错误传播、命令行参数（`core.base.env`）、文件 I/O（`core.io.fs`、`Path`）、格式化字符串、`tests/` 中的单元测试以及 `@bench`。
 - **前置要求**：无。
-- **另请参阅**：[cookbook/file-io](/zh/docs/cookbook/file-io)、
-  [cookbook/json](/zh/docs/cookbook/json)、
+- **另请参阅**：[cookbook/cli-tool](/zh/docs/cookbook/cli-tool)、
+  [cookbook/file-io](/zh/docs/cookbook/file-io)、
   [language/error-handling](/zh/docs/language/error-handling)。
+
+### [测试实战演练](/zh/docs/tutorials/testing-walkthrough) — 30 分钟 {#testing-walkthrough-30-min}
+
+构建一个小型文本工具库，并将其测试套件从单个 `@test` 逐步扩展到 `@test_case` 表格用例、`@property` 收缩与回归锁定、CI 输出格式以及 `@bench` 基线。
+
+- **学到什么**：`@test`、`@test_case`、`@property`、集成收缩（integrated shrinking）、`pbt-regressions.json`、`--interp` 与 `--aot`、JUnit / SARIF / TAP 输出以及 `verum bench` 基线。
+- **前置要求**：无。
+- **另请参阅**：[tooling/testing](/zh/docs/tooling/testing)、
+  [tooling/property-testing](/zh/docs/tooling/property-testing)、
+  [guides/testing-best-practices](/zh/docs/guides/testing-best-practices)。
 
 ### [模式匹配](/zh/docs/tutorials/pattern-matching) — 30 分钟 {#pattern-matching-30-min}
 
@@ -86,6 +97,15 @@ canonicalSha256: "615f5b0b147d6b06"
 - **前置要求**：CLI 教程（了解项目结构）。
 - **另请参阅**：[cookbook/http-server](/zh/docs/cookbook/http-server)、
   [language/async-concurrency](/zh/docs/language/async-concurrency)。
+
+### [构建一个经验证的 HTTP/3 服务](/zh/docs/tutorials/h3-service) — 75 分钟 {#build-a-verified-http-3-service-75-min}
+
+构建 `tickr`——一个基于 QUIC 与 TLS 1.3 的事件流 HTTP/3 服务，具备精化类型主题与由 `nursery` 限定边界的扇出机制。
+
+- **学到什么**：TLS 1.3 证书配置、`H3Server`、QUIC 监听器、精化类型订阅主题、Server-Sent Events 流式传输与可观测性。
+- **前置要求**：HTTP 服务教程或 HTTP/3 服务器配方。
+- **另请参阅**：[cookbook/h3-server](/zh/docs/cookbook/h3-server)、
+  [cookbook/refinements](/zh/docs/cookbook/refinements)。
 
 ### [上下文系统](/zh/docs/tutorials/context-system) — 30 分钟 {#context-system-30-min}
 

@@ -5,7 +5,7 @@ description: Réalisations guidées en plusieurs étapes. Passez de zéro à un 
 slug: "/fr/docs/tutorials"
 locale: "fr"
 canonicalId: "tutorials/overview"
-canonicalSha256: "615f5b0b147d6b06"
+canonicalSha256: "5e56947b897a4ba4"
 ---
 
 # Tutoriels {#tutorials}
@@ -26,8 +26,9 @@ Consultez les **[Recettes (Cookbook)](/fr/docs/cookbook)**.
 
 | Si vous voulez apprendre…                                             | Commencez par                                                         |
 |-----------------------------------------------------------------------|-----------------------------------------------------------------------|
-| Le langage de bout en bout via un petit projet                        | **[Outil CLI typé](/fr/docs/tutorials/cli-tool)**                        |
-| Les types de raffinement et la vérification SMT                       | **[Types de raffinement](/fr/docs/tutorials/refinement-types)**              |
+| Le langage de bout en bout via un petit projet                             | **[Outil CLI typé](/fr/docs/tutorials/cli-tool)**                        |
+| Les tests unitaires, `@test_case`, les tests par propriétés et les benches | **[Guide pratique des tests](/fr/docs/tutorials/testing-walkthrough)**   |
+| Les types de raffinement et la vérification formelle                       | **[Types de raffinement](/fr/docs/tutorials/refinement-types)**          |
 | Le filtrage par motif, `match`, motifs actifs                         | **[Filtrage par motif](/fr/docs/tutorials/pattern-matching)**              |
 | Les protocoles et la programmation générique par traits               | **[Protocoles](/fr/docs/tutorials/protocols)**                            |
 | L’injection de contextes (DI)                                         | **[Système de contextes](/fr/docs/tutorials/context-system)**                  |
@@ -39,16 +40,32 @@ Consultez les **[Recettes (Cookbook)](/fr/docs/cookbook)**.
 
 ### [Construire un outil CLI typé](/fr/docs/tutorials/cli-tool) — 30 min {#build-a-typed-cli-tool-30-min}
 
-Construisez un petit analyseur de journaux en ligne de commande qui lit un
-fichier de configuration et émet un rapport JSON.
+Construisez `wordcount`, un compteur de lignes, de mots et d’octets en ligne
+de commande avec des options, des formats de sortie texte/JSON/CSV, des tests
+unitaires et un benchmark.
 
-- **Enseigne** : `Result`, propagation d’erreurs `?`, E/S sur fichiers,
-  injection de contextes (`using [FileSystem, IO]`), chaînes de formatage,
-  tests unitaires.
+- **Enseigne** : `Result`, propagation d’erreurs `?`, arguments de ligne de
+  commande (`core.base.env`), E/S sur fichiers (`core.io.fs`, `Path`), chaînes
+  de formatage, tests unitaires dans `tests/` et `@bench`.
 - **Prérequis** : aucun.
-- **Voir aussi** : [cookbook/file-io](/fr/docs/cookbook/file-io),
-  [cookbook/json](/fr/docs/cookbook/json),
+- **Voir aussi** : [cookbook/cli-tool](/fr/docs/cookbook/cli-tool),
+  [cookbook/file-io](/fr/docs/cookbook/file-io),
   [language/error-handling](/fr/docs/language/error-handling).
+
+### [Guide pratique des tests](/fr/docs/tutorials/testing-walkthrough) — 30 min {#testing-walkthrough-30-min}
+
+Construisez une petite bibliothèque d’utilitaires textuels et faites grandir
+sa suite d’un simple `@test` jusqu’aux tableaux `@test_case`, à la réduction
+et au verrouillage de régressions `@property`, aux formats CI et aux
+références `@bench`.
+
+- **Enseigne** : `@test`, `@test_case`, `@property`, réduction intégrée,
+  `pbt-regressions.json`, `--interp` vs `--aot`, sorties JUnit / SARIF / TAP
+  et références `verum bench`.
+- **Prérequis** : aucun.
+- **Voir aussi** : [tooling/testing](/fr/docs/tooling/testing),
+  [tooling/property-testing](/fr/docs/tooling/property-testing),
+  [guides/testing-best-practices](/fr/docs/guides/testing-best-practices).
 
 ### [Filtrage par motif](/fr/docs/tutorials/pattern-matching) — 30 min {#pattern-matching-30-min}
 
@@ -103,6 +120,19 @@ injecté par contexte et de la concurrence structurée.
 - **Prérequis** : tutoriel CLI (pour la structure du projet).
 - **Voir aussi** : [cookbook/http-server](/fr/docs/cookbook/http-server),
   [language/async-concurrency](/fr/docs/language/async-concurrency).
+
+### [Construire un service HTTP/3 vérifié](/fr/docs/tutorials/h3-service) — 75 min {#build-a-verified-http-3-service-75-min}
+
+Construisez `tickr`, un service HTTP/3 de streaming d’événements sur QUIC et
+TLS 1.3 avec des sujets typés par raffinement et une diffusion bornée par
+`nursery`.
+
+- **Enseigne** : configuration de certificats TLS 1.3, `H3Server`, écouteurs
+  QUIC, sujets d’abonnement typés par raffinement, streaming Server-Sent
+  Events et observabilité.
+- **Prérequis** : tutoriel de service HTTP ou recette de serveur HTTP/3.
+- **Voir aussi** : [cookbook/h3-server](/fr/docs/cookbook/h3-server),
+  [cookbook/refinements](/fr/docs/cookbook/refinements).
 
 ### [Système de contextes](/fr/docs/tutorials/context-system) — 30 min {#context-system-30-min}
 

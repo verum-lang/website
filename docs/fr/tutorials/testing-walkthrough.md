@@ -4,7 +4,7 @@ title: Guide pratique des tests
 description: "Documentation Verum : Guide pratique des tests."
 locale: "fr"
 canonicalId: "tutorials/testing-walkthrough"
-canonicalSha256: "1f0f236a473554a3"
+canonicalSha256: "dd02b68203500900"
 slug: "/fr/docs/tutorials/testing-walkthrough"
 ---
 
@@ -22,17 +22,15 @@ Si vous souhaitez la référence plutôt que le parcours, rendez-vous sur **[Out
 ## Configuration {#setup}
 
 ```bash
-verum new tx --profile application
+verum new tx --lib --profile application
 cd tx
 ```
 
 Nous allons construire une minuscule bibliothèque de manipulation de texte : `reverse`, `is_palindrome`,
-`title_case`. Remplacez `src/lib.vr` (ou créez-le) par :
+`title_case`. Remplacez `src/lib.vr` par :
 
 ```verum
 // src/lib.vr
-module tx;
-
 public fn reverse(s: &Text) -> Text {
     let mut chars: List<Char> = [];
     for c in s.chars() {
@@ -58,25 +56,24 @@ public fn title_case(s: &Text) -> Text {
         if c.is_whitespace() {
             out.push(c);
             start_of_word = true;
-        } else if start_of_word {
-            for cu in c.to_uppercase() { out.push(cu); }
+        } else if start_of_word && !c.is_uppercase() {
+            out.push(c.to_uppercase());
             start_of_word = false;
         } else {
-            for cl in c.to_lowercase() { out.push(cl); }
+            out.push(c.to_lowercase());
+            start_of_word = false;
         }
     }
     out
 }
 ```
 
-Il nous faut un petit `main` pour que `verum build` soit satisfait :
+Remarquez le bogue subtil glissé dans `title_case` : nous avons tenté d'éviter
+de passer en majuscule les caractères qui le sont déjà, ce qui les envoie
+dans la branche `else` et les passe au contraire en minuscule. À l'étape 4,
+les tests par propriétés vont le trouver et le réduire automatiquement.
 
-```verum
-// src/main.vr
-fn main() {
-    print("tx — text utilities\n");
-}
-```
+Supprimez le fichier `tests/lib_test.vr` généré par le modèle avant d'ajouter nos fichiers de test.
 
 ## Étape 1 — le premier `@test` {#step-1-the-first-test}
 
@@ -84,7 +81,7 @@ Créez `tests/reverse.vr` :
 
 ```verum
 // tests/reverse.vr
-mount tx.{reverse};
+mount tx.lib.{reverse};
 
 @test
 fn reverse_hello() {
@@ -98,26 +95,23 @@ Exécutez-le :
 $ verum test
      Testing tx v0.1.0 (aot)
 
-running 1 test (tier=aot, parallel=false)
-test reverse.reverse_hello ... ok (210ms)
+running 1 test (tier=aot, threads=4)
+test reverse::reverse_hello ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 1 total; finished in 220ms
+test result: ok. 1 passed; 0 failed; 0 ignored; 1 total
 ```
 
 Deux choses à savoir :
 
 - Le lanceur a trouvé `reverse_hello` grâce à l'attribut `@test`
-  et l'a nommé `reverse.reverse_hello` (fichier.fn).
-- `(210ms)` est **le temps réel incluant la compilation AOT**. Pour itérer rapidement dans votre boucle
-  de développement, utilisez `--interp` :
+  et l'a nommé `reverse::reverse_hello` (`fichier::fn`).
+- Le niveau AOT par défaut compile un binaire natif par fichier de test. Pour
+  itérer rapidement dans votre boucle de développement, utilisez `--interp` :
 
 ```bash
 $ verum test --interp
-test reverse.reverse_hello ... ok (0.21ms)
+test reverse::reverse_hello ... ok
 ```
-
-Deux ordres de grandeur plus rapide sur un tout petit test — gardez cela à l'esprit
-pendant le développement.
 
 ## Étape 2 — plusieurs cas avec `@test_case` {#step-2-many-cases-with-testcase}
 
@@ -140,31 +134,32 @@ fn reverse_table(input: Text, expected: Text) {
 Chaque cas devient son propre nom de test :
 
 ```text
-test reverse.reverse_table[0] ... ok
-test reverse.reverse_table[1] ... ok
-test reverse.reverse_table[2] ... ok
-test reverse.reverse_table[3] ... ok
-test reverse.reverse_table[4] ... ok
+test reverse::reverse_table[0] ... ok
+test reverse::reverse_table[1] ... ok
+test reverse::reverse_table[2] ... ok
+test reverse::reverse_table[3] ... ok
+test reverse::reverse_table[4] ... ok
 ```
 
-Si la ligne 3 échoue, vous voyez `reverse_table[3] ... FAILED` — vous n'avez pas
+Si la ligne 3 échoue, vous voyez `reverse::reverse_table[3] ... FAILED` — vous n'avez pas
 besoin de lire l'échec pour savoir quelle ligne est cassée. Comparez avec
 l'antipattern d'une grande boucle `for` : le premier échec interrompt la
 boucle et masque toutes les lignes suivantes.
 
-Filtrer une seule ligne fonctionne comme prévu :
+Filtrer une seule ligne fonctionne par égalité exacte de chaîne :
 
 ```bash
-verum test --filter "reverse_table\[3\]" --exact
+verum test --filter "reverse::reverse_table[3]" --exact
 ```
 
 ## Étape 3 — le premier test par propriétés {#step-3-the-first-property-test}
 
 Nous remarquons que `reverse(reverse(x)) == x` *pour tout Text*. C'est une
-propriété — laissez le harnais injecter 100 entrées aléatoires :
+propriété — laissez le harnais injecter des entrées aléatoires (256 par défaut,
+configurées via `[test].proptest_cases` dans `verum.toml`) :
 
 ```verum
-mount tx.{reverse};
+mount tx.lib.{reverse};
 
 @property
 fn reverse_is_involutive(s: Text) {
@@ -174,26 +169,28 @@ fn reverse_is_involutive(s: Text) {
 
 ```bash
 $ verum test --interp --filter reverse_is_involutive
-test reverse.reverse_is_involutive ... ok (0.94ms)
+test reverse::reverse_is_involutive ... ok
 ```
 
-Une centaine d'entrées en moins d'une milliseconde. Le harnais a tiré des chaînes
-aléatoires depuis le générateur de `Text` (mélange d'ASCII imprimable + caractères Unicode
-exotiques — émojis, diacritiques combinants, BMP).
+Le harnais génère des chaînes aléatoires depuis le générateur de `Text`
+(caractères ASCII imprimables ainsi que points de code Unicode multi-octets).
 
 Si vous voulez une exploration plus poussée :
 
 ```verum
 @property(runs = 10_000)
-fn reverse_is_involutive(s: Text) { … }
+fn reverse_is_involutive(s: Text) {
+    assert_eq(reverse(&reverse(&s)), s);
+}
 ```
 
 ## Étape 4 — trouver un bogue avec le PBT {#step-4-find-a-bug-with-pbt}
 
-Passons à `is_palindrome` et `title_case`. Ajoutez :
+Testons maintenant `is_palindrome` et `title_case`. Créez `tests/props.vr` :
 
 ```verum
-mount tx.{is_palindrome, title_case};
+// tests/props.vr
+mount tx.lib.{reverse, is_palindrome, title_case};
 
 @property
 fn palindrome_after_reverse(s: Text) {
@@ -214,35 +211,36 @@ Exécutez :
 
 ```bash
 $ verum test --interp
-running 7 tests (tier=interpret, parallel=false)
-test reverse.reverse_hello                    ... ok
-test reverse.reverse_table[0]                 ... ok
-test reverse.reverse_table[1]                 ... ok
-test reverse.reverse_table[2]                 ... ok
-test reverse.reverse_table[3]                 ... ok
-test reverse.reverse_table[4]                 ... ok
-test reverse.reverse_is_involutive            ... ok
-test props.palindrome_after_reverse           ... ok
-test props.title_case_idempotent              ... FAILED (3ms)
+     Testing tx v0.1.0 (interpret)
+
+running 9 tests (tier=interpret, threads=16)
+test reverse::reverse_hello                   ... ok
+test reverse::reverse_table[0]                ... ok
+test reverse::reverse_table[1]                ... ok
+test reverse::reverse_table[2]                ... ok
+test reverse::reverse_table[3]                ... ok
+test reverse::reverse_table[4]                ... ok
+test reverse::reverse_is_involutive           ... ok
+test props::palindrome_after_reverse          ... ok
+test props::title_case_idempotent             ... FAILED
 
 failures:
 
-  --- props.title_case_idempotent ---
-  property failed after 7 iterations
-    seed: 0xa1b2c3d4e5f6a7b8
-    original: ("É̀😀a")           ← l'Unicode aléatoire a révélé le bogue
-    shrunk: ("É̀")                ← réduit à deux points de code combinants
-    error: AssertionFailed { message: "assertion failed", pc: 73 }
-    replay: verum test --filter 'props.title_case_idempotent' \
-            -Z test.property_seed=0xa1b2c3d4e5f6a7b8
+  --- props::title_case_idempotent ---
+  property failed after 4 iterations
+  seed: 0x81940c8c2cace531
+  original: ("c6 2A1.l`G(QmXVI")
+  shrunk: ("c") [9 shrink steps]
+  error: AssertionFailed { message: "assertion failed: left != right\n  left:  C6 2a1.l`g(qmxvi\n  right: c6 2a1.l`g(qmxvi", ... }
+  replay: verum test --exact --filter 'props::title_case_idempotent' -Z test.property_seed=0x81940c8c2cace531
 
 test result: FAILED. 8 passed; 1 failed; 0 ignored; 9 total
 ```
 
 Le harnais a :
 
-1. Tiré des chaînes aléatoires jusqu'à ce que l'une enfreigne la propriété (itération 7).
-2. Réduit l'entrée jusqu'à un cas limite de mise en casse sur 2 points de code.
+1. Tiré des chaînes aléatoires jusqu'à ce que l'une enfreigne la propriété (itération 4).
+2. Réduit l'entrée défaillante de 16 caractères à un seul caractère `("c")`.
 3. Enregistré la graine dans `target/test/pbt-regressions.json`.
 4. Affiché une commande de rejeu sur une ligne.
 
@@ -255,9 +253,9 @@ $ cat target/test/pbt-regressions.json
   "entries": [
     {
       "test": "props::title_case_idempotent",
-      "seed": "0xa1b2c3d4e5f6a7b8",
-      "first_seen": "2026-04-25T08:11:33Z",
-      "shrunk_input": "(\"É̀\")"
+      "seed": "0x81940c8c2cace531",
+      "first_seen": "2026-01-15T08:11:33+00:00",
+      "shrunk_input": "(\"c\")"
     }
   ]
 }
@@ -268,10 +266,10 @@ si le bogue revient un jour, votre suite l'attrape immédiatement.
 
 ## Étape 5 — corriger le bogue, voir la base se purger {#step-5-fix-the-bug-watch-the-db-prune}
 
-L'entrée réduite nous a orientés vers l'appel `to_lowercase().next()` —
-`É̀` (E accent aigu + accent grave combinant suscrit) correspond à deux points de code, mais
-`to_lowercase()` renvoie un itérateur qui peut produire plus d'un
-caractère. Correction :
+L'entrée réduite `("c")` expose immédiatement le défaut : la première passe
+transforme `"c"` en `"C"`, et à la deuxième passe `start_of_word && !c.is_uppercase()`
+vaut `false`, si bien que la branche `else` repasse `"C"` en minuscule `"c"`.
+Corrigez `title_case` dans `src/lib.vr` :
 
 ```verum
 public fn title_case(s: &Text) -> Text {
@@ -279,13 +277,13 @@ public fn title_case(s: &Text) -> Text {
     let mut start_of_word = true;
     for c in s.chars() {
         if c.is_whitespace() {
-            out.push_char(c);
+            out.push(c);
             start_of_word = true;
         } else if start_of_word {
-            for cu in c.to_uppercase() { out.push_char(cu); }
+            out.push(c.to_uppercase());
             start_of_word = false;
         } else {
-            for cl in c.to_lowercase() { out.push_char(cl); }
+            out.push(c.to_lowercase());
         }
     }
     out
@@ -296,11 +294,11 @@ Relancez :
 
 ```bash
 $ verum test --interp --filter title_case
-test props.title_case_idempotent ... ok (1ms)
+test props::title_case_idempotent ... ok
 ```
 
-La graine de la base de régression a été rejouée en premier (toujours épinglée sur l'entrée
-boguée), le correctif l'a passée, et l'entrée est **purgée automatiquement** :
+La graine de la base de régression a été rejouée en premier (toujours épinglée sur la graine
+défaillante), le correctif l'a passée, et l'entrée est **purgée automatiquement** :
 
 ```bash
 $ cat target/test/pbt-regressions.json
@@ -326,7 +324,7 @@ C'est déjà concis. Mais supposons que vous vouliez tester une fonction qui
 
 ```verum
 fn fast_path_only(n: Int{ it >= 1 && it <= 64 }) -> Int {
-    // … optimisé à la main pour les petits n ; bornes vérifiées par le type
+    // Optimisé à la main pour les petits n ; bornes vérifiées par le type.
     n * n
 }
 
@@ -343,12 +341,12 @@ cette borne ; le réducteur (*shrinker*) reste lui aussi dans la borne. Zéro co
 ## Étape 7 — verrouiller une régression avec `seed` {#step-7-locking-down-a-regression-with-seed}
 
 Supposons que le bogue de `title_case` soit revenu lors d'une refactorisation. Après correction, vous
-voulez figer pour toujours l'entrée historique *exacte* dans la suite :
+voulez figer pour toujours la graine historique *exacte* dans la suite :
 
 ```verum
-// test de régression pour le ticket #1234 — diacritiques combinants dans title_case
-@property(seed = 0xa1b2c3d4e5f6a7b8)
-fn title_case_idempotent_for_combining_marks(s: Text) {
+// Test de régression — majuscules en début de mot dans title_case
+@property(seed = 0x81940c8c2cace531)
+fn title_case_idempotent_regression(s: Text) {
     let t1 = title_case(&s);
     let t2 = title_case(&t1);
     assert_eq(t1, t2);
@@ -415,11 +413,13 @@ la suite.
 ## Étape 10 — écrire un benchmark {#step-10-write-a-benchmark}
 
 Pour mesurer le coût de `reverse`, exécutez-le de manière répétée sur la même entrée
-et comparez les résultats entre les modifications.
+et comparez les résultats entre les modifications. `verum bench` invoque chaque
+fonction `@bench` sans argument de façon répétée au cours des phases de chauffe
+et de mesure :
 
 ```verum
 // benches/reverse_bench.vr
-mount tx.{reverse};
+mount tx.lib.{reverse};
 
 const ITERS: Int = 10_000;
 
@@ -467,20 +467,20 @@ doivent être réunies, afin que des exécutions isolées bruitées ne déclench
 La graine affichée à chaque échec fait du débogage une simple ligne de commande :
 
 ```bash
-verum test --filter 'props.title_case_idempotent' \
-  -Z test.property_seed=0xa1b2c3d4e5f6a7b8
+verum test --exact --filter 'props::title_case_idempotent' \
+  -Z test.property_seed=0x81940c8c2cace531
 ```
 
 Allez plus loin avec l'interpréteur interactif — affichez des valeurs
 intermédiaires, isolez le problème :
 
 ```verum
-@property(seed = 0xa1b2c3d4e5f6a7b8)
+@property(seed = 0x81940c8c2cace531)
 fn title_case_idempotent_repro(s: Text) {
     let t1 = title_case(&s);
-    print(f"first pass: {t1:?}\n");          // une seule itération → affichage sans risque
+    print(f"first pass: {t1:?}");          // une seule itération -> affichage sans risque
     let t2 = title_case(&t1);
-    print(f"second pass: {t2:?}\n");
+    print(f"second pass: {t2:?}");
     assert_eq(t1, t2);
 }
 ```
@@ -497,7 +497,7 @@ verum test --interp --filter repro --nocapture
 |-------|----------|
 | Retour local rapide | `verum test --interp` |
 | Un seul test | `verum test --interp --filter foo` |
-| Rejeu d'un seul échec de propriété | `verum test --filter foo -Z test.property_seed=0x…` |
+| Rejeu d'un seul échec de propriété | `verum test --exact --filter 'suite::test' -Z test.property_seed=0x…` |
 | Avant fusion | `verum test --aot` |
 | Lister les tests découverts | `verum test --list` |
 | Exécuter uniquement les ignorés | `verum test --ignored` |

@@ -33,9 +33,15 @@ A REPL session has three things:
    steps, suitable for visualisation as Graphviz DOT.
 
 Every command produces a typed response carrying the snapshot of
-the new state plus the kernel verdict (Accepted / Rejected with
+the new state plus the step verdict (Accepted / Rejected with
 cause / NoOp / Hints / Tree).  Rejected steps **do not mutate the
 state** — the LCF fail-closed contract carries through.
+
+The batch CLI session (`DefaultReplSession`) validates each tactic
+step through `PatternKernelChecker` (checking canonical tactic shapes
+and resolving `apply NAME` against the supplied `--lemma` scope).
+Full semantic proof discharge is performed by `verum verify` and
+`verum elaborate-proof`.
 
 ## Subcommand reference
 
@@ -113,13 +119,18 @@ The structured payload is suitable for IDE / CI consumption:
   "count": 4,
   "responses": [
     { "kind": "Accepted", "tactic": "intro h", "elapsed_ms": 0,
-      "snapshot": { "theorem_name": "succ_pos", ... } },
-    { "kind": "Accepted", "tactic": "apply succ_pos_lemma", ... },
-    { "kind": "Accepted", "tactic": "auto", ... },
-    { "kind": "Tree", "dot": "digraph proof_tree { ... }" }
+      "snapshot": { "theorem_name": "succ_pos", "goals": [...], "focused_goal_id": 0,
+        "focused_proposition": "succ(x) > 0", "open_goals": ["succ(x) > 0"],
+        "applied_steps": ["intro h"], "history_depth": 1, "redo_depth": 0 } },
+    { "kind": "Accepted", "tactic": "apply succ_pos_lemma", "elapsed_ms": 0, ... },
+    { "kind": "Accepted", "tactic": "auto", "elapsed_ms": 0, ... },
+    { "kind": "Tree", "dot": "digraph proof_tree {\n  ...\n}" }
   ],
   "summary": { "Accepted": 3, "Tree": 1 },
-  "final_state": { "history_depth": 3, "redo_depth": 0, ... }
+  "final_state": { "theorem_name": "succ_pos", "goals": [], "focused_goal_id": null,
+    "focused_proposition": "", "open_goals": [],
+    "applied_steps": ["intro h", "apply succ_pos_lemma", "auto"],
+    "history_depth": 3, "redo_depth": 0 }
 }
 ```
 
@@ -154,11 +165,13 @@ Non-zero exit on any kernel rejection.
 |---|---|
 | `--theorem` empty | `--theorem must be non-empty` |
 | `--goal` empty | `--goal must be non-empty` |
-| `--format` not `plain`/`json` | `--format must be 'plain' or 'json'` |
-| `--lemma` malformed (no `:::`) | `--lemma must be 'name:::signature[:::lineage]'` |
+| `--format` not `plain`/`json` | `--format must be 'plain' or 'json', got '<value>'` |
+| `--lemma` malformed (no `:::`) | ``--lemma must be `name:::signature[:::lineage]`, got `<value>` `` |
+| `--lemma` empty name or signature | `--lemma name + signature must be non-empty` |
+| Bare `apply` with no tactic | `line <N>: apply: tactic must be non-empty` |
 | Command-script syntax error | `line <N>: <error>` |
-| Any kernel rejection during batch | non-zero exit, `REPL rejected '<tactic>': <reason>` |
-| Any kernel rejection during tree | non-zero exit, `tree: kernel rejected '<tactic>': <reason>` |
+| Any rejection during `batch` | non-zero exit, ``REPL rejected `<tactic>`: <reason>`` |
+| Any rejection during `tree` | non-zero exit, ``tree: kernel rejected `<tactic>`: <reason>`` |
 
 ## Lemma scope
 

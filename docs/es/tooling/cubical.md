@@ -4,7 +4,7 @@ title: Catálogo cúbico / HoTT
 description: "Documentación de Verum: Catálogo cúbico / HoTT."
 locale: "es"
 canonicalId: "tooling/cubical"
-canonicalSha256: "07feac1cecf44043"
+canonicalSha256: "a765628ddd6fb777"
 slug: "/es/docs/tooling/cubical"
 ---
 
@@ -61,24 +61,26 @@ $ verum cubical primitives
 Cubical primitive catalogue (17):
 
   Name           Category       Semantics
-  ──────────────  ──────────────  ──────────────────────────────
-  path           identity       Typed equality.  ...
-  refl           identity       Reflexivity.  ...
+  ────────────── ────────────── ────────────────────────────────────────────────────────────
+  path           identity       Typed equality.  `Path A x y` is the type of paths from `x` to `y` in `A`.  ...
+  path_over      identity       Heterogeneous path: equality between terms in fibres over a path.
+  refl           identity       Reflexivity.  Identity path on `x`.
   sym            path_ops       Path symmetry; reverse direction.
-  trans          path_ops       Path transitivity / composition.
-  ap             path_ops       Functorial action on paths.
-  apd            path_ops       Dependent functorial action.
-  j_rule         induction      Path induction.  Eliminator for `Path`.
-  transp         transport      Transport along a line of types.
-  coe            transport      Coerce a term across a path of types.
-  subst          transport      Substitute along a path.
-  hcomp          composition    Homogeneous composition (CCHM).
-  comp           composition    Heterogeneous composition.
-  glue           glue           Glue at face — univalence-enabling.
-  unglue         glue           Destructor for glue terms.
-  equiv          universe       Type of typed equivalences.
-  univalence     universe       Equivalence → path on the universe.
-  path_over      identity       Heterogeneous path over a base path.
+  trans          path_ops       Path transitivity / composition.  ...
+  ap             path_ops       Functorial action of a function on paths (congruence).
+  apd            path_ops       Dependent functorial action — produces a `PathOver` rather than a flat `Path`.
+  j_rule         induction      Path induction.  Eliminator for `Path` types — ...
+  transp         transport      Transport along a line of types.  ...
+  coe            transport      Coerce a term across a path of types.  ...
+  subst          transport      Substitute `x` for `y` along `p`.  ...
+  hcomp          composition    Homogeneous composition.  CCHM primitive that drives Kan-fibrancy: ...
+  comp           composition    Heterogeneous composition.  Dependent generalisation of `hcomp` — ...
+  glue           glue           Glue at face φ.  The univalence-enabling primitive: ...
+  unglue         glue           Destructor for glue terms — extract the underlying A-term.
+  equiv          universe       Type of typed equivalences.  ...
+  univalence     universe       Univalence.  Constructively derivable from `Glue`: ...
+
+Total: 17 primitive(s).  Inspect a single entry with `verum cubical explain <name>`.
 ```
 
 ### `explain` {#explain}
@@ -114,13 +116,13 @@ producen una salida distinta de cero.
 ### `rules` {#rules}
 
 El inventario completo de reglas de cómputo: toda regla de reducción que
-documenta el catálogo. V0 incluye **30 reglas canónicas** que cubren
-identidad (`path-refl`, `path-J`), operaciones sobre caminos (`sym-refl`,
-`trans-assoc`, `ap-trans`, `apd-refl`), transporte (`transp-fill`,
-`coe-uncurry`, `subst-refl`), composición (`hcomp-id-when-empty-system`,
-`comp-collapses-to-hcomp`), pegado (`glue-on-true-face`, `unglue-glue`),
-equivalencia (`equiv-id`, `equiv-trans`, `equiv-sym`) y univalencia
-(`ua-id`, `ua-trans`, `ua-sym`, `ua-unique`).
+documenta el catálogo. El catálogo documenta **32 reglas canónicas** que cubren
+identidad (`path-refl`, `path-J`, `path-J-refl-elim`), operaciones sobre caminos (`sym-sym-id`,
+`sym-refl`, `trans-assoc`, `ap-trans`, `apd-refl`), transporte (`transp-const`,
+`transp-fill`, `coe-uncurry`, `subst-refl`), composición (`hcomp-id-when-empty-system`,
+`comp-collapses-to-hcomp`), pegado (`glue-on-true-face`, `glue-on-false-face`,
+`glue-equiv`, `unglue-glue`), equivalencia (`equiv-id`, `equiv-trans`, `equiv-sym`)
+y univalencia (`ua-id`, `ua-trans`, `ua-sym`, `ua-unique`).
 
 ```bash
 $ verum cubical rules --output markdown
@@ -221,10 +223,14 @@ antes de la simplificación. La normalización preserva la distinción entre las
 dos caras extremas y todo el intervalo.
 
 El núcleo nombrado admite transporte de caminos ordinarios y formación de caminos
-dependientes. Rechaza `HComp`, `Glue` y la eliminación inductiva superior hasta que
-se implementen sus respectivos juicios de contorno y coherencia. Las
-reglas matemáticas del catálogo describen estas operaciones; no son
-pruebas de que todas las operaciones estén implementadas. Véase
+dependientes. `CoreTerm::HComp` general, `CoreTerm::Glue` arbitrario y la
+eliminación inductiva superior son rechazados por `verum_kernel::infer` hasta que
+se implementen sus juicios completos de contorno y coherencia, mientras que
+`verum_kernel::total_glue` proporciona reglas derivadas de Glue por isomorfismo estricto
+(`TotalGlue`, `PartialGlue`, `GlueCover`) sobre caras totales y recubrimientos parciales
+finitos. Las reglas matemáticas del catálogo describen las operaciones cúbicas
+completas; no son pruebas de que todas las operaciones estén implementadas
+en general. Véase
 [fronteras de pruebas cúbicas](/es/docs/verification/cubical-hott#computational-univalence).
 
 ## Uso en CI {#ci-usage}
@@ -234,7 +240,7 @@ elimine una primitiva sin actualizar a los consumidores aguas abajo falle:
 
 ```bash
 verum cubical primitives --output json | jq '.count' | grep -q '^17$'
-verum cubical rules      --output json | jq '.count' | grep -q '^30$'
+verum cubical rules      --output json | jq '.count' | grep -q '^32$'
 ```
 
 ## Referencias cruzadas {#cross-references}
@@ -248,6 +254,3 @@ verum cubical rules      --output json | jq '.count' | grep -q '^30$'
 - **[Generador automático de artículos](/es/docs/tooling/auto-paper)** — cada
   `doc_anchor` de una primitiva se consume para generar hipervínculos estables entre formatos
   en los artículos renderizados.
-- **[Catálogo de tácticas](/es/docs/tooling/tactic-catalogue)** — la
-  superficie donde citaría `transp`, `J`, `glue`, etc. en el
-  cuerpo de una prueba.

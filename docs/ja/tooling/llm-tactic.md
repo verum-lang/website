@@ -4,7 +4,7 @@ title: LLM タクティックプロトコル
 description: "Verum ドキュメント：LLM タクティックプロトコル。"
 locale: "ja"
 canonicalId: "tooling/llm-tactic"
-canonicalSha256: "baee186b09bdc21f"
+canonicalSha256: "68942a2bfccb69ee"
 slug: "/ja/docs/tooling/llm-tactic"
 ---
 
@@ -44,7 +44,7 @@ verum llm-tactic models [--format plain|json]
 
 ### `propose` {#propose}
 
-1 ラウンドを実行します。設定されたアダプタにタクティック列を問い合わせ、カーネルですべてのステップを再チェックして、判定結果を出力します。
+1 ラウンドを実行します。設定されたアダプタにタクティック列を問い合わせ、ゲートを通してすべてのステップを再チェックし、判定結果を出力します。`--hint <TEXT>` を渡すと `echo` アダプタ（`--model` でラベル付けされ、デフォルトは `mock`）が実行されます。`--hint` を省略すると、`mock` アダプタがデフォルトのタクティック列（`intro`、`auto`）で実行されます。
 
 ```bash
 $ verum llm-tactic propose \
@@ -67,9 +67,14 @@ Verdict      : ACCEPTED (3 step(s) kernel-checked)
 ```bash
 $ verum llm-tactic propose --theorem t --goal P \
     --hint "completely_invalid_step"
+Theorem      : t
+Goal         : P
+Model        : mock
+Prompt hash  : 7ef935c142f7d30b8f10757742bc366df6633c2dbe63ec2ef24fe43cf2a90ea4
+
 Verdict      : REJECTED
   failed at step #1
-  reason : unrecognised tactic shape 'completely_invalid_step' …
+  reason : unrecognised tactic shape 'completely_invalid_step' — accept only `apply NAME` or canonical tactics
 ```
 
 （カーネルによる拒否は非ゼロの終了コードを生じるため、CI はこれを自動的に検知できます。）
@@ -137,9 +142,11 @@ without CLI changes.
 |---|---|
 | `--theorem` が空 | `--theorem must be non-empty` |
 | `--goal` が空 | `--goal must be non-empty` |
-| `--format` が `plain`/`json` でない | `--format must be 'plain' or 'json'` |
-| `--lemma` の書式不正（`:::` がない） | `--lemma must be 'name:::signature'` |
-| `--hyp` の書式不正（`:` がない） | `--hyp must be 'name:type'` |
+| `--format` が `plain`/`json` でない | `--format must be 'plain' or 'json', got '<value>'` |
+| `--lemma` の書式不正（`:::` がない） | ``--lemma must be `name:::signature`, got `<value>` `` |
+| `--lemma` の名前またはシグネチャが空 | `--lemma name + signature must be non-empty` |
+| `--hyp` の書式不正（`:` がない） | ``--hyp must be `name:type`, got `<value>` `` |
+| `--hyp` の名前または型が空 | `--hyp name + type must be non-empty` |
 | カーネルが提案を拒否した | 非ゼロ終了、`kernel rejected the LLM proposal` |
 
 ## 永続化 {#persistence}
@@ -165,21 +172,20 @@ verum llm-tactic propose --theorem foo --goal P \
 
 どの障害モードにおいても、**カーネルが信頼できる唯一の情報源（source of truth）**です。
 
+### チェックの境界 {#checking-boundary}
+
+CLI では、`verum llm-tactic propose` は `verum_verification::llm_tactic` の `PatternKernelChecker` を実行します。これは各ステップのタクティック先頭名を標準タクティック一覧と照合し、すべての `apply NAME` の対象が指定された `--lemma` リストに含まれているかを検証します。有効な `verum_kernel::AxiomRegistry` を保持するライブラリおよびコンパイラ利用者は、`KernelInferChecker` を用いて登録済みの公理・定義に対するカーネル保証付きの `apply NAME` 解決を強制できます。完全な意味論的証明の解決（discharge）は `verum verify` および `verum elaborate-proof` を通じて実行されます。
+
 ## ローカルとクラウド {#local-vs-cloud}
 
-V0 には 2 つのリファレンスアダプタ（テスト用の `mock` と、手入力のシーケンス用の `echo`）が同梱されています。本番用アダプタも同じトレイトインターフェースを通じて組み込まれます。
-
-- **ローカル・オンデバイス** — `llama.cpp` スタイルの統合により完全にオフラインで動作します。ユーザーのマシンから外部に出せない機密性の高い証明に適しています。
-- **クラウド** — `verum.toml [llm]` で API キーを設定してオプトインで利用する HTTP アダプタです。監査証跡はモデル ID + プロンプトのハッシュ + 補完結果のハッシュのみを記録するため、プロンプト自体を共有することなく証明の再現性を維持できます。
-
-どちらのアダプタも**同じ**カーネルの再チェックを通過するため、証明を提案したのが GPT-4o であっても、7B パラメータのローカル Llama であっても、手入力のヒントであっても、まったく同じ健全性保証が得られます。
+現在の CLI には 2 つのリファレンスアダプタ（決定論的なテスト実行用の `mock` と、`--hint` で手入力のシーケンスを渡す `echo`）が同梱されています。外部のローカル・オンデバイスアダプタやリモート HTTP アダプタも同じ `verum_verification::llm_tactic::LlmTacticAdapter` Rust インターフェースを通じて統合でき、同じ `KernelGate` による再チェックおよび JSONL の `AuditTrail` 記録（`model_id`、`prompt_hash`、`completion_hash`）を通過します。
 
 ## CI での利用 {#ci-usage}
 
-回帰テスト用コーパスの監査証跡イベント数を固定しておけば、将来の LLM の品質劣化（リグレッション）を即座に検出できます。
+回帰テスト用コーパスの監査証跡イベント数を固定しておけば、将来の提案の品質劣化（リグレッション）を即座に検出できます。
 
 ```bash
-# LLM タクティックを有効にしてコーパス上で `verum verify` を実行した後：
+# `verum llm-tactic propose --persist` で提案を記録した後:
 EXPECTED_ACCEPTS=42
 ACCEPTS=$(verum llm-tactic audit-trail --format json \
           | jq '[.events[] | select(.kind == "KernelAccepted")] | length')

@@ -4,7 +4,7 @@ title: 証明 REPL
 description: "Verum ドキュメント: 証明 REPL。"
 locale: "ja"
 canonicalId: "tooling/proof-repl"
-canonicalSha256: "169fb748c1ad9d44"
+canonicalSha256: "995ac8463532cf4a"
 slug: "/ja/docs/tooling/proof-repl"
 ---
 
@@ -26,7 +26,9 @@ REPL セッションには次の 3 つの要素があります。
 2. 受理されたタクティックの**履歴スタック** — `apply` が成功するたびにプッシュされます。`undo` は先頭を redo スタックにポップします。`undo` 後に新たに `apply` を実行すると redo スタックはクリアされます。
 3. **証明木** — 受理されたステップの有向非巡回グラフ（DAG）であり、Graphviz DOT による可視化に適しています。
 
-すべてのコマンドは、新しい状態のスナップショットとカーネル判定（Accepted / 原因付き Rejected / NoOp / Hints / Tree）を含む型付きレスポンスを生成します。拒否されたステップは**状態を変更しません** — LCF のフェイルクローズ（fail-closed）契約が貫徹されます。
+すべてのコマンドは、新しい状態のスナップショットとステップ判定（Accepted / 原因付き Rejected / NoOp / Hints / Tree）を含む型付きレスポンスを生成します。拒否されたステップは**状態を変更しません** — LCF のフェイルクローズ（fail-closed）契約が貫徹されます。
+
+バッチ CLI セッション（`DefaultReplSession`）は、`PatternKernelChecker` を通じて各タクティックステップを検証します（標準的なタクティック形式のチェックと、指定された `--lemma` スコープに対する `apply NAME` の解決を行います）。完全な意味論的証明の解決（discharge）は `verum verify` および `verum elaborate-proof` によって実行されます。
 
 ## サブコマンドリファレンス {#subcommand-reference}
 
@@ -101,13 +103,18 @@ Final state:
   "count": 4,
   "responses": [
     { "kind": "Accepted", "tactic": "intro h", "elapsed_ms": 0,
-      "snapshot": { "theorem_name": "succ_pos", ... } },
-    { "kind": "Accepted", "tactic": "apply succ_pos_lemma", ... },
-    { "kind": "Accepted", "tactic": "auto", ... },
-    { "kind": "Tree", "dot": "digraph proof_tree { ... }" }
+      "snapshot": { "theorem_name": "succ_pos", "goals": [...], "focused_goal_id": 0,
+        "focused_proposition": "succ(x) > 0", "open_goals": ["succ(x) > 0"],
+        "applied_steps": ["intro h"], "history_depth": 1, "redo_depth": 0 } },
+    { "kind": "Accepted", "tactic": "apply succ_pos_lemma", "elapsed_ms": 0, ... },
+    { "kind": "Accepted", "tactic": "auto", "elapsed_ms": 0, ... },
+    { "kind": "Tree", "dot": "digraph proof_tree {\n  ...\n}" }
   ],
   "summary": { "Accepted": 3, "Tree": 1 },
-  "final_state": { "history_depth": 3, "redo_depth": 0, ... }
+  "final_state": { "theorem_name": "succ_pos", "goals": [], "focused_goal_id": null,
+    "focused_proposition": "", "open_goals": [],
+    "applied_steps": ["intro h", "apply succ_pos_lemma", "auto"],
+    "history_depth": 3, "redo_depth": 0 }
 }
 ```
 
@@ -137,11 +144,13 @@ verum proof-repl tree \
 |---|---|
 | `--theorem` が空 | `--theorem must be non-empty` |
 | `--goal` が空 | `--goal must be non-empty` |
-| `--format` が `plain`/`json` 以外 | `--format must be 'plain' or 'json'` |
-| `--lemma` の形式が不正（`:::` がない） | `--lemma must be 'name:::signature[:::lineage]'` |
+| `--format` が `plain`/`json` 以外 | `--format must be 'plain' or 'json', got '<value>'` |
+| `--lemma` の形式が不正（`:::` がない） | ``--lemma must be `name:::signature[:::lineage]`, got `<value>` `` |
+| `--lemma` の名前またはシグネチャが空 | `--lemma name + signature must be non-empty` |
+| タクティックなしの裸の `apply` | `line <N>: apply: tactic must be non-empty` |
 | コマンドスクリプトの構文エラー | `line <N>: <error>` |
-| batch 実行中にカーネルが拒否 | 非ゼロ終了、`REPL rejected '<tactic>': <reason>` |
-| tree 実行中にカーネルが拒否 | 非ゼロ終了、`tree: kernel rejected '<tactic>': <reason>` |
+| `batch` 実行中に拒否が発生 | 非ゼロ終了、``REPL rejected `<tactic>`: <reason>`` |
+| `tree` 実行中に拒否が発生 | 非ゼロ終了、``tree: kernel rejected `<tactic>`: <reason>`` |
 
 ## 補題スコープ {#lemma-scope}
 

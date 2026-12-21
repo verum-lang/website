@@ -4,7 +4,7 @@ title: REPL de preuves
 description: "Documentation Verum : REPL de preuves."
 locale: "fr"
 canonicalId: "tooling/proof-repl"
-canonicalSha256: "169fb748c1ad9d44"
+canonicalSha256: "995ac8463532cf4a"
 slug: "/fr/docs/tooling/proof-repl"
 ---
 
@@ -38,9 +38,15 @@ Une session REPL comporte trois éléments :
    prêt pour une visualisation avec Graphviz DOT.
 
 Chaque commande produit une réponse typée portant l’instantané du nouvel état
-ainsi que le verdict du noyau (Accepted / Rejected avec cause / NoOp / Hints /
+ainsi que le verdict d’étape (Accepted / Rejected avec cause / NoOp / Hints /
 Tree). Les étapes rejetées **ne modifient pas l’état** — le contrat LCF à
 échec fermé (*fail-closed*) est maintenu de bout en bout.
+
+La session CLI en mode lot (`DefaultReplSession`) valide chaque étape de
+tactique via `PatternKernelChecker` (en vérifiant les formes canoniques de
+tactiques et en résolvant `apply NAME` dans la portée `--lemma` fournie).
+La décharge sémantique complète des preuves est assurée par `verum verify`
+et `verum elaborate-proof`.
 
 ## Référence des sous-commandes {#subcommand-reference}
 
@@ -119,13 +125,18 @@ La charge utile structurée est adaptée à une consommation par IDE ou CI :
   "count": 4,
   "responses": [
     { "kind": "Accepted", "tactic": "intro h", "elapsed_ms": 0,
-      "snapshot": { "theorem_name": "succ_pos", ... } },
-    { "kind": "Accepted", "tactic": "apply succ_pos_lemma", ... },
-    { "kind": "Accepted", "tactic": "auto", ... },
-    { "kind": "Tree", "dot": "digraph proof_tree { ... }" }
+      "snapshot": { "theorem_name": "succ_pos", "goals": [...], "focused_goal_id": 0,
+        "focused_proposition": "succ(x) > 0", "open_goals": ["succ(x) > 0"],
+        "applied_steps": ["intro h"], "history_depth": 1, "redo_depth": 0 } },
+    { "kind": "Accepted", "tactic": "apply succ_pos_lemma", "elapsed_ms": 0, ... },
+    { "kind": "Accepted", "tactic": "auto", "elapsed_ms": 0, ... },
+    { "kind": "Tree", "dot": "digraph proof_tree {\n  ...\n}" }
   ],
   "summary": { "Accepted": 3, "Tree": 1 },
-  "final_state": { "history_depth": 3, "redo_depth": 0, ... }
+  "final_state": { "theorem_name": "succ_pos", "goals": [], "focused_goal_id": null,
+    "focused_proposition": "", "open_goals": [],
+    "applied_steps": ["intro h", "apply succ_pos_lemma", "auto"],
+    "history_depth": 3, "redo_depth": 0 }
 }
 ```
 
@@ -160,11 +171,13 @@ Sortie non nulle sur tout rejet du noyau.
 |---|---|
 | `--theorem` vide | `--theorem must be non-empty` |
 | `--goal` vide | `--goal must be non-empty` |
-| `--format` différent de `plain`/`json` | `--format must be 'plain' or 'json'` |
-| `--lemma` mal formé (pas de `:::`) | `--lemma must be 'name:::signature[:::lineage]'` |
+| `--format` différent de `plain`/`json` | `--format must be 'plain' or 'json', got '<value>'` |
+| `--lemma` mal formé (pas de `:::`) | ``--lemma must be `name:::signature[:::lineage]`, got `<value>` `` |
+| `--lemma` nom ou signature vide | `--lemma name + signature must be non-empty` |
+| `apply` nu sans tactique | `line <N>: apply: tactic must be non-empty` |
 | Erreur de syntaxe dans le script de commandes | `line <N>: <error>` |
-| Tout rejet du noyau pendant `batch` | sortie non nulle, `REPL rejected '<tactic>': <reason>` |
-| Tout rejet du noyau pendant `tree` | sortie non nulle, `tree: kernel rejected '<tactic>': <reason>` |
+| Tout rejet pendant `batch` | sortie non nulle, ``REPL rejected `<tactic>`: <reason>`` |
+| Tout rejet pendant `tree` | sortie non nulle, ``tree: kernel rejected `<tactic>`: <reason>`` |
 
 ## Portée des lemmes {#lemma-scope}
 

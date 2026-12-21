@@ -4,7 +4,7 @@ title: "Дуальна стандартна бібліотека OC / DC (Actic)
 description: "Документація Verum: дуальна стандартна бібліотека OC / DC (Actic)."
 locale: "uk"
 canonicalId: "verification/actic-dual"
-canonicalSha256: "f86b38d8b5e5d7e8"
+canonicalSha256: "503fdfed7719e2af"
 slug: "/uk/docs/verification/actic-dual"
 ---
 
@@ -49,8 +49,8 @@ Verum — перший асистент доведень, який постач�
 ## 2. Вісім ε-примітивів {#2-the-eight-ε-primitives}
 
 `core.action.primitives` постачає сім канонічних примітивних актів Diakrisis
-плюс розширення каталогу `ε_classify`, запроваджене екосистемою (OWL 2 V1).
-Усі вісім є листками двоїстості Actic:
+плюс розширення каталогу `ε_classify` для класифікації онтологій та перевірок
+субсумпції. Усі вісім є листками двоїстості Actic:
 
 | Примітив | Поверхневе ім'я | Намір Diakrisis |
 |---|---|---|
@@ -69,12 +69,22 @@ Verum — перший асистент доведень, який постач�
 міг зіставляти *рід* ε за зразком без перелічення всіх восьми випадків.
 
 ```verum
-mount core.action.primitives;
+mount core.action.primitives.{
+    EpsilonProve,
+    EpsilonObserve,
+    EpsilonMath,
+    primitive_as_text,
+    is_proof_producing,
+    is_observational,
+    is_constructive,
+};
 
-assert(primitive_as_text(EpsilonProve) == "ε_prove");
-assert(is_proof_producing(EpsilonProve));
-assert(is_observational(EpsilonObserve));
-assert(is_constructive(EpsilonMath));
+fn check_primitives() {
+    assert(primitive_as_text(EpsilonProve) == "ε_prove");
+    assert(is_proof_producing(EpsilonProve));
+    assert(is_observational(EpsilonObserve));
+    assert(is_constructive(EpsilonMath));
+}
 ```
 
 ---
@@ -147,14 +157,16 @@ public type Enactment is {
 ```verum
 public fn epsilon(alpha: Articulation) -> Enactment {
     Enactment {
-        name:            "ε(".concat(articulation_as_text(alpha)).concat(")"),
+        name:            "ε(".concat(articulation_as_text(alpha.clone())).concat(")"),
         steps:           List.new(),
         activation_rank: 0,
         articulation:    alpha,
     }
 }
 
-public fn alpha_of(e: Enactment) -> Articulation = e.articulation;
+public fn alpha_of(e: Enactment) -> Articulation {
+    e.articulation
+}
 
 public fn is_adjoint(alpha: Articulation, e: Enactment) -> Bool {
     articulation_eq(alpha, alpha_of(e))
@@ -219,7 +231,13 @@ public type AuditVerdict is
 
 public fn verify_epsilon(declared: Primitive, observed: Enactment) -> AuditVerdict;
 
-public type ConsistencyReport is { ... };
+public type ConsistencyReport is {
+    epsilon: Text,
+    declared_count: Int,
+    consistent_count: Int,
+    divergent_count: Int,
+};
+
 public fn gauge_consistency(epsilon: Primitive, observed: List<Enactment>) -> ConsistencyReport;
 ```
 
@@ -237,13 +255,13 @@ public fn gauge_consistency(epsilon: Primitive, observed: List<Enactment>) -> Co
 
 ```verum
 @enact(epsilon: "ε_prove")
-public fn prove_yoneda() -> Proven<Yoneda> using [Theorem] { ... }
+public fn prove_yoneda() -> Proven<Yoneda> using [Theorem];
 
 @enact(epsilon = "ε_observe")
-public fn read_state() -> State using [Database] { ... }
+public fn read_state() -> State using [Database];
 
 @enact("ε_construct")
-public fn build_witness() -> Witness { ... }
+public fn build_witness() -> Witness;
 ```
 
 Три еквівалентні поверхневі форми:
@@ -254,14 +272,18 @@ public fn build_witness() -> Witness { ... }
 | `@enact(epsilon = "...")` | іменований аргумент зі знаком рівності ⇒ та сама форма `Binary Assign` |
 | `@enact("...")` | позиційний ⇒ голий рядковий літерал |
 
-Парсер `EnactAttr::from_attribute` приймає всі три; канонізація відображає
-резервні ASCII-імена (`epsilon_prove`, `epsilon_decide`, …) у їхні
-Юнікод-примітиви (`ε_prove`, `ε_decide`).
+Парсер `EnactAttr::from_attribute` приймає всі три форми. Канонізація приймає
+як вісім імен примітивів (відображаючи резервні ASCII-імена, як-от
+`epsilon_prove` і `epsilon_decide`, у `ε_prove`, `ε_decide`, …), так і
+ординальні координати в канторовій нормальній формі (`"0"`, `"ω"`, `"ω+k"`,
+`"ω·n+k"`, `"ω²"`, `"Ω"`, а також ASCII-написання на кшталт `"omega"` і
+`"omega^2"`).
 
-`verum audit --epsilon src/` обходить проєкт і друкує ε-розподіл: скільки
-функцій належить до кожного ε-кошика. Некоректно сформовані маркери
-(невідомий примітив, відсутній аргумент) позначаються разом із канонічним
-списком примітивів для підказки щодо виправлення.
+`verum audit --epsilon` (за потреби з `--format json`) обходить проєкт із
+коренем у `verum.toml` і друкує ε-розподіл: скільки оголошень належить до
+кожного ε-кошика. Некоректно сформовані маркери (невідомий примітив або
+ординал, відсутній аргумент) позначаються разом із канонічним списком
+примітивів для підказки щодо виправлення.
 
 ---
 
@@ -290,41 +312,46 @@ Actic (Ch 06), аргумент несуперечності (Ch 07–08) та �
 ## 7. Розібраний приклад — втілення `prove_yoneda` {#7-worked-example-the-proveyoneda-enactment}
 
 ```verum
-mount core.action.*;
+mount core.action.primitives.{EpsilonObserve, EpsilonMath, EpsilonProve};
+mount core.action.articulation.{Articulation, articulation_new};
+mount core.action.enactments.{Enactment, compose, primitive_enact, epsilon, is_adjoint};
+mount core.action.verify.{verify_epsilon, verdict_as_text, Consistent};
 
-let alpha: Articulation = articulation_new(
-    "lurie_htt",
-    "Lurie 2009 — HTT 6.2.2.7",
-    "yoneda_embedding_fully_faithful",
-);
+fn main() {
+    let alpha: Articulation = articulation_new(
+        "lurie_htt",
+        "Lurie 2009 — HTT 6.2.2.7",
+        "yoneda_embedding_fully_faithful",
+    );
 
-// Побудувати втілення, що породжує доведення над артикуляцією Lurie HTT.
-let e: Enactment = compose(
-    primitive_enact(EpsilonObserve),    // спостерігати діаграму
-    compose(
-        primitive_enact(EpsilonMath),   // крок математичного міркування
-        primitive_enact(EpsilonProve),  // побудувати свідка
-    ),
-);
+    // Побудувати втілення, що породжує доведення над артикуляцією Lurie HTT.
+    let e: Enactment = compose(
+        primitive_enact(EpsilonObserve),    // спостерігати діаграму
+        compose(
+            primitive_enact(EpsilonMath),   // крок математичного міркування
+            primitive_enact(EpsilonProve),  // побудувати свідка
+        ),
+    );
 
-// alpha_of повертає "actic.raw", бо ланцюжок побудовано з сирих
-// примітивів — щоб прикріпити артикуляцію Lurie HTT, скомпонуйте з
-// epsilon(alpha):
-let attached: Enactment = compose(epsilon(alpha.clone()), e);
+    // alpha_of повертає "actic.raw", бо ланцюжок побудовано з сирих
+    // примітивів — щоб прикріпити артикуляцію Lurie HTT, скомпонуйте з
+    // epsilon(alpha):
+    let attached: Enactment = compose(epsilon(alpha.clone()), e);
 
-// Одиниця спряження: alpha_of повертає ту саму артикуляцію.
-assert(is_adjoint(alpha.clone(), attached.clone()));
+    // Одиниця спряження: alpha_of повертає ту саму артикуляцію.
+    assert(is_adjoint(alpha.clone(), attached.clone()));
 
-// ε-аудит: задеклароване ε_prove має узгоджуватися зі спостережуваним ланцюжком.
-match verify_epsilon(EpsilonProve, attached) {
-    Consistent => print("ok"),
-    other      => panic(verdict_as_text(other)),
+    // ε-аудит: задеклароване ε_prove має узгоджуватися зі спостережуваним ланцюжком.
+    match verify_epsilon(EpsilonProve, attached) {
+        Consistent => print("ok"),
+        other      => panic(verdict_as_text(other)),
+    }
 }
 ```
 
 Приклад ілюструє три операційні шари:
 
-1. **Композиція примітивів** — послідовне зчеплення `then` семи
+1. **Композиція примітивів** — послідовне зчеплення `then`
    ε-примітивів.
 2. **Прикріплення артикуляції** — `compose(epsilon(α), e)` підіймає сирий
    ланцюжок у ланцюжок, прикріплений до конкретного багатого фундаменту.
@@ -347,14 +374,13 @@ match verify_epsilon(EpsilonProve, attached) {
 
 ## 9. Додаткова література {#9-further-reading}
 
-- [Операційна когерентність (попередній перегляд стандартної бібліотеки VVA-6)](coherence.md) —
-  M4.E `core/verify/coherence.vr`: протокол-носій `CoherenceCert`, який
-  операціоналізує двоїстість AC/OC на шарі стратегії `@verify(coherent)`.
-  Надає двонапрямний свідок α-cert ⟺ ε-cert, що споживається командою
-  `verum audit --coherent`.
+- [Операційна когерентність](coherence.md) — `core/verify/coherence.vr`:
+  протокол-носій `CoherenceCert`, який операціоналізує двоїстість AC/OC на
+  шарі стратегії `@verify(coherent)`. Надає двонапрямний свідок
+  α-cert ⟺ ε-cert, що споживається командою `verum audit --coherent`.
 - [Аудити узгодженості координат + несуперечності фреймворків](coord-consistency-audit.md)
-  — обхідники аудиту M4.A / M4.B, які перехресно перевіряють цитування
-  `Articulation` під час аудиту корпусу.
+  — обхідники аудиту, які перехресно перевіряють цитування `Articulation`
+  під час аудиту корпусу.
 - [MSFS-координата](msfs-coord.md) — `core.theory_interop` і ґраткова
   проєкція `(Framework, ν, τ)`, що споживає `Articulation`.
 - [Гігієна артикуляції](articulation-hygiene.md) — поверхнева перевірка
@@ -370,7 +396,7 @@ match verify_epsilon(EpsilonProve, attached) {
 
 | Модуль | Роль |
 |--------|------|
-| `verum_kernel::eps_mu` | Механізм когерентності у стилі ε-μ; постачає предикати `check_eps_mu_coherence` та `check_eps_mu_coherence_v3_final`, які викликають стратегії `@verify(coherent_*)`. |
+| `verum_kernel::eps_mu` | Механізм когерентності у стилі ε-μ; постачає предикати `check_eps_mu_coherence` (строго відмовозакритий), `check_eps_mu_coherence_with_witness` та `check_eps_mu_coherence_v3_final` (із записом аудиту), які викликають стратегії `@verify(coherent_*)`. |
 | `verum_kernel::diakrisis_bridge` | Довірена межа для універсального `canonicalize` у `K-Round-Trip`. Кожен допуск `BridgeId` називає конкретний результат препринта Diakrisis (параграф + номер теореми) — напр., `BridgeId::ConfluenceOfModalRewrite` цитує теорему 16.10 Diakrisis. Коли препринт розв'язується і результат з'являється як структурний алгоритм, відповідний допуск видаляється, а точки виклику повторно перевіряються за лемою, що тепер виводиться. |
 | `verum_kernel::adjoint_functor` | Спряжені пари L ⊣ R — категорна інфраструктура, яку інстанціює пара α ⊣ ε. |
 
@@ -380,7 +406,6 @@ match verify_epsilon(EpsilonProve, attached) {
 Diakrisis усе ще прийняті як допуски, а які — розв'язані. Див.
 [Протокол аудиту](../architecture-types/audit-protocol.md).
 
-- 
 - Diakrisis Ch 12-actic — висхідна специфікація, яку реалізує цей шар.
   Ключові розділи: Ch 02 (примітив AC та список ε-примітивів), Ch 04
   (теорема двоїстості 108.T), Ch 09 (припис відображення у стандартну

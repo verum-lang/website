@@ -1,10 +1,10 @@
 ---
 sidebar_position: 2
 title: 型安全な CLI ツールを作る
-description: 引数の解析、設定ファイルの読み込み、出力の生成をテスト付きで実装します。
+description: コマンドライン引数の解析、ファイルの読み込み、出力のフォーマットに加え、テストとベンチマークを実装します。
 locale: "ja"
 canonicalId: "tutorials/cli-tool"
-canonicalSha256: "764f36993d7f1982"
+canonicalSha256: "0b59cf932cf518a4"
 slug: "/ja/docs/tutorials/cli-tool"
 ---
 
@@ -12,59 +12,70 @@ slug: "/ja/docs/tutorials/cli-tool"
 
 **所要時間: 30 分。前提条件: [Hello, World](/ja/docs/getting-started/hello-world)。**
 
-ここでは `wordcount` を作成します。入力ファイルの行数、単語数、バイト数をカウントし、フラグ、設定可能な出力形式、テスト、ベンチマークを備えたツールです。
+ここでは `wordcount` を作成します。入力ファイルの行数、単語数、バイト数をカウントし、フラグ、設定可能な出力形式、ユニットテスト、ベンチマークを備えたツールです。
 
 ## 1. ひな形を作る {#1-scaffold}
 
 ```bash
-$ verum new wordcount
+$ verum new wordcount --profile application
 $ cd wordcount
 ```
 
-`verum.toml`:
+生成された `verum.toml` の主要なセクション：
 
 ```toml
 [cog]
 name = "wordcount"
 version = "0.1.0"
-edition = "2026"
+
+[language]
 profile = "application"
 ```
 
 ## 2. 引数を解析する {#2-parse-arguments}
 
-`src/main.vr` を次のように置き換えます。
+`src/main.vr` と `tests/wordcount_test.vr` の両方からマウントできるよう、再利用可能なライブラリロジックを `src/lib.vr` に配置します。外部モジュールから読み取ったり構築したりするレコードフィールドには `public` を付けます。
 
 ```verum
-type OutputFormat is Text | Json | Csv;
+mount core.io.{fs, Path, IoResult};
 
-type Args is {
-    paths: List<Text>,
-    format: OutputFormat,
-    show_help: Bool,
+public type OutputFormat is Text | Json | Csv;
+
+public type Args is {
+    public paths: List<Text>,
+    public format: OutputFormat,
+    public show_help: Bool,
 };
 
-fn parse_args(argv: &List<Text>) -> Result<Args, Text> {
-    let mut paths = [];
+public fn parse_args(argv: &List<Text>) -> Result<Args, Text> {
+    let mut paths: List<Text> = [];
     let mut format = OutputFormat.Text;
     let mut show_help = false;
 
     let mut i = 1;
     while i < argv.len() {
-        match argv[i].as_str() {
-            "-h" | "--help"   => show_help = true,
-            "--json"          => format = OutputFormat.Json,
-            "--csv"           => format = OutputFormat.Csv,
-            s if s.starts_with("--format=") => {
-                match &s[9..] {
-                    "text" => format = OutputFormat.Text,
-                    "json" => format = OutputFormat.Json,
-                    "csv"  => format = OutputFormat.Csv,
-                    f      => return Result.Err(f"unknown format: {f}".to_string()),
-                }
+        let arg = argv[i].clone();
+        if arg == "-h" || arg == "--help" {
+            show_help = true;
+        } else if arg == "--json" {
+            format = OutputFormat.Json;
+        } else if arg == "--csv" {
+            format = OutputFormat.Csv;
+        } else if arg.starts_with("--format=") {
+            let fmt = arg.slice(9, arg.len());
+            if fmt == "text" {
+                format = OutputFormat.Text;
+            } else if fmt == "json" {
+                format = OutputFormat.Json;
+            } else if fmt == "csv" {
+                format = OutputFormat.Csv;
+            } else {
+                return Result.Err(f"unknown format: {fmt}");
             }
-            s if s.starts_with("-")  => return Result.Err(f"unknown flag: {s}".to_string()),
-            s                         => paths.push(s.to_string()),
+        } else if arg.starts_with("-") {
+            return Result.Err(f"unknown flag: {arg}");
+        } else {
+            paths.push(arg);
         }
         i += 1;
     }
@@ -74,19 +85,26 @@ fn parse_args(argv: &List<Text>) -> Result<Args, Text> {
 
 ## 3. カウント処理 {#3-count}
 
-```verum
-type Counts is { lines: Int, words: Int, bytes: Int, path: Text };
+ファイルカウント関数を `src/lib.vr` に追加します。
 
-fn count_one(path: &Path) -> IoResult<Counts> {
+```verum
+public type Counts is {
+    public lines: Int,
+    public words: Int,
+    public bytes: Int,
+    public path: Text,
+};
+
+public fn count_one(path: &Path) -> IoResult<Counts> {
     let text = fs.read_to_string(path)?;
     let bytes = text.len();
     let lines = text.lines().count();
-    let words = text.split_whitespace().count();
-    Result.Ok(Counts { lines, words, bytes, path: path.to_text().to_string() })
+    let words = text.split_whitespace().len();
+    Result.Ok(Counts { lines, words, bytes, path: path.to_text() })
 }
 
-fn count_all(paths: &List<Text>) -> IoResult<List<Counts>> {
-    let mut out = [];
+public fn count_all(paths: &List<Text>) -> IoResult<List<Counts>> {
+    let mut out: List<Counts> = [];
     for p in paths {
         let path = Path.from_str(p);
         out.push(count_one(&path)?);
@@ -97,8 +115,10 @@ fn count_all(paths: &List<Text>) -> IoResult<List<Counts>> {
 
 ## 4. 出力をフォーマットする {#4-format-output}
 
+出力フォーマッターを `src/lib.vr` に追加します。
+
 ```verum
-fn format_counts(counts: &List<Counts>, fmt: OutputFormat) -> Text {
+public fn format_counts(counts: &List<Counts>, fmt: OutputFormat) -> Text {
     match fmt {
         OutputFormat.Text => {
             let mut s = Text.with_capacity(256);
@@ -108,17 +128,20 @@ fn format_counts(counts: &List<Counts>, fmt: OutputFormat) -> Text {
             s
         }
         OutputFormat.Csv => {
-            let mut s = "path,lines,words,bytes\n".to_string();
+            let mut s = Text.from("path,lines,words,bytes\n");
             for c in counts {
                 s.push_str(&f"{c.path},{c.lines},{c.words},{c.bytes}\n");
             }
             s
         }
         OutputFormat.Json => {
-            let mut s = "[\n".to_string();
-            for (i, c) in counts.iter().enumerate() {
+            let mut s = Text.from("[\n");
+            let mut i = 0;
+            while i < counts.len() {
+                let c = &counts[i];
                 let sep = if i + 1 == counts.len() { "" } else { "," };
                 s.push_str(&f"  {{\"path\": \"{c.path}\", \"lines\": {c.lines}, \"words\": {c.words}, \"bytes\": {c.bytes}}}{sep}\n");
+                i += 1;
             }
             s.push_str("]\n");
             s
@@ -129,30 +152,34 @@ fn format_counts(counts: &List<Counts>, fmt: OutputFormat) -> Text {
 
 ## 5. Main 関数 {#5-main}
 
-:::note{title="`env.args()` は適切な `mount` があればコンパイルできます"}
-`core.base.env` は `args() -> List<Text>` を宣言しており、これがコマンドライン引数を読み取る正規の方法です。`mount core.base.env;` がないと、裸の `env` は `core/meta/contexts.vr` にあるプレリュード可視の `fn env(key: Text) -> Maybe<Text>` に解決されてしまい、未知の名前ではなくその関数に関する型エラーが発生します。以前の版のこの注記ではコンパイラの不具合と説明していましたが、原因は `mount` の記述漏れでした。[CLI クックブックページ](/ja/docs/cookbook/cli-tool) も参照してください。
+:::note{title="`env.args()` には `core.base.env` のマウントが必要です"}
+`core.base.env` は `args() -> List<Text>` を宣言しており、これがコマンドライン引数を読み取る標準的な方法です。`mount core.base.env;` がないと、裸の `env` は `core/meta/contexts.vr` にあるプレリュード可視の `fn env(key: Text) -> Maybe<Text>` に解決されてしまい、未知の名前の診断ではなくその関数に関する型エラーが発生します。[CLI クックブックページ](/ja/docs/cookbook/cli-tool) も参照してください。
 :::
+
+`src/main.vr` を次のように置き換えます。
 
 ```verum
 mount core.base.env;
+mount core.io.stdio.{eprintln};
+mount wordcount.lib.{parse_args, count_all, format_counts};
 
 fn print_help() {
-    print(&"usage: wordcount [--format=text|json|csv] FILE...\n");
+    print("usage: wordcount [--format=text|json|csv] [--json] [--csv] FILE...");
 }
 
 fn main() {
     let argv = env.args();
     let args = match parse_args(&argv) {
         Result.Ok(a) => a,
-        Result.Err(e) => { eprint(&f"error: {e}"); exit(2); }
+        Result.Err(e) => { eprintln(&f"error: {e}"); env.exit(2); }
     };
 
     if args.show_help { print_help(); return; }
-    if args.paths.is_empty() { print_help(); exit(2); }
+    if args.paths.is_empty() { print_help(); env.exit(2); }
 
     match count_all(&args.paths) {
-        Result.Ok(counts) => print(&format_counts(&counts, args.format)),
-        Result.Err(e) => { eprint(&f"error: {e}"); exit(1); }
+        Result.Ok(counts) => print(format_counts(&counts, args.format)),
+        Result.Err(e) => { eprintln(&f"error: {e}"); env.exit(1); }
     }
 }
 ```
@@ -160,80 +187,79 @@ fn main() {
 ## 6. 実行する {#6-run-it}
 
 ```bash
-$ echo "hello world\nsecond line" > /tmp/a.txt
-$ verum run -- /tmp/a.txt
-     2      4       22  /tmp/a.txt
+$ printf 'hello world\nsecond line\n' > /tmp/a.txt
+$ verum run --interp src/main.vr -- /tmp/a.txt
+     2      4       24  /tmp/a.txt
 
-$ verum run -- --json /tmp/a.txt
+$ verum run --interp src/main.vr -- --json /tmp/a.txt
 [
-  {"path": "/tmp/a.txt", "lines": 2, "words": 4, "bytes": 22}
+  {"path": "/tmp/a.txt", "lines": 2, "words": 4, "bytes": 24}
 ]
 ```
 
 ## 7. テストを追加する {#7-add-tests}
 
+`verum test` は `tests/` 内の `@test` 関数を検出します。`tests/main_test.vr` を `tests/wordcount_test.vr` で置き換えます。
+
 ```verum
-@cfg(test)
-module tests {
-    mount .super.*;
+mount core.base.env;
+mount core.io.{fs, Path};
+mount wordcount.lib.{OutputFormat, Counts, parse_args, count_one, format_counts};
 
-    @test
-    fn parses_format_flag() {
-        let args = parse_args(&["prog".to_string(), "--json".to_string(), "a.txt".to_string()])
-            .expect("should parse");
-        assert(args.format is OutputFormat.Json);
-        assert_eq(args.paths.len(), 1);
-    }
+@test
+fn parses_format_flag() {
+    let argv: List<Text> = [Text.from("prog"), Text.from("--json"), Text.from("a.txt")];
+    let args = parse_args(&argv).expect("should parse");
+    assert(args.format is OutputFormat.Json);
+    assert_eq(args.paths.len(), 1);
+}
 
-    @test
-    fn counts_simple_file() {
-        let tmp = Path.from(&env.temp_dir()).join(&Path.from("wc_test.txt"));
-        fs.write_text(&tmp, &"hello world\nfoo bar baz").unwrap();
-        let c = count_one(&tmp).unwrap();
-        assert_eq(c.lines, 2);
-        assert_eq(c.words, 5);
-        fs.remove_file(&tmp).ok();
-    }
+@test
+fn counts_simple_file() {
+    let tmp = Path.from_str(&env.temp_dir()).join_str(&"wc_test.txt");
+    let path = tmp.as_path();
+    fs.write_str(&path, &"hello world\nfoo bar baz").unwrap();
+    let c = count_one(&path).unwrap();
+    assert_eq(c.lines, 2);
+    assert_eq(c.words, 5);
+    fs.remove_file(&path).ok();
+}
 
-    @test
-    fn formats_csv_header() {
-        let counts = [Counts { lines: 1, words: 2, bytes: 10, path: "x".to_string() }];
-        let out = format_counts(&counts, OutputFormat.Csv);
-        assert(out.starts_with("path,lines,words,bytes\n"));
-    }
+@test
+fn formats_csv_header() {
+    let counts = [Counts { lines: 1, words: 2, bytes: 10, path: Text.from("x") }];
+    let out = format_counts(&counts, OutputFormat.Csv);
+    assert(out.starts_with("path,lines,words,bytes\n"));
 }
 ```
 
 ```bash
-$ verum test
-   running 3 tests
-   test tests.parses_format_flag      ... ok
-   test tests.counts_simple_file      ... ok
-   test tests.formats_csv_header      ... ok
-   all 3 tests passed
+$ verum test --interp
+     Testing wordcount v0.1.0 (interpret)
+
+running 3 tests (tier=interpret, threads=16)
+test wordcount_test::parses_format_flag ... ok
+test wordcount_test::counts_simple_file ... ok
+test wordcount_test::formats_csv_header ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 3 total
 ```
 
 ## 8. ベンチマーク {#8-benchmark}
 
-```verum
-@cfg(bench)
-module benches {
-    mount .super.*;
-    mount core.runtime.Bencher;
+`verum bench` は `src/`、`tests/`、および `benches/` にわたる引数なしの `@bench` 関数を検出します。`benches/wordcount_bench.vr` を作成します。
 
-    @bench
-    fn bench_count_1kb(b: &mut Bencher) {
-        let tmp = Path.from(&env.temp_dir()).join(&Path.from("bench.txt"));
-        fs.write_text(&tmp, &"lorem ipsum ".repeat(80)).unwrap();
-        b.iter(|| count_one(&tmp).unwrap());
-        fs.remove_file(&tmp).ok();
-    }
+```verum
+@bench
+fn bench_count_1kb() {
+    let sample = "lorem ipsum ".repeat(80);
+    let _lines = sample.lines().count();
+    let _words = sample.split_whitespace().len();
 }
 ```
 
 ```bash
-$ verum bench
-   bench_count_1kb    ... 12,450 ns/iter  (+/- 430)
+$ verum bench --aot --warm-up-time 0.5 --measurement-time 1.5
 ```
 
 ## 9. リリースビルドを作成する {#9-ship-it}
@@ -245,10 +271,10 @@ $ cp target/release/wordcount ~/bin/
 
 ## 学んだこと {#what-you-learned}
 
-- 手書きによるフラグの解析（小規模なツール向け。複雑な CLI には cog を使います）。
-- `count_one` や `format_counts` で `print` などの組み込み関数を直接使用する方法（標準出力には `using` 節は不要です）。
-- コードと同じ場所に配置する `@cfg(test)` モジュールと `@cfg(bench)` モジュール。
-- `fs.read_to_string`、`text.split_whitespace().count()`、`text.lines().count()`。
+- 再利用可能なロジックを `public` な型・フィールドとともに `src/lib.vr` へ分割し、`src/main.vr` で CLI のエントリーポイントをつなぐ方法。
+- `mount core.base.env;` と `env.args()` によるコマンドライン引数の読み取り、および `eprintln` と `env.exit` によるエラー報告。
+- `tests/` へのテストの配置と、`benches/` への引数なし `@bench` 関数としてのベンチマーク配置。
+- ファイルおよびテキスト操作：`fs.read_to_string`、`fs.write_str`、`text.split_whitespace().len()`、`text.lines().count()`。
 - 桁揃え出力のための `f"{c.lines:>6}"` におけるフォーマット指定子。
 
 ## 次のステップ {#next}
