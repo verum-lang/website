@@ -4,7 +4,7 @@ title: Lineare & affine Typen
 description: Ressourcen für genau einmalige und höchstens einmalige Verwendung auf Typebene, zur Kompilierzeit ohne Laufzeitkosten durchgesetzt.
 locale: "de"
 canonicalId: "language/linearity"
-canonicalSha256: "7339dc5286f2431c"
+canonicalSha256: "822315a04c2d99d1"
 slug: "/de/docs/language/linearity"
 ---
 
@@ -24,9 +24,12 @@ type Point is { x: Int, y: Int };        // gewöhnlich — beliebig duplizier- 
 :::caution{title="Ressourcenbereinigung"}
 Ressourcenmodifikatoren schränken ein, wie ein Wert verwendet werden darf; sie
 belegen für sich genommen noch nicht, dass sein Destruktor auf jedem
-Ausführungspfad korrekt läuft. Der Interpreter unterstützt Übertragungen aus
-aufgelösten affinen lokalen Variablen in Records und Varianten. Generische Aufrufe,
-Pool-Eigentümerschaft und automatische Destruktion in nativen Programmen sind noch
+Ausführungspfad korrekt läuft. Sowohl der Interpreter als auch natives AOT
+unterstützen das Destrukturieren besessener affiner und linearer Tupel
+(`let (key, value) = entry;`, einschließlich Teilmuster `(key, _)`), und der
+Interpreter unterstützt Übertragungen aus aufgelösten affinen lokalen Variablen
+in Records und Varianten. Generische Aufrufe, Pool-Eigentümerschaft und
+allgemeine automatische Destruktion in nativen Programmen sind noch
 unvollständig. Prüfen Sie den Bereinigungsvertrag der betroffenen API, bevor Sie
 sich darauf verlassen, dass beim Verlassen des Gültigkeitsbereichs ein Handle
 geschlossen oder eine Sperre freigegeben wird.
@@ -256,6 +259,15 @@ fn split(d: Duplex) -> (Reader, Writer) {
 Beide zurückgegebenen Hälften erben die Linearität, sodass der Aufrufer jede
 einzeln verbrauchen muss.
 
+Das Destrukturieren eines benannten, besessenen affinen oder linearen Tupels
+(`let (key, value) = entry;`, einschließlich Teilmustern wie
+`let (key, _) = entry;` und transparenter Typaliase) überträgt das Eigentum
+jeder gebundenen Komponente direkt ohne Klonen und bereinigt übersprungene
+Komponenten am Gültigkeitsbereichsende sowohl auf Stufe 0 als auch unter
+Stufe-1-AOT. Das Verschieben einer affinen oder linearen Komponente aus einer
+dereferenzierten Ausleihe oder über ein unzulässiges Feld-Move bleibt
+abgelehnt.
+
 ## Ausleihen eines linearen Werts {#borrowing-a-linear-value}
 
 Linearität **bricht** Referenzen nicht. Ein `&T` oder `&mut T` auf ein lineares
@@ -477,15 +489,12 @@ Attribut `@must_use` — der Compiler warnt Sie dann, blockiert Sie aber nicht.
 
 ### „Ich habe vergessen, in einem Zweig eines `if` zu verbrauchen“ {#i-forgot-to-consume-in-one-branch-of-an-if}
 
-Diagnose (eher entfernt als korrigiert — dieses Transkript enthielt eine
-`.rs`-Dateiendung, die keine Verum-Compilerausgabe jemals erzeugen würde, und
-wurde nicht unabhängig reproduziert, bevor dies auffiel; nicht gegen echte
-`verum verify`-Ausgaben erneut verifiziert, die sich anderswo auf dieser Website
-als Pro-Funktions-Bericht statt als quellverankerter `error[...]`-Block erwiesen
-haben). Die zugrunde liegende Regel gilt unabhängig von der Form des
-Transkripts: Verbrauchen Sie `tx` auf jedem Pfad — `tx.commit()` /
-`tx.rollback()` in beiden Zweigen des `if`, oder verschieben Sie die Verwendung
-nach außerhalb.
+Die Ressourcenprüfung verlangt, dass ein linearer Wert auf **jedem**
+erreichbaren Kontrollflusspfad verbraucht wird. Wenn ein Zweig `tx` verbraucht
+(zum Beispiel `tx.commit()`) und ein anderer ohne Verbrauch durchläuft, lehnt
+der Compiler die Funktion ab. Verbrauchen Sie `tx` in jedem Zweig
+(`tx.commit()` oder `tx.rollback()`) oder verschieben Sie den verbrauchenden
+Aufruf hinter den `if`-Ausdruck.
 
 ## Linearität und Generics {#linearity-and-generics}
 
@@ -554,6 +563,7 @@ nicht bereitstellen.
 | Drop-Prüfung über `if`/`match`-Zweige | **Reifend** | jeder Zweig muss gleichwertig verbrauchen / verschieben |
 | Drop-Prüfung über Schleifen | **Experimentell** | durch die Linearitäts-Testsuite abgedeckt |
 | `Linear` / `Affine`-Art-Schranken in Generics | **Experimentell** | Parser versteht sie, Inferenz teilweise |
+| Destrukturierung affiner und linearer Tupel | **Unterstützt** | benannte besessene lokale Variablen, Parameter, Teilmuster `(k, _)` und transparente Aliase auf Stufe 0 und Stufe-1-AOT |
 | Affiner Transfer in Records und Varianten | Teilweise | aufgelöste lokale Deklarationen im Interpreter; generische Eigentümerschaft noch unvollständig |
 | Automatische native Destruktion | Unvollständig | ein Ressourcenmodifikator ist keine Garantie für die Ausführung nativer Destruktoren |
 | Linearitätspolymorphe Pfeile | Nicht unterstützt | — |

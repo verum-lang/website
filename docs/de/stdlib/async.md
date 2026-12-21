@@ -6,7 +6,7 @@ status: partial
 status_detail: "Die Konformitätsabdeckung variiert je nach API und Backend. Einige asynchrone Programme lassen sich nativ kompilieren und ausführen, was jedoch keine Parität für jeden Executor-, Frist-, Abbruch- oder Bereinigungspfad belegt. Die auf dieser Seite vorgeschriebene LocalExecutor-Sequenz löst eine Panic aus, sobald ein Task abzuarbeiten ist, und auch block_on schlägt fehl; spawn zusammen mit dem Awaiten des Handles funktioniert — siehe den Abschnitt LocalExecutor."
 locale: "de"
 canonicalId: "stdlib/async"
-canonicalSha256: "6f54f18e4518f78f"
+canonicalSha256: "99c10954eb899a89"
 slug: "/de/docs/stdlib/async"
 ---
 
@@ -48,7 +48,7 @@ des Moduls, wie sie von `core-tests/async/<module>/` sowohl unter
 | `poll.vr`          | **partial** | [core-tests/async/poll](https://github.com/verum-lang/verum/tree/main/core-tests/async/poll) — Unit-, Property-, Integrations- und Regressions-als-Leitplanke-Suiten decken die Zwei-Zustands-Algebra ab. |
 | `waker.vr` | **partial** | [core-tests/async/waker](https://github.com/verum-lang/verum/tree/main/core-tests/async/waker) — `Waker.will_wake` vergleicht die Datenadresse und die beiden Wake-Callbacks. Ein Klon gilt als gleich zu seiner Quelle. Zwei unabhängig erzeugte `noop_waker()`-Werte können im Interpreter als ungleich verglichen werden. [Waker-Identitätstests](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/async/cancellation/address_backed_waker.vr) |
 | `future.vr`        | **partial**  | [core-tests/async/future](https://github.com/verum-lang/verum/tree/main/core-tests/async/future) — Konstruktion, `SelectResult`-Varianten und `Maybe`-Interoperabilität. Selbsttreibende Futures können einen besessenen Wert oder eine für den Aufrufer gehaltene Referenz zurückgeben. Generisches `join` und `select` unterliegen zusätzlichen Eigentumsbeschränkungen. |
-| `backoff.vr`       | **partial**  | [core-tests/async/backoff](https://github.com/verum-lang/verum/tree/main/core-tests/async/backoff) — `BackoffStrategy`-Varianten und Match-Abdeckung bestehen; `Backoff`-Konstruktoren bleiben durch eine vorgelagerte CSPRNG-Intrinsic-Lücke blockiert, die auch `reservoir` betrifft. |
+| `backoff.vr`       | **partial**  | [core-tests/async/backoff](https://github.com/verum-lang/verum/tree/main/core-tests/async/backoff) — `BackoffStrategy`-Varianten, Match-Abdeckung sowie die von `random_u64` gestützten Jitter-Verzögerungsgeneratoren von `Backoff` (`exponential_no_jitter`, `exponential_full_jitter`, `exponential_decorrelated`, `fibonacci_full_jitter`) bestehen unter `--interp`. |
 | `task.vr`          | **partial**  | [core-tests/async/task](https://github.com/verum-lang/verum/tree/main/core-tests/async/task) — Task-Identitäten und die Join-Fehler-Algebra sind gezielt abgedeckt; vollständige Scheduler-Ausführung bleibt durch die Laufzeitintegration begrenzt. |
 | `diagnostics.vr`   | **partial**  | [core-tests/async/diagnostics](https://github.com/verum-lang/verum/tree/main/core-tests/async/diagnostics) — `TaskLifecycleState`-Lebenszyklusvarianten, Partitionierung, Klassifizierung von Endzuständen und `List`-Histogramme. Reines Datentyp-Modul — keine Laufzeitabhängigkeit. |
 | `cancellation.vr` | **partial** | [core-tests/async/cancellation](https://github.com/verum-lang/verum/tree/main/core-tests/async/cancellation) — ein wartender Beobachter kann seinen Waker ersetzen oder sich beim Drop abmelden. Ein Abbruch weckt registrierte Beobachter und veröffentlicht den Grund, bevor Callbacks aufgerufen werden. [Abbruchbeobachter-Tests](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/async/cancellation/observer_lifecycle.vr) |
@@ -58,8 +58,8 @@ des Moduls, wie sie von `core-tests/async/<module>/` sowohl unter
 | `nursery.vr`       | **partial** | [core-tests/async/nursery](https://github.com/verum-lang/verum/tree/main/core-tests/async/nursery) — `NurseryErrorBehavior`-Richtlinien sowie Prioritäts- und Schweregradsortierung. |
 | `spawn_config.vr`  | **partial** | [core-tests/async/spawn_config](https://github.com/verum-lang/verum/tree/main/core-tests/async/spawn_config) — `RestartPolicy`, `IsolationLevel`, `Priority`-Sortierung und Neustart-Klassifizierung. |
 | `spawn_with.vr`    | **partial** | [core-tests/async/spawn_with](https://github.com/verum-lang/verum/tree/main/core-tests/async/spawn_with) — Lebenszyklus des `CircuitState`-Breakers (`Closed` → `Open` → `HalfOpen` → `Closed`) und Versuchsklassifizierung. |
-| `executor.vr`      | **partial** (Konfigurationsoberfläche) | [core-tests/async/executor](https://github.com/verum-lang/verum/tree/main/core-tests/async/executor) — die gesamte Konfigurationsoberfläche ist getestet und im Interpreter grün: `RuntimeBuilder`-Konstruktion, seine Setter und vollständige Builder-Ketten, die `AsyncRuntimeConfig`-Voreinstellungen (`default` / `cpu_bound` / `io_bound`) sowie deren Setter-Oberfläche, Sammelcontainer von Buildern und die algebraischen Gesetze, denen die Voreinstellungen gehorchen. Ein Live-Roundtrip mit `block_on(future)` wartet auf Ahead-of-Time-Kompilierung. |
-| `stream.vr`        | **partial**  | [core-tests/async/stream](https://github.com/verum-lang/verum/tree/main/core-tests/async/stream) — Unit-, Property-, Integrations- und Regressionssuiten sind im Interpreter alle grün. Festgeschriebenes Verhalten umfasst die `size_hint`-Gesetze an den Grenzen `empty` / `once` / `repeat`, die Endgültigkeit der Erschöpfung in Poll-Schleifen, generatorgesteuerte Beendigung über `stream_from_fn`, das Leeren einer `List` über einen manuellen Poll-Treiber sowie das Klonen eines generischen Elementtyps. Die Abdeckung verketteter Adapter (`map` / `filter` / `take` übereinander) ist aufgrund des Dispatch über eingeschränkte `implement`-Blöcke zurückgestellt. |
+| `executor.vr`      | **partial** (Konfigurationsoberfläche) | [core-tests/async/executor](https://github.com/verum-lang/verum/tree/main/core-tests/async/executor) — die Konfigurationsoberfläche besteht unter `--interp`: `RuntimeBuilder`-Konstruktion, seine Setter und vollständige Builder-Ketten, die `AsyncRuntimeConfig`-Voreinstellungen (`default` / `cpu_bound` / `io_bound`) sowie deren Setter-Oberfläche, Sammelcontainer von Buildern und die algebraischen Gesetze, denen die Voreinstellungen gehorchen. Ein Live-Roundtrip mit `block_on(future)` wartet auf Parität der nativen Laufzeitumgebung. |
+| `stream.vr`        | **partial**  | [core-tests/async/stream](https://github.com/verum-lang/verum/tree/main/core-tests/async/stream) — Unit-, Property-, Integrations- und Regressionssuiten bestehen unter `--interp` und decken die `size_hint`-Gesetze an den Grenzen `empty` / `once` / `repeat`, die Endgültigkeit der Erschöpfung in Poll-Schleifen, generatorgesteuerte Beendigung über `stream_from_fn`, das Leeren einer `List` über einen manuellen Poll-Treiber sowie das Klonen generischer Elemente ab. Die Abdeckung verketteter Adapter (`map` / `filter` / `take` übereinander) bleibt beim Dispatch über eingeschränkte `implement`-Blöcke partiell. |
 | `generator.vr`     | unverified   | — laufzeitgebunden; zurückgestellt bis zur Bereitstellung der Executor-Testumgebung |
 | `timer.vr`         | **partial**  | [core-tests/async/timer](https://github.com/verum-lang/verum/tree/main/core-tests/async/timer) — die Konstruktionsoberfläche für `Sleep`, `SleepUntil` und `Delay`, die Unterscheidung zwischen sofortigem und erstem Tick bei `TimerInterval`, Zustandsautomaten-Roundtrips für Debounce und Throttle, Zurückweisung eines nicht-monotonen `Instant`, Zurücksetzen und erneutes Erwerben über repräsentative Intervalle sowie `TimeoutError`-Gleichheit. Regressionstests sichern die unter „Bekannte Einschränkungen“ beschriebene Fehlleitung von `Duration.from_millis` ab. |
 | `parallel.vr` | **partial** (Interpreter) | Die Collection-Hilfsfunktionen verarbeiten Elemente der Reihe nach. Der Interpreter unterstützt besessene Captures und lehnt veränderliche Stack-Captures in einem Visitor ab. [Collection-Tests](https://github.com/verum-lang/verum/tree/main/core-tests/async/parallel) |
@@ -157,13 +157,11 @@ Oberfläche einen strukturellen Isomorphismus zwischen `Poll<T>` und `Maybe<T>`.
 From<Maybe<T>> for Poll<T>           // Some(t) -> Ready(t), None -> Pending
 ```
 
-> **Entfernte Blanket-Implementierung.** Eine frühere Blanket-Implementierung
-> `From<T> for Poll<T>` wurde entfernt: Unter jeder Substitution
-> `T = Maybe<U>` überlappte sie mit `From<Maybe<T>>`, und der
-> Impl-Kohärenzselektor leitete `Poll.from(non_maybe_value)` stillschweigend
-> durch den `Maybe`-Zweig — wodurch das Ergebnis unabhängig von der Eingabe zu
-> `Poll.Pending` kollabierte. Schreiben Sie direkt `Poll.Ready(value)`; das ist
-> die explizite, eindeutige Form und erzeugt byte-identischen Code.
+> **Konstruktion von `Poll.Ready`.** Es wird ausschließlich `From<Maybe<T>> for Poll<T>`
+> bereitgestellt, sodass die Konvertierung aus `Maybe<U>` niemals mit einer generischen
+> Blanket-Implementierung `From<T>` überlappt. Schreiben Sie direkt `Poll.Ready(value)`,
+> um einen konkreten Wert einzupacken; das ist explizit, eindeutig und wird direkt auf
+> den Variantenkonstruktor abgesenkt.
 
 ### `Poll<Result<T, E>>` — Async-Result-Komposition {#poll-async-result-composition}
 

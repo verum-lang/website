@@ -5,7 +5,7 @@ description: List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — jede sema
 status: partial
 locale: "de"
 canonicalId: "stdlib/collections"
-canonicalSha256: "ba8b623d61a1dbc9"
+canonicalSha256: "bedd856e12065983"
 slug: "/de/docs/stdlib/collections"
 ---
 
@@ -1335,29 +1335,10 @@ Caches ein falsches Ergebnis liefern. Der Interpreter ruft aus beiden 19 ab.
 ## Probabilistische Skizzen {#probabilistic-sketches}
 
 Das Trio Bloom / HLL / Count-Min — speicherbegrenzte Antworten auf
-„Ist X da?“, „Wie viele verschiedene?“ und „Wie oft?“. HMAC-SHA256-schlüsselbasiertes
-Hashing mit CSPRNG-gespeisten Schlüsseln pro Filter; adversarielle Eingaben können die
-theoretische Fehlerschranke nicht überschreiten.
-
-:::caution{title="Keines der drei Konstrukte lässt sich auf Stufe 0 konstruieren"}
-Geprüft. `BloomFilter.new(...)`, `HyperLogLog.new(12)` und
-`CountMinSketch.with_target(...)` brechen jeweils beim Konstruktor ab:
-
-```text
-Panic: [xmod-unresolved] cross-module call to '...fill_secure...'
-never resolved: the callee's body is absent from the assembled module
-```
-
-Es liegt an dem im obigen Absatz beschriebenen CSPRNG-Schlüssel: Alle drei beziehen
-ihren Seed aus `random.secure.fill_secure`, und dieser Aufruf wird innerhalb der
-Standardbibliothek nicht aufgelöst. Dieselbe Funktion direkt aus Ihrem eigenen Programm
-aufgerufen funktioniert — `fill_secure(&mut buf)` füllt eine vier Byte große
-`List<Byte>`, 4 von 4 ungleich null — die Zufälligkeit ist also intakt, nur die
-Verdrahtung ist es nicht. Nichts, was Sie diesen Konstruktoren übergeben können, umgeht dies.
-
-Alles Folgende beschreibt die beabsichtigte Oberfläche, und die in der Konformitätstabelle
-genannte Abdeckung der Fehlervarianten ist real; der Live-Pfad ist es nicht.
-:::
+„Ist X da?“, „Wie viele verschiedene?“ und „Wie oft?“. Jede Skizze verwendet
+HMAC-SHA256-schlüsselbasiertes Hashing mit CSPRNG-gespeisten Schlüsseln pro
+Filter über `core.random.secure.fill_secure`, sodass adversarielle Eingaben
+die theoretische Fehlerschranke nicht überschreiten können.
 
 ### `BloomFilter` {#bloomfilter}
 

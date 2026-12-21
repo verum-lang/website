@@ -4,7 +4,7 @@ title: Referenzen
 description: "Verum-Dokumentation: Referenzen."
 locale: "de"
 canonicalId: "language/references"
-canonicalSha256: "64c118c22ad91847"
+canonicalSha256: "e9679949248623aa"
 slug: "/de/docs/language/references"
 ---
 
@@ -478,6 +478,24 @@ hält ihre Quelle nach der Schleife weiter ausgeliehen. Das Durchreichen der
 Referenz durch eine Funktion hebt diese Verpflichtung nicht auf. Eine Referenz
 in temporären Iterationsspeicher kann nicht an einem Ort gespeichert werden,
 der diesen Speicher überlebt.
+
+### Temporäre Ausleihen und Anweisungslebensdauer {#temporary-borrows-and-statement-lifetime}
+
+Eine Ausleihe eines temporären Wertes ist zulässig, wenn sie innerhalb derselben
+Anweisung verbraucht wird (zum Beispiel wenn `TextBuf.empty().as_bytes()` oder
+`&['a', 'e', 'i']` direkt an einen Aufruf übergeben wird). Das Beibehalten einer
+Ausleihe über die Anweisung hinaus, die ihren temporären Eigentümer erzeugt hat,
+wird mit `E312` abgelehnt; binden Sie den Eigentümer zuerst an eine benannte
+Variable, wenn die Ausleihe nachfolgende Anweisungen umspannen muss:
+
+```verum
+// Gültig: Die temporäre Ausleihe wird in derselben Anweisung verbraucht.
+let len = TextBuf.empty().as_bytes().len();
+
+// Gültig: Der benannte Eigentümer überlebt das ausgeliehene Slice.
+let vowels: [Char; 3] = ['a', 'e', 'i'];
+let slice: &[Char] = &vowels;
+```
 
 ## Adressbildung {#taking-addresses}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "適合性カバレッジは API およびバックエンドによって異なります。一部の非同期プログラムはネイティブでコンパイル・実行できますが、すべてのエグゼキュータ、デッドライン、キャンセル、またはクリーンアップ経路の同等性を保証するものではありません。本ページで示している LocalExecutor の手順は、駆動すべきタスクが存在すると即座にパニックし、block_on も失敗します。spawn とそのハンドルの await は動作します — LocalExecutor セクションを参照してください。"
 locale: "ja"
 canonicalId: "stdlib/async"
-canonicalSha256: "6f54f18e4518f78f"
+canonicalSha256: "99c10954eb899a89"
 slug: "/ja/docs/stdlib/async"
 ---
 
@@ -34,7 +34,7 @@ slug: "/ja/docs/stdlib/async"
 | `poll.vr`          | **partial** | [core-tests/async/poll](https://github.com/verum-lang/verum/tree/main/core-tests/async/poll) — ユニット、プロパティ、統合、およびガードレールとしてのリグレッションテストスイートが、2 状態の代数をカバーしています。 |
 | `waker.vr` | **partial** | [core-tests/async/waker](https://github.com/verum-lang/verum/tree/main/core-tests/async/waker) — `Waker.will_wake` はデータアドレスと 2 つの wake コールバックを比較します。クローンは元の値と等値になります。独立して構築された 2 つの `noop_waker()` 値は、インタープリタ上で非等値と判定されることがあります。[Waker 同一性テスト](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/async/cancellation/address_backed_waker.vr) |
 | `future.vr`        | **partial**  | [core-tests/async/future](https://github.com/verum-lang/verum/tree/main/core-tests/async/future) — 構築、`SelectResult` バリアント、および `Maybe` との相互運用。自己駆動型（self-driving）Future は所有値または呼び出し元向けに保持された参照を返すことができます。ジェネリックな join および select には追加の所有権制約があります。 |
-| `backoff.vr`       | **partial**  | [core-tests/async/backoff](https://github.com/verum-lang/verum/tree/main/core-tests/async/backoff) — `BackoffStrategy` バリアントおよびマッチカバレッジがパスしています。`Backoff` コンストラクタは、`reservoir` と共通する上流の CSPRNG 組み込み関数のギャップによって引き続きブロックされています。 |
+| `backoff.vr`       | **partial**  | [core-tests/async/backoff](https://github.com/verum-lang/verum/tree/main/core-tests/async/backoff) — `BackoffStrategy` バリアント、マッチカバレッジ、および `random_u64` に裏付けられた `Backoff` ジッター遅延ジェネレータ（`exponential_no_jitter`、`exponential_full_jitter`、`exponential_decorrelated`、`fibonacci_full_jitter`）が `--interp` 下でパスします。 |
 | `task.vr`          | **partial**  | [core-tests/async/task](https://github.com/verum-lang/verum/tree/main/core-tests/async/task) — タスク ID および join エラー代数は重点的なカバレッジを持っています。完全なスケジューラ実行はランタイム統合により引き続き制限されています。 |
 | `diagnostics.vr`   | **partial**  | [core-tests/async/diagnostics](https://github.com/verum-lang/verum/tree/main/core-tests/async/diagnostics) — `TaskLifecycleState` ライフサイクルバリアント、分割、終端状態の分類、および `List` ヒストグラム。純粋なデータ型モジュールであり、ランタイム依存はありません。 |
 | `cancellation.vr` | **partial** | [core-tests/async/cancellation](https://github.com/verum-lang/verum/tree/main/core-tests/async/cancellation) — 待機中のオブザーバーは waker を置き換えたり、ドロップ時に登録解除したりできます。キャンセルを実行すると、コールバックを呼び出す前に登録済みオブザーバーを起床させ、理由を公開します。[キャンセルオブザーバーテスト](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/async/cancellation/observer_lifecycle.vr) |
@@ -44,8 +44,8 @@ slug: "/ja/docs/stdlib/async"
 | `nursery.vr`       | **partial**  | [core-tests/async/nursery](https://github.com/verum-lang/verum/tree/main/core-tests/async/nursery) — `NurseryErrorBehavior` ポリシーおよび優先度・重要度の順序付け。 |
 | `spawn_config.vr`  | **partial**  | [core-tests/async/spawn_config](https://github.com/verum-lang/verum/tree/main/core-tests/async/spawn_config) — `RestartPolicy`、`IsolationLevel`、`Priority` の順序付け、および再起動の分類。 |
 | `spawn_with.vr`    | **partial**  | [core-tests/async/spawn_with](https://github.com/verum-lang/verum/tree/main/core-tests/async/spawn_with) — `CircuitState` ブレーカーのライフサイクル（`Closed` → `Open` → `HalfOpen` → `Closed`）および試行の分類。 |
-| `executor.vr`      | **partial**（設定サーフェス） | [core-tests/async/executor](https://github.com/verum-lang/verum/tree/main/core-tests/async/executor) — 設定サーフェス全体がインタープリタで検証済みかつグリーンです。これには `RuntimeBuilder` の構築、セッターおよび完全なビルダーチェーン、`AsyncRuntimeConfig` プリセット（`default` / `cpu_bound` / `io_bound`）とセッターサーフェス、ビルダーのバルクコンテナ、およびプリセットが満たす代数的法則が含まれます。実際の `block_on(future)` ラウンドトリップは AOT コンパイル対応待ちです。 |
-| `stream.vr`        | **partial**  | [core-tests/async/stream](https://github.com/verum-lang/verum/tree/main/core-tests/async/stream) — ユニット、プロパティ、統合、およびリグレッションスイートがすべてインタープリタでパスしています。検証済みの振る舞いには、empty / once / repeat 境界における `size_hint` の法則、ポーリングループでの枯渇の持続性（exhaustion stickiness）、`stream_from_fn` によるジェネレータ駆動の終了、手動ポーリングドライバーによる `List` のドレイン、およびジェネリック要素型のクローンが含まれます。連鎖アダプタ（互いに重ねた `map` / `filter` / `take`）のカバレッジは、制約付き `implement` ブロックを介したディスパッチ対応待ちのため保留されています。 |
+| `executor.vr`      | **partial**（設定サーフェス） | [core-tests/async/executor](https://github.com/verum-lang/verum/tree/main/core-tests/async/executor) — 設定サーフェスが `--interp` 下でパスします（`RuntimeBuilder` の構築、セッターおよび完全なビルダーチェーン、`AsyncRuntimeConfig` プリセット（`default` / `cpu_bound` / `io_bound`）とセッターサーフェス、ビルダーのバルクコンテナ、およびプリセットが満たす代数的法則）。ライブの `block_on(future)` ラウンドトリップはネイティブランタイムのパリティ対応待ちです。 |
+| `stream.vr`        | **partial**  | [core-tests/async/stream](https://github.com/verum-lang/verum/tree/main/core-tests/async/stream) — ユニット、プロパティ、統合、および回帰スイートが `--interp` 下でパスし、`empty` / `once` / `repeat` 境界の `size_hint` 法則、ポーリングループでの枯渇の持続性、`stream_from_fn` によるジェネレータ駆動の終了、手動ポーリングドライバーによる `List` のドレイン、およびジェネリック要素のクローンをカバーします。連鎖アダプタ（互いに重ねた `map` / `filter` / `take`）のカバレッジは制約付き `implement` ディスパッチにおいて引き続き部分的です。 |
 | `generator.vr`     | unverified   | — ランタイム依存のため、エグゼキュータのテストベッド整備まで保留中 |
 | `timer.vr`         | **partial**  | [core-tests/async/timer](https://github.com/verum-lang/verum/tree/main/core-tests/async/timer) — `Sleep`、`SleepUntil`、`Delay` の構築サーフェス、`TimerInterval` の即時対初回ティックの分割、デバウンスおよびスロットルのステートマシンラウンドトリップ、非単調インスタンスの拒否、代表的な間隔にわたるリセット後の再取得、および `TimeoutError` の等値性。リグレッションテストでは「既知の制限事項」で説明されている `Duration.from_millis` の誤ルーティングを固定しています。 |
 | `parallel.vr` | **partial**（インタープリタ） | コレクションヘルパーは要素を順に処理します。インタープリタは所有権付きのキャプチャをサポートし、ビジター内での可変スタックキャプチャを拒否します。[コレクションテスト](https://github.com/verum-lang/verum/tree/main/core-tests/async/parallel) |
@@ -124,7 +124,7 @@ p.ready(self)             -> Maybe<T>           // Pending → None
 From<Maybe<T>> for Poll<T>           // Some(t) -> Ready(t), None -> Pending
 ```
 
-> **削除されたブランケット実装。** 以前の `From<T> for Poll<T>` ブランケット実装は削除されました。任意の置換 `T = Maybe<U>` の下で `From<Maybe<T>>` と重複し、impl コヒーレンスセレクタが `Poll.from(non_maybe_value)` を暗黙のうちに Maybe 側へルーティングしてしまい、入力に関係なく結果を `Poll.Pending` に潰してしまっていたためです。直接 `Poll.Ready(value)` と記述してください。これが明示的で曖昧さのない形式であり、バイト単位で同一のコードを生成します。
+> **`Poll.Ready` の構築。** `Maybe<U>` からの変換が汎用的な `From<T>` ブランケット実装と重複しないよう、`From<Maybe<T>> for Poll<T>` のみが提供されています。具体的な値をラップする場合は `Poll.Ready(value)` を直接記述してください。明示的で曖昧さがなく、バリアントコンストラクタへ直接降下します。
 
 ### `Poll<Result<T, E>>` — 非同期結果の合成 {#poll-async-result-composition}
 

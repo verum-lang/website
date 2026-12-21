@@ -4,7 +4,7 @@ title: Destrukturierung
 description: "Tupel-, Array-, Record- und verschachtelte Destrukturierung in `let`, Zuweisungen und Parametern."
 locale: "de"
 canonicalId: "language/destructuring"
-canonicalSha256: "6c87b6a809e0c9eb"
+canonicalSha256: "19196ffca1f33644"
 slug: "/de/docs/language/destructuring"
 ---
 
@@ -28,6 +28,23 @@ let (first, _, _, fourth) = four_tuple();
 // Ein-Element-Tupel erfordert ein abschließendes Komma:
 let (a,) = (5,);
 ```
+
+Das Destrukturieren eines benannten, besessenen affinen oder linearen Tupels
+(einschließlich Funktionsparametern, Teilmustern wie `let (key, _) = entry;`
+und transparenter Typaliase) überträgt das Eigentum jeder gebundenen Komponente
+direkt ohne Klonen und bereinigt übersprungene Komponenten am Gültigkeitsbereichsende
+sowohl auf Stufe 0 als auch unter Stufe-1-AOT:
+
+```verum
+fn take_first(entry: (Handle, Handle)) -> Handle {
+    let (first, _) = entry;    // verschiebt `first`; bereinigt das übersprungene zweite Element
+    first
+}
+```
+
+Uneingeschränkte Tupel werden weiterhin normal kopiert; der Versuch, ein
+affines oder lineares Element über eine dereferenzierte Ausleihe zu verschieben,
+wird zurückgewiesen.
 
 ### Arrays und Slices {#arrays-and-slices}
 

@@ -5,7 +5,7 @@ description: List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — toutes le
 status: partial
 locale: "fr"
 canonicalId: "stdlib/collections"
-canonicalSha256: "ba8b623d61a1dbc9"
+canonicalSha256: "bedd856e12065983"
 slug: "/fr/docs/stdlib/collections"
 ---
 
@@ -1078,20 +1078,7 @@ Sur les compilations natives macOS, le premier `insert(5, 19)` s’achève dans 
 
 ## Esquisses probabilistes {#probabilistic-sketches}
 
-Le trio Bloom / HLL / Count-Min — des réponses en mémoire bornée à « X est-il là ? », « combien d’éléments distincts ? », « à quelle fréquence ? ». Hachage à clé HMAC-SHA256 avec clés issues d’un CSPRNG par filtre ; des entrées adverses ne peuvent pas dévier au-delà de la borne d’erreur théorique.
-
-:::caution{title="Aucune des trois ne se construit au Niveau 0"}
-Vérifié. `BloomFilter.new(...)`, `HyperLogLog.new(12)` et `CountMinSketch.with_target(...)` s’arrêtent chacun au constructeur :
-
-```text
-Panic: [xmod-unresolved] cross-module call to '...fill_secure...'
-never resolved: the callee's body is absent from the assembled module
-```
-
-Il s’agit de la clé CSPRNG décrite dans le paragraphe ci-dessus : toutes trois s’amorcent depuis `random.secure.fill_secure`, et cet appel ne se résout pas depuis l’intérieur de la bibliothèque standard. La même fonction appelée directement depuis votre propre programme fonctionne — `fill_secure(&mut buf)` remplit une `List<Byte>` de quatre octets, 4 sur 4 non nuls — donc l’aléa fonctionne bien et c’est le câblage qui fait défaut. Rien de ce que vous pouvez passer à ces constructeurs ne permet d’éviter cela.
-
-Tout ce qui suit décrit la surface prévue, et la couverture des variantes d’erreur citée dans la table de conformité est réelle ; le chemin actif ne l’est pas.
-:::
+Le trio Bloom / HLL / Count-Min — des réponses en mémoire bornée à « X est-il là ? », « combien d’éléments distincts ? », « à quelle fréquence ? ». Chaque esquisse utilise un hachage à clé HMAC-SHA256 amorcé avec des clés CSPRNG par filtre via `core.random.secure.fill_secure`, de sorte que des entrées adverses ne peuvent pas dévier au-delà de la borne d’erreur théorique.
 
 ### `BloomFilter` {#bloomfilter}
 

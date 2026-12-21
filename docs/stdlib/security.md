@@ -2,7 +2,7 @@
 sidebar_position: 2
 title: security
 description: The security stdlib — cryptographic primitives, runtime classification tags, workload identity, secrets, and regions.
-status: regression-only
+status: partial
 ---
 
 # `core.security`
@@ -103,11 +103,19 @@ threshold below one. When a role falls short, `InsufficientSignatures`
 reports the verified count and the required threshold.
 
 The Verum TUF profile uses RFC 8785 JSON Canonicalization Scheme (JCS).
-For RSA, the key's `public` value contains a PEM `PUBLIC KEY`
-(SubjectPublicKeyInfo), the modulus has at least 2048 bits and the signature
-is hexadecimal. Supported schemes are `rsassa-pkcs1v15-sha256` and
-`rsassa-pss-sha256`. PSS uses SHA-256 for MGF1 and a 32-byte salt.
-`verify_one_signature` returns `UnavailableVerifier` for Ed25519 and P-256.
+`verify_one_signature` supports four pure-Verum signature schemes:
+
+- `ed25519` — 32-byte public key (hex or PEM `PUBLIC KEY` SubjectPublicKeyInfo)
+  and 64-byte hexadecimal signature via `core.security.ecc.ed25519.Ed25519`.
+- `ecdsa-sha2-nistp256` — P-256 public key (hex or PEM `PUBLIC KEY`
+  SubjectPublicKeyInfo) and hexadecimal DER signature via
+  `core.security.ecc.p256.P256`.
+- `rsassa-pkcs1v15-sha256` and `rsassa-pss-sha256` — RSA PEM `PUBLIC KEY`
+  (SubjectPublicKeyInfo) with a modulus of at least 2048 bits and hexadecimal
+  signature (PSS uses SHA-256 for MGF1 and a 32-byte salt).
+
+Unrecognized scheme names return `UnsupportedScheme`, and mismatched key-type /
+scheme pairs return `MalformedKey`.
 
 The lower-level `core.security.sig.rsa` functions verify PKCS#1 v1.5 and
 PSS with SHA-256, SHA-384 or SHA-512. `verify_pkcs1_v15` and `verify_pss`
@@ -211,32 +219,9 @@ Source: [`core/security/tuf/repository.vr`](https://github.com/verum-lang/verum/
 - `merkle` — RFC 6962 CT-style Merkle tree; inclusion proofs with
   odd-leaf promotion (CVE-2012-2459-safe)
 
-:::caution{title="Everything that needs fresh randomness stops at Tier 0"}
-Checked. Three of the modules above cannot produce a value
-under the interpreter, and they fail at the point where they ask for
-random bytes:
-
-```text
-Pbkdf2Sha256Hasher.with_defaults().hash(pw)  →  [xmod-unresolved]
-otp.generate_secret(20)                      →  [xmod-unresolved]
-token.generate_bytes(16)                     →  [xmod-unresolved]
-
-Panic: [xmod-unresolved] cross-module call to '...fill_secure...'
-never resolved: the callee's body is absent from the assembled module
-```
-
-`random.secure.fill_secure` itself is fine — called directly from your
-own programme it fills a buffer correctly, 4 of 4 bytes non-zero. What
-does not resolve is the call from one standard-library module to
-another, so a salt, an OTP secret and a session token all fail to be
-generated rather than being generated badly. The same panic stops QUIC
-address tokens and stateless-reset keys.
-
-**Read this as "cannot run", not "runs weakly".** Nothing here produces
-a low-entropy value; the call aborts. `rsa_oaep.mgf1_sha1`, which needs
-no fresh randomness, works — so the failure tracks the randomness
-dependency exactly.
-:::
+`password_hash`, `otp`, and `token` source fresh salts, secrets, and random
+bytes through `core.random.secure` (`fill_secure` / `fill_secure_array`) backed
+by the operating system CSPRNG.
 
 ### Identity, secrets, policy
 

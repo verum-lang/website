@@ -4,7 +4,7 @@ title: Referencias
 description: "Documentación de Verum: Referencias."
 locale: "es"
 canonicalId: "language/references"
-canonicalSha256: "64c118c22ad91847"
+canonicalSha256: "e9679949248623aa"
 slug: "/es/docs/language/references"
 ---
 
@@ -471,6 +471,24 @@ datos mantiene su origen prestado después del bucle. Pasar la referencia a trav
 de una función no elimina esa obligación. Una referencia a almacenamiento
 temporal de iteración no puede guardarse en un lugar que sobreviva a dicho
 almacenamiento.
+
+### Préstamos temporales y tiempo de vida de sentencia {#temporary-borrows-and-statement-lifetime}
+
+Un préstamo de un valor temporal es válido cuando se consume dentro de la misma
+sentencia (por ejemplo, pasar `TextBuf.empty().as_bytes()` o `&['a', 'e', 'i']`
+directamente a una llamada). Mantener un préstamo vivo más allá de la sentencia
+que creó a su propietario temporal se rechaza con `E312`; enlace primero el
+propietario a una variable con nombre cuando el préstamo deba abarcar sentencias
+posteriores:
+
+```verum
+// Válido: el préstamo temporal se consume dentro de la misma sentencia.
+let len = TextBuf.empty().as_bytes().len();
+
+// Válido: el propietario con nombre sobrevive al slice prestado.
+let vowels: [Char; 3] = ['a', 'e', 'i'];
+let slice: &[Char] = &vowels;
+```
 
 ## Toma de direcciones {#taking-addresses}
 

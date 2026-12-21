@@ -5,7 +5,7 @@ description: "List、Map、Set、Deque、BinaryHeap、BTreeMap、BTreeSet — �
 status: partial
 locale: "ja"
 canonicalId: "stdlib/collections"
-canonicalSha256: "ba8b623d61a1dbc9"
+canonicalSha256: "bedd856e12065983"
 slug: "/ja/docs/stdlib/collections"
 ---
 
@@ -1075,20 +1075,7 @@ macOS ネイティブビルドでは、最初の `insert(5, 19)` は両キャッ
 
 ## 確率的スケッチ {#probabilistic-sketches}
 
-Bloom / HLL / Count-Min の 3 種セットは、「X は存在するか？」「異なる要素はいくつあるか？」「どのくらいの頻度で出現するか？」に対して有界メモリで応答します。フィルタごとに CSPRNG 由来の鍵を用いた HMAC-SHA256 鍵付きハッシュを使用するため、敵対的入力によっても理論上の誤差境界を超える偏りは生じません。
-
-:::caution{title="3 つとも Tier 0 では構築できません"}
-確認済みです。`BloomFilter.new(...)`、`HyperLogLog.new(12)`、および `CountMinSketch.with_target(...)` はいずれもコンストラクタで停止します。
-
-```text
-Panic: [xmod-unresolved] cross-module call to '...fill_secure...'
-never resolved: the callee's body is absent from the assembled module
-```
-
-原因は上の段落で説明した CSPRNG 鍵にあります。3 つとも `random.secure.fill_secure` からシードを取得しますが、標準ライブラリ内部からのその呼び出しが解決されません。自分のプログラムから同じ関数を直接呼び出す分には動作し（`fill_secure(&mut buf)` は 4 バイトの `List<Byte>` を 4 バイトとも非ゼロで埋めます）、乱数生成自体には問題がなく、モジュールの結線側に問題があります。これらのコンストラクタに何を渡してもこの問題を回避することはできません。
-
-以下で説明する内容は意図された API サーフェスであり、適合性表が示すエラーバリアントのカバレッジは実際のテストに基づくものですが、通常の実行パスはまだ機能しません。
-:::
+Bloom / HLL / Count-Min の 3 種セットは、「X は存在するか？」「異なる要素はいくつあるか？」「どのくらいの頻度で出現するか？」に対して有界メモリで応答します。各スケッチは `core.random.secure.fill_secure` 経由のフィルタごとの CSPRNG 鍵を用いた HMAC-SHA256 鍵付きハッシュを使用するため、敵対的入力によっても理論上の誤差境界を超える偏りは生じません。
 
 ### `BloomFilter` {#bloomfilter}
 

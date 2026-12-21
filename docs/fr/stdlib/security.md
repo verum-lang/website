@@ -2,10 +2,10 @@
 sidebar_position: 2
 title: security
 description: "La bibliothèque standard de sécurité — primitives cryptographiques, étiquettes de classification à l’exécution, identité des charges de travail, secrets et régions."
-status: regression-only
+status: partial
 locale: "fr"
 canonicalId: "stdlib/security"
-canonicalSha256: "5cab22ed2962c312"
+canonicalSha256: "f3d5d7e27e694bf2"
 slug: "/fr/docs/stdlib/security"
 ---
 
@@ -113,11 +113,20 @@ au rôle n’augmentent pas le décompte. `RoleDef.new(keyids, threshold)` renvo
 `InsufficientSignatures` signale le nombre vérifié et le seuil requis.
 
 Le profil TUF de Verum utilise le schéma de canonisation JSON RFC 8785 (JCS).
-Pour RSA, la valeur `public` de la clé contient un `PUBLIC KEY` PEM
-(SubjectPublicKeyInfo), le module fait au moins 2048 bits et la signature est
-en hexadécimal. Les schémas pris en charge sont `rsassa-pkcs1v15-sha256` et
-`rsassa-pss-sha256`. PSS utilise SHA-256 pour MGF1 et un sel de 32 octets.
-`verify_one_signature` renvoie `UnavailableVerifier` pour Ed25519 et P-256.
+`verify_one_signature` prend en charge quatre schémas de signature en Verum pur :
+
+- `ed25519` — clé publique de 32 octets (hexadécimal ou PEM `PUBLIC KEY`
+  SubjectPublicKeyInfo) et signature hexadécimale de 64 octets via
+  `core.security.ecc.ed25519.Ed25519`.
+- `ecdsa-sha2-nistp256` — clé publique P-256 (hexadécimal ou PEM `PUBLIC KEY`
+  SubjectPublicKeyInfo) et signature DER hexadécimale via
+  `core.security.ecc.p256.P256`.
+- `rsassa-pkcs1v15-sha256` et `rsassa-pss-sha256` — clé `PUBLIC KEY` RSA PEM
+  (SubjectPublicKeyInfo) avec un module d'au moins 2048 bits et une signature
+  hexadécimale (PSS utilise SHA-256 pour MGF1 et un sel de 32 octets).
+
+Les noms de schémas non reconnus renvoient `UnsupportedScheme` et les paires
+incompatibles type de clé / schéma renvoient `MalformedKey`.
 
 Les fonctions de plus bas niveau `core.security.sig.rsa` vérifient PKCS#1 v1.5
 et PSS avec SHA-256, SHA-384 ou SHA-512. `verify_pkcs1_v15` et `verify_pss`
@@ -227,31 +236,9 @@ Source : [`core/security/tuf/repository.vr`](https://github.com/verum-lang/verum
 - `merkle` — arbre de Merkle de style CT RFC 6962 ; preuves d’inclusion avec
   promotion des feuilles impaires (protégé contre CVE-2012-2459)
 
-:::caution{title="Tout ce qui nécessite de l’aléa frais s’arrête au Niveau 0"}
-Vérifié. Trois des modules ci-dessus ne peuvent pas produire de valeur sous
-l’interpréteur, et échouent au moment où ils demandent des octets aléatoires :
-
-```text
-Pbkdf2Sha256Hasher.with_defaults().hash(pw)  →  [xmod-unresolved]
-otp.generate_secret(20)                      →  [xmod-unresolved]
-token.generate_bytes(16)                     →  [xmod-unresolved]
-
-Panic: [xmod-unresolved] cross-module call to '...fill_secure...'
-never resolved: the callee's body is absent from the assembled module
-```
-
-`random.secure.fill_secure` fonctionne très bien en soi — appelé directement
-depuis votre propre programme, il remplit correctement un tampon, 4 octets sur 4
-non nuls. Ce qui ne se résout pas, c’est l’appel d’un module de la bibliothèque
-standard vers un autre ; un sel, un secret OTP et un jeton de session échouent
-donc tous à être générés plutôt que d’être mal générés. La même panique bloque
-les jetons d’adresse QUIC et les clés de réinitialisation sans état.
-
-**Lisez ceci comme « ne peut pas s’exécuter », et non « s’exécute faiblement ».**
-Rien ici ne produit une valeur de faible entropie ; l’appel avorte.
-`rsa_oaep.mgf1_sha1`, qui n’a besoin d’aucun aléa frais, fonctionne — l’échec
-suit donc exactement la dépendance à l’aléa.
-:::
+`password_hash`, `otp` et `token` obtiennent leurs sels, secrets et octets
+aléatoires frais via `core.random.secure` (`fill_secure` / `fill_secure_array`)
+adossé au CSPRNG du système d'exploitation.
 
 ### Identité, secrets, politique {#identity-secrets-policy}
 

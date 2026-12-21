@@ -4,7 +4,7 @@ title: 分解
 description: "`let`、代入、関数パラメータにおけるタプル、配列、レコード、およびネストしたパターンの分解。"
 locale: "ja"
 canonicalId: "language/destructuring"
-canonicalSha256: "6c87b6a809e0c9eb"
+canonicalSha256: "19196ffca1f33644"
 slug: "/ja/docs/language/destructuring"
 ---
 
@@ -28,6 +28,17 @@ let (first, _, _, fourth) = four_tuple();
 // 単一要素タプルには末尾のカンマが必要:
 let (a,) = (5,);
 ```
+
+名前付きの所有アフィンまたは線形タプル（関数パラメータ、`let (key, _) = entry;` のような部分パターン、および透過的な型エイリアスを含む）の分配束縛は、クローンせずに各束縛要素の所有権を直接移動し、スキップされた要素をスコープ終了時に解放します。この動作は Tier 0 と Tier 1 AOT の両方で有効です。
+
+```verum
+fn take_first(entry: (Handle, Handle)) -> Handle {
+    let (first, _) = entry;    // `first` をムーブし、スキップされた 2 番目の要素を解放する
+    first
+}
+```
+
+無制限のタプルは従来どおりコピーされます。参照外しされた借用からアフィンまたは線形要素をムーブしようとする試みは拒否されます。
 
 ### 配列とスライス {#arrays-and-slices}
 

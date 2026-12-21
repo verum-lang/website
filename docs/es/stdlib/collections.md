@@ -5,7 +5,7 @@ description: "List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — todas la
 status: partial
 locale: "es"
 canonicalId: "stdlib/collections"
-canonicalSha256: "ba8b623d61a1dbc9"
+canonicalSha256: "bedd856e12065983"
 slug: "/es/docs/stdlib/collections"
 ---
 
@@ -1337,29 +1337,10 @@ en ambas.
 ## Estructuras probabilísticas (sketches) {#probabilistic-sketches}
 
 El trío Bloom / HLL / Count-Min — respuestas con memoria acotada a
-«¿está X ahí?», «¿cuántos distintos?» y «¿con qué frecuencia?». Hashing con clave HMAC-SHA256
-y claves por filtro procedentes de un CSPRNG; las entradas
-adversariales no pueden sesgar los resultados más allá de la cota teórica de error.
-
-:::caution{title="Ninguna de las tres se construye en Nivel 0"}
-Comprobado. `BloomFilter.new(...)`, `HyperLogLog.new(12)` y
-`CountMinSketch.with_target(...)` se detienen cada una en el constructor:
-
-```text
-Panic: [xmod-unresolved] cross-module call to '...fill_secure...'
-never resolved: the callee's body is absent from the assembled module
-```
-
-Se trata de la clave del CSPRNG descrita en el párrafo anterior: las tres se inicializan
-desde `random.secure.fill_secure`, y esa llamada no se
-resuelve desde dentro de la biblioteca estándar. La misma función llamada
-directamente desde su propio programa funciona — `fill_secure(&mut buf)` rellena una
-`List<Byte>` de cuatro bytes, 4 de 4 distintos de cero — por lo que la aleatoriedad funciona bien y
-lo que falla es el enlazado. Nada de lo que pueda pasar a estos constructores lo evita.
-
-Todo lo que sigue describe la superficie prevista, y la cobertura de variantes de error
-que cita la tabla de conformidad es real; la ruta en ejecución no lo es.
-:::
+«¿está X ahí?», «¿cuántos distintos?» y «¿con qué frecuencia?». Cada estructura
+usa hashing con clave HMAC-SHA256 inicializado con claves por filtro procedentes
+de un CSPRNG mediante `core.random.secure.fill_secure`, de modo que las entradas
+adversariales no puedan sesgar los resultados más allá de la cota teórica de error.
 
 ### `BloomFilter` {#bloomfilter}
 

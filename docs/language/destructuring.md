@@ -29,6 +29,22 @@ let (first, _, _, fourth) = four_tuple();
 let (a,) = (5,);
 ```
 
+Destructuring a named owned affine or linear tuple (including function
+parameters, partial patterns such as `let (key, _) = entry;`, and transparent
+type aliases) transfers ownership of each bound constituent directly without
+cloning while retiring skipped constituents at scope exit across both Tier 0
+and Tier 1 AOT:
+
+```verum
+fn take_first(entry: (Handle, Handle)) -> Handle {
+    let (first, _) = entry;    // moves `first`; retires the skipped second element
+    first
+}
+```
+
+Unrestricted tuples continue to copy normally; attempting to move an affine or
+linear element out through a dereferenced borrow is rejected.
+
 ### Arrays and slices
 
 ```verum

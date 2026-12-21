@@ -2,10 +2,10 @@
 sidebar_position: 2
 title: "security（安全）"
 description: "security 标准库 — 密码学原语、运行时分类标签、工作负载身份、密钥存储与区域隔离。"
-status: regression-only
+status: partial
 locale: "zh"
 canonicalId: "stdlib/security"
-canonicalSha256: "5cab22ed2962c312"
+canonicalSha256: "f3d5d7e27e694bf2"
 slug: "/zh/docs/stdlib/security"
 ---
 
@@ -56,7 +56,13 @@ WebAuthn packed 与 FIDO U2F 认证会按格式规定使用凭据或叶认证证
 
 `core.security.tuf.role_verify.verify_role_signatures` 会根据 `RoleDef` 和受信任密钥映射检查信封中 `signed` 成员的规范字节。每个已授权的密钥标识符在验证成功后仅计入一次。重复签名及角色之外的密钥不会增加计数。对于低于 1 的阈值，`RoleDef.new(keyids, threshold)` 会返回 `Maybe.None`。当某个角色签名数不足时，`InsufficientSignatures` 会报告已验证计数和所需阈值。
 
-Verum TUF 配置文件使用 RFC 8785 JSON 规范化方案（JCS）。对于 RSA，密钥的 `public` 值包含 PEM `PUBLIC KEY`（SubjectPublicKeyInfo），模数至少为 2048 位，且签名为十六进制格式。支持的方案为 `rsassa-pkcs1v15-sha256` 和 `rsassa-pss-sha256`。PSS 使用 SHA-256 作为 MGF1 哈希函数，盐长度为 32 字节。对于 Ed25519 和 P-256，`verify_one_signature` 会返回 `UnavailableVerifier`。
+Verum TUF 配置文件使用 RFC 8785 JSON 规范化方案（JCS）。`verify_one_signature` 支持四种纯 Verum 签名方案：
+
+- `ed25519` — 32 字节公钥（十六进制或 PEM `PUBLIC KEY` SubjectPublicKeyInfo）与 64 字节十六进制签名，通过 `core.security.ecc.ed25519.Ed25519` 验证。
+- `ecdsa-sha2-nistp256` — P-256 公钥（十六进制或 PEM `PUBLIC KEY` SubjectPublicKeyInfo）与十六进制 DER 签名，通过 `core.security.ecc.p256.P256` 验证。
+- `rsassa-pkcs1v15-sha256` 与 `rsassa-pss-sha256` — 模数至少为 2048 位的 RSA PEM `PUBLIC KEY`（SubjectPublicKeyInfo）与十六进制签名（PSS 使用 SHA-256 作为 MGF1 哈希函数，盐长度为 32 字节）。
+
+未识别的方案名称返回 `UnsupportedScheme`，密钥类型与方案不匹配的组合返回 `MalformedKey`。
 
 较底层的 `core.security.sig.rsa` 函数支持使用 SHA-256、SHA-384 或 SHA-512 验证 PKCS#1 v1.5 和 PSS。`verify_pkcs1_v15` 和 `verify_pss` 接收消息字节；其对应的 `_prehashed` 函数接收与所选哈希长度完全匹配的摘要。两个 PSS 函数均接收显式的盐长度。详见[角色验证](https://github.com/verum-lang/verum/blob/main/core/security/tuf/role_verify.vr)与 [RSA 验证](https://github.com/verum-lang/verum/blob/main/core/security/sig/rsa.vr)。
 
@@ -109,22 +115,7 @@ Verum TUF 配置文件使用 RFC 8785 JSON 规范化方案（JCS）。对于 RSA
 - `token` — 由 CSPRNG 支持的会话/CSRF/OTP 令牌（URL 安全 base64、十六进制、数字），具备 128 位熵下限
 - `merkle` — RFC 6962 CT 风格 Merkle 树；支持奇叶提升的包含性证明（防范 CVE-2012-2459）
 
-:::caution{title="所有需要新鲜随机数的功能都会在 Tier 0 处中止"}
-经验证，上述三个模块无法在解释器下产生值，它们会在请求随机字节的位置失败：
-
-```text
-Pbkdf2Sha256Hasher.with_defaults().hash(pw)  →  [xmod-unresolved]
-otp.generate_secret(20)                      →  [xmod-unresolved]
-token.generate_bytes(16)                     →  [xmod-unresolved]
-
-Panic: [xmod-unresolved] cross-module call to '...fill_secure...'
-never resolved: the callee's body is absent from the assembled module
-```
-
-`random.secure.fill_secure` 本身工作正常 — 直接从你自己的程序中调用它可以正确填充缓冲区，4 个字节中有 4 个非零。无法解析的是从一个标准库模块到另一个标准库模块的调用，因此盐值、OTP 密钥和会话令牌都会生成失败，而不是以低质量生成。同样的 panic 也会阻止 QUIC 地址令牌和无状态重置密钥。
-
-**请将其理解为“无法运行”，而非“弱运行”。** 这里没有任何调用会产生低熵值；调用会直接中止。不需要新鲜随机数的 `rsa_oaep.mgf1_sha1` 可以正常工作 — 因此该失败精确对应于随机数依赖。
-:::
+`password_hash`、`otp` 与 `token` 通过由操作系统 CSPRNG 支撑的 `core.random.secure`（`fill_secure` / `fill_secure_array`）获取新鲜的盐值、密钥与随机字节。
 
 ### 身份、密钥与策略 {#identity-secrets-policy}
 

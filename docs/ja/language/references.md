@@ -4,7 +4,7 @@ title: 参照
 description: "Verum ドキュメント: 参照。"
 locale: "ja"
 canonicalId: "language/references"
-canonicalSha256: "64c118c22ad91847"
+canonicalSha256: "e9679949248623aa"
 slug: "/ja/docs/language/references"
 ---
 
@@ -274,6 +274,19 @@ fn update_after_iteration() -> Int {
 ```
 
 要素参照を外側の変数やデータ構造に保存すると、ループ終了後も元のソースは借用されたままになります。参照を関数に渡してもその義務は取り除かれません。一時的なイテレーションストレージへの参照は、そのストレージより長生きする場所に保存することはできません。
+
+### 一時借用と文のライフタイム {#temporary-borrows-and-statement-lifetime}
+
+一時値の借用は、同じ文の中で消費される場合に有効です（たとえば、`TextBuf.empty().as_bytes()` や `&['a', 'e', 'i']` を呼び出しへ直接渡す場合）。一時所有者を生成した文を越えて借用を保持すると `E312` で拒否されます。後続の文にまたがって借用する必要がある場合は、まず所有者を名前付き変数に束縛してください。
+
+```verum
+// 有効: 一時借用は同じ文の中で消費される。
+let len = TextBuf.empty().as_bytes().len();
+
+// 有効: 名前付き所有者が借用スライスより長生きする。
+let vowels: [Char; 3] = ['a', 'e', 'i'];
+let slice: &[Char] = &vowels;
+```
 
 ## アドレスの取得 {#taking-addresses}
 

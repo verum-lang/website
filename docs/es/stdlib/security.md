@@ -2,10 +2,10 @@
 sidebar_position: 2
 title: security
 description: La biblioteca estándar de seguridad — primitivas criptográficas, etiquetas de clasificación en tiempo de ejecución, identidad de cargas de trabajo, secretos y regiones.
-status: regression-only
+status: partial
 locale: "es"
 canonicalId: "stdlib/security"
-canonicalSha256: "5cab22ed2962c312"
+canonicalSha256: "f3d5d7e27e694bf2"
 slug: "/es/docs/stdlib/security"
 ---
 
@@ -116,12 +116,20 @@ umbral, `InsufficientSignatures` informa el conteo verificado y el umbral
 requerido.
 
 El perfil TUF de Verum utiliza el esquema de canonicalización JSON (JCS)
-RFC 8785. Para RSA, el valor `public` de la clave contiene un `PUBLIC KEY`
-en formato PEM (SubjectPublicKeyInfo), el módulo tiene al menos 2048 bits y
-la firma es hexadecimal. Los esquemas admitidos son
-`rsassa-pkcs1v15-sha256` y `rsassa-pss-sha256`. PSS utiliza SHA-256 para
-MGF1 y una sal de 32 bytes. `verify_one_signature` devuelve
-`UnavailableVerifier` para Ed25519 y P-256.
+RFC 8785. `verify_one_signature` admite cuatro esquemas de firma en Verum puro:
+
+- `ed25519` — clave pública de 32 bytes (hex o PEM `PUBLIC KEY`
+  SubjectPublicKeyInfo) y firma hexadecimal de 64 bytes mediante
+  `core.security.ecc.ed25519.Ed25519`.
+- `ecdsa-sha2-nistp256` — clave pública P-256 (hex o PEM `PUBLIC KEY`
+  SubjectPublicKeyInfo) y firma DER hexadecimal mediante
+  `core.security.ecc.p256.P256`.
+- `rsassa-pkcs1v15-sha256` y `rsassa-pss-sha256` — `PUBLIC KEY` RSA en formato
+  PEM (SubjectPublicKeyInfo) con módulo de al menos 2048 bits y firma
+  hexadecimal (PSS utiliza SHA-256 para MGF1 y una sal de 32 bytes).
+
+Los nombres de esquema no reconocidos devuelven `UnsupportedScheme`, y las
+combinaciones incompatibles de tipo de clave y esquema devuelven `MalformedKey`.
 
 Las funciones de más bajo nivel `core.security.sig.rsa` verifican PKCS#1
 v1.5 y PSS con SHA-256, SHA-384 o SHA-512. `verify_pkcs1_v15` y
@@ -231,33 +239,9 @@ Fuente: [`core/security/tuf/repository.vr`](https://github.com/verum-lang/verum/
 - `merkle` — árbol de Merkle estilo CT RFC 6962; pruebas de inclusión con
   promoción de hoja impar (protegido contra CVE-2012-2459)
 
-:::caution{title="Todo lo que necesita aleatoriedad fresca se detiene en el Nivel 0"}
-Verificado. Tres de los módulos anteriores no pueden producir un valor
-bajo el intérprete y fallan en el punto en que solicitan bytes
-aleatorios:
-
-```text
-Pbkdf2Sha256Hasher.with_defaults().hash(pw)  →  [xmod-unresolved]
-otp.generate_secret(20)                      →  [xmod-unresolved]
-token.generate_bytes(16)                     →  [xmod-unresolved]
-
-Panic: [xmod-unresolved] cross-module call to '...fill_secure...'
-never resolved: the callee's body is absent from the assembled module
-```
-
-`random.secure.fill_secure` en sí funciona correctamente: al llamarse
-directamente desde su propio programa rellena un búfer correctamente, con 4
-de 4 bytes distintos de cero. Lo que no se resuelve es la llamada de un
-módulo de la biblioteca estándar a otro, por lo que una sal, un secreto OTP
-y un token de sesión fallan al generarse en lugar de generarse mal. El
-mismo pánico detiene los tokens de dirección QUIC y las claves de reinicio
-sin estado.
-
-**Interprete esto como «no puede ejecutarse», no como «se ejecuta con debilidad».**
-Nada aquí produce un valor de baja entropía; la llamada aborta.
-`rsa_oaep.mgf1_sha1`, que no necesita aleatoriedad fresca, sí funciona, por
-lo que el fallo sigue exactamente la dependencia de aleatoriedad.
-:::
+`password_hash`, `otp` y `token` obtienen sales, secretos y bytes aleatorios
+frescos a través de `core.random.secure` (`fill_secure` / `fill_secure_array`)
+respaldado por el CSPRNG del sistema operativo.
 
 ### Identidad, secretos y políticas {#identity-secrets-policy}
 

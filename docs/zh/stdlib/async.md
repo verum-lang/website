@@ -6,7 +6,7 @@ status: partial
 status_detail: "一致性覆盖范围因 API 和后端而异。部分异步程序可以原生编译并运行，但这并不代表对每个执行器、截止时间、取消或清理路径都已实现等价支持。本页给出的 LocalExecutor 调用序列一旦有任务需要驱动就会发生 panic，block_on 也会失败；通过 spawn 并 await 其句柄可以正常工作——参见 LocalExecutor 一节。"
 locale: "zh"
 canonicalId: "stdlib/async"
-canonicalSha256: "6f54f18e4518f78f"
+canonicalSha256: "99c10954eb899a89"
 slug: "/zh/docs/stdlib/async"
 ---
 
@@ -34,7 +34,7 @@ slug: "/zh/docs/stdlib/async"
 | `poll.vr`          | **partial** | [core-tests/async/poll](https://github.com/verum-lang/verum/tree/main/core-tests/async/poll) — 单元测试、属性测试、集成测试与作为护栏的回归测试覆盖了二态代数。 |
 | `waker.vr` | **partial** | [core-tests/async/waker](https://github.com/verum-lang/verum/tree/main/core-tests/async/waker) — `Waker.will_wake` 比较数据地址和两个唤醒回调。克隆体与其源比较相等。在解释器中，两个独立构造的 `noop_waker()` 值可能比较为不相等。[Waker 身份测试](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/async/cancellation/address_backed_waker.vr) |
 | `future.vr`        | **partial**  | [core-tests/async/future](https://github.com/verum-lang/verum/tree/main/core-tests/async/future) — 构造、`SelectResult` 变体及 `Maybe` 互操作。自驱动的 future 可以返回所有权值或为调用方持有的引用。泛型 join 和 select 存在额外的所有权限制。 |
-| `backoff.vr`       | **partial**  | [core-tests/async/backoff](https://github.com/verum-lang/verum/tree/main/core-tests/async/backoff) — `BackoffStrategy` 变体和匹配覆盖通过；`Backoff` 构造函数仍受限于与 `reservoir` 共享的上游 CSPRNG 内建指令缺口。 |
+| `backoff.vr`       | **partial**  | [core-tests/async/backoff](https://github.com/verum-lang/verum/tree/main/core-tests/async/backoff) — `BackoffStrategy` 变体、匹配覆盖以及基于 `random_u64` 的 `Backoff` 抖动延迟生成器（`exponential_no_jitter`、`exponential_full_jitter`、`exponential_decorrelated`、`fibonacci_full_jitter`）在 `--interp` 下均已通过。 |
 | `task.vr`          | **partial**  | [core-tests/async/task](https://github.com/verum-lang/verum/tree/main/core-tests/async/task) — 任务标识和 join 错误代数已有定向覆盖；完整的调度器执行仍受限于运行时集成。 |
 | `diagnostics.vr`   | **partial**  | [core-tests/async/diagnostics](https://github.com/verum-lang/verum/tree/main/core-tests/async/diagnostics) — `TaskLifecycleState` 生命周期变体、分区、终止状态分类与 `List` 直方图。纯数据类型模块——无运行时依赖。 |
 | `cancellation.vr` | **partial** | [core-tests/async/cancellation](https://github.com/verum-lang/verum/tree/main/core-tests/async/cancellation) — 处于等待中的观察者可以替换其 waker，或在被丢弃时注销。取消操作会唤醒已注册的观察者，并在调用回调前发布取消原因。[取消观察者测试](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/async/cancellation/observer_lifecycle.vr) |
@@ -44,8 +44,8 @@ slug: "/zh/docs/stdlib/async"
 | `nursery.vr`       | **partial**  | [core-tests/async/nursery](https://github.com/verum-lang/verum/tree/main/core-tests/async/nursery) — `NurseryErrorBehavior` 策略与优先级/严重度排序。 |
 | `spawn_config.vr`  | **partial**  | [core-tests/async/spawn_config](https://github.com/verum-lang/verum/tree/main/core-tests/async/spawn_config) — `RestartPolicy`、`IsolationLevel`、`Priority` 排序及重启分类。 |
 | `spawn_with.vr`    | **partial**  | [core-tests/async/spawn_with](https://github.com/verum-lang/verum/tree/main/core-tests/async/spawn_with) — `CircuitState` 熔断器生命周期（`Closed` → `Open` → `HalfOpen` → `Closed`）及尝试分类。 |
-| `executor.vr`      | **partial**（配置接口） | [core-tests/async/executor](https://github.com/verum-lang/verum/tree/main/core-tests/async/executor) — 全部配置接口均已在解释器下经过测试且通过：`RuntimeBuilder` 构造、其设置器与完整构建器链、`AsyncRuntimeConfig` 预设（`default` / `cpu_bound` / `io_bound`）与设置器接口、构建器的批量容器以及预设遵守的代数定律。实际的 `block_on(future)` 往返测试尚待提前编译（AOT）支持。 |
-| `stream.vr`        | **partial**  | [core-tests/async/stream](https://github.com/verum-lang/verum/tree/main/core-tests/async/stream) — 单元测试、属性测试、集成测试与回归测试在解释器下全部通过。已固定的行为包括 empty / once / repeat 边界处的 `size_hint` 定律、轮询循环耗尽的粘滞性、通过 `stream_from_fn` 实现的生成器驱动终止、通过手动轮询驱动排空 `List` 以及泛型元素类型的克隆。链式适配器（如将 `map` / `filter` / `take` 互相嵌套）的覆盖因受约束 `implement` 块的分派问题而暂缓。 |
+| `executor.vr`      | **partial**（配置接口） | [core-tests/async/executor](https://github.com/verum-lang/verum/tree/main/core-tests/async/executor) — 配置接口在 `--interp` 下通过，涵盖 `RuntimeBuilder` 构造、其设置器与完整构建器链、`AsyncRuntimeConfig` 预设（`default` / `cpu_bound` / `io_bound`）与设置器接口、构建器批量容器以及预设遵守的代数定律。实际的 `block_on(future)` 往返测试尚待原生运行时对等支持。 |
+| `stream.vr`        | **partial**  | [core-tests/async/stream](https://github.com/verum-lang/verum/tree/main/core-tests/async/stream) — 单元、属性、集成与回归测试套件在 `--interp` 下通过，覆盖 `empty` / `once` / `repeat` 边界处的 `size_hint` 定律、轮询循环耗尽的粘滞性、通过 `stream_from_fn` 实现的生成器驱动终止、通过手动轮询驱动排空 `List` 以及泛型元素克隆。链式适配器（如将 `map` / `filter` / `take` 互相嵌套）的覆盖在受约束 `implement` 分派下仍处于部分支持状态。 |
 | `generator.vr`     | unverified   | — 绑定运行时；因等待执行器测试平台而暂缓 |
 | `timer.vr`         | **partial**  | [core-tests/async/timer](https://github.com/verum-lang/verum/tree/main/core-tests/async/timer) — `Sleep`、`SleepUntil` 与 `Delay` 的构造接口、`TimerInterval` 的立即触发与首次滴答（first-tick）划分、防抖与节流状态机往返、对非单调时间点的拒绝、跨代表性时间间隔的重置后获取，以及 `TimeoutError` 相等性。回归测试固定了已知限制中描述的 `Duration.from_millis` 误路由问题。 |
 | `parallel.vr` | **partial**（解释器） | 集合辅助函数按顺序处理元素。解释器支持所有权捕获，并拒绝在访问器（visitor）中捕获可变的栈变量。[集合测试](https://github.com/verum-lang/verum/tree/main/core-tests/async/parallel) |
@@ -124,7 +124,7 @@ p.ready(self)             -> Maybe<T>           // Pending → None
 From<Maybe<T>> for Poll<T>           // Some(t) -> Ready(t), None -> Pending
 ```
 
-> **已移除的覆层实现。** 早先的 `From<T> for Poll<T>` 覆层实现已被删除：在任意替换 `T = Maybe<U>` 下，它会与 `From<Maybe<T>>` 重叠，导致实现一致性选择器静默地将 `Poll.from(non_maybe_value)` 路由到 Maybe 分支——从而不论输入如何都会将结果坍缩为 `Poll.Pending`。请直接编写 `Poll.Ready(value)`；它是显式且无歧义的形式，并生成逐字节相同的代码。
+> **构造 `Poll.Ready`。** 仅提供 `From<Maybe<T>> for Poll<T>`，以确保从 `Maybe<U>` 的转换永远不会与泛型 `From<T>` 覆层实现重叠。包装具体值时请直接编写 `Poll.Ready(value)`；它显式、无歧义，并直接降级为变体构造器。
 
 ### `Poll<Result<T, E>>` — 异步结果组合 {#poll-async-result-composition}
 

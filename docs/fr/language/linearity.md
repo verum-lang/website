@@ -4,7 +4,7 @@ title: Types linéaires et affines
 description: Ressources consommées exactement une fois ou au plus une fois au niveau du système de types, appliquées à la compilation sans aucun coût à l’exécution.
 locale: "fr"
 canonicalId: "language/linearity"
-canonicalSha256: "7339dc5286f2431c"
+canonicalSha256: "822315a04c2d99d1"
 slug: "/fr/docs/language/linearity"
 ---
 
@@ -22,7 +22,7 @@ type Point is { x: Int, y: Int };        // ordinaire — duplication/destructio
 ```
 
 :::caution{title="Nettoyage des ressources"}
-Les modificateurs de ressource contraignent la manière dont une valeur peut être utilisée ; ils n’établissent pas, à eux seuls, que son destructeur s’exécute correctement sur chaque chemin d’exécution. L’interpréteur prend en charge les transferts depuis des variables locales affines résolues vers des enregistrements et des variantes. Les appels génériques, la possession par un pool et la destruction automatique dans les programmes natifs restent incomplets. Vérifiez le contrat de nettoyage de l’API concernée avant de compter sur la sortie de portée pour fermer un descripteur ou libérer un verrou. Voir [l’état de l’implémentation](#implementation-status).
+Les modificateurs de ressource contraignent la manière dont une valeur peut être utilisée ; ils n’établissent pas, à eux seuls, que son destructeur s’exécute correctement sur chaque chemin d’exécution. L’interpréteur et l’AOT natif prennent tous deux en charge la déstructuration de tuples affines et linéaires possédés (`let (key, value) = entry;`, y compris le motif partiel `(key, _)`), et l’interpréteur prend en charge les transferts depuis des variables locales affines résolues vers des enregistrements et des variantes. Les appels génériques, la possession par un pool et la destruction automatique générale dans les programmes natifs restent incomplets. Vérifiez le contrat de nettoyage de l’API concernée avant de compter sur la sortie de portée pour fermer un descripteur ou libérer un verrou. Voir [l’état de l’implémentation](#implementation-status).
 :::
 
 ## Pourquoi la linéarité ? {#why-linearity}
@@ -248,6 +248,14 @@ fn split(d: Duplex) -> (Reader, Writer) {
 Les deux moitiés retournées héritent de la linéarité, de sorte que l’appelant doit toujours
 consommer chacune d’elles.
 
+La déstructuration d'un tuple affine ou linéaire nommé et possédé
+(`let (key, value) = entry;`, y compris les motifs partiels tels que
+`let (key, _) = entry;` et les alias de type transparents) transfère
+directement la propriété de chaque composante liée sans clonage et libère les
+composantes ignorées à la sortie de portée aussi bien au Niveau 0 qu'en AOT de
+Niveau 1. Déplacer une composante affine ou linéaire hors d'un emprunt
+déréférencé ou via un déplacement de champ non autorisé reste rejeté.
+
 ## Emprunt d’une valeur linéaire {#borrowing-a-linear-value}
 
 La linéarité ne **casse pas** les références. Un `&T` ou `&mut T` vers un
@@ -469,15 +477,12 @@ vous avertira mais ne vous bloquera pas.
 
 ### « J’ai oublié de consommer dans une branche d’un `if` » {#i-forgot-to-consume-in-one-branch-of-an-if}
 
-Diagnostic (retiré plutôt que corrigé — cette transcription portait une
-extension de fichier `.rs`, qu’aucune sortie du compilateur Verum ne produirait
-jamais, et n’avait pas été reproduite indépendamment avant que cela ne soit
-remarqué ; non re-vérifié par rapport à la sortie réelle de `verum verify`, qui
-ailleurs sur ce site s’est révélée être un rapport par fonction plutôt
-qu’un bloc `error[...]` ancré à la source). La règle sous-jacente
-reste vraie quelle que soit la forme de la transcription : consommez `tx` sur chaque
-chemin — `tx.commit()` / `tx.rollback()` dans les deux branches du `if`,
-ou déplacez l’utilisation en dehors.
+Le vérificateur de ressources exige qu'une valeur linéaire soit consommée sur
+**chaque** chemin de contrôle atteignable. Si une branche consomme `tx` (par
+exemple `tx.commit()`) et qu'une autre se termine sans le consommer, le
+compilateur rejette la fonction. Consommez `tx` dans chaque branche
+(`tx.commit()` ou `tx.rollback()`), ou déplacez l'appel consommateur après
+l'expression `if`.
 
 ## Linéarité et génériques {#linearity-and-generics}
 
@@ -542,6 +547,7 @@ fournir la méthode.
 | Vérification d’abandon à travers les branches `if`/`match` | **En maturation** | chaque branche doit consommer / déplacer de manière équivalente |
 | Vérification d’abandon à travers les boucles | **Expérimental** | couvert par la suite de tests de linéarité |
 | Bornes de sorte `Linear` / `Affine` dans les génériques | **Expérimental** | l’analyseur les comprend, inférence partielle |
+| Déstructuration de tuples affines et linéaires | **Pris en charge** | variables locales et paramètres possédés nommés, partiel `(k, _)` et alias transparents au Niveau 0 et en AOT Niveau 1 |
 | Transfert affine vers les enregistrements et variantes | Partiel | déclarations locales résolues dans l’interpréteur ; possession générique incomplète |
 | Destruction native automatique | Incomplet | un modificateur de ressource ne garantit pas l’exécution du destructeur natif |
 | Flèches polymorphes en linéarité | Non pris en charge | — |

@@ -4,7 +4,7 @@ title: Tipos lineales y afines
 description: Recursos de exactamente una vez y de a lo sumo una vez a nivel de tipos, aplicados en tiempo de compilación sin costo en tiempo de ejecución.
 locale: "es"
 canonicalId: "language/linearity"
-canonicalSha256: "7339dc5286f2431c"
+canonicalSha256: "822315a04c2d99d1"
 slug: "/es/docs/language/linearity"
 ---
 
@@ -24,11 +24,14 @@ type Point is { x: Int, y: Int };        // ordinario — duplicable/descartable
 :::caution{title="Limpieza de recursos"}
 Los modificadores de recursos restringen cómo puede usarse un valor; no
 establecen, por sí mismos, que su destructor se ejecute correctamente en cada
-ruta de ejecución. El intérprete admite transferencias desde variables locales
-afines resueltas hacia registros y variantes. Las llamadas genéricas, la propiedad
-en pools y la destrucción automática en programas nativos siguen siendo
-incompletas. Consulta el contrato de limpieza de la API afectada antes de
-depender de la salida de ámbito para cerrar un descriptor o liberar un bloqueo.
+ruta de ejecución. Tanto el intérprete como AOT nativo admiten la
+desestructuración de tuplas afines y lineales con propiedad
+(`let (key, value) = entry;`, incluido el patrón parcial `(key, _)`), y el
+intérprete admite transferencias desde variables locales afines resueltas hacia
+registros y variantes. Las llamadas genéricas, la propiedad en pools y la
+destrucción automática general en programas nativos siguen siendo incompletas.
+Consulta el contrato de limpieza de la API afectada antes de depender de la
+salida de ámbito para cerrar un descriptor o liberar un bloqueo.
 Consulta el [estado de implementación](#implementation-status).
 :::
 
@@ -255,6 +258,14 @@ fn split(d: Duplex) -> (Reader, Writer) {
 Ambas mitades devueltas heredan la linealidad, por lo que el llamador aún debe
 consumir cada una.
 
+La desestructuración de una tupla afín o lineal con nombre y propiedad
+(`let (key, value) = entry;`, incluidos patrones parciales como
+`let (key, _) = entry;` y alias de tipo transparentes) transfiere directamente
+la propiedad de cada componente enlazado sin clonar y retira los componentes
+omitidos al salir del ámbito tanto en Nivel 0 como en AOT de Nivel 1. Mover un
+componente afín o lineal desde un préstamo desreferenciado o mediante un
+movimiento de campo no autorizado sigue rechazándose.
+
 ## Prestar un valor lineal {#borrowing-a-linear-value}
 
 La linealidad **no** rompe las referencias. Un `&T` o `&mut T` hacia un
@@ -475,15 +486,11 @@ te advertirá pero no te detendrá.
 
 ### «Olvidé consumir en una rama de un `if`» {#i-forgot-to-consume-in-one-branch-of-an-if}
 
-Diagnóstico (eliminado en lugar de corregido — esta transcripción llevaba una
-extensión de archivo `.rs`, que ninguna salida del compilador de Verum
-produciría jamás, y no se reprodujo independientemente antes de
-notarlo; no se volvió a verificar frente a la salida real de `verum verify`, que
-en otras partes de este sitio resultó ser un informe por función en lugar
-de un bloque `error[...]` anclado al código fuente). La regla subyacente
-sigue siendo válida independientemente de la forma de la transcripción: consume `tx` en cada
-ruta — `tx.commit()` / `tx.rollback()` en ambas ramas del `if`,
-o mueve el uso fuera de él.
+El verificador de recursos exige que un valor lineal se consuma a lo largo de
+**cada** ruta alcanzable de flujo de control. Si una rama consume `tx` (por
+ejemplo, `tx.commit()`) y otra termina sin consumirlo, el compilador rechaza la
+función. Consume `tx` en todas las ramas (`tx.commit()` o `tx.rollback()`), o
+mueve la llamada que lo consume después de la expresión `if`.
 
 ## Linealidad y genéricos {#linearity-and-generics}
 
@@ -548,6 +555,7 @@ proporcionar el método.
 | Comprobación de descarte entre brazos de `if`/`match` | **En maduración** | cada brazo debe consumir / mover de forma equivalente |
 | Comprobación de descarte entre bucles | **Experimental** | cubierto por la suite de pruebas de linealidad |
 | Restricciones de clase `Linear` / `Affine` en genéricos | **Experimental** | el analizador sintáctico las entiende, inferencia parcial |
+| Desestructuración de tuplas afines y lineales | **Soportado** | variables locales y parámetros con propiedad, parcial `(k, _)` y alias transparentes en Nivel 0 y AOT Nivel 1 |
 | Transferencia afín hacia registros y variantes | Parcial | declaraciones locales resueltas en el intérprete; la propiedad genérica sigue incompleta |
 | Destrucción nativa automática | Incompleto | un modificador de recurso no es garantía de ejecución de destructor nativo |
 | Flechas polimórficas en linealidad | No soportado | — |

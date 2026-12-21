@@ -5,7 +5,7 @@ description: "700+ Compiler-Intrinsics — Arithmetik, Bitoperationen, Gleitkomm
 status: partial
 locale: "de"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "3fa55256af9a60f1"
+canonicalSha256: "1d176cc11b3a2217"
 slug: "/de/docs/stdlib/intrinsics"
 ---
 
@@ -69,32 +69,32 @@ Intrinsic-Diagnosen für den jeweiligen Build aus.
 
 ## Konformitätsstatus nach Submodul {#conformance-status-by-submodule}
 
-Statusangaben folgen der [Statuskonvention](./status-convention.md); die
-detaillierten Befunde je Modul befinden sich in `core-tests/intrinsics/<module>/audit.md`.
-„Beide Stufen“ bedeutet, dass die Suite sowohl unter `verum test --interp` ALS AUCH `--aot` besteht.
+Statusangaben folgen der [Statuskonvention](./status-convention.md), mit
+Konformitätssuiten unter `core-tests/intrinsics/<module>/`.
+„Beide Stufen“ bedeutet, dass die Suite sowohl unter `verum test --interp` als auch `--aot` besteht.
 
 | Submodul | Status | Stand |
 |---|---|---|
-| `arithmetic` | ⚠️ teilweise | Für Ganzzahl-Addition, -Subtraktion und -Multiplikation verwenden generische geprüfte (`checked`) und sättigende (`saturating`) Funktionen den deklarierten Wertebereich der Operanden. Andere Operationsfamilien erfordern eine gesonderte Validierung. |
-| `bitwise` | ✅ vollständig | Beide Stufen grün (127/127). |
-| `float` | ⚠️ teilweise | Interp 85 aktiv; 7 Pins (`roundeven/rint/nearbyint`, `minimum/maximum`, `is_subnormal`/Vorzeichen-Klassifizierung benötigen Opcodes); AOT-libm-Cluster offen (`fneg`/`fms`, `hypot`/`cbrt`/`expm1`/`log1p`/`powi`). |
-| `memory` | ⚠️ teilweise | Operationen auf Wertebene und die Rohzeiger-Brücke sind abgedeckt. `memcpy`, `memmove`, `memset`, `memcmp` und `secure_zero` akzeptieren entweder eine Ganzzahl-Adresse oder einen Zeiger, und `ptr_is_aligned_to` ist verfügbar. |
-| `atomic` | ⚠️ teilweise | Die Interpreter-Suite besteht; die Behandlung des `(observed, succeeded)`-Tupels bei Compare-and-Swap unter AOT sowie atomarer Speicher über `List`-gestützte Rohzeiger bleiben teilweise unterstützt. |
+| `arithmetic` | teilweise | Für Ganzzahl-Addition, -Subtraktion und -Multiplikation verwenden generische geprüfte (`checked`) und sättigende (`saturating`) Funktionen den deklarierten Wertebereich der Operanden. Andere Operationsfamilien erfordern eine gesonderte Validierung. |
+| `bitwise` | vollständig | Unit-, Eigenschafts-, Integrations- und Regressionssuiten bestehen auf beiden Stufen. |
+| `float` | teilweise | Der Interpreter deckt elementare Mathematik, Rundung und Klassifizierung ab (`roundeven`/`rint`/`nearbyint`, `minimum`/`maximum` sowie `is_subnormal`/Vorzeichen-Klassifizierung warten auf dedizierte Opcodes); AOT-Absenkung bleibt partiell für `fneg`/`fms`, `hypot`, `cbrt`, `expm1`, `log1p` und `powi`. |
+| `memory` | teilweise | Operationen auf Wertebene und die Rohzeiger-Brücke sind abgedeckt. `memcpy`, `memmove`, `memset`, `memcmp` und `secure_zero` akzeptieren entweder eine Ganzzahl-Adresse oder einen Zeiger, `ptr_is_aligned_to` ist verfügbar, und direkte `@intrinsic("replace", slot, replacement)`-Aufrufe erzwingen volle geprüfte Slot-Schreibherkunft und Eigentumsregeln. |
+| `atomic` | teilweise | Die Interpreter-Suite besteht; die Behandlung des `(observed, succeeded)`-Tupels bei Compare-and-Swap unter AOT sowie atomarer Speicher über `List`-gestützte Rohzeiger bleiben teilweise unterstützt. |
 | `type_info` | teilweise | Typeigenschaften bewahren Deklarationszeugen in beiden Ausführungsstufen. `needs_drop<T>()` liest den deklarierten Destruktionsplan; unvollständige Zeugen werden abgelehnt. |
-| `conversion` | ⚠️ teilweise | Endian-Byte-Ergebnisse weisen Darstellungsfehler im Interpreter und unter AOT auf; siehe [Einschränkungen bei der Byte-Konvertierung](#byte-conversion-limitations). Die Float32-Bit-Reinterpretation hat ebenfalls eine AOT-Einschränkung. |
-| `control` | ⚠️ teilweise | Beide Stufen 36/36; 1 Pin (generisches `expect<T>`-Ergebnis unter Arithmetik falsch getaggt). |
-| `platform` | ✅ vollständig | Beide Stufen grün. |
-| `tensor` | ⚠️ teilweise | Die vollständige Oberfläche läuft unter dem Interpreter mit echten CPU-Kerneln, und die Konformitätssuite besteht ohne übersprungene Tests. Das von jedem Tensor-Intrinsic verwendete Wire-Format — `[dst][mode?][arg-registers]` — ist nun eine gemeinsame Autorität für Emitter und Interpreter; ein früheres Audit stellte fest, dass rund dreißig von siebzig Operationen davon abgewichen waren, weshalb die Op-Tabellen auf dieser Seite gegen die Enums verifiziert statt manuell gepflegt werden. **Ahead of time:** Die Kernoperationen (`new`, `fill`, `from_slice`, Elementzugriff, `binop`, `unop`, `matmul`, `reduce`, `reshape`, `transpose`, `softmax`, `clone`) kompilieren zu echtem Code; jede andere Operation löst einen Laufzeitfehler aus, der sich selbst benennt, anstatt zur Link-Zeit fehlzuschlagen. |
-| `simd` / `gpu` | ❔ undokumentiert | Keine der beiden Oberflächen ist bisher dokumentiert. `simd` wartet auf die Behebung eines Namensauflösungsdefekts, der die Intrinsic-Suche nichtdeterministisch macht, sowie auf die Bereitstellung der Splat- und Reduce-Operationen; `gpu` wartet auf eine Korrektur seiner Operandenform und auf seine erste Konformitätssuite. Behandeln Sie beide als nicht verfügbar statt als ungetestet. |
-| `lowlevel/*` | ⚠️ teilweise | Architektur-Dateien (x86_64/aarch64/kernel/mmio) nur per Audit (privilegiert/`@llvm_only`). Die plattformübergreifende Oberfläche des Umbrella-Moduls (`CpuCapabilities`, `detect_capabilities()`, SIMD-Breitenkonstanten) ist durch die Suite abgedeckt; `@cfg` auf `const`-Elementen wählt derzeit den Fallback-Zweig (beispielsweise wertet `MAX_SIMD_WIDTH` auf aarch64 zu 128 aus). |
-| `runtime/tier,time,text,mem_raw,cbgr` | ⚠️ teilweise | Vollständige Suiten, Interp grün; siehe Audits für modulbezogene AOT-Restpunkte. |
-| `runtime/sync` | ⚠️ teilweise | Interpreter-Kontrollen und gezielte AOT-Prüfungen unter `--exact` decken die deklarierten Referenzstufen- und Mutabilitätssignaturen ab. |
-| `runtime/os` | ⚠️ teilweise | Unit + Integration + **Eigenschaftsgesetze** (Round-Trip-Identität über eine UTF-8-Domäne, Seek-Algebra, Lösch-Lebenszyklus) — 9/9 Interp. |
-| `runtime/io` | ⚠️ teilweise | Unit + **Engine-Algebra-Eigenschaftsgesetze** (fd-freie Drift-Sonden) — 6/6 Interp. Die Registrierungsoberfläche gehört zu den Netz-Suiten. |
-| `runtime/tls` | ⚠️ teilweise | Slot-Algebra und das Verhalten bei fehlenden Slots verfügen über Regressionskontrollen: Das Lesen eines fehlenden Slots liefert einen Nullzeiger. |
-| `runtime/scripting` | ⚠️ teilweise | Interpreter-Kontrollen decken Ergebnisklassifizierung, sticky `last_error_kind`, Globals, Sandbox-Fuel und List-Marshaling ab. AOT meldet fehlgeschlagene Ergebnisart 4, da es keinen Compiler-Hook hat. |
-| `runtime/async_ops` / `runtime/syscall` | ❔ undokumentiert | Bewusste Ausnahmen nur per Audit: Die Async-Oberfläche ist unter `core-tests/async/intrinsics/` auf Konformität getestet; rohe Syscalls sind eine Portabilitätsfalle (plattformspezifische Nummern). |
-| `mod`-Umbrellas | ⚠️ teilweise | Explizite Re-Export-Listen bestehen zuverlässig. Wildcard-Re-Exports über geschweifte Umbrella-Mounts können zwischen Läufen nichtdeterministisch aufgelöst werden; bevorzugen Sie explizite Re-Export-Listen. |
+| `conversion` | teilweise | Endian-Byte-Ergebnisse unterliegen Darstellungseinschränkungen im Interpreter und unter AOT; siehe [Einschränkungen bei der Byte-Konvertierung](#byte-conversion-limitations). Die Float32-Bit-Reinterpretation hat ebenfalls eine AOT-Einschränkung. |
+| `control` | teilweise | Sprungvorhersagen, No-Ops, OS-Zufallshelfer und Panic-Payload-Wiederherstellung bestehen auf beiden Stufen; das Entpacken generischer `expect<T>`-Ergebnisse in der Arithmetik bleibt eine bekannte Einschränkung. |
+| `platform` | vollständig | Besteht auf beiden Stufen. |
+| `tensor` | teilweise | Die vollständige Oberfläche läuft unter dem Interpreter mit echten CPU-Kerneln. Emitter und Interpreter teilen denselben `[dst][mode?][arg-registers]`-Wire-Vertrag. **Ahead of time:** Die Kernoperationen (`new`, `fill`, `from_slice`, Elementzugriff, `binop`, `unop`, `matmul`, `reduce`, `reshape`, `transpose`, `softmax`, `clone`) werden in nativen IR abgesenkt; andere Operationen schlagen mit einem expliziten Laufzeitfehler fehl, der die Operation benennt, statt erst zur Link-Zeit. |
+| `simd` / `gpu` | undokumentiert | Keine der beiden Oberflächen ist bisher konformitätsgeprüft. `simd` bleibt durch nichtdeterministische Intrinsic-Suche und fehlende Splat-/Reduce-Absenkungen blockiert; `gpu` wartet auf Operandenform-Angleichung und seine Konformitätssuite. Behandeln Sie beide als nicht verfügbar. |
+| `lowlevel/*` | teilweise | Architektur-Dateien (`x86_64`, `aarch64`, `kernel`, `mmio`) sind privilegiert/`@llvm_only`. Die plattformübergreifende Oberfläche des Umbrella-Moduls (`CpuCapabilities`, `detect_capabilities()`, SIMD-Breitenkonstanten) ist abgedeckt; `@cfg` auf `const`-Elementen wählt derzeit den Fallback-Zweig (beispielsweise wertet `MAX_SIMD_WIDTH` auf `aarch64` zu 128 aus). |
+| `runtime/tier,time,text,mem_raw,cbgr` | teilweise | Interpreter-Suiten bestehen; ausgewählte AOT-Pfade bleiben partiell. |
+| `runtime/sync` | teilweise | Interpreter-Kontrollen und gezielte AOT-Prüfungen unter `--exact` decken die deklarierten Referenzstufen- und Mutabilitätssignaturen ab. |
+| `runtime/os` | teilweise | Unit-, Integrations- und Eigenschaftsgesetze (UTF-8-Round-Trip-Identität, Seek-Algebra, Lösch-Lebenszyklus) bestehen unter `--interp`. |
+| `runtime/io` | teilweise | Unit- und fd-freie Engine-Algebra-Eigenschaftsgesetze bestehen unter `--interp`; Registrierungsoberflächen werden durch die Netz-Suiten geprüft. |
+| `runtime/tls` | teilweise | Slot-Algebra und das Verhalten bei fehlenden Slots sind abgedeckt: Das Lesen eines fehlenden Slots liefert einen Nullzeiger. |
+| `runtime/scripting` | teilweise | Interpreter-Kontrollen decken Ergebnisklassifizierung, sticky `last_error_kind`, Globals, Sandbox-Fuel und `List`-Marshaling ab. AOT meldet fehlgeschlagene Ergebnisart 4, da es keinen Compiler-Hook hat. |
+| `runtime/async_ops` / `runtime/syscall` | undokumentiert | Async-Operationen werden in `core-tests/async/intrinsics/` geprüft; rohe Syscalls sind plattformspezifische Low-Level-Bindungen. |
+| `mod`-Umbrellas | teilweise | Explizite Re-Export-Listen bestehen zuverlässig. Wildcard-Re-Exports über geschweifte Umbrella-Mounts können zwischen Läufen nichtdeterministisch aufgelöst werden; bevorzugen Sie explizite Re-Export-Listen. |
 
 Offene übergreifende Einschränkungen: Rohzeiger-Dereferenzierung unter
 Tier-0-Prüfungen, nichtdeterministische Auflösung von Wildcard-Umbrella-Mounts,
@@ -194,58 +194,36 @@ liefert es NaN. `add` / `sub` / `mul` auf vorzeichenlosem T sind die
 gewöhnlichen modularen Operationen auf Bitbreiten und lösen bei
 Überlauf niemals eine Panic aus.
 
-### Konformitätsstatus — Arithmetik ⚠️ teilweise {#conformance-status-arithmetic-partial}
+### Konformitätsstatus — Arithmetik (teilweise) {#conformance-status-arithmetic-partial}
 
-Suite: `core-tests/intrinsics/arithmetic/`
-(Unit + Eigenschaft + Integration + Regression + `audit.md`).
-**106 aktive Tests GRÜN unter `--interp`; 42 `@ignore`-Pins.**
+Suite: `core-tests/intrinsics/arithmetic/`.
 
-**Verifiziert (Interp):** `add` `sub` `mul` `div` `rem` `neg` `abs`
-`abs_signed` `signum`; `checked_add/sub/mul/div` (+ `_u64`);
-`add_overflow` `sub_overflow` `mul_overflow` **sowie die
-`overflowing_add/sub/mul`-Aliase**; `wrapping_add/sub/mul/neg/shl/shr`
-(Int) und die breitenspezifischen `wrapping_*_u8/_i8/_u32`;
-`saturating_mul/neg/abs` und `saturating_*_u8/_u16/_u32/_i32`;
-`ilog2`. Die Arithmetik-Suite prüft außerdem `min`, `max` und `clamp` auf
-kleinen Ganzzahlen. Diese generischen freien Funktionen verwenden in ihren Quelldefinitionen
-die Gleitkommafunktionen `minnum` und `maxnum`. Für eine exakte Ganzzahlordnung verwenden Sie
-die Empfängermethoden `x.min(y)`, `x.max(y)` und `x.clamp(lo, hi)`.
+**Abgedeckt unter `--interp`:** `add`, `sub`, `mul`, `div`, `rem`, `neg`, `abs`,
+`abs_signed`, `signum`; `checked_add`/`sub`/`mul`/`div` (sowie `_u64`);
+`add_overflow`, `sub_overflow`, `mul_overflow` und die Aliase
+`overflowing_add`/`sub`/`mul`; `wrapping_add`/`sub`/`mul`/`neg`/`shl`/`shr`
+(`Int`) sowie breitenspezifische `wrapping_*_u8`/`_i8`/`_u32`;
+`saturating_add`/`sub`/`mul`/`neg`/`abs` und `saturating_*_u8`/`_u16`/`_u32`/`_i32`;
+Vergleichs-Wrapper (`eq`/`ne`/`lt`/`le`/`gt`/`ge`); sowie `ilog2`. Explizite
+`mount X.{name}`-Deklarationen binden den gemounteten Intrinsic-Namen direkt
+ohne Kollision mit nicht gemounteten Überladungen. Die generischen freien
+Funktionen `min`, `max` und `clamp` nutzen in ihren Quelldefinitionen die
+Gleitkommafunktionen `minnum` und `maxnum`; für eine exakte Ganzzahlordnung
+verwenden Sie die Empfängermethoden `x.min(y)`, `x.max(y)` und `x.clamp(lo, hi)`.
 
-**Arithmetik-Absenkung (Lowering):**
+**Bekannte Einschränkungen:**
 
-- **Vergleichs-Wrapper `eq/ne/lt/le/gt/ge`** — `emit_intrinsic_direct_opcode`
-  hatte keinen Zweig für die DirectOpcodes `EqI/NeI/LtI/LeI/GtI/GeI`, sodass diese
-  Bool-zurückgebenden Wrapper auf ein `LoadNil`-Fallback (nil-Stub) zurückfielen. Geben nun
-  `CmpI` aus. GRÜN.
-- **`overflowing_add/sub/mul`** — fehlende Registry-Aliase hinzugefügt (sie hatten
-  keinen Eintrag und wurden stillschweigend auf `nil` abgesenkt). GRÜN.
-- **`checked_neg`- / `checked_abs`-Breite** — die generischen Formen geben nun die
-  Bytes `width=64, signed=1` aus, die die Handler `CheckedNeg`/`CheckedAbs` des Interpreters
-  lesen (korrekt für AOT + direktes `@intrinsic` + frischen Benutzer-Wrapper).
-  Unter dem Stdlib-Wrapper noch durch die unten genannte Namenskollision blockiert.
-
-**Auflösung gemounteter Namen:**
-
-- **`checked_neg`/`checked_abs` + `saturating_add/sub/neg/abs` — Kollision bloßer Namen
-  BEHOBEN.** Diese lösten auf die nicht gemounteten Überladungen `core.math.checked.*`
-  auf (die `CheckedResult`/`nil` zurückgaben) statt auf die
-  explizit gemounteten Intrinsics-Versionen, weil die Auflösung Kandidaten nach
-  Argumenttyp bewertete und ein typisiertes `Int`-Argument (`Int.MAX`) auf die
-  konkrete `Int64`-Signatur passte. Ein explizites `mount X.{name}` besitzt nun den bloßen
-  Namen. Die Emission der Breiten-Bytes von `SaturatingNeg`/`SaturatingAbs` wurde ebenfalls behoben
-  (aufgedeckt, sobald die Kollision sie nicht mehr verdeckte).
-
-**Offene Defekte (gepinnt mit `@ignore`):**
-
-- **(B) Fehlende Registry-Einträge — `is_power_of_two`, `checked_rem`.** Kein
-  `lookup_intrinsic`-Eintrag → archivierter Rumpf ist ein `LoadNil`-Stub.
-- **(D) Verschachtelter Aufruf-Dispatch — `mul(a, add(b,c))`.** Das äußere Intrinsic wird
-  fälschlicherweise als das innere berechnet (`a + b + c` statt `a·(b+c)`).
-- **Nicht implementierte arithmetische Operationen.** `overflowing_neg/shl/shr`,
-  `wrapping_div/rem/abs`, `wrapping_next_power_of_two`, `widening_mul[_signed]`,
-  `carrying_add`, `borrowing_sub`, `checked_shl/shr`,
-  `checked_next_power_of_two`, `ilog10`, `leading_sign_bits`, `saturating_div`
-  haben noch keine Registry-/Dispatch-Implementierung.
+- **Fehlende Registry-Einträge:** `is_power_of_two` und `checked_rem` besitzen
+  noch keine `lookup_intrinsic`-Absenkungen.
+- **Verschachtelter Aufruf-Dispatch:** verschachtelte generische
+  Intrinsic-Aufrufe wie `mul(a, add(b, c))` können den äußeren Aufruf falsch
+  dispatchen.
+- **Nicht implementierte arithmetische Operationen:**
+  `overflowing_neg`/`shl`/`shr`, `wrapping_div`/`rem`/`abs`,
+  `wrapping_next_power_of_two`, `widening_mul[_signed]`, `carrying_add`,
+  `borrowing_sub`, `checked_shl`/`shr`, `checked_next_power_of_two`, `ilog10`,
+  `leading_sign_bits` und `saturating_div` besitzen noch keine
+  Laufzeit-Absenkungen.
 
 Bis diese Einschränkungen behoben sind, bevorzugen Sie Operatorformen (`==`, `<`, `+`, `*`, …) und die
 breitenspezifischen Intrinsics (`saturating_add_u32`, …) gegenüber den generischen freien
@@ -284,32 +262,20 @@ vollständig genulltes Wort `32` statt `64` ergibt.
 unverändert) — die Identität `byte_swap_bits = bswap ∘ bitreverse`. `ashr`
 erweitert das Vorzeichen; `lshr` füllt mit Nullen auf; das bloße `shr` ist arithmetisch.
 
-### Konformitätsstatus — Bitoperationen ✅ vollständig {#conformance-status-bitwise-complete}
+### Konformitätsstatus — Bitoperationen (vollständig) {#conformance-status-bitwise-complete}
 
-Suite: `core-tests/intrinsics/bitwise/`
-(Unit + Eigenschaft + Integration + Regression + `audit.md`).
-**Beide Stufen GRÜN über `verum test`: Interp 127/127, AOT 127/127; 0 `@ignore`.**
-Jede öffentliche Funktion wird getestet; Gesetze der Booleschen Algebra (Kommutativität,
-Assoziativität, De Morgan, Distributivität, Idempotenz) und Invarianten der Bitmanipulation
-(Involutionen, Popcnt-Erhaltung, Rotationsinverse) sind durch die Eigenschaftssuite
-abgesichert.
+Suite: `core-tests/intrinsics/bitwise/`. Sowohl `verum test --interp` als auch
+`verum test --aot` bestehen über Unit-, Eigenschafts-, Integrations- und
+Regressionssuiten hinweg. Jede öffentliche Funktion wird geprüft, einschließlich
+der Gesetze der Booleschen Algebra (Kommutativität, Assoziativität, De Morgan,
+Distributivität, Idempotenz), Invarianten der Bitmanipulation (Involutionen,
+Popcnt-Erhaltung, Rotationsinverse), breitenkorrekter `clz_u32`/`ctz_u32`,
+logischer und arithmetischer Rechtsverschiebungen (`lshr`/`ashr`) sowie
+`byte_swap_bits`.
 
-**Bitoperationen-Absenkung** (Registry, Codegen, Interpreter und LLVM):
-
-- **`bitnot` / `lshr` / `ashr` gaben `nil` zurück.** Die Registry enthielt nur die
-  semantischen *Wrapper*-Namen (`bitand` …); die maßgeblichen `@intrinsic`-Rumpfnamen
-  (`and`/`or`/`xor`/`not`) sowie die logischen/arithmetischen Rechtsverschiebungen waren
-  nicht registriert. Nun bilden `and`/`or`/`xor`/`not` → `Band`/`Bor`/`Bxor`/`Bnot`,
-  `lshr` → `Ushr`, `ashr` → `Shr` ab; der fehlende `Ushr`-Ausgabezweig wurde ergänzt.
-- **`clz_u32`/`ctz_u32` ignorierten die Breite** (`clz_u32(1)` war `63`, nicht `31`).
-  Neue breitenkorrekte Inline-Sequenzen.
-- **`byte_swap_bits` war nicht registriert.** Neue `bswap ∘ bitreverse`-Inline-Sequenz.
-
-**Stufe 1 (AOT):** Die Bitoperationen-Suite besteht unter `verum test --aot`.
-Im normalen Build-Modus wird das Standardbibliothek-`core`-Cog ausschließlich
-aus dem eingebetteten vorkompilierten Archiv bedient, statt unerreichbare
-Stdlib-Module eager in die native Codegenerierung zu kompilieren, wodurch die
-AOT-Kompilierung auf erreichbare Funktionen beschränkt bleibt.
+Im normalen AOT-Build-Modus wird das Standardbibliothek-`core`-Cog aus dem
+eingebetteten vorkompilierten Archiv bedient, sodass die native Codegenerierung
+nur erreichbare Funktionen kompiliert.
 
 ---
 
@@ -374,30 +340,19 @@ Laufzeitmodell: VBC-Gleitkommazahlen sind IEEE **f64** (`Float32` wird zur Laufz
 die generischen Formen sind nativ f64 und `_f32`/`_f64` tragen ihre Breite. Die meisten
 Funktionen werden über einen `MathExtended`-Opcode (~2 ns) aufgerufen.
 
-### Konformitätsstatus — Gleitkomma ⚠️ teilweise {#conformance-status-float-partial}
+### Konformitätsstatus — Gleitkomma (teilweise) {#conformance-status-float-partial}
 
-Suite: `core-tests/intrinsics/float/`
-(Unit + Eigenschaft + Integration + Regression + `audit.md`).
-**Grün unter dem Interpreter (einige mit `@ignore` versehene Pins); der AOT-Pfad weist noch eine Reihe von Fehlschlägen auf.**
+Suite: `core-tests/intrinsics/float/`. Der Interpreter deckt elementare
+Mathematik, `trunc` (Rundung gegen Null über `trunc_f64`), `fneg` / `fms` und
+IEEE-754-Konstanten (`epsilon`, `min_positive`, `max_float`) ab.
 
-**Gelandete Korrekturen:**
-
-- **`trunc` gab seine Eingabe unverändert zurück** — Gleitkomma-`trunc<T>` teilte sich den bloßen
-  `@intrinsic("trunc")`-Namen mit Ganzzahl-`conversion.itrunc` (was ein wirkungsloses
-  `Mov` bei i64/f64-Breite ist). Gleitkomma-`trunc` wurde auf das dedizierte `trunc_f64`
-  (Rundung gegen Null) umgeleitet.
-- **`fneg` → `nil` (und `fms` Müllwerte)** — `fneg` hatte keinen Registry-Eintrag; es wurde
-  als Alias auf das polymorphe `neg` (`PolyNeg`, gleitkommabewusst) gelegt. Behebt `fneg` + `fms`.
-- **`epsilon`/`min_positive`/`max_float` → `nil`** — verwendeten nicht registrierte
-  `@intrinsic`-Namen; sind jetzt einfache IEEE-754-Literale.
-
-**Offen — Interp (benötigen neue Opcodes):**
+**Bekannte Einschränkungen — Interpreter (warten auf dedizierte Opcodes):**
 
 - Rundung auf die nächste gerade Zahl bei Gleichstand: `roundeven`, `rint` und `nearbyint`.
 - NaN-propagierende Extrema nach IEEE 754-2019: `minimum` und `maximum`.
 - Zusätzliche Klassifikationsprädikate: `is_subnormal`, `is_sign_negative` und `is_sign_positive`.
 
-**Offen — nur AOT (Interpreter besteht):** `fneg`/`fms` (polymorphe Negation
+**Bekannte Einschränkungen — nur AOT (Interpreter besteht):** `fneg`/`fms` (polymorphe Negation
 negiert in der AOT-Absenkung derzeit keine Gleitkommazahlen) sowie die
 AOT-Absenkung für `hypot`, `cbrt`, `expm1`, `log1p` und `powi`.
 
@@ -460,19 +415,14 @@ der aktuelle Wert und die Zelle bleibt unberührt. Die `ORDERING_*`-Konstanten b
 `UInt8`-Stärkestufenleiter (`Relaxed`=0 … `SeqCst`=4), die von den breitentypisierten Intrinsics
 verwendet werden; der `MemoryOrder`-ADT ist die typisierte Oberfläche darüber.
 
-### Konformitätsstatus — atomare Operationen ⚠️ teilweise {#conformance-status-atomic-partial}
+### Konformitätsstatus — atomare Operationen (teilweise) {#conformance-status-atomic-partial}
 
-Suite: `core-tests/intrinsics/atomic/`
-(Unit + Eigenschaft + Integration + Regression + `audit.md`).
-**Grün unter dem Interpreter; etwa die Hälfte der Suite schlägt unter AOT fehl.**
+Suite: `core-tests/intrinsics/atomic/`. Einthreadige Konformitätstests prüfen
+die Wertesemantik (Read-Modify-Write-Ergebnis und zurückgegebener vorheriger
+Wert) für `load`/`store`, `fetch_add`/`sub`/`and`/`or`/`xor`, `exchange`,
+Compare-and-Swap und Barrieren unter dem Interpreter.
 
-Ein einthreadiger Konformitätstest sichert die **Wertesemantik** jeder Operation
-(Read-Modify-Write-Ergebnis + zurückgegebener vorheriger Wert) über einer aktiven atomaren Zelle ab,
-nicht die Thread-übergreifende Ordnung. **Es war keine Korrektur an atomaren Intrinsics nötig** — die vollständige
-operative Oberfläche (Load/Store, `fetch_add/sub/and/or/xor`, `exchange`,
-Compare-and-Swap, Barrieren) ist unter Interp korrekt.
-
-**Offen — nur AOT:** Operative Tests, die atomare Operationen über einen von
+**Bekannte Einschränkungen — nur AOT:** Operative Tests, die atomare Operationen über einen von
 `List.as_mut_ptr()` bezogenen Rohzeiger ausführen, schlagen unter AOT fehl
 (einschließlich einfachem `store` und `load`); Ursache ist der AOT-Speicherpfad
 für `List`-gestützte Rohzeiger, nicht die atomaren Instruktionen selbst. Der
@@ -559,6 +509,14 @@ Kapazität der Liste liegen und dürfen sich überlappen. Die Operation lässt d
 führt keine Element-Klone oder -Drops aus. Der Aufrufer muss verfolgen, welche Slots
 initialisiert bleiben, und sicherstellen, dass jeder aktive Wert genau einmal gedroppt wird. Das Verschieben einer
 Referenz zwischen Slots bewahrt ihre ursprüngliche Lebensdauer.
+
+Direkte `@intrinsic("replace", slot, replacement)`-Aufrufe folgen demselben
+geprüften Slot-Schreibvertrag wie `core.base.memory.replace`: Der Typechecker
+prüft die Stelligkeit, verlangt eine exklusive veränderliche Slot-Referenz,
+prüft die Typisierung des Ersatzwerts, setzt Aufrufausleihen und affine
+Verbrauchsregeln durch, lehnt Escapes geprüfter Referenzen ab, bewahrt die
+Herkunftsverfolgung der alten Nutzlast am zurückgegebenen Wert und behält die
+Schreibherkunft gespeicherter Ausleihen im Zielslot bei.
 
 ### Initialisierung nachverfolgen {#tracking-initialization}
 
@@ -712,10 +670,9 @@ und `f64_from_bits`. Der Interpreter lehnt binary64-NaN-Muster ab, die
 mit seinen Wert-Tags kollidieren würden. Auf Little-Endian-Zielen bewahren `to_le`
 und `from_le` die Byte-Reihenfolge, und `to_be` und `from_be` kehren sie um.
 
-### Konformitätsstatus — Konvertierung ⚠️ teilweise {#conformance-status-conversion-partial}
+### Konformitätsstatus — Konvertierung (teilweise) {#conformance-status-conversion-partial}
 
-Suite: `core-tests/intrinsics/conversion/`
-(Unit + Eigenschaft + Integration + Regression + `audit.md`).
+Suite: `core-tests/intrinsics/conversion/`.
 
 Die Unterstützung der Byte-Konvertierung hängt von der gewählten numerischen Deklaration und dem
 Ausführungs-Backend ab. Die Deklarationen in
@@ -788,13 +745,12 @@ random_u64() -> UInt64
 
 `core.intrinsics.control.catch_unwind` führt einen synchronen Callback aus und liefert dessen Wert in `Result.Ok`. Wenn es eine Panic abfängt, ist der Fehler ein `IntrinsicPanicInfo`. Rufen Sie `message()` auf, um dessen Text auszuleihen, und `location()`, um eine optionale ausgeliehene `IntrinsicSourceLocation` zu erhalten. Lesen Sie die Stelle mit `file()`, `line()`, `column()` und `offset()`. Der `panic_impl`-Einstieg liefert Datei, Zeile und Spalte und zeichnet einen Offset von null auf. [Panic-Payload-Tests](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/tests/catch_unwind_payload.rs)
 
-### Konformitätsstatus — Steuerung ✅ Werte-Oberfläche (beide Stufen) {#conformance-status-control-value-surface-both-tiers}
+### Konformitätsstatus — Steuerung (beide Stufen) {#conformance-status-control-value-surface-both-tiers}
 
-**Grün sowohl im Interpreter als auch unter AOT** (ein mit `@ignore` versehener Pin), über
-`core-tests/intrinsics/control/` (`verum test`).
+Suite: `core-tests/intrinsics/control/` (`verum test --interp` und `--aot`).
 
 Die **Sprungvorhersage-Intrinsics** (Branch-Hints) sind semantisch transparent — sie steuern den
-Optimierer, müssen aber ihren primären Operanden unverändert zurückgeben: `likely(c)` /
+Optimierer, während sie ihren primären Operanden unverändert zurückgeben: `likely(c)` /
 `unlikely(c)` geben `c` zurück, und `expect<T>(v, hint)` gibt `v` zurück (der Hinweis ist
 nur beratend).
 
@@ -802,18 +758,19 @@ nur beratend).
 `expect` abgesenkt, das sein erstes Argument unverändert zurückgibt und den
 Hinweis-Operanden auf beiden Ausführungsstufen als unverbindlich behandelt.
 
-Als grün verifiziert: Branch-Hint-Identität (Int / Bool / Text), `nop()` /
-`assume(true)` / `debug_assert(true)` als aufrufbare No-Ops, `random_float()` ∈
-`[0.0, 1.0)`, `random_u64()` nicht-konstant sowie Hinweise eingebettet in realistischen
-Kontrollfluss (eine heiße `likely`-Schleife, ein seltener `unlikely`-Zweig), die
-identische Ergebnisse zur Form ohne Hinweise berechnen.
+Abgedeckte Operationen umfassen Branch-Hint-Identität (`Int` / `Bool` / `Text`),
+`nop()` / `assume(true)` / `debug_assert(true)`, `random_float()` ∈ `[0.0, 1.0)`,
+`random_u64()` sowie Hinweise im Kontrollfluss.
 
-**Bekannter Restpunkt (mit `@ignore` versehen):** Generisches `expect<T>` gibt den Wert mit einer
-falsch getaggten (geboxten) Darstellung zurück — korrekt für Vergleich/Ausgabe/Zuweisung, aber
-**Arithmetik auf dem Ergebnis liefert Müllwerte** (`acc + expect(i*i, 0)`); die
-nicht-generischen `likely` / `unlikely` sind nicht betroffen.
+**Bekannte Einschränkung:** Generisches `expect<T>` kann eine geboxte
+Wertdarstellung zurückgeben, deren arithmetische Verwendung
+(`acc + expect(i * i, 0)`) ein fehlerhaftes Ergebnis liefert; die
+nicht-generischen Hinweise `likely` und `unlikely` sind nicht betroffen.
 
-Panic-Payload-Tests decken normale Callback-Ausführung und die Wiederherstellung einer lokalisierten Panic im Interpreter ab, einschließlich der Ausführung aus serialisiertem Bytecode. Die Steuerungs-Konformitätssuite listet die verbleibende Abdeckung für divergierende und Prefetch-Operationen auf. [Steuerungs-Konformitätsaudit](https://github.com/verum-lang/verum/blob/main/core-tests/intrinsics/control/audit.md)
+Panic-Payload-Tests decken normale Callback-Ausführung und die Wiederherstellung
+einer lokalisierten Panic im Interpreter ab, einschließlich der Ausführung aus
+serialisiertem Bytecode. Die Abdeckung für divergierende und Prefetch-Operationen
+bleibt partiell.
 
 ---
 
@@ -1013,14 +970,14 @@ wird noch ergänzt.
   wo Sie sie aufgerufen haben, statt zur Link-Zeit. Achsenbeachtendes Reduce und Softmax
   gehören zu denen, die noch nicht abgesenkt sind.
 
-### Offene Defekte {#open-defects}
+### Bekannte Einschränkungen {#open-defects}
 
 | Einschränkung | Was das für Sie bedeutet |
 |---|---|
 | Broadcasting liefert nichts für eine Zeilen-Kachel gegen eine Matrix | Erweitern Sie den Operanden vor der Operation explizit. |
 | `det` und `trace` antworten über den falschen Wertkanal | Ihre Ergebnisse sind nicht verwendbar; berechnen Sie sie stattdessen aus einer Faktorisierung. |
 | Reduktion und Softmax ignorieren `axis`, wenn sie ahead of time kompiliert werden | Sie reduzieren über alles. Unter dem Interpreter wird `axis` berücksichtigt. |
-| Ein Tensor-Handle trägt keinen Header | Er wird in einem f-String als Rauschen dargestellt, und Tensoren werden nicht freigegeben — eine langlaufende Schleife wächst. |
+| Tensoren fehlt automatische Freigabe und `Display`-Formatierung | Native Tensoren speichern interne `dtype`-/Form-Header-Metadaten für Allokation und `verum_tensor_free`, werden aber in langlaufenden Schleifen noch nicht automatisch freigegeben und in f-Strings als rohe Handles ausgegeben. |
 | Der Elementzugriff ignoriert die Strides einer Ansicht | Lesen Sie über den Basistensor statt über eine Ansicht. |
 
 ---

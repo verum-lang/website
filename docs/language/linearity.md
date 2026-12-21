@@ -20,11 +20,13 @@ type Point is { x: Int, y: Int };        // ordinary — dup/drop freely
 :::caution{title="Resource cleanup"}
 Resource modifiers constrain how a value may be used; they do not, by
 themselves, establish that its destructor runs correctly on every execution
-path. The interpreter supports transfers from resolved affine locals into
-records and variants. Generic calls, pool ownership and automatic destruction
-in native programs remain incomplete. Check the affected API's cleanup
-contract before relying on scope exit to close a handle or release a lock.
-See [implementation status](#implementation-status).
+path. Both the interpreter and native AOT support owned affine and linear
+tuple destructuring (`let (key, value) = entry;`, including partial
+`(key, _)`), and the interpreter supports transfers from resolved affine
+locals into records and variants. Generic calls, pool ownership, and general
+automatic destruction in native programs remain incomplete. Check the affected
+API's cleanup contract before relying on scope exit to close a handle or
+release a lock. See [implementation status](#implementation-status).
 :::
 
 ## Why linearity?
@@ -250,6 +252,13 @@ fn split(d: Duplex) -> (Reader, Writer) {
 Both returned halves inherit linearity, so the caller must still
 consume each.
 
+Destructuring a named owned affine or linear tuple (`let (key, value) = entry;`,
+including partial patterns such as `let (key, _) = entry;` and transparent type
+aliases) transfers ownership of each bound constituent directly without cloning
+and retires skipped constituents at scope exit across both Tier 0 and Tier 1
+AOT. Moving an affine or linear constituent out of a dereferenced borrow or
+through an unauthorized field move remains rejected.
+
 ## Borrowing a linear value
 
 Linearity does **not** break references. A `&T` or `&mut T` to a
@@ -470,15 +479,11 @@ will warn you but not stop you.
 
 ### "I forgot to consume in one branch of an `if`"
 
-Diagnostic (removed rather than corrected — this transcript carried a
-`.rs` file extension, which no Verum compiler output would ever
-produce, and was not independently reproduced before that was
-noticed; not re-verified against real `verum verify` output, which
-elsewhere on this site turned out to be a per-function report rather
-than a source-anchored `error[...]` block). The underlying rule
-still holds regardless of transcript shape: consume `tx` on every
-path — `tx.commit()` / `tx.rollback()` on both branches of the `if`,
-or move the use outside it.
+The resource checker requires a linear value to be consumed along **every**
+reachable control-flow path. If one branch consumes `tx` (for example,
+`tx.commit()`) and another falls through without consuming it, the compiler
+rejects the function. Either consume `tx` on every branch (`tx.commit()` or
+`tx.rollback()`), or move the consuming call after the `if` expression.
 
 ## Linearity and generics
 
@@ -543,6 +548,7 @@ provide the method.
 | Drop-check across `if`/`match` arms | **Maturing** | every arm must consume / move equivalently |
 | Drop-check across loops | **Experimental** | covered by linearity test suite |
 | `Linear` / `Affine` kind bounds in generics | **Experimental** | parser understands them, inference partial |
+| Affine and linear tuple destructuring | **Supported** | named owned locals, parameters, partial `(k, _)`, and transparent aliases across Tier 0 and Tier 1 AOT |
 | Affine transfer into records and variants | Partial | resolved local declarations in the interpreter; generic ownership remains incomplete |
 | Automatic native destruction | Incomplete | a resource modifier is not a guarantee of native destructor execution |
 | Linearity-polymorphic arrows | Not supported | — |

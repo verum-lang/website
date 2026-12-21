@@ -4,7 +4,7 @@ title: "Déstructuration"
 description: "Déstructuration de tuples, tableaux, enregistrements et motifs imbriqués dans `let`, l'affectation et les paramètres."
 locale: "fr"
 canonicalId: "language/destructuring"
-canonicalSha256: "6c87b6a809e0c9eb"
+canonicalSha256: "19196ffca1f33644"
 slug: "/fr/docs/language/destructuring"
 ---
 
@@ -28,6 +28,24 @@ let (first, _, _, fourth) = four_tuple();
 // Un tuple à un seul élément exige une virgule finale :
 let (a,) = (5,);
 ```
+
+La déstructuration d'un tuple affine ou linéaire nommé et possédé (y compris
+les paramètres de fonction, les motifs partiels tels que
+`let (key, _) = entry;` et les alias de type transparents) transfère
+directement la propriété de chaque composante liée sans clonage, tout en
+libérant les composantes ignorées à la sortie de portée aussi bien au Niveau 0
+qu'en AOT de Niveau 1 :
+
+```verum
+fn take_first(entry: (Handle, Handle)) -> Handle {
+    let (first, _) = entry;    // déplace `first` ; libère le second élément ignoré
+    first
+}
+```
+
+Les tuples sans restriction continuent de se copier normalement ; tenter de
+déplacer un élément affine ou linéaire à travers un emprunt déréférencé est
+rejeté.
 
 ### Tableaux et tranches {#arrays-and-slices}
 

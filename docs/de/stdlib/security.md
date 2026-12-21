@@ -2,10 +2,10 @@
 sidebar_position: 2
 title: security
 description: Die Sicherheits-Standardbibliothek – kryptografische Primitive, Laufzeit-Klassifizierungstags, Workload-Identität, Geheimnisse und Regionen.
-status: regression-only
+status: partial
 locale: "de"
 canonicalId: "stdlib/security"
-canonicalSha256: "5cab22ed2962c312"
+canonicalSha256: "f3d5d7e27e694bf2"
 slug: "/de/docs/stdlib/security"
 ---
 
@@ -110,11 +110,20 @@ Rolle den Schwellenwert, meldet `InsufficientSignatures` die verifizierte Anzahl
 und den erforderlichen Schwellenwert.
 
 Das Verum-TUF-Profil verwendet das RFC 8785 JSON Canonicalization Scheme (JCS).
-Bei RSA enthält der `public`-Wert des Schlüssels einen PEM-`PUBLIC KEY`
-(SubjectPublicKeyInfo), der Modulus hat mindestens 2048 Bit und die Signatur
-ist hexadezimal kodiert. Unterstützte Verfahren sind `rsassa-pkcs1v15-sha256` und
-`rsassa-pss-sha256`. PSS verwendet SHA-256 für MGF1 und einen 32-Byte-Salt.
-`verify_one_signature` gibt für Ed25519 und P-256 `UnavailableVerifier` zurück.
+`verify_one_signature` unterstützt vier Signaturverfahren in reinem Verum:
+
+- `ed25519` — öffentlicher 32-Byte-Schlüssel (Hex oder PEM `PUBLIC KEY`
+  SubjectPublicKeyInfo) und hexadezimale 64-Byte-Signatur über
+  `core.security.ecc.ed25519.Ed25519`.
+- `ecdsa-sha2-nistp256` — öffentlicher P-256-Schlüssel (Hex oder PEM
+  `PUBLIC KEY` SubjectPublicKeyInfo) und hexadezimale DER-Signatur über
+  `core.security.ecc.p256.P256`.
+- `rsassa-pkcs1v15-sha256` und `rsassa-pss-sha256` — RSA-PEM-`PUBLIC KEY`
+  (SubjectPublicKeyInfo) mit einem Modulus von mindestens 2048 Bit und
+  hexadezimaler Signatur (PSS verwendet SHA-256 für MGF1 und einen 32-Byte-Salt).
+
+Unbekannte Verfahrensnamen liefern `UnsupportedScheme`, nicht zusammenpassende
+Schlüsseltyp-/Verfahrenspaare liefern `MalformedKey`.
 
 Die Low-Level-Funktionen in `core.security.sig.rsa` verifizieren PKCS#1 v1.5 und
 PSS mit SHA-256, SHA-384 oder SHA-512. `verify_pkcs1_v15` und `verify_pss`
@@ -222,31 +231,9 @@ Quelle: [`core/security/tuf/repository.vr`](https://github.com/verum-lang/verum/
 - `merkle` — RFC-6962-Merkle-Baum im CT-Stil; Inklusionsbeweise mit
   Odd-Leaf-Promotion (geschützt gegen CVE-2012-2459)
 
-:::caution{title="Alles, was frische Zufallswerte benötigt, stoppt auf Stufe 0"}
-Geprüft. Drei der oben genannten Module können unter dem Interpreter keinen Wert
-erzeugen und scheitern genau an der Stelle, an der sie Zufallsbytes anfordern:
-
-```text
-Pbkdf2Sha256Hasher.with_defaults().hash(pw)  →  [xmod-unresolved]
-otp.generate_secret(20)                      →  [xmod-unresolved]
-token.generate_bytes(16)                     →  [xmod-unresolved]
-
-Panic: [xmod-unresolved] cross-module call to '...fill_secure...'
-never resolved: the callee's body is absent from the assembled module
-```
-
-`random.secure.fill_secure` selbst funktioniert einwandfrei — direkt aus Ihrem
-eigenen Programm aufgerufen, füllt es einen Puffer korrekt (4 von 4 Bytes ungleich
-null). Was nicht aufgelöst wird, ist der Aufruf von einem Standardbibliotheksmodul
-in ein anderes, sodass sowohl ein Salt als auch ein OTP-Geheimnis und ein
-Session-Token bei der Erzeugung scheitern, anstatt schwach erzeugt zu werden.
-Dieselbe Panic stoppt QUIC-Adresstokens und Stateless-Reset-Schlüssel.
-
-**Lesen Sie dies als „kann nicht ausgeführt werden“, nicht als „läuft schwach“.**
-Nichts hier erzeugt einen Wert mit geringer Entropie; der Aufruf bricht ab.
-`rsa_oaep.mgf1_sha1`, das keine frischen Zufallswerte benötigt, funktioniert — der
-Fehler korreliert also exakt mit der Zufallszahlen-Abhängigkeit.
-:::
+`password_hash`, `otp` und `token` beziehen frische Salts, Geheimnisse und
+Zufallsbytes über `core.random.secure` (`fill_secure` / `fill_secure_array`)
+auf Basis des Betriebssystem-CSPRNG.
 
 ### Identität, Geheimnisse, Richtlinien {#identity-secrets-policy}
 

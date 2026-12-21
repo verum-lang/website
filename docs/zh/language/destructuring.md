@@ -4,7 +4,7 @@ title: 解构
 description: 在 `let`、赋值与函数参数中进行元组、数组、记录及嵌套解构。
 locale: "zh"
 canonicalId: "language/destructuring"
-canonicalSha256: "6c87b6a809e0c9eb"
+canonicalSha256: "19196ffca1f33644"
 slug: "/zh/docs/language/destructuring"
 ---
 
@@ -28,6 +28,17 @@ let (first, _, _, fourth) = four_tuple();
 // 单元素元组需要尾部逗号：
 let (a,) = (5,);
 ```
+
+对具名的自有仿射或线性元组进行解构（包括函数参数、`let (key, _) = entry;` 等部分模式以及透明类型别名）会直接转移每个绑定分量的所有权而不进行克隆，并在作用域退出时回收被跳过的分量；该行为在 Tier 0 与 Tier 1 AOT 下均生效：
+
+```verum
+fn take_first(entry: (Handle, Handle)) -> Handle {
+    let (first, _) = entry;    // 移动 `first`；回收被跳过的第二个元素
+    first
+}
+```
+
+无约束元组仍按常规方式复制；试图通过解引用借用移出仿射或线性元素会被拒绝。
 
 ### 数组与切片 {#arrays-and-slices}
 

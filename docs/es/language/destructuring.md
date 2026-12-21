@@ -4,7 +4,7 @@ title: Desestructuración
 description: Desestructuración de tuplas, arreglos, registros y estructuras anidadas en `let`, asignaciones y parámetros.
 locale: "es"
 canonicalId: "language/destructuring"
-canonicalSha256: "6c87b6a809e0c9eb"
+canonicalSha256: "19196ffca1f33644"
 slug: "/es/docs/language/destructuring"
 ---
 
@@ -32,6 +32,23 @@ let (first, _, _, fourth) = four_tuple();
 // Una tupla de un solo elemento requiere coma final:
 let (a,) = (5,);
 ```
+
+La desestructuración de una tupla afín o lineal con nombre y propiedad
+(incluidos parámetros de función, patrones parciales como
+`let (key, _) = entry;` y alias de tipo transparentes) transfiere directamente
+la propiedad de cada componente enlazado sin clonar, mientras retira los
+componentes omitidos al salir del ámbito tanto en Nivel 0 como en AOT de
+Nivel 1:
+
+```verum
+fn take_first(entry: (Handle, Handle)) -> Handle {
+    let (first, _) = entry;    // mueve `first`; retira el segundo elemento omitido
+    first
+}
+```
+
+Las tuplas sin restricciones siguen copiándose normalmente; intentar mover un
+elemento afín o lineal a través de un préstamo desreferenciado se rechaza.
 
 ### Arreglos y *slices* {#arrays-and-slices}
 

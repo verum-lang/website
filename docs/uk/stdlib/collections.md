@@ -5,7 +5,7 @@ description: "List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — усі �
 status: partial
 locale: "uk"
 canonicalId: "stdlib/collections"
-canonicalSha256: "ba8b623d61a1dbc9"
+canonicalSha256: "bedd856e12065983"
 slug: "/uk/docs/stdlib/collections"
 ---
 
@@ -1338,29 +1338,10 @@ fn main() -> Int {
 ## Ймовірнісні скетчі {#probabilistic-sketches}
 
 Тріо Bloom / HLL / Count-Min — відповіді в обмеженій пам'яті на запитання
-«чи є X?», «скільки унікальних?», «як часто?». Ключоване хешування HMAC-SHA256
-із ключами від CSPRNG для кожного фільтра; змагальні (adversarial)
-вхідні дані не можуть вийти за теоретичну межу похибки.
-
-:::caution{title="Жоден із трьох не конструюється на Рівні 0"}
-Перевірено. `BloomFilter.new(...)`, `HyperLogLog.new(12)` та
-`CountMinSketch.with_target(...)` зупиняються ще на конструкторі:
-
-```text
-Panic: [xmod-unresolved] cross-module call to '...fill_secure...'
-never resolved: the callee's body is absent from the assembled module
-```
-
-Це саме той ключ CSPRNG, про який йшлося в попередньому абзаці: усі три ініціалізують
-свої зерна через `random.secure.fill_secure`, і цей виклик не
-розв'язується зсередини стандартної бібліотеки. Та сама функція, викликана
-напряму з вашої власної програми, працює — `fill_secure(&mut buf)` заповнює
-чотирибайтовий `List<Byte>` чотирма ненульовими байтами з чотирьох — отже, з випадковістю все гаразд,
-а не працює саме зв'язування. Ніщо, що ви можете передати цим конструкторам, цього не оминає.
-
-Усе нижче описує задуману поверхню API, а покриття варіантів помилок,
-на яке посилається таблиця відповідності, є реальним; живий шлях виконання — ні.
-:::
+«чи є X?», «скільки унікальних?», «як часто?». Кожен скетч використовує
+ключоване хешування HMAC-SHA256 із ключами від CSPRNG для кожного фільтра
+через `core.random.secure.fill_secure`, тому змагальні вхідні дані не можуть
+вийти за теоретичну межу похибки.
 
 ### `BloomFilter` {#bloomfilter}
 

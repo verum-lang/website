@@ -5,7 +5,7 @@ description: "List、Map、Set、Deque、BinaryHeap、BTreeMap、BTreeSet ——
 status: partial
 locale: "zh"
 canonicalId: "stdlib/collections"
-canonicalSha256: "ba8b623d61a1dbc9"
+canonicalSha256: "bedd856e12065983"
 slug: "/zh/docs/stdlib/collections"
 ---
 
@@ -1150,20 +1150,7 @@ fn main() -> Int {
 ## 概率草图 {#probabilistic-sketches}
 
 Bloom / HLL / Count-Min 三件套 —— 在有界内存下回答“X 是否存在？”、“有多少个不重复项？”、“出现了多少次？”。
-采用基于每过滤器 CSPRNG 密钥的 HMAC-SHA256 键控哈希；对抗性输入无法使误差突破理论边界。
-
-:::caution{title="三者在 Tier 0 下均无法完成构造"}
-已实测验证。`BloomFilter.new(...)`、`HyperLogLog.new(12)` 和 `CountMinSketch.with_target(...)` 均在构造器处中止：
-
-```text
-Panic: [xmod-unresolved] cross-module call to '...fill_secure...'
-never resolved: the callee's body is absent from the assembled module
-```
-
-问题出在上一段所述的 CSPRNG 密钥上：三者都通过 `random.secure.fill_secure` 获取随机种子，而该调用无法在标准库内部跨模块解析。若在你的个人程序中直接调用同一个函数则可以正常工作 —— `fill_secure(&mut buf)` 能填满 4 字节的 `List<Byte>`，且 4 个字节均非零 —— 说明随机源本身是正常的，问题在于跨模块链接（wiring）。传入任何参数都无法绕过该构造器问题。
-
-下方所述均为预期接口；一致性表中引用的错误变体覆盖是真实存在的，但实际运行路径尚未打通。
-:::
+每个草图都通过 `core.random.secure.fill_secure` 为各自过滤器生成独立的 CSPRNG 密钥并用于 HMAC-SHA256 键控哈希，使对抗性输入无法使误差突破理论边界。
 
 ### `BloomFilter` {#bloomfilter}
 

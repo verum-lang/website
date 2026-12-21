@@ -4,7 +4,7 @@ title: Références
 description: "Documentation Verum : Références."
 locale: "fr"
 canonicalId: "language/references"
-canonicalSha256: "64c118c22ad91847"
+canonicalSha256: "e9679949248623aa"
 slug: "/fr/docs/language/references"
 ---
 
@@ -427,6 +427,24 @@ Sauvegarder une référence d'élément dans une variable externe ou une structu
 maintient sa source empruntée après la boucle. Passer la référence à travers une fonction
 ne supprime pas cette obligation. Une référence pointant dans un stockage d'itération temporaire
 ne peut pas être sauvegardée à un endroit qui survit à ce stockage.
+
+### Emprunts temporaires et durée de vie d'instruction {#temporary-borrows-and-statement-lifetime}
+
+Un emprunt d'une valeur temporaire est valide lorsqu'il est consommé dans la
+même instruction (par exemple, passer directement `TextBuf.empty().as_bytes()`
+ou `&['a', 'e', 'i']` à un appel). Conserver un emprunt au-delà de
+l'instruction qui a créé son propriétaire temporaire est rejeté avec `E312` ;
+liez d'abord le propriétaire à une variable nommée lorsque l'emprunt doit
+s'étendre aux instructions suivantes :
+
+```verum
+// Valide : l'emprunt temporaire est consommé dans la même instruction.
+let len = TextBuf.empty().as_bytes().len();
+
+// Valide : le propriétaire nommé survit à la tranche empruntée.
+let vowels: [Char; 3] = ['a', 'e', 'i'];
+let slice: &[Char] = &vowels;
+```
 
 ## Prise d'adresse {#taking-addresses}
 

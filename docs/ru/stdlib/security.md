@@ -2,10 +2,10 @@
 sidebar_position: 2
 title: security
 description: "Стандартная библиотека безопасности — криптографические примитивы, теги классификации времени выполнения, идентификация рабочих нагрузок, секреты и регионы."
-status: regression-only
+status: partial
 locale: "ru"
 canonicalId: "stdlib/security"
-canonicalSha256: "5cab22ed2962c312"
+canonicalSha256: "f3d5d7e27e694bf2"
 slug: "/ru/docs/stdlib/security"
 ---
 
@@ -108,11 +108,20 @@ SubjectPublicKeyInfo. Верификатор подписей принимает
 число проверенных подписей и требуемый порог.
 
 Профиль TUF в Verum использует схему канонизации JSON по RFC 8785 (JCS).
-Для RSA значение `public` ключа содержит PEM-блок `PUBLIC KEY`
-(SubjectPublicKeyInfo), модуль имеет длину не менее 2048 бит, а подпись представлена
-в шестнадцатеричном формате. Поддерживаемые схемы — `rsassa-pkcs1v15-sha256` и
-`rsassa-pss-sha256`. PSS использует SHA-256 для MGF1 и соль длиной 32 байта.
-`verify_one_signature` возвращает `UnavailableVerifier` для Ed25519 и P-256.
+`verify_one_signature` поддерживает четыре схемы подписи на чистом Verum:
+
+- `ed25519` — 32-байтовый открытый ключ (hex или PEM `PUBLIC KEY`
+  SubjectPublicKeyInfo) и 64-байтовая шестнадцатеричная подпись через
+  `core.security.ecc.ed25519.Ed25519`.
+- `ecdsa-sha2-nistp256` — открытый ключ P-256 (hex или PEM `PUBLIC KEY`
+  SubjectPublicKeyInfo) и шестнадцатеричная DER-подпись через
+  `core.security.ecc.p256.P256`.
+- `rsassa-pkcs1v15-sha256` и `rsassa-pss-sha256` — RSA PEM `PUBLIC KEY`
+  (SubjectPublicKeyInfo) с модулем не менее 2048 бит и шестнадцатеричной
+  подписью (PSS использует SHA-256 для MGF1 и 32-байтовую соль).
+
+Неизвестные имена схем возвращают `UnsupportedScheme`, а несоответствующие пары
+типа ключа и схемы возвращают `MalformedKey`.
 
 Низкоуровневые функции `core.security.sig.rsa` проверяют подписи PKCS#1 v1.5 и PSS
 с SHA-256, SHA-384 или SHA-512. `verify_pkcs1_v15` и `verify_pss` принимают байты
@@ -217,31 +226,9 @@ UTF-8 байтов. Клиент проверяет длину загружен�
 - `merkle` — дерево Меркла в стиле CT (RFC 6962); доказательства включения
   с продвижением нечётных листьев (защита от CVE-2012-2459)
 
-:::caution{title="Всё, чему нужна свежая случайность, останавливается на Уровне 0"}
-Проверено. Три из указанных выше модулей не могут вернуть значение под
-интерпретатором и завершаются с ошибкой в момент запроса случайных байтов:
-
-```text
-Pbkdf2Sha256Hasher.with_defaults().hash(pw)  →  [xmod-unresolved]
-otp.generate_secret(20)                      →  [xmod-unresolved]
-token.generate_bytes(16)                     →  [xmod-unresolved]
-
-Panic: [xmod-unresolved] cross-module call to '...fill_secure...'
-never resolved: the callee's body is absent from the assembled module
-```
-
-Сама функция `random.secure.fill_secure` работает исправно — при прямом вызове
-из вашей собственной программы она корректно заполняет буфер (4 из 4 байтов
-ненулевые). Не разрешается именно вызов из одного модуля стандартной библиотеки в
-другой, поэтому соль, секрет OTP и токен сессии не генерируются вовсе, а не
-генерируются слабо. Та же паника останавливает адресные токены QUIC и ключи
-stateless-reset.
-
-**Воспринимайте это как «не запускается», а не «работает слабо».** Ничто здесь
-не создаёт значения с низкой энтропией; вызов аварийно завершается.
-`rsa_oaep.mgf1_sha1`, которому не нужна свежая случайность, работает — так что
-сбой точно отслеживает зависимость от случайности.
-:::
+Модули `password_hash`, `otp` и `token` получают свежие соли, секреты и
+случайные байты через `core.random.secure` (`fill_secure` / `fill_secure_array`)
+на базе системного CSPRNG.
 
 ### Идентификация, секреты, политики {#identity-secrets-policy}
 

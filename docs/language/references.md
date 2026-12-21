@@ -424,6 +424,23 @@ source borrowed after the loop. Passing the reference through a function
 does not remove that obligation. A reference into temporary iteration
 storage cannot be saved in a place that outlives that storage.
 
+### Temporary borrows and statement lifetime
+
+A borrow of a temporary value is valid when consumed within the same statement
+(for example, passing `TextBuf.empty().as_bytes()` or `&['a', 'e', 'i']`
+directly into a call). Keeping a borrow alive past the statement that created
+its temporary owner is rejected with `E312`; bind the owner to a named variable
+first when the borrow must span later statements:
+
+```verum
+// Valid: temporary borrow is consumed within the same statement.
+let len = TextBuf.empty().as_bytes().len();
+
+// Valid: named owner outlives the borrowed slice.
+let vowels: [Char; 3] = ['a', 'e', 'i'];
+let slice: &[Char] = &vowels;
+```
+
 ## Taking addresses
 
 ```verum

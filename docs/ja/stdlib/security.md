@@ -2,10 +2,10 @@
 sidebar_position: 2
 title: security
 description: セキュリティ標準ライブラリ — 暗号プリミティブ、実行時分類タグ、ワークロードアイデンティティ、シークレット、リージョン分離。
-status: regression-only
+status: partial
 locale: "ja"
 canonicalId: "stdlib/security"
-canonicalSha256: "5cab22ed2962c312"
+canonicalSha256: "f3d5d7e27e694bf2"
 slug: "/ja/docs/stdlib/security"
 ---
 
@@ -108,12 +108,18 @@ WebAuthn packed アテステーションおよび FIDO U2F アテステーショ
 カウントと必要なしきい値を報告します。
 
 Verum TUF プロファイルは RFC 8785 JSON Canonicalization Scheme（JCS）を
-使用します。RSA の場合、鍵の `public` 値には PEM `PUBLIC KEY`
-（SubjectPublicKeyInfo）が含まれ、モジュラスは少なくとも 2048 ビットであり、
-署名は 16 進数形式です。サポートされるスキームは `rsassa-pkcs1v15-sha256` と
-`rsassa-pss-sha256` です。PSS は MGF1 に SHA-256 を使用し、ソルト長は 32 バイト
-です。`verify_one_signature` は Ed25519 および P-256 に対して
-`UnavailableVerifier` を返します。
+使用します。`verify_one_signature` は 4 つの純粋 Verum 署名スキームをサポートします。
+
+- `ed25519` — 32 バイト公開鍵（16 進数または PEM `PUBLIC KEY`
+  SubjectPublicKeyInfo）と 64 バイトの 16 進数署名（`core.security.ecc.ed25519.Ed25519` 経由）。
+- `ecdsa-sha2-nistp256` — P-256 公開鍵（16 進数または PEM `PUBLIC KEY`
+  SubjectPublicKeyInfo）と 16 進数 DER 署名（`core.security.ecc.p256.P256` 経由）。
+- `rsassa-pkcs1v15-sha256` および `rsassa-pss-sha256` — 2048 ビット以上のモジュラスを持つ
+  RSA PEM `PUBLIC KEY`（SubjectPublicKeyInfo）と 16 進数署名（PSS は MGF1 に SHA-256、
+  ソルト長 32 バイトを使用）。
+
+未認識のスキーム名は `UnsupportedScheme` を返し、鍵種別とスキームの不一致は
+`MalformedKey` を返します。
 
 より低レベルの `core.security.sig.rsa` 関数群は、SHA-256、SHA-384、または
 SHA-512 を用いた PKCS#1 v1.5 および PSS を検証します。`verify_pkcs1_v15` と
@@ -221,31 +227,9 @@ UTF-8 バイト列の SHA-256 プレフィックスに一致させることが�
 - `merkle` — RFC 6962 CT スタイルのマークルツリー。奇数リーフ昇格
   （CVE-2012-2459 対策済み）を備えた包含証明
 
-:::caution{title="新しい乱数を必要とする処理はすべて Tier 0 で停止します"}
-確認済みです。上記モジュールのうち 3 つはインタプリタ下で値を生成できず、
-ランダムバイト列を要求する箇所で失敗します。
-
-```text
-Pbkdf2Sha256Hasher.with_defaults().hash(pw)  →  [xmod-unresolved]
-otp.generate_secret(20)                      →  [xmod-unresolved]
-token.generate_bytes(16)                     →  [xmod-unresolved]
-
-Panic: [xmod-unresolved] cross-module call to '...fill_secure...'
-never resolved: the callee's body is absent from the assembled module
-```
-
-`random.secure.fill_secure` 自体は正常に動作します — ご自身のプログラムから
-直接呼び出せばバッファを正しく埋め、4 バイト中 4 バイトが非ゼロになります。
-解決されないのは標準ライブラリのあるモジュールから別のモジュールへの呼び出し
-であり、そのためソルト、OTP シークレット、セッショントークンはいずれも不十分に
-生成されるのではなく、生成自体に失敗します。同じパニックにより QUIC アドレス
-トークンやステートレスリセット鍵も停止します。
-
-**これは「脆弱な状態で実行される」のではなく「実行できない」と解釈して
-ください。** ここで低エントロピーの値が生成されることはなく、呼び出しが
-中断されます。新しい乱数を必要としない `rsa_oaep.mgf1_sha1` は動作するため、
-この失敗は乱数依存関係と厳密に一致しています。
-:::
+`password_hash`、`otp`、および `token` は、OS の CSPRNG に裏付けられた
+`core.random.secure`（`fill_secure` / `fill_secure_array`）を通じて新鮮なソルト、
+シークレット、およびランダムバイト列を取得します。
 
 ### アイデンティティ、シークレット、ポリシー {#identity-secrets-policy}
 
