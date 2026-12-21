@@ -10,7 +10,7 @@ description: "Verum documentation: Verification."
 Verum connects executable programs, contracts and explicit proofs. The
 verification interface must make each result inspectable: the checked
 statement, its assumptions, the deciding mechanism and any unfinished work.
-Different routes currently provide different kinds of evidence. Start with
+Different routes provide different kinds of evidence. Start with
 [the kernel boundaries](../architecture/trusted-kernel.md) when a result
 will authorize another system's decisions.
 
@@ -76,35 +76,35 @@ compiler defaults to `Static` for code with refinements and
 
 ### Layer 2 — `VerifyStrategy`
 
-Seven-valued enum defined in `verum_smt::verify_strategy`:
+Thirteen-strategy enum defined in `verum_smt::verify_strategy`, ordered
+along a monotone ladder (with `Synthesize` orthogonal):
 
-| Strategy     | Operational meaning                                                                     |
-|--------------|------------------------------------------------------------------------------------------|
-| `Runtime`    | Skip the solver entirely; compile to an assertion.                                       |
-| `Static`     | Single solver call; fastest. Used for simple LIA / bitvector obligations.                |
-| `Formal`     | Single solver with rich tactics; default for anything non-trivial.                       |
-| `Fast`       | Low timeout (3s default). Use for CI checkpoints.                                        |
-| `Thorough`   | Long timeout (300s), portfolio race, full reflection unfolding.                          |
-| `Certified`  | Portfolio + cross-validation + kernel replay; the most expensive strategy.               |
-| `Synthesize` | Treat the ensures as a specification; synthesize the body via SyGuS.                     |
+| Strategy          | Operational meaning                                                                              |
+|-------------------|--------------------------------------------------------------------------------------------------|
+| `Runtime`         | Emit runtime assertions; no compile-time solver discharge.                                       |
+| `Static`          | Conservative static analysis (CBGR, dataflow, constant folding, bounds simplification); no SMT.  |
+| `Fast`            | Single-solver SMT with a short bounded timeout (100 ms default).                                 |
+| `ComplexityTyped` | Bounded-arithmetic verification over polynomial-time strata.                                     |
+| `Formal`          | Portfolio SMT with balanced default timeout (5 s default).                                       |
+| `Proof`           | Explicit `proof { … }` tactic block rechecked by the kernel (supports induction).                |
+| `Thorough`        | `Formal` plus mandatory `decreases`, `invariant`, and `frame` clauses.                           |
+| `Reliable`        | `Thorough` plus dual-solver cross-validation requiring agreement on `unsat`.                     |
+| `Certified`       | `Reliable` plus certificate materialisation, kernel replay, and export.                          |
+| `CoherentStatic`  | Certified articulation check paired with symbolic action-coherence claim.                        |
+| `CoherentRuntime` | Certified articulation check paired with a runtime coherence monitor.                            |
+| `Coherent`        | Compile-time bidirectional articulation and action-coherence verification.                       |
+| `Synthesize`      | Inverse search / SyGuS synthesis from the `ensures` specification (orthogonal to the ladder).    |
 
-A single `VerificationLevel` admits many `VerifyStrategy` choices.
-`Proof`-level verification requires `Formal`, `Thorough`, or
-`Certified`. `Static` level admits all except `Runtime`.
+### Projection to `VerificationLevel`
 
-### Valid combinations
-
-```text
-Level \ Strategy  Runtime  Static  Formal  Fast  Thorough  Certified  Synthesize
-Runtime              OK       –       –      –       –          –           –
-Static                –       OK      OK     OK      OK         –           OK
-Proof                 –       –       OK     –       OK         OK          OK
-```
-
-`Certified` implies `Proof` (kernel replay is mandatory). `Runtime`
-level cannot escalate to compile-time strategies; you must change the
-level first. The compiler rejects invalid combinations at config
-parse time, never silently at solve time.
+At the coarse pipeline layer (`VerificationLevel::from_annotation`),
+`runtime` maps to `Runtime`, `static` maps to `Static`, and all proof and
+SMT strategies (`fast`, `complexity_typed`, `formal`, `proof`, `thorough`,
+`reliable`, `certified`, `coherent_static`, `coherent_runtime`,
+`coherent`, `synthesize`) project onto `Proof`, while fine-grained routing
+and timeout/cross-validation policies are dispatched by `VerifyStrategy`.
+The compiler rejects unknown strategy names at parse and config-validation
+time rather than ignoring them silently.
 
 ---
 
@@ -207,8 +207,8 @@ Nonlinear + quantifier  primary adapter (portfolio)      fallback adapter (rlimi
 
 See [SMT routing](./smt-routing.md) for the full table. The router
 is **transparent to the user** — you request a strategy, not a
-solver. Changing the backend set (e.g., when the in-house Verum SMT
-lands) doesn't require a single user-code change.
+solver. Swapping or extending solver backends requires no user-code
+changes.
 
 ### 3.4 Solve / prove
 
@@ -234,16 +234,16 @@ There are two different certificate routes.
 - A closed `.vproof` carries a term and claimed type for the minimal
   Π/Σ/identity-type checker. `verum check-proof` rechecks that judgment.
 - `SmtCertificate` carries a solver envelope, backend, rule tag and
-  obligation hash. The current `replay_smt_cert` validates those fields
-  and creates a solver-attributed axiom witness. The
-  `replay_smt_cert_with_obligation` variant additionally checks the
-  consuming goal's expected hash.
+  obligation hash. `replay_smt_cert` validates those fields and creates a
+  solver-attributed axiom witness. The `replay_smt_cert_with_obligation`
+  variant additionally checks the consuming goal's expected hash.
 
 Hash association prevents exchanging artifacts between named obligations.
 It does not prove a solver trace sound. This SMT route retains trust in the
-solver and translation until the actual inference steps are reconstructed
-and checked. Neither a strategy named `Certified` nor a successful audit
-renames that evidence into a minimal proof-term derivation.
+solver and translation because individual solver inference steps are not
+independently reconstructed and checked. Neither a strategy named
+`Certified` nor a successful audit renames that evidence into a minimal
+proof-term derivation.
 
 See [kernel trust boundaries](../architecture/trusted-kernel.md) for the
 implemented checks and [proof-term rules](./trusted-kernel.md) for the
@@ -317,9 +317,9 @@ reasons symbolically; otherwise it becomes an opaque UF.
 induction over `xs`. Verum offers three mechanisms:
 - `proof by induction(xs)` — the tactic generates cases and base.
 - Quantifier axioms from reflected predicates — works for simple
-  laws when the solver's quantifier handling cooperates. Note that
-  reflection is non-recursive today, so a self-calling predicate does
-  not become an axiom.
+  laws when the solver's quantifier handling cooperates. Refinement
+  reflection is non-recursive, so a self-calling predicate does not become
+  an axiom.
 - Manual structured proof (`have` chain + `ind` tactic) for cases
   the solver can't close directly.
 
@@ -361,10 +361,9 @@ incrementally. The grammar recognises 22 built-in tactic forms
 `calc`, `using`, `apply`, `rewrite`.
 
 **Escape hatches**: `admit` (assume goal, marked in certificate),
-`sorry` (assume goal). A `--strict-admits` flag that would fail the
-build on either is described in places but is not accepted by the
-shipped CLI; `verum audit --framework-axioms`
-is the enumeration that does run today.
+`sorry` (assume goal). Use `verum audit --proof-honesty` and
+`verum audit --framework-axioms` to enumerate admitted obligations and
+trusted framework dependencies.
 
 The tactic DSL is itself verifiable — tactics written with `@tactic
 meta fn` are stage-1 meta-programs that quote goal structure and
@@ -422,10 +421,12 @@ gradient lets you climb:
 5. **Certify** — `@verify(strategy = Certified)` on the
    theorems that matter most. Certificates land in
    `target/proofs/` and survive in CI artifact storage.
-6. **Export** — `verum export-proofs --to lean` for inspection and
-   supported target translations. Inspect statement correspondence,
-   placeholders and the receiving checker's outcome before claiming a
-   cross-tool proof.
+6. **Replay & audit** — `verum check-proof <file.vproof>` to re-verify
+   native certificates through the trusted kernel, and
+   `verum audit --external-prover-replay` for supported schema checks in
+   external provers. (Note: `verum export` supports `typed-ir` and
+   `owl2-fs`; foreign proof-file export targets are rejected unless exact
+   statement-preserving translation is available.)
 
 See [CLI workflow](./cli-workflow.md) for the complete command
 set; see [Proof corpora](./proof-corpora.md) for how
@@ -473,33 +474,31 @@ read the subsections in this order:
    common workflows (latency-sensitive, CI, debugging,
    research).
 6. [Proofs](./proofs.md) — the tactic DSL.
-6. [Tactic DSL](./tactic-dsl.md) — authoring custom tactics.
-7. [Trusted kernel](./trusted-kernel.md) — the LCF core.
-8. [Counterexamples](./counterexamples.md) — what the solver
+7. [Tactic DSL](./tactic-dsl.md) — authoring custom tactics.
+8. [Trusted kernel](./trusted-kernel.md) — the LCF core.
+9. [Counterexamples](./counterexamples.md) — what the solver
    returns when proof fails.
-9. [Proof export](./proof-export.md) — envelope format,
-   cross-tool import.
-10. [Cubical & HoTT](./cubical-hott.md) — equational reasoning
+10. [Proof export](./proof-export.md) — envelope format,
+    cross-tool import.
+11. [Cubical & HoTT](./cubical-hott.md) — equational reasoning
     beyond SMT.
-11. [Framework axioms](./framework-axioms.md) — stratified trust.
-12. [Gradual verification](./gradual-verification.md) — the
+12. [Framework axioms](./framework-axioms.md) — stratified trust.
+13. [Gradual verification](./gradual-verification.md) — the
     strategy spectrum (full reference).
-13. [CLI workflow](./cli-workflow.md) — end-to-end command use.
-14. [Proof corpora](./proof-corpora.md) — how large-scale
+14. [CLI workflow](./cli-workflow.md) — end-to-end command use.
+15. [Proof corpora](./proof-corpora.md) — how large-scale
     proof corpora are structured on Verum.
-15. [Proof-honesty audit](./proof-honesty.md) — proof-body classification,
+16. [Proof-honesty audit](./proof-honesty.md) — proof-body classification,
     source diagnostics and the JSON output of `verum audit --proof-honesty`.
-16. [Coord-consistency + framework-soundness audits](./coord-consistency-audit.md)
-    — `verum audit --coord-consistency` (M4.B; supremum-of-cited-coords
-    gate) and `verum audit --framework-soundness` (M4.A; corpus-side
-    K-FwAx classifier). CI gates closing the kernel-time vs audit-time
-    soundness-gap.
-17. [Operational coherence (VVA-6 stdlib preview)](./coherence.md) —
-    `core/verify/coherence.vr` (M4.E): `CoherenceCert` carrier
-    protocol + 3-way `CoherenceVerdict` sum + concrete
-    `IdentityCoherenceCert` instance. The 12-variant
-    `VerificationLevel` enum extension covering `coherent_static` /
-    `coherent_runtime` / `coherent` strategies (ν = ω·2+3 / ω·2+4 / ω·2+5).
+17. [Coord-consistency + framework-soundness audits](./coord-consistency-audit.md)
+    — `verum audit --coord-consistency` (supremum-of-cited-coords gate)
+    and `verum audit --framework-soundness` (corpus-side K-FwAx
+    classifier), bridging kernel-time and audit-time soundness checks.
+18. [Operational coherence](./coherence.md) —
+    `core/verify/coherence.vr`: `CoherenceCert` carrier protocol,
+    3-way `CoherenceVerdict` sum, concrete `IdentityCoherenceCert`
+    instance, and the `coherent_static` / `coherent_runtime` / `coherent`
+    `VerifyStrategy` rungs (ν = ω·2+3 / ω·2+4 / ω·2+5).
 
 If you only have ten minutes, read
 [Gradual verification](./gradual-verification.md) and
@@ -556,13 +555,10 @@ can rely on it.
 
 ## 13. The full audit gate catalog
 
-Every claim Verum makes is mechanically observable. As of the
-current revision, `verum audit` exposes **54 gates** organised
-into nine bands (counted from `verum audit --help`: 60
-flags, of which six — `--backend` `--color` `--details`
-`--direct-only` `--format` `--strict` — are output modifiers rather
-than gates). This page said "~49" and named 49; every one of those 49
-exists, and five more were shipped without reaching the catalog.
+Every verification claim is mechanically inspectable. `verum audit`
+exposes **54 gates** organised into nine bands (alongside six output and
+selection modifiers: `--backend`, `--color`, `--details`, `--direct-only`,
+`--format`, and `--strict`).
 
 **Kernel-soundness band** (12 gates): `--kernel-rules` ·
 `--kernel-recheck` · `--kernel-soundness` ·
@@ -589,7 +585,7 @@ exists, and five more were shipped without reaching the catalog.
 **Cross-format + export band** (3 gates): `--round-trip` ·
 `--cross-format` · `--owl2-classify`.
 
-**Roadmap + coverage band** (6 gates): `--htt-roadmap` ·
+**Mechanisation + coverage band** (6 gates): `--htt-roadmap` ·
 `--ar-roadmap` · `--manifest-coverage` · `--mls-coverage` ·
 `--verify-ladder` · `--ladder-monotonicity`.
 
@@ -621,8 +617,7 @@ for the band-by-band detail and JSON schemas.
 
 ## Feature inventory
 
-Every feature described across this verification section is
-part of the shipping release:
+Summary of the verification components across this section:
 
 **Verification core**
 
@@ -638,8 +633,8 @@ part of the shipping release:
   `Glue` as first-class kernel rules with subterm validation.
 - **Tactic DSL** — block-form combinators, Quote/Unquote/GoalIntro
   meta-programming, cog-level tactic-package registry (Project
-  &gt; ImportedCog &gt; Stdlib shadowing), 56-tactic stdlib across
-  7 files.
+  &gt; ImportedCog &gt; Stdlib shadowing), and standard-library tactic
+  modules.
 - **Counterexample lifecycle** — extract → syntactic
   minimization (pure, always-on) → semantic minimization
   (delta-debugging, Thorough/Certified) → fix suggestions.
@@ -653,7 +648,7 @@ part of the shipping release:
 - **NbE comparison** — an alternative algorithm with shared syntax and
   universe-level helpers.
 - **SMT attestation** — envelope and obligation checks with explicit
-  solver trust until complete derivation reconstruction is available.
+  solver trust where independent derivation reconstruction is absent.
 - **Foundation and reflection inventories** — declared requirements and
   policy checks, distinct from consistency proofs.
 - **Separation logic and compiler attestation** — explicit bridge and
@@ -680,12 +675,12 @@ part of the shipping release:
 - **`core.verify` stdlib** — user-facing surface mirroring the
   compiler's `VerificationLevel` / `ProofAttempt` /
   `VerificationOutcome` / certificate-envelope types.
-- **SmtCertificate envelope v1** — `schema_version` gate,
+- **SmtCertificate envelope (schema v1)** — `schema_version` gate,
   `verum_version` + `created_at` + free-form `metadata`,
   machine-checked schema validation on replay.
-- **16-gate audit catalog** — every claim mechanically
-  enumerable; bundle aggregator produces L4 load-bearing
-  verdict.
+- **54-gate audit catalog** — nine inspection bands with structured JSON
+  reports and a `--bundle` aggregator recording per-run execution receipts
+  (`l4_load_bearing: false`).
 
 ## See also
 

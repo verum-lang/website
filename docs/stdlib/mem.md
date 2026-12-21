@@ -40,7 +40,7 @@ plus the test-coverage state in `core-tests/mem/`.
 | `hazard.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/hazard/` — live `hazard_stats()`, `force_reclaim_all()`, and `cleanup_thread_hazards()` pass under the interpreter |
 | `epoch.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/epoch/` — the read and write surface is covered; epoch advance shares the same scalar cell and atomic operations as `current_epoch` and the reset helper |
 | `allocator.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/allocator/` — static shapes and live `cbgr_alloc` round-trips via `Heap<T>` / `Shared<T>`; cross-boundary `realloc`, context-allocator, and full AOT sweeps remain partial |
-| `arena.vr` | Definition | partial | full | `core-tests/mem/arena/` — constants, `ArenaConfig` constructors (`default`, `fixed`, `custom`), `ArenaError` variant payloads, and live allocation lifecycle |
+| `arena.vr` | Definition | partial | full | `core-tests/mem/arena/` — constants, `ArenaConfig` constructors (`default`, `fixed`, `custom`), `ArenaError` variant payloads, and live chunked-growth, snapshot/restore, and reset lifecycle |
 | `segment.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/segment/` — Mimalloc-style 32 MiB chunks |
 | `heap.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/heap/` — thread-local fast path, live `Heap.new`, `HeapError` variants, `HeapStats` fields, `From<SegmentError>` conversion, and OS-entropy pointer-encoding keys (`init_encoding_keys`, `encoding_keys_are_seeded`) |
 | `diagnostics.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/diagnostics/` — read-only observer surface |
@@ -78,7 +78,7 @@ for its exact scope.
 | `hazard.vr` | `HazardGuard` — protection for an explicitly retired allocation |
 | `epoch.vr` | `EpochManager` — epoch tracking and invalidation callbacks |
 | `capability.vr` | `Capability` bits — read/write/execute/delegate/revoke/borrowed/mutable/no-escape; `pack_epoch_caps` / `unpack_*` |
-| `arena.vr` | `GenerationalArena<T>` — O(1) mass invalidation |
+| `arena.vr` | `GenerationalArena`, `ArenaConfig`, `ArenaSnapshot`, `ArenaError` — byte bump arena with chunked pinning growth and O(1) generation invalidation |
 | `segment.vr` | `Segment` — 32 MiB virtual regions, mimalloc-style |
 | `size_class.vr` | 73-bin size class table (Mimalloc-style); `size_to_bin` / `bin_to_size` / `aligned_size` |
 | `heap.vr` | `LocalHeap` — thread-local allocation; `init_encoding_keys` / `encoding_keys_are_seeded` freelist pointer-encoding keys |
@@ -271,9 +271,9 @@ handles retain the sharing specified by their own clone contracts.
 See [copy depth](/docs/language/memory-model#copy-depth); `T: Clone` alone
 does not promise a deeply isolated snapshot or support in every backend.
 
-The interpreter currently rejects an explicit `Heap.clone()` on its native
-CBGR allocation with a carrier-layout diagnostic. This operation requires
-further interpreter support for the declared clone contract.
+The interpreter rejects an explicit `Heap.clone()` on its native
+CBGR allocation with a carrier-layout diagnostic; native CBGR allocations
+do not support `Heap.clone()` in the interpreter.
 [Interpreter carrier checks](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/method_dispatch.rs).
 
 ---
@@ -308,8 +308,9 @@ s.borrow() -> &T                    s.borrow_mut() -> &mut T
 s.generation() -> UInt32            s.epoch() -> UInt16
 ```
 
-The two conditions are not the same one: after a single `downgrade()`,
-`is_unique()` is still `true` while `get_mut()` answers `None`. Checked — `weak=0->1` with `unique=true` in the same line.
+The two conditions differ: after a single `downgrade()`,
+`is_unique()` remains `true` (strong count is still 1) while `get_mut()`
+returns `Maybe.None` because a weak observer exists.
 
 `Weak<T>` carries the same triple and does not keep the value alive:
 
@@ -619,46 +620,89 @@ the method's required capability set.
 ## `GenerationalArena`
 
 A **bump arena over bytes**, not a slotmap: it is not generic, it hands
-back offsets rather than typed handles, and there is no `ArenaHandle`,
-`insert`, `get` or `remove`. Nothing is freed individually — `reset()`
-bumps one shared generation and invalidates every outstanding reference
+back raw addresses (`Int`) rather than typed handles, and there is no
+`ArenaHandle`, `insert`, `get` or `remove`. Nothing is freed individually —
+`reset()` frees any retired chunks, reuses the active buffer, and bumps
+one shared generation counter to invalidate every outstanding reference
 into the arena at once.
 
 ```verum
-type GenerationalArena is {
-    buffer: Int, capacity: Int, used: Int,
-    generation: Int, alloc_count: Int, reset_count: Int,
-    config: ArenaConfig,
-};
+type GenerationalArena is { ... };
 
 GenerationalArena.new(capacity: Int) -> GenerationalArena
 GenerationalArena.with_config(config: ArenaConfig) -> GenerationalArena
 
 a.alloc(size: Int) -> Int                        // address; 0 on failure
-a.alloc_aligned(size: Int, alignment: Int) -> Int
-a.reset()                     // O(1) mass invalidation via a generation bump
-a.destroy()
+a.alloc_aligned(size: Int, alignment: Int) -> Int // no auto-growth on this path
+a.reset()                     // frees retired chunks, reuses active buffer, bumps generation
+a.destroy()                   // frees all chunks and marks arena destroyed
 
 a.generation() -> Int         a.used() -> Int        a.capacity() -> Int
 a.remaining() -> Int          a.alloc_count() -> Int a.reset_count() -> Int
 a.is_destroyed() -> Bool      a.contains_ptr(ptr: Int) -> Bool
 
-// Save and roll back a bump position within one generation.
-type ArenaSnapshot is { used: Int, alloc_count: Int, generation: Int };
+// Save and roll back a bump position across chunks within one generation.
+type ArenaSnapshot is { ... };
 a.snapshot() -> ArenaSnapshot
-a.restore(snap: ArenaSnapshot) -> Bool     // false if reset() intervened
+a.restore(snap: ArenaSnapshot) -> Bool     // false if stale or reset() intervened
 ```
 
-`restore` rolls the bump pointer back **without** bumping the
-generation, so references into the rolled-back span become
-address-invalid but stay generation-valid — the CBGR check passes and
-reads bytes the arena has since re-handed out. `reset()` is the one that
-makes a stale reference detectable. `GenerationalArena` also has no
-`Drop` impl: the buffer goes back on an explicit `destroy()`, never by
-going out of scope.
+### Chunked pinning growth
 
-`GenerationalArena` does **not** implement `Allocator` — to make one the
-ambient allocator for a scope, use `MemStackAllocator` (see
+`GenerationalArena.new(capacity)` creates a fixed-size arena via
+`ArenaConfig.fixed(capacity)`. When constructed with a growable
+`ArenaConfig` (such as `ArenaConfig.default()` or
+`ArenaConfig.custom(initial, max, growth)`), `alloc(size)` uses
+**chunked pinning growth**: when the active chunk cannot satisfy a
+request, the arena allocates a fresh zeroed chunk and pins the previous
+chunk in place instead of relocating or freeing prior memory. Existing raw
+pointers and internal `ArenaRegion` handles therefore remain valid at
+their exact addresses until rewound via `restore()`, invalidated via
+`reset()`, or freed via `destroy()`.
+
+- `alloc(size)` grows up to `config.max_capacity` across all live chunks;
+  setting `max_capacity == 0` in `ArenaConfig.custom` selects **unbounded
+  growth** (limited only by OS allocation and integer bounds).
+- `alloc_aligned(size, alignment)` does **not** trigger auto-growth — it
+  returns `0` when the aligned allocation exceeds the active chunk's
+  capacity (or when `alignment` is non-positive or not a power of two).
+  Pre-size the initial capacity when allocations require alignment beyond
+  `ARENA_ALIGNMENT`.
+- `used()` and `capacity()` report totals across **all live chunks**
+  (active plus retired pinned chunks).
+- `remaining()` reports the **active chunk's** remaining bytes before
+  growth (`active_capacity - active_used`).
+- `contains_ptr(ptr)` checks address containment across both the active
+  chunk and all retired pinned chunks (address check only; it does not
+  validate generation).
+
+### Snapshots, reset, and teardown
+
+`snapshot()` captures the arena's position across chunks (total used bytes,
+active chunk index, active-chunk offset, allocation count, generation, and
+rewind revision). `restore(snap)` rewinds across chunk boundaries when the
+arena grew after the snapshot: it frees the active chunk and any newer
+retired chunks, restores the snapshot's chunk as active, and rolls back
+its bump pointer and `alloc_count`. `restore` returns `false` if the
+snapshot is stale (different arena, intervening `reset()` or `destroy()`,
+or a snapshot from a discarded rewind branch).
+
+`restore` rewinds **without** bumping the generation, so raw references
+into the rolled-back span become address-invalid (and freed chunks are
+unmapped) without failing a CBGR generation check; internal `ArenaRegion`
+handles also record rewind revisions so discarded allocations are never
+revived. `reset()` is the operation that advances the generation so CBGR
+detects stale references: it frees all retired chunks, zeroes retired
+accounting, resets the active buffer's bump pointer and `alloc_count` to
+`0` while keeping the active buffer mapped for reuse, and increments
+`generation` and `reset_count`.
+
+`GenerationalArena` has no `Drop` implementation: call `destroy()`
+explicitly to free both retired chunks and the active buffer and mark the
+arena destroyed (`is_destroyed() == true`).
+
+`GenerationalArena` does **not** implement `Allocator` — to install a
+bump allocator for a scope, use `MemStackAllocator` (see
 [the context-scoped allocator](#context-scoped-allocator)).
 
 Arenas are the idiomatic choice for:
@@ -671,16 +715,16 @@ Arenas are the idiomatic choice for:
 ```verum
 type ArenaConfig is {
     initial_capacity: Int,    // bytes
-    max_capacity:     Int,    // bytes; 0 = no limit
+    max_capacity:     Int,    // bytes; 0 = unbounded growth
     growth_factor:    Int,    // percentage; 200 = double on growth
 };
 ```
 
-| constructor | initial / max / growth |
+| Constructor | Initial / max / growth |
 |---|---|
-| `ArenaConfig.default()` | 64 KiB / 256 MiB / 2× |
-| `ArenaConfig.fixed(capacity: Int)` | capacity / capacity / no-grow (100%) |
-| `ArenaConfig.custom(initial, max, growth)` | |
+| `ArenaConfig.default()` | 64 KiB / 256 MiB / 200% (2×) |
+| `ArenaConfig.fixed(capacity: Int)` | `capacity` / `capacity` / 100% (no growth) |
+| `ArenaConfig.custom(initial, max, growth)` | explicit bytes; `max == 0` allows unbounded growth |
 
 ### Errors — `ArenaError`
 
@@ -695,8 +739,8 @@ type ArenaError is
 e.message() -> Text                  // human-readable formatter
 ```
 
-Implements `Display` (routes via `.message()`) and `Debug` (renders the
-variant + payload braces).
+Implements `Display` (routes via `.message()`), `Debug` (renders the
+variant and payload braces), `PartialEq`, and `Eq`.
 
 ### Constants
 

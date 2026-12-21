@@ -43,23 +43,19 @@ Want to compile the toolchain yourself? Jump to
 requirements on clean OS installs, see
 **[dependency status](#what-the-verum-binary-itself-links-against)**.
 
-:::info{title="Pre-release, but prebuilt daily"}
+:::info{title="Daily prebuilt development snapshots"}
 
-Verum has not tagged a versioned `0.1.0` release yet — the language is
-still in active development. Instead, a continuous-integration job
-publishes a **rolling `dev` release**: the full platform matrix is
-rebuilt on a daily schedule and the single
-[`dev`](https://github.com/verum-lang/verum/releases/tag/dev) tag is
-force-moved to the freshly-built commit, so its assets always reflect
-one recent `main` commit. These are bleeding-edge builds — expect rapid
-change between days. See **[Dev builds](#dev-builds-rolling-release)**
-below.
+Prebuilt binaries are published through the rolling
+[`dev`](https://github.com/verum-lang/verum/releases/tag/dev) release:
+continuous integration rebuilds the full platform matrix daily and moves
+the single `dev` tag to the freshly built `main` commit. These are
+bleeding-edge snapshots that can change from day to day. See
+**[Dev builds](#dev-builds-rolling-release)** below.
 
-Versioned archives (`verum-v0.1.0-<triple>.tar.gz`) will ship from the
-[release workflow](https://github.com/verum-lang/verum/blob/main/.github/workflows/release.yml)
-when the first `v*` tag lands; the
-[Versioned releases](#versioned-releases-once-tagged) section is kept
-as forward-looking reference for that flow.
+Tagged versioned archives (`verum-<tag>-<triple>.tar.gz`) are published
+by the [release workflow](https://github.com/verum-lang/verum/blob/main/.github/workflows/release.yml);
+see **[Versioned releases](#versioned-releases-once-tagged)** below for
+the archive layout and verification commands.
 :::
 
 ## Supported platforms
@@ -137,7 +133,7 @@ Generated AOT programs must obey these strict runtime boundaries:
 
 `NoLibcConfig` describes the native linker configuration, but some
 compiler-driver links can still use default libraries, and terminal paths
-retain target-specific migration work. Ordinary numeric print now uses an
+retain target-specific migration work. Ordinary numeric print uses an
 owned formatter and a common target-aware writer; focused generated-code
 checks do not certify every runtime path or published binary. Selecting AOT
 or `--static-link` therefore does not prove no-libc conformance. Audit the
@@ -147,7 +143,7 @@ from a target triple or a successful compilation.
 
 ## Dev builds (rolling release)
 
-The fastest way to run Verum today: download a prebuilt binary from the
+The fastest way to install Verum is to download a prebuilt binary from the
 rolling [`dev`](https://github.com/verum-lang/verum/releases/tag/dev)
 release. You do not need to compile LLVM or Verum to use a downloaded
 asset, but its [shared-library requirements](#what-the-verum-binary-itself-links-against)
@@ -155,17 +151,16 @@ still apply.
 
 **How the `dev` release works.** A GitHub Actions job rebuilds the full
 six-triple platform matrix **once a day (06:00 UTC)** — and on demand
-after an important fix — then force-moves the single `dev` tag to the
+after an important fix — then moves the single `dev` tag to the
 built commit and replaces every asset. The release therefore always
-holds exactly one recent `main` commit's binaries, refreshed daily. No
-new release objects pile up while the language is pre-`0.1.0`.
+holds one recent `main` commit's binaries, refreshed daily.
 
 :::caution{title="These are development snapshots"}
-The `dev` binaries track the tip of `main` and can change behaviour day
-to day. They are ideal for trying the language and following its
-progress, but pin a source build if you need a stable reference point
-for a project. There is no backward-compatibility guarantee between dev
-builds yet.
+The `dev` binaries track the tip of `main` and can change behaviour from
+day to day. They are ideal for trying the language and following its
+progress, while a source build at a specific commit provides a pinned
+reference point for a project. Development snapshots carry no
+backward-compatibility guarantee between builds.
 :::
 
 Every run publishes, per triple, a `verum-dev-<triple>.tar.gz` (Linux /
@@ -397,55 +392,54 @@ verum --version
 verum info --all
 ```
 
-You should see version `0.1.0` and the LLVM-linked-21.x line in the
-`verum info --all` output.
+Check that `verum info --all` prints the linked LLVM 21.x version and
+component summary.
 
-### Stripped builds (omit selected features)
+### Custom Cargo feature builds
 
-The default build ships every user-visible capability. If you have
-a specific reason to drop one (CI containers without SMT solvers,
-embedded toolchains, etc.), pass `--no-default-features` and
-re-enable the subset you actually need:
+The default build enables every optional CLI capability
+(`parallel-compilation`, `incremental`, `profiling`, `verification`,
+`distributed-cache`, `redis-cache`, `ipfs`). Both the LLVM codegen
+backend and the formal verification engine (`verum_smt`) are unconditional
+dependencies of `verum_cli`. To omit optional cache or IPFS features in a
+minimal source build, pass `--no-default-features` and enable only the
+features you need:
 
 ```bash
-# Verification-free build — drops `verum verify` and refinement
-# checking. `verum run` / `check` / `test` / REPL still work.
 cargo build --release -p verum_cli \
     --no-default-features \
     --features parallel-compilation,incremental,profiling
 ```
 
-LLVM is always linked in (the codegen backend is not behind a
-feature flag); to skip the LLVM build entirely you currently need
-to point at a prebuilt LLVM via `VERUM_LLVM_DIR` or wait for the
-prebuilt-binary tags.
+To skip the in-tree LLVM build when compiling from source, point at a
+prebuilt LLVM 21 installation via `VERUM_LLVM_DIR` or install a prebuilt
+`dev` archive.
 
-## Versioned releases (once tagged)
+## Versioned releases {#versioned-releases-once-tagged}
 
-When the first `v*` tag is pushed, the
+For tagged `v*` releases, the
 [release workflow](https://github.com/verum-lang/verum/blob/main/.github/workflows/release.yml)
-will publish a normal (non-pre-release) GitHub release with generated
-notes and one archive per triple, using the same six-platform matrix
-and packaging as the dev builds — only the version string in the name
-changes:
+publishes a non-pre-release GitHub release with generated notes and one
+archive per triple across the same six-platform matrix as the `dev`
+builds:
 
 ```
-verum-<tag>-<triple>.tar.gz      # Linux / macOS, e.g. verum-v0.1.0-x86_64-unknown-linux-gnu.tar.gz
+verum-<tag>-<triple>.tar.gz      # Linux / macOS
 verum-<tag>-<triple>.zip         # Windows
 ```
 
-Each archive ships a matching `.sha256`, and the release additionally
-carries a combined `SHA256SUMS` file. Installation is identical to the
-[dev-build steps](#dev-builds-rolling-release) above — substitute the
-versioned URL (`.../releases/download/<tag>/verum-<tag>-<triple>...`)
-for the `dev` URL. Until that first tag lands, use a dev build or a
-source build; the versioned URLs 404.
+Each archive ships with a matching `.sha256`, and tagged releases also
+carry a combined `SHA256SUMS` file. Installation follows the same
+[dev-build steps](#dev-builds-rolling-release) above, substituting the
+tagged release URL (`.../releases/download/<tag>/verum-<tag>-<triple>...`)
+for the `dev` URL. If a tag has not been published, download a `dev`
+build or build from source instead.
 
 ## Verify the install
 
 ```bash
 $ verum --version
-verum 0.1.0
+verum <version>
 ```
 
 For full build, backend, and feature details, use `verum info --all`:
@@ -454,31 +448,30 @@ For full build, backend, and feature details, use `verum info --all`:
 $ verum info --all
 Verum Compiler Information
 ==================================================
-Version: 0.1.0
+Version: <version>
 Repository: https://github.com/verum-lang/verum
 
 Features:
   ✓ Refinement types with SMT verification
-  ✓ CBGR memory management (<15ns overhead)
+  ✓ CBGR memory management (<15ns design target)
   ✓ Bidirectional type checking
   ✓ Stream comprehensions
   ✓ Context system (DI)
 
 LLVM Backend:
-  Status: linked against LLVM 21.x
+  Version: 21.x.y
+  Bindings: verum_llvm (in-tree fork)
 
 Components:
-  Lexer:        verum_lexer v0.1.0
-  Parser:       verum_parser + verum_fast_parser v0.1.0
-  Type Checker: verum_types v0.1.0
-  Kernel:       verum_kernel v0.1.0   (LCF-style trusted checker)
-  SMT Solver:   solver-adapter pool (via verum_smt capability router)
-  CBGR Runtime: verum_cbgr v0.1.0
+  Lexer: verum_lexer v<version>
+  Parser: verum_parser v<version>
+  Type Checker: verum_types v<version>
+  Proof Engine: Verum formal verifier v<version>
+  CBGR Runtime: verum_cbgr v<version>
 
 Usage:
   Project commands: verum build, verum run, verum test
   Single file commands: verum run <file.vr>, verum check <file.vr>
-  Verification: verum verify, verum audit --framework-axioms
   For help: verum --help
 ```
 
@@ -538,9 +531,8 @@ verum build --target aarch64-unknown-linux-gnu
 verum build --target x86_64-apple-darwin --release
 ```
 
-There is **no `verum target list`** / **no `verum target add`** /
-**no `verum sdk install`** command today. What this means in
-practice:
+The CLI does not provide `verum target list`, `verum target add`, or
+`verum sdk install` commands. What this means in practice:
 
 - The triple string is not validated by the CLI — you get errors
   from LLVM if you pass a triple the backend does not know about.
@@ -570,7 +562,7 @@ profile = "application"          # application | systems | research
 # example: http = "1.0"
 
 [verify]
-default_strategy = "static"      # runtime | static | fast | complexity_typed | formal | proof | thorough | reliable | certified | coherent_static | coherent_runtime | coherent | synthesize
+default_strategy = "static"      # runtime | static | fast | formal | proof | thorough | reliable | certified | synthesize
 solver_timeout_ms = 5000
 
 [llvm]
@@ -589,8 +581,8 @@ Other real sections: `[dev_dependencies]`, `[build_dependencies]`,
 `[safety]`, `[test]`, `[debug]`. Only the fields you override need
 to be present; defaults are built in.
 
-Pinning a specific `verum` version inside the manifest is not yet
-implemented — pin the binary at the install layer instead.
+Pinning a specific `verum` toolchain version inside `verum.toml` is not
+supported — pin the binary at the installation layer instead.
 
 ## IDE integration
 
@@ -674,8 +666,8 @@ in their own directories.
 
 ### `404: Not Found` on the release archive URL
 
-If a **versioned** URL (`.../releases/download/v0.1.0/...`) 404s, there
-is no such tag yet — no `v*` release has been cut. Use a
+If a **versioned** URL (`.../releases/download/<tag>/...`) returns 404,
+no release exists for that tag. Use a
 **[dev build](#dev-builds-rolling-release)** or a
 **[source build](#build-from-source)** instead.
 
@@ -755,8 +747,8 @@ from the [strict no-libc requirement for generated AOT programs](/docs/architect
 
 ### macOS: "cannot be opened because the developer cannot be verified"
 
-(Once prebuilt archives ship.) Gatekeeper blocks the downloaded
-binary. Clear the quarantine attribute:
+Gatekeeper blocks unsigned downloaded binaries. Clear the quarantine
+attribute:
 
 ```bash
 xattr -d com.apple.quarantine /usr/local/bin/verum

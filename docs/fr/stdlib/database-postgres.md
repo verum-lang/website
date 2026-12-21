@@ -4,7 +4,7 @@ description: "Implémentation en pur Verum du protocole réseau PostgreSQL v3 �
 status: partial
 locale: "fr"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "785ab1aba33f1458"
+canonicalSha256: "af167eee0b6ad1c3"
 slug: "/fr/docs/stdlib/database-postgres"
 ---
 
@@ -145,7 +145,7 @@ mount core.database.postgres.{
 with_transaction(&mut conn, |c| {
     c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)".into())?;
     c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1".into())?;
-    Ok(())
+    Result.Ok(())
 })?;
 ```
 
@@ -174,7 +174,7 @@ précoce n'omette pas la tentative de rollback.
 ## Annulation de requête {#query-cancellation}
 
 Protocole Postgres §6.1.7 : l'annulation doit transiter sur une connexion
-TCP *séparée* (le socket d'origine est occupé par la requête en cours).
+TCP *séparée* (le socket d'origine est occupé par la requête active).
 Le pilote capture `(process_id, secret_key)` depuis la trame de démarrage
 `BackendKeyData` et propose deux points d'entrée :
 
@@ -338,17 +338,30 @@ Les constructeurs et analyseurs de trames résident sous `core.database.postgres
 Dans un `DataRow`, une longueur de colonne de `-1` désigne SQL NULL et une
 longueur de zéro désigne une valeur vide présente. Les deux décodeurs de
 lignes rejettent les colonnes tronquées, les autres longueurs négatives et
-les octets excédentaires après les colonnes déclarées. Le décodeur sur
-arène annule les allocations d'une ligne en échec.
+les octets excédentaires après les colonnes déclarées. `parse_data_row_arena(payload, formats, arena)`
+décode chaque colonne non NULL dans la `SpindleArena` de la connexion sous
+forme d'`ArenaSlice` encapsulé dans une `ArenaWireRow`, en s'exécutant dans
+un `ArenaScope` par ligne afin qu'une ligne en échec annule ses allocations
+partielles.
 
-Lisez les lignes adossées à une arène avec la même arène de connexion qui
-les a produites. Une tranche suit son allocation lorsque le tampon
-sous-jacent s'agrandit. L'abandon d'une portée de requête expire les
-allocations effectuées à l'intérieur, y compris les champs vides présents.
-Les allocations antérieures restent lisibles. La réinitialisation ou la
-destruction de l'arène expire toutes ses tranches. Pour conserver des
-octets au-delà de ce point, appelez `slice.to_owned(&arena)` tant que la
-tranche est active.
+Lisez les lignes adossées à une arène avec la même `SpindleArena` qui les a
+produites. Parce que `SpindleArena` délègue à la croissance par blocs
+épinglés de `GenerationalArena`, l'agrandissement de l'arène alloue un
+nouveau bloc et épingle les blocs précédents sur place au lieu de déplacer
+ou de libérer la mémoire antérieure ; les valeurs `ArenaSlice` décodées et
+les résultats `ArenaWireRow` restent vivants à leurs adresses sous-jacentes
+à travers la croissance au sein d'une même ligne comme sur plusieurs lignes.
+L'abandon d'une portée de requête (`ArenaScope.discard` / `with_query_scope`)
+rembobine l'instantané à travers tous les blocs ajoutés dans cette portée et
+expire les allocations qui y ont été effectuées (y compris les champs vides
+présents), tout en laissant lisibles les allocations des portées antérieures.
+La réinitialisation (`SpindleArena.reset()`, exécutée lorsqu'une connexion en
+pool est libérée en état sain) libère les blocs retirés, réutilise le tampon
+actif et fait avancer la génération partagée de sorte que chaque `ArenaSlice`
+et `ArenaWireRow` antérieur devient périmé ; `destroy()` libère tous les
+blocs et invalide toutes les tranches. Pour conserver des octets de colonne
+au-delà d'un rembobinage de portée ou d'une réinitialisation d'arène, appelez
+`slice.to_owned(&arena)` tant que la tranche est active.
 
 ## Codecs de types binaires {#binary-type-codecs}
 
@@ -378,9 +391,9 @@ ne reste jamais bloquée sur un OID exotique.
 | `INET` / `CIDR`          | ✓        | ✓        | Octet de famille + préfixe. |
 | `MACADDR` / `MACADDR8`   | ✓        | ✓        | 6 / 8 octets. |
 | `BIT` / `VARBIT`         | ✓        | ✓        | Préfixé par la longueur. |
-| **`NUMERIC`**            | ✓        | ✓ V0/V1  | Chemin rapide entier V0 ; V1 texte → binaire via `Decimal`. |
-| **`tsvector`**           | ✓        | —        | Décodage seul V0 ; encodage via `to_tsvector` côté serveur. |
-| **`composite` / `record`** | ✓      | ✓        | `(type_oid, ArenaSlice)` par champ ; l'auto-encodage depuis des valeurs d'enregistrement Verum est V1. |
+| **`NUMERIC`**            | ✓        | ✓        | Chemin rapide entier plus encodeurs binaires `Decimal` / `BigDecimal` / texte. |
+| **`tsvector`**           | ✓        | —        | Décodage binaire ; encodage côté serveur via `to_tsvector`. |
+| **`composite` / `record`** | ✓      | ✓        | `(type_oid, ArenaSlice)` par champ via `decode_composite` / `encode_composite`. |
 | **`array<T>`** pour tout `T` ci-dessus | ✓ | ✓ | En-tête + répartition par élément. |
 | `range<T>`               | ✓        | ✓        | `(lower, upper, flags)`. |
 
@@ -497,7 +510,7 @@ mount core.database.postgres.row.PgRow;
 let guard = pool.acquire().await?;
 let row_result = guard.query_one(
     &"SELECT id, name, active, created_at FROM users WHERE id = $1".into(),
-    [Some(TvInt4(42))],
+    [Maybe.Some(TvInt4(42))],
 ).await;
 guard.release().await;
 let row: PgRow = row_result?;
@@ -513,11 +526,11 @@ Couverture des accesseurs :
 
 | Méthode | Famille d'OID | Formats réseau | Gestion de NULL |
 |---|---|---|---|
-| `get_text` / `get_text_opt` | `TEXT`, `VARCHAR`, `BPCHAR` | UTF-8 (TEXT + BINARY convergent) | `_opt` renvoie `Ok(None)` |
+| `get_text` / `get_text_opt` | `TEXT`, `VARCHAR`, `BPCHAR` | UTF-8 (TEXT + BINARY convergent) | `_opt` renvoie `Result.Ok(Maybe.None)` |
 | `get_bool` | `BOOL` | `t`/`f` (TEXT) ou `0x00`/`0x01` (BINARY) | erreur |
-| `get_int` / `get_int_opt` | `INT2`, `INT4`, `INT8` | `parse_int` (TEXT) ou grand-boutiste avec extension de signe (BINARY) | `_opt` renvoie `Ok(None)` |
+| `get_int` / `get_int_opt` | `INT2`, `INT4`, `INT8` | `parse_int` (TEXT) ou grand-boutiste avec extension de signe (BINARY) | `_opt` renvoie `Result.Ok(Maybe.None)` |
 | `get_bytes` | `BYTEA` | `\x<hex>` selon `bytea_output=hex` (TEXT) ou brut (BINARY) | erreur |
-| `get_timestamp` / `get_timestamp_opt` | `TIMESTAMP`, `TIMESTAMPTZ` | postgres `YYYY-MM-DD HH:MM:SS+00` → RFC 3339 | `_opt` renvoie `Ok(None)` |
+| `get_timestamp` / `get_timestamp_opt` | `TIMESTAMP`, `TIMESTAMPTZ` | postgres `YYYY-MM-DD HH:MM:SS+00` → RFC 3339 | `_opt` renvoie `Result.Ok(Maybe.None)` |
 | `get_text_array` | `_text` (1009), `_varchar` (1015), `_bpchar` (1014) | littéral `{a,b,"c"}` (TEXT) ou tableau unidimensionnel (BINARY). Un tableau binaire vide peut avoir zéro dimension. | Les éléments SQL NULL produisent `""`. L'élément entre guillemets `"NULL"` conserve son texte. |
 
 Plus l'introspection : `column_count()`, `column_index(name) -> Maybe<Int>`,
@@ -529,7 +542,7 @@ detail } }` pour les incompatibilités de famille de types ;
 inconnus.
 
 **Discipline NULL.** `get_X` lève une erreur lorsque la colonne est SQL
-NULL ; `get_X_opt` renvoie `Ok(None)`. Les appelants qui interrogent des
+NULL ; `get_X_opt` renvoie `Result.Ok(Maybe.None)`. Les appelants qui interrogent des
 colonnes nullables DOIVENT utiliser la forme `_opt` — appeler `get_text`
 sur une colonne NULL est une erreur de programmation.
 
@@ -554,7 +567,7 @@ let conn = pool.acquire().await?;
 // Capturez le résultat afin qu'une erreur de requête ordinaire n'omette pas la libération.
 let query_result = conn.query(
     &"SELECT * FROM users WHERE active = $1".into(),
-    [Some(TvBool(true))],
+    [Maybe.Some(TvBool(true))],
 ).await;
 conn.release().await;
 let rows: List<PgRow> = query_result?;
@@ -564,7 +577,7 @@ let rows: List<PgRow> = query_result?;
 |---|---|
 | `query` | Toutes les lignes sous forme de `List<PgRow>`. |
 | `query_one` | La première `PgRow` ; signale SQLSTATE `02000` lorsqu'aucune ligne n'est disponible. |
-| `query_one_opt` | La première ligne sous forme de `Maybe<PgRow>`, avec `None` pour un résultat vide. Les lignes fournies sans description produisent une erreur d'adaptateur. |
+| `query_one_opt` | La première ligne sous forme de `Maybe<PgRow>`, avec `Maybe.None` pour un résultat vide. Les lignes fournies sans description produisent une erreur d'adaptateur. |
 | `execute_with_params` | L'étiquette de commande sous forme de `Text`, par exemple `UPDATE 3`. |
 
 Plus quatre délégations sans paramètre relayant vers le
@@ -573,8 +586,8 @@ Plus quatre délégations sans paramètre relayant vers le
 
 **Encodage des paramètres.** L'appelant fournit une `List<Maybe<TypedValue>>`
 — généralement construite via les constructeurs `Tv*` de
-`core.database.postgres.wire.typed`. `None` s'encode en SQL NULL ;
-`Some(value)` passe par l'encodeur binaire par OID et aboutit dans la
+`core.database.postgres.wire.typed`. `Maybe.None` s'encode en SQL NULL ;
+`Maybe.Some(value)` passe par l'encodeur binaire par OID et aboutit dans la
 section de paramètres de la trame Bind.
 
 **Projection des résultats.** Chaque cellule de `List<List<TypedValue>>`
@@ -667,7 +680,7 @@ périodiques et rend la main lorsque la trame d'état finale a été écrite
 sur le socket. PostgreSQL expose les positions signalées sous les noms
 `write_lsn`, `flush_lsn` et `replay_lsn` dans `pg_stat_replication`.
 
-## Ce qui n'est PAS encore dans ce module {#what-s-not-in-this-module-yet}
+## Limitations actuelles {#whats-not-in-this-module-yet}
 
 * Schémas de résilience du pool de connexions (reconnexion automatique + réessai).
 * Codec typé `pgvector`.

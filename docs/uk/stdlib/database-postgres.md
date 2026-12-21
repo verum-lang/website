@@ -4,7 +4,7 @@ description: "Реалізація протоколу обміну PostgreSQL v3
 status: partial
 locale: "uk"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "785ab1aba33f1458"
+canonicalSha256: "af167eee0b6ad1c3"
 slug: "/uk/docs/stdlib/database-postgres"
 ---
 
@@ -134,7 +134,7 @@ mount core.database.postgres.{
 with_transaction(&mut conn, |c| {
     c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)".into())?;
     c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1".into())?;
-    Ok(())
+    Result.Ok(())
 })?;
 ```
 
@@ -162,7 +162,7 @@ with_transaction(&mut conn, |c| {
 ## Скасування запитів {#query-cancellation}
 
 Протокол Postgres §6.1.7: скасування має передаватися через *окреме*
-TCP-з'єднання (початковий сокет зайнятий поточним запитом). Драйвер
+TCP-з'єднання (початковий сокет зайнятий активним запитом). Драйвер
 перехоплює `(process_id, secret_key)` зі стартового кадру `BackendKeyData`
 і надає дві точки входу:
 
@@ -305,9 +305,9 @@ SQL, записаний підготовленим запитом, і повер
 | `wire.backend` | `parse_backend(frame, formats)` → `BackendMessage`; `BmAuth` / `BmReadyForQuery` / `BmRowDescription` / `BmDataRow` / `BmCommandComplete` / `BmError` / `BmNotice` / `BmNotification` / `BmCopyInResponse` / `BmCopyOutResponse` / `BmCopyData` / `BmCopyDone` / `BmParseComplete` / `BmBindComplete` / `BmCloseComplete` / тощо. |
 | `wire.types` | байтові константи `BE_*` / `FE_*`, статусні байти `TX_*`, підкоди SASL `AUTH_*` |
 
-У `DataRow` довжина стовпця `-1` позначає SQL NULL, а довжина нуль позначає наявне порожнє значення. Обидва декодувальники рядків відхиляють обрізані стовпці, інші від'ємні довжини та зайві байти після оголошених стовпців. Аренний декодувальник відкочує виділення пам'яті з невдалого рядка.
+У `DataRow` довжина стовпця `-1` позначає SQL NULL, а довжина нуль позначає наявне порожнє значення. Обидва декодувальники рядків відхиляють обрізані стовпці, інші від'ємні довжини та зайві байти після оголошених стовпців. `parse_data_row_arena(payload, formats, arena)` декодує кожен не-NULL стовпець у `SpindleArena` з'єднання як `ArenaSlice`, обгорнутий в `ArenaWireRow`, виконуючись усередині по-рядкового `ArenaScope`, щоб невдалий рядок відкочував свої часткові алокації.
 
-Читайте рядки на арені тією самою ареною з'єднання, яка їх створила. Зріз відстежує своє виділення, коли буфер-основа зростає. Відкидання області запиту завершує дію виділень, зроблених усередині неї, включно з наявними порожніми полями. Раніші виділення залишаються придатними для читання. Скидання або знищення арени припиняє дію всіх її зрізів. Щоб зберегти байти після цього моменту, викличте `slice.to_owned(&arena)`, доки зріз ще живий.
+Читайте рядки на арені тією самою `SpindleArena`, яка їх створила. Оскільки `SpindleArena` делегує до чанкового зростання із закріпленням (`GenerationalArena`), розширення арени виділяє новий чанк і закріплює попередні чанки на місці замість переміщення або звільнення попередньої пам'яті; тому декодовані значення `ArenaSlice` та результати `ArenaWireRow` залишаються живими за своїми базовими адресами як при зростанні арени всередині рядка, так і між кількома рядками. Відкидання області запиту (`ArenaScope.discard` / `with_query_scope`) відкочує знімок крізь усі чанки, додані всередині цієї області, і завершує дію виділень, зроблених у ній (включно з наявними порожніми полями), залишаючи виділення попередніх областей придатними для читання. Скидання (`SpindleArena.reset()`, яке виконується при поверненні здорового з'єднання в пул) звільняє виведені з обігу чанки, повторно використовує активний буфер і просуває спільне покоління, тож кожен `ArenaSlice` та `ArenaWireRow`, створений до скидання, стає застарілим; `destroy()` звільняє всі чанки та інвалідує всі зрізи. Щоб зберегти байти стовпця після відкату області або скидання арени, викличте `slice.to_owned(&arena)`, доки зріз ще живий.
 
 ## Двійкові кодеки типів {#binary-type-codecs}
 
@@ -337,9 +337,9 @@ SQL, записаний підготовленим запитом, і повер
 | `INET` / `CIDR`    | ✓           | ✓         | Байт сімейства + префікс. |
 | `MACADDR` / `MACADDR8` | ✓       | ✓         | 6 / 8 байтів. |
 | `BIT` / `VARBIT`   | ✓           | ✓         | З префіксом довжини. |
-| **`NUMERIC`**      | ✓           | ✓ V0/V1   | Швидкий шлях V0 для цілих; V1 текст → двійковий через `Decimal`. |
-| **`tsvector`**     | ✓           | —         | У V0 лише декодування; кодування через `to_tsvector` на боці сервера. |
-| **`composite` / `record`** | ✓   | ✓         | `(type_oid, ArenaSlice)` на поле; автокодування зі значень-записів Verum — у V1. |
+| **`NUMERIC`**      | ✓           | ✓         | Швидкий шлях для цілих чисел плюс двійкові кодувальники для `Decimal`, `BigDecimal` і тексту. |
+| **`tsvector`**     | ✓           | —         | Двійкове декодування; кодування на боці сервера через `to_tsvector`. |
+| **`composite` / `record`** | ✓   | ✓         | `(type_oid, ArenaSlice)` на поле через `decode_composite` / `encode_composite`. |
 | **`array<T>`** для кожного `T` вище | ✓ | ✓    | Заголовок + поелементна диспетчеризація. |
 | `range<T>`         | ✓           | ✓         | `(lower, upper, flags)`. |
 
@@ -415,7 +415,7 @@ mount core.database.postgres.row.PgRow;
 let guard = pool.acquire().await?;
 let row_result = guard.query_one(
     &"SELECT id, name, active, created_at FROM users WHERE id = $1".into(),
-    [Some(TvInt4(42))],
+    [Maybe.Some(TvInt4(42))],
 ).await;
 guard.release().await;
 let row: PgRow = row_result?;
@@ -431,11 +431,11 @@ let created_at: Rfc3339Time  = row.get_timestamp("created_at")?;
 
 | Метод | Сімейство OID | Мережеві формати | Обробка NULL |
 |---|---|---|---|
-| `get_text` / `get_text_opt` | `TEXT`, `VARCHAR`, `BPCHAR` | UTF-8 (TEXT + BINARY збігаються) | `_opt` повертає `Ok(None)` |
+| `get_text` / `get_text_opt` | `TEXT`, `VARCHAR`, `BPCHAR` | UTF-8 (TEXT + BINARY збігаються) | `_opt` повертає `Result.Ok(Maybe.None)` |
 | `get_bool` | `BOOL` | `t`/`f` (TEXT) або `0x00`/`0x01` (BINARY) | помилка |
-| `get_int` / `get_int_opt` | `INT2`, `INT4`, `INT8` | `parse_int` (TEXT) або big-endian із розширенням знака (BINARY) | `_opt` повертає `Ok(None)` |
+| `get_int` / `get_int_opt` | `INT2`, `INT4`, `INT8` | `parse_int` (TEXT) або big-endian із розширенням знака (BINARY) | `_opt` повертає `Result.Ok(Maybe.None)` |
 | `get_bytes` | `BYTEA` | `\x<hex>` за `bytea_output=hex` (TEXT) або сирі байти (BINARY) | помилка |
-| `get_timestamp` / `get_timestamp_opt` | `TIMESTAMP`, `TIMESTAMPTZ` | postgres `YYYY-MM-DD HH:MM:SS+00` → RFC 3339 | `_opt` повертає `Ok(None)` |
+| `get_timestamp` / `get_timestamp_opt` | `TIMESTAMP`, `TIMESTAMPTZ` | postgres `YYYY-MM-DD HH:MM:SS+00` → RFC 3339 | `_opt` повертає `Result.Ok(Maybe.None)` |
 | `get_text_array` | `_text` (1009), `_varchar` (1015), `_bpchar` (1014) | літерал `{a,b,"c"}` (TEXT) або одновимірний масив (BINARY). Порожній двійковий масив може мати нуль вимірів. | Елементи SQL NULL дають `""`. Взятий у лапки елемент `"NULL"` зберігає свій текст. |
 
 Плюс інтроспекція: `column_count()`, `column_index(name) -> Maybe<Int>`,
@@ -446,7 +446,7 @@ column_index, column_name, expected_type, found_oid, detail } }` для
 для невідомих імен стовпців.
 
 **Дисципліна NULL.** `get_X` повертає помилку, коли стовпець містить SQL-NULL;
-`get_X_opt` повертає `Ok(None)`. Викликувачі, які запитують стовпці з NULL,
+`get_X_opt` повертає `Result.Ok(Maybe.None)`. Викликувачі, які запитують стовпці з NULL,
 ПОВИННІ використовувати форму `_opt` — виклик `get_text` для стовпця з NULL є
 помилкою програміста.
 
@@ -470,7 +470,7 @@ let conn = pool.acquire().await?;
 // Збережіть результат, щоб звичайна помилка запиту не пропустила звільнення.
 let query_result = conn.query(
     &"SELECT * FROM users WHERE active = $1".into(),
-    [Some(TvBool(true))],
+    [Maybe.Some(TvBool(true))],
 ).await;
 conn.release().await;
 let rows: List<PgRow> = query_result?;
@@ -480,7 +480,7 @@ let rows: List<PgRow> = query_result?;
 |---|---|
 | `query` | Усі рядки як `List<PgRow>`. |
 | `query_one` | Перший `PgRow`; повідомляє SQLSTATE `02000`, якщо жоден рядок не доступний. |
-| `query_one_opt` | Перший рядок як `Maybe<PgRow>`, із `None` для порожнього результату. Рядки, надані без опису, спричиняють помилку адаптера. |
+| `query_one_opt` | Перший рядок як `Maybe<PgRow>`, із `Maybe.None` для порожнього результату. Рядки, надані без опису, спричиняють помилку адаптера. |
 | `execute_with_params` | Командний тег як `Text`, наприклад `UPDATE 3`. |
 
 Плюс чотири безпараметрові делегування, що переадресовують до внутрішнього
@@ -489,8 +489,8 @@ let rows: List<PgRow> = query_result?;
 
 **Кодування параметрів.** Викликувач передає `List<Maybe<TypedValue>>` —
 зазвичай сконструйований через конструктори `Tv*` із
-`core.database.postgres.wire.typed`. `None` кодується як SQL NULL;
-`Some(value)` проходить через по-OID двійковий кодувальник і потрапляє
+`core.database.postgres.wire.typed`. `Maybe.None` кодується як SQL NULL;
+`Maybe.Some(value)` проходить через по-OID двійковий кодувальник і потрапляє
 до секції параметрів кадру Bind.
 
 **Проєкція результатів.** Кожна комірка з `List<List<TypedValue>>` методу
@@ -555,7 +555,7 @@ PostgreSQL надсилає цю пару, коли увімкнено пара�
 коли фінальний кадр стану записано в сокет. PostgreSQL відображає повідомлені
 позиції як `write_lsn`, `flush_lsn` та `replay_lsn` у `pg_stat_replication`.
 
-## Чого (ще) НЕМАЄ в цьому модулі {#what-s-not-in-this-module-yet}
+## Поточні обмеження {#whats-not-in-this-module-yet}
 
 * Патерни відмовостійкості пулу з'єднань (автоперепідключення + повторні спроби).
 * Типізований кодек `pgvector`.

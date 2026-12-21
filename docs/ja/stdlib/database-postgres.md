@@ -4,7 +4,7 @@ description: "PostgreSQL v3 ワイヤプロトコルの純粋 Verum 実装 — l
 status: partial
 locale: "ja"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "785ab1aba33f1458"
+canonicalSha256: "af167eee0b6ad1c3"
 slug: "/ja/docs/stdlib/database-postgres"
 ---
 
@@ -90,7 +90,7 @@ mount core.database.postgres.{
 with_transaction(&mut conn, |c| {
     c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)".into())?;
     c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1".into())?;
-    Ok(())
+    Result.Ok(())
 })?;
 ```
 
@@ -209,9 +209,9 @@ let chunks = copy_out(&"users".into())
 | `wire.backend` | `parse_backend(frame, formats)` → `BackendMessage`；`BmAuth` / `BmReadyForQuery` / `BmRowDescription` / `BmDataRow` / `BmCommandComplete` / `BmError` / `BmNotice` / `BmNotification` / `BmCopyInResponse` / `BmCopyOutResponse` / `BmCopyData` / `BmCopyDone` / `BmParseComplete` / `BmBindComplete` / `BmCloseComplete` 等 |
 | `wire.types` | `BE_*` / `FE_*` バイト定数、`TX_*` ステータスバイト、`AUTH_*` SASL サブコード |
 
-`DataRow` において、カラム長 `-1` は SQL NULL を表し、長さ `0` は空の値が存在することを表します。どちらの行デコーダも、途中で途切れたカラム、`-1` 以外の負の長さ、および宣言されたカラムの後に続く余分なバイトを拒否します。アリーナデコーダは、失敗した行からの割り当てをロールバックします。
+`DataRow` において、カラム長 `-1` は SQL NULL を表し、長さ `0` は空の値が存在することを表します。どちらの行デコーダも、途中で途切れたカラム、`-1` 以外の負の長さ、および宣言されたカラムの後に続く余分なバイトを拒否します。`parse_data_row_arena(payload, formats, arena)` は、非 NULL の各カラムを接続の `SpindleArena` 内に `ArenaWireRow` でラップされた `ArenaSlice` としてデコードし、行ごとの `ArenaScope` 内で実行するため、失敗した行はその部分的な割り当てをロールバックします。
 
-アリーナを裏付けとする行は、それを生成したのと同じ接続アリーナを用いて読み取ってください。スライスはバッキングバッファが拡張された際にも自身の割り当てに追従します。クエリスコープを破棄すると、存在する空フィールドを含め、その内部で行われた割り当ては失効します。それ以前の割り当ては引き続き読み取り可能です。アリーナをリセットまたは破棄すると、すべてのスライスが失効します。その時点以降もバイト列を保持するには、スライスが有効な間に `slice.to_owned(&arena)` を呼び出してください。
+アリーナを裏付けとする行は、それを生成したのと同じ `SpindleArena` を用いて読み取ってください。`SpindleArena` は `GenerationalArena` のチャンク固定拡張（chunked pinning growth）に委譲しているため、アリーナが拡張される際は既存のメモリを移動・解放するのではなく、新しいチャンクを割り当てて直前のチャンクをその場に固定します。その結果、デコード済みの `ArenaSlice` 値および `ArenaWireRow` 結果は、単一行内および複数行にわたるアリーナ拡張の前後でもそれぞれのバッキングアドレスで生存し続けます。クエリスコープを破棄する（`ArenaScope.discard` / `with_query_scope`）と、そのスコープ内で追加されたチャンクをまたいでスナップショットが巻き戻され、スコープ内で行われた割り当て（存在する空フィールドを含む）は失効する一方、それ以前のスコープの割り当ては引き続き読み取り可能なまま残ります。リセット（プールされた接続が正常に解放される際に実行される `SpindleArena.reset()`）は、リタイア済みチャンクを解放し、アクティブバッファを再利用し、共有世代を進めることでリセット前のすべての `ArenaSlice` と `ArenaWireRow` を失効させます。また、`destroy()` は全チャンクを解放してすべてのスライスを無効化します。スコープの巻き戻しやアリーナのリセット以降もカラムバイト列を保持するには、スライスが有効な間に `slice.to_owned(&arena)` を呼び出してください。
 
 ## バイナリ型コーデック {#binary-type-codecs}
 
@@ -234,9 +234,9 @@ let chunks = copy_out(&"users".into())
 | `INET` / `CIDR` | ✓ | ✓ | ファミリバイト + プレフィックス。 |
 | `MACADDR` / `MACADDR8` | ✓ | ✓ | 6 / 8 バイト。 |
 | `BIT` / `VARBIT` | ✓ | ✓ | 長さプレフィックス付き。 |
-| **`NUMERIC`** | ✓ | ✓ V0/V1 | V0 は整数高速パス、V1 は `Decimal` 経由のテキスト → バイナリ変換。 |
-| **`tsvector`** | ✓ | — | V0 はデコード専用。エンコードはサーバ側で `to_tsvector` を使用。 |
-| **`composite` / `record`** | ✓ | ✓ | フィールドごとに `(type_oid, ArenaSlice)`。Verum レコード値からの自動エンコードは V1。 |
+| **`NUMERIC`** | ✓ | ✓ | 整数高速パスに加えて、`Decimal` / `BigDecimal` / テキストのバイナリエンコーダ。 |
+| **`tsvector`** | ✓ | — | バイナリデコード。エンコードはサーバ側で `to_tsvector` を使用。 |
+| **`composite` / `record`** | ✓ | ✓ | `decode_composite` / `encode_composite` によるフィールドごとの `(type_oid, ArenaSlice)`。 |
 | 上記すべての `T` に対する **`array<T>`** | ✓ | ✓ | ヘッダ + 要素ごとのディスパッチ。 |
 | `range<T>` | ✓ | ✓ | `(lower, upper, flags)`。 |
 
@@ -300,7 +300,7 @@ mount core.database.postgres.row.PgRow;
 let guard = pool.acquire().await?;
 let row_result = guard.query_one(
     &"SELECT id, name, active, created_at FROM users WHERE id = $1".into(),
-    [Some(TvInt4(42))],
+    [Maybe.Some(TvInt4(42))],
 ).await;
 guard.release().await;
 let row: PgRow = row_result?;
@@ -316,16 +316,16 @@ let created_at: Rfc3339Time  = row.get_timestamp("created_at")?;
 
 | メソッド | OID ファミリ | ワイヤフォーマット | NULL の扱い |
 |---|---|---|---|
-| `get_text` / `get_text_opt` | `TEXT`、`VARCHAR`、`BPCHAR` | UTF-8（TEXT + BINARY を統一処理） | `_opt` は `Ok(None)` を返す |
+| `get_text` / `get_text_opt` | `TEXT`、`VARCHAR`、`BPCHAR` | UTF-8（TEXT + BINARY を統一処理） | `_opt` は `Result.Ok(Maybe.None)` を返す |
 | `get_bool` | `BOOL` | `t`/`f`（TEXT）または `0x00`/`0x01`（BINARY） | エラー |
-| `get_int` / `get_int_opt` | `INT2`、`INT4`、`INT8` | `parse_int`（TEXT）または符号拡張ビッグエンディアン（BINARY） | `_opt` は `Ok(None)` を返す |
+| `get_int` / `get_int_opt` | `INT2`、`INT4`、`INT8` | `parse_int`（TEXT）または符号拡張ビッグエンディアン（BINARY） | `_opt` は `Result.Ok(Maybe.None)` を返す |
 | `get_bytes` | `BYTEA` | `bytea_output=hex` に準じた `\x<hex>`（TEXT）または生バイト列（BINARY） | エラー |
-| `get_timestamp` / `get_timestamp_opt` | `TIMESTAMP`、`TIMESTAMPTZ` | Postgres `YYYY-MM-DD HH:MM:SS+00` → RFC 3339 | `_opt` は `Ok(None)` を返す |
+| `get_timestamp` / `get_timestamp_opt` | `TIMESTAMP`、`TIMESTAMPTZ` | Postgres `YYYY-MM-DD HH:MM:SS+00` → RFC 3339 | `_opt` は `Result.Ok(Maybe.None)` を返す |
 | `get_text_array` | `_text` (1009)、`_varchar` (1015)、`_bpchar` (1014) | `{a,b,"c"}` リテラル（TEXT）または 1 次元配列（BINARY）。空のバイナリ配列は次元数 0 の場合あり。 | SQL NULL 要素は `""` になり、クォートされた要素 `"NULL"` はそのテキストを保持。 |
 
 加えてイントロスペクション用として、`column_count()`、`column_index(name) -> Maybe<Int>`、`is_null(name) -> Bool`、およびアダプタ配線用の `PgRow.new(description, values)` があります。型ファミリの不一致に対しては `DbError.DecodeFailed { fault: DecodeFault { column_index, column_name, expected_type, found_oid, detail } }` を返し、未知のカラム名に対しては `DbError.Adapter("PG_ROW_COL_NOT_FOUND")` を返します。
 
-**NULL 規律。** `get_X` はカラムが SQL-NULL の場合にエラーを返し、`get_X_opt` は `Ok(None)` を返します。NULL 許容カラムをクエリする呼び出し側は**必ず** `_opt` 形式を使用しなければなりません。NULL カラムに対して `get_text` を使用するのはプログラマの誤りです。
+**NULL 規律。** `get_X` はカラムが SQL-NULL の場合にエラーを返し、`get_X_opt` は `Result.Ok(Maybe.None)` を返します。NULL 許容カラムをクエリする呼び出し側は**必ず** `_opt` 形式を使用しなければなりません。NULL カラムに対して `get_text` を使用するのはプログラマの誤りです。
 
 ## パラメータ化クエリ API — `AsyncPgPoolGuard` {#parameterised-query-api-asyncpgpoolguard}
 
@@ -338,7 +338,7 @@ let conn = pool.acquire().await?;
 // 通常のクエリエラーで解放がスキップされないよう、結果を一旦受け取ります。
 let query_result = conn.query(
     &"SELECT * FROM users WHERE active = $1".into(),
-    [Some(TvBool(true))],
+    [Maybe.Some(TvBool(true))],
 ).await;
 conn.release().await;
 let rows: List<PgRow> = query_result?;
@@ -348,12 +348,12 @@ let rows: List<PgRow> = query_result?;
 |---|---|
 | `query` | すべての行を `List<PgRow>` として返します。 |
 | `query_one` | 最初の `PgRow` を返します。行が 1 件もない場合は SQLSTATE `02000` を報告します。 |
-| `query_one_opt` | 最初の行を `Maybe<PgRow>` として返し、結果が空の場合は `None` を返します。記述なしで行が返された場合はアダプタエラーを生成します。 |
+| `query_one_opt` | 最初の行を `Maybe<PgRow>` として返し、結果が空の場合は `Maybe.None` を返します。記述なしで行が返された場合はアダプタエラーを生成します。 |
 | `execute_with_params` | `UPDATE 3` などのコマンドタグを `Text` として返します。 |
 
 さらに、内側の `AsyncPgConnection` へ転送する 4 つのパラメータなし委譲メソッド、`execute(sql)`、`simple_query(sql)`、`ping()`、`prepare(sql)` があります。
 
-**パラメータエンコード。** 呼び出し側は通常 `core.database.postgres.wire.typed` の `Tv*` コンストラクタで構築した `List<Maybe<TypedValue>>` を渡します。`None` は SQL NULL としてエンコードされ、`Some(value)` は OID ごとのバイナリエンコーダを通って Bind フレームのパラメータセクションに出力されます。
+**パラメータエンコード。** 呼び出し側は通常 `core.database.postgres.wire.typed` の `Tv*` コンストラクタで構築した `List<Maybe<TypedValue>>` を渡します。`Maybe.None` は SQL NULL としてエンコードされ、`Maybe.Some(value)` は OID ごとのバイナリエンコーダを通って Bind フレームのパラメータセクションに出力されます。
 
 **結果の射影。** `execute_prepared_typed` が返す `List<List<TypedValue>>` の各セルは、`typed_row_to_wire_values` ヘルパーによって TEXT 形式の `WireValue` に写像されるため、Row ファサードの TEXT デコードパスが簡易クエリと型付きプリペアドステートメントのどちらの結果セットも統一的に処理します。
 
@@ -383,7 +383,7 @@ let rows: List<PgRow> = query_result?;
 
 コンシューマが WAL を受信した時点で `update_received` を、永続ストレージへのフラッシュ完了後に `confirm_flush` を、下流への適用後に `confirm_apply` を呼び出してください。トラッカーは確認済みフラッシュ位置までの適用済みプレフィックスを報告します。そのシャットダウン処理は定期的なフィードバックの停止を待ち、最終ステータスフレームがソケットに書き込まれた時点で完了します。PostgreSQL は報告されたこれらの位置を `pg_stat_replication` の `write_lsn`、`flush_lsn`、および `replay_lsn` として公開します。
 
-## このモジュールにまだ含まれていない機能 {#what-s-not-in-this-module-yet}
+## 現在の制限事項 {#whats-not-in-this-module-yet}
 
 * 接続プールのレジリエンスパターン（自動再接続およびリトライ）。
 * `pgvector` の型付きコーデック。

@@ -4,7 +4,7 @@ title: Безпека пам'яті (CBGR)
 description: Реалізуйте двозв'язний список трьома способами, щоб зрозуміти посилання Рівня 0, Рівня 1 та Рівня 2.
 locale: "uk"
 canonicalId: "tutorials/memory-safety"
-canonicalSha256: "7d29e3f09f590e5c"
+canonicalSha256: "d8477e3efabb9b81"
 slug: "/uk/docs/tutorials/memory-safety"
 ---
 
@@ -29,7 +29,7 @@ CBGR — посилання з поколіннями та повноважен�
 
 | Рівень   | Синтаксис       | Вартість під час виконання              | Хто гарантує інваріант             |
 |----------|-----------------|-----------------------------------------|------------------------------------|
-| Рівень 0 | `&T`            | 1,2–1,7 нс (≤ 15 нс цільовий орієнтир)  | Лічильник поколінь CBGR            |
+| Рівень 0 | `&T`            | < 15 нс (цільовий орієнтир)             | Лічильник поколінь CBGR            |
 | Рівень 1 | `&checked T`    | 0 нс                                    | Аналіз втечі (escape analysis)     |
 | Рівень 2 | `&unsafe T`     | 0 нс                                    | Ви, з коментарем `// SAFETY: …`    |
 
@@ -47,19 +47,22 @@ $ cd dll
 ```verum
 public type Node<T> is {
     value: T,
-    next:  Maybe<Heap<Node<T>>>,
-    prev:  Maybe<Heap<Node<T>>>,
+    next:  Maybe<Int>,
+    prev:  Maybe<Int>,
 };
 
 public type DllT0<T> is {       // Рівень 0 — звичайні &T скрізь
-    head: Maybe<Heap<Node<T>>>,
-    tail: Maybe<Heap<Node<T>>>,
-    len:  Int,
+    nodes: List<Node<T>>,
+    head:  Maybe<Int>,
+    tail:  Maybe<Int>,
 };
 ```
 
-Двозв'язний список має *два* вказівники на кожен вузол (уперед і
-назад) — класичний приклад, де володіння неоднозначне.
+Двозв'язний список має *два* зв'язки на кожен вузол (уперед і назад) —
+класичний приклад, де графи вказівників з одним власником стають незручними.
+Зберігання вузлів у базовому `List<Node<T>>` з індексними зв'язками робить
+володіння однозначним та одноосібним, тоді як кожен обхід видає звичайні
+посилання Рівня 0 `&Node<T>` і `&T`.
 
 ## Крок 2 — Рівень 0: керований DLL {#step-2-tier-0-the-managed-dll}
 
@@ -67,41 +70,48 @@ public type DllT0<T> is {       // Рівень 0 — звичайні &T скр
 
 ```verum
 // src/t0.vr
-mount .self.lib.*;
+mount super.lib.*;
 
 implement<T> DllT0<T> {
     public fn new() -> Self {
-        Self { head: Maybe.None, tail: Maybe.None, len: 0 }
+        Self { nodes: List.new(), head: Maybe.None, tail: Maybe.None }
+    }
+
+    public fn len(&self) -> Int {
+        self.nodes.len()
     }
 
     public fn push_front(&mut self, value: T) {
-        let new_node = Heap.new(Node {
+        let idx = self.nodes.len();
+        self.nodes.push(Node {
             value,
-            next: self.head.clone(),
+            next: self.head,
             prev: Maybe.None,
         });
 
-        if let Maybe.Some(old_head) = &self.head {
-            old_head.as_mut().prev = Maybe.Some(new_node.clone());
-        } else {
-            self.tail = Maybe.Some(new_node.clone());
+        match self.head {
+            Maybe.Some(old_head) => {
+                self.nodes[old_head].prev = Maybe.Some(idx);
+            }
+            Maybe.None => {
+                self.tail = Maybe.Some(idx);
+            }
         }
-        self.head = Maybe.Some(new_node);
-        self.len += 1;
+        self.head = Maybe.Some(idx);
     }
 
-    public fn iter(&self) -> impl Iterator<Item = &T> {
+    public fn iter(&self) -> implement Iterator<Item = &T> {
         gen{
-            node.value for node in self.node_iter()
+            &node.value for node in self.node_iter()
         }
     }
 
     fn* node_iter(&self) -> &Node<T> {
-        let mut current = self.head.as_ref();
-        while let Maybe.Some(n) = current {
-            let node = n.as_ref();
+        let mut current = self.head;
+        while let Maybe.Some(idx) = current {
+            let node = &self.nodes[idx];
             yield node;
-            current = node.next.as_ref();
+            current = node.next;
         }
     }
 }
@@ -113,10 +123,10 @@ implement<T> DllT0<T> {
 $ verum run
 ```
 
-Кожне `&self` і кожне `&Node<T>` у `node_iter` є **посиланням
-Рівня 0** — 1,2–1,7 нс на одне розіменування. Для обходу DLL це цілком
-прийнятно: перевірка покоління захищає від use-after-free та
-мутації посеред ітерації.
+Кожне `&self` і кожне `&Node<T>` у `node_iter` є **посиланням Рівня 0**,
+захищеним перевіркою покоління та епохи CBGR (із цільовим орієнтиром < 15 нс).
+Під час обходу DLL це захищає вас від використання після звільнення
+(use-after-free) та інвалідації без потреби в ручних анотаціях часу життя.
 
 ### Перевірте згенерований код {#check-the-generated-code}
 
@@ -150,31 +160,29 @@ $ verum analyze --escape
 // src/t1.vr
 public fn sum_t1(list: &checked DllT0<Int>) -> Int {
     let mut total = 0;
-    for &v in list.iter() {
-        total += v;
+    for v in list.iter() {
+        total += *v;
     }
     total
 }
 ```
 
-`&checked DllT0<Int>` змушує компілятор довести, що посилання
-не може вийти за межі області видимості. Якщо аналіз втечі (escape analysis) не вдається,
-очікується помилка компіляції з діагностикою — відповідний лістинг на цій сторінці було
-вилучено, а не виправлено: кожен вивід формату `error[V####]: ...
---> file:line:col`, перевірений в інших матеріалах сайту,
-виявився вигаданим за формою (реальний вивід `verum verify` — це
-звіт по кожній функції з сирим контрприкладом, а не діагностика з прив'язкою до
-рядка коду — дивіться [tooling → LSP](/uk/docs/tooling/lsp#diagnostics) для
-зафіксованого прикладу), а конкретно цей приклад не відтворювався незалежно
-до виявлення зазначеної розбіжності.
+`&checked DllT0<Int>` вимагає, щоб аналіз втечі (escape analysis) компілятора
+довів, що посилання не може вийти за межі своєї області видимості. Якщо аналіз
+втечі не може довести локальність, компіляція завершується діагностичною
+помилкою; виконайте `verum analyze --escape`, щоб дізнатися, чому посилання
+залишилося на Рівні 0.
 
-## Крок 4 — Рівень 2: `&unsafe` для низькорівневого шляху {#step-4-tier-2-unsafe-for-the-raw-path}
+## Крок 4 — Рівень 2: `&unsafe` та сирі вказівники для шляху C-ABI {#step-4-tier-2-unsafe-and-raw-pointers-for-the-c-abi-path}
 
-Для реалізації DLL, що компілюється у структуру, сумісну з C-ABI,
-спустіться на Рівень 2:
+Для розкладки DLL, що компілюється у структуру, сумісну з C-ABI, спустіться
+до сирих вказівників (`*mut T`) і посилань Рівня 2 `&unsafe`:
 
 ```verum
 // src/t2.vr
+mount core.intrinsics.memory.{null_ptr_mut, ptr_is_null, ptr_write};
+mount core.mem.{Layout, cbgr_alloc};
+
 @repr(C)
 public type RawNode<T> is {
     value: T,
@@ -191,17 +199,26 @@ public type RawDll<T> is {
 
 implement<T> RawDll<T> {
     public fn new() -> Self {
-        Self { head: null_mut(), tail: null_mut(), len: 0 }
+        Self {
+            head: null_ptr_mut<RawNode<T>>(),
+            tail: null_ptr_mut<RawNode<T>>(),
+            len: 0,
+        }
     }
 
-    // SAFETY: `value` має бути придатним для читання; викликається лише в режимі
-    //         ексклюзивного доступу; жодних зовнішніх посилань на `self.head` не існує.
+    // SAFETY: викликається з ексклюзивним доступом до `self`; жодні зовнішні вказівники
+    //         не псевдонімують `self.head`; виділені вузли звільняються через `cbgr_dealloc`.
     public unsafe fn push_front(&mut self, value: T) {
         let layout = Layout.new<RawNode<T>>();
-        let new_node: *mut RawNode<T> = alloc(layout) as *mut _;
-        *new_node = RawNode { value, next: self.head, prev: null_mut() };
+        let (raw, _, _) = cbgr_alloc(layout.size(), layout.align()).unwrap();
+        let new_node: *mut RawNode<T> = raw as *mut RawNode<T>;
+        ptr_write(new_node, RawNode {
+            value,
+            next: self.head,
+            prev: null_ptr_mut<RawNode<T>>(),
+        });
 
-        if !self.head.is_null() {
+        if !ptr_is_null(self.head as *const RawNode<T>) {
             (*self.head).prev = new_node;
         } else {
             self.tail = new_node;
@@ -212,9 +229,10 @@ implement<T> RawDll<T> {
 }
 ```
 
-Посилання `&unsafe mut` не несуть жодних перевірок під час виконання. Кожне
-розіменування має бути в блоці `unsafe`, а інваріант безпеки слід
-задокументувати коментарями `// SAFETY:`.
+Посилання Рівня 2 `&unsafe T` / `&unsafe mut T` та сирі вказівники
+`*const T` / `*mut T` не несуть жодних перевірок CBGR під час виконання. Кожне
+розіменування вимагає блока `unsafe` або `unsafe fn`, а інваріант безпеки
+слід документувати коментарями `// SAFETY:`.
 
 Використовуйте Рівень 2, коли:
 
@@ -260,46 +278,49 @@ fn escapes_via_ref(out: &mut &Int) {
 
 ## Крок 6 — Збірка та бенчмарк {#step-6-build-and-benchmark}
 
-Налаштуйте три профілі збірки:
+Налаштуйте політику CBGR проєкту в `verum.toml` у секції `[runtime]` або
+перевизначте її через CLI за допомогою `--refs` / `--cbgr`:
 
 ```toml
 # verum.toml
-[profile.managed]
-runtime.cbgr_mode = "managed"     # усі посилання залишаються на Рівні 0
-
-[profile.checked]
-runtime.cbgr_mode = "checked"     # агресивне підвищення
-
-[profile.mixed]
-runtime.cbgr_mode = "mixed"       # за замовчуванням
+[runtime]
+cbgr_mode = "mixed"       # managed | checked | mixed | unsafe
 ```
+
+Порівняйте три безпечні режими за допомогою `verum build` та `verum bench`:
 
 ```bash
-$ verum build --profile managed --release
-$ verum bench
-   dll-push-front/managed  11.8 ns/op
-   dll-push-front/mixed     7.4 ns/op
-   dll-push-front/checked   4.2 ns/op
+$ verum build --refs managed --release
+$ verum build --refs mixed --release
+$ verum build --refs checked --release
+$ verum bench --cbgr managed
+$ verum bench --cbgr mixed
+$ verum bench --cbgr checked
 ```
 
-Наведені числа стосуються повної операції `push_front`, а не голої
-перевірки посилання — сама перевірка триває 1,2–1,7 нс, а 15 нс
-є проєктною МЕЖЕЮ, а не фактичною вартістю. Профіль `managed` завжди
-виконує перевірку; `mixed` усуває її там, де безпека доведена (поведінка за замовчуванням);
-`checked` змушує компілятор довести безпечність кожного `&T` або завершитися помилкою.
+- `managed` утримує кожне `&T` на Рівні 0 із валідацією CBGR під час виконання
+  (спроєктованою з верхньою межею перевірки < 15 нс).
+- `mixed` (за замовчуванням) автоматично підвищує до Рівня 1 (`0 нс`)
+  посилання, для яких доведено відсутність виходу за межі області видимості,
+  водночас залишаючи на Рівні 0 посилання, що виходять за її межі.
+- `checked` вимагає, щоб аналіз втечі довів безпечність кожного `&T` під час
+  компіляції, та відхиляє посилання, які неможливо підвищити.
 
 ## Чого ви навчилися {#what-you-learned}
 
-- **Рівень 0** (`&T`) використовується за замовчуванням — перевірка безпеки за 1,2–1,7 нс,
-  придатна для більшості задач.
+- **Рівень 0** (`&T`) використовується за замовчуванням — валідація покоління
+  та епохи CBGR під час виконання (цільовий орієнтир < 15 нс), придатна для
+  коду загального призначення без ручних анотацій часу життя.
 - **Рівень 1** (`&checked T`) — це те, у що **компілюється** Рівень 0, коли
   аналіз втечі (escape analysis) успішний. Використовуйте явну форму, якщо хочете
   гарантувати нульову вартість у сигнатурі функції.
-- **Рівень 2** (`&unsafe T`) призначений для FFI та низькорівневого коду, де ви самі
-  відповідаєте за доведення безпеки.
+- **Рівень 2** (`&unsafe T`) та сирі вказівники (`*const T` / `*mut T`)
+  призначені для FFI та низькорівневого коду, де ви самі відповідаєте за
+  доведення безпеки.
 - **Прохід CBGR** у компіляторі підвищує рівень там, де це безпечно, і звітує про
   результат через `verum analyze --escape`.
-- Поле маніфесту `[runtime].cbgr_mode` дозволяє обрати політику для кожного профілю.
+- Поле маніфесту `[runtime].cbgr_mode` і прапорці CLI `--refs` / `--cbgr`
+  обирають політику для кожної збірки чи запуску бенчмарків.
 
 ## Подальше читання {#further-reading}
 
@@ -312,7 +333,8 @@ $ verum bench
   розкладка `ThinRef` / `FatRef`, семантика лічильника поколінь.
 - **[cookbook/references](/uk/docs/cookbook/references)** — орієнтовані на задачі
   рецепти роботи з посиланнями.
-- **[cookbook/arenas](/uk/docs/cookbook/arenas)** — типізовані арени,
-  поширена альтернатива DLL.
+- **[cookbook/arenas](/uk/docs/cookbook/arenas)** — байтові bump-арени з
+  чанковим зростанням із закріпленням і скиданням покоління за O(1), альтернатива
+  повузловому виділенню в купі.
 - **[cookbook/shared-ownership](/uk/docs/cookbook/shared-ownership)** —
   `Shared<T>`, `Weak<T>`.

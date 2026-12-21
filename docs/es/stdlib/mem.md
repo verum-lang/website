@@ -5,7 +5,7 @@ description: Referencias generacionales basadas en capacidades — Heap, Shared,
 status: partial
 locale: "es"
 canonicalId: "stdlib/mem"
-canonicalSha256: "69e5728ecc148c34"
+canonicalSha256: "20456ec176a4e1e1"
 slug: "/es/docs/stdlib/mem"
 ---
 
@@ -40,7 +40,7 @@ La tabla refleja el ciclo de vida de `@arch_module` declarado en cada archivo fu
 | `hazard.vr` | Definition | `--interp` ✓ · `--aot` pendiente | full | `core-tests/mem/hazard/` — `hazard_stats()`, `force_reclaim_all()` y `cleanup_thread_hazards()` en vivo pasan bajo el intérprete |
 | `epoch.vr` | Definition | `--interp` ✓ · `--aot` pendiente | full | `core-tests/mem/epoch/` — la superficie de lectura y escritura está cubierta; el avance de época comparte la misma celda escalar y operaciones atómicas que `current_epoch` y el auxiliar de reinicio |
 | `allocator.vr` | Definition | `--interp` ✓ · `--aot` pendiente | full | `core-tests/mem/allocator/` — formas estáticas y recorridos en vivo de `cbgr_alloc` mediante `Heap<T>` / `Shared<T>`; `realloc` entre límites, asignador contextual y barridos AOT completos siguen siendo parciales |
-| `arena.vr` | Definition | parcial | full | `core-tests/mem/arena/` — constantes, constructores de `ArenaConfig` (`default`, `fixed`, `custom`), cargas de las variantes de `ArenaError` y ciclo de vida de asignación en vivo |
+| `arena.vr` | Definition | parcial | full | `core-tests/mem/arena/` — constantes, constructores de `ArenaConfig` (`default`, `fixed`, `custom`), cargas de las variantes de `ArenaError` y ciclo de vida en vivo de crecimiento por bloques, instantáneas/restauración y reinicio |
 | `segment.vr` | Definition | `--interp` ✓ · `--aot` pendiente | full | `core-tests/mem/segment/` — fragmentos de 32 MiB al estilo Mimalloc |
 | `heap.vr` | Definition | `--interp` ✓ · `--aot` pendiente | full | `core-tests/mem/heap/` — ruta rápida local de hilo, `Heap.new` en vivo, variantes de `HeapError`, campos de `HeapStats`, conversión `From<SegmentError>` y claves de codificación de punteros basadas en entropía del SO (`init_encoding_keys`, `encoding_keys_are_seeded`) |
 | `diagnostics.vr` | Definition | `--interp` ✓ · `--aot` pendiente | full | `core-tests/mem/diagnostics/` — superficie observadora de solo lectura |
@@ -77,7 +77,7 @@ de cada módulo en `core-tests/mem/` para conocer su alcance exacto.
 | `hazard.vr` | `HazardGuard` — protección para una asignación retirada explícitamente |
 | `epoch.vr` | `EpochManager` — seguimiento de épocas y retrollamadas de invalidación |
 | `capability.vr` | Bits `Capability` — read/write/execute/delegate/revoke/borrowed/mutable/no-escape; `pack_epoch_caps` / `unpack_*` |
-| `arena.vr` | `GenerationalArena<T>` — invalidación masiva en O(1) |
+| `arena.vr` | `GenerationalArena`, `ArenaConfig`, `ArenaSnapshot`, `ArenaError` — arena incremental sobre bytes con crecimiento por bloques fijos e invalidación generacional en O(1) |
 | `segment.vr` | `Segment` — regiones virtuales de 32 MiB, estilo mimalloc |
 | `size_class.vr` | Tabla de 73 clases de tamaño (estilo Mimalloc); `size_to_bin` / `bin_to_size` / `aligned_size` |
 | `heap.vr` | `LocalHeap` — asignación local de hilo; `init_encoding_keys` / `encoding_keys_are_seeded` para claves de codificación de punteros de lista libre |
@@ -277,9 +277,9 @@ contratos de clonación. Véase [profundidad de copia](/es/docs/language/memory-
 `T: Clone` por sí solo no promete una instantánea profundamente aislada ni soporte
 en todos los backends.
 
-El intérprete rechaza actualmente una llamada explícita a `Heap.clone()` sobre su
-asignación CBGR nativa con un diagnóstico de disposición del portador. Esta
-operación requiere mayor soporte del intérprete para el contrato de clonación declarado.
+El intérprete rechaza una llamada explícita a `Heap.clone()` sobre su
+asignación CBGR nativa con un diagnóstico de disposición del portador; las
+asignaciones CBGR nativas no admiten `Heap.clone()` en el intérprete.
 [Comprobaciones de portador del intérprete](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/method_dispatch.rs).
 
 ---
@@ -315,8 +315,9 @@ s.borrow() -> &T                    s.borrow_mut() -> &mut T
 s.generation() -> UInt32            s.epoch() -> UInt16
 ```
 
-Las dos condiciones no son la misma: tras una única llamada a `downgrade()`,
-`is_unique()` sigue siendo `true` mientras que `get_mut()` responde `None`. Comprobado — `weak=0->1` con `unique=true` en la misma línea.
+Las dos condiciones difieren: tras una única llamada a `downgrade()`,
+`is_unique()` sigue siendo `true` (el conteo fuerte continúa siendo 1) mientras
+que `get_mut()` devuelve `Maybe.None` porque existe un observador débil.
 
 `Weak<T>` porta la misma terna y no mantiene vivo el valor:
 
@@ -626,46 +627,93 @@ por el método.
 ## `GenerationalArena` {#generationalarena}
 
 Una **arena incremental sobre bytes**, no un mapa de ranuras: no es genérica,
-devuelve desplazamientos en lugar de manejadores tipados y no existen `ArenaHandle`,
-`insert`, `get` ni `remove`. Nada se libera de forma individual — `reset()`
-incrementa una única generación compartida e invalida de golpe toda referencia
+devuelve direcciones en crudo (`Int`) en lugar de manejadores tipados y no existen
+`ArenaHandle`, `insert`, `get` ni `remove`. Nada se libera de forma individual —
+`reset()` libera los bloques retirados, reutiliza el búfer activo e incrementa un
+único contador de generación compartido para invalidar de golpe toda referencia
 pendiente hacia la arena.
 
 ```verum
-type GenerationalArena is {
-    buffer: Int, capacity: Int, used: Int,
-    generation: Int, alloc_count: Int, reset_count: Int,
-    config: ArenaConfig,
-};
+type GenerationalArena is { ... };
 
 GenerationalArena.new(capacity: Int) -> GenerationalArena
 GenerationalArena.with_config(config: ArenaConfig) -> GenerationalArena
 
 a.alloc(size: Int) -> Int                        // dirección; 0 en caso de fallo
-a.alloc_aligned(size: Int, alignment: Int) -> Int
-a.reset()                     // invalidación masiva O(1) mediante incremento de generación
-a.destroy()
+a.alloc_aligned(size: Int, alignment: Int) -> Int // sin crecimiento automático en esta ruta
+a.reset()                     // libera bloques retirados, reutiliza el búfer activo e incrementa la generación
+a.destroy()                   // libera todos los bloques y marca la arena como destruida
 
 a.generation() -> Int         a.used() -> Int        a.capacity() -> Int
 a.remaining() -> Int          a.alloc_count() -> Int a.reset_count() -> Int
 a.is_destroyed() -> Bool      a.contains_ptr(ptr: Int) -> Bool
 
-// Guarda y revierte una posición incremental dentro de una generación.
-type ArenaSnapshot is { used: Int, alloc_count: Int, generation: Int };
+// Guarda y revierte una posición incremental entre bloques dentro de una generación.
+type ArenaSnapshot is { ... };
 a.snapshot() -> ArenaSnapshot
-a.restore(snap: ArenaSnapshot) -> Bool     // false si intervino reset()
+a.restore(snap: ArenaSnapshot) -> Bool     // false si está obsoleta o si intervino reset()
 ```
 
-`restore` retrocede el puntero incremental **sin** incrementar la generación,
-por lo que las referencias al intervalo revertido pasan a ser inválidas por
-dirección pero siguen siendo válidas por generación — la comprobación CBGR pasa
-y lee bytes que la arena ha vuelto a entregar desde entonces. `reset()` es la
-operación que hace detectable una referencia obsoleta. `GenerationalArena`
-tampoco tiene implementación de `Drop`: el búfer se devuelve mediante una llamada
-explícita a `destroy()`, nunca al salir de alcance.
+### Crecimiento por bloques fijos {#chunked-pinning-growth}
 
-`GenerationalArena` **no** implementa `Allocator` — para convertir una en el
-asignador ambiental de un alcance, utilice `MemStackAllocator` (véase
+`GenerationalArena.new(capacity)` crea una arena de tamaño fijo mediante
+`ArenaConfig.fixed(capacity)`. Cuando se construye con un `ArenaConfig`
+extensible (como `ArenaConfig.default()` o
+`ArenaConfig.custom(initial, max, growth)`), `alloc(size)` emplea
+**crecimiento por bloques fijos** (*chunked pinning growth*): cuando el bloque
+activo no puede satisfacer una solicitud, la arena asigna un bloque nuevo
+inicializado a cero y fija el bloque anterior en su lugar en vez de reubicar o
+liberar la memoria previa. Por consiguiente, los punteros en crudo existentes y
+los manejadores internos `ArenaRegion` permanecen válidos en sus direcciones
+exactas a través del crecimiento hasta que se reviertan mediante `restore()`,
+se invaliden mediante `reset()` o se liberen mediante `destroy()`.
+
+- `alloc(size)` crece hasta `config.max_capacity` sumando todos los bloques
+  activos y retirados; establecer `max_capacity == 0` en `ArenaConfig.custom`
+  selecciona **crecimiento sin límite** (limitado únicamente por la asignación
+  del SO y los límites enteros).
+- `alloc_aligned(size, alignment)` **no** dispara el crecimiento automático —
+  devuelve `0` cuando la asignación alineada supera la capacidad del bloque
+  activo (o cuando `alignment` no es positivo o no es potencia de dos). Dimensione
+  previamente la capacidad inicial cuando las asignaciones requieran una
+  alineación superior a `ARENA_ALIGNMENT`.
+- `used()` y `capacity()` informan los totales en **todos los bloques vivos**
+  (el bloque activo más los bloques retirados fijos).
+- `remaining()` informa los bytes restantes del **bloque activo** antes del
+  crecimiento (`active_capacity - active_used`).
+- `contains_ptr(ptr)` comprueba la contención de la dirección tanto en el bloque
+  activo como en todos los bloques retirados fijos (solo comprobación de
+  dirección; no valida la generación).
+
+### Instantáneas, reinicio y destrucción {#snapshots-reset-and-teardown}
+
+`snapshot()` captura la posición de la arena entre bloques (bytes totales usados,
+índice del bloque activo, desplazamiento dentro del bloque activo, contador de
+asignaciones, generación y revisión de rebobinado). `restore(snap)` rebobina a
+través de límites de bloques cuando la arena creció después de la instantánea:
+libera el bloque activo y cualquier bloque retirado más reciente, restablece el
+bloque de la instantánea como activo y retrocede su puntero incremental y
+`alloc_count`. `restore` devuelve `false` si la instantánea está obsoleta
+(arena distinta, `reset()` o `destroy()` intermedios, o una instantánea de una
+rama de rebobinado descartada).
+
+`restore` rebobina **sin** incrementar la generación, por lo que las referencias
+en crudo al intervalo revertido pasan a ser inválidas por dirección (y los
+bloques liberados se desmapean) sin provocar un fallo en la comprobación de
+generación CBGR; los manejadores internos `ArenaRegion` también registran
+revisiones de rebobinado para que las asignaciones descartadas nunca revivan.
+`reset()` es la operación que avanza la generación para que CBGR detecte
+referencias obsoletas: libera todos los bloques retirados, pone a cero su
+contabilidad, reinicia a `0` el puntero incremental y `alloc_count` del búfer
+activo manteniéndolo mapeado para su reutilización, e incrementa `generation` y
+`reset_count`.
+
+`GenerationalArena` no tiene implementación de `Drop`: llame explícitamente a
+`destroy()` para liberar tanto los bloques retirados como el búfer activo y
+marcar la arena como destruida (`is_destroyed() == true`).
+
+`GenerationalArena` **no** implementa `Allocator` — para instalar un asignador
+incremental en un alcance, utilice `MemStackAllocator` (véase
 [el asignador con alcance de contexto](#context-scoped-allocator)).
 
 Las arenas son la elección idiomática para:
@@ -678,16 +726,16 @@ Las arenas son la elección idiomática para:
 ```verum
 type ArenaConfig is {
     initial_capacity: Int,    // bytes
-    max_capacity:     Int,    // bytes; 0 = sin límite
+    max_capacity:     Int,    // bytes; 0 = crecimiento sin límite
     growth_factor:    Int,    // porcentaje; 200 = duplicar al crecer
 };
 ```
 
-| constructor | inicial / máx. / crecimiento |
+| Constructor | Inicial / máx. / crecimiento |
 |---|---|
-| `ArenaConfig.default()` | 64 KiB / 256 MiB / 2× |
-| `ArenaConfig.fixed(capacity: Int)` | capacity / capacity / sin crecimiento (100%) |
-| `ArenaConfig.custom(initial, max, growth)` | |
+| `ArenaConfig.default()` | 64 KiB / 256 MiB / 200% (2×) |
+| `ArenaConfig.fixed(capacity: Int)` | `capacity` / `capacity` / 100% (sin crecimiento) |
+| `ArenaConfig.custom(initial, max, growth)` | bytes explícitos; `max == 0` permite crecimiento sin límite |
 
 ### Errores — `ArenaError` {#errors-arenaerror}
 
@@ -702,8 +750,8 @@ type ArenaError is
 e.message() -> Text                  // formateador legible por humanos
 ```
 
-Implementa `Display` (enruta mediante `.message()`) y `Debug` (representa la
-variante + llaves de carga útil).
+Implementa `Display` (enruta mediante `.message()`), `Debug` (representa la
+variante y las llaves de carga útil), `PartialEq` y `Eq`.
 
 ### Constantes {#constants-1}
 

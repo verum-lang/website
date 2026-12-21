@@ -5,7 +5,7 @@ description: "CBGR（ケイパビリティ付き世代参照） — Heap、Share
 status: partial
 locale: "ja"
 canonicalId: "stdlib/mem"
-canonicalSha256: "69e5728ecc148c34"
+canonicalSha256: "20456ec176a4e1e1"
 slug: "/ja/docs/stdlib/mem"
 ---
 
@@ -36,7 +36,7 @@ CBGR（ケイパビリティ付き世代参照）、3 ティア参照モデル�
 | `hazard.vr` | Definition | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/hazard/` — ライブな `hazard_stats()`、`force_reclaim_all()`、`cleanup_thread_hazards()` はインタプリタ上で通過します |
 | `epoch.vr` | Definition | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/epoch/` — 読み取りおよび書き込みサーフェスがカバーされています。エポック進行は `current_epoch` およびリセットヘルパーと同一のスカラーセルとアトミック操作を共有します |
 | `allocator.vr` | Definition | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/allocator/` — 静的形状と `Heap<T>` / `Shared<T>` を介したライブな `cbgr_alloc` 往復。境界をまたぐ `realloc`、コンテキストアロケータ、および完全な AOT スイープは引き続き部分的です |
-| `arena.vr` | Definition | partial | full | `core-tests/mem/arena/` — 定数、`ArenaConfig` コンストラクタ（`default`、`fixed`、`custom`）、`ArenaError` バリアントペイロード、およびライブ割り当てライフサイクル |
+| `arena.vr` | Definition | partial | full | `core-tests/mem/arena/` — 定数、`ArenaConfig` コンストラクタ（`default`、`fixed`、`custom`）、`ArenaError` バリアントペイロード、およびライブなチャンク拡張・スナップショット／リストア・リセットのライフサイクル |
 | `segment.vr` | Definition | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/segment/` — Mimalloc 風の 32 MiB チャンク |
 | `heap.vr` | Definition | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/heap/` — スレッドローカル高速パス、ライブな `Heap.new`、`HeapError` バリアント、`HeapStats` フィールド、`From<SegmentError>` 変換、および OS エントロピーに基づくポインタ符号化鍵（`init_encoding_keys`、`encoding_keys_are_seeded`） |
 | `diagnostics.vr` | Definition | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/diagnostics/` — 読み取り専用の観測サーフェス |
@@ -69,7 +69,7 @@ for x in xs.iter() { s = s + *x; }
 | `hazard.vr` | `HazardGuard` — 明示的にリタイアされた割り当てに対する保護 |
 | `epoch.vr` | `EpochManager` — エポック追跡および無効化コールバック |
 | `capability.vr` | `Capability` ビット — read/write/execute/delegate/revoke/borrowed/mutable/no-escape; `pack_epoch_caps` / `unpack_*` |
-| `arena.vr` | `GenerationalArena<T>` — O(1) 一括無効化 |
+| `arena.vr` | `GenerationalArena`、`ArenaConfig`、`ArenaSnapshot`、`ArenaError` — チャンク固定拡張と O(1) 世代無効化を備えたバイトバンプアリーナ |
 | `segment.vr` | `Segment` — mimalloc 風の 32 MiB 仮想リージョン |
 | `size_class.vr` | 73 ビンのサイズクラステーブル（Mimalloc 風）; `size_to_bin` / `bin_to_size` / `aligned_size` |
 | `heap.vr` | `LocalHeap` — スレッドローカル割り当て；フリーリストポインタ符号化鍵 `init_encoding_keys` / `encoding_keys_are_seeded` |
@@ -208,7 +208,7 @@ h.current_epoch() -> UInt16        // 参照のものではなくヘッダのエ
 
 宣言された `Heap<T>.clone()` 実装は、`T.clone()` の結果を格納する新しい `Heap` を割り当てます。新しい割り当ては、その結果を再帰的に独立させるわけではありません。ネストされた参照や `Shared` ハンドルは、それぞれのクローン契約で定められた共有を保持します。[コピーの深さ](/ja/docs/language/memory-model#copy-depth)を参照してください。`T: Clone` だけでは、深く分離されたスナップショットや、すべてのバックエンドでのサポートを約束するものではありません。
 
-インタプリタは現在、ネイティブ CBGR 割り当てに対する明示的な `Heap.clone()` をキャリアレイアウト診断エラーで拒否します。この操作には、宣言されたクローン契約に対するさらなるインタプリタサポートが必要です。
+インタプリタは、ネイティブ CBGR 割り当てに対する明示的な `Heap.clone()` をキャリアレイアウト診断エラーで拒否します。インタプリタでは、ネイティブ CBGR 割り当ては `Heap.clone()` をサポートしていません。
 [インタプリタのキャリアチェック](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/method_dispatch.rs)。
 
 ---
@@ -237,7 +237,7 @@ s.borrow() -> &T                    s.borrow_mut() -> &mut T
 s.generation() -> UInt32            s.epoch() -> UInt16
 ```
 
-この 2 つの条件は同じものではありません。1 回の `downgrade()` の後、`is_unique()` は引き続き `true` ですが、`get_mut()` は `None` を返します。検証済み — 同じ行で `weak=0->1` かつ `unique=true` になります。
+この 2 つの条件は異なります。1 回の `downgrade()` の後、`is_unique()` は `true` のまま（強参照カウントは依然として 1）ですが、弱参照オブザーバが存在するため `get_mut()` は `Maybe.None` を返します。
 
 `Weak<T>` は同じトリプルを保持し、値を生存させ続けません:
 
@@ -513,36 +513,48 @@ implement Capability {
 
 ## `GenerationalArena` {#generationalarena}
 
-スロットマップではなく**バイト列上のバンプアリーナ**です。ジェネリックではなく、型付きハンドルの代わりにオフセットを返し、`ArenaHandle`、`insert`、`get`、`remove` はありません。個別に解放されるものはなく、`reset()` が 1 つの共有世代をインクリメントして、アリーナへのすべての未処理参照を一度に無効化します。
+スロットマップではなく**バイト列上のバンプアリーナ**です。ジェネリックではなく、型付きハンドルの代わりに生アドレス（`Int`）を返し、`ArenaHandle`、`insert`、`get`、`remove` はありません。個別に解放されるものはなく、`reset()` がリタイア済みチャンクを解放し、アクティブバッファを再利用し、単一の共有世代カウンタをインクリメントして、アリーナへのすべての未処理参照を一度に無効化します。
 
 ```verum
-type GenerationalArena is {
-    buffer: Int, capacity: Int, used: Int,
-    generation: Int, alloc_count: Int, reset_count: Int,
-    config: ArenaConfig,
-};
+type GenerationalArena is { ... };
 
 GenerationalArena.new(capacity: Int) -> GenerationalArena
 GenerationalArena.with_config(config: ArenaConfig) -> GenerationalArena
 
 a.alloc(size: Int) -> Int                        // アドレス; 失敗時は 0
-a.alloc_aligned(size: Int, alignment: Int) -> Int
-a.reset()                     // 世代インクリメントによる O(1) 一括無効化
-a.destroy()
+a.alloc_aligned(size: Int, alignment: Int) -> Int // この経路では自動拡張しない
+a.reset()                     // リタイア済みチャンクを解放、アクティブバッファを再利用、世代をインクリメント
+a.destroy()                   // 全チャンクを解放し、アリーナを破棄済みとしてマーク
 
 a.generation() -> Int         a.used() -> Int        a.capacity() -> Int
 a.remaining() -> Int          a.alloc_count() -> Int a.reset_count() -> Int
 a.is_destroyed() -> Bool      a.contains_ptr(ptr: Int) -> Bool
 
-// 1 つの世代内でバンプ位置を保存・ロールバックする
-type ArenaSnapshot is { used: Int, alloc_count: Int, generation: Int };
+// 1 つの世代内でチャンクをまたいでバンプ位置を保存・ロールバックする
+type ArenaSnapshot is { ... };
 a.snapshot() -> ArenaSnapshot
-a.restore(snap: ArenaSnapshot) -> Bool     // 間に reset() が入った場合は false
+a.restore(snap: ArenaSnapshot) -> Bool     // 古いスナップショットや reset() 介入時は false
 ```
 
-`restore` は世代をインクリメント**せずに**バンプポインタをロールバックするため、ロールバックされた領域への参照はアドレスとしては無効になりますが世代としては有効なまま残ります — CBGR チェックを通過し、アリーナがその後再配布したバイトを読み取ることになります。古い参照を検出可能にするのは `reset()` です。また `GenerationalArena` には `Drop` 実装がありません。バッファが返却されるのはスコープを抜けたときではなく、明示的な `destroy()` を呼んだときだけです。
+### チャンク固定拡張 {#chunked-pinning-growth}
 
-`GenerationalArena` は `Allocator` を**実装していません** — スコープのアンビエントアロケータとして使うには、`MemStackAllocator` を使用してください（[コンテキストスコープのアロケータ](#context-scoped-allocator)を参照）。
+`GenerationalArena.new(capacity)` は `ArenaConfig.fixed(capacity)` を通じて固定サイズのアリーナを作成します。拡張可能な `ArenaConfig`（`ArenaConfig.default()` や `ArenaConfig.custom(initial, max, growth)` など）で構築した場合、`alloc(size)` は**チャンク固定拡張**（chunked pinning growth）を使用します。アクティブチャンクが要求を満たせないとき、アリーナは既存のメモリを移動・解放するのではなく、ゼロ初期化された新しいチャンクを割り当てて直前のチャンクをその場に固定（pin）します。そのため、既存の生ポインタおよび内部 `ArenaRegion` ハンドルは、`restore()` で巻き戻されるか、`reset()` で無効化されるか、`destroy()` で解放されるまで、正確なアドレスで有効なまま保たれます。
+
+- `alloc(size)` は生存中の全チャンク合計で `config.max_capacity` まで拡張します。`ArenaConfig.custom` で `max_capacity == 0` を指定すると**無制限拡張**になります（OS のメモリ割り当てと整数境界のみによって制限されます）。
+- `alloc_aligned(size, alignment)` は自動拡張を**行いません** — アライメント済み割り当てがアクティブチャンクの容量を超える場合（または `alignment` が非正または 2 のべき乗でない場合）は `0` を返します。`ARENA_ALIGNMENT` を超えるアライメントが必要な割り当てを行う場合は、初期容量を事前に十分大きく確保してください。
+- `used()` と `capacity()` は**生存中の全チャンク**（アクティブチャンクおよびリタイア済み固定チャンク）の合計値を報告します。
+- `remaining()` は拡張前の**アクティブチャンク**の残余バイト数（`active_capacity - active_used`）を報告します。
+- `contains_ptr(ptr)` はアクティブチャンクとすべてのリタイア済み固定チャンクの両方にわたってアドレス包含を確認します（アドレス確認のみであり、世代は検証しません）。
+
+### スナップショット、リセット、および破棄 {#snapshots-reset-and-teardown}
+
+`snapshot()` はチャンクをまたいだアリーナの位置（総使用バイト数、アクティブチャンクのインデックス、アクティブチャンク内オフセット、割り当て回数、世代、および巻き戻しリビジョン）を記録します。スナップショット取得後にアリーナが拡張していた場合、`restore(snap)` はチャンク境界をまたいで巻き戻します。すなわち、アクティブチャンクとそれ以降の新しいリタイア済みチャンクを解放し、スナップショット元のチャンクを再びアクティブにしたうえで、バンプポインタと `alloc_count` を復元します。スナップショットが古い場合（別のアリーナ、途中の `reset()` または `destroy()`、あるいは破棄済みの巻き戻し分岐からのスナップショット）、`restore` は `false` を返します。
+
+`restore` は世代をインクリメント**せずに**巻き戻すため、ロールバックされた範囲への生参照は、CBGR の世代チェックに失敗することなくアドレス無効（解放されたチャンクはアンマップ済み）になります。内部の `ArenaRegion` ハンドルも巻き戻しリビジョンを記録しているため、破棄された割り当てが復活することはありません。CBGR が古い参照を検出できるように世代を進める操作が `reset()` です。`reset()` はすべてのリタイア済みチャンクを解放し、リタイア済み分の集計をゼロにし、アクティブバッファを再利用のためマップしたままバンプポインタと `alloc_count` を `0` にリセットし、`generation` と `reset_count` をインクリメントします。
+
+`GenerationalArena` には `Drop` 実装がありません。リタイア済みチャンクとアクティブバッファの両方を解放してアリーナを破棄済み（`is_destroyed() == true`）にするには、`destroy()` を明示的に呼び出してください。
+
+`GenerationalArena` は `Allocator` を**実装していません** — スコープ用のバンプアロケータを設定するには、`MemStackAllocator` を使用してください（[コンテキストスコープのアロケータ](#context-scoped-allocator)を参照）。
 
 アリーナは以下の用途における慣用的な選択肢です:
 - AST ツリー（パーサのライフタイム）
@@ -554,16 +566,16 @@ a.restore(snap: ArenaSnapshot) -> Bool     // 間に reset() が入った場合�
 ```verum
 type ArenaConfig is {
     initial_capacity: Int,    // バイト数
-    max_capacity:     Int,    // バイト数; 0 = 無制限
+    max_capacity:     Int,    // バイト数; 0 = 無制限拡張
     growth_factor:    Int,    // パーセンテージ; 200 = 拡張時に 2 倍
 };
 ```
 
-| コンストラクタ | initial / max / growth |
+| コンストラクタ | 初期値 / 上限 / 拡張率 |
 |---|---|
-| `ArenaConfig.default()` | 64 KiB / 256 MiB / 2× |
-| `ArenaConfig.fixed(capacity: Int)` | capacity / capacity / 拡張なし (100%) |
-| `ArenaConfig.custom(initial, max, growth)` | |
+| `ArenaConfig.default()` | 64 KiB / 256 MiB / 200% (2×) |
+| `ArenaConfig.fixed(capacity: Int)` | `capacity` / `capacity` / 100%（拡張なし） |
+| `ArenaConfig.custom(initial, max, growth)` | 明示的なバイト数; `max == 0` で無制限拡張を許可 |
 
 ### エラー — `ArenaError` {#errors-arenaerror}
 
@@ -578,7 +590,7 @@ type ArenaError is
 e.message() -> Text                  // 人間が読める形式のフォーマッタ
 ```
 
-`Display`（`.message()` 経由で出力）および `Debug`（バリアントとペイロード波括弧を描画）を実装します。
+`Display`（`.message()` 経由で出力）、`Debug`（バリアントとペイロード波括弧を描画）、`PartialEq`、および `Eq` を実装します。
 
 ### 定数 {#constants-1}
 

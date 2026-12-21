@@ -4,7 +4,7 @@ title: 内存安全（CBGR）
 description: 用三种方式构建双向链表，以理解 Tier 0、Tier 1 和 Tier 2 引用。
 locale: "zh"
 canonicalId: "tutorials/memory-safety"
-canonicalSha256: "7d29e3f09f590e5c"
+canonicalSha256: "d8477e3efabb9b81"
 slug: "/zh/docs/tutorials/memory-safety"
 ---
 
@@ -22,7 +22,7 @@ CBGR（基于能力与代际的引用，Capability-Based Generational References
 
 | 层级 | 语法 | 运行时开销 | 不变式由谁保证 |
 |------|------|-----------|----------------|
-| 0 | `&T` | 1.2–1.7 ns（设计目标 ≤ 15 ns） | CBGR 代际计数器 |
+| 0 | `&T` | < 15 ns 设计目标 | CBGR 代际计数器 |
 | 1 | `&checked T` | 0 ns | 编译器逃逸分析 |
 | 2 | `&unsafe T` | 0 ns | 开发者自己，配合 `// SAFETY: …` |
 
@@ -40,18 +40,18 @@ $ cd dll
 ```verum
 public type Node<T> is {
     value: T,
-    next:  Maybe<Heap<Node<T>>>,
-    prev:  Maybe<Heap<Node<T>>>,
+    next:  Maybe<Int>,
+    prev:  Maybe<Int>,
 };
 
 public type DllT0<T> is {       // Tier 0 —— 全程使用普通的 &T
-    head: Maybe<Heap<Node<T>>>,
-    tail: Maybe<Heap<Node<T>>>,
-    len:  Int,
+    nodes: List<Node<T>>,
+    head:  Maybe<Int>,
+    tail:  Maybe<Int>,
 };
 ```
 
-双向链表的每个节点都有*两个*指针（前向和后向）——这是所有权归属天然模糊的经典例子。
+双向链表的每个节点都有*两个*链接（前向和后向）——这是单一所有权指针图变得棘手的经典例子。将节点存放在作为底层存储的 `List<Node<T>>` 中并使用索引链接，可以保持所有权单一明确，同时每次遍历都会产出普通的 Tier 0 `&Node<T>` 与 `&T` 引用。
 
 ## 第 2 步——Tier 0：托管式双向链表 {#step-2-tier-0-the-managed-dll}
 
@@ -59,41 +59,48 @@ public type DllT0<T> is {       // Tier 0 —— 全程使用普通的 &T
 
 ```verum
 // src/t0.vr
-mount .self.lib.*;
+mount super.lib.*;
 
 implement<T> DllT0<T> {
     public fn new() -> Self {
-        Self { head: Maybe.None, tail: Maybe.None, len: 0 }
+        Self { nodes: List.new(), head: Maybe.None, tail: Maybe.None }
+    }
+
+    public fn len(&self) -> Int {
+        self.nodes.len()
     }
 
     public fn push_front(&mut self, value: T) {
-        let new_node = Heap.new(Node {
+        let idx = self.nodes.len();
+        self.nodes.push(Node {
             value,
-            next: self.head.clone(),
+            next: self.head,
             prev: Maybe.None,
         });
 
-        if let Maybe.Some(old_head) = &self.head {
-            old_head.as_mut().prev = Maybe.Some(new_node.clone());
-        } else {
-            self.tail = Maybe.Some(new_node.clone());
+        match self.head {
+            Maybe.Some(old_head) => {
+                self.nodes[old_head].prev = Maybe.Some(idx);
+            }
+            Maybe.None => {
+                self.tail = Maybe.Some(idx);
+            }
         }
-        self.head = Maybe.Some(new_node);
-        self.len += 1;
+        self.head = Maybe.Some(idx);
     }
 
-    public fn iter(&self) -> impl Iterator<Item = &T> {
+    public fn iter(&self) -> implement Iterator<Item = &T> {
         gen{
-            node.value for node in self.node_iter()
+            &node.value for node in self.node_iter()
         }
     }
 
     fn* node_iter(&self) -> &Node<T> {
-        let mut current = self.head.as_ref();
-        while let Maybe.Some(n) = current {
-            let node = n.as_ref();
+        let mut current = self.head;
+        while let Maybe.Some(idx) = current {
+            let node = &self.nodes[idx];
             yield node;
-            current = node.next.as_ref();
+            current = node.next;
         }
     }
 }
@@ -105,7 +112,7 @@ implement<T> DllT0<T> {
 $ verum run
 ```
 
-`node_iter` 中的每一个 `&self` 和每一个 `&Node<T>` 都是 **Tier 0 引用**——每次解引用仅需 1.2–1.7 ns。对于双向链表遍历而言，这完全可以接受——代际检查能够保护你免受释放后使用（use-after-free）和迭代中途修改的影响。
+`node_iter` 中的每一个 `&self` 和每一个 `&Node<T>` 都是 **Tier 0 引用**——受 CBGR 代际与纪元检查保护（设计目标 < 15 ns）。对于双向链表遍历而言，这能够保护你免受释放后使用（use-after-free）与失效引用的影响，同时免去了手动生命周期标注。
 
 ### 检查生成的代码 {#check-the-generated-code}
 
@@ -135,21 +142,24 @@ $ verum analyze --escape
 // src/t1.vr
 public fn sum_t1(list: &checked DllT0<Int>) -> Int {
     let mut total = 0;
-    for &v in list.iter() {
-        total += v;
+    for v in list.iter() {
+        total += *v;
     }
     total
 }
 ```
 
-`&checked DllT0<Int>` 强制要求编译器证明该引用不会逃逸。如果逃逸分析失败，预期编译会失败并给出诊断信息——本页原此处对应的输出记录已被移除而非直接修改：如今在站点其他位置核查到的每一份 `error[V####]: ... --> file:line:col` 格式记录都被发现属于形态杜撰（真实的 `verum verify` 输出是带有原始反例的逐函数报告，而非带源码锚点的诊断信息——已捕获的真实示例请参阅 [tooling → LSP](/zh/docs/tooling/lsp#diagnostics)），且此特定示例在发现该问题模式前未经过独立复现验证。
+`&checked DllT0<Int>` 要求编译器的逃逸分析证明该引用不会逃逸出其作用域。如果逃逸分析无法证明局部性，编译会失败并给出诊断信息；运行 `verum analyze --escape` 可查看引用为何停留在 Tier 0。
 
-## 第 4 步——Tier 2：走原始路径的 `&unsafe` {#step-4-tier-2-unsafe-for-the-raw-path}
+## 第 4 步——Tier 2：面向 C ABI 路径的 `&unsafe` 与原始指针 {#step-4-tier-2-unsafe-and-raw-pointers-for-the-c-abi-path}
 
-要实现能够编译为 C ABI 兼容结构的双向链表，可以降级到 Tier 2：
+要实现能够编译为 C ABI 兼容结构的双向链表布局，可以降级到原始指针（`*mut T`）和 Tier 2 `&unsafe` 引用：
 
 ```verum
 // src/t2.vr
+mount core.intrinsics.memory.{null_ptr_mut, ptr_is_null, ptr_write};
+mount core.mem.{Layout, cbgr_alloc};
+
 @repr(C)
 public type RawNode<T> is {
     value: T,
@@ -166,17 +176,26 @@ public type RawDll<T> is {
 
 implement<T> RawDll<T> {
     public fn new() -> Self {
-        Self { head: null_mut(), tail: null_mut(), len: 0 }
+        Self {
+            head: null_ptr_mut<RawNode<T>>(),
+            tail: null_ptr_mut<RawNode<T>>(),
+            len: 0,
+        }
     }
 
-    // SAFETY: `value` 必须可安全读取；仅在独占访问模式下调用；
-    //         不存在指向 `self.head` 的外部引用。
+    // SAFETY: 调用时独占访问 `self`；不存在与 `self.head` 别名的外部指针；
+    //         已分配的节点通过 `cbgr_dealloc` 回收。
     public unsafe fn push_front(&mut self, value: T) {
         let layout = Layout.new<RawNode<T>>();
-        let new_node: *mut RawNode<T> = alloc(layout) as *mut _;
-        *new_node = RawNode { value, next: self.head, prev: null_mut() };
+        let (raw, _, _) = cbgr_alloc(layout.size(), layout.align()).unwrap();
+        let new_node: *mut RawNode<T> = raw as *mut RawNode<T>;
+        ptr_write(new_node, RawNode {
+            value,
+            next: self.head,
+            prev: null_ptr_mut<RawNode<T>>(),
+        });
 
-        if !self.head.is_null() {
+        if !ptr_is_null(self.head as *const RawNode<T>) {
             (*self.head).prev = new_node;
         } else {
             self.tail = new_node;
@@ -187,7 +206,7 @@ implement<T> RawDll<T> {
 }
 ```
 
-`&unsafe mut` 引用不带任何运行时检查。每次解引用都必须放在 `unsafe` 块中，并且需要用 `// SAFETY:` 注释记录其安全不变式。
+Tier 2 `&unsafe T` / `&unsafe mut T` 引用与原始 `*const T` / `*mut T` 指针不带任何运行时 CBGR 检查。每次解引用都需要放在 `unsafe` 块或 `unsafe fn` 中，并且需要用 `// SAFETY:` 注释记录其安全不变式。
 
 在以下情况使用 Tier 2：
 
@@ -229,37 +248,36 @@ fn escapes_via_ref(out: &mut &Int) {
 
 ## 第 6 步——构建与基准测试 {#step-6-build-and-benchmark}
 
-配置三种构建方案：
+在 `verum.toml` 的 `[runtime]` 下配置项目的 CBGR 策略，或通过 CLI 的 `--refs` / `--cbgr` 覆盖它：
 
 ```toml
 # verum.toml
-[profile.managed]
-runtime.cbgr_mode = "managed"     # 所有引用保持在 Tier 0
-
-[profile.checked]
-runtime.cbgr_mode = "checked"     # 激进提升
-
-[profile.mixed]
-runtime.cbgr_mode = "mixed"       # 默认值
+[runtime]
+cbgr_mode = "mixed"       # managed | checked | mixed | unsafe
 ```
+
+使用 `verum build` 与 `verum bench` 对比三种安全模式：
 
 ```bash
-$ verum build --profile managed --release
-$ verum bench
-   dll-push-front/managed  11.8 ns/op
-   dll-push-front/mixed     7.4 ns/op
-   dll-push-front/checked   4.2 ns/op
+$ verum build --refs managed --release
+$ verum build --refs mixed --release
+$ verum build --refs checked --release
+$ verum bench --cbgr managed
+$ verum bench --cbgr mixed
+$ verum bench --cbgr checked
 ```
 
-以上数字反映的是整个 `push_front` 操作的耗时，而非单次裸引用检查的开销——裸检查耗时为 1.2–1.7 ns，而 15 ns 是设计上限而非实际成本。`managed` profile 始终执行检查；`mixed` 会在可证明安全处消除检查（默认值）；`checked` 则要求编译器证明每个 `&T` 都安全，否则编译失败。
+- `managed` 将所有 `&T` 保留在 Tier 0，执行运行时 CBGR 校验（设计检查上限为 < 15 ns）。
+- `mixed`（默认值）会自动将可证明不逃逸的引用提升至 Tier 1（`0 ns`），同时将逃逸引用保留在 Tier 0。
+- `checked` 要求逃逸分析在编译期证明每一个 `&T` 都安全，并拒绝无法提升的引用。
 
 ## 你学到了什么 {#what-you-learned}
 
-- **Tier 0**（`&T`）是默认选项——每次 1.2–1.7 ns 的安全检查，默认适用于绝大多数场景。
+- **Tier 0**（`&T`）是默认选项——运行时 CBGR 代际/纪元校验（设计目标 < 15 ns），无需手动生命周期标注即可适用于通用代码。
 - **Tier 1**（`&checked T`）是逃逸分析成功时 Tier 0 **编译成的目标形态**。当你希望在函数签名层面保证零开销时，可使用其显式形式。
-- **Tier 2**（`&unsafe T`）适用于 FFI 以及由开发者自行承担安全证明的底层代码。
+- **Tier 2**（`&unsafe T`）和原始指针（`*const T` / `*mut T`）适用于 FFI 以及由开发者自行承担安全证明的底层代码。
 - 编译器的 **CBGR pass** 会在安全处执行提升，并通过 `verum analyze --escape` 报告结果。
-- 清单文件中的 `[runtime].cbgr_mode` 字段允许你按 profile 选择策略。
+- 清单文件中的 `[runtime].cbgr_mode` 字段以及 `--refs` / `--cbgr` CLI 标志可为每次构建或基准测试选择策略。
 
 ## 延伸阅读 {#further-reading}
 
@@ -271,6 +289,6 @@ $ verum bench
 - **[architecture/cbgr-internals](/zh/docs/architecture/cbgr-internals)** —
   `ThinRef` / `FatRef` 布局、代际计数器语义。
 - **[cookbook/references](/zh/docs/cookbook/references)** — 面向任务的引用实战配方。
-- **[cookbook/arenas](/zh/docs/cookbook/arenas)** — 带类型的 arena，双向链表的常见替代方案。
+- **[cookbook/arenas](/zh/docs/cookbook/arenas)** — 支持分块固定扩容与 O(1) 代际重置的字节碰撞指针 arena，可替代逐节点堆分配。
 - **[cookbook/shared-ownership](/zh/docs/cookbook/shared-ownership)** —
   `Shared<T>`、`Weak<T>`。

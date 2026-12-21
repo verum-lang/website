@@ -5,7 +5,7 @@ description: 基于能力与代际的引用（CBGR）—— Heap、Shared、分�
 status: partial
 locale: "zh"
 canonicalId: "stdlib/mem"
-canonicalSha256: "69e5728ecc148c34"
+canonicalSha256: "20456ec176a4e1e1"
 slug: "/zh/docs/stdlib/mem"
 ---
 
@@ -36,7 +36,7 @@ CBGR（基于能力与代际的引用）、三层引用模型以及分配器栈�
 | `hazard.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/hazard/` — 实时调用 `hazard_stats()`、`force_reclaim_all()` 和 `cleanup_thread_hazards()` 在解释器下均通过 |
 | `epoch.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/epoch/` — 读写接口均已覆盖；纪元推进与 `current_epoch` 及重置辅助函数共享同一标量单元和原子操作 |
 | `allocator.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/allocator/` — 静态形态及通过 `Heap<T>` / `Shared<T>` 进行实时 `cbgr_alloc` 往返；跨边界 `realloc`、上下文分配器与完整 AOT 扫描仍为部分覆盖 |
-| `arena.vr` | Definition | partial | full | `core-tests/mem/arena/` — 常量、`ArenaConfig` 构造器（`default`、`fixed`、`custom`）、`ArenaError` 变体负载及实时分配生命周期 |
+| `arena.vr` | Definition | partial | full | `core-tests/mem/arena/` — 常量、`ArenaConfig` 构造器（`default`、`fixed`、`custom`）、`ArenaError` 变体负载，以及实时的分块扩容、快照/恢复与重置生命周期 |
 | `segment.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/segment/` — Mimalloc 风格的 32 MiB 块 |
 | `heap.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/heap/` — 线程本地快速路径、实时 `Heap.new`、`HeapError` 变体、`HeapStats` 字段、`From<SegmentError>` 转换与基于操作系统熵源的指针编码密钥（`init_encoding_keys`、`encoding_keys_are_seeded`） |
 | `diagnostics.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/diagnostics/` — 只读观察器接口 |
@@ -69,7 +69,7 @@ for x in xs.iter() { s = s + *x; }
 | `hazard.vr` | `HazardGuard` — 为显式退役的分配提供保护 |
 | `epoch.vr` | `EpochManager` — 纪元追踪与失效回调 |
 | `capability.vr` | `Capability` 位 — 读/写/执行/委托/撤销/借用/可变/不可逃逸；`pack_epoch_caps` / `unpack_*` |
-| `arena.vr` | `GenerationalArena<T>` — O(1) 批量失效 |
+| `arena.vr` | `GenerationalArena`、`ArenaConfig`、`ArenaSnapshot`、`ArenaError` — 支持分块固定扩容与 O(1) 代际失效的字节碰撞指针分配区 |
 | `segment.vr` | `Segment` — 32 MiB 虚拟内存区域，mimalloc 风格 |
 | `size_class.vr` | 73 个箱位的尺寸分级表（Mimalloc 风格）；`size_to_bin` / `bin_to_size` / `aligned_size` |
 | `heap.vr` | `LocalHeap` — 线程本地分配；空闲链表指针编码密钥 `init_encoding_keys` / `encoding_keys_are_seeded` |
@@ -208,7 +208,7 @@ h.current_epoch() -> UInt16        // 头部的纪元，而非引用的纪元
 
 所声明的 `Heap<T>.clone()` 实现会分配一个新的 `Heap`，其中包含 `T.clone()` 的结果。新分配并不会使该结果递归独立：嵌套引用与 `Shared` 句柄仍保留其各自克隆契约所规定的共享关系。参见[复制深度](/zh/docs/language/memory-model#copy-depth)；仅凭 `T: Clone` 既不承诺深度隔离的快照，也不保证在所有后端上受支持。
 
-解释器目前会在原生 CBGR 分配上拒绝显式的 `Heap.clone()`，并报告载体布局诊断错误。此操作需要解释器进一步支持所声明的克隆契约。[解释器载体检查](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/method_dispatch.rs)。
+解释器会在原生 CBGR 分配上拒绝显式的 `Heap.clone()`，并报告载体布局诊断错误；原生 CBGR 分配在解释器中不支持 `Heap.clone()`。[解释器载体检查](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/method_dispatch.rs)。
 
 ---
 
@@ -236,7 +236,7 @@ s.borrow() -> &T                    s.borrow_mut() -> &mut T
 s.generation() -> UInt32            s.epoch() -> UInt16
 ```
 
-这两个条件并不相同：在一次 `downgrade()` 之后，`is_unique()` 仍为 `true`，而 `get_mut()` 返回 `None`。经验证——在同一行中，`weak=0->1` 且 `unique=true`。
+这两个条件有所区别：在一次 `downgrade()` 之后，`is_unique()` 仍为 `true`（强引用计数仍为 1），而由于存在弱引用观察者，`get_mut()` 会返回 `Maybe.None`。
 
 `Weak<T>` 携带相同的三元组，但不会使值保持存活：
 
@@ -512,36 +512,48 @@ implement Capability {
 
 ## `GenerationalArena` {#generationalarena}
 
-一种**基于字节的碰撞指针分配区（bump arena）**，而非槽位映射（slotmap）：它不是泛型的，返回偏移量而非类型化句柄，并且没有 `ArenaHandle`、`insert`、`get` 或 `remove`。不会单独释放任何对象 —— `reset()` 会递增一个共享代数，并一次性使指向该分配区的所有未决引用失效。
+一种**基于字节的碰撞指针分配区（bump arena）**，而非槽位映射（slotmap）：它不是泛型的，返回原始地址（`Int`）而非类型化句柄，并且没有 `ArenaHandle`、`insert`、`get` 或 `remove`。不会单独释放任何对象 —— `reset()` 会释放所有已退役块、复用活跃缓冲区，并递增一个共享代际计数器，以一次性使指向该分配区的所有未决引用失效。
 
 ```verum
-type GenerationalArena is {
-    buffer: Int, capacity: Int, used: Int,
-    generation: Int, alloc_count: Int, reset_count: Int,
-    config: ArenaConfig,
-};
+type GenerationalArena is { ... };
 
 GenerationalArena.new(capacity: Int) -> GenerationalArena
 GenerationalArena.with_config(config: ArenaConfig) -> GenerationalArena
 
 a.alloc(size: Int) -> Int                        // 地址；失败时为 0
-a.alloc_aligned(size: Int, alignment: Int) -> Int
-a.reset()                     // 通过递增代数实现 O(1) 批量失效
-a.destroy()
+a.alloc_aligned(size: Int, alignment: Int) -> Int // 此路径不会自动扩容
+a.reset()                     // 释放已退役块，复用活跃缓冲区，递增代数
+a.destroy()                   // 释放所有块并标记分配区已销毁
 
 a.generation() -> Int         a.used() -> Int        a.capacity() -> Int
 a.remaining() -> Int          a.alloc_count() -> Int a.reset_count() -> Int
 a.is_destroyed() -> Bool      a.contains_ptr(ptr: Int) -> Bool
 
-// 在同一代数内保存并回滚碰撞指针位置。
-type ArenaSnapshot is { used: Int, alloc_count: Int, generation: Int };
+// 在同一代数内跨块保存并回滚碰撞指针位置。
+type ArenaSnapshot is { ... };
 a.snapshot() -> ArenaSnapshot
-a.restore(snap: ArenaSnapshot) -> Bool     // 若期间调用过 reset() 则返回 false
+a.restore(snap: ArenaSnapshot) -> Bool     // 若快照陈旧或期间调用过 reset() 则返回 false
 ```
 
-`restore` 会在**不**递增代数的情况下将碰撞指针回滚，因此指向已回滚区间的引用在地址上失效，但在代数上仍有效 —— CBGR 检查可以通过，并可能读取到分配区此后重新分配出去的字节。只有 `reset()` 才能使陈旧引用变得可被检测。`GenerationalArena` 也没有 `Drop` 实现：缓冲区仅在显式调用 `destroy()` 时归还，绝不会在离开作用域时自动释放。
+### 分块固定扩容 {#chunked-pinning-growth}
 
-`GenerationalArena` **并未**实现 `Allocator` —— 要使其成为某作用域的环境分配器，请使用 `MemStackAllocator`（参见[上下文作用域分配器](#context-scoped-allocator)）。
+`GenerationalArena.new(capacity)` 通过 `ArenaConfig.fixed(capacity)` 创建一个固定大小的分配区。当使用可扩容的 `ArenaConfig`（例如 `ArenaConfig.default()` 或 `ArenaConfig.custom(initial, max, growth)`）构造时，`alloc(size)` 采用**分块固定扩容（chunked pinning growth）**：当活跃块无法满足分配请求时，分配区会分配一块全新的清零块，并将前一块原地固定，而不是搬迁或释放原有内存。因此，既有的原始指针与内部 `ArenaRegion` 句柄在扩容后仍于其精确地址处保持有效，直至通过 `restore()` 回滚、经由 `reset()` 失效或调用 `destroy()` 释放。
+
+- `alloc(size)` 在所有存活块上的累计容量上限为 `config.max_capacity`；在 `ArenaConfig.custom` 中将 `max_capacity == 0` 设为**无界扩容**（仅受限于操作系统分配与整数边界）。
+- `alloc_aligned(size, alignment)` **不会**触发自动扩容——当对齐后的分配超出活跃块容量（或 `alignment` 非正数、非 2 的幂）时返回 `0`。当分配需要高于 `ARENA_ALIGNMENT` 的对齐要求时，请预先设定足够的初始容量。
+- `used()` 和 `capacity()` 报告**所有存活块**（活跃块加已退役固定块）的合计值。
+- `remaining()` 报告扩容前**活跃块**的剩余字节数（`active_capacity - active_used`）。
+- `contains_ptr(ptr)` 同时检查活跃块和所有已退役固定块中的地址归属（仅作地址检查，不校验代数）。
+
+### 快照、重置与销毁 {#snapshots-reset-and-teardown}
+
+`snapshot()` 跨块捕获分配区的当前位置（总已用字节数、活跃块索引、活跃块偏移量、分配计数、代数及回滚修订号）。若在拍摄快照后分配区发生过扩容，`restore(snap)` 会跨块边界执行回滚：释放当前活跃块及所有较新的已退役块，将快照对应的块恢复为活跃块，并回退其碰撞指针和 `alloc_count`。当快照陈旧（属于不同分配区、期间调用过 `reset()` 或 `destroy()`，或快照来自已被丢弃的回滚分支）时，`restore` 返回 `false`。
+
+`restore` 会在**不**递增代数的情况下执行回滚，因此指向已回滚区间的原始引用在地址上失效（且被释放的块会被取消映射），但不会触发 CBGR 代数检查失败；内部 `ArenaRegion` 句柄同时记录回滚修订号，从而保证已被丢弃的分配绝不会重新生效。`reset()` 才是推进代数以便 CBGR 检测陈旧引用的操作：它会释放所有已退役块、清零退役块统计，将活跃缓冲区的碰撞指针与 `alloc_count` 重置为 `0`（同时保留活跃缓冲区的映射以供复用），并递增 `generation` 和 `reset_count`。
+
+`GenerationalArena` 没有 `Drop` 实现：请显式调用 `destroy()` 以同时释放已退役块和活跃缓冲区，并将分配区标记为已销毁（`is_destroyed() == true`）。
+
+`GenerationalArena` **并未**实现 `Allocator` —— 要在某个作用域内安装碰撞指针分配器，请使用 `MemStackAllocator`（参见[上下文作用域分配器](#context-scoped-allocator)）。
 
 分配区适用于以下场景的惯用法：
 - AST 语法树（解析器生命周期）
@@ -553,16 +565,16 @@ a.restore(snap: ArenaSnapshot) -> Bool     // 若期间调用过 reset() 则返�
 ```verum
 type ArenaConfig is {
     initial_capacity: Int,    // 字节数
-    max_capacity:     Int,    // 字节数；0 = 无限制
+    max_capacity:     Int,    // 字节数；0 = 无界扩容
     growth_factor:    Int,    // 百分比；200 = 扩容时翻倍
 };
 ```
 
 | 构造器 | 初始容量 / 最大容量 / 增长因子 |
 |---|---|
-| `ArenaConfig.default()` | 64 KiB / 256 MiB / 2× |
-| `ArenaConfig.fixed(capacity: Int)` | capacity / capacity / 不增长 (100%) |
-| `ArenaConfig.custom(initial, max, growth)` | |
+| `ArenaConfig.default()` | 64 KiB / 256 MiB / 200% (2×) |
+| `ArenaConfig.fixed(capacity: Int)` | `capacity` / `capacity` / 100%（不扩容） |
+| `ArenaConfig.custom(initial, max, growth)` | 显式字节数；`max == 0` 允许无界扩容 |
 
 ### 错误 — `ArenaError` {#errors-arenaerror}
 
@@ -577,7 +589,7 @@ type ArenaError is
 e.message() -> Text                  // 人类可读的格式化文本
 ```
 
-实现了 `Display`（经由 `.message()` 路由）和 `Debug`（渲染变体名及花括号内的负载）。
+实现了 `Display`（经由 `.message()` 路由）、`Debug`（渲染变体名及花括号内的负载）、`PartialEq` 和 `Eq`。
 
 ### 常量 {#constants-1}
 

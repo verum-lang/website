@@ -4,7 +4,7 @@ title: メモリ安全性 (CBGR)
 description: Tier 0、Tier 1、Tier 2 参照を理解するために、双方向連結リストを 3 通りの方法で実装します。
 locale: "ja"
 canonicalId: "tutorials/memory-safety"
-canonicalSha256: "7d29e3f09f590e5c"
+canonicalSha256: "d8477e3efabb9b81"
 slug: "/ja/docs/tutorials/memory-safety"
 ---
 
@@ -22,7 +22,7 @@ CBGR（ケイパビリティ付き世代参照: Capability-Based Generational Re
 
 | 階層 | 構文            | 実行時コスト                              | 不変条件の保証元           |
 |------|-----------------|-------------------------------------------|----------------------------|
-| 0    | `&T`            | 1.2–1.7 ns（設計目標 15 ns 以下）         | CBGR 世代カウンタ          |
+| 0    | `&T`            | 15 ns 未満の設計目標                      | CBGR 世代カウンタ          |
 | 1    | `&checked T`    | 0 ns                                      | コンパイラのエスケープ解析 |
 | 2    | `&unsafe T`     | 0 ns                                      | 開発者（`// SAFETY: …` 付き） |
 
@@ -40,18 +40,18 @@ $ cd dll
 ```verum
 public type Node<T> is {
     value: T,
-    next:  Maybe<Heap<Node<T>>>,
-    prev:  Maybe<Heap<Node<T>>>,
+    next:  Maybe<Int>,
+    prev:  Maybe<Int>,
 };
 
 public type DllT0<T> is {       // Tier 0 — 全体を通して通常の &T を使用
-    head: Maybe<Heap<Node<T>>>,
-    tail: Maybe<Heap<Node<T>>>,
-    len:  Int,
+    nodes: List<Node<T>>,
+    head:  Maybe<Int>,
+    tail:  Maybe<Int>,
 };
 ```
 
-双方向連結リストはノードごとに（前方と後方の）*2 つ*のポインタを持つため、所有権が曖昧になりがちな典型例です。
+双方向連結リストはノードごとに（前方と後方の）*2 つ*のリンクを持つため、単一所有者のポインタグラフでは扱いにくくなる典型例です。ノードをバッキング用の `List<Node<T>>` に格納しインデックスリンクで結ぶことで、所有権を単一かつ明確に保ちつつ、すべての走査で通常の Tier 0 参照である `&Node<T>` と `&T` を返せます。
 
 ## ステップ 2 — Tier 0: 管理された DLL {#step-2-tier-0-the-managed-dll}
 
@@ -59,41 +59,48 @@ public type DllT0<T> is {       // Tier 0 — 全体を通して通常の &T を
 
 ```verum
 // src/t0.vr
-mount .self.lib.*;
+mount super.lib.*;
 
 implement<T> DllT0<T> {
     public fn new() -> Self {
-        Self { head: Maybe.None, tail: Maybe.None, len: 0 }
+        Self { nodes: List.new(), head: Maybe.None, tail: Maybe.None }
+    }
+
+    public fn len(&self) -> Int {
+        self.nodes.len()
     }
 
     public fn push_front(&mut self, value: T) {
-        let new_node = Heap.new(Node {
+        let idx = self.nodes.len();
+        self.nodes.push(Node {
             value,
-            next: self.head.clone(),
+            next: self.head,
             prev: Maybe.None,
         });
 
-        if let Maybe.Some(old_head) = &self.head {
-            old_head.as_mut().prev = Maybe.Some(new_node.clone());
-        } else {
-            self.tail = Maybe.Some(new_node.clone());
+        match self.head {
+            Maybe.Some(old_head) => {
+                self.nodes[old_head].prev = Maybe.Some(idx);
+            }
+            Maybe.None => {
+                self.tail = Maybe.Some(idx);
+            }
         }
-        self.head = Maybe.Some(new_node);
-        self.len += 1;
+        self.head = Maybe.Some(idx);
     }
 
-    public fn iter(&self) -> impl Iterator<Item = &T> {
+    public fn iter(&self) -> implement Iterator<Item = &T> {
         gen{
-            node.value for node in self.node_iter()
+            &node.value for node in self.node_iter()
         }
     }
 
     fn* node_iter(&self) -> &Node<T> {
-        let mut current = self.head.as_ref();
-        while let Maybe.Some(n) = current {
-            let node = n.as_ref();
+        let mut current = self.head;
+        while let Maybe.Some(idx) = current {
+            let node = &self.nodes[idx];
             yield node;
-            current = node.next.as_ref();
+            current = node.next;
         }
     }
 }
@@ -105,7 +112,7 @@ implement<T> DllT0<T> {
 $ verum run
 ```
 
-`node_iter` 内のすべての `&self` とすべての `&Node<T>` は **Tier 0 参照** であり、間接参照あたり 1.2–1.7 ns です。DLL の走査ではこれで十分であり、世代チェックによって解放後使用（use-after-free）や反復途中の変更から保護されます。
+`node_iter` 内のすべての `&self` とすべての `&Node<T>` は **Tier 0 参照** であり、CBGR の世代およびエポックチェックによって保護されています（15 ns 未満の設計目標）。DLL の走査において、手動のライフタイム注釈を避けながら、解放後使用（use-after-free）や無効化から安全に保護されます。
 
 ### 生成されたコードを確認する {#check-the-generated-code}
 
@@ -135,21 +142,24 @@ $ verum analyze --escape
 // src/t1.vr
 public fn sum_t1(list: &checked DllT0<Int>) -> Int {
     let mut total = 0;
-    for &v in list.iter() {
-        total += v;
+    for v in list.iter() {
+        total += *v;
     }
     total
 }
 ```
 
-`&checked DllT0<Int>` は、参照がエスケープしないことをコンパイラに強制的に証明させます。エスケープ解析に失敗した場合、コンパイルは診断メッセージを出して失敗するはずです。なお、このページにあったその際の出力記録は、修正ではなく削除されました。このサイト内の他の箇所で確認された `error[V####]: ... --> file:line:col` 形式の出力記録はすべて架空の形式であることが判明しており（実際の `verum verify` の出力は、ソース位置に紐づいた診断ではなく、生の反例を伴う関数ごとのレポートです。実測例については [tooling → LSP](/ja/docs/tooling/lsp#diagnostics) を参照してください）、この特定のケースはそのパターンが見つかる前に独立して再現されたものではなかったためです。
+`&checked DllT0<Int>` は、参照がスコープ外へエスケープしないことをコンパイラのエスケープ解析で証明することを要求します。エスケープ解析で局所性を証明できない場合、コンパイルは診断メッセージを出して失敗します。参照が Tier 0 に留まった理由を確認するには `verum analyze --escape` を実行してください。
 
-## ステップ 4 — Tier 2: 生ポインタ経路のための `&unsafe` {#step-4-tier-2-unsafe-for-the-raw-path}
+## ステップ 4 — Tier 2: C-ABI 経路のための `&unsafe` と生ポインタ {#step-4-tier-2-unsafe-and-raw-pointers-for-the-c-abi-path}
 
-C-ABI 互換の構造体へとコンパイルされる DLL 実装にするには、Tier 2 に落とします。
+C-ABI 互換の構造体へとコンパイルされる DLL レイアウトにするには、生ポインタ（`*mut T`）と Tier 2 の `&unsafe` 参照に落とします。
 
 ```verum
 // src/t2.vr
+mount core.intrinsics.memory.{null_ptr_mut, ptr_is_null, ptr_write};
+mount core.mem.{Layout, cbgr_alloc};
+
 @repr(C)
 public type RawNode<T> is {
     value: T,
@@ -166,17 +176,26 @@ public type RawDll<T> is {
 
 implement<T> RawDll<T> {
     public fn new() -> Self {
-        Self { head: null_mut(), tail: null_mut(), len: 0 }
+        Self {
+            head: null_ptr_mut<RawNode<T>>(),
+            tail: null_ptr_mut<RawNode<T>>(),
+            len: 0,
+        }
     }
 
-    // SAFETY: `value` は読み取り可能でなければならず、排他的アクセスモードでのみ
-    //         呼び出され、`self.head` への外部参照が存在してはならない。
+    // SAFETY: `self` への排他的アクセス下で呼び出され、`self.head` をエイリアスする外部ポインタは
+    //         存在せず、確保されたノードは `cbgr_dealloc` で解放される。
     public unsafe fn push_front(&mut self, value: T) {
         let layout = Layout.new<RawNode<T>>();
-        let new_node: *mut RawNode<T> = alloc(layout) as *mut _;
-        *new_node = RawNode { value, next: self.head, prev: null_mut() };
+        let (raw, _, _) = cbgr_alloc(layout.size(), layout.align()).unwrap();
+        let new_node: *mut RawNode<T> = raw as *mut RawNode<T>;
+        ptr_write(new_node, RawNode {
+            value,
+            next: self.head,
+            prev: null_ptr_mut<RawNode<T>>(),
+        });
 
-        if !self.head.is_null() {
+        if !ptr_is_null(self.head as *const RawNode<T>) {
             (*self.head).prev = new_node;
         } else {
             self.tail = new_node;
@@ -187,7 +206,7 @@ implement<T> RawDll<T> {
 }
 ```
 
-`&unsafe mut` 参照では実行時チェックが一切行われません。すべての間接参照は `unsafe` ブロック内で行う必要があり、安全性の不変条件を `// SAFETY:` コメントで文書化します。
+Tier 2 の `&unsafe T` / `&unsafe mut T` 参照および生の `*const T` / `*mut T` ポインタでは、実行時の CBGR チェックが一切行われません。すべての間接参照には `unsafe` ブロックまたは `unsafe fn` が必要であり、安全性の不変条件を `// SAFETY:` コメントで文書化します。
 
 Tier 2 を使用すべき場面:
 
@@ -229,37 +248,36 @@ fn escapes_via_ref(out: &mut &Int) {
 
 ## ステップ 6 — ビルドとベンチマーク {#step-6-build-and-benchmark}
 
-3 つのビルドを設定します。
+プロジェクトの CBGR ポリシーは `verum.toml` の `[runtime]` セクションで設定するか、CLI から `--refs` / `--cbgr` で上書きします。
 
 ```toml
 # verum.toml
-[profile.managed]
-runtime.cbgr_mode = "managed"     # すべての参照を Tier 0 に維持
-
-[profile.checked]
-runtime.cbgr_mode = "checked"     # 積極的に昇格
-
-[profile.mixed]
-runtime.cbgr_mode = "mixed"       # デフォルト
+[runtime]
+cbgr_mode = "mixed"       # managed | checked | mixed | unsafe
 ```
+
+3 つの安全モードを `verum build` と `verum bench` で比較します。
 
 ```bash
-$ verum build --profile managed --release
-$ verum bench
-   dll-push-front/managed  11.8 ns/op
-   dll-push-front/mixed     7.4 ns/op
-   dll-push-front/checked   4.2 ns/op
+$ verum build --refs managed --release
+$ verum build --refs mixed --release
+$ verum build --refs checked --release
+$ verum bench --cbgr managed
+$ verum bench --cbgr mixed
+$ verum bench --cbgr checked
 ```
 
-上記の数値は裸の参照チェック単体ではなく `push_front` 全体の値です。参照チェック単体は 1.2–1.7 ns であり、15 ns は実測コストではなく設計上の**上限**です。`managed` プロファイルは常にチェックを実行し、`mixed`（デフォルト）は安全と証明できる箇所のチェックを除去し、`checked` はすべての `&T` の安全性を証明するか失敗するかをコンパイラに強制します。
+- `managed` は、すべての `&T` を実行時 CBGR 検証付きの Tier 0 に維持します（チェック上限 15 ns 未満を目標として設計）。
+- `mixed`（デフォルト）は、エスケープしないことが証明できる参照を自動的に Tier 1（`0 ns`）へ昇格し、エスケープする参照のみを Tier 0 に留めます。
+- `checked` は、エスケープ解析によってすべての `&T` の安全性をコンパイル時に証明することを要求し、昇格できない参照を拒否します。
 
 ## 学んだこと {#what-you-learned}
 
-- **Tier 0**（`&T`）はデフォルトであり、1.2–1.7 ns の安全性チェックによって既定でほぼすべての用途に適しています。
+- **Tier 0**（`&T`）はデフォルトであり、実行時の CBGR 世代・エポック検証（15 ns 未満の設計目標）により、手動のライフタイム注釈なしで一般的なコードに適しています。
 - **Tier 1**（`&checked T`）は、エスケープ解析が成功したときに Tier 0 が**コンパイルされる先**の形態です。関数シグネチャがゼロコストであることを保証したい場合は明示的な形式を使用します。
-- **Tier 2**（`&unsafe T`）は、開発者自身が安全性の証明を担う FFI や低レベルコード向けです。
+- **Tier 2**（`&unsafe T`）と生ポインタ（`*const T` / `*mut T`）は、開発者自身が安全性の証明を担う FFI や低レベルコード向けです。
 - コンパイラの **CBGR パス** は安全な箇所を昇格させ、その結果を `verum analyze --escape` でレポートします。
-- マニフェストの `[runtime].cbgr_mode` フィールドによって、プロファイルごとにポリシーを選択できます。
+- マニフェストの `[runtime].cbgr_mode` フィールドと CLI の `--refs` / `--cbgr` フラグによって、ビルドやベンチマーク実行ごとにポリシーを選択できます。
 
 ## さらに読む {#further-reading}
 
@@ -268,5 +286,5 @@ $ verum bench
 - **[language/cbgr](/ja/docs/language/cbgr)** — CBGR の内部機構。
 - **[architecture/cbgr-internals](/ja/docs/architecture/cbgr-internals)** — `ThinRef` / `FatRef` のレイアウトと世代カウンタの意味論。
 - **[cookbook/references](/ja/docs/cookbook/references)** — タスク指向の参照レシピ集。
-- **[cookbook/arenas](/ja/docs/cookbook/arenas)** — DLL の一般的な代替手段である型付きアリーナ。
+- **[cookbook/arenas](/ja/docs/cookbook/arenas)** — チャンク固定拡張と O(1) 世代リセットを備えたバイトバンプアリーナ（ノード単位のヒープ割り当ての代替手段）。
 - **[cookbook/shared-ownership](/ja/docs/cookbook/shared-ownership)** — `Shared<T>`、`Weak<T>`。

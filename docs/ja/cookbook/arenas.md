@@ -3,15 +3,15 @@ title: パーサー木のためのアリーナ
 description: 一括確保・一括解放により、リクエストスコープの処理でオブジェクト単位の CBGR をバイパスします。
 locale: "ja"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "e34d83948c19ae0f"
+canonicalSha256: "aa915517a771911e"
 slug: "/ja/docs/cookbook/arenas"
 ---
 
 # アリーナ {#arenas}
 
-アリーナとは、O(1) でメモリを確保し、個々の要素を解放することなく、1 回の呼び出しですべてのオブジェクトを一括で無効化するメモリブロックです。
+アリーナはバンプポインタを進めることで O(1) でメモリを確保し、個々の要素を解放することなく、1 回の `reset()` 呼び出しですべてのオブジェクトを一括で無効化します。
 
-`GenerationalArena` は `Drop` を実装**しません**。バッファは明示的な `destroy()` によって解放され、`reset()` は世代（generation）をインクリメントしつつバッファ自体は保持します。どちらもスコープを抜けるだけでは実行されません。
+`GenerationalArena` は `Drop` を実装**しません**。メモリは明示的な `destroy()` によって解放され、`reset()` はリタイア済みの拡張チャンクを解放しつつアクティブバッファを再利用のために保持し、世代（generation）をインクリメントします。どちらも束縛がスコープを抜けただけでは自動的には実行されません。
 
 **アリーナを使うべき場面：**
 
@@ -25,87 +25,93 @@ slug: "/ja/docs/cookbook/arenas"
 ## `GenerationalArena` {#generationalarena}
 
 :::caution{title="スロットマップではなくバイトアリーナです"}
-`GenerationalArena` は**ジェネリックではなく**、`ArenaHandle<T>`、`insert`、`get`、`get_mut`、`remove` といった API は存在しません（以前のバージョンのこのページではそれらを解説していました）。実際に提供されているのはバイトバッファ上のバンプアロケータであり、**アドレス**（`Int`）を返し、単一の共有世代カウンタによってすべての未解放参照を一括で無効化します。
+`GenerationalArena` は**ジェネリックではなく**、`ArenaHandle<T>`、`insert`、`get`、`get_mut`、`remove` といった API はありません。バイトチャンク上のバンプアロケータであり、`alloc` は生の**アドレス**（`Int`）を返し、単一の共有世代カウンタが `reset()` 時にすべての未解放参照を一括で無効化します。
 :::
 
 ```verum
 mount core.mem.{GenerationalArena, ArenaConfig};
 
-let mut arena = GenerationalArena.new(4096);       // 容量はバイト単位
+// 固定サイズのアリーナ（拡張なし）:
+let mut fixed = GenerationalArena.new(4096);       // 容量はバイト単位
 
-let addr = arena.alloc(64);                        // 収まらない場合は 0
+// 無制限のチャンク固定拡張を行う拡張可能アリーナ（max_capacity = 0）:
+let mut arena = GenerationalArena.with_config(
+    ArenaConfig.custom(4096, 0, 200),
+);
+
+let addr = arena.alloc(64);                        // 失敗時は 0
 let aligned = arena.alloc_aligned(64, 32);         // このパスでは自動拡張されない
 
-arena.used()        // 払い出し済みバイト数     arena.capacity()
-arena.remaining()   // capacity - used          arena.alloc_count()
+arena.used()        // 生存中の全チャンクにわたる確保済みバイト数
+arena.capacity()    // 生存中の全チャンクにわたるバイト容量
+arena.remaining()   // 拡張前のアクティブチャンク内残余バイト数
+arena.alloc_count() // 前回のリセット以降の個別割り当て回数
 arena.generation()  // このアリーナを指す ThinRef に刻む世代スタンプ
-arena.contains_ptr(addr)                           // このアドレスは本アリーナの領域内か
+arena.contains_ptr(addr)                           // アクティブ + リタイア済みチャンクを確認
 ```
 
-設定が許可している場合、`alloc` はバッファを拡張しますが、`alloc_aligned` は拡張しません。拡張によってベースアドレスが移動すると、新しいベースアドレスが呼び出し元の要求したアライメントを満たさなくなる可能性があるためです。アライメントが必要な場合は、あらかじめ十分なサイズでアリーナを確保してください。
+拡張可能なアリーナのアクティブチャンクが満杯になると、`alloc` は**チャンク固定拡張**（chunked pinning growth）を使用します。すなわち、既存のメモリを移動・解放するのではなく、ゼロ初期化された新しいチャンクを確保し、直前のチャンクをその場に固定します。そのため、既存の生ポインタおよび内部リージョンハンドルは、`restore()` で巻き戻されるか、`reset()` で無効化されるか、`destroy()` で解放されるまで、拡張の前後でも正確なアドレスで有効なまま保たれます。`ArenaConfig.custom` で `max_capacity = 0` を設定すると無制限拡張が許可され、正の `max_capacity` を設定すると生存中の全チャンク合計容量の上限となります。
+
+`alloc_aligned` は自動拡張を**行いません**。アライメント済み要求がアクティブチャンクの容量を超える場合、新しく確保されるチャンクが保証するベースアライメントは任意の呼び出し側アライメントではなく `ARENA_ALIGNMENT`（8 バイト）のみであるため、`0` を返します。より大きなアライメントが必要な場合は、あらかじめ十分なサイズでアリーナを確保してください。
 
 ```verum
 let mut arena = GenerationalArena.with_config(ArenaConfig.fixed(1 << 20));
 ```
 
-世代番号は、無効なポインタを単なるダングリングポインタにせず、*検出可能*にするための仕組みです。`arena.generation()` はアリーナメモリ上に構築される `ThinRef` に刻印する値であり、`reset()` の後にその参照に対して CBGR（ケイパビリティ付き世代参照）チェックが走ると、再利用されたバイト列を読む代わりに `UseAfterFreeError` で失敗するようになります。
+世代番号は、無効なポインタを気づかれずにダングリングさせるのではなく、*検出可能*にするための仕組みです。`arena.generation()` はアリーナメモリ上に構築される `ThinRef` に刻印する値であり、`reset()` の後にその参照に対して CBGR（ケイパビリティ付き世代参照）チェックが走ると、再利用されたバイト列を読む代わりに `UseAfterFreeError` で失敗するようになります。
 
 ```verum
-arena.reset();      // O(1): 世代をインクリメントし、`used` を 0 に巻き戻す
-                    // バッファ自体は保持されて再利用される
-arena.destroy();    // バッファをアロケータへ返却する
+arena.reset();      // リタイア済みチャンクを解放し、アクティブチャンクの `used` を 0 に巻き戻し、
+                    // アクティブバッファを再利用のために保持し、世代をインクリメントする
+arena.destroy();    // すべてのチャンク（リタイア済み + アクティブ）を解放する
 ```
 
 ---
 
 ## コンテキストスコープ付きのアロケーション {#context-scoped-allocation}
 
-`GenerationalArena` は `Allocator` を実装**しない**ため、`provide` で供給することはできません。`Allocator` を実装するバンプアロケータは `MemStackAllocator` です。`Allocator` の実装型は `GlobalAllocator`、`TieredAllocator`、`SimpleAllocator`、`MemStackAllocator` の 4 つです。
+`GenerationalArena` は `Allocator` を実装**しない**ため、`AllocationContext` に束縛することはできません。`Allocator` を実装するバンプアロケータは `MemStackAllocator` です。`Allocator` の実装型は `GlobalAllocator`、`TieredAllocator`、`SimpleAllocator`、`MemStackAllocator` の 4 つです。
 
 ```verum
-mount core.mem.MemStackAllocator;
+mount core.mem.{AllocationContext, AllocationProvider, Allocator, MemStackAllocator};
 
 fn parse(source: &Text) -> Result<Ast, ParseError> {
     let mut bump = MemStackAllocator.init(1 << 20)?;      // 1 MiB
     // `provide` は式ではなく文（STATEMENT）です。ブロックは値を返さないため、
     // 結果はブロックの外側で宣言した束縛を通じて外へ持ち出します。
     let mut ast: Maybe<Ast> = Maybe.None;
-    provide Allocator = bump in {
-        ast = Maybe.Some(parse_body(source));   // 内部の Heap.new はすべてバンプ確保になる
+    provide AllocationContext = AllocationProvider.new(&bump as &dyn Allocator) in {
+        ast = Maybe.Some(parse_body(source));
     }
     bump.reset();                      // 次のパースに向けて O(1) で巻き戻し
     Result.Ok(ast.unwrap())
 }
 ```
 
-`provide` ブロックの内部では、すべての `Heap.new(...)` によるメモリ確保がこのバンプアロケータを経由します。ブロックの外に出ると、通常の CBGR アロケーションに戻ります。`bump.used()` と `bump.peak()` で、そのバッチ処理が予約領域を実際にどれだけ消費したかを確認できます。
+`provide` ブロックの内部では、`using [AllocationContext]` を宣言している関数が自身のメモリ確保を `bump` 経由で行います。ブロックの外に出ると、囲むプロバイダに戻ります。`bump.bytes_used()` と `bump.peak()` で、そのバッチ処理が予約領域を実際にどれだけ消費したかを確認できます。
 
 ---
 
 ## ネストされたスコープ — `snapshot` / `restore` {#nested-scopes-snapshot-restore}
 
-:::caution{title="`new_region` は存在しません"}
-`core.security.new_region` も `Region<'_, T>` も存在しません。以前このセクションで説明されていたクロージャスコープ形式は実装されませんでした。
-:::
-
-アリーナのスコープはレキシカルではなく明示的に管理され、ネストは保存したバンプ位置を使って実現します。
+アリーナのスコープはレキシカルではなく明示的に管理され、ネストはスナップショットの保存と復元を使って実現します。
 
 ```verum
-type ArenaSnapshot is { used: Int, alloc_count: Int, generation: Int };
+mount core.mem.{GenerationalArena, ArenaConfig, ArenaSnapshot};
 
-let mut arena = GenerationalArena.new(64 * 1024);
-let mark = arena.snapshot();
+let mut arena = GenerationalArena.with_config(ArenaConfig.default());
+let mark: ArenaSnapshot = arena.snapshot();
 
 let root = parse_into_arena(source, &mut arena);
 let stats = compute_statistics(root);
 
-arena.restore(mark);      // `mark` 以降に確保されたものはすべて破棄される
+let rewound = arena.restore(mark);      // `mark` 以降のチャンクを解放し、アクティブなバンプポインタを巻き戻す
 ```
 
-`restore` は `Bool` を返し、スナップショットが古くなっている場合（つまり、途中で `reset()` が呼ばれて世代が進んだ場合）は **false** を返します。戻り値を捨てずに必ず確認してください。ここで `false` が返った場合、ロールバックは行われておらず、バンプポインタは `reset` が置いた位置のままです。
+`mark` 以降にアリーナが拡張していた場合、`restore` はチャンク境界をまたいで巻き戻します。すなわち、現在のアクティブチャンクとそれ以降の新しいリタイア済みチャンクを解放し、スナップショット元のチャンクを再びアクティブにしたうえで、バンプポインタと `alloc_count` を復元します。`restore` は `Bool` を返し、スナップショットが古くなっている場合（別のアリーナ、途中の `reset()` または `destroy()`、あるいは破棄された巻き戻し分岐からのスナップショット）は **`false`** を返します。戻り値を捨てずに必ず確認してください。`false` が返った場合、ロールバックは実行されていません。
 
 :::warning{title="`restore` は `reset` より弱い保証です"}
-`restore` は世代をインクリメント**せずに**バンプポインタを巻き戻します。そのため、巻き戻された領域を指す参照はアドレスとしては無効になりますが、世代としては**有効なまま**残ります。その結果、CBGR チェックを通過してしまい、その後アリーナが別の用途に払い出したバイト列を読み取ってしまう恐れがあります。古い参照を検出可能にするのは `reset()` です。`restore` は、マークを跨いで参照が保持されていないことが明確に確認できる箇所でのみ使用してください。
+`restore` は世代をインクリメント**せずに**巻き戻します。そのため、巻き戻された領域を指す生参照はアドレスとしては無効（解放されたチャンクはアンマップ済み）になりますが、CBGR チェックに対しては世代としては**有効なまま**残ります。世代をインクリメントして古い参照を検出可能にするのは `reset()` です。`restore` は、スナップショットマークを越えて参照が脱出しない場合にのみ使用してください。
 :::
 
 ---
@@ -149,25 +155,24 @@ fn parse_expr(ctx: &mut ParseCtx, tokens: &mut List<Token>) -> Result<NodeId, Pa
 }
 ```
 
-このパース処理を `provide Allocator = bump` で包むことで、アロケーションの挙動がアリーナ型になります。`List` が拡張されるたびに CBGR 確保を行う代わりに、最初に一括で領域を予約し、最後に O(1) で巻き戻せます。`NodeId` は `Copy` のままであるため、いずれにしても木構造にライフタイムは絡みません。
+このパース処理を `provide AllocationContext = AllocationProvider.new(&bump as &dyn Allocator)` で包むことで、コンテキスト対応のアロケーションの挙動がアリーナ型になります。割り当てごとの CBGR セットアップの代わりに、最初に一括で領域を予約し、最後に O(1) で巻き戻せます。`NodeId` は `Copy` のままであるため、木構造にライフタイム注釈は不要です。
 
 ---
 
 ## パフォーマンス {#performance}
 
-以前このページには、`Heap<Node>`（ノード単位）の 145 ms / 88 MB に対して `GenerationalArena` が 82 ms / 42 MB（M3 Max 上）という比較表や、さらにその前には `new_region` の行も掲載されていました。しかしいずれの行も存在しない API を計測したものだったため、数値を修正するのではなく表全体を削除しました。実際に提供されているアリーナで比較計測が行われるまでは、代替の数値はここには記載しません。
-
-それでも本質的な構図は変わりません。オブジェクトが小さくライフタイムが明確なスコープに収まる場合、N 回の個別確保と N 回の CBGR スタンプ付与を、1 回の領域予約と 1 回の世代インクリメントに置き換えられるため、アリーナはオブジェクト単位のヒープ確保より高速になります。
+オブジェクトが小さく明確なバッチライフタイムを共有する場合、アリーナはオブジェクト単位のヒープ確保より高い性能を発揮します。N 回の個別確保と N 個の CBGR ヘッダを、連続した固定チャンク上のバンプポインタ割り当てと `reset()` 時の 1 回の世代インクリメントに置き換えられるためです。対象ティアでワークロードをベンチマーク（`verum bench`）し、`Heap<T>` や `List<T>` ベースの格納方式と比較して実際の効果を測定してください。
 
 ---
 
 ## 落とし穴 {#pitfalls}
 
 - **`reset()` や `destroy()` を越えてアドレスを保持しない。** 古い世代でスタンプされた参照は、次の参照外しで CBGR チェックに失敗します。これはバグではなく、アリーナが正しく機能している証拠ですので、回避しようとしないでください。
-- **`alloc` は失敗時に `Result` を返さず `0` を返します。** 必ず確認してください。さらに `alloc_aligned` は拡張せずにそのまま失敗を返します。
-- **`restore` は `reset()` によってスナップショットが無効化されると `false` を返します。** この `Bool` 値を無視しないでください。
-- **アリーナはデフォルトではスレッドセーフではありません。** 複数のタスクから同じアリーナへ確保する場合は `Shared<Mutex<GenerationalArena>>` を使用してください。
-- **バッチを超えて生き残るデータにアリーナを使わない。** スコープ外へ持ち出す結果は、アリーナが終了する前に通常の `Heap` / `Shared` ストレージへコピーする必要があります。
+- **`alloc` は失敗時に `Result` ではなく `0` を返します。** 必ず `0` かどうかを確認してください。拡張可能な設定では既存の割り当てを移動することなくチャンク固定拡張を行います。一方、`alloc_aligned` は一切拡張せず、アクティブチャンクにアライメント要求が収まらない場合は `0` を返します。
+- **`restore` はスナップショットが古い場合（`reset()` 後や破棄済みの巻き戻し分岐など）に `false` を返し**、スナップショット以降に確保されたチャンクを世代インクリメントなしで解放します。この `Bool` 値を無視しないでください。
+- **`destroy()` を明示的に呼び出す。** `GenerationalArena` には `Drop` 実装がありません。
+- **アリーナはデフォルトではスレッドセーフではありません。** スレッドごとに 1 つのアリーナを使用するか、共有アクセスを `Shared<Mutex<GenerationalArena>>` で保護してください。
+- **バッチを超えて生き残るデータにアリーナを使わない。** スコープ外へ持ち出す結果は、アリーナがリセットまたは終了する前に通常の `Heap` / `Shared` ストレージへコピーする必要があります。
 
 ---
 

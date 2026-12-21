@@ -4,7 +4,7 @@ title: 安装
 description: 安装 Verum——获取 Linux、macOS 或 Windows 的每日预构建 dev 版本，或从源码构建。
 locale: "zh"
 canonicalId: "getting-started/installation"
-canonicalSha256: "7f23f1b942ca84dc"
+canonicalSha256: "7cafd354d741dca8"
 slug: "/zh/docs/getting-started/installation"
 ---
 
@@ -38,11 +38,11 @@ verum --version
 需要 **Windows PowerShell**、**Linux ARM64**、**Intel macOS** 或 SHA-256 校验命令？请跳转至 **[Dev 构建（滚动发布）](#dev-builds-rolling-release)**。
 想要自己编译工具链？请跳转至**[从源码构建](#build-from-source)**。关于纯净操作系统安装环境下的共享库要求，请参阅**[依赖状态](#what-the-verum-binary-itself-links-against)**。
 
-:::info{title="尚未正式发布，但每日提供预构建"}
+:::info{title="每日预构建开发快照"}
 
-Verum 尚未标记带版本号的 `0.1.0` 正式版本——语言目前仍处于积极开发中。在此期间，持续集成任务会发布一个**滚动 `dev` 版本**：完整的平台矩阵会按日定时重新构建，并将唯一的 [`dev`](https://github.com/verum-lang/verum/releases/tag/dev) 标签强制移动到最新构建的提交上，因此其产物始终对应 `main` 分支的某个近期提交。这些属于前沿开发构建——每日之间可能会有较快变动。请参阅下方的 **[Dev 构建](#dev-builds-rolling-release)**。
+预构建二进制文件通过滚动 [`dev`](https://github.com/verum-lang/verum/releases/tag/dev) 版本发布：持续集成每天重新构建完整的平台矩阵，并将唯一的 `dev` 标签移动至最新构建的 `main` 提交。这些属于前沿开发快照，行为可能逐日变化。请参阅下方的 **[Dev 构建](#dev-builds-rolling-release)**。
 
-当首个 `v*` 标签落地后，带版本号的归档包（`verum-v0.1.0-<triple>.tar.gz`）将由[发布工作流](https://github.com/verum-lang/verum/blob/main/.github/workflows/release.yml)构建分发；下方的[版本化发布](#versioned-releases-once-tagged)一节作为该流程的前瞻参考保留。
+带标签的版本化归档包（`verum-<tag>-<triple>.tar.gz`）由[发布工作流](https://github.com/verum-lang/verum/blob/main/.github/workflows/release.yml)发布；归档包布局与校验命令请参阅下方的 **[版本化发布](#versioned-releases-once-tagged)**。
 :::
 
 ## 支持的平台 {#supported-platforms}
@@ -94,16 +94,16 @@ SMT 后端已内置于二进制文件中，并通过能力配置文件进行路�
 | 嵌入式 / 裸机 | 无操作系统运行时 | `Reset_Handler` |
 | WASM-WASI | WASI 宿主导入 | `_start` |
 
-`NoLibcConfig` 描述了原生链接器配置，但某些编译器驱动的链接过程仍可能使用默认库，并且终端输出路径仍保留了部分特定于目标平台的迁移工作。目前普通数值打印已改用自有格式化器及通用的目标感知写入器；聚焦型生成代码检查并不能为所有运行时路径或已发布二进制文件提供认证。因此，选择 AOT 或 `--static-link` 本身并不证明符合无 libc 一致性。请使用[验证流程](/zh/docs/architecture/no-libc-architecture#5-verification-procedure)审计实际输出。要声明产物为静态 ELF，必须实际检查生成的 ELF 文件，而不能仅凭目标三元组或编译成功来外推。
+`NoLibcConfig` 描述了原生链接器配置，但某些编译器驱动的链接过程仍可能使用默认库，并且终端输出路径仍保留了部分特定于目标平台的迁移工作。普通数值打印使用自有格式化器及通用的目标感知写入器；聚焦型生成代码检查并不能为所有运行时路径或已发布二进制文件提供认证。因此，选择 AOT 或 `--static-link` 本身并不证明符合无 libc 一致性。请使用[验证流程](/zh/docs/architecture/no-libc-architecture#5-verification-procedure)审计实际输出。要声明产物为静态 ELF，必须实际检查生成的 ELF 文件，而不能仅凭目标三元组或编译成功来外推。
 
 ## Dev 构建（滚动发布） {#dev-builds-rolling-release}
 
-当前运行 Verum 最快的方式：从滚动发布的 [`dev`](https://github.com/verum-lang/verum/releases/tag/dev) 版本下载预构建二进制文件。使用下载的产物无需自行编译 LLVM 或 Verum，但仍需满足其[共享库要求](#what-the-verum-binary-itself-links-against)。
+安装 Verum 最快的方式是从滚动发布的 [`dev`](https://github.com/verum-lang/verum/releases/tag/dev) 版本下载预构建二进制文件。使用下载的产物无需自行编译 LLVM 或 Verum，但仍需满足其[共享库要求](#what-the-verum-binary-itself-links-against)。
 
-**`dev` 发布的工作方式。**一个 GitHub Actions 任务**每天一次（06:00 UTC）**——以及在重要修复后按需——重新构建完整的六平台三元组矩阵，然后将唯一的 `dev` 标签强制移动到新构建的提交并替换所有产物。因此，该发布始终只包含一个近期 `main` 提交的二进制文件，每日刷新。在语言达到 `0.1.0` 之前，不会堆积大量历史发布对象。
+**`dev` 发布的工作方式。**一个 GitHub Actions 任务**每天一次（06:00 UTC）**——以及在重要修复后按需——重新构建完整的六平台三元组矩阵，然后将唯一的 `dev` 标签移动到新构建的提交并替换所有产物。因此，该发布始终包含一个近期 `main` 提交的二进制文件，每日刷新。
 
 :::caution{title="这些是开发快照"}
-`dev` 二进制文件追踪 `main` 分支的最新状态，其行为可能每天都在变化。它们非常适合体验语言并跟进开发进展，但如果你需要为项目固定一个稳定的参考点，请使用从源码构建的固定版本。目前在各 dev 构建之间尚不提供向后兼容性保证。
+`dev` 二进制文件追踪 `main` 分支的最新状态，其行为可能逐日变化。它们非常适合体验语言并跟进开发进展，而在特定提交上从源码构建则可为项目提供固定的参考点。开发快照在各构建之间不提供向后兼容性保证。
 :::
 
 每次构建都会按三元组发布一个 `verum-dev-<triple>.tar.gz`（Linux / macOS）或 `verum-dev-<triple>.zip`（Windows）归档包，以及对应的 `.sha256` 校验文件。其中的二进制文件即为[上文](#what-the-verum-binary-itself-links-against)所述的 `verum` 工具链。
@@ -289,38 +289,36 @@ verum --version
 verum info --all
 ```
 
-在 `verum info --all` 的输出中，你应当能看到版本 `0.1.0` 以及 `LLVM-linked-21.x` 对应行。
+确认 `verum info --all` 输出了所链接的 LLVM 21.x 版本以及组件摘要。
 
-### 精简构建（省略部分特性） {#stripped-builds-omit-selected-features}
+### 自定义 Cargo 特性构建 {#custom-cargo-feature-builds}
 
-默认构建会附带所有面向用户的能力。如果你有明确理由希望剔除其中某项（例如不含 SMT 求解器的 CI 容器、嵌入式工具链等），请传入 `--no-default-features` 并仅重新启用你实际需要的子集：
+默认构建启用所有可选 CLI 能力（`parallel-compilation`、`incremental`、`profiling`、`verification`、`distributed-cache`、`redis-cache`、`ipfs`）。LLVM 代码生成后端与形式化验证引擎（`verum_smt`）均为 `verum_cli` 的无条件依赖。如果希望在最小化源码构建中省略可选的缓存或 IPFS 特性，请传入 `--no-default-features` 并仅启用你需要的特性：
 
 ```bash
-# 不含验证功能的构建——移除 `verum verify` 与精化类型检查。
-# `verum run` / `check` / `test` / REPL 仍可正常工作。
 cargo build --release -p verum_cli \
     --no-default-features \
     --features parallel-compilation,incremental,profiling
 ```
 
-LLVM 始终会被链接（codegen 后端并不受特性开关控制）；要完全跳过 LLVM 构建，目前需要通过 `VERUM_LLVM_DIR` 指向预构建的 LLVM，或等待后续带版本标签的预构建二进制产物。
+要在从源码编译时跳过树内 LLVM 构建，请通过 `VERUM_LLVM_DIR` 指向预构建的 LLVM 21 安装目录，或直接安装预构建的 `dev` 归档包。
 
-## 版本化发布（打 tag 后） {#versioned-releases-once-tagged}
+## 版本化发布 {#versioned-releases-once-tagged}
 
-当首个 `v*` 标签被推送后，[发布工作流](https://github.com/verum-lang/verum/blob/main/.github/workflows/release.yml)将发布一个常规（非预发布）GitHub Release，附带自动生成的发行说明以及每个平台三元组一个归档包，其六平台矩阵与打包方式与 dev 构建相同——仅文件名中的版本字符串有所变化：
+对于带 `v*` 标签的发布，[发布工作流](https://github.com/verum-lang/verum/blob/main/.github/workflows/release.yml)会发布一个非预发布的 GitHub Release，附带自动生成的发行说明，并在与 `dev` 构建相同的六平台矩阵上为每个三元组提供一个归档包：
 
 ```
-verum-<tag>-<triple>.tar.gz      # Linux / macOS，例如 verum-v0.1.0-x86_64-unknown-linux-gnu.tar.gz
+verum-<tag>-<triple>.tar.gz      # Linux / macOS
 verum-<tag>-<triple>.zip         # Windows
 ```
 
-每个归档包都会随附匹配的 `.sha256` 文件，且该 Release 还会额外附带一个汇总的 `SHA256SUMS` 文件。安装方式与上方的 [dev 构建步骤](#dev-builds-rolling-release)完全一致——只需将 `dev` URL 替换为版本化 URL（`.../releases/download/<tag>/verum-<tag>-<triple>...`）。在首个标签落地前，请使用 dev 构建或从源码构建；版本化 URL 目前会返回 404。
+每个归档包都会随附匹配的 `.sha256` 文件，且带标签的发布还会附带一个汇总的 `SHA256SUMS` 文件。安装方式遵循上方的 [dev 构建步骤](#dev-builds-rolling-release)，只需将 `dev` URL 替换为带标签的发布 URL（`.../releases/download/<tag>/verum-<tag>-<triple>...`）。如果某个标签尚未发布，请改为下载 `dev` 构建或从源码构建。
 
 ## 验证安装 {#verify-the-install}
 
 ```bash
 $ verum --version
-verum 0.1.0
+verum <version>
 ```
 
 如需查看完整的构建、后端与特性详情，请使用 `verum info --all`：
@@ -329,31 +327,30 @@ verum 0.1.0
 $ verum info --all
 Verum Compiler Information
 ==================================================
-Version: 0.1.0
+Version: <version>
 Repository: https://github.com/verum-lang/verum
 
 Features:
   ✓ Refinement types with SMT verification
-  ✓ CBGR memory management (<15ns overhead)
+  ✓ CBGR memory management (<15ns design target)
   ✓ Bidirectional type checking
   ✓ Stream comprehensions
   ✓ Context system (DI)
 
 LLVM Backend:
-  Status: linked against LLVM 21.x
+  Version: 21.x.y
+  Bindings: verum_llvm (in-tree fork)
 
 Components:
-  Lexer:        verum_lexer v0.1.0
-  Parser:       verum_parser + verum_fast_parser v0.1.0
-  Type Checker: verum_types v0.1.0
-  Kernel:       verum_kernel v0.1.0   (LCF-style trusted checker)
-  SMT Solver:   solver-adapter pool (via verum_smt capability router)
-  CBGR Runtime: verum_cbgr v0.1.0
+  Lexer: verum_lexer v<version>
+  Parser: verum_parser v<version>
+  Type Checker: verum_types v<version>
+  Proof Engine: Verum formal verifier v<version>
+  CBGR Runtime: verum_cbgr v<version>
 
 Usage:
   Project commands: verum build, verum run, verum test
   Single file commands: verum run <file.vr>, verum check <file.vr>
-  Verification: verum verify, verum audit --framework-axioms
   For help: verum --help
 ```
 
@@ -404,7 +401,7 @@ verum build --target aarch64-unknown-linux-gnu
 verum build --target x86_64-apple-darwin --release
 ```
 
-目前**没有 `verum target list`** / **没有 `verum target add`** / **没有 `verum sdk install`** 命令。在实际使用中这意味着：
+CLI 不提供 `verum target list`、`verum target add` 或 `verum sdk install` 命令。在实际使用中这意味着：
 
 - CLI 不会校验该三元组字符串——如果你传入了后端不认识的三元组，LLVM 会报错。
 - 最终链接需要目标平台工具链（`ld`、`lld` 或该平台的链接器）以及该目标所需的任何 SDK/sysroot。这些不由 `verum` 提供；请通过系统包管理器或常规交叉编译配置来安装。
@@ -427,7 +424,7 @@ profile = "application"          # application | systems | research
 # 示例：http = "1.0"
 
 [verify]
-default_strategy = "static"      # runtime | static | fast | complexity_typed | formal | proof | thorough | reliable | certified | coherent_static | coherent_runtime | coherent | synthesize
+default_strategy = "static"      # runtime | static | fast | formal | proof | thorough | reliable | certified | synthesize
 solver_timeout_ms = 5000
 
 [llvm]
@@ -441,7 +438,7 @@ target_features = []
 
 其他实际存在的配置节包括：`[dev_dependencies]`、`[build_dependencies]`、`[features]`、`[profile]`、`[workspace]`、`[lsp]`、`[registry]`、`[optimization]`、`[lto]`、`[pgo]`、`[cross_compile]`、`[types]`、`[runtime]`、`[codegen]`、`[meta]`、`[protocols]`、`[context]`、`[safety]`、`[test]`、`[debug]`。只需填写你要覆盖的字段即可；默认值已全部内置。
 
-目前尚未实现在清单文件内固定特定 `verum` 版本的功能——请改为在安装层固定二进制版本。
+不支持在 `verum.toml` 清单文件内固定特定的 `verum` 工具链版本——请改为在安装层固定二进制版本。
 
 ## IDE 集成 {#ide-integration}
 
@@ -517,7 +514,7 @@ sudo rm /usr/local/bin/verum
 
 ### 发布归档 URL 返回 `404: Not Found` {#404-not-found-on-the-release-archive-url}
 
-如果**版本化** URL（`.../releases/download/v0.1.0/...`）返回 404，说明目前尚无该标签——还没有切出任何 `v*` 正式发布。请改用 **[dev 构建](#dev-builds-rolling-release)** 或**[从源码构建](#build-from-source)**。
+如果**版本化** URL（`.../releases/download/<tag>/...`）返回 404，说明该标签不存在对应的发布。请改用 **[dev 构建](#dev-builds-rolling-release)** 或**[从源码构建](#build-from-source)**。
 
 如果 **dev** URL（`.../releases/download/dev/verum-dev-<triple>...`）返回 404，请检查文件名中的三元组是否与你的平台完全匹配（例如 `x86_64-unknown-linux-gnu`，而不是 `linux-x86_64`）——产物名称使用的是完整的 LLVM 目标三元组。实验性的 `aarch64-pc-windows-msvc` 产物也可能在某天构建分支失败时确实缺失；此时请回退到从源码构建。
 
@@ -564,7 +561,7 @@ VERUM_LLVM_DIR=/path/to/your/llvm/install \
 
 ### macOS：“无法打开，因为无法验证开发者” {#macos-cannot-be-opened-because-the-developer-cannot-be-verified}
 
-（一旦发布预构建归档包后可能遇到。）Gatekeeper 会拦截下载的二进制文件。清除隔离属性即可：
+Gatekeeper 会拦截未经签名的下载二进制文件。清除隔离属性即可：
 
 ```bash
 xattr -d com.apple.quarantine /usr/local/bin/verum

@@ -1,11 +1,11 @@
 ---
 sidebar_position: 11
 title: "Atestación de generación de código — compilación verificada al estilo CompCert"
-description: "Atestación por pasada con descarga en el núcleo para las 6 pasadas de generación de código. Hoja de ruta de paridad con CompCert con estado explícito Discharged / AdmittedWithIou / NotYetAttested."
+description: "Atestación por pasada con descarga en el núcleo para las seis pasadas de generación de código, con seguimiento de los estados Discharged, DischargedByFramework, AdmittedWithIou y NotYetAttested."
 slug: "/es/docs/verification/codegen-attestation"
 locale: "es"
 canonicalId: "verification/codegen-attestation"
-canonicalSha256: "1535ea9687f9b639"
+canonicalSha256: "8d1a86284084851a"
 ---
 
 # Atestación de generación de código — compilación verificada al estilo CompCert {#codegen-attestation-compcert-style-verified-compilation}
@@ -20,57 +20,58 @@ registra, *por pasada*, si el invariante de preservación semántica de la
 pasada está descargado en el núcleo, admitido con un IOU publicado o aún
 no atestado.
 
-La disciplina refleja a **CompCert** (Leroy 2009) — el esfuerzo seminal
-de compilación verificada que proporciona *teoremas de simulación* por
-pasada que demuestran que cada fase del compilador preserva el
-comportamiento observable. La línea base V0 de Verum es «confiado solo
-mediante revisión de código»; el trabajo de descarga abarca varios años,
-con entradas que cambian de estado individualmente a medida que aterrizan
-las demostraciones en el lado del núcleo.
+La disciplina refleja a **CompCert** (Leroy 2009), que asocia *teoremas de
+simulación* por pasada para demostrar que cada fase del compilador preserva el
+comportamiento observable. El manifiesto de atestación de Verum en
+`verum_kernel::codegen_attestation` registra el invariante, la obligación de
+prueba y el estado de descarga de cada pasada para que las pasadas puedan
+avanzar individualmente desde IOUs admitidos hasta demostraciones de marcos
+citados o demostraciones descargadas en el núcleo.
 
-Esta página documenta los seis identificadores de pasada, los cuatro
-estados de atestación, el formato de manifiesto y la puerta de auditoría.
+Esta página documenta los seis identificadores de pasada, los cuatro estados de
+atestación, el registro `PassAttestation` junto con su esquema JSON y la puerta
+de auditoría.
 
 ## 1. Las seis pasadas canónicas de generación de código {#1-the-six-canonical-codegen-passes}
 
-La canalización de generación de código AOT de Verum se ejecuta en este orden:
+La canalización de generación de código AOT de Verum recorre seis pasadas
+canónicas:
 
 ```text
    bytecode VBC
         ↓
    ┌─[1]──────────────────────┐
-   │  VbcLowering             │  VBC IR → LLVM IR
-   └─[2]──────────────────────┘
+   │  VbcLowering             │  TypedAST / VBC IR → LLVM IR
+   └──────────────────────────┘
         ↓
-   ┌─[3]──────────────────────┐
+   ┌─[2]──────────────────────┐
    │  SsaConstruction         │  mem-to-reg / SSA
    └──────────────────────────┘
         ↓
-   ┌─[4]──────────────────────┐
+   ┌─[3]──────────────────────┐
    │  RegisterAllocation      │  invariante genérico de regalloc
-   └─[5]──────────────────────┘
-        ↓
-   ┌─[6]──────────────────────┐
-   │  LinearScanRegalloc      │  el asignador predeterminado
    └──────────────────────────┘
         ↓
-   ┌─[7]──────────────────────┐
+   ┌─[4]──────────────────────┐
+   │  LinearScanRegalloc      │  asignador de barrido lineal
+   └──────────────────────────┘
+        ↓
+   ┌─[5]──────────────────────┐
    │  LlvmEmission            │  forma final de LLVM IR
    └──────────────────────────┘
         ↓
-   ┌─[8]──────────────────────┐
+   ┌─[6]──────────────────────┐
    │  MachineCodeEmission     │  frontera de caja negra de LLVM
    └──────────────────────────┘
         ↓
    binario nativo
 ```
 
-Seis entradas en `CodegenPassId` (las etiquetas séptima y octava
-anteriores son artefactos de listado duplicado — la nómina canónica es
-de seis). El *invariante de simulación* de cada pasada es «esta pasada
-preserva el comportamiento observable»; cada invariante tiene un
+Cada entrada de `CodegenPassId` porta un *invariante de simulación* que afirma
+que la pasada preserva el comportamiento observable, emparejado con un
 intrínseco de descarga en el núcleo denominado
-`kernel_<pass_tag>_preserves_semantics`.
+`kernel_<pass_tag>_preserves_semantics` y un módulo de citas bajo
+`core/verify/codegen_soundness/<pass_tag>.vr`.
 
 | Pasada | Etiqueta | Implementación | Intrínseco del núcleo |
 |---|---|---|---|
@@ -100,15 +101,15 @@ rastree la descarga de solidez.
 |-------------------------|------------|-------------|
 | `Discharged`            | —          | Demostrado internamente por el núcleo. |
 | `DischargedByFramework` | `{ lemma_path, framework, citation }` — p. ej. `lemma_path = "core.verify.kernel_v0.lemmas.beta.church_rosser_confluence"`, `framework = "mathlib4"`, `citation = "Mathlib.Computability.Lambda.ChurchRosser"`. | Resuelto por un marco previo registrado. |
-| `AdmittedWithIou`       | `{ iou }` — el identificador de la obligación nombrada pero no resuelta. | Brecha admitida honestamente; aún no apta para auditoría limpia. |
+| `AdmittedWithIou`       | `{ iou }` — el identificador de la obligación nombrada pero no resuelta. | Brecha admitida explícitamente; no apta para auditoría limpia. |
 | `NotYetAttested`        | —          | Ninguna atestación registrada; confiado solo mediante revisión de código. |
 
 | Estado | Auditoría limpia | Significado |
 |--------|:----------------:|-------------|
 | `Discharged` | ✓ | La pasada porta una demostración de simulación *descargada en el núcleo*. La obligación de prueba asociada ha sido mecanizada y reverificada a través de la base confiable. |
 | `DischargedByFramework` | ✓ | El IOU de la pasada está **resuelto** mediante una demostración previa verificada en un marco registrado (CompCert / Vellvm / Beringer-Stark / Poletto-Sarkar / Wang-Wilke-Leroy). La terna de cita `(lemma_path, framework, citation)` fija un artefacto previo específico que un revisor puede verificar de forma independiente. **Aceptable en L4.** |
-| `AdmittedWithIou { iou }` | ✗ | La pasada se admite con un IOU de propiedad estructural *nombrado pero no resuelto*. La carga `iou` nombra el lema faltante — honesto respecto a la brecha, pero *todavía no* aceptable en L4 porque no se ha fijado ninguna cita previa. |
-| `NotYetAttested` | ✗ | La pasada *no* tiene atestación — confiada solo mediante revisión de código. Línea base previa a la atestación. |
+| `AdmittedWithIou { iou }` | ✗ | La pasada se admite con un IOU de propiedad estructural *nombrado pero no resuelto*. La carga `iou` nombra el lema faltante — explícito respecto a la brecha, y no aceptable en L4 sin una cita previa fijada o una demostración en el núcleo. |
+| `NotYetAttested` | ✗ | La pasada *no* tiene atestación — confiada solo mediante revisión de código. |
 
 ### 2.1 El ciclo de vida de la descarga {#2-1-the-discharge-lifecycle}
 
@@ -125,73 +126,90 @@ confianza. El predicado `is_audit_clean()` devuelve `true` para los dos
 estados más a la derecha; ambos son aceptables en L4 para el veredicto
 *limpio* de la puerta de auditoría.
 
-Superficie actual de pasadas de generación de código: cada pasada en
-`AdmittedWithIou` con IOUs concretos (CompCert §5.2 / Beringer-Stark 2002
-§3 / George-Appel 1996 §6 / Poletto-Sarkar 1999 §3 / Mössenböck-Pfeiffer
-2002 §4 / Vellvm POPL 2012 §5 / Wang-Wilke-Leroy POPL 2020 §6). La
-promoción a `DischargedByFramework` exige fijar cada cita previa como
-una terna estructurada — esta es la siguiente fase del trabajo de
-paridad con CompCert.
+Cada pasada en `verum_kernel::codegen_attestation::manifest()` lleva el estado
+`AdmittedWithIou` con un IOU concreto de la literatura (CompCert §5.2,
+Beringer-Stark 2002 §3, George-Appel 1996 §6, Poletto-Sarkar 1999 §3,
+Mössenböck-Pfeiffer 2002 §4, Vellvm POPL 2012 §4–5 y Wang-Wilke-Leroy
+POPL 2020 §6) y una declaración coincidente en
+`core/verify/codegen_soundness/<tag>.vr`. La promoción a
+`DischargedByFramework` exige fijar cada cita previa como una terna
+estructurada `(lemma_path, framework, citation)`.
 
-(Para un ejemplo práctico de la promoción: el manifiesto `kernel_v0` ya
-ha promovido las 6 reglas `AdmittedWithIou` — K-Pi-Form, K-Lam-Intro,
-K-App-Elim, K-Beta, K-Eta, K-Sub — a `DischargedByFramework` con citas
-de `mathlib4` / `lean4_stdlib`. Véase [kernel_v0](./kernel-v0.md) §7.)
+Como ejemplo práctico de entradas `DischargedByFramework`, el manifiesto
+`kernel_v0` registra sus seis reglas descargadas mediante marco —
+`K-Pi-Form`, `K-Lam-Intro`, `K-App-Elim`, `K-Beta`, `K-Eta` y `K-Sub` — con
+citas de `mathlib4` / `lean4_stdlib`. Véase [kernel_v0](./kernel-v0.md) §7.
 
 ## 3. El registro `PassAttestation` {#3-the-passattestation-record}
 
-El registro completo por pasada:
+Cada entrada de `verum_kernel::codegen_attestation::manifest()` es un
+`PassAttestation` con cuatro campos (mientras `kernel_intrinsic` se deriva
+mediante `pass.kernel_intrinsic_name()` y se incluye en el informe de auditoría
+JSON):
 
-Un `PassAttestation` contiene cuatro campos:
+| Campo                | Rol |
+|----------------------|-----|
+| `pass`               | Identificador `CodegenPassId` de la pasada de generación de código atestada (`vbc_lowering`, `ssa_construction`, …). |
+| `semantic_invariant` | Enunciado en una línea del comportamiento observable que la pasada preserva. |
+| `proof_obligation`   | Teorema de simulación concreto u obligación de frontera necesaria para descargar el invariante. |
+| `status`             | El estado de atestación (`AttestationStatus`, alias de `DischargeStatus`). |
 
-| Campo               | Rol |
-|---------------------|-----|
-| `pass_id`           | Identificador de la pasada de generación de código atestada. |
-| `status`            | El estado de atestación (el alias de `DischargeStatus` definido arriba). |
-| `proof_obligation`  | El invariante semántico que la pasada se compromete a preservar. |
-| `kernel_intrinsic`  | Nombre del intrínseco del núcleo que descarga la obligación. |
+`proof_obligation` expresa el objetivo formal de simulación literalmente en el
+informe de auditoría:
 
-`proof_obligation` es el *invariante semántico* al que se compromete la
-pasada. Ejemplos:
+- **VBC Lowering**: para todo término AST bien tipado `e` y contexto de
+  evaluación `K`, `K[e] ⇓ v` si y solo si `lower(K)[lower(e)] ⇓ lower(v)` en la
+  semántica operacional de VBC.
+- **SSA Construction**: para todo sitio `alloca` `a` elevado a un valor SSA
+  `v`, las cargas dominadas por el almacenamiento que define `a` evalúan a
+  `store(v)` tras `mem2reg`.
+- **Register Allocation**: el recubrimiento de rangos/intervalos de vida de
+  cada registro virtual concuerda con el flujo de datos de entrada en cada
+  punto del programa.
 
-- VBC Lowering: «la traza de observación externa del IR reducido
-  concuerda con la traza de observación externa del IR VBC, salvo
-  diferencias triviales de ABI (ajuste de convención de llamada,
-  disposición de marco de pila).»
-- SSA Construction: «para cada variable `v`, las lecturas al estilo de
-  definición alcanzante de la forma SSA concuerdan con las cargas
-  previas a SSA.»
-- Register Allocation: «para cada punto de programa y cada observación,
-  el valor observado bajo la asignación es el valor que observaría el IR
-  sin asignar.»
-
-Las obligaciones aparecen *literalmente* en el informe de auditoría —
-los auditores las leen directamente sin traducción.
+Los invariantes y las obligaciones aparecen literalmente en la salida de
+auditoría para que los auditores puedan inspeccionarlos directamente sin
+traducción.
 
 ## 4. La puerta de auditoría — `verum audit --codegen-attestation` {#4-the-audit-gate-verum-audit-codegen-attestation}
 
+`verum audit --codegen-attestation` lee
+`verum_kernel::codegen_attestation::manifest()`, comprueba mediante verificación
+cruzada que cada entrada no pendiente tenga tanto un archivo de citas
+`core/verify/codegen_soundness/<tag>.vr` correspondiente como un despachador
+intrínseco `kernel_<tag>_preserves_semantics` registrado, imprime un resumen en
+texto plano o JSON (`--format plain|json`) y escribe
+`target/audit-reports/codegen-attestation.json` (`schema_version: 2`):
+
 ```text
 $ verum audit --codegen-attestation
-        --> Codegen attestation · CompCert-parity tracker
 
-  pass                       status
-  ────────────────────────   ─────────────────
-  VBC Lowering               not_yet_attested
-  SSA Construction           not_yet_attested
-  Register Allocation        not_yet_attested
-  Linear-Scan Regalloc       not_yet_attested
-  LLVM IR Emission           not_yet_attested
-  Machine-Code Emission      not_yet_attested
+codegen-pass kernel-discharge attestations
+─────────────────────────────────────────────────────────────────
+Total passes:        6
+Attested:            0 (0%)
+Admitted with IOU:   6 (100%)
+Not yet attested:    0 (0%)
 
-  6 / 6 passes — 0 discharged, 0 admitted_with_iou, 6 not_yet_attested
-  V0 baseline; CompCert-parity progression in flight.
+  ○ VBC Lowering              admitted_with_iou
+       IOU: Leroy, X. (2009). ... Cited at core/verify/codegen_soundness/vbc_lowering.vr.
+       invariant: TypedAST → VBC bytecode preserves operational semantics ...
+  ○ SSA Construction          admitted_with_iou
+  ○ Register Allocation       admitted_with_iou
+  ○ Linear-Scan Regalloc      admitted_with_iou
+  ○ LLVM IR Emission          admitted_with_iou
+  ○ Machine-Code Emission     admitted_with_iou
 
-  output: target/audit-reports/codegen-attestation.json
+✓ cross-check: every non-pending pass has a matching .vr citation + kernel dispatcher
 ```
 
-El informe JSON porta el `PassAttestation` completo de cada pasada, con
-cargas `iou` cuando corresponda. El JSON tiene esquema versionado para
-su archivo.
+El informe JSON registra `schema_version`, `kernel_version`, `pass_count`,
+`attested_count`, `admitted_count`, `pending_count`,
+`all_attested_claim_supported`, `vr_citations_missing`, `dispatchers_missing`,
+`cross_check_passed` y la lista completa por pasada (`pass`, `display_name`,
+`kernel_intrinsic`, `semantic_invariant`, `proof_obligation`, `status`, `iou`).
+La ausencia de citas `.vr` o de despachadores del núcleo hace fallar la
+verificación cruzada.
 
 ## 5. El diagrama de delegación de confianza {#5-the-trust-delegation-diagram}
 
@@ -209,51 +227,52 @@ ejecución:
                 │  seis pasadas de generación de código, cada una con una
                 │  atestación de preservación semántica
                 ▼
-                ┌──────────────────────────────────────┐
-                │  Pasadas Discharged  → demostrado    │
-                │  AdmittedWithIou     → IOU nombrado  │
-                │  NotYetAttested      → solo revisión │
-                └──────────────────────────────────────┘
+                ┌──────────────────────────────────────────┐
+                │  Discharged            → prueba núcleo   │
+                │  DischargedByFramework → prueba citada   │
+                │  AdmittedWithIou       → IOU nombrado    │
+                │  NotYetAttested        → solo revisión   │
+                └──────────────────────────────────────────┘
                 │
                 ▼
    binario en ejecución que satisface operacionalmente T
 ```
 
-Un binario está completamente verificado si y solo si *todas* las pasadas
-se descargan. Hasta entonces, la crónica de auditoría registra la brecha
-explícitamente — qué pasadas están descargadas, cuáles portan IOUs y
-cuáles dependen solo de revisión. La frontera de confianza es enumerable.
+Un binario está completamente verificado si y solo si *todas* las pasadas se
+descargan. De lo contrario, la crónica de auditoría registra la brecha de forma
+explícita — qué pasadas están descargadas, cuáles delegan en marcos citados,
+cuáles portan IOUs y cuáles dependen solo de revisión — para que la frontera de
+confianza siga siendo enumerable.
 
 ## 6. Por qué importa en la práctica {#6-why-this-matters-in-practice}
 
-Sin atestación de generación de código, la brecha «el núcleo admitió T
-pero LLVM podría compilarlo mal» resulta invisible para la crónica de
-auditoría. Un error en (por ejemplo) la construcción SSA produciría
-silenciosamente un binario que viola T aun cuando `verum verify` informe
-éxito.
+Sin atestación de generación de código, la brecha «el núcleo admitió `T` pero
+LLVM podría compilarlo mal» resulta invisible para la crónica de auditoría. Un
+error en (por ejemplo) la construcción SSA produciría silenciosamente un
+binario que viola `T` aun cuando `verum verify` informe éxito.
 
-CompCert demostró que esta brecha puede cerrarse para un compilador C
-real. Verum está en marcha en el mismo proyecto para la canalización
-VBC → LLVM → máquina.
+CompCert demostró que esta brecha puede rastrearse y cerrarse pasada por pasada
+para un compilador C realista. Verum aplica la misma disciplina de atestación
+por pasada a la canalización VBC → LLVM → código máquina.
 
-El papel de la puerta de auditoría es la *honestidad sobre el estado
-actual*: los auditores que leen la crónica de un binario compilado con
-Verum ven exactamente qué pasadas tienen demostraciones descargadas y
-cuáles dependen de confianza por revisión de código.
+El papel de la puerta de auditoría es la contabilidad explícita de la frontera
+de confianza: los auditores que leen la crónica de un binario compilado con
+Verum ven qué pasadas tienen demostraciones descargadas, cuáles portan IOUs
+nombrados y cuáles dependen de la revisión de código.
 
-## 7. La hoja de ruta de mecanización {#7-the-mechanisation-roadmap}
+## 7. Puertas de auditoría de mecanización relacionadas {#7-the-mechanisation-roadmap}
 
-La hoja de ruta completa se rastrea en el módulo
-`mechanisation_roadmap` y se expone mediante:
+El seguimiento de mecanización por área reside en
+`verum_kernel::mechanisation_roadmap` y `verum_kernel::codegen_attestation`, y
+se expone mediante tres opciones de auditoría:
 
-- `verum audit --htt-roadmap` — hoja de ruta de mecanización de Lurie HTT.
-- `verum audit --ar-roadmap` — hoja de ruta de mecanización de estabilidad
-  de Arnold.
-- `verum audit --codegen-attestation` — la hoja de ruta de pasadas de
-  generación de código (esta puerta).
-
-Las tres puertas de hoja de ruta cubren conjuntamente la trayectoria
-completa de Verum hacia la «paridad de compilación verificada».
+- `verum audit --htt-roadmap` — tabla de cobertura de mecanización de la teoría
+  de topos superiores (HTT) de Lurie (`Mechanised`, `Partial`, `AxiomCited`,
+  `Pending`).
+- `verum audit --ar-roadmap` — tabla de cobertura de mecanización de categorías
+  localmente presentables de Adámek-Rosický.
+- `verum audit --codegen-attestation` — rastreador de atestación de generación
+  de código por pasada (esta puerta).
 
 ## 8. Referencias cruzadas {#8-cross-references}
 
@@ -266,7 +285,7 @@ completa de Verum hacia la «paridad de compilación verificada».
 - [Puertas de solidez](./soundness-gates.md) — la formalización a nivel
   de predicados.
 - [Protocolo de auditoría](../architecture-types/audit-protocol.md) —
-  el catálogo completo de ~45 puertas.
+  el catálogo completo de puertas de auditoría.
 - [Arquitectura → generación de código](../architecture/codegen.md) — la
   canalización de generación de código a nivel de implementación.
 - [Arquitectura → bytecode VBC](../architecture/vbc-bytecode.md) — la

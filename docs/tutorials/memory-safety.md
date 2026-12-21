@@ -25,7 +25,7 @@ basic familiarity with `&T`.
 
 | Tier | Syntax          | Runtime cost                              | Invariant provided by     |
 |------|-----------------|-------------------------------------------|---------------------------|
-| 0    | `&T`            | 1.2–1.7 ns (≤ 15 ns design target) | CBGR generation counter   |
+| 0    | `&T`            | < 15 ns design target                     | CBGR generation counter   |
 | 1    | `&checked T`    | 0 ns                                      | Compiler escape analysis  |
 | 2    | `&unsafe T`     | 0 ns                                      | You, with `// SAFETY: …`  |
 
@@ -44,19 +44,22 @@ Create `src/lib.vr`:
 ```verum
 public type Node<T> is {
     value: T,
-    next:  Maybe<Heap<Node<T>>>,
-    prev:  Maybe<Heap<Node<T>>>,
+    next:  Maybe<Int>,
+    prev:  Maybe<Int>,
 };
 
 public type DllT0<T> is {       // tier 0 — plain &T throughout
-    head: Maybe<Heap<Node<T>>>,
-    tail: Maybe<Heap<Node<T>>>,
-    len:  Int,
+    nodes: List<Node<T>>,
+    head:  Maybe<Int>,
+    tail:  Maybe<Int>,
 };
 ```
 
-A doubly-linked list has *two* pointers per node (forward and
-backward) — a classic example where ownership is ambiguous.
+A doubly-linked list has *two* links per node (forward and backward) — a
+classic example where single-owner pointer graphs get awkward. Storing the
+nodes in a backing `List<Node<T>>` with index links keeps ownership single
+and unambiguous while every traversal yields plain Tier-0 `&Node<T>` and
+`&T` references.
 
 ## Step 2 — Tier 0: the managed DLL
 
@@ -64,41 +67,48 @@ Implement the default `DllT0`:
 
 ```verum
 // src/t0.vr
-mount .self.lib.*;
+mount super.lib.*;
 
 implement<T> DllT0<T> {
     public fn new() -> Self {
-        Self { head: Maybe.None, tail: Maybe.None, len: 0 }
+        Self { nodes: List.new(), head: Maybe.None, tail: Maybe.None }
+    }
+
+    public fn len(&self) -> Int {
+        self.nodes.len()
     }
 
     public fn push_front(&mut self, value: T) {
-        let new_node = Heap.new(Node {
+        let idx = self.nodes.len();
+        self.nodes.push(Node {
             value,
-            next: self.head.clone(),
+            next: self.head,
             prev: Maybe.None,
         });
 
-        if let Maybe.Some(old_head) = &self.head {
-            old_head.as_mut().prev = Maybe.Some(new_node.clone());
-        } else {
-            self.tail = Maybe.Some(new_node.clone());
+        match self.head {
+            Maybe.Some(old_head) => {
+                self.nodes[old_head].prev = Maybe.Some(idx);
+            }
+            Maybe.None => {
+                self.tail = Maybe.Some(idx);
+            }
         }
-        self.head = Maybe.Some(new_node);
-        self.len += 1;
+        self.head = Maybe.Some(idx);
     }
 
-    public fn iter(&self) -> impl Iterator<Item = &T> {
+    public fn iter(&self) -> implement Iterator<Item = &T> {
         gen{
-            node.value for node in self.node_iter()
+            &node.value for node in self.node_iter()
         }
     }
 
     fn* node_iter(&self) -> &Node<T> {
-        let mut current = self.head.as_ref();
-        while let Maybe.Some(n) = current {
-            let node = n.as_ref();
+        let mut current = self.head;
+        while let Maybe.Some(idx) = current {
+            let node = &self.nodes[idx];
             yield node;
-            current = node.next.as_ref();
+            current = node.next;
         }
     }
 }
@@ -110,10 +120,10 @@ Run:
 $ verum run
 ```
 
-Every `&self` and every `&Node<T>` in the `node_iter` is a **tier 0
-reference** — 1.2–1.7 ns per dereference. For a DLL traversal, this is
-fine — the generation check protects you from use-after-free and
-mid-iteration mutation.
+Every `&self` and every `&Node<T>` in `node_iter` is a **tier 0
+reference** — guarded by a CBGR generation and epoch check (with a < 15 ns
+design target). For a DLL traversal, this protects you from use-after-free
+and invalidation while avoiding manual lifetime annotations.
 
 ### Check the generated code
 
@@ -147,31 +157,28 @@ analysis visible:
 // src/t1.vr
 public fn sum_t1(list: &checked DllT0<Int>) -> Int {
     let mut total = 0;
-    for &v in list.iter() {
-        total += v;
+    for v in list.iter() {
+        total += *v;
     }
     total
 }
 ```
 
-`&checked DllT0<Int>` forces the compiler to prove the reference
-cannot escape. If escape analysis fails, the compile is expected to
-fail with a diagnostic — this page's transcript for that has been
-removed rather than corrected: every `error[V####]: ...
---> file:line:col` transcript checked elsewhere on this site today
-turned out to be fabricated in shape (real `verum verify` output is a
-per-function report with a raw counter-example, not a source-anchored
-diagnostic — see [tooling → LSP](/docs/tooling/lsp#diagnostics) for a
-captured example), and this specific one was not independently
-reproduced before that pattern was found.
+`&checked DllT0<Int>` requires the compiler's escape analysis to prove the
+reference cannot escape its scope. If escape analysis cannot prove
+locality, compilation fails with a diagnostic; run `verum analyze --escape`
+to inspect why a reference stayed at Tier 0.
 
-## Step 4 — Tier 2: `&unsafe` for the raw path
+## Step 4 — Tier 2: `&unsafe` and raw pointers for the C-ABI path
 
-For a DLL implementation that compiles to a C-ABI-compatible struct,
-drop to tier 2:
+For a DLL layout that compiles to a C-ABI-compatible structure, drop to
+raw pointers (`*mut T`) and Tier-2 `&unsafe` references:
 
 ```verum
 // src/t2.vr
+mount core.intrinsics.memory.{null_ptr_mut, ptr_is_null, ptr_write};
+mount core.mem.{Layout, cbgr_alloc};
+
 @repr(C)
 public type RawNode<T> is {
     value: T,
@@ -188,17 +195,26 @@ public type RawDll<T> is {
 
 implement<T> RawDll<T> {
     public fn new() -> Self {
-        Self { head: null_mut(), tail: null_mut(), len: 0 }
+        Self {
+            head: null_ptr_mut<RawNode<T>>(),
+            tail: null_ptr_mut<RawNode<T>>(),
+            len: 0,
+        }
     }
 
-    // SAFETY: `value` must be valid for reading; called in exclusive-access
-    //         mode only; no external references to `self.head` exist.
+    // SAFETY: called with exclusive access to `self`; no external pointers
+    //         alias `self.head`; allocated nodes are reclaimed via `cbgr_dealloc`.
     public unsafe fn push_front(&mut self, value: T) {
         let layout = Layout.new<RawNode<T>>();
-        let new_node: *mut RawNode<T> = alloc(layout) as *mut _;
-        *new_node = RawNode { value, next: self.head, prev: null_mut() };
+        let (raw, _, _) = cbgr_alloc(layout.size(), layout.align()).unwrap();
+        let new_node: *mut RawNode<T> = raw as *mut RawNode<T>;
+        ptr_write(new_node, RawNode {
+            value,
+            next: self.head,
+            prev: null_ptr_mut<RawNode<T>>(),
+        });
 
-        if !self.head.is_null() {
+        if !ptr_is_null(self.head as *const RawNode<T>) {
             (*self.head).prev = new_node;
         } else {
             self.tail = new_node;
@@ -209,9 +225,10 @@ implement<T> RawDll<T> {
 }
 ```
 
-`&unsafe mut` references carry zero runtime check. Every
-dereference must be in an `unsafe` block, and you document the
-safety invariant with `// SAFETY:` comments.
+Tier-2 `&unsafe T` / `&unsafe mut T` references and raw `*const T` / `*mut T`
+pointers carry zero runtime CBGR check. Every dereference requires an
+`unsafe` block or `unsafe fn`, and you document the safety invariant with
+`// SAFETY:` comments.
 
 Use tier 2 when:
 
@@ -257,48 +274,48 @@ The compiler prints promotion/rejection reasons via
 
 ## Step 6 — Build and benchmark
 
-Configure three builds:
+Configure the project's CBGR policy in `verum.toml` under `[runtime]`,
+or override it from the CLI with `--refs` / `--cbgr`:
 
 ```toml
 # verum.toml
-[profile.managed]
-runtime.cbgr_mode = "managed"     # all refs stay tier 0
-
-[profile.checked]
-runtime.cbgr_mode = "checked"     # promote aggressively
-
-[profile.mixed]
-runtime.cbgr_mode = "mixed"       # default
+[runtime]
+cbgr_mode = "mixed"       # managed | checked | mixed | unsafe
 ```
+
+Compare the three safe modes with `verum build` and `verum bench`:
 
 ```bash
-$ verum build --profile managed --release
-$ verum bench
-   dll-push-front/managed  11.8 ns/op
-   dll-push-front/mixed     7.4 ns/op
-   dll-push-front/checked   4.2 ns/op
+$ verum build --refs managed --release
+$ verum build --refs mixed --release
+$ verum build --refs checked --release
+$ verum bench --cbgr managed
+$ verum bench --cbgr mixed
+$ verum bench --cbgr checked
 ```
 
-The numbers above are for the whole `push_front`, not for a bare
-reference check — that is 1.2–1.7 ns, and 15 ns
-is the design CEILING rather than the cost. The `managed` profile always
-runs the check; `mixed` eliminates
-the check where provably safe (the default); `checked` forces the
-compiler to prove every `&T` safe or fail.
+- `managed` keeps every `&T` at Tier 0 with runtime CBGR validation
+  (designed for a < 15 ns check ceiling).
+- `mixed` (the default) promotes provably non-escaping references to
+  Tier 1 (`0 ns`) automatically while keeping escaping references at
+  Tier 0.
+- `checked` requires escape analysis to prove every `&T` safe at
+  compile time and rejects references that cannot be promoted.
 
 ## What you learned
 
-- **Tier 0** (`&T`) is the default — a 1.2–1.7 ns safety check, suitable for
-  everything by default.
+- **Tier 0** (`&T`) is the default — runtime CBGR generation/epoch
+  validation (< 15 ns design target), suitable for general code without
+  manual lifetime annotations.
 - **Tier 1** (`&checked T`) is what tier 0 **compiles to** when
   escape analysis succeeds. Use the explicit form when you want to
   guarantee a function signature is zero-cost.
-- **Tier 2** (`&unsafe T`) is for FFI and low-level code that owns
-  its safety proof.
+- **Tier 2** (`&unsafe T`) and raw pointers (`*const T` / `*mut T`) are
+  for FFI and low-level code that owns its safety proof.
 - The compiler's **CBGR pass** promotes where safe and reports the
   result via `verum analyze --escape`.
-- The `[runtime].cbgr_mode` manifest field lets you pick the
-  policy per profile.
+- The `[runtime].cbgr_mode` manifest field and `--refs` / `--cbgr` CLI
+  flags select the policy per build or benchmark run.
 
 ## Further reading
 
@@ -311,7 +328,8 @@ compiler to prove every `&T` safe or fail.
   `ThinRef` / `FatRef` layout, generation counter semantics.
 - **[cookbook/references](/docs/cookbook/references)** — task-oriented
   reference recipes.
-- **[cookbook/arenas](/docs/cookbook/arenas)** — typed arenas, the
-  common alternative to DLLs.
+- **[cookbook/arenas](/docs/cookbook/arenas)** — byte bump arenas with
+  chunked pinning growth and O(1) generation reset, an alternative to
+  per-node heap allocation.
 - **[cookbook/shared-ownership](/docs/cookbook/shared-ownership)** —
   `Shared<T>`, `Weak<T>`.

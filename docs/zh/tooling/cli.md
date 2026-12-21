@@ -4,7 +4,7 @@ title: "命令行界面 (CLI)"
 description: "Verum 文档：命令行界面 (CLI)。"
 locale: "zh"
 canonicalId: "tooling/cli"
-canonicalSha256: "a074961076402aa5"
+canonicalSha256: "223314d0e125d79d"
 slug: "/zh/docs/tooling/cli"
 ---
 
@@ -15,8 +15,8 @@ slug: "/zh/docs/tooling/cli"
 ## 项目生命周期 {#project-lifecycle}
 
 ```bash
-verum new <name>                     # 创建新项目
-verum init [path]                    # 初始化现有目录
+verum new <name> [--profile application|systems|research] [--template binary|library|web-api|cli-app] [--lib]
+verum init --profile application|systems|research [--template ...] [--lib] [--force] [--name NAME]
 verum deps add <pkg> [--version X] [--dev] [--build]
 verum deps remove <pkg> [--dev] [--build]
 verum deps update [<pkg>]
@@ -164,13 +164,13 @@ verum lint [--fix] [--deny-warnings] [--profile NAME] [--explain RULE] \
 verum fmt [--check]
 ```
 
-`verum lint` 运行两个协同引擎：一条快速文本扫描路径（20 条规则——Rust 习惯残留、缺失上下文声明、CBGR（基于能力与代际的引用）热点路径等）以及一条 AST 驱动路径（精化类型与其他依托结构化证据的 Verum 独有规则）。目前内置的全部规则见 **[参考 → Lint 规则](/zh/docs/reference/lint-rules)**，引擎设计见 **[架构 → Lint 引擎](/zh/docs/architecture/lint-engine)**，pre-commit / CI / 迁移方案见 **[实战指南 → Linter 配方](/zh/docs/cookbook/linter-recipes)**。
+`verum lint` 运行两个协同引擎：一条快速文本扫描路径（20 条规则——Rust 习惯残留、缺失上下文声明、CBGR（基于能力与代际的引用）热点路径等）以及一条 AST 驱动路径（精化类型与其他依托结构化证据的 Verum 独有规则）。内置规则集见 **[参考 → Lint 规则](/zh/docs/reference/lint-rules)**，引擎设计见 **[架构 → Lint 引擎](/zh/docs/architecture/lint-engine)**，pre-commit / CI / 迁移方案见 **[实战指南 → Linter 配方](/zh/docs/cookbook/linter-recipes)**。
 
 各验证模式映射至 **[验证 → 渐进式验证](/zh/docs/verification/gradual-verification)** 中记录的策略。
 
 ### 审计子命令 —— `verum audit` {#audit-subcommands}
 
-`verum audit` 是全项目范围的信任边界工具。截至当前版本，它提供约 **48 个门控（gate）**，按八个分段组织，并附带 `--bundle` 聚合器。每个门控同时输出人类可读文本和结构化 JSON（位于 `audit-reports/*.json` 下）；JSON 受 `schema_version` 钉选以供归档使用。谓词级形式化定义见[验证 → 可信度门控](../verification/soundness-gates.md)；工作流程见[ATS-V → 审计协议](../architecture-types/audit-protocol.md)。
+`verum audit` 是全项目范围的信任边界工具。它提供 **54 个门控（gate）**，按九个分段组织，并附带 `--bundle` 聚合器。每个门控同时输出人类可读文本和结构化 JSON（位于 `target/audit-reports/*.json` 下）；JSON 受 `schema_version` 钉选以供归档使用。谓词级形式化定义见[验证 → 可信度门控](../verification/soundness-gates.md)；工作流程见[ATS-V → 审计协议](../architecture-types/audit-protocol.md)。
 
 #### 内核可信度分段（13 个门控） {#kernel-soundness-band-13-gates}
 
@@ -237,12 +237,12 @@ verum fmt [--check]
 | `--cross-format` | 跨格式覆盖矩阵（Lean / Coq / Dedukti / Metamath / Isabelle） |
 | `--owl2-classify` | OWL 2 子类闭包 + 循环 / 不相交性违规 |
 
-#### 路线图与覆盖率分段（6 个门控） {#roadmap-coverage-band-6-gates}
+#### 机械化与覆盖率分段（6 个门控） {#mechanisation-coverage-band-6-gates}
 
 | 标志 | 验证内容 |
 |------|----------|
-| `--htt-roadmap` | Lurie HTT 机械化路线图状态 |
-| `--ar-roadmap` | Arnold-Stability 机械化路线图状态 |
+| `--htt-roadmap` | Lurie HTT 机械化覆盖率状态 |
+| `--ar-roadmap` | Adámek-Rosický 机械化覆盖率状态 |
 | `--manifest-coverage` | 按内核组件清单对比清单与文件系统的覆盖率 |
 | `--mls-coverage` | MSFS 语料库覆盖率分类 |
 | `--verify-ladder` | 按 cog 枚举验证策略阶梯（ladder） |
@@ -255,6 +255,15 @@ verum fmt [--check]
 | `--proof-term-library` | 规范证明项示例清单 |
 | `--signatures` | 跨格式往返签名审计 |
 | `--docker` | 容器镜像可复现性检查 |
+
+#### 预编译标准库与注册表分段（4 个门控） {#precompiled-stdlib-registry-band-4-gates}
+
+| 标志 | 验证内容 |
+|------|----------|
+| `--stdlib-layers` | 针对嵌入式标准库归档的 runtime / proof / meta 分层分类 |
+| `--proof-archive` | 解码嵌入式归档的 `theorems` 表并重新检查每条消解回执 |
+| `--cross-format-roundtrip` | 逐定理 Coq / Lean 4 导出及外部工具往返检查 |
+| `--attribute-registry` | 导出编译器识别的每一个属性及其作用目标与元数 |
 
 #### 领域专用派发器分段 {#domain-specific-dispatcher-band}
 
@@ -406,7 +415,7 @@ verum cert-replay formats     [--output ...]
 verum cert-replay backends    [--output ...]
 ```
 
-SMT 证书检查与适配器报告。仅内核适配器会检查完整性与结构；它并不确立逻辑有效性，也不会将求解器从可信计算基中移除。外部推理回放适配器尚未实现。两条回放命令都会输出报告并在缺少证明权威时失败，包括未指定 `--require-consensus` 的交叉检查。结果含义与限制见 [SMT 证书检查](/zh/docs/tooling/cert-replay)。
+SMT 证书检查与适配器报告。仅内核适配器会检查完整性与结构；它并不确立逻辑有效性，也不会将求解器从可信计算基中移除。不支持外部推理回放适配器。两条回放命令都会输出报告并在缺少证明权威时失败，包括未指定 `--require-consensus` 的交叉检查。结果含义与限制见 [SMT 证书检查](/zh/docs/tooling/cert-replay)。
 
 ## 持续基准测试 {#continuous-benchmarking}
 
@@ -418,7 +427,7 @@ verum benchmark compare [--system <S>]… --suite-name <N> [--theorem <T>]…
 verum benchmark metrics [--format plain|json|markdown|csv]
 ```
 
-与 Coq / Lean4 / Isabelle / Agda 在九项规范指标（内核代码行数、编译速度、内存峰值、跨格式导出覆盖率、策略库覆盖率、信任分散度、LLM 策略接受率等）上的正面对比表面。Markdown 输出会用 `⭐` 标注每项指标的领先单元格。完整指南见 **[工具链 → 持续基准测试](/zh/docs/tooling/benchmarking)**。
+与 Coq / Lean4 / Isabelle / Agda 在九项规范指标（内核代码行数、编译速度、内存峰值、跨格式导出覆盖率、策略库覆盖率、信任分散度、LLM 策略接受率等）上的正面对比表面。Markdown 输出会高亮标注每项指标的领先单元格。完整指南见 **[工具链 → 持续基准测试](/zh/docs/tooling/benchmarking)**。
 
 ## 论文文档自动生成 {#auto-paper-documentation}
 
@@ -541,11 +550,7 @@ verum arch check   <file.vr> [--format plain|json] [--strict]
 | `catalog` | 带有稳定编码 `ATS-V-AP-NNN` 的反模式目录，共 40 项。等价于过滤至目录表的 `verum audit --arch-discharges`。 |
 | `check`   | 检查单个 `.vr` 文件上的 ATS-V 不变量：解析文件，遍历每条模块声明，读取 `@arch_module(...)`，运行目录检查并报告违规。未标注该注解的模块将空洞通过（vacuously）。 |
 
-:::note{title="本页面曾列出的三个名称并不存在"}
-`verum arch primitives`、`verum arch rules` 与 `verum arch graph` 曾在本页面中各自附带标志与说明列出；但这三者都会返回 `error: unrecognized subcommand`（已对照 `verum arch --help` 打印的子命令清单核实）。`rules` 一行曾承诺的内核规则清单确实存在，但它是审计工具的一个分段——`verum audit --kernel-rules`——而非此处的子命令。目前没有任何命令可以打印 ATS-V 原语清单或 `composes_with` 图。
-:::
-
-目录本身见 **[架构即类型 → 反模式概览](/zh/docs/architecture-types/anti-patterns)**。
+内核推理规则清单请使用 `verum audit --kernel-rules`。目录本身见 **[架构即类型 → 反模式概览](/zh/docs/architecture-types/anti-patterns)**。
 
 ## Cubical / HoTT 原语（`verum cubical`） {#cubical-hott-primitives-verum-cubical}
 
@@ -563,7 +568,7 @@ verum cubical face <formula> [--output ...]
 verum import --from owl2-fs <FILE> [--output PATH]
 ```
 
-`verum export` 的逆操作。读取外部知识库格式并生成带有对应强类型属性的 `.vr` 文件。目前支持 OWL 2 函数式语法（Functional-Style Syntax）；可与 `verum export --to owl2-fs` 往返转换。
+`verum export` 的逆操作。读取外部知识库格式并生成带有对应强类型属性的 `.vr` 文件。支持 OWL 2 函数式语法（Functional-Style Syntax）；可与 `verum export --to owl2-fs` 往返转换。
 
 Coq / Lean4 / Mizar / Isabelle 定理导入见上方的 `verum foreign-import`。
 
@@ -642,7 +647,7 @@ verum hooks status
 ## Shell 自动补全（`verum completions`） {#shell-completions-verum-completions}
 
 ```bash
-verum completions <bash|zsh|fish|powershell> > <DEST>
+verum completions <bash|elvish|fish|powershell|zsh> > <DEST>
 ```
 
 生成指定 shell 的补全脚本。将其放入 shell 的补全路径（例如 `~/.zsh/completions/_verum`）即可为所有 `verum` 子命令与标志启用 Tab 补全。
@@ -677,18 +682,22 @@ verum version [--verbose]
 
 外部证明格式 `lean`、`coq`、`dedukti`、`agda` 与 `metamath` 会被识别，但在创建或替换文件前即被拒绝：它们的导出器无法保持精确的原命题与证明。`export-proofs` 具有相同限制。独立的原生认证路径见 **[验证 → 证明导出](/zh/docs/verification/proof-export)**。
 
-## 全局标志 {#global-flags}
+## 全局与共享编译标志 {#global-and-shared-compilation-flags}
 
 ```
---tier 0|1|2|3          # 覆盖执行层级
--Z <flag=value>         # 不稳定 / 实验性特性标志
--D <lint>               # 拒绝 lint（deny）
--W <lint>               # lint 警告（warn）
--A <lint>               # 允许 lint（allow）
--F <lint>               # 禁止 lint（forbid）
+--verbose / -v          # 详细输出（全局）
+--quiet / -q            # 抑制非必要输出（全局）
+--color auto|always|never
+--tier interpret|aot|check  # 覆盖执行层级
+--cbgr managed|checked|mixed|unsafe
+-Z <key=value>          # 清单 / 语言特性覆盖
+-D <lint>               # 拒绝 lint（`verum build`）
+-W <lint>               # lint 警告（`verum build`）
+-A <lint>               # 允许 lint（`verum build`）
+-F <lint>               # 禁止 lint（`verum build`）
 ```
 
-在任何编译代码的命令（`build`、`run`、`test`、`check`、`fmt`、`lint`、`doc`、`lsp`、`dap`）中均接受 `-Z` 与 `-D/-W/-A/-F`。
+`--tier`、`--cbgr` 与 `-Z` 由编译和配置子命令接受（`build`、`run`、`test`、`bench`、`check`、`fmt`、`lint`、`doc`、`repl`、`lsp`、`dap`、`config show`、`config validate`）。`-D`、`-W`、`-A` 和 `-F` 用于在 `verum build` 上控制 lint 级别。
 
 ## 环境变量 {#environment-variables}
 

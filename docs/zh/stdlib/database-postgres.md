@@ -4,7 +4,7 @@ description: "PostgreSQL v3 线协议的纯 Verum 实现——无 libpq，无 FF
 status: partial
 locale: "zh"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "785ab1aba33f1458"
+canonicalSha256: "af167eee0b6ad1c3"
 slug: "/zh/docs/stdlib/database-postgres"
 ---
 
@@ -90,7 +90,7 @@ mount core.database.postgres.{
 with_transaction(&mut conn, |c| {
     c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)".into())?;
     c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1".into())?;
-    Ok(())
+    Result.Ok(())
 })?;
 ```
 
@@ -108,7 +108,7 @@ with_transaction(&mut conn, |c| {
 
 ## 查询取消 {#query-cancellation}
 
-Postgres 协议 §6.1.7：取消请求必须通过*独立的* TCP 连接发送（原套接字正被当前查询占用）。驱动从启动阶段的 `BackendKeyData` 帧中捕获 `(process_id, secret_key)`，并提供两个入口：
+Postgres 协议 §6.1.7：取消请求必须通过*独立的* TCP 连接发送（原套接字正被活跃查询占用）。驱动从启动阶段的 `BackendKeyData` 帧中捕获 `(process_id, secret_key)`，并提供两个入口：
 
 ```verum
 // 便捷形式 —— 使用连接中保存的 backend_key。
@@ -209,9 +209,9 @@ let chunks = copy_out(&"users".into())
 | `wire.backend` | `parse_backend(frame, formats)` → `BackendMessage`；`BmAuth` / `BmReadyForQuery` / `BmRowDescription` / `BmDataRow` / `BmCommandComplete` / `BmError` / `BmNotice` / `BmNotification` / `BmCopyInResponse` / `BmCopyOutResponse` / `BmCopyData` / `BmCopyDone` / `BmParseComplete` / `BmBindComplete` / `BmCloseComplete` 等 |
 | `wire.types` | `BE_*` / `FE_*` 字节常量、`TX_*` 状态字节、`AUTH_*` SASL 子代码 |
 
-在 `DataRow` 中，列长度 `-1` 表示 SQL NULL，长度零表示存在的空值。两个行解码器都会拒绝截断的列、其他负长度以及声明列数之后的多余字节。基于 arena 的解码器会回滚失败行产生的分配。
+在 `DataRow` 中，列长度 `-1` 表示 SQL NULL，长度零表示存在的空值。两个行解码器都会拒绝截断的列、其他负长度以及声明列数之后的多余字节。`parse_data_row_arena(payload, formats, arena)` 会将每个非 NULL 列解码到连接的 `SpindleArena` 中，作为包装在 `ArenaWireRow` 里的 `ArenaSlice`，并在逐行 `ArenaScope` 内执行，从而使失败行能够回滚其部分分配。
 
-请使用产生基于 arena 的行的同一个连接 arena 来读取它们。当底层缓冲区增长时，切片会跟随其分配移动。丢弃查询作用域会使其内部产生的所有分配失效（包括存在的空字段），而更早的分配仍保持可读。重置或销毁 arena 会使其所有切片失效。若需在此之后继续保留字节，请在切片仍有效时调用 `slice.to_owned(&arena)`。
+请使用产生基于 arena 的行的同一个 `SpindleArena` 来读取它们。由于 `SpindleArena` 委派给 `GenerationalArena` 的分块固定扩容机制，扩容 arena 时会分配一块新块并将之前的块原地固定，而不会搬迁或释放原有内存；无论在行内还是跨多行发生 arena 扩容，已解码的 `ArenaSlice` 值和 `ArenaWireRow` 结果都会在其底层地址处保持存活。丢弃查询作用域（`ArenaScope.discard` / `with_query_scope`）会跨越该作用域内新增的所有块回滚快照，并使该作用域内产生的分配失效（包括存在的空字段），同时让先前作用域中的分配保持可读。重置（`SpindleArena.reset()`，在池化连接健康归还时运行）会释放已退役块、复用活跃缓冲区并推进共享代数，从而使重置前的所有 `ArenaSlice` 和 `ArenaWireRow` 变为陈旧；`destroy()` 会释放所有块并使全部切片失效。若需在作用域回滚或 arena 重置之后继续保留列字节，请在切片仍存活时调用 `slice.to_owned(&arena)`。
 
 ## 二进制类型编解码器 {#binary-type-codecs}
 
@@ -234,9 +234,9 @@ let chunks = copy_out(&"users".into())
 | `INET` / `CIDR` | ✓ | ✓ | 地址族字节 + 前缀长度。 |
 | `MACADDR` / `MACADDR8` | ✓ | ✓ | 6 / 8 字节。 |
 | `BIT` / `VARBIT` | ✓ | ✓ | 带长度前缀。 |
-| **`NUMERIC`** | ✓ | ✓ V0/V1 | V0 整数快速路径；V1 文本 → 通过 `Decimal` 转为二进制。 |
-| **`tsvector`** | ✓ | — | V0 仅支持解码；编码通过服务端的 `to_tsvector` 完成。 |
-| **`composite` / `record`** | ✓ | ✓ | 每个字段为 `(type_oid, ArenaSlice)`；从 Verum 记录值自动编码为 V1 特性。 |
+| **`NUMERIC`** | ✓ | ✓ | 整数快速路径，以及 `Decimal` / `BigDecimal` / 文本二进制编码器。 |
+| **`tsvector`** | ✓ | — | 支持二进制解码；编码通过服务端的 `to_tsvector` 完成。 |
+| **`composite` / `record`** | ✓ | ✓ | 通过 `decode_composite` / `encode_composite` 为每个字段提供 `(type_oid, ArenaSlice)`。 |
 | 上述所有 `T` 对应的 **`array<T>`** | ✓ | ✓ | 头部 + 逐元素分发。 |
 | `range<T>` | ✓ | ✓ | `(lower, upper, flags)`。 |
 
@@ -300,7 +300,7 @@ mount core.database.postgres.row.PgRow;
 let guard = pool.acquire().await?;
 let row_result = guard.query_one(
     &"SELECT id, name, active, created_at FROM users WHERE id = $1".into(),
-    [Some(TvInt4(42))],
+    [Maybe.Some(TvInt4(42))],
 ).await;
 guard.release().await;
 let row: PgRow = row_result?;
@@ -316,16 +316,16 @@ Getter 覆盖范围：
 
 | 方法 | OID 族 | 线协议格式 | NULL 处理 |
 |---|---|---|---|
-| `get_text` / `get_text_opt` | `TEXT`、`VARCHAR`、`BPCHAR` | UTF-8（TEXT 与 BINARY 收敛一致） | `_opt` 返回 `Ok(None)` |
+| `get_text` / `get_text_opt` | `TEXT`、`VARCHAR`、`BPCHAR` | UTF-8（TEXT 与 BINARY 收敛一致） | `_opt` 返回 `Result.Ok(Maybe.None)` |
 | `get_bool` | `BOOL` | `t`/`f`（TEXT）或 `0x00`/`0x01`（BINARY） | 报错 |
-| `get_int` / `get_int_opt` | `INT2`、`INT4`、`INT8` | `parse_int`（TEXT）或符号扩展大端序（BINARY） | `_opt` 返回 `Ok(None)` |
+| `get_int` / `get_int_opt` | `INT2`、`INT4`、`INT8` | `parse_int`（TEXT）或符号扩展大端序（BINARY） | `_opt` 返回 `Result.Ok(Maybe.None)` |
 | `get_bytes` | `BYTEA` | 按 `bytea_output=hex` 为 `\x<hex>`（TEXT）或原始字节（BINARY） | 报错 |
-| `get_timestamp` / `get_timestamp_opt` | `TIMESTAMP`、`TIMESTAMPTZ` | postgres `YYYY-MM-DD HH:MM:SS+00` → RFC 3339 | `_opt` 返回 `Ok(None)` |
+| `get_timestamp` / `get_timestamp_opt` | `TIMESTAMP`、`TIMESTAMPTZ` | postgres `YYYY-MM-DD HH:MM:SS+00` → RFC 3339 | `_opt` 返回 `Result.Ok(Maybe.None)` |
 | `get_text_array` | `_text`（1009）、`_varchar`（1015）、`_bpchar`（1014） | `{a,b,"c"}` 字面量（TEXT）或一维数组（BINARY）。空二进制数组可以具有零维。 | SQL NULL 元素生成 `""`。带引号的元素 `"NULL"` 保留其文本。 |
 
 另附自省接口：`column_count()`、`column_index(name) -> Maybe<Int>`、`is_null(name) -> Bool`，以及用于适配器装配的 `PgRow.new(description, values)`。类型族不匹配时通过 `DbError.DecodeFailed { fault: DecodeFault { column_index, column_name, expected_type, found_oid, detail } }` 报错；未知列名返回 `DbError.Adapter("PG_ROW_COL_NOT_FOUND")`。
 
-**NULL 约束。** 当列为 SQL-NULL 时，`get_X` 报错；`get_X_opt` 返回 `Ok(None)`。查询可空列的调用方**必须**使用 `_opt` 形式——在 NULL 列上使用 `get_text` 属于程序员错误。
+**NULL 约束。** 当列为 SQL-NULL 时，`get_X` 报错；`get_X_opt` 返回 `Result.Ok(Maybe.None)`。查询可空列的调用方**必须**使用 `_opt` 形式——在 NULL 列上使用 `get_text` 属于程序员错误。
 
 ## 参数化查询 API —— `AsyncPgPoolGuard` {#parameterised-query-api-asyncpgpoolguard}
 
@@ -338,7 +338,7 @@ let conn = pool.acquire().await?;
 // 捕获结果，以免普通的查询错误跳过释放步骤。
 let query_result = conn.query(
     &"SELECT * FROM users WHERE active = $1".into(),
-    [Some(TvBool(true))],
+    [Maybe.Some(TvBool(true))],
 ).await;
 conn.release().await;
 let rows: List<PgRow> = query_result?;
@@ -348,12 +348,12 @@ let rows: List<PgRow> = query_result?;
 |---|---|
 | `query` | 所有行，类型为 `List<PgRow>`。 |
 | `query_one` | 第一行 `PgRow`；无可用行时报告 SQLSTATE `02000`。 |
-| `query_one_opt` | 第一行，类型为 `Maybe<PgRow>`，结果为空时返回 `None`。未提供描述信息的行会产生适配器错误。 |
+| `query_one_opt` | 第一行，类型为 `Maybe<PgRow>`，结果为空时返回 `Maybe.None`。未提供描述信息的行会产生适配器错误。 |
 | `execute_with_params` | 文本形式的命令标签，例如 `UPDATE 3`。 |
 
 另附四个无参数委托方法，直接转发给内部的 `AsyncPgConnection`：`execute(sql)`、`simple_query(sql)`、`ping()`、`prepare(sql)`。
 
-**参数编码。** 调用方传入 `List<Maybe<TypedValue>>`——通常通过 `core.database.postgres.wire.typed` 中的 `Tv*` 构造函数构造。`None` 编码为 SQL NULL；`Some(value)` 经过按 OID 分发的二进制编码器，最终写入 Bind 帧的参数区。
+**参数编码。** 调用方传入 `List<Maybe<TypedValue>>`——通常通过 `core.database.postgres.wire.typed` 中的 `Tv*` 构造函数构造。`Maybe.None` 编码为 SQL NULL；`Maybe.Some(value)` 经过按 OID 分发的二进制编码器，最终写入 Bind 帧的参数区。
 
 **结果投影。** `execute_prepared_typed` 返回的 `List<List<TypedValue>>` 中的每个单元格都会通过 `typed_row_to_wire_values` 辅助函数映射为 TEXT 格式的 `WireValue`，因此 Row 门面的 TEXT 解码路径能够统一处理简单查询与类型化预处理语句的结果集。
 
@@ -383,7 +383,7 @@ let rows: List<PgRow> = query_result?;
 
 当消费端收到 WAL 时调用 `update_received`，持久化存储后调用 `confirm_flush`，下游应用完成后调用 `confirm_apply`。跟踪器会报告至已确认刷新位置为止的已应用前缀。其关闭流程会等待周期性反馈停止，并在最终状态帧写入套接字后返回。PostgreSQL 在 `pg_stat_replication` 中将这些报告的位置公开为 `write_lsn`、`flush_lsn` 和 `replay_lsn`。
 
-## 本模块暂未包含的内容 {#what-s-not-in-this-module-yet}
+## 当前限制 {#whats-not-in-this-module-yet}
 
 * 连接池弹性恢复模式（自动重连 + 重试）。
 * `pgvector` 类型化编解码器。

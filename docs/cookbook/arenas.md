@@ -5,12 +5,14 @@ description: Bulk-allocate, bulk-free. Bypass per-object CBGR for request-scoped
 
 # Arenas
 
-An arena is a block of memory that allocates O(1), never frees
-individual items, and invalidates every object at once on one call.
+An arena allocates O(1) via bump-pointer advancement, never frees
+individual items, and invalidates every object at once on a single
+`reset()` call.
 
-`GenerationalArena` does **not** implement `Drop`: the buffer is released
-by an explicit `destroy()`, and `reset()` keeps the buffer while bumping
-the generation. Neither happens by going out of scope.
+`GenerationalArena` does **not** implement `Drop`: memory is released
+by an explicit `destroy()`, while `reset()` frees any retired growth
+chunks, keeps the active buffer for reuse, and bumps the generation.
+Neither happens automatically when a binding goes out of scope.
 
 **When to reach for an arena:**
 
@@ -25,29 +27,47 @@ the generation. Neither happens by going out of scope.
 
 :::caution{title="It is a byte arena, not a slotmap"}
 `GenerationalArena` is **not generic**, and there is no `ArenaHandle<T>`,
-`insert`, `get`, `get_mut` or `remove` — an earlier version of this page
-described all of them. What ships is a bump allocator over a byte
-buffer: it hands back an **address** (`Int`), and a single shared
-generation counter invalidates every outstanding reference at once.
+`insert`, `get`, `get_mut` or `remove`. It is a bump allocator over byte
+chunks: `alloc` returns a raw **address** (`Int`), and a single shared
+generation counter invalidates every outstanding reference at once on
+`reset()`.
 :::
 
 ```verum
 mount core.mem.{GenerationalArena, ArenaConfig};
 
-let mut arena = GenerationalArena.new(4096);       // capacity in BYTES
+// Fixed-size arena (no growth):
+let mut fixed = GenerationalArena.new(4096);       // capacity in BYTES
 
-let addr = arena.alloc(64);                        // 0 when it cannot fit
+// Growable arena with unbounded chunked pinning (max_capacity = 0):
+let mut arena = GenerationalArena.with_config(
+    ArenaConfig.custom(4096, 0, 200),
+);
+
+let addr = arena.alloc(64);                        // 0 on failure
 let aligned = arena.alloc_aligned(64, 32);         // no auto-growth on this path
 
-arena.used()        // bytes handed out         arena.capacity()
-arena.remaining()   // capacity - used          arena.alloc_count()
+arena.used()        // bytes allocated across all live chunks
+arena.capacity()    // byte capacity across all live chunks
+arena.remaining()   // remaining bytes in the active chunk before growth
+arena.alloc_count() // individual allocations since last reset
 arena.generation()  // the stamp for a ThinRef into this arena
-arena.contains_ptr(addr)                           // is this address ours?
+arena.contains_ptr(addr)                           // checks active + retired chunks
 ```
 
-`alloc` grows the buffer when the config allows it; `alloc_aligned` does
-not, because growing moves the base address and the new base need not
-satisfy the alignment the caller asked for. Size an arena that needs
+When a growable arena's active chunk fills, `alloc` uses **chunked pinning
+growth**: it allocates a fresh zeroed chunk and pins the previous chunk in
+place rather than relocating or freeing prior memory. Existing raw pointers
+and internal region handles therefore stay valid at their exact addresses
+across growth until rewound by `restore()`, invalidated by `reset()`, or
+freed by `destroy()`. Setting `max_capacity = 0` in `ArenaConfig.custom`
+permits unbounded growth; any positive `max_capacity` caps total combined
+capacity across all live chunks.
+
+`alloc_aligned` does **not** trigger auto-growth: it returns `0` if the
+aligned allocation exceeds the active chunk's capacity, because freshly
+allocated chunks only guarantee `ARENA_ALIGNMENT` (8-byte) base alignment
+rather than arbitrary caller alignments. Size an arena that requires higher
 alignment up front:
 
 ```verum
@@ -55,15 +75,15 @@ let mut arena = GenerationalArena.with_config(ArenaConfig.fixed(1 << 20));
 ```
 
 The generation is what makes a stale pointer *detectable* rather than
-dangling. `arena.generation()` is the value to stamp into a `ThinRef`
-built over arena memory, so that after a `reset()` the CBGR check on
-that reference fails with `UseAfterFreeError` instead of reading
+silently dangling. `arena.generation()` is the value to stamp into a
+`ThinRef` built over arena memory, so that after a `reset()` the CBGR
+check on that reference fails with `UseAfterFreeError` instead of reading
 recycled bytes.
 
 ```verum
-arena.reset();      // O(1): bumps the generation, rewinds `used` to 0
-                    // the buffer itself is kept and reused
-arena.destroy();    // returns the buffer to the allocator
+arena.reset();      // frees retired chunks, rewinds active chunk `used` to 0,
+                    // keeps active buffer for reuse, and bumps the generation
+arena.destroy();    // frees all chunks (retired + active)
 ```
 
 ---
@@ -71,67 +91,67 @@ arena.destroy();    // returns the buffer to the allocator
 ## Context-scoped allocation
 
 `GenerationalArena` does **not** implement `Allocator`, so it cannot be
-`provide`d. The bump allocator that does is `MemStackAllocator` — the
-four `Allocator` implementors are `GlobalAllocator`, `TieredAllocator`,
-`SimpleAllocator` and `MemStackAllocator`.
+bound to `AllocationContext`. The bump allocator that implements
+`Allocator` is `MemStackAllocator` — the four `Allocator` implementors
+are `GlobalAllocator`, `TieredAllocator`, `SimpleAllocator` and
+`MemStackAllocator`.
 
 ```verum
-mount core.mem.MemStackAllocator;
+mount core.mem.{AllocationContext, AllocationProvider, Allocator, MemStackAllocator};
 
 fn parse(source: &Text) -> Result<Ast, ParseError> {
     let mut bump = MemStackAllocator.init(1 << 20)?;      // 1 MiB
     // `provide` is a STATEMENT, not an expression: the block has no value,
     // so the result leaves through a binding declared outside it.
     let mut ast: Maybe<Ast> = Maybe.None;
-    provide Allocator = bump in {
-        ast = Maybe.Some(parse_body(source));   // every Heap.new inside bumps
+    provide AllocationContext = AllocationProvider.new(&bump as &dyn Allocator) in {
+        ast = Maybe.Some(parse_body(source));
     }
     bump.reset();                      // O(1) rewind for the next parse
     Result.Ok(ast.unwrap())
 }
 ```
 
-Inside the `provide` block, every `Heap.new(...)` allocation routes
-through the bump allocator. Outside the block, normal CBGR allocation
-resumes. `bump.used()` and `bump.peak()` report how much of the
-reservation the batch actually needed.
+Inside the `provide` block, functions declaring `using [AllocationContext]`
+route their allocations through `bump`. Outside the block, the enclosing
+provider resumes. `bump.bytes_used()` and `bump.peak()` report how much of
+the reservation the batch actually consumed.
 
 ---
 
 ## Nested scopes — `snapshot` / `restore`
 
-:::caution{title="`new_region` does not exist"}
-There is no `core.security.new_region` and no `Region<'_, T>`. The
-closure-scoped form this section described was never implemented.
-:::
-
-The arena's scope is explicit rather than lexical, and nesting comes
-from a saved bump position:
+Arena scoping is explicit rather than lexical, and nesting comes from
+saving and restoring a snapshot:
 
 ```verum
-type ArenaSnapshot is { used: Int, alloc_count: Int, generation: Int };
+mount core.mem.{GenerationalArena, ArenaConfig, ArenaSnapshot};
 
-let mut arena = GenerationalArena.new(64 * 1024);
-let mark = arena.snapshot();
+let mut arena = GenerationalArena.with_config(ArenaConfig.default());
+let mark: ArenaSnapshot = arena.snapshot();
 
 let root = parse_into_arena(source, &mut arena);
 let stats = compute_statistics(root);
 
-arena.restore(mark);      // everything allocated since `mark` is gone
+let rewound = arena.restore(mark);      // frees post-mark chunks and rewinds active bump pointer
 ```
 
-`restore` returns `Bool`, and it returns **false** when the snapshot is
-stale — that is, when a `reset()` intervened and bumped the generation.
-Check it rather than discarding it: a false there means the rollback did
-not happen and the bump pointer is wherever `reset` left it.
+`restore` rewinds across chunk boundaries if the arena grew after `mark`:
+it frees the current active chunk and any newer retired chunks, makes the
+snapshot's chunk active again, and rolls back its bump pointer and
+`alloc_count`. `restore` returns `Bool`, and it returns **`false`** when
+the snapshot is stale (different arena, intervening `reset()` or
+`destroy()`, or a snapshot from a discarded rewind branch). Check the
+return value rather than discarding it: a `false` result means the
+rollback did not occur.
 
 :::warning{title="`restore` is weaker than `reset`"}
-`restore` rolls the bump pointer back **without** bumping the
-generation. References into the rolled-back span therefore become
-address-invalid but stay generation-**valid**: the CBGR check passes and
-reads bytes the arena has since handed to someone else. `reset()` is the
-one that makes stale references detectable. Use `restore` only where you
-can see that nothing kept a reference across the mark.
+`restore` rewinds **without** bumping the generation. Raw references into
+the rolled-back span therefore become address-invalid (and freed chunks
+are unmapped) while remaining generation-**valid** for CBGR checks.
+`reset()` is the operation that bumps the generation and makes stale
+references detectable. Use `restore` only when no reference escapes across
+the snapshot mark.
 :::
 
 ---
@@ -178,26 +198,21 @@ fn parse_expr(ctx: &mut ParseCtx, tokens: &mut List<Token>) -> Result<NodeId, Pa
 }
 ```
 
-Wrapping that parse in `provide Allocator = bump` is what makes the
-allocation profile arena-shaped: one reservation up front instead of one
-CBGR allocation per `List` growth, and an O(1) rewind at the end.
-`NodeId` stays `Copy`, so the tree carries no lifetimes either way.
+Wrapping that parse in `provide AllocationContext = AllocationProvider.new(&bump as &dyn Allocator)`
+gives context-aware allocations an arena-shaped profile: one reservation
+up front instead of per-allocation CBGR setup, and an O(1) rewind at the
+end. `NodeId` stays `Copy`, so the tree carries no lifetime annotations.
 
 ---
 
 ## Performance
 
-This page used to carry a table — `Heap<Node>` per node at 145 ms /
-88 MB against `GenerationalArena` at 82 ms / 42 MB on an M3 Max, and
-before that a `new_region` row too. Every row measured an API that does
-not exist, so all of them are removed rather than corrected. No
-replacement figure is quoted here until someone runs the comparison on
-the arena that ships.
-
-The shape of the argument survives the numbers: an arena beats
-per-object heap allocation when the objects are small and the lifetime
-is well-scoped, because it trades N allocations and N CBGR stamps for
-one reservation and one generation bump.
+An arena outperforms per-object heap allocation when objects are small and
+share a well-scoped batch lifetime: it trades N individual allocations and
+N CBGR headers for bump-pointer allocation across contiguous pinned chunks
+and a single generation bump on `reset()`. Benchmark your workload on your
+target tier (`verum bench`) to measure the gain against `Heap<T>` and
+`List<T>` storage.
 
 ---
 
@@ -206,16 +221,20 @@ one reservation and one generation bump.
 - **Do not hold an address past a `reset()` or `destroy()`.** A
   reference stamped with the old generation fails the CBGR check on the
   next deref — that is the arena working, not a bug to route around.
-- **`alloc` answers `0` on failure**, it does not return a `Result`.
-  Check it. `alloc_aligned` additionally refuses rather than growing.
-- **`restore` answers `false`** when a `reset()` has invalidated the
-  snapshot. Do not discard that Bool.
-- **Arenas are not thread-safe by default.** Use
-  `Shared<Mutex<GenerationalArena>>` if multiple tasks allocate into the
-  same arena.
+- **`alloc` returns `0` on failure** rather than a `Result`. Always check
+  for `0`. Growable configs grow via chunked pinning without moving prior
+  allocations; `alloc_aligned` never grows and returns `0` if the active
+  chunk cannot hold the aligned request.
+- **`restore` returns `false`** when a snapshot is stale (for example after
+  `reset()` or a discarded rewind branch) and frees chunks allocated after
+  the snapshot without bumping the generation. Do not discard that `Bool`.
+- **Call `destroy()` explicitly.** `GenerationalArena` has no `Drop`
+  implementation.
+- **Arenas are not thread-safe by default.** Use one arena per thread or
+  protect shared access with `Shared<Mutex<GenerationalArena>>`.
 - **Don't use an arena for data that outlives the batch.** Results
   that escape must be copied out to ordinary `Heap`/`Shared` storage
-  before the arena ends.
+  before the arena resets or ends.
 
 ---
 

@@ -4,7 +4,7 @@ title: Установка
 description: "Установка Verum — скачайте ежедневную предсобранную dev-сборку для Linux, macOS или Windows или соберите из исходного кода."
 locale: "ru"
 canonicalId: "getting-started/installation"
-canonicalSha256: "7f23f1b942ca84dc"
+canonicalSha256: "7cafd354d741dca8"
 slug: "/ru/docs/getting-started/installation"
 ---
 
@@ -47,23 +47,19 @@ verum --version
 при чистой установке ОС описаны в разделе
 **[состояние зависимостей](#what-the-verum-binary-itself-links-against)**.
 
-:::info{title="Предрелизный статус, но ежедневные готовые сборки"}
+:::info{title="Ежедневные предсобранные снимки разработки"}
 
-Для Verum ещё не создан версионированный тег `0.1.0` — язык по-прежнему
-находится в активной разработке. Вместо этого задача непрерывной интеграции
-публикует **скользящий `dev`-релиз**: вся матрица платформ пересобирается по
-ежедневному расписанию, и единственный тег
-[`dev`](https://github.com/verum-lang/verum/releases/tag/dev)
-принудительно переносится на свежесобранный коммит, так что его артефакты
-всегда соответствуют недавнему коммиту из `main`. Это самые свежие сборки —
-ожидайте быстрых изменений ото дня ко дню. Подробнее см. в разделе
-**[Dev-сборки](#dev-builds-rolling-release)** ниже.
+Предсобранные бинарные файлы публикуются через скользящий релиз
+[`dev`](https://github.com/verum-lang/verum/releases/tag/dev): непрерывная
+интеграция ежедневно пересобирает всю матрицу платформ и переносит единый
+тег `dev` на свежесобранный коммит ветки `main`. Это снимки с передового
+края разработки, которые могут меняться ото дня ко дню. Подробнее см. в
+разделе **[Dev-сборки](#dev-builds-rolling-release)** ниже.
 
-Версионированные архивы (`verum-v0.1.0-<triple>.tar.gz`) будут выпускаться через
-[рабочий процесс релиза](https://github.com/verum-lang/verum/blob/main/.github/workflows/release.yml),
-когда появится первый тег `v*`; раздел
-[Версионированные релизы](#versioned-releases-once-tagged) сохранён
-как перспективная справка для этого сценария.
+Тегированные версионированные архивы (`verum-<tag>-<triple>.tar.gz`)
+публикуются [рабочим процессом релиза](https://github.com/verum-lang/verum/blob/main/.github/workflows/release.yml);
+формат архивов и команды проверки приведены в разделе
+**[Версионированные релизы](#versioned-releases-once-tagged)** ниже.
 :::
 
 ## Поддерживаемые платформы {#supported-platforms}
@@ -144,7 +140,7 @@ Lean 4, Coq / Rocq и Isabelle/HOL. [Верификация внешними п�
 `NoLibcConfig` описывает конфигурацию нативного компоновщика, однако некоторые
 вызовы компоновки через драйвер компилятора всё ещё могут использовать библиотеки по
 умолчанию, а для отдельных платформенных путей сохраняется работа по миграции.
-Обычный вывод чисел теперь использует собственный форматер и общий целеориентированный
+Обычный вывод чисел использует собственный форматер и общий целеориентированный
 модуль записи; сфокусированные проверки сгенерированного кода не сертифицируют
 каждый путь времени выполнения или опубликованный бинарник. Поэтому выбор AOT
 или флага `--static-link` сам по себе не доказывает соответствие требованиям без libc.
@@ -154,7 +150,7 @@ Lean 4, Coq / Rocq и Isabelle/HOL. [Верификация внешними п�
 
 ## Dev-сборки (скользящий релиз) {#dev-builds-rolling-release}
 
-Самый быстрый способ запустить Verum сегодня — скачать предсобранный бинарник из
+Самый быстрый способ установить Verum — скачать предсобранный бинарник из
 скользящего релиза [`dev`](https://github.com/verum-lang/verum/releases/tag/dev).
 Вам не нужно компилировать LLVM или Verum для использования скачанного артефакта,
 но его [требования к разделяемым библиотекам](#what-the-verum-binary-itself-links-against)
@@ -162,16 +158,16 @@ Lean 4, Coq / Rocq и Isabelle/HOL. [Верификация внешними п�
 
 **Как устроен `dev`-релиз.** Задача GitHub Actions пересобирает всю матрицу из
 шести целевых платформ **раз в день (в 06:00 UTC)** — и по запросу после важного
-исправления — затем принудительно перемещает единственный тег `dev` на собранный
-коммит и заменяет все артефакты. Таким образом, в релизе всегда находятся бинарники
-ровно одного недавнего коммита из `main`, обновляемые ежедневно. Новые объекты
-релизов не накапливаются, пока язык находится на стадии до `0.1.0`.
+исправления — затем перемещает единственный тег `dev` на собранный коммит и
+заменяет все артефакты. Таким образом, в релизе всегда находятся бинарники
+одного недавнего коммита из `main`, обновляемые ежедневно.
 
 :::caution{title="Это снимки разработки"}
 Бинарники `dev` отслеживают вершину ветки `main` и могут менять поведение день
 ото дня. Они отлично подходят для знакомства с языком и отслеживания прогресса,
-но зафиксируйте сборку из исходного кода, если проекту нужна стабильная точка опоры.
-Гарантий обратной совместимости между dev-сборками пока нет.
+тогда как сборка из исходного кода на конкретном коммите даёт зафиксированную
+точку опоры для проекта. Снимки разработки не несут гарантий обратной
+совместимости между сборками.
 :::
 
 Каждый запуск публикует для каждого триплета архив `verum-dev-<triple>.tar.gz`
@@ -404,54 +400,54 @@ verum --version
 verum info --all
 ```
 
-Вы должны увидеть версию `0.1.0` и строку о компоновке с LLVM 21.x в выводе
-`verum info --all`.
+Убедитесь, что `verum info --all` выводит версию скомпонованного LLVM 21.x и
+сводку компонентов.
 
-### Урезанные сборки (исключение выбранных возможностей) {#stripped-builds-omit-selected-features}
+### Настраиваемые сборки с Cargo-фичами {#custom-cargo-feature-builds}
 
-Сборка по умолчанию включает все видимые пользователю возможности. Если вам
-по конкретной причине нужно исключить часть из них (CI-контейнеры без SMT-решателей,
-встраиваемые инструментарии и т. п.), передайте `--no-default-features` и
-включите обратно только нужное подмножество:
+Сборка по умолчанию включает все опциональные возможности CLI
+(`parallel-compilation`, `incremental`, `profiling`, `verification`,
+`distributed-cache`, `redis-cache`, `ipfs`). Как бэкенд кодогенерации LLVM,
+так и движок формальной верификации (`verum_smt`) являются безусловными
+зависимостями `verum_cli`. Чтобы исключить опциональные возможности кэширования
+или IPFS в минимальной сборке из исходного кода, передайте
+`--no-default-features` и включите только необходимые фичи:
 
 ```bash
-# Сборка без верификации — отключает `verum verify` и проверку типов-уточнений.
-# `verum run` / `check` / `test` / REPL продолжают работать.
 cargo build --release -p verum_cli \
     --no-default-features \
     --features parallel-compilation,incremental,profiling
 ```
 
-LLVM компонуется всегда (бэкенд кодогенерации не вынесен за флаг возможностей);
-чтобы полностью пропустить сборку LLVM, сейчас необходимо указать предсобранный
-LLVM через `VERUM_LLVM_DIR` или использовать теги с предсобранными бинарниками.
+Чтобы пропустить сборку встроенного LLVM при компиляции из исходного кода,
+укажите путь к предсобранной установке LLVM 21 через `VERUM_LLVM_DIR` или
+установите предсобранный `dev`-архив.
 
-## Версионированные релизы (после появления тегов) {#versioned-releases-once-tagged}
+## Версионированные релизы {#versioned-releases-once-tagged}
 
-Когда будет отправлен первый тег `v*`,
+Для тегированных релизов `v*`
 [рабочий процесс релиза](https://github.com/verum-lang/verum/blob/main/.github/workflows/release.yml)
-опубликует обычный (не предрелизный) релиз на GitHub со сгенерированными
-примечаниями и по одному архиву на каждый триплет, используя ту же матрицу из
-шести платформ и ту же упаковку, что и dev-сборки — изменится только строка
-версии в имени файла:
+публикует обычный (не предрелизный) релиз на GitHub со сгенерированными
+примечаниями и по одному архиву на каждый триплет в той же матрице из шести
+платформ, что и для `dev`-сборок:
 
 ```
-verum-<tag>-<triple>.tar.gz      # Linux / macOS, например verum-v0.1.0-x86_64-unknown-linux-gnu.tar.gz
+verum-<tag>-<triple>.tar.gz      # Linux / macOS
 verum-<tag>-<triple>.zip         # Windows
 ```
 
-Каждый архив поставляется с соответствующим файлом `.sha256`, а релиз
-дополнительно содержит общий файл `SHA256SUMS`. Установка полностью аналогична
-[шагам для dev-сборок](#dev-builds-rolling-release) выше — подставьте
-версионированный URL (`.../releases/download/<tag>/verum-<tag>-<triple>...`)
-вместо URL `dev`. Пока первый тег не создан, используйте dev-сборку или сборку
-из исходного кода; версионированные URL возвращают 404.
+Каждый архив поставляется с соответствующим файлом `.sha256`, а тегированные
+релизы также содержат общий файл `SHA256SUMS`. Установка выполняется по тем же
+[шагам для dev-сборок](#dev-builds-rolling-release) выше с подстановкой URL
+тегированного релиза (`.../releases/download/<tag>/verum-<tag>-<triple>...`)
+вместо URL `dev`. Если тег не был опубликован, скачайте `dev`-сборку или
+выполните сборку из исходного кода.
 
 ## Проверка установки {#verify-the-install}
 
 ```bash
 $ verum --version
-verum 0.1.0
+verum <version>
 ```
 
 Для получения подробной информации о сборке, бэкенде и возможностях используйте `verum info --all`:
@@ -460,31 +456,30 @@ verum 0.1.0
 $ verum info --all
 Verum Compiler Information
 ==================================================
-Version: 0.1.0
+Version: <version>
 Repository: https://github.com/verum-lang/verum
 
 Features:
   ✓ Refinement types with SMT verification
-  ✓ CBGR memory management (<15ns overhead)
+  ✓ CBGR memory management (<15ns design target)
   ✓ Bidirectional type checking
   ✓ Stream comprehensions
   ✓ Context system (DI)
 
 LLVM Backend:
-  Status: linked against LLVM 21.x
+  Version: 21.x.y
+  Bindings: verum_llvm (in-tree fork)
 
 Components:
-  Lexer:        verum_lexer v0.1.0
-  Parser:       verum_parser + verum_fast_parser v0.1.0
-  Type Checker: verum_types v0.1.0
-  Kernel:       verum_kernel v0.1.0   (LCF-style trusted checker)
-  SMT Solver:   solver-adapter pool (via verum_smt capability router)
-  CBGR Runtime: verum_cbgr v0.1.0
+  Lexer: verum_lexer v<version>
+  Parser: verum_parser v<version>
+  Type Checker: verum_types v<version>
+  Proof Engine: Verum formal verifier v<version>
+  CBGR Runtime: verum_cbgr v<version>
 
 Usage:
   Project commands: verum build, verum run, verum test
   Single file commands: verum run <file.vr>, verum check <file.vr>
-  Verification: verum verify, verum audit --framework-axioms
   For help: verum --help
 ```
 
@@ -544,8 +539,8 @@ verum build --target aarch64-unknown-linux-gnu
 verum build --target x86_64-apple-darwin --release
 ```
 
-На сегодняшний день **нет команд `verum target list`**, **`verum target add`**
-и **`verum sdk install`**. На практике это означает:
+CLI не предоставляет команд `verum target list`, `verum target add` и
+`verum sdk install`. На практике это означает:
 
 - Строка триплета не валидируется на уровне CLI — если вы передадите триплет,
   неизвестный бэкенду, ошибку выдаст LLVM.
@@ -575,7 +570,7 @@ profile = "application"          # application | systems | research
 # пример: http = "1.0"
 
 [verify]
-default_strategy = "static"      # runtime | static | fast | complexity_typed | formal | proof | thorough | reliable | certified | coherent_static | coherent_runtime | coherent | synthesize
+default_strategy = "static"      # runtime | static | fast | formal | proof | thorough | reliable | certified | synthesize
 solver_timeout_ms = 5000
 
 [llvm]
@@ -594,8 +589,8 @@ target_features = []
 `[safety]`, `[test]`, `[debug]`. Указывать нужно только те поля, которые вы
 переопределяете; значения по умолчанию встроены.
 
-Фиксация конкретной версии `verum` внутри манифеста пока не реализована —
-вместо этого фиксируйте версию бинарного файла на этапе установки.
+Фиксация конкретной версии инструментария `verum` внутри `verum.toml` не
+поддерживается — вместо этого фиксируйте бинарный файл на уровне установки.
 
 ## Интеграция с IDE {#ide-integration}
 
@@ -679,8 +674,8 @@ sudo rm /usr/local/bin/verum
 
 ### `404: Not Found` по URL архива релиза {#404-not-found-on-the-release-archive-url}
 
-Если **версионированный** URL (`.../releases/download/v0.1.0/...`) возвращает 404,
-такого тега ещё не существует — ни один релиз `v*` ещё не выпущен. Используйте
+Если **версионированный** URL (`.../releases/download/<tag>/...`) возвращает 404,
+релиза для этого тега не существует. Используйте
 **[dev-сборку](#dev-builds-rolling-release)** или
 **[сборку из исходного кода](#build-from-source)**.
 
@@ -757,8 +752,8 @@ GNU/Linux без отдельного артефакта musl. Зависимо�
 
 ### macOS: «не удаётся открыть, так как не удаётся проверить разработчика» {#macos-cannot-be-opened-because-the-developer-cannot-be-verified}
 
-(Когда начнут поставляться предсобранные архивы.) Gatekeeper блокирует скачанный
-бинарный файл. Снимите атрибут карантина:
+Gatekeeper блокирует неподписанные скачанные бинарные файлы. Снимите атрибут
+карантина:
 
 ```bash
 xattr -d com.apple.quarantine /usr/local/bin/verum

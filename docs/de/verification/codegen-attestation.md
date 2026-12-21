@@ -1,11 +1,11 @@
 ---
 sidebar_position: 11
 title: "Codegen-Attestierung — verifizierte Kompilierung nach CompCert-Art"
-description: "Kernel-Entlastungsattestierung pro Pass für die 6 Codegen-Pässe. CompCert-Paritäts-Roadmap mit explizitem Status Discharged / AdmittedWithIou / NotYetAttested."
+description: "Kernel-Entlastungsattestierung pro Pass für die sechs Codegen-Pässe mit Erfassung des Status Discharged, DischargedByFramework, AdmittedWithIou und NotYetAttested."
 slug: "/de/docs/verification/codegen-attestation"
 locale: "de"
 canonicalId: "verification/codegen-attestation"
-canonicalSha256: "1535ea9687f9b639"
+canonicalSha256: "8d1a86284084851a"
 ---
 
 # Codegen-Attestierung — verifizierte Kompilierung nach CompCert-Art {#codegen-attestation-compcert-style-verified-compilation}
@@ -19,57 +19,57 @@ die *pro Pass* nachverfolgt, ob die Semantikerhaltungs-Invariante des
 Passes vom Kernel entlastet, mit einem veröffentlichten IOU
 zugelassen oder noch nicht attestiert ist.
 
-Die Disziplin orientiert sich an **CompCert** (Leroy 2009) — dem
-wegweisenden Projekt für verifizierte Kompilierung, das pro Pass
-*Simulationstheoreme* mitliefert, die beweisen, dass jede
-Compiler-Phase das beobachtbare Verhalten bewahrt. Verums V0-Basislinie
-lautet „Vertrauen allein durch Code-Review“; die Entlastungsarbeit ist
-auf mehrere Jahre angelegt, wobei einzelne Einträge umgeschaltet
-werden, sobald kernel-seitige Beweise vorliegen.
+Die Disziplin orientiert sich an **CompCert** (Leroy 2009), das pro Pass
+*Simulationstheoreme* anfügt, die beweisen, dass jede Compiler-Phase das
+beobachtbare Verhalten bewahrt. Verums Attestierungsmanifest in
+`verum_kernel::codegen_attestation` erfasst für jeden Pass Invariante,
+Beweisverpflichtung und Entlastungsstatus, sodass Pässe einzeln von
+zugelassenen IOUs zu zitierten Framework-Beweisen oder vom Kernel
+entlasteten Beweisen voranschreiten können.
 
-Diese Seite dokumentiert die sechs Pass-Bezeichner, die
-Attestierungsstatus, das Manifestformat und das Audit-Gate.
+Diese Seite dokumentiert die sechs Pass-Bezeichner, die vier
+Attestierungsstatus, den `PassAttestation`-Record samt JSON-Schema und das
+Audit-Gate.
 
 ## 1. Die sechs kanonischen Codegen-Pässe {#1-the-six-canonical-codegen-passes}
 
-Verums AOT-Codegen-Pipeline läuft in folgender Reihenfolge:
+Verums AOT-Codegen-Pipeline durchläuft sechs kanonische Pässe:
 
 ```text
    VBC bytecode
         ↓
    ┌─[1]──────────────────────┐
-   │  VbcLowering             │  VBC IR → LLVM IR
-   └─[2]──────────────────────┘
+   │  VbcLowering             │  TypedAST / VBC IR → LLVM IR
+   └──────────────────────────┘
         ↓
-   ┌─[3]──────────────────────┐
+   ┌─[2]──────────────────────┐
    │  SsaConstruction         │  mem-to-reg / SSA
    └──────────────────────────┘
         ↓
-   ┌─[4]──────────────────────┐
+   ┌─[3]──────────────────────┐
    │  RegisterAllocation      │  generic regalloc invariant
-   └─[5]──────────────────────┘
-        ↓
-   ┌─[6]──────────────────────┐
-   │  LinearScanRegalloc      │  the default allocator
    └──────────────────────────┘
         ↓
-   ┌─[7]──────────────────────┐
+   ┌─[4]──────────────────────┐
+   │  LinearScanRegalloc      │  linear-scan allocator
+   └──────────────────────────┘
+        ↓
+   ┌─[5]──────────────────────┐
    │  LlvmEmission            │  LLVM IR final shape
    └──────────────────────────┘
         ↓
-   ┌─[8]──────────────────────┐
+   ┌─[6]──────────────────────┐
    │  MachineCodeEmission     │  LLVM black-box boundary
    └──────────────────────────┘
         ↓
    native binary
 ```
 
-Sechs Einträge in `CodegenPassId` (die siebte und achte Beschriftung
-oben sind Artefakte doppelter Nummerierung — die kanonische Liste
-umfasst sechs Einträge). Die *Simulationsinvariante* jedes Passes
-lautet „dieser Pass bewahrt das beobachtbare Verhalten“; jede
-Invariante besitzt ein Kernel-Entlastungs-Intrinsic mit dem Namen
-`kernel_<pass_tag>_preserves_semantics`.
+Jeder Eintrag in `CodegenPassId` trägt eine *Simulationsinvariante*, die
+zusichert, dass der Pass das beobachtbare Verhalten bewahrt, gekoppelt mit
+einem Kernel-Entlastungs-Intrinsic namens
+`kernel_<pass_tag>_preserves_semantics` und einem Zitationsmodul unter
+`core/verify/codegen_soundness/<pass_tag>.vr`.
 
 | Pass | Tag | Implementierung | Kernel-Intrinsic |
 |------|-----|-----------------|------------------|
@@ -100,15 +100,15 @@ Korrektheitsentlastung verfolgt.
 |-------------------------|----------|-----------|
 | `Discharged`            | —        | Intern vom Kernel bewiesen. |
 | `DischargedByFramework` | `{ lemma_path, framework, citation }` — z. B. `lemma_path = "core.verify.kernel_v0.lemmas.beta.church_rosser_confluence"`, `framework = "mathlib4"`, `citation = "Mathlib.Computability.Lambda.ChurchRosser"`. | Durch ein registriertes vorgelagertes Framework aufgelöst. |
-| `AdmittedWithIou`       | `{ iou }` — der Bezeichner der benannten, aber ungelösten Verpflichtung. | Ehrlich eingeräumte Lücke; noch nicht audit-sauber. |
+| `AdmittedWithIou`       | `{ iou }` — der Bezeichner der benannten, aber ungelösten Verpflichtung. | Explizit eingeräumte Lücke; nicht audit-sauber. |
 | `NotYetAttested`        | —        | Keine Attestierung erfasst; Vertrauen allein durch Code-Review. |
 
 | Status | Audit-sauber | Bedeutung |
 |--------|:------------:|-----------|
 | `Discharged` | ✓ | Der Pass trägt einen *vom Kernel entlasteten* Simulationsbeweis. Die zugehörige Beweisverpflichtung wurde mechanisiert und über die vertrauenswürdige Basis erneut geprüft. |
 | `DischargedByFramework` | ✓ | Das IOU des Passes ist durch einen geprüften vorgelagerten Beweis in einem registrierten Framework **aufgelöst** (CompCert / Vellvm / Beringer-Stark / Poletto-Sarkar / Wang-Wilke-Leroy). Das Zitationstripel `(lemma_path, framework, citation)` fixiert ein konkretes vorgelagertes Artefakt, das ein Gutachter unabhängig prüfen kann. **L4-akzeptabel.** |
-| `AdmittedWithIou { iou }` | ✗ | Der Pass ist mit einem *benannten, aber ungelösten* Struktur-Eigenschafts-IOU zugelassen. Die `iou`-Nutzlast benennt das fehlende Lemma — ehrlich gegenüber der Lücke, aber *noch nicht* L4-akzeptabel, da noch kein vorgelagertes Zitat fixiert wurde. |
-| `NotYetAttested` | ✗ | Der Pass besitzt *keine* Attestierung — Vertrauen allein durch Code-Review. Ausgangsbasis vor der Attestierung. |
+| `AdmittedWithIou { iou }` | ✗ | Der Pass ist mit einem *benannten, aber ungelösten* Struktur-Eigenschafts-IOU zugelassen. Die `iou`-Nutzlast benennt das fehlende Lemma — explizit gegenüber der Lücke und ohne fixiertes vorgelagertes Zitat oder Kernel-Beweis nicht L4-akzeptabel. |
+| `NotYetAttested` | ✗ | Der Pass besitzt *keine* Attestierung — Vertrauen allein durch Code-Review. |
 
 ### 2.1 Der Entlastungs-Lebenszyklus {#2-1-the-discharge-lifecycle}
 
@@ -125,74 +125,90 @@ eine Stufe. Das Prädikat `is_audit_clean()` gibt für die beiden
 rechten Zustände `true` zurück; beide sind für das *Clean*-Urteil des
 Audit-Gates L4-akzeptabel.
 
-Aktuelle Oberfläche der Codegen-Pässe: Jeder Pass steht bei
-`AdmittedWithIou` mit konkreten IOUs (CompCert §5.2 / Beringer-Stark
-2002 §3 / George-Appel 1996 §6 / Poletto-Sarkar 1999 §3 /
-Mössenböck-Pfeiffer 2002 §4 / Vellvm POPL 2012 §5 / Wang-Wilke-Leroy
-POPL 2020 §6). Die Hochstufung zu `DischargedByFramework` erfordert die
-Fixierung jeder vorgelagerten Zitation als strukturiertes Tripel —
-dies ist die nächste Phase der Arbeiten zur CompCert-Parität.
+Jeder Pass in `verum_kernel::codegen_attestation::manifest()` trägt
+`AdmittedWithIou` mit einem konkreten Literatur-IOU (CompCert §5.2,
+Beringer-Stark 2002 §3, George-Appel 1996 §6, Poletto-Sarkar 1999 §3,
+Mössenböck-Pfeiffer 2002 §4, Vellvm POPL 2012 §4–5 und Wang-Wilke-Leroy
+POPL 2020 §6) sowie einer passenden Deklaration unter
+`core/verify/codegen_soundness/<tag>.vr`. Die Hochstufung zu
+`DischargedByFramework` erfordert die Fixierung jeder vorgelagerten
+Zitation als strukturiertes Tripel `(lemma_path, framework, citation)`.
 
-(Für ein ausgearbeitetes Beispiel der Hochstufung: Das
-`kernel_v0`-Manifest hat bereits alle 6 seiner `AdmittedWithIou`-Regeln
-— K-Pi-Form, K-Lam-Intro, K-App-Elim, K-Beta, K-Eta, K-Sub — mit
-`mathlib4`- / `lean4_stdlib`-Zitationen zu `DischargedByFramework`
-hochgestuft. Siehe [kernel_v0](./kernel-v0.md) §7.)
+Als ausgearbeitetes Beispiel für `DischargedByFramework`-Einträge verzeichnet
+das `kernel_v0`-Manifest seine sechs über ein Framework entlasteten Regeln —
+`K-Pi-Form`, `K-Lam-Intro`, `K-App-Elim`, `K-Beta`, `K-Eta` und `K-Sub` — mit
+`mathlib4`- / `lean4_stdlib`-Zitationen. Siehe [kernel_v0](./kernel-v0.md) §7.
 
 ## 3. Der `PassAttestation`-Record {#3-the-passattestation-record}
 
-Der vollständige Datensatz pro Pass:
+Jeder Eintrag in `verum_kernel::codegen_attestation::manifest()` ist eine
+`PassAttestation` mit vier Feldern (wobei `kernel_intrinsic` über
+`pass.kernel_intrinsic_name()` abgeleitet und im JSON-Audit-Bericht
+mitgeführt wird):
 
-Ein `PassAttestation` trägt vier Felder:
+| Feld                 | Rolle |
+|----------------------|-------|
+| `pass`               | `CodegenPassId`-Bezeichner des attestierten Codegen-Passes (`vbc_lowering`, `ssa_construction`, …). |
+| `semantic_invariant` | Einzeilige Aussage über das beobachtbare Verhalten, das der Pass bewahrt. |
+| `proof_obligation`   | Konkretes Simulationstheorem oder Grenzverpflichtung zur Entlastung der Invariante. |
+| `status`             | Der Attestierungsstatus (`AttestationStatus`, Alias für `DischargeStatus`). |
 
-| Feld               | Rolle |
-|--------------------|-------|
-| `pass_id`          | Bezeichner des attestierten Codegen-Passes. |
-| `status`           | Der Attestierungsstatus (der oben definierte Alias für `DischargeStatus`). |
-| `proof_obligation` | Die semantische Invariante, zu deren Erhalt sich der Pass verpflichtet. |
-| `kernel_intrinsic` | Name des Kernel-Intrinsics, das die Verpflichtung entlastet. |
+`proof_obligation` formuliert das formale Simulationsziel wortwörtlich im
+Audit-Bericht:
 
-`proof_obligation` ist die *semantische Invariante*, zu der sich der
-Pass verpflichtet. Beispiele:
+- **VBC Lowering**: Für jeden wohlgetypten AST-Term `e` und Auswertungskontext
+  `K` gilt `K[e] ⇓ v` genau dann, wenn `lower(K)[lower(e)] ⇓ lower(v)` in der
+  operationalen VBC-Semantik.
+- **SSA Construction**: Für jede in einen SSA-Wert `v` angehobene
+  `alloca`-Stelle `a` werten Lesezugriffe, die vom definierenden Store von
+  `a` dominiert werden, nach `mem2reg` zu `store(v)` aus.
+- **Register Allocation**: Die Live-Range-/Intervall-Überdeckung jedes
+  virtuellen Registers stimmt an jedem Programmpunkt mit dem Eingabe-Datenfluss
+  überein.
 
-- VBC Lowering: „die externe Beobachtungsspur der abgesenkten IR
-  stimmt mit der externen Beobachtungsspur der VBC-IR überein, bis
-  auf ABI-triviale Unterschiede (Anpassung der Aufrufkonvention,
-  Stack-Frame-Layout).“
-- SSA Construction: „für jede Variable `v` stimmen die Lesezugriffe im
-  Stil von Reaching-Definitions in der SSA-Form mit den Ladeoperationen
-  vor der SSA-Konstruktion überein.“
-- Register Allocation: „für jeden Programmpunkt und jede Beobachtung
-  entspricht der unter der Zuweisung beobachtete Wert dem Wert, den
-  die nicht-allozierte IR beobachten würde.“
-
-Die Verpflichtungen stehen *wortwörtlich* im Audit-Bericht — Gutachter
-lesen sie direkt ohne Übersetzung.
+Die Invarianten und Verpflichtungen erscheinen wortwörtlich in der
+Audit-Ausgabe, sodass Gutachter sie direkt ohne Übersetzung prüfen können.
 
 ## 4. Das Audit-Gate — `verum audit --codegen-attestation` {#4-the-audit-gate-verum-audit-codegen-attestation}
 
+`verum audit --codegen-attestation` liest
+`verum_kernel::codegen_attestation::manifest()`, prüft per Gegenkontrolle,
+dass jeder nicht ausstehende Eintrag sowohl über eine passende Zitationsdatei
+`core/verify/codegen_soundness/<tag>.vr` als auch über einen registrierten
+Intrinsic-Dispatcher `kernel_<tag>_preserves_semantics` verfügt, gibt eine
+Klartext- oder JSON-Zusammenfassung aus (`--format plain|json`) und schreibt
+`target/audit-reports/codegen-attestation.json` (`schema_version: 2`):
+
 ```text
 $ verum audit --codegen-attestation
-        --> Codegen attestation · CompCert-parity tracker
 
-  pass                       status
-  ────────────────────────   ─────────────────
-  VBC Lowering               not_yet_attested
-  SSA Construction           not_yet_attested
-  Register Allocation        not_yet_attested
-  Linear-Scan Regalloc       not_yet_attested
-  LLVM IR Emission           not_yet_attested
-  Machine-Code Emission      not_yet_attested
+codegen-pass kernel-discharge attestations
+─────────────────────────────────────────────────────────────────
+Total passes:        6
+Attested:            0 (0%)
+Admitted with IOU:   6 (100%)
+Not yet attested:    0 (0%)
 
-  6 / 6 passes — 0 discharged, 0 admitted_with_iou, 6 not_yet_attested
-  V0 baseline; CompCert-parity progression in flight.
+  ○ VBC Lowering              admitted_with_iou
+       IOU: Leroy, X. (2009). ... Cited at core/verify/codegen_soundness/vbc_lowering.vr.
+       invariant: TypedAST → VBC bytecode preserves operational semantics ...
+  ○ SSA Construction          admitted_with_iou
+  ○ Register Allocation       admitted_with_iou
+  ○ Linear-Scan Regalloc      admitted_with_iou
+  ○ LLVM IR Emission          admitted_with_iou
+  ○ Machine-Code Emission     admitted_with_iou
 
-  output: target/audit-reports/codegen-attestation.json
+✓ cross-check: every non-pending pass has a matching .vr citation + kernel dispatcher
 ```
 
-Der JSON-Bericht enthält die vollständige `PassAttestation` für jeden
-Pass, gegebenenfalls einschließlich der `iou`-Nutzlasten. Das JSON ist
-für die Archivierung schemaversioniert.
+Der JSON-Bericht erfasst `schema_version`, `kernel_version`, `pass_count`,
+`attested_count`, `admitted_count`, `pending_count`,
+`all_attested_claim_supported`, `vr_citations_missing`,
+`dispatchers_missing`, `cross_check_passed` sowie das vollständige
+Array pro Pass (`pass`, `display_name`, `kernel_intrinsic`,
+`semantic_invariant`, `proof_obligation`, `status`, `iou`). Fehlende
+`.vr`-Zitationen oder fehlende Kernel-Dispatcher lassen die Gegenkontrolle
+fehlschlagen.
 
 ## 5. Das Vertrauensdelegationsdiagramm {#5-the-trust-delegation-diagram}
 
@@ -209,52 +225,53 @@ kernel-seitigen Beweis von `theorem T` und dem laufenden Binary:
                 │  six codegen passes, each carrying a
                 │  semantic-preservation attestation
                 ▼
-                ┌─────────────────────────────────┐
-                │  Discharged passes  → proven    │
-                │  AdmittedWithIou    → IOU named │
-                │  NotYetAttested     → review-only │
-                └─────────────────────────────────┘
+                ┌──────────────────────────────────────┐
+                │  Discharged            → kernel proof│
+                │  DischargedByFramework → cited proof │
+                │  AdmittedWithIou       → IOU named   │
+                │  NotYetAttested        → review-only │
+                └──────────────────────────────────────┘
                 │
                 ▼
    running binary that operationally satisfies T
 ```
 
 Ein Binary ist genau dann vollständig verifiziert, wenn *jeder* Pass
-entlastet wird. Bis dahin hält die Audit-Chronik die Lücke explizit
-fest — welche Pässe entlastet sind, welche IOUs tragen und welche nur
-durch Review abgedeckt sind. Die Vertrauensgrenze ist aufzählbar.
+entlastet wird. Andernfalls hält die Audit-Chronik die Lücke explizit
+fest — welche Pässe entlastet sind, welche an zitierte Frameworks delegieren,
+welche IOUs tragen und welche nur durch Review abgedeckt sind — sodass die
+Vertrauensgrenze aufzählbar bleibt.
 
 ## 6. Warum dies in der Praxis wichtig ist {#6-why-this-matters-in-practice}
 
-Ohne Codegen-Attestierung bleibt die Lücke „der Kernel hat T
+Ohne Codegen-Attestierung bleibt die Lücke „der Kernel hat `T`
 zugelassen, aber LLVM könnte es fehlerhaft kompilieren“ in der
 Audit-Chronik unsichtbar. Ein Fehler etwa in der SSA-Konstruktion
-würde stillschweigend ein Binary erzeugen, das T verletzt, obwohl
+würde stillschweigend ein Binary erzeugen, das `T` verletzt, obwohl
 `verum verify` Erfolg meldet.
 
-CompCert hat bewiesen, dass sich diese Lücke für einen realen
-C-Compiler schließen lässt. Verum arbeitet an demselben Vorhaben für
-die Pipeline VBC → LLVM → Maschine.
+CompCert hat gezeigt, dass sich diese Lücke für einen realistischen
+C-Compiler pro Pass verfolgen und schließen lässt. Verum wendet dieselbe
+passweise Attestierungsdisziplin auf die Pipeline VBC → LLVM → Maschinencode
+an.
 
-Die Rolle des Audit-Gates ist *Ehrlichkeit über den aktuellen Stand*:
-Gutachter, die die Chronik eines mit Verum gebauten Binarys lesen,
-sehen genau, welche Pässe über entlastete Beweise verfügen und welche
-auf reinem Review-Vertrauen beruhen.
+Die Rolle des Audit-Gates ist die explizite Buchführung über die
+Vertrauensgrenze: Gutachter, die die Chronik eines mit Verum gebauten Binarys
+lesen, sehen, welche Pässe über entlastete Beweise verfügen, welche benannte
+IOUs tragen und welche auf Code-Review beruhen.
 
-## 7. Die Mechanisierungs-Roadmap {#7-the-mechanisation-roadmap}
+## 7. Zugehörige Mechanisierungs-Audit-Gates {#7-the-mechanisation-roadmap}
 
-Die vollständige Roadmap wird im Modul `mechanisation_roadmap`
-geführt und über folgende Befehle ausgegeben:
+Die bereichsweise Mechanisierungsverfolgung liegt in
+`verum_kernel::mechanisation_roadmap` und `verum_kernel::codegen_attestation`
+und wird über drei Audit-Flags offengelegt:
 
-- `verum audit --htt-roadmap` — Roadmap für die Mechanisierung von
-  Lurie HTT.
-- `verum audit --ar-roadmap` — Roadmap für die Mechanisierung von
-  Arnold-Stability.
-- `verum audit --codegen-attestation` — die Roadmap der Codegen-Pässe
+- `verum audit --htt-roadmap` — Abdeckungstabelle der Mechanisierung von
+  Luries Higher Topos Theory (`Mechanised`, `Partial`, `AxiomCited`, `Pending`).
+- `verum audit --ar-roadmap` — Abdeckungstabelle der Mechanisierung lokal
+  präsentierbarer Kategorien nach Adámek-Rosický.
+- `verum audit --codegen-attestation` — passweiser Codegen-Attestierungs-Tracker
   (dieses Gate).
-
-Die drei Roadmap-Gates decken zusammen Verums gesamte Trajektorie zur
-„Parität bei der verifizierten Kompilierung“ ab.
 
 ## 8. Querverweise {#8-cross-references}
 
@@ -268,7 +285,7 @@ Die drei Roadmap-Gates decken zusammen Verums gesamte Trajektorie zur
 - [Korrektheits-Gates](./soundness-gates.md) — die Formalisierung auf
   Prädikatsebene.
 - [Audit-Protokoll](../architecture-types/audit-protocol.md) — der
-  vollständige Katalog mit rund 45 Gates.
+  vollständige Katalog der Audit-Gates.
 - [Architektur → Codegen](../architecture/codegen.md) — die
   Codegen-Pipeline auf Implementierungsebene.
 - [Architektur → VBC-Bytecode](../architecture/vbc-bytecode.md) — die

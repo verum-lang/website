@@ -5,7 +5,7 @@ description: "CBGR (посилання з поколіннями та повно
 status: partial
 locale: "uk"
 canonicalId: "stdlib/mem"
-canonicalSha256: "69e5728ecc148c34"
+canonicalSha256: "20456ec176a4e1e1"
 slug: "/uk/docs/stdlib/mem"
 ---
 
@@ -40,7 +40,7 @@ slug: "/uk/docs/stdlib/mem"
 | `hazard.vr` | Definition | `--interp` ✓ · `--aot` очікується | повне | `core-tests/mem/hazard/` — реальні виклики `hazard_stats()`, `force_reclaim_all()` та `cleanup_thread_hazards()` проходять під інтерпретатором |
 | `epoch.vr` | Definition | `--interp` ✓ · `--aot` очікується | повне | `core-tests/mem/epoch/` — поверхня читання й запису покрита; просування епохи використовує ту саму скалярну комірку й атомарні операції, що `current_epoch` і допоміжна функція скидання |
 | `allocator.vr` | Definition | `--interp` ✓ · `--aot` очікується | повне | `core-tests/mem/allocator/` — статичні форми та реальний цикл `cbgr_alloc` через `Heap<T>` / `Shared<T>`; міжмежевий `realloc`, контекстний алокатор і повні AOT-перевірки залишаються частковими |
-| `arena.vr` | Definition | частково | повне | `core-tests/mem/arena/` — константи, конструктори `ArenaConfig` (`default`, `fixed`, `custom`), корисне навантаження варіантів `ArenaError` і життєвий цикл реальної алокації |
+| `arena.vr` | Definition | частково | повне | `core-tests/mem/arena/` — константи, конструктори `ArenaConfig` (`default`, `fixed`, `custom`), корисне навантаження варіантів `ArenaError`, а також реальний життєвий цикл чанкового зростання, знімків/відновлення (`snapshot`/`restore`) і скидання (`reset`) |
 | `segment.vr` | Definition | `--interp` ✓ · `--aot` очікується | повне | `core-tests/mem/segment/` — чанки по 32 MiB у стилі Mimalloc |
 | `heap.vr` | Definition | `--interp` ✓ · `--aot` очікується | повне | `core-tests/mem/heap/` — локальний для потоку швидкий шлях, реальний `Heap.new`, варіанти `HeapError`, поля `HeapStats`, перетворення `From<SegmentError>` і ключі кодування вказівників на основі ентропії ОС (`init_encoding_keys`, `encoding_keys_are_seeded`) |
 | `diagnostics.vr` | Definition | `--interp` ✓ · `--aot` очікується | повне | `core-tests/mem/diagnostics/` — поверхня спостерігача лише для читання |
@@ -76,7 +76,7 @@ for x in xs.iter() { s = s + *x; }
 | `hazard.vr` | `HazardGuard` — захист для явно виведеної з обігу алокації |
 | `epoch.vr` | `EpochManager` — відстеження епох і зворотні виклики інвалідації |
 | `capability.vr` | біти `Capability` — читання/запис/виконання/делегування/відкликання/позичення/змінність/невтеча; `pack_epoch_caps` / `unpack_*` |
-| `arena.vr` | `GenerationalArena<T>` — масова інвалідація за O(1) |
+| `arena.vr` | `GenerationalArena`, `ArenaConfig`, `ArenaSnapshot`, `ArenaError` — байтова арена зі зміщенням покажчика, чанковим зростанням із закріпленням і масовою інвалідацією покоління за O(1) |
 | `segment.vr` | `Segment` — віртуальні регіони по 32 MiB у стилі mimalloc |
 | `size_class.vr` | таблиця 73 класів розмірів (у стилі Mimalloc); `size_to_bin` / `bin_to_size` / `aligned_size` |
 | `heap.vr` | `LocalHeap` — локальна для потоку алокація; `init_encoding_keys` / `encoding_keys_are_seeded` для ключів кодування вказівників списку вільних блоків |
@@ -270,9 +270,9 @@ h.current_epoch() -> UInt16        // епоха заголовка, а не п�
 Див. [глибина копіювання](/uk/docs/language/memory-model#copy-depth); самої лише межі `T: Clone`
 недостатньо для гарантії глибоко ізольованого знімка або підтримки на кожному бекенді.
 
-Наразі інтерпретатор відхиляє явний виклик `Heap.clone()` на своїй нативній
-CBGR-алокації з діагностикою розміщення носія. Ця операція потребує
-подальшої підтримки інтерпретатора для оголошеного контракту клонування.
+Інтерпретатор відхиляє явний виклик `Heap.clone()` на своїй нативній
+CBGR-алокації з діагностикою розміщення носія; нативні CBGR-алокації
+не підтримують `Heap.clone()` в інтерпретаторі.
 [Перевірки носія в інтерпретаторі](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/method_dispatch.rs).
 
 ---
@@ -307,8 +307,9 @@ s.borrow() -> &T                    s.borrow_mut() -> &mut T
 s.generation() -> UInt32            s.epoch() -> UInt16
 ```
 
-Ці дві умови не є тотожними: після одного виклику `downgrade()`
-`is_unique()` усе ще дорівнює `true`, тоді як `get_mut()` повертає `None`. Перевірено — `weak=0->1` при `unique=true` у тому самому рядку.
+Ці дві умови відрізняються: після одного виклику `downgrade()`
+`is_unique()` залишається `true` (лічильник сильних посилань усе ще дорівнює 1),
+тоді як `get_mut()` повертає `Maybe.None`, оскільки існує слабкий спостерігач.
 
 `Weak<T>` несе ту саму трійку та не утримує значення живим:
 
@@ -615,46 +616,86 @@ implement Capability {
 ## `GenerationalArena` {#generationalarena}
 
 **Арена зі зміщенням покажчика (bump arena) над байтами**, а не slotmap: вона не є узагальненою, повертає
-зміщення замість типізованих дескрипторів, і в ній немає `ArenaHandle`,
+сирі адреси (`Int`) замість типізованих дескрипторів, і в ній немає `ArenaHandle`,
 `insert`, `get` чи `remove`. Нічого не звільняється окремо — `reset()`
-збільшує одне спільне покоління та одночасно інвалідує всі активні посилання
+звільняє всі виведені з обігу чанки, повторно використовує активний буфер і збільшує
+один спільний лічильник покоління, щоб одночасно інвалідувати всі активні посилання
 в арену.
 
 ```verum
-type GenerationalArena is {
-    buffer: Int, capacity: Int, used: Int,
-    generation: Int, alloc_count: Int, reset_count: Int,
-    config: ArenaConfig,
-};
+type GenerationalArena is { ... };
 
 GenerationalArena.new(capacity: Int) -> GenerationalArena
 GenerationalArena.with_config(config: ArenaConfig) -> GenerationalArena
 
 a.alloc(size: Int) -> Int                        // адреса; 0 у разі невдачі
-a.alloc_aligned(size: Int, alignment: Int) -> Int
-a.reset()                     // масова інвалідація за O(1) через збільшення покоління
-a.destroy()
+a.alloc_aligned(size: Int, alignment: Int) -> Int // без автозростання на цьому шляху
+a.reset()                     // звільняє старі чанки, повторно використовує активний буфер, збільшує покоління
+a.destroy()                   // звільняє всі чанки та позначає арену знищеною
 
 a.generation() -> Int         a.used() -> Int        a.capacity() -> Int
 a.remaining() -> Int          a.alloc_count() -> Int a.reset_count() -> Int
 a.is_destroyed() -> Bool      a.contains_ptr(ptr: Int) -> Bool
 
-// Збереження та відкат позиції зміщення в межах одного покоління.
-type ArenaSnapshot is { used: Int, alloc_count: Int, generation: Int };
+// Збереження та відкат позиції зміщення між чанками в межах одного покоління.
+type ArenaSnapshot is { ... };
 a.snapshot() -> ArenaSnapshot
-a.restore(snap: ArenaSnapshot) -> Bool     // false, якщо тим часом викликано reset()
+a.restore(snap: ArenaSnapshot) -> Bool     // false, якщо знімок застарілий або викликано reset()
 ```
 
-`restore` відкочує покажчик зміщення назад **без** збільшення
-покоління, тому посилання у відкочений діапазон стають
-недійсними за адресою, але залишаються дійсними за поколінням — перевірка CBGR проходить і
-зчитує байти, які арена відтоді вже могла видати повторно. Саме `reset()`
-робить застаріле посилання виявним. `GenerationalArena` також не має
-реалізації `Drop`: буфер повертається лише при явному `destroy()`, а не при
-виході з області видимості.
+### Чанкове зростання із закріпленням {#chunked-pinning-growth}
 
-`GenerationalArena` **не** реалізує `Allocator` — щоб зробити її
-навколишнім алокатором для області видимості, використовуйте `MemStackAllocator` (див.
+`GenerationalArena.new(capacity)` створює арену фіксованого розміру через
+`ArenaConfig.fixed(capacity)`. Якщо арену створено з розширюваною конфігурацією
+`ArenaConfig` (наприклад, `ArenaConfig.default()` або
+`ArenaConfig.custom(initial, max, growth)`), метод `alloc(size)` застосовує
+**чанкове зростання із закріпленням** (chunked pinning growth): коли активний чанк
+не може задовольнити запит, арена виділяє новий обнулений чанк і закріплює попередній
+чанк на місці замість переміщення або звільнення попередньої пам’яті. Тому наявні сирі
+вказівники та внутрішні дескриптори `ArenaRegion` залишаються дійсними за своїми
+точними адресами до відкату через `restore()`, інвалідації через `reset()` або
+звільнення через `destroy()`.
+
+- `alloc(size)` зростає до `config.max_capacity` сумарно по всіх живих чанках;
+  значення `max_capacity == 0` у `ArenaConfig.custom` вмикає **необмежене
+  зростання** (обмежене лише виділенням пам’яті ОС та межами цілих чисел).
+- `alloc_aligned(size, alignment)` **не** запускає автозростання — метод повертає `0`,
+  якщо вирівняна алокація перевищує ємність активного чанка (або коли `alignment`
+  недодатне чи не є степенем двійки). Задавайте початкову ємність заздалегідь, якщо
+  алокації потребують вирівнювання більшого за `ARENA_ALIGNMENT`.
+- `used()` і `capacity()` повідомляють сумарні показники по **всіх живих чанках**
+  (активному та всіх виведених з обігу закріплених чанках).
+- `remaining()` повідомляє залишок байтів **активного чанка** до зростання
+  (`active_capacity - active_used`).
+- `contains_ptr(ptr)` перевіряє належність адреси як в активному чанку, так і в
+  усіх виведених з обігу закріплених чанках (лише перевірка адреси; покоління не
+  валідується).
+
+### Знімки, скидання та знищення {#snapshots-reset-and-teardown}
+
+`snapshot()` фіксує позицію арени між чанками (сумарну кількість використаних байтів,
+індекс активного чанка, зміщення в активному чанку, лічильник алокацій, покоління та
+ревізію відкату). `restore(snap)` виконує відкат через межі чанків, якщо арена зросла
+після створення знімка: метод звільняє активний чанк і всі новіші виведені з обігу
+чанки, робить чанк знімка знову активним і повертає його покажчик зміщення та
+`alloc_count` назад. `restore` повертає `false`, якщо знімок застарілий (інша арена,
+проміжний виклик `reset()` або `destroy()`, або знімок із відкинутої гілки відкату).
+
+`restore` виконує відкат **без** збільшення покоління, тому сирі посилання у відкочений
+діапазон стають недійсними за адресою (а звільнені чанки знімаються з відображення),
+не викликаючи помилки перевірки покоління CBGR; внутрішні дескриптори `ArenaRegion`
+також фіксують ревізії відкату, тому відкинуті алокації ніколи не відновлюються.
+Саме `reset()` просуває покоління, щоб CBGR виявляв застарілі посилання: він звільняє
+всі виведені з обігу чанки, обнуляє облік старих чанків, скидає покажчик зміщення та
+`alloc_count` активного буфера до `0`, залишаючи активний буфер відображеним для
+повторного використання, а також збільшує `generation` і `reset_count`.
+
+`GenerationalArena` не має реалізації `Drop`: викликайте `destroy()` явно, щоб
+звільнити як виведені з обігу чанки, так і активний буфер та позначити арену як
+знищену (`is_destroyed() == true`).
+
+`GenerationalArena` **не** реалізує `Allocator` — щоб встановити
+алокатор зі зміщенням покажчика для області видимості, використовуйте `MemStackAllocator` (див.
 [алокатор у межах контексту](#context-scoped-allocator)).
 
 Арени є ідіоматичним вибором для:
@@ -667,16 +708,16 @@ a.restore(snap: ArenaSnapshot) -> Bool     // false, якщо тим часом 
 ```verum
 type ArenaConfig is {
     initial_capacity: Int,    // байти
-    max_capacity:     Int,    // байти; 0 = без обмежень
+    max_capacity:     Int,    // байти; 0 = необмежене зростання
     growth_factor:    Int,    // відсотки; 200 = подвоєння при зростанні
 };
 ```
 
-| конструктор | початкова / макс. / зростання |
+| Конструктор | Початкова / макс. / зростання |
 |---|---|
-| `ArenaConfig.default()` | 64 KiB / 256 MiB / 2× |
-| `ArenaConfig.fixed(capacity: Int)` | capacity / capacity / без зростання (100%) |
-| `ArenaConfig.custom(initial, max, growth)` | |
+| `ArenaConfig.default()` | 64 KiB / 256 MiB / 200% (2×) |
+| `ArenaConfig.fixed(capacity: Int)` | `capacity` / `capacity` / 100% (без зростання) |
+| `ArenaConfig.custom(initial, max, growth)` | явні байти; `max == 0` дозволяє необмежене зростання |
 
 ### Помилки — `ArenaError` {#errors-arenaerror}
 
@@ -691,8 +732,8 @@ type ArenaError is
 e.message() -> Text                  // людиночитний форматувальник
 ```
 
-Реалізує `Display` (маршрутизується через `.message()`) та `Debug` (відображає
-варіант + фігурні дужки з корисним навантаженням).
+Реалізує `Display` (маршрутизується через `.message()`), `Debug` (відображає
+варіант і фігурні дужки з корисним навантаженням), `PartialEq` та `Eq`.
 
 ### Константи {#constants-1}
 

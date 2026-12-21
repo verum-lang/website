@@ -4,7 +4,7 @@ title: CLI
 description: "Verum-Dokumentation: CLI."
 locale: "de"
 canonicalId: "tooling/cli"
-canonicalSha256: "a074961076402aa5"
+canonicalSha256: "223314d0e125d79d"
 slug: "/de/docs/tooling/cli"
 ---
 
@@ -17,8 +17,8 @@ stellt folgende Unterbefehle bereit.
 ## Projektlebenszyklus {#project-lifecycle}
 
 ```bash
-verum new <name>                     # neues Projekt erstellen
-verum init [path]                    # bestehendes Verzeichnis initialisieren
+verum new <name> [--profile application|systems|research] [--template binary|library|web-api|cli-app] [--lib]
+verum init --profile application|systems|research [--template ...] [--lib] [--force] [--name NAME]
 verum deps add <pkg> [--version X] [--dev] [--build]
 verum deps remove <pkg> [--dev] [--build]
 verum deps update [<pkg>]
@@ -263,8 +263,8 @@ verum fmt [--check]
 (20 Regeln — Rust-Ismen, fehlende Kontextdeklarationen, CBGR-Hot-Paths, …)
 und einen AST-gestützten Pfad (Regeln für Verfeinerungstypen und weitere Verum-spezifische
 Regeln, deren Nachweis strukturell ist). Siehe **[Referenz →
-Lint-Regeln](/de/docs/reference/lint-rules)** für jede heute ausgelieferte
-Regel, **[Architektur → Lint-Engine](/de/docs/architecture/lint-engine)**
+Lint-Regeln](/de/docs/reference/lint-rules)** für den integrierten Regelsatz,
+**[Architektur → Lint-Engine](/de/docs/architecture/lint-engine)**
 für das Design sowie **[Kochbuch → Linter-Rezepte](/de/docs/cookbook/linter-recipes)**
 für Pre-Commit- / CI- / Migrationsrezepte.
 
@@ -273,12 +273,11 @@ Graduelle Verifikation](/de/docs/verification/gradual-verification)** dokumentie
 
 ### Audit-Unterbefehle — `verum audit` {#audit-subcommands}
 
-`verum audit` ist das projektweite Werkzeug für Vertrauensgrenzen. In der
-aktuellen Revision stellt es **~48 Gates** in acht Bändern bereit,
-zuzüglich des Aggregators `--bundle`. Jedes Gate gibt sowohl menschenlesbare
-als auch strukturierte JSON-Ausgaben (unter `audit-reports/*.json`) aus; das
-JSON ist per `schema_version` für die Archivierung fixiert. Für die
-Prädikat-Formalisierung siehe
+`verum audit` ist das projektweite Werkzeug für Vertrauensgrenzen. Es stellt
+**54 Gates** in neun Bändern bereit, zuzüglich des Aggregators `--bundle`.
+Jedes Gate gibt sowohl menschenlesbare als auch strukturierte JSON-Ausgaben
+(unter `target/audit-reports/*.json`) aus; das JSON ist per `schema_version`
+für die Archivierung fixiert. Für die Prädikat-Formalisierung siehe
 [Verifikation → Korrektheits-Gates](../verification/soundness-gates.md);
 für den Arbeitsablauf siehe
 [ATS-V → Audit-Protokoll](../architecture-types/audit-protocol.md).
@@ -348,12 +347,12 @@ für den Arbeitsablauf siehe
 | `--cross-format` | formatübergreifende Abdeckungsmatrix (Lean / Coq / Dedukti / Metamath / Isabelle) |
 | `--owl2-classify` | OWL-2-Unterklassenabschluss + Zyklen- / Disjunktheitsverletzungen |
 
-#### Roadmap- & Abdeckungsband (6 Gates) {#roadmap-coverage-band-6-gates}
+#### Mechanisierungs- & Abdeckungsband (6 Gates) {#mechanisation-coverage-band-6-gates}
 
 | Flag | Prüft |
 |------|----------|
-| `--htt-roadmap` | Mechanisierungs-Roadmap-Status von Luries HTT |
-| `--ar-roadmap` | Mechanisierungs-Roadmap-Status der Arnold-Stabilität |
+| `--htt-roadmap` | Mechanisierungs-Abdeckungsstatus von Luries HTT |
+| `--ar-roadmap` | Mechanisierungs-Abdeckungsstatus von Adámek-Rosický |
 | `--manifest-coverage` | Abdeckung zwischen Manifest und Dateisystem pro Kernel-Komponenten-Manifest |
 | `--mls-coverage` | Abdeckungsklassifizierung des MSFS-Korpus |
 | `--verify-ladder` | Aufzählung der Verifikationsstrategie-Leiter pro Cog |
@@ -366,6 +365,15 @@ für den Arbeitsablauf siehe
 | `--proof-term-library` | Inventar kanonischer Beweisterm-Beispiele |
 | `--signatures` | Audit der Signaturen für formatübergreifenden Round-Trip |
 | `--docker` | Reproduzierbarkeitsprüfung des Container-Images |
+
+#### Vorkompilierte Stdlib & Registry-Band (4 Gates) {#precompiled-stdlib-registry-band-4-gates}
+
+| Flag | Prüft |
+|------|----------|
+| `--stdlib-layers` | Schichtklassifizierung (Runtime / Proof / Meta) über das eingebettete Stdlib-Archiv |
+| `--proof-archive` | Dekodiert die `theorems`-Tabelle des eingebetteten Archivs und prüft jede Entlastungsquittung erneut |
+| `--cross-format-roundtrip` | Coq-/Lean-4-Export pro Theorem sowie Round-Trip-Prüfung mit externen Werkzeugen |
+| `--attribute-registry` | Exportiert jedes vom Compiler erkannte Attribut mit seinen Zielen und seiner Stelligkeit |
 
 #### Domänenspezifisches Dispatcher-Band {#domain-specific-dispatcher-band}
 
@@ -563,8 +571,8 @@ verum cert-replay backends    [--output ...]
 
 SMT-Zertifikatsinspektion und Adapterberichte. Der reine Kernel-Adapter prüft
 Integrität und Struktur; er begründet keine logische Gültigkeit und entfernt Solver nicht
-aus der vertrauenswürdigen Rechnerbasis. Externe Inferenz-Replay-Adapter sind noch nicht
-implementiert. Beide Replay-Befehle geben ihre Berichte aus und schlagen fehl, wenn Beweisautorität
+aus der vertrauenswürdigen Rechnerbasis. Externe Inferenz-Replay-Adapter werden nicht
+unterstützt. Beide Replay-Befehle geben ihre Berichte aus und schlagen fehl, wenn Beweisautorität
 fehlt, einschließlich Gegenprüfungen ohne `--require-consensus`. Siehe
 [SMT-Zertifikatsinspektion](/de/docs/tooling/cert-replay) für Ergebnisbedeutungen und Grenzen.
 
@@ -582,7 +590,7 @@ Direkte Vergleichsoberfläche gegenüber Coq / Lean4 / Isabelle / Agda
 über neun kanonische Metriken (Kernel-LOC, Kompilierungsgeschwindigkeit,
 Speicherspitze, Abdeckung des formatübergreifenden Exports, Abdeckung der Taktikbibliothek,
 Diversifikation des Vertrauens, LLM-Taktik-Akzeptanz usw.).
-Die Markdown-Ausgabe kennzeichnet die führende Zelle pro Metrik mit `⭐`.
+Die Markdown-Ausgabe hebt die führende Zelle jeder Metrik hervor.
 Vollständiger Leitfaden unter **[Tooling → Kontinuierliches Benchmarking](/de/docs/tooling/benchmarking)**.
 
 ## Auto-Paper-Dokumentation {#auto-paper-documentation}
@@ -765,16 +773,7 @@ Coding-Agenten neben einer menschenfreundlichen CLI-Ausgabe (Dual-Audience-Desig
 | `catalog` | Der Anti-Pattern-Katalog mit stabilen Codes `ATS-V-AP-NNN`. 40 Einträge. Äquivalent zu `verum audit --arch-discharges`, gefiltert auf die Katalogtabelle. |
 | `check`   | ATS-V-Invarianten für eine `.vr`-Datei: parst sie, durchläuft jede Moduldeklaration, liest `@arch_module(...)`, wendet den Katalog an und meldet Verletzungen. Ein Modul ohne die Annotation besteht leer (vakuös). |
 
-:::note{title="Drei hier zuvor aufgeführte Namen existieren nicht"}
-`verum arch primitives`, `verum arch rules` und `verum arch graph` wurden
-hier jeweils mit Flags und einer Beschreibung dokumentiert; alle drei antworten mit
-`error: unrecognized subcommand` (geprüft gegen die
-Unterbefehlsliste, die `verum arch --help` ausgibt). Das von der Zeile
-`rules` versprochene Kernel-Regelinventar existiert tatsächlich, ist aber ein Band des
-Audits — `verum audit --kernel-rules` — und kein Unterbefehl hier. Nichts
-gibt heute die ATS-V-Primitivliste oder einen `composes_with`-Graphen aus.
-:::
-
+Für das Kernel-Inventar der Inferenzregeln verwenden Sie `verum audit --kernel-rules`.
 Für den Katalog selbst siehe
 **[Architektur als Typen → Anti-Pattern-Übersicht](/de/docs/architecture-types/anti-patterns)**.
 
@@ -801,7 +800,7 @@ verum import --from owl2-fs <FILE> [--output PATH]
 
 Gegenstück zu `verum export`. Liest ein externes Wissensbasis-Format
 und erzeugt eine `.vr`-Datei mit den entsprechenden typisierten
-Attributen. Unterstützt derzeit OWL 2 Functional-Style Syntax;
+Attributen. Unterstützt OWL 2 Functional-Style Syntax;
 Round-Trip mit `verum export --to owl2-fs`.
 
 Für den Theorem-Import aus Coq / Lean4 / Mizar / Isabelle siehe
@@ -930,7 +929,7 @@ Header-Markierung, sodass `uninstall` nur von uns geschriebene Dateien berührt,
 ## Shell-Vervollständigungen (`verum completions`) {#shell-completions-verum-completions}
 
 ```bash
-verum completions <bash|zsh|fish|powershell> > <DEST>
+verum completions <bash|elvish|fish|powershell|zsh> > <DEST>
 ```
 
 Erzeugt ein Shell-Vervollständigungsskript für die genannte Shell. Legen Sie es im
@@ -979,19 +978,26 @@ denselben Einschränkungen. Siehe
 **[Verifikation → Beweisexport](/de/docs/verification/proof-export)** für den
 separaten nativen Zertifizierungspfad.
 
-## Globale Flags {#global-flags}
+## Globale und gemeinsame Kompilierungs-Flags {#global-and-shared-compilation-flags}
 
 ```
---tier 0|1|2|3          # Ausführungsstufe überschreiben
--Z <flag=value>         # instabiles / experimentelles Feature-Flag
--D <lint>               # Lint verbieten (deny)
--W <lint>               # bei Lint warnen (warn)
--A <lint>               # Lint erlauben (allow)
--F <lint>               # Lint strikt untersagen (forbid)
+--verbose / -v          # ausführliche Ausgabe (global)
+--quiet / -q            # nicht wesentliche Ausgabe unterdrücken (global)
+--color auto|always|never
+--tier interpret|aot|check  # Ausführungsstufe überschreiben
+--cbgr managed|checked|mixed|unsafe
+-Z <key=value>          # Manifest- / Sprachfeature-Überschreibung
+-D <lint>               # Lint verbieten (`verum build`)
+-W <lint>               # bei Lint warnen (`verum build`)
+-A <lint>               # Lint erlauben (`verum build`)
+-F <lint>               # Lint strikt untersagen (`verum build`)
 ```
 
-`-Z`, `-D/-W/-A/-F` werden überall akzeptiert, wo ein Befehl Code kompiliert
-(`build`, `run`, `test`, `check`, `fmt`, `lint`, `doc`, `lsp`, `dap`).
+`--tier`, `--cbgr` und `-Z` werden von Kompilierungs- und
+Konfigurations-Unterbefehlen akzeptiert (`build`, `run`, `test`, `bench`,
+`check`, `fmt`, `lint`, `doc`, `repl`, `lsp`, `dap`, `config show`,
+`config validate`). `-D`, `-W`, `-A` und `-F` steuern Lint-Stufen bei
+`verum build`.
 
 ## Umgebungsvariablen {#environment-variables}
 

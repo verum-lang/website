@@ -5,7 +5,7 @@ description: Capability-basierte Generationenreferenzen — Heap, Shared, Alloka
 status: partial
 locale: "de"
 canonicalId: "stdlib/mem"
-canonicalSha256: "69e5728ecc148c34"
+canonicalSha256: "20456ec176a4e1e1"
 slug: "/de/docs/stdlib/mem"
 ---
 
@@ -40,7 +40,7 @@ Die Tabelle spiegelt den in jeder Quelldatei deklarierten `@arch_module`-Lebensz
 | `hazard.vr` | Definition | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/hazard/` — Live-Aufrufe von `hazard_stats()`, `force_reclaim_all()` und `cleanup_thread_hazards()` bestehen unter dem Interpreter |
 | `epoch.vr` | Definition | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/epoch/` — die Lese- und Schreiboberfläche ist abgedeckt; das Vorrücken der Epoche teilt dieselbe Skalarzelle und dieselben atomaren Operationen wie `current_epoch` und der Reset-Helfer |
 | `allocator.vr` | Definition | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/allocator/` — statische Formen und Live-`cbgr_alloc`-Roundtrips über `Heap<T>` / `Shared<T>`; grenzüberschreitendes `realloc`, Kontext-Allokator und vollständige AOT-Läufe bleiben teilweise |
-| `arena.vr` | Definition | partial | full | `core-tests/mem/arena/` — Konstanten, `ArenaConfig`-Konstruktoren (`default`, `fixed`, `custom`), `ArenaError`-Varianten-Nutzlasten und Live-Allokationslebenszyklus |
+| `arena.vr` | Definition | partial | full | `core-tests/mem/arena/` — Konstanten, `ArenaConfig`-Konstruktoren (`default`, `fixed`, `custom`), `ArenaError`-Varianten-Nutzlasten sowie Live-Lebenszyklus für gepinntes Chunk-Wachstum, Snapshot/Restore und Reset |
 | `segment.vr` | Definition | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/segment/` — 32-MiB-Blöcke im Mimalloc-Stil |
 | `heap.vr` | Definition | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/heap/` — Thread-lokaler Fast-Path, Live-`Heap.new`, `HeapError`-Varianten, `HeapStats`-Felder, `From<SegmentError>`-Konvertierung und OS-Entropie-Zeigerkodierungsschlüssel (`init_encoding_keys`, `encoding_keys_are_seeded`) |
 | `diagnostics.vr` | Definition | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/diagnostics/` — schreibgeschützte Beobachteroberfläche |
@@ -76,7 +76,7 @@ nachgewiesen werden. Den genauen Umfang entnehmen Sie der jeweiligen Konformitä
 | `hazard.vr` | `HazardGuard` — Schutz für eine explizit zurückgezogene Allokation |
 | `epoch.vr` | `EpochManager` — Epochenverfolgung und Invalidierungs-Callbacks |
 | `capability.vr` | `Capability`-Bits — read/write/execute/delegate/revoke/borrowed/mutable/no-escape; `pack_epoch_caps` / `unpack_*` |
-| `arena.vr` | `GenerationalArena<T>` — O(1)-Masseninvalidierung |
+| `arena.vr` | `GenerationalArena`, `ArenaConfig`, `ArenaSnapshot`, `ArenaError` — Byte-Bump-Arena mit gepinntem Chunk-Wachstum und O(1)-Generationsinvalidierung |
 | `segment.vr` | `Segment` — virtuelle 32-MiB-Regionen im Mimalloc-Stil |
 | `size_class.vr` | Größenklassentabelle mit 73 Bins (im Mimalloc-Stil); `size_to_bin` / `bin_to_size` / `aligned_size` |
 | `heap.vr` | `LocalHeap` — Thread-lokale Allokation; `init_encoding_keys` / `encoding_keys_are_seeded` Freelist-Zeigerkodierungsschlüssel |
@@ -272,8 +272,8 @@ Siehe [Kopiertiefe](/de/docs/language/memory-model#copy-depth); `T: Clone` allei
 verspricht weder einen tief isolierten Snapshot noch Unterstützung in jedem Backend.
 
 Der Interpreter lehnt ein explizites `Heap.clone()` auf seiner nativen
-CBGR-Allokation derzeit mit einer Trägerlayout-Diagnose ab. Diese Operation erfordert
-weitere Interpreter-Unterstützung für den deklarierten Clone-Vertrag.
+CBGR-Allokation mit einer Trägerlayout-Diagnose ab; native CBGR-Allokationen
+unterstützen `Heap.clone()` im Interpreter nicht.
 [Trägerprüfungen im Interpreter](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/method_dispatch.rs).
 
 ---
@@ -308,8 +308,9 @@ s.borrow() -> &T                    s.borrow_mut() -> &mut T
 s.generation() -> UInt32            s.epoch() -> UInt16
 ```
 
-Die beiden Bedingungen sind nicht dieselben: Nach einem einzelnen `downgrade()`
-ist `is_unique()` weiterhin `true`, während `get_mut()` `None` zurückgibt. Geprüft — `weak=0->1` bei `unique=true` in derselben Zeile.
+Die beiden Bedingungen unterscheiden sich: Nach einem einzelnen `downgrade()`
+bleibt `is_unique()` weiterhin `true` (der starke Referenzzähler beträgt noch 1),
+während `get_mut()` `Maybe.None` zurückgibt, weil ein schwacher Beobachter existiert.
 
 `Weak<T>` trägt dasselbe Tripel und hält den Wert nicht am Leben:
 
@@ -611,46 +612,89 @@ Prüfung zur Kompilierzeit gegen die erforderliche Capability-Menge der Methode.
 ## `GenerationalArena` {#generationalarena}
 
 Eine **Bump-Arena über Bytes**, keine Slotmap: Sie ist nicht generisch, gibt
-Offsets statt typisierter Handles zurück, und es gibt weder `ArenaHandle`,
+Rohadressen (`Int`) statt typisierter Handles zurück, und es gibt weder `ArenaHandle`,
 `insert`, `get` noch `remove`. Nichts wird einzeln freigegeben — `reset()`
-erhöht eine gemeinsame Generation und invalidiert auf einen Schlag jede
-ausstehende Referenz in die Arena.
+gibt sämtliche ausgemusterten Chunks frei, verwendet den aktiven Puffer wieder und erhöht
+einen einzigen gemeinsamen Generationszähler, um auf einen Schlag jede ausstehende Referenz
+in die Arena zu invalidieren.
 
 ```verum
-type GenerationalArena is {
-    buffer: Int, capacity: Int, used: Int,
-    generation: Int, alloc_count: Int, reset_count: Int,
-    config: ArenaConfig,
-};
+type GenerationalArena is { ... };
 
 GenerationalArena.new(capacity: Int) -> GenerationalArena
 GenerationalArena.with_config(config: ArenaConfig) -> GenerationalArena
 
 a.alloc(size: Int) -> Int                        // Adresse; 0 bei Fehlschlag
-a.alloc_aligned(size: Int, alignment: Int) -> Int
-a.reset()                     // O(1)-Masseninvalidierung durch Generationserhöhung
-a.destroy()
+a.alloc_aligned(size: Int, alignment: Int) -> Int // kein automatisches Wachstum auf diesem Pfad
+a.reset()                     // gibt ausgemusterte Chunks frei, nutzt aktiven Puffer wieder, erhöht Generation
+a.destroy()                   // gibt alle Chunks frei und markiert die Arena als zerstört
 
 a.generation() -> Int         a.used() -> Int        a.capacity() -> Int
 a.remaining() -> Int          a.alloc_count() -> Int a.reset_count() -> Int
 a.is_destroyed() -> Bool      a.contains_ptr(ptr: Int) -> Bool
 
-// Bump-Position innerhalb einer Generation sichern und zurücksetzen.
-type ArenaSnapshot is { used: Int, alloc_count: Int, generation: Int };
+// Bump-Position über Chunks hinweg innerhalb einer Generation sichern und zurücksetzen.
+type ArenaSnapshot is { ... };
 a.snapshot() -> ArenaSnapshot
-a.restore(snap: ArenaSnapshot) -> Bool     // false, wenn reset() dazwischenlag
+a.restore(snap: ArenaSnapshot) -> Bool     // false, wenn veraltet oder reset() dazwischenlag
 ```
 
-`restore` setzt den Bump-Zeiger zurück, **ohne** die Generation zu erhöhen, sodass
-Referenzen in den zurückgerollten Bereich adressungültig werden, aber generationsgültig
-bleiben — die CBGR-Prüfung passiert und liest Bytes, die die Arena inzwischen erneut
-ausgegeben hat. Erst `reset()` macht eine veraltete Referenz erkennbar. `GenerationalArena`
-besitzt zudem keine `Drop`-Implementierung: Der Puffer wird erst durch ein explizites
-`destroy()` freigegeben, niemals durch Verlassen des Gültigkeitsbereichs.
+### Gepinntes Chunk-Wachstum {#chunked-pinning-growth}
 
-`GenerationalArena` implementiert **nicht** `Allocator` — um eine Arena zum
-Umgebungsallokator für einen Gültigkeitsbereich zu machen, verwenden Sie `MemStackAllocator`
-(siehe [der kontextbezogene Allokator](#context-scoped-allocator)).
+`GenerationalArena.new(capacity)` erzeugt eine Arena fester Größe über
+`ArenaConfig.fixed(capacity)`. Bei der Konstruktion mit einer wachstumsfähigen
+`ArenaConfig` (etwa `ArenaConfig.default()` oder `ArenaConfig.custom(initial, max, growth)`)
+nutzt `alloc(size)` **gepinntes Chunk-Wachstum** (*chunked pinning growth*): Kann der aktive
+Chunk eine Anforderung nicht erfüllen, alloziert die Arena einen neuen genullten Chunk und
+pinnt den vorherigen Chunk an Ort und Stelle, statt bisherigen Speicher zu verschieben oder
+freizugeben. Bestehende Rohzeiger und interne `ArenaRegion`-Handles bleiben daher an ihren
+exakten Adressen gültig, bis sie über `restore()` zurückgesetzt, über `reset()` invalidiert
+oder über `destroy()` freigegeben werden.
+
+- `alloc(size)` wächst bis zu `config.max_capacity` über alle lebenden Chunks hinweg;
+  `max_capacity == 0` in `ArenaConfig.custom` wählt **unbegrenztes Wachstum** (nur begrenzt
+  durch OS-Allokation und Ganzzahlgrenzen).
+- `alloc_aligned(size, alignment)` löst **kein** automatisches Wachstum aus — es gibt `0`
+  zurück, wenn die ausgerichtete Allokation die Kapazität des aktiven Chunks übersteigt (oder
+  wenn `alignment` nicht positiv oder keine Zweierpotenz ist). Dimensionieren Sie die
+  Anfangskapazität vorab, wenn Allokationen eine Ausrichtung oberhalb von `ARENA_ALIGNMENT`
+  erfordern.
+- `used()` und `capacity()` melden Gesamtwerte über **alle lebenden Chunks**
+  (aktiver Chunk plus ausgemusterte gepinnte Chunks).
+- `remaining()` meldet die verbleibenden Bytes des **aktiven Chunks** vor einem Wachstum
+  (`active_capacity - active_used`).
+- `contains_ptr(ptr)` prüft die Adresszugehörigkeit über den aktiven Chunk sowie alle
+  ausgemusterten gepinnten Chunks hinweg (reine Adressprüfung; die Generation wird dabei
+  nicht validiert).
+
+### Snapshots, Reset und Freigabe {#snapshots-reset-and-teardown}
+
+`snapshot()` erfasst die Position der Arena über Chunks hinweg (insgesamt genutzte Bytes,
+Index des aktiven Chunks, Offset im aktiven Chunk, Allokationszähler, Generation und
+Rückspul-Revision). `restore(snap)` spult über Chunk-Grenzen hinweg zurück, wenn die Arena
+nach dem Snapshot gewachsen ist: Es gibt den aktiven Chunk sowie alle neueren ausgemusterten
+Chunks frei, stellt den Chunk des Snapshots wieder als aktiv her und rollt dessen Bump-Zeiger
+und `alloc_count` zurück. `restore` gibt `false` zurück, wenn der Snapshot veraltet ist
+(andere Arena, dazwischenliegendes `reset()` oder `destroy()`, oder ein Snapshot aus einem
+verworfenen Rückspul-Zweig).
+
+`restore` spult zurück, **ohne** die Generation zu erhöhen, sodass Rohreferenzen in den
+zurückgerollten Bereich adressungültig werden (und freigegebene Chunks aus dem Speicher-Mapping
+entfernt werden), ohne an einer CBGR-Generationsprüfung zu scheitern; interne
+`ArenaRegion`-Handles zeichnen zudem Rückspul-Revisionen auf, damit verworfene Allokationen
+niemals wiederbelebt werden. `reset()` ist die Operation, die die Generation vorrückt, sodass
+CBGR veraltete Referenzen erkennt: Es gibt alle ausgemusterten Chunks frei, nullt die
+Buchführung ausgemusterter Chunks, setzt den Bump-Zeiger des aktiven Puffers und `alloc_count`
+auf `0` zurück, behält dabei den aktiven Puffer für die Wiederverwendung gemappt und erhöht
+`generation` sowie `reset_count`.
+
+`GenerationalArena` besitzt keine `Drop`-Implementierung: Rufen Sie `destroy()` explizit auf,
+um sowohl ausgemusterte Chunks als auch den aktiven Puffer freizugeben und die Arena als
+zerstört zu markieren (`is_destroyed() == true`).
+
+`GenerationalArena` implementiert **nicht** `Allocator` — um einen Bump-Allokator für einen
+Gültigkeitsbereich einzurichten, verwenden Sie `MemStackAllocator` (siehe
+[der kontextbezogene Allokator](#context-scoped-allocator)).
 
 Arenas sind die idiomatische Wahl für:
 - AST-Bäume (Parser-Lebensdauern)
@@ -662,16 +706,16 @@ Arenas sind die idiomatische Wahl für:
 ```verum
 type ArenaConfig is {
     initial_capacity: Int,    // Bytes
-    max_capacity:     Int,    // Bytes; 0 = kein Limit
+    max_capacity:     Int,    // Bytes; 0 = unbegrenztes Wachstum
     growth_factor:    Int,    // Prozent; 200 = Verdopplung bei Wachstum
 };
 ```
 
-| Konstruktor | initial / max / Wachstum |
+| Konstruktor | Initial / Max / Wachstum |
 |---|---|
-| `ArenaConfig.default()` | 64 KiB / 256 MiB / 2× |
-| `ArenaConfig.fixed(capacity: Int)` | capacity / capacity / kein Wachstum (100 %) |
-| `ArenaConfig.custom(initial, max, growth)` | |
+| `ArenaConfig.default()` | 64 KiB / 256 MiB / 200 % (2×) |
+| `ArenaConfig.fixed(capacity: Int)` | `capacity` / `capacity` / 100 % (kein Wachstum) |
+| `ArenaConfig.custom(initial, max, growth)` | explizite Bytes; `max == 0` erlaubt unbegrenztes Wachstum |
 
 ### Fehler — `ArenaError` {#errors-arenaerror}
 
@@ -686,8 +730,8 @@ type ArenaError is
 e.message() -> Text                  // menschenlesbarer Formatierer
 ```
 
-Implementiert `Display` (leitet über `.message()`) und `Debug` (gibt den
-Variantennamen + geschweifte Klammern für Nutzdaten aus).
+Implementiert `Display` (leitet über `.message()`), `Debug` (gibt den
+Variantennamen und geschweifte Klammern für Nutzdaten aus), `PartialEq` und `Eq`.
 
 ### Konstanten {#constants-1}
 

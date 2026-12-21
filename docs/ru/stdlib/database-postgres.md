@@ -4,7 +4,7 @@ description: "Реализация сетевого протокола PostgreSQ
 status: partial
 locale: "ru"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "785ab1aba33f1458"
+canonicalSha256: "af167eee0b6ad1c3"
 slug: "/ru/docs/stdlib/database-postgres"
 ---
 
@@ -147,7 +147,7 @@ mount core.database.postgres.{
 with_transaction(&mut conn, |c| {
     c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)".into())?;
     c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1".into())?;
-    Ok(())
+    Result.Ok(())
 })?;
 ```
 
@@ -340,15 +340,30 @@ SQLSTATE `26000` (`invalid_sql_statement_name`), `query_cached` повторно
 В `DataRow` длина столбца `-1` обозначает SQL `NULL`, а длина `0` —
 присутствующее пустое значение. Оба декодера строк отклоняют усечённые
 столбцы, прочие отрицательные длины и лишние байты после объявленных
-столбцов. Арена-декодер откатывает аллокации при сбое декодирования строки.
+столбцов. `parse_data_row_arena(payload, formats, arena)` декодирует
+каждый столбец без `NULL` в `SpindleArena` соединения в виде `ArenaSlice`,
+обёрнутого в `ArenaWireRow`, и выполняется внутри построчной области
+`ArenaScope`, чтобы строка, завершившаяся ошибкой, откатывала свои
+частичные аллокации.
 
-Читайте строки на базе арены с помощью той же арены соединения, которая их
-создала. Срез следует за своей аллокацией при росте нижележащего буфера.
-Сброс области видимости запроса делает недействительными аллокации,
-выполненные внутри неё, включая присутствующие пустые поля. Более ранние
-аллокации остаются доступными для чтения. Сброс или уничтожение арены
-делает недействительными все её срезы. Чтобы сохранить байты после этого
-момента, вызовите `slice.to_owned(&arena)`, пока срез ещё действителен.
+Читайте строки на базе арены с помощью той же `SpindleArena`, которая их
+создала. Поскольку `SpindleArena` опирается на поблочный рост с фиксацией
+блоков в `GenerationalArena`, при росте арены выделяется новый блок, а
+предыдущие блоки фиксируются на месте вместо перемещения или освобождения
+ранее выделенной памяти; декодированные значения `ArenaSlice` и результаты
+`ArenaWireRow` остаются действительными по своим исходным адресам как при
+росте арены внутри одной строки, так и между несколькими строками. Сброс
+области видимости запроса (`ArenaScope.discard` / `with_query_scope`)
+откатывает снимок через все блоки, добавленные внутри этой области, и
+делает недействительными аллокации, выполненные в ней (включая
+присутствующие пустые поля), сохраняя читаемость аллокаций из предыдущих
+областей. Сброс (`SpindleArena.reset()`, выполняемый при возврате
+исправного соединения в пул) освобождает выведенные из оборота блоки,
+повторно использует активный буфер и увеличивает общее поколение, поэтому
+все выданные до сброса `ArenaSlice` и `ArenaWireRow` становятся
+устаревшими; `destroy()` освобождает все блоки и инвалидирует все срезы.
+Чтобы сохранить байты столбца после отката области видимости или сброса
+арены, вызовите `slice.to_owned(&arena)`, пока срез ещё действителен.
 
 ## Двоичные кодеки типов {#binary-type-codecs}
 
@@ -378,9 +393,9 @@ SQLSTATE `26000` (`invalid_sql_statement_name`), `query_cached` повторно
 | `INET` / `CIDR` | ✓ | ✓ | Байт семейства + префикс. |
 | `MACADDR` / `MACADDR8` | ✓ | ✓ | 6 / 8 байт. |
 | `BIT` / `VARBIT` | ✓ | ✓ | С префиксом длины. |
-| **`NUMERIC`** | ✓ | ✓ V0/V1 | Быстрый путь для целых в V0; в V1 текст → двоичный формат через `Decimal`. |
-| **`tsvector`** | ✓ | — | Только декодирование в V0; кодирование через `to_tsvector` на стороне сервера. |
-| **`composite` / `record`** | ✓ | ✓ | `(type_oid, ArenaSlice)` на поле; автокодирование из значений-записей Verum — в V1. |
+| **`NUMERIC`** | ✓ | ✓ | Быстрый путь для целых плюс двоичные кодировщики `Decimal` / `BigDecimal` / текста. |
+| **`tsvector`** | ✓ | — | Двоичное декодирование; кодирование на стороне сервера через `to_tsvector`. |
+| **`composite` / `record`** | ✓ | ✓ | `(type_oid, ArenaSlice)` на поле через `decode_composite` / `encode_composite`. |
 | **`array<T>`** для каждого `T` выше | ✓ | ✓ | Заголовок + поэлементная диспетчеризация. |
 | `range<T>` | ✓ | ✓ | `(lower, upper, flags)`. |
 
@@ -496,7 +511,7 @@ mount core.database.postgres.row.PgRow;
 let guard = pool.acquire().await?;
 let row_result = guard.query_one(
     &"SELECT id, name, active, created_at FROM users WHERE id = $1".into(),
-    [Some(TvInt4(42))],
+    [Maybe.Some(TvInt4(42))],
 ).await;
 guard.release().await;
 let row: PgRow = row_result?;
@@ -512,11 +527,11 @@ let created_at: Rfc3339Time  = row.get_timestamp("created_at")?;
 
 | Метод | Семейство OID | Сетевые форматы | Обработка NULL |
 |---|---|---|---|
-| `get_text` / `get_text_opt` | `TEXT`, `VARCHAR`, `BPCHAR` | UTF-8 (TEXT + BINARY сходятся) | `_opt` возвращает `Ok(None)` |
+| `get_text` / `get_text_opt` | `TEXT`, `VARCHAR`, `BPCHAR` | UTF-8 (TEXT + BINARY сходятся) | `_opt` возвращает `Result.Ok(Maybe.None)` |
 | `get_bool` | `BOOL` | `t`/`f` (TEXT) или `0x00`/`0x01` (BINARY) | ошибка |
-| `get_int` / `get_int_opt` | `INT2`, `INT4`, `INT8` | `parse_int` (TEXT) или знакорасширяющий big-endian (BINARY) | `_opt` возвращает `Ok(None)` |
+| `get_int` / `get_int_opt` | `INT2`, `INT4`, `INT8` | `parse_int` (TEXT) или знакорасширяющий big-endian (BINARY) | `_opt` возвращает `Result.Ok(Maybe.None)` |
 | `get_bytes` | `BYTEA` | `\x<hex>` согласно `bytea_output=hex` (TEXT) или сырые байты (BINARY) | ошибка |
-| `get_timestamp` / `get_timestamp_opt` | `TIMESTAMP`, `TIMESTAMPTZ` | postgres `YYYY-MM-DD HH:MM:SS+00` → RFC 3339 | `_opt` возвращает `Ok(None)` |
+| `get_timestamp` / `get_timestamp_opt` | `TIMESTAMP`, `TIMESTAMPTZ` | postgres `YYYY-MM-DD HH:MM:SS+00` → RFC 3339 | `_opt` возвращает `Result.Ok(Maybe.None)` |
 | `get_text_array` | `_text` (1009), `_varchar` (1015), `_bpchar` (1014) | литерал `{a,b,"c"}` (TEXT) или одномерный массив (BINARY). Пустой двоичный массив может иметь ноль измерений. | Элементы SQL `NULL` дают `""`. Элемент в кавычках `"NULL"` сохраняет свой текст. |
 
 Кроме того, интроспекция: `column_count()`, `column_index(name) -> Maybe<Int>`,
@@ -527,7 +542,7 @@ column_index, column_name, expected_type, found_oid, detail } }` при
 для неизвестных имён столбцов.
 
 **Дисциплина NULL.** `get_X` завершается ошибкой, если столбец равен
-SQL-NULL; `get_X_opt` возвращает `Ok(None)`. Вызывающий код, запрашивающий
+SQL-NULL; `get_X_opt` возвращает `Result.Ok(Maybe.None)`. Вызывающий код, запрашивающий
 допускающие NULL столбцы, ОБЯЗАН использовать форму `_opt` — вызов
 `get_text` для столбца с `NULL` является ошибкой программиста.
 
@@ -551,7 +566,7 @@ let conn = pool.acquire().await?;
 // Сохраняем результат, чтобы обычная ошибка запроса не пропустила освобождение.
 let query_result = conn.query(
     &"SELECT * FROM users WHERE active = $1".into(),
-    [Some(TvBool(true))],
+    [Maybe.Some(TvBool(true))],
 ).await;
 conn.release().await;
 let rows: List<PgRow> = query_result?;
@@ -561,7 +576,7 @@ let rows: List<PgRow> = query_result?;
 |---|---|
 | `query` | Все строки в виде `List<PgRow>`. |
 | `query_one` | Первая `PgRow`; сообщает SQLSTATE `02000`, когда строка отсутствует. |
-| `query_one_opt` | Первая строка в виде `Maybe<PgRow>` с `None` для пустого результата. Строки, переданные без описания, порождают ошибку адаптера. |
+| `query_one_opt` | Первая строка в виде `Maybe<PgRow>` с `Maybe.None` для пустого результата. Строки, переданные без описания, порождают ошибку адаптера. |
 | `execute_with_params` | Командный тег в виде `Text`, например `UPDATE 3`. |
 
 Плюс четыре делегата без параметров, перенаправляющие вызовы внутреннему
@@ -570,8 +585,8 @@ let rows: List<PgRow> = query_result?;
 
 **Кодирование параметров.** Вызывающий код передаёт `List<Maybe<TypedValue>>` —
 обычно конструируемый через конструкторы `Tv*` из
-`core.database.postgres.wire.typed`. `None` кодируется как SQL `NULL`;
-`Some(value)` проходит через двоичный кодировщик по OID и попадает в
+`core.database.postgres.wire.typed`. `Maybe.None` кодируется как SQL `NULL`;
+`Maybe.Some(value)` проходит через двоичный кодировщик по OID и попадает в
 секцию параметров фрейма Bind.
 
 **Проекция результата.** Каждая ячейка из `List<List<TypedValue>>`,
@@ -666,7 +681,7 @@ let rows: List<PgRow> = query_result?;
 переданные позиции как `write_lsn`, `flush_lsn` и `replay_lsn` в
 `pg_stat_replication`.
 
-## Чего (пока) НЕТ в этом модуле {#what-s-not-in-this-module-yet}
+## Текущие ограничения {#whats-not-in-this-module-yet}
 
 * Паттерны отказоустойчивости пула соединений (автоматическое переподключение + повторные попытки).
 * Типизированный кодек `pgvector`.

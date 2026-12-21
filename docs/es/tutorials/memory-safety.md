@@ -4,7 +4,7 @@ title: Seguridad de memoria (CBGR)
 description: Construir una lista doblemente enlazada de tres maneras para comprender las referencias de Nivel 0, Nivel 1 y Nivel 2.
 locale: "es"
 canonicalId: "tutorials/memory-safety"
-canonicalSha256: "7d29e3f09f590e5c"
+canonicalSha256: "d8477e3efabb9b81"
 slug: "/es/docs/tutorials/memory-safety"
 ---
 
@@ -29,7 +29,7 @@ familiaridad básica con `&T`.
 
 | Nivel | Sintaxis        | Costo en tiempo de ejecución              | Invariante garantizada por        |
 |-------|-----------------|-------------------------------------------|-----------------------------------|
-| 0     | `&T`            | 1.2–1.7 ns (objetivo de diseño ≤ 15 ns)   | Contador de generaciones CBGR     |
+| 0     | `&T`            | objetivo de diseño < 15 ns                | Contador de generaciones CBGR     |
 | 1     | `&checked T`    | 0 ns                                      | Análisis de escape del compilador |
 | 2     | `&unsafe T`     | 0 ns                                      | Tú, con `// SAFETY: …`            |
 
@@ -48,19 +48,23 @@ Crea `src/lib.vr`:
 ```verum
 public type Node<T> is {
     value: T,
-    next:  Maybe<Heap<Node<T>>>,
-    prev:  Maybe<Heap<Node<T>>>,
+    next:  Maybe<Int>,
+    prev:  Maybe<Int>,
 };
 
 public type DllT0<T> is {       // nivel 0 — &T estándar en todo el tipo
-    head: Maybe<Heap<Node<T>>>,
-    tail: Maybe<Heap<Node<T>>>,
-    len:  Int,
+    nodes: List<Node<T>>,
+    head:  Maybe<Int>,
+    tail:  Maybe<Int>,
 };
 ```
 
-Una lista doblemente enlazada tiene *dos* punteros por nodo (hacia delante y
-hacia atrás): un ejemplo clásico donde la propiedad resulta ambigua.
+Una lista doblemente enlazada tiene *dos* enlaces por nodo (hacia delante y
+hacia atrás): un ejemplo clásico donde los grafos de punteros con un único
+propietario resultan incómodos. Almacenar los nodos en una `List<Node<T>>` de
+respaldo con enlaces por índice mantiene la propiedad única y sin ambigüedades,
+mientras cada recorrido entrega referencias estándar de Nivel 0 `&Node<T>` y
+`&T`.
 
 ## Paso 2 — Nivel 0: la DLL gestionada {#step-2-tier-0-the-managed-dll}
 
@@ -68,41 +72,48 @@ Implementa el tipo predeterminado `DllT0`:
 
 ```verum
 // src/t0.vr
-mount .self.lib.*;
+mount super.lib.*;
 
 implement<T> DllT0<T> {
     public fn new() -> Self {
-        Self { head: Maybe.None, tail: Maybe.None, len: 0 }
+        Self { nodes: List.new(), head: Maybe.None, tail: Maybe.None }
+    }
+
+    public fn len(&self) -> Int {
+        self.nodes.len()
     }
 
     public fn push_front(&mut self, value: T) {
-        let new_node = Heap.new(Node {
+        let idx = self.nodes.len();
+        self.nodes.push(Node {
             value,
-            next: self.head.clone(),
+            next: self.head,
             prev: Maybe.None,
         });
 
-        if let Maybe.Some(old_head) = &self.head {
-            old_head.as_mut().prev = Maybe.Some(new_node.clone());
-        } else {
-            self.tail = Maybe.Some(new_node.clone());
+        match self.head {
+            Maybe.Some(old_head) => {
+                self.nodes[old_head].prev = Maybe.Some(idx);
+            }
+            Maybe.None => {
+                self.tail = Maybe.Some(idx);
+            }
         }
-        self.head = Maybe.Some(new_node);
-        self.len += 1;
+        self.head = Maybe.Some(idx);
     }
 
-    public fn iter(&self) -> impl Iterator<Item = &T> {
+    public fn iter(&self) -> implement Iterator<Item = &T> {
         gen{
-            node.value for node in self.node_iter()
+            &node.value for node in self.node_iter()
         }
     }
 
     fn* node_iter(&self) -> &Node<T> {
-        let mut current = self.head.as_ref();
-        while let Maybe.Some(n) = current {
-            let node = n.as_ref();
+        let mut current = self.head;
+        while let Maybe.Some(idx) = current {
+            let node = &self.nodes[idx];
             yield node;
-            current = node.next.as_ref();
+            current = node.next;
         }
     }
 }
@@ -115,9 +126,10 @@ $ verum run
 ```
 
 Cada `&self` y cada `&Node<T>` en `node_iter` es una **referencia de
-Nivel 0** — 1.2–1.7 ns por desreferencia. Para recorrer una DLL, esto está
-muy bien: la comprobación generacional te protege frente a *use-after-free* y
-mutaciones durante la iteración.
+Nivel 0**, protegida por una comprobación CBGR de generación y época (con un
+objetivo de diseño < 15 ns). Para recorrer una DLL, esto te protege frente a
+*use-after-free* e invalidación sin necesidad de anotaciones manuales de tiempo
+de vida.
 
 ### Inspeccionar el código generado {#check-the-generated-code}
 
@@ -151,31 +163,30 @@ análisis de escape:
 // src/t1.vr
 public fn sum_t1(list: &checked DllT0<Int>) -> Int {
     let mut total = 0;
-    for &v in list.iter() {
-        total += v;
+    for v in list.iter() {
+        total += *v;
     }
     total
 }
 ```
 
-`&checked DllT0<Int>` obliga al compilador a demostrar que la referencia
-no puede escapar. Si el análisis de escape falla, se espera que la compilación
-falle con un diagnóstico — la transcripción de esta página para ese caso fue
-eliminada en lugar de corregirse: cada transcripción `error[V####]: ...
---> file:line:col` revisada en otras partes de este sitio
-resultó tener una forma inventada (la salida real de `verum verify` es un
-informe por función con un contraejemplo sin formato, no un diagnóstico
-anclado al código fuente — consulta [tooling → LSP](/es/docs/tooling/lsp#diagnostics) para ver un
-ejemplo capturado), y este caso concreto no fue reproducido de forma
-independiente antes de detectar ese patrón.
+`&checked DllT0<Int>` exige que el análisis de escape del compilador demuestre
+que la referencia no puede escapar de su ámbito. Si el análisis de escape no
+puede demostrar la localidad, la compilación falla con un diagnóstico; ejecuta
+`verum analyze --escape` para inspeccionar por qué una referencia permaneció en
+Nivel 0.
 
-## Paso 4 — Nivel 2: `&unsafe` para la ruta sin envoltorios {#step-4-tier-2-unsafe-for-the-raw-path}
+## Paso 4 — Nivel 2: `&unsafe` y punteros en crudo para la ruta de ABI de C {#step-4-tier-2-unsafe-and-raw-pointers-for-the-c-abi-path}
 
-Para una implementación de DLL que compile a una estructura compatible con la ABI de C,
-desciende al Nivel 2:
+Para una disposición de DLL que compile a una estructura compatible con la ABI
+de C, desciende a punteros en crudo (`*mut T`) y referencias de Nivel 2
+`&unsafe`:
 
 ```verum
 // src/t2.vr
+mount core.intrinsics.memory.{null_ptr_mut, ptr_is_null, ptr_write};
+mount core.mem.{Layout, cbgr_alloc};
+
 @repr(C)
 public type RawNode<T> is {
     value: T,
@@ -192,17 +203,26 @@ public type RawDll<T> is {
 
 implement<T> RawDll<T> {
     public fn new() -> Self {
-        Self { head: null_mut(), tail: null_mut(), len: 0 }
+        Self {
+            head: null_ptr_mut<RawNode<T>>(),
+            tail: null_ptr_mut<RawNode<T>>(),
+            len: 0,
+        }
     }
 
-    // SAFETY: `value` debe ser válido para lectura; se invoca solo en modo de acceso
-    //         exclusivo; no existen referencias externas a `self.head`.
+    // SAFETY: se invoca con acceso exclusivo a `self`; ningún puntero externo
+    //         aliasa `self.head`; los nodos asignados se reclaman vía `cbgr_dealloc`.
     public unsafe fn push_front(&mut self, value: T) {
         let layout = Layout.new<RawNode<T>>();
-        let new_node: *mut RawNode<T> = alloc(layout) as *mut _;
-        *new_node = RawNode { value, next: self.head, prev: null_mut() };
+        let (raw, _, _) = cbgr_alloc(layout.size(), layout.align()).unwrap();
+        let new_node: *mut RawNode<T> = raw as *mut RawNode<T>;
+        ptr_write(new_node, RawNode {
+            value,
+            next: self.head,
+            prev: null_ptr_mut<RawNode<T>>(),
+        });
 
-        if !self.head.is_null() {
+        if !ptr_is_null(self.head as *const RawNode<T>) {
             (*self.head).prev = new_node;
         } else {
             self.tail = new_node;
@@ -213,9 +233,10 @@ implement<T> RawDll<T> {
 }
 ```
 
-Las referencias `&unsafe mut` no realizan comprobaciones en tiempo de ejecución. Toda
-desreferencia debe estar dentro de un bloque `unsafe`, y documentas la
-invariante de seguridad con comentarios `// SAFETY:`.
+Las referencias de Nivel 2 `&unsafe T` / `&unsafe mut T` y los punteros en crudo
+`*const T` / `*mut T` no realizan ninguna comprobación CBGR en tiempo de
+ejecución. Toda desreferencia exige un bloque `unsafe` o una `unsafe fn`, y
+documentas la invariante de seguridad con comentarios `// SAFETY:`.
 
 Usa Nivel 2 cuando:
 
@@ -261,48 +282,49 @@ El compilador imprime los motivos de promoción o rechazo mediante
 
 ## Paso 6 — Compilar y medir rendimiento {#step-6-build-and-benchmark}
 
-Configura tres compilaciones:
+Configura la política CBGR del proyecto en `verum.toml` bajo `[runtime]`, o
+anúlala desde la CLI con `--refs` / `--cbgr`:
 
 ```toml
 # verum.toml
-[profile.managed]
-runtime.cbgr_mode = "managed"     # todas las refs permanecen en Nivel 0
-
-[profile.checked]
-runtime.cbgr_mode = "checked"     # promocionar agresivamente
-
-[profile.mixed]
-runtime.cbgr_mode = "mixed"       # predeterminado
+[runtime]
+cbgr_mode = "mixed"       # managed | checked | mixed | unsafe
 ```
+
+Compara los tres modos seguros con `verum build` y `verum bench`:
 
 ```bash
-$ verum build --profile managed --release
-$ verum bench
-   dll-push-front/managed  11.8 ns/op
-   dll-push-front/mixed     7.4 ns/op
-   dll-push-front/checked   4.2 ns/op
+$ verum build --refs managed --release
+$ verum build --refs mixed --release
+$ verum build --refs checked --release
+$ verum bench --cbgr managed
+$ verum bench --cbgr mixed
+$ verum bench --cbgr checked
 ```
 
-Las cifras anteriores corresponden a `push_front` completo, no a una comprobación
-de referencia aislada — esta cuesta 1.2–1.7 ns, y 15 ns
-es el TECHO de diseño más que el costo real. El perfil `managed` siempre
-ejecuta la comprobación; `mixed` elimina
-la comprobación donde es demostrablemente segura (el predeterminado); `checked` obliga al
-compilador a demostrar segura cada `&T` o fallar.
+- `managed` mantiene cada `&T` en Nivel 0 con validación CBGR en tiempo de
+  ejecución (diseñada con un techo de comprobación < 15 ns).
+- `mixed` (el valor predeterminado) promociona automáticamente a Nivel 1
+  (`0 ns`) las referencias que se demuestran sin escape, manteniendo en Nivel 0
+  las referencias que escapan.
+- `checked` exige que el análisis de escape demuestre segura cada `&T` en
+  tiempo de compilación y rechaza las referencias que no puedan promocionarse.
 
 ## Lo que has aprendido {#what-you-learned}
 
-- **Nivel 0** (`&T`) es el predeterminado: una comprobación de seguridad de 1.2–1.7 ns,
-  adecuada para todo por defecto.
+- **Nivel 0** (`&T`) es el predeterminado: validación CBGR de generación y
+  época en tiempo de ejecución (objetivo de diseño < 15 ns), adecuada para
+  código general sin anotaciones manuales de tiempo de vida.
 - **Nivel 1** (`&checked T`) es aquello a lo que **compila** el Nivel 0 cuando
   el análisis de escape tiene éxito. Usa la forma explícita cuando quieras
   garantizar que la firma de una función tiene costo cero.
-- **Nivel 2** (`&unsafe T`) es para FFI y código de bajo nivel que asume
-  su propia obligación de demostración de seguridad.
+- **Nivel 2** (`&unsafe T`) y los punteros en crudo (`*const T` / `*mut T`) son
+  para FFI y código de bajo nivel que asume su propia demostración de seguridad.
 - El **paso CBGR** del compilador promociona donde es seguro e informa del
   resultado mediante `verum analyze --escape`.
-- El campo `[runtime].cbgr_mode` del manifiesto te permite elegir la
-  política por perfil.
+- El campo `[runtime].cbgr_mode` del manifiesto y los indicadores de CLI
+  `--refs` / `--cbgr` seleccionan la política para cada compilación o ejecución
+  de benchmark.
 
 ## Lecturas adicionales {#further-reading}
 
@@ -315,7 +337,8 @@ compilador a demostrar segura cada `&T` o fallar.
   disposición de `ThinRef` / `FatRef`, semántica del contador de generaciones.
 - **[cookbook/references](/es/docs/cookbook/references)** — recetas orientadas
   a tareas sobre referencias.
-- **[cookbook/arenas](/es/docs/cookbook/arenas)** — arenas tipadas, la
-  alternativa habitual a las DLL.
+- **[cookbook/arenas](/es/docs/cookbook/arenas)** — arenas lineales sobre bytes
+  con crecimiento por bloques fijos y reinicio generacional en O(1), una
+  alternativa a la asignación en el montón por nodo.
 - **[cookbook/shared-ownership](/es/docs/cookbook/shared-ownership)** —
   `Shared<T>`, `Weak<T>`.

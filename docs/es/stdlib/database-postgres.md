@@ -4,7 +4,7 @@ description: "Implementación en Verum puro del protocolo de cable v3 de Postgre
 status: partial
 locale: "es"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "785ab1aba33f1458"
+canonicalSha256: "af167eee0b6ad1c3"
 slug: "/es/docs/stdlib/database-postgres"
 ---
 
@@ -136,7 +136,7 @@ mount core.database.postgres.{
 with_transaction(&mut conn, |c| {
     c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)".into())?;
     c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1".into())?;
-    Ok(())
+    Result.Ok(())
 })?;
 ```
 
@@ -316,15 +316,27 @@ Los constructores y analizadores de tramas viven en `core.database.postgres.wire
 
 En un `DataRow`, una longitud de columna de `-1` denota SQL NULL y una longitud de cero
 denota un valor vacío presente. Ambos decodificadores de filas rechazan columnas truncadas,
-otras longitudes negativas y bytes adicionales tras las columnas declaradas. El decodificador
-de arena revierte las asignaciones de una fila fallida.
+otras longitudes negativas y bytes adicionales tras las columnas declaradas.
+`parse_data_row_arena(payload, formats, arena)` decodifica cada columna no NULL en la
+`SpindleArena` de la conexión como un `ArenaSlice` envuelto en un `ArenaWireRow`,
+ejecutándose dentro de un `ArenaScope` por fila para que una fila fallida revierta sus
+asignaciones parciales.
 
-Lea las filas respaldadas por arena con la misma arena de conexión que las produjo. Un
-segmento (*slice*) sigue a su asignación cuando crece el búfer de respaldo. Descartar un
-ámbito de consulta caduca las asignaciones realizadas en su interior, incluidos los campos
-vacíos presentes. Las asignaciones anteriores siguen siendo legibles. Reiniciar o destruir
-la arena caduca todos sus segmentos. Para conservar bytes más allá de ese punto, llame a
-`slice.to_owned(&arena)` mientras el segmento siga vivo.
+Lea las filas respaldadas por arena con la misma `SpindleArena` que las produjo. Dado que
+`SpindleArena` delega en el crecimiento por bloques fijos de `GenerationalArena`, al crecer
+la arena se asigna un bloque nuevo y se fijan los bloques anteriores en su lugar en vez de
+reubicar o liberar la memoria previa; los valores `ArenaSlice` decodificados y los resultados
+`ArenaWireRow` permanecen vivos en sus direcciones de respaldo tanto durante el crecimiento
+dentro de una misma fila como entre múltiples filas. Descartar un ámbito de consulta
+(`ArenaScope.discard` / `with_query_scope`) rebobina la instantánea a través de cualquier
+bloque añadido dentro de ese ámbito y caduca las asignaciones realizadas en su interior
+(incluidos los campos vacíos presentes), dejando legibles las asignaciones de ámbitos
+anteriores. Reiniciar (`SpindleArena.reset()`, ejecutado cuando una conexión en *pool* se
+libera como saludable) libera los bloques retirados, reutiliza el búfer activo y avanza la
+generación compartida, de modo que cada `ArenaSlice` y `ArenaWireRow` previo al reinicio
+queda obsoleto; `destroy()` libera todos los bloques e invalida todos los segmentos. Para
+conservar bytes de columna más allá de un rebobinado de ámbito o un reinicio de arena,
+llame a `slice.to_owned(&arena)` mientras el segmento siga vivo.
 
 ## Códecs de tipos binarios {#binary-type-codecs}
 
@@ -353,9 +365,9 @@ pueda transportar; los tipos que no figuran en la tabla recurren a la representa
 | `INET` / `CIDR`    | ✓           | ✓         | Byte de familia + prefijo. |
 | `MACADDR` / `MACADDR8` | ✓       | ✓         | 6 / 8 bytes. |
 | `BIT` / `VARBIT`   | ✓           | ✓         | Con prefijo de longitud. |
-| **`NUMERIC`**      | ✓           | ✓ V0/V1   | V0 ruta rápida de enteros; V1 texto → binario vía `Decimal`. |
-| **`tsvector`**     | ✓           | —         | V0 solo decodificación; codificar vía `to_tsvector` en el servidor. |
-| **`composite` / `record`** | ✓   | ✓         | `(type_oid, ArenaSlice)` por campo; la codificación automática desde registros de Verum es V1. |
+| **`NUMERIC`**      | ✓           | ✓         | Ruta rápida para enteros más codificadores binarios para `Decimal`, `BigDecimal` y texto. |
+| **`tsvector`**     | ✓           | —         | Decodificación binaria; codificación en el servidor mediante `to_tsvector`. |
+| **`composite` / `record`** | ✓   | ✓         | `(type_oid, ArenaSlice)` por campo mediante `decode_composite` / `encode_composite`. |
 | **`array<T>`** para cada `T` anterior | ✓ | ✓ | Cabecera + despacho por elemento. |
 | `range<T>`         | ✓           | ✓         | `(lower, upper, flags)`. |
 
@@ -462,7 +474,7 @@ mount core.database.postgres.row.PgRow;
 let guard = pool.acquire().await?;
 let row_result = guard.query_one(
     &"SELECT id, name, active, created_at FROM users WHERE id = $1".into(),
-    [Some(TvInt4(42))],
+    [Maybe.Some(TvInt4(42))],
 ).await;
 guard.release().await;
 let row: PgRow = row_result?;
@@ -478,11 +490,11 @@ Cobertura de *getters*:
 
 | Método | Familia OID | Formatos de cable | Manejo de NULL |
 |---|---|---|---|
-| `get_text` / `get_text_opt` | `TEXT`, `VARCHAR`, `BPCHAR` | UTF-8 (TEXT + BINARY convergen) | `_opt` devuelve `Ok(None)` |
+| `get_text` / `get_text_opt` | `TEXT`, `VARCHAR`, `BPCHAR` | UTF-8 (TEXT + BINARY convergen) | `_opt` devuelve `Result.Ok(Maybe.None)` |
 | `get_bool` | `BOOL` | `t`/`f` (TEXT) o `0x00`/`0x01` (BINARY) | error |
-| `get_int` / `get_int_opt` | `INT2`, `INT4`, `INT8` | `parse_int` (TEXT) o *big-endian* con extensión de signo (BINARY) | `_opt` devuelve `Ok(None)` |
+| `get_int` / `get_int_opt` | `INT2`, `INT4`, `INT8` | `parse_int` (TEXT) o *big-endian* con extensión de signo (BINARY) | `_opt` devuelve `Result.Ok(Maybe.None)` |
 | `get_bytes` | `BYTEA` | `\x<hex>` según `bytea_output=hex` (TEXT) o crudo (BINARY) | error |
-| `get_timestamp` / `get_timestamp_opt` | `TIMESTAMP`, `TIMESTAMPTZ` | Postgres `YYYY-MM-DD HH:MM:SS+00` → RFC 3339 | `_opt` devuelve `Ok(None)` |
+| `get_timestamp` / `get_timestamp_opt` | `TIMESTAMP`, `TIMESTAMPTZ` | Postgres `YYYY-MM-DD HH:MM:SS+00` → RFC 3339 | `_opt` devuelve `Result.Ok(Maybe.None)` |
 | `get_text_array` | `_text` (1009), `_varchar` (1015), `_bpchar` (1014) | literal `{a,b,"c"}` (TEXT) o arreglo unidimensional (BINARY). Un arreglo binario vacío puede tener cero dimensiones. | Los elementos SQL NULL producen `""`. El elemento entrecomillado `"NULL"` conserva su texto. |
 
 Además de introspección: `column_count()`, `column_index(name) -> Maybe<Int>`,
@@ -493,7 +505,7 @@ de familia de tipos; y `DbError.Adapter("PG_ROW_COL_NOT_FOUND")` para nombres de
 desconocidos.
 
 **Disciplina NULL.** `get_X` falla cuando la columna es SQL-NULL; `get_X_opt` devuelve
-`Ok(None)`. Los llamadores que consultan columnas que admiten nulos DEBEN usar la forma
+`Result.Ok(Maybe.None)`. Los llamadores que consultan columnas que admiten nulos DEBEN usar la forma
 `_opt`: usar `get_text` sobre una columna NULL es un error del programador.
 
 ## API de consultas parametrizadas: `AsyncPgPoolGuard` {#parameterised-query-api-asyncpgpoolguard}
@@ -515,7 +527,7 @@ let conn = pool.acquire().await?;
 // Capture el resultado para que un error ordinario de consulta no omita release.
 let query_result = conn.query(
     &"SELECT * FROM users WHERE active = $1".into(),
-    [Some(TvBool(true))],
+    [Maybe.Some(TvBool(true))],
 ).await;
 conn.release().await;
 let rows: List<PgRow> = query_result?;
@@ -525,7 +537,7 @@ let rows: List<PgRow> = query_result?;
 |---|---|
 | `query` | Todas las filas como `List<PgRow>`. |
 | `query_one` | La primera `PgRow`; informa SQLSTATE `02000` cuando no hay fila disponible. |
-| `query_one_opt` | La primera fila como `Maybe<PgRow>`, con `None` para un resultado vacío. Las filas suministradas sin descripción producen un error de adaptador. |
+| `query_one_opt` | La primera fila como `Maybe<PgRow>`, con `Maybe.None` para un resultado vacío. Las filas suministradas sin descripción producen un error de adaptador. |
 | `execute_with_params` | La etiqueta de comando como `Text`, por ejemplo `UPDATE 3`. |
 
 Además de cuatro delegaciones sin parámetros que reenvían a la `AsyncPgConnection` interna:
@@ -533,7 +545,7 @@ Además de cuatro delegaciones sin parámetros que reenvían a la `AsyncPgConnec
 
 **Codificación de parámetros.** El llamador entrega un `List<Maybe<TypedValue>>`,
 normalmente construido mediante los constructores `Tv*` de
-`core.database.postgres.wire.typed`. `None` se codifica como SQL NULL; `Some(value)` pasa
+`core.database.postgres.wire.typed`. `Maybe.None` se codifica como SQL NULL; `Maybe.Some(value)` pasa
 por el codificador binario por OID y acaba en la sección de parámetros de la trama `Bind`.
 
 **Proyección de resultados.** Cada celda de la `List<List<TypedValue>>` devuelta por
@@ -615,7 +627,7 @@ que se detenga la retroalimentación periódica y retorna cuando la trama de est
 ha escrito en el *socket*. PostgreSQL expone las posiciones notificadas como `write_lsn`,
 `flush_lsn` y `replay_lsn` en `pg_stat_replication`.
 
-## Qué NO incluye este módulo (todavía) {#what-s-not-in-this-module-yet}
+## Limitaciones actuales {#whats-not-in-this-module-yet}
 
 * Patrones de resiliencia del *pool* de conexiones (reconexión automática + reintento).
 * Códec tipado para `pgvector`.

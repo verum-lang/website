@@ -126,7 +126,7 @@ mount core.database.postgres.{
 with_transaction(&mut conn, |c| {
     c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)".into())?;
     c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1".into())?;
-    Ok(())
+    Result.Ok(())
 })?;
 ```
 
@@ -154,8 +154,8 @@ so that an early `?` does not skip the rollback attempt.
 ## Query cancellation
 
 Postgres protocol §6.1.7: cancellation must travel on a *separate*
-TCP connection (the original socket is held busy by the available
-query).  The driver captures `(process_id, secret_key)` from the
+TCP connection (the original socket is held busy by the active
+query). The driver captures `(process_id, secret_key)` from the
 startup `BackendKeyData` frame and offers two entry points:
 
 ```verum
@@ -294,9 +294,9 @@ Frame builders + parsers live under `core.database.postgres.wire`:
 | `wire.backend` | `parse_backend(frame, formats)` → `BackendMessage`; `BmAuth` / `BmReadyForQuery` / `BmRowDescription` / `BmDataRow` / `BmCommandComplete` / `BmError` / `BmNotice` / `BmNotification` / `BmCopyInResponse` / `BmCopyOutResponse` / `BmCopyData` / `BmCopyDone` / `BmParseComplete` / `BmBindComplete` / `BmCloseComplete` / etc. |
 | `wire.types` | `BE_*` / `FE_*` byte constants, `TX_*` status bytes, `AUTH_*` SASL sub-codes |
 
-In a `DataRow`, a column length of `-1` denotes SQL NULL and a length of zero denotes a present empty value. Both row decoders reject truncated columns, other negative lengths and extra bytes after the declared columns. The arena decoder rolls back allocations from a failed row.
+In a `DataRow`, a column length of `-1` denotes SQL NULL and a length of zero denotes a present empty value. Both row decoders reject truncated columns, other negative lengths and extra bytes after the declared columns. `parse_data_row_arena(payload, formats, arena)` decodes each non-NULL column into the connection's `SpindleArena` as an `ArenaSlice` wrapped in an `ArenaWireRow`, running inside a per-row `ArenaScope` so a failed row rolls back its partial allocations.
 
-Read arena-backed rows with the same connection arena that produced them. A slice follows its allocation when the backing buffer grows. Discarding a query scope expires the allocations made inside it, including present empty fields. Earlier allocations remain readable. Resetting or destroying the arena expires all its slices. To keep bytes beyond that point, call `slice.to_owned(&arena)` while the slice is live.
+Read arena-backed rows with the same `SpindleArena` that produced them. Because `SpindleArena` delegates to `GenerationalArena`'s chunked pinning growth, growing the arena allocates a fresh chunk and pins previous chunks in place rather than relocating or freeing prior memory; decoded `ArenaSlice` values and `ArenaWireRow` results stay live at their backing addresses across both intra-row and multi-row arena growth. Discarding a query scope (`ArenaScope.discard` / `with_query_scope`) rewinds the snapshot across any chunks added inside that scope and expires the allocations made inside it (including present empty fields), while leaving prior-scope allocations readable. Resetting (`SpindleArena.reset()`, run when a pooled connection is released healthy) frees retired chunks, reuses the active buffer, and advances the shared generation so every pre-reset `ArenaSlice` and `ArenaWireRow` becomes stale; `destroy()` frees all chunks and invalidates all slices. To keep column bytes beyond a scope rewind or arena reset, call `slice.to_owned(&arena)` while the slice is live.
 
 ## Binary type codecs
 
@@ -326,9 +326,9 @@ never gets stuck on an exotic OID.
 | `INET` / `CIDR`    | ✓      | ✓      | Family-byte + prefix. |
 | `MACADDR` / `MACADDR8` | ✓  | ✓      | 6 / 8 bytes. |
 | `BIT` / `VARBIT`   | ✓      | ✓      | Length-prefixed. |
-| **`NUMERIC`**      | ✓      | ✓ V0/V1| V0 integer fast-path; V1 text → binary via `Decimal`. |
-| **`tsvector`**     | ✓      | —      | Decode-only V0; encode via `to_tsvector` server-side. |
-| **`composite` / `record`** | ✓ | ✓  | `(type_oid, ArenaSlice)` per field; auto-encode from Verum record values is V1. |
+| **`NUMERIC`**      | ✓      | ✓      | Integer fast-path plus `Decimal` / `BigDecimal` / text binary encoders. |
+| **`tsvector`**     | ✓      | —      | Binary decode; encode server-side via `to_tsvector`. |
+| **`composite` / `record`** | ✓ | ✓  | `(type_oid, ArenaSlice)` per field via `decode_composite` / `encode_composite`. |
 | **`array<T>`** for every `T` above | ✓ | ✓ | Header + per-element dispatch. |
 | `range<T>`         | ✓      | ✓      | `(lower, upper, flags)`. |
 
@@ -404,7 +404,7 @@ mount core.database.postgres.row.PgRow;
 let guard = pool.acquire().await?;
 let row_result = guard.query_one(
     &"SELECT id, name, active, created_at FROM users WHERE id = $1".into(),
-    [Some(TvInt4(42))],
+    [Maybe.Some(TvInt4(42))],
 ).await;
 guard.release().await;
 let row: PgRow = row_result?;
@@ -420,11 +420,11 @@ Getter coverage:
 
 | Method | OID family | Wire formats | NULL handling |
 |---|---|---|---|
-| `get_text` / `get_text_opt` | `TEXT`, `VARCHAR`, `BPCHAR` | UTF-8 (TEXT + BINARY converge) | `_opt` returns `Ok(None)` |
+| `get_text` / `get_text_opt` | `TEXT`, `VARCHAR`, `BPCHAR` | UTF-8 (TEXT + BINARY converge) | `_opt` returns `Result.Ok(Maybe.None)` |
 | `get_bool` | `BOOL` | `t`/`f` (TEXT) or `0x00`/`0x01` (BINARY) | error |
-| `get_int` / `get_int_opt` | `INT2`, `INT4`, `INT8` | parse_int (TEXT) or sign-extending big-endian (BINARY) | `_opt` returns `Ok(None)` |
+| `get_int` / `get_int_opt` | `INT2`, `INT4`, `INT8` | parse_int (TEXT) or sign-extending big-endian (BINARY) | `_opt` returns `Result.Ok(Maybe.None)` |
 | `get_bytes` | `BYTEA` | `\x<hex>` per `bytea_output=hex` (TEXT) or raw (BINARY) | error |
-| `get_timestamp` / `get_timestamp_opt` | `TIMESTAMP`, `TIMESTAMPTZ` | postgres `YYYY-MM-DD HH:MM:SS+00` → RFC 3339 | `_opt` returns `Ok(None)` |
+| `get_timestamp` / `get_timestamp_opt` | `TIMESTAMP`, `TIMESTAMPTZ` | postgres `YYYY-MM-DD HH:MM:SS+00` → RFC 3339 | `_opt` returns `Result.Ok(Maybe.None)` |
 | `get_text_array` | `_text` (1009), `_varchar` (1015), `_bpchar` (1014) | `{a,b,"c"}` literal (TEXT) or a one-dimensional array (BINARY). An empty binary array can have zero dimensions. | SQL NULL elements yield `""`. The quoted element `"NULL"` retains its text. |
 
 Plus introspection: `column_count()`, `column_index(name) -> Maybe<Int>`,
@@ -435,7 +435,7 @@ type-family mismatches; `DbError.Adapter("PG_ROW_COL_NOT_FOUND")` for
 unknown column names.
 
 **NULL discipline.**  `get_X` errors when the column is SQL-NULL;
-`get_X_opt` returns `Ok(None)`.  Callers that query nullable columns
+`get_X_opt` returns `Result.Ok(Maybe.None)`.  Callers that query nullable columns
 MUST use the `_opt` form — using `get_text` on a NULL column is a
 programmer error.
 
@@ -459,7 +459,7 @@ let conn = pool.acquire().await?;
 // Capture the result so an ordinary query error does not skip release.
 let query_result = conn.query(
     &"SELECT * FROM users WHERE active = $1".into(),
-    [Some(TvBool(true))],
+    [Maybe.Some(TvBool(true))],
 ).await;
 conn.release().await;
 let rows: List<PgRow> = query_result?;
@@ -469,7 +469,7 @@ let rows: List<PgRow> = query_result?;
 |---|---|
 | `query` | All rows as `List<PgRow>`. |
 | `query_one` | The first `PgRow`; reports SQLSTATE `02000` when no row is available. |
-| `query_one_opt` | The first row as `Maybe<PgRow>`, with `None` for an empty result. Rows supplied without a description produce an adapter error. |
+| `query_one_opt` | The first row as `Maybe<PgRow>`, with `Maybe.None` for an empty result. Rows supplied without a description produce an adapter error. |
 | `execute_with_params` | The command tag as `Text`, such as `UPDATE 3`. |
 
 Plus four parameter-less delegations forwarding to the inner
@@ -478,8 +478,8 @@ Plus four parameter-less delegations forwarding to the inner
 
 **Param encoding.**  Caller hands a `List<Maybe<TypedValue>>` —
 typically constructed via the `Tv*` constructors from
-`core.database.postgres.wire.typed`.  `None` encodes as SQL NULL;
-`Some(value)` runs through the per-OID binary encoder and ends up in
+`core.database.postgres.wire.typed`.  `Maybe.None` encodes as SQL NULL;
+`Maybe.Some(value)` runs through the per-OID binary encoder and ends up in
 the Bind frame's parameter section.
 
 **Result projection.**  Every cell from `execute_prepared_typed`'s
@@ -542,7 +542,7 @@ waits for periodic feedback to stop and returns when the final status frame
 has been written to the socket. PostgreSQL exposes the reported positions
 as `write_lsn`, `flush_lsn`, and `replay_lsn` in `pg_stat_replication`.
 
-## What's NOT in this module (yet)
+## Current limitations {#whats-not-in-this-module-yet}
 
 * Connection-pool resilience patterns (auto-reconnect + retry).
 * `pgvector` typed codec.

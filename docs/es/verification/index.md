@@ -5,7 +5,7 @@ slug: "/es/docs/category/verification"
 description: "Documentación de Verum: Verificación."
 locale: "es"
 canonicalId: "verification/index"
-canonicalSha256: "0d897c450136494c"
+canonicalSha256: "47b7731735646eeb"
 ---
 
 # Verificación en Verum {#verification-in-verum}
@@ -13,7 +13,7 @@ canonicalSha256: "0d897c450136494c"
 Verum conecta programas ejecutables, contratos y pruebas explícitas. La
 interfaz de verificación debe hacer que cada resultado sea inspeccionable: el
 enunciado comprobado, sus suposiciones, el mecanismo de decisión y cualquier
-trabajo pendiente. Actualmente, distintas rutas proporcionan distintos tipos de
+trabajo pendiente. Distintas rutas proporcionan distintos tipos de
 evidencia. Comienza por
 [las fronteras del núcleo](../architecture/trusted-kernel.md) cuando un
 resultado vaya a autorizar decisiones de otro sistema.
@@ -81,35 +81,36 @@ en caso contrario; las anulaciones viven en `verum.toml` (proyecto),
 
 ### Capa 2 — `VerifyStrategy` {#layer-2-verifystrategy}
 
-Enum de siete valores definido en `verum_smt::verify_strategy`:
+Enum de trece estrategias definido en `verum_smt::verify_strategy`, ordenado a
+lo largo de una escalera monótona (con `Synthesize` ortogonal):
 
-| Estrategia   | Significado operacional                                                                      |
-|--------------|----------------------------------------------------------------------------------------------|
-| `Runtime`    | Omite el solucionador por completo; compila a una aserción.                                  |
-| `Static`     | Llamada única al solucionador; la más rápida. Se usa para obligaciones LIA / bitvector simples. |
-| `Formal`     | Solucionador único con tácticas ricas; predeterminado para todo lo no trivial.               |
-| `Fast`       | Tiempo límite corto (3 s predeterminado). Úsalo para puntos de control de CI.                |
-| `Thorough`   | Tiempo límite largo (300 s), carrera de portafolio, despliegue completo de reflexión.        |
-| `Certified`  | Portafolio + validación cruzada + reproducción en el núcleo; la estrategia más costosa.      |
-| `Synthesize` | Trata el `ensures` como una especificación; sintetiza el cuerpo mediante SyGuS.              |
+| Estrategia        | Significado operacional                                                                                          |
+|-------------------|------------------------------------------------------------------------------------------------------------------|
+| `Runtime`         | Emite aserciones en tiempo de ejecución; sin descarga mediante solucionador en tiempo de compilación.            |
+| `Static`          | Análisis estático conservador (CBGR, flujo de datos, plegado de constantes, simplificación de límites); sin SMT. |
+| `Fast`            | SMT con un único solucionador y tiempo límite acotado breve (100 ms por defecto).                                |
+| `ComplexityTyped` | Verificación de aritmética acotada sobre estratos de tiempo polinomial.                                          |
+| `Formal`          | Portafolio SMT con tiempo límite equilibrado por defecto (5 s por defecto).                                      |
+| `Proof`           | Bloque explícito de tácticas `proof { … }` recomprobado por el núcleo (admite inducción).                        |
+| `Thorough`        | `Formal` más cláusulas obligatorias `decreases`, `invariant` y `frame`.                                          |
+| `Reliable`        | `Thorough` más validación cruzada con doble solucionador que exige acuerdo en `unsat`.                           |
+| `Certified`       | `Reliable` más materialización de certificados, reproducción en el núcleo y exportación.                         |
+| `CoherentStatic`  | Comprobación certificada de articulación junto con afirmación simbólica de coherencia de acción.                 |
+| `CoherentRuntime` | Comprobación certificada de articulación junto con un monitor de coherencia en tiempo de ejecución.              |
+| `Coherent`        | Verificación bidireccional en tiempo de compilación de articulación y coherencia de acción.                      |
+| `Synthesize`      | Búsqueda inversa / síntesis SyGuS a partir de la especificación `ensures` (ortogonal a la escalera).             |
 
-Un mismo `VerificationLevel` admite muchas elecciones de `VerifyStrategy`. La
-verificación de nivel `Proof` requiere `Formal`, `Thorough` o `Certified`. El
-nivel `Static` admite todas excepto `Runtime`.
+### Proyección a `VerificationLevel` {#projection-to-verificationlevel}
 
-### Combinaciones válidas {#valid-combinations}
-
-```text
-Level \ Strategy  Runtime  Static  Formal  Fast  Thorough  Certified  Synthesize
-Runtime              OK       –       –      –       –          –           –
-Static                –       OK      OK     OK      OK         –           OK
-Proof                 –       –       OK     –       OK         OK          OK
-```
-
-`Certified` implica `Proof` (la reproducción en el núcleo es obligatoria). El
-nivel `Runtime` no puede escalar a estrategias en tiempo de compilación;
-primero debes cambiar el nivel. El compilador rechaza combinaciones inválidas
-al analizar la configuración, nunca silenciosamente en tiempo de resolución.
+En la capa gruesa del pipeline (`VerificationLevel::from_annotation`), `runtime`
+se asigna a `Runtime`, `static` se asigna a `Static` y todas las estrategias de
+prueba y SMT (`fast`, `complexity_typed`, `formal`, `proof`, `thorough`,
+`reliable`, `certified`, `coherent_static`, `coherent_runtime`, `coherent`,
+`synthesize`) se proyectan sobre `Proof`, mientras que el enrutamiento fino y
+las políticas de tiempo límite y validación cruzada se despachan mediante
+`VerifyStrategy`. El compilador rechaza nombres de estrategias desconocidos en
+tiempo de análisis sintáctico y validación de configuración en lugar de
+ignorarlos en silencio.
 
 ---
 
@@ -214,8 +215,8 @@ Nonlinear + quantifier  primary adapter (portfolio)      fallback adapter (rlimi
 
 Véase [Enrutamiento SMT](./smt-routing.md) para la tabla completa. El enrutador
 es **transparente para el usuario**: tú solicitas una estrategia, no un
-solucionador. Cambiar el conjunto de backends (p. ej., cuando llegue el SMT
-interno de Verum) no requiere ni un solo cambio en el código de usuario.
+solucionador. Reemplazar o ampliar backends de solucionadores no requiere
+cambios en el código de usuario.
 
 ### 3.4 Resolver / demostrar {#3-4-solve-prove}
 
@@ -241,17 +242,17 @@ Hay dos rutas de certificados diferentes.
   verificador mínimo de tipos Π/Σ/identidad. `verum check-proof` vuelve a
   comprobar ese juicio.
 - `SmtCertificate` transporta una envolvente de solucionador, backend, etiqueta
-  de regla y hash de obligación. El `replay_smt_cert` actual valida esos
-  campos y crea un testigo de axioma atribuido al solucionador. La variante
+  de regla y hash de obligación. `replay_smt_cert` valida esos campos y crea un
+  testigo de axioma atribuido al solucionador. La variante
   `replay_smt_cert_with_obligation` comprueba adicionalmente el hash esperado
   del objetivo consumidor.
 
 La asociación de hash impide intercambiar artefactos entre obligaciones
 nombradas. No demuestra que una traza del solucionador sea sólida. Esta ruta
-SMT mantiene la confianza en el solucionador y la traducción hasta que los
-pasos de inferencia reales se reconstruyan y comprueben. Ni una estrategia
-llamada `Certified` ni una auditoría exitosa convierten esa evidencia en una
-derivación mínima de términos de prueba.
+SMT mantiene la confianza en el solucionador y la traducción porque los pasos
+de inferencia individuales del solucionador no se reconstruyen ni comprueban de
+forma independiente. Ni una estrategia llamada `Certified` ni una auditoría
+exitosa convierten esa evidencia en una derivación mínima de términos de prueba.
 
 Véase [fronteras de confianza del núcleo](../architecture/trusted-kernel.md)
 para las comprobaciones implementadas y
@@ -330,8 +331,8 @@ razona simbólicamente; en caso contrario se convierte en una UF opaca.
 - `proof by induction(xs)` — la táctica genera los casos y la base.
 - Axiomas de cuantificadores a partir de predicados reflejados — funciona para
   leyes simples cuando el manejo de cuantificadores del solucionador coopera.
-  Ten en cuenta que hoy la reflexión no es recursiva, por lo que un predicado
-  que se llama a sí mismo no se convierte en un axioma.
+  La reflexión de refinamientos no es recursiva, por lo que un predicado que se
+  llama a sí mismo no se convierte en un axioma.
 - Prueba estructurada manual (cadena `have` + táctica `ind`) para casos que el
   solucionador no puede cerrar directamente.
 
@@ -372,10 +373,9 @@ tácticas (referencia completa en [Pruebas](./proofs.md)):
 `calc`, `using`, `apply`, `rewrite`.
 
 **Escotillas de escape**: `admit` (asume el objetivo, marcado en el
-certificado), `sorry` (asume el objetivo). En algunos lugares se describe una
-opción `--strict-admits` que haría fallar la compilación ante cualquiera de los
-dos, pero la CLI distribuida no la acepta; `verum audit --framework-axioms` es
-la enumeración que sí se ejecuta hoy.
+certificado), `sorry` (asume el objetivo). Usa `verum audit --proof-honesty` y
+`verum audit --framework-axioms` para enumerar las obligaciones admitidas y las
+dependencias de marcos confiados.
 
 El DSL de tácticas es en sí mismo verificable: las tácticas escritas con
 `@tactic meta fn` son metaprogramas de etapa 1 que citan la estructura del
@@ -431,10 +431,13 @@ te permite ascender:
 5. **Certifica** — `@verify(strategy = Certified)` en los teoremas que más
    importan. Los certificados terminan en `target/proofs/` y sobreviven en el
    almacenamiento de artefactos de CI.
-6. **Exporta** — `verum export-proofs --to lean` para inspección y
-   traducciones de destino soportadas. Inspecciona la correspondencia de
-   enunciados, los marcadores de posición y el resultado del verificador
-   receptor antes de reclamar una prueba entre herramientas.
+6. **Reproduce y audita** — `verum check-proof <file.vproof>` para volver a
+   verificar certificados nativos a través del núcleo confiable, y
+   `verum audit --external-prover-replay` para las comprobaciones de esquemas
+   soportadas en demostradores externos. (Nota: `verum export` soporta
+   `typed-ir` y `owl2-fs`; los destinos de exportación de archivos de prueba
+   externos se rechazan salvo que exista una traducción exacta que preserve el
+   enunciado.)
 
 Véase [Flujo de trabajo CLI](./cli-workflow.md) para el conjunto completo de
 comandos; véase [Corpus de pruebas](./proof-corpora.md) para cómo se
@@ -482,35 +485,34 @@ las subsecciones en este orden:
    para copiar y pegar para flujos comunes (sensible a latencia, CI,
    depuración, investigación).
 6. [Pruebas](./proofs.md) — el DSL de tácticas.
-6. [DSL de tácticas](./tactic-dsl.md) — creación de tácticas personalizadas.
-7. [Núcleo confiable](./trusted-kernel.md) — el núcleo LCF.
-8. [Contraejemplos](./counterexamples.md) — qué devuelve el solucionador
+7. [DSL de tácticas](./tactic-dsl.md) — creación de tácticas personalizadas.
+8. [Núcleo confiable](./trusted-kernel.md) — el núcleo LCF.
+9. [Contraejemplos](./counterexamples.md) — qué devuelve el solucionador
    cuando falla una prueba.
-9. [Exportación de pruebas](./proof-export.md) — formato de envolvente,
-   importación entre herramientas.
-10. [Cúbica y HoTT](./cubical-hott.md) — razonamiento ecuacional más allá de
+10. [Exportación de pruebas](./proof-export.md) — formato de envolvente,
+    importación entre herramientas.
+11. [Cúbica y HoTT](./cubical-hott.md) — razonamiento ecuacional más allá de
     SMT.
-11. [Axiomas de marco](./framework-axioms.md) — confianza estratificada.
-12. [Verificación gradual](./gradual-verification.md) — el espectro de
+12. [Axiomas de marco](./framework-axioms.md) — confianza estratificada.
+13. [Verificación gradual](./gradual-verification.md) — el espectro de
     estrategias (referencia completa).
-13. [Flujo de trabajo CLI](./cli-workflow.md) — uso de comandos de extremo a
+14. [Flujo de trabajo CLI](./cli-workflow.md) — uso de comandos de extremo a
     extremo.
-14. [Corpus de pruebas](./proof-corpora.md) — cómo se estructuran los corpus
+15. [Corpus de pruebas](./proof-corpora.md) — cómo se estructuran los corpus
     de pruebas a gran escala en Verum.
-15. [Auditoría de honestidad de pruebas](./proof-honesty.md) — clasificación
+16. [Auditoría de honestidad de pruebas](./proof-honesty.md) — clasificación
     de cuerpos de prueba, diagnósticos fuente y la salida JSON de
     `verum audit --proof-honesty`.
-16. [Auditorías de consistencia de coordenadas + solidez de marcos](./coord-consistency-audit.md)
-    — `verum audit --coord-consistency` (M4.B; puerta de supremo de coordenadas
-    citadas) y `verum audit --framework-soundness` (M4.A; clasificador K-FwAx
-    del lado del corpus). Puertas de CI que cierran la brecha de solidez entre
-    tiempo de núcleo y tiempo de auditoría.
-17. [Coherencia operacional (vista previa stdlib VVA-6)](./coherence.md) —
-    `core/verify/coherence.vr` (M4.E): protocolo portador `CoherenceCert` +
-    suma de 3 vías `CoherenceVerdict` + instancia concreta
-    `IdentityCoherenceCert`. La extensión de 12 variantes del enum
-    `VerificationLevel` que cubre las estrategias `coherent_static` /
-    `coherent_runtime` / `coherent` (ν = ω·2+3 / ω·2+4 / ω·2+5).
+17. [Auditorías de consistencia de coordenadas + solidez de marcos](./coord-consistency-audit.md)
+    — `verum audit --coord-consistency` (puerta de supremo de coordenadas
+    citadas) y `verum audit --framework-soundness` (clasificador K-FwAx del
+    lado del corpus), tendiendo un puente entre las comprobaciones de solidez
+    en tiempo de núcleo y en tiempo de auditoría.
+18. [Coherencia operacional](./coherence.md) —
+    `core/verify/coherence.vr`: protocolo portador `CoherenceCert`, suma de
+    3 vías `CoherenceVerdict`, instancia concreta `IdentityCoherenceCert` y los
+    peldaños `coherent_static` / `coherent_runtime` / `coherent` de
+    `VerifyStrategy` (ν = ω·2+3 / ω·2+4 / ω·2+5).
 
 Si solo tienes diez minutos, lee
 [Verificación gradual](./gradual-verification.md) y
@@ -570,13 +572,10 @@ antes de que los resultados aguas abajo puedan depender de él.
 
 ## 13. El catálogo completo de puertas de auditoría {#13-the-full-audit-gate-catalog}
 
-Cada afirmación que hace Verum es mecánicamente observable. En la revisión
-actual, `verum audit` expone **54 puertas** organizadas en nueve bandas
-(contadas a partir de `verum audit --help`: 60 opciones, de las cuales seis —
-`--backend` `--color` `--details` `--direct-only` `--format` `--strict` — son
-modificadores de salida y no puertas). Esta página decía «~49» y nombraba 49;
-cada una de esas 49 existe, y cinco más se distribuyeron sin llegar al
-catálogo.
+Cada afirmación de verificación es mecánicamente inspeccionable. `verum audit`
+expone **54 puertas** organizadas en nueve bandas (junto con seis modificadores
+de salida y selección: `--backend`, `--color`, `--details`, `--direct-only`,
+`--format` y `--strict`).
 
 **Banda de solidez del núcleo** (12 puertas): `--kernel-rules` ·
 `--kernel-recheck` · `--kernel-soundness` ·
@@ -603,7 +602,7 @@ catálogo.
 **Banda de formato cruzado + exportación** (3 puertas): `--round-trip` ·
 `--cross-format` · `--owl2-classify`.
 
-**Banda de hoja de ruta + cobertura** (6 puertas): `--htt-roadmap` ·
+**Banda de mecanización + cobertura** (6 puertas): `--htt-roadmap` ·
 `--ar-roadmap` · `--manifest-coverage` · `--mls-coverage` ·
 `--verify-ladder` · `--ladder-monotonicity`.
 
@@ -636,8 +635,7 @@ el detalle banda por banda y los esquemas JSON.
 
 ## Inventario de características {#feature-inventory}
 
-Cada característica descrita en esta sección de verificación forma parte de la
-versión distribuida:
+Resumen de los componentes de verificación en esta sección:
 
 **Núcleo de verificación**
 
@@ -653,8 +651,8 @@ versión distribuida:
   reglas de núcleo de primera clase con validación de subtérminos.
 - **DSL de tácticas** — combinadores en forma de bloque, metaprogramación
   Quote/Unquote/GoalIntro, registro de paquetes de tácticas a nivel de cog
-  (sombreado Project &gt; ImportedCog &gt; Stdlib), biblioteca estándar de 56
-  tácticas en 7 archivos.
+  (sombreado Project &gt; ImportedCog &gt; Stdlib) y módulos de tácticas de la
+  biblioteca estándar.
 - **Ciclo de vida de contraejemplos** — extracción → minimización sintáctica
   (pura, siempre activa) → minimización semántica (delta-debugging,
   Thorough/Certified) → sugerencias de corrección.
@@ -669,8 +667,8 @@ versión distribuida:
 - **Comparación NbE** — un algoritmo alternativo con sintaxis y ayudantes de
   niveles de universo compartidos.
 - **Atestación SMT** — comprobaciones de envolvente y obligación con confianza
-  explícita en el solucionador hasta disponer de reconstrucción completa de la
-  derivación.
+  explícita en el solucionador allí donde falta reconstrucción independiente de
+  la derivación.
 - **Inventarios de fundamentos y reflexión** — requisitos declarados y
   comprobaciones de política, distintos de pruebas de consistencia.
 - **Lógica de separación y atestación del compilador** — obligaciones explícitas
@@ -700,11 +698,12 @@ versión distribuida:
 - **Biblioteca estándar `core.verify`** — superficie orientada al usuario que
   refleja los tipos del compilador `VerificationLevel` / `ProofAttempt` /
   `VerificationOutcome` / envolvente de certificado.
-- **Envolvente `SmtCertificate` v1** — puerta `schema_version`, `verum_version`
-  + `created_at` + `metadata` libre, validación de esquema verificada por
-  máquina al reproducir.
-- **Catálogo de auditoría de 16 puertas** — cada afirmación enumerable
-  mecánicamente; el agregador de paquetes produce el veredicto portante L4.
+- **Envolvente `SmtCertificate` (esquema v1)** — puerta `schema_version`,
+  `verum_version` + `created_at` + `metadata` libre, validación de esquema
+  verificada por máquina al reproducir.
+- **Catálogo de auditoría de 54 puertas** — nueve bandas de inspección con
+  informes JSON estructurados y un agregador `--bundle` que registra recibos de
+  ejecución por corrida (`l4_load_bearing: false`).
 
 ## Véase también {#see-also}
 

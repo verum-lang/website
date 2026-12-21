@@ -1,56 +1,56 @@
 ---
 sidebar_position: 11
 title: "コード生成アテステーション — CompCert スタイルの検証済みコンパイル"
-description: "6 つのコード生成パスに対するパス単位のカーネル解決アテステーション。明示的な Discharged / AdmittedWithIou / NotYetAttested ステータスを備えた CompCert 同等性ロードマップ。"
+description: "6 つのコード生成パスに対するパス単位のカーネル解決アテステーション。Discharged、DischargedByFramework、AdmittedWithIou、および NotYetAttested の各ステータスを追跡します。"
 slug: "/ja/docs/verification/codegen-attestation"
 locale: "ja"
 canonicalId: "verification/codegen-attestation"
-canonicalSha256: "1535ea9687f9b639"
+canonicalSha256: "8d1a86284084851a"
 ---
 
 # コード生成アテステーション — CompCert スタイルの検証済みコンパイル {#codegen-attestation-compcert-style-verified-compilation}
 
 `theorem T` の証明が健全であると言えるのは、実行バイナリを生成した*コンパイラ*が健全である範囲に限られます。Verum の検証パイプラインは証明を `verum_kernel` に通し、コード生成パイプライン（VBC → LLVM → マシンコード）はそれらを 6 つの正規パスに通します。**コード生成アテステーション（Codegen attestation）** は、各パスの意味保存不変条件がカーネルで解決（kernel-discharged）されているか、公開された IOU 付きで承認されているか、あるいは未アテスト（not yet attested）かを*パス単位で*追跡する監査サーフェスです。
 
-この規律は、各コンパイラフェーズが観測可能振る舞いを保存することを証明するパス単位の*シミュレーション定理*を備えた先駆的な検証済みコンパイラ研究である **CompCert**（Leroy 2009）に倣っています。Verum の V0 ベースラインは「コードレビューのみで信頼（trusted by code-review only）」であり、解決作業は複数年にわたる取り組みとして、カーネル側の証明が揃うにつれて項目が個別に切り替わっていきます。
+この規律は、各コンパイラフェーズが観測可能振る舞いを保存することを証明するパス単位の*シミュレーション定理*を備えた **CompCert**（Leroy 2009）に倣っています。`verum_kernel::codegen_attestation` にある Verum のアテステーションマニフェストは、各パスの不変条件、証明義務、および解決ステータスを記録しており、パスごとに承認済み IOU から引用フレームワーク証明やカーネル解決済み証明へと個別に昇格できるようになっています。
 
-このページでは、6 つのパス識別子、アテステーションのステータス、マニフェスト形式、および監査ゲートについて説明します。
+このページでは、6 つのパス識別子、4 つのアテステーションステータス、`PassAttestation` レコードと JSON スキーマ、および監査ゲートについて説明します。
 
 ## 1. 6 つの正規コード生成パス {#1-the-six-canonical-codegen-passes}
 
-Verum の AOT コード生成パイプラインは次の順序で実行されます：
+Verum の AOT コード生成パイプラインは、6 つの正規パスを順に通過します：
 
 ```text
    VBC バイトコード
         ↓
    ┌─[1]──────────────────────┐
-   │  VbcLowering             │  VBC IR → LLVM IR
-   └─[2]──────────────────────┘
+   │  VbcLowering             │  TypedAST / VBC IR → LLVM IR
+   └──────────────────────────┘
         ↓
-   ┌─[3]──────────────────────┐
+   ┌─[2]──────────────────────┐
    │  SsaConstruction         │  mem-to-reg / SSA
    └──────────────────────────┘
         ↓
-   ┌─[4]──────────────────────┐
+   ┌─[3]──────────────────────┐
    │  RegisterAllocation      │  汎用レジスタ割り当て不変条件
-   └─[5]──────────────────────┘
-        ↓
-   ┌─[6]──────────────────────┐
-   │  LinearScanRegalloc      │  デフォルトの割り当て器
    └──────────────────────────┘
         ↓
-   ┌─[7]──────────────────────┐
+   ┌─[4]──────────────────────┐
+   │  LinearScanRegalloc      │  線形スキャン割り当て器
+   └──────────────────────────┘
+        ↓
+   ┌─[5]──────────────────────┐
    │  LlvmEmission            │  LLVM IR 最終形状
    └──────────────────────────┘
         ↓
-   ┌─[8]──────────────────────┐
+   ┌─[6]──────────────────────┐
    │  MachineCodeEmission     │  LLVM ブラックボックス境界
    └──────────────────────────┘
         ↓
    ネイティブバイナリ
 ```
 
-`CodegenPassId` には 6 つのエントリがあります（上記の 7 番目と 8 番目のラベルは重複番号付けの産物であり、正規の一覧は 6 つです）。各パスの*シミュレーション不変条件*は「このパスは観測可能振る舞いを保存する」であり、各不変条件には `kernel_<pass_tag>_preserves_semantics` という名前のカーネル解決組み込み関数（intrinsic）があります。
+`CodegenPassId` の各エントリには、そのパスが観測可能振る舞いを保存することを主張する*シミュレーション不変条件*が紐付けられており、`kernel_<pass_tag>_preserves_semantics` という名前のカーネル解決組み込み関数および `core/verify/codegen_soundness/<pass_tag>.vr` 配下の引用モジュールと対になっています。
 
 | パス | タグ | 実装 | カーネル組み込み関数 |
 |---|---|---|---|
@@ -73,15 +73,15 @@ Verum の AOT コード生成パイプラインは次の順序で実行されま
 |---|---|---|
 | `Discharged` | — | カーネルによって内部的に証明済み。 |
 | `DischargedByFramework` | `{ lemma_path, framework, citation }` — 例: `lemma_path = "core.verify.kernel_v0.lemmas.beta.church_rosser_confluence"`、`framework = "mathlib4"`、`citation = "Mathlib.Computability.Lambda.ChurchRosser"`。 | 登録済みの上流フレームワークによって解決済み。 |
-| `AdmittedWithIou` | `{ iou }` — 名前付きだが未解決の証明義務の識別子。 | ギャップを誠実に承認済み；まだ監査クリーンではない。 |
+| `AdmittedWithIou` | `{ iou }` — 名前付きだが未解決の証明義務の識別子。 | 明示的に承認されたギャップ；監査クリーンではない。 |
 | `NotYetAttested` | — | アテステーション記録なし；コードレビューのみで信頼。 |
 
 | ステータス | 監査クリーン | 意味 |
 |--------|:-----------:|---------|
 | `Discharged` | ✓ | パスが*カーネル解決済み*のシミュレーション証明を保持しています。関連する証明義務は機械化され、信頼基盤を通じて再検証されています。 |
 | `DischargedByFramework` | ✓ | パスの IOU は、登録済みフレームワーク（CompCert / Vellvm / Beringer-Stark / Poletto-Sarkar / Wang-Wilke-Leroy）における検証済みの上流証明によって**解決済み**です。引用の 3 つ組 `(lemma_path, framework, citation)` により、査読者が独立に検証できる具体的な上流成果物が固定されます。**L4 許容可能。** |
-| `AdmittedWithIou { iou }` | ✗ | パスは*名前付きだが未解決の*構造的特性 IOU 付きで承認されています。`iou` ペイロードは欠落している補題を明示しており、ギャップについて誠実ですが、上流の引用が固定されていないため*まだ* L4 許容可能ではありません。 |
-| `NotYetAttested` | ✗ | パスにはアテステーションが*ありません* — コードレビューのみで信頼されています。アテステーション導入前のベースラインです。 |
+| `AdmittedWithIou { iou }` | ✗ | パスは*名前付きだが未解決の*構造的特性 IOU 付きで承認されています。`iou` ペイロードは欠落している補題を明示しており、ギャップを明示するものの、固定された上流引用またはカーネル証明がないため L4 許容可能ではありません。 |
+| `NotYetAttested` | ✗ | パスにはアテステーションが*ありません* — コードレビューのみで信頼されています。 |
 
 ### 2.1 解決ライフサイクル {#2-1-the-discharge-lifecycle}
 
@@ -95,53 +95,56 @@ Verum の AOT コード生成パイプラインは次の順序で実行されま
 
 各遷移により信頼拡張サーフェスが 1 レベルずつ縮小します。`is_audit_clean()` 述語は右端の 2 つの状態に対して true を返し、どちらも監査ゲートの *clean* 判定において L4 許容可能です。
 
-現在のコード生成パスサーフェスでは、すべてのパスが具体的な IOU（CompCert §5.2 / Beringer-Stark 2002 §3 / George-Appel 1996 §6 / Poletto-Sarkar 1999 §3 / Mössenböck-Pfeiffer 2002 §4 / Vellvm POPL 2012 §5 / Wang-Wilke-Leroy POPL 2020 §6）を持つ `AdmittedWithIou` にあります。`DischargedByFramework` への昇格には各上流引用を構造化された 3 つ組として固定することが必要であり、これが CompCert 同等性作業の次フェーズとなります。
+`verum_kernel::codegen_attestation::manifest()` の各パスは、具体的な文献 IOU（CompCert §5.2、Beringer-Stark 2002 §3、George-Appel 1996 §6、Poletto-Sarkar 1999 §3、Mössenböck-Pfeiffer 2002 §4、Vellvm POPL 2012 §4–5、および Wang-Wilke-Leroy POPL 2020 §6）と対応する `core/verify/codegen_soundness/<tag>.vr` 宣言を備えた `AdmittedWithIou` を持ちます。`DischargedByFramework` への昇格には、各上流引用を構造化された 3 つ組 `(lemma_path, framework, citation)` として固定することが必要です。
 
-（昇格の具体例として、kernel_v0 マニフェストはすでに 6 つすべての `AdmittedWithIou` 規則 — K-Pi-Form、K-Lam-Intro、K-App-Elim、K-Beta、K-Eta、K-Sub — を mathlib4 / lean4_stdlib の引用付きで `DischargedByFramework` へ昇格させています。[kernel_v0](./kernel-v0.md) §7 を参照してください。）
+`DischargedByFramework` エントリの具体例として、`kernel_v0` マニフェストはフレームワークで解決された 6 つの規則 — `K-Pi-Form`、`K-Lam-Intro`、`K-App-Elim`、`K-Beta`、`K-Eta`、および `K-Sub` — を `mathlib4` / `lean4_stdlib` の引用とともに記録しています。[kernel_v0](./kernel-v0.md) §7 を参照してください。
 
 ## 3. PassAttestation レコード {#3-the-passattestation-record}
 
-パス単位の完全なレコード：
-
-`PassAttestation` は 4 つのフィールドを持ちます：
+`verum_kernel::codegen_attestation::manifest()` の各エントリは 4 つのフィールドを持つ `PassAttestation` です（`kernel_intrinsic` は `pass.kernel_intrinsic_name()` から導出され、JSON 監査レポートに含まれます）：
 
 | フィールド | 役割 |
 |---|---|
-| `pass_id` | アテスト対象となるコード生成パスの識別子。 |
-| `status` | アテステーションステータス（上記で定義した `DischargeStatus` のエイリアス）。 |
-| `proof_obligation` | そのパスが保存することを約束する意味不変条件。 |
-| `kernel_intrinsic` | その証明義務を解決するカーネル組み込み関数の名前。 |
+| `pass` | アテスト対象となるコード生成パスの `CodegenPassId` 識別子（`vbc_lowering`、`ssa_construction` など）。 |
+| `semantic_invariant` | そのパスが保存する観測可能振る舞いの 1 行記述。 |
+| `proof_obligation` | 不変条件を解決するために必要な具体的なシミュレーション定理または境界義務。 |
+| `status` | アテステーションステータス（`AttestationStatus`、`DischargeStatus` のエイリアス）。 |
 
-`proof_obligation` はパスが約束する*意味不変条件*です。例：
+`proof_obligation` は形式的なシミュレーション目標を監査レポートにそのまま記載します：
 
-- VBC ローワリング：「ローワリング後の IR の外部観測トレースは、ABI 上の些細な差異（呼び出し規約の調整、スタックフレームレイアウト）を除き、VBC IR の外部観測トレースと一致する。」
-- SSA 構築：「すべての変数 `v` について、SSA 形式の到達定義スタイルの読み出しは、SSA 化前のロードと一致する。」
-- レジスタ割り当て：「すべてのプログラム点とすべての観測について、割り当ての下で観測される値は、割り当て前の IR が観測する値と一致する。」
+- **VBC Lowering**: 型付けされた任意の AST 項 `e` と評価コンテキスト `K` について、VBC 操作的意味論において `K[e] ⇓ v` であることと `lower(K)[lower(e)] ⇓ lower(v)` であることが同値である。
+- **SSA Construction**: SSA 値 `v` へ持ち上げられるすべての `alloca` 箇所 `a` について、`a` の定義ストアに支配されるロードは `mem2reg` 後に `store(v)` と評価される。
+- **Register Allocation**: すべての仮想レジスタの生存区間／インターバル被覆が、すべてのプログラム点において入力データフローと一致する。
 
-証明義務は監査レポートに*そのまま（verbatim）*記載され、監査人は翻訳を介さずに直接読み取ります。
+不変条件と証明義務は監査出力にそのまま（verbatim）表示されるため、監査人は翻訳を介さずに直接確認できます。
 
 ## 4. 監査ゲート — `verum audit --codegen-attestation` {#4-the-audit-gate-verum-audit-codegen-attestation}
 
+`verum audit --codegen-attestation` は `verum_kernel::codegen_attestation::manifest()` を読み込み、保留以外の（non-pending）すべてのエントリに対応する `core/verify/codegen_soundness/<tag>.vr` 引用ファイルと登録済みの `kernel_<tag>_preserves_semantics` 組み込みディスパッチャの両方が存在することをクロスチェックし、プレーンテキストまたは JSON のサマリ（`--format plain|json`）を出力して、`target/audit-reports/codegen-attestation.json`（`schema_version: 2`）を書き出します：
+
 ```text
 $ verum audit --codegen-attestation
-        --> Codegen attestation · CompCert-parity tracker
 
-  pass                       status
-  ────────────────────────   ─────────────────
-  VBC Lowering               not_yet_attested
-  SSA Construction           not_yet_attested
-  Register Allocation        not_yet_attested
-  Linear-Scan Regalloc       not_yet_attested
-  LLVM IR Emission           not_yet_attested
-  Machine-Code Emission      not_yet_attested
+codegen-pass kernel-discharge attestations
+─────────────────────────────────────────────────────────────────
+Total passes:        6
+Attested:            0 (0%)
+Admitted with IOU:   6 (100%)
+Not yet attested:    0 (0%)
 
-  6 / 6 passes — 0 discharged, 0 admitted_with_iou, 6 not_yet_attested
-  V0 baseline; CompCert-parity progression in flight.
+  ○ VBC Lowering              admitted_with_iou
+       IOU: Leroy, X. (2009). ... Cited at core/verify/codegen_soundness/vbc_lowering.vr.
+       invariant: TypedAST → VBC bytecode preserves operational semantics ...
+  ○ SSA Construction          admitted_with_iou
+  ○ Register Allocation       admitted_with_iou
+  ○ Linear-Scan Regalloc      admitted_with_iou
+  ○ LLVM IR Emission          admitted_with_iou
+  ○ Machine-Code Emission     admitted_with_iou
 
-  output: target/audit-reports/codegen-attestation.json
+✓ cross-check: every non-pending pass has a matching .vr citation + kernel dispatcher
 ```
 
-JSON レポートには各パスの完全な `PassAttestation` が含まれ、該当する場合には `iou` ペイロードも記録されます。この JSON はアーカイブ保存向けにスキーマバージョニングされています。
+JSON レポートには、`schema_version`、`kernel_version`、`pass_count`、`attested_count`、`admitted_count`、`pending_count`、`all_attested_claim_supported`、`vr_citations_missing`、`dispatchers_missing`、`cross_check_passed`、およびパスごとの完全な配列（`pass`、`display_name`、`kernel_intrinsic`、`semantic_invariant`、`proof_obligation`、`status`、`iou`）が記録されます。`.vr` 引用またはカーネルディスパッチャが欠落している場合、クロスチェックは失敗します。
 
 ## 5. 信頼委譲図 {#5-the-trust-delegation-diagram}
 
@@ -157,35 +160,34 @@ JSON レポートには各パスの完全な `PassAttestation` が含まれ、�
                 │  6 つのコード生成パス（それぞれが
                 │  意味保存アテステーションを保持）
                 ▼
-                ┌─────────────────────────────────┐
-                │  Discharged パス   → 証明済み    │
-                │  AdmittedWithIou   → IOU 名前付き│
-                │  NotYetAttested    → レビューのみ│
-                └─────────────────────────────────┘
+                ┌──────────────────────────────────────┐
+                │  Discharged            → カーネル証明│
+                │  DischargedByFramework → 引用済み証明│
+                │  AdmittedWithIou       → IOU 名前付き│
+                │  NotYetAttested        → レビューのみ│
+                └──────────────────────────────────────┘
                 │
                 ▼
    運用上 T を満たす実行バイナリ
 ```
 
-バイナリが完全に検証されたと言えるのは、*すべての*パスが解決（discharge）された場合のみです。それまでは、どのパスが解決済みで、どれが IOU を持ち、どれがレビューのみであるかというギャップを監査記録（audit chronicle）が明示的に記録します。信頼境界は列挙可能です。
+バイナリが完全に検証されたと言えるのは、*すべての*パスが解決（discharge）された場合のみです。そうでなければ、どのパスが解決済みで、どれが引用フレームワークに委譲され、どれが IOU を持ち、どれがレビューのみであるかというギャップを監査記録（audit chronicle）が明示的に記録するため、信頼境界は常に列挙可能です。
 
 ## 6. 実務上これが重要な理由 {#6-why-this-matters-in-practice}
 
-コード生成アテステーションがなければ、「カーネルは T を承認したが、LLVM が誤コンパイルするかもしれない」というギャップは監査記録から見えなくなってしまいます。たとえば SSA 構築のバグにより、`verum verify` が成功を報告しているにもかかわらず、実際には T に違反するバイナリが黙って生成されてしまう可能性があります。
+コード生成アテステーションがなければ、「カーネルは `T` を承認したが、LLVM が誤コンパイルするかもしれない」というギャップは監査記録から見えなくなってしまいます。たとえば SSA 構築のバグにより、`verum verify` が成功を報告しているにもかかわらず、実際には `T` に違反するバイナリが黙って生成されてしまう可能性があります。
 
-CompCert は、現実の C コンパイラに対してこのギャップを閉じられることを証明しました。Verum も同様に、VBC → LLVM → マシンコードのパイプラインに対して同じ取り組みを進めています。
+CompCert は、現実的な C コンパイラに対してこのギャップをパス単位で追跡し閉じられることを実証しました。Verum は、同じパス単位のアテステーション規律を VBC → LLVM → マシンコードのパイプラインに適用しています。
 
-監査ゲートの役割は*現在の状態に対する誠実さ*です。Verum でビルドされたバイナリの監査記録を読む監査人は、どのパスに解決済み証明があり、どのパスがレビューのみの信頼に依拠しているかを正確に把握できます。
+監査ゲートの役割は信頼境界を明示的に記録することです。Verum でビルドされたバイナリの監査記録を読む監査人は、どのパスに解決済み証明があり、どれが名前付き IOU を持ち、どれがコードレビューに依拠しているかを把握できます。
 
-## 7. 機械化ロードマップ {#7-the-mechanisation-roadmap}
+## 7. 関連する機械化監査ゲート {#7-the-mechanisation-roadmap}
 
-完全なロードマップは `mechanisation_roadmap` モジュールで追跡されており、次のコマンドから参照できます：
+領域別の機械化状況は `verum_kernel::mechanisation_roadmap` と `verum_kernel::codegen_attestation` で管理されており、3 つの監査フラグから参照できます：
 
-- `verum audit --htt-roadmap` — Lurie HTT 機械化ロードマップ。
-- `verum audit --ar-roadmap` — Arnold-Stability 機械化ロードマップ。
-- `verum audit --codegen-attestation` — コード生成パスロードマップ（本ゲート）。
-
-これら 3 つのロードマップゲートを合わせることで、Verum の「検証済みコンパイル同等性（verified-compilation parity）」の全体軌道が網羅されます。
+- `verum audit --htt-roadmap` — Lurie Higher Topos Theory（高次トポス理論）機械化カバレッジ表（`Mechanised`、`Partial`、`AxiomCited`、`Pending`）。
+- `verum audit --ar-roadmap` — Adámek-Rosický 局所表現可能圏（locally presentable category）の機械化カバレッジ表。
+- `verum audit --codegen-attestation` — パス単位のコード生成アテステーション追跡ツール（本ゲート）。
 
 ## 8. 相互参照 {#8-cross-references}
 
@@ -193,6 +195,6 @@ CompCert は、現実の C コンパイラに対してこのギャップを閉�
 - [3 カーネルアーキテクチャ](./two-kernel-architecture.md) — カーネルに対する差分検証。
 - [リフレクションタワー](./reflection-tower.md) — メタ健全性レイヤー。
 - [健全性ゲート](./soundness-gates.md) — 述語レベルの形式化。
-- [監査プロトコル](../architecture-types/audit-protocol.md) — 約 45 個のゲートを網羅する完全なカタログ。
+- [監査プロトコル](../architecture-types/audit-protocol.md) — 監査ゲートの完全なカタログ。
 - [アーキテクチャ → コード生成](../architecture/codegen.md) — 実装レベルのコード生成パイプライン。
 - [アーキテクチャ → VBC バイトコード](../architecture/vbc-bytecode.md) — VbcLowering への入力。

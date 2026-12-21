@@ -4,7 +4,7 @@ title: CLI
 description: "Verum ドキュメント: CLI。"
 locale: "ja"
 canonicalId: "tooling/cli"
-canonicalSha256: "a074961076402aa5"
+canonicalSha256: "223314d0e125d79d"
 slug: "/ja/docs/tooling/cli"
 ---
 
@@ -15,8 +15,8 @@ slug: "/ja/docs/tooling/cli"
 ## プロジェクトのライフサイクル {#project-lifecycle}
 
 ```bash
-verum new <name>                     # 新規プロジェクトを作成
-verum init [path]                    # 既存ディレクトリを初期化
+verum new <name> [--profile application|systems|research] [--template binary|library|web-api|cli-app] [--lib]
+verum init --profile application|systems|research [--template ...] [--lib] [--force] [--name NAME]
 verum deps add <pkg> [--version X] [--dev] [--build]
 verum deps remove <pkg> [--dev] [--build]
 verum deps update [<pkg>]
@@ -164,13 +164,13 @@ verum lint [--fix] [--deny-warnings] [--profile NAME] [--explain RULE] \
 verum fmt [--check]
 ```
 
-`verum lint` は協調する 2 つのエンジンを実行します。高速テキストスキャンパス（Rust 風記法の誤用、コンテキスト宣言の欠落、CBGR（ケイパビリティ付き世代参照）のホットパスなどの 20 ルール）と、AST 駆動パス（篩型やその他 Verum 固有の構造的証拠に基づくルール）です。現在出荷されているすべてのルールについては **[リファレンス → Lint ルール](/ja/docs/reference/lint-rules)**、設計については **[アーキテクチャ → Lint エンジン](/ja/docs/architecture/lint-engine)**、pre-commit / CI / 移行レシピについては **[クックブック → Linter レシピ](/ja/docs/cookbook/linter-recipes)** を参照してください。
+`verum lint` は協調する 2 つのエンジンを実行します。高速テキストスキャンパス（Rust 風記法の誤用、コンテキスト宣言の欠落、CBGR（ケイパビリティ付き世代参照）のホットパスなどの 20 ルール）と、AST 駆動パス（篩型やその他 Verum 固有の構造的証拠に基づくルール）です。組み込みルール一式については **[リファレンス → Lint ルール](/ja/docs/reference/lint-rules)**、設計については **[アーキテクチャ → Lint エンジン](/ja/docs/architecture/lint-engine)**、pre-commit / CI / 移行レシピについては **[クックブック → Linter レシピ](/ja/docs/cookbook/linter-recipes)** を参照してください。
 
 検証モードは **[検証 → 段階的検証](/ja/docs/verification/gradual-verification)** に記載されている戦略に対応しています。
 
 ### 監査サブコマンド — `verum audit` {#audit-subcommands}
 
-`verum audit` はプロジェクト全体の信頼境界チェックツールです。現在のリビジョンでは、8 つのバンドに整理された **約 48 のゲート** と `--bundle` アグリゲータを提供しています。各ゲートは人間が読める形式と構造化 JSON 出力（`audit-reports/*.json` 配下）の両方を出力し、JSON はアーカイブ利用のため `schema_version` で固定されています。述語レベルの形式化については [検証 → 健全性ゲート](../verification/soundness-gates.md)、ワークフローについては [ATS-V → 監査プロトコル](../architecture-types/audit-protocol.md) を参照してください。
+`verum audit` はプロジェクト全体の信頼境界チェックツールです。9 つのバンドに整理された **54 のゲート** と `--bundle` アグリゲータを提供しています。各ゲートは人間が読める形式と構造化 JSON 出力（`target/audit-reports/*.json` 配下）の両方を出力し、JSON はアーカイブ利用のため `schema_version` で固定されています。述語レベルの形式化については [検証 → 健全性ゲート](../verification/soundness-gates.md)、ワークフローについては [ATS-V → 監査プロトコル](../architecture-types/audit-protocol.md) を参照してください。
 
 #### カーネル健全性バンド（13 ゲート） {#kernel-soundness-band-13-gates}
 
@@ -237,12 +237,12 @@ verum fmt [--check]
 | `--cross-format` | クロスフォーマットカバレッジマトリックス（Lean / Coq / Dedukti / Metamath / Isabelle） |
 | `--owl2-classify` | OWL 2 サブクラス閉包 + 循環 / 非交違反 |
 
-#### ロードマップとカバレッジバンド（6 ゲート） {#roadmap-coverage-band-6-gates}
+#### 機械化とカバレッジバンド（6 ゲート） {#mechanisation-coverage-band-6-gates}
 
 | フラグ | 検証対象 |
 |--------|----------|
-| `--htt-roadmap` | Lurie HTT 機械化ロードマップのステータス |
-| `--ar-roadmap` | Arnold 安定性機械化ロードマップのステータス |
+| `--htt-roadmap` | Lurie HTT 機械化カバレッジのステータス |
+| `--ar-roadmap` | Adámek-Rosický 機械化カバレッジのステータス |
 | `--manifest-coverage` | カーネルコンポーネントマニフェストごとのマニフェスト対ファイルシステムカバレッジ |
 | `--mls-coverage` | MSFS コーパスカバレッジ分類 |
 | `--verify-ladder` | cog ごとの検証戦略ラダー列挙 |
@@ -255,6 +255,15 @@ verum fmt [--check]
 | `--proof-term-library` | 標準証明項サンプルのインベントリ |
 | `--signatures` | クロスフォーマットラウンドトリップ署名監査 |
 | `--docker` | コンテナイメージ再現性チェック |
+
+#### プリコンパイル済み標準ライブラリとレジストリバンド（4 ゲート） {#precompiled-stdlib-registry-band-4-gates}
+
+| フラグ | 検証対象 |
+|--------|----------|
+| `--stdlib-layers` | 組み込み標準ライブラリアーカイブに対する runtime / proof / meta レイヤ分類 |
+| `--proof-archive` | 組み込みアーカイブの `theorems` テーブルをデコードし、各解消レシートを再検査 |
+| `--cross-format-roundtrip` | 定理ごとの Coq / Lean 4 エクスポートと外部ツールによるラウンドトリップ検査 |
+| `--attribute-registry` | コンパイラが認識するすべてのアトリビュートをその対象とアリティ付きで出力 |
 
 #### ドメイン固有ディスパッチャバンド {#domain-specific-dispatcher-band}
 
@@ -406,7 +415,7 @@ verum cert-replay formats     [--output ...]
 verum cert-replay backends    [--output ...]
 ```
 
-SMT 証明書の検査およびアダプタレポートです。カーネル専用アダプタは整合性と構造を検査しますが、論理的妥当性を確立したり、ソルバを信頼コンピューティング基盤から除外したりするものではありません。外部推論リプレイアダプタはまだ実装されていません。両方のリプレイコマンドはレポートを出力し、証明権限が欠如している場合は失敗します（`--require-consensus` なしのクロスチェックを含みます）。結果の意味と制限については [SMT 証明書検査](/ja/docs/tooling/cert-replay) を参照してください。
+SMT 証明書の検査およびアダプタレポートです。カーネル専用アダプタは整合性と構造を検査しますが、論理的妥当性を確立したり、ソルバを信頼コンピューティング基盤から除外したりするものではありません。外部推論リプレイアダプタはサポートされていません。両方のリプレイコマンドはレポートを出力し、証明権限が欠如している場合は失敗します（`--require-consensus` なしのクロスチェックを含みます）。結果の意味と制限については [SMT 証明書検査](/ja/docs/tooling/cert-replay) を参照してください。
 
 ## 継続的ベンチマーク {#continuous-benchmarking}
 
@@ -418,7 +427,7 @@ verum benchmark compare [--system <S>]… --suite-name <N> [--theorem <T>]…
 verum benchmark metrics [--format plain|json|markdown|csv]
 ```
 
-9 つの標準指標（カーネル行数、コンパイル速度、ピークメモリ、クロスフォーマットエクスポートカバレッジ、タクティクライブラリカバレッジ、信頼多様化、LLM タクティク受入率など）について Coq / Lean4 / Isabelle / Agda と直接比較するコマンド群です。Markdown 出力では、各指標の首位セルに `⭐` が付与されます。完全なガイドは **[ツール → 継続的ベンチマーク](/ja/docs/tooling/benchmarking)** を参照してください。
+9 つの標準指標（カーネル行数、コンパイル速度、ピークメモリ、クロスフォーマットエクスポートカバレッジ、タクティクライブラリカバレッジ、信頼多様化、LLM タクティク受入率など）について Coq / Lean4 / Isabelle / Agda と直接比較するコマンド群です。Markdown 出力では、各指標の首位セルが強調表示されます。完全なガイドは **[ツール → 継続的ベンチマーク](/ja/docs/tooling/benchmarking)** を参照してください。
 
 ## 自動論文ドキュメント生成 {#auto-paper-documentation}
 
@@ -541,11 +550,7 @@ verum arch check   <file.vr> [--format plain|json] [--strict]
 | `catalog` | 安定コード `ATS-V-AP-NNN` 付きのアンチパターンカタログ。40 エントリ。カタログテーブルに絞った `verum audit --arch-discharges` と同等です。 |
 | `check`   | 1 つの `.vr` ファイルに対する ATS-V 不変条件検査：構文解析し、すべてのモジュール宣言を走査し、`@arch_module(...)` を読み取り、カタログを実行して違反を報告します。アノテーションのないモジュールは自明に（vacuously）通過します。 |
 
-:::note{title="以前このページに記載されていた 3 つの名前は存在しません"}
-`verum arch primitives`、`verum arch rules`、`verum arch graph` は以前ここでフラグと説明付きで文書化されていましたが、3 つとも `error: unrecognized subcommand` を返します（`verum arch --help` が出力するサブコマンド一覧と照合済み）。`rules` 行が約束していたカーネル規則インベントリ自体は実在しますが、ここのサブコマンドではなく監査の 1 バンドである `verum audit --kernel-rules` です。現在のところ、ATS-V プリミティブ一覧や `composes_with` グラフを出力するコマンドはありません。
-:::
-
-カタログ本体については **[アーキテクチャ型 → アンチパターン概要](/ja/docs/architecture-types/anti-patterns)** を参照してください。
+カーネル推論規則の一覧には `verum audit --kernel-rules` を使用してください。カタログ本体については **[アーキテクチャ型 → アンチパターン概要](/ja/docs/architecture-types/anti-patterns)** を参照してください。
 
 ## Cubical / HoTT プリミティブ（`verum cubical`） {#cubical-hott-primitives-verum-cubical}
 
@@ -563,7 +568,7 @@ verum cubical face <formula> [--output ...]
 verum import --from owl2-fs <FILE> [--output PATH]
 ```
 
-`verum export` の逆操作です。外部のナレッジベース形式を読み込み、対応する型付きアトリビュートを持つ `.vr` ファイルを出力します。現在は OWL 2 Functional-Style Syntax をサポートしており、`verum export --to owl2-fs` とラウンドトリップします。
+`verum export` の逆操作です。外部のナレッジベース形式を読み込み、対応する型付きアトリビュートを持つ `.vr` ファイルを出力します。OWL 2 Functional-Style Syntax をサポートしており、`verum export --to owl2-fs` とラウンドトリップします。
 
 Coq / Lean4 / Mizar / Isabelle の定理インポートについては上記の `verum foreign-import` を参照してください。
 
@@ -642,7 +647,7 @@ verum hooks status
 ## シェル補完（`verum completions`） {#shell-completions-verum-completions}
 
 ```bash
-verum completions <bash|zsh|fish|powershell> > <DEST>
+verum completions <bash|elvish|fish|powershell|zsh> > <DEST>
 ```
 
 指定されたシェル用の補完スクリプトを出力します。シェルの補完パス（例：`~/.zsh/completions/_verum`）に配置すると、すべての `verum` サブコマンドとフラグのタブ補完が有効になります。
@@ -677,18 +682,22 @@ verum version [--verbose]
 
 外部証明形式 `lean`、`coq`、`dedukti`、`agda`、`metamath` は認識されますが、エクスポータが元のステートメントと証明を厳密に保持しないため、ファイルの作成や置換を行う前に拒否されます。`export-proofs` も同じ制限を持ちます。別のネイティブ証明経路については **[検証 → 証明エクスポート](/ja/docs/verification/proof-export)** を参照してください。
 
-## グローバルフラグ {#global-flags}
+## グローバルおよび共通コンパイルフラグ {#global-and-shared-compilation-flags}
 
 ```
---tier 0|1|2|3          # 実行ティアを上書き
--Z <flag=value>         # 不安定 / 実験的機能フラグ
--D <lint>               # lint を拒否（エラー扱い）
--W <lint>               # lint で警告
--A <lint>               # lint を許可
--F <lint>               # lint を禁止
+--verbose / -v          # 詳細出力（グローバル）
+--quiet / -q            # 不要な出力を抑制（グローバル）
+--color auto|always|never
+--tier interpret|aot|check  # 実行ティアを上書き
+--cbgr managed|checked|mixed|unsafe
+-Z <key=value>          # マニフェスト / 言語機能の上書き
+-D <lint>               # lint を拒否（`verum build`）
+-W <lint>               # lint で警告（`verum build`）
+-A <lint>               # lint を許可（`verum build`）
+-F <lint>               # lint を禁止（`verum build`）
 ```
 
-`-Z`、`-D/-W/-A/-F` はコードをコンパイルする任意のコマンド（build、run、test、check、fmt、lint、doc、lsp、dap）で指定できます。
+`--tier`、`--cbgr`、および `-Z` は、コンパイルおよび設定系のサブコマンド（`build`、`run`、`test`、`bench`、`check`、`fmt`、`lint`、`doc`、`repl`、`lsp`、`dap`、`config show`、`config validate`）で指定できます。`-D`、`-W`、`-A`、および `-F` は `verum build` での lint レベルを制御します。
 
 ## 環境変数 {#environment-variables}
 

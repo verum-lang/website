@@ -4,7 +4,7 @@ title: CLI
 description: "Documentation Verum : CLI."
 locale: "fr"
 canonicalId: "tooling/cli"
-canonicalSha256: "a074961076402aa5"
+canonicalSha256: "223314d0e125d79d"
 slug: "/fr/docs/tooling/cli"
 ---
 
@@ -17,8 +17,8 @@ expose les sous-commandes suivantes.
 ## Cycle de vie du projet {#project-lifecycle}
 
 ```bash
-verum new <name>                     # créer un nouveau projet
-verum init [path]                    # initialiser un répertoire existant
+verum new <name> [--profile application|systems|research] [--template binary|library|web-api|cli-app] [--lib]
+verum init --profile application|systems|research [--template ...] [--lib] [--force] [--name NAME]
 verum deps add <pkg> [--version X] [--dev] [--build]
 verum deps remove <pkg> [--dev] [--build]
 verum deps update [<pkg>]
@@ -262,8 +262,8 @@ verum fmt [--check]
 (20 règles — tournures Rust, déclarations de contexte manquantes, chemins chauds CBGR, …)
 et un chemin piloté par l'AST (règles sur les types de raffinement et autres règles propres à Verum
 dont la preuve est structurelle). Consultez **[Référence →
-Règles de lint](/fr/docs/reference/lint-rules)** pour chaque règle livrée
-aujourd'hui, **[Architecture → Moteur de lint](/fr/docs/architecture/lint-engine)**
+Règles de lint](/fr/docs/reference/lint-rules)** pour l'ensemble de règles
+intégré, **[Architecture → Moteur de lint](/fr/docs/architecture/lint-engine)**
 pour la conception, et **[Recettes → Recettes du linter](/fr/docs/cookbook/linter-recipes)**
 pour les recettes de pré-commit / CI / migration.
 
@@ -272,12 +272,11 @@ Vérification graduelle](/fr/docs/verification/gradual-verification)**.
 
 ### Sous-commandes d'audit — `verum audit` {#audit-subcommands}
 
-`verum audit` est l'outil de frontière de confiance à l'échelle du projet. Dans la
-révision actuelle, il expose **~48 garde-fous** organisés en huit bandes
-plus l'agrégateur `--bundle`. Chaque garde-fou émet à la fois une sortie lisible par l'humain
-et une sortie JSON structurée (sous `audit-reports/*.json`) ; le
-JSON est épinglé par `schema_version` pour l'archivage. Pour la
-formalisation au niveau des prédicats, consultez
+`verum audit` est l'outil de frontière de confiance à l'échelle du projet. Il
+expose **54 garde-fous** organisés en neuf bandes plus l'agrégateur `--bundle`.
+Chaque garde-fou émet à la fois une sortie lisible par l'humain et une sortie
+JSON structurée (sous `target/audit-reports/*.json`) ; le JSON est épinglé par
+`schema_version` pour l'archivage. Pour la formalisation au niveau des prédicats, consultez
 [Vérification → Garde-fous de solidité](../verification/soundness-gates.md) ;
 pour le flux de travail, consultez
 [ATS-V → Protocole d'audit](../architecture-types/audit-protocol.md).
@@ -347,12 +346,12 @@ pour le flux de travail, consultez
 | `--cross-format` | matrice de couverture inter-formats (Lean / Coq / Dedukti / Metamath / Isabelle) |
 | `--owl2-classify` | fermeture de sous-classes OWL 2 + violations de cycle / disjonction |
 
-#### Bande feuille de route et couverture (6 garde-fous) {#roadmap-coverage-band-6-gates}
+#### Bande mécanisation et couverture (6 garde-fous) {#mechanisation-coverage-band-6-gates}
 
 | Indicateur | Vérifie |
 |------------|---------|
-| `--htt-roadmap` | statut de la feuille de route de mécanisation HTT de Lurie |
-| `--ar-roadmap` | statut de la feuille de route de mécanisation d'Arnold-Stability |
+| `--htt-roadmap` | statut de couverture de mécanisation HTT de Lurie |
+| `--ar-roadmap` | statut de couverture de mécanisation d'Adámek-Rosický |
 | `--manifest-coverage` | couverture manifeste par rapport au système de fichiers par manifeste de composant du noyau |
 | `--mls-coverage` | classification de couverture du corpus MSFS |
 | `--verify-ladder` | énumération par cog de l'échelle des stratégies de vérification |
@@ -365,6 +364,15 @@ pour le flux de travail, consultez
 | `--proof-term-library` | inventaire des exemples canoniques de termes de preuve |
 | `--signatures` | audit des signatures d'aller-retour inter-formats |
 | `--docker` | vérification de reproductibilité de l'image de conteneur |
+
+#### Bande bibliothèque standard précompilée et registre (4 garde-fous) {#precompiled-stdlib-registry-band-4-gates}
+
+| Indicateur | Vérifie |
+|------------|---------|
+| `--stdlib-layers` | classification des couches exécution / preuve / méta sur l'archive intégrée de la bibliothèque standard |
+| `--proof-archive` | décode la table `theorems` de l'archive intégrée et re-vérifie chaque reçu de décharge |
+| `--cross-format-roundtrip` | exportation Coq / Lean 4 par théorème et vérification aller-retour par outil externe |
+| `--attribute-registry` | exporte chaque attribut reconnu par le compilateur avec ses cibles et son arité |
 
 #### Bande répartiteur spécifique au domaine {#domain-specific-dispatcher-band}
 
@@ -563,8 +571,8 @@ verum cert-replay backends    [--output ...]
 
 Inspection de certificats SMT et rapports d'adaptateurs. L'adaptateur uniquement noyau vérifie
 l'intégrité et la structure ; il n'établit pas la validité logique et ne retire pas les solveurs
-de la base informatique de confiance. Les adaptateurs de rejeu d'inférence externe ne sont pas encore
-implémentés. Les deux commandes de rejeu émettent leurs rapports et échouent lorsque l'autorité de preuve
+de la base informatique de confiance. Les adaptateurs de rejeu d'inférence externe ne sont pas
+pris en charge. Les deux commandes de rejeu émettent leurs rapports et échouent lorsque l'autorité de preuve
 est absente, y compris les vérifications croisées sans `--require-consensus`. Consultez
 [Inspection de certificats SMT](/fr/docs/tooling/cert-replay) pour la signification des résultats et leurs limites.
 
@@ -582,7 +590,7 @@ Surface de comparaison directe face à Coq / Lean4 / Isabelle / Agda
 sur neuf métriques canoniques (lignes de code du noyau, vitesse de compilation,
 pic mémoire, couverture d'export inter-formats, couverture de la bibliothèque
 de tactiques, diversification de confiance, acceptation de tactiques LLM, etc.).
-La sortie Markdown décore la cellule en tête par métrique avec `⭐`.
+La sortie Markdown met en évidence la cellule en tête pour chaque métrique.
 Guide complet dans **[Outillage → Benchmarking continu](/fr/docs/tooling/benchmarking)**.
 
 ## Documentation auto-article {#auto-paper-documentation}
@@ -764,16 +772,7 @@ les agents de codage parallèlement à une sortie CLI conviviale pour l'humain (
 | `catalog` | Le catalogue d'anti-patrons avec des codes stables `ATS-V-AP-NNN`. 40 entrées. Équivalent à `verum audit --arch-discharges` filtré sur la table du catalogue. |
 | `check`   | Invariants ATS-V sur un fichier `.vr` : l'analyse, parcourt chaque déclaration de module, lit `@arch_module(...)`, exécute le catalogue et signale les violations. Un module sans l'annotation passe de façon vacue (*vacuously*). |
 
-:::note{title="Trois noms autrefois listés sur cette page n’existent pas"}
-`verum arch primitives`, `verum arch rules` et `verum arch graph` étaient
-documentés ici avec des indicateurs et une description chacun ; tous trois répondent
-`error: unrecognized subcommand` (vérifié sur la
-liste des sous-commandes affichée par `verum arch --help`). L'inventaire des règles
-du noyau promis par la ligne `rules` existe bien, mais il s'agit d'une bande de
-l'audit — `verum audit --kernel-rules` — et non d'une sous-commande ici. Rien
-aujourd'hui n'affiche la liste des primitives ATS-V ni un graphe `composes_with`.
-:::
-
+Pour l'inventaire des règles d'inférence du noyau, utilisez `verum audit --kernel-rules`.
 Pour le catalogue lui-même, consultez
 **[Architecture-as-Types → Aperçu des anti-patrons](/fr/docs/architecture-types/anti-patterns)**.
 
@@ -800,7 +799,7 @@ verum import --from owl2-fs <FILE> [--output PATH]
 
 Inverse de `verum export`. Lit un format de base de connaissances
 externe et émet un fichier `.vr` avec les attributs typés
-correspondants. Prend actuellement en charge la syntaxe fonctionnelle OWL 2 (*OWL 2 Functional-Style Syntax*) ;
+correspondants. Prend en charge la syntaxe fonctionnelle OWL 2 (*OWL 2 Functional-Style Syntax*) ;
 effectue des allers-retours avec `verum export --to owl2-fs`.
 
 Pour l'importation de théorèmes Coq / Lean4 / Mizar / Isabelle, consultez
@@ -929,7 +928,7 @@ des nôtres.
 ## Complétions shell (`verum completions`) {#shell-completions-verum-completions}
 
 ```bash
-verum completions <bash|zsh|fish|powershell> > <DEST>
+verum completions <bash|elvish|fish|powershell|zsh> > <DEST>
 ```
 
 Émet un script de complétion shell pour le shell nommé. Déposez-le dans
@@ -978,19 +977,25 @@ les mêmes restrictions. Consultez
 **[Vérification → Export de preuves](/fr/docs/verification/proof-export)** pour le
 chemin distinct de certification native.
 
-## Indicateurs globaux {#global-flags}
+## Indicateurs globaux et de compilation partagés {#global-and-shared-compilation-flags}
 
 ```
---tier 0|1|2|3          # remplacer le niveau d'exécution
--Z <flag=value>         # indicateur de fonctionnalité instable / expérimentale
--D <lint>               # refuser la règle de lint
--W <lint>               # avertir sur la règle de lint
--A <lint>               # autoriser la règle de lint
--F <lint>               # interdire la règle de lint
+--verbose / -v          # sortie détaillée (global)
+--quiet / -q            # supprimer les sorties non essentielles (global)
+--color auto|always|never
+--tier interpret|aot|check  # remplacer le niveau d'exécution
+--cbgr managed|checked|mixed|unsafe
+-Z <key=value>          # surcharge de manifeste / fonctionnalité du langage
+-D <lint>               # refuser la règle de lint (`verum build`)
+-W <lint>               # avertir sur la règle de lint (`verum build`)
+-A <lint>               # autoriser la règle de lint (`verum build`)
+-F <lint>               # interdire la règle de lint (`verum build`)
 ```
 
-`-Z`, `-D/-W/-A/-F` sont acceptés partout où une commande compile du code
-(build, run, test, check, fmt, lint, doc, lsp, dap).
+`--tier`, `--cbgr` et `-Z` sont acceptés par les sous-commandes de compilation
+et de configuration (`build`, `run`, `test`, `bench`, `check`, `fmt`, `lint`,
+`doc`, `repl`, `lsp`, `dap`, `config show`, `config validate`). `-D`, `-W`,
+`-A` et `-F` contrôlent les niveaux de lint sur `verum build`.
 
 ## Variables d'environnement {#environment-variables}
 

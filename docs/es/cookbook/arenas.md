@@ -3,18 +3,21 @@ title: Arenas para árboles de análisis sintáctico
 description: Asignación en bloque y liberación en bloque. Omite el CBGR por objeto en tareas delimitadas por petición.
 locale: "es"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "e34d83948c19ae0f"
+canonicalSha256: "aa915517a771911e"
 slug: "/es/docs/cookbook/arenas"
 ---
 
 # Arenas {#arenas}
 
-Una arena es un bloque de memoria que asigna en O(1), nunca libera
-elementos individuales e invalida todos los objetos a la vez en una sola llamada.
+Una arena asigna en O(1) avanzando un puntero lineal (*bump pointer*), nunca
+libera elementos individuales e invalida todos los objetos a la vez con una sola
+llamada a `reset()`.
 
-`GenerationalArena` **no** implementa `Drop`: el búfer se libera
-mediante un `destroy()` explícito, y `reset()` conserva el búfer mientras incrementa
-la generación. Ninguna de las dos cosas ocurre al salir del ámbito.
+`GenerationalArena` **no** implementa `Drop`: la memoria se libera mediante un
+`destroy()` explícito, mientras que `reset()` libera cualquier bloque de
+crecimiento retirado, conserva el búfer activo para su reutilización e incrementa
+la generación. Ninguna de las dos cosas ocurre automáticamente cuando un enlace
+sale de ámbito.
 
 **Cuándo recurrir a una arena:**
 
@@ -29,113 +32,132 @@ la generación. Ninguna de las dos cosas ocurre al salir del ámbito.
 
 :::caution{title="Es una arena de bytes, no un slotmap"}
 `GenerationalArena` **no es genérica**, y no existen `ArenaHandle<T>`,
-`insert`, `get`, `get_mut` ni `remove`; una versión anterior de esta página
-los describía a todos. Lo que se distribuye es un asignador lineal (bump allocator) sobre un búfer de
-bytes: devuelve una **dirección** (`Int`), y un único contador de generación
-compartido invalida de golpe todas las referencias pendientes.
+`insert`, `get`, `get_mut` ni `remove`. Es un asignador lineal sobre bloques de
+bytes: `alloc` devuelve una **dirección** en crudo (`Int`), y un único contador
+de generación compartido invalida de golpe todas las referencias pendientes al
+llamar a `reset()`.
 :::
 
 ```verum
 mount core.mem.{GenerationalArena, ArenaConfig};
 
-let mut arena = GenerationalArena.new(4096);       // capacidad en BYTES
+// Arena de tamaño fijo (sin crecimiento):
+let mut fixed = GenerationalArena.new(4096);       // capacidad en BYTES
 
-let addr = arena.alloc(64);                        // 0 cuando no cabe
+// Arena extensible con crecimiento por bloques fijos sin límite (max_capacity = 0):
+let mut arena = GenerationalArena.with_config(
+    ArenaConfig.custom(4096, 0, 200),
+);
+
+let addr = arena.alloc(64);                        // 0 en caso de fallo
 let aligned = arena.alloc_aligned(64, 32);         // sin crecimiento automático en esta ruta
 
-arena.used()        // bytes entregados          arena.capacity()
-arena.remaining()   // capacity - used           arena.alloc_count()
+arena.used()        // bytes asignados en todos los bloques vivos
+arena.capacity()    // capacidad en bytes en todos los bloques vivos
+arena.remaining()   // bytes restantes en el bloque activo antes del crecimiento
+arena.alloc_count() // asignaciones individuales desde el último reinicio
 arena.generation()  // el sello para un ThinRef hacia esta arena
-arena.contains_ptr(addr)                           // ¿esta dirección es nuestra?
+arena.contains_ptr(addr)                           // comprueba bloque activo + bloques retirados
 ```
 
-`alloc` amplía el búfer cuando la configuración lo permite; `alloc_aligned` no lo hace,
-porque ampliar mueve la dirección base y la nueva base no tiene por qué
-cumplir la alineación que solicitó el invocador. Dimensiona de antemano una arena que necesite
-alineación:
+Cuando se llena el bloque activo de una arena extensible, `alloc` usa
+**crecimiento por bloques fijos** (*chunked pinning growth*): asigna un nuevo
+bloque inicializado a cero y fija el bloque anterior en su lugar en vez de
+reubicar o liberar la memoria previa. Por ello, los punteros en crudo existentes
+y los manejadores internos de región permanecen válidos en sus direcciones
+exactas a través del crecimiento hasta que se reviertan mediante `restore()`, se
+invaliden mediante `reset()` o se liberen mediante `destroy()`. Establecer
+`max_capacity = 0` en `ArenaConfig.custom` permite crecimiento sin límite;
+cualquier `max_capacity` positivo acota la capacidad total combinada entre todos
+los bloques vivos.
+
+`alloc_aligned` **no** dispara el crecimiento automático: devuelve `0` si la
+asignación alineada supera la capacidad del bloque activo, porque los bloques
+recién asignados solo garantizan la alineación base `ARENA_ALIGNMENT` (8 bytes)
+y no alineaciones arbitrarias solicitadas por el invocador. Dimensiona de
+antemano una arena que requiera mayor alineación:
 
 ```verum
 let mut arena = GenerationalArena.with_config(ArenaConfig.fixed(1 << 20));
 ```
 
 La generación es lo que hace que un puntero obsoleto sea *detectable* en lugar de
-quedar colgando. `arena.generation()` es el valor que se sella en un `ThinRef`
+quedar colgando en silencio. `arena.generation()` es el valor que se sella en un `ThinRef`
 construido sobre memoria de la arena, de modo que tras un `reset()` la comprobación CBGR sobre
 esa referencia falle con `UseAfterFreeError` en lugar de leer
 bytes reciclados.
 
 ```verum
-arena.reset();      // O(1): incrementa la generación y rebobina `used` a 0
-                    // el búfer en sí se conserva y se reutiliza
-arena.destroy();    // devuelve el búfer al asignador
+arena.reset();      // libera los bloques retirados, rebobina `used` del bloque activo a 0,
+                    // conserva el búfer activo para reutilizarlo e incrementa la generación
+arena.destroy();    // libera todos los bloques (retirados + activo)
 ```
 
 ---
 
 ## Asignación delimitada por contexto {#context-scoped-allocation}
 
-`GenerationalArena` **no** implementa `Allocator`, así que no puede proveerse con
-`provide`. El asignador lineal que sí lo hace es `MemStackAllocator`: los
-cuatro implementadores de `Allocator` son `GlobalAllocator`, `TieredAllocator`,
-`SimpleAllocator` y `MemStackAllocator`.
+`GenerationalArena` **no** implementa `Allocator`, así que no puede vincularse a
+`AllocationContext`. El asignador lineal que sí implementa `Allocator` es
+`MemStackAllocator`: los cuatro implementadores de `Allocator` son
+`GlobalAllocator`, `TieredAllocator`, `SimpleAllocator` y `MemStackAllocator`.
 
 ```verum
-mount core.mem.MemStackAllocator;
+mount core.mem.{AllocationContext, AllocationProvider, Allocator, MemStackAllocator};
 
 fn parse(source: &Text) -> Result<Ast, ParseError> {
     let mut bump = MemStackAllocator.init(1 << 20)?;      // 1 MiB
     // `provide` es una SENTENCIA, no una expresión: el bloque no tiene valor,
     // así que el resultado sale mediante un enlace declarado fuera de él.
     let mut ast: Maybe<Ast> = Maybe.None;
-    provide Allocator = bump in {
-        ast = Maybe.Some(parse_body(source));   // cada Heap.new dentro avanza el puntero lineal
+    provide AllocationContext = AllocationProvider.new(&bump as &dyn Allocator) in {
+        ast = Maybe.Some(parse_body(source));
     }
     bump.reset();                      // rebobinado O(1) para el siguiente análisis
     Result.Ok(ast.unwrap())
 }
 ```
 
-Dentro del bloque `provide`, cada asignación `Heap.new(...)` se enruta
-a través del asignador lineal. Fuera del bloque, se reanuda la asignación CBGR
-normal. `bump.used()` y `bump.peak()` informan cuánto de la
-reserva necesitó realmente el lote.
+Dentro del bloque `provide`, las funciones que declaran `using [AllocationContext]`
+enrutan sus asignaciones a través de `bump`. Fuera del bloque, se reanuda el
+proveedor envolvente. `bump.bytes_used()` y `bump.peak()` informan cuánto de la
+reserva consumió realmente el lote.
 
 ---
 
 ## Ámbitos anidados: `snapshot` / `restore` {#nested-scopes-snapshot-restore}
 
-:::caution{title="`new_region` no existe"}
-No existe `core.security.new_region` ni `Region<'_, T>`. La
-forma delimitada por clausura que describía esta sección nunca se implementó.
-:::
-
-El ámbito de la arena es explícito en lugar de léxico, y el anidamiento proviene
-de una posición lineal guardada:
+El alcance de la arena es explícito en lugar de léxico, y el anidamiento se logra
+guardando y restaurando una instantánea:
 
 ```verum
-type ArenaSnapshot is { used: Int, alloc_count: Int, generation: Int };
+mount core.mem.{GenerationalArena, ArenaConfig, ArenaSnapshot};
 
-let mut arena = GenerationalArena.new(64 * 1024);
-let mark = arena.snapshot();
+let mut arena = GenerationalArena.with_config(ArenaConfig.default());
+let mark: ArenaSnapshot = arena.snapshot();
 
 let root = parse_into_arena(source, &mut arena);
 let stats = compute_statistics(root);
 
-arena.restore(mark);      // todo lo asignado desde `mark` desaparece
+let rewound = arena.restore(mark);      // libera los bloques posteriores a `mark` y rebobina el puntero activo
 ```
 
-`restore` devuelve `Bool`, y devuelve **false** cuando la instantánea está
-obsoleta, es decir, cuando intervino un `reset()` e incrementó la generación.
-Compruébalo en lugar de descartarlo: un false allí significa que el retroceso no
-ocurrió y que el puntero lineal quedó donde `reset` lo dejó.
+`restore` rebobina a través de límites de bloques si la arena creció después de
+`mark`: libera el bloque activo actual y cualquier bloque retirado más reciente,
+vuelve a activar el bloque de la instantánea y retrocede su puntero lineal y
+`alloc_count`. `restore` devuelve `Bool`, y devuelve **`false`** cuando la
+instantánea está obsoleta (arena distinta, `reset()` o `destroy()` intermedios,
+o una instantánea de una rama de rebobinado descartada). Comprueba el valor de
+retorno en lugar de descartarlo: un resultado `false` significa que el retroceso
+no se produjo.
 
 :::warning{title="`restore` es más débil que `reset`"}
-`restore` retrocede el puntero lineal **sin** incrementar la
-generación. Por tanto, las referencias hacia el tramo revertido pasan a ser
-inválidas por dirección, pero siguen siendo **válidas** por generación: la comprobación CBGR pasa y
-lee bytes que la arena ha entregado entretanto a otro usuario. `reset()` es el
-que hace detectables las referencias obsoletas. Usa `restore` solo cuando puedas
-ver que nada conservó una referencia más allá de la marca.
+`restore` rebobina **sin** incrementar la generación. Por tanto, las referencias
+en crudo hacia el tramo revertido pasan a ser inválidas por dirección (y los
+bloques liberados se desmapean), pero siguen siendo **válidas** por generación
+para las comprobaciones CBGR. `reset()` es la operación que incrementa la
+generación y hace detectables las referencias obsoletas. Usa `restore` solo
+cuando ninguna referencia escape más allá de la marca de la instantánea.
 :::
 
 ---
@@ -182,26 +204,23 @@ fn parse_expr(ctx: &mut ParseCtx, tokens: &mut List<Token>) -> Result<NodeId, Pa
 }
 ```
 
-Envolver ese análisis en `provide Allocator = bump` es lo que hace que el
-perfil de asignación tenga forma de arena: una reserva inicial en lugar de una
-asignación CBGR por cada crecimiento de `List`, y un rebobinado O(1) al final.
-`NodeId` sigue siendo `Copy`, por lo que el árbol no arrastra tiempos de vida en ningún caso.
+Envolver ese análisis en `provide AllocationContext = AllocationProvider.new(&bump as &dyn Allocator)`
+otorga a las asignaciones dependientes del contexto un perfil propio de arena:
+una reserva inicial en lugar de configuración CBGR por asignación, y un
+rebobinado O(1) al final. `NodeId` sigue siendo `Copy`, por lo que el árbol no
+lleva anotaciones de tiempo de vida.
 
 ---
 
 ## Rendimiento {#performance}
 
-Esta página solía incluir una tabla: `Heap<Node>` por nodo a 145 ms /
-88 MB frente a `GenerationalArena` a 82 ms / 42 MB en un M3 Max, y
-antes de eso también una fila de `new_region`. Cada fila medía una API que no
-existe, así que todas se eliminaron en lugar de corregirse. Aquí no se cita
-ninguna cifra de reemplazo hasta que alguien ejecute la comparación sobre
-la arena que se distribuye.
-
-La esencia del argumento sobrevive a los números: una arena supera a la
-asignación en el montón por objeto cuando los objetos son pequeños y el tiempo de vida
-está bien acotado, porque intercambia N asignaciones y N sellos CBGR por
-una reserva y un incremento de generación.
+Una arena supera a la asignación en el montón por objeto cuando los objetos son
+pequeños y comparten un tiempo de vida por lotes bien acotado: intercambia N
+asignaciones individuales y N encabezados CBGR por asignación con puntero lineal
+en bloques contiguos fijos y un único incremento de generación en `reset()`.
+Ejecuta pruebas de rendimiento de tu carga de trabajo en tu nivel objetivo
+(`verum bench`) para medir la ganancia frente al almacenamiento con `Heap<T>` y
+`List<T>`.
 
 ---
 
@@ -210,16 +229,21 @@ una reserva y un incremento de generación.
 - **No conserves una dirección tras un `reset()` o `destroy()`.** Una
   referencia sellada con la generación anterior falla la comprobación CBGR en la
   siguiente desreferencia: eso es la arena funcionando, no un error que esquivar.
-- **`alloc` devuelve `0` al fallar**; no devuelve un `Result`.
-  Compruébalo. `alloc_aligned` además rechaza en lugar de crecer.
-- **`restore` devuelve `false`** cuando un `reset()` ha invalidado la
-  instantánea. No descartes ese Bool.
-- **Las arenas no son seguras entre hilos por defecto.** Usa
-  `Shared<Mutex<GenerationalArena>>` si varias tareas asignan en la
-  misma arena.
+- **`alloc` devuelve `0` al fallar** en lugar de un `Result`. Comprueba siempre
+  si el resultado es `0`. Las configuraciones extensibles crecen mediante
+  bloques fijos sin mover las asignaciones previas; `alloc_aligned` nunca crece
+  y devuelve `0` si el bloque activo no puede alojar la solicitud alineada.
+- **`restore` devuelve `false`** cuando una instantánea está obsoleta (por
+  ejemplo tras un `reset()` o una rama de rebobinado descartada) y libera los
+  bloques asignados después de la instantánea sin incrementar la generación. No
+  descartes ese `Bool`.
+- **Llama a `destroy()` explícitamente.** `GenerationalArena` no tiene
+  implementación de `Drop`.
+- **Las arenas no son seguras entre hilos por defecto.** Usa una arena por hilo
+  o protege el acceso compartido con `Shared<Mutex<GenerationalArena>>`.
 - **No uses una arena para datos que sobrevivan al lote.** Los resultados
   que escapen deben copiarse a almacenamiento normal `Heap`/`Shared`
-  antes de que termine la arena.
+  antes de que la arena se reinicie o termine.
 
 ---
 

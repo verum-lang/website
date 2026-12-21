@@ -4,7 +4,7 @@ title: Безопасность памяти (CBGR)
 description: Реализуйте двусвязный список тремя способами, чтобы разобраться в ссылках Уровня 0, Уровня 1 и Уровня 2.
 locale: "ru"
 canonicalId: "tutorials/memory-safety"
-canonicalSha256: "7d29e3f09f590e5c"
+canonicalSha256: "d8477e3efabb9b81"
 slug: "/ru/docs/tutorials/memory-safety"
 ---
 
@@ -23,7 +23,7 @@ CBGR (ссылки с поколениями и возможностями) — 
 
 | Уровень   | Синтаксис       | Стоимость во время выполнения             | Кем обеспечивается инвариант         |
 |-----------|-----------------|-------------------------------------------|--------------------------------------|
-| Уровень 0 | `&T`            | 1,2–1,7 нс (целевой порог ≤ 15 нс)        | Счётчик поколений CBGR               |
+| Уровень 0 | `&T`            | целевой порог < 15 нс                     | Счётчик поколений CBGR               |
 | Уровень 1 | `&checked T`    | 0 нс                                      | Анализ ускользания компилятора       |
 | Уровень 2 | `&unsafe T`     | 0 нс                                      | Программист с `// SAFETY: …`         |
 
@@ -41,18 +41,18 @@ $ cd dll
 ```verum
 public type Node<T> is {
     value: T,
-    next:  Maybe<Heap<Node<T>>>,
-    prev:  Maybe<Heap<Node<T>>>,
+    next:  Maybe<Int>,
+    prev:  Maybe<Int>,
 };
 
 public type DllT0<T> is {       // Уровень 0 — везде обычные &T
-    head: Maybe<Heap<Node<T>>>,
-    tail: Maybe<Heap<Node<T>>>,
-    len:  Int,
+    nodes: List<Node<T>>,
+    head:  Maybe<Int>,
+    tail:  Maybe<Int>,
 };
 ```
 
-У каждого узла двусвязного списка есть *два* указателя (вперёд и назад) — классический случай, где владение неоднозначно.
+У каждого узла двусвязного списка есть *две* связи (вперёд и назад) — классический случай, где графы указателей с единственным владельцем становятся неудобными. Хранение узлов во внутреннем `List<Node<T>>` с индексными связями оставляет владение единственным и однозначным, при этом каждый обход возвращает обычные ссылки Уровня 0 `&Node<T>` и `&T`.
 
 ## Шаг 2 — Уровень 0: управляемый двусвязный список {#step-2-tier-0-the-managed-dll}
 
@@ -60,41 +60,48 @@ public type DllT0<T> is {       // Уровень 0 — везде обычны�
 
 ```verum
 // src/t0.vr
-mount .self.lib.*;
+mount super.lib.*;
 
 implement<T> DllT0<T> {
     public fn new() -> Self {
-        Self { head: Maybe.None, tail: Maybe.None, len: 0 }
+        Self { nodes: List.new(), head: Maybe.None, tail: Maybe.None }
+    }
+
+    public fn len(&self) -> Int {
+        self.nodes.len()
     }
 
     public fn push_front(&mut self, value: T) {
-        let new_node = Heap.new(Node {
+        let idx = self.nodes.len();
+        self.nodes.push(Node {
             value,
-            next: self.head.clone(),
+            next: self.head,
             prev: Maybe.None,
         });
 
-        if let Maybe.Some(old_head) = &self.head {
-            old_head.as_mut().prev = Maybe.Some(new_node.clone());
-        } else {
-            self.tail = Maybe.Some(new_node.clone());
+        match self.head {
+            Maybe.Some(old_head) => {
+                self.nodes[old_head].prev = Maybe.Some(idx);
+            }
+            Maybe.None => {
+                self.tail = Maybe.Some(idx);
+            }
         }
-        self.head = Maybe.Some(new_node);
-        self.len += 1;
+        self.head = Maybe.Some(idx);
     }
 
-    public fn iter(&self) -> impl Iterator<Item = &T> {
+    public fn iter(&self) -> implement Iterator<Item = &T> {
         gen{
-            node.value for node in self.node_iter()
+            &node.value for node in self.node_iter()
         }
     }
 
     fn* node_iter(&self) -> &Node<T> {
-        let mut current = self.head.as_ref();
-        while let Maybe.Some(n) = current {
-            let node = n.as_ref();
+        let mut current = self.head;
+        while let Maybe.Some(idx) = current {
+            let node = &self.nodes[idx];
             yield node;
-            current = node.next.as_ref();
+            current = node.next;
         }
     }
 }
@@ -106,7 +113,7 @@ implement<T> DllT0<T> {
 $ verum run
 ```
 
-Каждая `&self` и каждая `&Node<T>` в `node_iter` — это **ссылка Уровня 0**, то есть 1,2–1,7 нс на разыменование. Для обхода двусвязного списка это вполне приемлемо: проверка поколения защищает от use-after-free и мутации в середине итерации.
+Каждая `&self` и каждая `&Node<T>` в `node_iter` — это **ссылка Уровня 0**, защищённая проверкой поколения и эпохи CBGR (с целевым порогом < 15 нс). Для обхода двусвязного списка это защищает от use-after-free и инвалидации без ручных аннотаций времён жизни.
 
 ### Проверка сгенерированного кода {#check-the-generated-code}
 
@@ -136,21 +143,24 @@ $ verum analyze --escape
 // src/t1.vr
 public fn sum_t1(list: &checked DllT0<Int>) -> Int {
     let mut total = 0;
-    for &v in list.iter() {
-        total += v;
+    for v in list.iter() {
+        total += *v;
     }
     total
 }
 ```
 
-`&checked DllT0<Int>` обязывает компилятор доказать, что ссылка не может ускользнуть. Если анализ ускользания завершится неудачей, компиляция должна завершиться с диагностическим сообщением — пример вывода для этого случая был удалён с данной страницы, а не исправлен: каждый вывод вида `error[V####]: ... --> file:line:col`, проверенный на других страницах сайта, оказался выдуманным по формату (реальный вывод `verum verify` представляет собой пофункциональный отчёт с сырым контрпримером, а не диагностику с привязкой к строкам исходника — захваченный пример см. в [tooling → LSP](/ru/docs/tooling/lsp#diagnostics)), а конкретно этот случай не был воспроизведён независимо до обнаружения этой закономерности.
+`&checked DllT0<Int>` требует от анализа ускользания компилятора доказать, что ссылка не может покинуть свою область видимости. Если анализ ускользания не может доказать локальность, компиляция завершается с диагностикой; запустите `verum analyze --escape`, чтобы посмотреть, почему ссылка осталась на Уровне 0.
 
-## Шаг 4 — Уровень 2: `&unsafe` для низкоуровневого пути {#step-4-tier-2-unsafe-for-the-raw-path}
+## Шаг 4 — Уровень 2: `&unsafe` и сырые указатели для пути с C-ABI {#step-4-tier-2-unsafe-and-raw-pointers-for-the-c-abi-path}
 
-Чтобы получить реализацию двусвязного списка, компилирующуюся в структуру с C-ABI-совместимой раскладкой, опуститесь на Уровень 2:
+Чтобы получить раскладку двусвязного списка, компилирующуюся в C-ABI-совместимую структуру, опуститесь до сырых указателей (`*mut T`) и ссылок Уровня 2 `&unsafe`:
 
 ```verum
 // src/t2.vr
+mount core.intrinsics.memory.{null_ptr_mut, ptr_is_null, ptr_write};
+mount core.mem.{Layout, cbgr_alloc};
+
 @repr(C)
 public type RawNode<T> is {
     value: T,
@@ -167,17 +177,26 @@ public type RawDll<T> is {
 
 implement<T> RawDll<T> {
     public fn new() -> Self {
-        Self { head: null_mut(), tail: null_mut(), len: 0 }
+        Self {
+            head: null_ptr_mut<RawNode<T>>(),
+            tail: null_ptr_mut<RawNode<T>>(),
+            len: 0,
+        }
     }
 
-    // SAFETY: `value` должно быть валидным для чтения; вызывается только в режиме
-    //         исключительного доступа; внешние ссылки на `self.head` отсутствуют.
+    // SAFETY: вызывается при исключительном доступе к `self`; ни один внешний указатель
+    //         не алиасит `self.head`; выделенные узлы освобождаются через `cbgr_dealloc`.
     public unsafe fn push_front(&mut self, value: T) {
         let layout = Layout.new<RawNode<T>>();
-        let new_node: *mut RawNode<T> = alloc(layout) as *mut _;
-        *new_node = RawNode { value, next: self.head, prev: null_mut() };
+        let (raw, _, _) = cbgr_alloc(layout.size(), layout.align()).unwrap();
+        let new_node: *mut RawNode<T> = raw as *mut RawNode<T>;
+        ptr_write(new_node, RawNode {
+            value,
+            next: self.head,
+            prev: null_ptr_mut<RawNode<T>>(),
+        });
 
-        if !self.head.is_null() {
+        if !ptr_is_null(self.head as *const RawNode<T>) {
             (*self.head).prev = new_node;
         } else {
             self.tail = new_node;
@@ -188,7 +207,7 @@ implement<T> RawDll<T> {
 }
 ```
 
-Ссылки `&unsafe mut` не выполняют никаких проверок во время выполнения. Каждое разыменование должно находиться внутри блока `unsafe`, а инвариант безопасности документируется комментариями `// SAFETY:`.
+Ссылки Уровня 2 `&unsafe T` / `&unsafe mut T` и сырые указатели `*const T` / `*mut T` не несут никаких проверок CBGR во время выполнения. Каждое разыменование требует блока `unsafe` или функции `unsafe fn`, а инвариант безопасности документируется комментариями `// SAFETY:`.
 
 Используйте Уровень 2, когда:
 
@@ -230,37 +249,36 @@ fn escapes_via_ref(out: &mut &Int) {
 
 ## Шаг 6 — Сборка и бенчмарк {#step-6-build-and-benchmark}
 
-Настройте три конфигурации сборки:
+Настройте политику CBGR проекта в `verum.toml` в секции `[runtime]` или переопределите её из CLI флагами `--refs` / `--cbgr`:
 
 ```toml
 # verum.toml
-[profile.managed]
-runtime.cbgr_mode = "managed"     # все ссылки остаются на Уровне 0
-
-[profile.checked]
-runtime.cbgr_mode = "checked"     # агрессивное повышение уровня
-
-[profile.mixed]
-runtime.cbgr_mode = "mixed"       # по умолчанию
+[runtime]
+cbgr_mode = "mixed"       # managed | checked | mixed | unsafe
 ```
+
+Сравните три безопасных режима с помощью `verum build` и `verum bench`:
 
 ```bash
-$ verum build --profile managed --release
-$ verum bench
-   dll-push-front/managed  11.8 ns/op
-   dll-push-front/mixed     7.4 ns/op
-   dll-push-front/checked   4.2 ns/op
+$ verum build --refs managed --release
+$ verum build --refs mixed --release
+$ verum build --refs checked --release
+$ verum bench --cbgr managed
+$ verum bench --cbgr mixed
+$ verum bench --cbgr checked
 ```
 
-Приведённые выше числа относятся к операции `push_front` целиком, а не к голой проверке ссылки — сама проверка занимает 1,2–1,7 нс, а 15 нс является проектным ПОТОЛКОМ, а не фактической стоимостью. Профиль `managed` всегда выполняет проверку; `mixed` устраняет проверку там, где безопасность доказана (поведение по умолчанию); `checked` требует от компилятора доказать безопасность каждой `&T` или завершить сборку ошибкой.
+- `managed` оставляет каждую `&T` на Уровне 0 с проверкой CBGR во время выполнения (проектный потолок проверки < 15 нс).
+- `mixed` (по умолчанию) автоматически повышает доказуемо не ускользающие ссылки до Уровня 1 (`0 нс`), оставляя ускользающие ссылки на Уровне 0.
+- `checked` требует от анализа ускользания доказать безопасность каждой `&T` во время компиляции и отклоняет ссылки, которые нельзя повысить.
 
 ## Что вы узнали {#what-you-learned}
 
-- **Уровень 0** (`&T`) — режим по умолчанию с проверкой безопасности за 1,2–1,7 нс, подходящий почти для всех задач.
+- **Уровень 0** (`&T`) — режим по умолчанию с проверкой поколения и эпохи CBGR во время выполнения (целевой порог < 15 нс), подходящий для обычного кода без ручных аннотаций времён жизни.
 - **Уровень 1** (`&checked T`) — то, во что **компилируется** Уровень 0 при успешном анализе ускользания. Используйте явную запись, когда хотите гарантировать нулевые накладные расходы в сигнатуре функции.
-- **Уровень 2** (`&unsafe T`) — для FFI и низкоуровневого кода, где доказательство безопасности лежит на разработчике.
+- **Уровень 2** (`&unsafe T`) и сырые указатели (`*const T` / `*mut T`) — для FFI и низкоуровневого кода, где доказательство безопасности лежит на разработчике.
 - **Проход CBGR** компилятора повышает ссылки везде, где это безопасно, и выводит отчёт через `verum analyze --escape`.
-- Поле манифеста `[runtime].cbgr_mode` позволяет задавать политику для каждого профиля отдельно.
+- Поле манифеста `[runtime].cbgr_mode` и флаги CLI `--refs` / `--cbgr` задают политику для каждой сборки или прогона бенчмарка.
 
 ## Дополнительное чтение {#further-reading}
 
@@ -269,5 +287,5 @@ $ verum bench
 - **[language/cbgr](/ru/docs/language/cbgr)** — устройство механизма CBGR.
 - **[architecture/cbgr-internals](/ru/docs/architecture/cbgr-internals)** — устройство `ThinRef` / `FatRef`, семантика счётчика поколений.
 - **[cookbook/references](/ru/docs/cookbook/references)** — практические рецепты работы со ссылками.
-- **[cookbook/arenas](/ru/docs/cookbook/arenas)** — типизированные арены как распространённая альтернатива двусвязным спискам.
+- **[cookbook/arenas](/ru/docs/cookbook/arenas)** — байтовые bump-арены с поблочным ростом с фиксацией блоков и поколенческим сбросом за O(1) как альтернатива поузловому выделению в куче.
 - **[cookbook/shared-ownership](/ru/docs/cookbook/shared-ownership)** — `Shared<T>`, `Weak<T>`.

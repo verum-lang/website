@@ -4,7 +4,7 @@ title: CLI
 description: "Documentación de Verum: CLI."
 locale: "es"
 canonicalId: "tooling/cli"
-canonicalSha256: "a074961076402aa5"
+canonicalSha256: "223314d0e125d79d"
 slug: "/es/docs/tooling/cli"
 ---
 
@@ -17,8 +17,8 @@ Expone los siguientes subcomandos.
 ## Ciclo de vida del proyecto {#project-lifecycle}
 
 ```bash
-verum new <name>                     # crear un nuevo proyecto
-verum init [path]                    # inicializar un directorio existente
+verum new <name> [--profile application|systems|research] [--template binary|library|web-api|cli-app] [--lib]
+verum init --profile application|systems|research [--template ...] [--lib] [--force] [--name NAME]
 verum deps add <pkg> [--version X] [--dev] [--build]
 verum deps remove <pkg> [--dev] [--build]
 verum deps update [<pkg>]
@@ -291,7 +291,7 @@ de texto (20 reglas: modismos de Rust, declaraciones de contexto faltantes,
 rutas críticas de CBGR, …) y una ruta guiada por AST (reglas de tipos de
 refinamiento y otras exclusivas de Verum cuya evidencia es estructural).
 Consulta **[Referencia → Reglas de lint](/es/docs/reference/lint-rules)**
-para ver cada regla incluida hoy, **[Arquitectura → Motor de
+para consultar el conjunto integrado de reglas, **[Arquitectura → Motor de
 lint](/es/docs/architecture/lint-engine)** para el diseño y **[Recetario →
 Recetas del linter](/es/docs/cookbook/linter-recipes)** para recetas de
 pre-commit / CI / migración.
@@ -302,11 +302,11 @@ Los modos de verificación corresponden a estrategias documentadas en
 ### Subcomandos de auditoría — `verum audit` {#audit-subcommands}
 
 `verum audit` es la herramienta de frontera de confianza para todo el
-proyecto. En la revisión actual expone **~48 compuertas** organizadas en
-ocho bandas más el agregador `--bundle`. Cada compuerta emite tanto salida
-legible por humanos como JSON estructurado (en `audit-reports/*.json`); el
-JSON está fijado con `schema_version` para su archivo. Para la
-formalización a nivel de predicados, consulta
+proyecto. Expone **54 compuertas** organizadas en nueve bandas más el
+agregador `--bundle`. Cada compuerta emite tanto salida legible por humanos
+como JSON estructurado (en `target/audit-reports/*.json`); el JSON está
+fijado con `schema_version` para su archivo. Para la formalización a nivel
+de predicados, consulta
 [Verificación → Compuertas de solidez](../verification/soundness-gates.md);
 para el flujo de trabajo, consulta
 [ATS-V → Protocolo de auditoría](../architecture-types/audit-protocol.md).
@@ -376,12 +376,12 @@ para el flujo de trabajo, consulta
 | `--cross-format` | matriz de cobertura de formato cruzado (Lean / Coq / Dedukti / Metamath / Isabelle) |
 | `--owl2-classify` | clausura de subclases OWL 2 + violaciones de ciclos / disyunción |
 
-#### Banda de hoja de ruta y cobertura (6 compuertas) {#roadmap-coverage-band-6-gates}
+#### Banda de mecanización y cobertura (6 compuertas) {#mechanisation-coverage-band-6-gates}
 
 | Indicador | Verifica |
 |-----------|----------|
-| `--htt-roadmap` | estado de la hoja de ruta de mecanización de Lurie HTT |
-| `--ar-roadmap` | estado de la hoja de ruta de mecanización de Arnold-Stability |
+| `--htt-roadmap` | estado de cobertura de mecanización de Lurie HTT |
+| `--ar-roadmap` | estado de cobertura de mecanización de Adámek-Rosický |
 | `--manifest-coverage` | cobertura manifiesto frente a sistema de archivos por manifiesto de componente del núcleo |
 | `--mls-coverage` | clasificación de cobertura del corpus MSFS |
 | `--verify-ladder` | enumeración de la escalera de estrategias de verificación por cog |
@@ -394,6 +394,15 @@ para el flujo de trabajo, consulta
 | `--proof-term-library` | inventario de ejemplos canónicos de términos de prueba |
 | `--signatures` | auditoría de firmas de ida y vuelta en formato cruzado |
 | `--docker` | comprobación de reproducibilidad de imágenes de contenedor |
+
+#### Banda de biblioteca estándar precompilada y registro (4 compuertas) {#precompiled-stdlib-registry-band-4-gates}
+
+| Indicador | Verifica |
+|-----------|----------|
+| `--stdlib-layers` | clasificación en capas de ejecución / prueba / meta sobre el archivo integrado de la biblioteca estándar |
+| `--proof-archive` | decodifica la tabla `theorems` del archivo integrado y vuelve a comprobar cada recibo de descarga |
+| `--cross-format-roundtrip` | exportación por teorema a Coq / Lean 4 y comprobación de ida y vuelta con herramientas externas |
+| `--attribute-registry` | exporta cada atributo reconocido por el compilador junto con sus objetivos y aridad |
 
 #### Banda de despachadores específicos de dominio {#domain-specific-dispatcher-band}
 
@@ -601,8 +610,8 @@ verum cert-replay backends    [--output ...]
 Inspección de certificados SMT e informes de adaptadores. El adaptador
 solo de núcleo comprueba la integridad y la estructura; no establece
 validez lógica ni elimina a los solucionadores de la base de computación
-confiable. Los adaptadores externos de reproducción de inferencias aún no
-están implementados. Ambos comandos de reproducción emiten sus informes y
+confiable. Los adaptadores externos de reproducción de inferencias no están
+soportados. Ambos comandos de reproducción emiten sus informes y
 fallan cuando falta autoridad de prueba, incluidas las comprobaciones
 cruzadas sin `--require-consensus`. Consulta [Inspección de certificados
 SMT](/es/docs/tooling/cert-replay) para conocer el significado de los
@@ -622,8 +631,8 @@ Superficie de comparación directa frente a Coq / Lean4 / Isabelle / Agda
 en nueve métricas canónicas (LOC del núcleo, velocidad de compilación,
 pico de memoria, cobertura de exportación de formato cruzado, cobertura de
 biblioteca de tácticas, diversificación de confianza, aceptación de
-tácticas con LLM, etc.). La salida en Markdown decora la celda líder de
-cada métrica con `⭐`. Guía completa en **[Herramientas → Benchmarking
+tácticas con LLM, etc.). La salida en Markdown destaca la celda líder de
+cada métrica. Guía completa en **[Herramientas → Benchmarking
 continuo](/es/docs/tooling/benchmarking)**.
 
 ## Documentación automática de artículos {#auto-paper-documentation}
@@ -816,17 +825,8 @@ para humanos (diseño para doble audiencia):
 | `catalog` | El catálogo de antipatrones con códigos estables `ATS-V-AP-NNN`. 40 entradas. Equivalente a `verum audit --arch-discharges` filtrado a la tabla del catálogo. |
 | `check`   | Invariantes de ATS-V sobre un archivo `.vr`: lo analiza sintácticamente, recorre cada declaración de módulo, lee `@arch_module(...)`, ejecuta el catálogo e informa las violaciones. Un módulo sin la anotación pasa de forma vacua. |
 
-:::note{title="Tres nombres que esta página solía enumerar no existen"}
-`verum arch primitives`, `verum arch rules` y `verum arch graph` estaban
-documentados aquí con indicadores y una descripción cada uno; los tres
-responden `error: unrecognized subcommand` (comprobado frente a la lista
-de subcomandos que imprime `verum arch --help`). El inventario de reglas del
-núcleo que prometía la fila `rules` es real, pero es una banda de la
-auditoría —`verum audit --kernel-rules`—, no un subcomando aquí. Hoy nada
-imprime el elenco de primitivas ATS-V ni un grafo `composes_with`.
-:::
-
-Para el catálogo en sí, consulta
+Para el inventario de reglas de inferencia del núcleo, usa
+`verum audit --kernel-rules`. Para el catálogo en sí, consulta
 **[Arquitectura como Tipos → Descripción general de antipatrones](/es/docs/architecture-types/anti-patterns)**.
 
 ## Primitivas cúbicas / HoTT (`verum cubical`) {#cubical-hott-primitives-verum-cubical}
@@ -852,7 +852,7 @@ verum import --from owl2-fs <FILE> [--output PATH]
 
 Inversa de `verum export`. Lee un formato externo de base de
 conocimiento y emite un archivo `.vr` con los atributos tipados
-correspondientes. Actualmente soporta OWL 2 Functional-Style Syntax;
+correspondientes. Soporta OWL 2 Functional-Style Syntax;
 realiza ida y vuelta con `verum export --to owl2-fs`.
 
 Para la importación de teoremas de Coq / Lean4 / Mizar / Isabelle,
@@ -988,7 +988,7 @@ nuestros.
 ## Completaciones de shell (`verum completions`) {#shell-completions-verum-completions}
 
 ```bash
-verum completions <bash|zsh|fish|powershell> > <DEST>
+verum completions <bash|elvish|fish|powershell|zsh> > <DEST>
 ```
 
 Emite un script de completación de shell para el shell indicado.
@@ -1039,19 +1039,25 @@ exactos. `export-proofs` tiene las mismas restricciones. Consulta
 **[Verificación → Exportación de pruebas](/es/docs/verification/proof-export)**
 para conocer la ruta separada de certificación nativa.
 
-## Indicadores globales {#global-flags}
+## Indicadores globales y de compilación compartidos {#global-and-shared-compilation-flags}
 
 ```
---tier 0|1|2|3          # anular nivel de ejecución
--Z <flag=value>         # indicador de característica inestable / experimental
--D <lint>               # denegar lint
--W <lint>               # advertir sobre lint
--A <lint>               # permitir lint
--F <lint>               # prohibir lint
+--verbose / -v          # salida detallada (global)
+--quiet / -q            # suprimir salida no esencial (global)
+--color auto|always|never
+--tier interpret|aot|check  # anular nivel de ejecución
+--cbgr managed|checked|mixed|unsafe
+-Z <key=value>          # anulación de manifiesto / característica del lenguaje
+-D <lint>               # denegar lint (`verum build`)
+-W <lint>               # advertir sobre lint (`verum build`)
+-A <lint>               # permitir lint (`verum build`)
+-F <lint>               # prohibir lint (`verum build`)
 ```
 
-`-Z`, `-D/-W/-A/-F` se aceptan en cualquier comando que compile código
-(build, run, test, check, fmt, lint, doc, lsp, dap).
+`--tier`, `--cbgr` y `-Z` se aceptan en los subcomandos de compilación y
+configuración (`build`, `run`, `test`, `bench`, `check`, `fmt`, `lint`,
+`doc`, `repl`, `lsp`, `dap`, `config show`, `config validate`). `-D`, `-W`,
+`-A` y `-F` controlan los niveles de lint en `verum build`.
 
 ## Variables de entorno {#environment-variables}
 
