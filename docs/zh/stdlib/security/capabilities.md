@@ -1,10 +1,10 @@
 ---
 sidebar_position: 14
 title: "capabilities — 支持的边界"
-description: 值级能力限制、不受支持的授权注解，以及与运行时分类标签的区别。
+description: "值级能力限制、运行时权限门控、不受支持的授权注解，以及与运行时分类标签的区别。"
 locale: "zh"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "60846f2845a9f3f7"
+canonicalSha256: "adc0aa766d09b70d"
 slug: "/zh/docs/stdlib/security/capabilities"
 ---
 
@@ -14,6 +14,10 @@ slug: "/zh/docs/stdlib/security/capabilities"
 请勿使用它们来确立谁可以调用函数或释放敏感数据。
 未识别的属性可能会在产生警告的同时被接受；成功编译并不意味着该注解强制执行了某项策略。
 请参阅[属性注册表](/zh/docs/reference/attribute-registry)。
+
+对于系统调用和资源作用域上的显式运行时权限检查，标准库提供了独立的模块
+`core.security.permission`（`check_permission`、`PermissionScope`、`PermissionDenied`），
+它独立于值级能力类型和编译器分类注解运行。
 
 ## 值上的能力限制 {#capability-restrictions-on-values}
 

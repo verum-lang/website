@@ -3,7 +3,7 @@ title: Коллекции
 description: List, Map, Set, Deque, BinaryHeap, BTreeMap — идиомы и рецепты для каждой операции.
 locale: "ru"
 canonicalId: "cookbook/collections"
-canonicalSha256: "4cf3bcf9fa66f60e"
+canonicalSha256: "8ed12a28aaee2d4b"
 slug: "/ru/docs/cookbook/collections"
 ---
 
@@ -11,8 +11,9 @@ slug: "/ru/docs/cookbook/collections"
 
 Стандартные коллекции Verum — `List`, `Map`, `Set`, `Deque`,
 `BinaryHeap`, `BTreeMap`, `BTreeSet` — используют единую
-семантически честную схему именования. Каждая коллекция реализует
-`Iterator`, `IntoIterator`, `Clone`, `Debug`, `Eq` и `Default`.
+семантически честную схему именования. Коллекции реализуют
+`IntoIterator`, `Clone`, `Debug`, `Eq` и `Default`, а также
+предоставляют итераторы `.iter()` / `.iter_mut()`.
 
 Нормативное описание API каждого типа см. в
 [`stdlib/collections`](/ru/docs/stdlib/collections).
@@ -24,10 +25,10 @@ slug: "/ru/docs/cookbook/collections"
 let xs: List<Int> = List.new();
 let xs: List<Int> = [];
 
-// Литерал
+// Литерал и явный конструктор
 let xs = [1, 2, 3, 4, 5];                    // литерал списка
 let ys = [0; 10];                             // 10 копий нуля
-let zs = [1, 2, 3];                           // устаревший макрос списка
+let zs = List.from([1, 2, 3]);               // явный конструктор из массива
 
 // Из итератора
 let fibs: List<Int> = (0..10).map(|n| fib(n)).collect();
@@ -50,7 +51,7 @@ let s = Set.new();
 let s = Set.from([1, 2, 3]);
 
 let d = Deque.new();
-let d = Deque.from_list(list);
+let d = Deque.from_list(&list);
 ```
 
 ## Доступ {#access}
@@ -59,18 +60,19 @@ let d = Deque.from_list(list);
 
 ```verum
 xs[0]                                // паникует при выходе за границы
-xs.get(i)                            // -> Maybe<&T>
-xs.first() / xs.last()               // -> Maybe<&T>
+xs.get(i)                            // -> Maybe<T>
+xs.get_mut(i)                        // -> Maybe<&mut T>
+xs.first() / xs.last()               // -> Maybe<T>
 
 map[key]                             // паникует при отсутствии ключа
 map.get(key)                         // -> Maybe<V>
 map.get_mut(&key)                    // -> Maybe<&mut V>, K: Clone
 map.contains_key(key) -> Bool
 
-set.contains(&value) -> Bool
+set.contains(value) -> Bool
 ```
 
-Предпочитайте `.get` оператору `[]`, если ключ может отсутствовать — `.get`
+Предпочитайте `.get` оператору `[]`, если индекс или ключ может отсутствовать — `.get`
 возвращает `Maybe` и элегантно прерывается через `?`.
 
 ### Значения Map и изменяемый доступ {#map-values-and-mutable-access}
@@ -127,7 +129,7 @@ map.insert(key, value) -> Maybe<V>  // возвращает старое зна�
 map.remove(key) -> Maybe<V>
 
 set.insert(value) -> Bool           // true, если вставлено впервые
-set.remove(&value) -> Bool          // true, если присутствовало
+set.remove(value) -> Bool           // true, если присутствовало
 ```
 
 ## API записей (entry API) {#the-entry-api}
@@ -228,11 +230,11 @@ let primes: List<Int> = (2..1000)
     .take(100)
     .collect();
 
-// Группировка — это метод самого СПИСКА, а не адаптер итератора:
+// Группировка — это метод самого `List`, а не адаптер итератора:
 // метода `into_group_map` нет. `group_by` возвращает `Map<K, List<T>>` напрямую,
 // поэтому подсчёт сводится к `len()` по каждой группе.
-let groups: Map<Text, List<Email>> = emails.group_by(|e| e.domain());
-let by_domain: Map<Text, Int> = groups
+let groups: Map<Int, List<Text>> = words.group_by(|w| w.len());
+let by_len: Map<Int, Int> = groups
     .into_iter()
     .map(|(k, vs)| (k, vs.len()))
     .collect();
@@ -249,9 +251,9 @@ let counts: Map<Text, Int> = words
     });
 ```
 
-Здесь используется entry API, поэтому действует то же ограничение, что и в разделе
-[API записей (entry API)](#the-entry-api) выше: сейчас этот код не
-выполняется. Связка `get_or` + `insert` внутри `fold` работает.
+Здесь используется entry API, поэтому действует то же ограничение интерпретатора,
+что и в разделе [API записей (entry API)](#the-entry-api) выше; используйте
+вместо него `get_or` + `insert` внутри `fold`.
 
 Либо через списковое включение (comprehension):
 
@@ -273,7 +275,7 @@ let grouped: Map<Category, List<Item>> =
 
 В `core.collections` помимо этого метода есть две свободные функции `group_by`,
 и они различаются возвращаемым типом: та, что в `map.vr`, принимает
-ИТЕРАТОР и возвращает `Map<K, List<T>>`, а та, что в `list.vr`, принимает
+итератор и возвращает `Map<K, List<T>>`, а та, что в `list.vr`, принимает
 `&List` и возвращает `List<(K, List<T>)>` — ассоциативный список, а не
 таблицу. Выбирайте по нужному типу результата.
 
@@ -312,15 +314,15 @@ for (k, v) in &btree_map { ... }
 
 ```verum
 // `BinaryHeap` уже предоставляет `top_k` и `bottom_k`; ниже показана их
-// внутренняя схема, оставленная для понимания трюка с `Reverse`.
+// внутренняя схема, оставленная для понимания обёртки `Reverse`.
 // В реальном коде используйте `heap.top_k(k)`.
-fn top_k<T: Ord>(items: &List<T>, k: Int) -> List<T> {
+fn top_k<T: Ord + Clone>(items: &List<T>, k: Int) -> List<T> {
     let mut heap: BinaryHeap<Reverse<T>> = BinaryHeap.with_capacity(k);
     for item in items.iter() {
-        heap.push(Reverse(item.clone()));
+        heap.push(Reverse.new(item.clone()));
         if heap.len() > k { heap.pop(); }
     }
-    heap.into_sorted_list().into_iter().map(|Reverse(x)| x).collect()
+    heap.into_sorted_list().into_iter().map(|r| r.into_inner()).collect()
 }
 ```
 
@@ -330,8 +332,17 @@ max-куча) + `Reverse` — идиоматичный способ найти �
 ## Дедупликация {#deduplication}
 
 ```verum
-// С сохранением порядка:
-let deduped: List<_> = xs.iter().cloned().collect<Set<_>>().into_iter().collect();
+// С сохранением порядка первого появления:
+let mut seen: Set<Int> = Set.new();
+let mut deduped: List<Int> = List.new();
+for x in &xs {
+    if seen.insert(*x) {
+        deduped.push(*x);
+    }
+}
+
+// Неупорядоченные уникальные элементы (хэш-множество Set не сохраняет порядок):
+let unique: Set<Int> = xs.iter().cloned().collect();
 
 // В отсортированном порядке:
 xs.sort();
@@ -343,20 +354,26 @@ xs.dedup_by_key(|x| x.id);
 
 ## Скользящие окна и чанки {#sliding-windows-and-chunks}
 
-```verum
-xs.windows(3)                         // &[T; 3]... для каждого окна размера 3
-  .map(|w| w.iter().sum<Int>())
-  .collect<List<_>>()
+У `List<T>` методы `windows` и `chunks` возвращают энергично вычисляемый
+`List<List<T>>` (требуется `T: Clone`). У срезов (`&[T]`) они возвращают
+ленивые итераторы `Windows<T>` и `Chunks<T>`, выдающие `&[T]`:
 
-xs.chunks(5)                          // &[T]... фиксированные фрагменты
-  .for_each(|chunk| process(chunk))
+```verum
+let sums: List<Int> = xs.windows(3)   // List<List<Int>>
+    .iter()
+    .map(|w| w.iter().fold(0, |acc, x| acc + *x))
+    .collect();
+
+for chunk in xs.chunks(5).iter() {    // List<List<T>>
+    process(chunk);
+}
 ```
 
 ## Операции над множествами {#set-operations}
 
 ```verum
 let a: Set<Int> = Set.from([1, 2, 3]);
-let b: Set<Int> = Set.of(2, 3, 4);
+let b: Set<Int> = Set.from([2, 3, 4]);
 
 // Все четыре возвращают готовый `Set<T>` — строятся энергично, без ленивого представления.
 // Здесь нет итератора, к которому нужно дописывать `.cloned().collect()`.
@@ -453,16 +470,16 @@ type ReadOnlyLog is List<Text> with [Read];
 Сдвигает все последующие элементы. Для удаления за O(1) без сохранения
 порядка используйте `.swap_remove(i)`.
 
-### `map[&k]` паникует при отсутствии ключа {#map-k-panics-on-missing}
+### `map[key]` паникует при отсутствии ключа {#map-key-panics-on-missing}
 
-Используйте `.get(&k)` и `match`/`?` вместо `map[&k]` в продакшен-коде.
+Используйте `.get(key)` и `match`/`?` вместо `map[key]` в продакшен-коде.
 
 ### Инвалидация итераторов {#iterator-invalidation}
 
 Изменение `List`/`Map` делает недействительными заимствования в эту коллекцию:
 
 ```verum
-let first = xs.first();               // &T
+let first = &xs[0];                   // &T
 xs.push(value);                       // ОШИБКА КОМПИЛЯЦИИ: ссылка &xs активна
 ```
 

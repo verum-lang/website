@@ -1,10 +1,10 @@
 ---
 sidebar_position: 14
 title: "capabilities — unterstützte Grenzen"
-description: "Wertbezogene Capability-Einschränkungen, nicht unterstützte Autorisierungsannotationen und die Abgrenzung zu Laufzeit-Klassifizierungslabels."
+description: "Wertbezogene Capability-Einschränkungen, Laufzeit-Berechtigungsprüfungen, nicht unterstützte Autorisierungsannotationen und die Abgrenzung zu Laufzeit-Klassifizierungslabels."
 locale: "de"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "60846f2845a9f3f7"
+canonicalSha256: "adc0aa766d09b70d"
 slug: "/de/docs/stdlib/security/capabilities"
 ---
 
@@ -17,6 +17,12 @@ freigeben darf. Ein nicht erkanntes Attribut kann mit einer Warnung
 akzeptiert werden; eine erfolgreiche Kompilierung belegt nicht, dass die
 Annotation eine Richtlinie durchsetzt. Siehe das
 [Attributregister](/de/docs/reference/attribute-registry).
+
+Für explizite Laufzeit-Berechtigungsprüfungen auf Systemaufruf- und
+Ressourcenbereichen stellt die Standardbibliothek das separate Modul
+`core.security.permission` (`check_permission`, `PermissionScope`,
+`PermissionDenied`) bereit, das unabhängig von wertbezogenen Capability-Typen
+und Klassifizierungsannotationen des Compilers arbeitet.
 
 ## Capability-Einschränkungen auf Werten {#capability-restrictions-on-values}
 

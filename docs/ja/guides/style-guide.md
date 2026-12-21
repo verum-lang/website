@@ -4,7 +4,7 @@ title: スタイルガイド
 description: 命名、フォーマット、インポート、イディオム — 標準ライブラリが準拠する規約集。
 locale: "ja"
 canonicalId: "guides/style-guide"
-canonicalSha256: "5e9602da16567d21"
+canonicalSha256: "fa3c1b439a740141"
 slug: "/ja/docs/guides/style-guide"
 ---
 
@@ -68,13 +68,13 @@ core.math.linalg       // サブ領域
 大文字 1 文字で、可能な限り意味のある文字を選びます。単一の型パラメータには `T`、キーと値には `K`/`V`、エラーには `E`、関数には `F`、状態には `S`、イテレータには `I` を使います。
 
 ```verum
-fn fold<T, B, F>(iter: I, init: B, f: F) -> B
+fn fold<I, T, B, F>(iter: I, init: B, f: F) -> B
     where I: Iterator<Item = T>, F: fn(B, T) -> B
 ```
 
 ### ライフタイム {#lifetimes}
 
-小文字 1 文字です。Verum ではほとんど登場しませんが、現れる場合は `'a`、`'b` を使用するか、寿命の長いスコープには説明的な名前（`'arena`、`'world`）を付けます。
+Verum ではシグネチャにライフタイム注釈を必要としません — 参照の安全性は CBGR とエスケープ解析が管理します。ライフタイムトークン（`'a`、`'b`）は可読性や他言語からの移行のためにパーサによって受理されますが、破棄されるため借用制約を強制しません。慣用的な Verum コードでは省略してください。
 
 ## フォーマット {#formatting}
 
@@ -110,15 +110,15 @@ fn foo(x: Int) -> Int
 ```verum
 let u = User {
     id: UserId(42),
-    name: "Alice".to_string(),
-    email: "alice@example.com".to_string(),
+    name: "Alice",
+    email: "alice@example.com",
 };
 ```
 
 レコード更新のための `..other` は最後に置き、末尾カンマは付けません。
 
 ```verum
-let v2 = User { name: "Bob".to_string(), ..user };
+let v2 = User { name: "Bob", ..user };
 ```
 
 ## インポート {#imports}
@@ -127,13 +127,13 @@ let v2 = User { name: "Bob".to_string(), ..user };
 
 1. 標準ライブラリ（`mount core.*`）。
 2. 外部 cog。
-3. 現在の cog（`mount .self.*`、`mount .super.*`、`mount .crate.*`）。
+3. 現在の cog（`mount .self.*`、`mount .super.*`、`mount cog.*`）。
 
 グループ間には 1 行の空行を入れ、各グループ内はアルファベット順に並べます。
 
 ```verum
-mount core.io.*;
 mount core.collections.{List, Map};
+mount core.io.*;
 mount core.time.Duration;
 
 mount http.{Request, Response};
@@ -149,8 +149,8 @@ mount .self.util.*;
 
 ## 可視性 {#visibility}
 
-- デフォルトは非公開（private）にし、エクスポートする API には `pub` を使います。
-- cog スコープのアクセスを表現するには `pub(cog)` 表記を使用します。`internal` は別の修飾子であり、現在のアクセスチェッカでは定義元モジュール内のみに制限されています。
+- デフォルトは非公開（private）にし、エクスポートする API には `public`（`pub` も同義語として受理されます）を使います。
+- cog スコープのアクセスを表現するには `public(cog)`（または `pub(cog)`）を使用します。`internal` は別の修飾子であり、アクセスチェッカでは定義元モジュール内のみに制限されています。
 - 制限付きアクセスに依存する前に [インポート可視性の制限事項](/ja/docs/language/modules#visibility) を確認してください。ソースインポートではこれらの要素が拒否される場合があり、プロジェクトの読み込み経路によっては制限が保持されません。
 - ドキュメント化する公開要素には `///` ドキュメントコメントを付けます。
 
@@ -184,11 +184,11 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
   ```
 
 - `core.base.Error`（文字列ベースの万能型）は、ちょっとしたスクリプトや最内層のラッパーに限って使用します。
-- 非同期コードでは、エラー連鎖が適切に表示されるよう `@derive(Error)` を通じてソースを付与します。
+- エラー連鎖が適切に表示されるよう、`@derive(Debug, Display, Error)` を通じて表示実装およびエラープロトコル実装を付与します。
 
 ## 篩型の規約 {#refinement-conventions}
 
-- 篩は短く決定可能に保ちます。長くなる場合は、名前付き述語を持つリフレクションヘルパーへ切り出します。
+- 篩は短く決定可能に保ちます。長くなる場合は、名前付き述語を持つ純粋ヘルパーへ切り出します。
 
   ```verum
   // 良い例
@@ -196,7 +196,7 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
 
   // リファクタリング例
   public pure fn is_valid_checksum(xs: &List<Byte>) -> Bool { ... }
-  type Validated is List<Byte> { is_valid_checksum(self) };
+  type Validated is List<Byte> { is_valid_checksum(&self) };
   ```
 
 - 飾りとして篩を付けないでください。呼び出し側にも呼び出される側にも利益がないなら、篩は取り除きます。
@@ -225,8 +225,8 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
 
 ## テスト {#tests}
 
-- テストはコードの近くに置きます: 単体テストは同じファイル内に `@test` 注釈を付けて配置します。
-- 結合テストは `tests/` ディレクトリに配置します。
+- テストは `src/` と分けて `tests/` 配下に配置します — `verum test` は `tests/` 配下の `.vr` ファイルを再帰的に検出します。
+- 単体テストや結合テストには `@test`、パラメータ化テストには `@test_case(...)`、プロパティベーステストには `@property` を使用します。
 - テスト名は `fn test_<what>_<circumstance>()` または `fn <what>_should_<outcome>()` の形式にします。
 
 ```verum
@@ -248,19 +248,23 @@ test(area): ...       - テストのみの変更
 build(area): ...      - ビルドシステムの変更
 ```
 
-## フォーマット指示子 {#formatting-directives}
+## フォーマッタ設定 {#formatter-configuration}
 
-コメントマーカーによる `verum fmt` の上書きは最小限にとどめます。
+`verum fmt` は `verum.toml`（または `.verum.toml`）で設定します。
 
-```verum
-// fmt: off
-let M = [
-    [1.0, 0.0, 0.0],
-    [0.0, 1.0, 0.0],
-    [0.0, 0.0, 1.0],
-];
-// fmt: on
+```toml
+[fmt]
+max_width = 100
+indent_size = 4
+use_spaces = true
+trailing_comma = true
+sort_imports = true
+
+[fmt.policy]
+on_parse_error = "error"     # fallback | skip | error
 ```
+
+CI では `verum fmt --check` を、エディタの保存時フォーマット連携では `verum fmt --stdin` を使用してください。`fmt: off` のようなインラインコメントマーカーは `verum fmt` によって認識されません。実行ごとにパースエラー時の挙動を上書きするには `--on-parse-error fallback|skip|error` を使用します。
 
 ## 関連項目 {#see-also}
 

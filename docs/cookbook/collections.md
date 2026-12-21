@@ -7,8 +7,9 @@ description: List, Map, Set, Deque, BinaryHeap, BTreeMap — idioms and recipes 
 
 Verum's standard collections — `List`, `Map`, `Set`, `Deque`,
 `BinaryHeap`, `BTreeMap`, `BTreeSet` — share a consistent
-semantic-honest naming scheme. Every collection implements
-`Iterator`, `IntoIterator`, `Clone`, `Debug`, `Eq`, and `Default`.
+semantic-honest naming scheme. Collections implement `IntoIterator`,
+`Clone`, `Debug`, `Eq`, and `Default`, and expose `.iter()` /
+`.iter_mut()` iterators.
 
 For the normative API surface of each type, see
 [`stdlib/collections`](/docs/stdlib/collections).
@@ -20,10 +21,10 @@ For the normative API surface of each type, see
 let xs: List<Int> = List.new();
 let xs: List<Int> = [];
 
-// Literal
+// Literal & explicit constructor
 let xs = [1, 2, 3, 4, 5];                    // list literal
 let ys = [0; 10];                             // 10 copies of 0
-let zs = [1, 2, 3];                      // legacy list macro
+let zs = List.from([1, 2, 3]);               // explicit constructor from array
 
 // From iter
 let fibs: List<Int> = (0..10).map(|n| fib(n)).collect();
@@ -46,7 +47,7 @@ let s = Set.new();
 let s = Set.from([1, 2, 3]);
 
 let d = Deque.new();
-let d = Deque.from_list(list);
+let d = Deque.from_list(&list);
 ```
 
 ## Access
@@ -55,19 +56,20 @@ Call shapes below are API reference excerpts, not standalone programs.
 
 ```verum
 xs[0]                                // panics on OOB
-xs.get(i)                            // -> Maybe<&T>
-xs.first() / xs.last()               // -> Maybe<&T>
+xs.get(i)                            // -> Maybe<T>
+xs.get_mut(i)                        // -> Maybe<&mut T>
+xs.first() / xs.last()               // -> Maybe<T>
 
 map[key]                             // panics on missing
 map.get(key)                         // -> Maybe<V>
 map.get_mut(&key)                    // -> Maybe<&mut V>, K: Clone
 map.contains_key(key) -> Bool
 
-set.contains(&value) -> Bool
+set.contains(value) -> Bool
 ```
 
-Prefer `.get` over `[]` when the key might be absent — `.get`
-returns `Maybe` and short-circuits elegantly with `?`.
+Prefer `.get` over `[]` when the index or key might be absent — `.get`
+returns `Maybe` and short-circuits cleanly with `?`.
 
 ### Map values and mutable access
 
@@ -123,7 +125,7 @@ map.insert(key, value) -> Maybe<V>  // returns the old value
 map.remove(key) -> Maybe<V>
 
 set.insert(value) -> Bool           // true if newly inserted
-set.remove(&value) -> Bool          // true if was present
+set.remove(value) -> Bool           // true if was present
 ```
 
 ## The entry API
@@ -224,11 +226,11 @@ let primes: List<Int> = (2..1000)
     .take(100)
     .collect();
 
-// Grouping is a method on the LIST, not an iterator adapter: there is
+// Grouping is a method on `List`, not an iterator adapter: there is
 // no `into_group_map`. `group_by` answers a `Map<K, List<T>>` directly,
 // so a count is `len()` over each group.
-let groups: Map<Text, List<Email>> = emails.group_by(|e| e.domain());
-let by_domain: Map<Text, Int> = groups
+let groups: Map<Int, List<Text>> = words.group_by(|w| w.len());
+let by_len: Map<Int, Int> = groups
     .into_iter()
     .map(|(k, vs)| (k, vs.len()))
     .collect();
@@ -245,9 +247,9 @@ let counts: Map<Text, Int> = words
     });
 ```
 
-This uses the entry API, so it carries the same limitation as
-[The entry API](#the-entry-api) above: it does not
-run today. `get_or` + `insert` inside the fold works.
+This uses the entry API, so it carries the same interpreter limitation as
+[The entry API](#the-entry-api) above; use `get_or` + `insert` inside
+the fold instead.
 
 Or with a comprehension:
 
@@ -269,9 +271,9 @@ let grouped: Map<Category, List<Item>> =
 
 `core.collections` carries two free `group_by` functions besides the
 method, and they differ in what they answer: the one in `map.vr` takes
-an ITERATOR and answers `Map<K, List<T>>`, the one in `list.vr` takes a
-`&List` and answers `List<(K, List<T>)>` — an association list, not a
-map. Pick by the return type you want.
+an iterator and answers `Map<K, List<T>>`, while the one in `list.vr`
+takes a `&List` and answers `List<(K, List<T>)>` — an association list,
+not a map. Pick by the return type you want.
 
 Or manually:
 
@@ -308,26 +310,35 @@ For the largest K items, `BinaryHeap` is O(n log k), not O(n log n):
 
 ```verum
 // `BinaryHeap` already ships `top_k` and `bottom_k`; this is the shape
-// they have, kept because writing it is how you learn the `Reverse`
-// trick. Reach for `heap.top_k(k)` in real code.
-fn top_k<T: Ord>(items: &List<T>, k: Int) -> List<T> {
+// they have, kept because writing it shows the `Reverse` wrapper.
+// Reach for `heap.top_k(k)` in real code.
+fn top_k<T: Ord + Clone>(items: &List<T>, k: Int) -> List<T> {
     let mut heap: BinaryHeap<Reverse<T>> = BinaryHeap.with_capacity(k);
     for item in items.iter() {
-        heap.push(Reverse(item.clone()));
+        heap.push(Reverse.new(item.clone()));
         if heap.len() > k { heap.pop(); }
     }
-    heap.into_sorted_list().into_iter().map(|Reverse(x)| x).collect()
+    heap.into_sorted_list().into_iter().map(|r| r.into_inner()).collect()
 }
 ```
 
 `Reverse<T>` turns a max-heap into a min-heap. `BinaryHeap` (max by
-default) + `Reverse` is the idiomatic top-K.
+default) + `Reverse` is the idiomatic top-K pattern.
 
 ## Deduplication
 
 ```verum
-// Preserves order:
-let deduped: List<_> = xs.iter().cloned().collect<Set<_>>().into_iter().collect();
+// Preserves first-seen order:
+let mut seen: Set<Int> = Set.new();
+let mut deduped: List<Int> = List.new();
+for x in &xs {
+    if seen.insert(*x) {
+        deduped.push(*x);
+    }
+}
+
+// Unordered unique elements (hash Set does not preserve order):
+let unique: Set<Int> = xs.iter().cloned().collect();
 
 // Sorted order:
 xs.sort();
@@ -339,20 +350,26 @@ xs.dedup_by_key(|x| x.id);
 
 ## Sliding windows and chunks
 
-```verum
-xs.windows(3)                         // &[T; 3]... for each of size 3
-  .map(|w| w.iter().sum<Int>())
-  .collect<List<_>>()
+On `List<T>`, `windows` and `chunks` return an eager `List<List<T>>`
+(requiring `T: Clone`). On slices (`&[T]`), they return lazy `Windows<T>`
+and `Chunks<T>` iterators yielding `&[T]`:
 
-xs.chunks(5)                          // &[T]... fixed chunks
-  .for_each(|chunk| process(chunk))
+```verum
+let sums: List<Int> = xs.windows(3)   // List<List<Int>>
+    .iter()
+    .map(|w| w.iter().fold(0, |acc, x| acc + *x))
+    .collect();
+
+for chunk in xs.chunks(5).iter() {    // List<List<T>>
+    process(chunk);
+}
 ```
 
 ## Set operations
 
 ```verum
 let a: Set<Int> = Set.from([1, 2, 3]);
-let b: Set<Int> = Set.of(2, 3, 4);
+let b: Set<Int> = Set.from([2, 3, 4]);
 
 // All four return a `Set<T>` outright — built eagerly, not a lazy view.
 // There is no iterator here to `.cloned().collect()`.
@@ -450,9 +467,9 @@ contiguous raw bytes.
 Shifts every later element. For O(1) removal that doesn't preserve
 order, use `.swap_remove(i)`.
 
-### `map[&k]` panics on missing
+### `map[key]` panics on missing
 
-Use `.get(&k)` and `match`/`?` instead of `map[&k]` in production
+Use `.get(key)` and `match`/`?` instead of `map[key]` in production
 code.
 
 ### Iterator invalidation
@@ -460,7 +477,7 @@ code.
 Mutating a `List`/`Map` invalidates borrows into it:
 
 ```verum
-let first = xs.first();               // &T
+let first = &xs[0];                   // &T
 xs.push(value);                       // COMPILE ERROR: &xs active
 ```
 

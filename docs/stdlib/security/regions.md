@@ -1,68 +1,76 @@
 ---
 sidebar_position: 13
 title: regions — Tofte-Talpin region calculus
-description: User-facing surface for Verum's region-calculus analysis — model and reason about region-typed values, lifetime environments, and escape checks.
+description: Algebraic data types and escape-check functions for modelling Tofte-Talpin regions, lifetime environments, and region sets.
 ---
 
 # `core.security.regions` — region calculus
 
 ## What is this module, really?
 
-This module is NOT a runtime region allocator. It's the **user-facing
-surface for Verum's region-calculus analysis** — a small toolkit of
-types and functions that let you *model* lifetimes, region sets, and
-the escape-soundness gate that the compiler uses under the hood.
+This module is **not** a runtime region allocator, and it is **not** an
+automatic compiler pass. It is a standalone **algebraic toolkit** of
+ordinary Verum data types and pure functions that let you *model*
+Tofte-Talpin lifetimes, region sets, lifetime environments, and the
+escape-soundness check programmatically.
 
-The actual runtime allocator (bump pointer, generational arena) lives
-in **[`core.mem.arena`](/docs/stdlib/mem)**, and Weft's per-request
-arena pool at
-[`core.net.weft.arena_pool`](/docs/stdlib/net/weft/overview). This file is
-the region-theory formalisation that sits alongside those — so
-analyses, tests, and custom verification passes can talk about
-regions programmatically.
+The actual runtime bump-pointer allocator lives in
+**[`core.mem.arena`](/docs/stdlib/mem)** (`GenerationalArena`), and
+Weft's per-request arena pool lives in
+[`core.net.weft.arena_pool`](/docs/stdlib/net/weft/overview)
+(`ArenaPool`). `core.security.regions` is the companion algebraic model
+— useful for analyses, tests, DSLs, and custom verification tools that
+reason about region sets as explicit values.
 
 ### Two things that both get called "regions"
 
 | Concept | Where | What it is |
 |---|---|---|
-| **Region-typed arena** | `core.mem.arena.GenerationalArena`, `core.net.weft.arena_pool` | A live bump-pointer allocator with O(1) mass-invalidation. Used at runtime. |
-| **Region calculus** | `core.security.regions` (this file) | Tofte-Talpin algebra: `Lifetime`, `LifetimeSet`, `LifetimeEnv`, escape check. Used by the type system, verification passes, and meta-programming. |
+| **Runtime generational arena** | `core.mem.arena.GenerationalArena`, `core.net.weft.arena_pool.ArenaPool` | A live bump-pointer allocator with O(1) mass invalidation via generation bump. Used at runtime. |
+| **Region-calculus model** | `core.security.regions` (this module) | Tofte-Talpin algebra as ordinary runtime data types: `Lifetime`, `LifetimeSet`, `LifetimeEnv`, `LifetimeType`, `EscapeVerdict`, and `check_no_escape`. |
 
-If you're writing ordinary application code and want an
-arena-allocated scope, you want the first one — read the
-[`mem`](/docs/stdlib/mem) and [Weft arena_pool](/docs/stdlib/net/weft/overview)
-documentation.
+If you are writing ordinary application code and want an
+arena-allocated scope, use the runtime allocators in
+[`core.mem.arena`](/docs/stdlib/mem) or
+[Weft's `arena_pool`](/docs/stdlib/net/weft/overview).
 
-If you're building a compiler extension, static analyser, or
-verification pass that needs to reason about region-typed values,
-this module is your toolbox.
+If you are building a static analyser, DSL, or test harness that models
+region-typed values and checks escape conditions explicitly, this
+module provides those data structures.
 
 ## Tofte-Talpin calculus — 30-second refresher
 
-A region calculus gives every allocation a *name* — a region — and
-ensures that references never outlive their region. Originally
-introduced by Tofte & Talpin (1997) for ML, it's the theoretical
-foundation behind Verum's lifetime tracking.
+In a region calculus, every allocation is tagged with a *region* name
+and references may never outlive the region that owns their target.
+Originally introduced by Tofte & Talpin (1997) for ML, the classical
+calculus centres on three concepts:
 
-```
+```text
 letregion ρ in
     let x = new ρ (Cons 1 (new ρ (Cons 2 (Nil ρ)))) in
     ...use x...
 end   // region ρ is deallocated here
 ```
 
-The type system needs three concepts:
-
 1. **Lifetimes** — symbolic names for regions (`ρ`, `σ`, …).
 2. **Region sets** — the regions a type depends on.
-3. **Escape check** — a function returning a value with region
-   `ρ` must be called from a caller whose scope includes `ρ`.
+3. **Escape check** — a returned value whose type depends on region `ρ`
+   is valid only when the caller's environment includes `ρ`.
 
-This module gives you each of those as Verum data types.
+`core.security.regions` represents each of these concepts as ordinary
+Verum types. Verum itself does **not** expose `letregion` syntax or a
+compiler-enforced `@lifetime` region pass; calls to `check_no_escape`
+are explicit library calls made by your analysis code.
 
 ---
 
 ## API
+
+All four record types (`Lifetime`, `LifetimeSet`, `LifetimeEnv`, and
+`LifetimeType`) keep their fields private to `core.security.regions`.
+External code constructs and manipulates them exclusively through the
+exported functions below, and inspects escape results by pattern
+matching on `EscapeVerdict`.
 
 ### Lifetimes and region sets
 
@@ -75,14 +83,14 @@ mount core.security.regions.{
     region_type, check_no_escape,
 };
 
-/// An abstract region — a named lifetime.
+/// An abstract region — a named lifetime (field `name` is private).
 public type Lifetime is { name: Text };
 
 /// Construct a lifetime from its name.
 public fn region(name: Text) -> Lifetime;
 
-/// A set of regions — deterministic ordering makes hashing
-/// / comparison predictable.
+/// A set of regions backed by a List<Lifetime> (field `regions` is private).
+/// Union and env-push preserve insertion order and deduplicate by name.
 public type LifetimeSet is { regions: List<Lifetime> };
 
 public fn region_set(regions: List<Lifetime>) -> LifetimeSet;
@@ -101,7 +109,7 @@ public type LifetimeEnv is { in_scope: LifetimeSet };
 public fn region_env(regions: List<Lifetime>) -> LifetimeEnv;
 public fn region_env_empty() -> LifetimeEnv;
 
-/// Push a new region into scope — models entering `letregion`.
+/// Push a new region into scope — models entering a region scope.
 public fn region_env_push(env: LifetimeEnv, r: Lifetime) -> LifetimeEnv;
 ```
 
@@ -110,8 +118,7 @@ public fn region_env_push(env: LifetimeEnv, r: Lifetime) -> LifetimeEnv;
 ```verum
 /// A type paired with the set of regions it depends on.
 /// `payload` is a printable representation ("List<Int>", "Tree"),
-/// kept as Text because this module is agnostic to the specific
-/// type system being analysed.
+/// kept as Text so the model stays agnostic to the analysed type system.
 public type LifetimeType is {
     payload: Text,
     regions: LifetimeSet,
@@ -135,7 +142,7 @@ public fn check_no_escape(returned: LifetimeType, env: LifetimeEnv) -> EscapeVer
 
 ---
 
-## Quick example — modelling a `letregion` escape check
+## Quick example — modelling an escape check
 
 ```verum
 mount core.security.regions.{
@@ -143,96 +150,90 @@ mount core.security.regions.{
     check_no_escape, EscapeVerdict,
 };
 
-// Caller's environment contains regions ρ and σ.
-let env = region_env([
-    region("ρ".into()),
-    region("σ".into()),
-]);
+fn main() {
+    // Caller's environment contains regions ρ and σ.
+    let env = region_env([
+        region("ρ"),
+        region("σ"),
+    ]);
 
-// The value being returned depends on region τ — which is NOT
-// in the caller's environment.
-let returned = region_type(
-    "List<Int>".into(),
-    region_set([region("τ".into())]),
-);
+    // The value being returned depends on region τ — which is NOT
+    // in the caller's environment.
+    let returned = region_type(
+        "List<Int>",
+        region_set([region("τ")]),
+    );
 
-match check_no_escape(returned, env) {
-    EscapeVerdict.Ok =>
-        print("safe: no escape"),
-    EscapeVerdict.Escape { region: r, returned_type: t } =>
-        print(f"ERROR: {t} would carry region {r.name} out of scope"),
+    match check_no_escape(returned, env) {
+        EscapeVerdict.Ok =>
+            print("safe: no escape"),
+        EscapeVerdict.Escape { region: _, returned_type: t } =>
+            print(f"ERROR: {t} would carry an out-of-scope region"),
+    }
 }
-// → ERROR: List<Int> would carry region τ out of scope
+// → ERROR: List<Int> would carry an out-of-scope region
 ```
 
 Combine `region_env_push` with `region_set_union` to model entering
-and leaving `letregion` scopes, the region-set of a product type
-(union of the regions of each component), etc.
+and leaving nested scopes, or compute the region set of a product type
+as the union of its component region sets.
 
 ---
 
 ## When do I use this directly?
 
-**Rarely.** Application code doesn't touch this module — you use
-regions through the language-level `letregion` / `@lifetime`
-constructs, and the compiler calls `check_no_escape` under the
-hood.
+Application code rarely calls `core.security.regions` directly.
+Legitimate direct uses include:
 
-Legitimate direct uses:
+- **Writing an analysis or verification tool** that models region
+  escapes — compute `LifetimeType` values and query `check_no_escape`.
+- **Implementing a DSL** that tracks abstract region scopes in user
+  space.
+- **Educational or formal-methods work** — experimenting with
+  Tofte-Talpin escape predicates in Verum.
 
-- **Writing a verification pass** that reasons about region
-  escapes — your pass computes `LifetimeType`s and asks
-  `check_no_escape`.
-- **Implementing a DSL** that embeds region tracking into custom
-  type constructors.
-- **Academic work** — reproducing Tofte-Talpin soundness proofs
-  in Verum.
-
-For everyday arena-backed scoped allocation, reach for
-[`core.mem.arena`](/docs/stdlib/mem) (the actual bump-pointer
-allocator) or [`core.net.weft.arena_pool`](/docs/stdlib/net/weft/overview)
-(per-request arena pool).
+For everyday arena-backed scoped allocation, use
+[`core.mem.arena`](/docs/stdlib/mem) (`GenerationalArena`) or
+[`core.net.weft.arena_pool`](/docs/stdlib/net/weft/overview)
+(`ArenaPool`).
 
 ---
 
-## Relationship to CBGR and `@lifetime`
+## Relationship to CBGR and memory arenas
 
-Verum has three complementary memory disciplines:
+Verum's live memory-safety disciplines are CBGR's three reference tiers
+plus runtime generational arenas — separate from this algebraic module:
 
-| Discipline | Per-deref cost | Guarantee |
+| Mechanism | Per-deref cost | Guarantee |
 |---|---|---|
-| Default [CBGR](/docs/language/cbgr) | 1.2–1.7 ns (≤ 15 ns design target) | Generational-ref safety; handles heterogeneous lifetimes |
-| `@lifetime('r)` + regions (this calculus) | 0 ns | Compile-time non-escape; homogeneous lifetimes |
-| Raw `&unsafe T` | 0 ns | Caller-sworn safety; escape hatch |
+| Default [CBGR](/docs/language/cbgr) (`&T`) | < 15 ns design budget (typically 1–2 ns) | Runtime generation+epoch safety across arbitrary lifetimes |
+| Promoted `&checked T` | 0 ns | Compile-time non-escape proven by escape analysis |
+| Raw `&unsafe T` | 0 ns | Caller-sworn safety; explicit escape hatch |
+| `core.mem.arena.GenerationalArena` | O(1) bulk reset | Generation-checked bump-pointer arena at runtime |
+| `core.security.regions` (this module) | Explicit call | Library-level Tofte-Talpin data model; not enforced implicitly by the compiler |
 
-The runtime never sees the region — codegen erases the calculus
-after the escape check runs. Regions give you raw-pointer
-performance **with** compile-time safety, provided your data's
-lifetime fits one scope.
-
-In practice, Weft's per-request paths use regions; long-lived
-business objects use CBGR. Both interoperate.
+Lifetime tokens such as `'a` parse in function signatures for
+readability or migration, but are discarded by the compiler and do not
+trigger region checking. Do not rely on lifetime syntax or
+`core.security.regions` types to prevent dangling references on their
+own — rely on `&T`, `&checked T`, and generational arenas.
 
 ---
 
 ## Security angle — why regions live in `core.security`
 
-The calculus underpins the compile-time guarantee that sensitive
-data can't leak *through memory re-use*:
+Scoped arenas and escape reasoning address a recurring class of
+memory-reuse leaks:
 
-1. **Scope-local clearing.** Weft's request arena is reset on
-   request completion; the region calculus proves that no
-   reference into that arena survives beyond the request.
-2. **Isolation.** Region-typed references are *type-level
-   non-transferable* — a handler can't hand a `&'req Token` to a
-   background task.
-3. **Audit.** Every region-typed parameter in a function
-   signature is a compile-time contract about what memory
-   boundary the function respects.
-
-Think of the region calculus as "the typed manifestation of
-request-scope" — runtime arenas *implement* scopes, the calculus
-*describes* them.
+1. **Scope-local clearing.** Resetting a per-request
+   `GenerationalArena` advances its generation so stale handles fail
+   generation checks rather than reading another request's memory.
+2. **Explicit escape modelling.** Tools built on `core.security.regions`
+   can check whether a value tagged with request-scoped regions would
+   cross into a longer-lived environment before admitting the flow.
+3. **Clear separation of concerns.** Runtime arenas perform allocation
+   and invalidation; `core.security.regions` provides the abstract
+   escape predicate alongside [`core.security.labels`](/docs/stdlib/security/labels).
 
 ---
 
@@ -240,25 +241,24 @@ request-scope" — runtime arenas *implement* scopes, the calculus
 
 | File | Role |
 |---|---|
-| `core/security/regions.vr` | Tofte-Talpin calculus surface |
+| `core/security/regions.vr` | Tofte-Talpin algebraic model (`Lifetime`, `LifetimeSet`, `LifetimeEnv`, `LifetimeType`, `EscapeVerdict`, `check_no_escape`) |
 
 ## Related modules
 
 - [`core.mem.arena`](/docs/stdlib/mem) — the runtime bump-pointer
-  allocator that implements regions in memory.
+  allocator (`GenerationalArena`).
 - [`core.net.weft.arena_pool`](/docs/stdlib/net/weft/overview) — per-request
   arena pool on top of `GenerationalArena`.
 - [`labels`](/docs/stdlib/security/labels) — runtime classification
   tags and explicit flow comparisons, separate from memory regions.
-- [`language/cbgr`](/docs/language/cbgr) — the default memory
-  model regions complement.
+- [`language/cbgr`](/docs/language/cbgr) — the three-tier reference
+  safety model.
 
 ## References
 
 - Tofte & Talpin, "Region-based memory management" (1997) — the
   original paper.
 - Grossman, Morrisett, Jim, Hicks, Wang, Cheney, "Region-based
-  memory management in Cyclone" (2002) — Cyclone's region system
-  that heavily influenced Verum's design.
+  memory management in Cyclone" (2002) — Cyclone's region system.
 - Tofte, Birkedal, Elsman, Hallenberg, "A retrospective on
-  region-based memory management" (2004) — 30-year lessons.
+  region-based memory management" (2004).

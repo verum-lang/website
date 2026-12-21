@@ -1,7 +1,7 @@
 ---
 sidebar_position: 14
 title: capabilities — supported boundaries
-description: Value-level capability restrictions, unsupported authorization annotations, and the distinction from runtime classification labels.
+description: Value-level capability restrictions, runtime permission gating, unsupported authorization annotations, and the distinction from runtime classification labels.
 ---
 
 # Capabilities and classification boundaries
@@ -12,6 +12,12 @@ use them to establish who may invoke a function or release sensitive data.
 An unrecognized attribute may be accepted with a warning; successful
 compilation does not establish that the annotation enforces a policy.
 See the [attribute registry](/docs/reference/attribute-registry).
+
+For explicit runtime permission checks on syscall and resource scopes,
+the standard library provides the separate module
+`core.security.permission` (`check_permission`, `PermissionScope`,
+`PermissionDenied`), which operates independently of value-level
+capability types and compiler classification annotations.
 
 ## Capability restrictions on values
 

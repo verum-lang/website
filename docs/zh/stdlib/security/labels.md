@@ -4,7 +4,7 @@ title: "labels — 运行时分类标签"
 description: "标签值、显式流比较以及 Labeled 包装器 API。"
 locale: "zh"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "93cb7af04a13c730"
+canonicalSha256: "e4d9378061f99f20"
 slug: "/zh/docs/stdlib/security/labels"
 ---
 
@@ -15,6 +15,10 @@ slug: "/zh/docs/stdlib/security/labels"
 ## 标签与排序 {#labels-and-ordering}
 
 ```verum
+mount core.security.labels.{
+    Label, Labeled, labeled, flows_to, join, combine,
+};
+
 public type Label is
     | Public
     | Internal
@@ -69,6 +73,23 @@ public fn join(a: Label, b: Label) -> Label;
 ## 在应用程序中使用标签 {#using-labels-in-an-application}
 
 当您的应用程序拥有相关标签时，可使用 `Label` 和 `flows_to` 进行显式分类决策。在执行需要强制实施策略的操作之前检查结果。由于该包装器没有公开的检查 API，它无法通过公共接口提供通用的受检日志记录或序列化适配器。
+
+```verum
+mount core.security.labels.{Label, Labeled, labeled, flows_to, join, combine};
+
+fn main() {
+    assert(flows_to(Label.Public, Label.Secret));
+    assert(!flows_to(Label.Secret, Label.Public));
+
+    let a: Labeled<Int> = labeled(Label.Internal, 10);
+    let b: Labeled<Int> = labeled(Label.Secret, 20);
+    let _sum: Labeled<Int> = combine(a, b, |x, y| x + y);
+
+    let combined_tag = join(Label.Internal, Label.Secret);
+    assert(flows_to(combined_tag, Label.TopSecret));
+    print("labels: ok");
+}
+```
 
 通过产生输出的应用程序代码，将密钥排除在日志和公开响应之外。创建 `Labeled<T>` 不会让日志记录器追踪其标签，普通的 `Text` 也不会因为经过此包装器而变成静态受限类型。
 

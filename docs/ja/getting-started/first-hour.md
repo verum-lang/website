@@ -4,7 +4,7 @@ title: 最初の1時間
 description: Studio のワークスペースを開き、プログラムとスクリプトを実行し、境界付き関数コントラクトを検証します。
 locale: "ja"
 canonicalId: "getting-started/first-hour"
-canonicalSha256: "1ad68eed23f4e27b"
+canonicalSha256: "1186caea19151155"
 slug: "/ja/docs/getting-started/first-hour"
 ---
 
@@ -93,11 +93,11 @@ fn main() {
 verum verify increment.vr --function increment --timeout 15
 ```
 
-レポートには **1 proved, 0 failed, 0 timeout, 0 skipped** と表示されるはずです。これは、検証器モデルのもとで選択された関数と宣言されたコントラクトに対するソルバー支援による結果です。アプリケーション全体、コンパイラ、またはすべての実行時動作の証明ではありません。タイムアウトやスキップされた検証義務は、証明成功とはみなされません。
+レポートには **1 proved, 0 failed, 0 timeout, 0 skipped** と表示されるはずです。これは、検証器モデルのもとで選択された関数と宣言されたコントラクトに対する形式検証エンジンの結果です。アプリケーション全体、コンパイラ、またはすべての実行時動作の証明ではありません。タイムアウトやスキップされた検証義務は、証明成功とはみなされません。
 
 `value + 1` を `value - 1` に置き換えて同じ検証コマンドを実行してください。事後条件が失敗し、レポートに反例が出力され、コマンドは失敗終了します。次に進む前に元の実装に戻してください。
 
-Studio の **Check logical declaration** アクションは、これとは別の論理証明ワークフロー用の機能です。この関数コントラクトの例では上記の CLI コマンドを使用してください。モジュールチェックや実行の成功は、この検証の代わりにはなりません。
+Studio の **Check a declaration** アクション（`Alt + Shift + Enter`）は、**Logical theorem** 宣言および **Finite function contract** 宣言（真偽値やフィールドなしバリアントを扱う関数）をチェックします。`increment` のような整数演算の関数コントラクトには上記の CLI コマンド `verum verify` を使用してください。モジュールチェックや実行の成功は、形式検証の代わりにはなりません。
 
 ## 学習を続ける {#continue-learning}
 

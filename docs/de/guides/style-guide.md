@@ -4,7 +4,7 @@ title: Styleguide
 description: Benennung, Formatierung, Importe, Idiome – die Konventionen, denen die Standardbibliothek folgt.
 locale: "de"
 canonicalId: "guides/style-guide"
-canonicalSha256: "5e9602da16567d21"
+canonicalSha256: "fa3c1b439a740141"
 slug: "/de/docs/guides/style-guide"
 ---
 
@@ -17,7 +17,7 @@ Konventionen, die von `core/` und dem Compiler selbst verwendet werden. Angewend
 
 ### Typen {#types}
 
-`UpperCamelCase`. Typkonstruktoren (Varianten) in derselben Schreibweise.
+`UpperCamelCase`. Typkonstruktoren (Varianten) verwenden dieselbe Schreibweise.
 
 ```verum
 type User is { id: UserId, name: Text };
@@ -72,15 +72,17 @@ Typparameter, `K`/`V` für Schlüssel/Werte, `E` für Fehler, `F` für
 Funktionen, `S` für Zustand, `I` für Iteratoren.
 
 ```verum
-fn fold<T, B, F>(iter: I, init: B, f: F) -> B
+fn fold<I, T, B, F>(iter: I, init: B, f: F) -> B
     where I: Iterator<Item = T>, F: fn(B, T) -> B
 ```
 
 ### Lebensdauern {#lifetimes}
 
-Ein einzelner Kleinbuchstabe. Erscheinen in Verum selten; wenn doch, verwenden Sie
-`'a`, `'b` oder beschreibende Namen für langlebige Gültigkeitsbereiche (`'arena`,
-`'world`).
+Verum erfordert keine Lebensdauer-Annotationen in Signaturen — CBGR und
+Escape-Analyse gewährleisten die Referenzsicherheit. Lebensdauer-Tokens (`'a`, `'b`)
+werden vom Parser zur besseren Lesbarkeit oder bei der Migration aus anderen
+Sprachen akzeptiert, jedoch verworfen und setzen keine Borrow-Einschränkungen durch.
+Lassen Sie sie in idiomatischem Verum-Code weg.
 
 ## Formatierung {#formatting}
 
@@ -119,15 +121,15 @@ fn foo(x: Int) -> Int
 ```verum
 let u = User {
     id: UserId(42),
-    name: "Alice".to_string(),
-    email: "alice@example.com".to_string(),
+    name: "Alice",
+    email: "alice@example.com",
 };
 ```
 
 `..other` für Record-Updates steht zuletzt, ohne nachgestelltes Komma:
 
 ```verum
-let v2 = User { name: "Bob".to_string(), ..user };
+let v2 = User { name: "Bob", ..user };
 ```
 
 ## Importe {#imports}
@@ -136,13 +138,13 @@ let v2 = User { name: "Bob".to_string(), ..user };
 
 1. Standardbibliothek (`mount core.*`).
 2. Externe Cogs.
-3. Aktuelles Cog (`mount .self.*`, `mount .super.*`, `mount .crate.*`).
+3. Aktuelles Cog (`mount .self.*`, `mount .super.*`, `mount cog.*`).
 
 Eine Leerzeile zwischen den Gruppen. Innerhalb einer Gruppe alphabetisch.
 
 ```verum
-mount core.io.*;
 mount core.collections.{List, Map};
+mount core.io.*;
 mount core.time.Duration;
 
 mount http.{Request, Response};
@@ -159,10 +161,11 @@ machen Sie explizit, was Sie hereinholen.
 
 ## Sichtbarkeit {#visibility}
 
-- Standardmäßig privat. Verwenden Sie `pub` für die exportierte API.
-- Verwenden Sie die Schreibweise `pub(cog)`, um Cog-weiten Zugriff auszudrücken. `internal` ist ein
-  eigenständiger Modifikator und bleibt in der aktuellen Zugriffsprüfung auf das
-  definierende Modul beschränkt.
+- Standardmäßig privat. Verwenden Sie `public` (`pub` ist ein akzeptiertes Synonym) für
+  die exportierte API.
+- Verwenden Sie `public(cog)` (oder `pub(cog)`), um Cog-weiten Zugriff auszudrücken.
+  `internal` ist ein eigenständiger Modifikator und bleibt in der Zugriffsprüfung
+  auf das definierende Modul beschränkt.
 - Prüfen Sie die [Einschränkungen der Import-Sichtbarkeit](/de/docs/language/modules#visibility),
   bevor Sie sich auf eingeschränkten Zugriff verlassen: Quell-Importe können diese Elemente ablehnen,
   und einige Projektladepfade bewahren ihre Einschränkungen nicht.
@@ -188,7 +191,7 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
 
 ## Fehler {#errors}
 
-- Bevorzugen Sie ein typisiertes Fehler-Enum gegenüber String-Fehlern für nicht-triviale Funktionen:
+- Bevorzugen Sie einen typisierten Fehler-Summentyp gegenüber Textfehlern für nicht-triviale Funktionen:
 
   ```verum
   type ParseError is
@@ -197,15 +200,15 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
       | UnclosedDelimiter(Char);
   ```
 
-- Reservieren Sie `core.base.Error` (den String-basierten Sammeltyp) für schnelle
+- Reservieren Sie `core.base.Error` (den textbasierten Sammeltyp) für schnelle
   Skripte und den innersten Wrapper.
-- Hängen Sie in asynchronem Code eine Quelle über `@derive(Error)` an, damit Fehlerketten
-  sauber dargestellt werden.
+- Fügen Sie Anzeige- und Fehlerprotokoll-Implementierungen über
+  `@derive(Debug, Display, Error)` hinzu, damit Fehlerketten sauber dargestellt werden.
 
 ## Verfeinerungskonventionen {#refinement-conventions}
 
-- Halten Sie Verfeinerungen kurz und entscheidbar. Lange gehören in Reflektions-Hilfsfunktionen
-  mit einem benannten Prädikat.
+- Halten Sie Verfeinerungen kurz und entscheidbar. Lange gehören in reine
+  Hilfsfunktionen mit einem benannten Prädikat.
 
   ```verum
   // Gut
@@ -213,7 +216,7 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
 
   // Refaktorieren
   public pure fn is_valid_checksum(xs: &List<Byte>) -> Bool { ... }
-  type Validated is List<Byte> { is_valid_checksum(self) };
+  type Validated is List<Byte> { is_valid_checksum(&self) };
   ```
 
 - Verfeinern Sie nicht nur zur Dekoration. Wenn weder Aufrufer noch Aufgerufener davon profitieren,
@@ -249,8 +252,10 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
 
 ## Tests {#tests}
 
-- Tests nahe am Code: `@test`-Annotationen in derselben Datei für Unit-Tests.
-- `tests/`-Verzeichnis für Integrationstests.
+- Bewahren Sie Tests unter `tests/` getrennt von `src/` auf — `verum test`
+  erkennt `.vr`-Dateien rekursiv unter `tests/`.
+- Verwenden Sie `@test` für Unit- und Integrationstests, `@test_case(...)` für
+  parametrisierte Fälle und `@property` für eigenschaftsbasierte Tests.
 - Benennen Sie Tests `fn test_<was>_<umstand>()` oder `fn <was>_should_<ergebnis>()`.
 
 ```verum
@@ -272,19 +277,26 @@ test(area): ...       - nur Tests
 build(area): ...      - Build-System
 ```
 
-## Formatierungsdirektiven {#formatting-directives}
+## Formatierer-Konfiguration {#formatter-configuration}
 
-Überschreiben Sie `verum fmt` sparsam mit Kommentarmarkern:
+Konfigurieren Sie `verum fmt` in `verum.toml` (oder `.verum.toml`):
 
-```verum
-// fmt: off
-let M = [
-    [1.0, 0.0, 0.0],
-    [0.0, 1.0, 0.0],
-    [0.0, 0.0, 1.0],
-];
-// fmt: on
+```toml
+[fmt]
+max_width = 100
+indent_size = 4
+use_spaces = true
+trailing_comma = true
+sort_imports = true
+
+[fmt.policy]
+on_parse_error = "error"     # fallback | skip | error
 ```
+
+Verwenden Sie `verum fmt --check` in CI und `verum fmt --stdin` für
+Format-on-Save-Integrationen im Editor. Inline-Kommentarmarker wie `fmt: off`
+werden von `verum fmt` nicht erkannt; überschreiben Sie die Behandlung von
+Parse-Fehlern pro Lauf mit `--on-parse-error fallback|skip|error`.
 
 ## Siehe auch {#see-also}
 

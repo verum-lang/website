@@ -3,7 +3,7 @@ title: "Колекції"
 description: "List, Map, Set, Deque, BinaryHeap, BTreeMap — ідіоми та рецепти для кожної операції."
 locale: "uk"
 canonicalId: "cookbook/collections"
-canonicalSha256: "4cf3bcf9fa66f60e"
+canonicalSha256: "8ed12a28aaee2d4b"
 slug: "/uk/docs/cookbook/collections"
 ---
 
@@ -11,8 +11,9 @@ slug: "/uk/docs/cookbook/collections"
 
 Стандартні колекції Verum — `List`, `Map`, `Set`, `Deque`,
 `BinaryHeap`, `BTreeMap`, `BTreeSet` — мають узгоджену
-семантично чесну схему іменування. Кожна колекція реалізує
-`Iterator`, `IntoIterator`, `Clone`, `Debug`, `Eq` та `Default`.
+семантично чесну схему іменування. Колекції реалізують
+`IntoIterator`, `Clone`, `Debug`, `Eq` та `Default`, а також надають
+ітератори `.iter()` / `.iter_mut()`.
 
 Нормативний опис API кожного типу дивіться в
 [`stdlib/collections`](/uk/docs/stdlib/collections).
@@ -24,10 +25,10 @@ slug: "/uk/docs/cookbook/collections"
 let xs: List<Int> = List.new();
 let xs: List<Int> = [];
 
-// Літерал
+// Літерал та явний конструктор
 let xs = [1, 2, 3, 4, 5];                    // списковий літерал
 let ys = [0; 10];                             // 10 копій 0
-let zs = [1, 2, 3];                      // застарілий списковий макрос
+let zs = List.from([1, 2, 3]);               // явний конструктор із масиву
 
 // З ітератора
 let fibs: List<Int> = (0..10).map(|n| fib(n)).collect();
@@ -50,7 +51,7 @@ let s = Set.new();
 let s = Set.from([1, 2, 3]);
 
 let d = Deque.new();
-let d = Deque.from_list(list);
+let d = Deque.from_list(&list);
 ```
 
 ## Доступ {#access}
@@ -59,25 +60,26 @@ let d = Deque.from_list(list);
 
 ```verum
 xs[0]                                // панікує при виході за межі (OOB)
-xs.get(i)                            // -> Maybe<&T>
-xs.first() / xs.last()               // -> Maybe<&T>
+xs.get(i)                            // -> Maybe<T>
+xs.get_mut(i)                        // -> Maybe<&mut T>
+xs.first() / xs.last()               // -> Maybe<T>
 
 map[key]                             // панікує, якщо ключ відсутній
 map.get(key)                         // -> Maybe<V>
 map.get_mut(&key)                    // -> Maybe<&mut V>, K: Clone
 map.contains_key(key) -> Bool
 
-set.contains(&value) -> Bool
+set.contains(value) -> Bool
 ```
 
-Віддавайте перевагу `.get` перед `[]`, коли ключ може бути відсутнім — `.get`
+Віддавайте перевагу `.get` перед `[]`, коли індекс або ключ може бути відсутнім — `.get`
 повертає `Maybe` і лаконічно переривається через `?`.
 
 ### Значення Map і змінний доступ {#map-values-and-mutable-access}
 
 `get` приймає ключ за значенням. Його результат `Maybe<V>` не є запозиченням
 сховища мапи, хоча посилання всередині `V` усе одно можуть створювати
-псевдоніми інших об'єктів. `get_mut` приймає запозичений ключ і повертає
+псевдоніми інших об’єктів. `get_mut` приймає запозичений ключ і повертає
 змінне посилання на наявну комірку значення. Утримуйте це запозичення в
 межах часу життя мапи та завершуйте його до вставок, видалень, очищення,
 зміни місткості чи іншої перебудови таблиці. Синтаксис запозичення не
@@ -127,7 +129,7 @@ map.insert(key, value) -> Maybe<V>  // повертає старе значен�
 map.remove(key) -> Maybe<V>
 
 set.insert(value) -> Bool           // true, якщо щойно вставлено
-set.remove(&value) -> Bool          // true, якщо елемент був присутній
+set.remove(value) -> Bool           // true, якщо елемент був присутній
 ```
 
 ## API записів (entry API) {#the-entry-api}
@@ -142,7 +144,7 @@ for word in words.iter() {
 }
 ```
 
-Один пошук замість зв'язки `.contains_key + .get + .insert`.
+Один пошук замість зв’язки `.contains_key + .get + .insert`.
 
 :::warning
 
@@ -228,11 +230,11 @@ let primes: List<Int> = (2..1000)
     .take(100)
     .collect();
 
-// Групування є методом на LIST, а не адаптером ітератора: тут немає
-// `into_group_map`. `group_by` повертає `Map<K, List<T>>` напряму,
+// Групування є методом `List`, а не адаптером ітератора:
+// `into_group_map` не існує. `group_by` повертає `Map<K, List<T>>` напряму,
 // тож підрахунок — це `len()` для кожної групи.
-let groups: Map<Text, List<Email>> = emails.group_by(|e| e.domain());
-let by_domain: Map<Text, Int> = groups
+let groups: Map<Int, List<Text>> = words.group_by(|w| w.len());
+let by_len: Map<Int, Int> = groups
     .into_iter()
     .map(|(k, vs)| (k, vs.len()))
     .collect();
@@ -249,9 +251,9 @@ let counts: Map<Text, Int> = words
     });
 ```
 
-Тут використовується entry API, тому діє те саме обмеження, що й у розділі
-[API записів (entry API)](#the-entry-api) вище: наразі це не виконується.
-Усередині `fold` працюватиме `get_or` + `insert`.
+Тут використовується entry API, тому діє те саме обмеження інтерпретатора,
+що й у розділі [API записів (entry API)](#the-entry-api) вище; натомість
+використовуйте `get_or` + `insert` усередині `fold`.
 
 Або за допомогою генератора (comprehension):
 
@@ -272,7 +274,7 @@ let grouped: Map<Category, List<Item>> =
 ```
 
 `core.collections` містить дві вільні функції `group_by` окрім цього методу,
-і вони відрізняються тим, що повертають: функція в `map.vr` приймає ІТЕРАТОР
+і вони відрізняються тим, що повертають: функція в `map.vr` приймає ітератор
 і повертає `Map<K, List<T>>`, а функція в `list.vr` приймає `&List` і повертає
 `List<(K, List<T>)>` — асоціативний список, а не мапу. Обирайте за потрібним
 типом результату.
@@ -314,15 +316,15 @@ for (k, v) in &btree_map { ... }
 
 ```verum
 // `BinaryHeap` уже постачається з `top_k` і `bottom_k`; це їхня
-// форма, збережена тому, що її написання вчить трюку з `Reverse`.
+// форма, збережена тому, що її написання показує обгортку `Reverse`.
 // У реальному коді використовуйте `heap.top_k(k)`.
-fn top_k<T: Ord>(items: &List<T>, k: Int) -> List<T> {
+fn top_k<T: Ord + Clone>(items: &List<T>, k: Int) -> List<T> {
     let mut heap: BinaryHeap<Reverse<T>> = BinaryHeap.with_capacity(k);
     for item in items.iter() {
-        heap.push(Reverse(item.clone()));
+        heap.push(Reverse.new(item.clone()));
         if heap.len() > k { heap.pop(); }
     }
-    heap.into_sorted_list().into_iter().map(|Reverse(x)| x).collect()
+    heap.into_sorted_list().into_iter().map(|r| r.into_inner()).collect()
 }
 ```
 
@@ -332,8 +334,17 @@ fn top_k<T: Ord>(items: &List<T>, k: Int) -> List<T> {
 ## Дедуплікація {#deduplication}
 
 ```verum
-// Зберігає порядок:
-let deduped: List<_> = xs.iter().cloned().collect<Set<_>>().into_iter().collect();
+// Зберігає порядок першої появи:
+let mut seen: Set<Int> = Set.new();
+let mut deduped: List<Int> = List.new();
+for x in &xs {
+    if seen.insert(*x) {
+        deduped.push(*x);
+    }
+}
+
+// Невпорядковані унікальні елементи (гешований Set не зберігає порядок):
+let unique: Set<Int> = xs.iter().cloned().collect();
 
 // У відсортованому порядку:
 xs.sort();
@@ -345,20 +356,26 @@ xs.dedup_by_key(|x| x.id);
 
 ## Ковзні вікна та фрагменти {#sliding-windows-and-chunks}
 
-```verum
-xs.windows(3)                         // &[T; 3]... для кожного вікна розміру 3
-  .map(|w| w.iter().sum<Int>())
-  .collect<List<_>>()
+На `List<T>` методи `windows` і `chunks` повертають нетерплячий (eager)
+`List<List<T>>` (вимагаючи `T: Clone`). На зрізах (`&[T]`) вони повертають
+ліниві ітератори `Windows<T>` і `Chunks<T>`, які видають `&[T]`:
 
-xs.chunks(5)                          // &[T]... фіксовані фрагменти
-  .for_each(|chunk| process(chunk))
+```verum
+let sums: List<Int> = xs.windows(3)   // List<List<Int>>
+    .iter()
+    .map(|w| w.iter().fold(0, |acc, x| acc + *x))
+    .collect();
+
+for chunk in xs.chunks(5).iter() {    // List<List<T>>
+    process(chunk);
+}
 ```
 
 ## Операції над множинами {#set-operations}
 
 ```verum
 let a: Set<Int> = Set.from([1, 2, 3]);
-let b: Set<Int> = Set.of(2, 3, 4);
+let b: Set<Int> = Set.from([2, 3, 4]);
 
 // Усі чотири повертають `Set<T>` одразу — будуються негайно, а не як ліниве представлення.
 // Тут немає ітератора для `.cloned().collect()`.
@@ -405,7 +422,7 @@ for (k, v) in m.range(2..) { ... }
 **запити за діапазоном**. `Map` (гешована) швидша для звичайного пошуку
 за ключем, але не підтримує порядок.
 
-## Місткість і повторне виділення пам'яті {#capacity-and-reallocation}
+## Місткість і повторне виділення пам’яті {#capacity-and-reallocation}
 
 ```verum
 let mut xs: List<Int> = List.with_capacity(1000);
@@ -417,10 +434,10 @@ let cap = xs.capacity();
 let n = xs.len();
 ```
 
-Попереднє виділення пам'яті дозволяє уникнути накладних витрат на повторне
+Попереднє виділення пам’яті дозволяє уникнути накладних витрат на повторне
 гешування або перерозширення, коли кінцевий розмір відомий заздалегідь.
 
-## Нотатки про розміщення в пам'яті {#memory-layout-notes}
+## Нотатки про розміщення в пам’яті {#memory-layout-notes}
 
 Згідно з принципом [семантичної чесності](/uk/docs/foundations/semantic-honesty):
 
@@ -434,13 +451,13 @@ let n = xs.len();
 Клауза `with [...]` — це **звуження повноважень (capability attenuation)**:
 вона обмежує те, для чого значення можна використовувати (`Read`, `Write`,
 `Network`, `FileSystem` або ваше власне повноваження), а не спосіб його
-розміщення в пам'яті:
+розміщення в пам’яті:
 
 ```verum
 type ReadOnlyLog is List<Text> with [Read];
 ```
 
-Для **конкретного** розміщення в пам'яті у семантичних типів немає жодного
+Для **конкретного** розміщення в пам’яті у семантичних типів немає жодного
 перемикача. Для байто-орієнтованого FFI використовуйте
 [упаковану конструкцію байтового буфера](../language/types.md#byte-buffers-and-ffi):
 сам по собі тип на кшталт `[Byte; 64]` не визначає структуру розміщення
@@ -457,17 +474,17 @@ type ReadOnlyLog is List<Text> with [Read];
 Зсуває кожен наступний елемент. Для видалення за O(1), що не зберігає
 порядок, використовуйте `.swap_remove(i)`.
 
-### `map[&k]` панікує за відсутності ключа {#map-k-panics-on-missing}
+### `map[key]` панікує за відсутності ключа {#map-key-panics-on-missing}
 
-У виробничому коді використовуйте `.get(&k)` та `match`/`?` замість
-`map[&k]`.
+У виробничому коді використовуйте `.get(key)` та `match`/`?` замість
+`map[key]`.
 
 ### Інвалідація ітераторів {#iterator-invalidation}
 
 Зміна `List`/`Map` інвалідує запозичення в цю колекцію:
 
 ```verum
-let first = xs.first();               // &T
+let first = &xs[0];                   // &T
 xs.push(value);                       // ПОМИЛКА КОМПІЛЯЦІЇ: &xs активне
 ```
 

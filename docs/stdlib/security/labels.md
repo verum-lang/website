@@ -15,6 +15,10 @@ information from reaching a log, response, or other output.
 ## Labels and ordering
 
 ```verum
+mount core.security.labels.{
+    Label, Labeled, labeled, flows_to, join, combine,
+};
+
 public type Label is
     | Public
     | Internal
@@ -94,6 +98,23 @@ your application has the relevant tags. Check the result before the
 operation whose policy you want to enforce. Since the wrapper has no
 public inspection API, it does not provide a general checked logging or
 serialization adapter through its public interface.
+
+```verum
+mount core.security.labels.{Label, Labeled, labeled, flows_to, join, combine};
+
+fn main() {
+    assert(flows_to(Label.Public, Label.Secret));
+    assert(!flows_to(Label.Secret, Label.Public));
+
+    let a: Labeled<Int> = labeled(Label.Internal, 10);
+    let b: Labeled<Int> = labeled(Label.Secret, 20);
+    let _sum: Labeled<Int> = combine(a, b, |x, y| x + y);
+
+    let combined_tag = join(Label.Internal, Label.Secret);
+    assert(flows_to(combined_tag, Label.TopSecret));
+    print("labels: ok");
+}
+```
 
 Keep secrets out of logs and public responses through the application
 code that produces those outputs. Creating a `Labeled<T>` does not make

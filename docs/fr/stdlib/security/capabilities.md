@@ -1,10 +1,10 @@
 ---
 sidebar_position: 14
 title: "capabilities — limites prises en charge"
-description: "Restrictions de capacités au niveau des valeurs, annotations d’autorisation non prises en charge et distinction avec les étiquettes de classification à l’exécution."
+description: "Restrictions de capacités au niveau des valeurs, contrôle d’autorisations à l’exécution, annotations d’autorisation non prises en charge et distinction avec les étiquettes de classification à l’exécution."
 locale: "fr"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "60846f2845a9f3f7"
+canonicalSha256: "adc0aa766d09b70d"
 slug: "/fr/docs/stdlib/security/capabilities"
 ---
 
@@ -17,6 +17,12 @@ ou divulguer des données sensibles. Un attribut non reconnu peut être accepté
 avec un avertissement ; une compilation réussie ne garantit pas que
 l’annotation applique une politique.
 Voir le [registre des attributs](/fr/docs/reference/attribute-registry).
+
+Pour les contrôles explicites d’autorisations à l’exécution sur les appels
+système et les portées de ressources, la bibliothèque standard fournit le module
+distinct `core.security.permission` (`check_permission`, `PermissionScope`,
+`PermissionDenied`), qui fonctionne indépendamment des types à capacités au niveau
+des valeurs et des annotations de classification du compilateur.
 
 ## Restrictions de capacités sur les valeurs {#capability-restrictions-on-values}
 

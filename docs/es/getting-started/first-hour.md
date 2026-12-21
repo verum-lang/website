@@ -4,7 +4,7 @@ title: Tu primera hora
 description: "Abre un espacio de trabajo en Studio, ejecuta un programa y un script, y verifica un contrato de función acotado."
 locale: "es"
 canonicalId: "getting-started/first-hour"
-canonicalSha256: "1ad68eed23f4e27b"
+canonicalSha256: "1186caea19151155"
 slug: "/es/docs/getting-started/first-hour"
 ---
 
@@ -118,7 +118,7 @@ verum verify increment.vr --function increment --timeout 15
 ```
 
 El informe debe contener **1 proved, 0 failed, 0 timeout, 0 skipped**. Este es
-un resultado respaldado por el solucionador para la función seleccionada y su
+un resultado del motor de verificación formal para la función seleccionada y su
 contrato declarado bajo el modelo del verificador. No constituye una prueba de
 toda la aplicación, del compilador ni de todo el comportamiento en tiempo de
 ejecución. Un agotamiento de tiempo o una obligación omitida no es una prueba
@@ -128,9 +128,11 @@ Reemplaza `value + 1` por `value - 1` y ejecuta el mismo comando de verificació
 La poscondición falla; el informe proporciona un contraejemplo y el comando
 termina con un error. Restaura la implementación original antes de continuar.
 
-La acción **Check logical declaration** de Studio corresponde al flujo separado
-de pruebas lógicas. Usa el comando CLI anterior para este ejemplo de contrato de
-función; la comprobación del módulo y la ejecución exitosa no lo sustituyen.
+La acción **Check a declaration** de Studio (Alt + Shift + Enter) comprueba
+declaraciones de **Logical theorem** y declaraciones de **Finite function contract**
+(funciones booleanas y de variantes sin campos). Usa el comando CLI `verum verify`
+anterior para contratos de funciones de aritmética entera como `increment`; la
+comprobación del módulo y la ejecución exitosa no sustituyen a la verificación formal.
 
 ## Sigue aprendiendo {#continue-learning}
 

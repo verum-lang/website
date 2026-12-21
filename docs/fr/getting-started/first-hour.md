@@ -4,7 +4,7 @@ title: "Votre première heure"
 description: "Ouvrir un espace de travail Studio, exécuter un programme et un script, et vérifier un contrat de fonction borné."
 locale: "fr"
 canonicalId: "getting-started/first-hour"
-canonicalSha256: "1ad68eed23f4e27b"
+canonicalSha256: "1186caea19151155"
 slug: "/fr/docs/getting-started/first-hour"
 ---
 
@@ -93,11 +93,11 @@ La précondition limite les entrées acceptées à l'intervalle de `0` à `99`, 
 verum verify increment.vr --function increment --timeout 15
 ```
 
-Le rapport doit contenir **1 proved, 0 failed, 0 timeout, 0 skipped**. Il s'agit d'un résultat étayé par le solveur pour la fonction sélectionnée et son contrat déclaré, selon le modèle du vérificateur. Ce n'est pas une preuve de l'application entière, du compilateur ou de tout le comportement à l'exécution. Un dépassement de délai ou une obligation ignorée ne constitue pas une preuve réussie.
+Le rapport doit contenir **1 proved, 0 failed, 0 timeout, 0 skipped**. Il s'agit d'un résultat du moteur de vérification formelle pour la fonction sélectionnée et son contrat déclaré, selon le modèle du vérificateur. Ce n'est pas une preuve de l'application entière, du compilateur ou de tout le comportement à l'exécution. Un dépassement de délai ou une obligation ignorée ne constitue pas une preuve réussie.
 
 Remplacez `value + 1` par `value - 1` et exécutez la même commande de vérification. La postcondition échoue ; le rapport fournit un contre-exemple et la commande se termine avec un code d'échec. Rétablissez l'implémentation d'origine avant de continuer.
 
-L'action **Check logical declaration** de Studio sert au flux distinct des preuves logiques. Utilisez la commande CLI ci-dessus pour cet exemple de contrat de fonction ; la vérification de module et une exécution réussie ne la remplacent pas.
+L'action **Check a declaration** de Studio (`Alt + Maj + Entrée`) vérifie les déclarations **Logical theorem** et les déclarations **Finite function contract** (fonctions booléennes et sur variantes sans champ). Utilisez la commande CLI `verum verify` ci-dessus pour les contrats de fonctions en arithmétique entière tels que `increment` ; la vérification de module et une exécution réussie ne remplacent pas la vérification formelle.
 
 ## Poursuivre l'apprentissage {#continue-learning}
 

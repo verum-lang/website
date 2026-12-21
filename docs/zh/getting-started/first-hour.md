@@ -4,7 +4,7 @@ title: 上手第一小时
 description: "打开 Studio 工作区，运行程序与脚本，并验证一个有界函数契约。"
 locale: "zh"
 canonicalId: "getting-started/first-hour"
-canonicalSha256: "1ad68eed23f4e27b"
+canonicalSha256: "1186caea19151155"
 slug: "/zh/docs/getting-started/first-hour"
 ---
 
@@ -93,11 +93,11 @@ fn main() {
 verum verify increment.vr --function increment --timeout 15
 ```
 
-报告应包含 **1 proved, 0 failed, 0 timeout, 0 skipped**。这是在验证器模型下，针对所选函数及其声明契约的基于求解器的验证结果。它并不构成对整个应用程序、编译器或所有运行时行为的证明。超时或被跳过的验证义务不视为证明成功。
+报告应包含 **1 proved, 0 failed, 0 timeout, 0 skipped**。这是在验证器模型下，针对所选函数及其声明契约的形式化验证引擎结果。它并不构成对整个应用程序、编译器或所有运行时行为的证明。超时或被跳过的验证义务不视为证明成功。
 
 将 `value + 1` 替换为 `value - 1`，然后再次运行同一验证命令。此时后置条件会失败，报告将给出反例，且命令以失败状态退出。在继续之前，请恢复原来的实现。
 
-Studio 中的 **Check logical declaration** 操作服务于另一套独立逻辑证明工作流。对于本节的函数契约示例，请使用上面的 CLI 命令；模块检查和程序运行成功都不能替代它。
+Studio 中的 **Check a declaration** 操作（Alt + Shift + Enter）用于检查**逻辑定理（Logical theorem）**声明和**有限函数契约（Finite function contract）**声明（布尔函数及无字段变体函数）。对于诸如 `increment` 这样的整数算术函数契约，请使用上面的 CLI 命令 `verum verify`；模块检查和程序运行成功都不能替代形式化验证。
 
 ## 继续学习 {#continue-learning}
 

@@ -4,7 +4,7 @@ title: "labels — etiquetas de clasificación en tiempo de ejecución"
 description: "Valores de etiqueta, comparaciones explícitas de flujo y la API del envoltorio Labeled."
 locale: "es"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "93cb7af04a13c730"
+canonicalSha256: "e4d9378061f99f20"
 slug: "/es/docs/stdlib/security/labels"
 ---
 
@@ -19,6 +19,10 @@ la información llegue a un registro (log), una respuesta u otra salida.
 ## Etiquetas y ordenamiento {#labels-and-ordering}
 
 ```verum
+mount core.security.labels.{
+    Label, Labeled, labeled, flows_to, join, combine,
+};
+
 public type Label is
     | Public
     | Internal
@@ -98,6 +102,23 @@ su aplicación disponga de las etiquetas relevantes. Compruebe el resultado ante
 operación cuya política desea hacer cumplir. Dado que el envoltorio no tiene una
 API pública de inspección, no proporciona un adaptador general de registro
 o serialización verificado a través de su interfaz pública.
+
+```verum
+mount core.security.labels.{Label, Labeled, labeled, flows_to, join, combine};
+
+fn main() {
+    assert(flows_to(Label.Public, Label.Secret));
+    assert(!flows_to(Label.Secret, Label.Public));
+
+    let a: Labeled<Int> = labeled(Label.Internal, 10);
+    let b: Labeled<Int> = labeled(Label.Secret, 20);
+    let _sum: Labeled<Int> = combine(a, b, |x, y| x + y);
+
+    let combined_tag = join(Label.Internal, Label.Secret);
+    assert(flows_to(combined_tag, Label.TopSecret));
+    print("labels: ok");
+}
+```
 
 Mantenga los secretos fuera de los registros y las respuestas públicas mediante el código
 de aplicación que produce esas salidas. Crear un `Labeled<T>` no hace que

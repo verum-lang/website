@@ -4,49 +4,41 @@ title: 故障排除
 description: 常见错误及其解决方法。
 locale: "zh"
 canonicalId: "guides/troubleshooting"
-canonicalSha256: "8cab7c3adac74881"
+canonicalSha256: "6a166db2ae730ee5"
 slug: "/zh/docs/guides/troubleshooting"
 ---
 
 # 故障排除 {#troubleshooting}
 
-常见故障的简明排查方案。如需查看特定错误码，请运行
-`verum explain V####`。
+常见故障的简明排查方案。如需查看特定诊断码，请运行
+`verum explain E####`（例如 `verum explain E310` 或
+`verum explain E0601`）。
 
 ## 构建错误 {#build-errors}
 
-### 在调用点违反精化约束 {#refinement-violated-at-call-site}
+### 精化或契约违规 {#refinement-or-contract-violation}
 
-**本节此前曾展示了一段针对该错误的虚构输出记录，现已更正而非直接修补。** 经直接测试：
-一个要求 `b != 0` 的函数在以字面量 `0` 调用时，在 `verum verify` 下报告的是
-`Proved`——而非失败。因此，此前的说法（“SMT 求解器会拒绝未确立的调用点义务”）
-目前无法复现，无论其失败输出形态如何。如果你确实遇到了此类情况，真正的
-`verum verify` 输出是按函数组织的报告并附带原始反例，而不是锚定到源码行的
-`error[...]` 块——真实输出形态（针对后置条件而非前置条件，该部分已独立确认）
-请参见 [工具链 → LSP](/zh/docs/tooling/lsp#diagnostics) 中捕获的示例。
+当 `verum verify` 检测到被违反的后置条件或精化验证义务时，它会输出一份按函数组织的验证报告，其中包含失败的验证义务和反例，而不是 rustc 风格的编译错误块。诊断输出的捕获示例请参见
+[工具链 → LSP](/zh/docs/tooling/lsp#diagnostics)。
 
-如果在调用前收窄值域（`if input != 0 { divide(10,
-input) }`）或将参数类型改为 `Int { self != 0 }`
-后仍无法解决你遇到的问题，说明你发现了一个值得报告的问题，而非已知模式。
+要在调用点满足前置条件或精化义务：
+1. 在调用前通过守卫条件收窄值域（`if input != 0 { divide(10, input) }`），*或者*
+2. 在调用方的参数上携带该精化约束（`input: Int { self != 0 }`）。
 
-### `[V5201]: cannot prove reference is safe for &checked T`（无法证明引用对 `&checked T` 是安全的） {#v5201-cannot-prove-reference-is-safe-for-checked-t}
+### `[E310]: borrow conflict or &checked T may escape`（借用冲突或 `&checked T` 可能逃逸） {#e310-borrow-conflict-or-checked-t-may-escape}
 
-逃逸分析未能将 `&T` 提升为 `&checked T`。你可以选择：
-1. 去掉 `checked`——接受运行时检查（1.2–1.7 ns）；*或者*
-2. 重构调用方式，使引用的目标可被证明为局部作用域内有效。
+逃逸分析未能证明 `&checked T` 引用会停留在其目标的生命周期内（或检测到冲突借用及移动后使用）。你可以选择：
+1. 使用受管引用 `&T` 并接受 CBGR 检查（警告 `W1009` 表示停留在 Tier 0 的引用）；*或者*
+2. 重构调用方式，使引用的目标可被证明为局部且不逃逸。
 
-### `[V4101]: non-exhaustive patterns`（模式覆盖不完整） {#v4101-non-exhaustive-patterns}
+### `[E0601]: non-exhaustive patterns`（模式覆盖不完整） {#e0601-non-exhaustive-patterns}
 
-补全缺失的分支。编译器会输出缺失的模式：
+补全缺失的匹配分支。编译器会报告 `match` 表达式中未被覆盖的模式。
 
-```
-note: pattern `Err(ConnectionError.Timeout { .. })` not covered
-```
+### `[E200]` / `[E203]: import or module not found`（未找到导入项或模块） {#e200-e203-import-or-module-not-found}
 
-### `[V1001]: `mount` target not found`（未找到 `mount` 目标） {#v1001-mount-target-not-found}
-
-路径拼写有误，或该依赖未在 `verum.toml` 中声明。请运行
-`verum check`——它会在编译前校验导入。
+`mount` 路径拼写有误，或该依赖未在 `verum.toml` 中声明。请运行
+`verum check`——它会在代码生成前校验导入与模块解析。
 
 ### `error: linking with `cc` failed`（使用 `cc` 链接失败） {#error-linking-with-cc-failed}
 
@@ -54,32 +46,42 @@ note: pattern `Err(ConnectionError.Timeout { .. })` not covered
 `apt install build-essential`；在 Arch 上运行：`pacman -S base-devel`；在
 macOS 上运行：`xcode-select --install`。
 
-## SMT 问题 {#smt-issues}
+## 验证问题 {#verification-issues}
 
-### “求解器超时” {#the-solver-timed-out}
+### “验证引擎超时” {#the-verification-engine-timed-out}
 
-每条证明义务的默认超时时间为 5 s。常见原因：
+在 `verum.toml` 中，`[verify].solver_timeout_ms` 默认为 `10_000` ms
+（10 s），并附带策略倍率（`fast` 为 0.3×、`thorough` 为 2×、
+`certified` 为 3×、`synthesize` 为 5×）。在命令行中，`verum verify --timeout`
+默认为 `120` 秒。常见超时原因：
+
 - 无界量词：`forall x: Int. P(x)` → 为其添加边界——`forall x in 0..n. P(x)`。
-- 复杂非线性运算：升级为 `@verify(thorough)`——这会让默认适配器与具备
-  CAD 能力的适配器（更擅长非线性算术）竞速求解。
+- 复杂非线性运算：升级为 `@verify(thorough)`，或运行
+  `verum verify --solver portfolio` 以尝试多种验证策略。
 - 缓存了过期结果：运行 `verum clean` 后重试。
 
-按项目提高超时上限：`verum.toml [verify] solver_timeout_ms = 30_000`。
+在 `verum.toml` 中按项目提高超时上限：
 
-### “求解器对证明义务结果不一致” {#solvers-disagreed-on-obligation}
+```toml
+[verify]
+solver_timeout_ms = 30_000
+```
 
-组合求解（portfolio run）发现两个适配器给出了相互矛盾的结果。这种情况非常罕见——
-通常是求解器本身的缺陷。请连同触发失败的源码及证明器跟踪日志
-（`VERUM_TRACE_PROOFS=1 verum verify …`）
-一并提交报告，以便 Verum 团队向上游反馈。
+### “验证后端对证明义务结果不一致” {#verification-backends-disagreed-on-obligation}
 
-### “我能看出证明义务为真，但求解器无法证明” {#i-can-see-my-obligation-is-true-but-the-solver-can-t}
+双引擎交叉验证（`@verify(reliable)` 或 `@verify(certified)`）发现两个独立后端给出了不一致的结果。请采集触发失败的源码，连同验证跟踪日志和导出的查询一并保存，以便排查问题：
+
+```bash
+VERUM_TRACE_PROOFS=1 verum verify file.vr --dump-smt ./smt-dump --solver-protocol
+```
+
+### “我能看出证明义务为真，但自动验证无法证明” {#i-can-see-my-obligation-is-true-but-automated-verification-can-t}
 
 三种解决手段：
-1. **添加一个纯辅助谓词** 来命名关键谓词。求解器可以复用该片段，而无需重新推导。
+1. **添加一个纯辅助谓词** 来命名关键性质，使验证器可以复用该片段，而无需重新推导。
 2. 在 proof 块中 **通过 `have` 提供提示**：
    `have h: x < y by auto;`。
-3. **升级为 `@verify(certified)`** 并手动编写证明。
+3. **升级为 `@verify(proof)`**（如果还需要可导出的证明证书，则使用 `@verify(certified)`）并显式编写策略证明。
 
 ### “无法反射被反射函数 — NotReflectable” {#cannot-reflect-a-reflected-function-notreflectable}
 
@@ -95,21 +97,21 @@ macOS 上运行：`xcode-select --install`。
 
 ### “UseAfterFreeError”（释放后使用错误） {#useafterfreeerror}
 
-CBGR（基于能力与代际的引用）捕获了一个悬垂引用。该错误包含：
-- 指针地址。
-- 期望与实际的代际（generation）及纪元（epoch）。
-- 创建位置与尝试解引用位置的栈回溯。
+CBGR 捕获了一个悬垂引用或无效的代际/纪元头部。
+`UseAfterFreeError` 携带以下信息：
+- 目标类型名（`type_name`）。
+- 期望的代际与纪元（`expected_gen`、`expected_epoch`）以及实际观测到的 `(actual_gen, actual_epoch)` 对（`actual`）。
+- 诊断信息 `description`。
 
-这几乎总是意味着某个 `&unsafe T` 在其目标生命周期结束后仍被持有，
-或者某个引用被存入了静态 / 全局变量并超出了对应内存分配的生命周期。
-请审查该 `&unsafe` 块的 `SAFETY` 注释；确认所声称的不变量确实成立。
+这通常意味着某个 `&unsafe T` 在其目标生命周期结束后仍被持有，某个 Arena 在句柄仍存活时被重置，或者某个引用超出了其对应内存分配的生命周期。请审查每个 `&unsafe` 块的 `SAFETY` 注释，确认所声称的不变量确实成立。
 
 ### “stack overflow”（栈溢出） {#stack-overflow}
 
 递归过深。你可以选择：
-- 改写为迭代形式。
-- 增大栈空间：`verum.toml [runtime] stack_size = 4_194_304`。
-- 对相互递归调用链使用蹦床（trampoline）/ CPS。
+- 改写为带有显式工作列表（worklist）的迭代形式。
+- 在 `verum.toml` 中增大派生任务的栈大小：
+  `[runtime] task_stack_size = 4_194_304`（0 表示使用操作系统默认值）。
+- 对相互递归调用链使用蹦床（trampoline）/ 续延传递风格（CPS）。
 
 ### “attempt to panic during panic”（panic 期间再次触发 panic） {#attempt-to-panic-during-panic}
 
@@ -118,29 +120,36 @@ CBGR（基于能力与代际的引用）捕获了一个悬垂引用。该错误�
 
 ### “nursery task panicked”（nursery 任务发生 panic） {#nursery-task-panicked}
 
-```
-NurseryError.Panic { task_name, info }
+```verum
+NurseryError.Panic(msg)
 ```
 
-在启用 `on_error: cancel_all` 时，同级任务会被取消；nursery
-返回该错误。如果该 panic 可恢复，请使用 `recover { NurseryError.Panic(_) => ... }`
-捕获；否则任其继续传播。
+在启用 `on_error: cancel_all` 时，同级任务会被取消，nursery
+返回 `NurseryError.Panic(msg)`。如果该 panic 可恢复，请使用
+`recover { NurseryError.Panic(msg) => ... }` 捕获；否则任其继续传播。
 
 ## 性能问题 {#performance-issues}
 
 ### “我的热点循环运行很慢” {#my-hot-loop-is-slow}
 
-运行 `verum analyze --escape`：
+运行 `verum analyze --escape` 检查 CBGR 提升率，并查看各个引用停留在 Tier 0 的原因：
 
-```
-function          total   tier0   tier1   tier2   promoted
-tight_loop           48      45       3       0     3/48 (6.3%)
+```text
+  ! tight_loop (src/hot.vr)
+    45 ref(s) at Tier 0
+      - escapes via return/storage: 45
+
+  Summary:
+    Functions analyzed: 1
+    Total references:   48
+    Tier 1 (0ns):       3 (6.2%)
+    Tier 0 (~1.5ns):    45
 ```
 
 较低的提升率意味着大多数 `&T` 引用仍在执行运行时检查。可选方案：
-1. 重构代码使引用不发生逃逸——例如对局部数组进行迭代。
+1. 重构代码使引用不发生逃逸——例如对局部集合或切片进行迭代。
 2. 显式要求使用 `&checked T`；编译器会明确指出为何无法证明其安全性。
-3. 对于已证实为性能热点的内层循环，可使用 `&unsafe T` 并附上 `SAFETY` 论证块。
+3. 对于已证实为性能热点的内层循环，可使用 `&unsafe T` 并附上 `// SAFETY: ...` 论证说明。
 
 ### “构建速度很慢” {#build-is-slow}
 
@@ -148,26 +157,38 @@ tight_loop           48      45       3       0     3/48 (6.3%)
 verum build --timings
 ```
 
-会显示各阶段的耗时。常见瓶颈包括：
-- 在包含大量 `@verify(formal)` 函数的大型文件上执行 Phase 3a 契约或 Phase 4 精化验证：
-  缩小需要 SMT 验证的范围，或仅通过 `[verify.modules.*]` 为确实需要的函数提高
-  `[verify] solver_timeout_ms`。
-- 在大型 cog 上执行 Phase 7（AOT：VBC（Verum 字节码） → LLVM）：在
-  `[profile.release]` 中调大 `codegen_units`（提高并行度，略微减少内联）。
+会输出各阶段的耗时。常见瓶颈包括：
+- 在包含大量 `@verify(formal)` 函数的大型文件上执行契约与精化验证：将形式化验证范围缩小到关键函数，或在 `verum.toml` 中定义具名的 `[verify.profiles.<name>]` 配置并通过 `verum verify --verify-profile <name>` 选择。
+- 在大型 cog 上执行 AOT LLVM 代码生成：在 `[profile.release]` 中调大 `codegen_units`（提高并行度，略微减少跨单元内联）。
 
 ### “Release 二进制文件过大” {#release-binary-too-large}
 
+在 `verum.toml` 中调整发布优化与 LTO 配置：
+
 ```toml
 [profile.release]
-optimize = "aggressive"
-lto      = "full"
-strip    = true
-panic    = "abort"
+opt_level = 3
+lto       = true
+
+[optimization]
+level    = 3
+size_opt = true
+
+[lto]
+enabled = true
+mode    = "full"
+
+[build]
+panic = "abort"
 ```
 
-使用 `verum build --emit-vbc` 导出 VBC，并检查
-`target/release/*.vbc.txt` 中体积过大的函数
-（宏展开过度膨胀是常见原因）。
+在构建时通过 CLI 标志剥离符号：
+
+```bash
+verum build --release --lto full --strip
+```
+
+使用 `verum build --emit-vbc` 导出 VBC，并检查生成的 `.vbc.txt` 反汇编中体积过大的函数（宏展开过度膨胀是常见原因）。
 
 ## 工具链问题 {#toolchain-issues}
 
@@ -182,24 +203,18 @@ source ~/.zshrc
 
 ### “verum.toml not found”（未找到 verum.toml） {#verum-toml-not-found}
 
-你在项目目录之外运行了 `verum build`。请先 `cd` 进入项目目录，
-或指定 `--manifest-path path/to/verum.toml`。
+你在项目目录之外运行了 `verum build`。请先 `cd` 进入项目目录，或以位置参数传入项目路径（或 `.vr` 文件）：`verum build path/to/project`。
 
 ### “LSP 无响应” {#lsp-not-responding}
 
-请在编辑器中检查日志：在 VS Code 中运行 `VerumLSPLog` 命令，或在
-neovim 中运行 `:LspLog`。常见原因：
-- PATH 中的 `verum` 二进制文件不对；请检查 `verum --version`。
+请在编辑器中查看 Verum Language Server 的输出通道（例如 VS Code 中的 Output → Verum Language Server，或 Neovim 中的 `:LspLog`）。常见原因：
+- `PATH` 中的 `verum` 二进制文件不对；请检查 `verum --version`。
 - 工作区缺少 `verum.toml`；LSP 需要项目根目录。
-- 首次打开超大型项目；初始索引可能需要数十秒。
+- 首次打开大型项目；初始索引可能需要数十秒。
 
-### “`@verify(certified)` 需要证明项，但我没有提供” {#verify-certified-needs-a-proof-term-but-i-didn-t-supply-one}
+### “`@verify(proof)` 或 `@verify(certified)` 需要证明项” {#verify-proof-or-verify-certified-needs-a-proof-term}
 
-在本页其他 `error[V####]` 风格示例被证实为格式虚构之前（见上文说明），
-此处原先展示的输出记录并未经过独立复核，因此已直接移除，
-不再未经核验地沿用。如果 `@verify(certified)`
-拒绝了缺少证明项的声明，请先从 `proof by auto` 开始，再逐步细化。参见
-[验证 → 证明](/zh/docs/verification/proofs)。
+要求经内核检查的证明项的策略会拒绝那些缺少证明体且无法自动消除义务的声明。请在定理或引理上从 `proof by auto;` 开始，然后使用策略（`have`、`induction`、`rewrite`、`smt`）逐步细化。参见 [验证 → 证明](/zh/docs/verification/proofs)。
 
 ## 打包与发布问题 {#packaging-issues}
 
@@ -214,14 +229,13 @@ neovim 中运行 `:LspLog`。常见原因：
 
 ### “依赖版本冲突” {#dependency-version-conflict}
 
-```
+```text
 error: conflicting versions
    serde = "1.4"  (required by cog-a)
    serde = "2.0"  (required by cog-b)
 ```
 
-将 cog-a 升级到使用 serde 2.0（如有提供），或在 `[overrides]` 中将 cog-b
-固定到与 serde 1.4 兼容的版本。
+在各 cog 的 `[dependencies]` 中统一版本约束（例如将 `cog-a` 升级到兼容 `2.0` 的版本，或为 `cog-b` 选择兼容的版本），然后运行 `verum deps update` 刷新 `Verum.lock`。
 
 ## 编译器崩溃（panic、SIGSEGV 等） {#compiler-crashes-panics-sigsegv}
 
@@ -278,7 +292,7 @@ verum diagnose submit --dry-run                  # 或交由 gh 提交
 
 ## 获取更多帮助 {#getting-more-help}
 
-- `verum explain V####` — 查看错误码的详细说明。
+- `verum explain E####` — 查看诊断码的详细说明。
 - [崩溃诊断](/zh/docs/tooling/diagnostics) — 报告、面包屑追踪与信号处理。
 - [术语表](/zh/docs/reference/glossary) — 所有术语的完整定义。
 - [常见问题](/zh/docs/guides/faq) — 常见概念性问题。

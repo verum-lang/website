@@ -3,7 +3,7 @@ title: Colecciones
 description: "List, Map, Set, Deque, BinaryHeap, BTreeMap: modismos y recetas para cada operación."
 locale: "es"
 canonicalId: "cookbook/collections"
-canonicalSha256: "4cf3bcf9fa66f60e"
+canonicalSha256: "8ed12a28aaee2d4b"
 slug: "/es/docs/cookbook/collections"
 ---
 
@@ -11,8 +11,9 @@ slug: "/es/docs/cookbook/collections"
 
 Las colecciones estándar de Verum — `List`, `Map`, `Set`, `Deque`,
 `BinaryHeap`, `BTreeMap`, `BTreeSet` — comparten un esquema coherente
-de nombres semánticamente honesto. Toda colección implementa
-`Iterator`, `IntoIterator`, `Clone`, `Debug`, `Eq` y `Default`.
+de nombres semánticamente honesto. Las colecciones implementan
+`IntoIterator`, `Clone`, `Debug`, `Eq` y `Default`, y exponen iteradores
+`.iter()` / `.iter_mut()`.
 
 Para consultar la superficie normativa de API de cada tipo, véase
 [`stdlib/collections`](/es/docs/stdlib/collections).
@@ -24,10 +25,10 @@ Para consultar la superficie normativa de API de cada tipo, véase
 let xs: List<Int> = List.new();
 let xs: List<Int> = [];
 
-// Literal
+// Literal y constructor explícito
 let xs = [1, 2, 3, 4, 5];                    // literal de lista
 let ys = [0; 10];                             // 10 copias de 0
-let zs = [1, 2, 3];                      // macro de lista heredada
+let zs = List.from([1, 2, 3]);               // constructor explícito desde un arreglo
 
 // Desde iterador
 let fibs: List<Int> = (0..10).map(|n| fib(n)).collect();
@@ -50,7 +51,7 @@ let s = Set.new();
 let s = Set.from([1, 2, 3]);
 
 let d = Deque.new();
-let d = Deque.from_list(list);
+let d = Deque.from_list(&list);
 ```
 
 ## Acceso {#access}
@@ -59,18 +60,19 @@ Las formas de llamada siguientes son extractos de referencia de API, no programa
 
 ```verum
 xs[0]                                // entra en pánico si está fuera de rango
-xs.get(i)                            // -> Maybe<&T>
-xs.first() / xs.last()               // -> Maybe<&T>
+xs.get(i)                            // -> Maybe<T>
+xs.get_mut(i)                        // -> Maybe<&mut T>
+xs.first() / xs.last()               // -> Maybe<T>
 
 map[key]                             // entra en pánico si falta
 map.get(key)                         // -> Maybe<V>
 map.get_mut(&key)                    // -> Maybe<&mut V>, K: Clone
 map.contains_key(key) -> Bool
 
-set.contains(&value) -> Bool
+set.contains(value) -> Bool
 ```
 
-Prefiere `.get` frente a `[]` cuando la clave pueda estar ausente: `.get`
+Prefiere `.get` frente a `[]` cuando el índice o la clave puedan estar ausentes: `.get`
 devuelve `Maybe` y hace cortocircuito de forma elegante con `?`.
 
 ### Valores de `Map` y acceso mutable {#map-values-and-mutable-access}
@@ -127,7 +129,7 @@ map.insert(key, value) -> Maybe<V>  // devuelve el valor anterior
 map.remove(key) -> Maybe<V>
 
 set.insert(value) -> Bool           // true si se acaba de insertar
-set.remove(&value) -> Bool          // true si estaba presente
+set.remove(value) -> Bool           // true si estaba presente
 ```
 
 ## La API `entry` {#the-entry-api}
@@ -228,11 +230,11 @@ let primes: List<Int> = (2..1000)
     .take(100)
     .collect();
 
-// Agrupar es un método sobre la LIST, no un adaptador de iterador: no
+// Agrupar es un método sobre `List`, no un adaptador de iterador: no
 // existe `into_group_map`. `group_by` devuelve directamente un `Map<K, List<T>>`,
 // así que un conteo es `len()` sobre cada grupo.
-let groups: Map<Text, List<Email>> = emails.group_by(|e| e.domain());
-let by_domain: Map<Text, Int> = groups
+let groups: Map<Int, List<Text>> = words.group_by(|w| w.len());
+let by_len: Map<Int, Int> = groups
     .into_iter()
     .map(|(k, vs)| (k, vs.len()))
     .collect();
@@ -249,9 +251,9 @@ let counts: Map<Text, Int> = words
     });
 ```
 
-Esto usa la API `entry`, así que arrastra la misma limitación que
-[La API `entry`](#the-entry-api) arriba: no se ejecuta
-hoy. `get_or` + `insert` dentro del `fold` funciona.
+Esto usa la API `entry`, así que conlleva la misma limitación del intérprete que
+[La API `entry`](#the-entry-api) arriba; usa `get_or` + `insert` dentro del
+`fold` en su lugar.
 
 O con una comprensión:
 
@@ -273,7 +275,7 @@ let grouped: Map<Category, List<Item>> =
 
 `core.collections` incluye dos funciones libres `group_by` además del
 método, y difieren en lo que devuelven: la de `map.vr` toma
-un ITERADOR y devuelve `Map<K, List<T>>`, mientras que la de `list.vr` toma un
+un iterador y devuelve `Map<K, List<T>>`, mientras que la de `list.vr` toma un
 `&List` y devuelve `List<(K, List<T>)>` — una lista de asociación, no un
 mapa. Elige según el tipo de retorno que desees.
 
@@ -312,28 +314,37 @@ Para los K elementos mayores, `BinaryHeap` es O(n log k), no O(n log n):
 
 ```verum
 // `BinaryHeap` ya incluye `top_k` y `bottom_k`; esta es la forma que
-// tienen, conservada porque escribirla es como se aprende el truco de `Reverse`.
+// tienen, conservada porque escribirla muestra el envoltorio `Reverse`.
 // Recurre a `heap.top_k(k)` en código real.
-fn top_k<T: Ord>(items: &List<T>, k: Int) -> List<T> {
+fn top_k<T: Ord + Clone>(items: &List<T>, k: Int) -> List<T> {
     let mut heap: BinaryHeap<Reverse<T>> = BinaryHeap.with_capacity(k);
     for item in items.iter() {
-        heap.push(Reverse(item.clone()));
+        heap.push(Reverse.new(item.clone()));
         if heap.len() > k { heap.pop(); }
     }
-    heap.into_sorted_list().into_iter().map(|Reverse(x)| x).collect()
+    heap.into_sorted_list().into_iter().map(|r| r.into_inner()).collect()
 }
 ```
 
 `Reverse<T>` convierte un max-heap en un min-heap. `BinaryHeap` (máximo por
-defecto) + `Reverse` es la forma idiomática de top-K.
+defecto) + `Reverse` es el patrón idiomático de top-K.
 
 ## Deduplicación {#deduplication}
 
 ```verum
-// Conserva el orden:
-let deduped: List<_> = xs.iter().cloned().collect<Set<_>>().into_iter().collect();
+// Conserva el orden de primera aparición:
+let mut seen: Set<Int> = Set.new();
+let mut deduped: List<Int> = List.new();
+for x in &xs {
+    if seen.insert(*x) {
+        deduped.push(*x);
+    }
+}
 
-// Ordenado:
+// Elementos únicos sin orden (el Set por hash no conserva el orden):
+let unique: Set<Int> = xs.iter().cloned().collect();
+
+// En orden clasificado:
 xs.sort();
 xs.dedup();                           // elimina duplicados consecutivos
 
@@ -343,20 +354,26 @@ xs.dedup_by_key(|x| x.id);
 
 ## Ventanas deslizantes y bloques {#sliding-windows-and-chunks}
 
-```verum
-xs.windows(3)                         // &[T; 3]... para cada ventana de tamaño 3
-  .map(|w| w.iter().sum<Int>())
-  .collect<List<_>>()
+En `List<T>`, `windows` y `chunks` devuelven un `List<List<T>>` de forma inmediata
+(requiere `T: Clone`). En porciones (`&[T]`), devuelven iteradores perezosos `Windows<T>`
+y `Chunks<T>` que producen `&[T]`:
 
-xs.chunks(5)                          // &[T]... bloques fijos
-  .for_each(|chunk| process(chunk))
+```verum
+let sums: List<Int> = xs.windows(3)   // List<List<Int>>
+    .iter()
+    .map(|w| w.iter().fold(0, |acc, x| acc + *x))
+    .collect();
+
+for chunk in xs.chunks(5).iter() {    // List<List<T>>
+    process(chunk);
+}
 ```
 
 ## Operaciones de conjuntos {#set-operations}
 
 ```verum
 let a: Set<Int> = Set.from([1, 2, 3]);
-let b: Set<Int> = Set.of(2, 3, 4);
+let b: Set<Int> = Set.from([2, 3, 4]);
 
 // Los cuatro devuelven un `Set<T>` directamente — construido de forma inmediata, no una vista perezosa.
 // Aquí no hay ningún iterador al que hacer `.cloned().collect()`.
@@ -454,9 +471,9 @@ bytes crudos contiguos.
 Desplaza todos los elementos posteriores. Para una eliminación en O(1) que no preserva
 el orden, usa `.swap_remove(i)`.
 
-### `map[&k]` entra en pánico si falta {#map-k-panics-on-missing}
+### `map[key]` entra en pánico si falta {#map-key-panics-on-missing}
 
-Usa `.get(&k)` y `match`/`?` en lugar de `map[&k]` en código de
+Usa `.get(key)` y `match`/`?` en lugar de `map[key]` en código de
 producción.
 
 ### Invalidación de iteradores {#iterator-invalidation}
@@ -464,7 +481,7 @@ producción.
 Mutar una `List` o un `Map` invalida los préstamos hacia ella:
 
 ```verum
-let first = xs.first();               // &T
+let first = &xs[0];                   // &T
 xs.push(value);                       // ERROR DE COMPILACIÓN: &xs activo
 ```
 

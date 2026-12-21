@@ -4,7 +4,7 @@ title: "Ihre erste Stunde"
 description: "Einen Studio-Workspace öffnen, ein Programm und ein Skript ausführen sowie einen begrenzten Funktionsvertrag verifizieren."
 locale: "de"
 canonicalId: "getting-started/first-hour"
-canonicalSha256: "1ad68eed23f4e27b"
+canonicalSha256: "1186caea19151155"
 slug: "/de/docs/getting-started/first-hour"
 ---
 
@@ -111,8 +111,8 @@ Starten Sie die Verifikation dieser Funktion im Terminal:
 verum verify increment.vr --function increment --timeout 15
 ```
 
-Der Bericht sollte **1 proved, 0 failed, 0 timeout, 0 skipped** enthalten. Dies ist ein Solver-gestütztes
-Ergebnis für die ausgewählte Funktion und ihren angegebenen Vertrag unter dem Modell des Verifizierers. Es ist
+Der Bericht sollte **1 proved, 0 failed, 0 timeout, 0 skipped** enthalten. Dies ist ein Ergebnis der
+formalen Verifikations-Engine für die ausgewählte Funktion und ihren angegebenen Vertrag unter dem Modell des Verifizierers. Es ist
 kein Beweis für die gesamte Anwendung, den Compiler oder jedes Laufzeitverhalten. Ein Timeout oder eine
 übersprungene Verpflichtung ist kein erfolgreicher Beweis.
 
@@ -120,9 +120,11 @@ Ersetzen Sie `value + 1` durch `value - 1` und führen Sie denselben Verifikatio
 Nachbedingung schlägt fehl; der Bericht liefert ein Gegenbeispiel und der Befehl beendet sich mit einem
 Fehlerstatus. Stellen Sie die ursprüngliche Implementierung wieder her, bevor Sie fortfahren.
 
-Die Studio-Aktion **Check logical declaration** dient dem separaten Workflow für logische Beweise. Verwenden Sie
-für dieses Funktionsvertrags-Beispiel den obigen CLI-Befehl; Modulprüfung und erfolgreiche Ausführung ersetzen
-diesen nicht.
+Die Studio-Aktion **Check a declaration** (Alt + Umschalt + Eingabe) prüft Deklarationen vom Typ
+**Logical theorem** sowie **Finite function contract** (boolesche Funktionen und Funktionen über
+feldfreien Varianten). Verwenden Sie den obigen CLI-Befehl `verum verify` für Funktionsverträge mit
+Ganzzahlarithmetik wie `increment`; Modulprüfung und erfolgreiche Ausführung ersetzen keine formale
+Verifikation.
 
 ## Weiterlernen {#continue-learning}
 

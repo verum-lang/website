@@ -4,7 +4,7 @@ title: "labels — 実行時分類タグ"
 description: "ラベル値、明示的なフロー比較、および Labeled ラッパー API。"
 locale: "ja"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "93cb7af04a13c730"
+canonicalSha256: "e4d9378061f99f20"
 slug: "/ja/docs/stdlib/security/labels"
 ---
 
@@ -15,6 +15,10 @@ slug: "/ja/docs/stdlib/security/labels"
 ## ラベルと順序 {#labels-and-ordering}
 
 ```verum
+mount core.security.labels.{
+    Label, Labeled, labeled, flows_to, join, combine,
+};
+
 public type Label is
     | Public
     | Internal
@@ -69,6 +73,23 @@ public fn join(a: Label, b: Label) -> Label;
 ## アプリケーションでのラベルの使用 {#using-labels-in-an-application}
 
 アプリケーションが関連するタグを持っている場面で、明示的な分類の判断を行うために `Label` と `flows_to` を使用します。ポリシーを強制したい操作の前に結果を確認してください。このラッパーにはパブリックな検査 API がないため、そのパブリックインターフェースを通じた汎用的なチェック付きロギングやシリアライゼーションのアダプターは提供されません。
+
+```verum
+mount core.security.labels.{Label, Labeled, labeled, flows_to, join, combine};
+
+fn main() {
+    assert(flows_to(Label.Public, Label.Secret));
+    assert(!flows_to(Label.Secret, Label.Public));
+
+    let a: Labeled<Int> = labeled(Label.Internal, 10);
+    let b: Labeled<Int> = labeled(Label.Secret, 20);
+    let _sum: Labeled<Int> = combine(a, b, |x, y| x + y);
+
+    let combined_tag = join(Label.Internal, Label.Secret);
+    assert(flows_to(combined_tag, Label.TopSecret));
+    print("labels: ok");
+}
+```
 
 出力を生成するアプリケーションコードを通じて、シークレットがログや公開レスポンスに含まれないようにしてください。`Labeled<T>` を作成してもロガーがそのタグを追跡するようにはならず、また通常の `Text` がこのラッパーを通過したからといって静的に制限された型になるわけでもありません。
 

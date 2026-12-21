@@ -1,16 +1,18 @@
 ---
 sidebar_position: 14
 title: "capabilities — サポートされる境界"
-description: "値レベルのケイパビリティ制限、未サポートの認可アノテーション、および実行時分類ラベルとの違い。"
+description: "値レベルのケイパビリティ制限、実行時パーミッションゲーティング、未サポートの認可アノテーション、および実行時分類ラベルとの違い。"
 locale: "ja"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "60846f2845a9f3f7"
+canonicalSha256: "adc0aa766d09b70d"
 slug: "/ja/docs/stdlib/security/capabilities"
 ---
 
 # ケイパビリティと分類境界 {#capabilities-and-classification-boundaries}
 
 `core.security.capabilities` は利用可能な標準ライブラリモジュールではなく、`@cap(...)` も組み込みの認可契約ではありません。誰が関数を呼び出せるか、あるいは機密データを公開できるかを定めるためにこれらを使用しないでください。未認識の属性は警告付きで受理される場合がありますが、コンパイルが成功しても、そのアノテーションがポリシーを強制することにはなりません。[属性レジストリ](/ja/docs/reference/attribute-registry)を参照してください。
+
+システムコールおよびリソーススコープに対する明示的な実行時パーミッションチェックのために、標準ライブラリは別個のモジュール `core.security.permission`（`check_permission`、`PermissionScope`、`PermissionDenied`）を提供しています。これは値レベルのケイパビリティ型やコンパイラの分類アノテーションとは独立して動作します。
 
 ## 値に対するケイパビリティ制限 {#capability-restrictions-on-values}
 

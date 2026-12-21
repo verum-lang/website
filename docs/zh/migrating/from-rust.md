@@ -4,7 +4,7 @@ title: 从 Rust 迁移
 description: 面向从 Rust 迁移至 Verum 开发者的逐概念对照指南。
 locale: "zh"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "2b6a16819051d417"
+canonicalSha256: "75031d76dd7f4d02"
 slug: "/zh/docs/migrating/from-rust"
 ---
 
@@ -26,7 +26,7 @@ Rust 开发者会对 Verum 倍感亲切。下方的宏观对照表可以帮助�
 | `Result<T, E>` | `Result<T, E>`（相同） |
 | `Box<T>` | `Heap<T>` |
 | `Arc<T>` | `Shared<T>` |
-| `Rc<T>` | `Rc<T>`（相同） |
+| `Rc<T>` | `Shared<T>`（原子引用计数；没有单独的非原子 `Rc`） |
 | `Vec<T>` | `List<T>` |
 | `String`, `&str` | `Text`, `&Text` |
 | `HashMap<K, V>` | `Map<K, V>` |
@@ -37,7 +37,7 @@ Rust 开发者会对 Verum 倍感亲切。下方的宏观对照表可以帮助�
 | `#[derive(Clone)]` | `@derive(Clone)` |
 | `#[cfg(feature = "x")]` | `@cfg(feature = "x")` |
 | `#[inline]`, `#[cold]` | `@inline`, `@cold` |
-| `println!("{x}")` | `print(&f"{x}")` —— 函数 + 格式化字面量 |
+| `println!("{x}")` | `print(f"{x}")` —— 函数 + 格式化字面量 |
 | `format!("x = {}", x)` | `f"x = {x}"` —— 字面量，无需宏 |
 | `panic!("msg")` | `panic("msg")` |
 | `assert!(cond)` | `assert(cond)` |
@@ -48,11 +48,11 @@ Rust 开发者会对 Verum 倍感亲切。下方的宏观对照表可以帮助�
 | `?` operator | `?` 运算符（相同） |
 | `async fn f() -> T` | `async fn f() -> T`（相同） |
 | `.await` | `.await`（相同） |
-| `use std::collections::*;` | `mount std.collections.*;` |
+| `use std::collections::*;` | `mount core.collections.*;` |
 | `mod foo;` | `module foo;` |
 | `pub`, `pub(crate)`, `pub(super)` | `public`（`pub` 为受支持的同义词）、`public(cog)`、`public(super)` |
-| （无等价语法） | `pub(in path)` —— 限定到具名子树 |
-| （无等价语法） | `protected` —— 当前访问检查器将其限定在定义模块内 |
+| （无等价语法） | `public(in path)` —— 限定到具名子树 |
+| （无等价语法） | `protected` —— 访问检查器将其限定在定义模块内 |
 | `unsafe { ... }` | `unsafe { ... }`（相同） |
 | `&T` | `&T`（但受 CBGR 检查） |
 | `&'a T` | `&T` —— 解引用由 CBGR 检查；`'a` 可通过解析但会被丢弃 |
@@ -60,7 +60,7 @@ Rust 开发者会对 Verum 倍感亲切。下方的宏观对照表可以帮助�
 | （无等价语法） | `&unsafe T` —— 无检查的零开销引用 |
 | `*const T`, `*mut T` | `*const T`, `*mut T`（相同） |
 
-可见性拼写相近并不代表访问规则与 Rust 完全相同。`pub(super)` 仅授予直接父模块访问权限。`internal` 不同于 `pub(cog)`，仍然限定于定义模块内；在当前检查下，`protected` 也不会向实现类型或子模块开放访问权限。源码导入路径与项目加载路径在保留受限声明的方式上也存在差异。在将这些修饰符作为导入边界依赖之前，请参阅[模块 → 可见性](/zh/docs/language/modules#visibility)。
+可见性拼写相近并不代表访问规则与 Rust 完全相同。`public(super)`（`pub(super)`）仅授予直接父模块访问权限。`internal` 不同于 `public(cog)`，仍然限定于定义模块内；在访问检查中，`protected` 也不会向实现类型或子模块开放访问权限。源码导入路径与项目加载路径在保留受限声明的方式上也存在差异。在将这些修饰符作为导入边界依赖之前，请参阅[模块 → 可见性](/zh/docs/language/modules#visibility)。
 
 ---
 
@@ -70,7 +70,7 @@ Rust 开发者会对 Verum 倍感亲切。下方的宏观对照表可以帮助�
 
 **函数签名中无需生命周期标注。** CBGR（基于能力与代际的引用）的运行时代际检查接管了 Rust 生命周期分析在编译期静态追踪的工作。语法上仍然接受生命周期参数 —— `fn f<'a>(x: &'a T)` 可以正常解析 —— 但生命周期标注会被直接丢弃且不产生任何约束，因此它并不是用来绕过 CBGR 无法表达情形的逃生舱口。当你希望编译器拒绝任何需要运行时检查的代码时，请使用 `&checked T`。
 
-**三层引用模型。** `&T` 受 CBGR 检查（在 `production_targets` 基准测试中测得每次解引用为 1.2–1.7 ns —— 本质上是一次缓存行局部的代际与纪元比对）。逃逸分析会在编译期将大多数 `&T` 提升为 `&checked T`（零开销）。当你希望编译器明确拒绝原本必须退化为运行时检查的代码时，请**显式**使用 `&checked T`。`&unsafe T` 则用于 FFI 和底层原语。
+**三层引用模型。** `&T` 受 CBGR 检查（< 15 ns 设计预算，每次解引用通常为 1–2 ns —— 本质上是一次缓存行局部的代际与纪元比对）。逃逸分析会在编译期将大多数 `&T` 提升为 `&checked T`（零开销）。当你希望编译器明确拒绝原本必须退化为运行时检查的代码时，请**显式**使用 `&checked T`。`&unsafe T` 则用于 FFI 和底层原语。
 
 **告别“与借用检查器搏斗”。** Rust 开发者过去必须为满足生命周期而重构的大多数代码，Verum 都能直接接受 —— 代价仅是极小的运行时开销，而且逃逸分析往往还能将其消除。
 
@@ -112,7 +112,7 @@ trait Display {
 // Verum
 type Display is protocol {
     fn fmt(&self, f: &mut Formatter) -> FmtResult;
-}
+};
 ```
 
 `trait` → `type ... is protocol`。关联类型写作 `type Item;`（相同）。默认方法直接写在协议体中。
@@ -122,10 +122,10 @@ type Display is protocol {
 ```verum
 type Ord is protocol extends Eq {
     fn cmp(&self, other: &Self) -> Ordering;
-}
+};
 ```
 
-**一致性（Coherence）**：与 Rust 相同的“孤儿规则” —— 协议或类型至少有一个应属于提供实现的 cog。迁移前需要注意的一点差异是：对于 rustc 会直接报错的违规，Verum 目前仅发出*警告*，因此原本被 `cargo` 拒绝的孤儿 impl 在这里能够通过编译。请将该警告视为未来必然会成为的错误来对待。
+**一致性（Coherence）**：与 Rust 相同的“孤儿规则” —— 协议或类型至少有一个应属于提供实现的 cog。迁移前需要注意的一点差异是：对于 rustc 会直接报错的违规，Verum 会发出*警告*，因此原本被 `cargo` 拒绝的孤儿 impl 在这里能够通过编译。请将该警告视为应当解决的错误来对待。
 
 ---
 
@@ -133,8 +133,8 @@ type Ord is protocol extends Eq {
 
 - `Result<T, E>` —— 完全相同的 API（`map`、`map_err`、`and_then`、`or_else`、`unwrap`、`unwrap_or_else`、`?`）。
 - `Option<T>` → `Maybe<T>` —— 完全相同的 API。
-- 类似 `thiserror` 的错误枚举：使用 `@derive(Debug, Display, Error)`。
-- `anyhow::Error`：使用 `core.base.result.Error`（轻量级兜底错误：仅包含单个 `message: Text` 字段），并在需要精细区分的场景搭配自定义类型化错误。
+- 类似 `thiserror` 的错误和类型：使用 `@derive(Debug, Display, Error)`。
+- `anyhow::Error`：使用 `core.base.result.Error`（也导出为 `core.base.Error` —— 携带 `message: Text` 的轻量级兜底错误），并在需要精细区分的场景搭配自定义类型化错误。
 
 **`throws(E)`**：用于声明函数可能抛出特定类型的错误 —— 类似 Swift 6。函数体内使用 `throw E`，向上传播使用 `?`。
 
@@ -163,9 +163,9 @@ struct Foo { ... }
 
 ```verum
 // Verum
-print(&f"hi {x}");             // 函数调用 + 格式化字面量
+print(f"hi {x}");              // 函数调用 + 格式化字面量
 let s = f"hi {x}";             // 通过格式化字面量生成 Text
-[1, 2, 3];                     // 数组字面量，完全不需要宏
+let xs = [1, 2, 3];            // 列表字面量，完全不需要宏
 @derive(Clone)
 type Foo is { ... };            // 属性
 ```
@@ -180,7 +180,7 @@ type Foo is { ... };            // 属性
 - `tokio::spawn` → `spawn`。
 - `tokio::task::JoinHandle` → `JoinHandle<T>`。
 - `futures::select!` → `select { ... }` —— 无需宏，是原生关键字表达式。
-- `tokio::sync::mpsc::channel` → `channel::<T>(capacity)`。
+- `tokio::sync::mpsc::channel` → `bounded<T>(capacity)`（无界通道则使用 `channel<T>()`）。
 - `tokio::time::sleep` → `sleep(duration).await`。
 - `async_scoped` / `tokio_scoped` → 内置 `nursery { ... }` —— 完整的结构化并发。
 - 无需为 async-trait 手动装箱 `Pin<Box<Future>>` —— 协议原生支持异步方法。
@@ -202,7 +202,7 @@ tier = "aot"
 heap_policy = "adaptive"     # 或在代码中使用 @cfg(runtime = "embedded")
 ```
 
-不再需要 `#![no_std]`，而是声明 `systems` 配置文件，并用 `@cfg(runtime = "embedded")` 门控需要分配器的代码。当嵌入式配置激活时，编译器会将堆分配类型替换为栈分配的等价实现，并仅链接 `core`（不链接 `std`）。
+不再需要 `#![no_std]`，而是声明 `systems` 配置文件，并用 `@cfg(runtime = "embedded")` 门控需要分配器的代码。Verum 的标准库统一组织在 `core` 下；当嵌入式运行时配置激活时，依赖操作系统的运行时层会被省略，嵌入式代码以栈或自定义分配器存储为目标。
 
 ---
 
@@ -222,21 +222,21 @@ heap_policy = "adaptive"     # 或在代码中使用 @cfg(runtime = "embedded")
 fn divide(a: Int, b: Int { self != 0 }) -> Int { a / b }
 ```
 
-类型系统会拒绝无法证明 `b != 0` 的调用方。SMT 求解器会在力所能及之处自动完成证明；控制流分析会沿控制流收窄类型；在编译器无法证明的位置，你会收到一份附带反例的详细错误报告。
+类型系统会拒绝无法证明 `b != 0` 的调用方。形式化验证引擎会在力所能及之处自动完成证明；控制流分析会沿控制流收窄类型；在编译器无法证明的位置，你会收到一份附带反例的详细诊断报告。
 
 **契约**：
 
 ```verum
 fn sqrt(x: Float { self >= 0.0 }) -> Float
-    where ensures result * result == x    // 近似等价；由 SMT 检查
+    where ensures result * result == x    // 静态验证
 { ... }
 ```
 
 循序渐进地引入验证：
 1. 从 `@verify(runtime)` 起步 —— 将精化作为运行时断言。
 2. 在关键不变量处添加精化类型。
-3. 升级至 `@verify(formal)` —— 由 SMT 证明所有验证义务。
-4. 对关键代码，使用 `@verify(thorough)` 通过多个求解器适配器交叉验证。
+3. 升级至 `@verify(formal)` —— 由形式化验证引擎证明所有验证义务。
+4. 按需进一步升级：使用 `@verify(thorough)` 进行强制性的不变量、帧条件与终止性检查，使用 `@verify(reliable)` 进行独立双引擎交叉验证，或使用 `@verify(certified)` 生成经内核检查的可导出证明证书。
 
 请参阅[渐进式验证](/zh/docs/verification/gradual-verification)。
 
@@ -250,7 +250,7 @@ fn sqrt(x: Float { self >= 0.0 }) -> Float
 | `cargo build` | `verum build` |
 | `cargo run` | `verum run` |
 | `cargo test` | `verum test`（兼容 libtest 风格的标志集；见下文） |
-| `cargo bench` | `verum bench`（Criterion 风格的时间预算与基线） |
+| `cargo bench` | `verum bench`（时间预算采样、性能基线） |
 | `proptest!` macro | `@property fn(args)` 属性 —— 内置，无需额外 crate |
 | `cargo-llvm-cov` | `verum test --coverage` + `llvm-cov` |
 | `cargo check` | `verum check` |
@@ -297,7 +297,7 @@ fn add_works() { assert_eq(1 + 2, 3); }
 fn slow_test() { /* … */ }
 
 @property
-fn add_commutes(a: Int{ it >= 0 }, b: Int{ it >= 0 }) {
+fn add_commutes(a: Int { self >= 0 }, b: Int { self >= 0 }) {
     assert_eq(a + b, b + a);
 }
 ```
@@ -307,7 +307,7 @@ fn add_commutes(a: Int{ it >= 0 }, b: Int{ it >= 0 }) {
 - **没有 `#[cfg(test)]`** —— 测试存放在 `tests/` 目录下，从不内联在源码中。按文件组织取代了 `mod tests` 样板代码。
 - **没有 `proptest!` 宏块** —— `@property` 只是加在普通函数上的普通属性。精化类型会直接驱动数据生成器，省去了绝大部分 `Strategy` 样板代码。
 - **内置回归数据库** —— 失败的随机种子会持久化到 `target/test/pbt-regressions.json` 并在后续测试中优先回放；可将其提交以获得永久 CI 覆盖。不再需要类似 `proptest-regressions/` 的独立文件。
-- **内置性能基线** —— 二进制文件自带 `verum bench --save-baseline main`、`--baseline main`、`--noise-threshold 5.0`。目前尚未提供 Criterion 风格的 HTML 报告；JSON / Markdown / CSV 已能满足大多数需求。
+- **内置性能基线** —— 二进制文件自带 `verum bench --save-baseline main`、`--baseline main`、`--noise-threshold 5.0`。输出格式涵盖 `table`、`json`、`csv` 和 `markdown`。
 - **输出格式**：`--format pretty | terse | json | junit | tap | sarif`。无需 `cargo2junit` 或 `tap-junit` 等适配器。
 
 完整参考请参阅 **[工具链 → 测试](/zh/docs/tooling/testing)**；**[教程 → 测试实战](/zh/docs/tutorials/testing-walkthrough)** 中的演练则对应了 Rust 开发者熟悉的测试驱动开发流程。
@@ -317,10 +317,10 @@ fn add_commutes(a: Int{ it >= 0 }, b: Int{ it >= 0 }) {
 ## 常见初期困惑 {#common-first-pain-points}
 
 1. **“为什么没有生命周期？”** —— CBGR 在运行时处理大多数情况。需要编译器保证零开销时，请使用 `&checked T`。
-2. **“为什么构造器要用点号？”** —— 变体与关联函数都位于类型的命名空间下（`Shape.Circle { ... }`、`List.new()`）。这在记录、枚举与协议间保持一致。
+2. **“为什么构造器要用点号？”** —— 变体与关联函数都位于类型的命名空间下（`Shape.Circle { ... }`、`List.new()`）。这在记录、和类型与协议间保持一致。
 3. **“`cargo add` 在哪里？”** —— `verum deps add <dep>`。依赖操作动词位于 `deps` 下（`add` / `remove` / `update` / `list`），注册表操作动词则位于 `package` 下（`publish` / `search` / `install`）。
 4. **“如何表示 `Box<dyn Trait>`？”** —— `Heap<dyn Protocol>`。
-5. **“`mem::replace` 在哪里？”** —— `core.intrinsics.memory.replace`。至于 `std::mem::take`，目前没有通用的等价函数；`Maybe<T>` 提供了 `take(&mut self) -> Maybe<T>`，其他位置请使用 `replace` 并传入你想留下的值。（注意 `List.take(n)` 与此无关 —— 它返回前 `n` 个元素。）
+5. **“`mem::replace` / `mem::take` 在哪里？”** —— `core.base.memory.replace`（也可通过 `core.intrinsics.memory.replace` 访问）会原地替换一个值并返回旧值；`core.base.memory.take` 会用 `T.default()` 替换实现了 `Default` 的值并返回旧值。`Maybe<T>` 也提供了 `take(&mut self) -> Maybe<T>`。（注意 `List.take(n)` 与此无关 —— 它返回前 `n` 个元素。）
 6. **“为什么用 `f"{x}"` 而不是 `format!("{x}")`？”** —— 格式化字符串是字面量，而非宏，由编译器直接校验。
 
 ---

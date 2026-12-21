@@ -3,13 +3,13 @@ title: コレクション
 description: List、Map、Set、Deque、BinaryHeap、BTreeMap — あらゆる操作のためのイディオムとレシピ。
 locale: "ja"
 canonicalId: "cookbook/collections"
-canonicalSha256: "4cf3bcf9fa66f60e"
+canonicalSha256: "8ed12a28aaee2d4b"
 slug: "/ja/docs/cookbook/collections"
 ---
 
 # コレクション {#collections}
 
-Verum の標準コレクション（`List`、`Map`、`Set`、`Deque`、`BinaryHeap`、`BTreeMap`、`BTreeSet`）は、一貫した意味論的誠実性（semantic honesty）に基づく命名体系を共有しています。すべてのコレクションは `Iterator`、`IntoIterator`、`Clone`、`Debug`、`Eq`、`Default` を実装しています。
+Verum の標準コレクション（`List`、`Map`、`Set`、`Deque`、`BinaryHeap`、`BTreeMap`、`BTreeSet`）は、一貫した意味論的誠実性（semantic honesty）に基づく命名体系を共有しています。コレクションは `IntoIterator`、`Clone`、`Debug`、`Eq`、`Default` を実装しており、`.iter()` / `.iter_mut()` イテレータを公開します。
 
 各型の規範的な API 仕様については、[`stdlib/collections`](/ja/docs/stdlib/collections) を参照してください。
 
@@ -20,10 +20,10 @@ Verum の標準コレクション（`List`、`Map`、`Set`、`Deque`、`BinaryHe
 let xs: List<Int> = List.new();
 let xs: List<Int> = [];
 
-// リテラル
+// リテラルと明示的コンストラクタ
 let xs = [1, 2, 3, 4, 5];                    // リストリテラル
 let ys = [0; 10];                             // 0 を 10 個複製
-let zs = [1, 2, 3];                      // レガシーなリストマクロ
+let zs = List.from([1, 2, 3]);               // 配列からの明示的コンストラクタ
 
 // イテレータから
 let fibs: List<Int> = (0..10).map(|n| fib(n)).collect();
@@ -46,7 +46,7 @@ let s = Set.new();
 let s = Set.from([1, 2, 3]);
 
 let d = Deque.new();
-let d = Deque.from_list(list);
+let d = Deque.from_list(&list);
 ```
 
 ## アクセス {#access}
@@ -55,18 +55,19 @@ let d = Deque.from_list(list);
 
 ```verum
 xs[0]                                // 範囲外アクセスでパニック
-xs.get(i)                            // -> Maybe<&T>
-xs.first() / xs.last()               // -> Maybe<&T>
+xs.get(i)                            // -> Maybe<T>
+xs.get_mut(i)                        // -> Maybe<&mut T>
+xs.first() / xs.last()               // -> Maybe<T>
 
 map[key]                             // キー不在でパニック
 map.get(key)                         // -> Maybe<V>
 map.get_mut(&key)                    // -> Maybe<&mut V>, K: Clone
 map.contains_key(key) -> Bool
 
-set.contains(&value) -> Bool
+set.contains(value) -> Bool
 ```
 
-キーが存在しない可能性がある場合は `[]` ではなく `.get` を使ってください。`.get` は `Maybe` を返し、`?` で簡潔に早期リターンできます。
+インデックスやキーが存在しない可能性がある場合は `[]` ではなく `.get` を使ってください。`.get` は `Maybe` を返し、`?` で簡潔に早期リターンできます。
 
 ### Map の値と可変アクセス {#map-values-and-mutable-access}
 
@@ -113,7 +114,7 @@ map.insert(key, value) -> Maybe<V>  // 古い値を返す
 map.remove(key) -> Maybe<V>
 
 set.insert(value) -> Bool           // 新規挿入なら true
-set.remove(&value) -> Bool          // 存在していたなら true
+set.remove(value) -> Bool           // 存在していたなら true
 ```
 
 ## entry API {#the-entry-api}
@@ -203,11 +204,11 @@ let primes: List<Int> = (2..1000)
     .take(100)
     .collect();
 
-// グループ化はイテレータアダプターではなく LIST のメソッドです（`into_group_map` は
+// グループ化はイテレータアダプターではなく `List` のメソッドです（`into_group_map` は
 // 存在しません）。`group_by` は直接 `Map<K, List<T>>` を返すため、
 // 各グループの件数はそれぞれに対して `len()` を呼ぶだけで求められます。
-let groups: Map<Text, List<Email>> = emails.group_by(|e| e.domain());
-let by_domain: Map<Text, Int> = groups
+let groups: Map<Int, List<Text>> = words.group_by(|w| w.len());
+let by_len: Map<Int, Int> = groups
     .into_iter()
     .map(|(k, vs)| (k, vs.len()))
     .collect();
@@ -224,7 +225,7 @@ let counts: Map<Text, Int> = words
     });
 ```
 
-このコードは entry API を使用しているため、上記の [entry API](#the-entry-api) と同じ制約を受け、現時点では動作しません。`fold` 内部で `get_or` + `insert` を使えば動作します。
+このコードは entry API を使用しているため、上記の [entry API](#the-entry-api) と同じインタプリタ上の制約を受けます。代わりに `fold` 内部で `get_or` + `insert` を使用してください。
 
 あるいは内包表記を使います。
 
@@ -280,15 +281,16 @@ for (k, v) in &btree_map { ... }
 上位 K 件の最大要素を取り出す場合、`BinaryHeap` を使うと O(n log n) ではなく O(n log k) で済みます。
 
 ```verum
-// `BinaryHeap` にはすでに `top_k` と `bottom_k` が備わっています。ここに示すのはその実装イメージで、
-// `Reverse` のテクニックを学ぶために残しています。実際のコードでは `heap.top_k(k)` を使ってください。
-fn top_k<T: Ord>(items: &List<T>, k: Int) -> List<T> {
+// `BinaryHeap` にはすでに `top_k` と `bottom_k` が備わっています。ここに示すのはその実装形式であり、
+// `Reverse` ラッパーの使い方を示すために残しています。
+// 実際のコードでは `heap.top_k(k)` を使ってください。
+fn top_k<T: Ord + Clone>(items: &List<T>, k: Int) -> List<T> {
     let mut heap: BinaryHeap<Reverse<T>> = BinaryHeap.with_capacity(k);
     for item in items.iter() {
-        heap.push(Reverse(item.clone()));
+        heap.push(Reverse.new(item.clone()));
         if heap.len() > k { heap.pop(); }
     }
-    heap.into_sorted_list().into_iter().map(|Reverse(x)| x).collect()
+    heap.into_sorted_list().into_iter().map(|r| r.into_inner()).collect()
 }
 ```
 
@@ -297,8 +299,17 @@ fn top_k<T: Ord>(items: &List<T>, k: Int) -> List<T> {
 ## 重複排除 {#deduplication}
 
 ```verum
-// 順序を保持:
-let deduped: List<_> = xs.iter().cloned().collect<Set<_>>().into_iter().collect();
+// 初出順を保持:
+let mut seen: Set<Int> = Set.new();
+let mut deduped: List<Int> = List.new();
+for x in &xs {
+    if seen.insert(*x) {
+        deduped.push(*x);
+    }
+}
+
+// 順序なしの一意要素（ハッシュ Set は順序を保持しない）:
+let unique: Set<Int> = xs.iter().cloned().collect();
 
 // ソート順:
 xs.sort();
@@ -310,20 +321,24 @@ xs.dedup_by_key(|x| x.id);
 
 ## スライディングウィンドウとチャンク {#sliding-windows-and-chunks}
 
-```verum
-xs.windows(3)                         // 長さ 3 ごとに &[T; 3]...
-  .map(|w| w.iter().sum<Int>())
-  .collect<List<_>>()
+`List<T>` において、`windows` と `chunks` は即座に評価される `List<List<T>>`（`T: Clone` が必要）を返します。スライス（`&[T]`）では、`&[T]` を生成する遅延イテレータ `Windows<T>` および `Chunks<T>` を返します。
 
-xs.chunks(5)                          // 固定チャンク &[T]...
-  .for_each(|chunk| process(chunk))
+```verum
+let sums: List<Int> = xs.windows(3)   // List<List<Int>>
+    .iter()
+    .map(|w| w.iter().fold(0, |acc, x| acc + *x))
+    .collect();
+
+for chunk in xs.chunks(5).iter() {    // List<List<T>>
+    process(chunk);
+}
 ```
 
 ## 集合演算 {#set-operations}
 
 ```verum
 let a: Set<Int> = Set.from([1, 2, 3]);
-let b: Set<Int> = Set.of(2, 3, 4);
+let b: Set<Int> = Set.from([2, 3, 4]);
 
 // 4 つすべてが遅延ビューではなく、即座に構築された `Set<T>` をそのまま返します。
 // ここで `.cloned().collect()` を繋ぐイテレータは返りません。
@@ -405,17 +420,17 @@ type ReadOnlyLog is List<Text> with [Read];
 
 後ろの要素をすべて前へ詰めます。順序を保つ必要がない O(1) の削除には `.swap_remove(i)` を使ってください。
 
-### `map[&k]` はキー不在時にパニックする {#map-k-panics-on-missing}
+### `map[key]` はキー不在時にパニックする {#map-key-panics-on-missing}
 
-本番コードでは `map[&k]` の代わりに `.get(&k)` と `match` / `?` を使用してください。
+本番コードでは `map[key]` の代わりに `.get(key)` と `match` / `?` を使用してください。
 
 ### イテレータの無効化 {#iterator-invalidation}
 
 `List` や `Map` を変更すると、それに対する借用が無効化されます。
 
 ```verum
-let first = xs.first();               // &T
-xs.push(value);                       // コンパイルエラー: &xs がまだ有効
+let first = &xs[0];                   // &T
+xs.push(value);                       // コンパイルエラー: &xs が有効
 ```
 
 借用をスコープの外へ出すか、構造を見直してください。

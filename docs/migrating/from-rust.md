@@ -24,7 +24,7 @@ below gets you writing code quickly; subtleties are flagged with
 | `Result<T, E>` | `Result<T, E>` (same) |
 | `Box<T>` | `Heap<T>` |
 | `Arc<T>` | `Shared<T>` |
-| `Rc<T>` | `Rc<T>` (same) |
+| `Rc<T>` | `Shared<T>` (atomic ref-counted; no separate non-atomic `Rc`) |
 | `Vec<T>` | `List<T>` |
 | `String`, `&str` | `Text`, `&Text` |
 | `HashMap<K, V>` | `Map<K, V>` |
@@ -35,7 +35,7 @@ below gets you writing code quickly; subtleties are flagged with
 | `#[derive(Clone)]` | `@derive(Clone)` |
 | `#[cfg(feature = "x")]` | `@cfg(feature = "x")` |
 | `#[inline]`, `#[cold]` | `@inline`, `@cold` |
-| `println!("{x}")` | `print(&f"{x}")` — function + format literal |
+| `println!("{x}")` | `print(f"{x}")` — function + format literal |
 | `format!("x = {}", x)` | `f"x = {x}"` — literal, no macro |
 | `panic!("msg")` | `panic("msg")` |
 | `assert!(cond)` | `assert(cond)` |
@@ -46,11 +46,11 @@ below gets you writing code quickly; subtleties are flagged with
 | `?` operator | `?` operator (same) |
 | `async fn f() -> T` | `async fn f() -> T` (same) |
 | `.await` | `.await` (same) |
-| `use std::collections::*;` | `mount std.collections.*;` |
+| `use std::collections::*;` | `mount core.collections.*;` |
 | `mod foo;` | `module foo;` |
 | `pub`, `pub(crate)`, `pub(super)` | `public` (`pub` is an accepted synonym), `public(cog)`, `public(super)` |
-| (no equivalent) | `pub(in path)` — restrict to a named subtree |
-| (no equivalent) | `protected` — limited to the defining module by the current access checker |
+| (no equivalent) | `public(in path)` — restrict to a named subtree |
+| (no equivalent) | `protected` — limited to the defining module by the access checker |
 | `unsafe { ... }` | `unsafe { ... }` (same) |
 | `&T` | `&T` (but CBGR-checked) |
 | `&'a T` | `&T` — CBGR checks the deref; `'a` parses but is discarded |
@@ -59,11 +59,11 @@ below gets you writing code quickly; subtleties are flagged with
 | `*const T`, `*mut T` | `*const T`, `*mut T` (same) |
 
 Visibility spellings do not imply identical Rust access rules.
-`pub(super)` grants access to the immediate parent module only. `internal`
-is distinct from `pub(cog)` and remains limited to the defining module;
-`protected` does not grant access to implementing types or submodules through
-the current check. Source import and project loading paths also differ in
-how they preserve restricted declarations. See
+`public(super)` (`pub(super)`) grants access to the immediate parent module
+only. `internal` is distinct from `public(cog)` and remains limited to the
+defining module; `protected` does not grant access to implementing types or
+submodules through the access check. Source import and project loading paths
+also differ in how they preserve restricted declarations. See
 [Modules → visibility](/docs/language/modules#visibility) before relying on
 these modifiers as an import boundary.
 
@@ -80,11 +80,10 @@ lifetime annotation is discarded and constrains nothing, so it is not
 an escape hatch for a case CBGR cannot express. Use `&checked T` when
 you want the compiler to refuse code that would need a runtime check.
 
-**Three reference tiers.** `&T` is CBGR-checked (1.2–1.7 ns per
-deref, measured on the `production_targets` bench — a single
-cacheline-local generation+epoch compare).
-Escape analysis promotes most `&T` to `&checked T` (zero cost) at
-compile time. Use `&checked T` **explicitly** when you want the
+**Three reference tiers.** `&T` is CBGR-checked (< 15 ns design budget,
+typically 1–2 ns per deref — a single cacheline-local generation+epoch
+compare). Escape analysis promotes most `&T` to `&checked T` (zero cost)
+at compile time. Use `&checked T` **explicitly** when you want the
 compiler to refuse code that would otherwise force a runtime check.
 `&unsafe T` is for FFI and primitives.
 
@@ -131,7 +130,7 @@ trait Display {
 // Verum
 type Display is protocol {
     fn fmt(&self, f: &mut Formatter) -> FmtResult;
-}
+};
 ```
 
 `trait` → `type ... is protocol`. Associated types are `type Item;`
@@ -142,14 +141,14 @@ type Display is protocol {
 ```verum
 type Ord is protocol extends Eq {
     fn cmp(&self, other: &Self) -> Ordering;
-}
+};
 ```
 
 **Coherence**: same "orphan rule" as Rust — at least one of the
 protocol or the type should belong to the cog providing the impl. One
-difference to know before you port: Verum currently *warns* on a
-violation where rustc errors, so an orphan impl that `cargo` refused
-will compile here. Treat the warning as the error it will become.
+difference to know before you port: Verum *warns* on a violation where
+rustc errors, so an orphan impl that `cargo` refused will compile here.
+Treat the warning as an error you should resolve.
 
 ---
 
@@ -158,8 +157,9 @@ will compile here. Treat the warning as the error it will become.
 - `Result<T, E>` — identical API (`map`, `map_err`, `and_then`,
   `or_else`, `unwrap`, `unwrap_or_else`, `?`).
 - `Option<T>` → `Maybe<T>` — identical API.
-- `thiserror`-style error enums: use `@derive(Debug, Display, Error)`.
-- `anyhow::Error`: use `core.base.result.Error` (lightweight catch-all: a single `message: Text`)
+- `thiserror`-style error sum types: use `@derive(Debug, Display, Error)`.
+- `anyhow::Error`: use `core.base.result.Error` (also exported as
+  `core.base.Error` — a lightweight catch-all carrying `message: Text`)
   plus your own typed errors where it matters.
 
 **`throws(E)`**: for functions that can throw a specific error type —
@@ -194,9 +194,9 @@ struct Foo { ... }
 
 ```verum
 // Verum
-print(&f"hi {x}");             // function call + format literal
+print(f"hi {x}");              // function call + format literal
 let s = f"hi {x}";             // Text via format literal
-[1, 2, 3];                     // array literal, no macro at all
+let xs = [1, 2, 3];            // list literal, no macro at all
 @derive(Clone)
 type Foo is { ... };            // attribute
 ```
@@ -212,7 +212,7 @@ See [metaprogramming](/docs/language/meta/overview).
 - `tokio::spawn` → `spawn`.
 - `tokio::task::JoinHandle` → `JoinHandle<T>`.
 - `futures::select!` → `select { ... }` — no macro, keyword expression.
-- `tokio::sync::mpsc::channel` → `channel::<T>(capacity)`.
+- `tokio::sync::mpsc::channel` → `bounded<T>(capacity)` (or `channel<T>()` for unbounded).
 - `tokio::time::sleep` → `sleep(duration).await`.
 - `async_scoped` / `tokio_scoped` → built-in `nursery { ... }` — fully
   structured concurrency.
@@ -237,9 +237,10 @@ heap_policy = "adaptive"     # or use @cfg(runtime = "embedded") in code
 ```
 
 Instead of `#![no_std]`, declare the `systems` profile and gate
-allocator-requiring code with `@cfg(runtime = "embedded")`. The
-compiler swaps out heap types for stack-allocated equivalents and
-links only `core` (no `std`) when the embedded profile is active.
+allocator-requiring code with `@cfg(runtime = "embedded")`. Verum's
+standard library is unified under `core`; when the embedded runtime
+configuration is active, OS-dependent runtime layers are omitted and
+embedded code targets stack or custom-allocator storage.
 
 ---
 
@@ -262,24 +263,24 @@ This is Verum's reason for being. There is no Rust equivalent.
 fn divide(a: Int, b: Int { self != 0 }) -> Int { a / b }
 ```
 
-The type system rejects callers who can't prove `b != 0`. The SMT
-solver proves it where it can; flow analysis narrows types across
-control flow; anywhere the compiler can't prove it, you get a
-detailed error with a counter-example.
+The type system rejects callers who can't prove `b != 0`. The formal
+verification engine proves it where it can; flow analysis narrows types
+across control flow; anywhere the compiler can't prove it, you get a
+detailed diagnostic with a counter-example.
 
 **Contracts**:
 
 ```verum
 fn sqrt(x: Float { self >= 0.0 }) -> Float
-    where ensures result * result == x    // approximately; SMT-checked
+    where ensures result * result == x    // verified statically
 { ... }
 ```
 
 Graduate in stages:
 1. Start with `@verify(runtime)` — refinements as assertions.
 2. Add refinement types where the invariant matters.
-3. Upgrade to `@verify(formal)` — SMT proves the obligations.
-4. For critical code, `@verify(thorough)` cross-validates with multiple solver adapters.
+3. Upgrade to `@verify(formal)` — the formal verification engine proves the obligations.
+4. Escalate to `@verify(thorough)` for mandatory invariant/frame/termination checks, `@verify(reliable)` for independent dual-engine cross-validation, or `@verify(certified)` for kernel-checked exportable proof certificates.
 
 See [gradual verification](/docs/verification/gradual-verification).
 
@@ -293,7 +294,7 @@ See [gradual verification](/docs/verification/gradual-verification).
 | `cargo build` | `verum build` |
 | `cargo run` | `verum run` |
 | `cargo test` | `verum test` (libtest-compatible flag set; see below) |
-| `cargo bench` | `verum bench` (Criterion-style time budgets, baselines) |
+| `cargo bench` | `verum bench` (time-budget sampling, baselines) |
 | `proptest!` macro | `@property fn(args)` attribute — built-in, no crate |
 | `cargo-llvm-cov` | `verum test --coverage` + `llvm-cov` |
 | `cargo check` | `verum check` |
@@ -343,7 +344,7 @@ fn add_works() { assert_eq(1 + 2, 3); }
 fn slow_test() { /* … */ }
 
 @property
-fn add_commutes(a: Int{ it >= 0 }, b: Int{ it >= 0 }) {
+fn add_commutes(a: Int { self >= 0 }, b: Int { self >= 0 }) {
     assert_eq(a + b, b + a);
 }
 ```
@@ -359,9 +360,8 @@ Notable differences:
   `target/test/pbt-regressions.json` and replay first; commit it for
   permanent CI coverage. No separate file like `proptest-regressions/`.
 - **Built-in baselines** — `verum bench --save-baseline main`,
-  `--baseline main`, `--noise-threshold 5.0` ship with the binary. No
-  Criterion-style HTML report yet; JSON / Markdown / CSV cover most
-  needs.
+  `--baseline main`, `--noise-threshold 5.0` ship with the binary.
+  Output formats cover `table`, `json`, `csv`, and `markdown`.
 - **Output formats**: `--format pretty | terse | json | junit | tap | sarif`.
   No need for `cargo2junit` or `tap-junit` adapters.
 
@@ -377,17 +377,18 @@ mirrors the test-driven development loop a Rust dev would expect.
    `&checked T` when you want the compiler to promise zero overhead.
 2. **"Why does the constructor use a dot?"** — Variants and associated
    functions are namespaced under the type (`Shape.Circle { ... }`,
-   `List.new()`). Consistent across records, enums, and protocols.
+   `List.new()`). Consistent across records, sum types, and protocols.
 3. **"Where's `cargo add`?"** — `verum deps add <dep>`. The
    dependency verbs live under `deps` (`add` / `remove` / `update` /
    `list`) and the registry verbs under `package` (`publish` /
    `search` / `install`).
 4. **"How do I `Box<dyn Trait>`?"** — `Heap<dyn Protocol>`.
-5. **"Where's `mem::replace`?"** — `core.intrinsics.memory.replace`.
-   For `std::mem::take` there is no general equivalent; `Maybe<T>` has
-   `take(&mut self) -> Maybe<T>`, and elsewhere use `replace` with the
-   value you want left behind. (Note `List.take(n)` is unrelated — it
-   returns the first `n` elements.)
+5. **"Where's `mem::replace` / `mem::take`?"** — `core.base.memory.replace`
+   (also `core.intrinsics.memory.replace`) replaces a value in place and
+   returns the previous one; `core.base.memory.take` replaces a `Default`
+   value with `T.default()` and returns the previous one. `Maybe<T>` also
+   provides `take(&mut self) -> Maybe<T>`. (Note `List.take(n)` is
+   unrelated — it returns the first `n` elements.)
 6. **"Why `f"{x}"` not `format!("{x}")`?"** — format strings are
    literals, not macros. The compiler validates them.
 

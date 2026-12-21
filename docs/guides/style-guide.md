@@ -13,7 +13,7 @@ Conventions used by `core/` and the compiler itself. Applied by
 
 ### Types
 
-`UpperCamelCase`. Type constructors (variants) same case.
+`UpperCamelCase`. Type constructors (variants) use the same case.
 
 ```verum
 type User is { id: UserId, name: Text };
@@ -68,15 +68,17 @@ type params, `K`/`V` for keys/values, `E` for errors, `F` for
 functions, `S` for state, `I` for iterators.
 
 ```verum
-fn fold<T, B, F>(iter: I, init: B, f: F) -> B
+fn fold<I, T, B, F>(iter: I, init: B, f: F) -> B
     where I: Iterator<Item = T>, F: fn(B, T) -> B
 ```
 
 ### Lifetimes
 
-Single letter, lowercase. Rarely appear in Verum; when they do, use
-`'a`, `'b`, or descriptive names for long-lived scopes (`'arena`,
-`'world`).
+Verum does not require lifetime annotations in signatures — CBGR and
+escape analysis manage reference safety. Lifetime tokens (`'a`, `'b`)
+are accepted by the parser for readability or migration from other
+languages, but they are discarded and do not enforce borrow constraints.
+Omit them in idiomatic Verum code.
 
 ## Formatting
 
@@ -115,15 +117,15 @@ fn foo(x: Int) -> Int
 ```verum
 let u = User {
     id: UserId(42),
-    name: "Alice".to_string(),
-    email: "alice@example.com".to_string(),
+    name: "Alice",
+    email: "alice@example.com",
 };
 ```
 
-`..other` for record update goes last, no trailing comma:
+`..other` for record update goes last, with no trailing comma:
 
 ```verum
-let v2 = User { name: "Bob".to_string(), ..user };
+let v2 = User { name: "Bob", ..user };
 ```
 
 ## Imports
@@ -132,13 +134,13 @@ let v2 = User { name: "Bob".to_string(), ..user };
 
 1. Standard library (`mount core.*`).
 2. External cogs.
-3. Current cog (`mount .self.*`, `mount .super.*`, `mount .crate.*`).
+3. Current cog (`mount .self.*`, `mount .super.*`, `mount cog.*`).
 
 One blank line between groups. Within a group, alphabetical.
 
 ```verum
-mount core.io.*;
 mount core.collections.{List, Map};
+mount core.io.*;
 mount core.time.Duration;
 
 mount http.{Request, Response};
@@ -155,10 +157,11 @@ be explicit about what you're bringing in.
 
 ## Visibility
 
-- Default to private. Use `pub` for the exported API.
-- Use the `pub(cog)` spelling to express cog-scoped access. `internal` is a
-  distinct modifier and remains limited to the defining module in the current
-  access checker.
+- Default to private. Use `public` (`pub` is an accepted synonym) for
+  the exported API.
+- Use `public(cog)` (or `pub(cog)`) to express cog-scoped access.
+  `internal` is a distinct modifier and remains limited to the defining
+  module in the access checker.
 - Check the [import visibility limitations](/docs/language/modules#visibility)
   before relying on restricted access: source imports can refuse these items,
   and some project loading paths do not preserve their restrictions.
@@ -168,7 +171,7 @@ be explicit about what you're bringing in.
 
 - `///` doc comments attach to the following item.
 - `//!` inner doc comments attach to the enclosing module.
-- Prefer example-heavy doc comments; stdlib uses this heavily.
+- Prefer example-heavy doc comments; the standard library uses them heavily.
 
 ```verum
 /// Double the value, saturating at `Int.MAX`.
@@ -184,7 +187,7 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
 
 ## Errors
 
-- Prefer a typed error enum over string errors for non-trivial functions:
+- Prefer a typed error sum type over text errors for non-trivial functions:
 
   ```verum
   type ParseError is
@@ -193,14 +196,14 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
       | UnclosedDelimiter(Char);
   ```
 
-- Reserve `core.base.Error` (the string-based catch-all) for quick
+- Reserve `core.base.Error` (the text-based catch-all) for quick
   scripts and the innermost wrapper.
-- In async code, attach a source via `@derive(Error)` so chains render
-  properly.
+- Attach display and error-protocol implementations via
+  `@derive(Debug, Display, Error)` so error chains render properly.
 
 ## Refinement conventions
 
-- Keep refinements short and decidable. Long ones belong in reflection
+- Keep refinements short and decidable. Long ones belong in pure
   helpers with a named predicate.
 
   ```verum
@@ -209,7 +212,7 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
 
   // Refactor
   public pure fn is_valid_checksum(xs: &List<Byte>) -> Bool { ... }
-  type Validated is List<Byte> { is_valid_checksum(self) };
+  type Validated is List<Byte> { is_valid_checksum(&self) };
   ```
 
 - Don't refine for decoration. If no caller or callee benefits, drop
@@ -232,22 +235,23 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
   fn handle(req: Request) using [Database, Logger, Metrics] { ... }
   ```
 
-- Declare exactly what you use — don't "just in case" a context. The
-  static analyser will flag unused ones.
+- Declare exactly what you use — don't add a context "just in case".
+  The static analyser flags unused contexts.
 
 ## Async
 
 - Name async futures after the task, not the state: `fetch_user`, not
   `user_future`.
-- Short `.await` chains over deep nested `match` on `Poll`.
+- Prefer short `.await` chains over deep nested `match` on `Poll`.
 - Prefer `nursery { }` over freestanding `spawn` for concurrent work
   that needs to complete before the caller returns.
 
 ## Tests
 
-- Tests near the code: `@test` annotations in the same file for unit
-  tests.
-- `tests/` directory for integration tests.
+- Keep tests under `tests/`, separate from `src/` — `verum test`
+  discovers `.vr` files recursively under `tests/`.
+- Use `@test` for unit and integration cases, `@test_case(...)` for
+  parameterised cases, and `@property` for property-based tests.
 - Name tests `fn test_<what>_<circumstance>()` or `fn <what>_should_<outcome>()`.
 
 ```verum
@@ -269,19 +273,26 @@ test(area): ...       - tests only
 build(area): ...      - build system
 ```
 
-## Formatting directives
+## Formatter configuration
 
-Override `verum fmt` sparingly with comment markers:
+Configure `verum fmt` in `verum.toml` (or `.verum.toml`):
 
-```verum
-// fmt: off
-let M = [
-    [1.0, 0.0, 0.0],
-    [0.0, 1.0, 0.0],
-    [0.0, 0.0, 1.0],
-];
-// fmt: on
+```toml
+[fmt]
+max_width = 100
+indent_size = 4
+use_spaces = true
+trailing_comma = true
+sort_imports = true
+
+[fmt.policy]
+on_parse_error = "error"     # fallback | skip | error
 ```
+
+Use `verum fmt --check` in CI and `verum fmt --stdin` for editor
+format-on-save integrations. Inline comment markers such as `fmt: off`
+are not recognised by `verum fmt`; override parse-error handling per run
+with `--on-parse-error fallback|skip|error`.
 
 ## See also
 

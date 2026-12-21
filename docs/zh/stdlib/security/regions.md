@@ -1,10 +1,10 @@
 ---
 sidebar_position: 13
 title: "regions — Tofte-Talpin 区域演算"
-description: "Verum 区域演算分析面向用户的接口 —— 对区域类型化的值、生命周期环境和逃逸检查进行建模与推理。"
+description: "用于对 Tofte-Talpin 区域、生命周期环境和区域集合进行建模的代数数据类型与逃逸检查函数。"
 locale: "zh"
 canonicalId: "stdlib/security/regions"
-canonicalSha256: "0bb3e12e80012899"
+canonicalSha256: "5a0776447d782ed6"
 slug: "/zh/docs/stdlib/security/regions"
 ---
 
@@ -12,43 +12,43 @@ slug: "/zh/docs/stdlib/security/regions"
 
 ## 这个模块到底是什么？ {#what-is-this-module-really}
 
-本模块**不是**一个运行时区域分配器。它是 **Verum 区域演算分析面向用户的接口** —— 一个小巧的类型与函数工具包，让您能够对编译器在底层使用的生命周期、区域集合以及逃逸可靠性门控进行*建模*。
+本模块**不是**一个运行时区域分配器，也**不是**一个自动执行的编译器遍（pass）。它是一个独立的**代数工具包**，由普通的 Verum 数据类型和纯函数组成，使您能够以编程方式对 Tofte-Talpin 生命周期、区域集合、生命周期环境以及逃逸可靠性检查进行*建模*。
 
-实际的运行时分配器（指针碰撞分配器、分代 Arena）位于 **[`core.mem.arena`](/zh/docs/stdlib/mem)** 中，而 Weft 的每请求 Arena 池位于 [`core.net.weft.arena_pool`](/zh/docs/stdlib/net/weft/overview)。本文件是与它们并行的区域理论形式化表达 —— 以便分析器、测试和自定义验证遍（pass）能够以编程方式探讨区域。
+实际的运行时指针碰撞分配器位于 **[`core.mem.arena`](/zh/docs/stdlib/mem)**（`GenerationalArena`）中，而 Weft 的每请求 Arena 池位于 [`core.net.weft.arena_pool`](/zh/docs/stdlib/net/weft/overview)（`ArenaPool`）中。`core.security.regions` 是与之相伴的代数模型 —— 适用于需要将区域集合作为显式值进行推理的分析器、测试、DSL 和自定义验证工具。
 
 ### 两个同样被称为“区域 (regions)”的事物 {#two-things-that-both-get-called-regions}
 
 | 概念 | 位置 | 它是什么 |
 |---|---|---|
-| **区域类型化的 Arena** | `core.mem.arena.GenerationalArena`、`core.net.weft.arena_pool` | 具有 O(1) 批量失效能力的活跃指针碰撞分配器。在运行时使用。 |
-| **区域演算** | `core.security.regions`（本文件） | Tofte-Talpin 代数：`Lifetime`、`LifetimeSet`、`LifetimeEnv`、逃逸检查。由类型系统、验证遍和元编程使用。 |
+| **运行时分代 Arena** | `core.mem.arena.GenerationalArena`、`core.net.weft.arena_pool.ArenaPool` | 借助代际递增实现 O(1) 批量失效的活跃指针碰撞分配器。在运行时使用。 |
+| **区域演算模型** | `core.security.regions`（本模块） | 作为普通运行时数据类型的 Tofte-Talpin 代数：`Lifetime`、`LifetimeSet`、`LifetimeEnv`、`LifetimeType`、`EscapeVerdict` 和 `check_no_escape`。 |
 
-如果您正在编写普通的应用程序代码并希望使用 Arena 分配的作用域，您需要的是前者 —— 请阅读 [`mem`](/zh/docs/stdlib/mem) 和 [Weft arena_pool](/zh/docs/stdlib/net/weft/overview) 文档。
+如果您正在编写普通的应用程序代码并希望使用 Arena 分配的作用域，请使用 [`core.mem.arena`](/zh/docs/stdlib/mem) 或 [Weft 的 `arena_pool`](/zh/docs/stdlib/net/weft/overview) 中的运行时分配器。
 
-如果您正在构建需要推理区域类型化值的编译器扩展、静态分析器或验证遍，本模块就是您的工具箱。
+如果您正在构建需要对区域类型化值进行建模并显式检查逃逸条件的静态分析器、DSL 或测试框架，本模块提供了所需的数据结构。
 
 ## Tofte-Talpin 演算 —— 30 秒速览 {#tofte-talpin-calculus-30-second-refresher}
 
-区域演算为每次分配赋予一个*名称* —— 即区域（region）—— 并确保引用绝不会比其所属区域存活得更久。该理论最初由 Tofte & Talpin（1997）为 ML 提出，它是 Verum 生命周期追踪背后的理论基础。
+在区域演算中，每次分配都会标记一个*区域（region）*名称，且引用绝不会比拥有其目标的区域存活得更久。该经典演算最初由 Tofte & Talpin（1997）为 ML 提出，围绕三个核心概念展开：
 
-```
+```text
 letregion ρ in
     let x = new ρ (Cons 1 (new ρ (Cons 2 (Nil ρ)))) in
-    ...使用 x...
+    ...use x...
 end   // 区域 ρ 在此处被释放
 ```
 
-类型系统需要三个概念：
-
 1. **生命周期（Lifetimes）** —— 区域的符号名称（`ρ`、`σ`、…）。
 2. **区域集合（Region sets）** —— 类型所依赖的区域集合。
-3. **逃逸检查（Escape check）** —— 返回带有区域 `ρ` 的值的函数，必须由作用域包含 `ρ` 的调用方调用。
+3. **逃逸检查（Escape check）** —— 当且仅当调用方的环境包含区域 `ρ` 时，类型依赖于 `ρ` 的返回值才有效。
 
-本模块将这些概念分别作为 Verum 数据类型提供给您。
+`core.security.regions` 将这些概念逐一表示为普通的 Verum 类型。Verum 本身**不**暴露 `letregion` 语法或由编译器强制执行的 `@lifetime` 区域遍；对 `check_no_escape` 的调用是由您的分析代码发起的显式库调用。
 
 ---
 
 ## API {#api}
+
+全部四个记录类型（`Lifetime`、`LifetimeSet`、`LifetimeEnv` 和 `LifetimeType`）都将其字段保持为 `core.security.regions` 私有。外部代码仅通过下方导出的函数构造和操作它们，并通过对 `EscapeVerdict` 进行模式匹配来检查逃逸结果。
 
 ### 生命周期与区域集合 {#lifetimes-and-region-sets}
 
@@ -61,13 +61,14 @@ mount core.security.regions.{
     region_type, check_no_escape,
 };
 
-/// 抽象区域 —— 一个具名生命周期。
+/// 抽象区域 —— 一个具名生命周期（字段 `name` 为私有）。
 public type Lifetime is { name: Text };
 
 /// 根据名称构造一个生命周期。
 public fn region(name: Text) -> Lifetime;
 
-/// 区域集合 —— 确定性排序使哈希和比较具有可预测性。
+/// 由 List<Lifetime> 支持的区域集合（字段 `regions` 为私有）。
+/// 并集和环境压入操作保留插入顺序并按名称去重。
 public type LifetimeSet is { regions: List<Lifetime> };
 
 public fn region_set(regions: List<Lifetime>) -> LifetimeSet;
@@ -86,7 +87,7 @@ public type LifetimeEnv is { in_scope: LifetimeSet };
 public fn region_env(regions: List<Lifetime>) -> LifetimeEnv;
 public fn region_env_empty() -> LifetimeEnv;
 
-/// 将一个新区域压入作用域 —— 对进入 `letregion` 进行建模。
+/// 将一个新区域压入作用域 —— 对进入区域作用域进行建模。
 public fn region_env_push(env: LifetimeEnv, r: Lifetime) -> LifetimeEnv;
 ```
 
@@ -95,7 +96,7 @@ public fn region_env_push(env: LifetimeEnv, r: Lifetime) -> LifetimeEnv;
 ```verum
 /// 与其所依赖的区域集合配对的类型。
 /// `payload` 是可打印的表示形式（"List<Int>"、"Tree"），
-/// 保持为 Text 是因为本模块与正在被分析的具体类型系统无关。
+/// 保持为 Text 以使模型与被分析的具体类型系统无关。
 public type LifetimeType is {
     payload: Text,
     regions: LifetimeSet,
@@ -118,7 +119,7 @@ public fn check_no_escape(returned: LifetimeType, env: LifetimeEnv) -> EscapeVer
 
 ---
 
-## 快速示例 —— 对 `letregion` 逃逸检查进行建模 {#quick-example-modelling-a-letregion-escape-check}
+## 快速示例 —— 对逃逸检查进行建模 {#quick-example-modelling-an-escape-check}
 
 ```verum
 mount core.security.regions.{
@@ -126,70 +127,68 @@ mount core.security.regions.{
     check_no_escape, EscapeVerdict,
 };
 
-// 调用方的环境包含区域 ρ 和 σ。
-let env = region_env([
-    region("ρ".into()),
-    region("σ".into()),
-]);
+fn main() {
+    // 调用方的环境包含区域 ρ 和 σ。
+    let env = region_env([
+        region("ρ"),
+        region("σ"),
+    ]);
 
-// 正在返回的值依赖于区域 τ —— 它不在调用方的环境中。
-let returned = region_type(
-    "List<Int>".into(),
-    region_set([region("τ".into())]),
-);
+    // 正在返回的值依赖于区域 τ —— 它不在调用方的环境中。
+    let returned = region_type(
+        "List<Int>",
+        region_set([region("τ")]),
+    );
 
-match check_no_escape(returned, env) {
-    EscapeVerdict.Ok =>
-        print("safe: no escape"),
-    EscapeVerdict.Escape { region: r, returned_type: t } =>
-        print(f"ERROR: {t} would carry region {r.name} out of scope"),
+    match check_no_escape(returned, env) {
+        EscapeVerdict.Ok =>
+            print("safe: no escape"),
+        EscapeVerdict.Escape { region: _, returned_type: t } =>
+            print(f"ERROR: {t} would carry an out-of-scope region"),
+    }
 }
-// → ERROR: List<Int> would carry region τ out of scope
+// → ERROR: List<Int> would carry an out-of-scope region
 ```
 
-将 `region_env_push` 与 `region_set_union` 结合使用，可以对进入和离开 `letregion` 作用域、积类型的区域集合（各分量区域的并集）等进行建模。
+将 `region_env_push` 与 `region_set_union` 结合使用，可以对进入和离开嵌套作用域进行建模，或者将积类型的区域集合计算为其各分量区域集合的并集。
 
 ---
 
 ## 我何时应直接使用它？ {#when-do-i-use-this-directly}
 
-**极少。** 应用程序代码不会直接接触此模块 —— 您是通过语言级的 `letregion` / `@lifetime` 构造来使用区域的，编译器会在底层调用 `check_no_escape`。
+应用程序代码极少直接调用 `core.security.regions`。合理的直接使用场景包括：
 
-合理的直接使用场景包括：
+- **编写分析或验证工具**以对区域逃逸进行建模 —— 计算 `LifetimeType` 值并查询 `check_no_escape`。
+- **实现 DSL**，在用户空间追踪抽象的区域作用域。
+- **教学或形式化方法工作** —— 在 Verum 中试验 Tofte-Talpin 逃逸谓词。
 
-- **编写推理区域逃逸的验证遍** —— 您的验证遍计算 `LifetimeType` 并询问 `check_no_escape`。
-- **实现将区域追踪嵌入自定义类型构造器的 DSL**。
-- **学术研究** —— 在 Verum 中复现 Tofte-Talpin 可靠性证明。
-
-对于日常由 Arena 支持的作用域分配，请使用 [`core.mem.arena`](/zh/docs/stdlib/mem)（实际的指针碰撞分配器）或 [`core.net.weft.arena_pool`](/zh/docs/stdlib/net/weft/overview)（每请求 Arena 池）。
+对于日常由 Arena 支持的作用域分配，请使用 [`core.mem.arena`](/zh/docs/stdlib/mem)（`GenerationalArena`）或 [`core.net.weft.arena_pool`](/zh/docs/stdlib/net/weft/overview)（`ArenaPool`）。
 
 ---
 
-## 与 CBGR 和 `@lifetime` 的关系 {#relationship-to-cbgr-and-lifetime}
+## 与 CBGR 和内存 Arena 的关系 {#relationship-to-cbgr-and-memory-arenas}
 
-Verum 拥有三种互补的内存规范：
+Verum 实际运行的内存安全规范是 CBGR 的三层引用模型加上运行时分代 Arena —— 独立于本代数模块：
 
-| 规范 | 每次解引用开销 | 保障 |
+| 机制 | 每次解引用开销 | 保障 |
 |---|---|---|
-| 默认 [CBGR（基于能力与代际的引用）](/zh/docs/language/cbgr) | 1.2–1.7 ns（≤ 15 ns 设计目标） | 代际引用安全；处理异构生命周期 |
-| `@lifetime('r)` + 区域（本演算） | 0 ns | 编译期非逃逸保证；同构生命周期 |
-| 原始 `&unsafe T` | 0 ns | 调用方承诺安全；逃生舱口 |
+| 默认 [CBGR](/zh/docs/language/cbgr)（`&T`） | < 15 ns 设计预算（通常为 1–2 ns） | 跨任意生命周期的运行时代际与纪元安全 |
+| 提升后的 `&checked T` | 0 ns | 由逃逸分析在编译期证明的非逃逸安全 |
+| 原始 `&unsafe T` | 0 ns | 调用方承诺安全；显式逃生舱口 |
+| `core.mem.arena.GenerationalArena` | O(1) 批量重置 | 运行时带代际检查的指针碰撞 Arena |
+| `core.security.regions`（本模块） | 显式调用 | 库级 Tofte-Talpin 数据模型；不由编译器隐式强制执行 |
 
-运行时永远看不到区域 —— 代码生成在逃逸检查运行完毕后会擦除该演算。只要您的数据生命周期适合单一作用域，区域就能为您提供**兼具**编译期安全性的原生指针性能。
-
-在实践中，Weft 的每请求路径使用区域；长生命周期的业务对象使用 CBGR。两者可以互操作。
+诸如 `'a` 之类的生命周期标记可在函数签名中通过解析以服务于可读性或代码迁移，但会被编译器丢弃，并不会触发区域检查。请勿单靠生命周期语法或 `core.security.regions` 类型来防止悬垂引用 —— 应依赖 `&T`、`&checked T` 与分代 Arena。
 
 ---
 
 ## 安全视角 —— 为什么区域位于 `core.security` 中 {#security-angle-why-regions-live-in-core-security}
 
-该演算支撑了敏感数据不会*通过内存重用*发生泄漏的编译期保证：
+作用域化 Arena 与逃逸推理旨在应对一类反复出现的内存重用泄漏问题：
 
-1. **作用域局部清理。** Weft 的请求 Arena 在请求完成时重置；区域演算证明没有任何指向该 Arena 的引用能够存活到请求之外。
-2. **隔离性。** 区域类型化的引用在*类型层面不可转移* —— 处理程序无法将 `&'req Token` 传递给后台任务。
-3. **可审计性。** 函数签名中的每一个区域类型化参数，都是关于该函数遵守何种内存边界的编译期契约。
-
-可以将区域演算视为“请求作用域的类型化体现” —— 运行时 Arena *实现*作用域，而演算*描述*它们。
+1. **作用域局部清理。** 重置每请求的 `GenerationalArena` 会推进其代际，从而使过期的句柄在代际检查时失败，而不会读取到其他请求的内存。
+2. **显式逃逸建模。** 构建于 `core.security.regions` 之上的工具可以在允许某条数据流通过之前，检查标记为请求作用域区域的值是否会跨越进入更长生命周期的环境。
+3. **清晰的关注点分离。** 运行时 Arena 负责分配与失效；`core.security.regions` 则与 [`core.security.labels`](/zh/docs/stdlib/security/labels) 并列提供抽象的逃逸谓词。
 
 ---
 
@@ -197,17 +196,17 @@ Verum 拥有三种互补的内存规范：
 
 | 文件 | 职责 |
 |---|---|
-| `core/security/regions.vr` | Tofte-Talpin 演算接口 |
+| `core/security/regions.vr` | Tofte-Talpin 代数模型（`Lifetime`、`LifetimeSet`、`LifetimeEnv`、`LifetimeType`、`EscapeVerdict`、`check_no_escape`） |
 
 ## 相关模块 {#related-modules}
 
-- [`core.mem.arena`](/zh/docs/stdlib/mem) —— 在内存中实现区域的运行时指针碰撞分配器。
+- [`core.mem.arena`](/zh/docs/stdlib/mem) —— 运行时指针碰撞分配器（`GenerationalArena`）。
 - [`core.net.weft.arena_pool`](/zh/docs/stdlib/net/weft/overview) —— 构建于 `GenerationalArena` 之上的每请求 Arena 池。
 - [`labels`](/zh/docs/stdlib/security/labels) —— 运行时分类标签与显式流比较，独立于内存区域。
-- [`language/cbgr`](/zh/docs/language/cbgr) —— 区域所补充的默认内存模型。
+- [`language/cbgr`](/zh/docs/language/cbgr) —— 三层引用安全模型。
 
 ## 参考文献 {#references}
 
 - Tofte & Talpin, "Region-based memory management" (1997) —— 原始论文。
-- Grossman, Morrisett, Jim, Hicks, Wang, Cheney, "Region-based memory management in Cyclone" (2002) —— 深刻影响了 Verum 设计的 Cyclone 区域系统。
-- Tofte, Birkedal, Elsman, Hallenberg, "A retrospective on region-based memory management" (2004) —— 30 年经验回顾。
+- Grossman, Morrisett, Jim, Hicks, Wang, Cheney, "Region-based memory management in Cyclone" (2002) —— Cyclone 的区域系统。
+- Tofte, Birkedal, Elsman, Hallenberg, "A retrospective on region-based memory management" (2004)。

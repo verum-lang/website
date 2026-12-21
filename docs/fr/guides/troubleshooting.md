@@ -4,55 +4,51 @@ title: Dépannage
 description: Erreurs courantes et comment les résoudre.
 locale: "fr"
 canonicalId: "guides/troubleshooting"
-canonicalSha256: "8cab7c3adac74881"
+canonicalSha256: "6a166db2ae730ee5"
 slug: "/fr/docs/guides/troubleshooting"
 ---
 
 # Dépannage {#troubleshooting}
 
-Recettes courtes pour les erreurs courantes. Pour un code d’erreur spécifique, exécutez
-`verum explain V####`.
+Recettes courtes pour les erreurs courantes. Pour un code de diagnostic spécifique, exécutez
+`verum explain E####` (par exemple, `verum explain E310` ou
+`verum explain E0601`).
 
 ## Erreurs de compilation {#build-errors}
 
-### Raffinement violé au site d’appel {#refinement-violated-at-call-site}
+### Violation de raffinement ou de contrat {#refinement-or-contract-violation}
 
-**Cette section présentait auparavant une transcription fabriquée pour cette
-erreur et a été corrigée plutôt que rapiécée.** Testé directement :
-une fonction exigeant `b != 0`, appelée avec un littéral `0`, a renvoyé
-`Proved` sous `verum verify` — et non un échec. L’affirmation
-sous-jacente (« le solveur SMT rejette une obligation non établie au site d’appel »)
-ne se reproduit donc pas actuellement, indépendamment de la forme qu’aurait la sortie
-d’échec. Si vous rencontrez un cas réel de ce problème, la véritable
-sortie de `verum verify` est un rapport par fonction avec un contre-exemple
-brut, et non un bloc `error[...]` ancré sur le code source — consultez
+Lorsque `verum verify` détecte une postcondition ou une obligation de raffinement
+violée, il affiche un rapport de vérification par fonction contenant l’obligation
+en échec et un contre-exemple plutôt qu’un bloc d’erreur de compilation à la manière
+de `rustc`. Consultez
 [outillage → LSP](/fr/docs/tooling/lsp#diagnostics) pour un exemple capturé
-du format réel (pour une postcondition, et non une précondition — cette
-moitié est confirmée indépendamment).
+de la sortie de diagnostic.
 
-Si le rétrécissement de la valeur avant l’appel (`if input != 0 { divide(10,
-input) }`) ou le passage du type du paramètre à `Int { self != 0 }`
-ne résout pas ce que vous observez, vous avez trouvé un comportement qui
-mérite d’être signalé plutôt qu’un schéma connu.
+Pour satisfaire une précondition ou une obligation de raffinement au site d’appel :
+1. Rétrécissez la valeur avec une garde avant l’appel (`if input != 0 { divide(10, input) }`), *ou*
+2. Portez le raffinement sur le paramètre de l’appelant (`input: Int { self != 0 }`).
 
-### `[V5201]: cannot prove reference is safe for &checked T` {#v5201-cannot-prove-reference-is-safe-for-checked-t}
+### `[E310]: borrow conflict or &checked T may escape` {#e310-borrow-conflict-or-checked-t-may-escape}
 
-L’analyse d’échappement n’a pas réussi à promouvoir un `&T` en `&checked T`. Soit :
-1. Supprimez `checked` — acceptez la vérification (1,2–1,7 ns) ; *soit*
-2. Restructurez l’appel afin que la cible de la référence soit prouvablement locale.
+L’analyse d’échappement n’a pas réussi à prouver qu’une référence `&checked T` reste
+dans la durée de vie de sa cible (ou a détecté un emprunt conflictuel ou une
+utilisation après déplacement). Soit :
+1. Utilisez une référence gérée `&T` et acceptez la vérification CBGR (l’avertissement
+   `W1009` indique les références conservées au niveau 0) ; *soit*
+2. Restructurez l’appel afin que la cible de la référence soit prouvablement locale et
+   sans échappement.
 
-### `[V4101]: non-exhaustive patterns` {#v4101-non-exhaustive-patterns}
+### `[E0601]: non-exhaustive patterns` {#e0601-non-exhaustive-patterns}
 
-Ajoutez les branches manquantes. Le compilateur affiche ce qui manque :
+Ajoutez les branches `match` manquantes. Le compilateur signale quels motifs ne sont
+pas couverts par l’expression `match`.
 
-```
-note: pattern `Err(ConnectionError.Timeout { .. })` not covered
-```
+### `[E200]` / `[E203]: import or module not found` {#e200-e203-import-or-module-not-found}
 
-### `[V1001]: `mount` target not found` {#v1001-mount-target-not-found}
-
-Chemin mal orthographié, ou la dépendance n’est pas déclarée dans `verum.toml`. Exécutez
-`verum check` — il valide les imports avant de compiler.
+Chemin `mount` mal orthographié, ou la dépendance n’est pas déclarée dans
+`verum.toml`. Exécutez `verum check` — il valide les importations et la résolution
+des modules avant la génération de code.
 
 ### `error: linking with `cc` failed` {#error-linking-with-cc-failed}
 
@@ -60,33 +56,48 @@ Votre plateforme ne dispose pas d’éditeur de liens. Sur Debian/Ubuntu :
 `apt install build-essential` ; sur Arch : `pacman -S base-devel` ; sur
 macOS : `xcode-select --install`.
 
-## Problèmes SMT {#smt-issues}
+## Problèmes de vérification {#verification-issues}
 
-### « Le solveur a expiré » {#the-solver-timed-out}
+### « Le moteur de vérification a expiré » {#the-verification-engine-timed-out}
 
-Le délai d’expiration par défaut est de 5 s par obligation. Causes :
+Dans `verum.toml`, `[verify].solver_timeout_ms` vaut par défaut `10_000` ms
+(10 s), avec des multiplicateurs de stratégie (`fast` 0,3×, `thorough` 2×,
+`certified` 3×, `synthesize` 5×). En ligne de commande, `verum verify --timeout`
+vaut par défaut `120` secondes. Causes courantes d’expiration :
+
 - Quantificateur non borné : `forall x: Int. P(x)` → bornez-le — `forall x in 0..n. P(x)`.
-- Forte non-linéarité : passez à `@verify(thorough)` — met en concurrence
-  l’adaptateur par défaut avec un adaptateur doté de CAD (meilleur en arithmétique non linéaire).
+- Forte non-linéarité : passez à `@verify(thorough)` ou exécutez
+  `verum verify --solver portfolio` pour essayer plusieurs stratégies de vérification.
 - Résultat obsolète en cache : exécutez `verum clean` et réessayez.
 
-Augmenter par projet : `verum.toml [verify] solver_timeout_ms = 30_000`.
+Augmentez par projet dans `verum.toml` :
 
-### « Les solveurs sont en désaccord sur l’obligation » {#solvers-disagreed-on-obligation}
+```toml
+[verify]
+solver_timeout_ms = 30_000
+```
 
-Une exécution en portefeuille a constaté un désaccord entre deux adaptateurs. Très rare — généralement un
-bogue du solveur. Signalez-le avec le code source en échec et la trace du prouveur
-(`VERUM_TRACE_PROOFS=1 verum verify …`)
-afin que l’équipe Verum puisse le remonter en amont.
+### « Les moteurs de vérification sont en désaccord sur l’obligation » {#verification-backends-disagreed-on-obligation}
 
-### « Je vois que mon obligation est vraie, mais le solveur n’y arrive pas » {#i-can-see-my-obligation-is-true-but-the-solver-can-t}
+Une exécution de validation croisée à double moteur (`@verify(reliable)` ou
+`@verify(certified)`) a constaté un désaccord entre deux moteurs indépendants. Capturez
+le code source en échec accompagné de la trace de vérification et des requêtes
+extraites afin que le problème puisse être analysé :
+
+```bash
+VERUM_TRACE_PROOFS=1 verum verify file.vr --dump-smt ./smt-dump --solver-protocol
+```
+
+### « Je vois que mon obligation est vraie, mais la vérification automatique n’y arrive pas » {#i-can-see-my-obligation-is-true-but-automated-verification-can-t}
 
 Trois leviers :
-1. **Ajoutez un prédicat auxiliaire pur** qui nomme le prédicat clé. Le solveur
-   peut réutiliser ce fragment au lieu de le dériver à nouveau.
+1. **Ajoutez un prédicat auxiliaire pur** qui nomme la propriété clé afin que le
+   vérificateur puisse réutiliser le fragment plutôt que le dériver à nouveau.
 2. **Fournissez un indice via `have`** dans un bloc de preuve :
    `have h: x < y by auto;`.
-3. **Passez à `@verify(certified)`** et rédigez la preuve manuellement.
+3. **Passez à `@verify(proof)`** (ou `@verify(certified)` lorsque vous avez
+   aussi besoin d’un certificat de preuve exportable) et rédigez explicitement la preuve
+   par tactiques.
 
 ### « Impossible de refléter une fonction reflétée — NotReflectable » {#cannot-reflect-a-reflected-function-notreflectable}
 
@@ -102,22 +113,26 @@ Consultez [réflexion des raffinements → limitations](/fr/docs/verification/re
 
 ### « UseAfterFreeError » {#useafterfreeerror}
 
-Le mécanisme CBGR a intercepté une référence pendante. L’erreur contient :
-- L’adresse du pointeur.
-- La génération + époque attendue par rapport à celle observée.
-- Une trace de pile à la création et lors de la tentative de déréférencement.
+CBGR a intercepté une référence pendante ou un en-tête de génération/époque invalide.
+`UseAfterFreeError` contient :
+- Le nom du type cible (`type_name`).
+- La génération et l’époque attendues (`expected_gen`, `expected_epoch`)
+  par rapport à la paire `(actual_gen, actual_epoch)` observée (`actual`).
+- Une `description` de diagnostic.
 
-Cela signifie presque toujours qu’un `&unsafe T` a été conservé au-delà de la durée de vie de sa
-cible, ou qu’une référence a été stockée dans une variable statique / globale et a survécu
-à l’allocation. Relisez le commentaire `SAFETY` du bloc `&unsafe` ; assurez-vous
-que l’invariant revendiqué est effectivement respecté.
+Cela indique généralement qu’un `&unsafe T` a été conservé au-delà de la durée de vie de sa
+cible, qu’une arène a été réinitialisée alors qu’un descripteur était encore actif, ou qu’une
+référence a survécu à son allocation. Relisez le commentaire `SAFETY` de chaque bloc `&unsafe`
+et assurez-vous que l’invariant revendiqué est effectivement respecté.
 
 ### « Débordement de pile (stack overflow) » {#stack-overflow}
 
 Récursion profonde. Au choix :
-- Réécrivez sous forme itérative.
-- Augmentez la taille de pile : `verum.toml [runtime] stack_size = 4_194_304`.
-- Utilisez un trampoline / CPS pour les chaînes d’appels mutuellement récursifs.
+- Réécrivez sous forme itérative avec une liste de travail explicite.
+- Augmentez la taille de pile des tâches lancées dans `verum.toml` :
+  `[runtime] task_stack_size = 4_194_304` (`0` utilise la valeur par défaut du système d’exploitation).
+- Utilisez un trampoline ou un style par passage de continuation (CPS) pour les chaînes
+  d’appels mutuellement récursifs.
 
 ### « Tentative de panique pendant une panique » {#attempt-to-panic-during-panic}
 
@@ -127,33 +142,42 @@ ne les propagez pas.
 
 ### « Panique d’une tâche de nursery » {#nursery-task-panicked}
 
-```
-NurseryError.Panic { task_name, info }
+```verum
+NurseryError.Panic(msg)
 ```
 
-Avec `on_error: cancel_all`, les tâches sœurs sont annulées ; la nursery
-renvoie l’erreur. Interceptez avec `recover { NurseryError.Panic(_) => ... }`
-si la panique est récupérable ; sinon, laissez-la se propager.
+Avec `on_error: cancel_all`, les tâches sœurs sont annulées et la nursery
+renvoie `NurseryError.Panic(msg)`. Interceptez avec
+`recover { NurseryError.Panic(msg) => ... }` si la panique est
+récupérable ; sinon, laissez-la se propager.
 
 ## Problèmes de performance {#performance-issues}
 
 ### « Ma boucle critique est lente » {#my-hot-loop-is-slow}
 
-Exécutez `verum analyze --escape` :
+Exécutez `verum analyze --escape` pour inspecter les taux de promotion CBGR et voir
+pourquoi certaines références individuelles sont restées au niveau 0 :
 
-```
-function          total   tier0   tier1   tier2   promoted
-tight_loop           48      45       3       0     3/48 (6.3%)
+```text
+  ! tight_loop (src/hot.vr)
+    45 ref(s) at Tier 0
+      - escapes via return/storage: 45
+
+  Summary:
+    Functions analyzed: 1
+    Total references:   48
+    Tier 1 (0ns):       3 (6.2%)
+    Tier 0 (~1.5ns):    45
 ```
 
 Un faible taux de promotion signifie que la plupart des références `&T` effectuent des vérifications à
 l’exécution. Options :
-1. Refactorisez pour que les références ne s’échappent pas — une itération sur un tableau
-   local, par exemple.
-2. Demandez explicitement `&checked T` ; le compilateur vous indiquera
-   exactement pourquoi il ne peut pas prouver la sûreté.
-3. Pour les boucles internes avérées critiques, utilisez `&unsafe T` avec un bloc
-   justifié par `SAFETY`.
+1. Refactorisez pour que les références ne s’échappent pas — une itération sur une
+   collection ou une tranche locale, par exemple.
+2. Demandez explicitement `&checked T` ; le compilateur indiquera pourquoi il
+   ne peut pas prouver la sûreté.
+3. Pour les boucles internes avérées critiques, utilisez `&unsafe T` avec une justification
+   `// SAFETY: ...`.
 
 ### « La compilation est lente » {#build-is-slow}
 
@@ -162,26 +186,44 @@ verum build --timings
 ```
 
 affiche le temps par phase. Coupables habituels :
-- Contrats de la phase 3a ou vérification des raffinements de la phase 4 sur un grand
-  fichier contenant de nombreuses fonctions `@verify(formal)` : réduisez le périmètre soumis au SMT,
-  ou augmentez `[verify] solver_timeout_ms` uniquement pour les fonctions qui
-  en ont besoin via `[verify.modules.*]`.
-- Phase 7 (AOT : VBC → LLVM) sur un gros cog : augmentez `codegen_units`
-  dans `[profile.release]` (plus de parallélisme, un peu moins d’inlining).
+- Vérification des contrats et des raffinements sur un grand fichier contenant de nombreuses
+  fonctions `@verify(formal)` : limitez la vérification formelle aux fonctions critiques,
+  ou définissez des profils nommés `[verify.profiles.<name>]` dans
+  `verum.toml` et sélectionnez-les avec `verum verify --verify-profile <name>`.
+- Génération de code natif LLVM AOT sur un gros cog : augmentez `codegen_units` dans
+  `[profile.release]` (plus de parallélisme, un peu moins d’inlining
+  inter-unités).
 
 ### « Le binaire release est trop volumineux » {#release-binary-too-large}
 
+Réglez l’optimisation release et le LTO dans `verum.toml` :
+
 ```toml
 [profile.release]
-optimize = "aggressive"
-lto      = "full"
-strip    = true
-panic    = "abort"
+opt_level = 3
+lto       = true
+
+[optimization]
+level    = 3
+size_opt = true
+
+[lto]
+enabled = true
+mode    = "full"
+
+[build]
+panic = "abort"
 ```
 
-Extrayez le VBC avec `verum build --emit-vbc` et inspectez
-`target/release/*.vbc.txt` pour repérer les fonctions surdimensionnées
-(une expansion de macros trop large en est une cause fréquente).
+Supprimez les symboles à la compilation via les options de la CLI :
+
+```bash
+verum build --release --lto full --strip
+```
+
+Extrayez le VBC avec `verum build --emit-vbc` et inspectez le désassemblage
+`.vbc.txt` généré pour repérer les fonctions surdimensionnées (une expansion de macros trop large
+en est une cause fréquente).
 
 ## Problèmes de chaîne d’outils {#toolchain-issues}
 
@@ -196,26 +238,26 @@ source ~/.zshrc
 
 ### « verum.toml not found » {#verum-toml-not-found}
 
-Vous exécutez `verum build` en dehors d’un répertoire de projet. Soit
-faites un `cd` vers l’un d’eux, soit passez `--manifest-path path/to/verum.toml`.
+Vous exécutez `verum build` en dehors d’un répertoire de projet. Faites un
+`cd` dans le répertoire du projet, ou passez le chemin du projet (ou du fichier `.vr`)
+en argument positionnel : `verum build path/to/project`.
 
 ### « Le LSP ne répond pas » {#lsp-not-responding}
 
-Dans votre éditeur, consultez le journal : la commande `VerumLSPLog` dans VS Code, ou
-`:LspLog` dans neovim. Causes habituelles :
+Dans votre éditeur, inspectez le canal de sortie Verum Language Server (par
+exemple, Output → Verum Language Server dans VS Code, ou `:LspLog` dans
+Neovim). Causes habituelles :
 - Mauvais binaire `verum` dans le `PATH` ; vérifiez `verum --version`.
 - Espace de travail sans `verum.toml` ; le LSP a besoin d’une racine de projet.
 - Projet très volumineux à la première ouverture ; l’indexation initiale peut prendre plusieurs dizaines
   de secondes.
 
-### « `@verify(certified)` exige un terme de preuve mais je n’en ai pas fourni » {#verify-certified-needs-a-proof-term-but-i-didn-t-supply-one}
+### « `@verify(proof)` ou `@verify(certified)` exige un terme de preuve » {#verify-proof-or-verify-certified-needs-a-proof-term}
 
-La transcription présentée ici auparavant n’avait pas été revérifiée
-indépendamment avant qu’il s’avère que les autres exemples de type `error[V####]` de cette page
-avaient une forme fabriquée (voir la note ci-dessus) ; elle a
-donc été retirée plutôt que conservée sans vérification. Si `@verify(certified)`
-rejette une déclaration sans terme de preuve, commencez par `proof by auto`
-puis affinez à partir de là. Consultez
+Les stratégies qui exigent des termes de preuve vérifiés par le noyau rejettent les déclarations
+dont les obligations ne peuvent pas être déchargées sans corps de preuve. Commencez par
+`proof by auto;` sur le théorème ou le lemme, puis affinez étape par étape à l’aide de
+tactiques (`have`, `induction`, `rewrite`, `smt`). Consultez
 [vérification → preuves](/fr/docs/verification/proofs).
 
 ## Problèmes d’empaquetage {#packaging-issues}
@@ -233,14 +275,16 @@ les limites d’intégration du registre.
 
 ### « Conflit de versions de dépendances » {#dependency-version-conflict}
 
-```
+```text
 error: conflicting versions
    serde = "1.4"  (required by cog-a)
    serde = "2.0"  (required by cog-b)
 ```
 
-Mettez à niveau cog-a pour utiliser serde 2.0 (si disponible), ou épinglez cog-b sur une
-version compatible avec serde 1.4 dans `[overrides]`.
+Alignez les contraintes de version dans `[dependencies]` entre les cogs (par
+exemple en mettant à niveau `cog-a` vers une version compatible `2.0` ou en sélectionnant
+une version compatible de `cog-b`), puis actualisez `Verum.lock` avec
+`verum deps update`.
 
 ## Plantages du compilateur (paniques, SIGSEGV, …) {#compiler-crashes-panics-sigsegv}
 
@@ -300,7 +344,7 @@ flux complet.
 
 ## Obtenir plus d’aide {#getting-more-help}
 
-- `verum explain V####` — explication détaillée d’un code d’erreur.
+- `verum explain E####` — explication détaillée d’un code de diagnostic.
 - [Diagnostics de plantage](/fr/docs/tooling/diagnostics) — rapports,
   fils d’Ariane, gestion des signaux.
 - [Glossaire](/fr/docs/reference/glossary) — définition de chaque terme.

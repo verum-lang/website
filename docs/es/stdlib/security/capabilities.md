@@ -1,10 +1,10 @@
 ---
 sidebar_position: 14
 title: capabilities — límites admitidos
-description: Restricciones de capacidad a nivel de valor, anotaciones de autorización no admitidas y la distinción frente a las etiquetas de clasificación en tiempo de ejecución.
+description: "Restricciones de capacidad a nivel de valor, control de permisos en tiempo de ejecución, anotaciones de autorización no admitidas y la distinción frente a las etiquetas de clasificación en tiempo de ejecución."
 locale: "es"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "60846f2845a9f3f7"
+canonicalSha256: "adc0aa766d09b70d"
 slug: "/es/docs/stdlib/security/capabilities"
 ---
 
@@ -16,6 +16,12 @@ para establecer quién puede invocar una función o liberar datos sensibles.
 Un atributo no reconocido puede aceptarse con una advertencia; una compilación
 exitosa no demuestra que la anotación haga cumplir una política.
 Consulte el [registro de atributos](/es/docs/reference/attribute-registry).
+
+Para comprobaciones explícitas de permisos en tiempo de ejecución sobre ámbitos
+de llamadas al sistema y recursos, la biblioteca estándar proporciona el módulo
+independiente `core.security.permission` (`check_permission`, `PermissionScope`,
+`PermissionDenied`), que opera de forma independiente de los tipos con restricciones
+de capacidad a nivel de valor y de las anotaciones de clasificación del compilador.
 
 ## Restricciones de capacidad sobre valores {#capability-restrictions-on-values}
 

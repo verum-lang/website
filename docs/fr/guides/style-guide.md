@@ -4,7 +4,7 @@ title: Guide de style
 description: Nommage, formatage, importations, idiomes — les conventions suivies par la bibliothèque standard.
 locale: "fr"
 canonicalId: "guides/style-guide"
-canonicalSha256: "5e9602da16567d21"
+canonicalSha256: "fa3c1b439a740141"
 slug: "/fr/docs/guides/style-guide"
 ---
 
@@ -17,7 +17,7 @@ Conventions utilisées par `core/` et le compilateur lui-même. Appliquées par
 
 ### Types {#types}
 
-`UpperCamelCase`. Constructeurs de types (variantes) dans la même casse.
+`UpperCamelCase`. Les constructeurs de types (variantes) utilisent la même casse.
 
 ```verum
 type User is { id: UserId, name: Text };
@@ -72,15 +72,17 @@ paramètre de type, `K`/`V` pour les clés/valeurs, `E` pour les erreurs, `F` po
 fonctions, `S` pour l'état, `I` pour les itérateurs.
 
 ```verum
-fn fold<T, B, F>(iter: I, init: B, f: F) -> B
+fn fold<I, T, B, F>(iter: I, init: B, f: F) -> B
     where I: Iterator<Item = T>, F: fn(B, T) -> B
 ```
 
 ### Durées de vie {#lifetimes}
 
-Une seule lettre, en minuscule. Apparaissent rarement en Verum ; le cas échéant, utilisez
-`'a`, `'b`, ou des noms descriptifs pour les portées longues (`'arena`,
-`'world`).
+Verum n'exige pas d'annotations de durée de vie dans les signatures — CBGR et
+l'analyse d'échappement assurent la sûreté des références. Les jetons de durée de vie (`'a`, `'b`)
+sont acceptés par l'analyseur syntaxique pour la lisibilité ou la migration depuis d'autres
+langages, mais ils sont ignorés et n'imposent aucune contrainte d'emprunt.
+Omettez-les dans du code Verum idiomatique.
 
 ## Formatage {#formatting}
 
@@ -119,15 +121,15 @@ fn foo(x: Int) -> Int
 ```verum
 let u = User {
     id: UserId(42),
-    name: "Alice".to_string(),
-    email: "alice@example.com".to_string(),
+    name: "Alice",
+    email: "alice@example.com",
 };
 ```
 
 `..other` pour la mise à jour d'enregistrement va en dernier, sans virgule finale :
 
 ```verum
-let v2 = User { name: "Bob".to_string(), ..user };
+let v2 = User { name: "Bob", ..user };
 ```
 
 ## Importations {#imports}
@@ -136,13 +138,13 @@ let v2 = User { name: "Bob".to_string(), ..user };
 
 1. Bibliothèque standard (`mount core.*`).
 2. Cogs externes.
-3. Cog courant (`mount .self.*`, `mount .super.*`, `mount .crate.*`).
+3. Cog courant (`mount .self.*`, `mount .super.*`, `mount cog.*`).
 
 Une ligne vide entre chaque groupe. À l'intérieur d'un groupe, ordre alphabétique.
 
 ```verum
-mount core.io.*;
 mount core.collections.{List, Map};
+mount core.io.*;
 mount core.time.Duration;
 
 mount http.{Request, Response};
@@ -159,10 +161,11 @@ soyez explicite sur ce que vous importez.
 
 ## Visibilité {#visibility}
 
-- Privée par défaut. Utilisez `pub` pour l'API exportée.
-- Utilisez la graphie `pub(cog)` pour exprimer un accès limité au cog. `internal` est un
-  modificateur distinct et reste limité au module de définition dans le vérificateur
-  d'accès actuel.
+- Privée par défaut. Utilisez `public` (`pub` est un synonyme accepté) pour
+  l'API exportée.
+- Utilisez `public(cog)` (ou `pub(cog)`) pour exprimer un accès limité au cog.
+  `internal` est un modificateur distinct et reste limité au module de
+  définition dans le vérificateur d'accès.
 - Consultez les [limitations de visibilité d'importation](/fr/docs/language/modules#visibility)
   avant de compter sur un accès restreint : les importations depuis les sources peuvent refuser ces éléments,
   et certains chemins de chargement de projet ne préservent pas leurs restrictions.
@@ -188,7 +191,7 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
 
 ## Erreurs {#errors}
 
-- Préférez une énumération d'erreurs typée aux erreurs sous forme de chaînes pour les fonctions non triviales :
+- Préférez un type somme d'erreurs typé aux erreurs sous forme de texte pour les fonctions non triviales :
 
   ```verum
   type ParseError is
@@ -197,15 +200,15 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
       | UnclosedDelimiter(Char);
   ```
 
-- Réservez `core.base.Error` (le type générique basé sur chaîne) aux scripts
+- Réservez `core.base.Error` (le type générique basé sur du texte) aux scripts
   rapides et à l'enveloppe la plus interne.
-- En code asynchrone, attachez une source via `@derive(Error)` afin que les chaînes
-  d'erreurs s'affichent correctement.
+- Attachez les implémentations d'affichage et du protocole d'erreur via
+  `@derive(Debug, Display, Error)` afin que les chaînes d'erreurs s'affichent correctement.
 
 ## Conventions de raffinement {#refinement-conventions}
 
 - Gardez les raffinements courts et décidables. Les plus longs ont leur place dans des fonctions
-  auxiliaires de réflexion munies d'un prédicat nommé.
+  auxiliaires pures munies d'un prédicat nommé.
 
   ```verum
   // Bon
@@ -213,7 +216,7 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
 
   // Refactoriser
   public pure fn is_valid_checksum(xs: &List<Byte>) -> Bool { ... }
-  type Validated is List<Byte> { is_valid_checksum(self) };
+  type Validated is List<Byte> { is_valid_checksum(&self) };
   ```
 
 - Ne raffinez pas par simple décoration. Si ni l'appelant ni l'appelé n'en tirent parti, retirez
@@ -237,7 +240,7 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
   ```
 
 - Déclarez exactement ce que vous utilisez — n'ajoutez pas de contexte « au cas où ».
-  L'analyseur statique signalera ceux qui sont inutilisés.
+  L'analyseur statique signale les contextes inutilisés.
 
 ## Asynchrone {#async}
 
@@ -249,9 +252,10 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
 
 ## Tests {#tests}
 
-- Tests à proximité du code : annotations `@test` dans le même fichier pour les tests
-  unitaires.
-- Répertoire `tests/` pour les tests d'intégration.
+- Conservez les tests sous `tests/`, séparés de `src/` — `verum test`
+  découvre les fichiers `.vr` récursivement sous `tests/`.
+- Utilisez `@test` pour les cas unitaires et d'intégration, `@test_case(...)` pour
+  les cas paramétrés et `@property` pour les tests basés sur les propriétés.
 - Nommez les tests `fn test_<quoi>_<circonstance>()` ou `fn <quoi>_should_<résultat>()`.
 
 ```verum
@@ -273,19 +277,26 @@ test(area): ...       - tests uniquement
 build(area): ...      - système de compilation
 ```
 
-## Directives de formatage {#formatting-directives}
+## Configuration du formateur {#formatter-configuration}
 
-Outrepassez `verum fmt` avec parcimonie à l'aide de marqueurs en commentaire :
+Configurez `verum fmt` dans `verum.toml` (ou `.verum.toml`) :
 
-```verum
-// fmt: off
-let M = [
-    [1.0, 0.0, 0.0],
-    [0.0, 1.0, 0.0],
-    [0.0, 0.0, 1.0],
-];
-// fmt: on
+```toml
+[fmt]
+max_width = 100
+indent_size = 4
+use_spaces = true
+trailing_comma = true
+sort_imports = true
+
+[fmt.policy]
+on_parse_error = "error"     # fallback | skip | error
 ```
+
+Utilisez `verum fmt --check` en CI et `verum fmt --stdin` pour les intégrations
+de formatage à l'enregistrement dans les éditeurs. Les marqueurs en commentaire en ligne
+tels que `fmt: off` ne sont pas reconnus par `verum fmt` ; surchargez la gestion des
+erreurs d'analyse syntaxique par exécution avec `--on-parse-error fallback|skip|error`.
 
 ## Voir aussi {#see-also}
 

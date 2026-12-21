@@ -4,7 +4,7 @@ title: Rust からの移行
 description: "Rust から Verum へ移行する開発者のための概念別マッピング。"
 locale: "ja"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "2b6a16819051d417"
+canonicalSha256: "75031d76dd7f4d02"
 slug: "/ja/docs/migrating/from-rust"
 ---
 
@@ -27,7 +27,7 @@ Verum は Rust 開発者にとって馴染み深く感じられるはずです�
 | `Result<T, E>` | `Result<T, E>`（同じ） |
 | `Box<T>` | `Heap<T>` |
 | `Arc<T>` | `Shared<T>` |
-| `Rc<T>` | `Rc<T>`（同じ） |
+| `Rc<T>` | `Shared<T>`（アトミック参照カウント；非アトミックな別の `Rc` はなし） |
 | `Vec<T>` | `List<T>` |
 | `String`, `&str` | `Text`, `&Text` |
 | `HashMap<K, V>` | `Map<K, V>` |
@@ -38,7 +38,7 @@ Verum は Rust 開発者にとって馴染み深く感じられるはずです�
 | `#[derive(Clone)]` | `@derive(Clone)` |
 | `#[cfg(feature = "x")]` | `@cfg(feature = "x")` |
 | `#[inline]`, `#[cold]` | `@inline`, `@cold` |
-| `println!("{x}")` | `print(&f"{x}")` — 関数 + フォーマットリテラル |
+| `println!("{x}")` | `print(f"{x}")` — 関数 + フォーマットリテラル |
 | `format!("x = {}", x)` | `f"x = {x}"` — リテラル、マクロなし |
 | `panic!("msg")` | `panic("msg")` |
 | `assert!(cond)` | `assert(cond)` |
@@ -49,11 +49,11 @@ Verum は Rust 開発者にとって馴染み深く感じられるはずです�
 | `?` 演算子 | `?` 演算子（同じ） |
 | `async fn f() -> T` | `async fn f() -> T`（同じ） |
 | `.await` | `.await`（同じ） |
-| `use std::collections::*;` | `mount std.collections.*;` |
+| `use std::collections::*;` | `mount core.collections.*;` |
 | `mod foo;` | `module foo;` |
-| `pub`, `pub(crate)`, `pub(super)` | `public`（`pub` も同義語として受理）、`public(cog)`, `public(super)` |
-| （相当なし） | `pub(in path)` — 指定されたサブツリーに制限 |
-| （相当なし） | `protected` — 現在のアクセスチェッカにより定義モジュールに限定 |
+| `pub`, `pub(crate)`, `pub(super)` | `public`（`pub` も同義語として受理）、`public(cog)`、`public(super)` |
+| （相当なし） | `public(in path)` — 指定されたサブツリーに制限 |
+| （相当なし） | `protected` — アクセスチェッカにより定義モジュールに限定 |
 | `unsafe { ... }` | `unsafe { ... }`（同じ） |
 | `&T` | `&T`（ただし CBGR チェック付き） |
 | `&'a T` | `&T` — CBGR がデリファレンスをチェック；`'a` は構文解析されるが破棄される |
@@ -62,9 +62,9 @@ Verum は Rust 開発者にとって馴染み深く感じられるはずです�
 | `*const T`, `*mut T` | `*const T`, `*mut T`（同じ） |
 
 可視性の表記が同じであっても、Rust と同一のアクセス規則を意味するわけではありません。
-`pub(super)` は直近の親モジュールのみにアクセスを許可します。`internal`
-は `pub(cog)` とは異なり、定義モジュール内に限定されたままです。
-`protected` は、現在のチェックでは実装型やサブモジュールへのアクセスを許可しません。
+`public(super)`（`pub(super)`）は直近の親モジュールのみにアクセスを許可します。`internal`
+は `public(cog)` とは異なり、定義モジュール内に限定されたままです。
+`protected` は、アクセスチェックを通じて実装型やサブモジュールへのアクセスを許可しません。
 ソースインポートとプロジェクト読み込みのパスでも、制限付き宣言の保持方法に違いがあります。
 これらの修飾子をインポート境界として利用する前に、
 [モジュール → 可視性](/ja/docs/language/modules#visibility) を参照してください。
@@ -77,7 +77,7 @@ Verum は Rust 開発者にとって馴染み深く感じられるはずです�
 
 **シグネチャにライフタイム注釈が不要です。** CBGR（ケイパビリティ付き世代参照）の実行時世代チェックが、Rust のライフタイム解析で静的に追跡していた内容を吸収します。構文自体は引き続き受理されます（`fn f<'a>(x: &'a T)` は構文解析されます）が、ライフタイム注釈は破棄され何も制約しないため、CBGR で表現できないケースの抜け道にはなりません。実行時チェックを必要とするコードをコンパイラに拒否させたい場合は、`&checked T` を使用してください。
 
-**3 つの参照ティア。** `&T` は CBGR チェック付きです（`production_targets` ベンチマークでの実測でデリファレンス 1 回あたり 1.2–1.7 ns — 単一のキャッシュラインローカルな世代 + エポック比較）。
+**3 つの参照ティア。** `&T` は CBGR チェック付きです（設計上のバジェットは 15 ns 未満、通常はデリファレンス 1 回あたり 1–2 ns — 単一のキャッシュラインローカルな世代 + エポック比較）。
 エスケープ解析により、ほとんどの `&T` はコンパイル時に `&checked T`（ゼロコスト）へと昇格します。そうでなければ実行時チェックを強制するようなコードをコンパイラに拒否させたい場合は、**明示的に** `&checked T` を使用してください。
 `&unsafe T` は FFI とプリミティブ向けです。
 
@@ -121,7 +121,7 @@ trait Display {
 // Verum
 type Display is protocol {
     fn fmt(&self, f: &mut Formatter) -> FmtResult;
-}
+};
 ```
 
 `trait` → `type ... is protocol`。関連型は `type Item;`（同じ）です。デフォルトメソッドはプロトコル本体に記述します。
@@ -131,10 +131,10 @@ type Display is protocol {
 ```verum
 type Ord is protocol extends Eq {
     fn cmp(&self, other: &Self) -> Ordering;
-}
+};
 ```
 
-**コヒーレンス**：Rust と同じ「孤児ルール（orphan rule）」に従います — 少なくともプロトコルか型のいずれかが、`implement` を提供する cog に属している必要があります。移植前に知っておくべき違いが 1 つあります：rustc がエラーにする違反に対して Verum は現在*警告*を出すため、`cargo` が拒否した孤児実装でもここではコンパイルが通ります。この警告は、将来なるであろうエラーとして扱ってください。
+**コヒーレンス**：Rust と同じ「孤児ルール（orphan rule）」に従います — 少なくともプロトコルか型のいずれかが、`implement` を提供する cog に属している必要があります。移植前に知っておくべき違いが 1 つあります：rustc がエラーにする違反に対して Verum は*警告*を出すため、`cargo` が拒否した孤児実装でもここではコンパイルが通ります。この警告は、解決すべきエラーとして扱ってください。
 
 ---
 
@@ -143,8 +143,8 @@ type Ord is protocol extends Eq {
 - `Result<T, E>` — 同一の API（`map`, `map_err`, `and_then`,
   `or_else`, `unwrap`, `unwrap_or_else`, `?`）。
 - `Option<T>` → `Maybe<T>` — 同一の API。
-- `thiserror` 風のエラー enum：`@derive(Debug, Display, Error)` を使用します。
-- `anyhow::Error`：`core.base.result.Error`（単一の `message: Text` を持つ軽量な汎用エラー）を使用し、必要な箇所では独自の型付きエラーを併用します。
+- `thiserror` 風のエラー直和型：`@derive(Debug, Display, Error)` を使用します。
+- `anyhow::Error`：`core.base.result.Error`（`core.base.Error` としてもエクスポートされる、`message: Text` を保持する軽量な汎用エラー）を使用し、必要な箇所では独自の型付きエラーを併用します。
 
 **`throws(E)`**：特定のエラー型を送出できる関数向けです — Swift 6 に似ています。内部で `throw E` を使い、`?` で伝播します。
 
@@ -173,9 +173,9 @@ struct Foo { ... }
 
 ```verum
 // Verum
-print(&f"hi {x}");             // 関数呼び出し + フォーマットリテラル
+print(f"hi {x}");              // 関数呼び出し + フォーマットリテラル
 let s = f"hi {x}";             // フォーマットリテラルによる Text
-[1, 2, 3];                     // 配列リテラル、マクロは一切なし
+let xs = [1, 2, 3];            // リストリテラル、マクロは一切なし
 @derive(Clone)
 type Foo is { ... };            // 属性
 ```
@@ -191,7 +191,7 @@ type Foo is { ... };            // 属性
 - `tokio::spawn` → `spawn`。
 - `tokio::task::JoinHandle` → `JoinHandle<T>`。
 - `futures::select!` → `select { ... }` — マクロではなくキーワード式。
-- `tokio::sync::mpsc::channel` → `channel::<T>(capacity)`。
+- `tokio::sync::mpsc::channel` → `bounded<T>(capacity)`（無制限の場合は `channel<T>()`）。
 - `tokio::time::sleep` → `sleep(duration).await`。
 - `async_scoped` / `tokio_scoped` → 組み込みの `nursery { ... }` — 完全に構造化された並行性。
 - async-trait 用の `Pin<Box<Future>>` ボックス化は不要 — プロトコルが非同期メソッドをネイティブにサポートしています。
@@ -213,7 +213,7 @@ tier = "aot"
 heap_policy = "adaptive"     # またはコード内で @cfg(runtime = "embedded") を使用
 ```
 
-`#![no_std]` の代わりに `systems` プロファイルを宣言し、アロケータを必要とするコードを `@cfg(runtime = "embedded")` でゲートします。embedded プロファイルが有効な場合、コンパイラはヒープ型をスタック割り当ての等価物に置き換え、`core` のみ（`std` なし）をリンクします。
+`#![no_std]` の代わりに `systems` プロファイルを宣言し、アロケータを必要とするコードを `@cfg(runtime = "embedded")` でゲートします。Verum の標準ライブラリは `core` の下に統合されています。組み込みランタイム構成が有効な場合、OS 依存のランタイム層は省略され、組み込みコードはスタックまたはカスタムアロケータのストレージを対象とします。
 
 ---
 
@@ -233,21 +233,21 @@ heap_policy = "adaptive"     # またはコード内で @cfg(runtime = "embedded
 fn divide(a: Int, b: Int { self != 0 }) -> Int { a / b }
 ```
 
-型システムは `b != 0` を証明できない呼び出し元を拒否します。SMT ソルバは可能な箇所でこれを証明し、フロー解析は制御フローに沿って型を絞り込み、コンパイラが証明できない箇所では反例付きの詳細なエラーが表示されます。
+型システムは `b != 0` を証明できない呼び出し元を拒否します。形式検証エンジンは可能な箇所でこれを証明し、フロー解析は制御フローに沿って型を絞り込み、コンパイラが証明できない箇所では反例付きの詳細な診断情報が表示されます。
 
 **契約**：
 
 ```verum
 fn sqrt(x: Float { self >= 0.0 }) -> Float
-    where ensures result * result == x    // 近似的に；SMT チェック済み
+    where ensures result * result == x    // 静的に検証済み
 { ... }
 ```
 
 段階的に導入できます：
 1. `@verify(runtime)` から始める — 篩型をアサーションとして実行時チェック。
 2. 不変条件が重要な箇所に篩型を追加する。
-3. `@verify(formal)` へアップグレード — SMT が義務を証明。
-4. 極めて重要なコードには `@verify(thorough)` で複数のソルバアダプタによる相互検証を実施。
+3. `@verify(formal)` へアップグレード — 形式検証エンジンが義務を証明。
+4. 必須の不変条件／フレーム／停止性チェックには `@verify(thorough)`、独立したデュアルエンジン相互検証には `@verify(reliable)`、カーネル検証済みでエクスポート可能な証明証明書には `@verify(certified)` へとエスカレートする。
 
 [段階的検証](/ja/docs/verification/gradual-verification) を参照してください。
 
@@ -261,7 +261,7 @@ fn sqrt(x: Float { self >= 0.0 }) -> Float
 | `cargo build` | `verum build` |
 | `cargo run` | `verum run` |
 | `cargo test` | `verum test`（libtest 互換のフラグセット；下記参照） |
-| `cargo bench` | `verum bench`（Criterion スタイルの時間予算・ベースライン） |
+| `cargo bench` | `verum bench`（時間予算サンプリング、ベースライン） |
 | `proptest!` マクロ | `@property fn(args)` 属性 — 組み込み、クレート不要 |
 | `cargo-llvm-cov` | `verum test --coverage` + `llvm-cov` |
 | `cargo check` | `verum check` |
@@ -308,7 +308,7 @@ fn add_works() { assert_eq(1 + 2, 3); }
 fn slow_test() { /* … */ }
 
 @property
-fn add_commutes(a: Int{ it >= 0 }, b: Int{ it >= 0 }) {
+fn add_commutes(a: Int { self >= 0 }, b: Int { self >= 0 }) {
     assert_eq(a + b, b + a);
 }
 ```
@@ -318,7 +318,7 @@ fn add_commutes(a: Int{ it >= 0 }, b: Int{ it >= 0 }) {
 - **`#[cfg(test)]` が不要** — テストは `tests/` 配下に配置し、インラインには置きません。ファイル単位の構造が `mod tests` のボイラープレートを置き換えます。
 - **`proptest!` ブロックが不要** — `@property` は通常の関数に付ける通常の属性です。篩型がジェネレータへ情報を供給するため、`Strategy` のボイラープレートのほとんどが不要になります。
 - **組み込みのリグレッション DB** — 失敗したシードは `target/test/pbt-regressions.json` に永続化され、最初にリプレイされます。これをコミットすれば CI で恒久的にカバーできます。`proptest-regressions/` のような別ファイル管理は不要です。
-- **組み込みのベースライン** — `verum bench --save-baseline main`、`--baseline main`、`--noise-threshold 5.0` がバイナリに同梱されています。Criterion 風の HTML レポートはまだありませんが、JSON / Markdown / CSV でほとんどの用途をカバーできます。
+- **組み込みのベースライン** — `verum bench --save-baseline main`、`--baseline main`、`--noise-threshold 5.0` がバイナリに同梱されています。出力フォーマットは `table`、`json`、`csv`、`markdown` をカバーしています。
 - **出力フォーマット**：`--format pretty | terse | json | junit | tap | sarif`。`cargo2junit` や `tap-junit` といったアダプタは不要です。
 
 完全なリファレンスは **[ツーリング → テスト](/ja/docs/tooling/testing)** にあります。**[チュートリアル → テスト実践ガイド](/ja/docs/tutorials/testing-walkthrough)** のウォークスルーでは、Rust 開発者が期待するテスト駆動開発ループを再現しています。
@@ -328,10 +328,10 @@ fn add_commutes(a: Int{ it >= 0 }, b: Int{ it >= 0 }) {
 ## 最初につまずきやすいポイント {#common-first-pain-points}
 
 1. **「なぜライフタイムがないのですか？」** — CBGR がほとんどのケースを実行時に処理します。コンパイラにゼロオーバーヘッドを保証させたい場合は `&checked T` を使ってください。
-2. **「なぜコンストラクタにドットを使うのですか？」** — バリアントと関連関数は型の名前空間下に配置されます（`Shape.Circle { ... }`、`List.new()`）。レコード、enum、プロトコル全体で一貫しています。
+2. **「なぜコンストラクタにドットを使うのですか？」** — バリアントと関連関数は型の名前空間下に配置されます（`Shape.Circle { ... }`、`List.new()`）。レコード、直和型、プロトコル全体で一貫しています。
 3. **「`cargo add` に相当するものはどこですか？」** — `verum deps add <dep>` です。依存関係操作の動詞は `deps`（`add` / `remove` / `update` / `list`）の下に、レジストリ操作の動詞は `package`（`publish` / `search` / `install`）の下にあります。
 4. **「`Box<dyn Trait>` はどう書きますか？」** — `Heap<dyn Protocol>` です。
-5. **「`mem::replace` はどこですか？」** — `core.intrinsics.memory.replace` です。`std::mem::take` に相当する汎用関数はありませんが、`Maybe<T>` には `take(&mut self) -> Maybe<T>` があり、それ以外の場所では残したい値を指定して `replace` を使ってください。（`List.take(n)` は無関係で、先頭 `n` 個の要素を返します。）
+5. **「`mem::replace` / `mem::take` はどこですか？」** — `core.base.memory.replace`（および `core.intrinsics.memory.replace`）は値をその場で置き換えて以前の値を返します。`core.base.memory.take` は `Default` の値を `T.default()` で置き換えて以前の値を返します。`Maybe<T>` も `take(&mut self) -> Maybe<T>` を提供します。（`List.take(n)` は無関係で、先頭 `n` 個の要素を返します。）
 6. **「なぜ `format!("{x}")` ではなく `f"{x}"` なのですか？」** — フォーマット文字列はマクロではなくリテラルです。コンパイラが直接検証します。
 
 ---

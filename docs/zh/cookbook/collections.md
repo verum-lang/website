@@ -3,13 +3,13 @@ title: 集合
 description: List、Map、Set、Deque、BinaryHeap、BTreeMap——各类操作的惯用法与实用配方。
 locale: "zh"
 canonicalId: "cookbook/collections"
-canonicalSha256: "4cf3bcf9fa66f60e"
+canonicalSha256: "8ed12a28aaee2d4b"
 slug: "/zh/docs/cookbook/collections"
 ---
 
 # 集合 {#collections}
 
-Verum 的标准集合类型——`List`、`Map`、`Set`、`Deque`、`BinaryHeap`、`BTreeMap`、`BTreeSet`——共享一套一致且语义诚实（semantic-honest）的命名体系。所有集合都实现了 `Iterator`、`IntoIterator`、`Clone`、`Debug`、`Eq` 和 `Default`。
+Verum 的标准集合类型——`List`、`Map`、`Set`、`Deque`、`BinaryHeap`、`BTreeMap`、`BTreeSet`——共享一套一致且语义诚实（semantic-honest）的命名体系。集合实现了 `IntoIterator`、`Clone`、`Debug`、`Eq` 和 `Default`，并提供 `.iter()` / `.iter_mut()` 迭代器。
 
 有关各类型的规范化 API 接口，请参阅 [`stdlib/collections`](/zh/docs/stdlib/collections)。
 
@@ -20,10 +20,10 @@ Verum 的标准集合类型——`List`、`Map`、`Set`、`Deque`、`BinaryHeap`
 let xs: List<Int> = List.new();
 let xs: List<Int> = [];
 
-// 字面量
+// 字面量与显式构造器
 let xs = [1, 2, 3, 4, 5];                    // 列表字面量
 let ys = [0; 10];                             // 10 个 0 的拷贝
-let zs = [1, 2, 3];                      // 遗留列表形式
+let zs = List.from([1, 2, 3]);               // 从数组显式构造
 
 // 从迭代器构造
 let fibs: List<Int> = (0..10).map(|n| fib(n)).collect();
@@ -46,7 +46,7 @@ let s = Set.new();
 let s = Set.from([1, 2, 3]);
 
 let d = Deque.new();
-let d = Deque.from_list(list);
+let d = Deque.from_list(&list);
 ```
 
 ## 访问元素 {#access}
@@ -55,18 +55,19 @@ let d = Deque.from_list(list);
 
 ```verum
 xs[0]                                // 越界时触发 panic
-xs.get(i)                            // -> Maybe<&T>
-xs.first() / xs.last()               // -> Maybe<&T>
+xs.get(i)                            // -> Maybe<T>
+xs.get_mut(i)                        // -> Maybe<&mut T>
+xs.first() / xs.last()               // -> Maybe<T>
 
 map[key]                             // 键缺失时触发 panic
 map.get(key)                         // -> Maybe<V>
 map.get_mut(&key)                    // -> Maybe<&mut V>, K: Clone
 map.contains_key(key) -> Bool
 
-set.contains(&value) -> Bool
+set.contains(value) -> Bool
 ```
 
-当键可能不存在时，优先使用 `.get` 而非 `[]`——`.get` 返回 `Maybe`，可以优雅地配合 `?` 进行短路返回。
+当索引或键可能不存在时，优先使用 `.get` 而非 `[]`——`.get` 返回 `Maybe`，可以优雅地配合 `?` 进行短路返回。
 
 ### Map 值与可变访问 {#map-values-and-mutable-access}
 
@@ -113,7 +114,7 @@ map.insert(key, value) -> Maybe<V>  // 返回旧值
 map.remove(key) -> Maybe<V>
 
 set.insert(value) -> Bool           // 若为新插入则返回 true
-set.remove(&value) -> Bool          // 若原本存在则返回 true
+set.remove(value) -> Bool           // 若原本存在则返回 true
 ```
 
 ## Entry API {#the-entry-api}
@@ -203,10 +204,10 @@ let primes: List<Int> = (2..1000)
     .take(100)
     .collect();
 
-// 分组是列表上的方法，而非迭代器适配器：不存在 `into_group_map`。
+// 分组是 `List` 上的方法，而非迭代器适配器：不存在 `into_group_map`。
 // `group_by` 直接返回 `Map<K, List<T>>`，因此统计数量只需对各组调用 `len()`。
-let groups: Map<Text, List<Email>> = emails.group_by(|e| e.domain());
-let by_domain: Map<Text, Int> = groups
+let groups: Map<Int, List<Text>> = words.group_by(|w| w.len());
+let by_len: Map<Int, Int> = groups
     .into_iter()
     .map(|(k, vs)| (k, vs.len()))
     .collect();
@@ -223,7 +224,7 @@ let counts: Map<Text, Int> = words
     });
 ```
 
-该写法使用了 entry API，因此带有与上方 [Entry API](#the-entry-api) 相同的限制：目前无法直接运行。在 `fold` 内部改用 `get_or` + `insert` 则可以正常工作。
+该写法使用了 entry API，因此带有与上方 [Entry API](#the-entry-api) 相同的解释器限制；请在 `fold` 内部改用 `get_or` + `insert`。
 
 或者使用推导式（comprehension）：
 
@@ -243,7 +244,7 @@ let grouped: Map<Category, List<Item>> =
     items.group_by(|item| item.category.clone());
 ```
 
-除了该方法之外，`core.collections` 还提供了两个同名的自由函数 `group_by`，但它们的返回类型不同：位于 `map.vr` 中的版本接收一个**迭代器**并返回 `Map<K, List<T>>`，而位于 `list.vr` 中的版本接收一个 `&List` 并返回 `List<(K, List<T>)>`——也就是关联列表而非映射。请根据所需的返回类型进行选择。
+除了该方法之外，`core.collections` 还提供了两个同名的自由函数 `group_by`，但它们的返回类型不同：位于 `map.vr` 中的版本接收一个迭代器并返回 `Map<K, List<T>>`，而位于 `list.vr` 中的版本接收一个 `&List` 并返回 `List<(K, List<T>)>`——也就是关联列表而非映射。请根据所需的返回类型进行选择。
 
 或者手动编写：
 
@@ -280,14 +281,14 @@ for (k, v) in &btree_map { ... }
 
 ```verum
 // `BinaryHeap` 已经内置了 `top_k` 和 `bottom_k`；这里展示的正是它们的实现形态，
-// 保留这段代码是为了演示 `Reverse` 技巧。实际代码中请直接使用 `heap.top_k(k)`。
-fn top_k<T: Ord>(items: &List<T>, k: Int) -> List<T> {
+// 保留这段代码是为了演示 `Reverse` 包装器。实际代码中请直接使用 `heap.top_k(k)`。
+fn top_k<T: Ord + Clone>(items: &List<T>, k: Int) -> List<T> {
     let mut heap: BinaryHeap<Reverse<T>> = BinaryHeap.with_capacity(k);
     for item in items.iter() {
-        heap.push(Reverse(item.clone()));
+        heap.push(Reverse.new(item.clone()));
         if heap.len() > k { heap.pop(); }
     }
-    heap.into_sorted_list().into_iter().map(|Reverse(x)| x).collect()
+    heap.into_sorted_list().into_iter().map(|r| r.into_inner()).collect()
 }
 ```
 
@@ -296,8 +297,17 @@ fn top_k<T: Ord>(items: &List<T>, k: Int) -> List<T> {
 ## 去重 {#deduplication}
 
 ```verum
-// 保持原有顺序：
-let deduped: List<_> = xs.iter().cloned().collect<Set<_>>().into_iter().collect();
+// 保留首次出现的顺序：
+let mut seen: Set<Int> = Set.new();
+let mut deduped: List<Int> = List.new();
+for x in &xs {
+    if seen.insert(*x) {
+        deduped.push(*x);
+    }
+}
+
+// 无序唯一元素（哈希 Set 不保留顺序）：
+let unique: Set<Int> = xs.iter().cloned().collect();
 
 // 按排序后顺序：
 xs.sort();
@@ -309,20 +319,24 @@ xs.dedup_by_key(|x| x.id);
 
 ## 滑动窗口与分块 {#sliding-windows-and-chunks}
 
-```verum
-xs.windows(3)                         // &[T; 3]... 每个长度为 3 的窗口
-  .map(|w| w.iter().sum<Int>())
-  .collect<List<_>>()
+在 `List<T>` 上，`windows` 和 `chunks` 及早返回一个 `List<List<T>>`（要求 `T: Clone`）。在切片（`&[T]`）上，它们返回惰性的 `Windows<T>` 和 `Chunks<T>` 迭代器，逐项产出 `&[T]`：
 
-xs.chunks(5)                          // &[T]... 固定大小的分块
-  .for_each(|chunk| process(chunk))
+```verum
+let sums: List<Int> = xs.windows(3)   // List<List<Int>>
+    .iter()
+    .map(|w| w.iter().fold(0, |acc, x| acc + *x))
+    .collect();
+
+for chunk in xs.chunks(5).iter() {    // List<List<T>>
+    process(chunk);
+}
 ```
 
 ## 集合运算 {#set-operations}
 
 ```verum
 let a: Set<Int> = Set.from([1, 2, 3]);
-let b: Set<Int> = Set.of(2, 3, 4);
+let b: Set<Int> = Set.from([2, 3, 4]);
 
 // 以下四个方法均直接返回一个完整的新 `Set<T>`——及早构建，而非惰性视图。
 // 这里没有迭代器可供调用 `.cloned().collect()`。
@@ -404,16 +418,16 @@ type ReadOnlyLog is List<Text> with [Read];
 
 它会移动后续所有元素。如果不需要保持顺序，O(1) 的删除请使用 `.swap_remove(i)`。
 
-### `map[&k]` 在键缺失时会 panic {#map-k-panics-on-missing}
+### `map[key]` 在键缺失时会 panic {#map-key-panics-on-missing}
 
-在生产代码中，请使用 `.get(&k)` 配合 `match` / `?`，而不要直接写 `map[&k]`。
+在生产代码中，请使用 `.get(key)` 配合 `match`/`?`，而不要直接写 `map[key]`。
 
 ### 迭代器失效 {#iterator-invalidation}
 
 修改 `List`/`Map` 会使指向其中的借用失效：
 
 ```verum
-let first = xs.first();               // &T
+let first = &xs[0];                   // &T
 xs.push(value);                       // 编译错误：&xs 仍处于活跃借用状态
 ```
 

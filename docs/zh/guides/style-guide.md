@@ -4,7 +4,7 @@ title: 代码风格指南
 description: 命名、格式化、导入与惯用法——标准库所遵循的编码规范。
 locale: "zh"
 canonicalId: "guides/style-guide"
-canonicalSha256: "5e9602da16567d21"
+canonicalSha256: "fa3c1b439a740141"
 slug: "/zh/docs/guides/style-guide"
 ---
 
@@ -68,13 +68,13 @@ core.math.linalg       // 子领域
 使用单个大写字母，并在可能时体现语义。单个类型参数使用 `T`，键/值使用 `K`/`V`，错误使用 `E`，函数使用 `F`，状态使用 `S`，迭代器使用 `I`。
 
 ```verum
-fn fold<T, B, F>(iter: I, init: B, f: F) -> B
+fn fold<I, T, B, F>(iter: I, init: B, f: F) -> B
     where I: Iterator<Item = T>, F: fn(B, T) -> B
 ```
 
 ### 生命周期 {#lifetimes}
 
-单个小写字母。在 Verum 中极少出现；若需使用，请用 `'a`、`'b`，或在长生命周期作用域中采用具描述性的名称（`'arena`、`'world`）。
+Verum 在函数签名中不要求生命周期标注——引用安全由 CBGR 与逃逸分析负责管理。解析器会出于可读性或从其他语言迁移的需要接受生命周期标记（`'a`、`'b`），但这些标记会被直接丢弃，并不会强制施加借用约束。在惯用的 Verum 代码中应将其省略。
 
 ## 格式化 {#formatting}
 
@@ -110,15 +110,15 @@ fn foo(x: Int) -> Int
 ```verum
 let u = User {
     id: UserId(42),
-    name: "Alice".to_string(),
-    email: "alice@example.com".to_string(),
+    name: "Alice",
+    email: "alice@example.com",
 };
 ```
 
 记录更新语法 `..other` 放在最后，且不带尾随逗号：
 
 ```verum
-let v2 = User { name: "Bob".to_string(), ..user };
+let v2 = User { name: "Bob", ..user };
 ```
 
 ## 导入 {#imports}
@@ -127,13 +127,13 @@ let v2 = User { name: "Bob".to_string(), ..user };
 
 1. 标准库（`mount core.*`）。
 2. 外部 cog。
-3. 当前 cog（`mount .self.*`、`mount .super.*`、`mount .crate.*`）。
+3. 当前 cog（`mount .self.*`、`mount .super.*`、`mount cog.*`）。
 
 各组之间保留一个空行。每组内部按字母顺序排列。
 
 ```verum
-mount core.io.*;
 mount core.collections.{List, Map};
+mount core.io.*;
 mount core.time.Duration;
 
 mount http.{Request, Response};
@@ -149,8 +149,8 @@ mount .self.util.*;
 
 ## 可见性 {#visibility}
 
-- 默认为私有。对导出 API 使用 `pub`。
-- 使用 `pub(cog)` 语法表达 cog 作用域内的访问权限。`internal` 是另一独立的修饰符，在当前的访问检查器中仍仅限于定义它的模块内部使用。
+- 默认为私有。对导出 API 使用 `public`（`pub` 为受支持的同义词）。
+- 使用 `public(cog)`（或 `pub(cog)`）表达 cog 作用域内的访问权限。`internal` 是另一独立的修饰符，在访问检查器中仍仅限于定义它的模块内部使用。
 - 在依赖受限访问权限前，请先查阅[导入可见性限制](/zh/docs/language/modules#visibility)：源码导入可能会拒绝此类条目，且部分项目加载路径不会保留这些限制。
 - 所有已建档的公开条目都应附上 `///` 文档注释。
 
@@ -174,7 +174,7 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
 
 ## 错误 {#errors}
 
-- 对于非平凡函数，优先使用带类型的错误枚举而非字符串错误：
+- 对于非平凡函数，优先使用带类型的错误和类型而非文本错误：
 
   ```verum
   type ParseError is
@@ -183,12 +183,12 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
       | UnclosedDelimiter(Char);
   ```
 
-- 将 `core.base.Error`（基于字符串的通用兜底错误）留给快速脚本和最内层的包装器。
-- 在异步代码中，通过 `@derive(Error)` 关联错误源，以确保错误链能够正确渲染。
+- 将 `core.base.Error`（基于文本的通用兜底错误）留给快速脚本和最内层的包装器。
+- 通过 `@derive(Debug, Display, Error)` 附着显示和错误协议实现，以确保错误链能够正确渲染。
 
 ## 精化规范 {#refinement-conventions}
 
-- 保持精化谓词简短且可判定。较长的谓词应放入带有具名谓词的反射辅助函数中。
+- 保持精化谓词简短且可判定。较长的谓词应放入带有具名谓词的纯辅助函数中。
 
   ```verum
   // 良好写法
@@ -196,7 +196,7 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
 
   // 重构提取
   public pure fn is_valid_checksum(xs: &List<Byte>) -> Bool { ... }
-  type Validated is List<Byte> { is_valid_checksum(self) };
+  type Validated is List<Byte> { is_valid_checksum(&self) };
   ```
 
 - 不要为了装饰而添加精化条件。如果没有任何调用方或被调方从中受益，请去掉该精化。
@@ -225,8 +225,8 @@ fn double_sat(x: Int) -> Int { x.saturating_add(x) }
 
 ## 测试 {#tests}
 
-- 测试紧邻代码：单元测试使用 `@test` 注解并放在同一文件中。
-- 集成测试放在 `tests/` 目录。
+- 将测试放在 `tests/` 目录下，与 `src/` 分开——`verum test` 会递归发现 `tests/` 下的 `.vr` 文件。
+- 单元测试和集成测试使用 `@test`，参数化用例使用 `@test_case(...)`，基于属性的测试使用 `@property`。
 - 测试函数命名为 `fn test_<what>_<circumstance>()` 或 `fn <what>_should_<outcome>()`。
 
 ```verum
@@ -248,19 +248,23 @@ test(area): ...       - 仅测试变更
 build(area): ...      - 构建系统变更
 ```
 
-## 格式化指令 {#formatting-directives}
+## 格式化器配置 {#formatter-configuration}
 
-使用注释标记谨慎覆写 `verum fmt`：
+在 `verum.toml`（或 `.verum.toml`）中配置 `verum fmt`：
 
-```verum
-// fmt: off
-let M = [
-    [1.0, 0.0, 0.0],
-    [0.0, 1.0, 0.0],
-    [0.0, 0.0, 1.0],
-];
-// fmt: on
+```toml
+[fmt]
+max_width = 100
+indent_size = 4
+use_spaces = true
+trailing_comma = true
+sort_imports = true
+
+[fmt.policy]
+on_parse_error = "error"     # fallback | skip | error
 ```
+
+在 CI 中使用 `verum fmt --check`，在编辑器的保存时格式化集成中使用 `verum fmt --stdin`。`verum fmt` 不识别 `fmt: off` 等行内注释标记；如需按次覆写解析错误处理策略，请使用 `--on-parse-error fallback|skip|error`。
 
 ## 另请参阅 {#see-also}
 

@@ -4,7 +4,7 @@ title: "labels — мітки класифікації часу виконанн
 description: "Значення міток, явні порівняння потоків і API обгортки Labeled."
 locale: "uk"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "93cb7af04a13c730"
+canonicalSha256: "e4d9378061f99f20"
 slug: "/uk/docs/stdlib/security/labels"
 ---
 
@@ -19,6 +19,10 @@ slug: "/uk/docs/stdlib/security/labels"
 ## Мітки та порядок {#labels-and-ordering}
 
 ```verum
+mount core.security.labels.{
+    Label, Labeled, labeled, flows_to, join, combine,
+};
+
 public type Label is
     | Public
     | Internal
@@ -97,6 +101,23 @@ public fn join(a: Label, b: Label) -> Label;
 політику якої ви хочете забезпечити. Оскільки обгортка не має публічного API
 інспекції, вона не надає через свій публічний інтерфейс загального адаптера
 для перевіреного журналювання чи серіалізації.
+
+```verum
+mount core.security.labels.{Label, Labeled, labeled, flows_to, join, combine};
+
+fn main() {
+    assert(flows_to(Label.Public, Label.Secret));
+    assert(!flows_to(Label.Secret, Label.Public));
+
+    let a: Labeled<Int> = labeled(Label.Internal, 10);
+    let b: Labeled<Int> = labeled(Label.Secret, 20);
+    let _sum: Labeled<Int> = combine(a, b, |x, y| x + y);
+
+    let combined_tag = join(Label.Internal, Label.Secret);
+    assert(flows_to(combined_tag, Label.TopSecret));
+    print("labels: ok");
+}
+```
 
 Не допускайте потрапляння секретів у журнали та публічні відповіді через код
 застосунку, який формує ці виходи. Створення `Labeled<T>` не змушує систему

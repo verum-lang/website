@@ -4,7 +4,7 @@ title: Desde Rust
 description: Mapeo concepto por concepto para desarrolladores de Rust que migran a Verum.
 locale: "es"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "2b6a16819051d417"
+canonicalSha256: "75031d76dd7f4d02"
 slug: "/es/docs/migrating/from-rust"
 ---
 
@@ -28,7 +28,7 @@ de abajo te permitirá escribir código rápidamente; las sutilezas se señalan 
 | `Result<T, E>` | `Result<T, E>` (igual) |
 | `Box<T>` | `Heap<T>` |
 | `Arc<T>` | `Shared<T>` |
-| `Rc<T>` | `Rc<T>` (igual) |
+| `Rc<T>` | `Shared<T>` (conteo atómico de referencias; sin `Rc` no atómico separado) |
 | `Vec<T>` | `List<T>` |
 | `String`, `&str` | `Text`, `&Text` |
 | `HashMap<K, V>` | `Map<K, V>` |
@@ -39,7 +39,7 @@ de abajo te permitirá escribir código rápidamente; las sutilezas se señalan 
 | `#[derive(Clone)]` | `@derive(Clone)` |
 | `#[cfg(feature = "x")]` | `@cfg(feature = "x")` |
 | `#[inline]`, `#[cold]` | `@inline`, `@cold` |
-| `println!("{x}")` | `print(&f"{x}")` — función + literal de formato |
+| `println!("{x}")` | `print(f"{x}")` — función + literal de formato |
 | `format!("x = {}", x)` | `f"x = {x}"` — literal, sin macro |
 | `panic!("msg")` | `panic("msg")` |
 | `assert!(cond)` | `assert(cond)` |
@@ -50,23 +50,23 @@ de abajo te permitirá escribir código rápidamente; las sutilezas se señalan 
 | operador `?` | operador `?` (igual) |
 | `async fn f() -> T` | `async fn f() -> T` (igual) |
 | `.await` | `.await` (igual) |
-| `use std::collections::*;` | `mount std.collections.*;` |
+| `use std::collections::*;` | `mount core.collections.*;` |
 | `mod foo;` | `module foo;` |
 | `pub`, `pub(crate)`, `pub(super)` | `public` (`pub` es un sinónimo aceptado), `public(cog)`, `public(super)` |
-| (sin equivalente) | `pub(in path)` — restringir a un subárbol con nombre |
-| (sin equivalente) | `protected` — limitado al módulo definitorio por el comprobador de acceso actual |
+| (sin equivalente) | `public(in path)` — restringir a un subárbol con nombre |
+| (sin equivalente) | `protected` — limitado al módulo definitorio por el comprobador de acceso |
 | `unsafe { ... }` | `unsafe { ... }` (igual) |
 | `&T` | `&T` (pero verificado por CBGR) |
-| `&'a T` | `&T` — CBGR (referencias generacionales basadas en capacidades) comprueba la desreferencia; `'a` se analiza sintácticamente pero se descarta |
+| `&'a T` | `&T` — CBGR comprueba la desreferencia; `'a` se analiza sintácticamente pero se descarta |
 | (sin equivalente) | `&checked T` — referencia de coste cero demostrada segura |
 | (sin equivalente) | `&unsafe T` — referencia de coste cero sin comprobación |
 | `*const T`, `*mut T` | `*const T`, `*mut T` (igual) |
 
 Las grafías de visibilidad no implican reglas de acceso idénticas a las de Rust.
-`pub(super)` concede acceso únicamente al módulo padre inmediato. `internal`
-es distinto de `pub(cog)` y permanece limitado al módulo definitorio;
+`public(super)` (`pub(super)`) concede acceso únicamente al módulo padre inmediato.
+`internal` es distinto de `public(cog)` y permanece limitado al módulo definitorio;
 `protected` no concede acceso a tipos implementadores ni a submódulos mediante
-la comprobación actual. Las rutas de importación desde fuente y de carga de proyecto también difieren en
+la comprobación de acceso. Las rutas de importación desde fuente y de carga de proyecto también difieren en
 cómo preservan las declaraciones restringidas. Consulta
 [Módulos → visibilidad](/es/docs/language/modules#visibility) antes de depender de
 estos modificadores como frontera de importación.
@@ -84,13 +84,12 @@ anotación de tiempo de vida se descarta y no restringe nada, por lo que no es
 una vía de escape para un caso que CBGR no pueda expresar. Usa `&checked T` cuando
 quieras que el compilador rechace código que requeriría una comprobación en tiempo de ejecución.
 
-**Tres niveles de referencia.** `&T` está verificado por CBGR (1.2–1.7 ns por
-desreferencia, medido en el benchmark `production_targets` — una única
-comparación de generación+época local a la línea de caché).
-El análisis de escape promueve la mayoría de `&T` a `&checked T` (coste cero) en
-tiempo de compilación. Usa `&checked T` **explícitamente** cuando quieras que el
-compilador rechace código que de otro modo forzaría una comprobación en tiempo de ejecución.
-`&unsafe T` es para FFI y primitivas.
+**Tres niveles de referencia.** `&T` está verificado por CBGR (< 15 ns de presupuesto
+de diseño, típicamente 1–2 ns por desreferencia — una única comparación de
+generación+época local a la línea de caché). El análisis de escape promueve la mayoría de
+`&T` a `&checked T` (coste cero) en tiempo de compilación. Usa `&checked T`
+**explícitamente** cuando quieras que el compilador rechace código que de otro modo
+forzaría una comprobación en tiempo de ejecución. `&unsafe T` es para FFI y primitivas.
 
 **Sin «pelear con el borrow checker».** La mayor parte de lo que un desarrollador de Rust
 tenía que reestructurar por los tiempos de vida, Verum lo acepta directamente — a un pequeño
@@ -135,7 +134,7 @@ trait Display {
 // Verum
 type Display is protocol {
     fn fmt(&self, f: &mut Formatter) -> FmtResult;
-}
+};
 ```
 
 `trait` → `type ... is protocol`. Los tipos asociados son `type Item;`
@@ -146,14 +145,14 @@ type Display is protocol {
 ```verum
 type Ord is protocol extends Eq {
     fn cmp(&self, other: &Self) -> Ordering;
-}
+};
 ```
 
 **Coherencia**: misma «regla de huérfanos» que en Rust — al menos uno entre el
 protocolo o el tipo debe pertenecer al cog que proporciona la implementación. Una
-diferencia a tener en cuenta antes de portar código: Verum actualmente *advierte* ante una
+diferencia a tener en cuenta antes de portar código: Verum *advierte* ante una
 infracción donde `rustc` da error, así que una implementación huérfana que `cargo` rechazó
-compilará aquí. Trata la advertencia como el error en el que se convertirá.
+compilará aquí. Trata la advertencia como un error que debes resolver.
 
 ---
 
@@ -162,8 +161,9 @@ compilará aquí. Trata la advertencia como el error en el que se convertirá.
 - `Result<T, E>` — API idéntica (`map`, `map_err`, `and_then`,
   `or_else`, `unwrap`, `unwrap_or_else`, `?`).
 - `Option<T>` → `Maybe<T>` — API idéntica.
-- Enumeraciones de error estilo `thiserror`: usa `@derive(Debug, Display, Error)`.
-- `anyhow::Error`: usa `core.base.result.Error` (comodín ligero: un único `message: Text`)
+- Tipos suma de error estilo `thiserror`: usa `@derive(Debug, Display, Error)`.
+- `anyhow::Error`: usa `core.base.result.Error` (también exportado como
+  `core.base.Error` — un comodín ligero que transporta `message: Text`)
   junto con tus propios errores tipados donde importe.
 
 **`throws(E)`**: para funciones que pueden lanzar un tipo de error específico —
@@ -197,9 +197,9 @@ struct Foo { ... }
 
 ```verum
 // Verum
-print(&f"hi {x}");             // llamada a función + literal de formato
+print(f"hi {x}");              // llamada a función + literal de formato
 let s = f"hi {x}";             // Text mediante literal de formato
-[1, 2, 3];                     // literal de arreglo, sin macro alguna
+let xs = [1, 2, 3];            // literal de lista, sin macro alguna
 @derive(Clone)
 type Foo is { ... };            // atributo
 ```
@@ -215,7 +215,7 @@ Consulta [metaprogramación](/es/docs/language/meta/overview).
 - `tokio::spawn` → `spawn`.
 - `tokio::task::JoinHandle` → `JoinHandle<T>`.
 - `futures::select!` → `select { ... }` — sin macro, expresión de palabra clave.
-- `tokio::sync::mpsc::channel` → `channel::<T>(capacity)`.
+- `tokio::sync::mpsc::channel` → `bounded<T>(capacity)` (o `channel<T>()` para canal sin límite).
 - `tokio::time::sleep` → `sleep(duration).await`.
 - `async_scoped` / `tokio_scoped` → `nursery { ... }` integrado — concurrencia
   totalmente estructurada.
@@ -240,9 +240,11 @@ heap_policy = "adaptive"     # o usa @cfg(runtime = "embedded") en el código
 ```
 
 En lugar de `#![no_std]`, declara el perfil `systems` y condiciona el
-código que requiere asignador con `@cfg(runtime = "embedded")`. El
-compilador reemplaza los tipos de montículo por equivalentes asignados en pila y
-enlaza únicamente `core` (sin `std`) cuando el perfil embebido está activo.
+código que requiere asignador con `@cfg(runtime = "embedded")`. La biblioteca
+estándar de Verum está unificada bajo `core`; cuando la configuración de tiempo
+de ejecución embebido está activa, se omiten las capas de tiempo de ejecución
+dependientes del sistema operativo y el código embebido apunta a almacenamiento
+en pila o con asignadores personalizados.
 
 ---
 
@@ -265,24 +267,24 @@ Esta es la razón de ser de Verum. No existe equivalente en Rust.
 fn divide(a: Int, b: Int { self != 0 }) -> Int { a / b }
 ```
 
-El sistema de tipos rechaza a los invocadores que no puedan demostrar `b != 0`. El solucionador
-SMT lo demuestra donde puede; el análisis de flujo acota los tipos a través del
-flujo de control; en cualquier lugar donde el compilador no pueda demostrarlo, obtienes un
-error detallado con un contraejemplo.
+El sistema de tipos rechaza a los invocadores que no puedan demostrar `b != 0`. El motor
+de verificación formal lo demuestra donde puede; el análisis de flujo acota los tipos
+a través del flujo de control; en cualquier lugar donde el compilador no pueda demostrarlo,
+obtienes un diagnóstico detallado con un contraejemplo.
 
 **Contratos**:
 
 ```verum
 fn sqrt(x: Float { self >= 0.0 }) -> Float
-    where ensures result * result == x    // aproximadamente; verificado por SMT
+    where ensures result * result == x    // verificado estáticamente
 { ... }
 ```
 
 Avanza por etapas:
 1. Empieza con `@verify(runtime)` — refinamientos como aserciones.
 2. Añade tipos de refinamiento donde el invariante importe.
-3. Sube a `@verify(formal)` — SMT demuestra las obligaciones.
-4. Para código crítico, `@verify(thorough)` valida de forma cruzada con múltiples adaptadores de solucionadores.
+3. Sube a `@verify(formal)` — el motor de verificación formal demuestra las obligaciones.
+4. Escala a `@verify(thorough)` para comprobaciones obligatorias de invariantes, marcos y terminación, a `@verify(reliable)` para validación cruzada independiente de doble motor, o a `@verify(certified)` para certificados de prueba exportables verificados por el núcleo.
 
 Consulta [verificación gradual](/es/docs/verification/gradual-verification).
 
@@ -296,7 +298,7 @@ Consulta [verificación gradual](/es/docs/verification/gradual-verification).
 | `cargo build` | `verum build` |
 | `cargo run` | `verum run` |
 | `cargo test` | `verum test` (conjunto de banderas compatible con libtest; ver abajo) |
-| `cargo bench` | `verum bench` (presupuestos de tiempo estilo Criterion, líneas base) |
+| `cargo bench` | `verum bench` (muestreo con presupuesto de tiempo, líneas base) |
 | macro `proptest!` | atributo `@property fn(args)` — integrado, sin crate |
 | `cargo-llvm-cov` | `verum test --coverage` + `llvm-cov` |
 | `cargo check` | `verum check` |
@@ -346,7 +348,7 @@ fn add_works() { assert_eq(1 + 2, 3); }
 fn slow_test() { /* … */ }
 
 @property
-fn add_commutes(a: Int{ it >= 0 }, b: Int{ it >= 0 }) {
+fn add_commutes(a: Int { self >= 0 }, b: Int { self >= 0 }) {
     assert_eq(a + b, b + a);
 }
 ```
@@ -362,9 +364,8 @@ Diferencias destacables:
   `target/test/pbt-regressions.json` y se reproducen primero; haz commit de ella para
   cobertura permanente en CI. Sin archivo separado como `proptest-regressions/`.
 - **Líneas base integradas** — `verum bench --save-baseline main`,
-  `--baseline main`, `--noise-threshold 5.0` vienen con el binario. Aún no hay
-  informe HTML estilo Criterion; JSON / Markdown / CSV cubren la mayoría de las
-  necesidades.
+  `--baseline main`, `--noise-threshold 5.0` vienen con el binario. Los
+  formatos de salida cubren `table`, `json`, `csv` y `markdown`.
 - **Formatos de salida**: `--format pretty | terse | json | junit | tap | sarif`.
   Sin necesidad de adaptadores `cargo2junit` o `tap-junit`.
 
@@ -380,17 +381,18 @@ refleja el ciclo de desarrollo guiado por pruebas que esperaría un desarrollado
    `&checked T` cuando quieras que el compilador prometa sobrecarga cero.
 2. **«¿Por qué el constructor usa un punto?»** — Las variantes y funciones
    asociadas tienen su espacio de nombres bajo el tipo (`Shape.Circle { ... }`,
-   `List.new()`). Consistente entre registros, enumeraciones y protocolos.
+   `List.new()`). Consistente entre registros, tipos suma y protocolos.
 3. **«¿Dónde está `cargo add`?»** — `verum deps add <dep>`. Los
    verbos de dependencias viven bajo `deps` (`add` / `remove` / `update` /
    `list`) y los verbos del registro bajo `package` (`publish` /
    `search` / `install`).
 4. **«¿Cómo hago `Box<dyn Trait>`?»** — `Heap<dyn Protocol>`.
-5. **«¿Dónde está `mem::replace`?»** — `core.intrinsics.memory.replace`.
-   Para `std::mem::take` no existe equivalente general; `Maybe<T>` tiene
-   `take(&mut self) -> Maybe<T>`, y en otros casos usa `replace` con el
-   valor que quieras dejar atrás. (Ten en cuenta que `List.take(n)` no está relacionado —
-   devuelve los primeros `n` elementos.)
+5. **«¿Dónde está `mem::replace` / `mem::take`?»** — `core.base.memory.replace`
+   (también `core.intrinsics.memory.replace`) reemplaza un valor in situ y
+   devuelve el anterior; `core.base.memory.take` reemplaza un valor `Default`
+   por `T.default()` y devuelve el anterior. `Maybe<T>` también proporciona
+   `take(&mut self) -> Maybe<T>`. (Ten en cuenta que `List.take(n)` no está
+   relacionado — devuelve los primeros `n` elementos.)
 6. **«¿Por qué `f"{x}"` y no `format!("{x}")`?»** — las cadenas de formato son
    literales, no macros. El compilador las valida.
 

@@ -4,7 +4,7 @@ title: "labels — étiquettes de classification à l'exécution"
 description: "Valeurs d'étiquettes, comparaisons explicites de flux et API de l'enveloppe Labeled."
 locale: "fr"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "93cb7af04a13c730"
+canonicalSha256: "e4d9378061f99f20"
 slug: "/fr/docs/stdlib/security/labels"
 ---
 
@@ -20,6 +20,10 @@ autre sortie.
 ## Étiquettes et relation d’ordre {#labels-and-ordering}
 
 ```verum
+mount core.security.labels.{
+    Label, Labeled, labeled, flows_to, join, combine,
+};
+
 public type Label is
     | Public
     | Internal
@@ -104,6 +108,23 @@ résultat avant l’opération dont vous souhaitez faire respecter la politique.
 Comme l’enveloppe ne possède aucune API d’inspection publique, elle ne fournit
 pas d’adaptateur générique de journalisation ou de sérialisation vérifiée via
 son interface publique.
+
+```verum
+mount core.security.labels.{Label, Labeled, labeled, flows_to, join, combine};
+
+fn main() {
+    assert(flows_to(Label.Public, Label.Secret));
+    assert(!flows_to(Label.Secret, Label.Public));
+
+    let a: Labeled<Int> = labeled(Label.Internal, 10);
+    let b: Labeled<Int> = labeled(Label.Secret, 20);
+    let _sum: Labeled<Int> = combine(a, b, |x, y| x + y);
+
+    let combined_tag = join(Label.Internal, Label.Secret);
+    assert(flows_to(combined_tag, Label.TopSecret));
+    print("labels: ok");
+}
+```
 
 Gardez les secrets hors des journaux et des réponses publiques via le code
 applicatif qui produit ces sorties. Créer un `Labeled<T>` ne fait pas suivre

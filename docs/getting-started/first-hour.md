@@ -108,17 +108,20 @@ verum verify increment.vr --function increment --timeout 15
 ```
 
 The report should contain **1 proved, 0 failed, 0 timeout, 0 skipped**. This is a
-solver-backed result for the selected function and its stated contract under the
-verifier's model. It is not a proof of the entire application, the compiler or all
-runtime behavior. A timeout or skipped obligation is not a successful proof.
+formal-verification-engine result for the selected function and its stated
+contract under the verifier's model. It is not a proof of the entire application,
+the compiler or all runtime behavior. A timeout or skipped obligation is not a
+successful proof.
 
 Replace `value + 1` with `value - 1` and run the same verification command. The
 postcondition fails; the report provides a counterexample and the command exits
 unsuccessfully. Restore the original implementation before continuing.
 
-Studio's **Check logical declaration** action serves the separate logical-proof
-workflow. Use the CLI command above for this function-contract example; module
-checking and successful execution do not replace it.
+Studio's **Check a declaration** action (Alt + Shift + Enter) checks
+**Logical theorem** declarations and **Finite function contract** declarations
+(Boolean and fieldless-variant functions). Use the CLI `verum verify` command
+above for integer-arithmetic function contracts such as `increment`; module
+checking and successful execution do not replace formal verification.
 
 ## Continue learning
 

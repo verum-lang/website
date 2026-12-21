@@ -4,65 +4,74 @@ title: トラブルシューティング
 description: よくあるエラーとその解決方法。
 locale: "ja"
 canonicalId: "guides/troubleshooting"
-canonicalSha256: "8cab7c3adac74881"
+canonicalSha256: "6a166db2ae730ee5"
 slug: "/ja/docs/guides/troubleshooting"
 ---
 
 # トラブルシューティング {#troubleshooting}
 
-よくある失敗に対する簡潔な対処法です。特定のエラーコードについては `verum explain V####` を実行してください。
+よくある失敗に対する簡潔な対処法です。特定の診断コードについては `verum explain E####`（たとえば `verum explain E310` や `verum explain E0601`）を実行してください。
 
 ## ビルドエラー {#build-errors}
 
-### 呼び出し箇所での篩条件違反 {#refinement-violated-at-call-site}
+### 篩条件またはコントラクトの違反 {#refinement-or-contract-violation}
 
-**このセクションには以前、このエラーに関して捏造された出力ログが掲載されていたため、パッチではなく修正が行われました。** 直接テストした結果、`b != 0` を要求する関数をリテラル `0` で呼び出した場合、`verum verify` は失敗ではなく `Proved` を報告しました。したがって、元の主張（「SMT ソルバーは呼び出し箇所で証明されていない証明責務を拒否する」）は、失敗出力の見た目がどうであれ、現在そのままでは再現しません。実際にこのケースに遭遇した場合、実際の `verum verify` の出力はソース位置付きの `error[...]` ブロックではなく、生の反例を伴う関数ごとのレポートになります。実際の出力形式のキャプチャ例については、[ツール → LSP](/ja/docs/tooling/lsp#diagnostics) を参照してください（事前条件ではなく事後条件に対するものですが、事後条件側の形式は独立に確認済みです）。
+`verum verify` が事後条件または篩の証明責務の違反を検出すると、rustc 風のコンパイルエラーブロックではなく、失敗した証明責務と反例を含む関数ごとの検証レポートを出力します。診断出力のキャプチャ例については、[ツール → LSP](/ja/docs/tooling/lsp#diagnostics) を参照してください。
 
-呼び出し前に値を絞り込む（`if input != 0 { divide(10, input) }`）か、仮引数の型を `Int { self != 0 }` に変更しても解消しない場合は、既知のパターンではなく報告に値する事象に遭遇しています。
+呼び出し箇所で事前条件または篩の証明責務を満たすには、次のいずれかを行います。
+1. 呼び出し前にガードで値を絞り込む（`if input != 0 { divide(10, input) }`）、*または*
+2. 呼び出し元のパラメータに篩型を引き継ぐ（`input: Int { self != 0 }`）。
 
-### `[V5201]: cannot prove reference is safe for &checked T` {#v5201-cannot-prove-reference-is-safe-for-checked-t}
+### `[E310]: borrow conflict or &checked T may escape` {#e310-borrow-conflict-or-checked-t-may-escape}
 
-エスケープ解析が `&T` を `&checked T` に昇格できませんでした。次のいずれかを行ってください。
-1. `checked` を外す — チェック（1.2–1.7 ns）を受け入れます。*または*
-2. 参照のターゲットがローカルであることが証明できるよう、呼び出し構造を見直します。
+エスケープ解析が `&checked T` 参照がその対象の生存期間内に留まることを証明できませんでした（または競合する借用やムーブ後の使用を検出しました）。次のいずれかを行ってください。
+1. マネージドな `&T` 参照を使い、CBGR チェックを受け入れる（警告 `W1009` は Tier 0 に留まった参照を示します）。*または*
+2. 参照の対象がローカルかつ非エスケープであることを証明できるよう、呼び出し構造を見直す。
 
-### `[V4101]: non-exhaustive patterns` {#v4101-non-exhaustive-patterns}
+### `[E0601]: non-exhaustive patterns` {#e0601-non-exhaustive-patterns}
 
-不足している分岐アームを追加してください。コンパイラは何が不足しているかを出力します。
+不足している分岐アームを追加してください。コンパイラは `match` 式で網羅されていないパターンを報告します。
 
-```
-note: pattern `Err(ConnectionError.Timeout { .. })` not covered
-```
+### `[E200]` / `[E203]: import or module not found` {#e200-e203-import-or-module-not-found}
 
-### `[V1001]: `mount` target not found` {#v1001-mount-target-not-found}
-
-パスのスペルミスか、依存関係が `verum.toml` に宣言されていません。`verum check` を実行してください — コンパイル前にインポートを検証します。
+`mount` パスのスペルミスか、依存関係が `verum.toml` に宣言されていません。`verum check` を実行してください — コード生成の前にインポートとモジュール解決を検証します。
 
 ### `error: linking with `cc` failed` {#error-linking-with-cc-failed}
 
 プラットフォームにリンカがありません。Debian/Ubuntu の場合は `apt install build-essential`、Arch の場合は `pacman -S base-devel`、macOS の場合は `xcode-select --install` を実行してください。
 
-## SMT に関する問題 {#smt-issues}
+## 検証に関する問題 {#verification-issues}
 
-### "The solver timed out"（ソルバーのタイムアウト） {#the-solver-timed-out}
+### 「検証エンジンがタイムアウトした」 {#the-verification-engine-timed-out}
 
-デフォルトのタイムアウトは証明責務あたり 5 秒です。原因は以下のとおりです。
+`verum.toml` では、`[verify].solver_timeout_ms` のデフォルトは `10_000` ms（10 秒）で、戦略ごとの倍率（`fast` 0.3×、`thorough` 2×、`certified` 3×、`synthesize` 5×）が適用されます。CLI では `verum verify --timeout` のデフォルトが `120` 秒です。タイムアウトの主な原因は次のとおりです。
+
 - 非有界な限量子: `forall x: Int. P(x)` → `forall x in 0..n. P(x)` のように範囲を限定してください。
-- 高度な非線形性: `@verify(thorough)` に引き上げてください — デフォルトのアダプタと CAD 対応アダプタ（非線形算術に強い）を競合実行します。
+- 高度な非線形性: `@verify(thorough)` に引き上げるか、`verum verify --solver portfolio` を実行して複数の検証戦略を試してください。
 - 古いキャッシュ結果: `verum clean` を実行して再試行してください。
 
-プロジェクト単位で増やす場合: `verum.toml [verify] solver_timeout_ms = 30_000`。
+プロジェクト単位で増やす場合は `verum.toml` で設定します。
 
-### "Solvers disagreed on obligation"（ソルバー間の判定不一致） {#solvers-disagreed-on-obligation}
+```toml
+[verify]
+solver_timeout_ms = 30_000
+```
 
-ポートフォリオ実行で 2 つのアダプタの判定が食い違いました。非常に稀な事象で、通常はソルバーのバグです。失敗したソースとプローバートレース（`VERUM_TRACE_PROOFS=1 verum verify …`）を添えて報告してください。Verum チームが上流に報告できるようになります。
+### 「検証バックエンド間で証明責務の判定が不一致になった」 {#verification-backends-disagreed-on-obligation}
 
-### 「証明責務が真であることは分かるが、ソルバーが証明できない」 {#i-can-see-my-obligation-is-true-but-the-solver-can-t}
+デュアルエンジン相互検証（`@verify(reliable)` または `@verify(certified)`）で、独立した 2 つのバックエンドの判定が食い違いました。調査できるよう、失敗したソースに加えて検証トレースとダンプしたクエリを取得してください。
+
+```bash
+VERUM_TRACE_PROOFS=1 verum verify file.vr --dump-smt ./smt-dump --solver-protocol
+```
+
+### 「証明責務が真であることは分かるが、自動検証では証明できない」 {#i-can-see-my-obligation-is-true-but-automated-verification-can-t}
 
 3 つの手段があります。
-1. **純粋なヘルパー述語を追加して**主要な述語に名前を付けます。ソルバーが都度再導出する代わりに、その断片を再利用できるようになります。
-2. 証明ブロック内で **`have` を使ってヒントを与えます**: `have h: x < y by auto;`。
-3. **`@verify(certified)` にアップグレードし**、手動で証明を記述します。
+1. **純粋なヘルパー述語を追加して**主要な性質に名前を付けます。検証器が都度再導出する代わりに、その断片を再利用できるようになります。
+2. 証明ブロック内で **`have` を使ってヒントを与えます**:
+   `have h: x < y by auto;`。
+3. **`@verify(proof)` にアップグレードし**（エクスポート可能な証明証明書も必要な場合は `@verify(certified)`）、タクティク証明を明示的に記述します。
 
 ### "Cannot reflect a reflected function — NotReflectable"（リフレクション不可） {#cannot-reflect-a-reflected-function-notreflectable}
 
@@ -77,19 +86,20 @@ note: pattern `Err(ConnectionError.Timeout { .. })` not covered
 
 ### "UseAfterFreeError" {#useafterfreeerror}
 
-CBGR（ケイパビリティ付き世代参照）がダングリング参照を捕捉しました。エラーには以下が含まれます。
-- ポインタアドレス。
-- 期待される世代 + エポックと実際の値。
-- 生成時およびデリファレンス試行時のスタックトレース。
+CBGR（ケイパビリティ付き世代参照）がダングリング参照、または無効な世代／エポックヘッダを捕捉しました。`UseAfterFreeError` には以下が含まれます。
+- 対象の型名（`type_name`）。
+- 期待される世代とエポック（`expected_gen`、`expected_epoch`）と、実際に観測された `(actual_gen, actual_epoch)` のペア（`actual`）。
+- 診断用の説明（`description`）。
 
-ほとんどの場合、`&unsafe T` がターゲットの生存期間を超えて保持されたか、参照が static / グローバル変数に保存されて割り当てより長く生存したことを意味します。`&unsafe` ブロックの `SAFETY` コメントを見直し、主張している不変条件が実際に成り立っているか確認してください。
+これは通常、`&unsafe T` が対象の生存期間を超えて保持されたこと、ハンドルがまだ生存している間にアリーナがリセットされたこと、あるいは参照が割り当ての生存期間を超えたことを示します。すべての `&unsafe` ブロックの `SAFETY` コメントを見直し、主張している不変条件が実際に成り立っているか確認してください。
 
 ### "stack overflow"（スタックオーバーフロー） {#stack-overflow}
 
 深い再帰です。次のいずれかを行ってください。
-- 反復処理に書き換えます。
-- スタックサイズを増やします: `verum.toml [runtime] stack_size = 4_194_304`。
-- 相互再帰の呼び出し連鎖にはトランポリン / CPS を使用します。
+- 明示的なワークリストを使った反復処理に書き換えます。
+- `verum.toml` でスポーンされたタスクのスタックサイズを増やします:
+  `[runtime] task_stack_size = 4_194_304`（0 は OS のデフォルトを使用）。
+- 相互再帰の呼び出し連鎖にはトランポリン / 継続渡しスタイル（CPS）を使用します。
 
 ### "attempt to panic during panic"（パニック中のパニック） {#attempt-to-panic-during-panic}
 
@@ -97,27 +107,34 @@ CBGR（ケイパビリティ付き世代参照）がダングリング参照を�
 
 ### "nursery task panicked"（nursery タスクのパニック） {#nursery-task-panicked}
 
-```
-NurseryError.Panic { task_name, info }
+```verum
+NurseryError.Panic(msg)
 ```
 
-`on_error: cancel_all` の場合、兄弟タスクはキャンセルされ、nursery はこのエラーを返します。パニックから回復可能であれば `recover { NurseryError.Panic(_) => ... }` で捕捉し、そうでなければ伝播させてください。
+`on_error: cancel_all` の場合、兄弟タスクはキャンセルされ、nursery は `NurseryError.Panic(msg)` を返します。パニックから回復可能であれば `recover { NurseryError.Panic(msg) => ... }` で捕捉し、そうでなければ伝播させてください。
 
 ## パフォーマンスの問題 {#performance-issues}
 
 ### 「ホットループが遅い」 {#my-hot-loop-is-slow}
 
-`verum analyze --escape` を実行してください。
+`verum analyze --escape` を実行して CBGR の昇格率を確認し、個々の参照がなぜ Tier 0 に留まっているかを調べます。
 
-```
-function          total   tier0   tier1   tier2   promoted
-tight_loop           48      45       3       0     3/48 (6.3%)
+```text
+  ! tight_loop (src/hot.vr)
+    45 ref(s) at Tier 0
+      - escapes via return/storage: 45
+
+  Summary:
+    Functions analyzed: 1
+    Total references:   48
+    Tier 1 (0ns):       3 (6.2%)
+    Tier 0 (~1.5ns):    45
 ```
 
 昇格率が低いということは、ほとんどの `&T` 参照が実行時チェックを行っていることを意味します。選択肢は次のとおりです。
-1. たとえばローカル配列上の反復処理にするなど、参照がエスケープしないようリファクタリングします。
-2. 明示的に `&checked T` を要求します。なぜ安全性を証明できないのかをコンパイラが正確に教えてくれます。
-3. ホットであることが実証された内側ループでは、正当性を説明する `SAFETY` ブロックとともに `&unsafe T` を使用します。
+1. たとえばローカルのコレクションやスライス上の反復処理にするなど、参照がエスケープしないようリファクタリングします。
+2. 明示的に `&checked T` を要求します。なぜ安全性を証明できないのかをコンパイラが報告してくれます。
+3. ホットであることが実証された内側ループでは、`// SAFETY: ...` による正当性説明とともに `&unsafe T` を使用します。
 
 ### 「ビルドが遅い」 {#build-is-slow}
 
@@ -125,21 +142,38 @@ tight_loop           48      45       3       0     3/48 (6.3%)
 verum build --timings
 ```
 
-でフェーズごとの所要時間が表示されます。主な原因は次のとおりです。
-- 多くの `@verify(formal)` 関数を含む大きなファイルでのフェーズ 3a（契約）またはフェーズ 4（篩型検証）: SMT が必要な範囲を絞り込むか、`[verify.modules.*]` を使って必要な関数に対してのみ `[verify] solver_timeout_ms` を引き上げてください。
-- 大きな cog でのフェーズ 7（AOT: VBC（Verum バイトコード） → LLVM）: `[profile.release]` で `codegen_units` を増やしてください（並列度が上がり、インライン化はわずかに減ります）。
+を実行するとフェーズごとの所要時間が表示されます。主な原因は次のとおりです。
+- 多くの `@verify(formal)` 関数を含む大きなファイルでのコントラクトと篩型の検証: 形式検証を重要な関数に絞り込むか、`verum.toml` で名前付きプロファイル `[verify.profiles.<name>]` を定義し、`verum verify --verify-profile <name>` で選択してください。
+- 大きな cog での AOT LLVM コード生成: `[profile.release]` で `codegen_units` を増やしてください（並列度が上がり、ユニットをまたぐインライン化はわずかに減ります）。
 
 ### 「リリースバイナリが大きすぎる」 {#release-binary-too-large}
 
+`verum.toml` でリリース最適化と LTO を調整します。
+
 ```toml
 [profile.release]
-optimize = "aggressive"
-lto      = "full"
-strip    = true
-panic    = "abort"
+opt_level = 3
+lto       = true
+
+[optimization]
+level    = 3
+size_opt = true
+
+[lto]
+enabled = true
+mode    = "full"
+
+[build]
+panic = "abort"
 ```
 
-`verum build --emit-vbc` で VBC をダンプし、`target/release/*.vbc.txt` を調べて肥大化した関数がないか確認してください（マクロ展開の膨張がよくある原因です）。
+ビルド時に CLI フラグでシンボルをストリップします。
+
+```bash
+verum build --release --lto full --strip
+```
+
+`verum build --emit-vbc` で VBC をダンプし、出力された `.vbc.txt` の逆アセンブリを調べて肥大化した関数がないか確認してください（マクロ展開の膨張がよくある原因です）。
 
 ## ツールチェーンの問題 {#toolchain-issues}
 
@@ -154,18 +188,18 @@ source ~/.zshrc
 
 ### "verum.toml not found"（verum.toml が見つからない） {#verum-toml-not-found}
 
-プロジェクトディレクトリの外で `verum build` を実行しています。ディレクトリへ `cd` するか、`--manifest-path path/to/verum.toml` を指定してください。
+プロジェクトディレクトリの外で `verum build` を実行しています。プロジェクトディレクトリへ `cd` するか、プロジェクトパス（または `.vr` ファイル）を位置引数として渡してください: `verum build path/to/project`。
 
 ### 「LSP が応答しない」 {#lsp-not-responding}
 
-エディタでログを確認してください。VS Code では `VerumLSPLog` コマンド、neovim では `:LspLog` です。主な原因は次のとおりです。
-- PATH 上の `verum` バイナリが誤っている。`verum --version` を確認してください。
+エディタで Verum Language Server の出力チャネルを確認してください（例: VS Code では「出力 → Verum Language Server」、Neovim では `:LspLog`）。主な原因は次のとおりです。
+- `PATH` 上の `verum` バイナリが誤っている。`verum --version` を確認してください。
 - `verum.toml` のないワークスペースを開いている。LSP にはプロジェクトルートが必要です。
 - 巨大なプロジェクトを初めて開いた直後。初期インデックス作成には数十秒かかることがあります。
 
-### 「`@verify(certified)` には証明項が必要だが指定していない」 {#verify-certified-needs-a-proof-term-but-i-didn-t-supply-one}
+### 「`@verify(proof)` または `@verify(certified)` には証明項が必要」 {#verify-proof-or-verify-certified-needs-a-proof-term}
 
-以前ここに掲載されていた出力ログは、このページの他の `error[V####]` 形式の例が捏造された形式であることが判明する前に独立して再検証されていなかったため、未確認のまま引き継ぐのではなく削除しました。`@verify(certified)` が証明項のない宣言を拒否する場合は、まず `proof by auto` から始めて、そこから洗練させてください。[検証 → 証明](/ja/docs/verification/proofs)を参照してください。
+カーネル検証済みの証明項を必要とする戦略では、証明本体なしでは証明責務を解消できない宣言が拒否されます。定理や補題にまず `proof by auto;` を記述し、タクティク（`have`、`induction`、`rewrite`、`smt`）を使って段階的に洗練させてください。[検証 → 証明](/ja/docs/verification/proofs)を参照してください。
 
 ## パッケージングの問題 {#packaging-issues}
 
@@ -177,13 +211,13 @@ source ~/.zshrc
 
 ### 「依存バージョンの競合」 {#dependency-version-conflict}
 
-```
+```text
 error: conflicting versions
    serde = "1.4"  (required by cog-a)
    serde = "2.0"  (required by cog-b)
 ```
 
-cog-a を serde 2.0 を使うようにアップグレードするか（利用可能な場合）、`[overrides]` で cog-b を serde 1.4 互換バージョンに固定してください。
+各 cog 間で `[dependencies]` のバージョン制約を揃えたうえで（たとえば `cog-a` を `2.0` 対応リリースにアップグレードするか、互換性のある `cog-b` バージョンを選択するなど）、`verum deps update` で `Verum.lock` を更新してください。
 
 ## コンパイラのクラッシュ（パニック、SIGSEGV など） {#compiler-crashes-panics-sigsegv}
 
@@ -231,7 +265,7 @@ verum diagnose submit --dry-run                  # または gh に任せる
 
 ## さらなるヘルプを得る {#getting-more-help}
 
-- `verum explain V####` — エラーコードの詳細な説明。
+- `verum explain E####` — 診断コードの詳細な説明。
 - [クラッシュ診断](/ja/docs/tooling/diagnostics) — レポート、パンくずリスト、シグナル処理。
 - [用語集](/ja/docs/reference/glossary) — すべての用語の定義。
 - [FAQ](/ja/docs/guides/faq) — 概念に関するよくある質問。

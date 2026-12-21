@@ -1,10 +1,10 @@
 ---
 sidebar_position: 13
 title: "regions — calcul de régions de Tofte-Talpin"
-description: "Interface utilisateur de l'analyse par calcul de régions de Verum — modélisez et raisonnez sur les valeurs typées par région, les environnements de durée de vie et les vérifications d'échappement."
+description: "Types de données algébriques et fonctions de vérification d'échappement pour modéliser les régions de Tofte-Talpin, les environnements de durée de vie et les ensembles de régions."
 locale: "fr"
 canonicalId: "stdlib/security/regions"
-canonicalSha256: "0bb3e12e80012899"
+canonicalSha256: "5a0776447d782ed6"
 slug: "/fr/docs/stdlib/security/regions"
 ---
 
@@ -12,43 +12,69 @@ slug: "/fr/docs/stdlib/security/regions"
 
 ## Qu’est-ce que ce module, concrètement ? {#what-is-this-module-really}
 
-Ce module n’est PAS un allocateur de régions à l’exécution. Il s’agit de **l’interface utilisateur de l’analyse par calcul de régions de Verum** — une petite boîte à outils de types et de fonctions permettant de *modéliser* les durées de vie, les ensembles de régions et la porte de sûreté contre l’échappement que le compilateur utilise en interne.
+Ce module n’est **pas** un allocateur de régions à l’exécution, et ce n’est **pas** non plus une
+passe automatique du compilateur. C’est une **boîte à outils algébrique** autonome composée de
+types de données Verum ordinaires et de fonctions pures qui vous permettent de *modéliser*
+par programmation les durées de vie de Tofte-Talpin, les ensembles de régions, les environnements
+de durée de vie et la vérification de sûreté contre l’échappement.
 
-Le véritable allocateur à l’exécution (pointeur incrémental, arène générationnelle) réside dans **[`core.mem.arena`](/fr/docs/stdlib/mem)**, et le pool d’arènes par requête de Weft dans [`core.net.weft.arena_pool`](/fr/docs/stdlib/net/weft/overview). Ce fichier constitue la formalisation en théorie des régions qui accompagne ces composants — afin que les analyses, les tests et les passes de vérification personnalisées puissent manipuler les régions par programmation.
+Le véritable allocateur à pointeur incrémental à l’exécution réside dans
+**[`core.mem.arena`](/fr/docs/stdlib/mem)** (`GenerationalArena`), et
+le pool d’arènes par requête de Weft réside dans
+[`core.net.weft.arena_pool`](/fr/docs/stdlib/net/weft/overview)
+(`ArenaPool`). `core.security.regions` est le modèle algébrique compagnon
+— utile pour les analyses, les tests, les DSL et les outils de vérification personnalisés qui
+raisonnent sur des ensembles de régions en tant que valeurs explicites.
 
 ### Deux choses que l’on appelle toutes deux « régions » {#two-things-that-both-get-called-regions}
 
 | Concept | Emplacement | Ce que c’est |
 |---|---|---|
-| **Arène typée par région** | `core.mem.arena.GenerationalArena`, `core.net.weft.arena_pool` | Un allocateur actif à pointeur incrémental avec invalidation en masse en O(1). Utilisé à l’exécution. |
-| **Calcul de régions** | `core.security.regions` (ce fichier) | Algèbre de Tofte-Talpin : `Lifetime`, `LifetimeSet`, `LifetimeEnv`, vérification d’échappement. Utilisé par le système de types, les passes de vérification et la métaprogrammation. |
+| **Arène générationnelle à l’exécution** | `core.mem.arena.GenerationalArena`, `core.net.weft.arena_pool.ArenaPool` | Un allocateur actif à pointeur incrémental avec invalidation en masse en O(1) par incrémentation de génération. Utilisé à l’exécution. |
+| **Modèle de calcul de régions** | `core.security.regions` (ce module) | Algèbre de Tofte-Talpin sous forme de types de données ordinaires à l’exécution : `Lifetime`, `LifetimeSet`, `LifetimeEnv`, `LifetimeType`, `EscapeVerdict` et `check_no_escape`. |
 
-Si vous écrivez du code applicatif ordinaire et souhaitez une portée allouée sur arène, c’est le premier mécanisme qu’il vous faut — consultez la documentation de [`mem`](/fr/docs/stdlib/mem) et du [pool d’arènes Weft](/fr/docs/stdlib/net/weft/overview).
+Si vous écrivez du code applicatif ordinaire et souhaitez une
+portée allouée sur arène, utilisez les allocateurs à l’exécution dans
+[`core.mem.arena`](/fr/docs/stdlib/mem) ou
+[le pool d’arènes Weft `arena_pool`](/fr/docs/stdlib/net/weft/overview).
 
-Si vous construisez une extension du compilateur, un analyseur statique ou une passe de vérification qui doit raisonner sur des valeurs typées par région, ce module est votre boîte à outils.
+Si vous construisez un analyseur statique, un DSL ou un harnais de test qui modélise
+des valeurs typées par région et vérifie explicitement les conditions d’échappement, ce
+module fournit ces structures de données.
 
 ## Calcul de Tofte-Talpin — rappel en 30 secondes {#tofte-talpin-calculus-30-second-refresher}
 
-Un calcul de régions attribue à chaque allocation un *nom* — une région — et garantit que les références ne survivent jamais à leur région. Introduit à l’origine par Tofte et Talpin (1997) pour ML, il constitue le fondement théorique du suivi des durées de vie dans Verum.
+Dans un calcul de régions, chaque allocation est étiquetée par un nom de *région*
+et les références ne peuvent jamais survivre à la région qui possède leur cible.
+Introduit à l’origine par Tofte & Talpin (1997) pour ML, le calcul classique
+s’articule autour de trois concepts :
 
-```
+```text
 letregion ρ in
     let x = new ρ (Cons 1 (new ρ (Cons 2 (Nil ρ)))) in
     ...utiliser x...
 end   // la région ρ est désallouée ici
 ```
 
-Le système de types requiert trois concepts :
-
 1. **Durées de vie** — des noms symboliques pour les régions (`ρ`, `σ`, …).
 2. **Ensembles de régions** — les régions dont dépend un type.
-3. **Vérification d’échappement** — une fonction retournant une valeur associée à la région `ρ` doit être appelée depuis un appelant dont la portée inclut `ρ`.
+3. **Vérification d’échappement** — une valeur retournée dont le type dépend de la région `ρ`
+   n’est valide que lorsque l’environnement de l’appelant inclut `ρ`.
 
-Ce module vous fournit chacun de ces concepts sous forme de types de données Verum.
+`core.security.regions` représente chacun de ces concepts sous forme de types Verum
+ordinaires. Verum lui-même n’expose **pas** de syntaxe `letregion` ni de passe de régions
+`@lifetime` imposée par le compilateur ; les appels à `check_no_escape` sont des appels
+de bibliothèque explicites effectués par votre code d’analyse.
 
 ---
 
 ## API {#api}
+
+Les quatre types d’enregistrement (`Lifetime`, `LifetimeSet`, `LifetimeEnv` et
+`LifetimeType`) gardent leurs champs privés à `core.security.regions`.
+Le code externe les construit et les manipule exclusivement via les
+fonctions exportées ci-dessous, et inspecte les résultats d’échappement par filtrage
+par motif sur `EscapeVerdict`.
 
 ### Durées de vie et ensembles de régions {#lifetimes-and-region-sets}
 
@@ -61,14 +87,14 @@ mount core.security.regions.{
     region_type, check_no_escape,
 };
 
-/// Une région abstraite — une durée de vie nommée.
+/// Une région abstraite — une durée de vie nommée (le champ `name` est privé).
 public type Lifetime is { name: Text };
 
 /// Construit une durée de vie à partir de son nom.
 public fn region(name: Text) -> Lifetime;
 
-/// Un ensemble de régions — un ordre déterministe rend le hachage
-/// et la comparaison prévisibles.
+/// Un ensemble de régions adossé à une List<Lifetime> (le champ `regions` est privé).
+/// L'union et l'empilement dans un environnement préservent l'ordre d'insertion et dédupliquent par nom.
 public type LifetimeSet is { regions: List<Lifetime> };
 
 public fn region_set(regions: List<Lifetime>) -> LifetimeSet;
@@ -87,7 +113,7 @@ public type LifetimeEnv is { in_scope: LifetimeSet };
 public fn region_env(regions: List<Lifetime>) -> LifetimeEnv;
 public fn region_env_empty() -> LifetimeEnv;
 
-/// Empile une nouvelle région dans la portée — modélise l'entrée dans `letregion`.
+/// Empile une nouvelle région dans la portée — modélise l'entrée dans une portée de région.
 public fn region_env_push(env: LifetimeEnv, r: Lifetime) -> LifetimeEnv;
 ```
 
@@ -96,8 +122,8 @@ public fn region_env_push(env: LifetimeEnv, r: Lifetime) -> LifetimeEnv;
 ```verum
 /// Un type associé à l'ensemble des régions dont il dépend.
 /// `payload` est une représentation affichable ("List<Int>", "Tree"),
-/// conservée sous forme de Text car ce module est agnostique vis-à-vis
-/// du système de types spécifique analysé.
+/// conservée sous forme de Text afin que le modèle reste agnostique
+/// vis-à-vis du système de types analysé.
 public type LifetimeType is {
     payload: Text,
     regions: LifetimeSet,
@@ -121,7 +147,7 @@ public fn check_no_escape(returned: LifetimeType, env: LifetimeEnv) -> EscapeVer
 
 ---
 
-## Exemple rapide — modéliser une vérification d’échappement `letregion` {#quick-example-modelling-a-letregion-escape-check}
+## Exemple rapide — modéliser une vérification d’échappement {#quick-example-modelling-an-escape-check}
 
 ```verum
 mount core.security.regions.{
@@ -129,71 +155,90 @@ mount core.security.regions.{
     check_no_escape, EscapeVerdict,
 };
 
-// L'environnement de l'appelant contient les régions ρ et σ.
-let env = region_env([
-    region("ρ".into()),
-    region("σ".into()),
-]);
+fn main() {
+    // L'environnement de l'appelant contient les régions ρ et σ.
+    let env = region_env([
+        region("ρ"),
+        region("σ"),
+    ]);
 
-// La valeur retournée dépend de la région τ — qui N'EST PAS
-// dans l'environnement de l'appelant.
-let returned = region_type(
-    "List<Int>".into(),
-    region_set([region("τ".into())]),
-);
+    // La valeur retournée dépend de la région τ — qui N'EST PAS
+    // dans l'environnement de l'appelant.
+    let returned = region_type(
+        "List<Int>",
+        region_set([region("τ")]),
+    );
 
-match check_no_escape(returned, env) {
-    EscapeVerdict.Ok =>
-        print("safe: no escape"),
-    EscapeVerdict.Escape { region: r, returned_type: t } =>
-        print(f"ERROR: {t} would carry region {r.name} out of scope"),
+    match check_no_escape(returned, env) {
+        EscapeVerdict.Ok =>
+            print("safe: no escape"),
+        EscapeVerdict.Escape { region: _, returned_type: t } =>
+            print(f"ERROR: {t} would carry an out-of-scope region"),
+    }
 }
-// → ERROR: List<Int> would carry region τ out of scope
+// → ERROR: List<Int> would carry an out-of-scope region
 ```
 
-Combinez `region_env_push` avec `region_set_union` pour modéliser l’entrée et la sortie des portées `letregion`, l’ensemble de régions d’un type produit (union des régions de chaque composante), etc.
+Combinez `region_env_push` avec `region_set_union` pour modéliser l’entrée
+et la sortie de portées imbriquées, ou calculez l’ensemble de régions d’un type produit
+comme l’union des ensembles de régions de ses composantes.
 
 ---
 
 ## Quand l’utiliser directement ? {#when-do-i-use-this-directly}
 
-**Rarement.** Le code applicatif ne touche pas à ce module — vous utilisez les régions via les constructions de niveau langage `letregion` / `@lifetime`, et le compilateur appelle `check_no_escape` en interne.
+Le code applicatif appelle rarement `core.security.regions` directement.
+Les usages directs légitimes comprennent :
 
-Usages directs légitimes :
+- **Écrire un outil d’analyse ou de vérification** qui modélise les échappements
+  de régions — calculez des valeurs `LifetimeType` et interrogez `check_no_escape`.
+- **Implémenter un DSL** qui suit des portées de régions abstraites en espace
+  utilisateur.
+- **Travaux pédagogiques ou de méthodes formelles** — expérimenter les
+  prédicats d’échappement de Tofte-Talpin en Verum.
 
-- **Écrire une passe de vérification** qui raisonne sur les échappements de régions — votre passe calcule des `LifetimeType` et interroge `check_no_escape`.
-- **Implémenter un DSL** qui intègre le suivi des régions dans des constructeurs de types personnalisés.
-- **Travaux académiques** — reproduire des preuves de sûreté de Tofte-Talpin en Verum.
-
-Pour une allocation par portée adossée à une arène au quotidien, tournez-vous vers [`core.mem.arena`](/fr/docs/stdlib/mem) (le véritable allocateur à pointeur incrémental) ou [`core.net.weft.arena_pool`](/fr/docs/stdlib/net/weft/overview) (pool d’arènes par requête).
+Pour une allocation par portée adossée à une arène au quotidien, utilisez
+[`core.mem.arena`](/fr/docs/stdlib/mem) (`GenerationalArena`) ou
+[`core.net.weft.arena_pool`](/fr/docs/stdlib/net/weft/overview)
+(`ArenaPool`).
 
 ---
 
-## Relation avec CBGR et `@lifetime` {#relationship-to-cbgr-and-lifetime}
+## Relation avec CBGR et les arènes mémoire {#relationship-to-cbgr-and-memory-arenas}
 
-Verum dispose de trois disciplines mémoire complémentaires :
+Les disciplines actives de sûreté mémoire de Verum sont les trois niveaux de référence
+de CBGR ainsi que les arènes générationnelles à l’exécution — distincts de ce module algébrique :
 
-| Discipline | Coût par déréférencement | Garantie |
+| Mécanisme | Coût par déréférencement | Garantie |
 |---|---|---|
-| [CBGR](/fr/docs/language/cbgr) (références générationnelles à capacités) par défaut | 1,2–1,7 ns (objectif de conception ≤ 15 ns) | Sûreté des références générationnelles ; gère des durées de vie hétérogènes |
-| `@lifetime('r)` + régions (ce calcul) | 0 ns | Non-échappement à la compilation ; durées de vie homogènes |
-| `&unsafe T` brut | 0 ns | Sûreté jurée par l’appelant ; trappe d’évacuation |
+| [CBGR](/fr/docs/language/cbgr) par défaut (`&T`) | Budget de conception < 15 ns (généralement 1–2 ns) | Sûreté génération+époque à l’exécution pour des durées de vie arbitraires |
+| `&checked T` promu | 0 ns | Non-échappement à la compilation prouvé par l’analyse d’échappement |
+| `&unsafe T` brut | 0 ns | Sûreté jurée par l’appelant ; échappatoire explicite |
+| `core.mem.arena.GenerationalArena` | Réinitialisation en masse en O(1) | Arène à pointeur incrémental vérifiée par génération à l’exécution |
+| `core.security.regions` (ce module) | Appel explicite | Modèle de données de Tofte-Talpin au niveau bibliothèque ; non imposé implicitement par le compilateur |
 
-Le runtime ne voit jamais la région — la génération de code efface le calcul après l’exécution de la vérification d’échappement. Les régions vous offrent les performances des pointeurs bruts **avec** la sûreté à la compilation, à condition que la durée de vie de vos données tienne dans une seule portée.
-
-En pratique, les chemins par requête de Weft utilisent les régions ; les objets métier à longue durée de vie utilisent CBGR. Les deux interopèrent.
+Les jetons de durée de vie tels que `'a` sont analysés dans les signatures de fonctions
+pour la lisibilité ou la migration, mais sont ignorés par le compilateur et ne
+déclenchent pas de vérification de régions. Ne comptez pas sur la syntaxe de durée de vie
+ou sur les types de `core.security.regions` pour empêcher à eux seuls les références pendantes
+— appuyez-vous sur `&T`, `&checked T` et les arènes générationnelles.
 
 ---
 
 ## Angle sécurité — pourquoi les régions résident dans `core.security` {#security-angle-why-regions-live-in-core-security}
 
-Le calcul sous-tend la garantie à la compilation que des données sensibles ne peuvent pas fuir *par réutilisation mémoire* :
+Les arènes à portée limitée et le raisonnement sur l’échappement répondent à une classe récurrente de
+fuites par réutilisation mémoire :
 
-1. **Nettoyage local à la portée.** L’arène de requête de Weft est réinitialisée à l’achèvement de la requête ; le calcul de régions prouve qu’aucune référence vers cette arène ne survit au-delà de la requête.
-2. **Isolation.** Les références typées par région sont *non transférables au niveau des types* — un gestionnaire ne peut pas transmettre un `&'req Token` à une tâche d’arrière-plan.
-3. **Audit.** Chaque paramètre typé par région dans une signature de fonction constitue un contrat à la compilation précisant quelle frontière mémoire la fonction respecte.
-
-Voyez le calcul de régions comme « la manifestation typée d’une portée de requête » — les arènes à l’exécution *implémentent* les portées, le calcul les *décrit*.
+1. **Nettoyage local à la portée.** Réinitialiser une `GenerationalArena`
+   par requête fait avancer sa génération afin que les descripteurs obsolètes échouent
+   aux contrôles de génération au lieu de lire la mémoire d’une autre requête.
+2. **Modélisation explicite de l’échappement.** Les outils construits sur `core.security.regions`
+   peuvent vérifier si une valeur étiquetée avec des régions à portée de requête
+   traverserait vers un environnement à durée de vie plus longue avant d’admettre le flux.
+3. **Séparation claire des préoccupations.** Les arènes à l’exécution assurent l’allocation
+   et l’invalidation ; `core.security.regions` fournit le prédicat d’échappement
+   abstrait aux côtés de [`core.security.labels`](/fr/docs/stdlib/security/labels).
 
 ---
 
@@ -201,17 +246,24 @@ Voyez le calcul de régions comme « la manifestation typée d’une portée de 
 
 | Fichier | Rôle |
 |---|---|
-| `core/security/regions.vr` | Interface du calcul de Tofte-Talpin |
+| `core/security/regions.vr` | Modèle algébrique de Tofte-Talpin (`Lifetime`, `LifetimeSet`, `LifetimeEnv`, `LifetimeType`, `EscapeVerdict`, `check_no_escape`) |
 
 ## Modules associés {#related-modules}
 
-- [`core.mem.arena`](/fr/docs/stdlib/mem) — l’allocateur à pointeur incrémental à l’exécution qui implémente les régions en mémoire.
-- [`core.net.weft.arena_pool`](/fr/docs/stdlib/net/weft/overview) — pool d’arènes par requête reposant sur `GenerationalArena`.
-- [`labels`](/fr/docs/stdlib/security/labels) — étiquettes de classification à l’exécution et comparaisons explicites de flux, distinctes des régions mémoire.
-- [`language/cbgr`](/fr/docs/language/cbgr) — le modèle mémoire par défaut que les régions complètent.
+- [`core.mem.arena`](/fr/docs/stdlib/mem) — l’allocateur à pointeur incrémental
+  à l’exécution (`GenerationalArena`).
+- [`core.net.weft.arena_pool`](/fr/docs/stdlib/net/weft/overview) — pool d’arènes
+  par requête reposant sur `GenerationalArena`.
+- [`labels`](/fr/docs/stdlib/security/labels) — étiquettes de classification à
+  l’exécution et comparaisons explicites de flux, distinctes des régions mémoire.
+- [`language/cbgr`](/fr/docs/language/cbgr) — le modèle de sûreté des références
+  à trois niveaux.
 
 ## Références {#references}
 
-- Tofte & Talpin, « Region-based memory management » (1997) — l’article fondateur.
-- Grossman, Morrisett, Jim, Hicks, Wang, Cheney, « Region-based memory management in Cyclone » (2002) — le système de régions de Cyclone qui a fortement influencé la conception de Verum.
-- Tofte, Birkedal, Elsman, Hallenberg, « A retrospective on region-based memory management » (2004) — bilan sur 30 ans.
+- Tofte & Talpin, « Region-based memory management » (1997) — l’article
+  fondateur.
+- Grossman, Morrisett, Jim, Hicks, Wang, Cheney, « Region-based
+  memory management in Cyclone » (2002) — le système de régions de Cyclone.
+- Tofte, Birkedal, Elsman, Hallenberg, « A retrospective on
+  region-based memory management » (2004).

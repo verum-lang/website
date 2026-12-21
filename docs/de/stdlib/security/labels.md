@@ -4,7 +4,7 @@ title: "labels — Laufzeit-Klassifikations-Tags"
 description: "Label-Werte, explizite Flussvergleiche und die Labeled-Wrapper-API."
 locale: "de"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "93cb7af04a13c730"
+canonicalSha256: "e4d9378061f99f20"
 slug: "/de/docs/stdlib/security/labels"
 ---
 
@@ -19,6 +19,10 @@ Informationen in ein Log, eine Antwort oder eine andere Ausgabe gelangen.
 ## Labels und Ordnung {#labels-and-ordering}
 
 ```verum
+mount core.security.labels.{
+    Label, Labeled, labeled, flows_to, join, combine,
+};
+
 public type Label is
     | Public
     | Internal
@@ -103,6 +107,23 @@ Ergebnis vor der Operation, deren Richtlinie Sie durchsetzen möchten. Da der
 Wrapper keine öffentliche Inspektions-API besitzt, stellt er über seine
 öffentliche Schnittstelle keinen allgemeinen geprüften Logging- oder
 Serialisierungsadapter bereit.
+
+```verum
+mount core.security.labels.{Label, Labeled, labeled, flows_to, join, combine};
+
+fn main() {
+    assert(flows_to(Label.Public, Label.Secret));
+    assert(!flows_to(Label.Secret, Label.Public));
+
+    let a: Labeled<Int> = labeled(Label.Internal, 10);
+    let b: Labeled<Int> = labeled(Label.Secret, 20);
+    let _sum: Labeled<Int> = combine(a, b, |x, y| x + y);
+
+    let combined_tag = join(Label.Internal, Label.Secret);
+    assert(flows_to(combined_tag, Label.TopSecret));
+    print("labels: ok");
+}
+```
 
 Halten Sie Secrets aus Logs und öffentlichen Antworten durch den
 Anwendungscode heraus, der diese Ausgaben erzeugt. Das Erstellen eines
