@@ -5,7 +5,7 @@ description: "List、Map、Set、Deque、BinaryHeap、BTreeMap、BTreeSet ——
 status: partial
 locale: "zh"
 canonicalId: "stdlib/collections"
-canonicalSha256: "4259d5632c34ed27"
+canonicalSha256: "523ead1ba5c0afc6"
 slug: "/zh/docs/stdlib/collections"
 ---
 
@@ -16,7 +16,7 @@ slug: "/zh/docs/stdlib/collections"
 ## 模块状态 {#module-status}
 
 每个 `core.collections.*` 模块都带有明确的一致性状态标识，
-让你清楚了解哪些功能当前可以信赖，哪些仍在推进之中。
+以说明各模块在一致性测试套件下的覆盖情况。
 该状态是对模块 API 接口在 `core-tests/collections/<module>/` 下分别使用
 `verum test --interp`（Tier 0 VBC（Verum 字节码）解释器）与
 `verum test --aot`（Tier 1 LLVM AOT）运行后所得的真值表。
@@ -34,8 +34,8 @@ slug: "/zh/docs/stdlib/collections"
 | **complete** | 满足 **stable** 的全部要求，并达到一致性清单为其最高等级设定的覆盖标准：由基于属性的测试（property tests）固定的代数定律、跨标准库集成验证，以及模块审计发现的问题均已解决或分流处理。达到 complete 还要求在解释器与原生 AOT 后端中都完成端到端检查；仅达到 **stable** 并不意味着这一点。 |
 | **stable** | 所覆盖的测试套件在解释器下通过。原生覆盖情况必须单独说明；该状态并不确立后端一致性。参见[共享状态约定](./status-convention.md#status-keywords)。 |
 | **partial** | 仅 API 的一个子集具有实测覆盖率。使用前请查阅特定于后端的限制；测试通过或未被忽略本身并不构成生产安全保证。 |
-| **regression-only** | 模块受制于上游标准库或语言级缺陷。公共 API 测试尚未通过 —— 仅存在带 `@ignore` 的回归测试用于锁定缺陷形态。在晋升状态之前请避免在生产环境使用。 |
-| **undocumented** | 本文档中的参考说明具有权威性，但该模块尚未接入 `core-tests/` 一致性测试套件。当前页面是基于源码的最佳努力快照，可能与运行时行为存在偏差。 |
+| **regression-only** | 模块受制于上游标准库或语言级缺陷。公共 API 测试保持禁用状态；仅存在带 `@ignore` 的回归测试用于锁定缺陷形态。请勿在生产环境使用。 |
+| **undocumented** | 本文档中的参考说明具有权威性，且该模块未接入 `core-tests/` 一致性测试套件。当前页面是基于源码的最佳努力快照，可能与运行时行为存在偏差。 |
 | **unverified** | 一致性测试套件尚未针对该模块运行，因此其对应行中的内容并非实测结果。与 **undocumented** 的区别在于：该模块已经接入 `core-tests/`，但自要求提供实测结果的活跃性检查启用以来尚未记录到任何结果。 |
 
 | 模块 | 状态 | 一致性测试套件 |
@@ -49,12 +49,12 @@ slug: "/zh/docs/stdlib/collections"
 | `btree.vr` | partial | 解释器支持已填充映射上的插入、可变查找与移除。测试覆盖根节点分裂、合并以及用户定义键的排序。[B 树测试](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) |
 | `slice.vr` | **partial** | [core-tests/collections/slice](https://github.com/verum-lang/verum/tree/main/core-tests/collections/slice) —— 借用访问、按键搜索、仿射元素的稳定排序、连续分块（chunks），以及窗口（window）与分割（split）迭代器的首个结果在解释器中均已覆盖。[切片工具](#slice-utilities-slice-vr) |
 | `lru.vr` | **partial** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) —— 最近使用顺序、冲突以及拥有所有权的替换值在解释器中均已覆盖。[缓存](#caches) |
-| `ttl_cache.vr` | **regression-only** | [core-tests/collections/ttl_cache](https://github.com/verum-lang/verum/tree/main/core-tests/collections/ttl_cache) —— 解释器中已测试存活值借用、截止时间过期、清理与容量驱逐；清单状态在晋升前仍保持 `regression-only`。[缓存](#caches) |
-| `bloom.vr` | **regression-only** | [core-tests/collections/bloom](https://github.com/verum-lang/verum/tree/main/core-tests/collections/bloom) —— 已覆盖 `BloomFilter.try_new` 及各错误变体。 |
+| `ttl_cache.vr` | **regression-only** | [core-tests/collections/ttl_cache](https://github.com/verum-lang/verum/tree/main/core-tests/collections/ttl_cache) —— 解释器中已测试存活值借用、截止时间过期、清理与容量驱逐；清单状态为 `regression-only`。[缓存](#caches) |
+| `bloom.vr` | **partial** | [core-tests/collections/bloom](https://github.com/verum-lang/verum/tree/main/core-tests/collections/bloom) —— 已覆盖构造器、成员查询、计数器、重置、`BloomFilter.try_new` 及各错误变体。 |
 | `hyperloglog.vr` | **partial** | [core-tests/collections/hyperloglog](https://github.com/verum-lang/verum/tree/main/core-tests/collections/hyperloglog) —— 构造器、精度常量、错误变体以及 `merge` 的精度不匹配情形均已覆盖。 |
 | `count_min.vr` | **partial** | [core-tests/collections/count_min](https://github.com/verum-lang/verum/tree/main/core-tests/collections/count_min) —— 构造与错误代数均已覆盖。 |
 | `reservoir.vr` | **unverified** | [core-tests/collections/reservoir](https://github.com/verum-lang/verum/tree/main/core-tests/collections/reservoir) —— [Reservoir](#reservoir) 涵盖填充、均匀替换、所有权、重置与流计数上限；清单状态为 `unverified`。 |
-| `consistent_hash.vr` | **partial** | [core-tests/collections/consistent_hash](https://github.com/verum-lang/verum/tree/main/core-tests/collections/consistent_hash) —— 已覆盖空环接口（`new`、`with_virtual_nodes`、`node_count`、`position_count`、`node_for_key`、`nodes_for_key`、`DEFAULT_VIRTUAL_NODES`）；`add_node` 集成测试仍因等待 `Text.from` 可达性而暂缓。 |
+| `consistent_hash.vr` | **partial** | [core-tests/collections/consistent_hash](https://github.com/verum-lang/verum/tree/main/core-tests/collections/consistent_hash) —— 已覆盖空环接口（`new`、`with_virtual_nodes`、`node_count`、`position_count`、`node_for_key`、`nodes_for_key`、`DEFAULT_VIRTUAL_NODES`）；`add_node` 集成未包含在一致性测试套件覆盖范围内。 |
 | `adjacency_list.vr` | **partial** | [core-tests/collections/adjacency_list](https://github.com/verum-lang/verum/tree/main/core-tests/collections/adjacency_list) —— 孤立顶点、平行边、自环以及借用边列表在解释器中均已覆盖。[图集合](#graph-collections) |
 | `alias_sampler.vr` | **regression-only** | [core-tests/collections/alias_sampler](https://github.com/verum-lang/verum/tree/main/core-tests/collections/alias_sampler) —— `AliasSampler` 构造受限于随机数生成器（RNG）和包装记录布局；`AliasError` 变体已覆盖。 |
 | `toposort.vr` | **unverified** | [core-tests/collections/toposort](https://github.com/verum-lang/verum/tree/main/core-tests/collections/toposort) —— [图集合](#graph-collections) 说明了依赖顺序、冲突、重复边、环路与消费式遍历；清单状态为 `unverified`。 |
@@ -105,7 +105,8 @@ slug: "/zh/docs/stdlib/collections"
 | `deque.vr` | `Deque<T>` + `DequeIter`、`DequeDrain` |
 | `heap.vr` | `BinaryHeap<T>`、`MinHeap<T>`、`HeapDrainSorted`、`Reverse<T>` |
 | `btree.vr` | `BTreeMap<K,V>`、`BTreeSet<T>`、`BTreeEntry`、范围迭代器 |
-| `slice.vr` | 切片工具 —— `slice_iter`、`chunks`、`windows`、`split_at` |
+| `slice.vr` | 切片工具 —— `SliceIter`、`SliceIterMut`、`Chunks`、`ChunksExact`、`Windows` |
+| `graph.vr` | 图边词汇 —— `Edge<V, L>`、`UEdge<V>` |
 
 ### 缓存与概率草图 {#caches-probabilistic-sketches}
 
@@ -430,7 +431,7 @@ m[key]                               // 缺失时触发 panic
 在插入、移除或清空条目、预留容量、缩容或以其他方式重建哈希表之前，
 请保持映射存活并结束所返回的借用。这些操作可能会移除或重新定位槽位。
 通过 `&mut V` 修改存储值时，不允许同时修改映射的结构。
-这是一项有效性要求；并不意味着当前能检测到所有悬垂引用的使用。
+这是一项有效性要求；并不意味着能检测到所有悬垂引用的使用。
 
 ### 变更操作 {#mutation-1}
 
@@ -449,7 +450,7 @@ m.extend(iter)                         // iter 产出 (K, V)
 
 专项解释器检查涵盖了已存在和缺失的键、通过 `get_mut` 进行标量替换，以及嵌套变体值内部的修改。随后的 `get` 可以观测到变更后的条目。但这并不代表 Map 已得到完整支持。
 
-源码方法与运行时表示尚未共享同一种条目布局：源码使用的是包含键、值、哈希与探测距离的槽位，而解释器存储的则是键/值对。
+源码方法与运行时表示不共享同一种条目布局：源码使用的是包含键、值、哈希与探测距离的槽位，而解释器存储的则是键/值对。
 
 Entry API 以及其他访问源码布局的方法（包括 `get_key_value` 和 `remove_entry`）仍然不完整。失败不仅限于空映射。`get` 成功并不代表这些方法也能正确读取同一个表。迭代器辅助方法和映射复制也存在单独的限制，列于[已知缺陷](#open-defects-in-collections)中。
 
@@ -514,7 +515,7 @@ fn main() {
 }
 ```
 
-**迭代顺序是不确定的（UNSPECIFIED）。** `Map` 采用带有墓碑标记的开放寻址实现，且 `resize` 会移动条目，因此迭代顺序取决于哈希值及插入历史 —— 实测插入 `zebra, apple, mango, kiwi` 后迭代键会得到 `mango kiwi apple zebra`。`core/collections/map.vr` 中没有任何地方保证顺序，下方 `Hash` 实现刻意设计为与顺序无关也是出于同样原因。当你需要确定顺序时请先对键进行排序，切勿在测试中将 `Map` 的迭代结果直接与字面量进行比较。
+**迭代顺序是不确定的（UNSPECIFIED）。** `Map` 采用带有墓碑标记的开放寻址实现，且 `resize` 会移动条目，因此迭代顺序取决于哈希值及插入历史 —— 例如，插入 `zebra, apple, mango, kiwi` 后迭代键可能得到 `mango kiwi apple zebra`。`core/collections/map.vr` 中没有任何地方保证顺序，下方 `Hash` 实现刻意设计为与顺序无关也是出于同样原因。当你需要确定顺序时请先对键进行排序，切勿在测试中将 `Map` 的迭代结果直接与字面量进行比较。
 
 共享迭代将所有权保留在映射中。即使多个键共享同一个哈希值，也可以通过返回的引用来检查仿射键和仿射值。`into_iter()` 会将每个键和值的所有权转移给调用者。
 
@@ -997,7 +998,7 @@ let recent_total: Float = last_minute.iter().map(|m| m.value).sum();
 > | `min`, `max`, `contains` | 支持 |
 > | `iter()` → `SliceIter.next()` | 支持 |
 >
-> 仅属于切片的方法（`eq_slice`、`cmp_slice`、`to_list`、`binary_search`、`partition_point`、`position` / `rposition`、`is_sorted`、`starts_with` / `ends_with`）在 `&[T]` 于所有调用点获得专用切片方法分派之前仍存在限制。
+> 仅属于切片的方法（`eq_slice`、`cmp_slice`、`to_list`、`binary_search`、`partition_point`、`position` / `rposition`、`is_sorted`、`starts_with` / `ends_with`）仍存在限制，因为 `&[T]` 在这些调用点共享 `List` 的运行时分派种类。
 
 `&[T]` 是表示“连续一段 `T` 的借用视图”的共享类型。在合理之处，所有集合的 `.iter()` 与索引操作都会产出切片。
 
@@ -1073,11 +1074,11 @@ fn main() -> Int {
 | 集合 | 默认实现 | 备注 |
 |---|---|---|
 | `List<T>` | 可扩容连续缓冲区，增长因子 = 2 | 可通过 `@repr(contiguous, growth = N)` 覆写 |
-| `Map<K,V>` | 源码中使用 Robin Hood 探测；解释器使用独立存储 | 参见 [Map 支持情况](#map-support)；尚未确立统一的共享条目表示。 |
+| `Map<K,V>` | 源码中使用 Robin Hood 探测；解释器使用独立存储 | 参见 [Map 支持情况](#map-support)；源码与解释器使用各自独立的条目表示。 |
 | `Set<T>` | Swiss-set | 与 `Map` 相同 |
 | `BTreeMap<K,V>` | 最小度数为 6 的 B 树 | 每个节点最多 11 个键 |
 | `BTreeSet<T>` | `BTreeMap<T, ()>` | 按 `T: Ord` 排序 |
-| `BinaryHeap<T>` | 数组支持的二叉堆 | 4 叉堆尚待评估 |
+| `BinaryHeap<T>` | 数组支持的二叉堆 | 二叉堆布局 |
 | `Deque<T>` | 环形缓冲区 | 旋转仅需更新指针 |
 
 ---
@@ -1086,6 +1087,7 @@ fn main() -> Int {
 
 - **[base](/zh/docs/stdlib/base)** —— `Iterator` 协议与适配器。
 - **[text](/zh/docs/stdlib/text)** —— `Text`（语义上的“Unicode 标量集合”）。
+- **[math](/zh/docs/stdlib/math)** —— 定宽位向量（`core.math.bitvec.BitVec`）与数学集合。
 - **[sync](/zh/docs/stdlib/sync)** —— 锁包装器（`Mutex<List<T>>` 等）。
 - **[语言参考 → 模式](/zh/docs/language/patterns)** —— 针对这些类型的切片模式、记录模式与剩余（rest）模式。
 
@@ -1343,9 +1345,9 @@ fn main() -> Int {
 
 ## 集合架构状态 {#collection-architecture}
 
-并非所有集合都处于同等的就绪程度。下表列出了当前在解释器下哪些模块可以正常使用，以及在尚不可用时可以改用什么方案。
+各集合模块在解释器下的覆盖程度有所不同；下表汇总了已支持的接口范围及已知限制。
 
-| 模块 | 状态 | 尚不能工作的部分 |
+| 模块 | 状态 | 已知限制 |
 |---|---|---|
 | `lru` | stable | — |
 | `deque` | stable | — |
@@ -1362,4 +1364,4 @@ fn main() -> Int {
 | `bloom` / `hyperloglog` / `count_min` | limited | 它们共用的哈希辅助函数无法跨模块边界解析 |
 | `alias_sampler` | limited | 构造过程受阻于同一个解析缺陷 |
 
-这三种概率数据结构与 `alias_sampler` 共享**同一个**根因，而非四个独立问题：跨模块边界的调用是按生成模块内的数字 ID 解析的，因此当某个标准库函数体被传递性地调用 —— 且其所属模块从未被程序直接挂载（mount）时 —— 调用就可能落到一个毫不相干的函数上。这只需要一次修复，解决之后这四个模块将同时打通。
+这三种概率数据结构与 `alias_sampler` 共享同一个根因：跨模块边界的调用是按生成模块内的数字 ID 解析的，因此当某个标准库函数体被传递性地调用 —— 且其所属模块从未被程序直接挂载（mount）时 —— 调用就可能落到一个毫不相干的函数上。这四个模块共享同一跨模块调用解析限制。

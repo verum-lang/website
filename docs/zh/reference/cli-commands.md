@@ -4,7 +4,7 @@ title: "CLI 命令"
 description: "Verum 文档：CLI 命令。"
 locale: "zh"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "43303f1a35734c07"
+canonicalSha256: "29ef47539f38fa56"
 slug: "/zh/docs/reference/cli-commands"
 ---
 
@@ -51,6 +51,8 @@ slug: "/zh/docs/reference/cli-commands"
 编译项目。
 
 标志：
+- `--profile <NAME>` — 构建配置档名称。
+- `--refs <managed|checked|mixed>` — 引用安全模式（`managed`、`checked` 或 `mixed`）。
 - `--release` — 发布配置档（release profile）。
 - `--target <triple>` — 交叉编译。
 - `--features <list>` — 启用特性。
@@ -58,11 +60,12 @@ slug: "/zh/docs/reference/cli-commands"
 - `-j <N>` / `--jobs <N>` — 并行任务数。
 - `--timings` — 分阶段耗时报告。
 - `--verify <strategy>` — 覆盖验证策略（`runtime | static | formal | fast | thorough | certified | synthesize`）。
-- `--smt-stats` — 编译完成后打印 SMT 路由遥测数据。
+- `--smt-stats` — 编译完成后打印验证路由遥测数据。
 - `--lto <thin|full>`、`--static-link`、`--strip`、`--strip-debug`。
 - `--emit-asm`、`--emit-llvm`、`--emit-bc`、`--emit-types`、`--emit-vbc`。
+- `--windows-subsystem <console|gui>` — Windows PE 子系统（默认 `console`，或 `gui`；在非 Windows 目标上忽略）。
 - `--keep-temps` — 保留中间产物。
-- `--deny-warnings`、`--strict-intrinsics`。
+- `--deny-warnings`、`--strict-intrinsics`、`--strict-codegen`、`--lenient`。
 - `-D <lint>`、`-W <lint>`、`-A <lint>`、`-F <lint>`。
 
 ### `verum run [FILE]` {#verum-run-file}
@@ -121,7 +124,7 @@ slug: "/zh/docs/reference/cli-commands"
 - `--release`。
 - `--nocapture` — 不抑制标准输出/标准错误。
 - `--test-threads <N>` — 在 `verum.toml` 中设置 `[test] parallel = true` 时的并行工作线程数（`--aot` 默认为 `2`，`--interp` 默认为宿主机 CPU 核心数）。由专用的 rayon 线程池执行。
-- `--coverage` — 在 AOT 测试二进制文件上启用按函数入口计数的覆盖率插桩（向外部工具导出分析文件尚未实现）。
+- `--coverage` — 在 AOT 测试二进制文件上启用按函数入口计数的覆盖率插桩（不包含外部工具分析文件导出）。
 
 输出：
 - `--format pretty|terse|json|junit|tap|sarif`（默认 `pretty`）。`json` 为 NDJSON 格式（每个测试一条事件外加一条汇总）。`junit`、`tap` 和 `sarif` 会抑制前导文本，输出单个可供 CI 解析采集的文档。
@@ -240,7 +243,11 @@ Verum 的静态分析套件。可通过 `verum.toml` 中的 `[lint]` 块配置�
 **预算与缓存**：
 - `--budget <DURATION>` — 项目级挂钟时间预算；超出后构建失败。接受 `120s`、`5m`、`1h` 或纯数字（秒）。
 - `--cache` — 写入并读取磁盘上的证明缓存（默认位于 `.verum/verify-cache`）。
+- `--closure-cache` — 启用按定理闭包哈希的增量验证缓存（默认根目录 `target/.verum_cache/closure-hashes/`）。
+- `--closure-cache-root <PATH>` — 覆盖闭包缓存根目录（隐含 `--closure-cache`）。
 - `--distributed-cache <URL>` — 声明共享缓存地址，例如 `s3://bucket/path` 或 `redis://host/`。打通用于跨次运行复用的 CI 证明缓存。
+- `--ladder` — 通过有类型的验证阶梯分派器路由 `@verify(strategy)` 义务，并按定理输出判定结果（`Closed`、`Open`、`DispatchPending`、`Timeout`）。
+- `--ladder-format <plain|json>` — `--ladder` 的输出格式（默认 `plain`）。
 
 **性能剖析**：
 - `--profile` — 每个函数的耗时、瓶颈类别、缓存统计、排序后的优化建议。在运行结束时打印。
@@ -276,11 +283,16 @@ Verum 的静态分析套件。可通过 `verum.toml` 中的 `[lint]` 块配置�
 标志（特定审计模式；任选其一）：
 - `--framework-axioms` — 按框架分组枚举每一个 `@framework(name, "citation")` 标记。遇到格式错误的标记时以非零状态码退出。
 - `--kernel-rules` — 打印 `verum_kernel` 实现的 38 条内核推理规则（面向审计人员的 TCB 枚举：9 条结构规则、6 条立方规则、4 条精化规则、3 条商类型规则、3 条归纳规则、2 条 SMT/公理规则、11 条 Diakrisis 规则）。
+- `--kernel-recheck` / `--kernel-soundness` / `--trust-extension-report` — 重新检查证明产物、检视内核可靠性覆盖范围，并报告已注册的信任扩展。
+- `--external-prover-replay [--backend <BACKEND>] [--strict]` — 使用已配置的外部证明器回放导出的产物。
+- `--differential-lean-checker` / `--differential-kernel` / `--differential-kernel-fuzz` — 跨独立检查器实现比对证书判定结果。
+- `--codegen-attestation` / `--reflection-tower` / `--arch-discharges` / `--bridge-discharge` / `--bundle` — 检视代码生成遍证明（attestation）、反射塔层级、ATS-V 架构消解、跨框架桥接消解，或输出合并审计包。
+- `--dependent-theorems <AXIOM>` — 列出传递证明依赖于 `<AXIOM>` 的每一条定理。
 - `--epsilon` — 按 ε 原语分组列出每一个 `@enact(epsilon = …)` 标记（与 `--framework-axioms` 对偶）。
 - `--coord` — 按定理输出 `(Framework, ν, τ)` MSFS 坐标（默认开启；`--no-coord` 可关闭裸 `audit` 的默认坐标检查）。
 - `--accessibility` — 列出缺乏 `@accessibility(λ)` 标注的 `@enact` / `EpsilonOf` 标记（Diakrisis Axi-4 闭包检查）。
-- `--hygiene` — V1 建议模式：显露每一种已识别的自指表层形式（依照 §13.2 卫生性表）。
-- `--hygiene-strict` — V2 强制模式：遍历每个顶层自由函数体查找裸 `self`；非方法函数不能合法绑定 `self`。发现 `E_HYGIENE_UNFACTORED_SELF` 违规时以非零状态码退出。
+- `--hygiene` — 建议性检查，显露每一种已识别的自指表层形式。
+- `--hygiene-strict` — 严格强制模式：遍历每个顶层自由函数体查找裸 `self`；非方法函数不能合法绑定 `self`。发现 `E_HYGIENE_UNFACTORED_SELF` 违规时以非零状态码退出。
 - `--owl2-classify` — OWL 2 分类审计（子类闭包以及环 / 不相交性违规）。
 - `--framework-conflicts` — 检查已知不兼容的框架组合（如 uip ⊥ univalence 等）— 发现任何冲突即以非零状态码退出。
 - `--round-trip` — 按定理报告 108.T 往返状态（Decidable / SemiDecidable / Undecidable）。
@@ -385,7 +397,7 @@ SMT 证书检查与适配器报告。结构检查不等同于逻辑证明回放�
 基于闭包哈希的增量验证缓存。子命令：
 
 - `stat` — 汇总统计：条目数、大小、命中率。
-- `list` — 当前已缓存的所有定理名称。
+- `list` — 所有已缓存的定理名称。
 - `get` — 获取单条记录（指纹 + 判定结果）。
 - `clear` — 移除所有缓存条目（幂等）。
 - `decide` — 探测缓存：针对给定指纹报告 Skip / Recheck。
@@ -705,15 +717,15 @@ Cog 分发注册表操作。
 
 ### `verum export --to <FORMAT>` / `verum export-proofs --to <FORMAT>` {#verum-export-to-verum-export-proofs-to}
 
-遍历项目中的每一个 `.vr` 文件，收集所有顶层 axiom / theorem / lemma / corollary，并为所选外部证明助手输出仅包含陈述（statement-only）的文件。`@framework(name, "citation")` 标记会随同导出，从而使可信边界在导出产物中清晰可见。
+为单个源文件导出带版本的类型化 IR（`typed-ir`），或为项目导出 OWL 2 函数式语法本体（`owl2-fs`）。外部证明助手目标（`dedukti`、`coq`、`lean`、`agda`、`metamath`）在创建或替换输出文件前会被识别并拒绝，因为精确保持陈述的证明翻译不可用。
 
-`verum export-proofs` 是 `verum export --to <F>` 的完全等价别名——参见[证明导出](../verification/proof-export.md)与[验证 CLI 工作流](../verification/cli-workflow.md)。
+`verum export-proofs` 是 `verum export` 的别名，具有相同的格式限制和证明目标拒绝行为——参见[证明导出](../verification/proof-export.md)与[验证 CLI 工作流](../verification/cli-workflow.md)。
 
 标志：
-- `--to <FORMAT>` — `dedukti | coq | lean | metamath`。
-- `-o <PATH>` / `--output <PATH>` — 输出文件路径（默认：`certificates/<format>/export.<ext>`）。
-
-目前输出仅包含陈述且证明体以 admitted 形式导出；通过 `verum_kernel` 导出完整证明项尚未实现。
+- `--to <FORMAT>` — `typed-ir`（带版本的类型化 AST）或 `owl2-fs`（本体）。
+- `[FILE]` — `typed-ir` 必需的源文件；`owl2-fs` 不使用此参数。
+- `-o <PATH>` / `--output <PATH>` — 输出文件路径（`typed-ir` 默认为 `<source>.vtir`，`owl2-fs` 默认为 `certificates/owl2-fs/export.ofn`）。
+- `--with-provenance` — 在 `<output>.provenance.json` 输出本体溯源辅助文件（记录来源归属，并非经检查的定理；`typed-ir` 不使用此标志）。
 
 ### `verum foreign-import --from <SYSTEM> <FILE>` {#verum-foreign-import-from}
 
@@ -726,7 +738,7 @@ Cog 分发注册表操作。
 
 ### `verum import --from <FORMAT> <INPUT>` {#verum-import-from}
 
-将知识库格式导入为 Verum 类型。目前支持的源格式为 **OWL 2** 函数式语法（`--from owl2-fs`，亦可写作 `ofn`）；导入器会生成一个 `.vr` 文件（默认为 `<input>.vr`，可通过 `-o/--output` 覆盖），将该本体的类与关系建模为 Verum 声明。
+将知识库格式导入为 Verum 类型。支持的源格式为 **OWL 2** 函数式语法（`--from owl2-fs`，亦可写作 `ofn`）；导入器会生成一个 `.vr` 文件（默认为 `<input>.vr`，可通过 `-o/--output` 覆盖），将该本体的类与关系建模为 Verum 声明。
 
 ### `verum extract [FILE] [--output DIR]` {#verum-extract-file-output-dir}
 

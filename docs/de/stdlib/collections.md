@@ -5,7 +5,7 @@ description: List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — jede sema
 status: partial
 locale: "de"
 canonicalId: "stdlib/collections"
-canonicalSha256: "4259d5632c34ed27"
+canonicalSha256: "523ead1ba5c0afc6"
 slug: "/de/docs/stdlib/collections"
 ---
 
@@ -17,7 +17,7 @@ wählt die Implementierung.
 ## Modulstatus {#module-status}
 
 Jedes `core.collections.*`-Modul trägt einen expliziten Konformitätsstatus,
-sodass Sie wissen, worauf Sie sich heute verlassen können und was noch in Arbeit ist.
+sodass Sie wissen, was jedes Modul unter der Konformitätssuite abdeckt.
 Der Status bildet die Wahrheitstabelle über die API-Oberfläche des Moduls ab, wie sie
 durch `core-tests/collections/<module>/` sowohl unter `verum test --interp`
 (Stufe-0-VBC-Interpreter) als auch unter `verum test --aot` (Stufe-1-LLVM-AOT) geprüft wird.
@@ -44,8 +44,8 @@ jede `List`-Methode oder eine andere Sammlung.
 | **complete** | Alles, was **stable** erfordert, plus die Abdeckungsschwelle, die das Konformitätsinventar für seine Höchstnote festlegt: durch Property-Tests abgesicherte algebraische Gesetze, verifizierte modulübergreifende Stdlib-Integration sowie umgesetzte oder eingeordnete Audit-Befunde des Moduls. Die Vollständigkeit erfordert außerdem End-to-End-Prüfungen sowohl im Interpreter als auch im nativen AOT-Backend; **stable** allein impliziert dies nicht. |
 | **stable** | Die abgedeckte Suite besteht unter dem Interpreter. Die native Abdeckung muss gesondert angegeben werden; dieser Status begründet keine Backend-Parität. Siehe die [gemeinsame Statuskonvention](./status-convention.md#status-keywords). |
 | **partial** | Nur eine Teilmenge der API verfügt über eine gemessene Abdeckung. Prüfen Sie vor der Verwendung die backend-spezifischen Einschränkungen; ein bestandener oder nicht ignorierter Test allein ist keine Garantie für Produktionsreife. |
-| **regression-only** | Das Modul wird durch vorgelagerte Defekte auf Stdlib- oder Sprachebene blockiert. Tests der öffentlichen API bestehen noch nicht — es existieren lediglich mit `@ignore` markierte Regressionen, um die Fehlerformen festzuhalten. Vermeiden Sie den Einsatz in der Produktion bis zur Hochstufung. |
-| **undocumented** | Die Dokumentation in dieser Referenz ist maßgeblich, aber das Modul wurde noch nicht durch die `core-tests/`-Konformitätssuite geleitet. Die aktuelle Seite ist eine bestmögliche Momentaufnahme des Quellcodes; sie kann vom Laufzeitverhalten abweichen. |
+| **regression-only** | Das Modul wird durch vorgelagerte Defekte auf Stdlib- oder Sprachebene blockiert. Tests der öffentlichen API bleiben deaktiviert; lediglich mit `@ignore` markierte Regressionen halten die Fehlerformen fest. Nicht in der Produktion verwenden. |
+| **undocumented** | Die Dokumentation in dieser Referenz ist maßgeblich, und das Modul ist nicht durch die `core-tests/`-Konformitätssuite geleitet. Die aktuelle Seite ist eine bestmögliche Momentaufnahme des Quellcodes; sie kann vom Laufzeitverhalten abweichen. |
 | **unverified** | Die Konformitätssuite wurde für dieses Modul noch nicht ausgeführt, sodass kein Eintrag in seiner Zeile eine Messung darstellt. Unterschied zu **undocumented**: Das Modul IST in `core-tests/` eingebunden, aber seit der Liveness-Prüfung, die ein solches verlangt, wurde kein Ergebnis erfasst. |
 
 | Modul | Status | Konformitätssuite |
@@ -59,12 +59,12 @@ jede `List`-Methode oder eine andere Sammlung.
 | `btree.vr` | partial | Der Interpreter unterstützt Einfügen, veränderliches Nachschlagen und Entfernen bei gefüllten Maps. Tests prüfen Wurzel-Splits, Merges und die Sortierung benutzerdefinierter Schlüssel. [B-Baum-Tests](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) |
 | `slice.vr` | **partial** | [core-tests/collections/slice](https://github.com/verum-lang/verum/tree/main/core-tests/collections/slice) — Ausgeliehener Zugriff, Suche nach Schlüssel, stabile Sortierung affiner Elemente, aufeinanderfolgende Chunks sowie das erste Ergebnis von Window- und Split-Iteratoren sind im Interpreter abgedeckt. [Slice-Hilfsfunktionen](#slice-utilities-slice-vr) |
 | `lru.vr` | **partial** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) — Aktualitätsreihenfolge, Kollisionen und eigene Ersatzwerte sind im Interpreter abgedeckt. [Caches](#caches) |
-| `ttl_cache.vr` | **regression-only** | [core-tests/collections/ttl_cache](https://github.com/verum-lang/verum/tree/main/core-tests/collections/ttl_cache) — Ausleihe gültiger Werte, Ablauf von Fristen, Bereinigung und kapazitätsbedingte Verdrängung werden im Interpreter getestet; der Inventarstatus bleibt bis zur Hochstufung `regression-only`. [Caches](#caches) |
-| `bloom.vr`          | **regression-only** | [core-tests/collections/bloom](https://github.com/verum-lang/verum/tree/main/core-tests/collections/bloom) — `BloomFilter.try_new` und die Fehlervarianten sind abgedeckt. |
+| `ttl_cache.vr` | **regression-only** | [core-tests/collections/ttl_cache](https://github.com/verum-lang/verum/tree/main/core-tests/collections/ttl_cache) — Ausleihe gültiger Werte, Ablauf von Fristen, Bereinigung und kapazitätsbedingte Verdrängung werden im Interpreter getestet; der Inventarstatus ist `regression-only`. [Caches](#caches) |
+| `bloom.vr`          | **partial** | [core-tests/collections/bloom](https://github.com/verum-lang/verum/tree/main/core-tests/collections/bloom) — Konstruktoren, Mitgliedschaft, Zähler, Zurücksetzen, `BloomFilter.try_new` und die Fehlervarianten sind abgedeckt. |
 | `hyperloglog.vr`    | **partial** | [core-tests/collections/hyperloglog](https://github.com/verum-lang/verum/tree/main/core-tests/collections/hyperloglog) — Die Konstruktoren, die Präzisionskonstanten, die Fehlervariante und der Fall abweichender Präzision bei `merge` sind abgedeckt. |
 | `count_min.vr`      | **partial** | [core-tests/collections/count_min](https://github.com/verum-lang/verum/tree/main/core-tests/collections/count_min) — Konstruktion und die Fehleralgebra sind abgedeckt. |
 | `reservoir.vr` | **unverified** | [core-tests/collections/reservoir](https://github.com/verum-lang/verum/tree/main/core-tests/collections/reservoir) — [Reservoir](#reservoir) deckt Füllen, gleichverteilte Ersetzung, Eigentümerschaft, Zurücksetzen und das Stream-Zähllimit ab; der Inventarstatus ist `unverified`. |
-| `consistent_hash.vr`| **partial** | [core-tests/collections/consistent_hash](https://github.com/verum-lang/verum/tree/main/core-tests/collections/consistent_hash) — Die Oberfläche des leeren Rings (`new`, `with_virtual_nodes`, `node_count`, `position_count`, `node_for_key`, `nodes_for_key`, `DEFAULT_VIRTUAL_NODES`) ist abgedeckt; die `add_node`-Integration bleibt bis zur Erreichbarkeit von `Text.from` zurückgestellt. |
+| `consistent_hash.vr`| **partial** | [core-tests/collections/consistent_hash](https://github.com/verum-lang/verum/tree/main/core-tests/collections/consistent_hash) — Die Oberfläche des leeren Rings (`new`, `with_virtual_nodes`, `node_count`, `position_count`, `node_for_key`, `nodes_for_key`, `DEFAULT_VIRTUAL_NODES`) ist abgedeckt; die `add_node`-Integration ist in der Konformitätssuite nicht abgedeckt. |
 | `adjacency_list.vr` | **partial** | [core-tests/collections/adjacency_list](https://github.com/verum-lang/verum/tree/main/core-tests/collections/adjacency_list) — Isolierte Knoten, parallele Kanten, Selbstschleifen und ausgeliehene Kantenlisten sind im Interpreter abgedeckt. [Graph-Sammlungen](#graph-collections) |
 | `alias_sampler.vr`  | **regression-only** | [core-tests/collections/alias_sampler](https://github.com/verum-lang/verum/tree/main/core-tests/collections/alias_sampler) — Die Konstruktion von `AliasSampler` hängt von RNG und Wrapper-Record-Layout ab; `AliasError`-Varianten sind abgedeckt. |
 | `toposort.vr` | **unverified** | [core-tests/collections/toposort](https://github.com/verum-lang/verum/tree/main/core-tests/collections/toposort) — [Graph-Sammlungen](#graph-collections) beschreibt Abhängigkeitsreihenfolge, Kollisionen, doppelte Kanten, Zyklen und verbrauchende Traversierung; der Inventarstatus ist `unverified`. |
@@ -122,7 +122,8 @@ Interpreter.
 | `deque.vr` | `Deque<T>` + `DequeIter`, `DequeDrain` |
 | `heap.vr` | `BinaryHeap<T>`, `MinHeap<T>`, `HeapDrainSorted`, `Reverse<T>` |
 | `btree.vr` | `BTreeMap<K,V>`, `BTreeSet<T>`, `BTreeEntry`, Bereichsiteratoren |
-| `slice.vr` | Slice-Hilfsfunktionen — `slice_iter`, `chunks`, `windows`, `split_at` |
+| `slice.vr` | Slice-Hilfsfunktionen — `SliceIter`, `SliceIterMut`, `Chunks`, `ChunksExact`, `Windows` |
+| `graph.vr` | Graph-Kantenvokabular — `Edge<V, L>`, `UEdge<V>` |
 
 ### Caches + probabilistische Skizzen {#caches-probabilistic-sketches}
 
@@ -489,7 +490,7 @@ einfügen, entfernen oder löschen, Kapazität reservieren, verkleinern oder die
 anderweitig neu aufbauen. Diese Operationen können Slots entfernen oder verschieben.
 Das Ändern des gespeicherten Werts über `&mut V` erlaubt keine gleichzeitige Änderung der
 Struktur der Map. Dies ist eine Gültigkeitsanforderung; es ist keine Behauptung, dass jede
-Verwendung veralteter Referenzen derzeit erkannt wird.
+Verwendung veralteter Referenzen erkannt wird.
 
 ### Mutation {#mutation-1}
 
@@ -510,7 +511,7 @@ Fokussierte Interpreter-Prüfungen decken vorhandene und fehlende Schlüssel, sk
 über `get_mut` sowie Mutation innerhalb verschachtelter Variantenwerte ab. Ein nachfolgendes
 `get` beobachtet den geänderten Eintrag. Dies begründet keine vollständige Map-Unterstützung.
 
-Die Quellmethoden und die Laufzeitrepräsentation teilen sich noch kein gemeinsames
+Die Quellmethoden und die Laufzeitrepräsentation teilen sich kein gemeinsames
 Eintragslayout: Der Quellcode verwendet Slots mit Schlüssel, Wert, Hash und Sondierungsdistanz,
 während der Interpreter Schlüssel-Wert-Paare speichert.
 
@@ -590,9 +591,9 @@ fn main() {
 
 **Die Iterationsreihenfolge ist UNSPEZIFIZIERT.** `Map` ist offen adressiert mit
 Tombstones, und `resize` verschiebt Einträge; daher ist die Reihenfolge eine Funktion der
-Hashes und der Einfügehistorie — gemessen: Fügt man
-`zebra, apple, mango, kiwi` ein und iteriert über die Schlüssel, erhält man
-`mango kiwi apple zebra`. Nichts in `core/collections/map.vr` verspricht etwas anderes,
+Hashes und der Einfügehistorie — beispielsweise kann das Einfügen von
+`zebra, apple, mango, kiwi` und anschließendes Iterieren über die Schlüssel
+`mango kiwi apple zebra` liefern. Nichts in `core/collections/map.vr` verspricht etwas anderes,
 und die untenstehende `Hash`-Implementierung ist aus demselben Grund bewusst
 reihenfolgeunabhängig. Sortieren Sie die Schlüssel, wenn Sie eine Reihenfolge benötigen, und
 vergleichen Sie in einem Test niemals die Iteration einer `Map` mit einem Literal.
@@ -1149,8 +1150,8 @@ let recent_total: Float = last_minute.iter().map(|m| m.value).sum();
 >
 > Reine Slice-Methoden — `eq_slice`, `cmp_slice`, `to_list`, `binary_search`,
 > `partition_point`, `position` / `rposition`, `is_sorted`, `starts_with` /
-> `ends_with` — bleiben eingeschränkt, bis `&[T]` an allen Aufrufstellen einen
-> dedizierten Slice-Methodendispatsch erhält.
+> `ends_with` — bleiben eingeschränkt, weil `&[T]` an diesen Aufrufstellen
+> die Laufzeit-Dispatch-Art `List` teilt.
 
 `&[T]` ist der geteilte Typ für „ausgeliehene Sicht auf eine zusammenhängende Folge von
 `T`“. `.iter()` und Indizierung aller Sammlungen liefern Slices, wo es sinnvoll ist.
@@ -1247,11 +1248,11 @@ Unter macOS kann die native Kompilierung auch das Slice-Methodenziel für
 | Sammlung | Standardimplementierung | Hinweise |
 |---|---|---|
 | `List<T>` | wachsender zusammenhängender Puffer, Faktor = 2 | `@repr(contiguous, growth = N)` überschreibbar |
-| `Map<K,V>` | Robin-Hood-Probing im Quellcode; separater Interpreter-Speicher | Siehe [Map-Unterstützung](#map-support); eine gemeinsame Eintragsrepräsentation ist noch nicht etabliert. |
+| `Map<K,V>` | Robin-Hood-Probing im Quellcode; separater Interpreter-Speicher | Siehe [Map-Unterstützung](#map-support); Quellcode und Interpreter verwenden unterschiedliche Eintragsrepräsentationen. |
 | `Set<T>` | Swiss-Set | wie `Map` |
 | `BTreeMap<K,V>` | B-Baum mit Minimalgrad 6 | bis zu elf Schlüssel pro Knoten |
 | `BTreeSet<T>` | `BTreeMap<T, ()>` | geordnet nach `T: Ord` |
-| `BinaryHeap<T>` | Array-basierter Binär-Heap | 4-är in Evaluierung |
+| `BinaryHeap<T>` | Array-basierter Binär-Heap | binäres Layout |
 | `Deque<T>` | Ringpuffer | Rotation besteht nur aus Zeigeraktualisierung |
 
 ---
@@ -1260,6 +1261,7 @@ Unter macOS kann die native Kompilierung auch das Slice-Methodenziel für
 
 - **[base](/de/docs/stdlib/base)** — `Iterator`-Protokoll und Adapter.
 - **[text](/de/docs/stdlib/text)** — `Text` (semantische „Sammlung von Unicode-Skalarwerten“).
+- **[math](/de/docs/stdlib/math)** — Bitvektoren fester Breite (`core.math.bitvec.BitVec`) und mathematische Sammlungen.
 - **[sync](/de/docs/stdlib/sync)** — sperrende Wrapper (`Mutex<List<T>>` usw.).
 - **[Sprache → Muster](/de/docs/language/patterns)** — Slice-, Record- und Rest-Muster über diesen Typen.
 
@@ -1563,10 +1565,10 @@ jeweilige API und das Ausführungs-Backend zu bewerten.
 
 ## Sammlungsarchitektur {#collection-architecture}
 
-Nicht jede Sammlung ist gleichermaßen einsatzbereit. Dies ist, was heute unter dem
-Interpreter funktioniert, und worauf Sie stattdessen ausweichen sollten, wo es nicht der Fall ist.
+Die Abdeckung unterscheidet sich je nach Sammlungsmodul unter dem Interpreter;
+die Tabelle fasst unterstützte Oberflächen und bekannte Einschränkungen zusammen.
 
-| Modul | Status | Was noch nicht funktioniert |
+| Modul | Status | Bekannte Einschränkungen |
 |---|---|---|
 | `lru` | stabil | — |
 | `deque` | stabil | — |
@@ -1583,9 +1585,9 @@ Interpreter funktioniert, und worauf Sie stattdessen ausweichen sollten, wo es n
 | `bloom` / `hyperloglog` / `count_min` | eingeschränkt | der gemeinsame Hashing-Helfer löst nicht über Modulgrenzen hinweg auf |
 | `alias_sampler` | eingeschränkt | die Konstruktion wird durch denselben Auflösungsdefekt blockiert |
 
-Die drei probabilistischen Strukturen und `alias_sampler` teilen sich EINE Ursache,
-nicht vier: Ein Aufruf, der eine Modulgrenze überschreitet, wird über eine numerische
+Die drei probabilistischen Strukturen und `alias_sampler` teilen eine gemeinsame
+Ursache: Ein Aufruf, der eine Modulgrenze überschreitet, wird über eine numerische
 ID innerhalb des erzeugenden Moduls aufgelöst, sodass ein transitiv erreichter
-Stdlib-Rumpf — dessen Heimatmodul das Programm nie direkt eingebunden hat — bei einer
-fremden Funktion landen kann. Es ist eine einzige Korrektur, und ihre Behebung bringt alle
-vier auf einmal voran.
+Stdlib-Rumpf — dessen Heimatmodul das Programm nie direkt eingebunden hat — bei
+einer fremden Funktion landen kann. Alle vier unterliegen dieser Einschränkung
+bei der modulübergreifenden Aufrufauflösung.

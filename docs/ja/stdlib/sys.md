@@ -5,7 +5,7 @@ description: "V-LLSI カーネルブートストラップ — 直接システム
 status: partial
 locale: "ja"
 canonicalId: "stdlib/sys"
-canonicalSha256: "e348697120c53ca9"
+canonicalSha256: "f815735d06809981"
 slug: "/ja/docs/stdlib/sys"
 ---
 
@@ -15,10 +15,10 @@ slug: "/ja/docs/stdlib/sys"
 
 **V-LLSI** = Verum Low-Level System Interface（Verum 低水準システムインターフェース）。生成される AOT ランタイムの境界は次のとおりです。
 
-- **Linux**: `syscall6` 経由の直接 `syscall` 命令。
+- **Linux**: `syscall_raw` 経由の直接 `syscall` / `svc #0` 命令。
 - **macOS**: `libSystem.B.dylib`（Mach + Darwin）経由の Apple の安定 ABI。
 - **Windows**: `kernel32.dll` + `ntdll.dll`。
-- **Embedded** / **no_runtime**: スタックアロケータ、システムコールなし、async 用スタブ。
+- **Embedded** / **no_runtime**: バンプアロケータ、システムコールなし、async 用スタブ。
 
 これらは生成コードに対する要件であり、現在のすべての AOT パスが適合しているという主張ではありません。ホストインタプリタは、CLI の移植性と一貫した API セマンティクスを満たす範囲で libc やシステムライブラリを使用する場合があります。[AOT の libc 非依存ステータスとホスト互換性の境界](/ja/docs/architecture/no-libc-architecture)を参照してください。
 
@@ -75,10 +75,11 @@ slug: "/ja/docs/stdlib/sys"
 ### 定数 {#constants}
 
 ```verum
-const PAGE_SIZE: Int = 4096;                 // または aarch64 では 16384
-const PAGE_SHIFT: Int = 12;
-const MAX_CONTEXT_SLOTS: Int = 32;
-const CONTEXT_STACK_DEPTH: Int = 256;
+public const PAGE_SIZE: USize = 4096;        // 実行時の OS ページサイズには core.sys.page_size() を使用
+public const MAX_CONTEXT_SLOTS: Int = 256;
+public const CONTEXT_SLOT_COUNT: Int = 256;
+public const CONTEXT_DYNAMIC_SLOT_BASE: Int = 32;
+public const CONTEXT_STACK_DEPTH: Int = 8;
 ```
 
 ---
@@ -116,91 +117,63 @@ fn random_bytes(buf: &mut [Byte]) -> Result<(), OSError>
 ## ページアラインメント {#page-alignment}
 
 ```verum
-fn page_align_up(x: Int) -> Int
-fn page_align_down(x: Int) -> Int
-fn is_page_aligned(x: Int) -> Bool
+public pure fn page_align_up(size: USize) -> USize
+public pure fn page_align_down(size: USize) -> USize
+public pure fn is_page_aligned(size: USize) -> Bool
 ```
 
 ---
 
 ## OS メモリ {#os-memory}
 
-直接の mmap / VirtualAlloc（CBGR（ケイパビリティ付き世代参照）をバイパス）:
+`core.sys.common` におけるクロスプラットフォームの直接 OS 割り当て（`mmap` / `VirtualAlloc` に裏打ちされ、CBGR（ケイパビリティ付き世代参照）をバイパス）:
 
 ```verum
-unsafe fn os_alloc(size: Int) -> Int                           // 仮想アドレスを返す
-unsafe fn os_free(addr: Int, size: Int)
-unsafe fn os_alloc_aligned(size: Int, align: Int) -> Int
-unsafe fn os_alloc_huge(size: Int, huge_page_size: Int) -> Int
-unsafe fn os_protect(addr: Int, size: Int, prot: MemProt)
-unsafe fn os_advise(addr: Int, size: Int, advice: MemAdvice)   // madvise
+public fn os_alloc(size: Int, alignment: Int) -> Maybe<&unsafe Byte>
+public unsafe fn os_free(ptr: &unsafe Byte, size: Int)
 ```
 
-```verum
-type MemAdvice is
-    | Normal | Random | Sequential
-    | WillNeed | DontNeed
-    | Free | Remove | DontFork
-    | HugePage | NoHugePage;
-```
-
-これらは `mem` のセグメントアロケータの基盤となります。
+これらは `mem` のセグメントアロケータの基盤となります。プラットフォーム固有のメモリ保護およびアドバイザリ呼び出し（Linux/Darwin の `mmap`、`munmap`、`mprotect`、`madvise`、Windows の `VirtualAlloc`、`VirtualFree`、`VirtualProtect`）は、`core.sys.linux.mem`、`core.sys.darwin.libsystem`、および `core.sys.windows.kernel32` に配置されています。
 
 ---
 
-## スレッド {#threads}
+## スレッドと TLS {#threads-and-tls}
+
+`core.sys` からエクスポートされるクロスプラットフォームのスレッドおよび CPU ヘルパー:
 
 ```verum
-fn get_thread_id() -> Int                          // OS ネイティブ TID
-fn thread_self() -> ThreadHandle
-fn thread_yield()                                   // sched_yield / Sleep(0)
-fn thread_spawn(entry: fn(*mut Byte), arg: *mut Byte, stack_size: Int) -> Result<ThreadHandle, OSError>
-fn thread_join(handle: ThreadHandle) -> Result<(), OSError>
-fn thread_detach(handle: ThreadHandle) -> Result<(), OSError>
-fn num_online_cpus() -> Int
+public fn get_thread_id() -> UInt64          // OS ネイティブ TID (core.sys.common)
+public fn num_cpus() -> Int                  // オンライン CPU 数 (core.sys)
 ```
+
+OS スレッドの生成および同期はターゲット固有モジュール（`core.sys.linux.thread`、`core.sys.darwin.thread`、`core.sys.windows.thread`）に配置されており、ネイティブスレッドハンドル（`Thread` / `DarwinThread`）、`spawn`、`yield_now`、`Mutex`、`Condvar`、および `SpinLock` を提供します。
 
 ### TLS（スレッドローカルストレージ） {#tls-thread-local-storage}
 
-```verum
-unsafe fn tls_get_base() -> *mut Byte              // TCB ベース
-unsafe fn tls_slot_get(slot: Int) -> Maybe<Int>
-unsafe fn tls_slot_set(slot: Int, value: Int)
-unsafe fn tls_slot_clear(slot: Int)
-unsafe fn tls_slot_has(slot: Int) -> Bool
-
-unsafe fn tls_frame_push() -> Result<(), ContextError>
-unsafe fn tls_frame_pop() -> Result<(), ContextError>
-
-unsafe fn tls_read_ptr<T>(slot: Int) -> *const T
-unsafe fn tls_write_ptr<T>(slot: Int, value: *const T)
-unsafe fn tls_read_i32(slot: Int) -> Int32
-unsafe fn tls_write_i32(slot: Int, value: Int32)
-unsafe fn tls_read_usize(slot: Int) -> USize
-unsafe fn tls_write_usize(slot: Int, value: USize)
-```
+プラットフォームごとの TLS ブートストラップモジュール（`core.sys.linux.tls`、`core.sys.darwin.tls`、`core.sys.windows.tls`）は、`init_main_thread_tls`、`create_thread_tls`、`cleanup_thread_tls`、`get_current_tcb`、`get_tid_fast`、および `check_stack_guard` を介してスレッド単位の制御ブロック（`ThreadControlBlock` / `WindowsThreadControlBlock`）を管理するとともに、スレッドごとのコンテキストスロット操作（`ctx_get`、`ctx_set`、`ctx_clear`、`ctx_push`、`ctx_pop`）を提供します。Linux では、`core.sys.linux.tls` が低水準ランタイム TLS 組み込み関数（`tls_read_ptr`、`tls_write_ptr`、`tls_read_i32`、`tls_write_i32`、`tls_read_usize`、`tls_write_usize`）を通じて TCB フィールドを読み書きします。
 
 ---
 
 ## コンテキストシステム（V-LLSI ストレージ） {#context-system-v-llsi-storage}
 
-動的な `using` / `provide` システムは、そのスタックを TLS スロットに格納します。
+動的な `using` / `provide` システムは、VBC/AOT のスロットおよびフレーム組み込み関数（`ctx_slot_get_pointer`、`ctx_slot_set_pointer`、`ctx_slot_clear`、`context_frame_push`、`context_frame_pop`）に裏打ちされたスレッドごとの TLS コンテキストスロット（`MAX_CONTEXT_SLOTS = 256`、`CONTEXT_STACK_DEPTH = 8`）にバインディングを格納します。
 
 ```verum
-type ContextError is
-    | StackOverflow
-    | StackUnderflow
-    | SlotOccupied
-    | SlotEmpty
-    | InvalidSlot;
+public type SysContextError is
+    | SlotNotFound { slot: UInt8 }
+    | SlotOverflow { slot: UInt8 }
+    | StackOverflow { depth: Int }
+    | TlsNotInitialized
+    | InvalidSlot { slot: Int }
+    ;
 
-fn ctx_get(slot: Int) -> Maybe<Int>;
-fn ctx_get_mut(slot: Int) -> Maybe<&mut Int>;
-fn ctx_set(slot: Int, value: Int);
-fn ctx_has(slot: Int) -> Bool;
-fn ctx_clear(slot: Int);
-fn ctx_push_frame() -> Result<(), ContextError>;
-fn ctx_pop_frame() -> Result<(), ContextError>;
+public fn ctx_get(slot: UInt8) -> Maybe<&unsafe Byte>;
+public fn ctx_get_mut(slot: UInt8) -> Maybe<&unsafe Byte>;
+public fn ctx_set(slot: UInt8, value: &unsafe Byte);
+public fn ctx_has(slot: UInt8) -> Bool;
+public fn ctx_clear(slot: UInt8);
+public fn ctx_push_frame() -> Result<&unsafe Byte, SysContextError>;
+public fn ctx_pop_frame();
 ```
 
 ユーザーコードは `provide` / `using` を介してこれを操作します — [言語 → コンテキストシステム](/ja/docs/language/context-system)を参照してください。
@@ -431,23 +404,28 @@ implement FsWatcher {
 
 `.watch()`、`.recv()`、`.recv_with_timeout()` はありません — 監視セットは `add`/`remove` で管理し、イベントは `wait` でドレインします。1 回のカーネルウェイクアップが複数のイベントを運ぶ場合があるため、`wait` はリスト（`List<FsEvent>`）を返します。有限時間の待機は `wait(ms)`、ブロッキング待機は `wait(-1)` です。
 
-:::caution{title="Tier 0 ではまだ実行できません"}
+:::caution{title="Tier 0 インタプリタの制限事項"}
 `FsWatcher.new()` は、ファイルシステム操作が一切行われる前にインタプリタ上でパニックします。
 
 ```text
 Panic: [lenient] stage-5 qualified cross-module fn stub never resolved
 ```
 
-型自体は問題ありません — `FsEventKind` と `FsEvent` は構築、マッチ、ラウンドトリップが可能であり、その周辺の `sys` レイヤの他の部分も同様です。そのため同じプログラム内で `io.file` を通じたファイルの読み書きが動作し、この不具合を見落としやすくなっています。上記のシグネチャは `core/` が宣言しているものであり、AOT ビルドがコンパイル対象とするものですが、この注意書きがなくなるまでは実行時の動作は未検証として扱ってください。
+型自体は問題ありません — `FsEventKind` と `FsEvent` は構築、マッチ、ラウンドトリップが可能であり、その周辺の `sys` レイヤの他の部分も同様です。そのため同じプログラム内で `io.file` を通じたファイルの読み書きが動作し、この不具合を見落としやすくなっています。上記のシグネチャは `core/` が宣言しているものであり、AOT ビルドがコンパイル対象とするものですが、インタプリタ上での `FsWatcher.new()` のライブ実行はサポートされていません。
 :::
 
 ---
 
 ## バイト範囲ファイルロック — `sys.locking` {#byte-range-file-locks-sys-locking}
 
-`sys.common` 内のプラットフォームごとの fcntl / `LockFileEx` プリミティブをラップする、高水準で型付きのラッパーです。ユーザー向けサーフェスは、`.unlock()` でレシーバを消費するアフィンな `LockHandle` を通じてライフサイクルを表現します — 明示的なアンロックなしで解放しても安全です（`Drop` によって処理されます）。
+`sys.common` 内のプラットフォームごとの `fcntl`（Linux では `F_OFD_SETLK`、Darwin では `F_SETLK`）および `LockFileEx`（Windows）プリミティブに対する高水準で型付きのラッパーです。ユーザー向けサーフェスは、`unlock` でレシーバを消費するアフィンな `LockHandle` を通じてライフサイクルを表現し、基盤となるファイルディスクリプタ上でのロックリークを防ぎます。
 
 ```verum
+mount core.sys.locking.{
+    FileLockKind, LockRegion, LockError, LockHandle,
+    try_lock, unlock, try_lock_byte_exclusive, try_lock_byte_shared,
+};
+
 public type FileLockKind is Shared | Exclusive;
 
 public type LockRegion is {
@@ -458,9 +436,19 @@ public type LockRegion is {
 public type LockError is
     | Conflict(owner_pid: Maybe<Int>)
     | IoFailure(err: OSError);
+
+public type affine LockHandle is { /* ... */ };
+
+public fn try_lock(fd: FileDesc, region: LockRegion, kind: FileLockKind)
+    -> Result<LockHandle, LockError>;
+public fn unlock(mut handle: LockHandle) -> Result<(), LockError>;
+public fn try_lock_byte_exclusive(fd: FileDesc, offset: Int)
+    -> Result<LockHandle, LockError>;
+public fn try_lock_byte_shared(fd: FileDesc, offset: Int)
+    -> Result<LockHandle, LockError>;
 ```
 
-5 状態の SQLite ロックプロトコル（SHARED / RESERVED / PENDING / EXCLUSIVE）は、`core.database.sqlite.native.l0_vfs.locking` 内でこれらのプリミティブの上に構築されています。POSIX ではアドバイザリのみ、Windows では強制（mandatory）、NFS はサポートされません。
+5 状態の SQLite ロックプロトコル（SHARED / RESERVED / PENDING / EXCLUSIVE）は、`core.database.sqlite.native.l0_vfs.locking` 内でこれらのプリミティブの上に構築されています。POSIX ではアドバイザリのみ、Windows では強制（mandatory）であり、NFS はサポートされていません（未対応のファイルシステムでは `try_lock` が `LockError.IoFailure` を返します）。
 
 ---
 
@@ -481,8 +469,10 @@ public mount core.sys.common.pwrite;
 | プラットフォーム | `full_fsync` | `sync_directory` |
 |---|---|---|
 | Linux | `fsync(fd)` 直接システムコール | `fsync(dirfd)` |
-| macOS | `fcntl(fd, F_FULLFSYNC)`（`fsync` より強力） | `fsync(dirfd)` |
-| Windows | `FlushFileBuffers(handle)` | ノーオペレーション（NTFS はディレクトリ更新をジャーナリングするため） |
+| macOS | `fcntl(fd, F_FULLFSYNC)`（ディスクのライトキャッシュをフラッシュし、通常の `fsync` より強力） | `fsync(dirfd)` |
+| Windows | `FlushFileBuffers(handle)` | ノーオペレーション（NTFS はディレクトリ更新を同期的にジャーナリングするため） |
+
+[`core.database`](/ja/docs/stdlib/database) が WAL フレームのフラッシュとチェックポイントの間で使用し、[`core.io`](/ja/docs/stdlib/io) がアトミックな書き込み後リネーム永続化に使用します。
 
 ---
 
@@ -529,7 +519,7 @@ unsafe 関数 `core.sys.init.set_panic_handler` は 1 つのコールバック�
 
 ## 時刻操作 — `sys.time_ops` {#time-operations-sys-timeops}
 
-`core.sys.time_ops` は、[`core.time`](/ja/docs/stdlib/time) の下層に位置するシステムコールレベルのレイヤです。2 つのレコード型と小さなフリー関数サーフェスが、`@intrinsic` で装飾された 3 つの生関数（`__time_monotonic_nanos_raw`、`__time_sleep_nanos_raw`、`__time_now_ms_raw`）へルーティングされます。これらのランタイムは `crates/verum_vbc/src/interpreter/dispatch_table/handlers/calls.rs:1492-1514`（インタプリタ / Tier 0）および `crates/verum_codegen/src/llvm/platform_ir.rs:15605-15732`（AOT / Tier 1）に実装されています。
+`core.sys.time_ops` は、[`core.time`](/ja/docs/stdlib/time) の下層に位置するシステムコールレベルのレイヤです。2 つのレコード型と小さなフリー関数サーフェスが、`@intrinsic` で装飾された 3 つの生関数（`__time_monotonic_nanos_raw`、`__time_sleep_nanos_raw`、`__time_now_ms_raw`）へルーティングされます。これらのランタイムは `crates/verum_vbc/src/interpreter/dispatch_table/handlers/calls.rs`（インタプリタ / Tier 0）および `crates/verum_codegen/src/llvm/platform_ir.rs`（AOT / Tier 1）に実装されています。
 
 ```verum
 type SysTimeOpsInstant is { nanos: Int };
@@ -677,8 +667,8 @@ implement RawUdpSocket {
 | **complete** | **stable** が要求するすべてに加え、適合性インベントリが最高評価に設定するカバレッジ基準を満たしています。すなわち、プロパティテストによって代数的法則が固定され、標準ライブラリ横断の統合が検証され、モジュールの監査結果が反映または適切な先へ割り当てられています。**stable** モジュールはそれらが揃った時点で **complete** へ昇格します — 両者は同義ではありません。 |
 | **stable** | すべての公開メソッドが適合性テスト済みです。網羅的または大規模ドメインのプロパティテストにより代数的法則が固定されています。標準ライブラリ横断の統合が検証されています。インタプリタと AOT がすべてのテストで一致しています。本番環境で安全に依存できます。 |
 | **partial** | 公開 API のサブセットが適合性テスト済みです。残りは `regression_test.vr` において `@ignore` 付き（または回避策スタイル）のテストで検証され、カバレッジを阻害する特定の欠陥をピン留めしています。ignore されていない API サーフェスは安全であり、それ以外はモジュールごとの「未解決の欠陥」に文書化されています。 |
-| **regression-only** | モジュールが上流の標準ライブラリ / 言語レベルの欠陥によってゲートされています。公開 API テストはまだ通らず、バグの形状を固定する `@ignore` 付きの回帰テストのみが存在します。昇格するまで本番環境での使用は避けてください。 |
-| **undocumented** | このリファレンス内のドキュメントは正規仕様ですが、モジュールはまだ `core-tests/` の適合性スイートを通っていません。現在のページはソースに対する最善の努力に基づくスナップショットであり、実行時の振る舞いと乖離している可能性があります。 |
+| **regression-only** | モジュールが上流の標準ライブラリ / 言語レベルの欠陥によってゲートされています。公開 API テストは無効のままとなっており、欠陥の形状を固定する `@ignore` 付きの回帰テストのみが存在します。本番環境では使用しないでください。 |
+| **undocumented** | このリファレンス内のドキュメントは正規仕様ですが、モジュールは `core-tests/` の適合性スイートを通っていません。このページはソースに対する最善の努力に基づくスナップショットであり、実行時の振る舞いと乖離している可能性があります。 |
 | **unverified** | 適合性スイートがこのモジュールに対してまだ実行されていないため、行の記載内容は実測値ではありません。**undocumented** とは異なり、モジュールは `core-tests/` に接続されていますが、実行結果の記録を要求する生存チェック以降、結果がまだ記録されていません。 |
 
 | モジュール | ステータス | 適合性スイート |
@@ -691,7 +681,7 @@ implement RawUdpSocket {
 | `time_ops.vr`      | **partial** | [core-tests/sys/time_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/time_ops) — 算術 API（`SysTimeOpsDuration.from_*`、`as_*`、`zero`）とクロック API（`SysTimeOpsInstant.now`、`elapsed`、`duration_since`）の両方が `--interp` および `--aot` 下でパスします。 |
 | `file_ops.vr`      | **partial** | [core-tests/sys/file_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/file_ops) — `OpenMode` ビットパターン（`read=0` / `write=0x301` / `append=0x409` / `create=0x241` / `read_write=2`）、正規の `core.intrinsics.runtime.os.{__file_*_raw}` バインディング、およびパス欠如エラーセンチネルがカバーされています。一時ディレクトリでのライブ読み書き統合は引き続き部分的です。 |
 | `net_ops.vr`       | **partial** | [core-tests/sys/net_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/net_ops) — `Raw*` 正規名（`core.net.*` のシャドウイングを回避する `RawTcpStream` / `RawTcpListener` / `RawUdpSocket`）、fd ラウンドトリップ、および到達不能ポートでの `connect` による `None` 返却がカバーされています。ライブソケットのラウンドトリップはフィクスチャペア待ちで保留中です。 |
-| `process_ops.vr`   | **unverified** | [core-tests/sys/process_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/process_ops) — `ProcessExitStatus.success ↔ code==0`、`Child` の無効 fd 短絡評価、および `args`/`arg_count` の整合性がカバーされています。ライブ `spawn`/`run` 統合は引き続き部分的です。 |
+| `process_ops.vr`   | **unverified** | [core-tests/sys/process_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/process_ops) — `ProcessExitStatus.success ↔ code==0`、`SysChild` の無効 fd 短絡評価、および `args`/`arg_count` の整合性がカバーされています。ライブ `spawn`/`run` 統合は引き続き部分的です。 |
 | `process_native.vr`| **partial** | [core-tests/sys/process_native](https://github.com/verum-lang/verum/tree/main/core-tests/sys/process_native) — ユニット、プロパティ、統合、回帰の各スイート。SpawnResult レコード構築＋ 8 通りのキャプチャ設定（2^3 の Bool 三つ組）にわたる全フィールド射影の恒等性、-1 fd センチネルと有効 fd の互いに素、カスタム ForkOutcome ADT を通じた fork(2) pid の三分法、SpawnResult × List<SpawnResult> フリート反復＋ Result<SpawnResult, Text> エラーファネル＋ 4 バリアント CaptureMode ディスパッチ＋ Maybe<SpawnResult> リフトをカバーします。ライブシステムコールサーフェス（native_spawn / native_kill / native_fd_write_all / native_fd_read_chunk）＋ Windows パスは保留中です。 |
 | `context_ops.vr`   | **partial** | [core-tests/sys/context_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/context_ops) — `TLS_SLOT_COUNT`、ラッパーリターンをまたぐ `tls_set`/`tls_get` の永続性、`context_provide`/`context_get`/`context_end` の DI 三つ組、および `defer_depth` 追跡が `--interp` 下でパスします。`defer_execute` コールバック呼び出しは引き続き Tier-1 AOT のみです。 |
 | `signal.vr`        | **partial** | [core-tests/sys/signal](https://github.com/verum-lang/verum/tree/main/core-tests/sys/signal) — macOS インタプリタはプロセスコールバックおよびスコープ付き登録へ実際のシグナルを配信します。ネイティブの macOS 実行可能ファイルは、無視（ignored）およびデフォルト（default）のディスポジションもサポートします。[シグナル処理](./signal.md) |
@@ -731,7 +721,7 @@ implement RawUdpSocket {
 | **`windows/winsock2`** | **unverified** | [core-tests/sys/windows/winsock2](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/winsock2) — Windows ソケット定数（`AF_INET6=23`、`SOL_SOCKET=0xFFFF`、`SO_ERROR=0x1007`、`INVALID_SOCKET`）および `WindowsSockaddrIn` / `WindowsSockaddrIn6` レイアウト。`ws2_32.dll` FFI バインディングは Windows ランナーへ保留中です。 |
 | **`windows/io`** | **unverified** | [core-tests/sys/windows/io](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/io) — `MAX_EVENTS=256`、タイムアウト定数、および `WindowsIoToken` ラウンドトリップ。`IocpDriver` および非同期 I/O 操作は Windows ランナーへ保留中です。 |
 | **`windows/mod`** | **unverified** | [core-tests/sys/windows/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/mod) — Windows サブモジュール全体にわたるアンブレラ到達可能性と値保持 — 文書化されたすべての再エクスポート（NtStatus + STATUS_* / kernel32 Handle 定数 + GENERIC_/CREATE_/INFINITE/WAIT_/STD_*/INVALID_HANDLE_VALUE / TLS 定数 / 時間スケール階層 / winsock POSIX 互換分岐カタログ）がコンパイル時に解決され、実行時に期待値を生成します。 |
-| `embedded.vr`      | **partial** | [core-tests/sys/embedded](https://github.com/verum-lang/verum/tree/main/core-tests/sys/embedded) — ユニット、プロパティ、統合、回帰の各スイート。StackAllocator バンプ算術（アラインメント丸め、連続割り当て、OOM センチネルによる 0 返却、リセットセマンティクス）＋ `used() + remaining() == capacity()` 不変条件＋残量の単調減少＋バッファベースに対するアラインメント契約＋ OOM がオフセットを進めないことの欠陥クラスピン留め。正およびゼロ容量にわたる RingBuffer の空/満杯/len 不変条件。PanicAction 3 バリアント網羅ディスパッチ。統合: Maybe<Int> OOM ファネル＋ブートローダ構造体テーブルパターン＋ 2 つの独立アロケータの共存＋ List<Int> ポインタ収集の昇順。Volatile MMIO push/pop ＋ @cfg(runtime="embedded") ゲートパス（set_panic_action / embedded_panic / カスタムハンドラ）は vcs/specs/L0-critical/embedded/ へ保留中です。 |
+| `embedded.vr`      | **partial** | [core-tests/sys/embedded](https://github.com/verum-lang/verum/tree/main/core-tests/sys/embedded) — ユニット、プロパティ、統合、回帰の各スイート。`BumpAllocator` バンプ算術（アラインメント丸め、連続割り当て、OOM センチネルによる 0 返却、リセットセマンティクス）＋ `used() + remaining() == capacity()` 不変条件＋残量の単調減少＋バッファベースに対するアラインメント契約＋ OOM がオフセットを進めないことの欠陥クラスピン留め。正およびゼロ容量にわたる `RingBuffer` の空/満杯/len 不変条件。`PanicAction` 3 バリアント網羅ディスパッチ。統合: `Maybe<Int>` OOM ファネル＋ブートローダ構造体テーブルパターン＋ 2 つの独立アロケータの共存＋ `List<Int>` ポインタ収集の昇順。Volatile MMIO push/pop ＋ `@cfg(runtime="embedded")` ゲートパス（`set_panic_action` / `embedded_panic` / `Custom` ハンドラ）は `vcs/specs/L0-critical/embedded/` で追跡されています。 |
 | `no_runtime.vr`    | **partial** | [core-tests/sys/no_runtime](https://github.com/verum-lang/verum/tree/main/core-tests/sys/no_runtime) — ユニット、プロパティ、統合、回帰の各スイート。Int/Text/Bool/Int.max/Int.min 境界にわたる block_on 恒等性、3 つの関数形状にわたる spawn_sync インライン実行恒等性、SyncChannel<T> の 2 状態ライフサイクル（Empty → Full(T) → Empty）＋ Full 時の send が既存値を保持すること（欠陥クラスピン留め）＋ Empty 時の recv が None であること＋ N サイクル交互実行で Empty へ戻ること、Int ドメインにわたる NoOpMutex<T> ペイロード恒等性スイープ＋ lock/unlock による値保持。統合: List<Int> をアキュムレータへドレインし受信値を List へ回収し戻す SyncChannel プロデューサ/コンシューマパイプライン＋ 8 サイクル再送パターン、NoOpMutex<IntPair> カスタムレコードペイロード。@cfg(runtime="none") ビルドモードゲート検証とコンパイル時の `select`/チャネル拒否は別途追跡されています。 |
 | `mod.vr` (umbrella)| **complete** | [core-tests/sys/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mod) — ユニット、プロパティ、統合、回帰の各スイート。パス同値性法則: PAGE_SIZE ↔ common.PAGE_SIZE / MAX_CONTEXT_SLOTS ↔ common.MAX_CONTEXT_SLOTS / CONTEXT_STACK_DEPTH ↔ common.CONTEXT_STACK_DEPTH / USIZE_BITS ↔ bitfield.USIZE_BITS。定数不変条件（PAGE_SIZE が正＋ 2 のべき乗＋ ≥ 4096、MAX_CONTEXT_SLOTS が正＋ 2 のべき乗、USIZE_BITS がバイトの倍数＋ ≥ 32）。OSError、Fd、MemoryRegion、BarrierKind、MemoryFlags、InitError、TimeSpec、SysContextError、MemProt、MemoryOrdering、MapFlags に対するアンブレラと直接サブモジュールパス間での型同一性保持。プラットフォーム条件付き再エクスポート（linux/darwin/windows）＋ @cfg(runtime=*) アンブレラマウントはプラットフォームごとの vcs スペックへ保留中です。 |
 
@@ -892,9 +882,9 @@ assert(flags.syn);
 
 #### 既知の制限 {#open-defects}
 
-現在、モジュールをまたいで定数や未修飾バリアントをインポートする呼び出し側に影響する言語レベルの制限が 2 つあります。
+モジュールをまたいで定数や未修飾バリアントをインポートする呼び出し側に影響する言語レベルの制限が 2 つあります。
 
-| 領域 | 現在の制限 | 回避策 |
+| 領域 | 制限 | 回避策 |
 |---|---|---|
 | 選択的な `public const` マウント | `mount X.{public_const}` はコード生成用に定数名を登録しないため、未定義変数エラーを報告します。 | モジュール修飾アクセス（`mount X; X.CONST`）を使用します。 |
 | AOT 下での return 式内の未修飾バリアント | AOT コンパイルにおいて、return 式内の未修飾バリアントに対して `undefined variable: <VariantName>` が報告されることがあります。 | バリアントを型名で修飾します（例: `Resolution.RsSeconds`）。 |
@@ -961,58 +951,6 @@ fn main() {
 
 ---
 
-## バイト範囲ファイルロック — `sys.locking` {#byte-range-file-locking-sys-locking}
-
-型付けされ、ケイパビリティ安全なアドバイザリバイト範囲ロックです。Linux および macOS では `fcntl(F_OFD_SETLK)` を、Windows では `LockFileEx` をラップします。[`core.database`](/ja/docs/stdlib/database) が SQLite の 5 状態ロックプロトコルを実装するために使用しています。
-
-```verum
-mount core.sys.locking.{LockRegion, FileLockKind, LockHandle, try_lock, unlock};
-
-public type LockKind is Shared | Exclusive;     // Unlock バリアントはない — unlock が消費する
-public type LockRegion is { start: Int, length: Int };  // length == -1 ⇒ EOF まで
-public type LockError is
-      Conflict(owner_pid: Maybe<Int>)           // EAGAIN / EWOULDBLOCK
-    | IoFailure(OSError);
-
-public type affine LockHandle is { /* ... */ }; // RAII、消費されなければならない
-```
-
-### コアサーフェス {#core-surface}
-
-```verum
-public fn try_lock(fd: FileDesc, region: LockRegion, kind: LockKind)
-    -> Result<LockHandle, LockError>;
-
-public fn unlock(handle: LockHandle) -> Result<(), LockError>;
-
-// 単一バイトロック用のコンビニエンス関数（SQLite PENDING_BYTE / RESERVED_BYTE）
-public fn try_lock_byte_exclusive(fd: FileDesc, offset: Int)
-    -> Result<LockHandle, LockError>;
-public fn try_lock_byte_shared(fd: FileDesc, offset: Int)
-    -> Result<LockHandle, LockError>;
-```
-
-`LockHandle` 上の **affine** アノテーションが安全性サーフェスです: ハンドルはムーブできますがコピーはできず、`unlock` を呼ばずにドロップするとコンパイルエラーになります。基盤となる fd 上でロックがリークすることはありません。
-
-POSIX ではアドバイザリ、Windows では強制（mandatory）です。NFS はサポートされていません — NFS 上の fd に対する `try_lock` は、暗黙に「成功」を返すのではなく `IoError(OSError)` として表面化します。
-
-## クラッシュセーフな永続化 — `sys.durability` {#crash-safe-persistence-sys-durability-1}
-
-`sys.common` 内の永続化プリミティブの名前付き再エクスポートです。専用モジュールにより、呼び出し側はインポート箇所で意図を宣言できます。
-
-```verum
-mount core.sys.durability.{full_fsync, sync_directory};
-```
-
-| 関数 | 振る舞い |
-|----------|-----------|
-| `full_fsync(fd)` | Linux: `fsync(fd)`。macOS: `fcntl(fd, F_FULLFSYNC)`。Windows: `FlushFileBuffers(handle)`。OS のページキャッシュだけでなく、データが安定記憶装置に到達した後にのみ返ります。 |
-| `sync_directory(path)` | ディレクトリを読み取り専用で開き、`fsync` して閉じます。POSIX で `rename`/`unlink`/`creat` の後に名前変更が電源断を生き延びるために必要です。Windows ではノーオペレーション（NTFS はディレクトリ更新を同期的にジャーナリングするため）。 |
-
-[`core.database`](/ja/docs/stdlib/database) が WAL フレームのフラッシュとチェックポイントの間で使用し、[`core.io.atomic_write`](/ja/docs/stdlib/io) が書き込み後リネーム（rename-after-write）パターンで使用し、あらゆる場所のファイルバックドキャッシュでも使用されます。macOS では `F_FULLFSYNC` の区別が重要です — Darwin における通常の `fsync()` はディスクのライトキャッシュをフラッシュ**しません**。
-
----
-
 ## 権限ゲーティング {#permission-gating-12-p3-2}
 
 すべての生システムコール組み込み関数（`syscall0..=syscall6`、`IntrinsicCategory.Syscall`）は `IntrinsicHint.RequiresPermission` マーカー付きで登録されます。コード生成はこのマーカーを参照し、組み込み関数本体の前に `__permission_check(scope, target) -> Result<(), PermissionDenied>` ゲートを挿入するため、拒否リストに登録されたコンテキスト（サンドボックス化されたスクリプト、ケイパビリティが減衰されたサブルーチン）は暗黙の OS リソースアクセスではなく型付きの拒否を受け取ります。
@@ -1022,48 +960,39 @@ mount core.sys.durability.{full_fsync, sync_directory};
 - すべての `Syscall` カテゴリ組み込み関数はこのヒントを持ちます。ヒントなしで新しく追加されたものはレジストリ構築時に明確に失敗します。
 - たまたま `IoEffect` を持つ `Time`、`Platform`、`Logging` の組み込み関数は、`RequiresPermission` を持っては**なりません**。これらをゲートすると、セキュリティ上の利点がないにもかかわらず（呼び出し側制御のリソースターゲットが存在しないため）、すべての `print()` と `monotonic_nanos()` が権限ルータを通過することになってしまいます。
 
-コード生成側の権限チェック挿入（`(scope, target)` ごとのキャッシングを含む）は現在ローワリングで有効になっていません。
+コード生成側の権限チェック挿入（`(scope, target)` ごとのキャッシングを含む）はローワリングで無効になっています。
 
 ## プラットフォーム固有モジュール {#platform-specific-modules}
 
 ### Linux (`@cfg(target_os = "linux")`) {#linux-cfg-targetos-linux}
 
 ```verum
-mount sys.linux;
+mount core.sys.linux;
+mount core.sys.linux.syscall.{syscall_raw, read, write, close, mmap, munmap, getpid, gettid, exit, exit_group, futex_wait, futex_wake, Timespec};
 
-// 直接システムコール（ゲート済み — 7 つすべてが IntrinsicHint.RequiresPermission を持つ）
-unsafe fn syscall_raw(num: Int, a0..a5: Int) -> Int
-unsafe fn syscall6(num: Int, a0..a5: Int) -> Int
+// 直接 6 引数システムコール（x86_64 `syscall` / aarch64 `svc #0`）
+public unsafe fn syscall_raw(num: Int, a0: Int, a1: Int, a2: Int, a3: Int, a4: Int, a5: Int) -> Int
 
-// 共通ラッパー
-unsafe fn read(fd: Int, buf: *mut Byte, count: Int) -> Int
-unsafe fn write(fd: Int, buf: *const Byte, count: Int) -> Int
-unsafe fn close(fd: Int) -> Int
-fn mmap(addr: Int, len: Int, prot: MemProt, flags: MapFlags, fd: FileDesc, offset: Int) -> Result<&unsafe Byte, OSError>
-fn munmap(addr: &unsafe Byte, len: Int) -> Result<(), OSError>
-fn mprotect(addr: &unsafe Byte, len: USize, prot: Int32) -> Result<(), OSError>
+// 共通システムコールラッパー
+public fn read(fd: FileDesc, buf: &mut [Byte]) -> Result<Int, OSError>
+public fn write(fd: FileDesc, buf: &[Byte]) -> Result<Int, OSError>
+public fn close(fd: FileDesc) -> Result<(), OSError>
+public fn mmap(addr: Int, len: Int, prot: MemProt, flags: MapFlags, fd: FileDesc, offset: Int) -> Result<&unsafe Byte, OSError>
+public fn munmap(addr: &unsafe Byte, len: Int) -> Result<(), OSError>
 
 // プロセス
-fn getpid() -> Int           fn gettid() -> Int
-fn exit(code: Int) -> !      fn exit_group(code: Int) -> !
+public fn getpid() -> Int           public fn gettid() -> Int
+public fn exit(code: Int) -> !      public fn exit_group(code: Int) -> !
 
-// 同期
-unsafe fn futex_wait(uaddr: *mut Int32, expected: Int32, timeout: *const Timespec) -> Int
-unsafe fn futex_wake(uaddr: *mut Int32, n: Int) -> Int
+// 同期と時刻
+public fn futex_wait(uaddr: &Int32, expected: Int32, timeout: Maybe<&Timespec>) -> Result<(), OSError>
+public fn futex_wake(uaddr: &Int32, n: Int) -> Result<Int, OSError>
 
-// 時刻
-fn clock_gettime(clk_id: Int) -> Timespec
-type Timespec is { tv_sec: Int64, tv_nsec: Int64 };
+// I/O ドライバ (core.sys.linux.io)
+// IoUringDriver, EpollDriver
 
-// I/O ドライバ
-type IoUringDriver is { ... };
-type EpollDriver   is { ... };
-
-// 同期プリミティブ（futex ベース）
-type Thread  is { ... };
-type Mutex   is { ... };
-type Condvar is { ... };
-type SpinLock is { ... };
+// 同期プリミティブ (core.sys.linux.thread — futex ベース)
+// Thread, Mutex, Condvar, SpinLock
 ```
 
 #### 純粋 Verum 製 Linux eBPF ローダ（`sys.linux.bpf`） {#linux-ebpf-loader}
@@ -1073,19 +1002,17 @@ type SpinLock is { ... };
 ### macOS (`@cfg(target_os = "macos")`) {#macos-cfg-targetos-macos}
 
 ```verum
-mount sys.darwin;
+mount core.sys.darwin;
+mount core.sys.darwin.libsystem.{read, safe_mmap, safe_munmap, safe_getentropy};
+mount core.sys.darwin.mach.{MachPort, KernReturn, current_task, safe_vm_allocate, safe_vm_deallocate};
 
-// libSystem.B FFI と OS エントロピーラッパー
-@extern("C") fn malloc(size: Int) -> *mut Byte
-@extern("C") fn free(ptr: *mut Byte)
-@extern("C") fn read(fd: Int, buf: *mut Byte, n: Int) -> Int
+// libSystem.B.dylib FFI と OS エントロピーラッパー
+// read(fd: Int32, buf: &unsafe Byte, nbyte: Int) -> Int
 public fn safe_getentropy(buf: &unsafe Byte, len: Int) -> Result<(), OSError> // @intrinsic("sys_getentropy", buf, len)
 
-// Mach
-type mach_port_t is UInt32;
-fn mach_task_self() -> mach_port_t
-fn mach_vm_allocate(task, addr, size, flags) -> KernReturn
-fn mach_vm_deallocate(task, addr, size) -> KernReturn
+// Mach VM プリミティブ
+// current_task() -> MachPort
+// safe_vm_allocate / safe_vm_deallocate -> Result<..., KernReturn>
 ```
 
 ### Windows (`@cfg(target_os = "windows")`) {#windows-cfg-targetos-windows}
@@ -1101,24 +1028,26 @@ Windows の標準ストリームは、`GetStdHandle` を用いて `FileDesc.STDI
 ### Embedded (`@cfg(runtime = "embedded")`) {#embedded-cfg-runtime-embedded}
 
 ```verum
-mount sys.embedded;
+mount core.sys.embedded.{BumpAllocator, RingBuffer, PanicAction, set_panic_action, embedded_panic};
 
-// スタックアロケータ（ヒープなし）
-fn stack_alloc(size: Int, align: Int) -> Maybe<*mut Byte>
-fn stack_reset()                                // マークまでリセット
+// 呼び出し側が提供する静的バッファ上のバンプアロケータ（ヒープなし）
+let mut alloc = BumpAllocator.new(buffer_ptr, capacity);
+let ptr = alloc.alloc(64, 8);    // OOM 時は 0
+alloc.reset();                   // O(1) でオフセット 0 にリセット
 
-// async スタブ（同期シム）
-// async {...}.await   はブロッキング実行にコンパイルされる
+// 固定容量リングバッファおよびヒープ不使用のパニック動作 (Halt | Reset | Custom)
 ```
 
-### `no_runtime` (`@cfg(runtime = "no_runtime")`) {#noruntime-cfg-runtime-noruntime}
+### `no_runtime`（`@cfg(runtime = "none")` または `@cfg(runtime = "embedded")`） {#no_runtime-cfgruntime-no_runtime}
 
 ```verum
-mount sys.no_runtime;
+mount core.sys.no_runtime.{block_on, spawn_sync, SyncChannel, NoOpMutex};
 
-// すべてのヒープ操作は None / エラーを返す
-// async はコンパイル時に除去される
-// カーネル起動、ブートローダ向けに使用される
+// ベアメタル / ブートローダビルド向けの同期的 async-to-sync スタブ:
+// block_on<T>(future: T) -> T
+// spawn_sync<T>(task: fn() -> T) -> T
+// SyncChannel<T> (Empty | Full(T)) — 単一要素の同期バッファ
+// NoOpMutex<T> — シングルスレッド用のノーオペレーションロック
 ```
 
 ---

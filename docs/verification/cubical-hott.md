@@ -46,8 +46,7 @@ exclusive reference from being duplicated through the results.
 The arguments of `core.math.cubical.Square<A>` start with the four corners
 `a00, a01, a10, a11`. The top edge goes from `a00` to `a01`, the bottom
 from `a10` to `a11`, the left from `a00` to `a10`, and the right from
-`a01` to `a11`. The source checker currently accepts a reversed edge
-at this boundary.
+`a01` to `a11`. The source checker accepts a reversed edge at this boundary.
 
 ## Why cubical
 
@@ -78,17 +77,17 @@ signatures — the compiler binds each `@builtin_*` to a
 public type HottPath<A>(a: A, b: A) is @builtin_path;
 
 // Reflexivity
-public fn refl<A>(x: A) -> HottPath<A>(x, x) {
+public pure fn refl<A>(x: A) -> HottPath<A>(x, x) {
     @builtin_refl(x)
 }
 
 // Inverse (symmetry)
-public fn sym<A>(a: A, b: A, p: HottPath<A>(a, b)) -> HottPath<A>(b, a) {
+public pure fn sym<A>(a: A, b: A, p: HottPath<A>(a, b)) -> HottPath<A>(b, a) {
     @builtin_sym(p)
 }
 
 // Concatenation (transitivity)
-public fn trans<A>(a: A, b: A, c: A, p: HottPath<A>(a, b), q: HottPath<A>(b, c)) -> HottPath<A>(a, c) {
+public pure fn trans<A>(a: A, b: A, c: A, p: HottPath<A>(a, b), q: HottPath<A>(b, c)) -> HottPath<A>(a, c) {
     @builtin_trans(p, q)
 }
 ```
@@ -124,7 +123,7 @@ fn endpoint_laws() -> Bool {
 Transport moves a value along a type-level path:
 
 ```verum
-fn transport<A: Type, B: Type>(p: HottPath<Type>(A, B), x: A) -> B {
+public pure fn transport<A, B>(p: HottPath<Type>(A, B), x: A) -> B {
     @builtin_transport(p, x)
 }
 ```
@@ -201,12 +200,12 @@ reflexive `PathOver` reduction in
 `crates/verum_kernel/src/support.rs::normalize_core`. These rules do not
 establish the full Kan-fibrancy obligations.
 
-Named `HComp` and `Glue` are refused with an `UnsupportedCubical` error.
-Their syntax is retained for diagnostics, but neither typing nor normalization
-interprets variable names as face evidence. A supported implementation requires
-typed interval contexts, partial elements, boundary agreement and checked
-gluing equivalences. An abstract exported rule schema or a catalogue entry
-does not establish acceptance by the named kernel.
+Raw named `CoreTerm::HComp` and `CoreTerm::Glue` are refused with an
+`UnsupportedCubical` error. Their syntax is retained for diagnostics, but
+neither typing nor normalization interprets variable names as face evidence or
+assigns general rules to arbitrary `CoreTerm::HComp` or `CoreTerm::Glue`
+terms. An abstract exported rule schema or a catalogue entry does not establish
+acceptance by the named kernel.
 
 The face algebra in `crates/verum_kernel/src/cofibration.rs` supplies canonical
 finite joins, meets, implication and endpoint restriction. Its immutable
@@ -223,16 +222,42 @@ Its canonical expressions preserve `i ∧ ~i ≠ 0` and `i ∨ ~i ≠ 1`; treati
 intervals as Boolean values would invalidate cubical reasoning. Endpoint
 projection maps an interval expression into the shared face algebra.
 `Context::extend_dimension` and `Context::check_interval` check a separate
-dimension namespace. `Context::assume_face` adds scoped face assumptions;
-`entails_face` checks coverage and `intervals_equal` checks interval equality
-under every disjunct of the assumption. Free dimensions retain their full
-De Morgan structure: agreement at their endpoints alone is insufficient.
-Scope errors are rejected even under contradictory assumptions. General
-interval substitution on faces commutes with endpoint projection.
+dimension namespace in `crates/verum_kernel/src/ctx.rs`. `Context::assume_face`
+adds scoped face assumptions; `entails_face` checks coverage and
+`intervals_equal` checks interval equality under every disjunct of the
+assumption. Free dimensions retain their full De Morgan structure: agreement
+at their endpoints alone is insufficient. Scope errors are rejected even under
+contradictory assumptions. General interval substitution on faces commutes with
+endpoint projection.
+
+Separately from raw `CoreTerm::Glue`, `crates/verum_kernel/src/total_glue.rs`
+provides **derived strict-Glue rules** over the bounded `Pi`/`Sigma`/`Path`
+fragment (at most 256 AST nodes and nesting depth 16 per input, empty axiom
+registry, and matching closed universe levels):
+
+- **Total face (`GlueIndex` / `TotalGlue`):** `GlueIndex::introduce` checks a
+  strict isomorphism (`f : T → A`, `g : A → T`, definitional section,
+  retraction, and triangle coherence) on an entailed face in a non-contradictory
+  `Context`, returning a checked `Sigma`-graph witness whose `TotalGlue::unglue`
+  and `GlueIndex::unglue_function` replay through ordinary `Pi`/`Sigma`/`Path`
+  judgments. `GlueIndex::unglue_from_equivalence` validates every field of a
+  specialized `GlueEquivalence` (`forward`, `backward`, `fwd`, `bwd`, and the
+  nested `GlueHalfAdjoint` `proof`) against strict definitional paths before
+  deriving `T → A`.
+- **Finite partial cover (`GlueCover` / `PartialGlue`):** `GlueCover::introduce`
+  checks a global carrier and base with a finite system of walls covering a
+  scoped face (at most 8 clauses total and 16 literals per clause), verifies
+  exact wall coverage and pairwise overlap agreement on fibers, both maps, and
+  points across every nonempty wall intersection, and supports global
+  projection (`project`), single-wall restriction (`restrict`), interval
+  reindexing (`reindex`), parameter abstraction (`unglue_function`), and term
+  instantiation (`instantiate`) with replayable `GlueAgreement` paths.
 
 Interval expressions are not ordinary terms in a fibrant universe. These
-library judgments do not yet provide cubical path binders, partial elements
-or equality of term-valued boundaries required to admit `HComp` and `Glue`.
+derived strict-Glue rules cover only strict isomorphisms in the bounded
+`Pi`/`Sigma`/`Path` fragment; they do not provide general cubical path binders,
+general `HComp` Kan composition, arbitrary dependent equivalences, or typing
+and reduction rules for raw `CoreTerm::Glue` or VBC runtime values.
 
 The named term `Transport(p, x)` requires `p : Path(Type(u), A, B)`
 and `x : A`, and returns a term of `B`. It reduces to `x` only when `p`
@@ -244,7 +269,7 @@ payloads with a regularity argument are rejected.
 This operation does not implement generalized cubical `transp`. That operation
 requires a typed interval and a constancy judgment on the specified face,
 as described in the [Cubical Agda transport rules](https://agda.readthedocs.io/en/latest/language/cubical.html#transport).
-The named kernel does not currently provide that judgment. Its reflexivity
+The named kernel does not provide that judgment. Its reflexivity
 rule belongs to ordinary identity elimination and must not be presented as
 Cubical Agda's definitional equality.
 
@@ -338,7 +363,7 @@ theorem circle_loop_squared_is_refl():
 - path reduction (the eight bullet-listed rules above);
 - transport normalisation along `refl` / `ua(e)` / `sym(ua(e))`;
 - HIT coherence checking for path-case branches;
-- glue / unglue simplifications when Glue types land fully.
+- glue / unglue reductions in the cubical normalizer.
 
 See `verum_smt/src/cubical_tactic.rs` for the routing.
 

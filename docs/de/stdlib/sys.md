@@ -5,7 +5,7 @@ description: V-LLSI-Kernel-Bootstrap – direkte Systemaufrufe, I/O-Engine, Plat
 status: partial
 locale: "de"
 canonicalId: "stdlib/sys"
-canonicalSha256: "e348697120c53ca9"
+canonicalSha256: "f815735d06809981"
 slug: "/de/docs/stdlib/sys"
 ---
 
@@ -15,10 +15,10 @@ slug: "/de/docs/stdlib/sys"
 
 **V-LLSI** = Verum Low-Level System Interface. Seine Grenzen für generierte AOT-Laufzeitumgebungen sind:
 
-- **Linux**: direkte `syscall`-Instruktionen über `syscall6`.
+- **Linux**: direkte `syscall`- / `svc #0`-Instruktionen über `syscall_raw`.
 - **macOS**: Apples stabiles ABI über `libSystem.B.dylib` (Mach + Darwin).
 - **Windows**: `kernel32.dll` + `ntdll.dll`.
-- **Embedded** / **no_runtime**: Stack-Allokator, keine Systemaufrufe, Stubs für `async`.
+- **Embedded** / **no_runtime**: Bump-Allokator, keine Systemaufrufe, Stubs für `async`.
 
 Dies sind Anforderungen an generierten Code und keine Aussage darüber, dass jeder aktuelle AOT-Pfad bereits vollständig konform ist. Der Host-Interpreter darf libc/Systembibliotheken verwenden, vorbehaltlich der CLI-Portabilität und einer konsistenten API-Semantik. Siehe die [AOT-Zero-libc-Status- und Host-Kompatibilitätsgrenze](/de/docs/architecture/no-libc-architecture).
 
@@ -79,10 +79,11 @@ Die Klassifikation verwendet Linux-`errno`-, macOS-`errno`- oder Windows-WinErro
 ### Konstanten {#constants}
 
 ```verum
-const PAGE_SIZE: Int = 4096;                 // oder 16384 auf aarch64
-const PAGE_SHIFT: Int = 12;
-const MAX_CONTEXT_SLOTS: Int = 32;
-const CONTEXT_STACK_DEPTH: Int = 256;
+public const PAGE_SIZE: USize = 4096;        // core.sys.page_size() für die OS-Seitengröße zur Laufzeit verwenden
+public const MAX_CONTEXT_SLOTS: Int = 256;
+public const CONTEXT_SLOT_COUNT: Int = 256;
+public const CONTEXT_DYNAMIC_SLOT_BASE: Int = 32;
+public const CONTEXT_STACK_DEPTH: Int = 8;
 ```
 
 ---
@@ -120,91 +121,85 @@ Alle Wrapper tragen `IntrinsicHint.RequiresPermission`; die Berechtigungsprüfun
 ## Seitenausrichtung {#page-alignment}
 
 ```verum
-fn page_align_up(x: Int) -> Int
-fn page_align_down(x: Int) -> Int
-fn is_page_aligned(x: Int) -> Bool
+public pure fn page_align_up(size: USize) -> USize
+public pure fn page_align_down(size: USize) -> USize
+public pure fn is_page_aligned(size: USize) -> Bool
 ```
 
 ---
 
 ## Betriebssystemspeicher {#os-memory}
 
-Direktes `mmap` / `VirtualAlloc` (unter Umgehung von CBGR):
+Plattformübergreifende direkte Betriebssystem-Allokation in `core.sys.common`
+(gestützt auf `mmap` / `VirtualAlloc`, unter Umgehung von CBGR):
 
 ```verum
-unsafe fn os_alloc(size: Int) -> Int                           // gibt virtuelle Adresse zurück
-unsafe fn os_free(addr: Int, size: Int)
-unsafe fn os_alloc_aligned(size: Int, align: Int) -> Int
-unsafe fn os_alloc_huge(size: Int, huge_page_size: Int) -> Int
-unsafe fn os_protect(addr: Int, size: Int, prot: MemProt)
-unsafe fn os_advise(addr: Int, size: Int, advice: MemAdvice)   // madvise
-```
-
-```verum
-type MemAdvice is
-    | Normal | Random | Sequential
-    | WillNeed | DontNeed
-    | Free | Remove | DontFork
-    | HugePage | NoHugePage;
+public fn os_alloc(size: Int, alignment: Int) -> Maybe<&unsafe Byte>
+public unsafe fn os_free(ptr: &unsafe Byte, size: Int)
 ```
 
 Diese Operationen bilden die Grundlage für den Segment-Allokator in `mem`.
+Plattformspezifische Schutz- und Hinweisaufrufe (`mmap`, `munmap`, `mprotect`,
+`madvise` unter Linux/Darwin; `VirtualAlloc`, `VirtualFree`, `VirtualProtect`
+unter Windows) befinden sich in `core.sys.linux.mem`,
+`core.sys.darwin.libsystem` und `core.sys.windows.kernel32`.
 
 ---
 
-## Threads {#threads}
+## Threads und TLS {#threads-and-tls}
+
+Plattformübergreifende Thread- und CPU-Helfer, exportiert aus `core.sys`:
 
 ```verum
-fn get_thread_id() -> Int                          // OS-native TID
-fn thread_self() -> ThreadHandle
-fn thread_yield()                                   // sched_yield / Sleep(0)
-fn thread_spawn(entry: fn(*mut Byte), arg: *mut Byte, stack_size: Int) -> Result<ThreadHandle, OSError>
-fn thread_join(handle: ThreadHandle) -> Result<(), OSError>
-fn thread_detach(handle: ThreadHandle) -> Result<(), OSError>
-fn num_online_cpus() -> Int
+public fn get_thread_id() -> UInt64          // OS-native TID (core.sys.common)
+public fn num_cpus() -> Int                  // Anzahl aktiver CPUs (core.sys)
 ```
+
+Betriebssystem-Thread-Erzeugung und Synchronisation befinden sich in den
+zielspezifischen Modulen (`core.sys.linux.thread`, `core.sys.darwin.thread`,
+`core.sys.windows.thread`), die native Thread-Handles (`Thread` /
+`DarwinThread`), `spawn`, `yield_now`, `Mutex`, `Condvar` und `SpinLock`
+bereitstellen.
 
 ### TLS (Thread-lokaler Speicher) {#tls-thread-local-storage}
 
-```verum
-unsafe fn tls_get_base() -> *mut Byte              // TCB-Basis
-unsafe fn tls_slot_get(slot: Int) -> Maybe<Int>
-unsafe fn tls_slot_set(slot: Int, value: Int)
-unsafe fn tls_slot_clear(slot: Int)
-unsafe fn tls_slot_has(slot: Int) -> Bool
-
-unsafe fn tls_frame_push() -> Result<(), ContextError>
-unsafe fn tls_frame_pop() -> Result<(), ContextError>
-
-unsafe fn tls_read_ptr<T>(slot: Int) -> *const T
-unsafe fn tls_write_ptr<T>(slot: Int, value: *const T)
-unsafe fn tls_read_i32(slot: Int) -> Int32
-unsafe fn tls_write_i32(slot: Int, value: Int32)
-unsafe fn tls_read_usize(slot: Int) -> USize
-unsafe fn tls_write_usize(slot: Int, value: USize)
-```
+Plattformspezifische TLS-Bootstrap-Module (`core.sys.linux.tls`,
+`core.sys.darwin.tls`, `core.sys.windows.tls`) verwalten den Kontrollblock je
+Thread (`ThreadControlBlock` / `WindowsThreadControlBlock`) über
+`init_main_thread_tls`, `create_thread_tls`, `cleanup_thread_tls`,
+`get_current_tcb`, `get_tid_fast` und `check_stack_guard` sowie
+Kontext-Slot-Operationen je Thread (`ctx_get`, `ctx_set`, `ctx_clear`,
+`ctx_push`, `ctx_pop`). Unter Linux liest und schreibt `core.sys.linux.tls`
+TCB-Felder über die Low-Level-Laufzeit-TLS-Intrinsics (`tls_read_ptr`,
+`tls_write_ptr`, `tls_read_i32`, `tls_write_i32`, `tls_read_usize`,
+`tls_write_usize`).
 
 ---
 
 ## Kontextsystem (V-LLSI-Speicher) {#context-system-v-llsi-storage}
 
-Das dynamische `using` / `provide`-System speichert seinen Stack in TLS-Slots.
+Das dynamische `using` / `provide`-System speichert seine Bindungen in
+Thread-lokalen TLS-Kontext-Slots (`MAX_CONTEXT_SLOTS = 256`,
+`CONTEXT_STACK_DEPTH = 8`), gestützt auf die VBC-/AOT-Slot- und Frame-Intrinsics
+(`ctx_slot_get_pointer`, `ctx_slot_set_pointer`, `ctx_slot_clear`,
+`context_frame_push`, `context_frame_pop`).
 
 ```verum
-type ContextError is
-    | StackOverflow
-    | StackUnderflow
-    | SlotOccupied
-    | SlotEmpty
-    | InvalidSlot;
+public type SysContextError is
+    | SlotNotFound { slot: UInt8 }
+    | SlotOverflow { slot: UInt8 }
+    | StackOverflow { depth: Int }
+    | TlsNotInitialized
+    | InvalidSlot { slot: Int }
+    ;
 
-fn ctx_get(slot: Int) -> Maybe<Int>;
-fn ctx_get_mut(slot: Int) -> Maybe<&mut Int>;
-fn ctx_set(slot: Int, value: Int);
-fn ctx_has(slot: Int) -> Bool;
-fn ctx_clear(slot: Int);
-fn ctx_push_frame() -> Result<(), ContextError>;
-fn ctx_pop_frame() -> Result<(), ContextError>;
+public fn ctx_get(slot: UInt8) -> Maybe<&unsafe Byte>;
+public fn ctx_get_mut(slot: UInt8) -> Maybe<&unsafe Byte>;
+public fn ctx_set(slot: UInt8, value: &unsafe Byte);
+public fn ctx_has(slot: UInt8) -> Bool;
+public fn ctx_clear(slot: UInt8);
+public fn ctx_push_frame() -> Result<&unsafe Byte, SysContextError>;
+public fn ctx_pop_frame();
 ```
 
 Benutzercode interagiert damit über `provide` / `using` — siehe [Sprache → Kontextsystem](/de/docs/language/context-system).
@@ -434,23 +429,33 @@ implement FsWatcher {
 
 Es gibt kein `.watch()`, kein `.recv()` und kein `.recv_with_timeout()` — die Überwachungsmenge wird über `add`/`remove` verwaltet, und Ereignisse werden über `wait` abgerufen, das eine LISTE zurückgibt, weil ein einziges Kernel-Aufwecken mehrere Ereignisse mitführen kann. Ein begrenztes Warten erfolgt mit `wait(ms)`, ein blockierendes mit `wait(-1)`.
 
-:::caution{title="Läuft unter Stufe 0 noch nicht"}
+:::caution{title="Einschränkung im Stufe-0-Interpreter"}
 `FsWatcher.new()` löst unter dem Interpreter einen Panic aus, bevor irgendeine Dateisystemaktivität stattfindet:
 
 ```text
 Panic: [lenient] stage-5 qualified cross-module fn stub never resolved
 ```
 
-Die Typen selbst funktionieren einwandfrei — `FsEventKind` und `FsEvent` lassen sich konstruieren, matchen und durchlaufen Round-Trips — ebenso wie der übrige Teil der `sys`-Schicht darum herum, weshalb der Fehler leicht übersehen werden kann: das Lesen und Schreiben von Dateien über `io.file` funktioniert in demselben Programm. Die obige Signatur entspricht dem, was `core/` deklariert und wogegen ein AOT-Build kompiliert; betrachten Sie das Laufzeitverhalten als nicht verifiziert, bis dieser Hinweis entfällt.
+Die Typen selbst funktionieren einwandfrei — `FsEventKind` und `FsEvent` lassen sich konstruieren, matchen und durchlaufen Round-Trips — ebenso wie der übrige Teil der `sys`-Schicht darum herum, weshalb der Fehler leicht übersehen werden kann: das Lesen und Schreiben von Dateien über `io.file` funktioniert in demselben Programm. Die obige Signatur entspricht dem, was `core/` deklariert und wogegen ein AOT-Build kompiliert; die Live-Ausführung von `FsWatcher.new()` im Interpreter wird nicht unterstützt.
 :::
 
 ---
 
 ## Bytebereichs-Dateisperren — `sys.locking` {#byte-range-file-locks-sys-locking}
 
-Hochstufiger, typisierter Wrapper um die plattformspezifischen `fcntl`- / `LockFileEx`-Primitive in `sys.common`. Die benutzerseitige Oberfläche drückt den Lebenszyklus über ein affines `LockHandle` aus, das seinen Empfänger bei `.unlock()` konsumiert — eine Freigabe ohne explizites Entsperren ist ebenfalls sicher (über `Drop` abgewickelt).
+Hochstufiger, typisierter Wrapper um die plattformspezifischen `fcntl`-
+(`F_OFD_SETLK` unter Linux, `F_SETLK` unter Darwin) und `LockFileEx`-Primitive
+(Windows) in `sys.common`. Die benutzerseitige Oberfläche drückt den
+Lebenszyklus über ein affines `LockHandle` aus, das seinen Empfänger bei
+`unlock` konsumiert und so Sperrenlecks auf dem zugrundeliegenden
+Dateideskriptor verhindert.
 
 ```verum
+mount core.sys.locking.{
+    FileLockKind, LockRegion, LockError, LockHandle,
+    try_lock, unlock, try_lock_byte_exclusive, try_lock_byte_shared,
+};
+
 public type FileLockKind is Shared | Exclusive;
 
 public type LockRegion is {
@@ -461,9 +466,23 @@ public type LockRegion is {
 public type LockError is
     | Conflict(owner_pid: Maybe<Int>)
     | IoFailure(err: OSError);
+
+public type affine LockHandle is { /* ... */ };
+
+public fn try_lock(fd: FileDesc, region: LockRegion, kind: FileLockKind)
+    -> Result<LockHandle, LockError>;
+public fn unlock(mut handle: LockHandle) -> Result<(), LockError>;
+public fn try_lock_byte_exclusive(fd: FileDesc, offset: Int)
+    -> Result<LockHandle, LockError>;
+public fn try_lock_byte_shared(fd: FileDesc, offset: Int)
+    -> Result<LockHandle, LockError>;
 ```
 
-Das 5-stufige SQLite-Sperrprotokoll (SHARED / RESERVED / PENDING / EXCLUSIVE) baut in `core.database.sqlite.native.l0_vfs.locking` auf diesen Primitiven auf. Unter POSIX nur beratend (*advisory*); unter Windows verbindlich (*mandatory*); NFS wird nicht unterstützt.
+Das 5-stufige SQLite-Sperrprotokoll (SHARED / RESERVED / PENDING / EXCLUSIVE)
+baut in `core.database.sqlite.native.l0_vfs.locking` auf diesen Primitiven auf.
+Unter POSIX nur beratend (*advisory*); unter Windows verbindlich (*mandatory*);
+NFS wird nicht unterstützt (`try_lock` liefert auf nicht unterstützten
+Dateisystemen `LockError.IoFailure`).
 
 ---
 
@@ -484,8 +503,12 @@ Plattformspezifische Backends:
 | Plattform | `full_fsync` | `sync_directory` |
 |---|---|---|
 | Linux | `fsync(fd)` direkter Syscall | `fsync(dirfd)` |
-| macOS | `fcntl(fd, F_FULLFSYNC)` (stärker als `fsync`) | `fsync(dirfd)` |
-| Windows | `FlushFileBuffers(handle)` | No-Op (NTFS führt Journal über Verzeichnisänderungen) |
+| macOS | `fcntl(fd, F_FULLFSYNC)` (leert den Schreibcache des Datenträgers, stärker als gewöhnliches `fsync`) | `fsync(dirfd)` |
+| Windows | `FlushFileBuffers(handle)` | No-Op (NTFS führt Verzeichnisaktualisierungen synchron im Journal) |
+
+Wird von [`core.database`](/de/docs/stdlib/database) zwischen WAL-Frame-Flush
+und Checkpoint sowie von [`core.io`](/de/docs/stdlib/io) für atomare
+Write-and-Rename-Persistenz verwendet.
 
 ---
 
@@ -532,7 +555,7 @@ Ein Wrapper, der ein beliebiges `fn(&SysInitPanicInfo)` entgegennimmt, verliert 
 
 ## Zeitoperationen — `sys.time_ops` {#time-operations-sys-timeops}
 
-`core.sys.time_ops` ist die Syscall-nahe Schicht, auf der [`core.time`](/de/docs/stdlib/time) aufbaut. Zwei Record-Typen und eine kompakte Oberfläche freier Funktionen routen in drei mit `@intrinsic` dekorierte Rohfunktionen (`__time_monotonic_nanos_raw`, `__time_sleep_nanos_raw`, `__time_now_ms_raw`), deren Laufzeit in `crates/verum_vbc/src/interpreter/dispatch_table/handlers/calls.rs:1492-1514` (Interpreter / Stufe 0) und `crates/verum_codegen/src/llvm/platform_ir.rs:15605-15732` (AOT / Stufe 1) implementiert ist.
+`core.sys.time_ops` ist die Syscall-nahe Schicht, auf der [`core.time`](/de/docs/stdlib/time) aufbaut. Zwei Record-Typen und eine kompakte Oberfläche freier Funktionen routen in drei mit `@intrinsic` dekorierte Rohfunktionen (`__time_monotonic_nanos_raw`, `__time_sleep_nanos_raw`, `__time_now_ms_raw`), deren Laufzeit in `crates/verum_vbc/src/interpreter/dispatch_table/handlers/calls.rs` (Interpreter / Stufe 0) und `crates/verum_codegen/src/llvm/platform_ir.rs` (AOT / Stufe 1) implementiert ist.
 
 ```verum
 type SysTimeOpsInstant is { nanos: Int };
@@ -680,8 +703,8 @@ Jedes `core.sys.*`-Modul trägt einen expliziten Konformitätsstatus, damit Sie 
 | **complete** | Alles, was **stable** erfordert, zuzüglich der Abdeckungshürde, die das Konformitätsinventar für seine Bestnote festlegt: algebraische Gesetze durch Property-Tests abgesichert, modulübergreifende Standardbibliotheks-Integration verifiziert und die Audit-Befunde des Moduls umgesetzt oder weitergeleitet. Ein **stable**-Modul steigt zu **complete** auf, sobald dies erreicht ist — die beiden Begriffe sind keine Synonyme. |
 | **stable** | Jede öffentliche Methode konformitätsgetestet. Algebraische Gesetze durch erschöpfende oder großflächige Property-Tests abgesichert. Modulübergreifende Integration verifiziert. Interpreter und AOT stimmen bei jedem Test überein. Für den Produktionseinsatz geeignet. |
 | **partial** | Teilmenge der öffentlichen API ist konformitätsgetestet. Der Rest wird in `regression_test.vr` über mit `@ignore` versehene (oder Workaround-)Tests erfasst, welche die konkreten Defekte festpinnen, die eine vollständige Abdeckung blockieren. Die nicht-ignorierte API-Oberfläche ist sicher; alles Weitere ist pro Modul unter „Offene Defekte“ dokumentiert. |
-| **regression-only** | Modul wird durch vorgelagerte Standardbibliotheks- oder Sprachdefekte blockiert. Tests der öffentlichen API laufen noch nicht durch — es existieren lediglich mit `@ignore` markierte Regressionstests, um die Fehlerbilder festzuhalten. Bis zur Hochstufung in der Produktion vermeiden. |
-| **undocumented** | Die Dokumentation in dieser Referenz ist maßgeblich, aber das Modul wurde noch nicht durch die Konformitätssuite in `core-tests/` geleitet. Die aktuelle Seite ist eine bestmögliche Momentaufnahme des Quellcodes und kann vom Laufzeitverhalten abweichen. |
+| **regression-only** | Modul wird durch vorgelagerte Standardbibliotheks- oder Sprachdefekte blockiert. Tests der öffentlichen API bleiben deaktiviert; es existieren lediglich mit `@ignore` markierte Regressionstests, um die Fehlerbilder festzuhalten. Nicht in der Produktion verwenden. |
+| **undocumented** | Die Dokumentation in dieser Referenz ist maßgeblich, und das Modul ist nicht durch die Konformitätssuite in `core-tests/` geleitet. Die aktuelle Seite ist eine bestmögliche Momentaufnahme des Quellcodes und kann vom Laufzeitverhalten abweichen. |
 | **unverified** | Die Konformitätssuite wurde für dieses Modul noch nicht ausgeführt, sodass keine Angabe in seiner Zeile eine Messung darstellt. Unterschied zu **undocumented**: Das Modul IST in `core-tests/` eingebunden, aber seit der Liveness-Prüfung, die ein Ergebnis verlangt, wurde keines aufgezeichnet. |
 
 | Modul | Status | Konformitätssuite |
@@ -694,7 +717,7 @@ Jedes `core.sys.*`-Modul trägt einen expliziten Konformitätsstatus, damit Sie 
 | `time_ops.vr`      | **partial** | [core-tests/sys/time_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/time_ops) — sowohl die arithmetische API (`SysTimeOpsDuration.from_*`, `as_*`, `zero`) als auch die Uhr-API (`SysTimeOpsInstant.now`, `elapsed`, `duration_since`) bestehen unter `--interp` und `--aot`. |
 | `file_ops.vr`      | **partial** | [core-tests/sys/file_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/file_ops) — `OpenMode`-Bitmuster (`read=0` / `write=0x301` / `append=0x409` / `create=0x241` / `read_write=2`), kanonische `core.intrinsics.runtime.os.{__file_*_raw}`-Bindungen und Fehler-Sentinels bei fehlendem Pfad sind abgedeckt; Live-Lese-/Schreibintegration mit temporärem Verzeichnis bleibt partiell. |
 | `net_ops.vr`       | **partial** | [core-tests/sys/net_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/net_ops) — kanonische `Raw*`-Namen (`RawTcpStream` / `RawTcpListener` / `RawUdpSocket`, um Verdeckung von `core.net.*` zu vermeiden), `fd`-Round-Trip und `connect`, das auf nicht routbaren Ports `None` zurückgibt, sind abgedeckt. Live-Socket-Round-Trips stehen noch bis zur Bereitstellung eines Fixture-Paars aus. |
-| `process_ops.vr`   | **unverified** | [core-tests/sys/process_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/process_ops) — `ProcessExitStatus.success ↔ code==0`, Kurzschluss bei ungültigem `fd` in `Child` und Kohärenz von `args`/`arg_count` sind abgedeckt; Live-Integration für `spawn`/`run` bleibt partiell. |
+| `process_ops.vr`   | **unverified** | [core-tests/sys/process_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/process_ops) — `ProcessExitStatus.success ↔ code==0`, Kurzschluss bei ungültigem `fd` in `SysChild` und Kohärenz von `args`/`arg_count` sind abgedeckt; Live-Integration für `spawn`/`run` bleibt partiell. |
 | `process_native.vr`| **partial** | [core-tests/sys/process_native](https://github.com/verum-lang/verum/tree/main/core-tests/sys/process_native) — Unit-, Property-, Integrations- und Regressionssuiten. `SpawnResult`-Record-Konstruktion + Identität jeder Feldprojektion über 8 Erfassungskonfigurationen (2^3 Bool-Tripel); Disjunktheit des Sentinels `-1` von gültigen `fd`s; `fork(2)`-PID-Trichotomie über benutzerdefinierten `ForkOutcome`-ADT; Iteration über `SpawnResult × List<SpawnResult>` + Fehlertrichter `Result<SpawnResult, Text>` + 4-variantiger `CaptureMode`-Dispatch + Lift in `Maybe<SpawnResult>`. Live-Syscall-Oberfläche (`native_spawn` / `native_kill` / `native_fd_write_all` / `native_fd_read_chunk`) + Windows-Pfad zurückgestellt. |
 | `context_ops.vr`   | **partial** | [core-tests/sys/context_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/context_ops) — `TLS_SLOT_COUNT`, Persistenz von `tls_set`/`tls_get` über Wrapper-Rückgaben hinweg, das DI-Tripel `context_provide`/`context_get`/`context_end` und die Verfolgung von `defer_depth` bestehen unter `--interp`; der Callback-Aufruf `defer_execute` bleibt auf Stufe-1-AOT beschränkt. |
 | `signal.vr`        | **partial** | [core-tests/sys/signal](https://github.com/verum-lang/verum/tree/main/core-tests/sys/signal) — der macOS-Interpreter stellt echte Signale an Prozess-Callbacks und bereichsgebundene Registrierungen zu. Die native macOS-Ausführungsdatei unterstützt außerdem ignorierte und Standard-Dispositionen. [Signalbehandlung](./signal.md) |
@@ -734,7 +757,7 @@ Jedes `core.sys.*`-Modul trägt einen expliziten Konformitätsstatus, damit Sie 
 | **`windows/winsock2`** | **unverified** | [core-tests/sys/windows/winsock2](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/winsock2) — Windows-Socket-Konstanten (`AF_INET6=23`, `SOL_SOCKET=0xFFFF`, `SO_ERROR=0x1007`, `INVALID_SOCKET`) und Layouts von `WindowsSockaddrIn` / `WindowsSockaddrIn6`. `ws2_32.dll`-FFI-Bindungen bis zum Windows-Runner zurückgestellt. |
 | **`windows/io`** | **unverified** | [core-tests/sys/windows/io](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/io) — `MAX_EVENTS=256`, Timeout-Konstanten und `WindowsIoToken`-Round-Trips. `IocpDriver` und asynchrone I/O-Operationen bis zum Windows-Runner zurückgestellt. |
 | **`windows/mod`** | **unverified** | [core-tests/sys/windows/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/mod) — Erreichbarkeit über das Dachmodul und Werterhalt über die Windows-Untermodule hinweg — jeder dokumentierte Re-Export (`NtStatus` + `STATUS_*` / `kernel32` `Handle`-Konstanten + `GENERIC_`/`CREATE_`/`INFINITE`/`WAIT_`/`STD_*`/`INVALID_HANDLE_VALUE` / TLS-Konstanten / Zeitskalenleiter / Katalog der Winsock-POSIX-Kompatibilitätsabweichungen) löst zur Compile-Zeit auf und liefert zur Laufzeit den erwarteten Wert. |
-| `embedded.vr`      | **partial** | [core-tests/sys/embedded](https://github.com/verum-lang/verum/tree/main/core-tests/sys/embedded) — Unit-, Property-, Integrations- und Regressionssuiten. `StackAllocator`-Bump-Arithmetik (Ausrichtungsrundung, sequenzielle Allokationen, OOM-Sentinel liefert 0, Reset-Semantik) + Invariante `used() + remaining() == capacity()` + monoton fallendes `remaining` + Vertrag zur Ausrichtung relativ zur Pufferbasis + Regressionstest für die Defektklasse „OOM-erhöht-Offset-NICHT“. Leer-/Voll-/Längen-Invarianten von `RingBuffer` über positive und Null-Kapazitäten. Erschöpfender 3-Varianten-Dispatch von `PanicAction`. Integration: `Maybe<Int>`-OOM-Trichter + Bootloader-Struct-Tabellenmuster + Koexistenz zweier unabhängiger Allokatoren + `List<Int>`-Zeigersammlung in aufsteigender Reihenfolge. Flüchtiges MMIO-`push`/`pop` + über `@cfg(runtime="embedded")` bedingte Pfade (`set_panic_action` / `embedded_panic` / benutzerdefinierter Handler) zurückgestellt nach `vcs/specs/L0-critical/embedded/`. |
+| `embedded.vr`      | **partial** | [core-tests/sys/embedded](https://github.com/verum-lang/verum/tree/main/core-tests/sys/embedded) — Unit-, Property-, Integrations- und Regressionssuiten. `BumpAllocator`-Bump-Arithmetik (Ausrichtungsrundung, sequenzielle Allokationen, OOM-Sentinel liefert 0, Reset-Semantik) + Invariante `used() + remaining() == capacity()` + monoton fallendes `remaining` + Vertrag zur Ausrichtung relativ zur Pufferbasis + Regressionstest für die Defektklasse „OOM-erhöht-Offset-NICHT“. Leer-/Voll-/Längen-Invarianten von `RingBuffer` über positive und Null-Kapazitäten. Erschöpfender 3-Varianten-Dispatch von `PanicAction`. Integration: `Maybe<Int>`-OOM-Trichter + Bootloader-Struct-Tabellenmuster + Koexistenz zweier unabhängiger Allokatoren + `List<Int>`-Zeigersammlung in aufsteigender Reihenfolge. Flüchtiges MMIO-`push`/`pop` + über `@cfg(runtime="embedded")` bedingte Pfade (`set_panic_action` / `embedded_panic` / `Custom`-Handler) werden unter `vcs/specs/L0-critical/embedded/` verfolgt. |
 | `no_runtime.vr`    | **partial** | [core-tests/sys/no_runtime](https://github.com/verum-lang/verum/tree/main/core-tests/sys/no_runtime) — Unit-, Property-, Integrations- und Regressionssuiten. `block_on`-Identität über `Int`/`Text`/`Bool`/`Int.max`/`Int.min`-Grenzen; Inline-Ausführungsidentität von `spawn_sync` über 3 Funktionsformen; Zweizustands-Lebenszyklus von `SyncChannel<T>` (`Empty → Full(T) → Empty`) + `send` auf `Full` bewahrt bestehenden Wert (Defektklassen-Pin) + `recv` auf `Empty` ergibt `None` + N-Zyklen-Wechsel kehrt zu `Empty` zurück; Nutzlastidentitäts-Durchlauf von `NoOpMutex<T>` über die `Int`-Domäne + `lock`/`unlock` bewahrt den Wert. Integration: `SyncChannel`-Erzeuger-/Verbraucher-Pipeline, die `List<Int>` in einen Akkumulator entleert + empfangene Werte wieder in eine `List` sammelt + 8-Zyklen-Wiederholungsmuster; benutzerdefinierte Record-Nutzlast `NoOpMutex<IntPair>`. Verifikation des `@cfg(runtime="none")`-Build-Modus-Gates und Ablehnung von `select`/Kanälen zur Compile-Zeit werden separat verfolgt. |
 | `mod.vr` (Dachmodul)| **complete** | [core-tests/sys/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mod) — Unit-, Property-, Integrations- und Regressionssuiten. Pfadäquivalenz-Gesetze: `PAGE_SIZE ↔ common.PAGE_SIZE` / `MAX_CONTEXT_SLOTS ↔ common.MAX_CONTEXT_SLOTS` / `CONTEXT_STACK_DEPTH ↔ common.CONTEXT_STACK_DEPTH` / `USIZE_BITS ↔ bitfield.USIZE_BITS`. Konstanten-Invarianten (`PAGE_SIZE` positiv + Zweierpotenz + `≥ 4096`; `MAX_CONTEXT_SLOTS` positiv + Zweierpotenz; `USIZE_BITS` Byte-Vielfaches + `≥ 32`). Wahrung der Typidentität über Dachmodul- und direkte Untermodul-Pfade hinweg für `OSError`, `Fd`, `MemoryRegion`, `BarrierKind`, `MemoryFlags`, `InitError`, `TimeSpec`, `SysContextError`, `MemProt`, `MemoryOrdering`, `MapFlags`. Plattformbedingte Re-Exports (`linux`/`darwin`/`windows`) + `@cfg(runtime=*)`-Dachmodul-Mounts zurückgestellt auf plattformspezifische `vcs`-Specs. |
 
@@ -894,9 +917,9 @@ Hilfsfunktionen zur Compile-Zeit-Verifikation (vom `@bitfield`-Lowering verwende
 
 #### Bekannte Einschränkungen {#open-defects}
 
-Zwei Einschränkungen auf Sprachebene betreffen derzeit Aufrufer, die Konstanten oder unqualifizierte Varianten über Modulgrenzen hinweg importieren:
+Zwei Einschränkungen auf Sprachebene betreffen Aufrufer, die Konstanten oder unqualifizierte Varianten über Modulgrenzen hinweg importieren:
 
-| Bereich | Aktuelle Einschränkung | Workaround |
+| Bereich | Einschränkung | Workaround |
 |---|---|---|
 | Selektive `public const`-Mounts | `mount X.{public_const}` registriert den Konstantennamen nicht für die Codegenerierung und meldet eine undefinierte Variable. | Modulqualifizierten Zugriff verwenden (`mount X; X.CONST`). |
 | Unqualifizierte Varianten in Rückgabeausdrücken unter AOT | Die AOT-Kompilierung kann `undefined variable: <VariantName>` für eine unqualifizierte Variante in einem Rückgabeausdruck melden. | Die Variante mit ihrem Typnamen qualifizieren (zum Beispiel `Resolution.RsSeconds`). |
@@ -961,60 +984,6 @@ Ein rekursiver Aufruf oder ein weiterer Aufrufer, der dieselbe Zelle aktualisier
 
 `with_disabled` führt dieselbe Aktualisierung innerhalb einer `CriticalSection` aus. Ihr Guard sichert die lokale Interrupt-Maske auf Zielen, die Hardware-Interrupt-Maskierung implementieren, und stellt sie wieder her. In einem gehosteten Prozess kontrolliert das Betriebssystem diese Maske, und die Sperre der Zelle serialisiert die Aktualisierungen.
 
----
-
-## Bytebereichs-Dateisperrung — `sys.locking` {#byte-range-file-locking-sys-locking}
-
-Beratende Bytebereichs-Sperrung, typisiert und fähigkeitssicher. Kapselt `fcntl(F_OFD_SETLK)` unter Linux und macOS sowie `LockFileEx` unter Windows. Wird von [`core.database`](/de/docs/stdlib/database) zur Implementierung des 5-stufigen SQLite-Sperrprotokolls verwendet.
-
-```verum
-mount core.sys.locking.{LockRegion, FileLockKind, LockHandle, try_lock, unlock};
-
-public type LockKind is Shared | Exclusive;     // keine Unlock-Variante — unlock konsumiert
-public type LockRegion is { start: Int, length: Int };  // length == -1 ⇒ bis EOF
-public type LockError is
-      Conflict(owner_pid: Maybe<Int>)           // EAGAIN / EWOULDBLOCK
-    | IoFailure(OSError);
-
-public type affine LockHandle is { /* ... */ }; // RAII; muss konsumiert werden
-```
-
-### Kern-Oberfläche {#core-surface}
-
-```verum
-public fn try_lock(fd: FileDesc, region: LockRegion, kind: LockKind)
-    -> Result<LockHandle, LockError>;
-
-public fn unlock(handle: LockHandle) -> Result<(), LockError>;
-
-// Komfortfunktionen für Ein-Byte-Sperren (SQLite PENDING_BYTE / RESERVED_BYTE)
-public fn try_lock_byte_exclusive(fd: FileDesc, offset: Int)
-    -> Result<LockHandle, LockError>;
-public fn try_lock_byte_shared(fd: FileDesc, offset: Int)
-    -> Result<LockHandle, LockError>;
-```
-
-Die Annotation **`affine`** auf `LockHandle` bildet die Sicherheitsgrenze: das Handle darf verschoben, aber nicht kopiert werden, und ein Verwerfen ohne Aufruf von `unlock` ist ein Compile-Fehler. Die Sperre kann auf dem zugrundeliegenden `fd` nicht lecken.
-
-Beratend (*advisory*) unter POSIX, verbindlich (*mandatory*) unter Windows. NFS wird nicht unterstützt — `try_lock` auf einem NFS-`fd` erscheint als `IoError(OSError)`, statt stillschweigend „Erfolg“ zurückzugeben.
-
-## Absturzsichere Persistenz — `sys.durability` {#crash-safe-persistence-sys-durability-1}
-
-Benannte Re-Exports der Persistenzprimitive in `sys.common`. Das dedizierte Modul erlaubt es Aufrufern, ihre Absicht direkt an der Importstelle zu deklarieren:
-
-```verum
-mount core.sys.durability.{full_fsync, sync_directory};
-```
-
-| Funktion | Verhalten |
-|----------|-----------|
-| `full_fsync(fd)` | Linux: `fsync(fd)`. macOS: `fcntl(fd, F_FULLFSYNC)`. Windows: `FlushFileBuffers(handle)`. Kehrt erst zurück, nachdem die Daten auf stabilem Speicher liegen — nicht nur im Page-Cache des Betriebssystems. |
-| `sync_directory(path)` | Verzeichnis schreibgeschützt öffnen, `fsync` ausführen, schließen. Unter POSIX nach `rename`/`unlink`/`creat` erforderlich, damit die Namensänderung einen Stromausfall überlebt. Unter Windows ein No-Op (NTFS führt Verzeichnisaktualisierungen synchron im Journal). |
-
-Wird von [`core.database`](/de/docs/stdlib/database) zwischen WAL-Frame-Flush und Checkpoint verwendet; von [`core.io.atomic_write`](/de/docs/stdlib/io) für das Rename-after-Write-Muster; sowie überall dort, wo dateibasierte Caches eingesetzt werden. Die Unterscheidung zu `F_FULLFSYNC` ist unter macOS entscheidend — ein gewöhnliches `fsync()` leert unter Darwin den Schreibcache des Datenträgers **nicht**.
-
----
-
 ## Berechtigungsprüfung {#permission-gating-12-p3-2}
 
 Jedes Raw-Syscall-Intrinsic (`syscall0..=syscall6`, `IntrinsicCategory.Syscall`) ist mit dem Marker `IntrinsicHint.RequiresPermission` registriert. Die Codegenerierung wertet den Marker aus, um vor dem Intrinsic-Rumpf ein Gate `__permission_check(scope, target) -> Result<(), PermissionDenied>` einzufügen, sodass verweigernde Kontexte (Sandbox-Skripte, fähigkeitsreduzierte Unterprogramme) eine typisierte Zurückweisung statt eines stillschweigenden Zugriffs auf OS-Ressourcen erhalten.
@@ -1024,48 +993,39 @@ Der Marker wird auf Ebene der Intrinsic-Registry durch zwei Pin-Prüfungen durch
 - Jedes Intrinsic der Kategorie `Syscall` trägt den Hinweis; neu hinzugefügte ohne ihn schlagen beim Bau der Registry lautstark fehl.
 - `Time`-, `Platform`- und `Logging`-Intrinsics, die zufällig `IoEffect` tragen, DÜRFEN `RequiresPermission` NICHT tragen. Diese zu prüfen würde jedes `print()` und `monotonic_nanos()` ohne Sicherheitsgewinn (keine durch den Aufrufer gesteuerten Ressourcenzielpfade) durch den Berechtigungs-Router zwingen.
 
-Das codegen-seitige Einfügen der Berechtigungsprüfung (mit Caching pro `(scope, target)`) ist beim Lowering derzeit nicht aktiv.
+Das codegen-seitige Einfügen der Berechtigungsprüfung (mit Caching pro `(scope, target)`) ist beim Lowering inaktiv.
 
 ## Plattformspezifische Module {#platform-specific-modules}
 
 ### Linux (`@cfg(target_os = "linux")`) {#linux-cfg-targetos-linux}
 
 ```verum
-mount sys.linux;
+mount core.sys.linux;
+mount core.sys.linux.syscall.{syscall_raw, read, write, close, mmap, munmap, getpid, gettid, exit, exit_group, futex_wait, futex_wake, Timespec};
 
-// Direkte Syscalls (geprüft — alle 7 tragen IntrinsicHint.RequiresPermission)
-unsafe fn syscall_raw(num: Int, a0..a5: Int) -> Int
-unsafe fn syscall6(num: Int, a0..a5: Int) -> Int
+// Direkter Sechs-Argumente-Syscall (x86_64 `syscall` / aarch64 `svc #0`)
+public unsafe fn syscall_raw(num: Int, a0: Int, a1: Int, a2: Int, a3: Int, a4: Int, a5: Int) -> Int
 
-// Häufige Wrapper
-unsafe fn read(fd: Int, buf: *mut Byte, count: Int) -> Int
-unsafe fn write(fd: Int, buf: *const Byte, count: Int) -> Int
-unsafe fn close(fd: Int) -> Int
-fn mmap(addr: Int, len: Int, prot: MemProt, flags: MapFlags, fd: FileDesc, offset: Int) -> Result<&unsafe Byte, OSError>
-fn munmap(addr: &unsafe Byte, len: Int) -> Result<(), OSError>
-fn mprotect(addr: &unsafe Byte, len: USize, prot: Int32) -> Result<(), OSError>
+// Häufige Syscall-Wrapper
+public fn read(fd: FileDesc, buf: &mut [Byte]) -> Result<Int, OSError>
+public fn write(fd: FileDesc, buf: &[Byte]) -> Result<Int, OSError>
+public fn close(fd: FileDesc) -> Result<(), OSError>
+public fn mmap(addr: Int, len: Int, prot: MemProt, flags: MapFlags, fd: FileDesc, offset: Int) -> Result<&unsafe Byte, OSError>
+public fn munmap(addr: &unsafe Byte, len: Int) -> Result<(), OSError>
 
 // Prozesse
-fn getpid() -> Int           fn gettid() -> Int
-fn exit(code: Int) -> !      fn exit_group(code: Int) -> !
+public fn getpid() -> Int           public fn gettid() -> Int
+public fn exit(code: Int) -> !      public fn exit_group(code: Int) -> !
 
-// Synchronisation
-unsafe fn futex_wait(uaddr: *mut Int32, expected: Int32, timeout: *const Timespec) -> Int
-unsafe fn futex_wake(uaddr: *mut Int32, n: Int) -> Int
+// Synchronisation & Zeit
+public fn futex_wait(uaddr: &Int32, expected: Int32, timeout: Maybe<&Timespec>) -> Result<(), OSError>
+public fn futex_wake(uaddr: &Int32, n: Int) -> Result<Int, OSError>
 
-// Zeit
-fn clock_gettime(clk_id: Int) -> Timespec
-type Timespec is { tv_sec: Int64, tv_nsec: Int64 };
+// I/O-Treiber (core.sys.linux.io)
+// IoUringDriver, EpollDriver
 
-// I/O-Treiber
-type IoUringDriver is { ... };
-type EpollDriver   is { ... };
-
-// Synchronisationsprimitive (futex-basiert)
-type Thread  is { ... };
-type Mutex   is { ... };
-type Condvar is { ... };
-type SpinLock is { ... };
+// Synchronisationsprimitive (core.sys.linux.thread — futex-basiert)
+// Thread, Mutex, Condvar, SpinLock
 ```
 
 #### Linux-eBPF-Loader in reinem Verum (`sys.linux.bpf`) {#linux-ebpf-loader}
@@ -1080,19 +1040,17 @@ libc und ohne C/C++-Shims.
 ### macOS (`@cfg(target_os = "macos")`) {#macos-cfg-targetos-macos}
 
 ```verum
-mount sys.darwin;
+mount core.sys.darwin;
+mount core.sys.darwin.libsystem.{read, safe_mmap, safe_munmap, safe_getentropy};
+mount core.sys.darwin.mach.{MachPort, KernReturn, current_task, safe_vm_allocate, safe_vm_deallocate};
 
-// libSystem.B FFI und Betriebssystem-Entropie-Wrapper
-@extern("C") fn malloc(size: Int) -> *mut Byte
-@extern("C") fn free(ptr: *mut Byte)
-@extern("C") fn read(fd: Int, buf: *mut Byte, n: Int) -> Int
+// libSystem.B.dylib FFI und Betriebssystem-Entropie-Wrapper
+// read(fd: Int32, buf: &unsafe Byte, nbyte: Int) -> Int
 public fn safe_getentropy(buf: &unsafe Byte, len: Int) -> Result<(), OSError> // @intrinsic("sys_getentropy", buf, len)
 
-// Mach
-type mach_port_t is UInt32;
-fn mach_task_self() -> mach_port_t
-fn mach_vm_allocate(task, addr, size, flags) -> KernReturn
-fn mach_vm_deallocate(task, addr, size) -> KernReturn
+// Mach-VM-Primitive
+// current_task() -> MachPort
+// safe_vm_allocate / safe_vm_deallocate -> Result<..., KernReturn>
 ```
 
 ### Windows (`@cfg(target_os = "windows")`) {#windows-cfg-targetos-windows}
@@ -1108,24 +1066,26 @@ Die Windows-Standardströme lösen `FileDesc.STDIN`, `FileDesc.STDOUT` und `File
 ### Embedded (`@cfg(runtime = "embedded")`) {#embedded-cfg-runtime-embedded}
 
 ```verum
-mount sys.embedded;
+mount core.sys.embedded.{BumpAllocator, RingBuffer, PanicAction, set_panic_action, embedded_panic};
 
-// Stack-Allokator (kein Heap)
-fn stack_alloc(size: Int, align: Int) -> Maybe<*mut Byte>
-fn stack_reset()                                // auf Markierung zurücksetzen
+// Bump-Allokator über einem vom Aufrufer bereitgestellten statischen Puffer (kein Heap)
+let mut alloc = BumpAllocator.new(buffer_ptr, capacity);
+let ptr = alloc.alloc(64, 8);    // 0 bei OOM
+alloc.reset();                   // O(1)-Reset auf Offset 0
 
-// Async-Stubs (synchroner Shim)
-// async {...}.await   wird zu blockierender Ausführung kompiliert
+// Ringpuffer fester Kapazität und Heap-freie Panic-Aktionen (Halt | Reset | Custom)
 ```
 
-### `no_runtime` (`@cfg(runtime = "no_runtime")`) {#noruntime-cfg-runtime-noruntime}
+### `no_runtime` (`@cfg(runtime = "none")` oder `@cfg(runtime = "embedded")`) {#no_runtime-cfgruntime-no_runtime}
 
 ```verum
-mount sys.no_runtime;
+mount core.sys.no_runtime.{block_on, spawn_sync, SyncChannel, NoOpMutex};
 
-// Alle Heap-Operationen liefern None / Fehler
-// Async wird wegkompiliert
-// Verwendet für Kernel-Startup, Bootloader
+// Synchrone Async-zu-Sync-Stubs für Bare-Metal- / Bootloader-Builds:
+// block_on<T>(future: T) -> T
+// spawn_sync<T>(task: fn() -> T) -> T
+// SyncChannel<T> (Empty | Full(T)) — synchroner Einzelelement-Puffer
+// NoOpMutex<T> — Einzelthread-No-Op-Sperre
 ```
 
 ---

@@ -4,7 +4,7 @@ title: Verum Studio
 description: "Un espace de travail graphique dans le navigateur pour l'édition Verum en local et sur nœud distant, le débogage VBC interactif, Proof Infoview, la promotion CBGR, les points de contrôle et la collaboration supervisée avec des agents."
 locale: "fr"
 canonicalId: "tooling/studio"
-canonicalSha256: "c75b60c37fc25c1c"
+canonicalSha256: "62625bf1153c3269"
 slug: "/fr/docs/tooling/studio"
 ---
 
@@ -30,9 +30,11 @@ target/release/verum-studio --workspace ./experiments \
   --proof ./target/release/verum-source-replay
 ```
 
-Ouvrez l'URL locale affichée par le processus. L'URL contient l'identifiant d'accès de
+Ouvrez l'URL affichée par le processus. L'URL contient l'identifiant d'accès de
 session ; gardez-la confidentielle. Les ressources de l'éditeur sont intégrées, de sorte que
-l'édition et l'exécution locale ne nécessitent ni CDN ni service Node.js actif.
+l'édition et l'exécution locale ne nécessitent ni CDN ni service Node.js actif. Pour héberger
+Studio sur un nœud distant de développement, de compilation ou GPU, passez `--host` et `--port`
+(voir [Hébergement local et sur nœud distant](#local-and-remote-node-hosting) ci-dessous).
 
 Sans jeton, Studio affiche une page de connexion. L'espace de travail ne s'ouvre qu'une fois
 que le serveur a accepté l'identifiant ; Échap ne permet pas de contourner cette étape. Le
@@ -773,7 +775,7 @@ de `verum_analyze` pour figer la même sélection. Un `operation_id` optionnel a
 opération conservée à son document d'entrée exact. Pour l'attacher à une déclaration
 particulière, le rapport du vérificateur doit également identifier cette déclaration par son
 nom, sa plage d'octets UTF-8 et son condensat. La révision du projet d'une exécution n'est
-actuellement pas enregistrée. Le dossier indique séparément la révision du projet du
+pas enregistrée. Le dossier indique séparément la révision du projet du
 compilateur. Utilisez **Inspecter les preuves de l'opération** dans Résultats lorsque
 l'éditeur correspond à l'entrée de l'opération.
 
@@ -911,7 +913,7 @@ Si le compilateur marque une expression avec des accents circonflexes et que la 
 entière correspond, Studio sélectionne cette expression. Par exemple, lorsqu'un diagnostic
 souligne les deux chiffres de `42`, le lien sélectionne les deux chiffres. Si le
 soulignement est absent ou ambigu, le lien place le curseur à la colonne signalée. Un
-emplacement dans une dépendance renvoie à la version actuellement ouverte ou présente sur
+emplacement dans une dépendance renvoie au tampon ouvert ou à la version sur
 disque.
 
 Un programme peut également afficher du texte dans ce format. Studio préserve la sortie

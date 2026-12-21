@@ -4,7 +4,7 @@ title: CLI コマンド
 description: "Verum ドキュメント: CLI コマンド。"
 locale: "ja"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "43303f1a35734c07"
+canonicalSha256: "29ef47539f38fa56"
 slug: "/ja/docs/reference/cli-commands"
 ---
 
@@ -51,6 +51,8 @@ slug: "/ja/docs/reference/cli-commands"
 プロジェクトをコンパイルします。
 
 フラグ:
+- `--profile <NAME>` — ビルドプロファイル名を指定します。
+- `--refs <managed|checked|mixed>` — 参照安全モード（`managed`、`checked`、または `mixed`）を指定します。
 - `--release` — リリースプロファイルでビルドします。
 - `--target <triple>` — クロスコンパイルを行います。
 - `--features <list>` — 機能フラグを有効化します。
@@ -59,11 +61,12 @@ slug: "/ja/docs/reference/cli-commands"
 - `--timings` — フェーズごとの所要時間レポートを出力します。
 - `--verify <strategy>` — 検証戦略を上書きします
   （`runtime | static | formal | fast | thorough | certified | synthesize`）。
-- `--smt-stats` — コンパイル後に SMT ルーティングのテレメトリを出力します。
+- `--smt-stats` — コンパイル後に検証ルーティングのテレメトリを出力します。
 - `--lto <thin|full>`、`--static-link`、`--strip`、`--strip-debug`。
 - `--emit-asm`、`--emit-llvm`、`--emit-bc`、`--emit-types`、`--emit-vbc`。
+- `--windows-subsystem <console|gui>` — Windows PE サブシステム（デフォルトは `console`、または `gui`。Windows 以外のターゲットでは無視されます）。
 - `--keep-temps` — 中間生成物を保持します。
-- `--deny-warnings`、`--strict-intrinsics`。
+- `--deny-warnings`、`--strict-intrinsics`、`--strict-codegen`、`--lenient`。
 - `-D <lint>`、`-W <lint>`、`-A <lint>`、`-F <lint>`。
 
 ### `verum run [FILE]` {#verum-run-file}
@@ -122,7 +125,7 @@ slug: "/ja/docs/reference/cli-commands"
 - `--release`。
 - `--nocapture` — stdout/stderr を抑制しません。
 - `--test-threads <N>` — `verum.toml` で `[test] parallel = true` が設定されている場合の並列ワーカー数（デフォルトは `--aot` で `2`、`--interp` でホスト CPU 数）。専用の rayon プールで処理されます。
-- `--coverage` — AOT テストバイナリで関数ごとのエントリカウンタによるカバレッジ計測を有効にします（外部ツール向けのプロファイルエクスポートは未実装です）。
+- `--coverage` — AOT テストバイナリで関数ごとのエントリカウンタによるカバレッジ計測を有効にします（外部プロファイルエクスポートなし）。
 
 出力:
 - `--format pretty|terse|json|junit|tap|sarif`（デフォルト `pretty`）。`json` は NDJSON（テストごとに 1 イベントとサマリー）です。`junit`、`tap`、`sarif` はプリアンブルを抑制し、CI 取り込み用に単一のパース可能なドキュメントを出力します。
@@ -241,7 +244,11 @@ Verum の静的解析スイートです。`verum.toml` の `[lint]` ブロック
 **予算とキャッシュ**:
 - `--budget <DURATION>` — プロジェクト全体のウォールクロック予算。これを超過するとビルドは失敗します。`120s`、`5m`、`1h`、または数値のみ（秒）を指定できます。
 - `--cache` — ディスク上の証明キャッシュ（デフォルトは `.verum/verify-cache`）への書き込みと読み込みを行います。
+- `--closure-cache` — 定理ごとの閉包ハッシュに基づく増分検証キャッシュを有効にします（デフォルトのルートは `target/.verum_cache/closure-hashes/`）。
+- `--closure-cache-root <PATH>` — 閉包キャッシュのルートディレクトリを上書きします（`--closure-cache` を暗黙的に有効にします）。
 - `--distributed-cache <URL>` — `s3://bucket/path` や `redis://host/` などの共有キャッシュを指定します。CI の実行をまたいだ証明再利用のために接続されます。
+- `--ladder` — `@verify(strategy)` 検証義務を型付き検証ラダーディスパッチャ経由でルーティングし、定理ごとの判定（`Closed`、`Open`、`DispatchPending`、`Timeout`）を出力します。
+- `--ladder-format <plain|json>` — `--ladder` の出力形式（デフォルトは `plain`）。
 
 **プロファイリング**:
 - `--profile` — 関数ごとの所要時間、ボトルネックカテゴリ、キャッシュ統計、順位付けされた推奨事項を表示します。実行終了時に出力されます。
@@ -277,11 +284,16 @@ Verum の静的解析スイートです。`verum.toml` の `[lint]` ブロック
 フラグ（特定の監査モード。1 つ選択）:
 - `--framework-axioms` — すべての `@framework(name, "citation")` マーカーをフレームワーク別にグループ化して列挙します。不正な形式のマーカーがある場合は非 0 で終了します。
 - `--kernel-rules` — `verum_kernel` が実装する 38 個のカーネル推論規則を出力します（監査者向けの TCB 列挙: Structural 9、Cubical 6、Refinement 4、Quotient 3、Inductive 3、SMT/Axiom 2、Diakrisis 11）。
+- `--kernel-recheck` / `--kernel-soundness` / `--trust-extension-report` — 証明アーティファクトの再チェック、カーネル健全性カバレッジの検査、および登録済み信頼拡張のレポート出力を行います。
+- `--external-prover-replay [--backend <BACKEND>] [--strict]` — エクスポートされたアーティファクトを設定済みの外部証明器に対してリプレイします。
+- `--differential-lean-checker` / `--differential-kernel` / `--differential-kernel-fuzz` — 独立したチェッカ実装間で証明書の判定結果を比較します。
+- `--codegen-attestation` / `--reflection-tower` / `--arch-discharges` / `--bridge-discharge` / `--bundle` — コード生成パスのアテステーション、リフレクションタワーのレベル、ATS-V アーキテクチャ放電、フレームワーク間ブリッジ放電を検査するか、統合監査バンドルを出力します。
+- `--dependent-theorems <AXIOM>` — 推移的な証明が `<AXIOM>` に依存するすべての定理を一覧表示します。
 - `--epsilon` — すべての `@enact(epsilon = …)` マーカーを ε プリミティブ別にグループ化して出力します（`--framework-axioms` の双対）。
 - `--coord` — 定理ごとの `(Framework, ν, τ)` MSFS 座標（デフォルトで有効。`--no-coord` で引数なし `audit` のデフォルト coord パスを無効化できます）。
 - `--accessibility` — `@accessibility(λ)` 注釈を持たない `@enact` / `EpsilonOf` マーカーを検出します（Diakrisis Axi-4 閉包チェック）。
-- `--hygiene` — V1 アドバイザリ: §13.2 の衛生テーブルに従い、認識されたすべての自己参照表面形式を提示します。
-- `--hygiene-strict` — V2 強制: すべてのトップレベル自由関数本体を走査し、生の `self` を検出します。メソッド以外の関数は `self` を束縛できません。`E_HYGIENE_UNFACTORED_SELF` 違反があれば非 0 で終了します。
+- `--hygiene` — 認識されたすべての自己参照表面形式を提示するアドバイザリチェックを実行します。
+- `--hygiene-strict` — すべてのトップレベル自由関数本体を走査して生の `self` を検出する厳格な強制チェックを実行します。メソッド以外の関数は `self` を束縛できません。`E_HYGIENE_UNFACTORED_SELF` 違反があれば非 0 で終了します。
 - `--owl2-classify` — OWL 2 分類監査（サブクラス閉包 + 循環 / 非交性違反）。
 - `--framework-conflicts` — 既知の非互換フレームワークペア（uip ⊥ univalence など）を検出します。競合があれば非 0 で終了します。
 - `--round-trip` — 定理ごとの 108.T ラウンドトリップステータス（Decidable / SemiDecidable / Undecidable）。
@@ -386,7 +398,7 @@ SMT 証明書の検査およびアダプターレポートです。構造的検�
 閉包ハッシュに基づく増分検証キャッシュです。サブコマンド:
 
 - `stat` — サマリー統計: エントリ数、サイズ、ヒット率。
-- `list` — 現在キャッシュされているすべての定理名。
+- `list` — キャッシュされているすべての定理名。
 - `get` — 単一レコード（フィンガープリント + 判定結果）。
 - `clear` — すべてのキャッシュエントリを削除します（冪等）。
 - `decide` — キャッシュを照会し、指定したフィンガープリントに対して Skip / Recheck を報告します。
@@ -706,15 +718,15 @@ cog 配布レジストリの操作を行います。
 
 ### `verum export --to <FORMAT>` / `verum export-proofs --to <FORMAT>` {#verum-export-to-verum-export-proofs-to}
 
-プロジェクト内のすべての `.vr` ファイルを走査し、すべてのトップレベルの axiom / theorem / lemma / corollary を収集して、選択した外部証明支援系向けのステートメントのみのファイルを出力します。`@framework(name, "citation")` マーカーも引き継がれるため、エクスポートされた成果物内で信頼境界が可視化されます。
+単一ソースファイル向けのバージョン付き型付き IR（`typed-ir`）、またはプロジェクト向けの OWL 2 関数構文オントロジー（`owl2-fs`）をエクスポートします。外部証明支援系ターゲット（`dedukti`、`coq`、`lean`、`agda`、`metamath`）は認識された上で、厳密にステートメントを保存する証明翻訳が利用できないため、出力ファイルの作成や置換を行う前に拒否されます。
 
-`verum export-proofs` は `verum export --to <F>` の完全なエイリアスです。[証明エクスポート](../verification/proof-export.md)および[検証 CLI ワークフロー](../verification/cli-workflow.md)を参照してください。
+`verum export-proofs` は同じ形式制限および証明ターゲット拒否を持つ `verum export` のエイリアスです。[証明エクスポート](../verification/proof-export.md)および[検証 CLI ワークフロー](../verification/cli-workflow.md)を参照してください。
 
 フラグ:
-- `--to <FORMAT>` — `dedukti | coq | lean | metamath`。
-- `-o <PATH>` / `--output <PATH>` — 出力ファイルパス（デフォルト: `certificates/<format>/export.<ext>`）。
-
-現在の出力は証明が admit されたステートメントのみであり、`verum_kernel` を通じた完全な証明項のエクスポートは未実装です。
+- `--to <FORMAT>` — `typed-ir`（バージョン付き型付き AST）または `owl2-fs`（オントロジー）。
+- `[FILE]` — `typed-ir` では必須のソースファイル、`owl2-fs` では未使用。
+- `-o <PATH>` / `--output <PATH>` — 出力ファイルパス（デフォルト: `typed-ir` では `<source>.vtir`、`owl2-fs` では `certificates/owl2-fs/export.ofn`）。
+- `--with-provenance` — `<output>.provenance.json` にオントロジーの来歴（provenance）サイドカーを出力します（チェック済み定理ではなくソースの帰属を記録します。`typed-ir` では未使用）。
 
 ### `verum foreign-import --from <SYSTEM> <FILE>` {#verum-foreign-import-from}
 
@@ -727,7 +739,7 @@ cog 配布レジストリの操作を行います。
 
 ### `verum import --from <FORMAT> <INPUT>` {#verum-import-from}
 
-知識ベース形式を Verum の型としてインポートします。現在サポートされているソースは **OWL 2** 関数構文（`--from owl2-fs`、`ofn` とも表記可能）です。インポータは、オントロジーのクラスと関係を Verum 宣言としてモデル化した `.vr` ファイル（デフォルト `<input>.vr`、`-o/--output` で上書き可能）を出力します。
+知識ベース形式を Verum の型としてインポートします。サポートされているソース形式は **OWL 2** 関数構文（`--from owl2-fs`、`ofn` とも表記可能）です。インポータは、オントロジーのクラスと関係を Verum 宣言としてモデル化した `.vr` ファイル（デフォルト `<input>.vr`、`-o/--output` で上書き可能）を出力します。
 
 ### `verum extract [FILE] [--output DIR]` {#verum-extract-file-output-dir}
 

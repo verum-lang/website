@@ -4,7 +4,7 @@ title: Verifikationspipeline
 description: "Das SMT-Verifikationssubsystem — VCGen, Routing, Portfolio, Beweisextraktions- und Replay-Grenze, Caching sowie Prüf-APIs des vertrauenswürdigen Kernels."
 locale: "de"
 canonicalId: "architecture/verification-pipeline"
-canonicalSha256: "bd9c167361eb1119"
+canonicalSha256: "35c91fec62bf29fd"
 slug: "/de/docs/architecture/verification-pipeline"
 ---
 
@@ -17,9 +17,9 @@ zwei Aufrufpunkte in der Kompilierungspipeline:
 :::note{title="Die Solver-Auswahl ist ein Implementierungsdetail"}
 Die Sprachschicht kommuniziert mit einem abstrakten SMT-Backend über das
 Adapter-Trait `SmtBackend`. Der Compiler verteilt Verifikationspflichten über
-den Capability-Router an einen oder mehrere Solver-Adapter; konkrete Solver-Namen
-im Folgenden beschreiben die aktuellen Adapter, nicht den Sprachvertrag von
-Verum.
+den Capability-Router an einen oder mehrere Solver-Adapter; die konkrete
+Adapter-Auswahl ist ein internes Implementierungsdetail und nicht Teil des
+Sprachvertrags von Verum.
 :::
 
 - **Phase 3a — Vertragsverifikation** — entlastet
@@ -278,7 +278,7 @@ erfolgreiche Prüfung in einer Repräsentation begründet keine Abdeckung der
 | `verify_full` | Zielbildung prüfen und den Beweistyp mit dem Ziel im induktionsfreien `CoreTerm`-Fragment vergleichen. |
 | `infer_with_inductives` | Mit einer expliziten Registry induktiver Deklarationen inferieren. |
 | `verify_with_inductives` | Zielbildung und einen Beweis gegen diese Registry prüfen. |
-| `replay_smt_cert` / `replay_smt_cert_with_obligation` | Einen `SmtCertificate`-Umschlag und den vom Aufrufer gelieferten Pflicht-Hash validieren und anschließend opake Solver-Spuren mit `KernelError::UnsupportedSmtCertificate` zurückweisen, bis eine geprüfte Regel-für-Regel-Rekonstruktion existiert. |
+| `replay_smt_cert` / `replay_smt_cert_with_obligation` | Einen `SmtCertificate`-Umschlag und den vom Aufrufer gelieferten Pflicht-Hash validieren und anschließend opake Solver-Spuren mit `KernelError::UnsupportedSmtCertificate` zurückweisen. |
 
 Die gewöhnliche induktive Elimination prüft die vollständige Zweigfamilie,
 die Konstruktor-Eigentümerschaft, die Parameterinstanziierung sowie rekursive
@@ -290,7 +290,7 @@ Containers geprüft wird, statt sie aus seinem Namen abzuleiten.
 
 Die Typkonversion bewahrt lexikalische Bindung und unterscheidet freie
 Variablen von gebundenen. Typparameter und Konstruktorfelder müssen das
-Universum der Deklaration respektieren. Das Deklarationsschema stellt noch
+Universum der Deklaration respektieren. Das Deklarationsschema stellt
 kein separates Universumsparameter-Teleskop für jeden Datentypparameter bereit.
 
 Deklarationen werden vor der Aufnahme geprüft. Transparente Definitionen müssen
@@ -306,8 +306,8 @@ Die Quotientenelimination unterstützt relationserhaltende Abbildungen in einen
 konstanten Ergebnistyp. `QuotElim` trägt einen expliziten `respect`-Beweis:
 in Relation stehende Eingaben müssen gleiche Ausgaben liefern. Bildung,
 Einführung, die Fallfunktion und dieser Beweis werden im Kernel geprüft. Ein
-echt abhängiges Quotientenmotiv wird zurückgewiesen, bis abhängige
-Transportkohärenz unterstützt wird. Der gewöhnliche Transport prüft, dass der
+echt abhängiges Quotientenmotiv wird zurückgewiesen, da abhängige
+Transportkohärenz außerhalb der unterstützten Kernel-Regeln liegt. Der gewöhnliche Transport prüft, dass der
 Pfad Typen in Relation setzt und der Wert seinen Quelltyp bewohnt.
 
 ### Vertrauenswürdige Rechenbasis (TCB) {#trusted-computing-base}
@@ -329,7 +329,7 @@ Unterscheidung zwischen Evidenz und Audit-Metadaten.
 ### Aktuelle Einschränkungen {#current-limitations}
 
 Höhere induktive Elimination wird zurückgewiesen, da die benannte Term-API
-die erforderliche Pfadkohärenz-Evidenz noch nicht prüft. Ihre Deklarations- und
+die erforderliche Pfadkohärenz-Evidenz nicht prüft. Ihre Deklarations- und
 Signaturdaten dürfen nicht als akzeptierter höherer induktiver Beweis
 interpretiert werden.
 
@@ -398,7 +398,7 @@ einer endlichen Folge expliziter Beta-, Let-, Projektions-,
 Identitätstransport- und Induktionsschritte. Die Regeln setzen die Korrektheit
 des Auswerters nicht voraus. Treibstofferschöpfung kann einen reduzierbaren Term
 zurücklassen, sodass Erreichbarkeit keine Normalität impliziert. Diese
-Ergebnisse begründen noch keine Typerhaltung oder Entsprechung zum Rust-Prüfer.
+Ergebnisse begründen keine Typerhaltung oder Entsprechung zum Rust-Prüfer.
 
 Ausführungsrichtlinien-Zertifikate prüfen zudem bedingte Aktions- und
 Fortsetzungsidentität, Erhaltung fremder Warteschlangen, Verweigerung von
@@ -2151,13 +2151,23 @@ und gibt seinen rechten Typ zurück. Nur reflexive Evidenz berechnet sich zum
 Quellwert. Verallgemeinerter kubischer Transport mit einer Regularitätsfläche
 wird von diesem benannten Term nicht unterstützt.
 
-Benannte `HComp` und `Glue` werden zurückgewiesen, da ihre Dimensionsbindung,
-partiellen Elemente und Kohärenzpflichten noch nicht geprüft werden. Ihre
-Rohsyntax kann keine Flächenreduktionen autorisieren. Die gemeinsame kanonische
-Flächenalgebra und ihr Gültigkeitsbereichs-Parser-Lowering sowie die gesonderte
-De-Morgan-Intervallalgebra mit explizitem Dimensionsbereich ersetzen jene
-Urteile nicht. Höhere induktive Elimination wird bis zur Unterstützung von
-Pfadkohärenz ebenfalls zurückgewiesen.
+Rohe benannte `CoreTerm::HComp` und `CoreTerm::Glue` werden zurückgewiesen
+(`UnsupportedCubical`), da allgemeine Dimensionsbindung, beliebige partielle
+Elemente und beliebige abhängige Verklebungsäquivalenzen außerhalb des benannten
+Kernprüfers liegen. Ihre Rohsyntax kann keine Flächenreduktionen autorisieren.
+Unabhängig davon stellt `crates/verum_kernel/src/total_glue.rs` abgeleitete
+strikte Glue-Regeln (`GlueIndex`, `TotalGlue`, `GlueEquivalence`, `GlueCover`,
+`PartialGlue`) für strikte Isomorphismen über dem beschränkten
+`Pi`/`Sigma`/`Path`-Fragment auf einer implizierten Fläche oder endlichen
+partiellen Überdeckung bereit, die Projektionen sowie Intervall- oder
+Termsubstitutionen über gewöhnliche Kernel-Urteile per Replay prüfen; diese
+abgeleiteten Regeln weisen weder beliebigen `CoreTerm::Glue`-Termen noch
+allgemeinen abhängigen Äquivalenzen Typisierungs- oder Reduktionsregeln zu. Die
+gemeinsame kanonische Flächenalgebra (`cofibration.rs`) und ihr
+bereichsgebundenes Parser-Lowering ersetzen zusammen mit der
+De-Morgan-Intervallalgebra (`interval.rs`) und dem expliziten Dimensionsbereich
+in `Context` keine allgemeine Kan-Komposition. Höhere induktive Elimination wird
+zurückgewiesen, da Pfadkohärenz-Evidenz nicht geprüft wird.
 
 Vollständige Korrektheit des benannten Kalküls und vollständige
 Ende-zu-Ende-Abdeckung von Oberflächenbeweisen sind nicht nachgewiesen.

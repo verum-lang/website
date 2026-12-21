@@ -4,7 +4,7 @@ title: Verum Studio
 description: "Un espacio de trabajo gráfico basado en navegador para edición local y en nodo remoto de Verum, depuración interactiva de VBC, Proof Infoview, promoción CBGR, puntos de control y colaboración revisada con agentes."
 locale: "es"
 canonicalId: "tooling/studio"
-canonicalSha256: "c75b60c37fc25c1c"
+canonicalSha256: "62625bf1153c3269"
 slug: "/es/docs/tooling/studio"
 ---
 
@@ -30,9 +30,11 @@ target/release/verum-studio --workspace ./experiments \
   --proof ./target/release/verum-source-replay
 ```
 
-Abra la URL local impresa por el proceso. La URL contiene la credencial de
+Abra la URL impresa por el proceso. La URL contiene la credencial de
 sesión; manténgala en privado. Los recursos del editor están empaquetados, por lo que la edición y la
-ejecución local no requieren un CDN ni un servicio Node.js en ejecución.
+ejecución local no requieren un CDN ni un servicio Node.js en ejecución. Para alojar Studio
+en un nodo remoto de desarrollo, compilación o GPU, pase `--host` y `--port` (véase
+[Alojamiento local y en nodo remoto](#local-and-remote-node-hosting) más abajo).
 
 Sin un token, Studio muestra una página de conexión. El espacio de trabajo solo se abre después de que
 el servidor acepte la credencial; Escape no omite ese paso. El token
@@ -735,7 +737,7 @@ La herramienta revisada `verum_evidence` acepta una ruta del espacio de trabajo 
 `verum_analyze` para fijar la misma selección. Un `operation_id` opcional adjunta
 una operación conservada a su documento de entrada exacto. Para adjuntarla a una declaración
 en particular, el informe del verificador también debe identificar esa declaración por nombre,
-rango de bytes UTF-8 y resumen criptográfico (digest). La revisión del proyecto de una ejecución actualmente no se registra.
+rango de bytes UTF-8 y resumen criptográfico (digest). La revisión del proyecto de una ejecución no se registra.
 El paquete informa por separado de la revisión del proyecto del compilador. Use
 **Inspeccionar evidencia de operación** en Resultados cuando el editor coincida con la
 entrada de la operación.
@@ -867,7 +869,7 @@ Si el compilador marca una expresión con acentos circunflejos y toda la línea 
 coincide, Studio selecciona esa expresión. Por ejemplo, cuando un diagnóstico
 subraya ambos dígitos de `42`, el enlace selecciona ambos dígitos. Si el subrayado
 falta o es ambiguo, el enlace sitúa el cursor en la columna informada.
-Una ubicación en una dependencia hace referencia a la versión actualmente abierta o en disco.
+Una ubicación en una dependencia hace referencia al búfer abierto o a la versión en disco.
 
 Un programa también puede imprimir texto en este formato. Studio conserva la
 salida original y el estado de la operación. Abrir una ubicación o una explicación deja el

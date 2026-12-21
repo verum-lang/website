@@ -13,7 +13,7 @@ chooses the implementation.
 ## Module status
 
 Each `core.collections.*` module carries an explicit conformance status
-so you know what you can rely on today versus what is still in flight.
+so you know what each module covers under the conformance suite.
 The status is the truth-table over the module's API surface as exercised
 by `core-tests/collections/<module>/` under both `verum test --interp`
 (Tier 0 VBC interpreter) and `verum test --aot` (Tier 1 LLVM AOT).
@@ -39,8 +39,8 @@ cover those operations, not every `List` method or another collection.
 | **complete** | Everything **stable** requires, plus the coverage bar the conformance inventory sets for its top mark: algebraic laws pinned by property tests, cross-stdlib integration verified, and the module's audit findings landed or routed. Completion also requires end-to-end checks in both the interpreter and native AOT backend; **stable** alone does not imply this. |
 | **stable** | The covered suite passes under the interpreter. Native coverage must be stated separately; this status does not establish backend parity. See the [shared status convention](./status-convention.md#status-keywords). |
 | **partial** | Only a subset of the API has measured coverage. Consult the backend-specific limitations before using it; a passing or unignored test alone is not a production-safety guarantee. |
-| **regression-only** | Module is gated by upstream stdlib / language-level defects. Public-API tests do not pass yet — only `@ignore`d regressions exist to lock the bug shapes. Avoid in production until promoted. |
-| **undocumented** | Documentation in this reference is authoritative, but the module has not yet been routed through the `core-tests/` conformance suite. The current page is a best-effort snapshot of the source; it may drift from runtime behaviour. |
+| **regression-only** | Module is gated by upstream stdlib / language-level defects. Public-API tests remain disabled; only `@ignore`d regressions lock the defect shapes. Do not use in production. |
+| **undocumented** | Documentation in this reference is authoritative, and the module is not routed through the `core-tests/` conformance suite. The current page is a best-effort snapshot of the source; it may drift from runtime behaviour. |
 | **unverified** | The conformance suite has not been run against this module, so nothing on its row is a measurement. Distinct from **undocumented**: the module IS routed into `core-tests/`, but no result has been recorded since the liveness check that began demanding one. |
 
 | Module | Status | Conformance suite |
@@ -54,12 +54,12 @@ cover those operations, not every `List` method or another collection.
 | `btree.vr` | partial | The interpreter supports insertion, mutable lookup and removal on populated maps. Tests exercise root splits, merging, and ordering of user-defined keys. [B-tree tests](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) |
 | `slice.vr` | **partial** | [core-tests/collections/slice](https://github.com/verum-lang/verum/tree/main/core-tests/collections/slice) — borrowed access, searching by key, stable ordering of affine elements, successive chunks and the first result of window and split iterators are covered in the interpreter. [Slice utilities](#slice-utilities-slice-vr) |
 | `lru.vr` | **partial** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) — recency, collisions and owned replacement values are covered in the interpreter. [Caches](#caches) |
-| `ttl_cache.vr` | **regression-only** | [core-tests/collections/ttl_cache](https://github.com/verum-lang/verum/tree/main/core-tests/collections/ttl_cache) — live value borrowing, deadline expiry, purging and capacity eviction are exercised in the interpreter; inventory status remains `regression-only` pending promotion. [Caches](#caches) |
-| `bloom.vr`          | **regression-only** | [core-tests/collections/bloom](https://github.com/verum-lang/verum/tree/main/core-tests/collections/bloom) — `BloomFilter.try_new` and the error variants are covered.  |
+| `ttl_cache.vr` | **regression-only** | [core-tests/collections/ttl_cache](https://github.com/verum-lang/verum/tree/main/core-tests/collections/ttl_cache) — live value borrowing, deadline expiry, purging and capacity eviction are exercised in the interpreter; inventory status is `regression-only`. [Caches](#caches) |
+| `bloom.vr`          | **partial** | [core-tests/collections/bloom](https://github.com/verum-lang/verum/tree/main/core-tests/collections/bloom) — constructors, membership, counters, reset, `BloomFilter.try_new` and the error variants are covered.  |
 | `hyperloglog.vr`    | **partial** | [core-tests/collections/hyperloglog](https://github.com/verum-lang/verum/tree/main/core-tests/collections/hyperloglog) — the constructors, the precision constants, the error variant and the precision-mismatch case of `merge` are all covered.  |
 | `count_min.vr`      | **partial** | [core-tests/collections/count_min](https://github.com/verum-lang/verum/tree/main/core-tests/collections/count_min) — construction and the error algebra are covered.  |
 | `reservoir.vr` | **unverified** | [core-tests/collections/reservoir](https://github.com/verum-lang/verum/tree/main/core-tests/collections/reservoir) — [Reservoir](#reservoir) covers filling, uniform replacement, ownership, reset and the stream-count limit; inventory status is `unverified`. |
-| `consistent_hash.vr`| **partial** | [core-tests/collections/consistent_hash](https://github.com/verum-lang/verum/tree/main/core-tests/collections/consistent_hash) — empty-ring surface (`new`, `with_virtual_nodes`, `node_count`, `position_count`, `node_for_key`, `nodes_for_key`, `DEFAULT_VIRTUAL_NODES`) is covered; `add_node` integration remains deferred pending `Text.from` reachability. |
+| `consistent_hash.vr`| **partial** | [core-tests/collections/consistent_hash](https://github.com/verum-lang/verum/tree/main/core-tests/collections/consistent_hash) — empty-ring surface (`new`, `with_virtual_nodes`, `node_count`, `position_count`, `node_for_key`, `nodes_for_key`, `DEFAULT_VIRTUAL_NODES`) is covered; `add_node` integration is not covered in the conformance suite. |
 | `adjacency_list.vr` | **partial** | [core-tests/collections/adjacency_list](https://github.com/verum-lang/verum/tree/main/core-tests/collections/adjacency_list) — isolated vertices, parallel edges, self-loops and borrowed edge lists are covered in the interpreter. [Graph collections](#graph-collections) |
 | `alias_sampler.vr`  | **regression-only** | [core-tests/collections/alias_sampler](https://github.com/verum-lang/verum/tree/main/core-tests/collections/alias_sampler) — `AliasSampler` construction is gated on RNG and wrapper-record layout; `AliasError` variants are covered. |
 | `toposort.vr` | **unverified** | [core-tests/collections/toposort](https://github.com/verum-lang/verum/tree/main/core-tests/collections/toposort) — [Graph collections](#graph-collections) describes dependency order, collisions, duplicate edges, cycles and consuming traversal; inventory status is `unverified`. |
@@ -117,7 +117,8 @@ the interpreter.
 | `deque.vr` | `Deque<T>` + `DequeIter`, `DequeDrain` |
 | `heap.vr` | `BinaryHeap<T>`, `MinHeap<T>`, `HeapDrainSorted`, `Reverse<T>` |
 | `btree.vr` | `BTreeMap<K,V>`, `BTreeSet<T>`, `BTreeEntry`, range iterators |
-| `slice.vr` | slice utilities — `slice_iter`, `chunks`, `windows`, `split_at` |
+| `slice.vr` | slice utilities — `SliceIter`, `SliceIterMut`, `Chunks`, `ChunksExact`, `Windows` |
+| `graph.vr` | graph edge vocabulary — `Edge<V, L>`, `UEdge<V>` |
 
 ### Caches + probabilistic sketches
 
@@ -493,7 +494,7 @@ removing or clearing entries, reserving capacity, shrinking, or otherwise
 rebuilding its table. These operations can remove or relocate slots.
 Changing the stored value through `&mut V` does not permit a concurrent
 change to the map's structure. This is a validity requirement; it is not
-a claim that every stale-reference use is currently detected.
+a claim that every stale-reference use is detected.
 
 ### Mutation
 
@@ -514,7 +515,7 @@ Focused interpreter checks cover present and missing keys, scalar replacement
 through `get_mut`, and mutation inside nested variant values. A subsequent
 `get` observes the changed entry. This does not establish complete Map support.
 
-The source methods and runtime representation do not yet share one
+The source methods and runtime representation do not share one
 entry layout: the source uses slots containing key, value, hash and probe
 distance, while the interpreter stores key/value pairs.
 
@@ -594,8 +595,8 @@ fn main() {
 
 **Iteration order is UNSPECIFIED.** `Map` is open-addressed with
 tombstones and `resize` moves entries, so the order is a function of
-hashes and of the insert history — measured: inserting
-`zebra, apple, mango, kiwi` and iterating the keys gives
+hashes and of the insert history — for example, inserting
+`zebra, apple, mango, kiwi` and iterating the keys can yield
 `mango kiwi apple zebra`. Nothing in `core/collections/map.vr` promises
 otherwise, and the `Hash` impl below is deliberately order-independent
 for the same reason. Sort the keys when you need an order, and never
@@ -1152,8 +1153,8 @@ let recent_total: Float = last_minute.iter().map(|m| m.value).sum();
 >
 > Slice-only methods — `eq_slice`, `cmp_slice`, `to_list`,
 > `binary_search`, `partition_point`, `position` / `rposition`,
-> `is_sorted`, `starts_with` / `ends_with` — remain limited until `&[T]`
-> receives dedicated slice method dispatch across all call sites.
+> `is_sorted`, `starts_with` / `ends_with` — remain limited because `&[T]`
+> shares the `List` runtime dispatch kind at those call sites.
 
 `&[T]` is the shared type for "borrowed view of a contiguous run of
 `T`". All collections' `.iter()` and indexing yield slices where it
@@ -1251,11 +1252,11 @@ On macOS, native compilation can also reject the slice method target for
 | Collection | Default implementation | Notes |
 |---|---|---|
 | `List<T>` | growable contiguous buffer, factor = 2 | `@repr(contiguous, growth = N)` overrideable |
-| `Map<K,V>` | Robin Hood probing in source; separate interpreter storage | See [Map support](#map-support); one shared entry representation is not yet established. |
+| `Map<K,V>` | Robin Hood probing in source; separate interpreter storage | See [Map support](#map-support); source and interpreter use distinct entry representations. |
 | `Set<T>` | Swiss-set | same as `Map` |
 | `BTreeMap<K,V>` | B-tree of minimum degree 6 | up to eleven keys per node |
 | `BTreeSet<T>` | `BTreeMap<T, ()>` | ordered by `T: Ord` |
-| `BinaryHeap<T>` | array-backed binary heap | 4-ary pending evaluation |
+| `BinaryHeap<T>` | array-backed binary heap | binary layout |
 | `Deque<T>` | ring buffer | rotation is pointer-update only |
 
 ---
@@ -1264,6 +1265,7 @@ On macOS, native compilation can also reject the slice method target for
 
 - **[base](/docs/stdlib/base)** — `Iterator` protocol and adapters.
 - **[text](/docs/stdlib/text)** — `Text` (semantic "collection of Unicode scalars").
+- **[math](/docs/stdlib/math)** — fixed-width bit-vectors (`core.math.bitvec.BitVec`) and mathematical collections.
 - **[sync](/docs/stdlib/sync)** — locking wrappers (`Mutex<List<T>>`, etc.).
 - **[Language → patterns](/docs/language/patterns)** — slice, record, rest patterns over these types.
 
@@ -1568,10 +1570,10 @@ relevant API and execution backend.
 
 ## Collection architecture
 
-Not every collection is equally ready. This is what works today under
-the interpreter, and what to reach for instead where it does not.
+Coverage differs across collection modules under the interpreter; the table
+summarizes supported surfaces and known limitations.
 
-| Module | State | What does not work yet |
+| Module | State | Known limitations |
 |---|---|---|
 | `lru` | stable | — |
 | `deque` | stable | — |
@@ -1588,9 +1590,8 @@ the interpreter, and what to reach for instead where it does not.
 | `bloom` / `hyperloglog` / `count_min` | limited | the hashing helper they share does not resolve across module boundaries |
 | `alias_sampler` | limited | construction is blocked by the same resolution defect |
 
-The three probabilistic structures and `alias_sampler` share ONE cause,
-not four: a call that crosses a module boundary is resolved by numeric
-id within the producing module, so a stdlib body reached transitively —
-one whose home module the program never mounted directly — can land on
-an unrelated function. It is a single fix, and closing it moves all
-four at once.
+The three probabilistic structures and `alias_sampler` share one cause:
+a call that crosses a module boundary is resolved by numeric id within the
+producing module, so a stdlib body reached transitively — one whose home
+module the program never mounted directly — can land on an unrelated
+function. All four share that cross-module call-resolution limitation.

@@ -4,7 +4,7 @@ title: "キュービカル型理論と HoTT"
 description: "Verum ドキュメント: キュービカル型理論と HoTT。"
 locale: "ja"
 canonicalId: "verification/cubical-hott"
-canonicalSha256: "0d29915d9268007c"
+canonicalSha256: "98b6e00b6648cb8b"
 slug: "/ja/docs/verification/cubical-hott"
 ---
 
@@ -33,7 +33,7 @@ public fn probe_scalar_point() -> Int {
 
 関数 `core.math.hott.happly<A: Copy, B>(f, g, p, x)` は、2 つの関数間のパスを受け取り、`A` 型の点 `x` で適用します。パスの評価ではその点を繰り返し使用することがあります。`Copy` 境界は、排他参照が結果を通じて複製されるのを防ぎます。
 
-`core.math.cubical.Square<A>` の引数は、4 つの角 `a00, a01, a10, a11` から始まります。上辺は `a00` から `a01` へ、下辺は `a10` から `a11` へ、左辺は `a00` から `a10` へ、右辺は `a01` から `a11` へ向かいます。現在、ソースチェッカーはこの境界で反転した辺を受け入れます。
+`core.math.cubical.Square<A>` の引数は、4 つの角 `a00, a01, a10, a11` から始まります。上辺は `a00` から `a01` へ、下辺は `a10` から `a11` へ、左辺は `a00` から `a10` へ、右辺は `a01` から `a11` へ向かいます。ソースチェッカーはこの境界で反転した辺を受け入れます。
 
 ## なぜキュービカルなのか {#why-cubical}
 
@@ -53,17 +53,17 @@ public fn probe_scalar_point() -> Int {
 public type HottPath<A>(a: A, b: A) is @builtin_path;
 
 // 反射律
-public fn refl<A>(x: A) -> HottPath<A>(x, x) {
+public pure fn refl<A>(x: A) -> HottPath<A>(x, x) {
     @builtin_refl(x)
 }
 
 // 逆パス（対称律）
-public fn sym<A>(a: A, b: A, p: HottPath<A>(a, b)) -> HottPath<A>(b, a) {
+public pure fn sym<A>(a: A, b: A, p: HottPath<A>(a, b)) -> HottPath<A>(b, a) {
     @builtin_sym(p)
 }
 
 // 連結（推移律）
-public fn trans<A>(a: A, b: A, c: A, p: HottPath<A>(a, b), q: HottPath<A>(b, c)) -> HottPath<A>(a, c) {
+public pure fn trans<A>(a: A, b: A, c: A, p: HottPath<A>(a, b), q: HottPath<A>(b, c)) -> HottPath<A>(a, c) {
     @builtin_trans(p, q)
 }
 ```
@@ -93,7 +93,7 @@ fn endpoint_laws() -> Bool {
 トランスポートは型レベルのパスに沿って値を移動します。
 
 ```verum
-fn transport<A: Type, B: Type>(p: HottPath<Type>(A, B), x: A) -> B {
+public pure fn transport<A, B>(p: HottPath<Type>(A, B), x: A) -> B {
     @builtin_transport(p, x)
 }
 ```
@@ -158,17 +158,22 @@ let n: Nat = transport(p, 42);
 
 名前付きカーネルは、`crates/verum_kernel/src/support.rs::normalize_core` において反射性に対する通常の `Transport` および反射的 `PathOver` 簡約を実装しています。これらの規則は、完全な Kan フィブレーション性（Kan-fibrancy）の義務を確立するものではありません。
 
-名前付き `HComp` と `Glue` は `UnsupportedCubical` エラーで拒否されます。診断情報のために構文は保持されていますが、型付けも正規化も変数名を面証拠（face evidence）として解釈しません。サポートされた実装には、型付き区間コンテキスト、部分要素、境界一致、およびチェック済み接着同値（gluing equivalences）が必要です。抽象的なエクスポート規則スキーマやカタログ項目だけでは、名前付きカーネルによる受理は確立されません。
+生の名前付き `CoreTerm::HComp` と `CoreTerm::Glue` は `UnsupportedCubical` エラーで拒否されます。診断情報のために構文は保持されていますが、型付けも正規化も変数名を面証拠（face evidence）として解釈せず、任意の `CoreTerm::HComp` や `CoreTerm::Glue` 項に一般規則を割り当てることもありません。抽象的なエクスポート規則スキーマやカタログ項目だけでは、名前付きカーネルによる受理は確立されません。
 
 `crates/verum_kernel/src/cofibration.rs` の面代数（face algebra）は、正規の有限ジョイン、ミート、含意、および端点制限を提供します。その不変正規形は、矛盾、重複節、吸収節を除去します。検証パーサーは、簡約中に消滅する次元も含め、言及されたすべての次元を明示的なスコープに対してチェックした後にのみ、この共有代数へローワリングします。これは面論理式をチェックするものであり、キュービカル項の残りの義務を解決するものではありません。特に、`(i = 0) ∨ (i = 1)` は区間全体ではありません。
 
-`crates/verum_kernel/src/interval.rs` は独立したド・モルガン区間代数（端点、次元、ミート、ジョイン、対合、代入）を提供します。その正規式は `i ∧ ~i ≠ 0` および `i ∨ ~i ≠ 1` を保持します。区間を真偽値として扱うとキュービカル推論が無効になるためです。端点射影は区間式を共有面代数へ写像します。`Context::extend_dimension` と `Context::check_interval` は独立した次元名前空間をチェックします。`Context::assume_face` はスコープ付き面仮定を追加し、`entails_face` は被覆性を、`intervals_equal` は仮定のすべての選言肢のもとでの区間等価性をチェックします。自由次元は完全なド・モルガン構造を保持し、端点のみでの一致では不十分です。矛盾する仮定のもとでもスコープエラーは拒否されます。面上の一般区間代入は端点射影と可換です。
+`crates/verum_kernel/src/interval.rs` は独立したド・モルガン区間代数（端点、次元、ミート、ジョイン、対合、代入）を提供します。その正規式は `i ∧ ~i ≠ 0` および `i ∨ ~i ≠ 1` を保持します。区間を真偽値として扱うとキュービカル推論が無効になるためです。端点射影は区間式を共有面代数へ写像します。`Context::extend_dimension` と `Context::check_interval` は `crates/verum_kernel/src/ctx.rs` 内の独立した次元名前空間をチェックします。`Context::assume_face` はスコープ付き面仮定を追加し、`entails_face` は被覆性を、`intervals_equal` は仮定のすべての選言肢のもとでの区間等価性をチェックします。自由次元は完全なド・モルガン構造を保持し、端点のみでの一致では不十分です。矛盾する仮定のもとでもスコープエラーは拒否されます。面上の一般区間代入は端点射影と可換です。
 
-区間式はファイブラント宇宙における通常の項ではありません。これらのライブラリ判断は、`HComp` や `Glue` を受理するために必要なキュービカルパス束縛子、部分要素、および項値境界の等価性をまだ提供していません。
+生の `CoreTerm::Glue` とは別に、`crates/verum_kernel/src/total_glue.rs` は有界な `Pi`/`Sigma`/`Path` フラグメント（入力あたり最大 256 AST ノード、ネスト深さ最大 16、空の公理レジストリ、および一致する閉じた宇宙レベル）に対する**導出厳密 Glue 規則**を提供します。
+
+- **全面（`GlueIndex` / `TotalGlue`）:** `GlueIndex::introduce` は無矛盾な `Context` 内で含意される面上の厳密同型（`f : T → A`、`g : A → T`、定義的切断、レトラクション、および三角コヒーレンス）をチェックし、チェック済みの `Sigma`-グラフ証人を返します。その `TotalGlue::unglue` および `GlueIndex::unglue_function` は通常の `Pi`/`Sigma`/`Path` 判断を通じてリプレイされます。`GlueIndex::unglue_from_equivalence` は、特殊化された `GlueEquivalence` のすべてのフィールド（`forward`、`backward`、`fwd`、`bwd`、およびネストされた `GlueHalfAdjoint` の `proof`）を厳密な定義的パスに対して検証した上で `T → A` を導出します。
+- **有限部分被覆（`GlueCover` / `PartialGlue`）:** `GlueCover::introduce` は、スコープ付きの面を被覆する有限の壁システム（合計最大 8 節、節あたり最大 16 リテラル）を伴う大域的なキャリアおよび基底をチェックし、正確な壁被覆と、空でないすべての壁の交差にわたるファイバー・両写像・点上のペアワイズ重複一致を検証します。また、リプレイ可能な `GlueAgreement` パスを備えた大域射影（`project`）、単一壁制限（`restrict`）、区間再添字付け（`reindex`）、パラメータ抽象化（`unglue_function`）、および項インスタンス化（`instantiate`）をサポートします。
+
+区間式はファイブラント宇宙における通常の項ではありません。これらの導出厳密 Glue 規則は、有界な `Pi`/`Sigma`/`Path` フラグメントにおける厳密同型のみをカバーするものであり、一般的なキュービカルパス束縛子、一般的な `HComp` Kan 合成、任意の依存同値、あるいは生の `CoreTerm::Glue` や VBC ランタイム値に対する型付け規則・簡約規則を提供するものではありません。
 
 名前付き項 `Transport(p, x)` は `p : Path(Type(u), A, B)` および `x : A` を要求し、`B` 型の項を返します。`p` が `Refl(A)` に正規化される場合にのみ `x` へ簡約されます。中立パス（neutral paths）は明示的なまま残ります。`i1`、`true`、`1` などのローカル名は計算上の権限を持ちません。シリアライズされた名前付き項は `path` と `value` フィールドを持つ `Transport` タグを使用し、正則性引数を持つレガシーな `Transp` ペイロードは拒否されます。
 
-この演算は一般化されたキュービカル `transp` を実装するものではありません。その演算には、[Cubical Agda transport rules](https://agda.readthedocs.io/en/latest/language/cubical.html#transport) に記述されているような型付き区間と指定された面上の定数性判断が必要です。現在、名前付きカーネルはその判断を提供していません。その反射性規則は通常の同一性除去（identity elimination）に属するものであり、Cubical Agda の定義的等価性として提示してはなりません。
+この演算は一般化されたキュービカル `transp` を実装するものではありません。その演算には、[Cubical Agda transport rules](https://agda.readthedocs.io/en/latest/language/cubical.html#transport) に記述されているような型付き区間と指定された面上の定数性判断が必要です。名前付きカーネルはその判断を提供していません。その反射性規則は通常の同一性除去（identity elimination）に属するものであり、Cubical Agda の定義的等価性として提示してはなりません。
 
 `PathOver(M, p, x, y)` について、名前付きカーネルは証拠 `p : Path(B, a, b)`、族 `M : B → U`、および端点 `x : M(a)`、`y : M(b)` を要求します。パス型アノテーションでパス証拠を代用することはできません。`PathOver(M, Refl(a), x, y)` は同質パス `Path(M(a), x, y)` に簡約されます。それ以外では中立なループの端点が一致していても、この簡約は許可されません。これは [A Cubical Approach to Synthetic Homotopy Theory](https://dlicata.wescreates.wesleyan.edu/pubs/lb15cubicalsynth/lb15cubicalsynth.pdf) で記述されている依存パスの反射的ケースです。高次帰納的除去は、そのパスコヒーレンス証拠がチェックされるまで引き続き拒否されます。[現在の制限事項](/ja/docs/architecture/verification-pipeline#current-limitations)を参照してください。
 
@@ -231,7 +236,7 @@ theorem circle_loop_squared_is_refl():
 - パス簡約（上記の箇条書きの 8 規則）
 - `refl` / `ua(e)` / `sym(ua(e))` に沿ったトランスポート正規化
 - パスケース分岐に対する HIT コヒーレンスチェック
-- Glue 型が完全に着地した際の glue / unglue 簡約
+- キュービカル正規化器における glue / unglue 簡約
 
 ルーティングについては `verum_smt/src/cubical_tactic.rs` を参照してください。
 

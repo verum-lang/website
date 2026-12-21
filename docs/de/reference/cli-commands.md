@@ -4,7 +4,7 @@ title: CLI-Befehle
 description: "Verum-Dokumentation: CLI-Befehle."
 locale: "de"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "43303f1a35734c07"
+canonicalSha256: "29ef47539f38fa56"
 slug: "/de/docs/reference/cli-commands"
 ---
 
@@ -52,6 +52,8 @@ Flags:
 Kompiliert das Projekt.
 
 Flags:
+- `--profile <NAME>` — Build-Profilname.
+- `--refs <managed|checked|mixed>` — Referenzsicherheitsmodus (`managed`, `checked` oder `mixed`).
 - `--release` — Release-Profil.
 - `--target <triple>` — Cross-Kompilierung.
 - `--features <list>` — aktiviert Features.
@@ -60,11 +62,12 @@ Flags:
 - `--timings` — Zeitbericht pro Compiler-Phase.
 - `--verify <strategy>` — überschreibt die Verifikationsstrategie
   (`runtime | static | formal | fast | thorough | certified | synthesize`).
-- `--smt-stats` — gibt SMT-Routing-Telemetrie nach der Kompilierung aus.
+- `--smt-stats` — gibt Verifikations-Routing-Telemetrie nach der Kompilierung aus.
 - `--lto <thin|full>`, `--static-link`, `--strip`, `--strip-debug`.
 - `--emit-asm`, `--emit-llvm`, `--emit-bc`, `--emit-types`, `--emit-vbc`.
+- `--windows-subsystem <console|gui>` — Windows-PE-Subsystem (Standard `console` oder `gui`; auf Nicht-Windows-Zielen ignoriert).
 - `--keep-temps` — behält Zwischenartefakte bei.
-- `--deny-warnings`, `--strict-intrinsics`.
+- `--deny-warnings`, `--strict-intrinsics`, `--strict-codegen`, `--lenient`.
 - `-D <lint>`, `-W <lint>`, `-A <lint>`, `-F <lint>`.
 
 ### `verum run [FILE]` {#verum-run-file}
@@ -158,7 +161,7 @@ Laufzeit:
 - `--release`.
 - `--nocapture` — unterdrückt `stdout`/`stderr` nicht.
 - `--test-threads <N>` — Anzahl paralleler Worker bei `[test] parallel = true` in `verum.toml` (Standard `2` für `--aot` und Host-CPU-Anzahl für `--interp`). Wird über einen dedizierten Rayon-Pool gesteuert.
-- `--coverage` — aktiviert funktionsbezogene Eintrittszähler-Instrumentierung auf AOT-Test-Binaries (Profilexport für externe Werkzeuge ist noch nicht implementiert).
+- `--coverage` — aktiviert funktionsbezogene Eintrittszähler-Instrumentierung auf AOT-Test-Binaries (ohne externen Profilexport).
 
 Ausgabe:
 - `--format pretty|terse|json|junit|tap|sarif` (Standard `pretty`).
@@ -346,9 +349,17 @@ Projekt, wenn `FILE` weggelassen wird). Siehe auch
   fehl. Akzeptiert `120s`, `5m`, `1h` oder eine reine Zahl (Sekunden).
 - `--cache` — befüllt und liest den Festplatten-Beweis-Cache (Standard unter
   `.verum/verify-cache`).
+- `--closure-cache` — aktiviert den inkrementellen Verifikations-Cache pro Theorem
+  auf Basis von Closure-Hashes (Standardverzeichnis `target/.verum_cache/closure-hashes/`).
+- `--closure-cache-root <PATH>` — überschreibt das Wurzelverzeichnis des
+  Closure-Caches (impliziert `--closure-cache`).
 - `--distributed-cache <URL>` — gibt einen gemeinsamen Cache an, z. B.
   `s3://bucket/path` oder `redis://host/`. Durchgereicht für CI-Beweiswiederverwendung
   über Läufe hinweg.
+- `--ladder` — leitet `@verify(strategy)`-Verpflichtungen über den typisierten
+  Verifikationsleiter-Dispatcher und gibt Urteile pro Theorem aus (`Closed`,
+  `Open`, `DispatchPending`, `Timeout`).
+- `--ladder-format <plain|json>` — Ausgabeformat für `--ladder` (Standard `plain`).
 
 **Profiling**:
 - `--profile` — Laufzeiten pro Funktion, Engpasskategorien, Cache-Statistiken,
@@ -402,15 +413,28 @@ Flags (spezifische Audit-Modi; einen auswählen):
   aus (auditororientierte TCB-Aufzählung: 9 Structural,
   6 Cubical, 4 Refinement, 3 Quotient, 3 Inductive, 2 SMT/Axiom,
   11 Diakrisis).
+- `--kernel-recheck` / `--kernel-soundness` / `--trust-extension-report` —
+  prüft Beweisartefakte erneut, untersucht die Abdeckung der Kernel-Korrektheit
+  und berichtet registrierte Vertrauenserweiterungen.
+- `--external-prover-replay [--backend <BACKEND>] [--strict]` — spielt
+  exportierte Artefakte gegen konfigurierte externe Beweiser erneut ab.
+- `--differential-lean-checker` / `--differential-kernel` / `--differential-kernel-fuzz` —
+  vergleicht Zertifikatsurteile über unabhängige Prüfer-Implementierungen hinweg.
+- `--codegen-attestation` / `--reflection-tower` / `--arch-discharges` / `--bridge-discharge` / `--bundle` —
+  untersucht die Codegen-Pass-Attestierung, Ebenen des Reflexionsturms,
+  ATS-V-Architekturentlastungen, rahmenübergreifende Brückenentlastungen oder
+  gibt das kombinierte Audit-Paket aus.
+- `--dependent-theorems <AXIOM>` — listet jedes Theorem auf, dessen transitiver
+  Beweis von `<AXIOM>` abhängt.
 - `--epsilon` — jeden `@enact(epsilon = …)`-Marker gruppiert nach
   ε-Primitiv (dual zu `--framework-axioms`).
 - `--coord` — MSFS-Koordinate `(Framework, ν, τ)` pro Theorem
   (standardmäßig aktiv; `--no-coord` deaktiviert den Standard-Coord-Durchlauf des bloßen `audit`).
 - `--accessibility` — `@enact`- / `EpsilonOf`-Marker ohne
   `@accessibility(λ)`-Annotation (Diakrisis-Axi-4-Abschlussprüfung).
-- `--hygiene` — V1-Hinweis: zeigt jede erkannte selbstreferenzielle
-  Oberflächenform an (gemäß der Hygienetabelle in §13.2).
-- `--hygiene-strict` — V2-Durchsetzung: durchläuft jeden Rumpf einer freien Top-Level-Funktion
+- `--hygiene` — beratende Prüfung, die jede erkannte selbstreferenzielle
+  Oberflächenform meldet.
+- `--hygiene-strict` — strikte Durchsetzung: durchläuft jeden Rumpf einer freien Top-Level-Funktion
   nach rohem `self`; Nicht-Methoden-Funktionen dürfen `self` rechtmäßig nicht
   binden. Exit-Code ungleich null bei `E_HYGIENE_UNFACTORED_SELF`-Verstößen.
 - `--owl2-classify` — OWL-2-Klassifikationsaudit (Unterklassen-Abschluss +
@@ -562,7 +586,7 @@ Unterbefehle: `replay`, `cross-check`, `formats`, `backends`.
 Inkrementeller Verifikations-Cache auf Basis von Closure-Hashes. Unterbefehle:
 
 - `stat` — Zusammenfassungsstatistiken: Einträge, Größe, Trefferquote.
-- `list` — jeder derzeit zwischengespeicherte Theoremname.
+- `list` — jeder zwischengespeicherte Theoremname.
 - `get` — ein einzelner Datensatz (Fingerabdruck + Urteil).
 - `clear` — entfernt jeden Cache-Eintrag (idempotent).
 - `decide` — fragt den Cache ab: meldet `Skip` / `Recheck` für den angegebenen
@@ -953,24 +977,26 @@ Flags:
 
 ### `verum export --to <FORMAT>` / `verum export-proofs --to <FORMAT>` {#verum-export-to-verum-export-proofs-to}
 
-Durchläuft jede `.vr`-Datei im Projekt, sammelt jedes Top-Level-Axiom /
--Theorem / -Lemma / -Korollar ein und erzeugt eine reine Aussagendatei
-für den gewählten externen Beweisassistenten. `@framework(name, "citation")`-Marker
-werden mitgeführt, sodass die Vertrauensgrenze im exportierten Artefakt
-sichtbar bleibt.
+Exportiert versionierte typisierte IR (`typed-ir`) für eine einzelne
+Quelldatei oder eine Ontologie in funktionaler OWL-2-Syntax (`owl2-fs`) für
+ein Projekt. Fremde Beweisassistenten-Ziele (`dedukti`, `coq`, `lean`, `agda`,
+`metamath`) werden erkannt und zurückgewiesen, bevor Ausgabedateien angelegt
+oder ersetzt werden, da keine exakte aussagenerhaltende Beweisübersetzung
+verfügbar ist.
 
-`verum export-proofs` ist ein exakter Alias für `verum export --to <F>` —
-siehe [Beweisexport](../verification/proof-export.md) und
+`verum export-proofs` ist ein Alias für `verum export` mit denselben
+Formatbeschränkungen und derselben Zurückweisung fremder Beweisziele — siehe
+[Beweisexport](../verification/proof-export.md) und
 [Verifikations-CLI-Workflow](../verification/cli-workflow.md).
 
 Flags:
-- `--to <FORMAT>` — `dedukti | coq | lean | metamath`.
-- `-o <PATH>` / `--output <PATH>` — Ausgabedateipfad (Standard:
-  `certificates/<format>/export.<ext>`).
-
-Die Ausgabe umfasst derzeit nur Aussagen mit zugestandenen (`admitted`)
-Beweisen; der vollständige Export von Beweistermen über `verum_kernel` ist noch
-nicht implementiert.
+- `--to <FORMAT>` — `typed-ir` (versionierter typisierter AST) oder `owl2-fs` (Ontologie).
+- `[FILE]` — erforderliche Quelldatei für `typed-ir`; von `owl2-fs` ungenutzt.
+- `-o <PATH>` / `--output <PATH>` — Ausgabedateipfad (Standard: `<source>.vtir`
+  für `typed-ir`, `certificates/owl2-fs/export.ofn` für `owl2-fs`).
+- `--with-provenance` — erzeugt eine Ontologie-Provenienz-Begleitdatei unter
+  `<output>.provenance.json` (erfasst Quellzuordnung, kein geprüftes Theorem;
+  von `typed-ir` ungenutzt).
 
 ### `verum foreign-import --from <SYSTEM> <FILE>` {#verum-foreign-import-from}
 
@@ -988,7 +1014,7 @@ Flags:
 
 ### `verum import --from <FORMAT> <INPUT>` {#verum-import-from}
 
-Importiert ein Wissensbasis-Format in Verum-Typen. Derzeit unterstütztes
+Importiert ein Wissensbasis-Format in Verum-Typen. Das unterstützte
 Quellformat ist **OWL 2** in funktionaler Syntax (`--from owl2-fs`, auch
 `ofn` geschrieben); der Importer erzeugt eine `.vr`-Datei (Standard `<input>.vr`,
 überschreibbar mit `-o/--output`), die die Klassen und Relationen der Ontologie als

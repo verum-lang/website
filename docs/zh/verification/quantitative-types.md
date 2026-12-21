@@ -4,7 +4,7 @@ title: 量化类型（Atkey QTT）
 description: "Verum 文档：量化类型（Atkey QTT）。"
 locale: "zh"
 canonicalId: "verification/quantitative-types"
-canonicalSha256: "c609624cfc2176df"
+canonicalSha256: "e06405c8e85d8982"
 slug: "/zh/docs/verification/quantitative-types"
 ---
 
@@ -57,7 +57,7 @@ public fn read_freely(@quantity(omega) x: Int) -> Int;
 | `1`、`One`、`one`、`linear` | `Quantity.One` |
 | `omega`、`ω`、`Many`、`many`、`unrestricted` | `Quantity.Many` |
 
-未知拼写（如 `@quantity(2)`、`@quantity(affine)`、`@quantity(infinity)`）会在解析阶段被**拒绝**——静默接受拼写错误将造成可靠性漏洞。
+未知拼写（如 `@quantity(2)`、`@quantity(affine)`、`@quantity(infinity)`）会被 `QuantityAttr::from_attribute` **拒绝**（返回 `Maybe.None`），而不会静默强制转换为其他数量。
 
 ### 2.2 拒绝路径 {#2-2-reject-paths}
 
@@ -84,16 +84,16 @@ public fn consume_file(@quantity(1) f: FileHandle) -> Bytes {
     bytes
 }
 
-// 被函数体级别线性度检查拒绝：
+// 由 QTT 使用量检查器标记（`ViolationKind::OverUse`）：
 public fn double_use(@quantity(1) f: FileHandle) -> (Bytes, Bytes) {
     let a = read_all(f.clone());
-    let b = read_all(f);          // E_LINEAR_DOUBLE_USE —— f 被使用了两次
+    let b = read_all(f);          // OverUse —— f 被使用了两次
     (a, b)
 }
 
-// 被函数体级别线性度检查拒绝：
+// 由 QTT 使用量检查器标记（`ViolationKind::UnderUse`）：
 public fn never_use(@quantity(1) f: FileHandle) -> Int {
-    42                            // E_LINEAR_NEVER_USED —— 从未引用 f
+    42                            // UnderUse —— 从未引用 f
 }
 ```
 
@@ -106,9 +106,9 @@ public fn fixed_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Hash {
     sha256_of(buf)
 }
 
-// 被函数体级别线性度检查拒绝：
+// 由 QTT 使用量检查器标记（`ViolationKind::ErasedUsedAtRuntime`）：
 public fn leak_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Int {
-    Width                          // E_ERASED_AT_RUNTIME —— Width 的 q=0，
+    Width                          // ErasedUsedAtRuntime —— Width 的 q=0，
                                    // 不能出现在值级（计算）位置。
 }
 ```
@@ -140,33 +140,19 @@ public fn protocol_step(
 
 ---
 
-## 4. 强制检查：当前行为与设计 {#4-enforcement-current-behavior-and-design}
+## 4. 强制检查与前端行为 {#4-enforcement-current-behavior-and-design}
 
-:::warning{title="当前前端对 `@quantity` 的处理"}
+:::warning{title="前端属性注册与建议性使用量检查"}
 
-在当前前端中，`@quantity` 尚未注册在解析器的属性表中，因此每次使用都会触发警告并继续编译：
+`@quantity` 已注册在解析器的已知属性表（`crates/verum_fast_parser/src/attr_validation.rs`）中，因此 `@quantity(...)` 不会触发未知属性警告（`W0400`）。强制检查边界如下：
 
-```verum
-fn consume(@quantity(1) handle: Int) -> Int { handle }
-// warning<W0400>: unknown attribute `@quantity`
-// ……程序正常运行，对 consume(3) 打印 3。
-```
-
-- **不会检查放置位置。** 函数上的 `@quantity(1)` 会产生同样的警告而不会被拒绝。
-- **不会检查参数。** `@quantity(zzz_not_a_quantity)` 也会以完全相同的方式被接受；没有任何诊断会指出拼写问题。
-- **裸形式无法解析。** `@1` 会报错 `error<E013>: invalid attribute: missing attribute name after @`。
-- **三条使用次数诊断均不会触发。** 使用两次的 `@quantity(1)` 参数、从未使用过的 `@quantity(1)` 参数，以及在运行时读取的 `@quantity(0)` 参数，各自都只产生一条 `W0400` 警告而不阻断编译。
-
-类型系统层的表示是独立存在的：`verum_types` 包含 `Quantity` 类型和 QTT 使用次数遍历（`qtt_usage.rs`），类型推导也会读取该属性。由于前端属性注册尚未接入，`@quantity` 尚不是强制检查的表面语法。下文描述其设计规范。
+- **`attr_validation.rs` 不限制目标放置位置。** 将 `@quantity(...)` 置于非参数条目上不会被属性校验拒绝。
+- **无法识别的参数会回退为 `Quantity::Omega`。** `QuantityAttr::from_attribute`（`crates/verum_ast/src/attr/typed.rs`）对未知拼写或错误参数个数返回 `Maybe::None`；当类型推导调用 `extract_quantity_from_attrs`（`crates/verum_types/src/infer/helpers.rs`）时，未附带合法已解析 `@quantity(...)` 的参数会默认视为无限制（`Quantity::Omega`），而不会中止编译。
+- **裸数字形式无法解析。** `@0` 与 `@1` 在解析器中会报错 `error<E013>: invalid attribute: missing attribute name after @`；请使用 `@quantity(...)` 属性形式。
+- **函数体使用量检查输出建议性警告。** 在函数体类型推导之后（`crates/verum_types/src/infer/modules.rs`），编译器会将 `meta` 泛型参数注册为 `Quantity::Zero`，并根据 `@quantity(...)` 注册普通参数，遍历语句与尾表达式（`walk_stmt_for_qtt_usage` 与 `qtt_walker::walk_expr`），再通过 `verum_types::qtt_usage::check_usage` 校验使用量。违规项（`OverUse`、`UnderUse`、`BranchDisagreement`、`ErasedUsedAtRuntime`）会作为建议性追踪警告输出，而非硬性编译错误。
 :::
 
-设计规范在**绑定器层面采用建议性约束，在表面语法层面采用强制性检查**：
-
-- §3 中的完整语法——裸写法 `@0` / `@1` / `@ω`、完整写法 `@quantity(...)` 以及合法与非法的放置位置——由前端校验，并对非法形式输出诊断。
-- 该标注会一直保留到 IR 层，因此即使函数体级别的线性度遍历处于关闭状态，下游消费方（内核、代码生成）也能获取量化信息。
-- `verum check src/` 接受参数位置上的所有合法 `@quantity(...)` 标注，并拒绝非法放置。
-
-函数体级别的*使用次数*诊断（`E_LINEAR_DOUBLE_USE`、`E_LINEAR_NEVER_USED`、`E_ERASED_AT_RUNTIME`）由一个线性度追踪遍（pass）计算，该遍在类型检查之后遍历函数体。该遍历遵循 McBride 2016 §3——统计每个绑定变量的语法出现次数，沿结构规则求和，并要求模式匹配*在每一条路径上恰好消费线性绑定器一次*。该遍安排在表面语法约束之后分阶段启用，以确保在渐进采用期间带有 `@quantity(...)` 标注的程序保持有效。
+在内部，`verum_types::ty::Quantity` 与 `Type::Quantified { inner, quantity }` 一同表示 `Zero`、`One`、`Omega`、`AtMost(n)` 以及 `Graded(n)`。`crates/verum_types/src/qtt_usage.rs` 中的独立使用量追踪器遵循 McBride 2016：顺序组合累加观测到的运行时使用次数，分支组合（`if` / `match`）取各分支中的最坏情况最大值，而 `assert_branches_agree` 会检查线性（`One`）绑定是否在每条分支上均以相同次数被消费。
 
 ---
 
@@ -180,7 +166,7 @@ fn consume(@quantity(1) handle: Int) -> Int { handle }
 public fn read_bounded(@quantity(1) buf: List<Byte>{len(it) <= 4096}) -> Bytes;
 ```
 
-内核的 K-Refine 规则（§7.3）与线性度追踪遍（上文 §4.2）作用于同一 AST 节点，彼此互不干扰。
+精化检查（`verum_kernel` 中的 `K-Refine`）与 QTT 使用量遍历（`verum_types::qtt_usage`）作用于同一 AST 节点，彼此互不干扰。
 
 ### 5.2 线性能力的精化 {#5-2-refinement-of-the-linear-capability}
 
@@ -197,7 +183,7 @@ public fn debit_account(
 
 ### 5.3 CBGR（基于能力与代际的引用）内存安全 {#5-3-cbgr-memory-safety}
 
-量化类型在不同层面上与 CBGR（§15.1）形成互补：CBGR 强制保证*时间维度的*内存安全（无释放后使用）；数量强制保证*资源*纪律（恰好使用一次）。函数可以同时接受 CBGR 引用和线性值：
+量化类型在不同层面上与 CBGR 形成互补：CBGR 强制保证*时间维度的*内存安全（无释放后使用）；数量强制保证*资源*纪律（恰好使用一次）。函数可以同时接受 CBGR 引用和线性值：
 
 ```verum
 public fn write_through(
@@ -243,12 +229,12 @@ Verum 具有*两种*容易混淆的线性相关表面语法：
 ## 7. CLI 工作流 {#7-cli-workflow}
 
 ```bash
-verum check src/                     # 解析并校验每一个 @quantity(...)
-verum verify src/                    # 函数体级别的线性度诊断
+verum check src/                     # 解析 @quantity(...) 并运行推导后的 QTT 使用量遍历
+verum verify src/                    # 对契约与精化类型运行形式化验证
 verum audit --epsilon                # @enact (Actic) 独立于数量
 ```
 
-`verum audit --kernel-rules` 会枚举当前生效的内核规则；一旦函数体级别的遍在某个模块启用，线性度规则（`K-Quant`）便会加入该列表。
+`verum audit --kernel-rules` 会枚举 `verum_kernel` 实现的 38 条推理规则；数量使用量检查作为类型检查器遍位于 `verum_types::qtt_usage` 中，而非一条独立的内核推理规则。
 
 ---
 

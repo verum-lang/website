@@ -26,9 +26,11 @@ target/release/verum-studio --workspace ./experiments \
   --proof ./target/release/verum-source-replay
 ```
 
-Open the local URL printed by the process. The URL contains the session
+Open the URL printed by the process. The URL contains the session
 credential; keep it private. The editor assets are bundled, so editing and
-local execution do not need a CDN or a running Node.js service.
+local execution do not need a CDN or a running Node.js service. To host Studio
+on a remote development, build, or GPU node, pass `--host` and `--port` (see
+[Local and remote-node hosting](#local-and-remote-node-hosting) below).
 
 Without a token, Studio shows a connection page. The workspace opens only after
 the server accepts the credential; Escape does not bypass that step. The token
@@ -727,7 +729,7 @@ The reviewed `verum_evidence` tool accepts a workspace path and
 `verum_analyze` to pin the same selection. An optional `operation_id` attaches
 a retained operation to its exact input document. To attach it to a particular
 declaration, the checker report must also identify that declaration by name,
-UTF-8 byte range and digest. A run's project revision is currently unrecorded.
+UTF-8 byte range and digest. A run's project revision is not recorded.
 The packet reports the compiler's project revision separately. Use
 **Inspect operation evidence** in Results when the editor matches the
 operation's input.
@@ -862,7 +864,7 @@ If the compiler marks an expression with carets and the entire source line
 matches, Studio selects that expression. For example, when a diagnostic
 underlines both digits of `42`, the link selects both digits. If the underline
 is missing or ambiguous, the link places the cursor at the reported column.
-A location in a dependency refers to the version currently open or on disk.
+A location in a dependency refers to the open buffer or on-disk version.
 
 A program can print text in this format too. Studio preserves the original
 output and operation status. Opening a location or an explanation leaves the

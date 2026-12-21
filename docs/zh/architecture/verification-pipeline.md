@@ -4,7 +4,7 @@ title: 验证管线
 description: "SMT 验证子系统 — VCGen（验证条件生成）、路由、组合求解、证明提取与回放边界、缓存以及可信内核检查 API。"
 locale: "zh"
 canonicalId: "architecture/verification-pipeline"
-canonicalSha256: "bd9c167361eb1119"
+canonicalSha256: "35c91fec62bf29fd"
 slug: "/zh/docs/architecture/verification-pipeline"
 ---
 
@@ -15,8 +15,8 @@ slug: "/zh/docs/architecture/verification-pipeline"
 
 :::note{title="求解器选择属于实现细节"}
 语言层通过 `SmtBackend` 适配器 trait 与抽象的 SMT 后端交互。编译器通过能力路
-由器将验证义务分派给一个或多个求解器适配器；下文出现的具体求解器名称仅描述当
-前适配器，而非 Verum 的语言契约。
+由器将验证义务分派给一个或多个求解器适配器；具体的适配器选择属于内部实现细
+节，而非 Verum 语言契约的一部分。
 :::
 
 - **Phase 3a — 契约验证** — 在类型检查器处理带注解的函数之前，先行消解
@@ -237,7 +237,7 @@ flowchart TD
 | `verify_full` | 在无归纳类型的 `CoreTerm` 片段中检查目标良构性，并将证明类型与目标进行比较。 |
 | `infer_with_inductives` | 借助显式的归纳声明注册表进行类型推导。 |
 | `verify_with_inductives` | 根据该注册表检查目标良构性与证明。 |
-| `replay_smt_cert` / `replay_smt_cert_with_obligation` | 校验 `SmtCertificate` 信封与调用方提供的验证义务哈希，随后在存在经检查的逐规则重构机制之前，拒绝不透明求解器轨迹并返回 `KernelError::UnsupportedSmtCertificate`。 |
+| `replay_smt_cert` / `replay_smt_cert_with_obligation` | 校验 `SmtCertificate` 信封与调用方提供的验证义务哈希，随后拒绝不透明求解器轨迹并返回 `KernelError::UnsupportedSmtCertificate`。 |
 
 普通归纳消去会检查完整的分支族、构造器归属、参数实例化以及递归假设。构造器携
 带其所属声明；拼写相同的局部变量不是构造器。递归字段取自参数替换之前的声明。
@@ -245,7 +245,7 @@ flowchart TD
 而非仅凭其名称假设。
 
 类型转换保留词法绑定，并区分自由变量与绑定变量。类型参数和构造器字段必须尊重
-声明的宇宙层级（universe）。声明模式尚未为每个数据类型参数提供独立的宇宙参数
+声明的宇宙层级（universe）。声明模式不为每个数据类型参数提供独立的宇宙参数
 望远镜（parameter telescope）。
 
 声明在准入前接受检查。透明定义必须具有良类型的封闭体，且与所声明的类型一致。
@@ -255,9 +255,10 @@ flowchart TD
 
 商类型消去支持将尊重关系（relation-respecting）的映射投射到常量结果类型。
 `QuotElim` 携带一个显式的 `respect` 证明：相关输入必须产生相等的输出。形成规
-则、引入规则、分支函数以及该证明均在内核中检查。真正的依赖商动机（dependent
-quotient motive）在支持依赖传输一致性（dependent transport coherence）之前将
-被拒绝。普通传输会检查路径是否关联两个类型，以及值是否居留于其源类型中。
+则、引入规则、分支函数以及该证明均在内核中检查。由于依赖传输一致性
+（dependent transport coherence）不在受支持的内核规则范围内，真正的依赖商动
+机（dependent quotient motive）会被拒绝。普通传输会检查路径是否关联两个类型，
+以及值是否居留于其源类型中。
 
 ### 可信计算基 {#trusted-computing-base}
 
@@ -272,7 +273,7 @@ quotient motive）在支持依赖传输一致性（dependent transport coherence
 
 ### 当前限制 {#current-limitations}
 
-高阶归纳消去目前被拒绝，因为具名项 API 尚未检查所需的路径一致性证据。不得将
+高阶归纳消去会被拒绝，因为具名项 API 不检查所需的路径一致性证据。不得将
 其声明与签名数据解释为已接受的高阶归纳证明。
 
 可移植证书演算支持一阶归纳声明、具主构造器（owned constructors）、依赖归纳以
@@ -313,7 +314,7 @@ weak-head reduction）使用全函数操作。一般性证明确立了遍历复�
 用域，包括构造器归纳与被截断的运行。`VerumExternalReplay.ReductionSemantics`
 将每条求值器结果关联到由显式 beta、let、投影、恒等传输与归纳步骤构成的有限序
 列。这些规则不预设求值器的正确性。燃料耗尽可能留下仍可归约的项，因此可达性并
-不蕴含正规性（normality）。这些结果尚未确立类型保持性或与 Rust 检查器的对应
+不蕴含正规性（normality）。这些结果不确立类型保持性或与 Rust 检查器的对应
 关系。
 
 执行策略证书还会检查条件动作与延续标识、外部队列保持、在错误或栈展开后拒绝记
@@ -1316,10 +1317,17 @@ Branch/Fold 精化、分配器行为或指针所有权。
 普通路径传输对照路径的左类型检查源值并返回其右类型。仅反射性证据会计算为源值。
 该具名项不支持带正则性面（regularity face）的广义立方传输。
 
-具名 `HComp` 与 `Glue` 目前被拒绝，因为它们的维度绑定、偏元素与一致性验证义
-务尚未得到检查。它们的原始语法无法授权面归约。共享规范面代数及其作用域感知解
-析器降级，以及带显式维度作用域的独立 De Morgan 区间代数，不能替代这些判定。
-高阶归纳消去同样在等待路径一致性期间被拒绝。
+原始具名 `CoreTerm::HComp` 与 `CoreTerm::Glue` 会被拒绝
+（`UnsupportedCubical`），因为一般的维度绑定、任意偏元素以及任意依赖粘合等
+价（dependent gluing equivalences）不在具名核心检查器的支持范围内。它们的原
+始语法无法授权面归约。另行地，`crates/verum_kernel/src/total_glue.rs` 针对
+有界 `Pi`/`Sigma`/`Path` 片段中位于蕴含面（entailed face）或有限偏覆盖上的严
+格同构提供了派生的严格粘合规则（`GlueIndex`、`TotalGlue`、
+`GlueEquivalence`、`GlueCover`、`PartialGlue`），通过常规内核判定回放投影及
+区间或项替换；这些派生规则不为任意 `CoreTerm::Glue` 或一般依赖等价赋予类型或
+归约规则。共享规范面代数（`cofibration.rs`）及其作用域感知解析器降级，连同
+De Morgan 区间代数（`interval.rs`）及 `Context` 中的显式维度作用域，不能替代
+一般 Kan 复合。高阶归纳消去会被拒绝，因为路径一致性证据未受检查。
 
 具名演算的完整可靠性以及表层证明的完整端到端覆盖尚未确立。外部证明导出仍受
 [证明导出](/zh/docs/verification/proof-export)中所述限制的约束。

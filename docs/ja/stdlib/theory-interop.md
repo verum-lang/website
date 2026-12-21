@@ -5,7 +5,7 @@ description: "理論レジストリ、翻訳、コヒーレンス監査、およ
 status: partial
 locale: "ja"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "57c6f37c340746e7"
+canonicalSha256: "dcfb0928aae1bc68"
 slug: "/ja/docs/stdlib/theory-interop"
 ---
 
@@ -13,8 +13,8 @@ slug: "/ja/docs/stdlib/theory-interop"
 
 **形式的に表現された理論**を ∞-トポスの対象として整理・翻訳・監査するための、研究志向の標準ライブラリモジュールです。ツール間で理論を交換または比較する必要がある証明基盤や外部ツール（定理証明器ブリッジ、IDE プラグイン、LLM 駆動の翻訳器）を対象としています。
 
-:::note{title="名前空間の移行"}
-現在、移行期間中のため本モジュールの公開再エクスポートは 2 つのパスから参照できます。中立的な `core.theory_interop.*` と、レガシーな `core.mathesis.*` です。新規コードでは中立パスを使用してください。レガシーパスは、下流のコンシューマが移行を完了するまでソース互換性のために維持されています。
+:::note{title="正規モジュールパス"}
+理論間相互運用 API は `core.theory_interop`（またはそのサブモジュール `core.theory_interop.core`、`protocol`、`coord`、`congruence_closure`、`bridges`）からインポートしてください。
 :::
 
 :::caution{title="対象読者"}
@@ -125,7 +125,7 @@ fn main() {
 
 ### サーバー {#server}
 
-`new_server()` は空のサーバーを返します。`handle_request(&mut server, request)` はリクエストを消費し、そのレスポンスを返します。不正な主張、マッピング、または依存関係が含まれる場合、サーバーが新しい状態を公開する前にエラー `-32602` を返します。既存の名前をロードしようとした場合もエラーになります。未知の理論に対しては `1001`、記録された翻訳がないコヒーレンスリクエストに対しては `1002`、未知のメソッドに対しては `-32601` を返します。
+`new_server()` は空のサーバーを返します。`handle_request(&mut server, request)`（アンブレラルートでは `serve_request` としても再エクスポートされています）はリクエストを消費し、そのレスポンスを返します。不正な主張、マッピング、または依存関係が含まれる場合、サーバーが新しい状態を公開する前にエラー `-32602` を返します。既存の名前をロードしようとした場合もエラーになります。未知の理論に対しては `1001`、記録された翻訳がないコヒーレンスリクエストに対しては `1002`、未知のメソッドに対しては `-32601` を返します。
 
 ### メソッドカタログ {#method-catalogue}
 
@@ -165,13 +165,13 @@ OWL 2 Direct Semantics ↔ Higher Topos Theory の **Morita 同値対**です。
 - [クックブック → OWL 2 推論](/ja/docs/cookbook/owl2-reasoning)
   — Pizza スタイルのエンドツーエンドデモ。
 - [`owl2_fs` フレームワークパッケージ](/ja/docs/verification/framework-axioms)
-  — 11 パッケージ / 71 公理の一覧。
+  — フレームワーク公理の一覧。
 
 ### `bridges/oc_dc_bridge.vr` {#bridges-ocdcbridge-vr}
 
 このブリッジは `core.action` の `Articulation` レコードおよび `Enactment` レコード上で動作します。`translate(articulation)` は指定されたアーティキュレーションを含むエンアクトメントを作成します。`inverse(enactment)` は保存されたそのアーティキュレーションを、フレームワーク、引用、および系譜を保持したまま返します。
 
-`canonicalize(articulation)` は現在、入力をそのまま返します。ゲージ述語 `gauge_verdict_for(&left, &right)` は 2 つのアーティキュレーションを受け取り、現在すべてのペアに対して `GaugeVerdict.SemiDecidable` を返します。Diakrisis フレームワーク公理は、これらと同一のレコード型の値に対して前提条件を記述しています。
+`canonicalize(articulation)` は入力をそのまま返します。`decide_gauge_on_fragment` は正規化されたアーティキュレーション同士を比較し、構成的な `GaugeDecision`（`Equivalent { canonical_rep }` または `Distinct { left_normal, right_normal }`）を返します。ゲージ述語 `gauge_verdict_for(&left, &right)` は 2 つのアーティキュレーションを受け取り、すべてのペアに対して `GaugeVerdict.SemiDecidable` を返します。また本モジュールは、これらの型に対する Diakrisis フレームワーク公理とともに、証人レコード `RoundTripCertificate`、`Sigma1Certificate`、および `UndecidabilityReduction` を定義します。`bridges/mod.vr` は `MORITA_PAIR_OC_DC` と `MORITA_PAIR_OWL2_HTT` の双方を `registered_morita_pairs()` に登録しています。
 
 ---
 
@@ -215,11 +215,11 @@ OWL 2 Direct Semantics ↔ Higher Topos Theory の **Morita 同値対**です。
 
 | ファイル | ステータス | 備考 |
 |---|---|---|
-| `core.vr` | **未文書化** | 完全な load / translate / check_coherence / audit — 適合性スイートはまだありません |
-| `protocol.vr` | **未文書化** | 9 つの JSON-RPC メソッド — 適合性スイートはまだありません |
-| `congruence_closure.vr` | **未文書化** | Union-Find + 合同規則 + 飽和 — 適合性スイートはまだありません |
-| `coord.vr` | **未検証** | 完全なレジストリ + リゾルバ — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) |
-| `bridges/` | 混在 | `owl2_to_htt` と `oc_dc_bridge` は安定。`htt_to_owl2` は部分的 — ∞-亜群を含まないフラグメントのみ対応（∞-亜群の翻訳には型理論的プリミティブで拡張された OWL2 が必要なため） |
+| `core.vr` | **undocumented** | 完全な load / translate / check_coherence / audit — `core-tests/` に適合性スイートなし |
+| `protocol.vr` | **undocumented** | 6 つの JSON-RPC メソッド（`theory/list`、`theory/load`、`theory/audit`、`claim/translate`、`theory/coherence`、`meta/audit`） — `core-tests/` に適合性スイートなし |
+| `congruence_closure.vr` | **undocumented** | Union-Find + 合同規則 + 飽和 — `core-tests/` に適合性スイートなし |
+| `coord.vr` | **unverified** | 完全なレジストリ + 順序数座標リゾルバ — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) |
+| `bridges/` | **complete** / 混在 | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) は `MORITA_PAIR_OC_DC`、`MORITA_PAIR_OWL2_HTT`、および `registered_morita_pairs()` をカバー。`htt_to_owl2` は ∞-亜群を含まない DL 決定可能フラグメントに対応 |
 
 ## 関連項目 {#see-also}
 

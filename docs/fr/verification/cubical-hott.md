@@ -4,7 +4,7 @@ title: Cubical et HoTT
 description: "Documentation Verum : Cubical et HoTT."
 locale: "fr"
 canonicalId: "verification/cubical-hott"
-canonicalSha256: "0d29915d9268007c"
+canonicalSha256: "98b6e00b6648cb8b"
 slug: "/fr/docs/verification/cubical-hott"
 ---
 
@@ -56,8 +56,8 @@ les résultats.
 Les arguments de `core.math.cubical.Square<A>` commencent par les quatre
 coins `a00, a01, a10, a11`. Le bord supérieur va de `a00` à `a01`,
 l’inférieur de `a10` à `a11`, le gauche de `a00` à `a10` et le droit de
-`a01` à `a11`. Le vérificateur au source accepte actuellement un bord
-inversé à cette frontière.
+`a01` à `a11`. Le vérificateur au source accepte un bord inversé à cette
+frontière.
 
 ## Pourquoi la théorie cubique {#why-cubical}
 
@@ -88,17 +88,17 @@ VBC `CubicalExtended` via les branches `@builtin_refl` /
 public type HottPath<A>(a: A, b: A) is @builtin_path;
 
 // Réflexivité
-public fn refl<A>(x: A) -> HottPath<A>(x, x) {
+public pure fn refl<A>(x: A) -> HottPath<A>(x, x) {
     @builtin_refl(x)
 }
 
 // Inverse (symétrie)
-public fn sym<A>(a: A, b: A, p: HottPath<A>(a, b)) -> HottPath<A>(b, a) {
+public pure fn sym<A>(a: A, b: A, p: HottPath<A>(a, b)) -> HottPath<A>(b, a) {
     @builtin_sym(p)
 }
 
 // Concaténation (transitivité)
-public fn trans<A>(a: A, b: A, c: A, p: HottPath<A>(a, b), q: HottPath<A>(b, c)) -> HottPath<A>(a, c) {
+public pure fn trans<A>(a: A, b: A, c: A, p: HottPath<A>(a, b), q: HottPath<A>(b, c)) -> HottPath<A>(a, c) {
     @builtin_trans(p, q)
 }
 ```
@@ -137,7 +137,7 @@ Le transport déplace une valeur le long d’un chemin au niveau des
 types :
 
 ```verum
-fn transport<A: Type, B: Type>(p: HottPath<Type>(A, B), x: A) -> B {
+public pure fn transport<A, B>(p: HottPath<Type>(A, B), x: A) -> B {
     @builtin_transport(p, x)
 }
 ```
@@ -218,14 +218,13 @@ la réduction réflexive de `PathOver` dans
 `crates/verum_kernel/src/support.rs::normalize_core`. Ces règles
 n’établissent pas l’ensemble des obligations de fibrance de Kan.
 
-Les formes nommées `HComp` et `Glue` sont refusées avec une erreur
-`UnsupportedCubical`. Leur syntaxe est conservée pour les diagnostics,
-mais ni le typage ni la normalisation n’interprètent les noms de
-variables comme des preuves de face. Une implémentation prise en charge
-exige des contextes d’intervalles typés, des éléments partiels, un
-accord aux frontières et des équivalences de recollement vérifiées. Un
-schéma de règle abstrait exporté ou une entrée de catalogue n’établit
-pas l’acceptation par le noyau nommé.
+Les termes nommés bruts `CoreTerm::HComp` et `CoreTerm::Glue` sont refusés avec
+une erreur `UnsupportedCubical`. Leur syntaxe est conservée pour les
+diagnostics, mais ni le typage ni la normalisation n’interprètent les noms de
+variables comme des preuves de face ni n’attribuent de règles générales aux
+termes `CoreTerm::HComp` ou `CoreTerm::Glue` arbitraires. Un schéma de règle
+abstrait exporté ou une entrée de catalogue n’établit pas l’acceptation par le
+noyau nommé.
 
 L’algèbre des faces dans `crates/verum_kernel/src/cofibration.rs` fournit
 les bornes supérieures finies, bornes inférieures, implications et
@@ -246,19 +245,49 @@ et substitution. Ses expressions canoniques préservent `i ∧ ~i ≠ 0` et
 invaliderait le raisonnement cubique. La projection d’extrémité projette
 une expression d’intervalle dans l’algèbre des faces partagée.
 `Context::extend_dimension` et `Context::check_interval` vérifient un
-espace de noms de dimensions distinct. `Context::assume_face` ajoute des
-hypothèses de faces à portée délimitée ; `entails_face` vérifie la
-couverture et `intervals_equal` vérifie l’égalité d’intervalles sous
-chaque disjonctif de l’hypothèse. Les dimensions libres conservent toute
-leur structure de De Morgan : l’accord à leurs seules extrémités est
-insuffisant. Les erreurs de portée sont rejetées même sous des
-hypothèses contradictoires. La substitution générale d’intervalles sur
-les faces commute avec la projection d’extrémité.
+espace de noms de dimensions distinct dans `crates/verum_kernel/src/ctx.rs`.
+`Context::assume_face` ajoute des hypothèses de faces à portée délimitée ;
+`entails_face` vérifie la couverture et `intervals_equal` vérifie l’égalité
+d’intervalles sous chaque disjonctif de l’hypothèse. Les dimensions libres
+conservent toute leur structure de De Morgan : l’accord à leurs seules
+extrémités est insuffisant. Les erreurs de portée sont rejetées même sous des
+hypothèses contradictoires. La substitution générale d’intervalles sur les
+faces commute avec la projection d’extrémité.
+
+Séparément du terme brut `CoreTerm::Glue`,
+`crates/verum_kernel/src/total_glue.rs` fournit des **règles dérivées de
+recollement strict** sur le fragment borné `Pi`/`Sigma`/`Path` (au plus 256
+nœuds AST et une profondeur d’imbrication de 16 par entrée, registre d’axiomes
+vide et niveaux d’univers clos concordants) :
+
+- **Face totale (`GlueIndex` / `TotalGlue`) :** `GlueIndex::introduce` vérifie
+  un isomorphisme strict (`f : T → A`, `g : A → T`, section définitionnelle,
+  rétraction et cohérence triangulaire) sur une face impliquée dans un `Context`
+  non contradictoire, renvoyant un témoin de graphe `Sigma` vérifié dont
+  `TotalGlue::unglue` et `GlueIndex::unglue_function` se rejouent à travers les
+  jugements ordinaires `Pi`/`Sigma`/`Path`.
+  `GlueIndex::unglue_from_equivalence` valide chaque champ d’une
+  `GlueEquivalence` spécialisée (`forward`, `backward`, `fwd`, `bwd` et le champ
+  imbriqué `proof` de `GlueHalfAdjoint`) par rapport à des chemins
+  définitionnels stricts avant de dériver `T → A`.
+- **Recouvrement partiel fini (`GlueCover` / `PartialGlue`) :**
+  `GlueCover::introduce` vérifie un porteur global et une base munis d’un
+  système fini de parois recouvrant une face à portée (au plus 8 clauses au
+  total et 16 littéraux par clause), vérifie la couverture exacte des parois
+  ainsi que l’accord deux à deux sur les chevauchements concernant les fibres,
+  les deux applications et les points sur toute intersection non vide de parois,
+  et prend en charge la projection globale (`project`), la restriction à une
+  seule paroi (`restrict`), la réindexation d’intervalles (`reindex`),
+  l’abstraction de paramètres (`unglue_function`) et l’instanciation de termes
+  (`instantiate`) avec des chemins `GlueAgreement` rejouables.
 
 Les expressions d’intervalles ne sont pas des termes ordinaires dans un
-univers fibrant. Ces jugements de bibliothèque ne fournissent pas encore
-les lieurs de chemins cubiques, les éléments partiels ni l’égalité des
-frontières à valeurs de termes requis pour admettre `HComp` et `Glue`.
+univers fibrant. Ces règles dérivées de recollement strict ne couvrent que les
+isomorphismes stricts dans le fragment borné `Pi`/`Sigma`/`Path` ; elles ne
+fournissent ni les lieurs généraux de chemins cubiques, ni la composition de
+Kan générale `HComp`, ni les équivalences dépendantes arbitraires, ni les
+règles de typage et de réduction pour les termes bruts `CoreTerm::Glue` ou les
+valeurs d’exécution VBC.
 
 Le terme nommé `Transport(p, x)` requiert `p : Path(Type(u), A, B)` et
 `x : A`, et renvoie un terme de `B`. Il ne se réduit à `x` que lorsque
@@ -272,7 +301,7 @@ Cette opération n’implémente pas le `transp` cubique généralisé. Cette
 opération exige un intervalle typé et un jugement de constance sur la
 face spécifiée, tels que décrits dans les
 [règles de transport de Cubical Agda](https://agda.readthedocs.io/en/latest/language/cubical.html#transport).
-Le noyau nommé ne fournit pas actuellement ce jugement. Sa règle de
+Le noyau nommé ne fournit pas ce jugement. Sa règle de
 réflexivité appartient à l’élimination d’identité ordinaire et ne doit
 pas être présentée comme l’égalité définitionnelle de Cubical Agda.
 
@@ -374,8 +403,7 @@ theorem circle_loop_squared_is_refl():
   `sym(ua(e))` ;
 - la vérification de cohérence des HIT pour les branches de cas de
   chemin ;
-- les simplifications `glue` / `unglue` lorsque les types Glue
-  atterriront complètement.
+- les réductions `glue` / `unglue` dans le normaliseur cubique.
 
 Voir `verum_smt/src/cubical_tactic.rs` pour le routage.
 

@@ -5,7 +5,7 @@ description: 理论注册表、翻译、相干性审计、JSON-RPC 交互协议�
 status: partial
 locale: "zh"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "57c6f37c340746e7"
+canonicalSha256: "dcfb0928aae1bc68"
 slug: "/zh/docs/stdlib/theory-interop"
 ---
 
@@ -13,8 +13,8 @@ slug: "/zh/docs/stdlib/theory-interop"
 
 这是一个面向研究场景的标准库模块，用于将**形式化表达的理论**作为 ∞-拓扑斯（∞-topos）中的对象进行组织、翻译与审计。它专为需要在不同工具之间交换或比对理论的证明基础设施及外部工具链而设计（定理证明器桥接、IDE 插件、大语言模型驱动的翻译器）。
 
-:::note{title="名称迁移"}
-在过渡窗口期内，该模块的公开重导出目前可通过两条路径访问：中立路径 `core.theory_interop.*` 与旧路径 `core.mathesis.*`。新代码应使用中立路径；保留旧路径仅为维持源码兼容性，直至下游使用方完成迁移。
+:::note{title="规范模块路径"}
+请从 `core.theory_interop`（或其子模块 `core.theory_interop.core`、`protocol`、`coord`、`congruence_closure` 和 `bridges`）导入理论互操作 API。
 :::
 
 :::caution{title="适用读者"}
@@ -125,7 +125,7 @@ fn main() {
 
 ### 服务器 {#server}
 
-`new_server()` 返回一个空服务器。`handle_request(&mut server, request)` 消耗一个请求并返回其响应。格式错误的断言、映射或依赖会在服务器发布新状态之前返回错误 `-32602`。加载已存在的名称同样会报错。未知理论产生错误 `1001`。缺少已记录翻译的相干性请求产生错误 `1002`。未知方法产生错误 `-32601`。
+`new_server()` 返回一个空服务器。`handle_request(&mut server, request)`（在伞形模块根路径亦重导出为 `serve_request`）消耗一个请求并返回其响应。格式错误的断言、映射或依赖会在服务器发布新状态之前返回错误 `-32602`。加载已存在的名称同样会报错。未知理论产生错误 `1001`。缺少已记录翻译的相干性请求产生错误 `1002`。未知方法产生错误 `-32601`。
 
 ### 方法目录 {#method-catalogue}
 
@@ -165,13 +165,13 @@ OWL 2 直接语义 ↔ 高阶拓扑斯理论（Higher Topos Theory）的 **Morit
 - [Cookbook → OWL 2 推理](/zh/docs/cookbook/owl2-reasoning)
   —— 类似 Pizza 本体的端到端示例。
 - [`owl2_fs` 框架包](/zh/docs/verification/framework-axioms)
-  —— 11 个包 / 71 条公理清单。
+  —— 框架公理清单。
 
 ### `bridges/oc_dc_bridge.vr` {#bridges-ocdcbridge-vr}
 
 该桥接操作来自 `core.action` 的 `Articulation` 和 `Enactment` 记录。`translate(articulation)` 创建一个包含所提供 articulation 的 enactment。`inverse(enactment)` 返回该存储的 articulation，保留其框架、引文与谱系信息。
 
-`canonicalize(articulation)` 当前直接返回其输入。规范谓词 `gauge_verdict_for(&left, &right)` 接收两个 articulation，当前对所有配对均返回 `GaugeVerdict.SemiDecidable`。Diakrisis 框架公理正是基于这些相同记录类型的值来陈述其假设。
+`canonicalize(articulation)` 返回其输入。`decide_gauge_on_fragment` 比较规范化后的 articulation，并返回构造性的 `GaugeDecision`（`Equivalent { canonical_rep }` 或 `Distinct { left_normal, right_normal }`）。规范谓词 `gauge_verdict_for(&left, &right)` 接收两个 articulation，并对每一对均返回 `GaugeVerdict.SemiDecidable`。该模块还定义了见证记录 `RoundTripCertificate`、`Sigma1Certificate` 和 `UndecidabilityReduction`，以及基于这些类型的 Diakrisis 框架公理。`bridges/mod.vr` 在 `registered_morita_pairs()` 中同时注册了 `MORITA_PAIR_OC_DC` 与 `MORITA_PAIR_OWL2_HTT`。
 
 ---
 
@@ -215,11 +215,11 @@ OWL 2 直接语义 ↔ 高阶拓扑斯理论（Higher Topos Theory）的 **Morit
 
 | 文件 | 状态 | 说明 |
 |---|---|---|
-| `core.vr` | **未文档化** | 完整的 load / translate / check_coherence / audit —— 尚无一致性测试套件 |
-| `protocol.vr` | **未文档化** | 9 个 JSON-RPC 方法 —— 尚无一致性测试套件 |
-| `congruence_closure.vr` | **未文档化** | 并查集 + 同余规则 + 饱和 —— 尚无一致性测试套件 |
-| `coord.vr` | **未验证** | 完整注册表 + 解析器 —— [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) |
-| `bridges/` | 混合状态 | `owl2_to_htt` 与 `oc_dc_bridge` 稳定；`htt_to_owl2` 部分支持 —— 仅支持无 ∞-广群（∞-groupoid-free）片段，因为翻译 ∞-广群需要带有类型论原语扩展的 OWL2 |
+| `core.vr` | **undocumented** | 完整的 load / translate / check_coherence / audit —— 在 `core-tests/` 中无一致性测试套件 |
+| `protocol.vr` | **undocumented** | 6 个 JSON-RPC 方法（`theory/list`、`theory/load`、`theory/audit`、`claim/translate`、`theory/coherence`、`meta/audit`）—— 在 `core-tests/` 中无一致性测试套件 |
+| `congruence_closure.vr` | **undocumented** | 并查集 + 同余规则 + 饱和 —— 在 `core-tests/` 中无一致性测试套件 |
+| `coord.vr` | **unverified** | 完整注册表 + 序数坐标解析器 —— [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) |
+| `bridges/` | **complete** / 混合状态 | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) 覆盖了 `MORITA_PAIR_OC_DC`、`MORITA_PAIR_OWL2_HTT` 以及 `registered_morita_pairs()`；`htt_to_owl2` 覆盖不含 ∞-广群的 DL 可判定片段 |
 
 ## 另请参阅 {#see-also}
 

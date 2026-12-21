@@ -5,7 +5,7 @@ description: "List、Map、Set、Deque、BinaryHeap、BTreeMap、BTreeSet — �
 status: partial
 locale: "ja"
 canonicalId: "stdlib/collections"
-canonicalSha256: "4259d5632c34ed27"
+canonicalSha256: "523ead1ba5c0afc6"
 slug: "/ja/docs/stdlib/collections"
 ---
 
@@ -15,7 +15,7 @@ slug: "/ja/docs/stdlib/collections"
 
 ## モジュールのステータス {#module-status}
 
-各 `core.collections.*` モジュールには明示的な適合性ステータスが付与されており、現在信頼して使える機能とまだ開発中の機能を判別できます。ステータスは、`verum test --interp`（Tier 0 VBC（Verum バイトコード）インタプリタ）および `verum test --aot`（Tier 1 LLVM AOT）の双方において、`core-tests/collections/<module>/` で検証されたモジュールの API サーフェスに関する真理値表です。
+各 `core.collections.*` モジュールには明示的な適合性ステータスが付与されており、適合性スイートの下で各モジュールが何をカバーしているかを確認できます。ステータスは、`verum test --interp`（Tier 0 VBC（Verum バイトコード）インタプリタ）および `verum test --aot`（Tier 1 LLVM AOT）の双方において、`core-tests/collections/<module>/` で検証されたモジュールの API サーフェスに関する真理値表です。
 
 :::note{title="バックエンドのカバレッジ"}
 
@@ -30,8 +30,8 @@ slug: "/ja/docs/stdlib/collections"
 | **complete** | **stable** が要求するすべての条件に加え、適合性インベントリが最高評価に設定しているカバレッジ基準を満たしています。具体的には、プロパティテストによって固定された代数的法則、標準ライブラリ横断的な統合の検証、およびそのモジュールの監査指摘事項の反映または対応経路の確立が含まれます。また、インタプリタとネイティブ AOT バックエンドの双方でのエンドツーエンドの検査も必要であり、**stable** のみではこれを意味しません。[共通ステータス規約](./status-convention.md#status-keywords)を参照してください。 |
 | **stable** | 対象となるスイートがインタプリタ上で合格しています。ネイティブカバレッジは別途明記する必要があり、このステータスだけではバックエンド間の同等性を保証しません。[共通ステータス規約](./status-convention.md#status-keywords)を参照してください。 |
 | **partial** | API の一部のみが計測済みのカバレッジを持ちます。使用する前にバックエンド固有の制限事項を確認してください。テストが合格していることや ignore されていないことだけでは、本番環境での安全性は保証されません。 |
-| **regression-only** | 上流の標準ライブラリまたは言語レベルの不具合によってブロックされているモジュールです。公開 API のテストはまだ合格しておらず、バグの形状を固定するための `@ignore` 付きリグレッションテストのみが存在します。昇格されるまで本番環境での使用は避けてください。 |
-| **undocumented** | このリファレンスの記述が規範となりますが、モジュールはまだ `core-tests/` 適合性スイートに接続されていません。現在のページはソースコードに基づくベストエフォートのスナップショットであり、実行時の挙動と乖離している可能性があります。 |
+| **regression-only** | 上流の標準ライブラリまたは言語レベルの不具合によってブロックされているモジュールです。公開 API のテストは無効のままとなっており、不具合の形状を固定する `@ignore` 付きリグレッションテストのみが存在します。本番環境では使用しないでください。 |
+| **undocumented** | このリファレンスの記述が規範となりますが、モジュールは `core-tests/` 適合性スイートに接続されていません。このページはソースコードに基づくベストエフォートのスナップショットであり、実行時の挙動と乖離している可能性があります。 |
 | **unverified** | 適合性スイートがこのモジュールに対して実行されていないため、その行の情報は実測値ではありません。**undocumented** とは異なり、モジュールは `core-tests/` に接続されていますが、結果を要求する生存性チェック導入以降に結果が記録されていません。 |
 
 | モジュール | ステータス | 適合性スイート |
@@ -45,12 +45,12 @@ slug: "/ja/docs/stdlib/collections"
 | `btree.vr` | partial | インタプリタはデータが入ったマップに対する挿入、可変検索、削除をサポートしています。テストではルート分割、マージ、およびユーザー定義キーの順序付けを検証しています。[B-tree テスト](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) |
 | `slice.vr` | **partial** | [core-tests/collections/slice](https://github.com/verum-lang/verum/tree/main/core-tests/collections/slice) — 借用アクセス、キーによる検索、アフィン要素の安定ソート、連続した chunks、および window イテレータと split イテレータの最初の結果がインタプリタでカバーされています。[スライスユーティリティ](#slice-utilities-slice-vr) |
 | `lru.vr` | **partial** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) — 最近使用順（recency）、衝突、および所有された置換値がインタプリタでカバーされています。[キャッシュ](#caches) |
-| `ttl_cache.vr` | **regression-only** | [core-tests/collections/ttl_cache](https://github.com/verum-lang/verum/tree/main/core-tests/collections/ttl_cache) — 生存中の値の借用、期限切れ判定、パージ、および容量追い出し（eviction）がインタプリタで検証されています。インベントリのステータスは昇格待ちのため `regression-only` のままです。[キャッシュ](#caches) |
-| `bloom.vr`          | **regression-only** | [core-tests/collections/bloom](https://github.com/verum-lang/verum/tree/main/core-tests/collections/bloom) — `BloomFilter.try_new` とエラーバリアントがカバーされています。 |
+| `ttl_cache.vr` | **regression-only** | [core-tests/collections/ttl_cache](https://github.com/verum-lang/verum/tree/main/core-tests/collections/ttl_cache) — 生存中の値の借用、期限切れ判定、パージ、および容量追い出し（eviction）がインタプリタで検証されています。インベントリのステータスは `regression-only` です。[キャッシュ](#caches) |
+| `bloom.vr`          | **partial** | [core-tests/collections/bloom](https://github.com/verum-lang/verum/tree/main/core-tests/collections/bloom) — コンストラクタ、所属判定、カウンタ、リセット、`BloomFilter.try_new`、およびエラーバリアントがカバーされています。 |
 | `hyperloglog.vr`    | **partial** | [core-tests/collections/hyperloglog](https://github.com/verum-lang/verum/tree/main/core-tests/collections/hyperloglog) — コンストラクタ、精度定数、エラーバリアント、および `merge` の精度不一致ケースがすべてカバーされています。 |
 | `count_min.vr`      | **partial** | [core-tests/collections/count_min](https://github.com/verum-lang/verum/tree/main/core-tests/collections/count_min) — 構築とエラー代数がカバーされています。 |
 | `reservoir.vr` | **unverified** | [core-tests/collections/reservoir](https://github.com/verum-lang/verum/tree/main/core-tests/collections/reservoir) — [Reservoir](#reservoir) では充填、一様置換、所有権、リセット、およびストリーム数上限について説明していますが、インベントリのステータスは `unverified` です。 |
-| `consistent_hash.vr`| **partial** | [core-tests/collections/consistent_hash](https://github.com/verum-lang/verum/tree/main/core-tests/collections/consistent_hash) — 空リングの API サーフェス（`new`、`with_virtual_nodes`、`node_count`、`position_count`、`node_for_key`、`nodes_for_key`、`DEFAULT_VIRTUAL_NODES`）がカバーされています。`add_node` の統合は `Text.from` の到達可能性待ちのため保留中です。 |
+| `consistent_hash.vr`| **partial** | [core-tests/collections/consistent_hash](https://github.com/verum-lang/verum/tree/main/core-tests/collections/consistent_hash) — 空リングの API サーフェス（`new`、`with_virtual_nodes`、`node_count`、`position_count`、`node_for_key`、`nodes_for_key`、`DEFAULT_VIRTUAL_NODES`）がカバーされています。`add_node` の統合は適合性スイートではカバーされていません。 |
 | `adjacency_list.vr` | **partial** | [core-tests/collections/adjacency_list](https://github.com/verum-lang/verum/tree/main/core-tests/collections/adjacency_list) — 孤立頂点、多重辺、自己ループ、および借用された辺リストがインタプリタでカバーされています。[グラフコレクション](#graph-collections) |
 | `alias_sampler.vr`  | **regression-only** | [core-tests/collections/alias_sampler](https://github.com/verum-lang/verum/tree/main/core-tests/collections/alias_sampler) — `AliasSampler` の構築は乱数生成器（RNG）およびラッパーレコードのレイアウトによりブロックされています。`AliasError` の各バリアントはカバーされています。 |
 | `toposort.vr` | **unverified** | [core-tests/collections/toposort](https://github.com/verum-lang/verum/tree/main/core-tests/collections/toposort) — [グラフコレクション](#graph-collections) では依存順序、衝突、重複辺、循環、および消費型走査について説明していますが、インベントリのステータスは `unverified` です。 |
@@ -86,7 +86,8 @@ macOS では、多重辺のラベルを検査するネイティブクライア�
 | `deque.vr` | `Deque<T>` + `DequeIter`、`DequeDrain` |
 | `heap.vr` | `BinaryHeap<T>`、`MinHeap<T>`、`HeapDrainSorted`、`Reverse<T>` |
 | `btree.vr` | `BTreeMap<K,V>`、`BTreeSet<T>`、`BTreeEntry`、範囲イテレータ |
-| `slice.vr` | スライスユーティリティ — `slice_iter`、`chunks`、`windows`、`split_at` |
+| `slice.vr` | スライスユーティリティ — `SliceIter`、`SliceIterMut`、`Chunks`、`ChunksExact`、`Windows` |
+| `graph.vr` | グラフ辺の語彙 — `Edge<V, L>`、`UEdge<V>` |
 
 ### キャッシュと確率的スケッチ {#caches-probabilistic-sketches}
 
@@ -379,7 +380,7 @@ m[key]                               // 存在しない場合はパニック
 
 `get` はキーを値渡しで受け取り、`Maybe` に包んだ `V` を返します。マップの値スロットへの参照を返すわけではありません。これはディープコピーの保証ではなく、参照を含む値は依然として他のオブジェクトとエイリアス関係を持ちえます。`get_mut` はキーを借用し、存在する場合は格納されている値への可変参照を返します。その参照を通じて `*value` を書き換えると、元のマップが更新されます。
 
-エントリの挿入・削除・クリア、容量の予約、縮小、その他テーブルを再構築する操作の前には、マップを生存させ続けた上で返された借用を終了させてください。これらの操作はスロットを削除または再配置する可能性があります。`&mut V` を通じた格納値の変更中であっても、マップ構造への同時変更は許可されません。これは妥当性要件であり、無効になった参照の使用がすべて現在検出されることを主張するものではありません。
+エントリの挿入・削除・クリア、容量の予約、縮小、その他テーブルを再構築する操作の前には、マップを生存させ続けた上で返された借用を終了させてください。これらの操作はスロットを削除または再配置する可能性があります。`&mut V` を通じた格納値の変更中であっても、マップ構造への同時変更は許可されません。これは妥当性要件であり、無効になった参照の使用がすべて検出されることを主張するものではありません。
 
 ### 変更 {#mutation-1}
 
@@ -398,7 +399,7 @@ m.extend(iter)                         // iter は (K, V) を生成
 
 焦点を絞ったインタプリタ検査では、存在するキーおよび存在しないキー、さらに `get_mut` を通じたスカラー値の置換やネストされたバリアント値内部の変更がカバーされており、後続の `get` で変更されたエントリが観測できます。ただし、これにより完全な Map サポートが確立されているわけではありません。
 
-ソース上のメソッドとランタイム表現はまだ単一のエントリレイアウトを共有していません。ソースではキー、値、ハッシュ、プローブ距離を含むスロットを使用しているのに対し、インタプリタはキーと値のペアを格納しています。
+ソース上のメソッドとランタイム表現は単一のエントリレイアウトを共有していません。ソースではキー、値、ハッシュ、プローブ距離を含むスロットを使用しているのに対し、インタプリタはキーと値のペアを格納しています。
 
 entry API や、`get_key_value`、`remove_entry` を含むソースレイアウトにアクセスするその他のメソッドは未完成のままです。失敗は空のマップに限定されません。`get` が成功したとしても、これらのメソッドが同じテーブルを正しく読み取れることは保証されません。イテレータヘルパーやマップのコピーにも、[未解決の不具合](#open-defects-in-collections)に記載されている個別の制限があります。
 
@@ -460,7 +461,7 @@ fn main() {
 }
 ```
 
-**反復順序は未規定（UNSPECIFIED）です。** `Map` はトゥームストーンを用いたオープンアドレス法であり、`resize` がエントリを移動させるため、順序はハッシュ値と挿入履歴の関数になります。実測例として、`zebra, apple, mango, kiwi` を挿入してキーを反復すると `mango kiwi apple zebra` が得られます。`core/collections/map.vr` にはこれ以外の順序の約束はなく、下記の `Hash` 実装も同じ理由から意図的に順序非依存となっています。順序が必要な場合はキーをソートし、テスト内で `Map` の反復結果をリテラルと比較しないでください。
+**反復順序は未規定（UNSPECIFIED）です。** `Map` はトゥームストーンを用いたオープンアドレス法であり、`resize` がエントリを移動させるため、順序はハッシュ値と挿入履歴の関数になります。たとえば、`zebra, apple, mango, kiwi` を挿入してキーを反復すると `mango kiwi apple zebra` が得られることがあります。`core/collections/map.vr` にはこれ以外の順序の約束はなく、下記の `Hash` 実装も同じ理由から意図的に順序非依存となっています。順序が必要な場合はキーをソートし、テスト内で `Map` の反復結果をリテラルと比較しないでください。
 
 共有イテレーションは所有権をマップに保持します。アフィン型のキーや値であっても、複数のキーが同じハッシュを共有している場合を含め、返された参照を通じて検査できます。`into_iter()` は各キーと値の所有権を呼び出し元へ移動します。
 
@@ -928,7 +929,7 @@ let recent_total: Float = last_minute.iter().map(|m| m.value).sum();
 > | `min`、`max`、`contains` | サポート済み |
 > | `iter()` → `SliceIter.next()` | サポート済み |
 >
-> スライス専用メソッド（`eq_slice`、`cmp_slice`、`to_list`、`binary_search`、`partition_point`、`position` / `rposition`、`is_sorted`、`starts_with` / `ends_with`）は、すべての呼び出し箇所で `&[T]` に専用のスライスメソッドディスパッチが与えられるまで引き続き制限があります。
+> スライス専用メソッド（`eq_slice`、`cmp_slice`、`to_list`、`binary_search`、`partition_point`、`position` / `rposition`、`is_sorted`、`starts_with` / `ends_with`）は、それらの呼び出し箇所で `&[T]` が `List` と同じランタイムディスパッチ種別を共有しているため、引き続き制限があります。
 
 `&[T]` は「連続した `T` の並びへの借用ビュー」を表す共有型です。すべてのコレクションの `.iter()` やインデックス操作は、適切な箇所でスライスを返します。
 
@@ -1003,11 +1004,11 @@ fn main() -> Int {
 | コレクション | デフォルト実装 | 備考 |
 |---|---|---|
 | `List<T>` | 拡張可能な連続バッファ、成長率 = 2 | `@repr(contiguous, growth = N)` で上書き可能 |
-| `Map<K,V>` | ソースでは Robin Hood プロービング、インタプリタでは別のストレージ | [Map のサポート](#map-support)を参照。単一の共有エントリ表現はまだ確立されていません。 |
+| `Map<K,V>` | ソースでは Robin Hood プロービング、インタプリタでは別のストレージ | [Map のサポート](#map-support)を参照。ソースとインタプリタでは異なるエントリ表現が使用されます。 |
 | `Set<T>` | Swiss-set | `Map` と同じ |
 | `BTreeMap<K,V>` | 最小次数 6 の B-tree | ノードあたり最大 11 キー |
 | `BTreeSet<T>` | `BTreeMap<T, ()>` | `T: Ord` により順序付け |
-| `BinaryHeap<T>` | 配列ベースの二分ヒープ | 4 分木ヒープは評価中 |
+| `BinaryHeap<T>` | 配列ベースの二分ヒープ | 二分木レイアウト |
 | `Deque<T>` | リングバッファ | 回転はポインタ更新のみ |
 
 ---
@@ -1016,6 +1017,7 @@ fn main() -> Int {
 
 - **[base](/ja/docs/stdlib/base)** — `Iterator` プロトコルとアダプタ。
 - **[text](/ja/docs/stdlib/text)** — `Text`（意味論上の「Unicode スカラーのコレクション」）。
+- **[math](/ja/docs/stdlib/math)** — 固定幅ビットベクタ（`core.math.bitvec.BitVec`）および数学コレクション。
 - **[sync](/ja/docs/stdlib/sync)** — ロック用ラッパー（`Mutex<List<T>>` など）。
 - **[言語仕様 → パターン](/ja/docs/language/patterns)** — これらの型に対するスライス、レコード、レストパターン。
 
@@ -1262,9 +1264,9 @@ fn main() -> Int {
 
 ## コレクションのアーキテクチャ {#collection-architecture}
 
-すべてのコレクションが同程度に完成しているわけではありません。以下は、現在インタプリタ上で動作するものと、動作しない箇所で代わりに何を使うべきかのまとめです。
+インタプリタにおけるカバレッジはコレクションモジュールごとに異なります。以下の表にサポートされるサーフェスと既知の制限事項をまとめます。
 
-| モジュール | 状態 | まだ動作しない機能 |
+| モジュール | 状態 | 既知の制限事項 |
 |---|---|---|
 | `lru` | stable | — |
 | `deque` | stable | — |
@@ -1281,4 +1283,4 @@ fn main() -> Int {
 | `bloom` / `hyperloglog` / `count_min` | limited | 共通して利用しているハッシュヘルパーがモジュール境界を跨いで解決されない |
 | `alias_sampler` | limited | 同じ解決不具合により構築がブロックされている |
 
-3 つの確率的データ構造と `alias_sampler` は、4 つの別個の問題ではなく **1 つの**同じ原因を共有しています。モジュール境界を跨ぐ呼び出しが、呼び出し元のモジュール側ではなく生成元モジュール内の数値 ID によって解決されるため、プログラムが直接マウントしていないモジュールを推移的に経由して到達する標準ライブラリ本体が、無関係な関数に解決されてしまうことがあります。これは単一の修正で済む問題であり、修正されれば 4 つすべてが同時に動作するようになります。
+3 つの確率的データ構造と `alias_sampler` は 1 つの同じ原因を共有しています。モジュール境界を跨ぐ呼び出しが生成元モジュール内の数値 ID によって解決されるため、プログラムが直接マウントしていないモジュールを推移的に経由して到達する標準ライブラリ本体が、無関係な関数に解決されてしまうことがあります。これら 4 つすべてがこのモジュール間呼び出し解決の制限を共有しています。

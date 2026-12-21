@@ -4,7 +4,7 @@ title: Pipeline de verificación
 description: "El subsistema de verificación SMT: VCGen, enrutamiento, portafolio, extracción y límite de reproducción de pruebas, almacenamiento en caché y APIs de comprobación del núcleo confiable."
 locale: "es"
 canonicalId: "architecture/verification-pipeline"
-canonicalSha256: "bd9c167361eb1119"
+canonicalSha256: "35c91fec62bf29fd"
 slug: "/es/docs/architecture/verification-pipeline"
 ---
 
@@ -17,9 +17,9 @@ de invocación en el pipeline de compilación:
 :::note{title="La elección del solucionador es un detalle de implementación"}
 La capa del lenguaje se comunica con un backend SMT abstracto mediante el rasgo
 adaptador `SmtBackend`. El compilador despacha las obligaciones a uno o más
-adaptadores de solucionadores a través del enrutador de capacidades; los nombres
-específicos de solucionadores que aparecen más abajo describen los adaptadores
-actuales, no el contrato del lenguaje Verum.
+adaptadores de solucionadores a través del enrutador de capacidades; las
+selecciones específicas de adaptadores son un detalle interno de implementación
+y no forman parte del contrato del lenguaje Verum.
 :::
 
 - **Fase 3a — verificación de contratos** — descarga los literales
@@ -278,7 +278,7 @@ representación no establece cobertura de las demás.
 | `verify_full` | Comprobar la formación del objetivo y comparar el tipo de la prueba con el objetivo en el fragmento `CoreTerm` libre de inductivos. |
 | `infer_with_inductives` | Inferir con un registro explícito de declaraciones inductivas. |
 | `verify_with_inductives` | Comprobar la formación del objetivo y una prueba frente a ese registro. |
-| `replay_smt_cert` / `replay_smt_cert_with_obligation` | Validar un envoltorio `SmtCertificate` y el hash de obligación proporcionado por el llamador, y luego rechazar trazas opacas del solucionador con `KernelError::UnsupportedSmtCertificate` hasta que exista reconstrucción comprobada regla por regla. |
+| `replay_smt_cert` / `replay_smt_cert_with_obligation` | Validar un envoltorio `SmtCertificate` y el hash de obligación proporcionado por el llamador, y luego rechazar trazas opacas del solucionador con `KernelError::UnsupportedSmtCertificate`. |
 
 La eliminación inductiva ordinaria comprueba la familia completa de ramas, la
 propiedad del constructor, la instanciación de parámetros y las hipótesis
@@ -290,7 +290,7 @@ contenedor, en lugar de asumirse a partir de su nombre.
 
 La conversión de tipos preserva el enlace léxico y distingue entre variables
 libres y ligadas. Los parámetros de tipo y los campos de constructor deben
-respetar el universo de la declaración. El esquema de declaración aún no
+respetar el universo de la declaración. El esquema de declaración no
 proporciona un telescopio separado de parámetros de universo para cada
 parámetro de tipo de dato.
 
@@ -307,9 +307,10 @@ La eliminación de cocientes admite mapas que respetan la relación hacia un tip
 de resultado constante. `QuotElim` porta una prueba explícita `respect`:
 entradas relacionadas deben producir salidas iguales. La formación, la
 introducción, la función de casos y esa prueba se comprueban en el núcleo. Un
-motivo de cociente genuinamente dependiente se rechaza hasta que se admita la
-coherencia de transporte dependiente. El transporte ordinario comprueba que el
-camino relaciona tipos y que el valor habita su tipo fuente.
+motivo de cociente genuinamente dependiente se rechaza porque la coherencia de
+transporte dependiente queda fuera de las reglas admitidas por el núcleo. El
+transporte ordinario comprueba que el camino relaciona tipos y que el valor
+habita su tipo fuente.
 
 ### Base de cómputo confiable {#trusted-computing-base}
 
@@ -331,7 +332,7 @@ distinción entre evidencia y metadatos de auditoría.
 ### Limitaciones actuales {#current-limitations}
 
 La eliminación inductiva superior se rechaza porque la API de términos nombrados
-aún no comprueba la evidencia de coherencia de caminos requerida. Sus datos de
+no comprueba la evidencia de coherencia de caminos requerida. Sus datos de
 declaración y firma no deben interpretarse como una prueba inductiva superior
 aceptada.
 
@@ -399,7 +400,7 @@ constructores y las ejecuciones truncadas.
 con una secuencia finita de pasos explícitos beta, let, proyección, transporte de
 identidad e inducción. Las reglas no asumen la corrección del evaluador. El
 agotamiento del combustible puede dejar un término reducible, por lo que la
-alcanzabilidad no implica normalidad. Estos resultados aún no establecen
+alcanzabilidad no implica normalidad. Estos resultados no establecen
 preservación de tipado ni correspondencia con el comprobador en Rust.
 
 Los certificados de política de ejecución también comprueban la acción
@@ -2096,13 +2097,24 @@ izquierdo del camino y devuelve su tipo derecho. Solo la evidencia reflexiva
 computa al valor fuente. El transporte cúbico generalizado con una cara de
 regularidad no está admitido por este término nombrado.
 
-Los constructores nombrados `HComp` y `Glue` se rechazan porque su enlace de
-dimensión, elementos parciales y obligaciones de coherencia aún no se comprueban.
-Su sintaxis en bruto no puede autorizar reducciones de caras. El álgebra canónica
-de caras compartida y su descenso con ámbito en el analizador sintáctico, así
-como el álgebra separada de intervalos de De Morgan con ámbito explícito de
-dimensión, no reemplazan esos juicios. La eliminación inductiva superior también
-se rechaza a la espera de coherencia de caminos.
+Los términos nombrados en bruto `CoreTerm::HComp` y `CoreTerm::Glue` se rechazan
+(`UnsupportedCubical`) porque el enlace general de dimensiones, los elementos
+parciales arbitrarios y las equivalencias de pegado dependientes arbitrarias
+quedan fuera del comprobador del núcleo nombrado. Su sintaxis en bruto no puede
+autorizar reducciones de caras. Por separado,
+`crates/verum_kernel/src/total_glue.rs` proporciona reglas derivadas de pegado
+estricto (`GlueIndex`, `TotalGlue`, `GlueEquivalence`, `GlueCover`,
+`PartialGlue`) para isomorfismos estrictos sobre el fragmento acotado
+`Pi`/`Sigma`/`Path` en una cara implicada o una cobertura parcial finita,
+reproduciendo proyecciones y sustituciones de intervalos o términos mediante
+juicios ordinarios del núcleo; estas reglas derivadas no asignan reglas de
+tipado ni de reducción a `CoreTerm::Glue` arbitrarios ni a equivalencias
+dependientes generales. El álgebra canónica de caras compartida
+(`cofibration.rs`) y su descenso con ámbito en el analizador sintáctico, junto
+con el álgebra de intervalos de De Morgan (`interval.rs`) y el ámbito explícito
+de dimensiones en `Context`, no reemplazan la composición general de Kan. La
+eliminación inductiva superior se rechaza porque no se comprueba la evidencia de
+coherencia de caminos.
 
 La solidez completa del cálculo nombrado y la cobertura integral de principio a
 fin de pruebas de superficie no se han establecido. La exportación externa de

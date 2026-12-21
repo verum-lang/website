@@ -4,7 +4,7 @@ title: Pipeline de vérification
 description: "Le sous-système de vérification SMT — VCGen, routage, portefeuille, extraction de preuves et frontière de rejeu, mise en cache et API de vérification du noyau de confiance."
 locale: "fr"
 canonicalId: "architecture/verification-pipeline"
-canonicalSha256: "bd9c167361eb1119"
+canonicalSha256: "35c91fec62bf29fd"
 slug: "/fr/docs/architecture/verification-pipeline"
 ---
 
@@ -18,8 +18,8 @@ dispose de deux points d’invocation dans le pipeline de compilation :
 La couche langage dialogue avec un backend SMT abstrait via le trait
 d’adaptateur `SmtBackend`. Le compilateur répartit les obligations vers un ou
 plusieurs adaptateurs de solveur par l’intermédiaire du routeur de capacités ;
-les noms de solveurs mentionnés ci-dessous décrivent les adaptateurs actuels,
-et non le contrat du langage Verum.
+les choix d’adaptateurs particuliers constituent un détail d’implémentation
+interne et ne font pas partie du contrat du langage Verum.
 :::
 
 - **Phase 3a — vérification des contrats** — acquitte les littéraux
@@ -279,7 +279,7 @@ réussie dans une représentation n’établit pas la couverture des autres.
 | `verify_full` | Vérifier la bonne formation de l’objectif et comparer le type de la preuve à l’objectif dans le fragment `CoreTerm` sans inductifs. |
 | `infer_with_inductives` | Inférer à l’aide d’un registre explicite de déclarations inductives. |
 | `verify_with_inductives` | Vérifier la bonne formation de l’objectif et une preuve vis-à-vis de ce registre. |
-| `replay_smt_cert` / `replay_smt_cert_with_obligation` | Valider une enveloppe `SmtCertificate` et le hachage d’obligation fourni par l’appelant, puis refuser les traces opaques de solveur avec `KernelError::UnsupportedSmtCertificate` tant qu’aucune reconstruction vérifiée règle par règle n’existe. |
+| `replay_smt_cert` / `replay_smt_cert_with_obligation` | Valider une enveloppe `SmtCertificate` et le hachage d’obligation fourni par l’appelant, puis refuser les traces opaques de solveur avec `KernelError::UnsupportedSmtCertificate`. |
 
 L’élimination inductive ordinaire vérifie la famille complète des branches,
 l’appartenance des constructeurs, l’instanciation des paramètres et les
@@ -292,7 +292,7 @@ définition du conteneur, plutôt que supposée d’après son nom.
 La conversion de types préserve la liaison lexicale et distingue les variables
 libres des variables liées. Les paramètres de type et les champs des
 constructeurs doivent respecter l’univers de la déclaration. Le schéma de
-déclaration ne fournit pas encore de télescope distinct de paramètres d’univers
+déclaration ne fournit pas de télescope distinct de paramètres d’univers
 pour chaque paramètre de type de données.
 
 Les déclarations sont vérifiées avant admission. Les définitions transparentes
@@ -308,8 +308,8 @@ L’élimination quotient prend en charge les applications respectant la relatio
 vers un type résultat constant. `QuotElim` porte une preuve explicite `respect` :
 des entrées reliées doivent produire des sorties égales. La formation,
 l’introduction, la fonction de cas et cette preuve sont vérifiées dans le noyau.
-Un motif de quotient véritablement dépendant est refusé tant que la cohérence du
-transport dépendant n’est pas prise en charge. Le transport ordinaire vérifie que
+Un motif de quotient véritablement dépendant est refusé car la cohérence du
+transport dépendant se situe en dehors des règles prises en charge par le noyau. Le transport ordinaire vérifie que
 le chemin relie des types et que la valeur habite son type source.
 
 ### Base de confiance informatique {#trusted-computing-base}
@@ -332,7 +332,7 @@ entre preuve et métadonnées d’audit.
 ### Limitations actuelles {#current-limitations}
 
 L’élimination inductive supérieure est refusée car l’API à termes nommés ne
-vérifie pas encore la preuve de cohérence de chemin requise. Ses données de
+vérifie pas la preuve de cohérence de chemin requise. Ses données de
 déclaration et de signature ne doivent pas être interprétées comme une preuve
 inductive supérieure acceptée.
 
@@ -400,7 +400,7 @@ relie chaque résultat d’évaluateur à une suite finie d’étapes explicites
 `let`, projection, transport d’identité et induction. Les règles ne supposent
 pas la correction de l’évaluateur. L’épuisement du carburant peut laisser un
 terme réductible, de sorte que l’atteignabilité n’implique pas la normalité. Ces
-résultats n’établissent pas encore la préservation du typage ni la correspondance
+résultats n’établissent pas la préservation du typage ni la correspondance
 avec le vérificateur Rust.
 
 Les certificats de politique d’exécution vérifient également l’identité
@@ -2134,13 +2134,24 @@ gauche du chemin et renvoie son type droit. Seule une preuve réflexive se
 calcule vers la valeur source. Le transport cubique généralisé avec une face de
 régularité n’est pas pris en charge par ce terme nommé.
 
-Les `HComp` et `Glue` nommés sont refusés car leur liaison de dimension, leurs
-éléments partiels et leurs obligations de cohérence ne sont pas encore
-vérifiés. Leur syntaxe brute ne peut autoriser des réductions de face. L’algèbre
-canonique partagée des faces et son abaissement d’analyseur à portée, ainsi que
-l’algèbre distincte d’intervalles de De Morgan à portée explicite de dimension,
-ne remplacent pas ces jugements. L’élimination inductive supérieure est
-également refusée dans l’attente de la cohérence des chemins.
+Les termes nommés bruts `CoreTerm::HComp` et `CoreTerm::Glue` sont refusés
+(`UnsupportedCubical`) car la liaison générale de dimensions, les éléments
+partiels arbitraires et les équivalences de recollement dépendantes arbitraires
+se situent en dehors du vérificateur de noyau nommé. Leur syntaxe brute ne peut
+autoriser des réductions de face. Séparément,
+`crates/verum_kernel/src/total_glue.rs` fournit des règles dérivées de
+recollement strict (`GlueIndex`, `TotalGlue`, `GlueEquivalence`, `GlueCover`,
+`PartialGlue`) pour les isomorphismes stricts sur le fragment borné
+`Pi`/`Sigma`/`Path` sur une face impliquée ou un recouvrement partiel fini, en
+rejouant les projections ainsi que les substitutions d’intervalles ou de termes
+à travers les jugements ordinaires du noyau ; ces règles dérivées n’attribuent
+ni règles de typage ni règles de réduction aux termes `CoreTerm::Glue`
+arbitraires ou aux équivalences dépendantes générales. L’algèbre canonique
+partagée des faces (`cofibration.rs`) et son abaissement d’analyseur à portée,
+conjointement avec l’algèbre d’intervalles de De Morgan (`interval.rs`) et la
+portée explicite des dimensions dans `Context`, ne remplacent pas la
+composition de Kan générale. L’élimination inductive supérieure est refusée car
+la preuve de cohérence des chemins n’est pas vérifiée.
 
 La correction logique complète du calcul nommé et la couverture bout-en-bout
 complète des preuves de surface n’ont pas été établies. L’export externe de

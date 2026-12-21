@@ -4,7 +4,7 @@ title: Verum Studio
 description: "Ein browserbasierter grafischer Arbeitsbereich für lokales und Remote-Node-Editing von Verum, interaktives VBC-Debugging, Proof Infoview, CBGR-Heraufstufung, Checkpoints und geprüfte Agenten-Zusammenarbeit."
 locale: "de"
 canonicalId: "tooling/studio"
-canonicalSha256: "c75b60c37fc25c1c"
+canonicalSha256: "62625bf1153c3269"
 slug: "/de/docs/tooling/studio"
 ---
 
@@ -32,10 +32,12 @@ target/release/verum-studio --workspace ./experiments \
   --proof ./target/release/verum-source-replay
 ```
 
-Öffnen Sie die vom Prozess ausgegebene lokale URL. Die URL enthält das
+Öffnen Sie die vom Prozess ausgegebene URL. Die URL enthält das
 Sitzungs-Token; halten Sie es geheim. Die Editor-Assets sind gebündelt, sodass
 Bearbeitung und lokale Ausführung weder ein CDN noch einen laufenden
-Node.js-Dienst benötigen.
+Node.js-Dienst benötigen. Um Studio auf einem entfernten Entwicklungs-, Build-
+oder GPU-Knoten zu hosten, übergeben Sie `--host` und `--port` (siehe
+[Lokales und Remote-Node-Hosting](#local-and-remote-node-hosting) weiter unten).
 
 Ohne Token zeigt Studio eine Verbindungsseite an. Der Arbeitsbereich öffnet
 sich erst, nachdem der Server die Anmeldedaten akzeptiert hat; Escape umgeht
@@ -845,7 +847,7 @@ Projektrevision aus `verum_analyze`, um dieselbe Auswahl festzulegen. Eine
 optionale `operation_id` hängt eine aufbewahrte Operation an ihr exaktes
 Eingabedokument an. Um sie an eine bestimmte Deklaration anzuhängen, muss der
 Prüfbericht diese Deklaration ebenfalls anhand von Name, UTF-8-Byte-Bereich
-und Digest identifizieren. Die Projektrevision eines Laufs wird derzeit nicht
+und Digest identifizieren. Die Projektrevision eines Laufs wird nicht
 aufgezeichnet. Das Paket meldet die Projektrevision des Compilers getrennt.
 Verwenden Sie **Operationsnachweis prüfen** unter Ergebnisse, wenn der Editor
 zur Eingabe der Operation passt.
@@ -998,7 +1000,7 @@ Quellzeile überein, wählt Studio diesen Ausdruck aus. Unterstreicht eine
 Diagnose beispielsweise beide Ziffern von `42`, wählt der Link beide Ziffern
 aus. Fehlt die Unterstreichung oder ist sie mehrdeutig, setzt der Link den
 Cursor auf die gemeldete Spalte. Eine Position in einer Abhängigkeit bezieht
-sich auf die aktuell geöffnete oder auf dem Datenträger gespeicherte Version.
+sich auf den geöffneten Puffer oder die auf dem Datenträger gespeicherte Version.
 
 Ein Programm kann Text ebenfalls in diesem Format ausgeben. Studio bewahrt die
 ursprüngliche Ausgabe und den Operationsstatus. Das Öffnen einer Position oder

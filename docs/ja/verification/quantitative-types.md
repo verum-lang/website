@@ -4,7 +4,7 @@ title: 量的型（Atkey QTT）
 description: "Verum ドキュメント: 量的型（Atkey QTT）。"
 locale: "ja"
 canonicalId: "verification/quantitative-types"
-canonicalSha256: "c609624cfc2176df"
+canonicalSha256: "e06405c8e85d8982"
 slug: "/ja/docs/verification/quantitative-types"
 ---
 
@@ -58,7 +58,7 @@ public fn read_freely(@quantity(omega) x: Int) -> Int;
 | `1`, `One`, `one`, `linear` | `Quantity.One` |
 | `omega`, `ω`, `Many`, `many`, `unrestricted` | `Quantity.Many` |
 
-未知の表記（`@quantity(2)`、`@quantity(affine)`、`@quantity(infinity)`）は構文解析時に**拒否**されます。タイプミスを黙って受理してしまうと健全性の穴になるためです。
+未知の表記（`@quantity(2)`、`@quantity(affine)`、`@quantity(infinity)`）は、`QuantityAttr::from_attribute` によって別の量へ暗黙的に変換されるのではなく**拒否**されます（`Maybe.None` を返します）。
 
 ### 2.2 拒否パス {#2-2-reject-paths}
 
@@ -85,16 +85,16 @@ public fn consume_file(@quantity(1) f: FileHandle) -> Bytes {
     bytes
 }
 
-// 本体レベルの線形性強制により拒否:
+// QTT 使用量チェッカによって検出（`ViolationKind::OverUse`）:
 public fn double_use(@quantity(1) f: FileHandle) -> (Bytes, Bytes) {
     let a = read_all(f.clone());
-    let b = read_all(f);          // E_LINEAR_DOUBLE_USE — f が 2 回使用されている
+    let b = read_all(f);          // OverUse — f が 2 回使用されている
     (a, b)
 }
 
-// 本体レベルの線形性強制により拒否:
+// QTT 使用量チェッカによって検出（`ViolationKind::UnderUse`）:
 public fn never_use(@quantity(1) f: FileHandle) -> Int {
-    42                            // E_LINEAR_NEVER_USED — f が一度も参照されていない
+    42                            // UnderUse — f が一度も参照されていない
 }
 ```
 
@@ -107,9 +107,9 @@ public fn fixed_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Hash {
     sha256_of(buf)
 }
 
-// 本体レベルの線形性強制により拒否:
+// QTT 使用量チェッカによって検出（`ViolationKind::ErasedUsedAtRuntime`）:
 public fn leak_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Int {
-    Width                          // E_ERASED_AT_RUNTIME — Width は q=0 であり、
+    Width                          // ErasedUsedAtRuntime — Width は q=0 であり、
                                    // 値レベル（計算上）の位置には出現できない。
 }
 ```
@@ -141,33 +141,19 @@ public fn protocol_step(
 
 ---
 
-## 4. 強制：現在の挙動と設計 {#4-enforcement-current-behavior-and-design}
+## 4. 強制とフロントエンドの挙動 {#4-enforcement-current-behavior-and-design}
 
-:::warning{title="現在のフロントエンドにおける `@quantity` の扱い"}
+:::warning{title="フロントエンドでの登録と助言的な使用量チェック"}
 
-現在のフロントエンドでは、`@quantity` はパーサーの属性テーブルに登録されていないため、あらゆる使用に対して警告が出力され、コンパイルが続行されます。
+`@quantity` はパーサーの既知属性テーブル（`crates/verum_fast_parser/src/attr_validation.rs`）に登録されているため、`@quantity(...)` が未知の属性警告（`W0400`）を発生させることはありません。強制の境界は次のとおりです。
 
-```verum
-fn consume(@quantity(1) handle: Int) -> Int { handle }
-// warning<W0400>: unknown attribute `@quantity`
-// …そしてプログラムは実行され、consume(3) に対して 3 を出力する。
-```
-
-- **配置位置は検査されません。** *関数*への `@quantity(1)` も同じ警告を出すだけで拒否されません。
-- **引数は検査されません。** `@quantity(zzz_not_a_quantity)` も同様に受理され、表記に言及する診断メッセージは一切出ません。
-- **裸の形式は構文解析されません。** `@1` は `error<E013>: invalid attribute: missing attribute name after @` になります。
-- **3 つの使用回数診断はいずれも発火しません。** 2 回使用された `@quantity(1)` パラメータ、一度も使用されない `@quantity(1)` パラメータ、および実行時に読み取られる `@quantity(0)` パラメータは、それぞれ `W0400` 警告を出すだけでコンパイルを止めません。
-
-型システム側の表現は別個に存在します。`verum_types` は `Quantity` 型と QTT 使用量ウォーク（`qtt_usage.rs`）を備えており、推論はこの属性を読み取ります。フロントエンドでの属性登録がまだ接続されていないため、`@quantity` はまだ強制される表層検査になっていません。以下の各節では設計上の規律を説明します。
+- **`attr_validation.rs` での配置対象は制限されていません。** パラメータ以外の項目に `@quantity(...)` を配置しても、属性検証では拒否されません。
+- **認識されない引数は `Quantity::Omega` にフォールバックします。** `QuantityAttr::from_attribute`（`crates/verum_ast/src/attr/typed.rs`）は未知の表記や引数の個数誤りに対して `Maybe::None` を返します。型推論が `extract_quantity_from_attrs`（`crates/verum_types/src/infer/helpers.rs`）を呼び出す際、有効に構文解析された `@quantity(...)` を持たないパラメータは、コンパイルを中断することなく既定で無制限（`Quantity::Omega`）になります。
+- **裸の数値形式は構文解析されません。** `@0` および `@1` はパーサーで `error<E013>: invalid attribute: missing attribute name after @` として失敗します。`@quantity(...)` 属性形式を使用してください。
+- **本体の使用量チェックは助言的な警告を出力します。** 関数本体の型推論後（`crates/verum_types/src/infer/modules.rs`）、コンパイラは `meta` ジェネリックパラメータを `Quantity::Zero` として、通常のパラメータを `@quantity(...)` に基づいて登録し、文および末尾式を走査して（`walk_stmt_for_qtt_usage` および `qtt_walker::walk_expr`）、`verum_types::qtt_usage::check_usage` で使用量を検証します。違反（`OverUse`、`UnderUse`、`BranchDisagreement`、`ErasedUsedAtRuntime`）はハードなコンパイルエラーではなく、助言的なトレーシング警告として出力されます。
 :::
 
-設計上の規律は、**束縛子レベルでは助言的（advisory）、表層レベルでは強制**というものです。
-
-- §3 の完全な文法 — 裸の `@0` / `@1` / `@ω`、`@quantity(...)` の長い形式、および合法・違法な配置 — がフロントエンドによって検証され、違法な形式に対して診断メッセージとして表出します。
-- アノテーションは IR まで保持されるため、本体レベルの線形性ウォークが無効であっても、量的情報は下流の利用者（カーネル、コード生成）から利用可能です。
-- `verum check src/` はパラメータ位置のあらゆる合法な `@quantity(...)` アノテーションを受理し、違法な配置を拒否します。
-
-本体レベルの*使用回数*診断（`E_LINEAR_DOUBLE_USE`、`E_LINEAR_NEVER_USED`、`E_ERASED_AT_RUNTIME`）は、型検査の後に関数本体を走査する線形性追跡パスによって計算されます。この走査は McBride 2016 §3 に従い、各束縛変数の構文的な出現回数を数え、構造規則に沿って合算し、パターンマッチが*すべてのパスに沿って厳密に 1 回*線形束縛子を消費することを要求します。`@quantity(...)` が付いたプログラムが段階的な採用の間も有効であり続けるよう、このパスは表層規律の後ろに段階的に配置されています。
+内部的には、`verum_types::ty::Quantity` が `Type::Quantified { inner, quantity }` とともに `Zero`、`One`、`Omega`、`AtMost(n)`、および `Graded(n)` を表現します。`crates/verum_types/src/qtt_usage.rs` 内の独立した使用量トラッカは McBride 2016 に従い、逐次合成では観測された実行時回数を合算し、分岐合成（`if` / `match`）ではアーム間の最悪ケース最大値を取り、`assert_branches_agree` によって線形（`One`）束縛子がすべての分岐で同じ回数消費されることを検査します。
 
 ---
 
@@ -181,7 +167,7 @@ fn consume(@quantity(1) handle: Int) -> Int { handle }
 public fn read_bounded(@quantity(1) buf: List<Byte>{len(it) <= 4096}) -> Bytes;
 ```
 
-カーネルの K-Refine 規則（§7.3）と線形性追跡パス（上記 §4.2）は、相互作用することなく同じ AST ノード上で動作します。
+篩チェック（`verum_kernel` 内の `K-Refine`）と QTT 使用量ウォーク（`verum_types::qtt_usage`）は、相互作用することなく同じ AST ノード上で動作します。
 
 ### 5.2 線形ケイパビリティの篩型 {#5-2-refinement-of-the-linear-capability}
 
@@ -198,7 +184,7 @@ public fn debit_account(
 
 ### 5.3 CBGR（ケイパビリティ付き世代参照）によるメモリ安全性 {#5-3-cbgr-memory-safety}
 
-量的型は異なるレイヤーで CBGR（§15.1）を補完します。CBGR は*時間的*メモリ安全性（解放後使用の防止）を強制し、量は*リソース*規律（厳密に 1 回の使用）を強制します。関数は CBGR 参照と線形値の両方を同時に受け取ることができます。
+量的型は異なるレイヤーで CBGR を補完します。CBGR は*時間的*メモリ安全性（解放後使用の防止）を強制し、量は*リソース*規律（厳密に 1 回の使用）を強制します。関数は CBGR 参照と線形値の両方を同時に受け取ることができます。
 
 ```verum
 public fn write_through(
@@ -244,12 +230,12 @@ Verum には線形性に関連する*2 つ*の表層があり、混同しやす�
 ## 7. CLI ワークフロー {#7-cli-workflow}
 
 ```bash
-verum check src/                     # すべての @quantity(...) を構文解析＋検証
-verum verify src/                    # 本体レベルの線形性診断
+verum check src/                     # @quantity(...) を構文解析し、推論後に QTT 使用量ウォークを実行
+verum verify src/                    # コントラクトと篩型に対して形式検証を実行
 verum audit --epsilon                # @enact (Actic) は量とは独立
 ```
 
-`verum audit --kernel-rules` は現在有効なカーネル規則を列挙します。本体レベルのパスがモジュールに対して線形性規則（`K-Quant`）を有効にすると、その一覧に加わります。
+`verum audit --kernel-rules` は `verum_kernel` が実装する 38 個の推論規則を列挙します。量の使用量チェックは独立したカーネル推論規則ではなく、型チェッカパスとして `verum_types::qtt_usage` に配置されています。
 
 ---
 

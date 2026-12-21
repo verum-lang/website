@@ -4,7 +4,7 @@ title: 立方类型论与 HoTT
 description: "Verum 文档：立方类型论与 HoTT。"
 locale: "zh"
 canonicalId: "verification/cubical-hott"
-canonicalSha256: "0d29915d9268007c"
+canonicalSha256: "98b6e00b6648cb8b"
 slug: "/zh/docs/verification/cubical-hott"
 ---
 
@@ -28,12 +28,12 @@ public fn probe_scalar_point() -> Int {
 
 源码检查器会审查 `@builtin_*` 表达式的操作数（包括闭包体内部）。它会追踪结果可能带出调用方的借用。例如，将 `@builtin_refl(&x)` 作为指向局部变量 `x` 的引用返回会被拒绝。
 
-目前源码检查器仍可能接受将 `HottPath<Int>(2, 5)` 类型的输入作为 `HottPath<Int>(5, 2)` 类型的结果。对称性证明需要反转该路径。
+源码检查器仍可能接受将 `HottPath<Int>(2, 5)` 类型的输入作为 `HottPath<Int>(5, 2)` 类型的结果。对称性证明需要反转该路径。
 :::
 
 函数 `core.math.hott.happly<A: Copy, B>(f, g, p, x)` 接收两条函数之间的路径并在类型为 `A` 的点 `x` 处对其进行应用。对路径求值可能会反复使用该点。`Copy` 约束防止独占引用通过结果被复制。
 
-`core.math.cubical.Square<A>` 的参数以四个角点 `a00, a01, a10, a11` 起始。顶边从 `a00` 到 `a01`，底边从 `a10` 到 `a11`，左边从 `a00` 到 `a10`，右边从 `a01` 到 `a11`。源码检查器当前在此边界上会接受反向边。
+`core.math.cubical.Square<A>` 的参数以四个角点 `a00, a01, a10, a11` 起始。顶边从 `a00` 到 `a01`，底边从 `a10` 到 `a11`，左边从 `a00` 到 `a10`，右边从 `a01` 到 `a11`。源码检查器在此边界上会接受反向边。
 
 ## 为何采用立方类型论 {#why-cubical}
 
@@ -53,17 +53,17 @@ public fn probe_scalar_point() -> Int {
 public type HottPath<A>(a: A, b: A) is @builtin_path;
 
 // 自反性
-public fn refl<A>(x: A) -> HottPath<A>(x, x) {
+public pure fn refl<A>(x: A) -> HottPath<A>(x, x) {
     @builtin_refl(x)
 }
 
 // 逆路径（对称性）
-public fn sym<A>(a: A, b: A, p: HottPath<A>(a, b)) -> HottPath<A>(b, a) {
+public pure fn sym<A>(a: A, b: A, p: HottPath<A>(a, b)) -> HottPath<A>(b, a) {
     @builtin_sym(p)
 }
 
 // 路径拼接（传递性）
-public fn trans<A>(a: A, b: A, c: A, p: HottPath<A>(a, b), q: HottPath<A>(b, c)) -> HottPath<A>(a, c) {
+public pure fn trans<A>(a: A, b: A, c: A, p: HottPath<A>(a, b), q: HottPath<A>(b, c)) -> HottPath<A>(a, c) {
     @builtin_trans(p, q)
 }
 ```
@@ -93,7 +93,7 @@ fn endpoint_laws() -> Bool {
 传输操作沿着一条类型级别的路径移动值：
 
 ```verum
-fn transport<A: Type, B: Type>(p: HottPath<Type>(A, B), x: A) -> B {
+public pure fn transport<A, B>(p: HottPath<Type>(A, B), x: A) -> B {
     @builtin_transport(p, x)
 }
 ```
@@ -156,19 +156,24 @@ let n: Nat = transport(p, 42);
 // 8. ua(id_equiv)              ↦ refl(Type)
 ```
 
-具名内核在 `crates/verum_kernel/src/support.rs::normalize_core` 中实现了基于自反性的普通 `Transport` 与自反性 `PathOver` 归约。这些规则尚未确立完整的 Kan-纤维化（Kan-fibrancy）义务。
+具名内核在 `crates/verum_kernel/src/support.rs::normalize_core` 中实现了基于自反性的普通 `Transport` 与自反性 `PathOver` 归约。这些规则不确立完整的 Kan-纤维化（Kan-fibrancy）义务。
 
-具名项 `HComp` 与 `Glue` 会被拒绝，并触发 `UnsupportedCubical` 错误。它们的语法仅为诊断信息而保留，但无论定型还是范式化都不会将变量名解释为面证据（face evidence）。完整的支持实现需要带类型的区间上下文、部分元素、边界一致以及经过检查的粘合（gluing）等价。仅靠抽象导出的规则模式或目录条目并不能证明具名内核已接纳它们。
+原始具名 `CoreTerm::HComp` 与 `CoreTerm::Glue` 会被拒绝，并触发 `UnsupportedCubical` 错误。它们的语法仅为诊断信息而保留，但无论定型还是范式化都不会将变量名解释为面证据（face evidence），也不会为任意 `CoreTerm::HComp` 或 `CoreTerm::Glue` 项赋予通用规则。仅靠抽象导出的规则模式或目录条目并不能确立具名内核对它们的接纳。
 
 `crates/verum_kernel/src/cofibration.rs` 中的面代数（face algebra）提供了典范的有限并、交、蕴含与端点限制。其不可变范式会消除矛盾、重复子句以及被吸收的子句。验证解析器仅在依据显式作用域检查完所有提及的维度（包括在化简过程中消去的维度）之后，才会降级到该共享代数中。这仅检查面公式本身；并不会消解立方项的其余义务。特别是，`(i = 0) ∨ (i = 1)` 并不等同于整个区间。
 
-`crates/verum_kernel/src/interval.rs` 提供了一个独立的 De Morgan 区间代数：端点、维度、交、并、对合（involution）与代换。其典范表达式保留了 `i ∧ ~i ≠ 0` 与 `i ∨ ~i ≠ 1`；将区间视为布尔值会破坏立方推理的合法性。端点投影将区间表达式映射至共享面代数。`Context::extend_dimension` 与 `Context::check_interval` 检查一个独立的维度命名空间。`Context::assume_face` 添加作用域面假设；`entails_face` 检查覆盖度，而 `intervals_equal` 在假设的每个析取支下检查区间相等性。自由维度保留其完整的 De Morgan 结构：仅在端点处一致是不够的。即便在矛盾假设下，作用域错误仍会被拒绝。面上的通用区间代换与端点投影可交换。
+`crates/verum_kernel/src/interval.rs` 提供了一个独立的 De Morgan 区间代数：端点、维度、交、并、对合（involution）与代换。其典范表达式保留了 `i ∧ ~i ≠ 0` 与 `i ∨ ~i ≠ 1`；将区间视为布尔值会破坏立方推理的合法性。端点投影将区间表达式映射至共享面代数。`Context::extend_dimension` 与 `Context::check_interval` 在 `crates/verum_kernel/src/ctx.rs` 中检查一个独立的维度命名空间。`Context::assume_face` 添加作用域面假设；`entails_face` 检查覆盖度，而 `intervals_equal` 在假设的每个析取支下检查区间相等性。自由维度保留其完整的 De Morgan 结构：仅在端点处一致是不够的。即便在矛盾假设下，作用域错误仍会被拒绝。面上的通用区间代换与端点投影可交换。
 
-区间表达式并非纤维化宇宙（fibrant universe）中的普通项。这些库判断尚未提供接纳 `HComp` 与 `Glue` 所需的立方路径绑定器、部分元素或项值边界的相等性。
+独立于原始 `CoreTerm::Glue`，`crates/verum_kernel/src/total_glue.rs` 针对有界 `Pi`/`Sigma`/`Path` 片段（每个输入至多 256 个 AST 节点、嵌套深度至多 16、空公理注册表且封闭宇宙层级匹配）提供了**派生的严格粘合规则（derived strict-Glue rules）**：
+
+- **全覆盖面（`GlueIndex` / `TotalGlue`）：** `GlueIndex::introduce` 在非矛盾的 `Context` 中检查蕴含面上的严格同构（`f : T → A`、`g : A → T`，以及定义性的截面、收缩与三角一致性），返回经检查的 `Sigma`-图见证，其 `TotalGlue::unglue` 与 `GlueIndex::unglue_function` 通过常规 `Pi`/`Sigma`/`Path` 判定回放。`GlueIndex::unglue_from_equivalence` 在推导 `T → A` 之前，对照严格定义路径校验特化 `GlueEquivalence` 的每个字段（`forward`、`backward`、`fwd`、`bwd` 以及嵌套的 `GlueHalfAdjoint` `proof`）。
+- **有限偏覆盖（`GlueCover` / `PartialGlue`）：** `GlueCover::introduce` 检查全局载体、基空间以及覆盖作用域面的有限面墙系统（总计至多 8 条子句、每条子句至多 16 个文字），验证精确的面墙覆盖性以及在每个非空面墙交集上纤维、双向映射与点的两两重叠一致，并支持全局投影（`project`）、单墙限制（`restrict`）、区间重索引（`reindex`）、参数抽象（`unglue_function`）以及带有可回放 `GlueAgreement` 路径的项实例化（`instantiate`）。
+
+区间表达式并非纤维化宇宙（fibrant universe）中的普通项。这些派生的严格粘合规则仅覆盖有界 `Pi`/`Sigma`/`Path` 片段中的严格同构；它们不提供通用的立方路径绑定器、通用的 `HComp` Kan 复合、任意依赖等价，也不为原始 `CoreTerm::Glue` 或 VBC 运行时值提供定型与归约规则。
 
 具名项 `Transport(p, x)` 要求 `p : Path(Type(u), A, B)` 与 `x : A`，并返回 `B` 类型的项。仅当 `p` 范式化为 `Refl(A)` 时，它才归约到 `x`。中性路径（neutral paths）保持显式状态。诸如 `i1`、`true` 或 `1` 等局部名称不具有计算权威性。序列化的具名项使用带有 `path` 与 `value` 字段的 `Transport` 标签；带有正则性（regularity）参数的旧版 `Transp` 载荷会被拒绝。
 
-此操作并不实现广义的立方 `transp`。广义 `transp` 需要带类型的区间以及在指定面上的常值性判断，详见 [Cubical Agda transport 规则](https://agda.readthedocs.io/en/latest/language/cubical.html#transport)。具名内核目前不提供该判断。其自反性规则属于普通恒等消去规则，不可将其表述为 Cubical Agda 中的定义相等。
+此操作并不实现广义的立方 `transp`。广义 `transp` 需要带类型的区间以及在指定面上的常值性判断，详见 [Cubical Agda transport 规则](https://agda.readthedocs.io/en/latest/language/cubical.html#transport)。具名内核不提供该判断。其自反性规则属于普通恒等消去规则，不可将其表述为 Cubical Agda 中的定义相等。
 
 对于 `PathOver(M, p, x, y)`，具名内核需要证据 `p : Path(B, a, b)`、类型族 `M : B → U` 以及端点 `x : M(a)` 与 `y : M(b)`。路径类型注解不能替代路径证据。`PathOver(M, Refl(a), x, y)` 归约为齐次路径 `Path(M(a), x, y)`。非自反中性环路两端点重合不足以授权此归约。这是 [A Cubical Approach to Synthetic Homotopy Theory](https://dlicata.wescreates.wesleyan.edu/pubs/lb15cubicalsynth/lb15cubicalsynth.pdf) 中描述的依赖路径的自反特例。在路径一致性证据得到检查之前，高阶归纳消去仍然处于拒绝状态；请参阅[当前限制](/zh/docs/architecture/verification-pipeline#current-limitations)。
 
@@ -230,7 +235,7 @@ theorem circle_loop_squared_is_refl():
 - 路径归约（上述列出的八条规则）；
 - 沿着 `refl` / `ua(e)` / `sym(ua(e))` 的传输范式化；
 - 路径匹配分支的 HIT 一致性检查；
-- 当 Glue 类型完全落地后，执行 glue / unglue 化简。
+- 立方范式化器中的 glue / unglue 归约。
 
 具体路由逻辑参见 `verum_smt/src/cubical_tactic.rs`。
 

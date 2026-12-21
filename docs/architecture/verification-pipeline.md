@@ -13,8 +13,8 @@ two invocation points in the compilation pipeline:
 :::note{title="Solver choice is an implementation detail"}
 The language layer talks to an abstract SMT backend through the `SmtBackend`
 adapter trait. The compiler dispatches obligations to one or more solver
-adapters through the capability router; specific solver names below describe
-the current adapters, not Verum's language contract.
+adapters through the capability router; specific adapter selections are an
+internal implementation detail, not part of Verum's language contract.
 :::
 
 - **Phase 3a — contract verification** — discharges
@@ -262,7 +262,7 @@ one representation does not establish coverage of the others.
 | `verify_full` | Check goal formation and compare the proof type with the goal in the inductive-free `CoreTerm` fragment. |
 | `infer_with_inductives` | Infer with an explicit registry of inductive declarations. |
 | `verify_with_inductives` | Check goal formation and a proof against that registry. |
-| `replay_smt_cert` / `replay_smt_cert_with_obligation` | Validate an `SmtCertificate` envelope and caller-supplied obligation hash, then refuse opaque solver traces with `KernelError::UnsupportedSmtCertificate` until checked rule-by-rule reconstruction exists. |
+| `replay_smt_cert` / `replay_smt_cert_with_obligation` | Validate an `SmtCertificate` envelope and caller-supplied obligation hash, then refuse opaque solver traces with `KernelError::UnsupportedSmtCertificate`. |
 
 Ordinary inductive elimination checks the complete branch family, constructor
 ownership, parameter instantiation and recursive hypotheses. Constructors carry
@@ -273,7 +273,7 @@ container's definition, rather than assumed from its name.
 
 Type conversion preserves lexical binding and distinguishes free variables from
 bound ones. Type parameters and constructor fields must respect the declaration's
-universe. The declaration schema does not yet provide a separate universe
+universe. The declaration schema does not provide a separate universe
 parameter telescope for every datatype parameter.
 
 Declarations are checked before admission. Transparent definitions must have
@@ -286,8 +286,8 @@ environment that replaces a dependency with another declaration of the same name
 Quotient elimination supports relation-respecting maps into a constant result
 type. `QuotElim` carries an explicit `respect` proof: related inputs must produce
 equal outputs. Formation, introduction, the case function and that proof are
-checked in the kernel. A genuinely dependent quotient motive is refused until
-dependent transport coherence is supported. Ordinary transport checks that the
+checked in the kernel. A genuinely dependent quotient motive is refused because
+dependent transport coherence is outside the supported kernel rules. Ordinary transport checks that the
 path relates types and that the value inhabits its source type.
 
 ### Trusted computing base
@@ -306,7 +306,7 @@ for the distinction between evidence and audit metadata.
 
 ### Current limitations
 
-Higher inductive elimination is refused because the named-term API does not yet
+Higher inductive elimination is refused because the named-term API does not
 check the required path-coherence evidence. Its declaration and signature data
 must not be interpreted as an accepted higher inductive proof.
 
@@ -363,7 +363,7 @@ reduction preserves scope, including constructor induction and truncated runs.
 finite sequence of explicit beta, let, projection, identity-transport and
 induction steps. The rules do not assume evaluator correctness. Fuel exhaustion
 can leave a reducible term, so reachability does not imply normality. These
-results do not yet establish typing preservation or Rust-checker correspondence.
+results do not establish typing preservation or Rust-checker correspondence.
 
 Execution-policy certificates also check conditional action and continuation
 identity, foreign-queue preservation, refusal of credit after error or unwind,
@@ -1808,12 +1808,21 @@ and returns its right type. Only reflexive evidence computes to the source
 value. Generalized cubical transport with a regularity face is not supported
 by this named term.
 
-Named `HComp` and `Glue` are refused because their dimension binding, partial
-elements and coherence obligations are not yet checked. Their raw syntax
-cannot authorize face reductions. The shared canonical face algebra and its
-scoped parser lowering, and the separate De Morgan interval algebra with
-explicit dimension scope, do not replace those judgments. Higher inductive
-elimination is also refused pending path coherence.
+Raw named `CoreTerm::HComp` and `CoreTerm::Glue` are refused (`UnsupportedCubical`)
+because general dimension binding, arbitrary partial elements, and arbitrary
+dependent gluing equivalences are outside the named core checker. Their raw
+syntax cannot authorize face reductions. Separately,
+`crates/verum_kernel/src/total_glue.rs` provides derived strict-Glue rules
+(`GlueIndex`, `TotalGlue`, `GlueEquivalence`, `GlueCover`, `PartialGlue`) for
+strict isomorphisms over the bounded `Pi`/`Sigma`/`Path` fragment on an entailed
+face or finite partial cover, replaying projections and interval or term
+substitutions through ordinary kernel judgments; these derived rules do not
+assign typing or reduction rules to arbitrary `CoreTerm::Glue` or general
+dependent equivalences. The shared canonical face algebra (`cofibration.rs`) and
+its scoped parser lowering, together with the De Morgan interval algebra
+(`interval.rs`) and explicit dimension scope in `Context`, do not replace
+general Kan composition. Higher inductive elimination is refused because
+path-coherence evidence is not checked.
 
 Full soundness of the named calculus and complete end-to-end coverage of
 surface proofs have not been established.

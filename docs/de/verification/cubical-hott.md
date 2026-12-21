@@ -4,7 +4,7 @@ title: "Kubische Typentheorie & HoTT"
 description: "Verum-Dokumentation: Kubische Typentheorie & HoTT."
 locale: "de"
 canonicalId: "verification/cubical-hott"
-canonicalSha256: "0d29915d9268007c"
+canonicalSha256: "98b6e00b6648cb8b"
 slug: "/de/docs/verification/cubical-hott"
 ---
 
@@ -52,8 +52,7 @@ verhindert, dass eine exklusive Referenz über die Ergebnisse dupliziert wird.
 Die Argumente von `core.math.cubical.Square<A>` beginnen mit den vier Ecken
 `a00, a01, a10, a11`. Die obere Kante verläuft von `a00` nach `a01`, die untere
 von `a10` nach `a11`, die linke von `a00` nach `a10` und die rechte von `a01`
-nach `a11`. Der Quellprüfer akzeptiert an dieser Grenze derzeit noch eine
-umgekehrte Kante.
+nach `a11`. Der Quellprüfer akzeptiert an dieser Grenze eine umgekehrte Kante.
 
 ## Warum kubisch {#why-cubical}
 
@@ -83,17 +82,17 @@ Compiler bindet jedes `@builtin_*` über die Zweige `@builtin_refl` /
 public type HottPath<A>(a: A, b: A) is @builtin_path;
 
 // Reflexivität
-public fn refl<A>(x: A) -> HottPath<A>(x, x) {
+public pure fn refl<A>(x: A) -> HottPath<A>(x, x) {
     @builtin_refl(x)
 }
 
 // Inverse (Symmetrie)
-public fn sym<A>(a: A, b: A, p: HottPath<A>(a, b)) -> HottPath<A>(b, a) {
+public pure fn sym<A>(a: A, b: A, p: HottPath<A>(a, b)) -> HottPath<A>(b, a) {
     @builtin_sym(p)
 }
 
 // Konkatenation (Transitivität)
-public fn trans<A>(a: A, b: A, c: A, p: HottPath<A>(a, b), q: HottPath<A>(b, c)) -> HottPath<A>(a, c) {
+public pure fn trans<A>(a: A, b: A, c: A, p: HottPath<A>(a, b), q: HottPath<A>(b, c)) -> HottPath<A>(a, c) {
     @builtin_trans(p, q)
 }
 ```
@@ -130,7 +129,7 @@ fn endpoint_laws() -> Bool {
 Transport verschiebt einen Wert entlang eines Pfades auf Typebene:
 
 ```verum
-fn transport<A: Type, B: Type>(p: HottPath<Type>(A, B), x: A) -> B {
+public pure fn transport<A, B>(p: HottPath<Type>(A, B), x: A) -> B {
     @builtin_transport(p, x)
 }
 ```
@@ -207,13 +206,13 @@ und reflexive `PathOver`-Reduktion in
 `crates/verum_kernel/src/support.rs::normalize_core`. Diese Regeln stellen
 nicht die vollständigen Kan-Faserungs-Verpflichtungen her.
 
-Benanntes `HComp` und `Glue` werden mit einem `UnsupportedCubical`-Fehler
-zurückgewiesen. Ihre Syntax bleibt für Diagnosen erhalten, doch weder
-Typisierung noch Normalisierung interpretieren Variablennamen als
-Seitenflächen-Evidenz. Eine unterstützte Implementierung erfordert getypte
-Intervallkontexte, partielle Elemente, Randübereinstimmung und geprüfte
-Verklebungs-Äquivalenzen. Ein abstraktes exportiertes Regelschema oder ein
-Katalogeintrag begründet keine Akzeptanz durch den benannten Kernel.
+Rohe benannte `CoreTerm::HComp` und `CoreTerm::Glue` werden mit einem
+`UnsupportedCubical`-Fehler zurückgewiesen. Ihre Syntax bleibt für Diagnosen
+erhalten, doch weder Typisierung noch Normalisierung interpretieren
+Variablennamen als Seitenflächen-Evidenz oder weisen beliebigen
+`CoreTerm::HComp`- oder `CoreTerm::Glue`-Termen allgemeine Regeln zu. Ein
+abstraktes exportiertes Regelschema oder ein Katalogeintrag begründet keine
+Akzeptanz durch den benannten Kernel.
 
 Die Seitenflächen-Algebra in `crates/verum_kernel/src/cofibration.rs` liefert
 kanonische endliche Joins, Meets, Implikation und Endpunkt-Einschränkung. Ihre
@@ -232,18 +231,48 @@ Involution und Substitution. Ihre kanonischen Ausdrücke bewahren
 würde kubisches Schließen ungültig machen. Die Endpunktprojektion bildet einen
 Intervallausdruck in die gemeinsame Seitenflächen-Algebra ab.
 `Context::extend_dimension` und `Context::check_interval` prüfen einen
-separaten Dimensions-Namensraum. `Context::assume_face` fügt bereichsgebundene
-Seitenflächen-Annahmen hinzu; `entails_face` prüft Überdeckung und
-`intervals_equal` prüft Intervallgleichheit unter jedem Disjunkt der Annahme.
-Freie Dimensionen behalten ihre vollständige De-Morgan-Struktur: Übereinstimmung
-an ihren Endpunkten allein reicht nicht aus. Bereichsfehler werden selbst unter
-widersprüchlichen Annahmen zurückgewiesen. Allgemeine Intervallsubstitution auf
-Seitenflächen kommutiert mit der Endpunktprojektion.
+separaten Dimensions-Namensraum in `crates/verum_kernel/src/ctx.rs`.
+`Context::assume_face` fügt bereichsgebundene Seitenflächen-Annahmen hinzu;
+`entails_face` prüft Überdeckung und `intervals_equal` prüft Intervallgleichheit
+unter jedem Disjunkt der Annahme. Freie Dimensionen behalten ihre vollständige
+De-Morgan-Struktur: Übereinstimmung an ihren Endpunkten allein reicht nicht aus.
+Bereichsfehler werden selbst unter widersprüchlichen Annahmen zurückgewiesen.
+Allgemeine Intervallsubstitution auf Seitenflächen kommutiert mit der
+Endpunktprojektion.
+
+Unabhängig vom rohen `CoreTerm::Glue` stellt
+`crates/verum_kernel/src/total_glue.rs` **abgeleitete strikte Glue-Regeln**
+über dem beschränkten `Pi`/`Sigma`/`Path`-Fragment bereit (höchstens 256
+AST-Knoten und Schachtelungstiefe 16 je Eingabe, leere Axiom-Registry sowie
+übereinstimmende geschlossene Universumsstufen):
+
+- **Totale Seitenfläche (`GlueIndex` / `TotalGlue`):** `GlueIndex::introduce`
+  prüft einen strikten Isomorphismus (`f : T → A`, `g : A → T`, definitorische
+  Sektion, Retraktion und Dreieckskohärenz) auf einer implizierten Seitenfläche
+  in einem widerspruchsfreien `Context` und liefert einen geprüften
+  `Sigma`-Graph-Zeugen, dessen `TotalGlue::unglue` und
+  `GlueIndex::unglue_function` über gewöhnliche `Pi`/`Sigma`/`Path`-Urteile
+  per Replay geprüft werden. `GlueIndex::unglue_from_equivalence` validiert
+  jedes Feld einer spezialisierten `GlueEquivalence` (`forward`, `backward`,
+  `fwd`, `bwd` sowie den verschachtelten `GlueHalfAdjoint`-`proof`) gegen
+  strikte definitorische Pfade, bevor `T → A` abgeleitet wird.
+- **Endliche partielle Überdeckung (`GlueCover` / `PartialGlue`):**
+  `GlueCover::introduce` prüft einen globalen Träger und eine globale Basis
+  mit einem endlichen System von Wänden, das eine bereichsgebundene
+  Seitenfläche überdeckt (insgesamt höchstens 8 Klauseln und 16 Literale je
+  Klausel), verifiziert die exakte Wandüberdeckung sowie paarweise
+  Überlappungsübereinstimmung auf Fasern, beiden Abbildungen und Punkten über
+  jeden nichtleeren Wandschnitt hinweg und unterstützt globale Projektion
+  (`project`), Einzelwand-Einschränkung (`restrict`), Intervall-Umindizierung
+  (`reindex`), Parameterabstraktion (`unglue_function`) sowie
+  Terminstanziierung (`instantiate`) mit replay-fähigen `GlueAgreement`-Pfaden.
 
 Intervallausdrücke sind keine gewöhnlichen Terme in einem fasernden Universum.
-Diese Bibliotheksurteile stellen noch keine kubischen Pfadbinder, partiellen
-Elemente oder Gleichheit termwertiger Ränder bereit, die zur Zulassung von
-`HComp` und `Glue` erforderlich sind.
+Diese abgeleiteten strikten Glue-Regeln decken nur strikte Isomorphismen im
+beschränkten `Pi`/`Sigma`/`Path`-Fragment ab; sie stellen weder allgemeine
+kubische Pfadbinder, allgemeine `HComp`-Kan-Komposition, beliebige abhängige
+Äquivalenzen noch Typisierungs- und Reduktionsregeln für rohes `CoreTerm::Glue`
+oder VBC-Laufzeitwerte bereit.
 
 Der benannte Term `Transport(p, x)` erfordert `p : Path(Type(u), A, B)` und
 `x : A` und gibt einen Term von `B` zurück. Er reduziert nur dann zu `x`, wenn
@@ -257,7 +286,7 @@ Diese Operation implementiert kein verallgemeinertes kubisches `transp`. Jene
 Operation erfordert ein getyptes Intervall und ein Konstanzurteil auf der
 angegebenen Seitenfläche, wie in den
 [Transportregeln von Cubical Agda](https://agda.readthedocs.io/en/latest/language/cubical.html#transport)
-beschrieben. Der benannte Kernel stellt dieses Urteil derzeit nicht bereit.
+beschrieben. Der benannte Kernel stellt dieses Urteil nicht bereit.
 Seine Reflexivitätsregel gehört zur gewöhnlichen Identitätselimination und darf
 nicht als definitorische Gleichheit von Cubical Agda dargestellt werden.
 
@@ -353,7 +382,7 @@ theorem circle_loop_squared_is_refl():
 - Pfadreduktion (die acht oben aufgezählten Regeln);
 - Transportnormalisierung entlang `refl` / `ua(e)` / `sym(ua(e))`;
 - HIT-Kohärenzprüfung für Pfadfall-Zweige;
-- Glue-/Unglue-Vereinfachungen, sobald Glue-Typen vollständig vorliegen.
+- Glue-/Unglue-Reduktionen im kubischen Normalisierer.
 
 Siehe `verum_smt/src/cubical_tactic.rs` für das Routing.
 

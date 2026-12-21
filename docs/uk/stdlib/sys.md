@@ -5,7 +5,7 @@ description: Початкове завантаження ядра V-LLSI — п�
 status: partial
 locale: "uk"
 canonicalId: "stdlib/sys"
-canonicalSha256: "e348697120c53ca9"
+canonicalSha256: "f815735d06809981"
 slug: "/uk/docs/stdlib/sys"
 ---
 
@@ -16,10 +16,10 @@ slug: "/uk/docs/stdlib/sys"
 
 **V-LLSI** = Verum Low-Level System Interface (низькорівневий системний інтерфейс Verum). Його межі для генерованого AOT-середовища виконання такі:
 
-- **Linux**: прямі інструкції `syscall` через `syscall6`.
+- **Linux**: прямі інструкції `syscall` / `svc #0` через `syscall_raw`.
 - **macOS**: стабільний ABI Apple через `libSystem.B.dylib` (Mach + Darwin).
 - **Windows**: `kernel32.dll` + `ntdll.dll`.
-- **Embedded** / **no_runtime**: стековий алокатор, без системних викликів, заглушки для async.
+- **Embedded** / **no_runtime**: лінійний (bump) алокатор, без системних викликів, заглушки для async.
 
 Це вимоги до згенерованого коду, а не твердження, що кожен поточний AOT-шлях їм відповідає. Хост-інтерпретатор може використовувати libc або системні бібліотеки за умови переносимості CLI та узгодженої семантики API. Див.
 [стан AOT без libc і межа сумісності з хостом](/uk/docs/architecture/no-libc-architecture).
@@ -81,10 +81,11 @@ slug: "/uk/docs/stdlib/sys"
 ### Константи {#constants}
 
 ```verum
-const PAGE_SIZE: Int = 4096;                 // або 16384 на aarch64
-const PAGE_SHIFT: Int = 12;
-const MAX_CONTEXT_SLOTS: Int = 32;
-const CONTEXT_STACK_DEPTH: Int = 256;
+public const PAGE_SIZE: USize = 4096;        // використовуйте core.sys.page_size() для розміру сторінки ОС під час виконання
+public const MAX_CONTEXT_SLOTS: Int = 256;
+public const CONTEXT_SLOT_COUNT: Int = 256;
+public const CONTEXT_DYNAMIC_SLOT_BASE: Int = 32;
+public const CONTEXT_STACK_DEPTH: Int = 8;
 ```
 
 ---
@@ -122,91 +123,84 @@ fn random_bytes(buf: &mut [Byte]) -> Result<(), OSError>
 ## Вирівнювання за сторінками {#page-alignment}
 
 ```verum
-fn page_align_up(x: Int) -> Int
-fn page_align_down(x: Int) -> Int
-fn is_page_aligned(x: Int) -> Bool
+public pure fn page_align_up(size: USize) -> USize
+public pure fn page_align_down(size: USize) -> USize
+public pure fn is_page_aligned(size: USize) -> Bool
 ```
 
 ---
 
 ## Пам'ять ОС {#os-memory}
 
-Прямий mmap / VirtualAlloc (в обхід CBGR):
+Кросплатформне пряме виділення пам'яті ОС у `core.sys.common` (поверх `mmap` /
+`VirtualAlloc`, в обхід CBGR):
 
 ```verum
-unsafe fn os_alloc(size: Int) -> Int                           // повертає віртуальну адресу
-unsafe fn os_free(addr: Int, size: Int)
-unsafe fn os_alloc_aligned(size: Int, align: Int) -> Int
-unsafe fn os_alloc_huge(size: Int, huge_page_size: Int) -> Int
-unsafe fn os_protect(addr: Int, size: Int, prot: MemProt)
-unsafe fn os_advise(addr: Int, size: Int, advice: MemAdvice)   // madvise
+public fn os_alloc(size: Int, alignment: Int) -> Maybe<&unsafe Byte>
+public unsafe fn os_free(ptr: &unsafe Byte, size: Int)
 ```
 
-```verum
-type MemAdvice is
-    | Normal | Random | Sequential
-    | WillNeed | DontNeed
-    | Free | Remove | DontFork
-    | HugePage | NoHugePage;
-```
-
-Ці функції лежать в основі сегментного алокатора в `mem`.
+Ці функції лежать в основі сегментного алокатора в `mem`. Платформозалежні
+виклики захисту й порад щодо пам'яті (`mmap`, `munmap`, `mprotect`, `madvise`
+на Linux/Darwin; `VirtualAlloc`, `VirtualFree`, `VirtualProtect` на Windows)
+містяться в `core.sys.linux.mem`, `core.sys.darwin.libsystem` та
+`core.sys.windows.kernel32`.
 
 ---
 
-## Потоки {#threads}
+## Потоки та TLS {#threads-and-tls}
+
+Кросплатформні допоміжні функції потоків і CPU, що експортуються з `core.sys`:
 
 ```verum
-fn get_thread_id() -> Int                          // нативний TID ОС
-fn thread_self() -> ThreadHandle
-fn thread_yield()                                   // sched_yield / Sleep(0)
-fn thread_spawn(entry: fn(*mut Byte), arg: *mut Byte, stack_size: Int) -> Result<ThreadHandle, OSError>
-fn thread_join(handle: ThreadHandle) -> Result<(), OSError>
-fn thread_detach(handle: ThreadHandle) -> Result<(), OSError>
-fn num_online_cpus() -> Int
+public fn get_thread_id() -> UInt64          // нативний TID ОС (core.sys.common)
+public fn num_cpus() -> Int                  // кількість активних CPU (core.sys)
 ```
+
+Створення потоків ОС та синхронізація містяться в цільових модулях
+(`core.sys.linux.thread`, `core.sys.darwin.thread`, `core.sys.windows.thread`),
+які надають нативні дескриптори потоків (`Thread` / `DarwinThread`), `spawn`,
+`yield_now`, `Mutex`, `Condvar` і `SpinLock`.
 
 ### TLS (локальне сховище потоку) {#tls-thread-local-storage}
 
-```verum
-unsafe fn tls_get_base() -> *mut Byte              // база TCB
-unsafe fn tls_slot_get(slot: Int) -> Maybe<Int>
-unsafe fn tls_slot_set(slot: Int, value: Int)
-unsafe fn tls_slot_clear(slot: Int)
-unsafe fn tls_slot_has(slot: Int) -> Bool
-
-unsafe fn tls_frame_push() -> Result<(), ContextError>
-unsafe fn tls_frame_pop() -> Result<(), ContextError>
-
-unsafe fn tls_read_ptr<T>(slot: Int) -> *const T
-unsafe fn tls_write_ptr<T>(slot: Int, value: *const T)
-unsafe fn tls_read_i32(slot: Int) -> Int32
-unsafe fn tls_write_i32(slot: Int, value: Int32)
-unsafe fn tls_read_usize(slot: Int) -> USize
-unsafe fn tls_write_usize(slot: Int, value: USize)
-```
+Платформні модулі початкового завантаження TLS (`core.sys.linux.tls`,
+`core.sys.darwin.tls`, `core.sys.windows.tls`) керують блоком керування потоку
+(`ThreadControlBlock` / `WindowsThreadControlBlock`) через
+`init_main_thread_tls`, `create_thread_tls`, `cleanup_thread_tls`,
+`get_current_tcb`, `get_tid_fast` і `check_stack_guard`, а також операціями
+зі слотами контексту потоку (`ctx_get`, `ctx_set`, `ctx_clear`, `ctx_push`,
+`ctx_pop`). На Linux модуль `core.sys.linux.tls` читає та записує поля TCB за
+допомогою низькорівневих інтринсиків TLS середовища виконання (`tls_read_ptr`,
+`tls_write_ptr`, `tls_read_i32`, `tls_write_i32`, `tls_read_usize`,
+`tls_write_usize`).
 
 ---
 
 ## Система контекстів (сховище V-LLSI) {#context-system-v-llsi-storage}
 
-Динамічна система `using` / `provide` зберігає свій стек у слотах TLS.
+Динамічна система `using` / `provide` зберігає свої прив'язки в попотокових
+слотах контексту TLS (`MAX_CONTEXT_SLOTS = 256`, `CONTEXT_STACK_DEPTH = 8`),
+підкріплених інтринсиками слотів і кадрів VBC/AOT (`ctx_slot_get_pointer`,
+`ctx_slot_set_pointer`, `ctx_slot_clear`, `context_frame_push`,
+`context_frame_pop`).
 
 ```verum
-type ContextError is
-    | StackOverflow
-    | StackUnderflow
-    | SlotOccupied
-    | SlotEmpty
-    | InvalidSlot;
+public type SysContextError is
+    | SlotNotFound { slot: UInt8 }
+    | SlotOverflow { slot: UInt8 }
+    | StackOverflow { depth: Int }
+    | TlsNotInitialized
+    | InvalidSlot { slot: Int }
+    ;
 
-fn ctx_get(slot: Int) -> Maybe<Int>;
-fn ctx_get_mut(slot: Int) -> Maybe<&mut Int>;
-fn ctx_set(slot: Int, value: Int);
-fn ctx_has(slot: Int) -> Bool;
-fn ctx_clear(slot: Int);
-fn ctx_push_frame() -> Result<(), ContextError>;
-fn ctx_pop_frame() -> Result<(), ContextError>;
+public fn ctx_get(slot: UInt8) -> Maybe<&unsafe Byte>;
+public fn ctx_get_mut(slot: UInt8) -> Maybe<&unsafe Byte>;
+public fn ctx_set(slot: UInt8, value: &unsafe Byte);
+public fn ctx_has(slot: UInt8) -> Bool;
+public fn ctx_clear(slot: UInt8);
+public fn ctx_push_frame() -> Result<&unsafe Byte, SysContextError>;
+public fn ctx_pop_frame();
 ```
 
 Користувацький код взаємодіє з цим через `provide` / `using` — див.
@@ -439,23 +433,32 @@ implement FsWatcher {
 
 Тут немає `.watch()`, `.recv()` чи `.recv_with_timeout()` — набір спостереження керується через `add`/`remove`, а події зчитуються через `wait`, який повертає СПИСОК, оскільки одне пробудження ядра може принести одразу кілька подій. Обмежене очікування — це `wait(ms)`; блокувальне — `wait(-1)`.
 
-:::caution{title="Ще не працює на Рівні 0"}
+:::caution{title="Обмеження інтерпретатора Рівня 0"}
 `FsWatcher.new()` панікує в інтерпретаторі ще до будь-якої активності файлової системи:
 
 ```text
 Panic: [lenient] stage-5 qualified cross-module fn stub never resolved
 ```
 
-Типи в порядку — `FsEventKind` і `FsEvent` конструюються, зіставляються та проходять повний цикл — як і решта шару `sys` навколо нього, що й робить збій непомітним: читання та запис файлів через `io.file` у тій самій програмі працюють. Сигнатура вище — це те, що оголошує `core/`, і саме проти неї компілюється AOT-збирання; вважайте поведінку під час виконання неперевіреною, доки це попередження не зникне.
+Типи в порядку — `FsEventKind` і `FsEvent` конструюються, зіставляються та проходять повний цикл — як і решта шару `sys` навколо нього, що й робить збій непомітним: читання та запис файлів через `io.file` у тій самій програмі працюють. Сигнатура вище — це те, що оголошує `core/`, і саме проти неї компілюється AOT-збирання; живе виконання `FsWatcher.new()` в інтерпретаторі не підтримується.
 :::
 
 ---
 
 ## Блокування діапазонів байтів у файлах — `sys.locking` {#byte-range-file-locks-sys-locking}
 
-Високорівнева типізована обгортка навколо платформних примітивів `fcntl` / `LockFileEx` у `sys.common`. Користувацький інтерфейс виражає життєвий цикл через афінний `LockHandle`, який поглинає свій отримувач у `.unlock()` — звільнення без явного розблокування також безпечне (обробляється через `Drop`).
+Високорівнева типізована обгортка навколо платформних примітивів `fcntl`
+(`F_OFD_SETLK` на Linux, `F_SETLK` на Darwin) і `LockFileEx` (Windows) у
+`sys.common`. Користувацький інтерфейс виражає життєвий цикл через афінний
+`LockHandle`, який поглинає свій аргумент у `unlock`, запобігаючи витокам
+блокувань на базовому файловому дескрипторі.
 
 ```verum
+mount core.sys.locking.{
+    FileLockKind, LockRegion, LockError, LockHandle,
+    try_lock, unlock, try_lock_byte_exclusive, try_lock_byte_shared,
+};
+
 public type FileLockKind is Shared | Exclusive;
 
 public type LockRegion is {
@@ -466,9 +469,23 @@ public type LockRegion is {
 public type LockError is
     | Conflict(owner_pid: Maybe<Int>)
     | IoFailure(err: OSError);
+
+public type affine LockHandle is { /* ... */ };
+
+public fn try_lock(fd: FileDesc, region: LockRegion, kind: FileLockKind)
+    -> Result<LockHandle, LockError>;
+public fn unlock(mut handle: LockHandle) -> Result<(), LockError>;
+public fn try_lock_byte_exclusive(fd: FileDesc, offset: Int)
+    -> Result<LockHandle, LockError>;
+public fn try_lock_byte_shared(fd: FileDesc, offset: Int)
+    -> Result<LockHandle, LockError>;
 ```
 
-5-становий протокол блокування SQLite (SHARED / RESERVED / PENDING / EXCLUSIVE) побудовано поверх цих примітивів у `core.database.sqlite.native.l0_vfs.locking`. Консультативне (advisory) на POSIX; обов'язкове (mandatory) на Windows; NFS не підтримується.
+5-становий протокол блокування SQLite (SHARED / RESERVED / PENDING / EXCLUSIVE)
+побудовано поверх цих примітивів у
+`core.database.sqlite.native.l0_vfs.locking`. Консультативне (advisory) на
+POSIX; обов'язкове (mandatory) на Windows; NFS не підтримується (`try_lock`
+повертає `LockError.IoFailure` на непідтримуваних файлових системах).
 
 ---
 
@@ -489,8 +506,12 @@ public mount core.sys.common.pwrite;
 | Платформа | `full_fsync` | `sync_directory` |
 |---|---|---|
 | Linux | прямий системний виклик `fsync(fd)` | `fsync(dirfd)` |
-| macOS | `fcntl(fd, F_FULLFSYNC)` (сильніше за `fsync`) | `fsync(dirfd)` |
-| Windows | `FlushFileBuffers(handle)` | порожня операція (NTFS журналює оновлення каталогів) |
+| macOS | `fcntl(fd, F_FULLFSYNC)` (скидає кеш запису диска, сильніше за звичайний `fsync`) | `fsync(dirfd)` |
+| Windows | `FlushFileBuffers(handle)` | порожня операція (NTFS журналює оновлення каталогів синхронно) |
+
+Використовується в [`core.database`](/uk/docs/stdlib/database) між записом
+кадру WAL і контрольною точкою, а також у [`core.io`](/uk/docs/stdlib/io) для
+атомарного збереження за схемою «запис і перейменування».
 
 ---
 
@@ -537,7 +558,7 @@ fn panic_impl(message: Text, file: Text, line: Int, column: Int) -> !;
 
 ## Операції часу — `sys.time_ops` {#time-operations-sys-timeops}
 
-`core.sys.time_ops` — це рівень системних викликів, поверх якого побудовано [`core.time`](/uk/docs/stdlib/time). Два типи-записи та невеликий набір вільних функцій маршрутизуються до трьох сирих функцій із декоратором `@intrinsic` (`__time_monotonic_nanos_raw`, `__time_sleep_nanos_raw`, `__time_now_ms_raw`), середовище виконання яких реалізовано в `crates/verum_vbc/src/interpreter/dispatch_table/handlers/calls.rs:1492-1514` (інтерпретатор / Рівень 0) та `crates/verum_codegen/src/llvm/platform_ir.rs:15605-15732` (AOT / Рівень 1).
+`core.sys.time_ops` — це рівень системних викликів, поверх якого побудовано [`core.time`](/uk/docs/stdlib/time). Два типи-записи та невеликий набір вільних функцій маршрутизуються до трьох сирих функцій із декоратором `@intrinsic` (`__time_monotonic_nanos_raw`, `__time_sleep_nanos_raw`, `__time_now_ms_raw`), середовище виконання яких реалізовано в `crates/verum_vbc/src/interpreter/dispatch_table/handlers/calls.rs` (інтерпретатор / Рівень 0) та `crates/verum_codegen/src/llvm/platform_ir.rs` (AOT / Рівень 1).
 
 ```verum
 type SysTimeOpsInstant is { nanos: Int };
@@ -685,8 +706,8 @@ implement RawUdpSocket {
 | **complete** | Усе, що вимагає **stable**, плюс поріг покриття, встановлений реєстром відповідності для найвищої оцінки: алгебраїчні закони закріплені тестами властивостей, міжмодульну інтеграцію зі стандартною бібліотекою перевірено, а висновки аудиту модуля реалізовано або маршрутизовано. Модуль **stable** переходить у **complete**, коли ці вимоги виконано — це не синоніми. |
 | **stable** | Кожен публічний метод перевірено тестами відповідності. Алгебраїчні закони закріплено вичерпними або великодоменними тестами властивостей. Міжмодульну інтеграцію перевірено. Інтерпретатор і AOT погоджуються на кожному тесті. Безпечно використовувати в промисловому середовищі. |
 | **partial** | Перевірено підмножину публічного API. Решта перевіряється в `regression_test.vr` через тести з `@ignore` (або у вигляді обхідних шляхів), що фіксують конкретні дефекти, які блокують покриття. Непроігнорований інтерфейс API безпечний; усе інше задокументовано по модулях у розділі «Відкриті дефекти». |
-| **regression-only** | Модуль заблоковано дефектами вищого рівня в стандартній бібліотеці або мові. Тести публічного API ще не проходять — існують лише регресії з `@ignore` для фіксації форм помилок. Уникайте в продакшені до підвищення статусу. |
-| **undocumented** | Документація в цьому довіднику є авторитетною, але модуль ще не пройшов через набір тестів відповідності `core-tests/`. Поточна сторінка є найкращим наявним знімком вихідного коду; вона може розходитися з поведінкою під час виконання. |
+| **regression-only** | Модуль заблоковано дефектами вищого рівня в стандартній бібліотеці або мові. Тести публічного API залишаються вимкненими; лише регресії з `@ignore` фіксують форми дефектів. Не використовуйте в продакшені. |
+| **undocumented** | Документація в цьому довіднику є авторитетною, і модуль не пройшов через набір тестів відповідності `core-tests/`. Поточна сторінка є найкращим наявним знімком вихідного коду; вона може розходитися з поведінкою під час виконання. |
 | **unverified** | Набір тестів відповідності не запускався для цього модуля, тому жодне твердження в його рядку не є вимірюванням. Відмінність від **undocumented**: модуль ПІДКЛЮЧЕНО до `core-tests/`, але жодного результату не зафіксовано від часу перевірки активності, яка почала його вимагати. |
 
 | Модуль | Статус | Набір тестів відповідності |
@@ -699,7 +720,7 @@ implement RawUdpSocket {
 | `time_ops.vr`      | **partial** | [core-tests/sys/time_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/time_ops) — і арифметичний API (`SysTimeOpsDuration.from_*`, `as_*`, `zero`), і годинниковий API (`SysTimeOpsInstant.now`, `elapsed`, `duration_since`) проходять під `--interp` і `--aot`. |
 | `file_ops.vr`      | **partial** | [core-tests/sys/file_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/file_ops) — покрито бітові шаблони `OpenMode` (`read=0` / `write=0x301` / `append=0x409` / `create=0x241` / `read_write=2`), канонічні прив'язки `core.intrinsics.runtime.os.{__file_*_raw}` і сигнальні значення помилок для відсутнього шляху; жива інтеграція читання/запису в тимчасовий каталог залишається частковою. |
 | `net_ops.vr`       | **partial** | [core-tests/sys/net_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/net_ops) — покрито канонічні імена `Raw*` (`RawTcpStream` / `RawTcpListener` / `RawUdpSocket`, що уникають затінення `core.net.*`), цикл передачі fd і повернення `None` з `connect` для немаршрутизованих портів. Живі цикли через сокети відкладено до появи пари стендів. |
-| `process_ops.vr`   | **unverified** | [core-tests/sys/process_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/process_ops) — покрито еквівалентність `ProcessExitStatus.success ↔ code==0`, швидкий вихід `Child` для недійсного fd і узгодженість `args`/`arg_count`; жива інтеграція `spawn`/`run` залишається частковою. |
+| `process_ops.vr`   | **unverified** | [core-tests/sys/process_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/process_ops) — покрито еквівалентність `ProcessExitStatus.success ↔ code==0`, швидкий вихід `SysChild` для недійсного fd і узгодженість `args`/`arg_count`; жива інтеграція `spawn`/`run` залишається частковою. |
 | `process_native.vr`| **partial** | [core-tests/sys/process_native](https://github.com/verum-lang/verum/tree/main/core-tests/sys/process_native) — модульний, властивісний, інтеграційний і регресійний набори. Конструювання запису SpawnResult + тотожність проєкції кожного поля через 8 конфігурацій захоплення (трійки Bool $2^3$); неперетинність сигнального значення fd -1 із дійсними fd; трихотомія pid `fork(2)` через власний ADT ForkOutcome; ітерація по набору SpawnResult × List<SpawnResult> + воронка помилок Result<SpawnResult, Text> + диспетчеризація 4-варіантного CaptureMode + підйом у Maybe<SpawnResult>. Поверхня живих системних викликів (`native_spawn` / `native_kill` / `native_fd_write_all` / `native_fd_read_chunk`) + шлях Windows відкладено. |
 | `context_ops.vr`   | **partial** | [core-tests/sys/context_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/context_ops) — `TLS_SLOT_COUNT`, збереження `tls_set`/`tls_get` після повернення з обгорток, трійка DI `context_provide`/`context_get`/`context_end` і відстеження `defer_depth` проходять під `--interp`; виклик callback `defer_execute` підтримується лише в AOT Рівня 1. |
 | `signal.vr`        | **partial** | [core-tests/sys/signal](https://github.com/verum-lang/verum/tree/main/core-tests/sys/signal) — інтерпретатор на macOS доставляє реальні сигнали до callback-ів процесу та реєстрацій в межах області видимості. Нативний виконуваний файл macOS також підтримує ігноровані диспозиції та диспозиції за замовчуванням. [Обробка сигналів](./signal.md) |
@@ -739,7 +760,7 @@ implement RawUdpSocket {
 | **`windows/winsock2`** | **unverified** | [core-tests/sys/windows/winsock2](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/winsock2) — константи сокетів Windows (`AF_INET6=23`, `SOL_SOCKET=0xFFFF`, `SO_ERROR=0x1007`, `INVALID_SOCKET`) і розкладки `WindowsSockaddrIn` / `WindowsSockaddrIn6`. Прив'язки FFI `ws2_32.dll` відкладено до виконавця Windows. |
 | **`windows/io`** | **unverified** | [core-tests/sys/windows/io](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/io) — `MAX_EVENTS=256`, константи таймауту та цикли `WindowsIoToken`. `IocpDriver` та операції асинхронного введення-виведення відкладено до виконавця Windows. |
 | **`windows/mod`** | **unverified** | [core-tests/sys/windows/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/mod) — Досяжність через парасольковий модуль і збереження значень для підмодулів Windows — кожен задокументований реекспорт (`NtStatus` + `STATUS_*` / константи `Handle` з `kernel32` + `GENERIC_`/`CREATE_`/`INFINITE`/`WAIT_`/`STD_*`/`INVALID_HANDLE_VALUE` / константи TLS / шкала масштабу часу / каталог розбіжностей сумісності winsock із POSIX) розв'язується під час компіляції та дає очікуване значення під час виконання. |
-| `embedded.vr`      | **partial** | [core-tests/sys/embedded](https://github.com/verum-lang/verum/tree/main/core-tests/sys/embedded) — модульний, властивісний, інтеграційний і регресійний набори. Лінійна арифметика StackAllocator (округлення вирівнювання, послідовні виділення, сигнальне значення OOM повертає 0, семантика скидання) + інваріант `used() + remaining() == capacity()` + монотонне спадання remaining + контракт вирівнювання відносно бази буфера + фіксація класу дефектів, коли OOM НЕ просуває зсув. Інваріанти порожності/повноти/довжини RingBuffer на додатних і нульовій ємностях. Вичерпна 3-варіантна диспетчеризація PanicAction. Інтеграція: воронка OOM у Maybe<Int> + шаблон таблиці структур завантажувача + співіснування двох незалежних алокаторів + збирання вказівників List<Int> у порядку зростання. Волатильні MMIO push/pop + шляхи під умовою `@cfg(runtime="embedded")` (`set_panic_action` / `embedded_panic` / власний обробник) відкладено до `vcs/specs/L0-critical/embedded/`. |
+| `embedded.vr`      | **partial** | [core-tests/sys/embedded](https://github.com/verum-lang/verum/tree/main/core-tests/sys/embedded) — модульний, властивісний, інтеграційний і регресійний набори. Лінійна арифметика `BumpAllocator` (округлення вирівнювання, послідовні виділення, сигнальне значення OOM повертає 0, семантика скидання) + інваріант `used() + remaining() == capacity()` + монотонне спадання remaining + контракт вирівнювання відносно бази буфера + фіксація класу дефектів, коли OOM НЕ просуває зсув. Інваріанти порожності/повноти/довжини `RingBuffer` на додатних і нульовій ємностях. Вичерпна 3-варіантна диспетчеризація `PanicAction`. Інтеграція: воронка OOM у `Maybe<Int>` + шаблон таблиці структур завантажувача + співіснування двох незалежних алокаторів + збирання вказівників `List<Int>` у порядку зростання. Волатильні MMIO push/pop + шляхи під умовою `@cfg(runtime="embedded")` (`set_panic_action` / `embedded_panic` / обробник `Custom`) відстежуються в `vcs/specs/L0-critical/embedded/`. |
 | `no_runtime.vr`    | **partial** | [core-tests/sys/no_runtime](https://github.com/verum-lang/verum/tree/main/core-tests/sys/no_runtime) — модульний, властивісний, інтеграційний і регресійний набори. Тотожність `block_on` на межах Int/Text/Bool/Int.max/Int.min; тотожність вбудованого (inline) виконання `spawn_sync` для 3 форм функцій; двостановий життєвий цикл `SyncChannel<T>` (Empty → Full(T) → Empty) + надсилання в Full зберігає наявне значення (фіксація класу дефектів) + приймання з Empty повертає None + N-циклове чергування повертає до Empty; перевірка тотожності корисного навантаження `NoOpMutex<T>` над доменом Int + lock/unlock зберігає значення. Інтеграція: конвеєр виробник/споживач SyncChannel, що зливає List<Int> в акумулятор + збирає отримане назад у List + шаблон 8-циклової ретрансляції; корисне навантаження власного запису `NoOpMutex<IntPair>`. Верифікація режиму збирання `@cfg(runtime="none")` і відхилення `select`/каналів під час компіляції відстежуються окремо. |
 | `mod.vr` (umbrella)| **complete** | [core-tests/sys/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mod) — модульний, властивісний, інтеграційний і регресійний набори. Закони еквівалентності шляхів: PAGE_SIZE ↔ common.PAGE_SIZE / MAX_CONTEXT_SLOTS ↔ common.MAX_CONTEXT_SLOTS / CONTEXT_STACK_DEPTH ↔ common.CONTEXT_STACK_DEPTH / USIZE_BITS ↔ bitfield.USIZE_BITS. Інваріанти констант (PAGE_SIZE додатний + степінь двійки + ≥ 4096; MAX_CONTEXT_SLOTS додатний + степінь двійки; USIZE_BITS кратний байту + ≥ 32). Збереження тотожності типів через парасольковий і прямі шляхи підмодулів для OSError, Fd, MemoryRegion, BarrierKind, MemoryFlags, InitError, TimeSpec, SysContextError, MemProt, MemoryOrdering, MapFlags. Платформо-умовні реекспорти (linux/darwin/windows) + парасолькові монтування `@cfg(runtime=*)` відкладено до поплатформних специфікацій vcs. |
 
@@ -927,10 +948,10 @@ assert(flags.syn);
 
 #### Відомі обмеження {#open-defects}
 
-Два обмеження мовного рівня наразі зачіпають викликачів, які імпортують
+Два обмеження мовного рівня зачіпають викликачів, які імпортують
 константи або некваліфіковані варіанти між модулями:
 
-| Область | Поточне обмеження | Обхідний шлях |
+| Область | Обмеження | Обхідний шлях |
 |---|---|---|
 | Вибіркове монтування `public const` | `mount X.{public_const}` не реєструє ім'я константи для кодогенерації та повідомляє про невизначену змінну. | Використовуйте доступ із кваліфікацією модуля (`mount X; X.CONST`). |
 | Некваліфіковані варіанти у виразах повернення під AOT | AOT-компіляція може повідомляти `undefined variable: <VariantName>` для некваліфікованого варіанта у виразі повернення. | Кваліфікуйте варіант іменем його типу (наприклад, `Resolution.RsSeconds`). |
@@ -1001,72 +1022,6 @@ fn main() {
 
 ---
 
-## Блокування діапазонів байтів у файлах — `sys.locking` {#byte-range-file-locking-sys-locking}
-
-Консультативне блокування діапазонів байтів, типізоване й безпечне щодо повноважень. Обгортає
-`fcntl(F_OFD_SETLK)` на Linux і macOS та
-`LockFileEx` на Windows. Використовується [`core.database`](/uk/docs/stdlib/database)
-для реалізації 5-станового протоколу блокування SQLite.
-
-```verum
-mount core.sys.locking.{LockRegion, FileLockKind, LockHandle, try_lock, unlock};
-
-public type LockKind is Shared | Exclusive;     // без варіанта Unlock — unlock поглинає
-public type LockRegion is { start: Int, length: Int };  // length == -1 ⇒ до EOF
-public type LockError is
-      Conflict(owner_pid: Maybe<Int>)           // EAGAIN / EWOULDBLOCK
-    | IoFailure(OSError);
-
-public type affine LockHandle is { /* ... */ }; // RAII; має бути поглинутий
-```
-
-### Базовий інтерфейс {#core-surface}
-
-```verum
-public fn try_lock(fd: FileDesc, region: LockRegion, kind: LockKind)
-    -> Result<LockHandle, LockError>;
-
-public fn unlock(handle: LockHandle) -> Result<(), LockError>;
-
-// Зручні обгортки для однобайтових блокувань (SQLite PENDING_BYTE / RESERVED_BYTE)
-public fn try_lock_byte_exclusive(fd: FileDesc, offset: Int)
-    -> Result<LockHandle, LockError>;
-public fn try_lock_byte_shared(fd: FileDesc, offset: Int)
-    -> Result<LockHandle, LockError>;
-```
-
-Анотація **affine** на `LockHandle` — це гарантія безпеки:
-дескриптор можна переміщувати, але не копіювати, а знищення без виклику
-`unlock` є помилкою компіляції. Блокування не може витекти на базовому
-fd.
-
-Консультативне на POSIX, обов'язкове на Windows. NFS не підтримується —
-`try_lock` на fd із NFS повертається як `IoError(OSError)`, а не
-тихо повертає «успіх».
-
-## Надійне щодо збоїв збереження — `sys.durability` {#crash-safe-persistence-sys-durability-1}
-
-Іменовані реекспорти примітивів надійності збереження із `sys.common`.
-Окремий модуль дозволяє викликачам явно декларувати свій намір у місці
-імпорту:
-
-```verum
-mount core.sys.durability.{full_fsync, sync_directory};
-```
-
-| Функція | Поведінка |
-|---------|-----------|
-| `full_fsync(fd)` | Linux: `fsync(fd)`. macOS: `fcntl(fd, F_FULLFSYNC)`. Windows: `FlushFileBuffers(handle)`. Повертається лише після того, як дані опинилися на стабільному носії — а не лише в кеші сторінок ОС. |
-| `sync_directory(path)` | Відкрити каталог лише для читання, виконати `fsync`, закрити. Необхідно на POSIX після `rename`/`unlink`/`creat`, щоб зміна імені пережила втрату живлення. Порожня операція на Windows (NTFS журналює оновлення каталогів синхронно). |
-
-Використовується в [`core.database`](/uk/docs/stdlib/database) між записом кадру WAL
-і контрольною точкою; в [`core.io.atomic_write`](/uk/docs/stdlib/io)
-для шаблону перейменування після запису; у файлових кешах будь-де.
-Відмінність `F_FULLFSYNC` важлива на macOS — звичайний `fsync()`
-на Darwin **не** скидає кеш запису диска.
-
----
-
 ## Контроль дозволів {#permission-gating-12-p3-2}
 
 Кожен інтринсик сирого системного виклику (`syscall0..=syscall6`,
@@ -1090,48 +1045,39 @@ mount core.sys.durability.{full_fsync, sync_directory};
   керованих викликачем цільових ресурсів).
 
 Вставка перевірки прав доступу на боці кодогенерації (із кешуванням за
-`(scope, target)`) наразі не активна на етапі зниження.
+`(scope, target)`) не активна на етапі зниження.
 
 ## Платформозалежні модулі {#platform-specific-modules}
 
 ### Linux (`@cfg(target_os = "linux")`) {#linux-cfg-targetos-linux}
 
 ```verum
-mount sys.linux;
+mount core.sys.linux;
+mount core.sys.linux.syscall.{syscall_raw, read, write, close, mmap, munmap, getpid, gettid, exit, exit_group, futex_wait, futex_wake, Timespec};
 
-// Прямі системні виклики (контрольовані — усі 7 мають IntrinsicHint.RequiresPermission)
-unsafe fn syscall_raw(num: Int, a0..a5: Int) -> Int
-unsafe fn syscall6(num: Int, a0..a5: Int) -> Int
+// Прямий системний виклик із шістьма аргументами (x86_64 `syscall` / aarch64 `svc #0`)
+public unsafe fn syscall_raw(num: Int, a0: Int, a1: Int, a2: Int, a3: Int, a4: Int, a5: Int) -> Int
 
-// Загальні обгортки
-unsafe fn read(fd: Int, buf: *mut Byte, count: Int) -> Int
-unsafe fn write(fd: Int, buf: *const Byte, count: Int) -> Int
-unsafe fn close(fd: Int) -> Int
-fn mmap(addr: Int, len: Int, prot: MemProt, flags: MapFlags, fd: FileDesc, offset: Int) -> Result<&unsafe Byte, OSError>
-fn munmap(addr: &unsafe Byte, len: Int) -> Result<(), OSError>
-fn mprotect(addr: &unsafe Byte, len: USize, prot: Int32) -> Result<(), OSError>
+// Загальні обгортки системних викликів
+public fn read(fd: FileDesc, buf: &mut [Byte]) -> Result<Int, OSError>
+public fn write(fd: FileDesc, buf: &[Byte]) -> Result<Int, OSError>
+public fn close(fd: FileDesc) -> Result<(), OSError>
+public fn mmap(addr: Int, len: Int, prot: MemProt, flags: MapFlags, fd: FileDesc, offset: Int) -> Result<&unsafe Byte, OSError>
+public fn munmap(addr: &unsafe Byte, len: Int) -> Result<(), OSError>
 
 // Процеси
-fn getpid() -> Int           fn gettid() -> Int
-fn exit(code: Int) -> !      fn exit_group(code: Int) -> !
+public fn getpid() -> Int           public fn gettid() -> Int
+public fn exit(code: Int) -> !      public fn exit_group(code: Int) -> !
 
-// Синхронізація
-unsafe fn futex_wait(uaddr: *mut Int32, expected: Int32, timeout: *const Timespec) -> Int
-unsafe fn futex_wake(uaddr: *mut Int32, n: Int) -> Int
+// Синхронізація та час
+public fn futex_wait(uaddr: &Int32, expected: Int32, timeout: Maybe<&Timespec>) -> Result<(), OSError>
+public fn futex_wake(uaddr: &Int32, n: Int) -> Result<Int, OSError>
 
-// Час
-fn clock_gettime(clk_id: Int) -> Timespec
-type Timespec is { tv_sec: Int64, tv_nsec: Int64 };
+// Драйвери введення-виведення (core.sys.linux.io)
+// IoUringDriver, EpollDriver
 
-// Драйвери введення-виведення
-type IoUringDriver is { ... };
-type EpollDriver   is { ... };
-
-// Примітиви синхронізації (на основі futex)
-type Thread  is { ... };
-type Mutex   is { ... };
-type Condvar is { ... };
-type SpinLock is { ... };
+// Примітиви синхронізації (core.sys.linux.thread — на основі futex)
+// Thread, Mutex, Condvar, SpinLock
 ```
 
 #### Завантажувач eBPF Linux чистою мовою Verum (`sys.linux.bpf`) {#linux-ebpf-loader}
@@ -1146,19 +1092,17 @@ cgroup) безпосередньо чистою мовою Verum поверх с
 ### macOS (`@cfg(target_os = "macos")`) {#macos-cfg-targetos-macos}
 
 ```verum
-mount sys.darwin;
+mount core.sys.darwin;
+mount core.sys.darwin.libsystem.{read, safe_mmap, safe_munmap, safe_getentropy};
+mount core.sys.darwin.mach.{MachPort, KernReturn, current_task, safe_vm_allocate, safe_vm_deallocate};
 
-// FFI libSystem.B та обгортка ентропії ОС
-@extern("C") fn malloc(size: Int) -> *mut Byte
-@extern("C") fn free(ptr: *mut Byte)
-@extern("C") fn read(fd: Int, buf: *mut Byte, n: Int) -> Int
+// FFI libSystem.B.dylib та обгортка ентропії ОС
+// read(fd: Int32, buf: &unsafe Byte, nbyte: Int) -> Int
 public fn safe_getentropy(buf: &unsafe Byte, len: Int) -> Result<(), OSError> // @intrinsic("sys_getentropy", buf, len)
 
-// Mach
-type mach_port_t is UInt32;
-fn mach_task_self() -> mach_port_t
-fn mach_vm_allocate(task, addr, size, flags) -> KernReturn
-fn mach_vm_deallocate(task, addr, size) -> KernReturn
+// Примітиви Mach VM
+// current_task() -> MachPort
+// safe_vm_allocate / safe_vm_deallocate -> Result<..., KernReturn>
 ```
 
 ### Windows (`@cfg(target_os = "windows")`) {#windows-cfg-targetos-windows}
@@ -1174,24 +1118,26 @@ fn mach_vm_deallocate(task, addr, size) -> KernReturn
 ### Embedded (`@cfg(runtime = "embedded")`) {#embedded-cfg-runtime-embedded}
 
 ```verum
-mount sys.embedded;
+mount core.sys.embedded.{BumpAllocator, RingBuffer, PanicAction, set_panic_action, embedded_panic};
 
-// Стековий алокатор (без купи)
-fn stack_alloc(size: Int, align: Int) -> Maybe<*mut Byte>
-fn stack_reset()                                // скидання до мітки
+// Лінійний (bump) алокатор поверх статичного буфера викликача (без купи)
+let mut alloc = BumpAllocator.new(buffer_ptr, capacity);
+let ptr = alloc.alloc(64, 8);    // 0 при OOM
+alloc.reset();                   // скидання O(1) до зсуву 0
 
-// Заглушки async (синхронна прослойка)
-// async {...}.await   компілюється в блокувальне виконання
+// Кільцевий буфер фіксованої ємності та дії при паніці без купи (Halt | Reset | Custom)
 ```
 
-### `no_runtime` (`@cfg(runtime = "no_runtime")`) {#noruntime-cfg-runtime-noruntime}
+### `no_runtime` (`@cfg(runtime = "none")` або `@cfg(runtime = "embedded")`) {#no_runtime-cfgruntime-no_runtime}
 
 ```verum
-mount sys.no_runtime;
+mount core.sys.no_runtime.{block_on, spawn_sync, SyncChannel, NoOpMutex};
 
-// Усі операції з купою повертають None / помилку
-// Async компілюється у відсутність
-// Використовується для запуску ядра, завантажувачів
+// Синхронні заглушки async-to-sync для збірок bare-metal / завантажувачів:
+// block_on<T>(future: T) -> T
+// spawn_sync<T>(task: fn() -> T) -> T
+// SyncChannel<T> (Empty | Full(T)) — одноелементний синхронний буфер
+// NoOpMutex<T> — однопотокове блокування-заглушка
 ```
 
 ---

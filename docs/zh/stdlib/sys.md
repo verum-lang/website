@@ -5,7 +5,7 @@ description: V-LLSI 内核引导 — 直接系统调用、I/O 引擎与平台抽
 status: partial
 locale: "zh"
 canonicalId: "stdlib/sys"
-canonicalSha256: "e348697120c53ca9"
+canonicalSha256: "f815735d06809981"
 slug: "/zh/docs/stdlib/sys"
 ---
 
@@ -15,10 +15,10 @@ slug: "/zh/docs/stdlib/sys"
 
 **V-LLSI** = Verum 底层系统接口（Verum Low-Level System Interface）。其生成代码的 AOT 运行时边界为：
 
-- **Linux**：通过 `syscall6` 直接执行 `syscall` 指令。
+- **Linux**：通过 `syscall_raw` 直接执行 `syscall` / `svc #0` 指令。
 - **macOS**：通过 `libSystem.B.dylib` 使用 Apple 稳定 ABI（Mach + Darwin）。
 - **Windows**：仅使用 `kernel32.dll` + `ntdll.dll`。
-- **Embedded** / **no_runtime**：栈分配器，无系统调用，异步使用存根实现。
+- **Embedded** / **no_runtime**：指针碰撞分配器（bump allocator），无系统调用，异步使用存根实现。
 
 这些是对生成代码的要求，并不意味着当前所有 AOT 路径均已完全符合。宿主解释器可以使用 libc 或系统库，但需满足 CLI 可移植性和一致的 API 语义。请参阅[AOT 无 libc 状态与宿主兼容性边界](/zh/docs/architecture/no-libc-architecture)。
 
@@ -52,8 +52,8 @@ slug: "/zh/docs/stdlib/sys"
 
 下表汇总了已记录的模块审计结果，并非最新的跨平台重新验证。请结合对应模块页面及链接的审计报告一同阅读各行内容。解释器测试套件通过并不代表原生或 Windows 平台已经受支持。具体而言：
 
-* Windows 文件层尚未完善。例如，`core.io.file` 选择了 Windows 文件位置常量，但仍依赖于缺少 Windows 实现的文件操作。Windows 上已有目录迭代器和宽路径绑定，但其在 Windows 上的运行时行为尚未经过验证。详情请参阅[文件 I/O](./io.md)。
-* 部分 `core.sys` 接口目前仅能通过解释器访问；对于挂载标准库子模块的程序，其预先编译（AOT）路径则是另一回事，本页面不作回答。
+* Windows 文件层不完整。例如，`core.io.file` 选择了 Windows 文件位置常量，但仍依赖于缺少 Windows 实现的文件操作。Windows 上已有目录迭代器和宽路径绑定，但其在 Windows 上的运行时行为未经验证。详情请参阅[文件 I/O](./io.md)。
+* 部分 `core.sys` 接口仅能通过解释器访问；对于挂载标准库子模块的程序，其预先编译（AOT）路径则是另一回事，本页面不作回答。
 
 :::
 
@@ -75,10 +75,11 @@ slug: "/zh/docs/stdlib/sys"
 ### 常量 {#constants}
 
 ```verum
-const PAGE_SIZE: Int = 4096;                 // 或在 aarch64 上为 16384
-const PAGE_SHIFT: Int = 12;
-const MAX_CONTEXT_SLOTS: Int = 32;
-const CONTEXT_STACK_DEPTH: Int = 256;
+public const PAGE_SIZE: USize = 4096;        // 运行时操作系统页大小请使用 core.sys.page_size()
+public const MAX_CONTEXT_SLOTS: Int = 256;
+public const CONTEXT_SLOT_COUNT: Int = 256;
+public const CONTEXT_DYNAMIC_SLOT_BASE: Int = 32;
+public const CONTEXT_STACK_DEPTH: Int = 8;
 ```
 
 ---
@@ -116,91 +117,63 @@ fn random_bytes(buf: &mut [Byte]) -> Result<(), OSError>
 ## 页对齐 {#page-alignment}
 
 ```verum
-fn page_align_up(x: Int) -> Int
-fn page_align_down(x: Int) -> Int
-fn is_page_aligned(x: Int) -> Bool
+public pure fn page_align_up(size: USize) -> USize
+public pure fn page_align_down(size: USize) -> USize
+public pure fn is_page_aligned(size: USize) -> Bool
 ```
 
 ---
 
 ## 操作系统内存 {#os-memory}
 
-直接调用 mmap / VirtualAlloc（绕过 CBGR（基于能力与代际的引用））：
+`core.sys.common` 中的跨平台操作系统直接内存分配（底层由 `mmap` / `VirtualAlloc` 支持，绕过 CBGR（基于能力与代际的引用））：
 
 ```verum
-unsafe fn os_alloc(size: Int) -> Int                           // 返回虚拟地址
-unsafe fn os_free(addr: Int, size: Int)
-unsafe fn os_alloc_aligned(size: Int, align: Int) -> Int
-unsafe fn os_alloc_huge(size: Int, huge_page_size: Int) -> Int
-unsafe fn os_protect(addr: Int, size: Int, prot: MemProt)
-unsafe fn os_advise(addr: Int, size: Int, advice: MemAdvice)   // madvise
+public fn os_alloc(size: Int, alignment: Int) -> Maybe<&unsafe Byte>
+public unsafe fn os_free(ptr: &unsafe Byte, size: Int)
 ```
 
-```verum
-type MemAdvice is
-    | Normal | Random | Sequential
-    | WillNeed | DontNeed
-    | Free | Remove | DontFork
-    | HugePage | NoHugePage;
-```
-
-这些函数为 `mem` 中的段分配器提供底层支持。
+这些函数为 `mem` 中的段分配器提供底层支持。平台特定的内存保护与建议调用（Linux/Darwin 上的 `mmap`、`munmap`、`mprotect`、`madvise`；Windows 上的 `VirtualAlloc`、`VirtualFree`、`VirtualProtect`）位于 `core.sys.linux.mem`、`core.sys.darwin.libsystem` 和 `core.sys.windows.kernel32` 中。
 
 ---
 
-## 线程 {#threads}
+## 线程与 TLS {#threads-and-tls}
+
+从 `core.sys` 导出的跨平台线程与 CPU 辅助函数：
 
 ```verum
-fn get_thread_id() -> Int                          // 操作系统原生线程 ID (TID)
-fn thread_self() -> ThreadHandle
-fn thread_yield()                                   // sched_yield / Sleep(0)
-fn thread_spawn(entry: fn(*mut Byte), arg: *mut Byte, stack_size: Int) -> Result<ThreadHandle, OSError>
-fn thread_join(handle: ThreadHandle) -> Result<(), OSError>
-fn thread_detach(handle: ThreadHandle) -> Result<(), OSError>
-fn num_online_cpus() -> Int
+public fn get_thread_id() -> UInt64          // 操作系统原生线程 ID（core.sys.common）
+public fn num_cpus() -> Int                  // 在线 CPU 核心数（core.sys）
 ```
+
+操作系统线程创建与同步原语位于目标平台特定模块（`core.sys.linux.thread`、`core.sys.darwin.thread`、`core.sys.windows.thread`）中，提供原生线程句柄（`Thread` / `DarwinThread`）、`spawn`、`yield_now`、`Mutex`、`Condvar` 与 `SpinLock`。
 
 ### TLS（线程局部存储） {#tls-thread-local-storage}
 
-```verum
-unsafe fn tls_get_base() -> *mut Byte              // TCB 基址
-unsafe fn tls_slot_get(slot: Int) -> Maybe<Int>
-unsafe fn tls_slot_set(slot: Int, value: Int)
-unsafe fn tls_slot_clear(slot: Int)
-unsafe fn tls_slot_has(slot: Int) -> Bool
-
-unsafe fn tls_frame_push() -> Result<(), ContextError>
-unsafe fn tls_frame_pop() -> Result<(), ContextError>
-
-unsafe fn tls_read_ptr<T>(slot: Int) -> *const T
-unsafe fn tls_write_ptr<T>(slot: Int, value: *const T)
-unsafe fn tls_read_i32(slot: Int) -> Int32
-unsafe fn tls_write_i32(slot: Int, value: Int32)
-unsafe fn tls_read_usize(slot: Int) -> USize
-unsafe fn tls_write_usize(slot: Int, value: USize)
-```
+各平台的 TLS 引导模块（`core.sys.linux.tls`、`core.sys.darwin.tls`、`core.sys.windows.tls`）通过 `init_main_thread_tls`、`create_thread_tls`、`cleanup_thread_tls`、`get_current_tcb`、`get_tid_fast` 与 `check_stack_guard` 管理每线程控制块（`ThreadControlBlock` / `WindowsThreadControlBlock`），并提供每线程上下文槽位操作（`ctx_get`、`ctx_set`、`ctx_clear`、`ctx_push`、`ctx_pop`）。在 Linux 上，`core.sys.linux.tls` 通过底层运行时 TLS 内建函数（`tls_read_ptr`、`tls_write_ptr`、`tls_read_i32`、`tls_write_i32`、`tls_read_usize`、`tls_write_usize`）读写 TCB 字段。
 
 ---
 
 ## 上下文系统（V-LLSI 存储） {#context-system-v-llsi-storage}
 
-动态 `using` / `provide` 系统将其栈存储在 TLS 槽位中。
+动态 `using` / `provide` 系统将其绑定存储在每线程 TLS 上下文槽位中（`MAX_CONTEXT_SLOTS = 256`，`CONTEXT_STACK_DEPTH = 8`），底层由 VBC/AOT 槽位与帧内建函数（`ctx_slot_get_pointer`、`ctx_slot_set_pointer`、`ctx_slot_clear`、`context_frame_push`、`context_frame_pop`）支持。
 
 ```verum
-type ContextError is
-    | StackOverflow
-    | StackUnderflow
-    | SlotOccupied
-    | SlotEmpty
-    | InvalidSlot;
+public type SysContextError is
+    | SlotNotFound { slot: UInt8 }
+    | SlotOverflow { slot: UInt8 }
+    | StackOverflow { depth: Int }
+    | TlsNotInitialized
+    | InvalidSlot { slot: Int }
+    ;
 
-fn ctx_get(slot: Int) -> Maybe<Int>;
-fn ctx_get_mut(slot: Int) -> Maybe<&mut Int>;
-fn ctx_set(slot: Int, value: Int);
-fn ctx_has(slot: Int) -> Bool;
-fn ctx_clear(slot: Int);
-fn ctx_push_frame() -> Result<(), ContextError>;
-fn ctx_pop_frame() -> Result<(), ContextError>;
+public fn ctx_get(slot: UInt8) -> Maybe<&unsafe Byte>;
+public fn ctx_get_mut(slot: UInt8) -> Maybe<&unsafe Byte>;
+public fn ctx_set(slot: UInt8, value: &unsafe Byte);
+public fn ctx_has(slot: UInt8) -> Bool;
+public fn ctx_clear(slot: UInt8);
+public fn ctx_push_frame() -> Result<&unsafe Byte, SysContextError>;
+public fn ctx_pop_frame();
 ```
 
 用户代码通过 `provide` / `using` 与此系统交互 — 请参阅[语言 → 上下文系统](/zh/docs/language/context-system)。
@@ -426,23 +399,28 @@ implement FsWatcher {
 
 这里没有 `.watch()`、`.recv()` 或 `.recv_with_timeout()` — 监视集合通过 `add`/`remove` 管理，事件则通过 `wait` 排空读取，它返回一个列表（`List`），因为一次内核唤醒可能携带多个事件。有界等待使用 `wait(ms)`；阻塞等待使用 `wait(-1)`。
 
-:::caution{title="目前尚无法在 Tier 0 上运行"}
+:::caution{title="Tier 0 解释器限制"}
 `FsWatcher.new()` 在涉及任何文件系统活动之前就会在解释器下发生 panic：
 
 ```text
 Panic: [lenient] stage-5 qualified cross-module fn stub never resolved
 ```
 
-类型本身没有问题 — `FsEventKind` 和 `FsEvent` 的构造、匹配和往返传递均正常 — 其周围的其余 `sys` 层也是如此，这正是该故障容易被忽略的原因：在同一程序中通过 `io.file` 读写文件可以正常工作。上述签名是 `core/` 所声明的内容，也是 AOT 构建所针对编译的接口；在本提示框移除之前，请将其运行时行为视为未经验证。
+类型本身没有问题 — `FsEventKind` 和 `FsEvent` 的构造、匹配和往返传递均正常 — 其周围的其余 `sys` 层也是如此，这正是该故障容易被忽略的原因：在同一程序中通过 `io.file` 读写文件可以正常工作。上述签名是 `core/` 所声明的内容，也是 AOT 构建所针对编译的接口；解释器不支持实时执行 `FsWatcher.new()`。
 :::
 
 ---
 
 ## 字节范围文件锁 — `sys.locking` {#byte-range-file-locks-sys-locking}
 
-围绕 `sys.common` 中各平台 fcntl / `LockFileEx` 原语的高层强类型封装。用户侧接口通过仿射类型 `LockHandle` 表达生命周期，该句柄在调用 `.unlock()` 时会消耗其接收者 — 不显式解锁而释放也是安全的（由 `Drop` 处理）。
+围绕 `sys.common` 中各平台 `fcntl`（Linux 上为 `F_OFD_SETLK`，Darwin 上为 `F_SETLK`）及 `LockFileEx`（Windows）原语的高层强类型封装。用户侧接口通过仿射类型 `LockHandle` 表达生命周期，该句柄在调用 `unlock` 时消耗其接收者，从而避免底层文件描述符上的锁泄漏。
 
 ```verum
+mount core.sys.locking.{
+    FileLockKind, LockRegion, LockError, LockHandle,
+    try_lock, unlock, try_lock_byte_exclusive, try_lock_byte_shared,
+};
+
 public type FileLockKind is Shared | Exclusive;
 
 public type LockRegion is {
@@ -453,9 +431,19 @@ public type LockRegion is {
 public type LockError is
     | Conflict(owner_pid: Maybe<Int>)
     | IoFailure(err: OSError);
+
+public type affine LockHandle is { /* ... */ };
+
+public fn try_lock(fd: FileDesc, region: LockRegion, kind: FileLockKind)
+    -> Result<LockHandle, LockError>;
+public fn unlock(mut handle: LockHandle) -> Result<(), LockError>;
+public fn try_lock_byte_exclusive(fd: FileDesc, offset: Int)
+    -> Result<LockHandle, LockError>;
+public fn try_lock_byte_shared(fd: FileDesc, offset: Int)
+    -> Result<LockHandle, LockError>;
 ```
 
-SQLite 的 5 状态锁协议（SHARED / RESERVED / PENDING / EXCLUSIVE）正是在 `core.database.sqlite.native.l0_vfs.locking` 中基于这些原语构建的。在 POSIX 上为劝告锁，在 Windows 上为强制锁；不支持 NFS。
+SQLite 的 5 状态锁协议（SHARED / RESERVED / PENDING / EXCLUSIVE）正是在 `core.database.sqlite.native.l0_vfs.locking` 中基于这些原语构建的。在 POSIX 上为劝告锁，在 Windows 上为强制锁；不支持 NFS（在不支持的文件系统上，`try_lock` 返回 `LockError.IoFailure`）。
 
 ---
 
@@ -476,8 +464,10 @@ public mount core.sys.common.pwrite;
 | 平台 | `full_fsync` | `sync_directory` |
 |---|---|---|
 | Linux | `fsync(fd)` 直接系统调用 | `fsync(dirfd)` |
-| macOS | `fcntl(fd, F_FULLFSYNC)`（强于 `fsync`） | `fsync(dirfd)` |
-| Windows | `FlushFileBuffers(handle)` | 无操作（NTFS 会对目录更新做日志记录） |
+| macOS | `fcntl(fd, F_FULLFSYNC)`（刷新磁盘写缓存，强于普通 `fsync`） | `fsync(dirfd)` |
+| Windows | `FlushFileBuffers(handle)` | 无操作（NTFS 会同步记录目录更新日志） |
+
+供 [`core.database`](/zh/docs/stdlib/database) 在 WAL 帧刷盘与检查点之间使用，以及供 [`core.io`](/zh/docs/stdlib/io) 用于原子“先写后重命名”持久化。
 
 ---
 
@@ -524,7 +514,7 @@ fn panic_impl(message: Text, file: Text, line: Int, column: Int) -> !;
 
 ## 时间操作 — `sys.time_ops` {#time-operations-sys-timeops}
 
-`core.sys.time_ops` 是 [`core.time`](/zh/docs/stdlib/time) 所依赖的系统调用级抽象层。两个记录类型和一小套自由函数接口路由到三个带 `@intrinsic` 装饰的原始函数（`__time_monotonic_nanos_raw`、`__time_sleep_nanos_raw`、`__time_now_ms_raw`），其运行时分别实现在 `crates/verum_vbc/src/interpreter/dispatch_table/handlers/calls.rs:1492-1514`（解释器 / Tier 0）与 `crates/verum_codegen/src/llvm/platform_ir.rs:15605-15732`（AOT / Tier 1）中。
+`core.sys.time_ops` 是 [`core.time`](/zh/docs/stdlib/time) 所依赖的系统调用级抽象层。两个记录类型和一小套自由函数接口路由到三个带 `@intrinsic` 装饰的原始函数（`__time_monotonic_nanos_raw`、`__time_sleep_nanos_raw`、`__time_now_ms_raw`），其运行时分别实现在 `crates/verum_vbc/src/interpreter/dispatch_table/handlers/calls.rs`（解释器 / Tier 0）与 `crates/verum_codegen/src/llvm/platform_ir.rs`（AOT / Tier 1）中。
 
 ```verum
 type SysTimeOpsInstant is { nanos: Int };
@@ -672,8 +662,8 @@ implement RawUdpSocket {
 | **complete** | 满足 **stable** 的全部要求，并达到一致性清单对其最高等级设定的覆盖标准：由属性测试锁定代数定律、完成跨标准库集成验证，且模块的审计发现已落地或已有归属路径。**stable** 模块在这些条件达成后才会晋升为 **complete** — 两者并非同义词。 |
 | **stable** | 每个公开方法均已通过一致性测试。代数定律由穷举或大域属性测试锁定。跨标准库集成已验证。解释器与 AOT 在所有测试上结果一致。可安全用于生产环境。 |
 | **partial** | 公开 API 的子集已通过一致性测试。其余部分在 `regression_test.vr` 中通过带 `@ignore` 的测试（或变通测试）锁定阻塞覆盖的具体缺陷。未忽略的 API 接口可安全使用；其他内容均在各模块的“已知缺陷”下有记录。 |
-| **regression-only** | 模块受限于上游标准库或语言级缺陷。公开 API 测试尚未通过 — 仅存在 `@ignore` 回归测试以锁定缺陷形态。在晋升前请勿用于生产环境。 |
-| **undocumented** | 本参考文档具有权威性，但该模块尚未接入 `core-tests/` 一致性测试套件。当前页面为基于源码的最佳快照，可能与运行时行为存在偏差。 |
+| **regression-only** | 模块受限于上游标准库或语言级缺陷。公开 API 测试保持禁用状态；仅存在 `@ignore` 回归测试以锁定缺陷形态。请勿用于生产环境。 |
+| **undocumented** | 本参考文档具有权威性，且该模块未接入 `core-tests/` 一致性测试套件。当前页面为基于源码的最佳快照，可能与运行时行为存在偏差。 |
 | **unverified** | 一致性测试套件尚未针对该模块运行，因此其行中没有任何实测数据。与 **undocumented** 不同：该模块**已经**接入 `core-tests/`，但自引入要求提供结果信号的存活性检查以来尚未记录到任何结果。 |
 
 | 模块 | 状态 | 一致性测试套件 |
@@ -686,11 +676,11 @@ implement RawUdpSocket {
 | `time_ops.vr`      | **partial** | [core-tests/sys/time_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/time_ops) — 算术 API（`SysTimeOpsDuration.from_*`、`as_*`、`zero`）与时钟 API（`SysTimeOpsInstant.now`、`elapsed`、`duration_since`）均已在 `--interp` 和 `--aot` 下通过测试。 |
 | `file_ops.vr`      | **partial** | [core-tests/sys/file_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/file_ops) — 已覆盖 `OpenMode` 位模式（`read=0` / `write=0x301` / `append=0x409` / `create=0x241` / `read_write=2`）、规范 `core.intrinsics.runtime.os.{__file_*_raw}` 绑定以及路径缺失错误哨兵；临时目录实时读写集成仍处于部分覆盖状态。 |
 | `net_ops.vr`       | **partial** | [core-tests/sys/net_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/net_ops) — 已覆盖 `Raw*` 规范名称（`RawTcpStream` / `RawTcpListener` / `RawUdpSocket`，避免遮蔽 `core.net.*`）、fd 往返以及 `connect` 在不可路由端口上返回 `None`。实时套接字往返测试暂缓，等待成对测试装置就绪。 |
-| `process_ops.vr`   | **unverified** | [core-tests/sys/process_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/process_ops) — 已覆盖 `ProcessExitStatus.success ↔ code==0`、`Child` 无效 fd 短路行为以及 `args`/`arg_count` 一致性；实时 `spawn`/`run` 集成仍处于部分覆盖状态。 |
+| `process_ops.vr`   | **unverified** | [core-tests/sys/process_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/process_ops) — 已覆盖 `ProcessExitStatus.success ↔ code==0`、`SysChild` 无效 fd 短路行为以及 `args`/`arg_count` 一致性；实时 `spawn`/`run` 集成仍处于部分覆盖状态。 |
 | `process_native.vr`| **partial** | [core-tests/sys/process_native](https://github.com/verum-lang/verum/tree/main/core-tests/sys/process_native) — 单元、属性、集成与回归测试套件。涵盖 SpawnResult 记录构造及跨越 8 种捕获配置（2^3 布尔三元组）的全字段投影恒等性；-1 fd 哨兵值与有效 fd 的互斥性；通过自定义 ForkOutcome ADT 表达 fork(2) pid 三分法；SpawnResult × List<SpawnResult> 队列迭代 + Result<SpawnResult, Text> 错误通道 + 4 变体 CaptureMode 分派 + Maybe<SpawnResult> 提升。实时系统调用接口（native_spawn / native_kill / native_fd_write_all / native_fd_read_chunk）与 Windows 路径暂缓。 |
 | `context_ops.vr`   | **partial** | [core-tests/sys/context_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/context_ops) — `TLS_SLOT_COUNT`、跨越封装返回的 `tls_set`/`tls_get` 持久性、`context_provide`/`context_get`/`context_end` 依赖注入三元组以及 `defer_depth` 追踪均在 `--interp` 下通过；`defer_execute` 回调调用仍仅支持 Tier-1 AOT。 |
 | `signal.vr`        | **partial** | [core-tests/sys/signal](https://github.com/verum-lang/verum/tree/main/core-tests/sys/signal) — macOS 解释器可将真实信号投递至进程回调及作用域注册处理函数。原生 macOS 可执行文件同样支持忽略与默认处置方式。[信号处理](./signal.md) |
-| `fs_watch.vr`      | **partial** | [core-tests/sys/fs_watch](https://github.com/verum-lang/verum/tree/main/core-tests/sys/fs_watch) — 已锁定 FsEventKind 5 变体（Created/Modified/Deleted/Renamed/AttribChanged）+ Clone 实现 + FsEvent 记录往返。集成套件新增了穷举 5 变体分派 + `is_content_mutation` 谓词（Created/Modified/Deleted 对比 Renamed/AttribChanged）+ `events.iter().filter(content_mutation).count()` 在 List<FsEvent> 上的归约 + 变体模式往返恒等性。FsWatcher.new() / add / remove / wait **尚未**覆盖，原因并非缺少测试装置：`FsWatcher.new()` 在触及任何文件系统活动之前就会在解释器下因未解析的跨模块存根而 panic。参见上方注意框。 |
+| `fs_watch.vr`      | **partial** | [core-tests/sys/fs_watch](https://github.com/verum-lang/verum/tree/main/core-tests/sys/fs_watch) — 已锁定 FsEventKind 5 变体（Created/Modified/Deleted/Renamed/AttribChanged）+ Clone 实现 + FsEvent 记录往返。集成套件新增了穷举 5 变体分派 + `is_content_mutation` 谓词（Created/Modified/Deleted 对比 Renamed/AttribChanged）+ `events.iter().filter(content_mutation).count()` 在 List<FsEvent> 上的归约 + 变体模式往返恒等性。FsWatcher.new() / add / remove / wait **未**覆盖，原因并非缺少测试装置：`FsWatcher.new()` 在触及任何文件系统活动之前就会在解释器下因未解析的跨模块存根而 panic。参见上方注意框。 |
 | `io_engine.vr`     | **partial** | [core-tests/sys/io_engine](https://github.com/verum-lang/verum/tree/main/core-tests/sys/io_engine) — 已端到端锁定 EngineDuration 环代数（from/as 缩放、饱和加/减、恒等律）+ Fd 划分（valid ↔ raw >= 0）+ Fd.INVALID = -1 + TimeSpec 记录。集成套件新增 MAX 截断处的饱和加法 + 跨复合亚秒值的 EngineDuration ↔ TimeSpec 往返 + Fd × Maybe open(2) 通道 + 基于 List 的 EngineDuration 折叠求最大值模式 + 通过 Maybe 模式匹配提升 TimeSpec。IOEngine 协议往返 + CompletionOp 18 变体 + Port/BoundPort 精化验证 + RawSocketAddr V4/V6 暂缓。 |
 | `init.vr`          | **partial** | [core-tests/sys/init](https://github.com/verum-lang/verum/tree/main/core-tests/sys/init) — 已锁定 InitError 6 变体（TlsFailed/ContextFailed/AllocatorFailed/PanicHandlerFailed/AlreadyInitialized/NotInitialized）+ Eq 定律（自反性 / 对称性 / 感知载荷）+ .message 内容。`verum_init` / `verum_shutdown` / `panic_impl` 暂缓（属于引导期与终止期函数，超出进程内测试范围）。 |
 | `durability.vr`    | **partial** | [core-tests/sys/durability](https://github.com/verum-lang/verum/tree/main/core-tests/sys/durability) — 意图命名重导出（`full_fsync` / `data_only_fsync` / `sync_directory` / `pread` / `pwrite`）通过 `public mount core.sys.common.X` 链条正常解析。已在 full_fsync + data_only_fsync 上结合无效 fd 扫描锁定错误通道（无效 fd 时返回 `Result<(), OSError>`）。正常路径往返与 pread/pwrite/sync_directory 基于 CBGR 字节切片的测试暂缓。 |
@@ -726,7 +716,7 @@ implement RawUdpSocket {
 | **`windows/winsock2`** | **unverified** | [core-tests/sys/windows/winsock2](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/winsock2) — Windows 套接字常量（`AF_INET6=23`、`SOL_SOCKET=0xFFFF`、`SO_ERROR=0x1007`、`INVALID_SOCKET`）以及 `WindowsSockaddrIn` / `WindowsSockaddrIn6` 布局。`ws2_32.dll` FFI 绑定暂缓至 Windows 运行器。 |
 | **`windows/io`** | **unverified** | [core-tests/sys/windows/io](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/io) — `MAX_EVENTS=256`、超时常量以及 `WindowsIoToken` 往返测试。`IocpDriver` 与异步 I/O 操作暂缓至 Windows 运行器。 |
 | **`windows/mod`** | **unverified** | [core-tests/sys/windows/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/mod) — 跨越各 Windows 子模块的伞形导出可达性与值保留验证 — 每个已文档化的重导出项（NtStatus + STATUS_* / kernel32 Handle 常量 + GENERIC_/CREATE_/INFINITE/WAIT_/STD_*/INVALID_HANDLE_VALUE / TLS 常量 / 时间尺度阶梯 / winsock POSIX 兼容差异目录）均在编译期解析并在运行时产生预期值。 |
-| `embedded.vr`      | **partial** | [core-tests/sys/embedded](https://github.com/verum-lang/verum/tree/main/core-tests/sys/embedded) — 单元、属性、集成与回归测试套件。StackAllocator 指针碰撞算术（对齐舍入、顺序分配、OOM 哨兵返回 0、重置语义）+ `used() + remaining() == capacity()` 不变量 + remaining 单调递减 + 相对于缓冲区基址的对齐契约 + OOM 不推进偏移量缺陷类锁定测试。RingBuffer 在正容量与零容量下的空/满/长度不变量。PanicAction 3 变体穷举分派。集成测试：Maybe<Int> OOM 通道 + 引导加载器结构体表模式 + 两个独立分配器共存 + List<Int> 指针集合升序排列。Volatile MMIO push/pop 与 `@cfg(runtime="embedded")` 门控路径（set_panic_action / embedded_panic / Custom 处理函数）暂缓至 vcs/specs/L0-critical/embedded/。 |
+| `embedded.vr`      | **partial** | [core-tests/sys/embedded](https://github.com/verum-lang/verum/tree/main/core-tests/sys/embedded) — 单元、属性、集成与回归测试套件。`BumpAllocator` 指针碰撞算术（对齐舍入、顺序分配、OOM 哨兵返回 0、重置语义）+ `used() + remaining() == capacity()` 不变量 + remaining 单调递减 + 相对于缓冲区基址的对齐契约 + OOM 不推进偏移量缺陷类锁定测试。`RingBuffer` 在正容量与零容量下的空/满/长度不变量。`PanicAction` 3 变体穷举分派。集成测试：`Maybe<Int>` OOM 通道 + 引导加载器结构体表模式 + 两个独立分配器共存 + `List<Int>` 指针集合升序排列。Volatile MMIO push/pop 与 `@cfg(runtime="embedded")` 门控路径（`set_panic_action` / `embedded_panic` / `Custom` 处理函数）在 `vcs/specs/L0-critical/embedded/` 下跟踪。 |
 | `no_runtime.vr`    | **partial** | [core-tests/sys/no_runtime](https://github.com/verum-lang/verum/tree/main/core-tests/sys/no_runtime) — 单元、属性、集成与回归测试套件。覆盖 Int/Text/Bool/Int.max/Int.min 边界上的 block_on 恒等性；3 种函数形态下的 spawn_sync 内联执行恒等性；SyncChannel<T> 两态生命周期（Empty → Full(T) → Empty）+ 向 Full 状态发送时保留既有值（缺陷类锁定测试）+ 在 Empty 状态接收返回 None + N 周期交替后回到 Empty；Int 域上的 NoOpMutex<T> 载荷恒等性扫描 + lock/unlock 保留值。集成测试：SyncChannel 生产者/消费者流水线将 List<Int> 排空至累加器并收集回 List + 8 周期重传模式；NoOpMutex<IntPair> 自定义记录载荷。`@cfg(runtime="none")` 构建模式门控验证以及编译期拒绝 `select`/通道仍单独跟进。 |
 | `mod.vr`（伞形入口）| **complete** | [core-tests/sys/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mod) — 单元、属性、集成与回归测试套件。路径等价定律：PAGE_SIZE ↔ common.PAGE_SIZE / MAX_CONTEXT_SLOTS ↔ common.MAX_CONTEXT_SLOTS / CONTEXT_STACK_DEPTH ↔ common.CONTEXT_STACK_DEPTH / USIZE_BITS ↔ bitfield.USIZE_BITS。常量不变量（PAGE_SIZE 为正且为二的幂且 ≥ 4096；MAX_CONTEXT_SLOTS 为正且为二的幂；USIZE_BITS 为字节的倍数且 ≥ 32）。OSError、Fd、MemoryRegion、BarrierKind、MemoryFlags、InitError、TimeSpec、SysContextError、MemProt、MemoryOrdering、MapFlags 在伞形路径与直接子模块路径间的类型恒等性保留。平台条件重导出（linux/darwin/windows）与 `@cfg(runtime=*)` 伞形挂载暂缓至各平台 vcs 规范测试。 |
 
@@ -886,9 +876,9 @@ assert(flags.syn);
 
 #### 已知限制 {#open-defects}
 
-目前有两项语言级限制会影响跨模块导入常量或未限定变体的调用方：
+两项语言级限制会影响跨模块导入常量或未限定变体的调用方：
 
-| 领域 | 当前限制 | 变通方式 |
+| 领域 | 限制 | 变通方式 |
 |---|---|---|
 | 选择性 `public const` 挂载 | `mount X.{public_const}` 未为代码生成注册常量名称，会报告未定义变量。 | 使用模块限定访问（`mount X; X.CONST`）。 |
 | AOT 下返回表达式中的未限定变体 | AOT 编译对于返回表达式中的未限定变体可能报告 `undefined variable: <VariantName>`。 | 使用类型名限定变体（例如 `Resolution.RsSeconds`）。 |
@@ -955,58 +945,6 @@ fn main() {
 
 ---
 
-## 字节范围文件锁 — `sys.locking` {#byte-range-file-locking-sys-locking}
-
-劝告式字节范围锁，强类型且能力安全。在 Linux 和 macOS 上封装 `fcntl(F_OFD_SETLK)`，在 Windows 上封装 `LockFileEx`。由 [`core.database`](/zh/docs/stdlib/database) 用于实现 SQLite 的 5 状态锁协议。
-
-```verum
-mount core.sys.locking.{LockRegion, FileLockKind, LockHandle, try_lock, unlock};
-
-public type LockKind is Shared | Exclusive;     // 无 Unlock 变体 — unlock 会消耗句柄
-public type LockRegion is { start: Int, length: Int };  // length == -1 ⇒ 直至 EOF
-public type LockError is
-      Conflict(owner_pid: Maybe<Int>)           // EAGAIN / EWOULDBLOCK
-    | IoFailure(OSError);
-
-public type affine LockHandle is { /* ... */ }; // RAII；必须被消耗
-```
-
-### 核心接口 {#core-surface}
-
-```verum
-public fn try_lock(fd: FileDesc, region: LockRegion, kind: LockKind)
-    -> Result<LockHandle, LockError>;
-
-public fn unlock(handle: LockHandle) -> Result<(), LockError>;
-
-// 单字节锁便捷函数（SQLite PENDING_BYTE / RESERVED_BYTE）
-public fn try_lock_byte_exclusive(fd: FileDesc, offset: Int)
-    -> Result<LockHandle, LockError>;
-public fn try_lock_byte_shared(fd: FileDesc, offset: Int)
-    -> Result<LockHandle, LockError>;
-```
-
-`LockHandle` 上的 **affine**（仿射）注解构成了安全保障面：该句柄可被移动但不可被复制，且未调用 `unlock` 就将其丢弃会触发编译错误。锁绝不会在底层文件描述符上泄漏。
-
-在 POSIX 上为劝告锁，在 Windows 上为强制锁。不支持 NFS — 在 NFS 文件描述符上调用 `try_lock` 会显现为 `IoError(OSError)`，而非静默返回“成功”。
-
-## 崩溃安全持久化 — `sys.durability` {#crash-safe-persistence-sys-durability-1}
-
-`sys.common` 内部持久化原语的具名重导出。专用模块使调用方能够在导入点直接声明意图：
-
-```verum
-mount core.sys.durability.{full_fsync, sync_directory};
-```
-
-| 函数 | 行为 |
-|----------|-----------|
-| `full_fsync(fd)` | Linux：`fsync(fd)`。macOS：`fcntl(fd, F_FULLFSYNC)`。Windows：`FlushFileBuffers(handle)`。仅在数据真正落盘至稳定存储后返回 — 而非仅仅进入操作系统页缓存。 |
-| `sync_directory(path)` | 以只读方式打开目录，对其执行 `fsync`，然后关闭。在 POSIX 上，于 `rename`/`unlink`/`creat` 之后需要调用该函数，以确保名称变更在掉电后仍然存在。Windows 上为空操作（NTFS 会同步记录目录更新日志）。 |
-
-供 [`core.database`](/zh/docs/stdlib/database) 在 WAL 帧刷盘与检查点之间使用；供 [`core.io.atomic_write`](/zh/docs/stdlib/io) 用于“先写后重命名”模式；也可用于任何地方的文件支持缓存。`F_FULLFSYNC` 的区别在 macOS 上至关重要 — Darwin 上的普通 `fsync()` **不会**刷新磁盘的写缓存。
-
----
-
 ## 权限门控 {#permission-gating-12-p3-2}
 
 每一个原始系统调用内建函数（`syscall0..=syscall6`，`IntrinsicCategory.Syscall`）均带有 `IntrinsicHint.RequiresPermission` 标记进行注册。代码生成会查阅该标记，在内建函数体之前插入 `__permission_check(scope, target) -> Result<(), PermissionDenied>` 门控，从而使拒绝列表中的上下文（沙箱脚本、能力衰减的子例程）得到强类型拒绝，而不是静默访问操作系统资源。
@@ -1016,48 +954,39 @@ mount core.sys.durability.{full_fsync, sync_directory};
 - 每个 `Syscall` 类别的内建函数都必须携带该提示；新增却未携带此提示的内建函数将在注册表构建时明确报错失败。
 - 恰好带有 `IoEffect` 的 `Time`、`Platform` 和 `Logging` 内建函数**绝对不能**携带 `RequiresPermission`。对它们进行门控会导致每次 `print()` 和 `monotonic_nanos()` 都经过权限路由器，却没有任何安全收益（没有受调用方控制的资源目标）。
 
-代码生成侧的权限检查插入（包含每 `(scope, target)` 缓存）目前在降级阶段未启用。
+代码生成侧的权限检查插入（包含每 `(scope, target)` 缓存）在降级阶段未激活。
 
 ## 平台特定模块 {#platform-specific-modules}
 
 ### Linux（`@cfg(target_os = "linux")`） {#linux-cfg-targetos-linux}
 
 ```verum
-mount sys.linux;
+mount core.sys.linux;
+mount core.sys.linux.syscall.{syscall_raw, read, write, close, mmap, munmap, getpid, gettid, exit, exit_group, futex_wait, futex_wake, Timespec};
 
-// 直接系统调用（受门控 — 全部 7 个均带有 IntrinsicHint.RequiresPermission）
-unsafe fn syscall_raw(num: Int, a0..a5: Int) -> Int
-unsafe fn syscall6(num: Int, a0..a5: Int) -> Int
+// 直接六参数系统调用（x86_64 `syscall` / aarch64 `svc #0`）
+public unsafe fn syscall_raw(num: Int, a0: Int, a1: Int, a2: Int, a3: Int, a4: Int, a5: Int) -> Int
 
-// 常见封装
-unsafe fn read(fd: Int, buf: *mut Byte, count: Int) -> Int
-unsafe fn write(fd: Int, buf: *const Byte, count: Int) -> Int
-unsafe fn close(fd: Int) -> Int
-fn mmap(addr: Int, len: Int, prot: MemProt, flags: MapFlags, fd: FileDesc, offset: Int) -> Result<&unsafe Byte, OSError>
-fn munmap(addr: &unsafe Byte, len: Int) -> Result<(), OSError>
-fn mprotect(addr: &unsafe Byte, len: USize, prot: Int32) -> Result<(), OSError>
+// 常见系统调用封装
+public fn read(fd: FileDesc, buf: &mut [Byte]) -> Result<Int, OSError>
+public fn write(fd: FileDesc, buf: &[Byte]) -> Result<Int, OSError>
+public fn close(fd: FileDesc) -> Result<(), OSError>
+public fn mmap(addr: Int, len: Int, prot: MemProt, flags: MapFlags, fd: FileDesc, offset: Int) -> Result<&unsafe Byte, OSError>
+public fn munmap(addr: &unsafe Byte, len: Int) -> Result<(), OSError>
 
 // 进程
-fn getpid() -> Int           fn gettid() -> Int
-fn exit(code: Int) -> !      fn exit_group(code: Int) -> !
+public fn getpid() -> Int           public fn gettid() -> Int
+public fn exit(code: Int) -> !      public fn exit_group(code: Int) -> !
 
-// 同步
-unsafe fn futex_wait(uaddr: *mut Int32, expected: Int32, timeout: *const Timespec) -> Int
-unsafe fn futex_wake(uaddr: *mut Int32, n: Int) -> Int
+// 同步与时间
+public fn futex_wait(uaddr: &Int32, expected: Int32, timeout: Maybe<&Timespec>) -> Result<(), OSError>
+public fn futex_wake(uaddr: &Int32, n: Int) -> Result<Int, OSError>
 
-// 时间
-fn clock_gettime(clk_id: Int) -> Timespec
-type Timespec is { tv_sec: Int64, tv_nsec: Int64 };
+// I/O 驱动（core.sys.linux.io）
+// IoUringDriver, EpollDriver
 
-// I/O 驱动
-type IoUringDriver is { ... };
-type EpollDriver   is { ... };
-
-// 同步原语（基于 futex）
-type Thread  is { ... };
-type Mutex   is { ... };
-type Condvar is { ... };
-type SpinLock is { ... };
+// 同步原语（core.sys.linux.thread — 基于 futex）
+// Thread, Mutex, Condvar, SpinLock
 ```
 
 #### 纯 Verum Linux eBPF 加载器（`sys.linux.bpf`） {#linux-ebpf-loader}
@@ -1067,19 +996,17 @@ type SpinLock is { ... };
 ### macOS（`@cfg(target_os = "macos")`） {#macos-cfg-targetos-macos}
 
 ```verum
-mount sys.darwin;
+mount core.sys.darwin;
+mount core.sys.darwin.libsystem.{read, safe_mmap, safe_munmap, safe_getentropy};
+mount core.sys.darwin.mach.{MachPort, KernReturn, current_task, safe_vm_allocate, safe_vm_deallocate};
 
-// libSystem.B FFI 与操作系统熵源封装
-@extern("C") fn malloc(size: Int) -> *mut Byte
-@extern("C") fn free(ptr: *mut Byte)
-@extern("C") fn read(fd: Int, buf: *mut Byte, n: Int) -> Int
+// libSystem.B.dylib FFI 与操作系统熵源封装
+// read(fd: Int32, buf: &unsafe Byte, nbyte: Int) -> Int
 public fn safe_getentropy(buf: &unsafe Byte, len: Int) -> Result<(), OSError> // @intrinsic("sys_getentropy", buf, len)
 
-// Mach
-type mach_port_t is UInt32;
-fn mach_task_self() -> mach_port_t
-fn mach_vm_allocate(task, addr, size, flags) -> KernReturn
-fn mach_vm_deallocate(task, addr, size) -> KernReturn
+// Mach 虚拟内存原语
+// current_task() -> MachPort
+// safe_vm_allocate / safe_vm_deallocate -> Result<..., KernReturn>
 ```
 
 ### Windows（`@cfg(target_os = "windows")`） {#windows-cfg-targetos-windows}
@@ -1095,24 +1022,26 @@ Windows 标准流通过 `GetStdHandle` 解析 `FileDesc.STDIN`、`FileDesc.STDOU
 ### 嵌入式（`@cfg(runtime = "embedded")`） {#embedded-cfg-runtime-embedded}
 
 ```verum
-mount sys.embedded;
+mount core.sys.embedded.{BumpAllocator, RingBuffer, PanicAction, set_panic_action, embedded_panic};
 
-// 栈分配器（无堆）
-fn stack_alloc(size: Int, align: Int) -> Maybe<*mut Byte>
-fn stack_reset()                                // 重置至标记位
+// 基于调用方提供的静态缓冲区的指针碰撞分配器（无堆）
+let mut alloc = BumpAllocator.new(buffer_ptr, capacity);
+let ptr = alloc.alloc(64, 8);    // OOM 时返回 0
+alloc.reset();                   // O(1) 重置至偏移量 0
 
-// 异步存根（同步垫片）
-// async {...}.await   编译为阻塞执行
+// 固定容量环形缓冲区与无堆 panic 动作（Halt | Reset | Custom）
 ```
 
-### `no_runtime`（`@cfg(runtime = "no_runtime")`） {#noruntime-cfg-runtime-noruntime}
+### `no_runtime`（`@cfg(runtime = "none")` 或 `@cfg(runtime = "embedded")`） {#no_runtime-cfgruntime-no_runtime}
 
 ```verum
-mount sys.no_runtime;
+mount core.sys.no_runtime.{block_on, spawn_sync, SyncChannel, NoOpMutex};
 
-// 所有堆操作返回 None / 错误
-// 异步被编译消除
-// 用于内核启动、引导加载器
+// 面向裸机 / 引导加载器构建的异步转同步存根：
+// block_on<T>(future: T) -> T
+// spawn_sync<T>(task: fn() -> T) -> T
+// SyncChannel<T> (Empty | Full(T)) — 单元素同步缓冲区
+// NoOpMutex<T> — 单线程空操作锁
 ```
 
 ---

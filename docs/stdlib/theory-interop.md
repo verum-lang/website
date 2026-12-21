@@ -13,12 +13,10 @@ audits **formally represented theories** as objects in an
 that needs to exchange or compare theories across tools
 (theorem-prover bridges, IDE plugins, LLM-driven translators).
 
-:::note{title="Name migration"}
-The module's public re-exports are currently reachable under two
-paths during a transition window: the neutral
-`core.theory_interop.*` and the legacy `core.mathesis.*`. New
-code should use the neutral path; the legacy path is retained
-for source compatibility until downstream consumers migrate.
+:::note{title="Canonical module path"}
+Import theory-interoperation APIs from `core.theory_interop` (or its
+submodules `core.theory_interop.core`, `protocol`, `coord`,
+`congruence_closure`, and `bridges`).
 :::
 
 :::caution{title="Audience"}
@@ -180,6 +178,7 @@ A body or pair array can also be supplied as a JSON-encoded string.
 ### Server
 
 `new_server()` returns an empty server. `handle_request(&mut server, request)`
+(also re-exported at the umbrella root as `serve_request`)
 consumes a request and returns its response. A malformed claim, mapping or
 dependency yields error `-32602` before the server publishes the new state.
 Loading an existing name is also an error. An unknown theory produces
@@ -246,7 +245,7 @@ pair.
 - [Cookbook → OWL 2 reasoning](/docs/cookbook/owl2-reasoning)
   — Pizza-style end-to-end demo.
 - [`owl2_fs` framework package](/docs/verification/framework-axioms)
-  — the 11-package / 71-axiom inventory.
+  — the framework-axiom inventory.
 
 ### `bridges/oc_dc_bridge.vr`
 
@@ -255,11 +254,16 @@ The bridge operates on the `Articulation` and `Enactment` records from
 the supplied articulation. `inverse(enactment)` returns that stored
 articulation, preserving its framework, citation and lineage.
 
-`canonicalize(articulation)` currently returns its input. The gauge
-predicate `gauge_verdict_for(&left, &right)` accepts two articulations
-and currently returns `GaugeVerdict.SemiDecidable` for every pair.
-The Diakrisis framework axioms state their assumptions over values of
-these same record types.
+`canonicalize(articulation)` returns its input. `decide_gauge_on_fragment`
+compares canonicalized articulations and returns a constructive
+`GaugeDecision` (`Equivalent { canonical_rep }` or
+`Distinct { left_normal, right_normal }`). The gauge predicate
+`gauge_verdict_for(&left, &right)` accepts two articulations and returns
+`GaugeVerdict.SemiDecidable` for every pair. The module also defines the
+witness records `RoundTripCertificate`, `Sigma1Certificate`, and
+`UndecidabilityReduction`, together with the Diakrisis framework axioms over
+these types. `bridges/mod.vr` registers both `MORITA_PAIR_OC_DC` and
+`MORITA_PAIR_OWL2_HTT` in `registered_morita_pairs()`.
 
 ---
 
@@ -318,11 +322,11 @@ representatives.
 
 | File | Status | Notes |
 |---|---|---|
-| `core.vr` | **undocumented** | full load / translate / check_coherence / audit — no conformance suite yet |
-| `protocol.vr` | **undocumented** | nine JSON-RPC methods — no conformance suite yet |
-| `congruence_closure.vr` | **undocumented** | union-find + congruence rule + saturation — no conformance suite yet |
-| `coord.vr` | **unverified** | full registry + resolver — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) |
-| `bridges/` | mixed | `owl2_to_htt` and `oc_dc_bridge` stable; `htt_to_owl2` partial — only the ∞-groupoid-free fragment, since translating an ∞-groupoid needs OWL2 extended with type-theoretic primitives |
+| `core.vr` | **undocumented** | full load / translate / check_coherence / audit — no conformance suite in `core-tests/` |
+| `protocol.vr` | **undocumented** | six JSON-RPC methods (`theory/list`, `theory/load`, `theory/audit`, `claim/translate`, `theory/coherence`, `meta/audit`) — no conformance suite in `core-tests/` |
+| `congruence_closure.vr` | **undocumented** | union-find + congruence rule + saturation — no conformance suite in `core-tests/` |
+| `coord.vr` | **unverified** | full registry + ordinal coordinate resolver — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) |
+| `bridges/` | **complete** / mixed | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) covers `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT`, and `registered_morita_pairs()`; `htt_to_owl2` covers the DL-decidable fragment without ∞-groupoids |
 
 ## See also
 

@@ -5,7 +5,7 @@ description: "Theorie-Registry, Übersetzung, Kohärenzprüfung, JSON-RPC-Austau
 status: partial
 locale: "de"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "57c6f37c340746e7"
+canonicalSha256: "dcfb0928aae1bc68"
 slug: "/de/docs/stdlib/theory-interop"
 ---
 
@@ -17,12 +17,10 @@ für Beweisinfrastruktur und externe Werkzeuge, die Theorien über Werkzeuggrenz
 hinweg austauschen oder vergleichen müssen (Theorembeweiser-Brücken,
 IDE-Plugins, LLM-gestützte Übersetzer).
 
-:::note{title="Namensmigration"}
-Die öffentlichen Re-Exporte des Moduls sind während eines Übergangszeitraums
-derzeit über zwei Pfade erreichbar: den neutralen Pfad `core.theory_interop.*`
-und den älteren Pfad `core.mathesis.*`. Neuer Code sollte den neutralen Pfad
-verwenden; der ältere Pfad bleibt aus Gründen der Quellcode-Kompatibilität
-erhalten, bis nachgelagerte Konsumenten migriert sind.
+:::note{title="Kanonischer Modulpfad"}
+Importieren Sie Theorie-Interoperabilitäts-APIs aus `core.theory_interop` (oder
+seinen Untermodulen `core.theory_interop.core`, `protocol`, `coord`,
+`congruence_closure` und `bridges`).
 :::
 
 :::caution{title="Zielgruppe"}
@@ -191,7 +189,8 @@ auch als JSON-kodierte Zeichenkette übergeben werden.
 ### Server {#server}
 
 `new_server()` gibt einen leeren Server zurück. `handle_request(&mut server,
-request)` konsumiert eine Anfrage und gibt deren Antwort zurück. Eine
+request)` (auf der Dachmodulebene auch als `serve_request` re-exportiert)
+konsumiert eine Anfrage und gibt deren Antwort zurück. Eine
 fehlerhafte Aussage, Zuordnung oder Abhängigkeit liefert den Fehler `-32602`,
 bevor der Server den neuen Zustand veröffentlicht. Das Laden eines bereits
 vorhandenen Namens ist ebenfalls ein Fehler. Eine unbekannte Theorie erzeugt
@@ -254,7 +253,7 @@ Paar stützt.
 - [Kochbuch → OWL-2-Schlussfolgern](/de/docs/cookbook/owl2-reasoning)
   – Durchgängiges Pizza-Demo-Beispiel.
 - [`owl2_fs`-Framework-Paket](/de/docs/verification/framework-axioms)
-  – das Inventar aus 11 Paketen / 71 Axiomen.
+  – das Framework-Axiom-Inventar.
 
 ### `bridges/oc_dc_bridge.vr` {#bridges-ocdcbridge-vr}
 
@@ -263,11 +262,16 @@ Die Brücke arbeitet auf den Records `Articulation` und `Enactment` aus
 übergebene Articulation enthält. `inverse(enactment)` gibt diese gespeicherte
 Articulation zurück und bewahrt ihr Framework, ihr Zitat und ihre Herkunft.
 
-`canonicalize(articulation)` gibt derzeit seine Eingabe zurück. Das
-Eichprädikat `gauge_verdict_for(&left, &right)` akzeptiert zwei Articulations
-und gibt derzeit für jedes Paar `GaugeVerdict.SemiDecidable` zurück. Die
-Diakrisis-Framework-Axiome formulieren ihre Annahmen über Werte eben dieser
-Record-Typen.
+`canonicalize(articulation)` gibt seine Eingabe zurück. `decide_gauge_on_fragment`
+vergleicht kanonisierte Articulations und liefert eine konstruktive
+`GaugeDecision` (`Equivalent { canonical_rep }` oder
+`Distinct { left_normal, right_normal }`). Das Eichprädikat
+`gauge_verdict_for(&left, &right)` akzeptiert zwei Articulations und gibt für
+jedes Paar `GaugeVerdict.SemiDecidable` zurück. Das Modul definiert außerdem
+die Zeugen-Records `RoundTripCertificate`, `Sigma1Certificate` und
+`UndecidabilityReduction` sowie die Diakrisis-Framework-Axiome über diese
+Typen. `bridges/mod.vr` registriert sowohl `MORITA_PAIR_OC_DC` als auch
+`MORITA_PAIR_OWL2_HTT` in `registered_morita_pairs()`.
 
 ---
 
@@ -327,11 +331,11 @@ Quotienten-Repräsentanten.
 
 | Datei | Status | Hinweise |
 |---|---|---|
-| `core.vr` | **undokumentiert** | vollständiges load / translate / check_coherence / audit – noch keine Konformitäts-Suite |
-| `protocol.vr` | **undokumentiert** | neun JSON-RPC-Methoden – noch keine Konformitäts-Suite |
-| `congruence_closure.vr` | **undokumentiert** | Union-Find + Kongruenzregel + Sättigung – noch keine Konformitäts-Suite |
-| `coord.vr` | **ungeprüft** | vollständige Registry + Resolver – [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) |
-| `bridges/` | gemischt | `owl2_to_htt` und `oc_dc_bridge` stabil; `htt_to_owl2` partiell – nur das ∞-gruppoidfreie Fragment, da das Übersetzen eines ∞-Gruppoids OWL2 erweitert um typentheoretische Primitive erfordert |
+| `core.vr` | **undokumentiert** | vollständiges load / translate / check_coherence / audit – keine Konformitäts-Suite in `core-tests/` |
+| `protocol.vr` | **undokumentiert** | sechs JSON-RPC-Methoden (`theory/list`, `theory/load`, `theory/audit`, `claim/translate`, `theory/coherence`, `meta/audit`) – keine Konformitäts-Suite in `core-tests/` |
+| `congruence_closure.vr` | **undokumentiert** | Union-Find + Kongruenzregel + Sättigung – keine Konformitäts-Suite in `core-tests/` |
+| `coord.vr` | **ungeprüft** | vollständige Registry + Ordinalkoordinaten-Resolver – [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) |
+| `bridges/` | **vollständig** / gemischt | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) deckt `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` und `registered_morita_pairs()` ab; `htt_to_owl2` deckt das DL-entscheidbare Fragment ohne ∞-Gruppoide ab |
 
 ## Siehe auch {#see-also}
 

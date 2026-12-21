@@ -4,7 +4,7 @@ title: Quantitative Typen (Atkey-QTT)
 description: "Verum-Dokumentation: Quantitative Typen (Atkey-QTT)."
 locale: "de"
 canonicalId: "verification/quantitative-types"
-canonicalSha256: "c609624cfc2176df"
+canonicalSha256: "e06405c8e85d8982"
 slug: "/de/docs/verification/quantitative-types"
 ---
 
@@ -67,8 +67,9 @@ Von `Quantity.parse` erkannte Aliase:
 | `omega`, `ω`, `Many`, `many`, `unrestricted` | `Quantity.Many` |
 
 Unbekannte Schreibweisen (`@quantity(2)`, `@quantity(affine)`,
-`@quantity(infinity)`) werden beim Parsen **abgelehnt** — das stillschweigende
-Akzeptieren eines Tippfehlers wäre eine Korrektheitslücke.
+`@quantity(infinity)`) werden von `QuantityAttr::from_attribute` **abgelehnt**
+(mit Rückgabewert `Maybe.None`), statt stillschweigend in eine andere Quantität
+umgewandelt zu werden.
 
 ### 2.2 Ablehnungspfade {#2-2-reject-paths}
 
@@ -98,16 +99,16 @@ public fn consume_file(@quantity(1) f: FileHandle) -> Bytes {
     bytes
 }
 
-// Abgelehnt durch Linearitätsprüfung auf Körperebene:
+// Vom QTT-Verwendungsprüfer markiert (`ViolationKind::OverUse`):
 public fn double_use(@quantity(1) f: FileHandle) -> (Bytes, Bytes) {
     let a = read_all(f.clone());
-    let b = read_all(f);          // E_LINEAR_DOUBLE_USE — f zweimal verwendet
+    let b = read_all(f);          // OverUse — f zweimal verwendet
     (a, b)
 }
 
-// Abgelehnt durch Linearitätsprüfung auf Körperebene:
+// Vom QTT-Verwendungsprüfer markiert (`ViolationKind::UnderUse`):
 public fn never_use(@quantity(1) f: FileHandle) -> Int {
-    42                            // E_LINEAR_NEVER_USED — f nie referenziert
+    42                            // UnderUse — f nie referenziert
 }
 ```
 
@@ -120,9 +121,9 @@ public fn fixed_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Hash {
     sha256_of(buf)
 }
 
-// Abgelehnt durch Linearitätsprüfung auf Körperebene:
+// Vom QTT-Verwendungsprüfer markiert (`ViolationKind::ErasedUsedAtRuntime`):
 public fn leak_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Int {
-    Width                          // E_ERASED_AT_RUNTIME — Width hat q=0
+    Width                          // ErasedUsedAtRuntime — Width hat q=0
                                    // und darf nicht in einer Wertebenen-
                                    // (Berechnungs-)Position erscheinen.
 }
@@ -155,33 +156,47 @@ public fn protocol_step(
 
 ---
 
-## 4. Durchsetzung: Aktuelles Verhalten und Entwurf {#4-enforcement-current-behavior-and-design}
+## 4. Durchsetzung und Frontend-Verhalten {#4-enforcement-current-behavior-and-design}
 
-:::warning{title="Aktuelle Frontend-Behandlung von `@quantity`"}
+:::warning{title="Frontend-Registrierung und beratende Verwendungsprüfung"}
 
-Im aktuellen Frontend ist `@quantity` nicht in der Attributtabelle des Parsers registriert, sodass jede Verwendung eine Warnung erzeugt und die Kompilierung fortgesetzt wird:
+`@quantity` ist in der Tabelle bekannter Attribute des Parsers
+(`crates/verum_fast_parser/src/attr_validation.rs`) registriert, sodass
+`@quantity(...)` keine Warnung wegen unbekannter Attribute (`W0400`) auslöst.
+Die Grenzen der Durchsetzung sind:
 
-```verum
-fn consume(@quantity(1) handle: Int) -> Int { handle }
-// warning<W0400>: unknown attribute `@quantity`
-// …und das Programm läuft durch und gibt für consume(3) den Wert 3 aus.
-```
-
-- **Die Platzierung wird nicht geprüft.** `@quantity(1)` an einer *Funktion* erzeugt dieselbe Warnung und wird nicht abgelehnt.
-- **Das Argument wird nicht geprüft.** `@quantity(zzz_not_a_quantity)` wird identisch akzeptiert; keine Diagnose benennt die Schreibweise.
-- **Die Kurzformen parsen nicht.** `@1` liefert `error<E013>: invalid attribute: missing attribute name after @`.
-- **Keine der drei Verwendungsanzahl-Diagnosen wird ausgelöst.** Ein zweimal verwendeter `@quantity(1)`-Parameter, ein nie verwendeter und ein zur Laufzeit gelesener `@quantity(0)`-Parameter erzeugen jeweils nur die Warnung `W0400`, ohne die Kompilierung zu blockieren.
-
-Die Typsystem-Repräsentation besteht separat: `verum_types` führt einen `Quantity`-Typ und einen QTT-Verwendungsdurchlauf (`qtt_usage.rs`), und die Inferenz liest das Attribut. Die Frontend-Attributregistrierung ist noch nicht verdrahtet, sodass `@quantity` noch keine erzwungene Oberflächenprüfung darstellt. Die folgenden Abschnitte beschreiben die Entwurfsdisziplin.
+- **Die Zielplatzierung ist in `attr_validation.rs` unbeschränkt.** Das
+  Anbringen von `@quantity(...)` an einem Nicht-Parameter-Element wird von der
+  Attributvalidierung nicht zurückgewiesen.
+- **Unerkannte Argumente fallen auf `Quantity::Omega` zurück.**
+  `QuantityAttr::from_attribute` (`crates/verum_ast/src/attr/typed.rs`) gibt
+  bei unbekannten Schreibweisen oder falscher Stelligkeit `Maybe::None` zurück;
+  wenn die Typinferenz `extract_quantity_from_attrs`
+  (`crates/verum_types/src/infer/helpers.rs`) aufruft, erhält ein Parameter ohne
+  gültig geparstes `@quantity(...)` standardmäßig die unbeschränkte Quantität
+  (`Quantity::Omega`), ohne die Kompilierung anzuhalten.
+- **Bloße numerische Kurzformen parsen nicht.** `@0` und `@1` schlagen im
+  Parser mit `error<E013>: invalid attribute: missing attribute name after @`
+  fehl; verwenden Sie die Attributform `@quantity(...)`.
+- **Die Verwendungsprüfung im Funktionsrumpf gibt beratende Warnungen aus.**
+  Nach der Typinferenz des Funktionsrumpfs
+  (`crates/verum_types/src/infer/modules.rs`) registriert der Compiler generische
+  `meta`-Parameter als `Quantity::Zero` und reguläre Parameter gemäß
+  `@quantity(...)`, durchläuft Anweisungen und Endausdrücke
+  (`walk_stmt_for_qtt_usage` und `qtt_walker::walk_expr`) und validiert die
+  Verwendung mit `verum_types::qtt_usage::check_usage`. Verstöße (`OverUse`,
+  `UnderUse`, `BranchDisagreement`, `ErasedUsedAtRuntime`) werden als beratende
+  Tracing-Warnungen statt als harte Kompilierungsfehler ausgegeben.
 :::
 
-Die Entwurfsdisziplin ist **beratend auf Binder-Ebene und durchgesetzt auf Oberflächenebene**:
-
-- Die vollständige Grammatik aus §3 — bloßes `@0` / `@1` / `@ω`, die Langform `@quantity(...)` sowie zulässige und unzulässige Platzierungen — wird vom Frontend validiert und bei unzulässigen Formen über Diagnosen gemeldet.
-- Die Annotation bleibt bis in die IR erhalten, sodass quantitative Informationen nachgelagerten Konsumenten (Kernel, Codegen) zur Verfügung stehen, selbst wenn der Linearitätsdurchlauf auf Körperebene deaktiviert ist.
-- `verum check src/` akzeptiert jede legale `@quantity(...)`-Annotation an Parameterpositionen und lehnt illegale Platzierungen ab.
-
-Die *Verwendungsanzahl*-Diagnosen auf Körperebene (`E_LINEAR_DOUBLE_USE`, `E_LINEAR_NEVER_USED`, `E_ERASED_AT_RUNTIME`) werden durch einen Linearitäts-Tracking-Pass berechnet, der den Funktionskörper nach der Typprüfung durchläuft. Der Durchlauf folgt McBride 2016 §3 — er zählt syntaktische Vorkommen jeder gebundenen Variable, summiert entlang struktureller Regeln und fordert, dass Pattern Matches den linearen Binder *entlang jedes Pfades genau einmal* konsumieren. Der Pass ist hinter der Oberflächendisziplin gestaffelt, sodass mit `@quantity(...)` annotierte Programme während der schrittweisen Einführung gültig bleiben.
+Intern repräsentiert `verum_types::ty::Quantity` die Varianten `Zero`, `One`,
+`Omega`, `AtMost(n)` und `Graded(n)` neben
+`Type::Quantified { inner, quantity }`. Der eigenständige Verwendungs-Tracker
+in `crates/verum_types/src/qtt_usage.rs` folgt McBride 2016: Sequenzielle
+Komposition summiert die beobachteten Laufzeitzählungen, verzweigende
+Komposition (`if` / `match`) bildet das Worst-Case-Maximum über alle Zweige,
+und `assert_branches_agree` prüft, dass lineare (`One`) Bindungen in jedem
+Zweig mit derselben Häufigkeit konsumiert werden.
 
 ---
 
@@ -197,8 +212,9 @@ verfolgt. Beide können denselben Binder schmücken:
 public fn read_bounded(@quantity(1) buf: List<Byte>{len(it) <= 4096}) -> Bytes;
 ```
 
-Die Regel K-Refine des Kernels (§7.3) und der Linearitäts-Tracking-Pass
-(§4.2 oben) operieren ohne Wechselwirkung auf demselben AST-Knoten.
+Die Verfeinerungsprüfung (`K-Refine` in `verum_kernel`) und der
+QTT-Verwendungsdurchlauf (`verum_types::qtt_usage`) operieren ohne
+Wechselwirkung auf demselben AST-Knoten.
 
 ### 5.2 Verfeinerung der linearen Capability {#5-2-refinement-of-the-linear-capability}
 
@@ -219,8 +235,8 @@ liefert das, was F\* und Liquid Haskell jeweils nur getrennt leisten.
 
 ### 5.3 CBGR-Speichersicherheit {#5-3-cbgr-memory-safety}
 
-Quantitative Typen ergänzen CBGR (Capability-basierte Generationenreferenzen,
-§15.1) auf einer anderen Schicht: CBGR erzwingt *zeitliche* Speichersicherheit
+Quantitative Typen ergänzen CBGR (Capability-basierte Generationenreferenzen)
+auf einer anderen Schicht: CBGR erzwingt *zeitliche* Speichersicherheit
 (kein Use-after-Free); Quantität erzwingt *Ressourcen*-Disziplin (genau einmalige
 Verwendung). Eine Funktion kann sowohl eine CBGR-Referenz als auch einen
 linearen Wert entgegennehmen:
@@ -279,14 +295,15 @@ linear; andere Aufrufstellen von Werten dieses Typs sind nicht eingeschränkt).
 ## 7. CLI-Workflow {#7-cli-workflow}
 
 ```bash
-verum check src/                     # parst + validiert jedes @quantity(...)
-verum verify src/                    # Linearitätsdiagnosen auf Körperebene
+verum check src/                     # parst @quantity(...) und führt den QTT-Verwendungsdurchlauf nach der Inferenz aus
+verum verify src/                    # führt formale Verifikation für Verträge und Verfeinerungen aus
 verum audit --epsilon                # @enact (Actic) ist unabhängig von der Quantität
 ```
 
-`verum audit --kernel-rules` zählt die derzeit geltenden Kernel-Regeln auf; die
-Linearitätsregel (`K-Quant`) tritt dieser Liste bei, sobald der Pass auf
-Körperebene sie für ein Modul aktiviert.
+`verum audit --kernel-rules` zählt die 38 von `verum_kernel` implementierten
+Inferenzregeln auf; die Quantitätsverwendungsprüfung liegt in
+`verum_types::qtt_usage` als Typprüfer-Pass statt als eigene
+Kernel-Inferenzregel.
 
 ---
 

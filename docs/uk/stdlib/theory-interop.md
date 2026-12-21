@@ -5,7 +5,7 @@ description: Реєстр теорій, переклад, аудит узгод�
 status: partial
 locale: "uk"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "57c6f37c340746e7"
+canonicalSha256: "dcfb0928aae1bc68"
 slug: "/uk/docs/stdlib/theory-interop"
 ---
 
@@ -18,12 +18,10 @@ slug: "/uk/docs/stdlib/theory-interop"
 інструментами (мости до систем доведення теорем, плагіни IDE, перекладачі
 на основі LLM).
 
-:::note{title="Міграція імен"}
-Публічні повторні експорти модуля наразі доступні за двома шляхами на
-період переходу: нейтральним `core.theory_interop.*` і застарілим
-`core.mathesis.*`. Новий код має використовувати нейтральний шлях;
-застарілий шлях зберігається для сумісності на рівні початкового коду,
-доки споживачі не завершать міграцію.
+:::note{title="Канонічний шлях модуля"}
+Імпортуйте API інтероперабельності теорій із `core.theory_interop` (або його
+підмодулів `core.theory_interop.core`, `protocol`, `coord`,
+`congruence_closure` і `bridges`).
 :::
 
 :::caution{title="Аудиторія"}
@@ -193,6 +191,7 @@ fn main() {
 ### Сервер {#server}
 
 `new_server()` повертає порожній сервер. `handle_request(&mut server, request)`
+(також повторно експортується в корені парасолькового модуля як `serve_request`)
 поглинає запит і повертає його відповідь. Некоректне твердження,
 відображення або залежність дає помилку `-32602` до того, як сервер
 опублікує новий стан. Завантаження вже наявної назви також є помилкою.
@@ -256,7 +255,7 @@ Semantics §5.6 — припущення закритого світу не вв
 - [Книга рецептів → виведення в OWL 2](/uk/docs/cookbook/owl2-reasoning)
   — наскрізна демонстрація в стилі Pizza.
 - [Пакет фреймворку `owl2_fs`](/uk/docs/verification/framework-axioms)
-  — інвентар з 11 пакетів і 71 аксіоми.
+  — інвентар аксіом фреймворків.
 
 ### `bridges/oc_dc_bridge.vr` {#bridges-ocdcbridge-vr}
 
@@ -265,11 +264,16 @@ Semantics §5.6 — припущення закритого світу не вв
 articulation. `inverse(enactment)` повертає цей збережений articulation,
 зберігаючи його фреймворк, посилання та походження.
 
-`canonicalize(articulation)` наразі повертає свій вхід без змін.
-Калібрувальний предикат `gauge_verdict_for(&left, &right)` приймає два
-articulation і наразі повертає `GaugeVerdict.SemiDecidable` для кожної
-пари. Аксіоми фреймворку Diakrisis формулюють свої припущення над
-значеннями цих самих типів-записів.
+`canonicalize(articulation)` повертає свій вхід без змін.
+`decide_gauge_on_fragment` порівнює канонізовані articulation і повертає
+конструктивне значення `GaugeDecision` (`Equivalent { canonical_rep }` або
+`Distinct { left_normal, right_normal }`). Калібрувальний предикат
+`gauge_verdict_for(&left, &right)` приймає два articulation і повертає
+`GaugeVerdict.SemiDecidable` для кожної пари. Модуль також визначає записи
+свідків `RoundTripCertificate`, `Sigma1Certificate` і `UndecidabilityReduction`
+разом із аксіомами фреймворку Diakrisis над цими типами. `bridges/mod.vr`
+реєструє і `MORITA_PAIR_OC_DC`, і `MORITA_PAIR_OWL2_HTT` у
+`registered_morita_pairs()`.
 
 ---
 
@@ -327,11 +331,11 @@ articulation з однаковим фреймворком і різними по
 
 | Файл | Стан | Примітки |
 |---|---|---|
-| `core.vr` | **недокументовано** | повний набір load / translate / check_coherence / audit — набору тестів відповідності ще немає |
-| `protocol.vr` | **недокументовано** | дев'ять методів JSON-RPC — набору тестів відповідності ще немає |
-| `congruence_closure.vr` | **недокументовано** | union-find + правило конгруентності + насичення — набору тестів відповідності ще немає |
-| `coord.vr` | **неверифіковано** | повний реєстр + розв'язувач — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) |
-| `bridges/` | змішаний | `owl2_to_htt` та `oc_dc_bridge` стабільні; `htt_to_owl2` частковий — лише фрагмент без ∞-групоїдів, оскільки переклад ∞-групоїда вимагає розширення OWL2 теоретико-типовими примітивами |
+| `core.vr` | **недокументовано** | повний набір load / translate / check_coherence / audit — без набору тестів відповідності в `core-tests/` |
+| `protocol.vr` | **недокументовано** | шість методів JSON-RPC (`theory/list`, `theory/load`, `theory/audit`, `claim/translate`, `theory/coherence`, `meta/audit`) — без набору тестів відповідності в `core-tests/` |
+| `congruence_closure.vr` | **недокументовано** | union-find + правило конгруентності + насичення — без набору тестів відповідності в `core-tests/` |
+| `coord.vr` | **неверифіковано** | повний реєстр + розв'язувач ординальних координат — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) |
+| `bridges/` | **завершено** / змішаний | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) покриває `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` та `registered_morita_pairs()`; `htt_to_owl2` охоплює DL-розв'язний фрагмент без ∞-групоїдів |
 
 ## Див. також {#see-also}
 

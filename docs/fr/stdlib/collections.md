@@ -5,7 +5,7 @@ description: List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — toutes le
 status: partial
 locale: "fr"
 canonicalId: "stdlib/collections"
-canonicalSha256: "4259d5632c34ed27"
+canonicalSha256: "523ead1ba5c0afc6"
 slug: "/fr/docs/stdlib/collections"
 ---
 
@@ -15,7 +15,7 @@ Des structures de données sémantiquement honnêtes. Vous dialoguez avec le pro
 
 ## Statut des modules {#module-status}
 
-Chaque module `core.collections.*` porte un statut de conformité explicite afin que vous sachiez sur quoi vous pouvez compter dès aujourd’hui et ce qui est encore en cours de finalisation. Le statut correspond à la table de vérité sur la surface d’API du module telle qu’elle est exercée par `core-tests/collections/<module>/` sous `verum test --interp` (interpréteur VBC (Verum Bytecode) de Niveau 0) et `verum test --aot` (LLVM AOT de Niveau 1).
+Chaque module `core.collections.*` porte un statut de conformité explicite afin que vous sachiez ce que chaque module couvre dans la suite de conformité. Le statut correspond à la table de vérité sur la surface d’API du module telle qu’elle est exercée par `core-tests/collections/<module>/` sous `verum test --interp` (interpréteur VBC (Verum Bytecode) de Niveau 0) et `verum test --aot` (LLVM AOT de Niveau 1).
 
 :::note{title="Couverture des backends"}
 
@@ -30,8 +30,8 @@ Les statuts des modules enregistrent la couverture de conformité, et non une ga
 | **complete** | Tout ce que **stable** exige, plus le niveau de couverture fixé par l’inventaire de conformité pour sa note maximale : lois algébriques vérifiées par des tests basés sur les propriétés, intégration inter-bibliothèque standard vérifiée, et constats d’audit du module intégrés ou orientés. L’achèvement requiert également des vérifications de bout en bout dans l’interpréteur et le backend AOT natif ; **stable** seul n’implique pas cela. |
 | **stable** | La suite couverte réussit sous l’interpréteur. La couverture native doit être indiquée séparément ; ce statut n’établit pas de parité entre backends. Voir la [convention de statut partagée](./status-convention.md#status-keywords). |
 | **partial** | Seul un sous-ensemble de l’API dispose d’une couverture mesurée. Consultez les limitations propres au backend avant de l’utiliser ; un test qui réussit ou qui n’est pas ignoré ne constitue pas à lui seul une garantie de sûreté en production. |
-| **regression-only** | Le module est bloqué par des défauts en amont dans la bibliothèque standard ou au niveau du langage. Les tests d’API publique ne passent pas encore — seules des régressions marquées `@ignore` existent pour figer les formes de bogues. À éviter en production jusqu’à sa promotion. |
-| **undocumented** | La documentation de cette référence fait autorité, mais le module n’a pas encore été intégré dans la suite de conformité `core-tests/`. La page actuelle est un instantané au mieux du code source ; elle peut diverger du comportement à l’exécution. |
+| **regression-only** | Le module est bloqué par des défauts en amont dans la bibliothèque standard ou au niveau du langage. Les tests d’API publique restent désactivés ; seules des régressions marquées `@ignore` figent les formes de défauts. Ne pas utiliser en production. |
+| **undocumented** | La documentation de cette référence fait autorité, et le module n’est pas intégré dans la suite de conformité `core-tests/`. La page actuelle est un instantané au mieux du code source ; elle peut diverger du comportement à l’exécution. |
 | **unverified** | La suite de conformité n’a pas été exécutée sur ce module, donc rien sur sa ligne ne constitue une mesure. Distinct de **undocumented** : le module EST intégré dans `core-tests/`, mais aucun résultat n’a été enregistré depuis la vérification de vivacité qui a commencé à en exiger un. |
 
 | Module | Statut | Suite de conformité |
@@ -45,12 +45,12 @@ Les statuts des modules enregistrent la couverture de conformité, et non une ga
 | `btree.vr` | partial | L’interpréteur prend en charge l’insertion, la recherche mutable et la suppression sur les tables peuplées. Les tests exercent les scissions de racine, les fusions et l’ordonnancement de clés définies par l’utilisateur. [Tests B-tree](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) |
 | `slice.vr` | **partial** | [core-tests/collections/slice](https://github.com/verum-lang/verum/tree/main/core-tests/collections/slice) — l’accès par emprunt, la recherche par clé, le tri stable d’éléments affines, les blocs successifs et le premier résultat des itérateurs par fenêtres et par découpage sont couverts dans l’interpréteur. [Utilitaires de tranches](#slice-utilities-slice-vr) |
 | `lru.vr` | **partial** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) — la récence, les collisions et les valeurs de remplacement possédées sont couvertes dans l’interpréteur. [Caches](#caches) |
-| `ttl_cache.vr` | **regression-only** | [core-tests/collections/ttl_cache](https://github.com/verum-lang/verum/tree/main/core-tests/collections/ttl_cache) — l’emprunt de valeurs actives, l’expiration par échéance, la purge et l’éviction par capacité sont exercés dans l’interpréteur ; le statut à l’inventaire reste `regression-only` en attente de promotion. [Caches](#caches) |
-| `bloom.vr`          | **regression-only** | [core-tests/collections/bloom](https://github.com/verum-lang/verum/tree/main/core-tests/collections/bloom) — `BloomFilter.try_new` et les variantes d’erreur sont couverts. |
+| `ttl_cache.vr` | **regression-only** | [core-tests/collections/ttl_cache](https://github.com/verum-lang/verum/tree/main/core-tests/collections/ttl_cache) — l’emprunt de valeurs actives, l’expiration par échéance, la purge et l’éviction par capacité sont exercés dans l’interpréteur ; le statut à l’inventaire est `regression-only`. [Caches](#caches) |
+| `bloom.vr`          | **partial** | [core-tests/collections/bloom](https://github.com/verum-lang/verum/tree/main/core-tests/collections/bloom) — les constructeurs, l’appartenance, les compteurs, la réinitialisation, `BloomFilter.try_new` et les variantes d’erreur sont couverts. |
 | `hyperloglog.vr`    | **partial** | [core-tests/collections/hyperloglog](https://github.com/verum-lang/verum/tree/main/core-tests/collections/hyperloglog) — les constructeurs, les constantes de précision, la variante d’erreur et le cas de discordance de précision de `merge` sont tous couverts. |
 | `count_min.vr`      | **partial** | [core-tests/collections/count_min](https://github.com/verum-lang/verum/tree/main/core-tests/collections/count_min) — la construction et l’algèbre des erreurs sont couvertes. |
 | `reservoir.vr` | **unverified** | [core-tests/collections/reservoir](https://github.com/verum-lang/verum/tree/main/core-tests/collections/reservoir) — [Reservoir](#reservoir) couvre le remplissage, le remplacement uniforme, la possession, la réinitialisation et la limite du compteur de flux ; le statut à l’inventaire est `unverified`. |
-| `consistent_hash.vr`| **partial** | [core-tests/collections/consistent_hash](https://github.com/verum-lang/verum/tree/main/core-tests/collections/consistent_hash) — la surface d’anneau vide (`new`, `with_virtual_nodes`, `node_count`, `position_count`, `node_for_key`, `nodes_for_key`, `DEFAULT_VIRTUAL_NODES`) est couverte ; l’intégration de `add_node` reste différée en attente de l’accessibilité de `Text.from`. |
+| `consistent_hash.vr`| **partial** | [core-tests/collections/consistent_hash](https://github.com/verum-lang/verum/tree/main/core-tests/collections/consistent_hash) — la surface d’anneau vide (`new`, `with_virtual_nodes`, `node_count`, `position_count`, `node_for_key`, `nodes_for_key`, `DEFAULT_VIRTUAL_NODES`) est couverte ; l’intégration de `add_node` n’est pas couverte dans la suite de conformité. |
 | `adjacency_list.vr` | **partial** | [core-tests/collections/adjacency_list](https://github.com/verum-lang/verum/tree/main/core-tests/collections/adjacency_list) — les sommets isolés, les arêtes parallèles, les boucles sur soi-même et les listes d’arêtes empruntées sont couverts dans l’interpréteur. [Collections de graphes](#graph-collections) |
 | `alias_sampler.vr`  | **regression-only** | [core-tests/collections/alias_sampler](https://github.com/verum-lang/verum/tree/main/core-tests/collections/alias_sampler) — la construction de `AliasSampler` est bloquée par le générateur aléatoire et la disposition de l’enregistrement enveloppe ; les variantes de `AliasError` sont couvertes. |
 | `toposort.vr` | **unverified** | [core-tests/collections/toposort](https://github.com/verum-lang/verum/tree/main/core-tests/collections/toposort) — [Collections de graphes](#graph-collections) décrit l’ordre de dépendance, les collisions, les arêtes dupliquées, les cycles et le parcours consommant le graphe ; le statut à l’inventaire est `unverified`. |
@@ -86,7 +86,8 @@ Sur macOS, un client natif qui vérifie les étiquettes d’arêtes parallèles 
 | `deque.vr` | `Deque<T>` + `DequeIter`, `DequeDrain` |
 | `heap.vr` | `BinaryHeap<T>`, `MinHeap<T>`, `HeapDrainSorted`, `Reverse<T>` |
 | `btree.vr` | `BTreeMap<K,V>`, `BTreeSet<T>`, `BTreeEntry`, itérateurs de plage |
-| `slice.vr` | utilitaires de tranches — `slice_iter`, `chunks`, `windows`, `split_at` |
+| `slice.vr` | utilitaires de tranches — `SliceIter`, `SliceIterMut`, `Chunks`, `ChunksExact`, `Windows` |
+| `graph.vr` | vocabulaire d’arêtes de graphe — `Edge<V, L>`, `UEdge<V>` |
 
 ### Caches et esquisses probabilistes {#caches-probabilistic-sketches}
 
@@ -379,7 +380,7 @@ m[key]                               // panique si absent
 
 `get` prend sa clé par valeur et renvoie `V` dans `Maybe` ; il ne renvoie pas une référence vers l’emplacement de la valeur dans la table. Cela ne promet pas une copie profonde : des valeurs contenant des références peuvent toujours aliaser d’autres objets. `get_mut` emprunte la clé et, si elle est présente, renvoie une référence mutable vers la valeur stockée. Remplacer `*value` via cette référence met à jour la table d’origine.
 
-Gardez la table vivante et terminez l’emprunt renvoyé avant d’insérer, de supprimer ou de vider des entrées, de réserver de la capacité, de réduire ou de reconstruire autrement sa table. Ces opérations peuvent supprimer ou déplacer des emplacements. Modifier la valeur stockée via `&mut V` n’autorise pas une modification concurrente de la structure de la table. Il s’agit d’une exigence de validité ; cela ne prétend pas que toute utilisation d’une référence périmée est actuellement détectée.
+Gardez la table vivante et terminez l’emprunt renvoyé avant d’insérer, de supprimer ou de vider des entrées, de réserver de la capacité, de réduire ou de reconstruire autrement sa table. Ces opérations peuvent supprimer ou déplacer des emplacements. Modifier la valeur stockée via `&mut V` n’autorise pas une modification concurrente de la structure de la table. Il s’agit d’une exigence de validité ; cela ne prétend pas que toute utilisation d’une référence périmée est détectée.
 
 ### Mutation {#mutation-1}
 
@@ -398,7 +399,7 @@ Avec `m.insert_if_absent(key, value)`, une clé vacante renvoie `Result.Ok` avec
 
 Des vérifications ciblées sous l’interpréteur couvrent les clés présentes et absentes, le remplacement scalaire via `get_mut`, ainsi que la mutation à l’intérieur de valeurs de variantes imbriquées. Un `get` ultérieur observe l’entrée modifiée. Cela n’établit pas une prise en charge complète de `Map`.
 
-Les méthodes source et la représentation d’exécution ne partagent pas encore une même disposition d’entrée : le source utilise des emplacements contenant clé, valeur, hachage et distance de sondage, tandis que l’interpréteur stocke des paires clé/valeur.
+Les méthodes source et la représentation d’exécution ne partagent pas une même disposition d’entrée : le source utilise des emplacements contenant clé, valeur, hachage et distance de sondage, tandis que l’interpréteur stocke des paires clé/valeur.
 
 L’API d’entrée et d’autres méthodes qui accèdent à la disposition source, notamment `get_key_value` et `remove_entry`, restent incomplètes. Les échecs ne sont pas limités aux tables vides. Un `get` réussi n’établit pas que ces méthodes peuvent lire correctement la même table. Les assistants d’itérateurs et la copie de tables ont également des limitations distinctes répertoriées sous [défauts ouverts dans les collections](#open-defects-in-collections).
 
@@ -460,7 +461,7 @@ fn main() {
 }
 ```
 
-**L’ordre d’itération est NON SPÉCIFIÉ.** `Map` est à adressage ouvert avec pierres tombales (`tombstones`) et `resize` déplace les entrées, de sorte que l’ordre dépend des hachages et de l’historique d’insertion — mesuré : insérer `zebra, apple, mango, kiwi` et itérer sur les clés donne `mango kiwi apple zebra`. Rien dans `core/collections/map.vr` ne promet le contraire, et l’implémentation de `Hash` ci-dessous est délibérément indépendante de l’ordre pour la même raison. Triez les clés lorsque vous avez besoin d’un ordre, et ne comparez jamais l’itération d’une `Map` à un littéral dans un test.
+**L’ordre d’itération est NON SPÉCIFIÉ.** `Map` est à adressage ouvert avec pierres tombales (`tombstones`) et `resize` déplace les entrées, de sorte que l’ordre dépend des hachages et de l’historique d’insertion — par exemple, insérer `zebra, apple, mango, kiwi` et itérer sur les clés peut donner `mango kiwi apple zebra`. Rien dans `core/collections/map.vr` ne promet le contraire, et l’implémentation de `Hash` ci-dessous est délibérément indépendante de l’ordre pour la même raison. Triez les clés lorsque vous avez besoin d’un ordre, et ne comparez jamais l’itération d’une `Map` à un littéral dans un test.
 
 L’itération partagée conserve la possession dans la table. Les clés et valeurs affines peuvent être inspectées via les références renvoyées, y compris lorsque plusieurs clés partagent un hachage. `into_iter()` transfère la possession de chaque clé et valeur à l’appelant.
 
@@ -930,7 +931,7 @@ let recent_total: Float = last_minute.iter().map(|m| m.value).sum();
 > | `min`, `max`, `contains` | pris en charge |
 > | `iter()` → `SliceIter.next()` | pris en charge |
 >
-> Les méthodes propres aux tranches — `eq_slice`, `cmp_slice`, `to_list`, `binary_search`, `partition_point`, `position` / `rposition`, `is_sorted`, `starts_with` / `ends_with` — restent limitées tant que `&[T]` ne bénéficie pas d’une distribution dédiée des méthodes de tranche sur l’ensemble des sites d’appel.
+> Les méthodes propres aux tranches — `eq_slice`, `cmp_slice`, `to_list`, `binary_search`, `partition_point`, `position` / `rposition`, `is_sorted`, `starts_with` / `ends_with` — restent limitées car `&[T]` partage le genre de répartition d’exécution `List` sur ces sites d’appel.
 
 `&[T]` est le type partagé pour une « vue empruntée d’une suite contiguë de `T` ». Les appels à `.iter()` et l’indexation des collections produisent des tranches partout où cela a un sens.
 
@@ -1006,11 +1007,11 @@ Sur macOS, la compilation native peut également rejeter la cible de méthode de
 | Collection | Implémentation par défaut | Notes |
 |---|---|---|
 | `List<T>` | tampon contigu extensible, facteur = 2 | `@repr(contiguous, growth = N)` surchargeable |
-| `Map<K,V>` | sondage de Robin Hood dans le source ; stockage d’interpréteur distinct | Voir [Prise en charge de Map](#map-support) ; une représentation d’entrée partagée n’est pas encore établie. |
+| `Map<K,V>` | sondage de Robin Hood dans le source ; stockage d’interpréteur distinct | Voir [Prise en charge de Map](#map-support) ; le source et l’interpréteur utilisent des représentations d’entrée distinctes. |
 | `Set<T>` | Swiss-set | identique à `Map` |
 | `BTreeMap<K,V>` | arbre B de degré minimal 6 | jusqu’à onze clés par nœud |
 | `BTreeSet<T>` | `BTreeMap<T, ()>` | ordonné par `T: Ord` |
-| `BinaryHeap<T>` | tas binaire adossé à un tableau | version 4-aire en cours d’évaluation |
+| `BinaryHeap<T>` | tas binaire adossé à un tableau | disposition binaire |
 | `Deque<T>` | tampon circulaire | la rotation n’est qu’une mise à jour de pointeurs |
 
 ---
@@ -1019,6 +1020,7 @@ Sur macOS, la compilation native peut également rejeter la cible de méthode de
 
 - **[base](/fr/docs/stdlib/base)** — protocole `Iterator` et adaptateurs.
 - **[text](/fr/docs/stdlib/text)** — `Text` (« collection de scalaires Unicode » sémantique).
+- **[math](/fr/docs/stdlib/math)** — vecteurs de bits de largeur fixe (`core.math.bitvec.BitVec`) et collections mathématiques.
 - **[sync](/fr/docs/stdlib/sync)** — enveloppes de verrouillage (`Mutex<List<T>>`, etc.).
 - **[Langage → motifs](/fr/docs/language/patterns)** — motifs de tranche, d’enregistrement et de reste sur ces types.
 
@@ -1265,9 +1267,9 @@ Utilisez les contrôles exécutables et les audits par module liés pour évalue
 
 ## Architecture des collections {#collection-architecture}
 
-Toutes les collections ne sont pas prêtes au même degré. Voici ce qui fonctionne aujourd’hui sous l’interpréteur, et vers quoi se tourner lorsque ce n’est pas le cas.
+La couverture varie selon les modules de collections sous l’interpréteur ; le tableau résume les surfaces prises en charge et les limitations connues.
 
-| Module | État | Ce qui ne fonctionne pas encore |
+| Module | État | Limitations connues |
 |---|---|---|
 | `lru` | stable | — |
 | `deque` | stable | — |
@@ -1284,4 +1286,4 @@ Toutes les collections ne sont pas prêtes au même degré. Voici ce qui fonctio
 | `bloom` / `hyperloglog` / `count_min` | limité | l’assistant de hachage qu’ils partagent ne se résout pas entre frontières de modules |
 | `alias_sampler` | limité | la construction est bloquée par le même défaut de résolution |
 
-Les trois structures probabilistes et `alias_sampler` partagent UNE SEULE cause, et non quatre : un appel qui traverse une frontière de module est résolu par identifiant numérique au sein du module producteur, de sorte qu’un corps de bibliothèque standard atteint transitivement — dont le programme n’a jamais monté directement le module d’origine — peut atterrir sur une fonction sans rapport. C’est un correctif unique, et sa résolution débloque les quatre à la fois.
+Les trois structures probabilistes et `alias_sampler` partagent une même cause : un appel qui traverse une frontière de module est résolu par identifiant numérique au sein du module producteur, de sorte qu’un corps de bibliothèque standard atteint transitivement — dont le programme n’a jamais monté directement le module d’origine — peut atterrir sur une fonction sans rapport. Tous quatre partagent cette limitation de résolution d’appels inter-modules.

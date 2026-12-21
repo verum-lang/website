@@ -48,6 +48,8 @@ Flags:
 Compile the project.
 
 Flags:
+- `--profile <NAME>` — build profile name.
+- `--refs <managed|checked|mixed>` — reference safety mode (`managed`, `checked`, or `mixed`).
 - `--release` — release profile.
 - `--target <triple>` — cross-compile.
 - `--features <list>` — enable features.
@@ -56,11 +58,12 @@ Flags:
 - `--timings` — per-phase timing report.
 - `--verify <strategy>` — override the verification strategy
   (`runtime | static | formal | fast | thorough | certified | synthesize`).
-- `--smt-stats` — print SMT routing telemetry after compilation.
+- `--smt-stats` — print verification routing telemetry after compilation.
 - `--lto <thin|full>`, `--static-link`, `--strip`, `--strip-debug`.
 - `--emit-asm`, `--emit-llvm`, `--emit-bc`, `--emit-types`, `--emit-vbc`.
+- `--windows-subsystem <console|gui>` — Windows PE subsystem (`console` default or `gui`; ignored on non-Windows targets).
 - `--keep-temps` — keep intermediate artefacts.
-- `--deny-warnings`, `--strict-intrinsics`.
+- `--deny-warnings`, `--strict-intrinsics`, `--strict-codegen`, `--lenient`.
 - `-D <lint>`, `-W <lint>`, `-A <lint>`, `-F <lint>`.
 
 ### `verum run [FILE]`
@@ -151,7 +154,7 @@ Runtime:
 - `--release`.
 - `--nocapture` — don't suppress stdout/stderr.
 - `--test-threads <N>` — parallel-worker count when `[test] parallel = true` in `verum.toml` (defaults to `2` for `--aot` and host CPU count for `--interp`). Honoured by a dedicated rayon pool.
-- `--coverage` — enable per-function entry-counter coverage instrumentation on AOT test binaries (profile export to external tools is not yet implemented).
+- `--coverage` — enable per-function entry-counter coverage instrumentation on AOT test binaries (without external profile export).
 
 Output:
 - `--format pretty|terse|json|junit|tap|sarif` (default `pretty`).
@@ -339,9 +342,17 @@ project, when `FILE` is omitted). See also
   past this. Accepts `120s`, `5m`, `1h`, or a bare number (seconds).
 - `--cache` — populate and read the on-disk proof cache (default at
   `.verum/verify-cache`).
+- `--closure-cache` — enable the per-theorem closure-hash incremental
+  verification cache (default root `target/.verum_cache/closure-hashes/`).
+- `--closure-cache-root <PATH>` — override the closure-cache root directory
+  (implies `--closure-cache`).
 - `--distributed-cache <URL>` — advertise a shared cache, e.g.
   `s3://bucket/path` or `redis://host/`. Plumbed through for CI proof
   reuse across runs.
+- `--ladder` — route `@verify(strategy)` obligations through the typed
+  verification ladder dispatcher and emit per-theorem verdicts (`Closed`,
+  `Open`, `DispatchPending`, `Timeout`).
+- `--ladder-format <plain|json>` — output format for `--ladder` (default `plain`).
 
 **Profiling**:
 - `--profile` — per-function timings, bottleneck categories, cache
@@ -395,15 +406,27 @@ Flags (specific audit modes; pick one):
   by `verum_kernel` (auditor-facing TCB enumeration: 9 Structural,
   6 Cubical, 4 Refinement, 3 Quotient, 3 Inductive, 2 SMT/Axiom,
   11 Diakrisis).
+- `--kernel-recheck` / `--kernel-soundness` / `--trust-extension-report` —
+  re-check proof artifacts, inspect kernel soundness coverage, and report
+  registered trust extensions.
+- `--external-prover-replay [--backend <BACKEND>] [--strict]` — replay
+  exported artifacts against configured external provers.
+- `--differential-lean-checker` / `--differential-kernel` / `--differential-kernel-fuzz` —
+  compare certificate verdicts across independent checker implementations.
+- `--codegen-attestation` / `--reflection-tower` / `--arch-discharges` / `--bridge-discharge` / `--bundle` —
+  inspect codegen-pass attestation, reflection-tower levels, ATS-V architectural
+  discharges, cross-framework bridge discharges, or emit the combined audit bundle.
+- `--dependent-theorems <AXIOM>` — list every theorem whose transitive proof
+  depends on `<AXIOM>`.
 - `--epsilon` — every `@enact(epsilon = …)` marker grouped by
   ε-primitive (dual to `--framework-axioms`).
 - `--coord` — per-theorem `(Framework, ν, τ)` MSFS coordinate
   (default-on; `--no-coord` opts out of bare-`audit`'s default coord pass).
 - `--accessibility` — `@enact` / `EpsilonOf` markers without
   `@accessibility(λ)` annotation (Diakrisis Axi-4 closure check).
-- `--hygiene` — V1 advisory: surface every recognised self-referential
-  surface form (per the §13.2 hygiene table).
-- `--hygiene-strict` — V2 enforcement: walks every top-level free
+- `--hygiene` — advisory check surfacing every recognised self-referential
+  surface form.
+- `--hygiene-strict` — strict enforcement walking every top-level free
   function body for raw `self`; non-method functions cannot legally
   bind `self`. Non-zero exit on `E_HYGIENE_UNFACTORED_SELF` violations.
 - `--owl2-classify` — OWL 2 classification audit (subclass closure +
@@ -556,7 +579,7 @@ Subcommands: `replay`, `cross-check`, `formats`, `backends`.
 Closure-hash incremental verification cache. Subcommands:
 
 - `stat` — summary stats: entries, size, hit ratio.
-- `list` — every theorem name currently cached.
+- `list` — every cached theorem name.
 - `get` — a single record (fingerprint + verdict).
 - `clear` — remove every cache entry (idempotent).
 - `decide` — probe the cache: report Skip / Recheck for the given
@@ -943,23 +966,25 @@ Flags:
 
 ### `verum export --to <FORMAT>` / `verum export-proofs --to <FORMAT>`
 
-Walks every `.vr` file in the project, collects every top-level
-axiom / theorem / lemma / corollary, and emits a statement-only file
-for the chosen external proof assistant. `@framework(name, "citation")`
-markers ride along so the trusted boundary is visible in the
-exported artefact.
+Export versioned typed IR (`typed-ir`) for a single source file or an OWL 2
+functional-syntax ontology (`owl2-fs`) for a project. Foreign proof assistant
+targets (`dedukti`, `coq`, `lean`, `agda`, `metamath`) are recognized and
+rejected before creating or replacing output files, because exact
+statement-preserving proof translation is unavailable.
 
-`verum export-proofs` is an exact alias for `verum export --to <F>` —
-see [Proof export](../verification/proof-export.md) and
+`verum export-proofs` is an alias for `verum export` with the same format
+restrictions and proof-target refusal — see
+[Proof export](../verification/proof-export.md) and
 [Verification CLI workflow](../verification/cli-workflow.md).
 
 Flags:
-- `--to <FORMAT>` — `dedukti | coq | lean | metamath`.
-- `-o <PATH>` / `--output <PATH>` — output file path (default:
-  `certificates/<format>/export.<ext>`).
-
-Output is currently statement-only with proofs admitted; full proof-term
-export through `verum_kernel` is not yet implemented.
+- `--to <FORMAT>` — `typed-ir` (versioned typed AST) or `owl2-fs` (ontology).
+- `[FILE]` — required source file for `typed-ir`; unused by `owl2-fs`.
+- `-o <PATH>` / `--output <PATH>` — output file path (default: `<source>.vtir`
+  for `typed-ir`, `certificates/owl2-fs/export.ofn` for `owl2-fs`).
+- `--with-provenance` — emit an ontology provenance sidecar at
+  `<output>.provenance.json` (records source attribution, not a checked
+  theorem; unused by `typed-ir`).
 
 ### `verum foreign-import --from <SYSTEM> <FILE>`
 
@@ -977,8 +1002,8 @@ Flags:
 
 ### `verum import --from <FORMAT> <INPUT>`
 
-Import a knowledge-base format into Verum types. Today the supported
-source is **OWL 2** functional syntax (`--from owl2-fs`, also spelled
+Import a knowledge-base format into Verum types. The supported
+source format is **OWL 2** functional syntax (`--from owl2-fs`, also spelled
 `ofn`); the importer emits a `.vr` file (default `<input>.vr`, override
 with `-o/--output`) modelling the ontology's classes and relations as
 Verum declarations.
