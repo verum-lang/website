@@ -4,7 +4,7 @@ title: Polymorphisme de rangées
 description: "Les types enregistrement ouverts sont analysés aujourd’hui ; ce qu’ils vérifient et ce qui n’est pas encore implémenté."
 locale: "fr"
 canonicalId: "language/row-polymorphism"
-canonicalSha256: "00124a17159026ee"
+canonicalSha256: "d0fee0e172cf0d72"
 slug: "/fr/docs/language/row-polymorphism"
 ---
 
@@ -127,7 +127,7 @@ Par conséquent, le message d’erreur que citait cette page (« row `r` must la
 | Éclatement par barre verticale `{ a: 5 \| ..base }` | **Non implémenté** | analysé comme un OU bit à bit avec un intervalle |
 | Prédicat d’absence `where r # y` | **Non implémenté** | erreur d’analyse E032 |
 | Deux variables de rangée `{ x: T \| r, s }` | **Absent de la grammaire** | une seule variable de rangée |
-| Dispatch de protocole fondé sur les rangées | Planifié | — |
+| Dispatch de protocole fondé sur les rangées | **Non implémenté** | — |
 
 ## Voir aussi {#see-also}
 

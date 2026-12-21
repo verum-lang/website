@@ -4,7 +4,7 @@ title: "Réglage du solveur"
 description: "Référence complète pour le réglage du moteur de vérification formelle de Verum — budgets, stratégies, profils, surcharges par module, paramètres de sous-systèmes indépendants du solveur et recettes de flux de travail."
 locale: "fr"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "2ee66789707f4041"
+canonicalSha256: "7c2f3b5e219ac022"
 slug: "/fr/docs/verification/solver-tuning"
 ---
 
@@ -180,7 +180,7 @@ précondition, projection de raffinement.
 | Champ | Par défaut | Effet |
 |-------|-----------:|-------|
 | `timeout_ms` | `5 000` | Budget du solveur par appel d’élimination des quantificateurs (QE). |
-| `max_iterations` | `10` | Réservé pour la QE itérative (prévu). |
+| `max_iterations` | `10` | Réservé pour l’élimination itérative des quantificateurs (actuellement inutilisé). |
 | `use_qe_lite` | `true` | Essaie d’abord la tactique `qe-light` du solveur — rapide pour l’arithmétique linéaire. |
 | `use_qe_sat` | `true` | Prétraite par SAT les formules à forte composante booléenne avant la QE. |
 | `use_model_projection` | `true` | Projection guidée par modèle pour les cas non linéaires. |

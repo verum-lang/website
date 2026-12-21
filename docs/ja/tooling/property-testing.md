@@ -4,7 +4,7 @@ title: プロパティテスト
 description: "Verum ドキュメント: プロパティテスト。"
 locale: "ja"
 canonicalId: "tooling/property-testing"
-canonicalSha256: "cabdbe9a8ccbf601"
+canonicalSha256: "63c359e3bd28aaa8"
 slug: "/ja/docs/tooling/property-testing"
 ---
 
@@ -92,7 +92,7 @@ test result: ok. 3 passed; 0 failed; 0 ignored
 | `Float` | IEEE 754 f64 | 15% の確率で `{±0, ±1, ±∞, NaN, MIN_POSITIVE, EPSILON, MAX, MIN}` |
 | `Text` | 長さ ∈ `[0..32]`、80% ASCII 印字可能文字、20% 特殊文字（NUL、DEL、結合文字、CJK、絵文字、補助平面文字） | 空文字列が安価なシュリンク先になる |
 
-表にない型は適切に拒否されます。ランナーは明確な診断メッセージを出力し、そのプロパティを no-op として扱います。`List<T>`、`Option<T>`、タプル、およびユーザー定義レコードへの対応はロードマップ上で管理されています。
+表にない型は適切に拒否されます。ランナーは明確な診断メッセージを出力し、そのプロパティを no-op として扱います。`List<T>`、`Maybe<T>`、タプル、およびユーザー定義レコード向けのジェネレータは未実装です。
 
 ## 篩駆動ジェネレータ {#refinement-driven-generators}
 

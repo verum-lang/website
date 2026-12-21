@@ -4,7 +4,7 @@ title: Pruebas basadas en propiedades
 description: "Documentación de Verum: Pruebas basadas en propiedades."
 locale: "es"
 canonicalId: "tooling/property-testing"
-canonicalSha256: "cabdbe9a8ccbf601"
+canonicalSha256: "63c359e3bd28aaa8"
 slug: "/es/docs/tooling/property-testing"
 ---
 
@@ -108,9 +108,9 @@ rendimiento que necesita el PBT.
 | `Text` | longitud ∈ `[0..32]`, 80 % ASCII imprimible, 20 % exótico (NUL, DEL, marcas combinadas, CJK, emoji, plano suplementario) | la cadena vacía es un objetivo de reducción barato |
 
 Los tipos que no figuran en la tabla se rechazan con elegancia: el ejecutor
-emite un diagnóstico claro y deja la propiedad sin efecto. El soporte para
-`List<T>`, `Option<T>`, tuplas y registros definidos por el usuario figura en la
-hoja de ruta.
+emite un diagnóstico claro y deja la propiedad sin efecto. Los generadores para
+`List<T>`, `Maybe<T>`, tuplas y registros definidos por el usuario aún no están
+implementados.
 
 ## Generadores guiados por tipos de refinamiento {#refinement-driven-generators}
 

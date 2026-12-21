@@ -4,7 +4,7 @@ description: "Encodeur / décodeur bas niveau pour le format filaire canonique P
 status: regression-only
 locale: "fr"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "8a65d14896bc9c90"
+canonicalSha256: "c78847b78dd5578a"
 slug: "/fr/docs/stdlib/protobuf"
 ---
 
@@ -16,10 +16,10 @@ serveurs gRPC ou Connect, pour s’intégrer à des services externes qui parlen
 protobuf, ou pour implémenter des protocoles binaires ad hoc qui réutilisent le
 vocabulaire de cadrage varint / délimité par longueur.
 
-La génération de code pilotée par schéma (à partir de fichiers `.proto`) est un
-chantier de métaprogrammation distinct ; ce module reste volontairement au niveau
-filaire afin que les appelants puissent le composer avec n’importe quel TAD de leur
-choix.
+La génération de code pilotée par schéma à partir de fichiers `.proto` n’est
+pas fournie par ce module ; `core.protobuf` reste volontairement au niveau
+filaire afin que les appelants puissent le composer avec n’importe quel TAD de
+leur choix.
 
 ## Alignement sur la spécification {#spec-alignment}
 

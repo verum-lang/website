@@ -4,7 +4,7 @@ title: 外部システムからのインポート
 description: "Verum ドキュメント：外部システムからのインポート。"
 locale: "ja"
 canonicalId: "tooling/foreign-import"
-canonicalSha256: "f0fa73c56dc9f6be"
+canonicalSha256: "3e308847fcb1c900"
 slug: "/ja/docs/tooling/foreign-import"
 ---
 
@@ -143,7 +143,7 @@ Imported 3 declaration(s) from coq source `algebra.v`:
 
 ## システムごとの抽出コントラクト {#per-system-extraction-contract}
 
-V0 のインポーターは**命題文（statement）**（シグネチャ + 命題）を抽出します。証明本体は `@axiom` として扱われます。命題文レベルの抽出は外部の定理インベントリを Verum コーパスに取り込むには十分であり、完全な証明項の変換は今後の課題です。
+インポーターは**命題文（statement）**（シグネチャ + 命題）を抽出し、証明本体は `@axiom` として扱われます。命題文レベルの抽出により外部の定理インベントリを Verum コーパスに取り込めますが、完全な証明項の変換は未実装です。
 
 ### Coq {#coq}
 

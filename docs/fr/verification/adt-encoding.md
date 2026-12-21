@@ -4,7 +4,7 @@ title: "Types de données algébriques"
 description: "Documentation Verum : Types de données algébriques."
 locale: "fr"
 canonicalId: "verification/adt-encoding"
-canonicalSha256: "0adae56c18d01da3"
+canonicalSha256: "4649293076f791b0"
 slug: "/fr/docs/verification/adt-encoding"
 ---
 
@@ -136,7 +136,7 @@ chaque branche.
 * Combinaisons des éléments ci-dessus — chaînes `requires`/`ensures`,
   conjonctions, disjonctions, implications.
 
-**Hors périmètre** (prévu dans le suivi sur les types de données ADT) :
+**Limitations actuelles** (non prises en charge par l'encodage de constructeurs nullaires) :
 
 * Variantes avec arguments de charge utile — `Some(T)`,
   `Cons(T, List<T>)`. L'encodage actuel peut énoncer `None != Some` parce

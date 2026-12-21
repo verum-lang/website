@@ -4,7 +4,7 @@ title: Import aus Fremdsystemen
 description: "Verum-Dokumentation: Import aus Fremdsystemen."
 locale: "de"
 canonicalId: "tooling/foreign-import"
-canonicalSha256: "f0fa73c56dc9f6be"
+canonicalSha256: "3e308847fcb1c900"
 slug: "/de/docs/tooling/foreign-import"
 ---
 
@@ -159,10 +159,10 @@ Imported 3 declaration(s) from coq source `algebra.v`:
 
 ## Extraktionsvertrag je System {#per-system-extraction-contract}
 
-Die V0-Importer extrahieren **Aussagen** (Signatur + Proposition);
-Beweisrümpfe werden als `@axiom` zugelassen. Die Extraktion auf Aussagenebene
-genügt, um einen Verum-Korpus mit dem Bestand fremder Theoreme zu füllen; die
-vollständige Übersetzung von Beweisternen ist ein Folgeschritt.
+Die Importer extrahieren **Aussagen** (Signatur + Proposition); Beweisrümpfe
+werden als `@axiom` zugelassen. Die Extraktion auf Aussagenebene füllt einen
+Verum-Korpus mit dem Bestand fremder Theoreme; die vollständige Übersetzung von
+Beweistermen ist noch nicht implementiert.
 
 ### Coq {#coq}
 

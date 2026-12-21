@@ -4,7 +4,7 @@ title: Tipos tensor
 description: "Arreglos multidimensionales con tipado de forma, comprobación de formas en tiempo de compilación y costo cero en tiempo de ejecución para errores de forma."
 locale: "es"
 canonicalId: "language/tensor-types"
-canonicalSha256: "b434290d373060a8"
+canonicalSha256: "b117c5ed8919bec9"
 slug: "/es/docs/language/tensor-types"
 ---
 
@@ -452,9 +452,9 @@ generación de código.
 | Inferencia de difusión (*broadcasting*) | **Madurando** | reglas de alineación al estilo NumPy |
 | Matmul / matmul por lotes | **Estable** | el comprobador de formas exige igualdad de dimensiones internas |
 | Sobrecarga de ops elemento a elemento vía protocolos | **Experimental** | unificada entre backends de CPU / GPU |
-| Indexado refinado por forma (`t[i]` con `i < shape[0]`) | **Experimental** | integración con refinamientos en curso |
+| Indexado refinado por forma (`t[i]` con `i < shape[0]`) | **Experimental** | integración parcial con refinamientos |
 | Dimensiones dependientes (con valor en tiempo de ejecución) | **Experimental** | patrón establecido en la biblioteca estándar |
-| Tipado de autodiff (`@grad`) | Planificado | — |
+| Tipado de autodiff (`@grad`) | **No implementado** | — |
 
 ## Preguntas frecuentes {#faq}
 

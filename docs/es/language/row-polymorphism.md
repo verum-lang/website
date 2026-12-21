@@ -4,7 +4,7 @@ title: Polimorfismo de filas
 description: "Los tipos registro abiertos se analizan sintácticamente hoy; qué comprueban y qué aún no está implementado."
 locale: "es"
 canonicalId: "language/row-polymorphism"
-canonicalSha256: "00124a17159026ee"
+canonicalSha256: "d0fee0e172cf0d72"
 slug: "/es/docs/language/row-polymorphism"
 ---
 
@@ -133,7 +133,7 @@ must lack field `x` ``) no es uno que el compilador pueda producir.
 | Expansión con barra vertical `{ a: 5 \| ..base }` | **No implementado** | se analiza como OR bit a bit con un rango |
 | Predicado de ausencia `where r # y` | **No implementado** | E032 error de análisis |
 | Dos variables de fila `{ x: T \| r, s }` | **No está en la gramática** | solo una variable de fila |
-| Despacho de protocolos basado en filas | Planificado | — |
+| Despacho de protocolos basado en filas | **No implementado** | — |
 
 ## Véase también {#see-also}
 

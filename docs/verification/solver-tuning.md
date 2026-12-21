@@ -171,7 +171,7 @@ computation, refinement projection.
 | Field | Default | Effect |
 |-------|--------:|--------|
 | `timeout_ms` | `5 000` | Per-QE-call solver budget. |
-| `max_iterations` | `10` | Reserved for iterative QE (planned). |
+| `max_iterations` | `10` | Reserved for iterative quantifier elimination (currently unused). |
 | `use_qe_lite` | `true` | Try the solver's `qe-light` tactic first — fast for linear arithmetic. |
 | `use_qe_sat` | `true` | SAT-preprocess Boolean-heavy formulas before QE. |
 | `use_model_projection` | `true` | Model-based projection for non-linear cases. |

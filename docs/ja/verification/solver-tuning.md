@@ -4,7 +4,7 @@ title: ソルバチューニング
 description: Verum の形式検証エンジンをチューニングするための完全リファレンス — ソルバ非依存の予算、戦略、プロファイル、モジュールごとのオーバーライド、サブシステムパラメータ、およびワークフローレシピ。
 locale: "ja"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "2ee66789707f4041"
+canonicalSha256: "7c2f3b5e219ac022"
 slug: "/ja/docs/verification/solver-tuning"
 ---
 
@@ -139,7 +139,7 @@ solver_timeout_ms = 15_000   # 余裕を持たせる; CI ではレイテンシ�
 | フィールド | デフォルト | 効果 |
 |-------|--------:|--------|
 | `timeout_ms` | `5 000` | QE 呼び出しごとのソルバ予算。 |
-| `max_iterations` | `10` | 反復的 QE 用に予約（計画中）。 |
+| `max_iterations` | `10` | 反復的な量化子消去用に予約（現在は未使用）。 |
 | `use_qe_lite` | `true` | 最初にソルバの `qe-light` タクティクを試行します — 線形算術に対して高速です。 |
 | `use_qe_sat` | `true` | QE の前にブール演算の多い論理式を SAT 前処理します。 |
 | `use_model_projection` | `true` | 非線形ケース向けのモデルベース射影。 |

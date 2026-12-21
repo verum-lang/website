@@ -4,7 +4,7 @@ title: 属性测试
 description: "Verum 文档：属性测试。"
 locale: "zh"
 canonicalId: "tooling/property-testing"
-canonicalSha256: "cabdbe9a8ccbf601"
+canonicalSha256: "63c359e3bd28aaa8"
 slug: "/zh/docs/tooling/property-testing"
 ---
 
@@ -92,7 +92,7 @@ test result: ok. 3 passed; 0 failed; 0 ignored
 | `Float` | IEEE 754 f64 | 15% 概率采样 `{±0, ±1, ±∞, NaN, MIN_POSITIVE, EPSILON, MAX, MIN}` |
 | `Text` | 长度 ∈ `[0..32]`，80% 为 ASCII 可打印字符，20% 为特殊字符（NUL、DEL、组合标记、CJK、emoji、辅助平面字符） | 空字符串是廉价的收缩目标 |
 
-未列在表中的类型会被优雅地拒绝：运行器会报告清晰的诊断信息，并将该属性作为空操作（no-op）跳过。对 `List<T>`、`Option<T>`、元组和用户派生记录的支持已列入路线图。
+未列在表中的类型会被优雅地拒绝：运行器会报告清晰的诊断信息，并将该属性作为空操作（no-op）跳过。`List<T>`、`Maybe<T>`、元组和用户自定义记录的生成器尚未实现。
 
 ## 精化类型驱动的生成器 {#refinement-driven-generators}
 

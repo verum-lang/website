@@ -4,7 +4,7 @@ title: "代数数据类型"
 description: "Verum 文档：代数数据类型。"
 locale: "zh"
 canonicalId: "verification/adt-encoding"
-canonicalSha256: "0adae56c18d01da3"
+canonicalSha256: "4649293076f791b0"
 slug: "/zh/docs/verification/adt-encoding"
 ---
 
@@ -115,7 +115,7 @@ fn color_to_int(c: Color) -> Int
 * 带有字面量或构造器引用判别式的 `match` 表达式。
 * 上述各项的组合——`requires`/`ensures` 链、合取、析取、蕴涵。
 
-**超出当前范围**（规划于后续 ADT-datatype 扩展中）：
+**当前限制**（不由零元构造器编码处理）：
 
 * 带负载参数的变体——`Some(T)`、`Cons(T, List<T>)`。当前编码可以陈述 `None != Some`，因为构造器引用是不同的 SMT 符号，但它无法解构 `Some(v)` 项并对 `v` 进行推理。
 * 模构造器参数的结构相等——两个 `Cons(1, [2,3])` 项因各自成员相等而相等。

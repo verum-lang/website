@@ -4,7 +4,7 @@ title: Eigenschaftsbasiertes Testen
 description: "Verum-Dokumentation: Eigenschaftsbasiertes Testen."
 locale: "de"
 canonicalId: "tooling/property-testing"
-canonicalSha256: "cabdbe9a8ccbf601"
+canonicalSha256: "63c359e3bd28aaa8"
 slug: "/de/docs/tooling/property-testing"
 ---
 
@@ -92,7 +92,7 @@ Property-Tests laufen immer über den Stufe-0-Interpreter, selbst bei `--aot`. D
 | `Float` | IEEE 754 f64 | `{±0, ±1, ±∞, NaN, MIN_POSITIVE, EPSILON, MAX, MIN}` in 15 % der Fälle |
 | `Text` | Länge ∈ `[0..32]`, 80 % druckbares ASCII, 20 % exotisch (NUL, DEL, kombinierende Zeichen, CJK, Emoji, Supplementary Plane) | leerer String ist ein günstiges Shrink-Ziel |
 
-Typen außerhalb dieser Tabelle werden geordnet abgelehnt: Der Runner gibt eine klare Diagnose aus und belässt das Property als No-Op. Unterstützung für `List<T>`, `Option<T>`, Tupel und benutzerdefinierte Records befindet sich auf der Roadmap.
+Typen außerhalb dieser Tabelle werden geordnet abgelehnt: Der Runner gibt eine klare Diagnose aus und belässt das Property als No-Op. Generatoren für `List<T>`, `Maybe<T>`, Tupel und benutzerdefinierte Records sind noch nicht implementiert.
 
 ## Verfeinerungsgesteuerte Generatoren {#refinement-driven-generators}
 

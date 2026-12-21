@@ -4,7 +4,7 @@ title: 行多相
 description: オープンレコード型は現在構文解析されますが、何が検査され、何がまだ実装されていないのかを解説します。
 locale: "ja"
 canonicalId: "language/row-polymorphism"
-canonicalSha256: "00124a17159026ee"
+canonicalSha256: "d0fee0e172cf0d72"
 slug: "/ja/docs/language/row-polymorphism"
 ---
 
@@ -103,7 +103,7 @@ fn rename<r>(p: { x: Int | r }) -> Int where r # y { p.x }
 | パイプによるスプラット `{ a: 5 \| ..base }` | **未実装** | 範囲とのビット論理和として構文解析される |
 | lacks 述語 `where r # y` | **未実装** | E032 構文解析エラー |
 | 2 つの行変数 `{ x: T \| r, s }` | **文法に含まれない** | 行変数は 1 つのみ |
-| 行に基づくプロトコルディスパッチ | 計画中 | — |
+| 行に基づくプロトコルディスパッチ | **未実装** | — |
 
 ## 関連項目 {#see-also}
 

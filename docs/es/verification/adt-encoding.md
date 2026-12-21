@@ -4,7 +4,7 @@ title: Tipos de datos algebraicos
 description: "Documentación de Verum: Tipos de datos algebraicos."
 locale: "es"
 canonicalId: "verification/adt-encoding"
-canonicalSha256: "0adae56c18d01da3"
+canonicalSha256: "4649293076f791b0"
 slug: "/es/docs/verification/adt-encoding"
 ---
 
@@ -135,7 +135,7 @@ través de cada rama.
 * Combinaciones de lo anterior — cadenas `requires`/`ensures`,
   conjunciones, disyunciones, implicaciones.
 
-**Fuera del alcance** (planificado en la continuación de tipos de datos ADT):
+**Limitaciones actuales** (no gestionadas por la codificación de constructores nulares):
 
 * Variantes con argumentos de carga útil — `Some(T)`, `Cons(T, List<T>)`.
   La codificación actual puede afirmar `None != Some` porque las

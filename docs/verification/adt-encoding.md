@@ -130,7 +130,7 @@ each branch.
 * Combinations of the above — `requires`/`ensures` chains,
   conjunctions, disjunctions, implications.
 
-**Out of scope** (planned in the ADT-datatype follow-up):
+**Current limitations** (not handled by the nullary-constructor encoding):
 
 * Variants with payload arguments — `Some(T)`, `Cons(T, List<T>)`.
   The current encoding can state `None != Some` because the

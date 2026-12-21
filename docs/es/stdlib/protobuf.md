@@ -4,7 +4,7 @@ description: "Codificador / decodificador de bajo nivel para el formato de cable
 status: regression-only
 locale: "es"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "8a65d14896bc9c90"
+canonicalSha256: "c78847b78dd5578a"
 slug: "/es/docs/stdlib/protobuf"
 ---
 
@@ -16,8 +16,8 @@ servidores gRPC o Connect, para integrarse con servicios externos que hablan
 protobuf, o para implementar protocolos binarios ad hoc que reutilizan el
 vocabulario de entramado varint / delimitado por longitud.
 
-La generación de código dirigida por esquemas (a partir de archivos `.proto`) es un
-seguimiento independiente de metaprogramación; este módulo se mantiene deliberadamente en la
+La generación de código dirigida por esquemas a partir de archivos `.proto` no
+la proporciona este módulo; `core.protobuf` se mantiene deliberadamente en la
 capa de cable para que los llamadores puedan componerlo con cualquier ADT de su
 elección.
 

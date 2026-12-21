@@ -4,7 +4,7 @@ description: "Low-Level-Encoder / -Decoder für das kanonische Wire-Format von P
 status: regression-only
 locale: "de"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "8a65d14896bc9c90"
+canonicalSha256: "c78847b78dd5578a"
 slug: "/de/docs/stdlib/protobuf"
 ---
 
@@ -16,10 +16,9 @@ und -Server von Hand zu bauen, um mit externen Diensten zu integrieren, die
 Protobuf sprechen, oder um Ad-hoc-Binärprotokolle zu implementieren, die das
 Framing-Vokabular aus Varint und Längenbegrenzung wiederverwenden.
 
-Schemagesteuerte Codegenerierung (aus `.proto`-Dateien) ist ein separates
-Metaprogrammierungs-Folgevorhaben; dieses Modul bleibt bewusst auf der
-Wire-Schicht, sodass Aufrufer es mit jedem beliebigen ADT ihrer Wahl
-kombinieren können.
+Schemagesteuerte Codegenerierung aus `.proto`-Dateien wird von diesem Modul
+nicht bereitgestellt; `core.protobuf` bleibt bewusst auf der Wire-Schicht,
+sodass Aufrufer es mit jedem beliebigen ADT ihrer Wahl kombinieren können.
 
 ## Spezifikationskonformität {#spec-alignment}
 

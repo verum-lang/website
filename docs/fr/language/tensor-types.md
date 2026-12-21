@@ -4,7 +4,7 @@ title: Types tenseurs
 description: "Tableaux multidimensionnels typés par leur forme, avec vérification statique des formes à la compilation et coût d’exécution nul pour les erreurs de forme."
 locale: "fr"
 canonicalId: "language/tensor-types"
-canonicalSha256: "b434290d373060a8"
+canonicalSha256: "b117c5ed8919bec9"
 slug: "/fr/docs/language/tensor-types"
 ---
 
@@ -445,9 +445,9 @@ qui n’apparaîtraient autrement que bien plus tard lors de la génération de 
 | Inférence de diffusion (broadcasting) | **En cours de maturation** | règles d’alignement à la NumPy |
 | Matmul / matmul par lots | **Stable** | le vérificateur de formes impose l’égalité des dimensions internes |
 | Surcharge d’opérations élément par élément via protocoles | **Expérimental** | unifiée entre backends CPU / GPU |
-| Indexation raffinée par forme (`t[i]` avec `i < shape[0]`) | **Expérimental** | intégration des raffinements en cours |
+| Indexation raffinée par forme (`t[i]` avec `i < shape[0]`) | **Expérimental** | intégration partielle des raffinements |
 | Dimensions dépendantes (évaluées à l’exécution) | **Expérimental** | schéma établi dans la stdlib |
-| Typage de la différenciation automatique (`@grad`) | Planifié | — |
+| Typage de la différenciation automatique (`@grad`) | **Non implémenté** | — |
 
 ## FAQ {#faq}
 

@@ -4,7 +4,7 @@ title: "张量类型"
 description: "具备编译期形状检查与形状错误零运行时开销的形状类型多维数组。"
 locale: "zh"
 canonicalId: "language/tensor-types"
-canonicalSha256: "b434290d373060a8"
+canonicalSha256: "b117c5ed8919bec9"
 slug: "/zh/docs/language/tensor-types"
 ---
 
@@ -364,9 +364,9 @@ SMT 约束为 `product(OldShape) == product(NewShape)`，而非线性算术在�
 | 广播推导 | **成熟中** | NumPy 风格对齐规则 |
 | 矩阵乘法 / 批量矩阵乘法 | **稳定** | 形状检查器强制要求内维相等 |
 | 基于协议的逐元素运算符重载 | **实验性** | 跨 CPU / GPU 后端统一 |
-| 形状精化索引（`t[i]` 且 `i < shape[0]`） | **实验性** | 精化集成正在进行中 |
+| 形状精化索引（`t[i]` 且 `i < shape[0]`） | **实验性** | 部分精化集成 |
 | 依赖（运行时取值）维度 | **实验性** | 已在标准库中确立模式 |
-| 自动微分类型检查（`@grad`） | 规划中 | — |
+| 自动微分类型检查（`@grad`） | **未实现** | — |
 
 ## 常见问题 {#faq}
 

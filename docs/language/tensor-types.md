@@ -441,9 +441,9 @@ that would otherwise surface much later in codegen.
 | Broadcasting inference | **Maturing** | NumPy-style alignment rules |
 | Matmul / batched matmul | **Stable** | shape checker enforces inner-dim equality |
 | Element-wise op overloading via protocols | **Experimental** | unified across CPU / GPU backends |
-| Shape-refined indexing (`t[i]` with `i < shape[0]`) | **Experimental** | refinement integration in progress |
+| Shape-refined indexing (`t[i]` with `i < shape[0]`) | **Experimental** | partial refinement integration |
 | Dependent (runtime-valued) dimensions | **Experimental** | pattern established in stdlib |
-| Autodiff typing (`@grad`) | Planned | — |
+| Autodiff typing (`@grad`) | **Not implemented** | — |
 
 ## FAQ
 

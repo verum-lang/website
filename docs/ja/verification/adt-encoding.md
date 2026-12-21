@@ -4,7 +4,7 @@ title: "代数的データ型"
 description: "Verum ドキュメント: 代数的データ型。"
 locale: "ja"
 canonicalId: "verification/adt-encoding"
-canonicalSha256: "0adae56c18d01da3"
+canonicalSha256: "4649293076f791b0"
 slug: "/ja/docs/verification/adt-encoding"
 ---
 
@@ -115,7 +115,7 @@ fn color_to_int(c: Color) -> Int
 * リテラルまたはコンストラクタ参照の判別子を持つ `match` 式。
 * 上記の組み合わせ — `requires`/`ensures` の連鎖、連言、選言、含意。
 
-**適用範囲外**（ADT データ型の後続対応で計画中）：
+**現在の制限事項**（0 引数コンストラクタ向けエンコーディングでは扱われません）：
 
 * ペイロード引数を持つバリアント — `Some(T)`、`Cons(T, List<T>)`。
   現在のエンコーディングでは、コンストラクタ参照が異なる SMT シンボルであるため `None != Some` を述べることはできますが、`Some(v)` 項を分解して `v` について推論することはできません。

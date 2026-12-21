@@ -4,7 +4,7 @@ title: Commandes CLI
 description: "Documentation Verum : Commandes CLI."
 locale: "fr"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "8d50ab283c2902c3"
+canonicalSha256: "43303f1a35734c07"
 slug: "/fr/docs/reference/cli-commands"
 ---
 
@@ -957,16 +957,17 @@ suivent le mouvement afin que la frontière de confiance soit visible dans l’a
 exporté.
 
 `verum export-proofs` est un alias exact de `verum export --to <F>` —
-cela correspond à la formulation de docs/verification/proof-export.md et
-docs/verification/cli-workflow.md §12.
+voir [Exportation de preuves](../verification/proof-export.md) et
+[Flux de travail CLI de vérification](../verification/cli-workflow.md).
 
 Options :
 - `--to <FORMAT>` — `dedukti | coq | lean | metamath`.
 - `-o <PATH>` / `--output <PATH>` — chemin du fichier de sortie (par défaut :
   `certificates/<format>/export.<ext>`).
 
-L’exportation complète de termes de preuve via `verum_kernel` est une étape ultérieure qui arrive
-par backend ; la sortie actuelle contient uniquement les énoncés, avec les preuves admises.
+La sortie contient actuellement uniquement les énoncés, avec les preuves
+admises ; l’exportation complète de termes de preuve via `verum_kernel` n’est
+pas encore implémentée.
 
 ### `verum foreign-import --from <SYSTEM> <FILE>` {#verum-foreign-import-from}
 

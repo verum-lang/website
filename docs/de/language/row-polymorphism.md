@@ -4,7 +4,7 @@ title: Zeilenpolymorphie
 description: "Offene Record-Typen werden heute geparst; was sie prüfen und was noch nicht implementiert ist."
 locale: "de"
 canonicalId: "language/row-polymorphism"
-canonicalSha256: "00124a17159026ee"
+canonicalSha256: "d0fee0e172cf0d72"
 slug: "/de/docs/language/row-polymorphism"
 ---
 
@@ -127,7 +127,7 @@ Folglich ist die Fehlermeldung, die diese Seite zitierte (``row `r` must lack fi
 | Pipe-Splat `{ a: 5 \| ..base }` | **Nicht implementiert** | als bitweises ODER mit einem Bereich geparst |
 | Lacks-Prädikat `where r # y` | **Nicht implementiert** | E032 Parse-Fehler |
 | Zwei Zeilenvariablen `{ x: T \| r, s }` | **Nicht in der Grammatik** | nur eine Zeilenvariable |
-| Zeilenbasierter Protokoll-Dispatch | Geplant | — |
+| Zeilenbasierter Protokoll-Dispatch | **Nicht implementiert** | — |
 
 ## Siehe auch {#see-also}
 

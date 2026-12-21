@@ -4,7 +4,7 @@ title: 求解器调优
 description: "Verum 形式化验证引擎调优完整参考——涵盖求解器无关的预算、策略、配置档、按模块覆盖、子系统参数以及常见工作流配置方案。"
 locale: "zh"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "2ee66789707f4041"
+canonicalSha256: "7c2f3b5e219ac022"
 slug: "/zh/docs/verification/solver-tuning"
 ---
 
@@ -139,7 +139,7 @@ solver_timeout_ms = 15_000   # 充裕预算；CI 关注正确性而非延迟
 | 字段 | 默认值 | 效果 |
 |------|-------:|------|
 | `timeout_ms` | `5 000` | 每次 QE 调用的求解器预算。 |
-| `max_iterations` | `10` | 为迭代式 QE 预留（计划中）。 |
+| `max_iterations` | `10` | 为迭代式量词消去预留（当前未使用）。 |
 | `use_qe_lite` | `true` | 首先尝试求解器的 `qe-light` 策略——在线性算术上速度很快。 |
 | `use_qe_sat` | `true` | 在执行 QE 前对布尔密集型公式进行 SAT 预处理。 |
 | `use_model_projection` | `true` | 针对非线性情况的基于模型的投影。 |

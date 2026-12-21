@@ -4,7 +4,7 @@ title: Solver-Tuning
 description: "Vollständige Referenz zum Tuning der formalen Verifikations-Engine von Verum — solver-agnostische Budgets, Strategien, Profile, modulbezogene Überschreibungen, Subsystem-Parameter und Arbeitsablauf-Rezepte."
 locale: "de"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "2ee66789707f4041"
+canonicalSha256: "7c2f3b5e219ac022"
 slug: "/de/docs/verification/solver-tuning"
 ---
 
@@ -177,7 +177,7 @@ Verfeinerungsprojektion.
 | Feld | Standard | Wirkung |
 |-------|--------:|--------|
 | `timeout_ms` | `5 000` | Solver-Budget pro QE-Aufruf. |
-| `max_iterations` | `10` | Reserviert für iterative QE (geplant). |
+| `max_iterations` | `10` | Reserviert für iterative Quantorenelimination (derzeit ungenutzt). |
 | `use_qe_lite` | `true` | Versucht zuerst die `qe-light`-Taktik des Solvers — schnell für lineare Arithmetik. |
 | `use_qe_sat` | `true` | SAT-Vorverarbeitung boolesch-lastiger Formeln vor der QE. |
 | `use_model_projection` | `true` | Modellbasierte Projektion für nichtlineare Fälle. |

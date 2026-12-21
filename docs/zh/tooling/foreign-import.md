@@ -4,7 +4,7 @@ title: 外部系统导入
 description: "Verum 文档：外部系统导入。"
 locale: "zh"
 canonicalId: "tooling/foreign-import"
-canonicalSha256: "f0fa73c56dc9f6be"
+canonicalSha256: "3e308847fcb1c900"
 slug: "/zh/docs/tooling/foreign-import"
 ---
 
@@ -141,7 +141,7 @@ Imported 3 declaration(s) from coq source `algebra.v`:
 
 ## 各系统提取契约 {#per-system-extraction-contract}
 
-V0 导入器仅提取**命题陈述**（签名 + 命题）；证明体以 `@axiom` 接纳。命题级提取已足以使用外部定理清单填充 Verum 语料库；完整的证明项翻译是后续工作。
+导入器提取**命题陈述**（签名 + 命题），证明体以 `@axiom` 接纳。命题级提取可用外部定理清单填充 Verum 语料库；完整的证明项翻译尚未实现。
 
 ### Coq {#coq}
 

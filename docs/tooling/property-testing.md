@@ -105,9 +105,9 @@ benchmark-quality numbers PBT needs.
 | `Text` | length ∈ `[0..32]`, 80 % ASCII printable, 20 % exotic (NUL, DEL, combining marks, CJK, emoji, Supplementary Plane) | empty string is a cheap shrink target |
 
 Types not in the table are gracefully refused: the runner reports a
-clear diagnostic and leaves the property as a no-op. Support for
-`List<T>`, `Option<T>`, tuples and user-derived records is tracked on
-the roadmap.
+clear diagnostic and leaves the property as a no-op. Generators for
+`List<T>`, `Maybe<T>`, tuples, and user-defined records are not yet
+implemented.
 
 ## Refinement-driven generators
 

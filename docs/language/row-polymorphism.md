@@ -123,7 +123,7 @@ Consequently the error message this page quoted (``row `r` must lack field
 | Pipe-splat `{ a: 5 \| ..base }` | **Not implemented** | parses as bit-or with a range |
 | Lacks predicate `where r # y` | **Not implemented** | E032 parse error |
 | Two row variables `{ x: T \| r, s }` | **Not in the grammar** | one row variable only |
-| Row-based protocol dispatch | Planned | — |
+| Row-based protocol dispatch | **Not implemented** | — |
 
 ## See also
 

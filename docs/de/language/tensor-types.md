@@ -4,7 +4,7 @@ title: Tensortypen
 description: "Formtypisierte mehrdimensionale Arrays mit Formprüfung zur Kompilierzeit und null Laufzeitkosten für Formfehler."
 locale: "de"
 canonicalId: "language/tensor-types"
-canonicalSha256: "b434290d373060a8"
+canonicalSha256: "b117c5ed8919bec9"
 slug: "/de/docs/language/tensor-types"
 ---
 
@@ -442,9 +442,9 @@ die sonst erst viel später in der Codegenerierung auffallen würden.
 | Broadcasting-Inferenz | **Reifend** | NumPy-artige Ausrichtungsregeln |
 | Matmul / gebatchte Matmul | **Stabil** | Formprüfer erzwingt Gleichheit innerer Dimensionen |
 | Elementweise Operatorüberladung über Protokolle | **Experimentell** | vereinheitlicht über CPU- / GPU-Backends |
-| Formverfeinerte Indizierung (`t[i]` mit `i < shape[0]`) | **Experimentell** | Verfeinerungsintegration in Arbeit |
+| Formverfeinerte Indizierung (`t[i]` mit `i < shape[0]`) | **Experimentell** | teilweise Verfeinerungsintegration |
 | Abhängige (laufzeitwertige) Dimensionen | **Experimentell** | Muster in der Standardbibliothek etabliert |
-| Autodiff-Typisierung (`@grad`) | Geplant | — |
+| Autodiff-Typisierung (`@grad`) | **Nicht implementiert** | — |
 
 ## FAQ {#faq}
 

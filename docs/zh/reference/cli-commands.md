@@ -4,7 +4,7 @@ title: "CLI 命令"
 description: "Verum 文档：CLI 命令。"
 locale: "zh"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "8d50ab283c2902c3"
+canonicalSha256: "43303f1a35734c07"
 slug: "/zh/docs/reference/cli-commands"
 ---
 
@@ -707,13 +707,13 @@ Cog 分发注册表操作。
 
 遍历项目中的每一个 `.vr` 文件，收集所有顶层 axiom / theorem / lemma / corollary，并为所选外部证明助手输出仅包含陈述（statement-only）的文件。`@framework(name, "citation")` 标记会随同导出，从而使可信边界在导出产物中清晰可见。
 
-`verum export-proofs` 是 `verum export --to <F>` 的完全等价别名 — 与 docs/verification/proof-export.md 及 docs/verification/cli-workflow.md §12 中的表述保持一致。
+`verum export-proofs` 是 `verum export --to <F>` 的完全等价别名——参见[证明导出](../verification/proof-export.md)与[验证 CLI 工作流](../verification/cli-workflow.md)。
 
 标志：
 - `--to <FORMAT>` — `dedukti | coq | lean | metamath`。
 - `-o <PATH>` / `--output <PATH>` — 输出文件路径（默认：`certificates/<format>/export.<ext>`）。
 
-通过 `verum_kernel` 导出完整证明项的功能正在后续按后端逐步推进；目前输出仅包含陈述，证明体以 admitted 形式导出。
+目前输出仅包含陈述且证明体以 admitted 形式导出；通过 `verum_kernel` 导出完整证明项尚未实现。
 
 ### `verum foreign-import --from <SYSTEM> <FILE>` {#verum-foreign-import-from}
 

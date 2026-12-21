@@ -4,7 +4,7 @@ title: CLI コマンド
 description: "Verum ドキュメント: CLI コマンド。"
 locale: "ja"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "8d50ab283c2902c3"
+canonicalSha256: "43303f1a35734c07"
 slug: "/ja/docs/reference/cli-commands"
 ---
 
@@ -708,13 +708,13 @@ cog 配布レジストリの操作を行います。
 
 プロジェクト内のすべての `.vr` ファイルを走査し、すべてのトップレベルの axiom / theorem / lemma / corollary を収集して、選択した外部証明支援系向けのステートメントのみのファイルを出力します。`@framework(name, "citation")` マーカーも引き継がれるため、エクスポートされた成果物内で信頼境界が可視化されます。
 
-`verum export-proofs` は `verum export --to <F>` の完全なエイリアスであり、docs/verification/proof-export.md および docs/verification/cli-workflow.md §12 の記述と一致しています。
+`verum export-proofs` は `verum export --to <F>` の完全なエイリアスです。[証明エクスポート](../verification/proof-export.md)および[検証 CLI ワークフロー](../verification/cli-workflow.md)を参照してください。
 
 フラグ:
 - `--to <FORMAT>` — `dedukti | coq | lean | metamath`。
 - `-o <PATH>` / `--output <PATH>` — 出力ファイルパス（デフォルト: `certificates/<format>/export.<ext>`）。
 
-`verum_kernel` を通じた完全な証明項のエクスポートは後続対応としてバックエンドごとに実装予定であり、現在の出力は証明が admit されたステートメントのみとなります。
+現在の出力は証明が admit されたステートメントのみであり、`verum_kernel` を通じた完全な証明項のエクスポートは未実装です。
 
 ### `verum foreign-import --from <SYSTEM> <FILE>` {#verum-foreign-import-from}
 

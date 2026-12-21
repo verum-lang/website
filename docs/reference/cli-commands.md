@@ -950,16 +950,16 @@ markers ride along so the trusted boundary is visible in the
 exported artefact.
 
 `verum export-proofs` is an exact alias for `verum export --to <F>` —
-it matches the wording in docs/verification/proof-export.md and
-docs/verification/cli-workflow.md §12.
+see [Proof export](../verification/proof-export.md) and
+[Verification CLI workflow](../verification/cli-workflow.md).
 
 Flags:
 - `--to <FORMAT>` — `dedukti | coq | lean | metamath`.
 - `-o <PATH>` / `--output <PATH>` — output file path (default:
   `certificates/<format>/export.<ext>`).
 
-Full proof-term export through `verum_kernel` is a follow-up and lands
-per-backend; today's output is statement-only with proofs admitted.
+Output is currently statement-only with proofs admitted; full proof-term
+export through `verum_kernel` is not yet implemented.
 
 ### `verum foreign-import --from <SYSTEM> <FILE>`
 

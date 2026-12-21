@@ -4,7 +4,7 @@ title: Команди CLI
 description: "Документація Verum: Команди CLI."
 locale: "uk"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "8d50ab283c2902c3"
+canonicalSha256: "43303f1a35734c07"
 slug: "/uk/docs/reference/cli-commands"
 ---
 
@@ -966,17 +966,17 @@ Verum AOT, без потреби у вихідних файлах.
 артефакті.
 
 `verum export-proofs` є точним псевдонімом для `verum export --to <F>` —
-це відповідає формулюванню у docs/verification/proof-export.md та
-docs/verification/cli-workflow.md §12.
+див. [Експорт доведень](../verification/proof-export.md) та
+[Робочий процес CLI верифікації](../verification/cli-workflow.md).
 
 Прапорці:
 - `--to <FORMAT>` — `dedukti | coq | lean | metamath`.
 - `-o <PATH>` / `--output <PATH>` — шлях до вихідного файлу (типово:
   `certificates/<format>/export.<ext>`).
 
-Повний експорт термів доведення через `verum_kernel` є наступним кроком і
-додається окремо для кожного бекенду; сьогодні виведення містить лише
-формулювання з прийнятими на віру (admitted) доведеннями.
+Наразі виведення містить лише формулювання з прийнятими на віру (admitted)
+доведеннями; повний експорт термів доведення через `verum_kernel` ще не
+реалізований.
 
 ### `verum foreign-import --from <SYSTEM> <FILE>` {#verum-foreign-import-from}
 

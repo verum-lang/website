@@ -4,7 +4,7 @@ description: "规范 Protocol Buffers 线格式（Google 的 google.protobuf）�
 status: regression-only
 locale: "zh"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "8a65d14896bc9c90"
+canonicalSha256: "c78847b78dd5578a"
 slug: "/zh/docs/stdlib/protobuf"
 ---
 
@@ -12,7 +12,7 @@ slug: "/zh/docs/stdlib/protobuf"
 
 用于规范 Protocol Buffers 线格式的低级编码器与解码器。足以满足手工构建 gRPC 或 Connect 客户端及服务端消息布局、与使用 protobuf 的外部服务集成，以及实现复用 varint / 长度前缀帧（length-delimited framing）词汇表的自定义二进制协议。
 
-基于 `.proto` 文件的 Schema 驱动代码生成属于单独的元编程后续模块；本模块刻意保持在协议线格式层（wire layer），以便调用方将其与任意自定义代数数据类型（ADT）自由组合。
+本模块不提供基于 `.proto` 文件的 Schema 驱动代码生成；`core.protobuf` 刻意保持在协议线格式层（wire layer），以便调用方将其与任意自定义代数数据类型（ADT）自由组合。
 
 ## 规范对齐 {#spec-alignment}
 

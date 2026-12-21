@@ -155,10 +155,10 @@ Imported 3 declaration(s) from coq source `algebra.v`:
 
 ## Per-system extraction contract
 
-The V0 importers extract **statements** (signature + proposition);
+The importers extract **statements** (signature + proposition);
 proof bodies are admitted as `@axiom`.  Statement-level extraction
-is sufficient to populate a Verum corpus with the foreign theorem
-inventory; full proof-term translation is a follow-up.
+populates a Verum corpus with the foreign theorem inventory; full
+proof-term translation is not yet implemented.
 
 ### Coq
 

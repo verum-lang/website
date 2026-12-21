@@ -4,7 +4,7 @@ title: "Algebraische Datentypen"
 description: "Verum-Dokumentation: Algebraische Datentypen."
 locale: "de"
 canonicalId: "verification/adt-encoding"
-canonicalSha256: "0adae56c18d01da3"
+canonicalSha256: "4649293076f791b0"
 slug: "/de/docs/verification/adt-encoding"
 ---
 
@@ -135,7 +135,7 @@ Zweig zu propagieren.
 * Kombinationen der obigen Fälle — `requires`/`ensures`-Ketten,
   Konjunktionen, Disjunktionen, Implikationen.
 
-**Außerhalb des Geltungsbereichs** (geplant im ADT-Datentyp-Folgeschritt):
+**Aktuelle Einschränkungen** (nicht von der Kodierung nullärer Konstruktoren abgedeckt):
 
 * Varianten mit Nutzlast-Argumenten — `Some(T)`, `Cons(T, List<T>)`.
   Die aktuelle Kodierung kann `None != Some` ausdrücken, da die

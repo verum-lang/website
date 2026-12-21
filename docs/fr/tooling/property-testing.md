@@ -4,7 +4,7 @@ title: Tests par propriétés
 description: "Documentation Verum : Tests par propriétés."
 locale: "fr"
 canonicalId: "tooling/property-testing"
-canonicalSha256: "cabdbe9a8ccbf601"
+canonicalSha256: "63c359e3bd28aaa8"
 slug: "/fr/docs/tooling/property-testing"
 ---
 
@@ -111,9 +111,9 @@ pas offrir sans relancer tout le processus à chaque itération — un surcoût 
 | `Text` | longueur ∈ `[0..32]`, 80 % ASCII imprimable, 20 % exotique (NUL, DEL, marques combinantes, CJK, emoji, plan supplémentaire) | la chaîne vide est une cible de réduction peu coûteuse |
 
 Les types absents de ce tableau sont refusés proprement : l’exécuteur signale
-un diagnostic clair et laisse la propriété sans effet. La prise en charge de
-`List<T>`, `Option<T>`, des tuples et des enregistrements dérivés par
-l’utilisateur figure sur la feuille de route.
+un diagnostic clair et laisse la propriété sans effet. Les générateurs pour
+`List<T>`, `Maybe<T>`, les tuples et les enregistrements définis par
+l’utilisateur ne sont pas encore implémentés.
 
 ## Générateurs guidés par le raffinement {#refinement-driven-generators}
 

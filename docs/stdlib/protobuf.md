@@ -12,10 +12,9 @@ clients and servers, to integrate with external services that speak
 protobuf, or to implement ad-hoc binary protocols that reuse the
 varint / length-delimited framing vocabulary.
 
-Schema-driven code generation (from `.proto` files) is a separate
-meta-programming follow-up; this module stays deliberately at the
-wire layer so that callers can compose it with any ADT of their
-choosing.
+Schema-driven code generation from `.proto` files is not provided by
+this module; `core.protobuf` stays deliberately at the wire layer so
+callers can compose it with any ADT of their choosing.
 
 ## Spec alignment
 

@@ -4,7 +4,7 @@ title: "行多态"
 description: "开放记录类型目前已支持解析；本文说明其实际检查范围以及尚未实现的部分。"
 locale: "zh"
 canonicalId: "language/row-polymorphism"
-canonicalSha256: "00124a17159026ee"
+canonicalSha256: "d0fee0e172cf0d72"
 slug: "/zh/docs/language/row-polymorphism"
 ---
 
@@ -103,7 +103,7 @@ fn rename<r>(p: { x: Int | r }) -> Int where r # y { p.x }
 | 竖线展开 `{ a: 5 \| ..base }` | **未实现** | 被解析为与区间的按位或 |
 | 缺省谓词 `where r # y` | **未实现** | E032 解析错误 |
 | 双行变量 `{ x: T \| r, s }` | **不在语法中** | 仅支持单个行变量 |
-| 基于行的协议分发 | 规划中 | — |
+| 基于行的协议分发 | **未实现** | — |
 
 ## 另请参阅 {#see-also}
 

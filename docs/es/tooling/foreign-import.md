@@ -4,7 +4,7 @@ title: Importación de sistemas externos
 description: "Documentación de Verum: Importación de sistemas externos."
 locale: "es"
 canonicalId: "tooling/foreign-import"
-canonicalSha256: "f0fa73c56dc9f6be"
+canonicalSha256: "3e308847fcb1c900"
 slug: "/es/docs/tooling/foreign-import"
 ---
 
@@ -159,10 +159,10 @@ Imported 3 declaration(s) from coq source `algebra.v`:
 
 ## Contrato de extracción por sistema {#per-system-extraction-contract}
 
-Los importadores V0 extraen **enunciados** (signatura + proposición);
-los cuerpos de prueba se admiten como `@axiom`. La extracción a nivel de enunciado
-es suficiente para poblar un corpus de Verum con el inventario de teoremas
-externos; la traducción completa de términos de prueba es una etapa posterior.
+Los importadores extraen **enunciados** (signatura + proposición); los cuerpos
+de prueba se admiten como `@axiom`. La extracción a nivel de enunciado puebla
+un corpus de Verum con el inventario de teoremas externos; la traducción
+completa de términos de prueba aún no está implementada.
 
 ### Coq {#coq}
 

@@ -4,7 +4,7 @@ title: テンソル型
 description: コンパイル時形状検査と、形状エラーに対する実行時コストゼロを備えた形状型付き多次元配列。
 locale: "ja"
 canonicalId: "language/tensor-types"
-canonicalSha256: "b434290d373060a8"
+canonicalSha256: "b117c5ed8919bec9"
 slug: "/ja/docs/language/tensor-types"
 ---
 
@@ -363,9 +363,9 @@ SMT 制約は `product(OldShape) == product(NewShape)` であり、非線形算�
 | ブロードキャスト推論 | **成熟中（Maturing）** | NumPy スタイルの整合規則 |
 | 行列積 / バッチ付き行列積 | **安定（Stable）** | 形状チェッカが内側次元の一致を強制 |
 | プロトコルによる要素ごとの演算子オーバーロード | **実験的（Experimental）** | CPU / GPU バックエンド間で統一 |
-| 形状篩付きインデックス参照（`i < shape[0]` の `t[i]`） | **実験的（Experimental）** | 篩統合が進行中 |
+| 形状篩付きインデックス参照（`i < shape[0]` の `t[i]`） | **実験的（Experimental）** | 部分的な篩統合 |
 | 依存（実行時値）次元 | **実験的（Experimental）** | 標準ライブラリでパターンが確立済み |
-| 自動微分型付け（`@grad`） | 計画中 | — |
+| 自動微分型付け（`@grad`） | **未実装** | — |
 
 ## よくある質問（FAQ） {#faq}
 

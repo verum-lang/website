@@ -4,7 +4,7 @@ description: 正規 Protocol Buffers ワイヤフォーマット（Google の go
 status: regression-only
 locale: "ja"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "8a65d14896bc9c90"
+canonicalSha256: "c78847b78dd5578a"
 slug: "/ja/docs/stdlib/protobuf"
 ---
 
@@ -12,7 +12,7 @@ slug: "/ja/docs/stdlib/protobuf"
 
 正規 Protocol Buffers ワイヤフォーマット向けの低レベルエンコーダ / デコーダです。gRPC や Connect のクライアント／サーバ向けにメッセージレイアウトを手組みしたり、protobuf を話す外部サービスと連携したり、varint / 長さ区切りフレーミング語彙を再利用するアドホックなバイナリプロトコルを実装したりするのに十分な機能を備えています。
 
-（`.proto` ファイルからの）スキーマ駆動コード生成は、メタプログラミングによる別個のフォローアップ課題です。このモジュールは意図的にワイヤ層に留めることで、呼び出し側が任意の ADT と自由に組み合わせられるようにしています。
+`.proto` ファイルからのスキーマ駆動コード生成はこのモジュールでは提供されません。`core.protobuf` は意図的にワイヤ層に留めることで、呼び出し側が任意の ADT と自由に組み合わせられるようにしています。
 
 ## 仕様との整合性 {#spec-alignment}
 

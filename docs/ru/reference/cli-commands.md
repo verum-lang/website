@@ -4,7 +4,7 @@ title: Команды CLI
 description: "Документация Verum: команды CLI."
 locale: "ru"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "8d50ab283c2902c3"
+canonicalSha256: "43303f1a35734c07"
 slug: "/ru/docs/reference/cli-commands"
 ---
 
@@ -964,16 +964,17 @@ VBC Уровня 0, так и под бэкендом LLVM AOT Уровня 1. �
 была видна в экспортированном артефакте.
 
 `verum export-proofs` является точным псевдонимом для `verum export --to <F>` —
-это соответствует формулировке в docs/verification/proof-export.md и
-docs/verification/cli-workflow.md §12.
+см. [Экспорт доказательств](../verification/proof-export.md) и
+[Рабочий процесс CLI верификации](../verification/cli-workflow.md).
 
 Флаги:
 - `--to <FORMAT>` — `dedukti | coq | lean | metamath`.
 - `-o <PATH>` / `--output <PATH>` — путь к выходному файлу (по умолчанию:
   `certificates/<format>/export.<ext>`).
 
-Полный экспорт термов доказательств через `verum_kernel` является последующим этапом и реализуется
-для каждого бэкенда отдельно; на сегодняшний день вывод содержит только утверждения с допущенными доказательствами.
+В настоящее время вывод содержит только утверждения с допущенными
+доказательствами; полный экспорт термов доказательств через `verum_kernel`
+пока не реализован.
 
 ### `verum foreign-import --from <SYSTEM> <FILE>` {#verum-foreign-import-from}
 

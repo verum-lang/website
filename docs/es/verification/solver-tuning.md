@@ -4,7 +4,7 @@ title: "Ajuste del solucionador"
 description: "Referencia completa para ajustar el motor de verificación formal de Verum: presupuestos independientes del solucionador, estrategias, perfiles, anulaciones por módulo, parámetros de subsistemas y recetas de flujos de trabajo."
 locale: "es"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "2ee66789707f4041"
+canonicalSha256: "7c2f3b5e219ac022"
 slug: "/es/docs/verification/solver-tuning"
 ---
 
@@ -178,7 +178,7 @@ solver_timeout_ms = 15_000   # generoso; en CI importa la corrección, no la lat
 | Campo | Predeterminado | Efecto |
 |-------|---------------:|--------|
 | `timeout_ms` | `5 000` | Presupuesto del solucionador por llamada a QE. |
-| `max_iterations` | `10` | Reservado para QE iterativa (planificado). |
+| `max_iterations` | `10` | Reservado para la eliminación iterativa de cuantificadores (actualmente sin uso). |
 | `use_qe_lite` | `true` | Prueba primero la táctica `qe-light` del solucionador — rápida para aritmética lineal. |
 | `use_qe_sat` | `true` | Preprocesa con SAT fórmulas con gran peso booleano antes de QE. |
 | `use_model_projection` | `true` | Proyección basada en modelos para casos no lineales. |
