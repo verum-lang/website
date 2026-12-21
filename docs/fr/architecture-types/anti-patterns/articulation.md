@@ -1,677 +1,685 @@
 ---
 sidebar_position: 3
 title: "Ontologie frontière / cycle de vie / capacité + hygiène d'articulation CVE (AP-011..AP-026 + AP-033..AP-040)"
-description: "La bande médiane des anti-patrons ATS-V plus la bande d'hygiène d'articulation CVE : admissibilité de strate, invariants de frontière, encodage réseau, authentification, variantes de capacités, transitivité du cycle de vie, dérive de déclaration, alignement fondation-contenu, usage de citation rétractée, hypothèse sans plan, usurpation d'observateur, audit sans bornes, substrat implicite, surextension d'ancrage, autoréférence sans opérateur."
+description: "Anti-patrons d'ontologie frontière, cycle de vie et capacité (AP-011..AP-026) plus la bande d'hygiène d'articulation CVE (AP-033..AP-040) : admissibilité de strate, invariants de frontière, déclarations de messages, authentification, déterminisme, variantes de capacités, transitivité du cycle de vie, dérive de déclaration, alignement de fondation et discipline d'articulation CVE."
 slug: "/fr/docs/architecture-types/anti-patterns/articulation"
 locale: "fr"
 canonicalId: "architecture-types/anti-patterns/articulation"
-canonicalSha256: "d0a9e6a4873dee0e"
+canonicalSha256: "82fb9658ea960b6e"
 ---
 
 # Ontologie frontière / cycle de vie / capacité + hygiène d'articulation CVE (AP-011..AP-026 + AP-033..AP-040) {#boundary-lifecycle-capability-ontology-cve-articulation-hygiene-ap-011-ap-026-ap-033-ap-040}
 
-Cette page couvre **24 anti-patrons** issus de deux bandes adjacentes :
+Cette page couvre **24 anti-patrons** issus de deux bandes :
 
-  - **AP-011..AP-026 (16 patrons)** — l'ontologie frontière / cycle de
-    vie / capacité proprement dite. Ils touchent à **l'ontologie des
-    capacités** (variantes linéaire / affine / pertinente / sans
-    restriction), à la **discipline des frontières** (encodage sur le
-    fil, authentification, invariants) et à la **transitivité du cycle
-    de vie / des fondations** (chaînes de citations transitives, dérive
-    entre déclaration et corps, inadéquation entre fondation et
-    contenu).
-  - **AP-033..AP-040 (8 patrons)** — l'hygiène d'articulation CVE. Ils
-    touchent à la façon dont les cogs *articulent* leur décharge
-    Constructive / Vérifiable / Exécutable — usage d'une citation
-    rétractée, hypothèse sans plan de maturation, interprétation dans un
-    corpus mature, usurpation d'observateur, audit sans bornes, substrat
-    implicite, surextension d'ancrage, autoréférence sans opérateur.
+- **AP-011..AP-026 (16 patrons)** — ontologie frontière, cycle de vie et
+  capacité. Ils couvrent **l'ontologie des capacités** (variantes linéaire /
+  affine / pertinente / sans restriction), la **discipline des frontières**
+  (déclarations de messages, authentification, invariants) et la **transitivité
+  du cycle de vie / des fondations** (chaînes de citations transitives, dérive
+  entre déclaration et corps, alignement entre fondation et contenu).
+- **AP-033..AP-040 (8 patrons)** — hygiène d'articulation CVE. Ils couvrent la
+  façon dont les cogs *articulent* leur décharge Constructive / Vérifiable /
+  Exécutable : usage d'une citation rétractée, hypothèse sans plan de
+  maturation, interprétation dans un corpus mature, usurpation d'observateur,
+  audit sans bornes, substrat implicite, surextension d'ancrage et autoréférence
+  sans témoin d'opérateur explicite.
 
-Les deux bandes ont été consolidées sur une même page parce que les
-patrons d'articulation CVE décrivent comment les cogs articulent leur
-décharge — ce qui est structurellement proche de la discipline
-d'articulation existante de la bande AP-011..026. Voir
-[anti-patterns/coherence](./coherence.md) §2 pour la note complète sur
-l'historique des bandes.
+Les patrons de cette page se déclenchent soit lors de **arch-check** (prédicats
+par cog portant sur `Shape` et [`DiagnosticContext`](../../reference/glossary)),
+soit lors de **post-arch** (prédicats transitifs qui parcourent le graphe des
+cogs).
 
-Les patrons de cette bande combinée se déclenchent soit lors de
-**arch-check** (prédicats par cog qui ne touchent qu'à `Shape` plus
-[`DiagnosticContext`](../../reference/glossary)), soit lors de
-**post-arch** (prédicats transitifs qui parcourent le graphe des cogs).
-
-Cette page paraphrase le prédicat de chaque entrée d'après le catalogue
-canonique des anti-patrons et ses prédicats par patron. Pour la
-structure générale du catalogue, voir
-[Vue d'ensemble des anti-patrons](./overview.md).
+Chaque entrée paraphrase le prédicat appliqué dans
+`crates/verum_kernel/src/arch_anti_pattern.rs`. Pour l'index complet du
+catalogue à 46 patrons, voir [Vue d'ensemble des anti-patrons](./overview.md) et
+[Index du catalogue](./coherence.md).
 
 ---
 
 ## AP-011 — AbsoluteBoundaryAttempt {#ap-011}
 
-**Sévérité :** erreur · **Phase :** arch-check · **Stable depuis :** v0.2
+**Sévérité :** erreur · **Phase :** arch-check · **Bande :** ontology
 
-**Prédicat.** `Shape.stratum ≠ MsfsStratum::LAbs`. Un cog déclarant
-`stratum: LAbs` viole AFN-T α (théorème 5.1 de MSFS) : la strate de
+**Prédicat.** `Shape.stratum ≠ MsfsStratum.LAbs`. Un cog déclarant
+`stratum: MsfsStratum.LAbs` viole AFN-T α (théorème 5.1 de MSFS) : la strate de
 fondation absolue est uniformément vide par construction.
 
-**Pourquoi c'est important.** `LAbs` est le marqueur « hors hiérarchie »
-de la hiérarchie MSFS ; un algorithme qui *revendique* son appartenance
-à `LAbs` revendique quelque chose que AFN-T α réfute. Cette
-vérification protège la
-[tour de réflexion](../../verification/reflection-tower) contre une
-corruption silencieuse de strate.
+**Pourquoi c'est important.** `LAbs` est le marqueur « hors hiérarchie » de la
+hiérarchie MSFS ; un cog qui *revendique* son appartenance à `LAbs` affirme
+quelque chose que AFN-T α réfute. Cette vérification protège la
+[tour de réflexion](../../verification/reflection-tower) contre une corruption
+silencieuse de strate.
 
-**Remédiation.** Changez la strate pour l'une de `{LFnd, LCls, LClsTop}`
-selon la position réelle du cog dans l'espace des modules.
+**Remédiation.** Changez la strate pour l'une de `{LFnd, LCls, LClsTop}` selon
+la position réelle du cog dans l'espace des modules.
 
 ---
 
 ## AP-012 — InvariantViolation {#ap-012}
 
-**Sévérité :** erreur · **Phase :** post-arch · **Stable depuis :** v0.2
+**Sévérité :** erreur · **Phase :** post-arch · **Bande :** ontology
 
-**Prédicat.** `forall b : Boundary.
-forall i ∈ b.invariants. preserves(traffic(b), i)`. Chaque
-`BoundaryInvariant` déclaré (`AllOrNothing`,
-`DeterministicSerialisation`, `AuthenticatedFirst`,
-`BackpressureHonoured`, `Custom { name }`) doit être préservé par le
-trafic réel de la frontière.
+**Prédicat.** `forall (boundary, invariant, holds) ∈
+DiagnosticContext.boundary_invariant_status. holds == true`. Chaque
+`BoundaryInvariant` déclaré (`AllOrNothing`, `DeterministicSerialisation`,
+`AuthenticatedFirst`, `BackpressureHonoured`, `CustomInvariant(Text)`) dans
+`preserves` doit être préservé par l'implémentation du cog.
 
-**Pourquoi c'est important.** Les invariants de frontière forment le
-contrat auquel les deux parties s'arriment. Une frontière qui *déclare*
-`AllOrNothing` mais admet du trafic à état partiel présente une
-sémantique transactionnelle non valide — les consommateurs en aval
-comptent sur le respect du contrat.
+**Pourquoi c'est important.** Les invariants de frontière forment le contrat
+auquel les deux parties s'arriment. Une frontière qui *déclare* `AllOrNothing`
+mais admet du trafic à état partiel présente une sémantique transactionnelle non
+valide — les consommateurs en aval comptent sur le respect du contrat.
 
-**Remédiation.** Soit retirez l'invariant de la déclaration de frontière
-(assumez le contrat assoupli), soit restructurez le trafic pour le
-respecter (typiquement en l'enveloppant dans un coordinateur ou une
-validation en deux phases).
+**Remédiation.** Soit retirez l'invariant de `preserves` (assumez le contrat
+assoupli), soit restructurez le corps pour le respecter (par exemple en
+enveloppant les mises à jour d'état dans un coordinateur ou une validation en
+deux phases).
 
 ---
 
 ## AP-013 — DanglingMessageType {#ap-013}
 
-**Sévérité :** avertissement · **Phase :** arch-check · **Stable depuis :** v0.2
+**Sévérité :** erreur · **Phase :** arch-check · **Bande :** ontology
 
-**Prédicat.** `forall m : MessageType ∈ boundary.messages.
-exists e : WireEncoding ∈ boundary.wire_encoding. e.supports(m)`.
-Chaque type de message transporté à travers une frontière doit disposer
-d'un encodage sur le fil configuré.
+**Prédicat.** `DiagnosticContext.dangling_message_types.is_empty()`. Chaque type
+de message inter-modules envoyé ou reçu par le corps du cog doit être déclaré
+dans la liste `messages_in` ou `messages_out` de la frontière.
 
-**Pourquoi c'est important.** Un type de message sans encodage est
-inimplémentable : à l'exécution, la frontière ne peut pas sérialiser le
-message, et l'auditeur ne peut pas inspecter ce qui la traverse.
+**Pourquoi c'est important.** Un trafic inter-modules non déclaré provoque une
+dérive silencieuse de schéma : les consommateurs ne peuvent pas valider ce qui
+traverse l'arête, et l'auditeur ne peut pas vérifier la compatibilité entre
+l'émetteur et le récepteur.
 
-**Remédiation.** Définissez
-`@arch_module(boundary: { wire_encoding: ProtoBuf { schema_path: "..." } })`
-ou l'un des quatre autres encodages canoniques (`VerumNative`, `Json`,
-`MsgPack`, `RawBytes` — notez que `RawBytes` est lui-même un anti-patron
-à moins d'être explicitement justifié).
+**Remédiation.** Ajoutez chaque type traversant la frontière à la liste
+`messages_in` / `messages_out` en tant que `MessageType` déclaré (par exemple
+`MessageType.TypedMessage(name, schema_hash)` dans `core.architecture.types`)
+apparié à un `WireEncoding` typé (`VerumNative`, `ProtoBuf(Text)`,
+`JsonEncoding(Text)` ou `MsgPack` ; évitez `RawBytes` sans justification).
 
 ---
 
 ## AP-014 — UnauthenticatedCrossing {#ap-014}
 
-**Sévérité :** erreur · **Phase :** arch-check · **Stable depuis :** v0.2
+**Sévérité :** erreur · **Phase :** arch-check · **Bande :** ontology
 
-**Prédicat.** `boundary.physical_layer = Network ⇒
-BoundaryInvariant::AuthenticatedFirst ∈ boundary.invariants`.
-Toute frontière `Network` doit déclarer l'invariant
-`AuthenticatedFirst`.
+**Prédicat.** `boundary.physical_layer == BoundaryPhysicalLayer.NetworkLayer ⇒
+BoundaryInvariant.AuthenticatedFirst ∈ boundary.invariants` (vérifié via
+`DiagnosticContext.network_boundaries_without_auth`). Toute frontière réseau
+doit déclarer `BoundaryInvariant.AuthenticatedFirst`.
 
-**Pourquoi c'est important.** Le trafic réseau sans authentification
-préalable est l'anti-patron canonique du point de vue de l'architecture
-de sécurité : il admet des commandes non authentifiées et constitue la
-cause première de la plupart des catégories de failles. La vérification
-rend le contrat visible à la couche architecturale.
+**Pourquoi c'est important.** Le trafic réseau sans authentification préalable
+admet des commandes non authentifiées à travers des frontières de confiance. La
+vérification fait de l'authentification du pair avant le traitement de la charge
+utile une exigence architecturale explicite.
 
-**Remédiation.** Ajoutez `BoundaryInvariant::AuthenticatedFirst` aux
-invariants de la frontière et câblez le mécanisme d'authentification
-correspondant (certificat client TLS, jeton bearer OAuth2, mTLS, etc.).
+**Remédiation.** Ajoutez `BoundaryInvariant.AuthenticatedFirst` à la liste
+`invariants` de la frontière et câblez le mécanisme d'authentification
+correspondant (mTLS, certificats client TLS, jetons bearer OAuth2 ou identités
+SPIFFE).
 
 ---
 
 ## AP-015 — DeterministicViolation {#ap-015}
 
-**Sévérité :** erreur · **Phase :** arch-check · **Stable depuis :** v0.2
+**Sévérité :** erreur · **Phase :** arch-check · **Bande :** ontology
 
-**Prédicat.** `Shape.tag = "dst_test" ⇒ ∀ deps. deterministic(deps)`.
-Un cog de test par simulation déterministe (DST) ne doit pas dépendre de
-primitives non déterministes (heure système, aléatoire, ordonnancement
-réseau, ordre d'énumération du système de fichiers).
+**Prédicat.** `DiagnosticContext.deterministic_violations.is_empty()`. Aucune
+fonction annotée avec `@deterministic` ne doit invoquer de primitives non
+déterministes (heure système, génération de nombres aléatoires, date de
+modification du système de fichiers ou ordonnancement réseau).
 
-**Pourquoi c'est important.** Les tests DST sont critiques pour la
-reproductibilité : leur verdict doit être une fonction de la graine
-seule. Un test qui utilise `Time::now()` ou `Random::default()` produit
-des résultats instables auxquels la chronique d'audit ne peut pas faire
-confiance.
+**Pourquoi c'est important.** Les fonctions `@deterministic` soutiennent la
+vérification par rejeu et les tests par simulation déterministe (DST) : leur
+sortie doit être une fonction pure de leurs entrées et de leur graine à travers
+les exécutions, les hôtes et les domaines d'horloge.
 
-**Remédiation.** Injectez la source de non-déterminisme comme un
-[contexte](../../language/context-system) (`using [Clock, Rng]`) et
-câblez une implémentation déterministe dans le harnais de test.
+**Remédiation.** Soit retirez `@deterministic`, soit injectez explicitement la
+dépendance non déterministe comme un
+[contexte](../../language/context-system) (`using [Clock, Rng]`) ou comme
+paramètre et fournissez une implémentation déterministe dans les tests.
 
 ---
 
 ## AP-016 — CapabilityDuplication {#ap-016}
 
-**Sévérité :** erreur · **Phase :** arch-check · **Stable depuis :** v0.2
+**Sévérité :** erreur · **Phase :** arch-check · **Bande :** ontology
 
 **Prédicat.** `forall c : Linear ∈ Shape.requires.
-multiplicity(c, Shape.exposes ∪ uses(cog)) ≤ 1`. Une capacité linéaire
-peut être utilisée au plus une fois.
+multiplicity(c, Shape.exposes ∪ uses(cog)) ≤ 1` (vérifié via
+`DiagnosticContext.linear_capability_duplications`). Une capacité linéaire
+(`@quantity(1)`) peut être consommée au plus une fois par liaison.
 
-**Pourquoi c'est important.** La linéarité correspond à une multiplicité
-de 1 ; utiliser une capacité linéaire deux fois viole la discipline de
-logique sous-structurelle qui sous-tend les garanties de sûreté de
-Verum.
+**Pourquoi c'est important.** La linéarité correspond à une multiplicité de 1 ;
+utiliser une capacité linéaire deux fois équivaut à fabriquer une nouvelle
+capacité et viole la discipline de logique sous-structurelle qui sous-tend la
+comptabilité des ressources d'ATS-V.
 
-**Remédiation.** Soit consommez la capacité exactement une fois, soit
-affaiblissez son `@quantity(1)` en `@quantity(omega)` si la duplication
-est acceptable pour cette capacité.
+**Remédiation.** Consommez la capacité une seule fois, passez la liaison de
+`@quantity(1)` à `@quantity(omega)` lorsque la duplication est acceptable, ou
+utilisez un combinateur de séparation explicite si la ressource prend en charge
+le partitionnement.
 
 ---
 
 ## AP-017 — OrphanCapability {#ap-017}
 
-**Sévérité :** avertissement · **Phase :** arch-check · **Stable depuis :** v0.2
+**Sévérité :** avertissement · **Phase :** arch-check · **Bande :** ontology
 
 **Prédicat.** `forall c : Relevant ∈ Shape.requires.
-exercised(c, body(cog))`. Une capacité pertinente (relevant) déclarée
-dans `requires` doit effectivement être exercée quelque part dans le
+exercised(c, body(cog))` (vérifié via
+`DiagnosticContext.relevant_capability_orphans`). Une capacité pertinente
+(relevant) déclarée dans `requires` doit être exercée au moins une fois dans le
 corps du cog.
 
-**Pourquoi c'est important.** Les capacités pertinentes (multiplicité
-sous-structurelle ≥ 1) sont *tenues d'être utilisées*. Une capacité
-pertinente orpheline révèle soit une surface sur-déclarée
-(supprimez-la), soit une implémentation manquante (corrigez le corps).
-Dans les deux cas, l'architecture ment sur ce que fait le cog.
+**Pourquoi c'est important.** Les capacités pertinentes portent un contrat
+d'utilisation « au moins une fois ». Une capacité pertinente inutilisée signale
+soit du code mort, soit une déclaration `requires` obsolète qui surestime ce
+dont le cog a réellement besoin.
 
-**Remédiation.** Soit supprimez la capacité de `requires`, soit ajoutez
-l'utilisation manquante dans le corps.
+**Remédiation.** Soit retirez la capacité orpheline de `requires`, soit ajoutez
+le site de consommation manquant dans le corps.
 
 ---
 
 ## AP-018 — MissingHandoff {#ap-018}
 
-**Sévérité :** erreur · **Phase :** post-arch · **Stable depuis :** v0.2
+**Sévérité :** erreur · **Phase :** post-arch · **Bande :** ontology
 
-**Prédicat.** `forall composition c. c.passes_capability ⇒
-c.target ∈ Shape.composes_with`. Un cog qui transmet une capacité à un
-autre cog doit lister ce cog dans `composes_with`.
+**Prédicat.** Pour toute composition `A ⊗ B`, `B.requires ⊆ A.exposes` (vérifié
+via `DiagnosticContext.composition_handoff_gaps`). Chaque capacité requise par
+un cog pair dans `composes_with` doit être exposée dans la transmission.
 
-**Pourquoi c'est important.** La transmission de capacité est une
-composition à effets de bord : le cog destinataire détient désormais
-quelque chose que l'auditeur ne peut pas retracer depuis la liste
-`composes_with` du cog source. La vérification garantit que chaque
-transmission est architecturalement visible.
+**Pourquoi c'est important.** La composition `A ⊗ B` ne peut pas passer la
+vérification de types lorsqu'un pair requiert des capacités que le cog émetteur
+n'expose pas ; les transmissions non consignées dissimulent le flux de capacités
+à l'auditeur.
 
-**Remédiation.** Ajoutez l'identifiant du cog destinataire à la liste
-`composes_with` du cog émetteur.
+**Remédiation.** Ajoutez la capacité manquante à `exposes`, ou retirez le pair
+de `composes_with` et faites passer le flux par un cog intermédiaire qui assure
+la transmission.
 
 ---
 
 ## AP-019 — FoundationDowngrade {#ap-019}
 
-**Sévérité :** erreur · **Phase :** post-arch · **Stable depuis :** v0.2
+**Sévérité :** erreur · **Phase :** post-arch · **Bande :** ontology
 
 **Prédicat.** `forall (A → ... → B) ∈ proof_chain.
 A.foundation.strength ≥ B.foundation.strength ∨
-exists bridge(A, B)`. Une chaîne de preuves — directe ou transitive —
-ne doit pas rétrograder silencieusement la fondation entre deux étapes
-sans un pont fonctoriel explicite.
+exists bridge(A, B)` (vérifié via `DiagnosticContext.foundation_downgrades`).
+Une chaîne de preuves — directe ou transitive — ne doit pas rétrograder
+silencieusement la fondation entre deux étapes sans un pont fonctoriel
+explicite.
 
-**Pourquoi c'est important.** La force de fondation est monotone sous
-composition de preuves : une preuve Cubical peut être importée dans un
-contexte HoTT, mais l'inverse nécessite un pont qui prouve le contrat de
-préservation. Une rétrogradation silencieuse dissimule le fait que la
-preuve n'est plus portante dans la fondation en amont. Le cas
-*transitif* est plus subtil : une chaîne `Cubical → HoTT → ZFC` peut
-franchir chaque arête adjacente sous une revendication de pont locale
-tandis que la composition de bout en bout chute tout de même de deux
-strates.
+**Pourquoi c'est important.** Composer avec un pair dont la fondation est
+strictement plus faible rétrograde silencieusement des preuves portantes. Dans
+le cas transitif, une chaîne multi-sauts telle que `Cubical → HoTT → ZFC` peut
+sembler localement plausible tout en affaiblissant néanmoins les fondations de
+bout en bout.
 
-**Implémentation.** La vérification s'exécute sur deux couches — la
-surface d'arête directe à un saut (déjà présente dans la bande
-`peer_resolution`) plus la couche transitive composée contre
-`verum_kernel::arch_transitive::for_each_transitive_peer`. Les
-violations indirectes remontent dans `PhaseInputs.foundation_downgrades`
-avec `depth ≥ 2` ; l'émetteur AP-019 standard consomme les deux sources.
-Voir [Protocole d'audit → Couche de résolution transitive des pairs](../audit-protocol#10-the-transitive-peer-resolution-layer).
+**Implémentation.** La vérification s'exécute à la fois sur la surface d'arête
+directe à un saut et sur la couche transitive adossée à
+`verum_kernel::arch_transitive::for_each_transitive_peer`. Les violations
+indirectes remontent dans `PhaseInputs.foundation_downgrades` avec `depth ≥ 2` ;
+le vérificateur AP-019 consomme les deux sources. Voir
+[Protocole d'audit → Couche de résolution transitive des pairs](../audit-protocol#10-the-transitive-peer-resolution-layer).
 
 **Remédiation.** Ajoutez un pont fonctoriel cité via
-`@framework(bridge_corpus, ...)`, ou alignez la chaîne de preuves pour
-travailler dans la fondation la plus faible de bout en bout.
+`@framework(bridge_corpus, ...)` ou `@arch_corpus(foundation_bridges: [...])`,
+ou alignez la chaîne de preuves sur une fondation compatible de bout en bout.
 
 ---
 
 ## AP-020 — TimeBoundLeakage {#ap-020}
 
-**Sévérité :** avertissement · **Phase :** arch-check · **Stable depuis :** v0.2
+**Sévérité :** erreur · **Phase :** arch-check · **Bande :** ontology
 
 **Prédicat.** `forall c : TimeBound ∈ Shape.requires.
-exercised_within(c.until, c)`. Une capacité bornée dans le temps doit
-être exercée avant son expiration déclarée.
+exercised_within(c.until, c)` (vérifié via
+`DiagnosticContext.time_bound_leaks`). Une `Capability.TimeBound` ne doit pas
+être utilisée au-delà de son TTL déclaré.
 
-**Pourquoi c'est important.** Une capacité bornée dans le temps dont
-l'échéance peut expirer avant son exercice est du code mort au niveau
-architectural — elle consomme du budget d'audit sans protéger aucune
-frontière.
+**Pourquoi c'est important.** Utiliser une capacité bornée dans le temps après
+son expiration déclarée est l'équivalent en durée de vie des capacités d'un
+accès après libération (use-after-free) : l'émetteur supposait que le droit
+expirerait avant l'exécution du site d'appel.
 
-**Remédiation.** Soit resserrez la portée d'émission afin que la
-capacité soit exercée avant expiration, soit étendez la politique
-d'expiration pour qu'elle couvre la fenêtre d'utilisation réelle.
+**Remédiation.** Soit resserrez la portée d'émission ou ajustez le TTL afin
+qu'il couvre la fenêtre d'utilisation, soit isolez l'opération tardive dans un
+cog distinct qui acquiert une nouvelle capacité bornée dans le temps.
 
 ---
 
 ## AP-021 — PersistenceMismatch {#ap-021}
 
-**Sévérité :** avertissement · **Phase :** arch-check · **Stable depuis :** v0.2
+**Sévérité :** avertissement · **Phase :** arch-check · **Bande :** ontology
 
 **Prédicat.** `forall c : Persist ∈ Shape.requires.
-durable(operations_under(c))`. Une capacité `Persist` doit garder des
-opérations qui possèdent réellement une sémantique durable.
+durable(operations_under(c))` (vérifié via
+`DiagnosticContext.persistence_mismatches`). Une déclaration
+`Capability.Persist` doit correspondre à des opérations possédant une sémantique
+durable.
 
 **Pourquoi c'est important.** Déclarer
-`Persist { medium: Disk { path } }` pour une opération qui n'écrit que
-dans un tampon est une erreur de catégorie : la chronique d'audit
-enregistre « persisté » mais l'opération s'évapore à la sortie du
-processus.
+`Capability.Persist(PersistenceMedium.Disk(path))` (ou
+`capability_persist_disk(path)`) pour une écriture dans un tampon en mémoire
+surestime la garantie de durabilité : la chronique d'audit consigne une
+persistance durable alors même que l'état s'évapore à la fin du processus.
 
-**Remédiation.** Soit déplacez l'opération vers un support durable
-(écriture disque réelle, validation en base de données, ajout dans un
-journal distribué), soit rétrogradez la capacité vers une variante non
-persistante.
+**Remédiation.** Soit ajoutez la barrière de durabilité (`fsync`, validation en
+base de données ou ajout dans un journal durable) à l'opération, soit remplacez
+`Persist` par une capacité non durable telle que `Write`.
 
 ---
 
 ## AP-022 — CapabilityLaundering {#ap-022}
 
-**Sévérité :** erreur · **Phase :** post-arch · **Stable depuis :** v0.2
+**Sévérité :** erreur · **Phase :** post-arch · **Bande :** ontology
 
-**Prédicat.** `forall (A → B → C) ∈ capability_chain.
-A.privilege ≤ C.privilege ⇒ visible_handoff(A, B) ∧ visible_handoff(B, C)`.
-L'élévation de privilèges multi-sauts doit tracer à travers des
-frontières visibles à chaque étape.
+**Prédicat.** `DiagnosticContext.capability_laundering_chain_length < 2`. Les
+chaînes d'élévation de privilèges multi-sauts (telles que
+`Escalate → Persist → Network`) passant par des cogs intermédiaires sans
+justification explicite à chaque saut sont rejetées.
 
 **Pourquoi c'est important.** Le blanchiment de capacités est l'analogue
-architectural de l'élévation de privilèges dans un contexte de sécurité :
-le cog final se retrouve avec un privilège élevé que l'auditeur ne peut
-attribuer à aucune source spécifique. Chaque saut doit déclarer ce qu'il
-transmet, afin que la chronique reconstruise la chaîne complète.
+architectural de l'élévation de privilèges multi-sauts : le privilège effectif
+exercé en fin de chaîne dépasse ce que toute déclaration individuelle justifie
+explicitement.
 
-**Remédiation.** Rendez chaque transmission élevant les privilèges
-explicite dans la liste `composes_with` du cog émetteur et dans la
-liste `requires` du cog destinataire.
+**Remédiation.** Rendez chaque saut élevant les privilèges explicite dans les
+listes `composes_with` / `exposes` du cog émetteur et dans la liste `requires`
+du cog destinataire, ou repliez la chaîne en un unique site d'escalade
+examinable.
 
 ---
 
 ## AP-023 — FoundationForgery {#ap-023}
 
-**Sévérité :** erreur · **Phase :** post-arch · **Stable depuis :** v0.2
+**Sévérité :** erreur · **Phase :** post-arch · **Bande :** ontology
 
-**Prédicat.** `Shape.foundation.consistent_with(cited_axioms)`.
-Un cog déclarant `foundation: Hott` ne doit pas citer d'axiomes
-`@framework(corpus, ...)` issus d'une fondation que HoTT ne peut pas
-interpréter.
+**Prédicat.** `DiagnosticContext.foundation_forgeries.is_empty()` —
+`Shape.foundation` doit correspondre au corpus d'axiomes cité par les
+déclarations `@framework(...)` à l'intérieur du cog.
 
-**Pourquoi c'est important.** La contrefaçon de fondation est l'un des
-défauts architecturaux les plus subtils : l'auditeur lisant la `Shape`
-voit « ce cog utilise HoTT » mais le corps s'appuie sur des axiomes qui
-requièrent ZFC + inaccessibles supplémentaires. Le verdict d'audit
-serait portant sur le papier mais pas dans les faits.
+**Pourquoi c'est important.** Un cog déclarant `foundation: Foundation.Hott`
+tout en citant des axiomes qui requièrent ZFC importe des hypothèses issues du
+mauvais univers méta-théorique, ce qui rend le corpus de preuves local
+incohérent.
 
-**Remédiation.** Soit alignez le corpus cité sur la fondation déclarée,
-soit remplacez la fondation déclarée par une fondation qui admet tous
-les axiomes cités.
+**Remédiation.** Soit alignez le corpus cité sur la fondation déclarée, soit
+modifiez `Shape.foundation` pour qu'il corresponde au corpus cité, soit insérez
+un pont de fondation explicite.
 
 ---
 
 ## AP-024 — TransitiveLifecycleRegression {#ap-024}
 
-**Sévérité :** erreur · **Phase :** post-arch · **Stable depuis :** v0.2
+**Sévérité :** erreur · **Phase :** post-arch · **Bande :** ontology
 
 **Prédicat.** `forall path = (A_1 → ... → A_n) ∈ citation_chain.
-∀ i. A_i.lifecycle.rank() ≥ A_{i+1}.lifecycle.rank()`. La règle de
-régression sur citation directe (AP-009) étendue aux chaînes
-transitives.
+A_1.lifecycle.rank() ≤ A_n.lifecycle.rank()`. Un cog ne doit pas citer
+transitivement un artefact de rang de cycle de vie strictement inférieur (une
+violation se déclenche dès qu'un cog terminal atteignable satisfait
+`lc.rank() < self_rank`). Cela généralise
+[AP-009 LifecycleRegression](./classical.md#ap-009) aux chaînes multi-sauts.
 
-**Pourquoi c'est important.** Un théorème `[T]` peut légitimement citer
-un postulat `[P]`, qui cite légitimement un autre théorème `[T]`, mais
-si la chaîne passe un jour par une hypothèse `[H]`, le théorème
-d'origine hérite de la force de l'hypothèse alors même qu'aucune
-citation isolée ne régresse. Le parcours transitif met cela au jour.
+**Pourquoi c'est important.** Un théorème `[T]` citant un conditionnel `[C]` qui
+cite à son tour une hypothèse `[H]` ou une interprétation `[I]` repose malgré
+tout sur des fondations non prouvées, même si la citation directe paraît
+inoffensive.
 
-**Implémentation.** Le prédicat est vérifié via
-`verum_kernel::arch_transitive::resolve_transitive_lifecycle_regressions`
-— un parcours en profondeur sur `Session.arch_shape_registry` doté d'une
-prévention intégrée des cycles et de `MAX_TRANSITIVE_DEPTH = 32`. Le
-filtre est `depth ≥ 2` : les régressions de profondeur 1 (directes) sont
-capturées par AP-009. Les violations remontent dans
-`PhaseInputs.transitive_lifecycle_regressions` avec le chemin complet
-des cogs intermédiaires afin que la sortie d'audit préserve la chaîne.
+**Implémentation.** Vérifié via
+`verum_kernel::arch_transitive::resolve_transitive_lifecycle_regressions`, un
+parcours en profondeur sur `Session.arch_shape_registry` doté d'une prévention
+des cycles et de `MAX_TRANSITIVE_DEPTH = 32`. Les régressions de profondeur 1
+sont capturées par AP-009 ; les chaînes multi-sauts (`depth ≥ 2`) remontent dans
+`PhaseInputs.transitive_lifecycle_regressions` en préservant le chemin des cogs
+intermédiaires.
 
-**Remédiation.** Amenez chaque maillon de la chaîne à maturation au
-moins au rang de l'artefact citant, ou insérez un marqueur de
-rétrogradation explicite qui brise l'assertion transitive.
+**Remédiation.** Amenez chaque maillon de la chaîne à maturation au moins au
+rang de l'artefact citant, ou rétractez / rétrogradez la dépendance citante.
 
 ---
 
 ## AP-025 — DeclarationDrift {#ap-025}
 
-**Sévérité :** erreur · **Phase :** arch-check · **Stable depuis :** v0.2
+**Sévérité :** avertissement (erreur pour les entrées `consumes` mal formées AT-5) · **Phase :** arch-check · **Bande :** ontology
 
-**Prédicat.** `Shape == infer_shape(body(cog))`. La forme déclarée par
-`@arch_module(...)` doit correspondre à la forme inférée depuis le corps
-du cog.
+**Prédicat.** `Shape == infer_shape(body(cog))` (vérifié via
+`DiagnosticContext.declaration_drift`), et chaque entrée dans `Shape.consumes`
+doit respecter `<resource>/<positive_int> <unit>` où
+`unit ∈ {bytes, ops, ms, ns}` (vérifié par `check_consumes_format_v`, qui émet
+`AP-025` avec la sévérité `Error`).
 
-**Pourquoi c'est important.** La dérive de déclaration est le défaut
-architectural fourre-tout : tout ce que fait le corps sans que la
-déclaration le capture (et vice versa) est un mensonge au niveau
-architectural. Les auditeurs qui lisent les attributs doivent lire la
-vérité.
+**Pourquoi c'est important.** La dérive de déclaration signifie que l'empreinte
+`@arch_module(...)` diverge de ce que fait réellement le corps — soit en
+omettant des capacités utilisées (surface cachée), soit en revendiquant des
+capacités inutilisées (empreinte obsolète). Des chaînes `consumes` en format
+libre cassent également la comptabilité des ressources en aval.
 
-**Remédiation.** Soit mettez à jour la déclaration pour qu'elle
-corresponde au corps (le correctif privilégié par l'audit), soit retirez
-du corps le contenu que la déclaration n'admet pas.
+**Remédiation.** Mettez à jour `@arch_module(...)` pour qu'il corresponde à la
+forme inférée (ou ajustez le corps pour qu'il corresponde à la déclaration), et
+réécrivez toute entrée `consumes` sous forme canonique (par exemple
+`"randomness/16384 bytes"` ou `"compute/1000000 ops"`).
 
 ---
 
 ## AP-026 — FoundationContentMismatch {#ap-026}
 
-**Sévérité :** avertissement · **Phase :** arch-check · **Stable depuis :** v0.2
+**Sévérité :** erreur · **Phase :** arch-check · **Bande :** ontology
 
-**Prédicat.** `forall construct ∈ body(cog).
-construct.foundation ⊆ Shape.foundation.admitted_constructs()`.
-Le corps du cog ne doit pas invoquer de constructions du langage qui
-appartiennent à une autre fondation que celle déclarée.
+**Prédicat.** `forall (construct, f) ∈
+DiagnosticContext.foreign_foundation_constructs.
+f.directly_subsumed_by(&Shape.foundation)`. Chaque construction propre à une
+fondation utilisée dans le corps doit appartenir à la fondation déclarée du cog
+ou à une fondation directement subsumée par celle-ci (identité, `Mltt → Cic`,
+`Hott → Cubical`).
 
-**Pourquoi c'est important.** Des constructions propres à Cubical
-(`Path`, `hcomp`, `transp`) à l'intérieur d'un cog de fondation ZFC
-signifient soit que le cog est mal déclaré, soit que la construction est
-utilisée de manière informelle. Dans les deux cas, le raisonnement de
-l'auditeur sur la force de fondation est faux.
+**Pourquoi c'est important.** Tandis qu'AP-023 vérifie la contrefaçon de
+fondation au niveau déclaration-vers-corpus, AP-026 détecte les constructions de
+fondations étrangères à l'intérieur même du corps (comme des éliminateurs
+propres à CIC dans un cog déclaré en HoTT sans pont).
 
-**Remédiation.** Soit remplacez `Shape.foundation` par une fondation qui
-admet la construction, soit réécrivez le corps pour éviter la
-construction étrangère à la fondation.
+**Remédiation.** Soit insérez un pont de fondation pour la construction, soit
+modifiez `Shape.foundation` vers une fondation qui la subsume, soit réécrivez le
+corps à l'aide de constructions natives à la fondation déclarée.
 
 ---
 
 ## Bande d'hygiène d'articulation CVE (AP-033 .. AP-040) {#cve-articulation-hygiene-band-ap-033--ap-040}
 
-La bande CVE-AH opérationnalise les concepts portants de
-l'[architecture CVE](../cve/overview.md) qui manquaient à ATS-V lors de
-sa première version canonique : les
+La bande d'hygiène d'articulation CVE opérationnalise les concepts portants de
+[l'architecture CVE](../cve/overview.md) : les
 [trois sens de l'axe E](../cve/three-axes.md#three-senses), la
 [discipline d'articulation à sept symboles](../cve/seven-symbols.md), la
-[divulgation du substrat cognitif](../cve/overview.md#substrate-disclosure),
-la [frontière d'ancrage formel](../cve/overview.md#anchoring-disclosure),
-la [terminaison de l'audit via le but déclaré](../cve/overview.md#purpose-disclosure),
-les interdictions de registre L6 (§16) et la discipline opérateur +
-point fixe pour l'autoréférence (§16). AP-040 clôt
+[divulgation du substrat cognitif](../cve/overview.md#substrate-disclosure), la
+[frontière d'ancrage formel](../cve/overview.md#anchoring-disclosure), la
+[terminaison de l'audit via le but déclaré](../cve/overview.md#purpose-disclosure),
+la discipline de registre L6 et la règle opérateur plus point fixe pour
+l'autoréférence. AP-040 applique
 [l'invariant de révision architecturale **R4**](../cve/architectural-revisions.md).
 
-Les patrons de cette bande se déclenchent soit lors de **arch-check**
-(prédicats par cog touchant `Shape.declarations`), soit lors de
-**post-arch** (prédicats transitifs qui parcourent le graphe des cogs).
+Les patrons de cette bande se déclenchent soit lors de **arch-check** (prédicats
+par cog inspectant `Shape.lifecycle` et `Shape.declarations`), soit lors de
+**post-arch** (vérifications de graphe et de chronique).
 
 ---
 
 ## AP-033 — RetractedCitationUse {#ap-033}
 
-**Sévérité :** erreur · **Phase :** post-arch · **Stable depuis :** v0.3
+**Sévérité :** erreur · **Phase :** post-arch · **Bande :** cve-ah
 
-**Prédicat.** `forall c ∈ Shape.composes_with. ¬ matches(lifecycle(c), Lifecycle::Retracted{..})`
-à moins que le cog citant ne soit lui-même `Lifecycle::Retracted`.
+**Prédicat.** `¬ matches(Shape.lifecycle, Lifecycle.Retracted(..)) ⇒
+forall (_, lc) ∈ DiagnosticContext.cited_lifecycles.
+¬ matches(lc, Lifecycle.Retracted(..))`. Aucun cog actif (non rétracté) ne peut
+citer un cog `[✗]` `Lifecycle.Retracted`.
 
-**Pourquoi c'est important.** Distinct d'[AP-009 LifecycleRegression](./classical.md#ap-009) :
-AP-009 se déclenche sur une régression de rang en général ; AP-033 se
-déclenche spécifiquement sur une citation `[✗]` quel que soit le rang
-citant. Le champ `reason` de la rétractation est conçu pour être
-portant — une citation silencieuse défait le rôle de **contre-exemple**
-de la chronique d'audit selon
+**Pourquoi c'est important.** Distinct de
+[AP-009 LifecycleRegression](./classical.md#ap-009) : AP-009 se déclenche sur
+une régression de rang en général ; AP-033 se déclenche spécifiquement sur une
+citation `[✗]` quel que soit le rang citant. Le champ de motif de la rétractation
+est portant — une citation silencieuse défait le rôle de contre-exemple de la
+chronique d'audit selon
 [la spécification cve-architecture §3.5](../cve/seven-symbols.md#37-retracted--withdrawn).
 
-**Remédiation.** Soit retirez la citation, soit migrez vers l'artefact
-`replacement` déclaré dans l'enregistrement de rétractation.
+**Remédiation.** Retirez la citation, ou migrez vers l'artefact de remplacement
+déclaré dans l'enregistrement de rétractation.
 
 ---
 
 ## AP-034 — HypothesisWithoutMaturationPlan {#ap-034}
 
-**Sévérité :** erreur en mode strict, avertissement sinon · **Phase :** arch-check · **Stable depuis :** v0.3
+**Sévérité :** erreur en mode strict, avertissement sinon · **Phase :** arch-check · **Bande :** cve-ah
 
 **Prédicat.**
-`matches(Shape.lifecycle, Lifecycle::Hypothesis{..}) ⇒ has_attribute(@plan(...))`.
+`matches(Shape.lifecycle, Lifecycle.Hypothesis(..)) ⇒
+DiagnosticContext.has_plan_attribute`.
 
 **Pourquoi c'est important.** Selon
 [la spécification cve-architecture §3.5](../cve/seven-symbols.md#3-5-h-hypothesis-speculative-with-a-plan),
-une hypothèse `[H]` constitue l'engagement structurel envers un chemin de
-maturation articulé. Sans `@plan(...)`, le cog se dégrade en
-interprétation `[I]` — un violateur CVE dissimulé — sans nommer la
-dégradation. AP-034 clôt ce défaut de dégradation silencieuse.
+une hypothèse `[H]` porte un engagement structurel envers un chemin de
+maturation articulé. Sans `@plan(...)`, le cog se dégrade opérationnellement en
+interprétation `[I]` — un violateur CVE non reconnu.
 
-**Remédiation.** Ajoutez `@plan(target: "v0.X", milestones: [...])` au
-cog, ou rétrogradez explicitement vers
-`Lifecycle::Interpretation { reason: "..." }`.
+**Remédiation.** Ajoutez `@plan(target: "...", milestones: [...])` au cog, ou
+rétrogradez explicitement vers `Lifecycle.Interpretation("...")`.
 
 ---
 
 ## AP-035 — InterpretationInMatureCorpus {#ap-035}
 
-**Sévérité :** erreur · **Phase :** arch-check · **Stable depuis :** v0.3
+**Sévérité :** erreur · **Phase :** arch-check · **Bande :** cve-ah
 
 **Prédicat.**
-`matches(Shape.lifecycle, Lifecycle::Interpretation{..}) ⇒ ¬ Shape.strict ∧ ¬ in_mature_corpus(cog)`.
+`matches(Shape.lifecycle, Lifecycle.Interpretation(..)) ⇒
+¬ Shape.strict ∧ ¬ DiagnosticContext.in_mature_corpus`.
 
 **Pourquoi c'est important.** Selon
 [la spécification cve-architecture §3.4 + §6.7 L6](../cve/seven-layers.md#9-l6--the-frame-itself),
-les corpus matures doivent contenir ZÉRO entrée `[I]`. Le statut `[I]`
-est le violateur CVE canonique : les trois axes sont absents et il
-n'existe aucun plan de formalisation. La pratique mature clôt chaque
-`[I]` par l'une de trois transformations : prouver → `[T]`/`[C]`,
-rétrograder → `[H]` avec `@plan(...)`, ou supprimer le cog.
+les corpus matures ou stricts doivent contenir zéro entrée `[I]`. Le statut
+`[I]` signale l'absence des trois axes CVE sans plan de formalisation. Clôturez
+chaque `[I]` en le prouvant (`[T]`/`[C]`), en le rétrogradant vers `[H]` avec
+`@plan(...)`, ou en supprimant le cog.
 
-**Remédiation.** Appliquez l'une des trois transformations ci-dessus.
-Nommer le statut `[I]` plutôt que « todo » ou « brouillon » force le
-choix au lieu de permettre une dérive silencieuse.
+**Remédiation.** Appliquez l'une des trois transformations ci-dessus plutôt que
+de laisser des entrées `[I]` dans des corpus stricts ou matures.
 
 ---
 
 ## AP-036 — ObserverImpersonation {#ap-036}
 
-**Sévérité :** erreur · **Phase :** post-arch · **Stable depuis :** v0.3
+**Sévérité :** erreur · **Phase :** post-arch · **Bande :** cve-ah
 
-**Prédicat.** Chaque émission étiquetée par un observateur dans la
-chronique d'audit doit avoir un registre d'assertion correspondant au rôle
-de l'observateur.
+**Prédicat.** `DiagnosticContext.observer_role_register_mismatches.is_empty()`.
+Chaque émission étiquetée par un observateur dans la chronique d'audit doit
+avoir un registre d'assertion correspondant au rôle d'observateur déclaré.
 
 **Pourquoi c'est important.** Selon
 [la spécification cve-architecture §6.7 L6 + §16](../cve/articulation-hygiene.md),
-une collision de registres entre rôles d'observateur (par exemple, une
-assertion `EndUser` rattachée à une revendication de forme architecturale
-qui relève du registre `Architect`) est un défaut silencieux dans la
-chronique d'audit. Distinct d'[AP-029 MissedAdjoint](./mtac.md#ap-029) :
-AP-029 se déclenche sur des décisions architecturales ; AP-036 se
-déclenche sur la prose de la chronique d'audit.
+une collision de registres entre rôles d'observateur (par exemple une assertion
+`EndUser` rattachée à une revendication de forme architecturale relevant du
+registre `Auditor` ou `Architect`) introduit un défaut silencieux dans la
+chronique d'audit. Distinct de [AP-029 MissedAdjoint](./mtac.md#ap-029) : AP-029
+se déclenche sur des refactorisations non appariées ; AP-036 se déclenche sur
+des inadéquations observateur/registre dans la prose de la chronique.
 
-**Remédiation.** Soit restreignez le rôle de l'observateur à un rôle
-correspondant au contenu de l'assertion, soit qualifiez l'assertion pour
-préciser la couche sur laquelle elle porte. Il s'agit d'un critère de
-revue d'articulation ; l'actuel `verum audit --bundle` n'établit pas de
-preuve L6 universelle de cette propriété.
+**Remédiation.** Soit restreignez le rôle d'observateur à un rôle correspondant
+au contenu de l'assertion, soit qualifiez l'assertion pour préciser la couche
+sur laquelle elle porte. Il s'agit d'un critère de revue d'articulation ;
+`verum audit --bundle` n'établit pas de preuve L6 universelle de cette
+propriété.
 
 ---
 
 ## AP-037 — BoundlessAudit {#ap-037}
 
-**Sévérité :** erreur · **Phase :** arch-check · **Stable depuis :** v0.3
+**Sévérité :** erreur · **Phase :** arch-check · **Bande :** cve-ah
 
 **Prédicat.**
 `Shape.strict ⇒ Shape.declarations.is_some() ∧ Shape.declarations.purpose.is_some()`.
 
 **Pourquoi c'est important.** Selon
 [la spécification cve-architecture §14.6](../audit-protocol.md#purpose-termination),
-l'audit se termine relativement à un `Purpose` déclaré. Sans lui, le
-protocole n'a pas de critère d'arrêt et dégénère en polissage infini —
-interdit par le théorème de Rice pour les systèmes Turing-complets, et
-interdit par l'opacité naturelle des poids en haute dimension pour les
-modèles entraînés.
+un audit se termine relativement à un `Purpose` déclaré. Sans lui, le protocole
+n'a aucun critère d'arrêt et dégénère en polissage sans fin.
 
-**Remédiation.** Ajoutez à `@arch_module(...)` :
+**Remédiation.** Ajoutez un `Purpose` dans `@arch_module(declarations: ...)` :
 
 ```verum
-declarations: ShapeDeclarations {
-    purpose: Some(Purpose {
-        role: "...",
-        k_min: CveThresholdK.FullWitness,        // ou TypedSchema, ReferenceImplBounded
-        v_min: CveThresholdV.TypecheckPlusTests, // ou FullFormalProof, NamedCertification
-        e_min: CveThresholdE.StructurallyReady,  // ou DeployedInOneEnv, FunctorialOnly
-    }),
-    ..ShapeDeclarations.empty()
-}
+@arch_module(
+    strict: true,
+    cve_closure_C: "my_app.service.new",
+    cve_closure_V_strategy: VerifyStrategy.Formal,
+    cve_closure_E: "verum test",
+    declarations: ShapeDeclarations {
+        purpose: Maybe.Some(Purpose {
+            role: "order_validation",
+            k_min: CveThresholdK.FullWitness,        // ou TypedSchema, ReferenceImplBounded
+            v_min: CveThresholdV.TypecheckPlusTests, // ou FullFormalProof, NamedCertification
+            e_min: CveThresholdE.StructurallyReady,  // ou DeployedInOneEnv, FunctorialOnly
+        }),
+        ..shape_declarations_empty()
+    },
+)
+module my_app.service;
 ```
 
 ---
 
 ## AP-038 — ImplicitSubstrate {#ap-038}
 
-**Sévérité :** erreur · **Phase :** arch-check · **Stable depuis :** v0.3
+**Sévérité :** erreur · **Phase :** arch-check · **Bande :** cve-ah
 
 **Prédicat.**
-`(matches(Shape.lifecycle, Lifecycle::Theorem{..}) ∧ Shape.strict) ⇒ Shape.declarations.substrate.is_some()`.
+`(matches(Shape.lifecycle, Lifecycle.Theorem(..)) ∧ Shape.strict) ⇒
+Shape.declarations.substrate.is_some()`.
 
 **Pourquoi c'est important.** Selon
 [la spécification cve-architecture §1.5](../cve/overview.md#substrate-disclosure),
-déclarer le substrat cognitif fait partie de l'hygiène opérationnelle —
-CVE connaît son mode et ne se déguise pas en appareil universel neutre.
-Un cog `[T]` en mode strict sans substrat explicite est
-opérationnellement indiscernable d'une revendication creuse
-d'universalité.
+déclarer le substrat cognitif fait partie de l'hygiène opérationnelle — CVE
+divulgue son mode analytique plutôt que de se présenter comme un appareil
+universel neutre.
 
-**Remédiation.** Ajoutez à `@arch_module(...)` :
+**Remédiation.** Ajoutez `substrate` à `@arch_module(declarations: ...)` :
 
 ```verum
-declarations: ShapeDeclarations {
-    substrate: Some(CognitiveSubstrate.AnalyticDecompositional),
-    // ... ou HolisticRelational, ActionCentric, TraditionTransmitting
-    //     pour les cogs relevant de domaines de substrat non par défaut
-    ..ShapeDeclarations.empty()
-}
+@arch_module(
+    lifecycle: Lifecycle.Theorem("v1.0"),
+    strict: true,
+    cve_closure_C: "my_app.proof.witness",
+    cve_closure_V_strategy: VerifyStrategy.Certified,
+    cve_closure_E: "verum audit --arch-discharges",
+    declarations: ShapeDeclarations {
+        substrate: Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
+        // ... ou HolisticRelational, ActionCentric, TraditionTransmitting
+        ..shape_declarations_empty()
+    },
+)
+module my_app.proof;
 ```
 
 ---
 
 ## AP-039 — AnchoringOverextension {#ap-039}
 
-**Sévérité :** erreur en mode strict, avertissement sinon · **Phase :** arch-check · **Stable depuis :** v0.3
+**Sévérité :** erreur en mode strict, avertissement sinon · **Phase :** arch-check · **Bande :** cve-ah
 
 **Prédicat.**
-`(matches(Shape.lifecycle, Lifecycle::Theorem{..}) ∧ ¬ in_chl_domain(Shape.foundation))
+`(matches(Shape.lifecycle, Lifecycle.Theorem(..)) ∧ ¬ in_chl_domain(Shape.foundation))
 ⇒ Shape.declarations.anchoring.is_some()`.
 
 Le domaine CHL est `{ZfcTwoInacc, Cic, Mltt, Hott, Cubical, Eff}` ;
-`CustomFoundation { ... }` est **hors** du domaine CHL.
+`CustomFoundation(name, corpus)` se situe **hors** du domaine CHL.
 
 **Pourquoi c'est important.** Selon
 [la spécification cve-architecture §4.5](../cve/overview.md#anchoring-disclosure),
-l'ancrage CHL est le plus développé des sept ancrages ; étendre la loi
-CVE à d'autres domaines (théorie des automates, théorie du contrôle,
-protocoles distribués, systèmes fonctionnels, conception
-institutionnelle) exige une déclaration explicite. Sans elle, l'artefact
-hérite silencieusement d'une sémantique CHL qu'il ne satisfait pas.
+étendre la loi CVE au-delà de l'ancrage Curry-Howard-Lawvere (théorie des
+automates, théorie du contrôle, protocoles distribués, systèmes fonctionnels,
+conception institutionnelle) exige une déclaration explicite afin que l'artefact
+n'hérite pas silencieusement d'une sémantique CHL qu'il ne satisfait pas.
 
-**Remédiation.** Ajoutez à `@arch_module(...)` :
+**Remédiation.** Ajoutez `anchoring` à `@arch_module(declarations: ...)` :
 
 ```verum
-declarations: ShapeDeclarations {
-    anchoring: Some(FormalAnchoring.AutomataTheory),
-    // ... ou ControlTheory, DistributedProtocols, FunctionalSystems,
-    //     InstitutionalDesign, CustomAnchoring("..."), selon
-    //     le domaine réel de formalisation
-    ..ShapeDeclarations.empty()
-}
+@arch_module(
+    lifecycle: Lifecycle.Theorem("v1.0"),
+    foundation: Foundation.CustomFoundation("automata", "dfa_corpus"),
+    declarations: ShapeDeclarations {
+        anchoring: Maybe.Some(FormalAnchoring.AutomataTheory),
+        // ... ou ControlTheory, DistributedProtocols, FunctionalSystems,
+        //     InstitutionalDesign, CustomAnchoring("...")
+        ..shape_declarations_empty()
+    },
+)
+module my_app.automaton;
 ```
 
 ---
 
 ## AP-040 — SelfReferenceWithoutOperator {#ap-040}
 
-**Sévérité :** erreur en mode strict, avertissement sinon · **Phase :** arch-check · **Stable depuis :** v0.4
+**Sévérité :** erreur en mode strict, avertissement sinon · **Phase :** arch-check · **Bande :** cve-ah
 
 **Prédicat.**
 `(self_path ∈ shape.composes_with
    ∨ ∃ c ∈ shape.exposes ∪ shape.requires.
        capability_target_text(c) ⊇ self_path)
 ⟹ shape.declarations.self_reference.is_some()`,
-où `self_path` est le chemin de module pleinement qualifié du cog.
+où `self_path` est le chemin de module pleinement qualifié du cog
+(`DiagnosticContext.self_module_path` ; la détection est ignorée lorsqu'il est
+vide).
 
 **Pourquoi c'est important.** Selon l'hygiène d'articulation de
 [la spécification cve-architecture §16](../cve/articulation-hygiene.md#self-reference-spec),
-toute assertion auto-X doit être réarticulée comme `(opérateur T_X,
-point fixe Fix(T_X))` avec un théorème de classe de point fixe cité. Une
-assertion auto-X nue (un cog se citant lui-même dans `composes_with`, une
-capacité ciblant le propre holon du cog, une constitution ratifiant son
-propre processus d'amendement) est opérationnellement indiscernable d'une
-construction de paradoxe de Russell : l'auditeur de la chaîne ne peut
-pas distinguer un point fixe légitime d'une autoréférence circulaire sans
-le témoin. AP-040 clôt
-[l'invariant ouvert de révision architecturale **R4**](../cve/architectural-revisions.md#7-open-invariants).
+toute assertion auto-X doit être réarticulée comme
+`(opérateur T_X, point fixe Fix(T_X))` avec un théorème de classe de point fixe
+cité. Une assertion auto-X nue (un cog se citant lui-même dans `composes_with`
+ou ciblant son propre chemin dans une capacité) ne peut pas être distinguée
+d'une construction circulaire invalide sans le témoin. AP-040 applique
+[l'invariant de révision architecturale **R4**](../cve/architectural-revisions.md#7-open-invariants).
 
-**Portée de détection.** La vérification inspecte trois surfaces
-textuelles :
+**Portée de détection.** La vérification inspecte trois surfaces textuelles :
 
-1. `shape.composes_with` — autocitation directe (cas le plus courant).
-2. `shape.exposes` et `shape.requires` — cibles de capacités (étiquettes
-   de ressources `Read`/`Write`, étiquettes de capacités `Custom`) dont
-   le texte cible contient le propre chemin du cog. Exemples :
+1. `shape.composes_with` — autocitation directe.
+2. `shape.exposes` et `shape.requires` — étiquettes de ressources `Read`/`Write`
+   et étiquettes `CustomCapability` dont le texte cible contient `self_path` :
    - `Capability.Read(ResourceTag.Database("synarc.governance.constitution"))`
-     déclaré par le cog `synarc.governance.constitution` → auto-X via
-     cible de capacité.
-   - `Capability.CustomCapability("synarc:holon/<self>")` déclaré par le
-     cog dont le chemin correspond à `<self>` → auto-X via étiquette
-     personnalisée.
-3. La vérification est **au niveau textuel**, et non sémantique ; elle
-   capture l'assertion nue. L'autoréférence sémantique subtile (par
-   exemple, un cog qui référence un autre cog qui référence le premier)
-   est bornée par AP-003 `DependencyCycle`.
+     déclaré par `synarc.governance.constitution`.
+   - `Capability.CustomCapability("synarc:holon/<self>")` déclaré par le cog
+     dont le chemin correspond à `<self>`.
+3. La vérification opère **au niveau textuel**, et non sémantique ; les cycles
+   multi-cogs sont capturés par
+   [AP-003 `DependencyCycle`](./classical.md#ap-003).
 
-**Remédiation.** Ajoutez `declarations.self_reference: Some(...)` à
-`@arch_module(...)` :
+**Remédiation.** Ajoutez `declarations.self_reference: Maybe.Some(...)` à
+`@arch_module(...)` en utilisant l'un des constructeurs intelligents
+`FixpointClass` de `core.architecture.types` (analysés par
+`verum_kernel::arch_parse::parse_fixpoint_class`) :
 
 ```verum
-declarations: ShapeDeclarations {
-    self_reference: Some(SelfReferenceWitness {
-        operator:       "path.to.operator_cog",     // T_X
-        fixed_point:    "path.to.fixed_point_cog",  // Fix(T_X)
-        fixpoint_class: FixpointClass.Banach,
-        //          // ou Tarski / Adamek / CustomFixpoint("...")
-    }),
-    ..ShapeDeclarations.empty()
-}
+@arch_module(
+    composes_with: ["synarc.governance.constitution"],
+    declarations: ShapeDeclarations {
+        self_reference: Maybe.Some(SelfReferenceWitness {
+            operator:       "path.to.operator_cog",     // T_X
+            fixed_point:    "path.to.fixed_point_cog",  // Fix(T_X)
+            fixpoint_class: fixpoint_class_banach(),
+            // ou fixpoint_class_tarski() / fixpoint_class_adamek()
+            // ou fixpoint_class_custom_fixpoint("citation")
+        }),
+        ..shape_declarations_empty()
+    },
+)
+module synarc.governance.constitution;
 ```
 
-Le cog opérateur doit avoir un cycle de vie ≥ `Conditional` et
-décharger l'obligation de la classe de point fixe citée. La classe de
-point fixe nomme le théorème qui clôt l'existence (et l'unicité le cas
-échéant) de `Fix(T_X)` :
+`FixpointClass` est un enregistrement `{ category: FixpointCategory,
+endomorphism_class: EndomorphismClass, theorem: FixpointTheorem }` dont les
+constructeurs intelligents sélectionnent le théorème déchargeant l'existence
+(et l'unicité le cas échéant) de `Fix(T_X)` :
 
-| Classe | Théorème | Quand la citer |
-|--------|----------|----------------|
-| `Banach` | Point fixe de Banach | opérateur contractant sur espace métrique complet |
-| `Tarski` | Tarski-Knaster | opérateur monotone sur treillis complet |
-| `Adamek` | Théorème d'Adamek sur les algèbres initiales | foncteur continu sur catégorie cocomplète |
-| `CustomFixpoint(citation)` | théorème cité par l'utilisateur | requiert l'attribut `@framework(...)` |
+| Constructeur intelligent | `FixpointTheorem` | Catégorie et classe d'endomorphisme |
+|---|---|---|
+| `fixpoint_class_banach()` | `Banach` | `CompleteMetricSpace` · `Contracting` |
+| `fixpoint_class_tarski()` | `Tarski` | `CompleteLattice` · `Monotone` |
+| `fixpoint_class_adamek()` | `Adamek` | `CocompleteCategory` · `ContinuousFunctor` |
+| `fixpoint_class_custom_fixpoint(citation)` | `Custom(citation)` | Théorème cité par l'utilisateur (requiert `@framework(...)`) |
 
-**Exemple concret.** Un cog d'amendement constitutionnel sans témoin
-contre avec témoin :
+Le cog opérateur doit avoir un cycle de vie ≥ `Conditional` et décharger
+l'obligation de la classe de point fixe citée.
+
+**Exemple concret.** Un cog d'amendement constitutionnel sans témoin par rapport
+à un cog avec témoin :
 
 ```verum
 // Déclenche AP-040 en mode strict :
 @arch_module(
     composes_with: ["synarc.governance.constitution"],  // SOI-MÊME
     strict:        true,
+    cve_closure_C: "synarc.governance.constitution.ratify",
+    cve_closure_V_strategy: VerifyStrategy.Certified,
+    cve_closure_E: "verum audit --arch-discharges",
     // declarations omis
 )
 module synarc.governance.constitution;
@@ -682,43 +690,44 @@ module synarc.governance.constitution;
 @arch_module(
     composes_with: ["synarc.governance.constitution"],
     strict:        true,
+    cve_closure_C: "synarc.governance.constitution.ratify",
+    cve_closure_V_strategy: VerifyStrategy.Certified,
+    cve_closure_E: "verum audit --arch-discharges",
     declarations: ShapeDeclarations {
-        self_reference: Some(SelfReferenceWitness {
+        self_reference: Maybe.Some(SelfReferenceWitness {
             operator:       "synarc.governance.amendment_operator",
             fixed_point:    "synarc.governance.constitution",
-            fixpoint_class: FixpointClass.Banach,
+            fixpoint_class: fixpoint_class_banach(),
         }),
-        ..ShapeDeclarations.empty()
+        ..shape_declarations_empty()
     },
 )
 module synarc.governance.constitution;
 ```
 
-La seconde forme réarticule l'auto-X nu comme « la constitution est
-l'unique point fixe de l'opérateur d'amendement selon le théorème de
-Banach ». Le cog opérateur d'amendement décharge la borne du
-coefficient de contraction ; AP-040 admet le cog parce que le témoin est
-présent.
+La seconde forme réarticule l'auto-X nu comme l'unique point fixe de
+`synarc.governance.amendment_operator` selon le théorème du point fixe de
+Banach. Le cog opérateur d'amendement décharge la borne du coefficient de
+contraction ; AP-040 admet le cog parce que le témoin est présent.
 
 ---
 
 ## Voir aussi {#see-also}
 
-- [Vue d'ensemble du catalogue des anti-patrons](./overview.md) — la page
-  d'indexation avec le tableau complet des 40 entrées.
+- [Vue d'ensemble du catalogue des anti-patrons](./overview.md) — page
+  d'indexation avec le tableau complet des 46 entrées et la bande d'honnêteté
+  des preuves (AP-041..AP-046).
 - [Noyau capacité / composition (AP-001..AP-010)](./classical.md)
 - [Anti-patrons modaux-temporels (AP-027..AP-032)](./mtac.md)
-- [Tour de réflexion](../../verification/reflection-tower) — pour le
-  fondement par le théorème 5.1 de MSFS de la revendication `LAbs`
-  d'AP-011.
+- [Tour de réflexion](../../verification/reflection-tower) — fondement par le
+  théorème 5.1 de MSFS pour AP-011 (`LAbs`).
 - [Modèle de référence à trois niveaux](../../language/memory-model) —
-  pour la discipline de linéarité d'AP-016 `CapabilityDuplication`.
-- [Vue d'ensemble CVE](../cve/overview.md) — les primitives de la
-  spécification cve-architecture que la bande CVE-AH (AP-033..AP-040)
-  opérationnalise.
+  discipline sous-structurelle liée à AP-016 `CapabilityDuplication`.
+- [Vue d'ensemble CVE](../cve/overview.md) — primitives opérationnalisées par la
+  bande CVE-AH (AP-033..AP-040).
 - [Protocole d'audit — terminaison par Purpose](../audit-protocol.md#purpose-termination)
-  — le concept portant de la bande CVE-AH pour AP-037.
-- [Hygiène d'articulation §8 — autoréférence](../cve/articulation-hygiene.md#self-reference-spec)
-  — la discipline opérateur + point fixe derrière AP-040.
-- [Chronique des révisions architecturales §7 — clôture R4](../cve/architectural-revisions.md)
-  — l'invariant ouvert que clôt AP-040.
+  — discipline de terminaison pour AP-037.
+- [Hygiène d'articulation — autoréférence](../cve/articulation-hygiene.md#self-reference-spec)
+  — discipline opérateur + point fixe derrière AP-040.
+- [Chronique des révisions architecturales — clôture R4](../cve/architectural-revisions.md)
+  — invariant appliqué par AP-040.

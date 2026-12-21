@@ -1,223 +1,288 @@
 ---
 sidebar_position: 12
 title: "Architectural adjunctions"
-description: "Four canonical adjunctions the analyzer recognises in design moves: Inline ⊣ Extract, Specialise ⊣ Generalise, Decompose ⊣ Compose, Strengthen ⊣ Weaken."
+description: "Four canonical adjunctions the analyzer recognises in architectural refactorings: Inline ⊣ Extract, Specialise ⊣ Generalise, Decompose ⊣ Compose, Strengthen ⊣ Weaken."
 slug: /docs/architecture-types/adjunctions
 ---
 
 # Architectural adjunctions
 
-An **adjunction** in the architectural sense is a pair of design
-moves that are *inverses up to a preservation/gain manifest*. The
-ATS-V adjunction analyzer recognises four canonical pairs in the
-project's design graph and reports each instance with the
-invariants it conserves and the obligations it lifts.
+An **adjunction** in the architectural sense is a pair of refactoring
+functors `(F, G)` with `F: Old → New` ⊣ `G: New → Old` — a forward
+transformation paired with its inverse counterpart and an explicit witness
+of what propositions are preserved and gained. The ATS-V adjunction
+analyzer recognises four canonical pairs from before/after module shapes
+(plus user-declared custom adjunctions) and checks preservation and gain
+claims against both shapes.
 
-The analyzer is part of the audit pipeline (`verum audit
---adjunctions`) and produces a structured report listing every
-recognised pair, the cogs involved, and the preservation/gain
-manifest. Adjunctions are *recoverable counterfactuals* — they
-identify design moves that the project could undo or redo
-without breaking the load-bearing audit verdict.
+The analyzer is implemented on the kernel side in
+`crates/verum_kernel/src/arch_adjunction.rs` with a Verum-side data mirror
+in `core/architecture/adjunction.vr`, and is exercised by the audit gate
+`verum audit --adjunctions`.
 
 ## 1. The four canonical adjunctions
 
-| Left adjoint | Right adjoint | What the move expresses |
-|--------------|---------------|------------------------|
-| **Inline** | **Extract** | Inline a function vs extract a method to its own module |
-| **Specialise** | **Generalise** | Make a generic interface concrete vs lift a concrete one to generic |
-| **Decompose** | **Compose** | Split a cog into sub-cogs vs merge sub-cogs into one |
-| **Strengthen** | **Weaken** | Tighten a precondition vs relax it |
+| Left adjoint (`Forward`) | Right adjoint (`Backward`) | Shape-delta recogniser (in the `Forward` direction) |
+|---|---|---|
+| **Inline** | **Extract** | `after.composes_with.len() < before.composes_with.len()` |
+| **Specialise** | **Generalise** | `after.exposes.len() <= before.exposes.len()` with `foundation` and `stratum` unchanged |
+| **Decompose** | **Compose** | `after.composes_with.len() > before.composes_with.len()` |
+| **Strengthen** | **Weaken** | `after.preserves.len() > before.preserves.len()` |
 
-Each pair satisfies the adjunction property: the left adjoint
-followed by the right adjoint returns to a Shape *equivalent
-modulo preservation/gain*. The "modulo" piece — what is preserved,
-what is gained, what is lost — is the analyzer's output.
+When `direction` is `RefactoringDirection.Backward`, the classifier swaps
+`(before_shape, after_shape)` before running the recognisers so both legs
+of an adjoint pair map to the same `CanonicalAdjunction` variant. The
+recognisers are tested in precedence order: `StrengthenWeaken`,
+`DecomposeCompose`, `InlineExtract`, `SpecialiseGeneralise`, and finally
+`CustomAdjunction(name)` when none of the four canonical deltas match.
 
-## 2. The preservation/gain manifest
+```verum
+public type CanonicalAdjunction is
+    | InlineExtract
+    | SpecialiseGeneralise
+    | DecomposeCompose
+    | StrengthenWeaken
+    | CustomAdjunction(Text);
 
-For each recognised adjunction instance, the analyzer reports:
+public type RefactoringDirection is
+    | Forward
+    | Backward;
+```
 
-- **Preserved invariants** — the architectural invariants that
-  hold equally on both sides of the adjunction.
-- **Lifted obligations** — proof obligations that one side
-  carries but the other does not.
-- **Acquired obligations** — new proof obligations introduced by
-  the move.
-- **Net delta** — the difference between lifted and acquired.
+## 2. Preservation and gain coverage
 
-A "free" adjunction (no net delta) is the strongest classification
-— the move is reversible without changing the project's verdict.
-A "lossy" adjunction (positive net delta in either direction)
-identifies a move that changes the project's load-bearing
-surface.
+Every `Refactoring` pairs before/after `ModuleShape` values with an
+`AdjunctionWitness` (from `core.architecture.mtac`):
+
+```verum
+public type Refactoring is {
+    name: Text,
+    direction: RefactoringDirection,
+    before_shape: ModuleShape,
+    after_shape: ModuleShape,
+    witness: AdjunctionWitness,
+};
+
+public type AdjunctionVerdict is
+    | Accepted
+    | BrokenAdjointPair
+    | PreservationFailure
+    | GainClaimFailure;
+```
+
+For each refactoring, `analyze_refactoring` runs four checks:
+
+1. **Classification** — inspects the before/after shape delta to select a
+   `CanonicalAdjunction` (or custom tag).
+2. **Adjoint-pair verification** — checks structural mirror equality of
+   `(forward_name, backward_name)` under `is_adjoint_of`
+   (`a.forward_name == b.backward_name && a.backward_name == b.forward_name`).
+   Failure yields `AdjunctionVerdict.BrokenAdjointPair`.
+3. **Preservation coverage (`PreservedCoverage`)** — checks every
+   `ArchProposition` in `witness.preserved` against `before_shape` and
+   `after_shape`:
+   - `FoundationStable` requires `before.foundation == after.foundation`.
+   - `PublicApiUnchanged` requires `before.exposes == after.exposes`.
+   - `HasCapability` and custom propositions require the proposition to
+     hold in both shapes (`held_before && held_after`).
+   If any claimed preserved proposition fails, the verdict is
+   `AdjunctionVerdict.PreservationFailure`.
+4. **Gain coverage (`GainedCoverage`)** — checks every `ArchProposition`
+   in `witness.gained`, requiring `!held_before && held_after`. If any
+   claimed gain was already true before or fails to hold after, the
+   verdict is `AdjunctionVerdict.GainClaimFailure`.
+
+When all checks pass, the verdict is `AdjunctionVerdict.Accepted` with an
+empty `diagnostics` list.
+
+```verum
+public type PreservedCoverage is {
+    proposition: ArchProposition,
+    held_before: Bool,
+    held_after: Bool,
+    preserved_actual: Bool,
+};
+
+public type GainedCoverage is {
+    proposition: ArchProposition,
+    held_before: Bool,
+    held_after: Bool,
+    gained_actual: Bool,
+};
+
+public type AdjunctionAnalysis is {
+    schema_version: Int,
+    refactoring_name: Text,
+    canonical: CanonicalAdjunction,
+    direction: RefactoringDirection,
+    adjoint_pair_present: Bool,
+    preserved_coverage: List<PreservedCoverage>,
+    gained_coverage: List<GainedCoverage>,
+    verdict: AdjunctionVerdict,
+    diagnostics: List<Text>,
+};
+```
 
 ## 3. Inline ⊣ Extract
 
-The Inline / Extract adjunction is the most familiar:
+The Inline / Extract adjunction tracks composition-degree reduction:
 
-- **Inline** (left adjoint) — fold a function's body into its
-  call site. Removes one layer of indirection; the function
-  ceases to be a separate compilation unit.
-- **Extract** (right adjoint) — promote a code fragment to a
-  standalone function in its own cog. Adds one layer of
-  indirection; introduces a new compilation unit.
+- **Inline** (`Forward`) — absorbs helper cogs into the caller so
+  `after.composes_with` shrinks (`after.composes_with.len() < before.composes_with.len()`).
+- **Extract** (`Backward`) — splits logic out into helper cogs so
+  `composes_with` grows back to the extracted partner list.
 
-The adjunction property: *inline followed by extract* returns the
-function to its original shape, modulo any free variables
-captured during the inline that need re-binding in the extract.
-
-**Preserved invariants**: behaviour, return type, capability set
-(inline does not introduce new capabilities; extract does not
-remove them).
-
-**Acquired/lifted obligations**: extract acquires `composes_with`
-edges and a Lifecycle declaration; inline lifts those.
+**Typical witness**: `forward_name: "inline"`, `backward_name: "extract"`,
+with `preserved: [ArchProposition.FoundationStable, ArchProposition.PublicApiUnchanged]`.
 
 **Worked example**:
 
 ```verum
-// BEFORE — extracted
-@arch_module(lifecycle: Lifecycle.Definition)
-module my_app.format.user;
+// BEFORE — caller composes with my_app.format.user
+@arch_module(
+    lifecycle: Lifecycle.Definition,
+    composes_with: ["my_app.format.user"],
+)
+module my_app.dashboard;
 
-public fn format_user(u: &User) -> Text {
-    f"User({u.id}, {u.email})"
-}
-
-// AFTER — inlined into the single call site
-fn render_dashboard(users: &List<User>) -> Text {
-    users.iter()
-         .map(|u| f"User({u.id}, {u.email})")     // <-- inlined
-         .collect<Text>()
-         .join("\n")
-}
+// AFTER — helper inlined into my_app.dashboard
+@arch_module(
+    lifecycle: Lifecycle.Definition,
+    composes_with: [],
+)
+module my_app.dashboard;
 ```
 
-The analyzer recognises the move and reports:
+Because `composes_with` shrank from one partner to zero while `foundation`
+and `exposes` stayed identical, the analyzer classifies the move as
+`InlineExtract` (`inline_extract`) and returns `Accepted`:
 
-```
-adjunction: Inline ⊣ Extract
-  left  (inline):  my_app.dashboard
-  right (extract): my_app.format.user
-
-  preserved: [behaviour, return_type, capabilities]
-  lifted:   [composes_with("my_app.format.user"),
-             lifecycle("my_app.format.user", Definition)]
-  acquired: []
-  net delta: -2 (move reduces audit surface)
+```text
+refactoring_name: inline_format_user
+canonical:        inline_extract
+direction:        forward
+adjoint_pair:     true
+preserved:        [foundation_stable: true, public_api_unchanged: true]
+gained:           []
+verdict:          accepted
 ```
 
 ## 4. Specialise ⊣ Generalise
 
-The Specialise / Generalise adjunction:
+The Specialise / Generalise adjunction tracks interface narrowing under a
+stable foundation and stratum:
 
-- **Specialise** (left) — instantiate a generic at a specific
-  concrete type, producing a non-generic specialised cog.
-- **Generalise** (right) — abstract over a concrete type
-  parameter, producing a generic cog.
+- **Specialise** (`Forward`) — keeps or narrows `exposes`
+  (`after.exposes.len() <= before.exposes.len()`) while `foundation` and
+  `stratum` stay unchanged (and `preserves` / `composes_with` counts do
+  not trigger a higher-precedence recogniser).
+- **Generalise** (`Backward`) — widens `exposes` back to the more general
+  capability surface under the same `foundation` and `stratum`.
 
-The adjunction property: *generalise followed by specialise* at
-the original concrete type returns to a behaviour-equivalent cog,
-modulo the generic version's additional dispatch overhead at
-runtime.
-
-**Preserved invariants**: behaviour at the specialised type,
-capability set, refinement-type predicates that don't depend on
-the type parameter.
-
-**Acquired obligations** (in the generalise direction): the
-generic cog acquires obligations to satisfy the type parameter
-under all instantiations the project might exercise.
+Because `SpecialiseGeneralise` sits after `StrengthenWeaken`,
+`DecomposeCompose`, and `InlineExtract` in classifier precedence, a move
+that also changes `preserves` or `composes_with` classifies under the more
+specific structural delta.
 
 ## 5. Decompose ⊣ Compose
 
-The Decompose / Compose adjunction:
+The Decompose / Compose adjunction tracks splitting and merging modules:
 
-- **Decompose** (left) — split a cog into smaller sub-cogs along
-  a natural seam (boundary, capability, lifecycle).
-- **Compose** (right) — merge sub-cogs back into one.
+- **Decompose** (`Forward`) — splits a cog into sub-cogs so
+  `after.composes_with.len() > before.composes_with.len()`.
+- **Compose** (`Backward`) — merges sub-cogs back together, reversing the
+  composition-degree increase.
 
-The adjunction property: *decompose followed by compose* using
-the same seam returns to an equivalent cog, modulo the
-intermediate cogs' independent annotations.
-
-**Preserved invariants**: aggregate behaviour, aggregate
-capability set, aggregate boundary invariants.
-
-**Acquired obligations** (in the decompose direction): each
-sub-cog acquires its own `Shape` annotation and its own
-Lifecycle.
-
-**Lifted obligations** (in the compose direction): the merged
-cog's Shape becomes a single annotation; the intermediate
-`composes_with` edges disappear.
+When running the `Backward` leg (Compose), the classifier swaps
+`(before_shape, after_shape)` before testing the shape delta, so both the
+split and its inverse merge classify as `DecomposeCompose`
+(`decompose_compose`).
 
 ## 6. Strengthen ⊣ Weaken
 
-The Strengthen / Weaken adjunction operates on contracts:
+The Strengthen / Weaken adjunction tracks declared boundary invariants in
+`ModuleShape.preserves`:
 
-- **Strengthen** (left) — tighten a precondition or weaken a
-  postcondition.
-- **Weaken** (right) — relax a precondition or strengthen a
-  postcondition.
+- **Strengthen** (`Forward`) — adds one or more `BoundaryInvariant`
+  entries to `preserves` (`after.preserves.len() > before.preserves.len()`,
+  such as adding `BoundaryInvariant.AllOrNothing` or
+  `BoundaryInvariant.AuthenticatedFirst`).
+- **Weaken** (`Backward`) — removes declared invariants from `preserves`.
 
-The adjunction property is more subtle here: the move is sound
-in only one direction at a time. Strengthening the precondition
-is sound (the function carries less responsibility); weakening
-the postcondition is sound (the function promises less). The
-inverse moves are *unsound* unless an additional proof discharge
-is provided.
-
-The analyzer therefore reports Strengthen ⊣ Weaken instances
-*with directionality* — the move is recognisable, but the report
-flags whether the move was sound in the direction taken.
+`StrengthenWeaken` has the highest precedence in `classify_refactoring`.
+Like the other three canonical pairs, it is evaluated through the same
+four-arm `AdjunctionVerdict` (`Accepted`, `BrokenAdjointPair`,
+`PreservationFailure`, `GainClaimFailure`): weakening a shape while
+claiming an unpreserved proposition in `witness.preserved` produces
+`PreservationFailure`.
 
 ## 7. The audit gate output
 
-`verum audit --adjunctions` produces a structured report:
+`verum audit --adjunctions` runs a six-entry verification battery covering
+each of the four canonical recognisers (`inline_extract`,
+`specialise_generalise`, `decompose_compose`, `strengthen_weaken`), a
+negative control (`preservation_failure_pin`, where `foundation` drifts
+from `ZfcTwoInacc` to `Hott` under `FoundationStable` and MUST yield
+`preservation_failure`), and a two-step chain composition pin
+(`chain_composition`). It writes `target/audit-reports/adjunctions.json`:
 
 ```json
 {
   "schema_version": 1,
-  "verum_version": "0.x.y",
-  "instances": [
+  "kernel_version": "0.1.0",
+  "discipline": "ats_v_adjunction_analyzer",
+  "spec": "ats-v spec §20.6",
+  "load_bearing": true,
+  "canonical_adjunction_count": 4,
+  "battery_size": 6,
+  "entries": [
     {
-      "adjunction": "Inline ⊣ Extract",
-      "left_cog":  "my_app.dashboard",
-      "right_cog": "my_app.format.user",
-      "preservation": {
-        "preserved": ["behaviour", "return_type", "capabilities"],
-        "lifted":    ["composes_with", "lifecycle_definition"],
-        "acquired":  [],
-        "net_delta": -2
+      "entry": "inline_extract",
+      "expected_canonical": "inline_extract",
+      "expected_verdict": "accepted",
+      "observed_canonical": "inline_extract",
+      "observed_verdict": "accepted",
+      "pin_ok": true,
+      "analysis": {
+        "schema_version": 1,
+        "refactoring_name": "inline_two_helpers",
+        "canonical": "InlineExtract",
+        "direction": "Forward",
+        "adjoint_pair_present": true,
+        "preserved_coverage": [],
+        "gained_coverage": [],
+        "verdict": "Accepted",
+        "diagnostics": []
       }
-    },
-    ...
-  ],
-  "summary": {
-    "total_instances":     4,
-    "free_adjunctions":    2,
-    "lossy_adjunctions":   1,
-    "directional_only":    1
-  }
+    }
+  ]
 }
 ```
 
-The gate's verdict is `recognised` if the analyzer found
-adjunctions matching the canonical patterns; the verdict does
-not pass/fail the audit on its own (most projects have multiple
-recognisable adjunctions). The gate's *liveness pin* is a
-synthetic Shape pair designed to *fail* recognition; the
-analyzer reports the synthetic as `unrecognisable`, confirming
-the recogniser is non-vacuous.
+The command succeeds (`load_bearing: true`) iff every pin in the battery
+matches its expected canonical classification or verdict, including the
+`preservation_failure_pin` negative control. If any pin fails, the command
+exits nonzero.
 
 ## 8. Adjunction chains
 
-Real codebases contain adjunction *chains* — sequences of
-related moves. A typical chain:
+Adjunctions compose sequentially: if `F ⊣ G` and `F' ⊣ G'`, then
+`(F ∘ F') ⊣ (G' ∘ G)`. A multi-step sequence is represented by
+`RefactoringChain` and analyzed by `analyze_chain`:
 
+```verum
+public type RefactoringChain is {
+    steps: List<Refactoring>,
+};
+
+public type ChainAnalysis is {
+    schema_version: Int,
+    step_analyses: List<AdjunctionAnalysis>,
+    chain_accepted: Bool,
+};
 ```
+
+```text
 A   ─Decompose→   {A1, A2}   ─Inline→   B
                    ↑                    ↑
                    ─Compose─            ─Extract─
@@ -225,37 +290,33 @@ A   ─Decompose→   {A1, A2}   ─Inline→   B
                    {A1, A2}                A
 ```
 
-The analyzer recognises chains and reports them as a single
-`adjunction_chain` entry with the per-step preservation/gain
-aggregated across the chain.
+`chain_accepted` is `true` iff `step_analyses` is **non-empty** and every
+step's verdict is `AdjunctionVerdict.Accepted`. Empty chains are rejected
+(`empty_chain_rejected_pin`) so absence of steps cannot pass as a valid
+chain.
 
 ## 9. Why this matters
 
-Architectural evolution is rarely a single move; it is a sequence
-of related moves over the project's lifetime. The adjunction
-analyzer makes each move *first-class* — every Inline/Extract,
-Specialise/Generalise, Decompose/Compose, Strengthen/Weaken pair
-is recognisable, with its preservation/gain documented.
+Making refactorings explicit typed transformations turns architectural
+changes into checkable artefacts:
 
-Two consequences:
-
-1. **Refactoring becomes auditable.** A team that runs
-   `--adjunctions` before and after a refactor sees the exact
-   architectural delta. A refactor that "should be free" but
-   produces a positive net delta is a refactor that introduced
-   architectural debt.
-2. **Design exploration becomes systematic.** Faced with "should
-   I extract this method or inline it?", the team runs the
-   analyzer on both candidates and compares preservation
-   manifests. The decision is no longer aesthetic.
+1. **Preservation claims are tested against shapes.** A refactoring that
+   claims `FoundationStable` or `PublicApiUnchanged` while drifting the
+   module's `foundation` or `exposes` surface fails with
+   `PreservationFailure`.
+2. **Gain claims cannot be vacuous.** A refactoring that claims to gain a
+   capability (`HasCapability`) only passes if the capability was absent
+   before and present after; otherwise it fails with `GainClaimFailure`.
+3. **One-way changes are flagged.** Refactorings declared without a
+   matching adjoint counterpart surface as
+   [`AP-029 MissedAdjoint`](./anti-patterns/mtac.md#ap-029).
 
 ## 10. Cross-references
 
-- [Counterfactual reasoning](./counterfactual.md) — the
-  underlying machinery for non-destructive evaluation.
-- [MTAC](./mtac.md) — the modal-temporal vocabulary
-  `Counterfactually(P)` shares with the counterfactual engine.
-- [Audit protocol](./audit-protocol.md) — the `--adjunctions`
-  gate runner.
-- [Anti-pattern overview](./anti-patterns/overview.md) — the
-  catalog the adjunction analyzer cooperates with.
+- [Counterfactual reasoning](./counterfactual.md) — non-destructive
+  evaluation of architectural propositions across alternative shapes.
+- [MTAC](./mtac.md) — `AdjunctionWitness`, `ArchProposition`, and the
+  modal-temporal primitives shared with the adjunction analyzer.
+- [Audit protocol](./audit-protocol.md) — the `--adjunctions` gate runner.
+- [Anti-pattern overview](./anti-patterns/overview.md) — the 46-pattern
+  catalog including `AP-029 MissedAdjoint`.

@@ -18,172 +18,163 @@ fields `temporal_samples`, `counterfactual_pairs`,
 
 These patterns therefore fire at the **bundle** phase, when the
 audit gate has access to the full project plus the
-modal-temporal samples the developer / audit harness supplied.
+modal-temporal samples supplied by the audit harness.
 
 This page paraphrases each entry's predicate from
-the canonical anti-pattern catalog and its per-pattern predicates. For the
-catalog's overall structure see
-[Anti-pattern overview](./overview.md). For the MTAC primitives
-themselves see [the MTAC architecture page](../mtac.md).
+`crates/verum_kernel/src/arch_anti_pattern.rs`. For the catalog's
+overall structure see [Anti-pattern overview](./overview.md). For the
+MTAC primitives themselves see [the MTAC architecture page](../mtac.md).
 
 ---
 
 ## AP-027 — TemporalInconsistency {#ap-027}
 
-**Severity:** error · **Phase:** bundle · **Stable since:** v0.2
+**Severity:** error · **Phase:** bundle · **Band:** mtac
 
 **Predicate.** `forall (t1, shape1), (t2, shape2) ∈
 DiagnosticContext.temporal_samples.
 shape1.foundation == shape2.foundation`. Across every pair of
-sampled time-points, the cog's foundation must remain stable.
+sampled time-points (when at least two samples are provided), the cog's
+foundation must remain stable.
 
 **Why it matters.** An MTAC `Always(Φ)` invariant requires `Φ`
 to hold at every future time-point. Foundation stability is the
-canonical instance of this for architecture: a cog that's HoTT
-at t₀ and Cubical at t₁ has effectively two distinct
-architectures, and any theorem cited across the temporal
-boundary loses its meta-theoretic strength.
+canonical instance of this for architecture: a cog that is HoTT
+at `t₀` and Cubical at `t₁` has two distinct meta-theoretic foundations,
+and any theorem cited across the temporal boundary loses its
+meta-theoretic strength.
 
 **Diagnostic.**
 ```text
 ATS-V-AP-027 [error] in cog `my_app.alpha`:
-  Foundation drifts across time samples (detected at Future(1735689600))
+  Foundation drifts across time samples (detected at "future")
   An MTAC `Always(Φ)` invariant requires the foundation to be stable across
   all time points. This cog's temporal samples show foundation drift
   between time points.
 ```
 
 **Remediation.** Either align the foundation across the
-trajectory (pick one foundation and stay), or add an explicit
-`@arch_corpus(foundation_bridge, ...)` that proves the
-foundation-change is meaning-preserving.
+trajectory (keep one foundation across time samples), or declare an
+explicit foundation bridge via `@arch_corpus(foundation_bridges: [...])`
+or `@framework(bridge_corpus, ...)`.
 
 ---
 
 ## AP-028 — CounterfactualBrittleness {#ap-028}
 
-**Severity:** error · **Phase:** bundle · **Stable since:** v0.2
+**Severity:** warning · **Phase:** bundle · **Band:** mtac
 
 **Predicate.** `forall pair ∈
 DiagnosticContext.counterfactual_pairs.
-forall inv ∈ pair.stability_invariants. holds(inv, pair.base) ∧
-holds(inv, pair.alternative)`. Every counterfactual pair's
-stability invariants must hold under both the base and the
-alternative decision.
+!pair.stability_invariants.is_empty()`. Every declared counterfactual
+decision pair must specify at least one stability invariant that is
+evaluated across the base and alternative decisions.
 
-**Why it matters.** Counterfactual brittleness is the
-architectural analogue of "this only works because we chose X" —
-the system passes its tests because of an arbitrary decision,
-and an alternative decision (a different framework choice, a
-different topology) would silently break invariants the audit
-believed were structural.
+**Why it matters.** Counterfactual brittleness is the architectural
+analogue of claiming stability from absence of evidence: a decision swap
+with an empty `stability_invariants` list asserts nothing about what
+survives when an alternative decision is chosen.
 
-**Remediation.** Either generalise the cog so the invariants
-hold under both decisions (the architectural fix), or remove
-the invariant from the counterfactual pair's contract (the
-declaration fix — admit the brittleness honestly).
+**Remediation.** Populate `stability_invariants` on each
+`CounterfactualPair` (for example `[ArchProposition.PublicApiUnchanged,
+ArchProposition.FoundationStable]`) and verify that every listed
+invariant holds under both decisions via the counterfactual evaluator.
 
 ---
 
 ## AP-029 — MissedAdjoint {#ap-029}
 
-**Severity:** error · **Phase:** bundle · **Stable since:** v0.2
+**Severity:** warning · **Phase:** bundle · **Band:** mtac
 
-**Predicate.** `forall refactor ∈
-DiagnosticContext.refactorings_without_adjoint.
-exists adjoint(refactor)`. Every claimed refactoring must have
-its inverse adjoint pair declared (per `AdjunctionWitness` in
-[`arch_mtac`](../mtac.md)).
+**Predicate.** `DiagnosticContext.refactorings_without_adjoint.is_empty()`.
+Every declared refactoring must have its inverse adjoint pair declared
+(via `AdjunctionWitness` in [`core.architecture.mtac`](../mtac.md)).
 
 **Why it matters.** Refactorings are functors `F: Old → New`.
 A refactoring without its right-adjoint `G: New → Old` cannot
 be undone — the architecture loses optionality. Every
-canonical refactoring (Inline ⊣ Extract, Specialise ⊣
-Generalise, Decompose ⊣ Compose, Strengthen ⊣ Weaken) is an
-adjoint pair; declaring only one half is an oversight.
+canonical refactoring (`Inline ⊣ Extract`, `Specialise ⊣ Generalise`,
+`Decompose ⊣ Compose`, `Strengthen ⊣ Weaken`) is an adjoint pair;
+declaring only one half violates the reversibility discipline.
 
-**Remediation.** Add the inverse functor to the refactoring
-declaration. The [`AdjunctionWitness`](../adjunctions) carries
-the `forward_name`, `backward_name`, plus the `preserved` /
-`gained` property lists.
+**Remediation.** Pair each refactoring with its adjoint counterpart in
+[`AdjunctionWitness`](../adjunctions) (`forward_name`, `backward_name`,
+`preserved`, and `gained`), or mark the evolution explicitly as
+irreversible (`Reversibility.Irreversible`).
 
 ---
 
 ## AP-030 — UniversalPropertyViolation {#ap-030}
 
-**Severity:** hint · **Phase:** bundle · **Stable since:** v0.2
+**Severity:** error · **Phase:** bundle · **Band:** mtac
 
 **Predicate.** `DiagnosticContext.claimed_universal_property.is_some() ⇒
 DiagnosticContext.uniqueness_witness.is_some()`. Every claimed
 universal-property uniqueness must carry a witness.
 
-**Why it matters.** Universal-property claims ("this is THE
+**Why it matters.** Universal-property claims ("this is the
 unique cog satisfying X") are stronger than existential
-claims; without a uniqueness witness, the claim is a category
-error.
+claims; without a uniqueness witness, the cog cannot serve as a
+Yoneda-canonical model.
 
-**Remediation.** Either supply the uniqueness witness (a proof
-term or a structural argument), or weaken the claim to
-existential.
+**Remediation.** Either supply `uniqueness_witness` alongside the
+universal-property claim, or weaken the claim to existential.
 
 ---
 
 ## AP-031 — PhantomEvolution {#ap-031}
 
-**Severity:** error · **Phase:** bundle · **Stable since:** v0.2
+**Severity:** warning · **Phase:** bundle · **Band:** mtac
 
 **Predicate.** `forall e : ArchEvolution ∈
 DiagnosticContext.declared_evolutions.
-satisfiable(e.trigger)`. Every declared evolution path must
-have a satisfiable trigger.
+!e.trigger.is_empty() ∧ e.trigger != "never"`. Every declared evolution
+path must carry a concrete, satisfiable trigger rather than an empty
+string or `"never"`.
 
 **Why it matters.** A phantom evolution is an evolution path
-the architecture *promises* but cannot trigger. The audit
-chronicle would see the evolution as load-bearing for the
-project's roadmap; in fact the system never reaches the
-trigger, so the evolution is dead code.
+the architecture *declares* with a trigger that can never fire. It
+misleads human reviewers and automated tools into assuming an upgrade
+path exists when the system can never reach the trigger.
 
-**Remediation.** Either remove the phantom evolution from the
-declaration, or modify the trigger so it is satisfiable in some
-realistic state.
+**Remediation.** Either provide a concrete trigger condition on the
+`ArchEvolution` entry or remove the evolution declaration.
 
 ---
 
 ## AP-032 — YonedaInequivalentRefactor {#ap-032}
 
-**Severity:** hint · **Phase:** bundle · **Stable since:** v0.2
+**Severity:** error · **Phase:** bundle · **Band:** mtac
 
-**Predicate.** `forall refactor.
-yoneda_equivalent(refactor.before, refactor.after) ∨
-declared_observer_change(refactor)`. A refactoring claimed
-"Yoneda-equivalent" must actually preserve every observer
-projection (per
-[`yoneda_equivalent`](../../verification/proofs)) — or, if the
-observer-functor genuinely changes, the refactoring must
-declare that change explicitly.
+**Predicate.** `forall (observer, equivalent) ∈
+DiagnosticContext.yoneda_observer_diff. equivalent == true`, and (under
+the AT-3 closure check `check_yoneda_canonical_roster_complete_v`) every
+claimed `equivalent: true` verdict in `yoneda_verdicts_claimed` must
+cover all five canonical observers (`EndUser`, `PeerCog`, `Stakeholder`,
+`Auditor`, `Adversary`).
 
-**Why it matters.** Yoneda-inequivalence is the strongest form
-of observable architectural change: the cog *appears different*
-to at least one downstream consumer. A refactoring claimed
-"safe" but Yoneda-inequivalent is a hidden breaking change.
+**Why it matters.** By the architectural Yoneda principle, two
+architectures are Yoneda-equivalent iff every canonical observer's
+projection agrees (see [`core.architecture.yoneda`](../../verification/proofs)).
+A refactoring claimed Yoneda-equivalent while changing the projection
+for any observer — or omitting canonical observers from the check — is
+an unsound equivalence claim.
 
-**Remediation.** Either restore Yoneda-equivalence (typically
-by preserving all five canonical observers — `EndUser`,
-`PeerCog`, `Stakeholder`, `Auditor`, `Adversary`), or annotate
-the refactoring as observer-changing and notify downstream
-consumers.
+**Remediation.** Either update the refactoring so all five canonical
+observers (`observer_full_canonical_roster()`) agree, or downgrade the
+claim to a weaker structural relation and notify affected observers.
 
 ---
 
 ## See also
 
-- [Anti-pattern catalog overview](./overview.md) — the indexing
-  page with the full 32-entry table.
+- [Anti-pattern catalog overview](./overview.md) — indexing page with
+  the full 46-entry table and the proof-honesty band (AP-041..AP-046).
 - [Capability / composition core (AP-001..AP-010)](./classical.md)
-- [Boundary / lifecycle / capability ontology (AP-011..AP-026)](./articulation.md)
-- [MTAC architecture page](../mtac.md) — the modal-temporal
-  primitives this band extends.
-- [Adjunctions](../adjunctions.md) — the formal backing for
+- [Boundary / lifecycle / capability ontology + CVE articulation-hygiene (AP-011..AP-026 + AP-033..AP-040)](./articulation.md)
+- [MTAC architecture page](../mtac.md) — modal-temporal primitives
+  extended by this band.
+- [Adjunctions](../adjunctions.md) — formal backing for
   AP-029 `MissedAdjoint`.
-- [Counterfactual reasoning](../counterfactual.md) — the formal
-  backing for AP-028 `CounterfactualBrittleness`.
+- [Counterfactual reasoning](../counterfactual.md) — formal backing for
+  AP-028 `CounterfactualBrittleness`.

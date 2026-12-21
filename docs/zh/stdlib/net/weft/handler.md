@@ -1,16 +1,16 @@
 ---
 sidebar_position: 3
 title: Handler 与 FromRequest 提取器
-description: 通过类型化提取器将 Verum 异步函数转换为 Service。PathParam<T>、QueryParam<T>、Json<T>、BodyText、BodyBytes — 处理器签名中的精化类型化解析。
+description: WeftRequest、Handler、Middleware、Next、catch_panic、FromRequest，以及包括 PathParam<T>、QueryParam<T>、BodyBytes、BodyText 和 Json<T> 在内的内置提取器。
 locale: "zh"
 canonicalId: "stdlib/net/weft/handler"
-canonicalSha256: "fe1f7a90440b6d27"
+canonicalSha256: "42ae7b1b5a879ccb"
 slug: "/zh/docs/stdlib/net/weft/handler"
 ---
 
 # `core.net.weft.handler` + `core.net.weft.json_extractor` {#core-net-weft-handler-core-net-weft-jsonextractor}
 
-处理器层通过类型化提取器将异步函数适配为请求处理逻辑。
+处理器层定义了服务端请求记录、`Handler` 与 `Middleware` 协议以及类型化请求提取器。
 
 源码：`core/net/weft/handler.vr`、`core/net/weft/json_extractor.vr`。
 
@@ -34,6 +34,14 @@ public type WeftRequest is {
 
 ```verum
 implement WeftRequest {
+    public fn new(
+        method: Method,
+        path: Text,
+        raw_query: Maybe<Text>,
+        headers: Headers,
+        body: List<Byte>,
+    ) -> WeftRequest
+    public fn with_peer(self, addr: SocketAddr) -> WeftRequest
     public fn path_param(&self, name: &Text) -> Maybe<&Text>
     public fn path_param_int(&self, name: &Text) -> Maybe<Int>
     public fn query_param(&self, name: &Text) -> Maybe<Text>     // 百分号解码
@@ -68,7 +76,7 @@ public type Middleware is protocol {
 };
 ```
 
-从 `core.net.weft.handler` 中挂载 `Next`、`Middleware` 与 `catch_panic`。中间件可以立即返回响应，也可以将请求传递给 `next.call(req).await`。后者会消耗该延续（continuation）。对同一个值进行第二次调用属于类型错误。
+从 `core.net.weft.handler` 中挂载 `Next`、`Middleware` 与 `catch_panic`。`Next` 声明为 `public type affine Next`，因此中间件可以立即返回响应，也可以将请求传递给 `next.call(req).await`。调用 `next.call(req).await` 会消耗该延续（continuation）；对同一个值进行第二次调用属于类型错误。
 
 - `Next.new` 接收一个从 `WeftRequest` 到 `Response` 的异步函数。捕获的值会随延续一同传递。
 - `Next.from_handler(handler)` 保留成功响应，并使用 `into_response()` 转换处理器错误。
@@ -83,9 +91,9 @@ public type FromRequest is protocol {
 };
 ```
 
-每个提取器类型都实现 `FromRequest`。该协议是异步的——读取请求体的提取器可以 `await` 请求体缓冲区填满，而从服务中拉取数据的上下文提取器也可以发起 I/O 调用。
+请求体提取器（`BodyBytes`、`BodyText`、`Json<T>`）均实现了 `FromRequest`。该协议是异步的，以便提取器能够等待异步请求体处理或服务查找。
 
-关联类型 `Rejection` 必须实现 `IntoResponse`。这样无需处理器作者编写样板代码即可将格式错误的请求转换为 HTTP 响应——框架会在遇到 `Err(rejection)` 时自动短路返回。
+内置拒绝类型可直接渲染为 HTTP 响应：`ExtractRejection` 实现了 `IntoResponse`，而 `JsonExtractError` 提供了 `into_response(self) -> Response`。处理器对请求调用 `from_request`（或具名辅助函数），并通过 `rej.into_response()` 将 `Result.Err(rej)` 转换为响应。
 
 ## 内置提取器 {#built-in-extractors}
 
@@ -95,11 +103,12 @@ public type FromRequest is protocol {
 public type PathParam<T> is { value: T };
 
 implement<T> PathParam<T> {
+    public fn new(v: T) -> PathParam<T> { PathParam { value: v } }
     public fn into_inner(self) -> T { self.value }
 }
 ```
 
-用作处理器参数类型。目前按 `T` 单态化（`path_text` / `path_int`）是规范形式；调用点处的显式类型实参（`PathParam.parse<T>(...)`）尚待编译器增强。
+使用类型化辅助函数 `path_text` 和 `path_int` 提取具名路径捕获。关于带谓词检查的路径捕获，请参阅[精化类型化路由](./refined_routes)。
 
 ```verum
 public fn path_text(req: &mut WeftRequest, name: &Text)
@@ -111,7 +120,7 @@ public fn path_int(req: &mut WeftRequest, name: &Text)
 
 ### `QueryParam<T>` {#queryparam}
 
-相同形态，适用于查询字符串：
+查询字符串参数使用 `QueryParam<T>`（提供 `new` 和 `into_inner`）以及对应的辅助函数：
 
 ```verum
 public fn query_text(req: &mut WeftRequest, name: &Text)
@@ -129,43 +138,54 @@ public fn query_int(req: &mut WeftRequest, name: &Text)
 ```verum
 public type BodyBytes is { inner: List<Byte> };
 
+implement BodyBytes {
+    public fn into_inner(self) -> List<Byte> { self.inner }
+    public fn as_slice(&self) -> &[Byte] { self.inner.as_slice() }
+    public fn len(&self) -> Int { self.inner.len() }
+}
+
 implement FromRequest for BodyBytes {
     type Rejection = ExtractRejection;
     async fn from_request(req: &mut WeftRequest) -> Result<BodyBytes, ExtractRejection> {
-        Ok(BodyBytes { inner: req.body.clone() })
+        Result.Ok(BodyBytes { inner: req.body.clone() })
     }
 }
 ```
 
-从历史上的较短名称重命名而来，以避免与 `List<Byte>` 的标准库别名发生冲突。代码生成变体表以简单类型名称为键，因此两个同名标准库类型会相互遮蔽。
+克隆原始请求体字节而不执行 UTF-8 验证。使用 `into_inner`、`as_slice` 或 `len` 检查提取出的字节。
 
 ### `BodyText` — UTF-8 请求体 {#bodytext-utf-8-body}
 
 ```verum
 public type BodyText is { inner: Text };
 
+implement BodyText {
+    public fn into_inner(self) -> Text { self.inner }
+    public fn as_str(&self) -> &Text { &self.inner }
+}
+
 implement FromRequest for BodyText {
     type Rejection = ExtractRejection;
     async fn from_request(req: &mut WeftRequest) -> Result<BodyText, ExtractRejection> {
-        match Text.from_utf8(&req.body) {
-            Ok(t)  => Ok(BodyText { inner: t }),
-            Err(_) => Err(ExtractRejection.InvalidBody("non-UTF8 body")),
+        match Text.from_utf8(req.body_bytes()) {
+            Result.Ok(t)  => Result.Ok(BodyText { inner: t }),
+            Result.Err(_) => Result.Err(ExtractRejection.InvalidBody("non-UTF8 body")),
         }
     }
 }
 ```
 
-在框架边界处验证 UTF-8。处理器收到的是已确保解码完成的 `Text`。
+在提取边界处验证 UTF-8。处理器收到的是有效的 `Text`，可通过 `into_inner()` 或 `as_str()` 访问。
 
 ### `Json<T>` — 类型化 JSON 请求体 {#json-typed-json-body}
 
 Weft 按以下顺序检查每个请求：
 
 1. **Content-Type 检查** — 默认接受 `application/json` 和 `application/*+json`，包括带有 `charset` 参数的媒体类型。缺少请求头会返回 `MissingContentType`。其他媒体类型会返回 `WrongContentType`。
-2. **请求体大小上限** — 由调用方配置（默认 1 MiB）。超出上限返回 `Err(PayloadTooLarge { len, cap })`。
-3. **UTF-8 验证** — 无效字节序列返回 `Err(InvalidUtf8 { offset })`。
-4. **语法解析** — `core.encoding.json.parse`。错误返回 `Err(ParseError { json_err })`。
-5. **类型导向物化** — 通过 `JsonDeserialize<T>` 协议调用 `T.from_json(value, path)`。精化类型违规会作为 `Err(RefinementViolation { reason, path })` 冒泡。
+2. **请求体大小上限** — 由调用方配置（默认 1 MiB）。超出上限返回 `Result.Err(PayloadTooLarge { len, cap })`。
+3. **UTF-8 验证** — 无效字节序列返回 `Result.Err(InvalidUtf8 { offset })`。
+4. **语法解析** — `core.encoding.json.parse`。错误返回 `Result.Err(ParseError { json_err })`。
+5. **类型导向物化** — 通过 `JsonDeserialize<T>` 协议调用 `T.from_json(value, path)`。精化类型违规会作为 `Result.Err(RefinementViolation { reason, path })` 冒泡。
 
 对于带有 `application/json` 请求头且请求体为 `73` 的请求，await `Json<Int>.from_request` 会得到一个其 `into_inner()` 返回 `73` 的值。对于带有 `text/plain` 请求头的同一请求体，则会返回 `WrongContentType`。
 
@@ -183,14 +203,14 @@ implement<T> FromRequest for Json<T>
     type Rejection = JsonExtractError;
     async fn from_request(req: &mut WeftRequest) -> Result<Json<T>, JsonExtractError> {
         let value = extract_json<T>(req, JsonExtractorConfig.default())?;
-        Ok(Json { inner: value })
+        Result.Ok(Json { inner: value })
     }
 }
 ```
 
 #### `JsonExtractorConfig` {#jsonextractorconfig}
 
-默认配置接受 `application/json` 与 `application/*+json`，要求存在 Content-Type 请求头，并将请求体大小限制为 1 MiB。使用 `with_max_body_bytes` 设置不同的上限。当应当允许缺少该请求头时，使用 `relaxed_content_type()`。通过按值传递将配置传给 `extract_json`。它的三项设置可在多次请求之间复制并复用。
+默认配置接受 `application/json` 与 `application/*+json`，要求存在 Content-Type 请求头，并将请求体大小限制为 1 MiB。使用 `with_max_body_bytes` 设置不同的上限。当应当允许缺少该请求头时，使用 `relaxed_content_type()`。通过按值传递将配置传给 `extract_json<T>(req: &WeftRequest, cfg: JsonExtractorConfig)`。由于 `JsonExtractorConfig` 派生了 `Clone` 与 `Copy`，其设置可在多次请求之间复用。
 
 ```verum
 mount core.net.weft.json_extractor.JsonExtractorConfig;
@@ -233,7 +253,7 @@ public type JsonExtractError is
     | RefinementViolation { reason: Text, path: Text };
 ```
 
-每个变体都有一个默认 HTTP 状态码：
+`JsonExtractError.into_response(self) -> Response` 将每个变体渲染为带有默认 HTTP 状态码的 `text/plain; charset=utf-8` 响应：
 
 - `MissingContentType / WrongContentType` -> 415 Unsupported Media Type
 - `PayloadTooLarge` -> 413 Payload Too Large
@@ -244,33 +264,46 @@ public type JsonExtractError is
 
 ## 处理器编写 — 典型形态 {#handler-authoring-typical-shape}
 
+在处理器类型上实现 `Handler`，在 `handle` 内部运行提取器，并将所有拒绝结果转换为 HTTP `Response`：
+
 ```verum
-async fn create_user(
-    Json(input): Json<CreateUserInput>,    // 请求体提取器
-    Ctx(db): Ctx<Database>,                // 依赖注入提取器（接入后）
-) -> Result<Json<User>, ApiError>
-    using [Database]                       // 上下文需求
-{
-    input.validate().map_err(ApiError.Validation)?;
-    let id = db.save(input.into_user()).await
-        .map_err(|e| ApiError.Internal(f"{e}"))?;
-    Ok(Json { inner: User { id, ..input.into_user() } })
+mount core.net.http.Response;
+mount core.net.weft.error.{IntoResponse, WeftError};
+mount core.net.weft.handler.{Handler, WeftRequest, path_int};
+mount core.net.weft.json_extractor.{JsonExtractorConfig, extract_json};
+mount core.net.weft.response_ext.resp_text;
+
+type UpdateScoreHandler is ();
+
+implement Handler for UpdateScoreHandler {
+    type Error = WeftError;
+
+    async fn handle(&self, mut req: WeftRequest) -> Result<Response, WeftError> {
+        let user_id = match path_int(&mut req, &"id") {
+            Result.Ok(p) => p.into_inner(),
+            Result.Err(rej) => return Result.Ok(rej.into_response()),
+        };
+        let score = match extract_json<Int>(&req, JsonExtractorConfig.default()) {
+            Result.Ok(v) => v,
+            Result.Err(err) => return Result.Ok(err.into_response()),
+        };
+        Result.Ok(resp_text(f"updated user {user_id} to {score}"))
+    }
 }
 ```
 
-编译器承担了繁重的工作：
-
-- `Json<CreateUserInput>` — `from_request` 执行五道检查门控。
-- `Ctx<Database>` — 针对当前活跃的 `provide` 链执行上下文查找。
-- `using [Database]` — `Database` 能力贯穿整个调用。
-- `Result<Json<User>, ApiError>` — 成功结果序列化为 JSON，错误通过 `IntoResponse for ApiError` 处理。
-
-如果你忘记声明 `using [Database]` 却尝试调用 `db.save(...)`，编译器会拒绝该代码。如果 `ApiError` 未实现 `IntoResponse`，框架就无法构造响应——同样会产生编译错误。
+由于 `Handler.Error` 具有 `IntoResponse` 约束，处理器既可以使用默认的 `WeftError`，也可以定义实现了 `IntoResponse` 的领域错误类型。路由器与 `Next.from_handler` 会在 HTTP 边界处通过 `into_response()` 转换返回的错误。
 
 ## `ClosureHandler<F>` — 作为处理器的临时闭包 {#closurehandler-ad-hoc-closures-as-handlers}
 
 ```verum
 public type ClosureHandler<F> is { f: F };
+
+implement<F> ClosureHandler<F> {
+    public fn new(f: F) -> ClosureHandler<F> {
+        ClosureHandler { f: f }
+    }
+}
 
 implement<F> Handler for ClosureHandler<F>
     where F: fn(WeftRequest) -> Result<Response, WeftError>
@@ -281,18 +314,18 @@ implement<F> Handler for ClosureHandler<F>
 }
 ```
 
-适用于测试与快速原型开发。生产环境处理器应当是具名函数，以便于追踪。
+适用于处理器实现体为同步逻辑的测试与快速原型开发。生产环境处理器应直接在具名类型上实现 `Handler`，以支持异步实现体、自定义错误类型和可追踪性。
 
 ## 与主流框架的对比 {#comparison-with-mainstream-frameworks}
 
 | 维度 | 主流 axum 风格 | Weft |
 |---|---|---|
-| 提取器机制 | 借助宏魔法的 `FromRequest` trait | `FromRequest` 协议加 `meta fn` |
-| 精化类型化参数 | 运行时新类型（newtype） | 经 SMT 验证的 `where` 子句 |
-| `Json<T>` 类型化错误 | 单一变体 `JsonRejection` | 七个变体，分别对应 400 / 413 / 415 / 422 |
-| 精化违规返回 422 | 手动处理 | 自动处理 |
-| 处理器签名派生 Service | 过程宏 | `meta fn Weft.handler(...)` |
-| 计算属性类型化处理器 | 无 | `using [Database]` 与计算属性 |
+| 提取器机制 | 带元组处理器实现的 `FromRequest` trait | `FromRequest` 协议（`BodyBytes`、`BodyText`、`Json<T>`）加具名辅助函数（`path_text`、`path_int`、`query_*`、`extract_json`） |
+| 精化类型化参数 | 自定义新类型（newtype）包装 | `PathRefinement<T>`（`refined_path_int`、`refined_path_text`）与 `JsonExtractError.RefinementViolation` |
+| `Json<T>` 类型化错误 | 单一拒绝枚举 | 七个变体，分别映射至 400 / 413 / 415 / 422 状态码 |
+| 精化违规返回 422 | 手动状态码映射 | 内置于 `JsonExtractError.into_response()` |
+| 中间件延续 | 函数包装器 / `Next` 结构体 | 强制单次消费的仿射 `Next` 类型 |
+| 依赖注入 | 提取器包装（`State<T>`、`Extension<T>`） | Verum 函数上的显式 `using [...]` 上下文子句 |
 
 ## 相关文档 {#related-documentation}
 

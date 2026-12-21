@@ -5,188 +5,182 @@ description: "Das MTAC-Band: temporale Inkonsistenz, kontrafaktische Fragilität
 slug: "/de/docs/architecture-types/anti-patterns/mtac"
 locale: "de"
 canonicalId: "architecture-types/anti-patterns/mtac"
-canonicalSha256: "17c16c0fdacbb116"
+canonicalSha256: "3b2324d7d1768f48"
 ---
 
 # Modal-temporale Anti-Patterns (AP-027 .. AP-032) {#modal-temporal-anti-patterns-ap-027-ap-032}
 
 Band 3 deckt architektonische Defekte im **modal-temporalen
-Architekturkalkül** ab (gemäß Spec §20–§23). Patterns in diesem Band
-benötigen über das `Shape` des Cogs hinaus weitere Eingaben —
-insbesondere die [`DiagnosticContext`](../../reference/glossary)-Felder
-`temporal_samples`, `counterfactual_pairs`,
-`refactorings_without_adjoint`, `claimed_universal_property` /
-`uniqueness_witness`, `declared_evolutions` und
+Architekturkalkül** ab (gemäß Spec §20–§23). Patterns in diesem Band benötigen
+über das `Shape` des Cogs hinaus weitere Eingaben — insbesondere die
+[`DiagnosticContext`](../../reference/glossary)-Felder `temporal_samples`,
+`counterfactual_pairs`, `refactorings_without_adjoint`,
+`claimed_universal_property` / `uniqueness_witness`, `declared_evolutions` und
 `yoneda_observer_diff`.
 
-Diese Patterns lösen daher in der Phase **bundle** aus, sobald das
-Audit-Gate Zugriff auf das vollständige Projekt sowie die vom Entwickler
-bzw. der Audit-Harness bereitgestellten modal-temporalen Stichproben hat.
+Diese Patterns lösen daher in der Phase **bundle** aus, sobald das Audit-Gate
+Zugriff auf das vollständige Projekt sowie die von der Audit-Harness
+bereitgestellten modal-temporalen Stichproben hat.
 
-Diese Seite paraphrasiert das Prädikat jedes Eintrags aus dem
-kanonischen Anti-Pattern-Katalog und seinen Prädikaten pro Pattern. Für
-die Gesamtstruktur des Katalogs siehe
-[Anti-Pattern-Übersicht](./overview.md). Für die MTAC-Primitive selbst
-siehe [die MTAC-Architekturseite](../mtac.md).
+Diese Seite paraphrasiert das Prädikat jedes Eintrags aus
+`crates/verum_kernel/src/arch_anti_pattern.rs`. Für die Gesamtstruktur des
+Katalogs siehe [Anti-Pattern-Übersicht](./overview.md). Für die MTAC-Primitive
+selbst siehe [die MTAC-Architekturseite](../mtac.md).
 
 ---
 
 ## AP-027 — TemporalInconsistency {#ap-027}
 
-**Schweregrad:** Fehler · **Phase:** bundle · **Stabil seit:** v0.2
+**Schweregrad:** Fehler · **Phase:** bundle · **Band:** mtac
 
 **Prädikat.** `forall (t1, shape1), (t2, shape2) ∈
 DiagnosticContext.temporal_samples.
 shape1.foundation == shape2.foundation`. Über jedes Paar abgetasteter
-Zeitpunkte hinweg muss das Fundament des Cogs stabil bleiben.
+Zeitpunkte hinweg (sofern mindestens zwei Stichproben vorliegen) muss das
+Fundament des Cogs stabil bleiben.
 
-**Warum das wichtig ist.** Eine MTAC-Invariante `Always(Φ)` erfordert,
-dass `Φ` zu jedem zukünftigen Zeitpunkt gilt. Fundamentstabilität ist die
-kanonische Instanz hiervon für Architektur: Ein Cog, das zu t₀ HoTT und
-zu t₁ Cubical ist, hat faktisch zwei verschiedene Architekturen, und
-jedes über die Zeitgrenze hinweg zitierte Theorem verliert seine
-metatheoretische Stärke.
+**Warum das wichtig ist.** Eine MTAC-Invariante `Always(Φ)` erfordert, dass `Φ`
+zu jedem zukünftigen Zeitpunkt gilt. Fundamentstabilität ist die kanonische
+Instanz hiervon für Architektur: Ein Cog, das zu `t₀` HoTT und zu `t₁` Cubical
+ist, besitzt zwei verschiedene metatheoretische Fundamente, und jedes über die
+Zeitgrenze hinweg zitierte Theorem verliert seine metatheoretische Stärke.
 
 **Diagnose.**
 ```text
 ATS-V-AP-027 [error] in cog `my_app.alpha`:
-  Foundation drifts across time samples (detected at Future(1735689600))
+  Foundation drifts across time samples (detected at "future")
   An MTAC `Always(Φ)` invariant requires the foundation to be stable across
   all time points. This cog's temporal samples show foundation drift
   between time points.
 ```
 
-**Behebung.** Gleichen Sie entweder das Fundament über die Trajektorie
-hinweg an (wählen Sie ein Fundament und bleiben Sie dabei) oder fügen Sie
-ein explizites `@arch_corpus(foundation_bridge, ...)` hinzu, das beweist,
-dass die Fundamentänderung bedeutungserhaltend ist.
+**Behebung.** Gleichen Sie entweder das Fundament über die Trajektorie hinweg
+an (behalten Sie ein Fundament über alle Zeitstichproben bei) oder deklarieren
+Sie eine explizite Fundament-Brücke über
+`@arch_corpus(foundation_bridges: [...])` oder `@framework(bridge_corpus, ...)`.
 
 ---
 
 ## AP-028 — CounterfactualBrittleness {#ap-028}
 
-**Schweregrad:** Fehler · **Phase:** bundle · **Stabil seit:** v0.2
+**Schweregrad:** Warnung · **Phase:** bundle · **Band:** mtac
 
 **Prädikat.** `forall pair ∈
 DiagnosticContext.counterfactual_pairs.
-forall inv ∈ pair.stability_invariants. holds(inv, pair.base) ∧
-holds(inv, pair.alternative)`. Die Stabilitätsinvarianten jedes
-kontrafaktischen Paares müssen sowohl unter der Basis- als auch unter der
-Alternativentscheidung gelten.
+!pair.stability_invariants.is_empty()`. Jedes deklarierte kontrafaktische
+Entscheidungspaar muss mindestens eine Stabilitätsinvariante angeben, die über
+die Basis- und Alternativentscheidung hinweg ausgewertet wird.
 
-**Warum das wichtig ist.** Kontrafaktische Fragilität ist das
-architektonische Analogon zu „Das funktioniert nur, weil wir X gewählt
-haben“ — das System besteht seine Tests aufgrund einer willkürlichen
-Entscheidung, und eine alternative Entscheidung (eine andere
-Framework-Wahl, eine andere Topologie) würde stillschweigend Invarianten
-brechen, von denen das Audit annahm, sie seien strukturell.
+**Warum das wichtig ist.** Kontrafaktische Fragilität ist das architektonische
+Analogon dazu, Stabilität aus dem Fehlen von Evidenz zu behaupten: Ein
+Entscheidungstausch mit leerer `stability_invariants`-Liste sagt nichts darüber
+aus, was erhalten bleibt, wenn eine alternative Entscheidung gewählt wird.
 
-**Behebung.** Verallgemeinern Sie entweder das Cog so, dass die
-Invarianten unter beiden Entscheidungen gelten (die architektonische
-Behebung), oder entfernen Sie die Invariante aus dem Vertrag des
-kontrafaktischen Paares (die Deklarationsbehebung — die Fragilität
-ehrlich einräumen).
+**Behebung.** Befüllen Sie `stability_invariants` auf jedem `CounterfactualPair`
+(zum Beispiel `[ArchProposition.PublicApiUnchanged,
+ArchProposition.FoundationStable]`) und verifizieren Sie über den
+kontrafaktischen Auswerter, dass jede aufgeführte Invariante unter beiden
+Entscheidungen gilt.
 
 ---
 
 ## AP-029 — MissedAdjoint {#ap-029}
 
-**Schweregrad:** Fehler · **Phase:** bundle · **Stabil seit:** v0.2
+**Schweregrad:** Warnung · **Phase:** bundle · **Band:** mtac
 
-**Prädikat.** `forall refactor ∈
-DiagnosticContext.refactorings_without_adjoint.
-exists adjoint(refactor)`. Jedes beanspruchte Refactoring muss sein
-inverses adjungiertes Paar deklariert haben (gemäß `AdjunctionWitness` in
-[`arch_mtac`](../mtac.md)).
+**Prädikat.** `DiagnosticContext.refactorings_without_adjoint.is_empty()`. Jedes
+deklarierte Refactoring muss sein inverses adjungiertes Paar deklariert haben
+(über `AdjunctionWitness` in [`core.architecture.mtac`](../mtac.md)).
 
-**Warum das wichtig ist.** Refactorings sind Funktoren `F: Old → New`.
-Ein Refactoring ohne seinen Rechtsadjungierten `G: New → Old` kann nicht
-rückgängig gemacht werden — die Architektur verliert an Optionalität.
-Jedes kanonische Refactoring (Inline ⊣ Extract, Specialise ⊣
-Generalise, Decompose ⊣ Compose, Strengthen ⊣ Weaken) ist ein
-Adjungiertenpaar; nur eine Hälfte zu deklarieren ist ein Versäumnis.
+**Warum das wichtig ist.** Refactorings sind Funktoren `F: Old → New`. Ein
+Refactoring ohne seinen Rechtsadjungierten `G: New → Old` kann nicht rückgängig
+gemacht werden — die Architektur verliert an Optionalität. Jedes kanonische
+Refactoring (`Inline ⊣ Extract`, `Specialise ⊣ Generalise`,
+`Decompose ⊣ Compose`, `Strengthen ⊣ Weaken`) ist ein Adjungiertenpaar; nur
+eine Hälfte zu deklarieren verletzt die Reversibilitätsdisziplin.
 
-**Behebung.** Fügen Sie den inversen Funktor der Refactoring-Deklaration
-hinzu. Der [`AdjunctionWitness`](../adjunctions) trägt `forward_name`,
-`backward_name` sowie die Eigenschaftslisten `preserved` / `gained`.
+**Behebung.** Paaren Sie jedes Refactoring mit seinem adjungierten Gegenstück
+in [`AdjunctionWitness`](../adjunctions) (`forward_name`, `backward_name`,
+`preserved` und `gained`) oder markieren Sie die Evolution explizit als
+unumkehrbar (`Reversibility.Irreversible`).
 
 ---
 
 ## AP-030 — UniversalPropertyViolation {#ap-030}
 
-**Schweregrad:** Hinweis · **Phase:** bundle · **Stabil seit:** v0.2
+**Schweregrad:** Fehler · **Phase:** bundle · **Band:** mtac
 
 **Prädikat.** `DiagnosticContext.claimed_universal_property.is_some() ⇒
-DiagnosticContext.uniqueness_witness.is_some()`. Jede beanspruchte
-Eindeutigkeit einer universellen Eigenschaft muss einen Zeugen mitführen.
+DiagnosticContext.uniqueness_witness.is_some()`. Jede beanspruchte Eindeutigkeit
+einer universellen Eigenschaft muss einen Zeugen mitführen.
 
-**Warum das wichtig ist.** Behauptungen universeller Eigenschaften
-(„Dies ist DAS eindeutige Cog, das X erfüllt“) sind stärker als
-Existenzbehauptungen; ohne Eindeutigkeitszeugen ist die Behauptung ein
-Kategorienfehler.
+**Warum das wichtig ist.** Behauptungen universeller Eigenschaften („Dies ist
+das eindeutige Cog, das X erfüllt“) sind stärker als Existenzbehauptungen; ohne
+Eindeutigkeitszeugen kann das Cog nicht als Yoneda-kanonisches Modell dienen.
 
-**Behebung.** Liefern Sie entweder den Eindeutigkeitszeugen (einen
-Beweis-Term oder ein strukturelles Argument) oder schwächen Sie die
-Behauptung zu einer Existenzaussage ab.
+**Behebung.** Liefern Sie entweder `uniqueness_witness` zusammen mit der
+Behauptung der universellen Eigenschaft oder schwächen Sie die Behauptung zu
+einer Existenzaussage ab.
 
 ---
 
 ## AP-031 — PhantomEvolution {#ap-031}
 
-**Schweregrad:** Fehler · **Phase:** bundle · **Stabil seit:** v0.2
+**Schweregrad:** Warnung · **Phase:** bundle · **Band:** mtac
 
 **Prädikat.** `forall e : ArchEvolution ∈
 DiagnosticContext.declared_evolutions.
-satisfiable(e.trigger)`. Jeder deklarierte Evolutionspfad muss einen
-erfüllbaren Auslöser haben.
+!e.trigger.is_empty() ∧ e.trigger != "never"`. Jeder deklarierte Evolutionspfad
+muss einen konkreten, erfüllbaren Auslöser tragen statt einer leeren
+Zeichenkette oder `"never"`.
 
-**Warum das wichtig ist.** Eine Phantom-Evolution ist ein
-Evolutionspfad, den die Architektur *verspricht*, aber nicht auslösen
-kann. Die Audit-Chronik würde die Evolution als tragend für die Roadmap
-des Projekts betrachten; tatsächlich erreicht das System den Auslöser nie,
-sodass die Evolution toter Code ist.
+**Warum das wichtig ist.** Eine Phantom-Evolution ist ein Evolutionspfad, den
+die Architektur mit einem Auslöser *deklariert*, der niemals feuern kann. Sie
+verleitet menschliche Prüfer und automatisierte Werkzeuge zu der Annahme, es
+existiere ein Upgrade-Pfad, obwohl das System den Auslöser niemals erreichen
+kann.
 
-**Behebung.** Entfernen Sie entweder die Phantom-Evolution aus der
-Deklaration oder ändern Sie den Auslöser so, dass er in einem
-realistischen Zustand erfüllbar ist.
+**Behebung.** Geben Sie entweder eine konkrete Auslöserbedingung für den
+`ArchEvolution`-Eintrag an oder entfernen Sie die Evolutionsdeklaration.
 
 ---
 
 ## AP-032 — YonedaInequivalentRefactor {#ap-032}
 
-**Schweregrad:** Hinweis · **Phase:** bundle · **Stabil seit:** v0.2
+**Schweregrad:** Fehler · **Phase:** bundle · **Band:** mtac
 
-**Prädikat.** `forall refactor.
-yoneda_equivalent(refactor.before, refactor.after) ∨
-declared_observer_change(refactor)`. Ein Refactoring, das beansprucht,
-„Yoneda-äquivalent“ zu sein, muss tatsächlich jede Beobachterprojektion
-erhalten (gemäß [`yoneda_equivalent`](../../verification/proofs)) — oder,
-falls sich der Beobachter-Funktor tatsächlich ändert, muss das
-Refactoring diese Änderung explizit deklarieren.
+**Prädikat.** `forall (observer, equivalent) ∈
+DiagnosticContext.yoneda_observer_diff. equivalent == true`, und (unter der
+AT-3-Abschlussprüfung `check_yoneda_canonical_roster_complete_v`) muss jedes
+beanspruchte Urteil `equivalent: true` in `yoneda_verdicts_claimed` alle fünf
+kanonischen Beobachter (`EndUser`, `PeerCog`, `Stakeholder`, `Auditor`,
+`Adversary`) abdecken.
 
-**Warum das wichtig ist.** Yoneda-Inäquivalenz ist die stärkste Form
-beobachtbarer architektonischer Veränderung: Das Cog *erscheint*
-mindestens einem nachgelagerten Konsumenten *anders*. Ein als „sicher“
-behauptetes, aber Yoneda-inäquivalentes Refactoring ist eine versteckte
-inkompatible Änderung.
+**Warum das wichtig ist.** Nach dem architektonischen Yoneda-Prinzip sind zwei
+Architekturen genau dann Yoneda-äquivalent, wenn die Projektionen aller
+kanonischen Beobachter übereinstimmen (siehe
+[`core.architecture.yoneda`](../../verification/proofs)). Ein Refactoring, das
+als Yoneda-äquivalent beansprucht wird, während es die Projektion für einen
+Beobachter verändert — oder kanonische Beobachter in der Prüfung auslässt —,
+ist eine unkorrekte Äquivalenzbehauptung.
 
-**Behebung.** Stellen Sie entweder die Yoneda-Äquivalenz wieder her
-(typischerweise durch Erhaltung aller fünf kanonischen Beobachter —
-`EndUser`, `PeerCog`, `Stakeholder`, `Auditor`, `Adversary`) oder
-annotieren Sie das Refactoring als beobachterverändernd und
-benachrichtigen Sie nachgelagerte Konsumenten.
+**Behebung.** Aktualisieren Sie entweder das Refactoring so, dass alle fünf
+kanonischen Beobachter (`observer_full_canonical_roster()`) übereinstimmen,
+oder stufen Sie die Behauptung auf eine schwächere strukturelle Relation herab
+und benachrichtigen Sie betroffene Beobachter.
 
 ---
 
 ## Siehe auch {#see-also}
 
-- [Übersicht des Anti-Pattern-Katalogs](./overview.md) — die
-  Übersichtsseite mit der vollständigen 32-Einträge-Tabelle.
+- [Übersicht des Anti-Pattern-Katalogs](./overview.md) — Übersichtsseite mit
+  der vollständigen 46-Einträge-Tabelle und dem Band für Beweisehrlichkeit
+  (AP-041..AP-046).
 - [Capability- und Kompositionskern (AP-001..AP-010)](./classical.md)
-- [Grenz-/Lifecycle-/Capability-Ontologie (AP-011..AP-026)](./articulation.md)
-- [MTAC-Architekturseite](../mtac.md) — die modal-temporalen Primitive,
-  die dieses Band erweitert.
-- [Adjunktionen](../adjunctions.md) — die formale Grundlage für
-  AP-029 `MissedAdjoint`.
-- [Kontrafaktisches Schließen](../counterfactual.md) — die formale
-  Grundlage für AP-028 `CounterfactualBrittleness`.
+- [Grenz-/Lifecycle-/Capability-Ontologie + CVE-Artikulationshygiene (AP-011..AP-026 + AP-033..AP-040)](./articulation.md)
+- [MTAC-Architekturseite](../mtac.md) — die modal-temporalen Primitive, die
+  dieses Band erweitert.
+- [Adjunktionen](../adjunctions.md) — formale Grundlage für AP-029
+  `MissedAdjoint`.
+- [Kontrafaktisches Schließen](../counterfactual.md) — formale Grundlage für
+  AP-028 `CounterfactualBrittleness`.

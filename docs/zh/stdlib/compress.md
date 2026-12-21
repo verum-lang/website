@@ -4,7 +4,7 @@ description: Gzip、原始 DEFLATE、zlib、LZ4、Brotli 与 Zstd 压缩、有�
 status: regression-only
 locale: "zh"
 canonicalId: "stdlib/compress"
-canonicalSha256: "b7028e4b3c1651be"
+canonicalSha256: "4a47c0ada1a1a414"
 slug: "/zh/docs/stdlib/compress"
 ---
 
@@ -80,7 +80,7 @@ Gzip 解码会校验文件头、可选头字段、头 CRC（若存在）、载�
 | `BufferTooSmall { need, have }` | 固定输出存储空间不足时声明的错误。 |
 | `InvalidLevel { algo, level }` | 无效编码器压缩级别时声明的错误。 |
 | `DictionaryMismatch` | 不兼容或不可用的字典。 |
-| `IoFailure(Text)` | 声明的 I/O 错误载体。 |
+| `IoFailure(Text)` | I/O 错误或大小溢出载体（例如 `Zstd.encode` 中的大小检查）。 |
 
 zlib 和 LZ4 接口不接受预设字典。声明了预设字典的流会以 `DictionaryMismatch` 失败。
 
@@ -123,7 +123,7 @@ Verum 实现对 gzip 使用 CRC32，对 zlib 使用 Adler-32，对 LZ4 使用 XX
 
 ## 协议与分发 {#protocol-and-dispatch}
 
-`Codec` 声明了一个 `ALGORITHM` 关联常量以及 `encode` 和 `decode` 方法。编码接收一个压缩级别；解码接收一个输出上限。两者均接受字节切片与可变输出列表，并通过 `Result<Int, CompressError>` 返回追加的字节数。
+`Codec` 声明了一个 `ALGORITHM` 关联常量以及 `encode` 和 `decode` 方法。编码接收一个压缩级别；解码接收一个输出上限。两者均接受字节切片与可变输出列表，并通过 `Result<Int, CompressError>` 返回追加的字节数。内置编解码器单元类型（`Gzip`、`Deflate`、`Zlib`、`Brotli`、`Zstd`、`Lz4`）以固有项形式公开 `ALGORITHM`、`encode` 和 `decode`，而不是通过 `implement Codec for ...` 块。
 
 向自由函数 `encode` 和 `decode` 传入一个 `Algorithm`，即可在运行时选择编解码器。使用 `Algorithm.Identity` 时，两个函数都会将输入字节追加到现有目标列表。解码要求正数上限；如果输入超出该上限，可匹配 `CompressError.OutputTooLarge { limit }` 读取所提供的上限值，此时目标列表仍精确保留其原有字节。
 

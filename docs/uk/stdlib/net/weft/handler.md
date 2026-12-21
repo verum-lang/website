@@ -1,17 +1,17 @@
 ---
 sidebar_position: 3
 title: "Обробник і екстрактори FromRequest"
-description: "Перетворюйте асинхронні функції Verum на сервіси через типізовані екстрактори. PathParam<T>, QueryParam<T>, Json<T>, BodyText, BodyBytes — парсинг із типами-уточненнями у сигнатурах обробників."
+description: "WeftRequest, Handler, Middleware, Next, catch_panic, FromRequest і вбудовані екстрактори, включно з PathParam<T>, QueryParam<T>, BodyBytes, BodyText і Json<T>."
 locale: "uk"
 canonicalId: "stdlib/net/weft/handler"
-canonicalSha256: "fe1f7a90440b6d27"
+canonicalSha256: "42ae7b1b5a879ccb"
 slug: "/uk/docs/stdlib/net/weft/handler"
 ---
 
 # `core.net.weft.handler` + `core.net.weft.json_extractor` {#core-net-weft-handler-core-net-weft-jsonextractor}
 
-Шар обробників адаптує асинхронні функції до обробки запитів через
-типізовані екстрактори.
+Шар обробників визначає серверний запис запиту, протоколи `Handler` та
+`Middleware`, а також типізовані екстрактори запитів.
 
 Джерела: `core/net/weft/handler.vr`,
 `core/net/weft/json_extractor.vr`.
@@ -40,6 +40,14 @@ public type WeftRequest is {
 
 ```verum
 implement WeftRequest {
+    public fn new(
+        method: Method,
+        path: Text,
+        raw_query: Maybe<Text>,
+        headers: Headers,
+        body: List<Byte>,
+    ) -> WeftRequest
+    public fn with_peer(self, addr: SocketAddr) -> WeftRequest
     public fn path_param(&self, name: &Text) -> Maybe<&Text>
     public fn path_param_int(&self, name: &Text) -> Maybe<Int>
     public fn query_param(&self, name: &Text) -> Maybe<Text>     // percent-декодований
@@ -82,8 +90,9 @@ public type Middleware is protocol {
 ```
 
 Підключіть `Next`, `Middleware` і `catch_panic` із `core.net.weft.handler`.
-Проміжне ПЗ може повернути відповідь негайно або передати запит до
-`next.call(req).await`. Останній виклик споживає продовження (continuation). Повторний виклик
+`Next` оголошено як `public type affine Next`, тому проміжне ПЗ може повернути
+відповідь негайно або передати запит до `next.call(req).await`. Виклик
+`next.call(req).await` споживає продовження (continuation); повторний виклик
 для того самого значення є помилкою типів.
 
 - `Next.new` приймає асинхронну функцію з `WeftRequest` у `Response`.
@@ -103,15 +112,15 @@ public type FromRequest is protocol {
 };
 ```
 
-Кожен тип екстрактора реалізує `FromRequest`. Протокол є
-асинхронним — екстрактор, що зчитує тіло, може очікувати через `await` заповнення
-буфера тіла, а екстрактор контексту, що звертається до сервісу, може
-виконувати операції введення-виведення.
+Екстрактори тіла (`BodyBytes`, `BodyText`, `Json<T>`) реалізують `FromRequest`.
+Протокол є асинхронним, щоб екстрактори могли очікувати через `await` асинхронне
+опрацювання тіла або звернення до сервісів.
 
-Асоційований тип `Rejection` повинен реалізовувати `IntoResponse`. Саме так
-некоректні запити перетворюються на HTTP-відповіді без
-шаблонного коду з боку автора обробника — фреймворк автоматично перериває обробку
-при `Err(rejection)`.
+Вбудовані типи відмов безпосередньо перетворюються на HTTP-відповіді:
+`ExtractRejection` реалізує `IntoResponse`, а `JsonExtractError`
+надає `into_response(self) -> Response`. Обробники викликають `from_request`
+(або іменовану допоміжну функцію) на запиті й перетворюють `Result.Err(rej)`
+за допомогою `rej.into_response()`.
 
 ## Вбудовані екстрактори {#built-in-extractors}
 
@@ -121,14 +130,14 @@ public type FromRequest is protocol {
 public type PathParam<T> is { value: T };
 
 implement<T> PathParam<T> {
+    public fn new(v: T) -> PathParam<T> { PathParam { value: v } }
     public fn into_inner(self) -> T { self.value }
 }
 ```
 
-Використовується як тип аргументу обробника. Наразі канонічною формою є
-мономорфізація для кожного `T` (`path_text` / `path_int`); явні аргументи типу
-в місці виклику (`PathParam.parse<T>(...)`) очікують на
-вдосконалення компілятора.
+Видобувайте іменовані параметри шляху за допомогою типізованих допоміжних функцій
+`path_text` і `path_int`. Про параметри шляху з перевіркою предикатів див.
+[Маршрути з типами-уточненнями](./refined_routes).
 
 ```verum
 public fn path_text(req: &mut WeftRequest, name: &Text)
@@ -140,7 +149,8 @@ public fn path_int(req: &mut WeftRequest, name: &Text)
 
 ### `QueryParam<T>` {#queryparam}
 
-Та сама форма для рядка запиту:
+Параметри рядка запиту використовують `QueryParam<T>` (із методами `new` та `into_inner`)
+і відповідні допоміжні функції:
 
 ```verum
 public fn query_text(req: &mut WeftRequest, name: &Text)
@@ -158,37 +168,46 @@ public fn query_int(req: &mut WeftRequest, name: &Text)
 ```verum
 public type BodyBytes is { inner: List<Byte> };
 
+implement BodyBytes {
+    public fn into_inner(self) -> List<Byte> { self.inner }
+    public fn as_slice(&self) -> &[Byte] { self.inner.as_slice() }
+    public fn len(&self) -> Int { self.inner.len() }
+}
+
 implement FromRequest for BodyBytes {
     type Rejection = ExtractRejection;
     async fn from_request(req: &mut WeftRequest) -> Result<BodyBytes, ExtractRejection> {
-        Ok(BodyBytes { inner: req.body.clone() })
+        Result.Ok(BodyBytes { inner: req.body.clone() })
     }
 }
 ```
 
-Перейменовано з історичної коротшої назви, щоб уникнути колізії з
-псевдонімом стандартної бібліотеки для `List<Byte>`. Таблиця варіантів кодогенерації індексується
-за простим іменем типу, тому два типи стандартної бібліотеки з однаковою назвою
-перекривали б один одного.
+Клонує сире тіло запиту без валідації UTF-8. Використовуйте `into_inner`,
+`as_slice` або `len`, щоб оглянути видобуті байти.
 
 ### `BodyText` — тіло запиту в UTF-8 {#bodytext-utf-8-body}
 
 ```verum
 public type BodyText is { inner: Text };
 
+implement BodyText {
+    public fn into_inner(self) -> Text { self.inner }
+    public fn as_str(&self) -> &Text { &self.inner }
+}
+
 implement FromRequest for BodyText {
     type Rejection = ExtractRejection;
     async fn from_request(req: &mut WeftRequest) -> Result<BodyText, ExtractRejection> {
-        match Text.from_utf8(&req.body) {
-            Ok(t)  => Ok(BodyText { inner: t }),
-            Err(_) => Err(ExtractRejection.InvalidBody("non-UTF8 body")),
+        match Text.from_utf8(req.body_bytes()) {
+            Result.Ok(t)  => Result.Ok(BodyText { inner: t }),
+            Result.Err(_) => Result.Err(ExtractRejection.InvalidBody("non-UTF8 body")),
         }
     }
 }
 ```
 
-Валідує UTF-8 на межі фреймворку. Обробники отримують `Text`
-з гарантованим декодуванням.
+Валідує UTF-8 на межі видобування. Обробники отримують дійсний `Text`,
+доступний через `into_inner()` або `as_str()`.
 
 ### `Json<T>` — типізоване JSON-тіло {#json-typed-json-body}
 
@@ -199,14 +218,14 @@ Weft перевіряє кожен запит у такому порядку.
    Відсутній заголовок дає `MissingContentType`. Інші медіатипи дають
    `WrongContentType`.
 2. **Обмеження розміру тіла** — налаштовується викликачем (усталено 1 МіБ). Перевищення
-   повертає `Err(PayloadTooLarge { len, cap })`.
+   повертає `Result.Err(PayloadTooLarge { len, cap })`.
 3. **Валідація UTF-8** — недійсні послідовності повертають
-   `Err(InvalidUtf8 { offset })`.
+   `Result.Err(InvalidUtf8 { offset })`.
 4. **Синтаксичний розбір** — `core.encoding.json.parse`. Помилки дають
-   `Err(ParseError { json_err })`.
+   `Result.Err(ParseError { json_err })`.
 5. **Типо-керована матеріалізація** — `T.from_json(value, path)`
    через протокол `JsonDeserialize<T>`. Порушення типів-уточнень
-   спливають як `Err(RefinementViolation { reason, path })`.
+   спливають як `Result.Err(RefinementViolation { reason, path })`.
 
 Для запиту із заголовком `application/json` і тілом `73` очікування
 `Json<Int>.from_request` повертає значення, чий `into_inner()` дає `73`.
@@ -226,7 +245,7 @@ implement<T> FromRequest for Json<T>
     type Rejection = JsonExtractError;
     async fn from_request(req: &mut WeftRequest) -> Result<Json<T>, JsonExtractError> {
         let value = extract_json<T>(req, JsonExtractorConfig.default())?;
-        Ok(Json { inner: value })
+        Result.Ok(Json { inner: value })
     }
 }
 ```
@@ -236,8 +255,10 @@ implement<T> FromRequest for Json<T>
 Усталена конфігурація приймає `application/json` та `application/*+json`, вимагає
 заголовок content-type і обмежує тіло до 1 МіБ. Використовуйте `with_max_body_bytes`,
 щоб задати інший ліміт. Використовуйте `relaxed_content_type()`, коли відсутній заголовок
-має прийматися. Передавайте конфігурацію за значенням до `extract_json`. Її
-три налаштування можна копіювати та повторно використовувати між запитами.
+має прийматися. Передавайте конфігурацію за значенням до
+`extract_json<T>(req: &WeftRequest, cfg: JsonExtractorConfig)`. Оскільки
+`JsonExtractorConfig` виводить `Clone` і `Copy`, її налаштування можна
+повторно використовувати між запитами.
 
 ```verum
 mount core.net.weft.json_extractor.JsonExtractorConfig;
@@ -285,7 +306,8 @@ public type JsonExtractError is
     | RefinementViolation { reason: Text, path: Text };
 ```
 
-Кожен варіант має усталений статус HTTP:
+`JsonExtractError.into_response(self) -> Response` формує для кожного варіанта
+відповідь `text/plain; charset=utf-8` із його усталеним статусом HTTP:
 
 - `MissingContentType / WrongContentType` -> 415 Unsupported Media Type
 - `PayloadTooLarge` -> 413 Payload Too Large
@@ -298,37 +320,50 @@ public type JsonExtractError is
 
 ## Написання обробників — типова форма {#handler-authoring-typical-shape}
 
+Реалізуйте `Handler` для типу обробника, викличте екстрактори всередині `handle`
+і перетворіть будь-яку відмову на HTTP-відповідь `Response`:
+
 ```verum
-async fn create_user(
-    Json(input): Json<CreateUserInput>,    // екстрактор тіла
-    Ctx(db): Ctx<Database>,                // DI-екстрактор (коли підключено)
-) -> Result<Json<User>, ApiError>
-    using [Database]                       // вимога контексту
-{
-    input.validate().map_err(ApiError.Validation)?;
-    let id = db.save(input.into_user()).await
-        .map_err(|e| ApiError.Internal(f"{e}"))?;
-    Ok(Json { inner: User { id, ..input.into_user() } })
+mount core.net.http.Response;
+mount core.net.weft.error.{IntoResponse, WeftError};
+mount core.net.weft.handler.{Handler, WeftRequest, path_int};
+mount core.net.weft.json_extractor.{JsonExtractorConfig, extract_json};
+mount core.net.weft.response_ext.resp_text;
+
+type UpdateScoreHandler is ();
+
+implement Handler for UpdateScoreHandler {
+    type Error = WeftError;
+
+    async fn handle(&self, mut req: WeftRequest) -> Result<Response, WeftError> {
+        let user_id = match path_int(&mut req, &"id") {
+            Result.Ok(p) => p.into_inner(),
+            Result.Err(rej) => return Result.Ok(rej.into_response()),
+        };
+        let score = match extract_json<Int>(&req, JsonExtractorConfig.default()) {
+            Result.Ok(v) => v,
+            Result.Err(err) => return Result.Ok(err.into_response()),
+        };
+        Result.Ok(resp_text(f"updated user {user_id} to {score}"))
+    }
 }
 ```
 
-Компілятор бере на себе основну роботу:
-
-- `Json<CreateUserInput>` — `from_request` виконує п'ять перевірок (gates).
-- `Ctx<Database>` — пошук контексту в активному ланцюжку `provide`.
-- `using [Database]` — повноваження `Database` проходить крізь виклик.
-- `Result<Json<User>, ApiError>` — успіх серіалізується як JSON, помилка
-  проходить крізь `IntoResponse for ApiError`.
-
-Якщо ви забудете `using [Database]` і спробуєте викликати `db.save(...)`,
-компілятор відхилить це. Якщо `ApiError` не реалізує
-`IntoResponse`, фреймворк не зможе сформувати відповідь — це також
-помилка компіляції.
+Оскільки `Handler.Error` має обмеження `IntoResponse`, обробник може або
+використовувати усталений `WeftError`, або визначити предметний тип помилки,
+який реалізує `IntoResponse`. Маршрутизатори та `Next.from_handler` перетворюють
+повернуті помилки на межі HTTP через `into_response()`.
 
 ## `ClosureHandler<F>` — довільні замикання як обробники {#closurehandler-ad-hoc-closures-as-handlers}
 
 ```verum
 public type ClosureHandler<F> is { f: F };
+
+implement<F> ClosureHandler<F> {
+    public fn new(f: F) -> ClosureHandler<F> {
+        ClosureHandler { f: f }
+    }
+}
 
 implement<F> Handler for ClosureHandler<F>
     where F: fn(WeftRequest) -> Result<Response, WeftError>
@@ -339,19 +374,21 @@ implement<F> Handler for ClosureHandler<F>
 }
 ```
 
-Корисно для тестів і швидких прототипів. Виробничі обробники варто
-оформлювати як іменовані функції для зручності відстеження.
+Корисно для тестів і швидких прототипів, коли тіло обробника є синхронним.
+Виробничі обробники варто реалізовувати через `Handler` безпосередньо на
+іменованих типах для асинхронних тіл, власних типів помилок і зручності
+відстеження.
 
 ## Порівняння з поширеними фреймворками {#comparison-with-mainstream-frameworks}
 
 | Аспект | Поширений стиль axum | Weft |
 |---|---|---|
-| Механізм екстракторів | Типаж `FromRequest` із магією макросів | Протокол `FromRequest` плюс `meta fn` |
-| Параметри з типами-уточненнями | Newtype часу виконання | Верифікована SMT умова `where` |
-| Типізовані помилки `Json<T>` | Один варіант `JsonRejection` | Сім варіантів, окремі 400 / 413 / 415 / 422 |
-| 422 при порушенні уточнення | Вручну | Автоматично |
-| Сигнатура обробника виводить Service | Процедурний макрос | `meta fn Weft.handler(...)` |
-| Обробник із типізованими властивостями | Немає | `using [Database]` плюс обчислювальні властивості |
+| Механізм екстракторів | Типаж `FromRequest` із реалізаціями обробників-кортежів | Протокол `FromRequest` (`BodyBytes`, `BodyText`, `Json<T>`) плюс іменовані допоміжні функції (`path_text`, `path_int`, `query_*`, `extract_json`) |
+| Параметри з типами-уточненнями | Власні обгортки newtype | `PathRefinement<T>` (`refined_path_int`, `refined_path_text`) та `JsonExtractError.RefinementViolation` |
+| Типізовані помилки `Json<T>` | Єдиний перелік відмов | Сім варіантів з окремими відображеннями статусів 400 / 413 / 415 / 422 |
+| 422 при порушенні уточнення | Ручне зіставлення статусу | Вбудовано в `JsonExtractError.into_response()` |
+| Продовження проміжного ПЗ | Функція-обгортка / структура `Next` | Афінний тип `Next`, що примусово забезпечує одноразове споживання |
+| Впровадження залежностей | Обгортки-екстрактори (`State<T>`, `Extension<T>`) | Явні клаузи контекстів `using [...]` на функціях Verum |
 
 ## Пов'язана документація {#related-documentation}
 

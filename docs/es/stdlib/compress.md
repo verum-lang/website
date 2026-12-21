@@ -4,7 +4,7 @@ description: "Compresión Gzip, DEFLATE sin procesar, zlib, LZ4, Brotli y Zstd, 
 status: regression-only
 locale: "es"
 canonicalId: "stdlib/compress"
-canonicalSha256: "b7028e4b3c1651be"
+canonicalSha256: "4a47c0ada1a1a414"
 slug: "/es/docs/stdlib/compress"
 ---
 
@@ -120,7 +120,7 @@ propia política de recursos.
 | `BufferTooSmall { need, have }` | Error declarado por almacenamiento de salida fijo insuficiente. |
 | `InvalidLevel { algo, level }` | Error declarado para un nivel de codificación no válido. |
 | `DictionaryMismatch` | Un diccionario incompatible o no disponible. |
-| `IoFailure(Text)` | Portador declarado de error de E/S. |
+| `IoFailure(Text)` | Portador de error de E/S o desbordamiento de tamaño (p. ej., comprobaciones de tamaño en `Zstd.encode`). |
 
 Las interfaces de zlib y LZ4 no aceptan ningún diccionario predefinido. Los flujos que declaran
 uno fallan con `DictionaryMismatch`.
@@ -188,7 +188,9 @@ protocolo requiera entramado zlib, seleccione `Algorithm.Zlib` explícitamente.
 `Codec` declara una constante asociada `ALGORITHM` además de los métodos `encode` y
 `decode`. Codificar recibe un nivel; decodificar recibe un límite de salida. Ambos aceptan un
 fragmento de bytes y una lista mutable de salida y devuelven el número de bytes añadidos
-mediante `Result<Int, CompressError>`.
+mediante `Result<Int, CompressError>`. Los tipos unitarios de códec integrados (`Gzip`,
+`Deflate`, `Zlib`, `Brotli`, `Zstd`, `Lz4`) exponen `ALGORITHM`, `encode` y `decode`
+como elementos inherentes en lugar de bloques `implement Codec for ...`.
 
 Pase un `Algorithm` a las funciones libres `encode` y `decode` para seleccionar un
 códec en tiempo de ejecución. Con `Algorithm.Identity`, ambas funciones añaden los bytes de

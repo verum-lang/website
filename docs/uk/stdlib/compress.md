@@ -4,7 +4,7 @@ description: "Стиснення Gzip, сирий DEFLATE, zlib, LZ4, Brotli т�
 status: regression-only
 locale: "uk"
 canonicalId: "stdlib/compress"
-canonicalSha256: "b7028e4b3c1651be"
+canonicalSha256: "4a47c0ada1a1a414"
 slug: "/uk/docs/stdlib/compress"
 ---
 
@@ -122,7 +122,7 @@ fn main() {
 | `BufferTooSmall { need, have }` | Оголошена помилка для недостатнього фіксованого буфера виводу. |
 | `InvalidLevel { algo, level }` | Оголошена помилка для некоректного рівня кодувальника. |
 | `DictionaryMismatch` | Несумісний або недоступний словник. |
-| `IoFailure(Text)` | Оголошений носій помилки вводу-виводу. |
+| `IoFailure(Text)` | Носій помилки вводу-виводу або переповнення розміру (наприклад, перевірки розміру в `Zstd.encode`). |
 
 Інтерфейси zlib та LZ4 не приймають попередньо заданого словника. Потоки, які
 оголошують його, зазнають збою з `DictionaryMismatch`.
@@ -191,7 +191,9 @@ fn main() {
 `Codec` оголошує асоційовану константу `ALGORITHM`, а також методи `encode` і `decode`.
 Кодування приймає рівень; декодування приймає ліміт виводу. Обидва приймають
 зріз байтів і змінний вихідний список та повертають кількість дописаних байтів
-через `Result<Int, CompressError>`.
+через `Result<Int, CompressError>`. Вбудовані одиничні типи кодеків (`Gzip`,
+`Deflate`, `Zlib`, `Brotli`, `Zstd`, `Lz4`) надають `ALGORITHM`, `encode` і
+`decode` як власні елементи, а не через блоки `implement Codec for ...`.
 
 Передайте `Algorithm` до вільних функцій `encode` і `decode`, щоб вибрати
 кодек під час виконання. З `Algorithm.Identity` обидві функції дописують вхідні

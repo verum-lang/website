@@ -1,13 +1,13 @@
 ---
 sidebar_position: 3
 title: Handler & FromRequest extractors
-description: Convert Verum async functions into Services via typed extractors. PathParam<T>, QueryParam<T>, Json<T>, BodyText, BodyBytes — refinement-typed parsing in handler signatures.
+description: WeftRequest, Handler, Middleware, Next, catch_panic, FromRequest, and built-in extractors including PathParam<T>, QueryParam<T>, BodyBytes, BodyText, and Json<T>.
 ---
 
 # `core.net.weft.handler` + `core.net.weft.json_extractor`
 
-The handler layer adapts async functions to request handling through
-typed extractors.
+The handler layer defines the server-side request record, the `Handler`
+and `Middleware` protocols, and typed request extractors.
 
 Sources: `core/net/weft/handler.vr`,
 `core/net/weft/json_extractor.vr`.
@@ -36,6 +36,14 @@ populates `peer_addr` before invoking the handler.
 
 ```verum
 implement WeftRequest {
+    public fn new(
+        method: Method,
+        path: Text,
+        raw_query: Maybe<Text>,
+        headers: Headers,
+        body: List<Byte>,
+    ) -> WeftRequest
+    public fn with_peer(self, addr: SocketAddr) -> WeftRequest
     public fn path_param(&self, name: &Text) -> Maybe<&Text>
     public fn path_param_int(&self, name: &Text) -> Maybe<Int>
     public fn query_param(&self, name: &Text) -> Maybe<Text>     // percent-decoded
@@ -78,9 +86,10 @@ public type Middleware is protocol {
 ```
 
 Mount `Next`, `Middleware` and `catch_panic` from `core.net.weft.handler`.
-A middleware can return a response immediately or pass the request to
-`next.call(req).await`. The latter consumes the continuation. A second call
-on the same value is a type error.
+`Next` is declared `public type affine Next`, so a middleware can return a
+response immediately or pass the request to `next.call(req).await`. Calling
+`next.call(req).await` consumes the continuation; a second call on the same
+value is a type error.
 
 - `Next.new` accepts an async function from `WeftRequest` to `Response`.
   Captured values travel with the continuation.
@@ -99,15 +108,15 @@ public type FromRequest is protocol {
 };
 ```
 
-Every extractor type implements `FromRequest`. The protocol is
-asynchronous — a body-reading extractor can `await` the body buffer
-to fill, and a context-extractor that fetches from a service may
-make I/O calls.
+Body extractors (`BodyBytes`, `BodyText`, `Json<T>`) implement `FromRequest`.
+The protocol is asynchronous so extractors can await asynchronous body
+processing or service lookups.
 
-The `Rejection` associated type must implement `IntoResponse`. This
-is how malformed requests are converted into HTTP responses without
-needing handler-author boilerplate — the framework auto-shortcuts
-on `Err(rejection)`.
+The built-in rejection types render directly into HTTP responses:
+`ExtractRejection` implements `IntoResponse`, and `JsonExtractError`
+provides `into_response(self) -> Response`. Handlers call `from_request`
+(or a named helper function) on the request and convert `Result.Err(rej)`
+with `rej.into_response()`.
 
 ## Built-in extractors
 
@@ -117,14 +126,14 @@ on `Err(rejection)`.
 public type PathParam<T> is { value: T };
 
 implement<T> PathParam<T> {
+    public fn new(v: T) -> PathParam<T> { PathParam { value: v } }
     public fn into_inner(self) -> T { self.value }
 }
 ```
 
-Used as a handler-argument type. Currently per-T monomorphisation
-(`path_text` / `path_int`) is the canonical form; explicit type
-arguments at call site (`PathParam.parse<T>(...)`) wait on a
-compiler enhancement.
+Extract named path captures using the typed helper functions
+`path_text` and `path_int`. For predicate-checked path captures, see
+[Refinement-typed routes](./refined_routes).
 
 ```verum
 public fn path_text(req: &mut WeftRequest, name: &Text)
@@ -136,7 +145,8 @@ public fn path_int(req: &mut WeftRequest, name: &Text)
 
 ### `QueryParam<T>`
 
-Same shape, query-string flavour:
+Query-string parameters use `QueryParam<T>` (with `new` and `into_inner`)
+and the corresponding helper functions:
 
 ```verum
 public fn query_text(req: &mut WeftRequest, name: &Text)
@@ -154,37 +164,46 @@ public fn query_int(req: &mut WeftRequest, name: &Text)
 ```verum
 public type BodyBytes is { inner: List<Byte> };
 
+implement BodyBytes {
+    public fn into_inner(self) -> List<Byte> { self.inner }
+    public fn as_slice(&self) -> &[Byte] { self.inner.as_slice() }
+    public fn len(&self) -> Int { self.inner.len() }
+}
+
 implement FromRequest for BodyBytes {
     type Rejection = ExtractRejection;
     async fn from_request(req: &mut WeftRequest) -> Result<BodyBytes, ExtractRejection> {
-        Ok(BodyBytes { inner: req.body.clone() })
+        Result.Ok(BodyBytes { inner: req.body.clone() })
     }
 }
 ```
 
-Renamed from a historic shorter name to avoid collision with the
-stdlib alias for `List<Byte>`. The codegen variant table is keyed
-by simple type name, so two stdlib types named identically would
-shadow each other.
+Clones the raw request body without UTF-8 validation. Use `into_inner`,
+`as_slice`, or `len` to inspect the extracted bytes.
 
 ### `BodyText` — UTF-8 body
 
 ```verum
 public type BodyText is { inner: Text };
 
+implement BodyText {
+    public fn into_inner(self) -> Text { self.inner }
+    public fn as_str(&self) -> &Text { &self.inner }
+}
+
 implement FromRequest for BodyText {
     type Rejection = ExtractRejection;
     async fn from_request(req: &mut WeftRequest) -> Result<BodyText, ExtractRejection> {
-        match Text.from_utf8(&req.body) {
-            Ok(t)  => Ok(BodyText { inner: t }),
-            Err(_) => Err(ExtractRejection.InvalidBody("non-UTF8 body")),
+        match Text.from_utf8(req.body_bytes()) {
+            Result.Ok(t)  => Result.Ok(BodyText { inner: t }),
+            Result.Err(_) => Result.Err(ExtractRejection.InvalidBody("non-UTF8 body")),
         }
     }
 }
 ```
 
-Validates UTF-8 at the framework boundary. Handlers receive `Text`
-guaranteed-decoded.
+Validates UTF-8 at the extraction boundary. Handlers receive valid `Text`,
+accessible via `into_inner()` or `as_str()`.
 
 ### `Json<T>` — typed JSON body
 
@@ -195,14 +214,14 @@ Weft checks each request in this order.
    A missing header yields `MissingContentType`. Other media types yield
    `WrongContentType`.
 2. **Body-size cap** — caller-configured (default 1 MiB). Oversize
-   returns `Err(PayloadTooLarge { len, cap })`.
+   returns `Result.Err(PayloadTooLarge { len, cap })`.
 3. **UTF-8 validation** — invalid sequences return
-   `Err(InvalidUtf8 { offset })`.
+   `Result.Err(InvalidUtf8 { offset })`.
 4. **Syntax parse** — `core.encoding.json.parse`. Errors yield
-   `Err(ParseError { json_err })`.
+   `Result.Err(ParseError { json_err })`.
 5. **Type-directed materialisation** — `T.from_json(value, path)`
    via the `JsonDeserialize<T>` protocol. Refinement-type violations
-   bubble as `Err(RefinementViolation { reason, path })`.
+   bubble as `Result.Err(RefinementViolation { reason, path })`.
 
 For a request with an `application/json` header and the body `73`, awaiting
 `Json<Int>.from_request` yields a value whose `into_inner()` returns `73`.
@@ -222,7 +241,7 @@ implement<T> FromRequest for Json<T>
     type Rejection = JsonExtractError;
     async fn from_request(req: &mut WeftRequest) -> Result<Json<T>, JsonExtractError> {
         let value = extract_json<T>(req, JsonExtractorConfig.default())?;
-        Ok(Json { inner: value })
+        Result.Ok(Json { inner: value })
     }
 }
 ```
@@ -232,8 +251,10 @@ implement<T> FromRequest for Json<T>
 The default accepts `application/json` and `application/*+json`, requires a
 content-type header and limits the body to 1 MiB. Use `with_max_body_bytes`
 to set a different limit. Use `relaxed_content_type()` when a missing header
-should be accepted. Pass the configuration by value to `extract_json`. Its
-three settings can be copied and reused across requests.
+should be accepted. Pass the configuration by value to
+`extract_json<T>(req: &WeftRequest, cfg: JsonExtractorConfig)`. Because
+`JsonExtractorConfig` derives `Clone` and `Copy`, its settings can be
+reused across requests.
 
 ```verum
 mount core.net.weft.json_extractor.JsonExtractorConfig;
@@ -281,7 +302,8 @@ public type JsonExtractError is
     | RefinementViolation { reason: Text, path: Text };
 ```
 
-Each variant has a default HTTP status:
+`JsonExtractError.into_response(self) -> Response` renders each variant as a
+`text/plain; charset=utf-8` response with its default HTTP status:
 
 - `MissingContentType / WrongContentType` -> 415 Unsupported Media Type
 - `PayloadTooLarge` -> 413 Payload Too Large
@@ -294,37 +316,50 @@ fixed structure but **not** 422 with the same data.
 
 ## Handler authoring — typical shape
 
+Implement `Handler` on a handler type, run extractors inside `handle`,
+and convert any rejection into an HTTP `Response`:
+
 ```verum
-async fn create_user(
-    Json(input): Json<CreateUserInput>,    // body extractor
-    Ctx(db): Ctx<Database>,                // DI extractor (when wired)
-) -> Result<Json<User>, ApiError>
-    using [Database]                       // context requirement
-{
-    input.validate().map_err(ApiError.Validation)?;
-    let id = db.save(input.into_user()).await
-        .map_err(|e| ApiError.Internal(f"{e}"))?;
-    Ok(Json { inner: User { id, ..input.into_user() } })
+mount core.net.http.Response;
+mount core.net.weft.error.{IntoResponse, WeftError};
+mount core.net.weft.handler.{Handler, WeftRequest, path_int};
+mount core.net.weft.json_extractor.{JsonExtractorConfig, extract_json};
+mount core.net.weft.response_ext.resp_text;
+
+type UpdateScoreHandler is ();
+
+implement Handler for UpdateScoreHandler {
+    type Error = WeftError;
+
+    async fn handle(&self, mut req: WeftRequest) -> Result<Response, WeftError> {
+        let user_id = match path_int(&mut req, &"id") {
+            Result.Ok(p) => p.into_inner(),
+            Result.Err(rej) => return Result.Ok(rej.into_response()),
+        };
+        let score = match extract_json<Int>(&req, JsonExtractorConfig.default()) {
+            Result.Ok(v) => v,
+            Result.Err(err) => return Result.Ok(err.into_response()),
+        };
+        Result.Ok(resp_text(f"updated user {user_id} to {score}"))
+    }
 }
 ```
 
-The compiler does the heavy lifting:
-
-- `Json<CreateUserInput>` — `from_request` runs the five gates.
-- `Ctx<Database>` — context lookup against the active `provide` chain.
-- `using [Database]` — `Database` capability flows through the call.
-- `Result<Json<User>, ApiError>` — success serialised as JSON, error
-  goes through `IntoResponse for ApiError`.
-
-If you forget `using [Database]` and try to call `db.save(...)`,
-the compiler rejects it. If `ApiError` does not implement
-`IntoResponse`, the framework cannot construct the response — also
-a compile error.
+Because `Handler.Error` has the `IntoResponse` bound, a handler may either
+use the default `WeftError` or define a domain error type that implements
+`IntoResponse`. Routers and `Next.from_handler` convert returned errors at
+the HTTP boundary via `into_response()`.
 
 ## `ClosureHandler<F>` — ad-hoc closures as handlers
 
 ```verum
 public type ClosureHandler<F> is { f: F };
+
+implement<F> ClosureHandler<F> {
+    public fn new(f: F) -> ClosureHandler<F> {
+        ClosureHandler { f: f }
+    }
+}
 
 implement<F> Handler for ClosureHandler<F>
     where F: fn(WeftRequest) -> Result<Response, WeftError>
@@ -335,19 +370,20 @@ implement<F> Handler for ClosureHandler<F>
 }
 ```
 
-Useful for tests and quick prototypes. Production handlers should
-be named functions for traceability.
+Useful for tests and quick prototypes when the handler body is synchronous.
+Production handlers should implement `Handler` directly on named types for
+async bodies, custom error types, and traceability.
 
 ## Comparison with mainstream frameworks
 
 | Aspect | Mainstream axum-style | Weft |
 |---|---|---|
-| Extractor mechanism | Trait `FromRequest` with macro magic | Protocol `FromRequest` plus `meta fn` |
-| Refinement-typed params | Runtime newtype | `where`-clause SMT-verified |
-| `Json<T>` typed errors | One variant `JsonRejection` | Seven variants, separate 400 / 413 / 415 / 422 |
-| 422 for refinement violation | Manual | Automatic |
-| Handler signature derives Service | Procedural macro | `meta fn Weft.handler(...)` |
-| Effect-typed handler | None | `using [Database]` plus properties |
+| Extractor mechanism | `FromRequest` trait with tuple-handler impls | `FromRequest` protocol (`BodyBytes`, `BodyText`, `Json<T>`) plus named helpers (`path_text`, `path_int`, `query_*`, `extract_json`) |
+| Refinement-typed params | Custom newtype wrappers | `PathRefinement<T>` (`refined_path_int`, `refined_path_text`) and `JsonExtractError.RefinementViolation` |
+| `Json<T>` typed errors | Single rejection enum | Seven variants with distinct 400 / 413 / 415 / 422 status mappings |
+| 422 for refinement violation | Manual status mapping | Built into `JsonExtractError.into_response()` |
+| Middleware continuation | Function wrapper / `Next` struct | Affine `Next` type enforcing single consumption |
+| Dependency injection | Extractor wrappers (`State<T>`, `Extension<T>`) | Explicit `using [...]` context clauses on Verum functions |
 
 ## Related documentation
 

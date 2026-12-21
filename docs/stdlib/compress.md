@@ -116,7 +116,7 @@ own resource policy.
 | `BufferTooSmall { need, have }` | Declared error for insufficient fixed output storage. |
 | `InvalidLevel { algo, level }` | Declared error for an invalid encoder level. |
 | `DictionaryMismatch` | An incompatible or unavailable dictionary. |
-| `IoFailure(Text)` | Declared I/O error carrier. |
+| `IoFailure(Text)` | I/O error or size-overflow carrier (e.g. `Zstd.encode` size checks). |
 
 The zlib and LZ4 interfaces accept no preset dictionary. Streams that declare
 one fail with `DictionaryMismatch`.
@@ -184,7 +184,9 @@ protocol requires zlib framing, select `Algorithm.Zlib` explicitly.
 `Codec` declares an `ALGORITHM` associated constant plus `encode` and `decode`
 methods. Encoding takes a level; decoding takes an output limit. Both accept a
 byte slice and mutable output list and return the number of appended bytes
-through `Result<Int, CompressError>`.
+through `Result<Int, CompressError>`. The built-in codec unit types (`Gzip`,
+`Deflate`, `Zlib`, `Brotli`, `Zstd`, `Lz4`) expose `ALGORITHM`, `encode`, and
+`decode` as inherent items rather than `implement Codec for ...` blocks.
 
 Pass an `Algorithm` to the free `encode` and `decode` functions to select a
 codec at runtime. With `Algorithm.Identity`, both functions append the input

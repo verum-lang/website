@@ -7,19 +7,15 @@ slug: /docs/architecture-types/anti-patterns/classical
 
 # Capability / composition core (AP-001 .. AP-010)
 
-Band 1 covers the architectural defects that follow directly from
+Band 1 covers the ten core architectural defects that follow directly from
 the eight [ATS-V primitives](../primitives/overview.md) and the
-[CVE-closure](../cve/overview.md) discipline. Every pattern in
-this band fires during the **arch-check** phase (cog-by-cog,
-before composition is considered), and every one has a
-remediation that does not require redesigning the surrounding
-architecture.
+[CVE-closure](../cve/overview.md) discipline. Patterns in this band fire
+either during **arch-check** (cog-by-cog) or **post-arch** (cross-cog peer
+resolution), and each has a targeted remediation.
 
-This page is the operational reference: each entry has a precise
-predicate paraphrased from
-the canonical anti-pattern catalog and its per-pattern predicates, a worked
-example, the diagnostic the compiler emits, and the canonical
-remediation.
+This page is the operational reference: each entry states the predicate
+checked by `crates/verum_kernel/src/arch_anti_pattern.rs`, why it matters,
+representative diagnostic output, and the canonical remediation.
 
 For the catalog's overall structure see
 [Anti-pattern overview](./overview.md). For the predicate-level
@@ -30,11 +26,13 @@ formalisation see
 
 ## AP-001 — CapabilityEscalation {#ap-001}
 
-**Severity:** error in strict mode, warning in soft · **Phase:** arch-check · **Stable since:** v0.1
+**Severity:** error in strict mode, warning in soft · **Phase:** arch-check · **Band:** core
 
-**Predicate.** `forall c ∈ inferred_used_capabilities(cog).
-c ∈ Shape.requires`. The cog's body must not invoke any
-capability that is not declared in `@arch_module(requires: [...])`.
+**Predicate.** When `@arch_module(requires: [...])` is authored,
+`forall c ∈ inferred_used_capabilities(cog). c ∈ Shape.requires`. An
+omitted `requires` field is not treated as an empty constraint; once
+`requires` is explicitly declared, the cog body must not invoke any
+capability outside it.
 
 **Why it matters.** Capability declarations are the architecture's
 audit trail: a cog that *uses* something it didn't *declare* is
@@ -54,13 +52,15 @@ ATS-V-AP-001 [error] in cog `my_app.checkout`:
 list, or remove the usage in the body.
 
 ```verum
-// Before — body uses Database, attribute doesn't declare it.
-@arch_module(requires: [Logger])
+// Before — body uses database read, attribute only declares logger read.
+@arch_module(requires: [Capability.Read(ResourceTag.Logger)])
 module my_app.checkout;
-fn process() -> Bool using [Database, Logger] { ... }
 
-// After — declaration matches inferred surface.
-@arch_module(requires: [Database, Logger])
+// After — declaration matches inferred capability surface.
+@arch_module(requires: [
+    Capability.Read(ResourceTag.Database("main")),
+    Capability.Read(ResourceTag.Logger),
+])
 module my_app.checkout;
 ```
 
@@ -68,11 +68,11 @@ module my_app.checkout;
 
 ## AP-002 — CapabilityLeak {#ap-002}
 
-**Severity:** error · **Phase:** arch-check · **Stable since:** v0.1
+**Severity:** error · **Phase:** arch-check · **Band:** core
 
 **Predicate.** `forall c : Linear ∈ uses(cog). c.scope ⊆ cog.scope`.
 Linear / affine capabilities (under `@quantity(1)`) must be
-consumed exactly once within the issuing scope.
+consumed within the issuing scope without escaping.
 
 **Why it matters.** Linear capabilities encode resources that
 must not duplicate (a one-shot token, a file handle that must
@@ -97,7 +97,7 @@ acceptable.
 
 ## AP-003 — DependencyCycle {#ap-003}
 
-**Severity:** error · **Phase:** post-arch · **Stable since:** v0.1
+**Severity:** error · **Phase:** post-arch · **Band:** core
 
 **Predicate.** `acyclic(composes_with_graph)`. The cog must not
 participate in any cycle of `@arch_module(composes_with: [...])`
@@ -109,11 +109,11 @@ of construction — the cogs mutually depend without a base case.
 This often indicates a missing protocol boundary that should
 break the cycle.
 
-**Detection.** Tarjan-style: any cycle involving the cog
-(self-loop, or two-or-more cogs forming a strongly-connected
-component) triggers. Pure reachability to *some* cyclic component
-downstream does **not** trigger — the question is "does this cog
-participate in a cycle?", not "does it observe one downstream?".
+**Detection.** Any cycle involving the cog (self-loop, or two or more
+cogs forming a strongly-connected component) triggers. Pure reachability
+to *some* cyclic component downstream does **not** trigger — the check
+asks whether this cog participates in a cycle, not whether it reaches one
+downstream.
 
 **Diagnostic.**
 ```text
@@ -131,42 +131,41 @@ or by extracting the shared concern into a third cog.
 
 ## AP-004 — TierMixing {#ap-004}
 
-**Severity:** error · **Phase:** arch-check · **Stable since:** v0.1
+**Severity:** error · **Phase:** arch-check · **Band:** core
 
 **Predicate.** `forall callee_tier. caller.at_tier.compatible_with(callee_tier)`.
-Tier compatibility (per `Tier::compatible_with`):
+Tier compatibility (per `Tier::compatible_with` / `tier_compatible_with`):
 
 - Same-tier compositions are always compatible.
-- A `MultiTier { allowed }` is compatible with every tier in
-  `allowed`.
-- The `Check` tier is incompatible with every actual-runtime
-  tier (it is type-check-only — nothing runs).
-- Different tiers without a `@arch_tier_bridge` are
+- A `MultiTier(allowed)` is compatible with every tier in `allowed`.
+- The `Check` tier is incompatible with every runtime tier (`Interp`,
+  `Aot`, `Gpu`), because it is type-check-only.
+- Different runtime tiers without an explicit tier bridge are
   incompatible.
 
-**Why it matters.** Tier 0 (interpreter), Tier 1 (AOT) and
-Tier 2 (GPU) have distinct execution semantics, calling
-conventions and runtime invariants. Crossing tiers without a
-bridge silently produces undefined behaviour.
+**Why it matters.** Tier 0 (`Interp`), Tier 1 (`Aot`), and Tier 2 (`Gpu`)
+have distinct execution semantics, calling conventions, and runtime
+invariants. Crossing tiers without an explicit bridge breaks tier
+isolation.
 
-**Remediation.** Either change `at_tier` to `MultiTier` with the
-called tiers included, or introduce an explicit
-`@arch_tier_bridge` annotation describing the bridge's
-preservation contract.
+**Remediation.** Either change `at_tier` to `MultiTier` with the called
+tiers included, or introduce an explicit `@bridge_tier(from: Tier.X, to: Tier.Y)`
+annotation (parsed by `verum_kernel::arch_parse::parse_bridge_tier`)
+describing the tier-crossing boundary.
 
 ---
 
 ## AP-005 — FoundationDrift {#ap-005}
 
-**Severity:** error · **Phase:** post-arch · **Stable since:** v0.1
+**Severity:** error · **Phase:** post-arch · **Band:** core
 
 **Predicate.**
 `forall (A, B) ∈ composes. A.foundation = B.foundation ∨ A.foundation ⊑ B.foundation ∨ B.foundation ⊑ A.foundation`.
 Two cogs may compose only when their foundations are the same,
 or one is *directly subsumed* by the other (canonical inclusions
-only: CIC ⊃ MLTT, Cubical ⊃ HoTT). Cross-paradigm composition
+only: `Mltt → Cic` and `Hott → Cubical`). Cross-paradigm composition
 requires an explicit functor-bridge cited via
-`@framework(bridge_corpus, ...)`.
+`@framework(bridge_corpus, ...)` or `@arch_corpus(foundation_bridges: [...])`.
 
 **Why it matters.** Foundations carry meta-theoretic strength
 assumptions. Composing a HoTT cog with a ZFC-only cog mixes
@@ -182,14 +181,16 @@ declaration that translates predicates faithfully.
 
 ## AP-006 — RegisterMixing {#ap-006}
 
-**Severity:** error · **Phase:** arch-check · **Stable since:** v0.2
+**Severity:** error · **Phase:** arch-check · **Band:** core
 
 **Predicate.** `forall citation ∈ proof_body(cog). citation.register ∉ Forbidden`.
 Per CVE §6.7 (L6 antiphilosophical invariant), formal theorems
 must not cite authoritative-appeal, phenomenological,
 traditional, interpretive or ontological-declaration sources as
 load-bearing justification. The forbidden register taxonomy is
-[`ForbiddenRegisterKind`](../../reference/glossary).
+[`ForbiddenRegisterKind`](../../reference/glossary)
+(`AuthoritativeAppeal`, `Phenomenological`, `Traditional`,
+`Interpretive`, `OntologicalDeclaration`).
 
 **Why it matters.** A formal proof's load-bearing justification
 must be structural / kernel-discharged / formally-cited. An
@@ -198,15 +199,13 @@ the proof level: it doesn't compose under transitive citation
 discipline.
 
 **Remediation.** Replace the forbidden register citation with a
-structural / kernel-discharged / formally-cited reference. The
-auditor's `verum audit --arch-discharges` report carries the
-exact citation location.
+structural / kernel-discharged / formally-cited reference.
 
 ---
 
 ## AP-007 — TxStraddling {#ap-007}
 
-**Severity:** error · **Phase:** arch-check · **Stable since:** v0.2
+**Severity:** error · **Phase:** arch-check · **Band:** core
 
 **Predicate.** `forall tx : Affine. !crosses_async(tx)`. An
 affine transaction (held under `@quantity(1)`) must not outlive
@@ -226,7 +225,7 @@ point, or restructure the transaction-bearing block inside a
 
 ## AP-008 — ResourceStraddling {#ap-008}
 
-**Severity:** error · **Phase:** arch-check · **Stable since:** v0.2
+**Severity:** error · **Phase:** arch-check · **Band:** core
 
 **Predicate.** `forall h : LinearResource. !escapes_scope(h)`.
 File handles, database connections, mutexes — every linear
@@ -239,19 +238,22 @@ released mutex should not be held twice. Letting a resource
 escape its scope means those invariants leak into a context
 that cannot enforce them.
 
-**Remediation.** Wrap the resource in `using { ... }` (Verum's
-RAII form), or restructure so every successful path releases.
+**Remediation.** Use `defer resource.close()` so every exit path
+releases the handle within scope, or return ownership explicitly
+to the caller via `@quantity(1)`.
 
 ---
 
 ## AP-009 — LifecycleRegression {#ap-009}
 
-**Severity:** error · **Phase:** post-arch · **Stable since:** v0.1
+**Severity:** error · **Phase:** post-arch · **Band:** core
 
-**Predicate.** `forall (citing, cited) ∈ citations. citing.lifecycle.rank() ≥ cited.lifecycle.rank()`.
-A more-mature artefact must not cite a less-mature one. The
-ranking is fixed (per `Lifecycle::rank`):
-`[T] > [D] = [C] > [P] > [H] > [I] > [✗] > Obsolete`.
+**Predicate.** `forall (citing, cited) ∈ citations. citing.lifecycle.rank() ≤ cited.lifecycle.rank()`.
+A higher-rank artefact must not cite a strictly lower-rank one (a
+violation fires whenever `citing.lifecycle.rank() > cited.lifecycle.rank()`).
+The ranking is fixed (per `Lifecycle::rank` / `lifecycle_rank`):
+
+`Theorem(6) > {Definition, Conditional}(5) > Postulate(4) > Plan(3) > Hypothesis(2) > Interpretation(1) > {Retracted, Obsolete}(0)`.
 
 **Why it matters.** Citation transports load-bearing strength: a
 Theorem `[T]` citing a Hypothesis `[H]` makes the theorem only
@@ -262,21 +264,20 @@ backward citation.
 **Diagnostic.**
 ```text
 ATS-V-AP-009 [error] in cog `my_app.checkout`:
-  Lifecycle regression: Theorem("v1.0") cites Hypothesis(Medium)
-  cited cog `my_app.experimental.zk_proof` lifecycle is below citing.
-  Maturity rank diff = 4 (Theorem ranks 6, Hypothesis ranks 2).
+  Lifecycle theorem cog cites lower-rank: my_app.experimental.zk_proof (hypothesis)
+  A cog at lifecycle stage [theorem] cites cogs at lower stages.
+  Higher-confidence artifacts must not depend on lower-confidence ones.
 ```
 
 **Remediation.** Either mature the cited artefact to at least
 the citing artefact's rank, or downgrade the citing artefact
-explicitly. The audit chronicle records every conscious
-downgrade.
+explicitly.
 
 ---
 
 ## AP-010 — CveIncomplete {#ap-010}
 
-**Severity:** error in strict mode and for `Lifecycle.Theorem`, warning in soft · **Phase:** arch-check · **Stable since:** v0.2
+**Severity:** error in strict mode and for `Lifecycle.Theorem` (unmet obligation) · **Phase:** arch-check · **Band:** core
 
 **Predicate.** `Shape.strict ⇒ Shape.cve_closure.is_fully_closed()`,
 and unconditionally
@@ -288,15 +289,17 @@ A cog under either premise must declare all three CVE-closure axes:
   ladder rungs).
 - **E** — Executable artefact (entry point or audit command).
 
-Soft-mode cogs may have missing axes (warning) — **unless** they
-declare `Lifecycle.Theorem(…)`. `[T]` status is by definition a
-CVE⁺ commitment (see
-[Lifecycle §4.1](../primitives/lifecycle.md)), so a Theorem with
-any axis missing is an **error regardless of the `strict` flag**
-(the [AT-2 red-team closure](../red-team.md)). A load-bearing claim resting on
-absent foundations is precisely what the check exists to refuse;
-a cog that is not there yet says so with `Definition`,
-`Conditional(…)` or `Postulate(…)` instead.
+In `arch_anti_pattern.rs`, `check_cve_incomplete` emits `Error` when
+`strict: true` (returning `None` for non-strict cogs), and the companion
+AT-2 closure check `check_theorem_cve_required_v` emits `CveIncomplete`
+at `Error` severity for `Lifecycle.Theorem(…)` regardless of `strict`
+(see [Lifecycle §4.1](../primitives/lifecycle.md) and
+[Red-team closure](../red-team.md)). Because `AntiPatternCode::CveIncomplete`
+is classified as an unmet obligation (`is_unmet_obligation()`), ordinary
+compilation surfaces it as a warning with the same stable code, while
+`verum arch check --strict` and `verum audit` treat it as a failing error.
+Note also that `@arch_module(strict: true)` requires all three CVE axes
+at parse time (`ArchParseError::MissingRequired`).
 
 **Why it matters.** CVE-closure is the operational engineering
 contract: every claim has a constructive witness, a verification
@@ -321,16 +324,15 @@ or the flat fields `cve_closure_C: "…", cve_closure_V_strategy:
 Certified, cve_closure_E: "…"` (both spellings feed the same
 triple) — **or** demote the lifecycle to the honest status
 (`Definition` / `Conditional` / `Postulate` / `Plan` /
-`Hypothesis`); for non-Theorem cogs that are intentionally
-partial, `strict: false` keeps the warning regime.
+`Hypothesis`).
 
 ---
 
 ## See also
 
 - [Anti-pattern catalog overview](./overview.md) — the indexing
-  page with the full 32-entry table.
-- [Boundary / lifecycle / capability ontology (AP-011..AP-026)](./articulation.md)
+  page with the full 46-entry table and the proof-honesty band (AP-041..AP-046).
+- [Boundary / lifecycle / capability ontology + CVE articulation-hygiene (AP-011..AP-026 + AP-033..AP-040)](./articulation.md)
 - [Modal-temporal anti-patterns (AP-027..AP-032)](./mtac.md)
 - [CVE three-axis closure](../cve/overview.md)
 - [ATS-V primitives — capability, foundation, tier, lifecycle](../primitives/overview.md)

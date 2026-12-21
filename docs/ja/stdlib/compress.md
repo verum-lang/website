@@ -4,7 +4,7 @@ description: "Gzip、生 DEFLATE、zlib、LZ4、Brotli、および Zstd 圧縮�
 status: regression-only
 locale: "ja"
 canonicalId: "stdlib/compress"
-canonicalSha256: "b7028e4b3c1651be"
+canonicalSha256: "4a47c0ada1a1a414"
 slug: "/ja/docs/stdlib/compress"
 ---
 
@@ -80,7 +80,7 @@ gzip デコードはヘッダ、任意のヘッダフィールド、存在する
 | `BufferTooSmall { need, have }` | 固定出力ストレージ不足に対する宣言済みエラー。 |
 | `InvalidLevel { algo, level }` | 不正なエンコーダレベルに対する宣言済みエラー。 |
 | `DictionaryMismatch` | 非互換または利用不可な辞書。 |
-| `IoFailure(Text)` | 宣言済み I/O エラーキャリア。 |
+| `IoFailure(Text)` | I/O エラーまたはサイズオーバーフローのキャリア（例: `Zstd.encode` のサイズ検査）。 |
 
 zlib および LZ4 インタフェースはプリセット辞書を受け付けません。辞書を宣言するストリームは `DictionaryMismatch` で失敗します。
 
@@ -123,7 +123,7 @@ Verum 実装は、gzip に CRC32、zlib に Adler-32、LZ4 に XXH32、Zstandard
 
 ## プロトコルとディスパッチ {#protocol-and-dispatch}
 
-`Codec` は `ALGORITHM` 関連定数に加えて `encode` および `decode` メソッドを宣言します。エンコードはレベルを受け取り、デコードは出力制限を受け取ります。どちらもバイトスライスと可変出力リストを受け取り、追記されたバイト数を `Result<Int, CompressError>` を通じて返します。
+`Codec` は `ALGORITHM` 関連定数に加えて `encode` および `decode` メソッドを宣言します。エンコードはレベルを受け取り、デコードは出力制限を受け取ります。どちらもバイトスライスと可変出力リストを受け取り、追記されたバイト数を `Result<Int, CompressError>` を通じて返します。組み込みのコーデックユニット型（`Gzip`、`Deflate`、`Zlib`、`Brotli`、`Zstd`、`Lz4`）は、`implement Codec for ...` ブロックではなく固有アイテムとして `ALGORITHM`、`encode`、および `decode` を公開します。
 
 実行時にコーデックを選択するには、フリー関数の `encode` および `decode` に `Algorithm` を渡します。`Algorithm.Identity` の場合、どちらの関数も入力バイト列を既存の出力先に追記します。デコードには正の制限が必要です。入力がそれを超過した場合は、`CompressError.OutputTooLarge { limit }` にマッチして指定された制限値を読み取れます。出力先には依然として以前のバイト列のみがそのまま残ります。
 

@@ -4,7 +4,7 @@ description: "Gzip-, rohe DEFLATE-, zlib-, LZ4-, Brotli- und Zstd-Komprimierung,
 status: regression-only
 locale: "de"
 canonicalId: "stdlib/compress"
-canonicalSha256: "b7028e4b3c1651be"
+canonicalSha256: "4a47c0ada1a1a414"
 slug: "/de/docs/stdlib/compress"
 ---
 
@@ -135,7 +135,7 @@ mit seiner eigenen Ressourcenrichtlinie auf.
 | `BufferTooSmall { need, have }` | Deklarierter Fehler für unzureichenden festen Ausgabespeicher. |
 | `InvalidLevel { algo, level }` | Deklarierter Fehler für eine ungültige Encoder-Stufe. |
 | `DictionaryMismatch` | Ein inkompatibles oder nicht verfügbares Wörterbuch. |
-| `IoFailure(Text)` | Deklarierter E/A-Fehlerträger. |
+| `IoFailure(Text)` | Träger für E/A-Fehler oder Größenüberlauf (z. B. Größenprüfungen in `Zstd.encode`). |
 
 Die zlib- und LZ4-Schnittstellen akzeptieren kein voreingestelltes Wörterbuch.
 Streams, die eines deklarieren, schlagen mit `DictionaryMismatch` fehl.
@@ -206,7 +206,10 @@ ab. Wenn ein Protokoll zlib-Framing erfordert, wählen Sie explizit
 `encode` und `decode`. Das Kodieren nimmt eine Stufe entgegen; das Dekodieren
 nimmt ein Ausgabelimit entgegen. Beide akzeptieren ein Byte-Slice und eine
 mutable Ausgabeliste und geben die Anzahl der angehängten Bytes über
-`Result<Int, CompressError>` zurück.
+`Result<Int, CompressError>` zurück. Die eingebauten Codec-Unit-Typen (`Gzip`,
+`Deflate`, `Zlib`, `Brotli`, `Zstd`, `Lz4`) stellen `ALGORITHM`, `encode` und
+`decode` als inhärente Elemente statt über `implement Codec for ...`-Blöcke
+bereit.
 
 Übergeben Sie einen `Algorithm` an die freien Funktionen `encode` und `decode`,
 um einen Codec zur Laufzeit auszuwählen. Mit `Algorithm.Identity` hängen beide
