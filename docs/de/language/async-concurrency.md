@@ -4,7 +4,7 @@ title: Asynchronität & Nebenläufigkeit
 description: "Verum-Dokumentation: Asynchronität & Nebenläufigkeit."
 locale: "de"
 canonicalId: "language/async-concurrency"
-canonicalSha256: "1b2bd5a558c6d991"
+canonicalSha256: "d81ceb86eecf76a9"
 slug: "/de/docs/language/async-concurrency"
 ---
 
@@ -242,7 +242,7 @@ consume(rx).await
 Kanalarten nach dem Konstruktor, der sie erstellt:
 - `bounded<T>(n)` / `channel<T>()` — MPSC: viele Erzeuger, EIN Verbraucher. Das Paar ist `(Sender<T>, Receiver<T>)`; `Sender` ist klonbar, `Receiver` bewusst nicht.
 - `broadcast_channel<T>(n)` — viele Erzeuger, viele Verbraucher (jeder Empfänger sieht jede Nachricht). Das Paar ist `(BroadcastSender<T>, BroadcastReceiver<T>)`, und `tx.subscribe()` gibt weitere Empfänger aus.
-- `oneshot<T>()` — einmaliges Senden, einmaliges Empfangen: `(OneshotSender<T>, OneshotReceiver<T>)`.
+- `oneshot<T>()` — einmaliges Senden, einmaliges Empfangen: `(OneshotSender<T>, OneshotReceiver<T>)`. Veröffentlichen, Sender-Drop, Empfänger-Poll und Empfänger-Drop synchronisieren sich unter einer einzigen Zustandssperre, sodass ein gesendeter Wert ohne fälschlichen `RecvError` höchstens einmal konsumiert wird, das Droppen beider Endpunkte ausstehende Waker und unkonsumierte Werte sofort freigibt und alle Waker-Rückrufe sowie Drops außerhalb des Mutex-Guards ablaufen.
 
 `Channel<T>` selbst ist der einfache begrenzte Ringpuffer darunter — konstruieren Sie ihn mit `Channel.new(capacity)`, wenn Sie ein einzelnes Objekt statt eines Sender-/Empfänger-Paares benötigen.
 

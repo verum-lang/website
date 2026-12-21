@@ -4,7 +4,7 @@ title: "pq — постквантовая криптография (ML-KEM, ML-D
 description: "NIST FIPS 203 (ML-KEM / Kyber), FIPS 204 (ML-DSA / Dilithium), FIPS 205 (SLH-DSA / SPHINCS+) — постквантовый KEM и электронные подписи."
 locale: "ru"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "a5e80a78ff501347"
+canonicalSha256: "39d15f0660e63301"
 slug: "/ru/docs/stdlib/security/pq"
 ---
 
@@ -539,9 +539,9 @@ Verum проходит перекрёстную проверку по ним:
 - ML-KEM: [NIST KAT](https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program/post-quantum-cryptography)
 - ML-DSA: тот же URL
 
-Спецификационный набор тестов Verum VCS (планируется в
-`vcs/specs/L1-core/security/run/`) фиксирует набор векторов для
-регрессионного тестирования при обновлениях среды выполнения.
+Регрессионные векторы для ML-KEM и ML-DSA покрыты в
+`core-tests/security/pq/ml_kem` и `core-tests/security/pq/ml_dsa`
+наряду с криптографическими спецификациями в `vcs/specs/L1-core/security/`.
 
 ---
 

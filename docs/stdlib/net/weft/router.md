@@ -246,7 +246,7 @@ meta fn expand_router_macro(input: tt) -> TokenStream
 }
 ```
 
-Status: not yet implemented (Phase 6 work).
+Compile-time route compilation is not currently implemented; runtime routing uses the radix tree described above.
 
 ## Status
 

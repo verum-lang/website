@@ -4,7 +4,7 @@ title: Transporte — protocolo dúplex de bytes
 description: "WeftTransport — abstracción dúplex de bytes con lectura consciente de cancelación, implementación general para TcpStream y base para TCP plano, TLS, UDS, vsock y futuros portadores de flujos bidireccionales QUIC."
 locale: "es"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "42134df461ee5f7d"
+canonicalSha256: "9a6097fa64fafabc"
 slug: "/es/docs/stdlib/net/weft/transport"
 ---
 
@@ -99,8 +99,8 @@ adaptadores TLS, UDS, vsock y flujos bidireccionales QUIC.
 | `TcpStream` | `core.net.tcp` | Implementación general, este archivo. |
 | `TlsTransport` | `core.net.weft.tls` | Expone un `TlsStream` establecido al ejecutor HTTP. |
 | `UnixStream` | `core.net.unix` | UDS — implementación general en el módulo unix. |
-| `VsockStream` | (planificado) | vsock para casos límite VM-anfitrión. |
-| `QuicBidiStream` | (planificado) | Un flujo QUIC bidireccional como transporte. |
+| `VsockStream` | — | Aún no implementado (vsock para casos límite VM-anfitrión). |
+| `QuicBidiStream` | — | Aún no implementado (transporte sobre flujo QUIC bidireccional). |
 | `MemPipe` | pruebas | Transporte en memoria para pruebas unitarias. |
 
 ## ¿Por qué búferes `List<Int>`? {#why-list-buffers}
@@ -108,7 +108,7 @@ adaptadores TLS, UDS, vsock y flujos bidireccionales QUIC.
 La capa de sockets existente en la stdlib serializa bytes mediante `List<Int>`
 (véase `core.net.tcp`). El protocolo de transporte conserva esa forma
 para evitar una reescritura disruptiva en toda la stdlib. Una futura migración a
-`List<Byte>` (optimización de la Fase 5) cambiará este único archivo sin
+`List<Byte>` cambiará este único archivo sin
 tocar la tubería de conexión.
 
 ## Contrato de cancelación {#cancellation-contract}
@@ -130,9 +130,8 @@ escritura fallará y la tarea de conexión podrá retornar.
 
 ## Estado {#status}
 
-- **Implementación**: completa (protocolo más implementación general para `TcpStream`).
+- **Implementación**: protocolo más implementación general para `TcpStream`; los transportes UDS y vsock aún no están implementados.
 - **Conformidad**: probada implícitamente por cada suite que usa transporte.
-- **Fase**: 1 cerrada; las implementaciones UDS y vsock son seguimientos de la Fase 4.
 
 ## Documentación relacionada {#related-documentation}
 

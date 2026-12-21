@@ -4,7 +4,7 @@ title: Asynchronisme et concurrence
 description: "Documentation Verum : Asynchronisme et concurrence."
 locale: "fr"
 canonicalId: "language/async-concurrency"
-canonicalSha256: "1b2bd5a558c6d991"
+canonicalSha256: "d81ceb86eecf76a9"
 slug: "/fr/docs/language/async-concurrency"
 ---
 
@@ -340,7 +340,13 @@ Types de canaux, selon le constructeur qui les crée :
   `(BroadcastSender<T>, BroadcastReceiver<T>)`, et `tx.subscribe()`
   fournit de nouveaux récepteurs.
 - `oneshot<T>()` — envoi unique, réception unique :
-  `(OneshotSender<T>, OneshotReceiver<T>)`.
+  `(OneshotSender<T>, OneshotReceiver<T>)`. La publication, la destruction de
+  l’émetteur, le sondage du récepteur et la destruction du récepteur se
+  synchronisent sous un unique verrou d’état afin qu’une valeur envoyée soit
+  consommée au plus une fois sans `RecvError` intempestif, que la destruction
+  de l’une ou l’autre extrémité libère sans délai les réveilleurs en attente et
+  les valeurs non consommées, et que tous les rappels de réveilleur et
+  destructions s’exécutent hors de la garde du mutex.
 
 `Channel<T>` lui-même est l’anneau borné simple sous-jacent — construisez-le
 avec `Channel.new(capacity)` lorsque vous voulez un seul objet plutôt qu’une

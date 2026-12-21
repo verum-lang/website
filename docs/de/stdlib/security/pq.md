@@ -4,7 +4,7 @@ title: "pq — Post-Quantum (ML-KEM, ML-DSA, SPHINCS+)"
 description: "NIST FIPS 203 (ML-KEM / Kyber), FIPS 204 (ML-DSA / Dilithium), FIPS 205 (SLH-DSA / SPHINCS+) — Post-Quantum-KEM und -Signaturen."
 locale: "de"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "a5e80a78ff501347"
+canonicalSha256: "39d15f0660e63301"
 slug: "/de/docs/stdlib/security/pq"
 ---
 
@@ -539,9 +539,10 @@ Laufzeit wird gegen sie kreuzvalidiert:
 - ML-KEM: [NIST KAT](https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program/post-quantum-cryptography)
 - ML-DSA: dieselbe URL
 
-Verums VCS-Spezifikationssuite (geplant unter `vcs/specs/L1-core/security/run/`)
-fixiert einen Satz von Vektoren für Regressionstests über Laufzeit-Updates
-hinweg.
+Regressionsvektoren für ML-KEM und ML-DSA werden in
+`core-tests/security/pq/ml_kem` und `core-tests/security/pq/ml_dsa`
+zusammen mit den kryptografischen Spezifikationen unter
+`vcs/specs/L1-core/security/` abgedeckt.
 
 ---
 

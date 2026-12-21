@@ -4,7 +4,7 @@ title: "Transport — дуплексний байтовий протокол"
 description: "WeftTransport — абстрактний байтовий дуплекс із читанням, що підтримує скасування, blanket-реалізацією для TcpStream та основою для звичайного TCP, TLS, UDS, vsock і майбутніх двонапрямлених потоків QUIC."
 locale: "uk"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "42134df461ee5f7d"
+canonicalSha256: "9a6097fa64fafabc"
 slug: "/uk/docs/stdlib/net/weft/transport"
 ---
 
@@ -99,8 +99,8 @@ implement WeftTransport for TcpStream {
 | `TcpStream` | `core.net.tcp` | Blanket-реалізація у цьому файлі. |
 | `TlsTransport` | `core.net.weft.tls` | Надає встановлений `TlsStream` для HTTP-виконавця. |
 | `UnixStream` | `core.net.unix` | UDS — blanket-реалізація в модулі unix. |
-| `VsockStream` | (заплановано) | vsock для граничних випадків VM-хост. |
-| `QuicBidiStream` | (заплановано) | Один двонапрямлений потік QUIC як транспорт. |
+| `VsockStream` | — | Ще не реалізовано (vsock для граничних випадків VM-хост). |
+| `QuicBidiStream` | — | Ще не реалізовано (двонапрямлений потік QUIC як транспорт). |
 | `MemPipe` | тестування | Транспорт у пам'яті для модульних тестів. |
 
 ## Чому буфери `List<Int>`? {#why-list-buffers}
@@ -108,7 +108,7 @@ implement WeftTransport for TcpStream {
 Наявний сокетний шар стандартної бібліотеки передає байти через `List<Int>`
 (дивіться `core.net.tcp`). Транспортний протокол зберігає цю форму,
 щоб уникнути масштабного переписування всієї стандартної бібліотеки. Майбутня міграція на
-`List<Byte>` (оптимізація Етапу 5) змінить лише цей файл, не
+`List<Byte>` змінить лише цей файл, не
 зачіпаючи конвеєр з'єднання.
 
 ## Контракт скасування {#cancellation-contract}
@@ -130,9 +130,8 @@ implement WeftTransport for TcpStream {
 
 ## Статус {#status}
 
-- **Реалізація**: завершена (протокол плюс blanket-реалізація `TcpStream`).
+- **Реалізація**: протокол плюс blanket-реалізація `TcpStream`; транспорти UDS і vsock ще не реалізовані.
 - **Відповідність**: неявно перевіряється кожним набором тестів, що використовує транспорт.
-- **Етап**: Етап 1 закрито; реалізації UDS і vsock заплановані на Етап 4.
 
 ## Пов'язана документація {#related-documentation}
 

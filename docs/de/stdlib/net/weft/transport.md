@@ -4,7 +4,7 @@ title: Transport — Byte-Duplex-Protokoll
 description: WeftTransport — abstrakter Byte-Duplex mit abbrechbarem Lesevorgang, Blanket-Implementierung für TcpStream, Grundlage für einfaches TCP, TLS, UDS, vsock und künftige bidirektionale QUIC-Stream-Träger.
 locale: "de"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "42134df461ee5f7d"
+canonicalSha256: "9a6097fa64fafabc"
 slug: "/de/docs/stdlib/net/weft/transport"
 ---
 
@@ -99,8 +99,8 @@ Bindungspunkt für TLS-, UDS-, vsock- und bidirektionale QUIC-Stream-Adapter.
 | `TcpStream` | `core.net.tcp` | Blanket-Implementierung, diese Datei. |
 | `TlsTransport` | `core.net.weft.tls` | Stellt dem HTTP-Runner einen aufgebauten `TlsStream` bereit. |
 | `UnixStream` | `core.net.unix` | UDS — Blanket-Implementierung im Unix-Modul. |
-| `VsockStream` | (geplant) | vsock für VM-Host-Sonderfälle. |
-| `QuicBidiStream` | (geplant) | Ein bidirektionaler QUIC-Stream als Transport. |
+| `VsockStream` | — | Noch nicht implementiert (vsock für VM-Host-Sonderfälle). |
+| `QuicBidiStream` | — | Noch nicht implementiert (bidirektionaler QUIC-Stream-Transport). |
 | `MemPipe` | Tests | In-Memory-Transport für Unit-Tests. |
 
 ## Warum `List<Int>`-Puffer? {#why-list-buffers}
@@ -108,7 +108,7 @@ Bindungspunkt für TLS-, UDS-, vsock- und bidirektionale QUIC-Stream-Adapter.
 Die bestehende Socket-Schicht der Stdlib marshallt Bytes über `List<Int>`
 (siehe `core.net.tcp`). Das Transport-Protokoll behält diese Form bei, um eine
 disruptive Überarbeitung der gesamten Stdlib zu vermeiden. Eine künftige
-Migration auf `List<Byte>` (Optimierung in Phase 5) ändert nur diese eine
+Migration auf `List<Byte>` ändert nur diese eine
 Datei, ohne die Verbindungspipeline anzutasten.
 
 ## Abbruchvertrag {#cancellation-contract}
@@ -130,10 +130,8 @@ zurückkehren.
 
 ## Status {#status}
 
-- **Implementierung**: vollständig (Protokoll plus `TcpStream`-Blanket-Implementierung).
+- **Implementierung**: Protokoll plus `TcpStream`-Blanket-Implementierung; UDS- und vsock-Transporte sind noch nicht implementiert.
 - **Konformität**: implizit getestet durch jede Suite, die Transporte nutzt.
-- **Phase**: 1 abgeschlossen; UDS- und vsock-Implementierungen sind Folgeschritte
-  in Phase 4.
 
 ## Weiterführende Dokumentation {#related-documentation}
 

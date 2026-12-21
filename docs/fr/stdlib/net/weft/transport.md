@@ -4,7 +4,7 @@ title: "Transport — protocole duplex d’octets"
 description: "WeftTransport — transport duplex d’octets abstrait avec lecture sensible à l’annulation, implémentation générale pour TcpStream, et socle pour TCP brut, TLS, UDS, vsock et les futurs flux bidirectionnels QUIC."
 locale: "fr"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "42134df461ee5f7d"
+canonicalSha256: "9a6097fa64fafabc"
 slug: "/fr/docs/stdlib/net/weft/transport"
 ---
 
@@ -99,8 +99,8 @@ adaptateurs TLS, UDS, vsock et de flux bidirectionnels QUIC.
 | `TcpStream` | `core.net.tcp` | Implémentation générale, dans ce fichier. |
 | `TlsTransport` | `core.net.weft.tls` | Expose un `TlsStream` établi à l’exécuteur HTTP. |
 | `UnixStream` | `core.net.unix` | UDS — implémentation générale dans le module unix. |
-| `VsockStream` | (prévu) | vsock pour les cas limites VM-hôte. |
-| `QuicBidiStream` | (prévu) | Un flux bidirectionnel QUIC en tant que transport. |
+| `VsockStream` | — | Pas encore implémenté (vsock pour les cas limites VM-hôte). |
+| `QuicBidiStream` | — | Pas encore implémenté (transport sur flux bidirectionnel QUIC). |
 | `MemPipe` | tests | Transport en mémoire pour les tests unitaires. |
 
 ## Pourquoi des tampons `List<Int>` ? {#why-list-buffers}
@@ -108,8 +108,7 @@ adaptateurs TLS, UDS, vsock et de flux bidirectionnels QUIC.
 La couche socket existante de la bibliothèque standard transfère les octets
 via `List<Int>` (voir `core.net.tcp`). Le protocole de transport conserve
 cette forme afin d’éviter une réécriture perturbatrice de toute la
-bibliothèque standard. Une migration future vers `List<Byte>` (optimisation
-de la phase 5) ne modifiera que ce seul fichier sans toucher au pipeline de
+bibliothèque standard. Une migration future vers `List<Byte>` ne modifiera que ce seul fichier sans toucher au pipeline de
 connexion.
 
 ## Contrat d’annulation {#cancellation-contract}
@@ -133,9 +132,8 @@ peut se terminer.
 
 ## État {#status}
 
-- **Implémentation** : terminée (protocole plus implémentation générale pour `TcpStream`).
+- **Implémentation** : protocole plus implémentation générale pour `TcpStream` ; les transports UDS et vsock ne sont pas encore implémentés.
 - **Conformité** : testée implicitement par chaque suite utilisant un transport.
-- **Phase** : phase 1 close ; les implémentations UDS et vsock sont des suites prévues en phase 4.
 
 ## Documentation connexe {#related-documentation}
 

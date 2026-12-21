@@ -6,7 +6,7 @@ status: partial
 status_detail: "Die Konformitätsabdeckung variiert je nach API und Backend. Einige asynchrone Programme lassen sich nativ kompilieren und ausführen, was jedoch keine Parität für jeden Executor-, Frist-, Abbruch- oder Bereinigungspfad belegt. Die auf dieser Seite vorgeschriebene LocalExecutor-Sequenz löst eine Panic aus, sobald ein Task abzuarbeiten ist, und auch block_on schlägt fehl; spawn zusammen mit dem Awaiten des Handles funktioniert — siehe den Abschnitt LocalExecutor."
 locale: "de"
 canonicalId: "stdlib/async"
-canonicalSha256: "99c10954eb899a89"
+canonicalSha256: "dff6c1d6534f2155"
 slug: "/de/docs/stdlib/async"
 ---
 
@@ -530,10 +530,19 @@ async fn one_reply() -> Result<Int, RecvError> {
 }
 ```
 
-Jeder Endpunkt hat einen Eigentümer. Das Droppen des Senders vor dem Senden
-weckt einen wartenden Empfänger, der `Err(RecvError)` zurückgibt. Wurde der
-Empfänger bereits gedroppt, gibt `send(value)` den ungesendeten Wert in
-`Err(value)` zurück.
+Jeder Endpunkt hat einen Eigentümer. `oneshot<T>()` synchronisiert das
+Veröffentlichen (`OneshotSender.send`), das Schließen beim Droppen des Senders
+(`Drop for OneshotSender<T>`), das Abfragen des Empfängers
+(`Future for OneshotReceiver<T>`) und das Droppen des Empfängers
+(`Drop for OneshotReceiver<T>`) unter einer einzigen Zustandssperre, sodass
+nebenläufige Aufrufer keinen fälschlichen `RecvError` beobachten, während ein
+Sender veröffentlicht, und ein gesendeter Wert höchstens einmal konsumiert
+wird. Das Droppen eines ungesendeten Senders weckt einen wartenden Empfänger
+mit `Err(RecvError)`. Wurde der Empfänger bereits gedroppt, gibt `send(value)`
+den ungesendeten Wert in `Err(value)` zurück. Das Droppen von `OneshotReceiver`
+gibt sowohl einen ausstehenden Waker als auch einen unkonsumierten gesendeten
+Wert sofort frei, und alle Waker-Rückrufe sowie Nutzlast- und Waker-Drops
+laufen außerhalb des Mutex-Guards.
 
 ### Broadcast (MPMC) — `broadcast_channel` {#broadcast-mpmc-broadcastchannel}
 

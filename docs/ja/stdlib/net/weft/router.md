@@ -4,7 +4,7 @@ title: "ルータ — 基数木ディスパッチャ"
 description: "基数木による O(k) パスマッチング。静的 / パラメータ / ワイルドカードセグメント。プレフィックス除去を伴うサブルータのネスト。メソッド対応ディスパッチ。SMT によって検証された篩型パラメータの単調性。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "c7b7ae03d4b93cb4"
+canonicalSha256: "866282ccd5c454aa"
 slug: "/ja/docs/stdlib/net/weft/router"
 ---
 
@@ -213,7 +213,7 @@ meta fn expand_router_macro(input: tt) -> TokenStream
 }
 ```
 
-ステータス: 未実装（フェーズ 6 の作業）。
+コンパイル時のルートコンパイルは現在実装されておらず、実行時のルーティングには上記の基数木が使用されます。
 
 ## ステータス {#status}
 

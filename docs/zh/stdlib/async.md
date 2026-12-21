@@ -6,7 +6,7 @@ status: partial
 status_detail: "一致性覆盖范围因 API 和后端而异。部分异步程序可以原生编译并运行，但这并不代表对每个执行器、截止时间、取消或清理路径都已实现等价支持。本页给出的 LocalExecutor 调用序列一旦有任务需要驱动就会发生 panic，block_on 也会失败；通过 spawn 并 await 其句柄可以正常工作——参见 LocalExecutor 一节。"
 locale: "zh"
 canonicalId: "stdlib/async"
-canonicalSha256: "99c10954eb899a89"
+canonicalSha256: "dff6c1d6534f2155"
 slug: "/zh/docs/stdlib/async"
 ---
 
@@ -378,7 +378,7 @@ async fn one_reply() -> Result<Int, RecvError> {
 }
 ```
 
-每个端点只有一个所有者。在发送前丢弃发送端会唤醒等待中的接收端，后者返回 `Err(RecvError)`。如果接收端已被丢弃，`send(value)` 会在 `Err(value)` 中退回未发送的值。
+每个端点只有一个所有者。`oneshot<T>()` 在单一状态锁下同步发布（`OneshotSender.send`）、发送端丢弃关闭（`Drop for OneshotSender<T>`）、接收端轮询（`Future for OneshotReceiver<T>`）以及接收端丢弃（`Drop for OneshotReceiver<T>`），因此并发调用方不会在发送端发布期间观察到虚假的 `RecvError`，且发送的值最多被消费一次。丢弃未发送的发送端会以 `Err(RecvError)` 唤醒等待中的接收端。如果接收端已被丢弃，`send(value)` 会在 `Err(value)` 中退回未发送的值。丢弃 `OneshotReceiver` 会立即释放所有待处理的唤醒器与任何未消费的已发送值，且所有唤醒器回调以及载荷或唤醒器的析构均在互斥锁守卫之外执行。
 
 ### 广播通道（MPMC）— `broadcast_channel` {#broadcast-mpmc-broadcastchannel}
 

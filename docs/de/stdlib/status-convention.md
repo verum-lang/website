@@ -4,7 +4,7 @@ title: Statuskonvention
 description: "Konformitätslabel, API- und Backend-Abdeckung sowie die erforderlichen Nachweise zur Aktualisierung des Modulstatus."
 locale: "de"
 canonicalId: "stdlib/status-convention"
-canonicalSha256: "adc485f2f620d23f"
+canonicalSha256: "89b5242854b8e97a"
 slug: "/de/docs/stdlib/status-convention"
 ---
 
@@ -75,8 +75,8 @@ fokussierte native Kontrolle belegt nicht jede API eines Moduls.
 Wenn sich die verifizierte Abdeckung ändert:
 
 1. Dokumentieren Sie Befehl, getestetes Artefakt oder Quellbereich, Ergebnisse
-   und verbleibende Einschränkungen in der jeweiligen Datei
-   `core-tests/<...>/audit.md`.
+   und verbleibende Einschränkungen in der modulspezifischen Konformitätssuite
+   unter `core-tests/`.
 2. Aktualisieren Sie die zugehörige Zeile in `core-tests/INVENTORY.md` mit
    diesem Nachweis.
 3. Aktualisieren Sie die Abdeckungsaussage und API-Einschränkungen der Seite,
@@ -86,7 +86,7 @@ Wenn sich die verifizierte Abdeckung ändert:
    konsistent.
 5. Committen Sie die kohärente Dokumentationsänderung und prüfen Sie deren Links.
 
-Das Audit geht dem Inventar und der öffentlichen Referenz voraus. Die Änderung
+Der Verifikationsnachweis geht dem Inventar und der öffentlichen Referenz voraus. Die Änderung
 eines Status-Schlüsselworts erfordert die Aktualisierung seiner Konsumenten und
 die Prüfung der gerenderten Referenz; ein Label ist kein Ersatz für eine
 Validierung.

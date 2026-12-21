@@ -4,7 +4,7 @@ title: Convention de statut
 description: Étiquettes de conformité, couverture des API et des backends, et preuves requises pour mettre à jour le statut d’un module.
 locale: "fr"
 canonicalId: "stdlib/status-convention"
-canonicalSha256: "adc485f2f620d23f"
+canonicalSha256: "89b5242854b8e97a"
 slug: "/fr/docs/stdlib/status-convention"
 ---
 
@@ -51,10 +51,10 @@ Un constructeur qui passe n’établit pas la correction du cycle de vie. Un ré
 
 Lorsque la couverture vérifiée change :
 
-1. Consignez la commande, l’artefact testé ou le périmètre source, les résultats et les limitations restantes dans le fichier `core-tests/<...>/audit.md` du module.
+1. Consignez la commande, l’artefact testé ou le périmètre source, les résultats et les limitations restantes dans la suite de conformité du module sous `core-tests/`.
 2. Mettez à jour la ligne correspondante dans `core-tests/INVENTORY.md` avec cette preuve.
 3. Mettez à jour la déclaration de couverture de la page et les limitations d’API afin de refléter le comportement vérifié. Conservez les limitations non résolues tant qu’une preuve ne les clôt pas.
 4. Maintenez la cohérence du panneau de statut et des tableaux de sous-modules avec cette preuve.
 5. Committez la modification de documentation cohérente et vérifiez ses liens.
 
-L’audit précède l’inventaire et la référence publique. Changer un mot-clé de statut exige de mettre à jour ses consommateurs et de vérifier la référence rendue ; une étiquette ne remplace pas la validation.
+Les preuves de vérification précèdent l’inventaire et la référence publique. Changer un mot-clé de statut exige de mettre à jour ses consommateurs et de vérifier la référence rendue ; une étiquette ne remplace pas la validation.

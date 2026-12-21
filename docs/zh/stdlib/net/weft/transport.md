@@ -4,7 +4,7 @@ title: Transport — 字节双工协议
 description: "WeftTransport — 带有可取消读取的抽象字节双工协议，为 TcpStream 提供毯式实现，并作为纯 TCP、TLS、UDS、vsock 及未来 QUIC 双向流载体的基础。"
 locale: "zh"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "42134df461ee5f7d"
+canonicalSha256: "9a6097fa64fafabc"
 slug: "/zh/docs/stdlib/net/weft/transport"
 ---
 
@@ -88,13 +88,13 @@ implement WeftTransport for TcpStream {
 | `TcpStream` | `core.net.tcp` | 毯式实现，位于本文件。 |
 | `TlsTransport` | `core.net.weft.tls` | 向 HTTP 运行器暴露已建立的 `TlsStream`。 |
 | `UnixStream` | `core.net.unix` | UDS — 毯式实现位于 unix 模块中。 |
-| `VsockStream` | （计划中） | 用于 VM-宿主机边界场景的 vsock。 |
-| `QuicBidiStream` | （计划中） | 将一条双向 QUIC 流作为传输载体。 |
+| `VsockStream` | — | 尚未实现（用于 VM-宿主机边界场景的 vsock）。 |
+| `QuicBidiStream` | — | 尚未实现（双向 QUIC 流传输载体）。 |
 | `MemPipe` | 测试用 | 用于单元测试的内存传输。 |
 
 ## 为什么使用 `List<Int>` 缓冲区？ {#why-list-buffers}
 
-现有的标准库套接字层通过 `List<Int>` 编排字节（参见 `core.net.tcp`）。传输协议保留这一形态，以避免对整个标准库进行破坏性重写。未来向 `List<Byte>` 的迁移（Phase 5 优化）只需修改这一个文件，而无需触动连接流水线。
+现有的标准库套接字层通过 `List<Int>` 编排字节（参见 `core.net.tcp`）。传输协议保留这一形态，以避免对整个标准库进行破坏性重写。未来向 `List<Byte>` 的迁移只需修改这一个文件，而无需触动连接流水线。
 
 ## 取消契约 {#cancellation-contract}
 
@@ -106,9 +106,8 @@ implement WeftTransport for TcpStream {
 
 ## 状态 {#status}
 
-- **实现**：已完成（协议以及 `TcpStream` 毯式实现）。
+- **实现**：协议以及 `TcpStream` 毯式实现；UDS 与 vsock 传输尚未实现。
 - **一致性**：由每个使用传输层的测试套件隐式测试。
-- **阶段**：第 1 阶段已结束；UDS 与 vsock 实现属于第 4 阶段后续工作。
 
 ## 相关文档 {#related-documentation}
 

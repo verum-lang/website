@@ -4,7 +4,7 @@ title: Testen
 description: "Verum-Dokumentation: Testen."
 locale: "de"
 canonicalId: "tooling/testing"
-canonicalSha256: "a5124c1bd5bb5acd"
+canonicalSha256: "431e980aecb0ddd7"
 slug: "/de/docs/tooling/testing"
 ---
 
@@ -64,7 +64,7 @@ Wie `verum run` kann der Test-Runner entweder den VBC-Interpreter oder die AOT-k
 | Wie ein Test läuft | geprüften Quelltext kompilieren → VBC → in-process ausführen | Datei kompilieren → native Binärdatei → Prozess starten |
 | Startzeit | ~0 ms | LLVM-Pfad + Prozessstart (~200 ms beim ersten Mal) |
 | Panic-Berichterstattung | Verum-Enum `Panic`, vollständige Interpreter-Diagnosen | Exit-Code + abgefangene stdout/stderr |
-| `@property` | ✅ (die einzige Stufe, die PBT unterstützt — Argumentinjektion pro Iteration erfordert In-Process-Konstruktion von `Value`) | schaltet automatisch auf den Interpreter zurück |
+| `@property` | Unterstützt (die einzige Stufe, die PBT unterstützt — Argumentinjektion pro Iteration erfordert In-Process-Konstruktion von `Value`) | schaltet automatisch auf den Interpreter zurück |
 | Abdeckung (`--coverage`) | n. v. | funktionsbezogene Eintrittszähler-Instrumentierung (Export noch nicht angebunden) |
 | Typischer Einsatz | schnelle lokale Iteration, Reproduktion sporadischer Fehler | CI, Release-Validierung |
 

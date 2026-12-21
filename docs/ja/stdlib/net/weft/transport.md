@@ -4,7 +4,7 @@ title: "トランスポート — バイト全二重プロトコル"
 description: "WeftTransport — キャンセル対応の読み取りを備えた抽象バイト全二重プロトコル、TcpStream に対するブランケット実装、およびプレーン TCP、TLS、UDS、vsock、将来の QUIC 双方向ストリームキャリアの基盤。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "42134df461ee5f7d"
+canonicalSha256: "9a6097fa64fafabc"
 slug: "/ja/docs/stdlib/net/weft/transport"
 ---
 
@@ -89,13 +89,13 @@ implement WeftTransport for TcpStream {
 | `TcpStream` | `core.net.tcp` | ブランケット実装（本ファイル）。 |
 | `TlsTransport` | `core.net.weft.tls` | 確立済みの `TlsStream` を HTTP ランナーに公開します。 |
 | `UnixStream` | `core.net.unix` | UDS — unix モジュール内のブランケット実装。 |
-| `VsockStream` | （計画中） | VM-ホスト間のエッジケース向け vsock。 |
-| `QuicBidiStream` | （計画中） | トランスポートとしての1本の双方向 QUIC ストリーム。 |
+| `VsockStream` | — | 未実装（VM-ホスト間のエッジケース向け vsock）。 |
+| `QuicBidiStream` | — | 未実装（双方向 QUIC ストリームトランスポート）。 |
 | `MemPipe` | テスト用 | ユニットテスト用のインメモリトランスポート。 |
 
 ## なぜ `List<Int>` バッファなのか {#why-list-buffers}
 
-既存の標準ライブラリソケット層は `List<Int>` を通じてバイトをマーシャリングします（`core.net.tcp` を参照）。トランスポートプロトコルは標準ライブラリ全体への破壊的な書き換えを避けるため、この形式を維持しています。将来的な `List<Byte>` への移行（フェーズ 5 の最適化）では、コネクションパイプラインに触れることなくこの単一ファイルを変更するだけで済みます。
+既存の標準ライブラリソケット層は `List<Int>` を通じてバイトをマーシャリングします（`core.net.tcp` を参照）。トランスポートプロトコルは標準ライブラリ全体への破壊的な書き換えを避けるため、この形式を維持しています。将来的な `List<Byte>` への移行では、コネクションパイプラインに触れることなくこの単一ファイルを変更するだけで済みます。
 
 ## キャンセル契約 {#cancellation-contract}
 
@@ -107,9 +107,8 @@ implement WeftTransport for TcpStream {
 
 ## ステータス {#status}
 
-- **実装**: 完了（プロトコルおよび `TcpStream` ブランケット実装）。
+- **実装**: プロトコルおよび `TcpStream` ブランケット実装。UDS と vsock のトランスポートは未実装。
 - **適合性**: トランスポートを使用するすべてのスイートによって暗黙的にテストされています。
-- **フェーズ**: 1 完了済み。UDS および vsock 実装はフェーズ 4 のフォローアップです。
 
 ## 関連ドキュメント {#related-documentation}
 

@@ -4,7 +4,7 @@ title: Tests
 description: "Documentation Verum : Tests."
 locale: "fr"
 canonicalId: "tooling/testing"
-canonicalSha256: "a5124c1bd5bb5acd"
+canonicalSha256: "431e980aecb0ddd7"
 slug: "/fr/docs/tooling/testing"
 ---
 
@@ -99,7 +99,7 @@ signalement des modes d’échec et les performances :
 | Mode d’exécution d’un test | compile le source vérifié → VBC → exécute dans le processus | compile le fichier → binaire natif → lance un processus |
 | Démarrage | ~0 ms | chemin LLVM + lancement de processus (~200 ms la première fois) |
 | Signalement de panique | énumération `Panic` Verum, diagnostics complets de l’interpréteur | code de sortie + stdout/stderr capturés |
-| `@property` | ✅ (seul niveau prenant en charge les PBT — l’injection d’arguments par itération exige la construction de `Value` dans le processus) | rétrograde automatiquement vers l’interpréteur |
+| `@property` | Pris en charge (seul niveau prenant en charge les PBT — l’injection d’arguments par itération exige la construction de `Value` dans le processus) | rétrograde automatiquement vers l’interpréteur |
 | Couverture (`--coverage`) | n/d | instrumentation par compteurs d’entrée par fonction (exportation non encore reliée) |
 | Usage typique | itération locale rapide, reproduction de tests instables | CI, validation de release |
 

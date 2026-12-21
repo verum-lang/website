@@ -95,8 +95,8 @@ TLS, UDS, vsock, and QUIC bidi-stream adapters.
 | `TcpStream` | `core.net.tcp` | Blanket impl, this file. |
 | `TlsTransport` | `core.net.weft.tls` | Exposes an established `TlsStream` to the HTTP runner. |
 | `UnixStream` | `core.net.unix` | UDS — blanket impl in the unix module. |
-| `VsockStream` | (planned) | vsock for VM-host edge cases. |
-| `QuicBidiStream` | (planned) | One bidirectional QUIC stream as a transport. |
+| `VsockStream` | — | Not yet implemented (vsock for VM-host edge cases). |
+| `QuicBidiStream` | — | Not yet implemented (bidirectional QUIC stream transport). |
 | `MemPipe` | testing | In-memory transport for unit tests. |
 
 ## Why `List<Int>` buffers?
@@ -104,7 +104,7 @@ TLS, UDS, vsock, and QUIC bidi-stream adapters.
 The existing stdlib socket layer marshals bytes through `List<Int>`
 (see `core.net.tcp`). The transport protocol preserves that shape
 to avoid a disruptive stdlib-wide rewrite. A future migration to
-`List<Byte>` (Phase 5 optimisation) changes this single file without
+`List<Byte>` changes this single file without
 touching the connection pipeline.
 
 ## Cancellation contract
@@ -126,9 +126,8 @@ write will fail and the connection task can return.
 
 ## Status
 
-- **Implementation**: complete (protocol plus `TcpStream` blanket impl).
+- **Implementation**: protocol plus `TcpStream` blanket impl; UDS and vsock transports are not yet implemented.
 - **Conformance**: implicitly tested by every transport-using suite.
-- **Phase**: 1 closed; UDS and vsock impls are Phase 4 follow-ups.
 
 ## Related documentation
 

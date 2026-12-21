@@ -4,7 +4,7 @@ title: "Enrutador — despachador en árbol radix"
 description: "Coincidencia de rutas en O(k) sobre un árbol radix. Segmentos estáticos, de parámetro y comodín. Anidamiento de subenrutadores con eliminación de prefijo. Despacho consciente del método. Monotonicidad de parámetros con tipos de refinamiento verificada por SMT."
 locale: "es"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "c7b7ae03d4b93cb4"
+canonicalSha256: "866282ccd5c454aa"
 slug: "/es/docs/stdlib/net/weft/router"
 ---
 
@@ -250,7 +250,7 @@ meta fn expand_router_macro(input: tt) -> TokenStream
 }
 ```
 
-Estado: aún no implementado (trabajo de la Fase 6).
+La compilación de rutas en tiempo de compilación no está implementada actualmente; el enrutamiento en tiempo de ejecución utiliza el árbol radix descrito arriba.
 
 ## Estado {#status}
 

@@ -4,7 +4,7 @@ title: "pq — 后量子密码学（ML-KEM、ML-DSA、SPHINCS+）"
 description: "NIST FIPS 203（ML-KEM / Kyber）、FIPS 204（ML-DSA / Dilithium）、FIPS 205（SLH-DSA / SPHINCS+）—— 后量子 KEM 与签名。"
 locale: "zh"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "a5e80a78ff501347"
+canonicalSha256: "39d15f0660e63301"
 slug: "/zh/docs/stdlib/security/pq"
 ---
 
@@ -448,7 +448,7 @@ NIST ACVP 测试向量全面覆盖了两种方案。Verum 运行时已针对它�
 - ML-KEM：[NIST KAT](https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program/post-quantum-cryptography)
 - ML-DSA：同一 URL
 
-Verum 的 VCS 规范套件（计划置于 `vcs/specs/L1-core/security/run/` 下）固定了一组测试向量，用于在运行时更新期间进行回归测试。
+ML-KEM 与 ML-DSA 的回归测试向量覆盖在 `core-tests/security/pq/ml_kem` 与 `core-tests/security/pq/ml_dsa` 中，并与 `vcs/specs/L1-core/security/` 下的密码学规范配套维护。
 
 ---
 

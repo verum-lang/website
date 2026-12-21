@@ -4,7 +4,7 @@ title: テスト
 description: "Verum ドキュメント: テスト。"
 locale: "ja"
 canonicalId: "tooling/testing"
-canonicalSha256: "a5124c1bd5bb5acd"
+canonicalSha256: "431e980aecb0ddd7"
 slug: "/ja/docs/tooling/testing"
 ---
 
@@ -64,7 +64,7 @@ verum test --list --format json     # 機械可読形式
 | テストの実行方式 | チェック済みソースをコンパイル → VBC → インプロセス実行 | ファイルをコンパイル → ネイティブバイナリ → サブプロセス起動 |
 | 起動時間 | ~0 ms | LLVM パス + プロセス起動（初回 ~200 ms） |
 | パニック報告 | Verum `Panic` 列挙型、完全なインタプリタ診断 | 終了コード + キャプチャされた stdout/stderr |
-| `@property` | ✅（PBT をサポートする唯一のティア — 反復ごとの引数注入にインプロセスでの Value 構築が必要） | 自動的にインタプリタへダウングレード |
+| `@property` | 対応（PBT をサポートする唯一のティア — 反復ごとの引数注入にインプロセスでの Value 構築が必要） | 自動的にインタプリタへダウングレード |
 | カバレッジ (`--coverage`) | 対象外 | 関数ごとのエントリカウンタ計装（エクスポートは未接続） |
 | 主な用途 | 高速なローカル反復、不安定なテストの再現 | CI、リリース検証 |
 

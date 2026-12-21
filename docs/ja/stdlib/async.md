@@ -6,7 +6,7 @@ status: partial
 status_detail: "適合性カバレッジは API およびバックエンドによって異なります。一部の非同期プログラムはネイティブでコンパイル・実行できますが、すべてのエグゼキュータ、デッドライン、キャンセル、またはクリーンアップ経路の同等性を保証するものではありません。本ページで示している LocalExecutor の手順は、駆動すべきタスクが存在すると即座にパニックし、block_on も失敗します。spawn とそのハンドルの await は動作します — LocalExecutor セクションを参照してください。"
 locale: "ja"
 canonicalId: "stdlib/async"
-canonicalSha256: "99c10954eb899a89"
+canonicalSha256: "dff6c1d6534f2155"
 slug: "/ja/docs/stdlib/async"
 ---
 
@@ -378,7 +378,7 @@ async fn one_reply() -> Result<Int, RecvError> {
 }
 ```
 
-各エンドポイントには 1 つの所有者が存在します。送信前に送信側をドロップすると待機中の受信側が起床され、受信側は `Err(RecvError)` を返します。受信側がすでにドロップされている場合、`send(value)` は未送信の値を `Err(value)` として返します。
+各エンドポイントには 1 つの所有者が存在します。`oneshot<T>()` は、値の公開（`OneshotSender.send`）、送信側ドロップによるクローズ（`Drop for OneshotSender<T>`）、受信側のポーリング（`Future for OneshotReceiver<T>`）、および受信側ドロップ（`Drop for OneshotReceiver<T>`）を単一の状態ロックの下で同期するため、送信側が公開している最中に並行呼び出し元が偽の `RecvError` を観測することはなく、送信された値は最大 1 回だけ消費されます。未送信の送信側をドロップすると待機中の受信側が `Err(RecvError)` で起床されます。受信側がすでにドロップされている場合、`send(value)` は未送信の値を `Err(value)` として返します。`OneshotReceiver` をドロップすると保留中のウェイカーと未消費の送信値の両方が即座に解放され、すべてのウェイカーコールバックおよびペイロードやウェイカーのドロップはミューテックスガードの外側で実行されます。
 
 ### ブロードキャスト（MPMC） — `broadcast_channel` {#broadcast-mpmc-broadcastchannel}
 

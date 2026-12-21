@@ -499,9 +499,17 @@ async fn one_reply() -> Result<Int, RecvError> {
 }
 ```
 
-Each endpoint has one owner. Dropping the sender before it sends wakes a
-waiting receiver, which returns `Err(RecvError)`. If the receiver has already
-been dropped, `send(value)` returns the unsent value in `Err(value)`.
+Each endpoint has one owner. `oneshot<T>()` synchronizes publication
+(`OneshotSender.send`), sender drop closure (`Drop for OneshotSender<T>`),
+receiver polling (`Future for OneshotReceiver<T>`), and receiver drop
+(`Drop for OneshotReceiver<T>`) under a single state lock, so concurrent
+callers cannot observe a spurious `RecvError` while a sender is publishing
+and a sent value is consumed at most once. Dropping an unsent sender wakes a
+waiting receiver with `Err(RecvError)`. If the receiver has already been
+dropped, `send(value)` returns the unsent value in `Err(value)`. Dropping
+`OneshotReceiver` immediately releases both any pending waker and any
+unconsumed sent value, and all waker callbacks and payload or waker drops
+execute outside the mutex guard.
 
 ### Broadcast (MPMC) — `broadcast_channel`
 

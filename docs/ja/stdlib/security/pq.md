@@ -4,7 +4,7 @@ title: "pq — 耐量子暗号 (ML-KEM, ML-DSA, SPHINCS+)"
 description: "NIST FIPS 203 (ML-KEM / Kyber)、FIPS 204 (ML-DSA / Dilithium)、FIPS 205 (SLH-DSA / SPHINCS+) — 耐量子 KEM および電子署名。"
 locale: "ja"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "a5e80a78ff501347"
+canonicalSha256: "39d15f0660e63301"
 slug: "/ja/docs/stdlib/security/pq"
 ---
 
@@ -448,7 +448,7 @@ NIST ACVP テストベクターは両スキームを網羅的にカバーして�
 - ML-KEM: [NIST KAT](https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program/post-quantum-cryptography)
 - ML-DSA: 同じ URL
 
-Verum の VCS 仕様スイート（`vcs/specs/L1-core/security/run/` 配下に計画中）は、ランタイム更新全体でのリグレッションテスト用に一連のベクターを固定しています。
+ML-KEM と ML-DSA のリグレッションベクターは `vcs/specs/L1-core/security/` の暗号仕様と併せて `core-tests/security/pq/ml_kem` および `core-tests/security/pq/ml_dsa` で網羅されています。
 
 ---
 

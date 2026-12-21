@@ -4,7 +4,7 @@ title: 非同期と並行性
 description: "Verum ドキュメント: 非同期と並行性。"
 locale: "ja"
 canonicalId: "language/async-concurrency"
-canonicalSha256: "1b2bd5a558c6d991"
+canonicalSha256: "d81ceb86eecf76a9"
 slug: "/ja/docs/language/async-concurrency"
 ---
 
@@ -242,7 +242,7 @@ consume(rx).await
 チャネルを構築するコンストラクタごとの種別は次のとおりです。
 - `bounded<T>(n)` / `channel<T>()` — MPSC（複数プロデューサ・単一コンシューマ）。ペアは `(Sender<T>, Receiver<T>)` であり、`Sender` はクローン可能ですが、`Receiver` は意図的にクローン不可となっています。
 - `broadcast_channel<T>(n)` — 複数プロデューサ・複数コンシューマ（すべてのレシーバがすべてのメッセージを受信します）。ペアは `(BroadcastSender<T>, BroadcastReceiver<T>)` で、`tx.subscribe()` により追加のレシーバを取得できます。
-- `oneshot<T>()` — 単一送信・単一受信。`(OneshotSender<T>, OneshotReceiver<T>)`。
+- `oneshot<T>()` — 単一送信・単一受信。`(OneshotSender<T>, OneshotReceiver<T>)`。公開、送信側ドロップ、受信側ポーリング、受信側ドロップが単一の状態ロックの下で同期されるため、偽の `RecvError` を生じずに送信値が最大 1 回だけ消費され、どちらのエンドポイントをドロップしても保留中のウェイカーや未消費の値が即座に解放され、すべてのウェイカーコールバックおよびドロップはミューテックスガードの外側で実行されます。
 
 `Channel<T>` 自体は基盤となる素朴な有界リングバッファです。送信側・受信側のペアではなく単一オブジェクトとして扱いたい場合は `Channel.new(capacity)` で構築してください。
 

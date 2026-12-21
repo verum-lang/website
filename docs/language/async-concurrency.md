@@ -334,7 +334,12 @@ Channel kinds, by the constructor that builds them:
   `(BroadcastSender<T>, BroadcastReceiver<T>)`, and `tx.subscribe()`
   hands out further receivers.
 - `oneshot<T>()` — single send, single receive:
-  `(OneshotSender<T>, OneshotReceiver<T>)`.
+  `(OneshotSender<T>, OneshotReceiver<T>)`. Publication, sender drop,
+  receiver poll, and receiver drop synchronize under one state lock so
+  a sent value is consumed at most once without spurious `RecvError`,
+  dropping either endpoint cleans up pending wakers and unconsumed
+  values promptly, and all waker callbacks and drops run outside the
+  mutex guard.
 
 `Channel<T>` itself is the plain bounded ring underneath — construct it
 with `Channel.new(capacity)` when you want one object rather than a

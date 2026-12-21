@@ -6,7 +6,7 @@ status: partial
 status_detail: "La cobertura de conformidad varía según la API y el backend. Algunos programas asíncronos compilan y se ejecutan de forma nativa, pero esto no establece paridad para cada ejecutor, plazo límite, cancelación o ruta de limpieza. La secuencia de LocalExecutor que prescribe esta página entra en pánico en cuanto tiene una tarea que impulsar, y block_on también falla; usar spawn y esperar el manejador con .await funciona — véase la sección LocalExecutor."
 locale: "es"
 canonicalId: "stdlib/async"
-canonicalSha256: "99c10954eb899a89"
+canonicalSha256: "dff6c1d6534f2155"
 slug: "/es/docs/stdlib/async"
 ---
 
@@ -505,9 +505,19 @@ async fn one_reply() -> Result<Int, RecvError> {
 }
 ```
 
-Cada extremo tiene un único propietario. Descartar el emisor antes de que envíe despierta a un
-receptor en espera, que devuelve `Err(RecvError)`. Si el receptor ya ha sido
-descartado, `send(value)` devuelve el valor no enviado en `Err(value)`.
+Cada extremo tiene un único propietario. `oneshot<T>()` sincroniza la
+publicación (`OneshotSender.send`), el cierre al descartar el emisor
+(`Drop for OneshotSender<T>`), el sondeo del receptor
+(`Future for OneshotReceiver<T>`) y el descarte del receptor
+(`Drop for OneshotReceiver<T>`) bajo un único bloqueo de estado, de modo que
+los invocadores concurrentes no pueden observar un `RecvError` espurio mientras
+un emisor publica y un valor enviado se consume como máximo una vez. Descartar
+un emisor que no envió despierta al receptor en espera con `Err(RecvError)`. Si
+el receptor ya ha sido descartado, `send(value)` devuelve el valor no enviado
+en `Err(value)`. Descartar `OneshotReceiver` libera de inmediato tanto
+cualquier despertador pendiente como cualquier valor enviado no consumido, y
+todas las llamadas de despertador y los descartes de carga útil o despertador
+se ejecutan fuera de la guarda del mutex.
 
 ### Difusión (MPMC) — `broadcast_channel` {#broadcast-mpmc-broadcastchannel}
 

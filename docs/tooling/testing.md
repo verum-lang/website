@@ -88,7 +88,7 @@ tests; differences are in failure-mode reporting and performance:
 | How a test runs | compile checked source → VBC → execute in-process | compile file → native binary → spawn |
 | Startup | ~0 ms | LLVM path + process spawn (~200 ms first time) |
 | Panic reporting | Verum `Panic` enum, full interpreter diagnostics | exit code + captured stdout/stderr |
-| `@property` | ✅ (the only tier that supports PBT — per-iteration argument injection requires in-process Value construction) | downgrades to interpreter automatically |
+| `@property` | Supported (the only tier that supports PBT — per-iteration argument injection requires in-process Value construction) | downgrades to interpreter automatically |
 | Coverage (`--coverage`) | n/a | per-function entry counter instrumentation (export not yet wired) |
 | Typical use | fast local iteration, flaky-test reproduction | CI, release validation |
 

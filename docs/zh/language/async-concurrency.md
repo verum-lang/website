@@ -4,7 +4,7 @@ title: 异步与并发
 description: "Verum 文档：异步与并发。"
 locale: "zh"
 canonicalId: "language/async-concurrency"
-canonicalSha256: "1b2bd5a558c6d991"
+canonicalSha256: "d81ceb86eecf76a9"
 slug: "/zh/docs/language/async-concurrency"
 ---
 
@@ -242,7 +242,7 @@ consume(rx).await
 按构造器划分的通道类型：
 - `bounded<T>(n)` / `channel<T>()` —— MPSC（多生产者单消费者）：多个生产者，**单个**消费者。返回对为 `(Sender<T>, Receiver<T>)`；`Sender` 可克隆，而 `Receiver` 刻意不可克隆。
 - `broadcast_channel<T>(n)` —— 多生产者、多消费者（每个接收者都会收到每条消息）。返回对为 `(BroadcastSender<T>, BroadcastReceiver<T>)`，且 `tx.subscribe()` 可分发出更多接收者。
-- `oneshot<T>()` —— 单次发送、单次接收：`(OneshotSender<T>, OneshotReceiver<T>)`。
+- `oneshot<T>()` —— 单次发送、单次接收：`(OneshotSender<T>, OneshotReceiver<T>)`。发布、发送端丢弃、接收端轮询与接收端丢弃在单一状态锁下同步，确保发送的值最多被消费一次且不产生虚假 `RecvError`，丢弃任一端点都会立即清理待处理唤醒器与未消费的值，且所有唤醒器回调与析构均在互斥锁守卫之外执行。
 
 `Channel<T>` 本身是底层的普通有界环形缓冲区——当你希望使用单个对象而非发送端/接收端配对时，可用 `Channel.new(capacity)` 构造它。
 

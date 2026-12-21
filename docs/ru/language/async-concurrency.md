@@ -4,7 +4,7 @@ title: Асинхронность и конкурентность
 description: "Документация Verum: асинхронность и конкурентность."
 locale: "ru"
 canonicalId: "language/async-concurrency"
-canonicalSha256: "1b2bd5a558c6d991"
+canonicalSha256: "d81ceb86eecf76a9"
 slug: "/ru/docs/language/async-concurrency"
 ---
 
@@ -347,7 +347,12 @@ consume(rx).await
   `(BroadcastSender<T>, BroadcastReceiver<T>)`, а `tx.subscribe()` выдаёт
   дополнительных получателей.
 - `oneshot<T>()` — однократная отправка, однократное получение:
-  `(OneshotSender<T>, OneshotReceiver<T>)`.
+  `(OneshotSender<T>, OneshotReceiver<T>)`. Публикация, удаление отправителя,
+  опрос получателя и удаление получателя синхронизируются под одной
+  блокировкой состояния, поэтому отправленное значение потребляется не более
+  одного раза без ложного `RecvError`, удаление любой стороны немедленно
+  освобождает ожидающие `Waker` и непотреблённые значения, а все обратные
+  вызовы `Waker` и удаления выполняются вне охранника мьютекса.
 
 Сам тип `Channel<T>` — это лежащий в основе простой ограниченный кольцевой
 буфер; создавайте его через `Channel.new(capacity)`, когда нужен единый объект,

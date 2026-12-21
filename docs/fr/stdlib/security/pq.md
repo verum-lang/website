@@ -4,7 +4,7 @@ title: "pq — post-quantique (ML-KEM, ML-DSA, SPHINCS+)"
 description: "NIST FIPS 203 (ML-KEM / Kyber), FIPS 204 (ML-DSA / Dilithium), FIPS 205 (SLH-DSA / SPHINCS+) — KEM et signatures post-quantiques."
 locale: "fr"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "a5e80a78ff501347"
+canonicalSha256: "39d15f0660e63301"
 slug: "/fr/docs/stdlib/security/pq"
 ---
 
@@ -455,7 +455,7 @@ Les vecteurs de test NIST ACVP couvrent les deux schémas de manière exhaustive
 - ML-KEM : [NIST KAT](https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program/post-quantum-cryptography)
 - ML-DSA : même URL
 
-La suite de spécifications VCS de Verum (planifiée sous `vcs/specs/L1-core/security/run/`) fige un jeu de vecteurs pour les tests de non-régression lors des mises à jour du runtime.
+Les vecteurs de régression pour ML-KEM et ML-DSA sont couverts dans `core-tests/security/pq/ml_kem` et `core-tests/security/pq/ml_dsa`, aux côtés des spécifications cryptographiques dans `vcs/specs/L1-core/security/`.
 
 ---
 

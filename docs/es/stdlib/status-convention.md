@@ -4,7 +4,7 @@ title: Convención de estado
 description: Etiquetas de conformidad, cobertura de API y backends, y la evidencia requerida para actualizar el estado de un módulo.
 locale: "es"
 canonicalId: "stdlib/status-convention"
-canonicalSha256: "adc485f2f620d23f"
+canonicalSha256: "89b5242854b8e97a"
 slug: "/es/docs/stdlib/status-convention"
 ---
 
@@ -51,10 +51,10 @@ Un constructor que pasa no establece la corrección del ciclo de vida. Un result
 
 Cuando cambia la cobertura verificada:
 
-1. Registre el comando, el artefacto probado o el alcance de código fuente, los resultados y las limitaciones restantes en el archivo `core-tests/<...>/audit.md` por módulo.
+1. Registre el comando, el artefacto probado o el alcance de código fuente, los resultados y las limitaciones restantes en la suite de conformidad por módulo bajo `core-tests/`.
 2. Actualice la fila correspondiente en `core-tests/INVENTORY.md` con esa evidencia.
 3. Actualice la declaración de cobertura de la página y las limitaciones de la API para reflejar el comportamiento verificado. Conserve las limitaciones sin resolver a menos que la evidencia las cierre.
 4. Mantenga coherentes el panel de estado y las tablas de submódulos con esa evidencia.
 5. Confirme el cambio coherente de documentación y verifique sus enlaces.
 
-La auditoría precede al inventario y a la referencia pública. Cambiar una palabra clave de estado requiere actualizar sus consumidores y verificar la referencia renderizada; una etiqueta no sustituye a la validación.
+La evidencia de verificación precede al inventario y a la referencia pública. Cambiar una palabra clave de estado requiere actualizar sus consumidores y verificar la referencia renderizada; una etiqueta no sustituye a la validación.

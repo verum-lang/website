@@ -4,7 +4,7 @@ description: "上游连接池、主动健康检查、负载均衡器（轮询、
 status: partial
 locale: "zh"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "850a859cc535a9bc"
+canonicalSha256: "63d9925787427192"
 slug: "/zh/docs/stdlib/proxy"
 ---
 
@@ -199,15 +199,15 @@ fn build_proxy(pool: UpstreamPool) -> Service {
 
 所有原子操作在消费路径上均使用 `MemoryOrdering.AcqRel`，在补充路径上使用 `Release`——足以防止重排序，同时避免在热路径上承受 `SeqCst` 的性能惩罚。
 
-## 暂缓特性 {#deferred}
+## 当前限制 {#deferred}
 
-| 特性 | 状态 |
+| 特性 | 当前状态 |
 |---|---|
-| Maglev / 一致性哈希 | 第 3 阶段 — 受限于缓存局部性需求 |
-| Power-of-two-choices | 第 3 阶段 |
-| 每个上游连接的 HTTP/2 多路复用 | 第 3 阶段 — 当前为每条 TCP 连接 1 个请求 |
-| KTLS / `io_uring send-zc` 移交 | 推迟至网络框架 §6.17 |
-| 基于观察者的被动健康检查 | 内部已接入；公开接口正在筹备中 |
+| Maglev / 一致性哈希 | 尚未实现 |
+| Power-of-two-choices | 尚未实现 |
+| 每个上游连接的 HTTP/2 多路复用 | 尚未实现 — 当前每条 TCP 连接处理一个请求 |
+| KTLS / `io_uring send-zc` 移交 | 尚未实现 |
+| 基于观察者的被动健康检查 | 内部钩子已接入；公开接口尚未稳定 |
 
 ## 另请参阅 {#see-also}
 

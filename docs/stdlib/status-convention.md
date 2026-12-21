@@ -66,13 +66,13 @@ control does not establish every API in a module.
 When verified coverage changes:
 
 1. Record the command, tested artifact or source scope, results and remaining
-   limitations in the per-module `core-tests/<...>/audit.md`.
+   limitations in the per-module conformance suite under `core-tests/`.
 2. Update the matching `core-tests/INVENTORY.md` row with that evidence.
 3. Update the page's coverage statement and API limitations to reflect the
    verified behaviour. Preserve unresolved limitations unless evidence closes them.
 4. Keep the status panel and submodule tables consistent with that evidence.
 5. Commit the coherent documentation change and check its links.
 
-The audit precedes the inventory and public reference. Changing a status
+Verification evidence precedes the inventory and public reference. Changing a status
 keyword requires updating its consumers and checking the rendered reference;
 a label is not a substitute for validation.

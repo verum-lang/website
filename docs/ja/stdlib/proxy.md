@@ -4,7 +4,7 @@ description: 上流コネクションプール、アクティブヘルスチェ�
 status: partial
 locale: "ja"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "850a859cc535a9bc"
+canonicalSha256: "63d9925787427192"
 slug: "/ja/docs/stdlib/proxy"
 ---
 
@@ -199,15 +199,15 @@ fn build_proxy(pool: UpstreamPool) -> Service {
 
 すべてのアトミック操作は、消費パスで `MemoryOrdering.AcqRel`、補充パスで `Release` を使用しています。これはホットパスに `SeqCst` のペナルティを課すことなく並べ替えを防ぐのに十分です。
 
-## 先送りされた機能 {#deferred}
+## 現在の制限事項 {#deferred}
 
-| 機能 | 状態 |
+| 機能 | 現在の状態 |
 |---------|--------|
-| Maglev / コンシステントハッシング | フェーズ 3 — キャッシュ局所性要件によりブロック中 |
-| Power-of-two-choices | フェーズ 3 |
-| 上流接続あたりの HTTP/2 多重化 | フェーズ 3 — 現在は 1 リクエスト / TCP 接続 |
-| KTLS / `io_uring send-zc` ハンドオフ | ネットフレームワーク §6.17 へ延期 |
-| オブザーバベースのパッシブヘルス | 配線済み；公開 API はステージング中 |
+| Maglev / コンシステントハッシング | 未実装 |
+| Power-of-two-choices | 未実装 |
+| 上流接続あたりの HTTP/2 多重化 | 未実装 — 現在は TCP 接続ごとに 1 リクエスト |
+| KTLS / `io_uring send-zc` ハンドオフ | 未実装 |
+| オブザーバベースのパッシブヘルス | 内部フックは接続済み；公開サーフェスは未安定化 |
 
 ## 関連項目 {#see-also}
 

@@ -4,7 +4,7 @@ title: Asincronía y concurrencia
 description: "Documentación de Verum: Asincronía y concurrencia."
 locale: "es"
 canonicalId: "language/async-concurrency"
-canonicalSha256: "1b2bd5a558c6d991"
+canonicalSha256: "d81ceb86eecf76a9"
 slug: "/es/docs/language/async-concurrency"
 ---
 
@@ -339,7 +339,12 @@ Tipos de canales, según el constructor que los crea:
   `(BroadcastSender<T>, BroadcastReceiver<T>)`, y `tx.subscribe()`
   entrega receptores adicionales.
 - `oneshot<T>()` — un envío, una recepción:
-  `(OneshotSender<T>, OneshotReceiver<T>)`.
+  `(OneshotSender<T>, OneshotReceiver<T>)`. La publicación, el descarte del
+  emisor, el sondeo del receptor y el descarte del receptor se sincronizan bajo
+  un único bloqueo de estado para que un valor enviado se consuma como máximo
+  una vez sin `RecvError` espurios, descartar cualquiera de los extremos libera
+  de inmediato despertadores pendientes y valores no consumidos, y todas las
+  llamadas de despertador y descartes se ejecutan fuera de la guarda del mutex.
 
 `Channel<T>` en sí es el anillo acotado simple subyacente — constrúyelo
 con `Channel.new(capacity)` cuando quieras un único objeto en lugar de un

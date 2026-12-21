@@ -4,7 +4,7 @@ title: Router — 基数树派发器
 description: 基于基数树的 O(k) 路径匹配。静态 / 参数 / 通配符片段。带前缀剥离的子路由器嵌套。方法感知派发。由 SMT 验证的精化类型化参数单调性。
 locale: "zh"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "c7b7ae03d4b93cb4"
+canonicalSha256: "866282ccd5c454aa"
 slug: "/zh/docs/stdlib/net/weft/router"
 ---
 
@@ -213,7 +213,7 @@ meta fn expand_router_macro(input: tt) -> TokenStream
 }
 ```
 
-状态：尚未实现（第 6 阶段工作）。
+编译期路由编译当前尚未实现；运行时路由使用上文所述的基数树。
 
 ## 状态 {#status}
 

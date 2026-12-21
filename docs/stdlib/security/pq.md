@@ -529,9 +529,9 @@ Verum's runtime is cross-validated against them:
 - ML-KEM: [NIST KAT](https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program/post-quantum-cryptography)
 - ML-DSA: same URL
 
-Verum's VCS spec-suite (planned under `vcs/specs/L1-core/security/run/`)
-pins a set of vectors for regression testing across runtime
-updates.
+Regression vectors for ML-KEM and ML-DSA are covered under
+`core-tests/security/pq/ml_kem` and `core-tests/security/pq/ml_dsa`,
+alongside the cryptographic specs in `vcs/specs/L1-core/security/`.
 
 ---
 

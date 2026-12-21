@@ -4,7 +4,7 @@ title: "pq — poscuántica (ML-KEM, ML-DSA, SPHINCS+)"
 description: "NIST FIPS 203 (ML-KEM / Kyber), FIPS 204 (ML-DSA / Dilithium), FIPS 205 (SLH-DSA / SPHINCS+) — KEM y firmas poscuánticas."
 locale: "es"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "a5e80a78ff501347"
+canonicalSha256: "39d15f0660e63301"
 slug: "/es/docs/stdlib/security/pq"
 ---
 
@@ -533,9 +533,9 @@ El tiempo de ejecución de Verum se valida de forma cruzada contra ellos:
 - ML-KEM: [NIST KAT](https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program/post-quantum-cryptography)
 - ML-DSA: misma URL
 
-La suite de especificaciones VCS de Verum (planificada bajo `vcs/specs/L1-core/security/run/`)
-fija un conjunto de vectores para pruebas de regresión entre actualizaciones del
-tiempo de ejecución.
+Los vectores de regresión para ML-KEM y ML-DSA están cubiertos en
+`core-tests/security/pq/ml_kem` y `core-tests/security/pq/ml_dsa`,
+junto con las especificaciones criptográficas en `vcs/specs/L1-core/security/`.
 
 ---
 

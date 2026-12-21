@@ -4,7 +4,7 @@ title: Router — Radix-Baum-Dispatcher
 description: O(k)-Pfadabgleich auf einem Radix-Baum. Statische, Parameter- und Wildcard-Segmente. Verschachtelung von Sub-Routern mit Präfixentfernung. Methodenbewusstes Dispatching. SMT-verifizierte Monotonie von Parametern mit Verfeinerungstypen.
 locale: "de"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "c7b7ae03d4b93cb4"
+canonicalSha256: "866282ccd5c454aa"
 slug: "/de/docs/stdlib/net/weft/router"
 ---
 
@@ -253,7 +253,7 @@ meta fn expand_router_macro(input: tt) -> TokenStream
 }
 ```
 
-Status: noch nicht implementiert (Arbeit für Phase 6).
+Die Routenkompilierung zur Übersetzungszeit ist derzeit nicht implementiert; das Laufzeit-Routing verwendet den oben beschriebenen Radix-Baum.
 
 ## Status {#status}
 

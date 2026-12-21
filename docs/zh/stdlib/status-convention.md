@@ -4,7 +4,7 @@ title: "状态约定"
 description: "一致性标签、API 与后端覆盖范围，以及更新模块状态所需的证据。"
 locale: "zh"
 canonicalId: "stdlib/status-convention"
-canonicalSha256: "adc485f2f620d23f"
+canonicalSha256: "89b5242854b8e97a"
 slug: "/zh/docs/stdlib/status-convention"
 ---
 
@@ -51,10 +51,10 @@ python3 scripts/ci/check_doc_status_matches_inventory.py
 
 当已验证的覆盖范围发生变化时：
 
-1. 在对应模块的 `core-tests/<...>/audit.md` 中记录执行命令、测试产物或源码范围、结果以及尚存的限制。
+1. 在 `core-tests/` 下对应模块的一致性测试套件中记录执行命令、测试产物或源码范围、结果以及尚存的限制。
 2. 使用该证据更新 `core-tests/INVENTORY.md` 中对应的行。
 3. 更新页面的覆盖声明与 API 限制，以反映已验证的行为。除非有证据关闭相关问题，否则请保留尚未解决的限制。
 4. 保持状态面板及子模块表格与该证据一致。
 5. 提交连贯的文档变更并检查链接有效性。
 
-审计必须先于清单和公共参考文档。更改状态关键字时，必须同步更新其消费端并检查渲染后的参考文档；标签本身不能替代验证。
+验证证据必须先于清单和公共参考文档。更改状态关键字时，必须同步更新其消费端并检查渲染后的参考文档；标签本身不能替代验证。

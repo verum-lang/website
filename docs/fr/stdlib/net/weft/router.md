@@ -4,7 +4,7 @@ title: Router — répartiteur par arbre radix
 description: Correspondance de chemins en O(k) sur un arbre radix. Segments statiques / paramétrés / génériques. Imbrication de sous-routeurs avec suppression de préfixe. Répartition sensible à la méthode. Monotonie des paramètres à types de raffinement vérifiée par SMT.
 locale: "fr"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "c7b7ae03d4b93cb4"
+canonicalSha256: "866282ccd5c454aa"
 slug: "/fr/docs/stdlib/net/weft/router"
 ---
 
@@ -213,7 +213,7 @@ meta fn expand_router_macro(input: tt) -> TokenStream
 }
 ```
 
-Statut : pas encore implémenté (travaux de la phase 6).
+La compilation de routes à la compilation n’est pas implémentée actuellement ; le routage à l’exécution utilise l’arbre radix décrit ci-dessus.
 
 ## Statut {#status}
 

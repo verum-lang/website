@@ -4,7 +4,7 @@ title: 测试
 description: "Verum 文档：测试。"
 locale: "zh"
 canonicalId: "tooling/testing"
-canonicalSha256: "a5124c1bd5bb5acd"
+canonicalSha256: "431e980aecb0ddd7"
 slug: "/zh/docs/tooling/testing"
 ---
 
@@ -64,7 +64,7 @@ verum test --list --format json     # 机器可读格式
 | 测试如何运行 | 编译检查通过的源码 → VBC → 进程内执行 | 编译文件 → 原生二进制 → 启动子进程 |
 | 启动开销 | ~0 ms | LLVM 路径 + 进程启动（首次约 200 ms） |
 | Panic 报告 | Verum `Panic` 枚举，完整解释器诊断 | 退出码 + 捕获的 stdout/stderr |
-| `@property` | ✅（唯一支持 PBT 的层级——逐次迭代参数注入需要进程内 Value 构造） | 自动降级为解释器执行 |
+| `@property` | 支持（唯一支持 PBT 的层级——逐次迭代参数注入需要进程内 Value 构造） | 自动降级为解释器执行 |
 | 覆盖率（`--coverage`） | 不适用 | 按函数入口计数的插桩（导出尚未接入） |
 | 典型用途 | 快速本地迭代、偶发故障复现 | CI、发布验证 |
 

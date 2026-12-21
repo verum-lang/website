@@ -6,7 +6,7 @@ status: partial
 status_detail: "La couverture de conformité varie selon l'API et le backend. Certains programmes asynchrones compilent et s'exécutent nativement, mais cela n'établit pas la parité pour chaque exécuteur, échéance, annulation ou chemin de nettoyage. La séquence LocalExecutor prescrite par cette page panique dès qu'elle a une tâche à piloter, et block_on échoue également ; spawn suivi de l'attente sur le handle fonctionne — voir la section LocalExecutor."
 locale: "fr"
 canonicalId: "stdlib/async"
-canonicalSha256: "99c10954eb899a89"
+canonicalSha256: "dff6c1d6534f2155"
 slug: "/fr/docs/stdlib/async"
 ---
 
@@ -504,9 +504,20 @@ async fn one_reply() -> Result<Int, RecvError> {
 }
 ```
 
-Chaque extrémité a un seul propriétaire. Détruire l’émetteur avant qu’il n’envoie réveille un
-récepteur en attente, qui renvoie `Err(RecvError)`. Si le récepteur a déjà
-été détruit, `send(value)` renvoie la valeur non envoyée dans `Err(value)`.
+Chaque extrémité a un seul propriétaire. `oneshot<T>()` synchronise la
+publication (`OneshotSender.send`), la fermeture à la destruction de l’émetteur
+(`Drop for OneshotSender<T>`), le sondage du récepteur
+(`Future for OneshotReceiver<T>`) et la destruction du récepteur
+(`Drop for OneshotReceiver<T>`) sous un unique verrou d’état, afin que des
+appelants concurrents ne puissent pas observer de `RecvError` intempestif
+pendant qu’un émetteur publie et qu’une valeur envoyée soit consommée au plus
+une fois. Détruire un émetteur n’ayant rien envoyé réveille le récepteur en
+attente avec `Err(RecvError)`. Si le récepteur a déjà été détruit,
+`send(value)` renvoie la valeur non envoyée dans `Err(value)`. Détruire
+`OneshotReceiver` libère immédiatement tout réveilleur en attente ainsi que
+toute valeur envoyée non consommée, et tous les rappels de réveilleur ainsi que
+les destructions de charge utile ou de réveilleur s’exécutent hors de la garde
+du mutex.
 
 ### Diffusion (MPMC) — `broadcast_channel` {#broadcast-mpmc-broadcastchannel}
 

@@ -4,7 +4,7 @@ title: Pruebas
 description: "Documentación de Verum: Pruebas."
 locale: "es"
 canonicalId: "tooling/testing"
-canonicalSha256: "a5124c1bd5bb5acd"
+canonicalSha256: "431e980aecb0ddd7"
 slug: "/es/docs/tooling/testing"
 ---
 
@@ -100,7 +100,7 @@ fallo y en el rendimiento:
 | Cómo se ejecuta una prueba | compila código verificado → VBC → ejecuta en proceso | compila archivo → binario nativo → lanza proceso |
 | Arranque | ~0 ms | ruta LLVM + lanzamiento de proceso (~200 ms la primera vez) |
 | Informe de pánico | enumeración `Panic` de Verum, diagnósticos completos del intérprete | código de salida + `stdout`/`stderr` capturados |
-| `@property` | ✅ (el único nivel que admite PBT — la inyección de argumentos por iteración requiere construir `Value` en proceso) | degrada automáticamente al intérprete |
+| `@property` | Compatible (el único nivel que admite PBT — la inyección de argumentos por iteración requiere construir `Value` en proceso) | degrada automáticamente al intérprete |
 | Cobertura (`--coverage`) | n/d | instrumentación con contadores de entrada por función (exportación aún no conectada) |
 | Uso habitual | iteración local rápida, reproducción de pruebas inestables | CI, validación de entregas |
 
