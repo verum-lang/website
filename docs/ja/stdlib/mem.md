@@ -5,7 +5,7 @@ description: "CBGR（ケイパビリティ付き世代参照） — Heap、Share
 status: partial
 locale: "ja"
 canonicalId: "stdlib/mem"
-canonicalSha256: "351090953f5ffef0"
+canonicalSha256: "69e5728ecc148c34"
 slug: "/ja/docs/stdlib/mem"
 ---
 
@@ -38,12 +38,12 @@ CBGR（ケイパビリティ付き世代参照）、3 ティア参照モデル�
 | `allocator.vr` | Definition | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/allocator/` — 静的形状と `Heap<T>` / `Shared<T>` を介したライブな `cbgr_alloc` 往復。境界をまたぐ `realloc`、コンテキストアロケータ、および完全な AOT スイープは引き続き部分的です |
 | `arena.vr` | Definition | partial | full | `core-tests/mem/arena/` — 定数、`ArenaConfig` コンストラクタ（`default`、`fixed`、`custom`）、`ArenaError` バリアントペイロード、およびライブ割り当てライフサイクル |
 | `segment.vr` | Definition | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/segment/` — Mimalloc 風の 32 MiB チャンク |
-| `heap.vr` | Definition | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/heap/` — スレッドローカル高速パス、ライブな `Heap.new`、`HeapError` バリアント、`HeapStats` フィールド、および `From<SegmentError>` 変換 |
+| `heap.vr` | Definition | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/heap/` — スレッドローカル高速パス、ライブな `Heap.new`、`HeapError` バリアント、`HeapStats` フィールド、`From<SegmentError>` 変換、および OS エントロピーに基づくポインタ符号化鍵（`init_encoding_keys`、`encoding_keys_are_seeded`） |
 | `diagnostics.vr` | Definition | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/diagnostics/` — 読み取り専用の観測サーフェス |
 | `cap_audit.vr` | Definition | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/cap_audit/` — ケイパビリティ遷移イベント |
 | `cap_audit_ring.vr` | Definition | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/cap_audit_ring/` — ロックフリー SPMC リング |
 | `mem_raw.vr`（`core.intrinsics.runtime` 内） | Definition | `--interp` ✓ · `--aot` ✓ | full | `memcpy_addr`/`memmove_addr`/`memset_addr`/`memcmp_addr`/`strlen`/`strcmp` および生ロード・ストアプリミティブ — `core-tests/intrinsics/` を参照してください |
-| `mod.vr`（モジュールルート） | Definition | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/mod/` — モジュールルート型（`UseAfterFreeError`、`RevocationError`、`CbgrTier`）、実行ティアアクセサ、および `mount core.mem.{Name}` によるアンブレラ再エクスポート |
+| `mod.vr`（モジュールルート） | Definition | `--interp` ✓ · `--aot` 保留 | full | `core-tests/mem/mod/` — モジュールルート型（`UseAfterFreeError`、`RevocationError`、`CbgrTier`）、実行ティアアクセサ、および `mount core.mem.{Name}` によるアンブレラ再エクスポート（`init_encoding_keys` および `encoding_keys_are_seeded` を含む） |
 
 ユニット・プロパティ・統合・回帰の各スイートが両方のティアで通過した時点で、モジュールは `--interp` ✓ · `--aot` ✓ に昇格します。
 
@@ -72,7 +72,7 @@ for x in xs.iter() { s = s + *x; }
 | `arena.vr` | `GenerationalArena<T>` — O(1) 一括無効化 |
 | `segment.vr` | `Segment` — mimalloc 風の 32 MiB 仮想リージョン |
 | `size_class.vr` | 73 ビンのサイズクラステーブル（Mimalloc 風）; `size_to_bin` / `bin_to_size` / `aligned_size` |
-| `heap.vr` | `LocalHeap` — スレッドローカル割り当て |
+| `heap.vr` | `LocalHeap` — スレッドローカル割り当て；フリーリストポインタ符号化鍵 `init_encoding_keys` / `encoding_keys_are_seeded` |
 | `diagnostics.vr` | 読み取り専用 `MemHeaderView` 観測サーフェス; `live_allocations` |
 | `cap_audit.vr` | `CapEvent` ケイパビリティ遷移イベント型 |
 | `cap_audit_ring.vr` | `CapEvent` 用ロックフリー SPMC リングバッファ; `record_revoke` / `record_attenuate` / `record_ref_*` / `record_gen_bump` |
@@ -642,6 +642,10 @@ init_thread_heap() -> Result<(), HeapError>
 shutdown_thread_heap()
 unsafe fn get_heap() -> Result<&mut LocalHeap, HeapError>;
 
+// フリーリストポインタ符号化鍵（`core.mem` から再エクスポート）
+init_encoding_keys()
+encoding_keys_are_seeded() -> Bool
+
 // 割り当て（Tier 0: 直接ではなく CBGR `cbgr_alloc` を経由）
 heap_alloc(size: Int) -> Result<(&unsafe Byte, UInt32, UInt16), HeapError>
 heap_alloc_zeroed(size: Int) -> Result<(&unsafe Byte, UInt32, UInt16), HeapError>
@@ -654,6 +658,8 @@ get_heap_stats() -> HeapStats
 ```
 
 `heap_alloc` は `(ptr, generation, epoch)` を返します。スラブ割り当ての場合、世代はページのベース世代にスロットカウンタを加えた値です。専用の巨大割り当て（huge allocation）では、両方の値をセグメントヘッダから取得します。保存した世代とエポックを `heap_free_validated` に渡してください。各ヒープ操作は呼び出しの間、現在のスレッドのヒープを借用します。`get_heap` で可変参照を取得した呼び出し側は、次のヒープ操作やシャットダウンの前にそれを解放しなければなりません。最初の割り当て時に OS から現在のスレッド ID を取得します。ID が利用できない場合は `ThreadIdUnavailable` を生成します。統計の読み取りでは、未初期化のヒープには触れません。
+
+`init_encoding_keys()` は、`core.sys.common.random_bytes` を通じて OS エントロピー源からプロセスヒープのポインタ符号化鍵（`ENCODE_KEY`）をシードします。非ゼロ鍵を得るために最大 2 回の有界リトライを行い、アトミックな compare-and-swap（`AcqRel`/`Acquire`）で鍵をインストールします。この呼び出しは冪等であり、初期化済みの各スラブページが選択した鍵を所有するため、エントロピー源の再試行によって既存のフリーリストリンクが無効化されることはありません。`encoding_keys_are_seeded() -> Bool` は、鍵ビットを一切開示せずにプロセスヒープのポインタ符号化鍵がシード済みかどうかを報告する 1 ビット状態述語です。両関数は `core.mem` から再エクスポートされています。
 
 ### `HeapStats` {#heapstats}
 
@@ -762,7 +768,7 @@ implement RevocationError {
 
 ## ケイパビリティ監査リング {#capability-audit-ring}
 
-CBGR システムはすべてのケイパビリティ状態遷移を `CapEvent` として記録し、ロックフリーの単一生産者 / 複数消費者（SPMC）リング（`cap_audit_ring.vr`）へコミットします。オブザーバ（パニック事後ハンドラ、ランタイムモニタ、将来のデバッガ UI）は `recent(n)` を通じて最近のイベントを読み取ります。
+CBGR システムはすべてのケイパビリティ状態遷移を `CapEvent` として記録し、ロックフリーの単一生産者 / 複数消費者（SPMC）リング（`cap_audit_ring.vr`）へコミットします。オブザーバ（パニック事後ハンドラ、ランタイムモニタ、デバッガ UI）は `recent(n)` を通じて最近のイベントを読み取ります。
 
 ### `CapEventKind` — 6 バリアントタグ {#capeventkind-6-variant-tag}
 
@@ -840,7 +846,7 @@ commit(event: CapEvent) -> UInt64                // ライター共通の末尾�
 
 ## 読み取り専用診断 {#read-only-diagnostics}
 
-`core.mem.diagnostics` はイントロスペクション用のサーフェスであり、状態を変更する操作はありません。パニック事後ハンドラ、ランタイムモニタ、および将来のデバッガ統合によって使用されます。
+`core.mem.diagnostics` はイントロスペクション用のサーフェスであり、状態を変更する操作はありません。パニック事後ハンドラ、ランタイムモニタ、およびデバッガ統合によって使用されます。
 
 ### `MemHeaderView` — 割り当てヘッダのスナップショット {#memheaderview-snapshot-of-an-allocation-header}
 
@@ -977,7 +983,7 @@ AOT では、どちらもコンパイル時定数です。ティアが影響を�
 - **インタプリタ**: VBC の `Deref` / `DerefMut` オペコードを介し、すべての参照外しでソフトウェアチェックを実行します — インタプリタは参照の静的な CBGR ティアにかかわらずすべての参照を検証するため、デフォルトで安全なパスとなります。
 - **AOT**: 各 CBGR ティアは LLVM IR 内の異なるコードシーケンスにローワリングされます。Tier 0 参照はロード・比較・分岐パターンを出力し、エスケープ解析によって安全が証明された Tier 1 参照は直接ロード（0 ns）へと省略され、Tier 2 の `&unsafe T` 参照はチェックなしの直接ロードにコンパイルされます。
 
-その中間に JIT ティアは存在しません。Verum プログラムはインタプリタで実行されるか、AOT コンパイルされたネイティブコードとして実行されるかのいずれかです。`CbgrTier.BaselineJit`、`CbgrTier.OptimizingJit`、および `get_tier` の `1` / `2` は現在何も選択・返却しない予約名です — 非ゼロのティアは「JIT コンパイル済み」ではなく「コンパイル済み」として扱ってください。
+その中間に JIT ティアは存在しません。Verum プログラムはインタプリタで実行されるか、AOT コンパイルされたネイティブコードとして実行されるかのいずれかです。`CbgrTier.BaselineJit`、`CbgrTier.OptimizingJit`、および `get_tier` の `1` / `2` は選択も返却もされない予約名です — 非ゼロのティアは「JIT コンパイル済み」ではなく「コンパイル済み」として扱ってください。
 
 ---
 

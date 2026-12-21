@@ -5,7 +5,7 @@ description: "Zwei Arten von Zufälligkeit unter einem Namen, sodass die Entsche
 status: partial
 locale: "de"
 canonicalId: "stdlib/random"
-canonicalSha256: "69746090962eba86"
+canonicalSha256: "62a88dd7f1d1fe86"
 slug: "/de/docs/stdlib/random"
 ---
 
@@ -37,18 +37,33 @@ und zugleich für eine reproduzierbare Simulation so wertvoll.
 
 ## `core.random.secure` {#core-random-secure}
 
-Jedes kryptografische Primitiv in dieser Bibliothek, das Zufälligkeit benötigt,
-ruft die Laufzeit-Intrinsic `verum.rng.fill_secure` auf. Diese ist
-plattformabhängig gebunden:
+`core.random.secure` bezieht Entropie aus dem Betriebssystem-CSPRNG über die
+Laufzeit-Intrinsic `@intrinsic("random_u64")`, die in Tier 1 AOT je nach
+Ziel-Triple wie folgt abgesenkt wird:
 
-- **Linux / Android** → `getrandom(2)`-Syscall.
-- **macOS / iOS** → `arc4random_buf` (ChaCha20-basierter CSPRNG).
-- **Windows** → `BCryptGenRandom(BCRYPT_USE_SYSTEM_PREFERRED_RNG)`.
-- **BSDs** → `getrandom(2)` oder `arc4random_buf`.
+- **Linux** → direkter `getrandom(2)`-Syscall mit Wiederholung bei `EINTR` (ohne libc).
+- **macOS** → `getentropy(3)` über `libSystem`.
+- **Windows** → `ProcessPrng`.
+- **Andere Ziele** → Prozessabbruch (es wird keine Fallback-Quelle beansprucht).
 
-Dies sind die Kernel-/OS-CSPRNGs, neu gesät aus Hardware-Entropie
+Systemnaher Laufzeit- und Allokatorcode, der eine fehlbare Ziehung in einen
+Byte-Slice benötigt (etwa die Initialisierung der Heap-Zeigerkodierungsschlüssel
+in `core.mem.init_encoding_keys`), ruft
+`core.sys.common.random_bytes(buf: &mut [Byte]) -> Result<(), OSError>` auf.
+Unter Linux nutzt dies direkte `getrandom(2)`-Syscalls; unter Windows ruft es
+`BCryptGenRandom` auf; unter macOS teilt es den Puffer in 256-Byte-Blöcke über
+`core.sys.darwin.libsystem.safe_getentropy(buf, len)`, das sowohl in Tier 0 als
+auch in Tier 1 AOT über `@intrinsic("sys_getentropy", buf, len)` dispatcht
+(mit Prüfung von `0 <= len <= 256` und nicht-nullem `buf` für `len > 0`). In
+Tier 1 AOT nutzt `verum_sys_getentropy` echte OS-Entropie nach Ziel-Triple —
+Darwin `getentropy` + `__error`, Linux direkte Inline-`SYS_GETRANDOM`-Syscall-Schleife
+mit Wiederholung bei `-EINTR`, Windows `ProcessPrng` und `-ENOSYS` auf nicht
+unterstützten Zielen — ohne Nullfüll-Stub und ohne libc außerhalb dokumentierter
+Betriebssystem-ABIs.
+
+Diese Betriebssystem-CSPRNGs werden aus Hardware-Entropie neu gesät
 (RDRAND auf x86, `arch_get_random_*` auf ARM, PMU-Zufälligkeit, physische
-Interrupts). Sie erfüllen die Anforderungen von `NIST SP 800-90B` an Zufallsbitgeneratoren.
+Interrupts) und erfüllen die Anforderungen von `NIST SP 800-90B` an Zufallsbitgeneratoren.
 
 ### Wenn Sie Zufallsbytes benötigen {#when-you-need-random-bytes}
 
@@ -58,41 +73,35 @@ Meistens benötigen Sie keine — die High-Level-APIs übernehmen das:
 - `ml_kem_keygen(variant)` — nutzt den CSPRNG.
 - `ml_dsa_sign(...)` — nutzt den CSPRNG für Hedged Signing.
 
-Wenn Sie wirklich rohe Zufallsbytes benötigen (z. B. um eine Nonce für ein
-Protokoll zu erzeugen, das die Bibliothek nicht direkt unterstützt):
+Wenn Sie rohe Zufallsbytes direkt benötigen (z. B. um eine Nonce für ein
+eigenes Protokoll zu erzeugen), verwenden Sie die Hilfsfunktionen in
+`core.random.secure`:
 
 ```verum
-fn generate_nonce() -> [Byte; 12] {
-    let filled = @intrinsic("verum.rng.fill_secure", 12);
-    let mut nonce: [Byte; 12] = [0; 12];
-    let mut i = 0;
-    while i < 12 { nonce[i] = filled[i]; i = i + 1; }
-    nonce
-}
-```
-
-Für den Regelfall stellt `core.random.secure` komfortable
-Hilfsfunktionen bereit, die auf dieser Intrinsic aufbauen:
-
-```verum
-mount core.random.secure.{fill_secure, fill_secure_array};
+mount core.random.secure.{fill_secure, fill_secure_array, secure_random_bytes};
 mount core.collections.{List};
 
-let mut nonce: [Byte; 12] = [0 as Byte; 12];
-fill_secure_array<12>(&mut nonce);   // Form für feste Größe
+fn generate_nonce() -> [Byte; 12] {
+    let mut nonce: [Byte; 12] = [0_u8; 12];
+    fill_secure_array<12>(&mut nonce);   // Form für feste Größe
+    nonce
+}
 
-let mut buf: List<Byte> = List.from_elem(0 as Byte, 32);
-fill_secure(&mut buf);               // Form für dynamische Größe
+let mut buf: List<Byte> = List.from_elem(0_u8, 32);
+fill_secure(&mut buf);                   // In-place-Befüllung dynamischer Größe
+
+let salt: List<Byte> = secure_random_bytes(16); // allokierende Komfortfunktion
 ```
 
-Beide sind freie Funktionen in `core.random.secure`. Verwenden Sie
+Alle drei sind freie Funktionen in `core.random.secure`. Verwenden Sie
 `List.from_elem(value, n)`, um eine Liste der Länge `n` zu erstellen; diese Länge ist es, die `fill_secure` befüllt (es liest
 `buf.len()`, sodass eine mit `with_capacity` erzeugte Liste der Länge null leer
 zurückkäme).
 
 Verwenden Sie `fill_secure_array<N>` für einen Schlüssel oder eine Nonce fester Größe und übergeben Sie die
-deklarierte Länge als `N`. Verwenden Sie `fill_secure` für eine Liste. Eine fehlgeschlagene OS-Entropie-Ziehung
-beendet den Prozess, bevor eine der beiden Funktionen zum Aufrufer zurückkehren kann.
+deklarierte Länge als `N`. Verwenden Sie `fill_secure` zum Befüllen einer vorhandenen Liste oder
+`secure_random_bytes(n)` zum Allokieren einer neuen `List<Byte>` mit `n` sicheren Zufallsbytes. Eine fehlgeschlagene OS-Entropie-Ziehung
+beendet den Prozess, bevor eine dieser Funktionen zum Aufrufer zurückkehren kann.
 Schlüssel- und Nonce-Generatoren geben ihr Ergebnis daher erst dann frei, wenn alle
 erforderlichen Ziehungen erfolgreich waren.
 
@@ -105,7 +114,8 @@ Kryptografie.
 
 Faustregel: **Wenn die Ausgabe jemals als Schlüssel,
 Nonce, IV, Salt oder Signatur-Zufallswert verwendet werden soll**, muss sie aus
-`verum.rng.fill_secure` stammen.
+`core.random.secure` stammen (oder aus `core.sys.common.random_bytes` für
+systemnahe, fehlbare OS-Entropie-Ziehungen).
 
 ### Fehler bleiben nicht still {#failure-is-not-silent}
 

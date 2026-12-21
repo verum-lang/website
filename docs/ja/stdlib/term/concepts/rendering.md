@@ -4,20 +4,20 @@ title: 描画
 description: セル、バッファ、差分計算、同期出力 — 1 つのフレームが端末バイト列になるまで。
 locale: "ja"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "69128a3397042a7d"
+canonicalSha256: "e0f5436ee5c5fc28"
 slug: "/ja/docs/stdlib/term/concepts/rendering"
 ---
 
 # 描画 {#rendering}
 
-`Frame` は `Buffer` への書き込み専用ビューです。`Buffer` は `y * width + x` でインデックス付けされたフラットな `List<Cell>` です。各 `Cell` には拡張書記素クラスタ（UTF-8 テキスト）とその `Style` が格納されます。
+`Frame` は `Buffer` への書き込み専用ビューです。`Buffer` は `y * width + x` でインデックス付けされたフラットな `List<RenderCell>` です（`core.term.render` は `RenderCell` を `Cell` として再エクスポートします）。各セルには拡張書記素クラスタ（UTF-8 テキスト）とその `Style` が格納されます。
 
-```
-struct Cell {
-    grapheme: Text,    // UAX #29 拡張クラスタ（例: "a", "👨‍👩‍👧", "ñ́"）
+```verum
+public type RenderCell is {
+    grapheme: Text,    // UAX #29 拡張クラスタ（例: "a", "ñ", "漢"）
     style:    Style,
     skip:     Bool,    // 全角クラスタの 2 番目のセル
-}
+};
 ```
 
 ## ダブルバッファリング {#double-buffering}
@@ -68,7 +68,7 @@ ESC [ ? 2026 l   (終了)
 
 ## セル幅（Unicode） {#cell-widths-unicode}
 
-`Cell.width()` は `grapheme_width()` によって計算されます。これは UAX #11 と UTS #51 を近似したものです：
+`RenderCell.width()`（`Cell.width()` としても利用可能）は `grapheme_width()` によって計算されます。これは UAX #11 と UTS #51 を近似したものです：
 
 * **0 列** — 結合記号（Mn/Me、多くの用字系）、ZWJ、異体字セレクタ、BiDi 制御文字、ソフトハイフン。
 * **2 列** — East Asian Wide / Fullwidth、CJK 統合漢字、ハングル音節文字、Extended_Pictographic。
@@ -113,6 +113,6 @@ public fn create_graphics_renderer(
 
 ## パフォーマンス調整のポイント {#performance-knobs}
 
-* **メモリ割り当て。** `Buffer.new(w, h)` はサイズ `w * h` の `List<Cell>` を 1 つ割り当てます。リサイズは稀です。フレームごとに使い捨ての `Buffer` を生成するのは避け、フレームのバッファをインプレースで変更してください。
-* **スタイル適用の順序。** `buf.set_style(rect, style)` はすべてのセルにパッチを当てます。2 回目のパスを省くため、可能な限り `set_string` や `set_char` にターゲットのスタイルを直接渡してください。
+* **メモリ割り当て。** `Buffer.new(w, h)` はサイズ `w * h` の `List<RenderCell>` を 1 つ割り当てます。リサイズは稀です。フレームごとに使い捨ての `Buffer` を生成するのは避け、フレームのバッファをインプレースで変更してください。
+* **スタイル適用の順序。** `buf.set_style(rect, style)` はすべてのセルにパッチを当てます。2 回目のパスを省くため、可能な限り `Buffer.set_string` や `RenderCell.set_char` にターゲットのスタイルを直接渡してください。
 * **行スキップの感度。** アプリが毎フレームまったく同じ内容を描画する場合、行レベルの高速パスにより出力バイト数はゼロになり、ループはフレーム予算全体にわたって `poll` でブロックします。

@@ -5,7 +5,7 @@ description: Capability-basierte Generationenreferenzen — Heap, Shared, Alloka
 status: partial
 locale: "de"
 canonicalId: "stdlib/mem"
-canonicalSha256: "351090953f5ffef0"
+canonicalSha256: "69e5728ecc148c34"
 slug: "/de/docs/stdlib/mem"
 ---
 
@@ -42,12 +42,12 @@ Die Tabelle spiegelt den in jeder Quelldatei deklarierten `@arch_module`-Lebensz
 | `allocator.vr` | Definition | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/allocator/` — statische Formen und Live-`cbgr_alloc`-Roundtrips über `Heap<T>` / `Shared<T>`; grenzüberschreitendes `realloc`, Kontext-Allokator und vollständige AOT-Läufe bleiben teilweise |
 | `arena.vr` | Definition | partial | full | `core-tests/mem/arena/` — Konstanten, `ArenaConfig`-Konstruktoren (`default`, `fixed`, `custom`), `ArenaError`-Varianten-Nutzlasten und Live-Allokationslebenszyklus |
 | `segment.vr` | Definition | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/segment/` — 32-MiB-Blöcke im Mimalloc-Stil |
-| `heap.vr` | Definition | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/heap/` — Thread-lokaler Fast-Path, Live-`Heap.new`, `HeapError`-Varianten, `HeapStats`-Felder und `From<SegmentError>`-Konvertierung |
+| `heap.vr` | Definition | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/heap/` — Thread-lokaler Fast-Path, Live-`Heap.new`, `HeapError`-Varianten, `HeapStats`-Felder, `From<SegmentError>`-Konvertierung und OS-Entropie-Zeigerkodierungsschlüssel (`init_encoding_keys`, `encoding_keys_are_seeded`) |
 | `diagnostics.vr` | Definition | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/diagnostics/` — schreibgeschützte Beobachteroberfläche |
 | `cap_audit.vr` | Definition | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/cap_audit/` — Capability-Übergangsereignisse |
 | `cap_audit_ring.vr` | Definition | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/cap_audit_ring/` — sperrfreier SPMC-Ring |
 | `mem_raw.vr` (in `core.intrinsics.runtime`) | Definition | `--interp` ✓ · `--aot` ✓ | full | `memcpy_addr`/`memmove_addr`/`memset_addr`/`memcmp_addr`/`strlen`/`strcmp` sowie rohe Lade-/Speicherprimitive — siehe `core-tests/intrinsics/` |
-| `mod.vr` (Modulwurzel) | Definition | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/mod/` — Modulwurzel-Typen (`UseAfterFreeError`, `RevocationError`, `CbgrTier`), Ausführungsstufen-Zugriffsfunktionen und Sammel-Reexporte über `mount core.mem.{Name}` |
+| `mod.vr` (Modulwurzel) | Definition | `--interp` ✓ · `--aot` ausstehend | full | `core-tests/mem/mod/` — Modulwurzel-Typen (`UseAfterFreeError`, `RevocationError`, `CbgrTier`), Ausführungsstufen-Zugriffsfunktionen und Sammel-Reexporte (einschließlich `init_encoding_keys` und `encoding_keys_are_seeded`) über `mount core.mem.{Name}` |
 
 Module steigen zu `--interp` ✓ · `--aot` ✓ auf, sobald Unit-, Property-, Integrations- und Regressions-Suites auf beiden Stufen bestehen.
 
@@ -79,7 +79,7 @@ nachgewiesen werden. Den genauen Umfang entnehmen Sie der jeweiligen Konformitä
 | `arena.vr` | `GenerationalArena<T>` — O(1)-Masseninvalidierung |
 | `segment.vr` | `Segment` — virtuelle 32-MiB-Regionen im Mimalloc-Stil |
 | `size_class.vr` | Größenklassentabelle mit 73 Bins (im Mimalloc-Stil); `size_to_bin` / `bin_to_size` / `aligned_size` |
-| `heap.vr` | `LocalHeap` — Thread-lokale Allokation |
+| `heap.vr` | `LocalHeap` — Thread-lokale Allokation; `init_encoding_keys` / `encoding_keys_are_seeded` Freelist-Zeigerkodierungsschlüssel |
 | `diagnostics.vr` | Schreibgeschützte Beobachteroberfläche `MemHeaderView`; `live_allocations` |
 | `cap_audit.vr` | Ereignistyp `CapEvent` für Capability-Übergänge |
 | `cap_audit_ring.vr` | Sperrfreier SPMC-Ringpuffer für `CapEvent`; `record_revoke` / `record_attenuate` / `record_ref_*` / `record_gen_bump` |
@@ -754,6 +754,10 @@ init_thread_heap() -> Result<(), HeapError>
 shutdown_thread_heap()
 unsafe fn get_heap() -> Result<&mut LocalHeap, HeapError>;
 
+// Freelist-Zeigerkodierungsschlüssel (re-exportiert aus `core.mem`)
+init_encoding_keys()
+encoding_keys_are_seeded() -> Bool
+
 // Allokation (Stufe 0: über CBGR `cbgr_alloc` statt direkt)
 heap_alloc(size: Int) -> Result<(&unsafe Byte, UInt32, UInt16), HeapError>
 heap_alloc_zeroed(size: Int) -> Result<(&unsafe Byte, UInt32, UInt16), HeapError>
@@ -766,6 +770,8 @@ get_heap_stats() -> HeapStats
 ```
 
 `heap_alloc` liefert `(ptr, generation, epoch)`. Bei einer Slab-Allokation ist die Generation die Basisgeneration der Seite plus ihr Slot-Zähler. Eine dedizierte Huge-Allokation entnimmt beide Werte dem Segment-Header. Übergeben Sie die gespeicherte Generation und Epoche an `heap_free_validated`. Jede Heap-Operation leiht den Heap des aktuellen Threads für die Dauer des Aufrufs aus. Ein Aufrufer, der mit `get_heap` eine veränderliche Referenz entnimmt, muss sie vor der nächsten Heap-Operation oder dem Herunterfahren freigeben. Die erste Allokation bezieht die aktuelle Thread-ID vom Betriebssystem. Eine nicht verfügbare ID führt zu `ThreadIdUnavailable`. Das Lesen von Statistiken lässt einen nicht initialisierten Heap unberührt.
+
+`init_encoding_keys()` initialisiert den Prozess-Heap-Zeigerkodierungsschlüssel (`ENCODE_KEY`) aus der OS-Entropiequelle über `core.sys.common.random_bytes`, führt dabei eine begrenzte Wiederholung von höchstens 2 Versuchen für einen von null verschiedenen Schlüssel durch und installiert ihn per atomarem Compare-and-Swap (`AcqRel`/`Acquire`). Der Aufruf ist idempotent, und jede initialisierte Slab-Seite besitzt ihren gewählten Schlüssel selbst, sodass erneute Entropieversuche bestehende Freelist-Verkettungen nicht ungültig machen können. `encoding_keys_are_seeded() -> Bool` ist ein 1-Bit-Statusprädikat, das meldet, ob der Prozess-Heap-Zeigerkodierungsschlüssel initialisiert wurde, ohne Schlüsselbits offenzulegen. Beide Funktionen werden aus `core.mem` re-exportiert.
 
 ### `HeapStats` {#heapstats}
 
@@ -886,7 +892,7 @@ implement RevocationError {
 Das CBGR-System zeichnet jeden Capability-Zustandsübergang als
 `CapEvent` auf und schreibt ihn in einen sperrfreien Single-Producer-/Multi-Consumer-Ring
 (`cap_audit_ring.vr`). Beobachter — Panic-Post-Mortem-Handler,
-Laufzeitmonitore, künftige Debugger-UIs — lesen aktuelle Ereignisse
+Laufzeitmonitore und Debugger-UIs — lesen aktuelle Ereignisse
 über `recent(n)`.
 
 ### `CapEventKind` — 6-Varianten-Tag {#capeventkind-6-variant-tag}
@@ -972,7 +978,7 @@ commit(event: CapEvent) -> UInt64                // gemeinsames Ende der Schreib
 
 `core.mem.diagnostics` bildet die Introspektionsoberfläche — ohne mutierende
 Operationen. Verwendet von Panic-Post-Mortem-Handlern, Laufzeitmonitoren
-und künftigen Debugger-Integrationen.
+und Debugger-Integrationen.
 
 ### `MemHeaderView` — Momentaufnahme eines Allokations-Headers {#memheaderview-snapshot-of-an-allocation-header}
 
@@ -1139,7 +1145,7 @@ erzeugt wird, nicht ob sie läuft:
 Es gibt keine JIT-Stufe dazwischen; ein Verum-Programm läuft entweder im
 Interpreter oder als AOT-kompilierter nativer Code. `CbgrTier.BaselineJit`,
 `CbgrTier.OptimizingJit` sowie die Werte `1` / `2` von `get_tier` sind
-reservierte Namen, die heute von nichts ausgewählt oder zurückgegeben werden —
+reservierte Namen, die weder ausgewählt noch zurückgegeben werden —
 behandeln Sie eine Stufe ungleich null als „kompiliert“, nicht als „JIT-kompiliert“.
 
 ---

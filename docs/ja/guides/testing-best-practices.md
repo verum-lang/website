@@ -4,16 +4,16 @@ title: テストのベストプラクティス
 description: "Verum ドキュメント: テストのベストプラクティス。"
 locale: "ja"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "b44f1f7f0374b51d"
+canonicalSha256: "ba62042d7cc738d8"
 slug: "/ja/docs/guides/testing-best-practices"
 ---
 
 # テストのベストプラクティス {#testing-best-practices}
 
-保守性が高く、高速で、*信頼できる* Verum テストスイートを書くための包括的なガイドです。ここでの推奨事項はすべて出荷版のテストランナーに合わせて調整されており、すべてのコード例がコンパイルでき、コードブロック内のすべてのフラグが現在の `main` モジュールに実在します。
+保守性が高く、高速で、*信頼できる* Verum テストスイートを書くための包括的なガイドです。ここでの推奨事項はすべてテストランナーに沿っており、コード例に含まれる属性・アサーション・CLI フラグはいずれも `verum test` および `verum bench` でサポートされています。
 
-:::tip{title="現在の `verum` バイナリで検証済み"}
-以下に示すアサーション呼び出し、属性、および CLI フラグはすべて、`test.rs,property.rs,bench.rs` モジュールと `core/base/panic.vr` の実装と照合して確認済みです。DI モックとスナップショットのレシピには Stage-2 予定であることが明記されており、現時点でそのままコピー＆ペーストしても*コンパイルされません*。
+:::tip{title="`verum` テストランナーに準拠"}
+以下に示すアサーション呼び出し、属性、および CLI フラグはすべて、`test.rs`、`property.rs`、`bench.rs` のランナー実装および `core/base/panic.vr` に対応しています。コンテキストに基づくモックでは、ユーザー定義のフェイク実装とともに標準の `provide` 束縛を使用します。
 :::
 
 ユーザー向けの機能面（コマンド、出力フォーマット、回帰 DB）については、**[ツールチェイン → テスト](/ja/docs/tooling/testing)** および **[ツールチェイン → プロパティテスト](/ja/docs/tooling/property-testing)** を参照してください。このページではそれらを*どう使いこなすか*を扱います。
@@ -231,7 +231,7 @@ fn char_counts() {
 
 ```verum
 @test
-@ignore(reason = "flaky on macOS — see #1234")
+@ignore(reason = "requires external platform fixture")
 fn deletes_directory_recursively() { … }
 ```
 
@@ -245,7 +245,7 @@ verum test --include-ignored
 verum test --ignored
 ```
 
-現在 `reason` 引数は機械的に強制されておらず単なる説明文ですが、必ず書いてください。理由のない裸の `@ignore` は未来のメンテナにとって悪夢になります。
+`reason` 引数は任意の説明文ですが、スキップされたテストの意図が自己文書化されるよう必ず記載してください。
 
 ## フィルタリング、完全一致、`--skip` による除外 {#filtering-exact-match-and-the-skip-escape-hatch}
 
@@ -445,14 +445,14 @@ jq -e '.results[] | select(.regressed == true) | empty' diff.json
 rm target/test/pbt-regressions.json   # 一括削除し、次の失敗から再生成する
 ```
 
-## モックとフェイク（現在のレシピ） {#mocks-and-fakes-today-s-recipe}
+## モックとフェイク {#mocks-and-fakes}
 
-Verum のコンテキストシステムが依存性注入（DI）を担います。現時点でのモックは手書きで行いますが、Stage-2 では第一級のモック機能として `test_provide` が提供される予定です。
+Verum のコンテキストシステムは依存性注入（DI）を直接担います。コンテキストのフェイク実装を定義し、`provide` でテストのスコープ内に束縛してください。
 
 ```verum
 // 本番コード
 fn fetch_profile(id: UserId) -> Result<Profile, Error> using [Database] {
-    let row = Database.query(f"select … from users where id = {id}")?;
+    let row = Database.query(f"select name, age from users where id = {id}")?;
     Profile.from_row(&row)
 }
 
@@ -460,14 +460,14 @@ fn fetch_profile(id: UserId) -> Result<Profile, Error> using [Database] {
 @test
 fn parses_full_profile() {
     let fake = FakeDatabase.with_rows([("alice", 30)]);
-    provide [Database = fake] {
+    provide Database = fake {
         let p = fetch_profile(UserId(1)).unwrap();
         assert_eq(p.name, "alice");
     }
 }
 ```
 
-`provide [...]` ブロックがモックのスコープを区切り、ブロックを抜けると本番の `Database` に復元されます。`using [Logger]`、`using [Clock]`、`using [Random]` などを伴う決定的なテストに活用してください。
+スコープ付きの `provide Database = fake { ... }` ブロックは、ブロック本体の間だけフェイクのコンテキストを束縛し、終了時に外側のプロバイダを復元します。`using [Logger]`、`using [Clock]`、`using [Random]` などのコンテキストを用いる決定的なテストにこのパターンを活用してください。
 
 ## よくあるアンチパターン {#common-anti-patterns}
 
@@ -500,7 +500,7 @@ fn bigsum() {
 
 ### 不安定（flaky）なテストを削除して無効化する {#disabling-a-flaky-test-by-deletion}
 
-テストは炭鉱のカナリアです。殺してはなりません。`@ignore(reason = "flaky on macOS — see #1234")` を使えば、CI を壊すことなく `--list` や `--include-ignored` 実行で失敗を可視化したまま保てます。そのうえで*バグを修正してください*。
+テストは炭鉱のカナリアです。殺してはなりません。`@ignore(reason = "requires external platform fixture")` を使えば、CI を壊すことなく `--list` や `--include-ignored` 実行で失敗を可視化したまま保てます。そのうえで*バグを修正してください*。
 
 ### テストヘルパーにロジックを隠す {#hiding-logic-in-a-test-helper}
 

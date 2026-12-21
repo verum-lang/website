@@ -34,19 +34,32 @@ reproducible simulation.
 
 ## `core.random.secure`
 
-Every cryptographic primitive in this library that needs randomness
-calls the runtime intrinsic `verum.rng.fill_secure`. This is bound
-per-platform:
+`core.random.secure` draws from the operating system CSPRNG through the
+runtime intrinsic `@intrinsic("random_u64")`, which in Tier 1 AOT lowers
+by target triple to:
 
-- **Linux / Android** → `getrandom(2)` syscall.
-- **macOS / iOS** → `arc4random_buf` (ChaCha20-backed CSPRNG).
-- **Windows** → `BCryptGenRandom(BCRYPT_USE_SYSTEM_PREFERRED_RNG)`.
-- **BSDs** → `getrandom(2)` or `arc4random_buf`.
+- **Linux** → direct `getrandom(2)` syscall retrying `EINTR` (no libc).
+- **macOS** → `getentropy(3)` through `libSystem`.
+- **Windows** → `ProcessPrng`.
+- **Other targets** → process abort (no fallback source is claimed).
 
-These are the kernel/OS CSPRNGs, reseeded from hardware entropy
-(RDRAND on x86, `arch_get_random_*` on ARM, PMU randomness, physical
-interrupts). They satisfy the `NIST SP 800-90B` random bit generator
-requirements.
+Low-level runtime and allocator code that needs a fallible byte-slice
+draw (such as heap pointer-encoding key seeding in
+`core.mem.init_encoding_keys`) calls
+`core.sys.common.random_bytes(buf: &mut [Byte]) -> Result<(), OSError>`.
+On Linux this issues direct `getrandom(2)` syscalls; on Windows it calls
+`BCryptGenRandom`; on macOS it chunks through
+`core.sys.darwin.libsystem.safe_getentropy(buf, len)`, which dispatches
+via `@intrinsic("sys_getentropy", buf, len)` in both Tier 0 and Tier 1
+AOT (validating `0 <= len <= 256` and non-null `buf` for `len > 0`). In
+Tier 1 AOT, `verum_sys_getentropy` uses target-triple OS entropy (Darwin
+`getentropy` + `__error`, Linux direct `SYS_GETRANDOM` inline syscall
+retrying `-EINTR`, Windows `ProcessPrng`, and `-ENOSYS` on unsupported
+targets) with no zero-fill stub and no libc outside documented OS ABIs.
+
+These OS CSPRNGs reseed from hardware entropy (RDRAND on x86,
+`arch_get_random_*` on ARM, PMU randomness, physical interrupts) and
+satisfy `NIST SP 800-90B` random bit generator requirements.
 
 ### When you need random bytes
 
@@ -56,44 +69,36 @@ Most of the time, you don't — the high-level APIs handle it:
 - `ml_kem_keygen(variant)` — uses the CSPRNG.
 - `ml_dsa_sign(...)` — uses the CSPRNG for hedged signing.
 
-If you really need raw random bytes (e.g. generating a nonce for a
-protocol the library doesn't directly support):
+When you need raw random bytes directly (for example, generating a nonce
+for a custom protocol), use the helpers in `core.random.secure`:
 
 ```verum
-fn generate_nonce() -> [Byte; 12] {
-    let filled = @intrinsic("verum.rng.fill_secure", 12);
-    let mut nonce: [Byte; 12] = [0; 12];
-    let mut i = 0;
-    while i < 12 { nonce[i] = filled[i]; i = i + 1; }
-    nonce
-}
-```
-
-For the common case, `core.random.secure` exposes ergonomic
-helpers built on top of the intrinsic:
-
-```verum
-mount core.random.secure.{fill_secure, fill_secure_array};
+mount core.random.secure.{fill_secure, fill_secure_array, secure_random_bytes};
 mount core.collections.{List};
 
-let mut nonce: [Byte; 12] = [0 as Byte; 12];
-fill_secure_array<12>(&mut nonce);   // fixed-size form
+fn generate_nonce() -> [Byte; 12] {
+    let mut nonce: [Byte; 12] = [0_u8; 12];
+    fill_secure_array<12>(&mut nonce);   // fixed-size form
+    nonce
+}
 
-let mut buf: List<Byte> = List.from_elem(0 as Byte, 32);
-fill_secure(&mut buf);               // dynamic-size form
+let mut buf: List<Byte> = List.from_elem(0_u8, 32);
+fill_secure(&mut buf);                   // dynamic-size in-place form
+
+let salt: List<Byte> = secure_random_bytes(16); // allocating convenience form
 ```
 
-Both are free functions in `core.random.secure`. Use
-`List.from_elem(value, n)` to construct a
-list of length `n`, and length is what `fill_secure` fills (it reads
-`buf.len()`, so a `with_capacity` list of length zero would come back
-empty).
+All three are free functions in `core.random.secure`. Use
+`List.from_elem(value, n)` to construct a list of length `n`, and length
+is what `fill_secure` fills (it reads `buf.len()`, so a `with_capacity`
+list of length zero would come back empty).
 
 Use `fill_secure_array<N>` for a fixed-size key or nonce and supply its
-declared length as `N`. Use `fill_secure` for a list. A failed OS entropy
-draw terminates the process before either function can return to its caller.
-Key and nonce generators therefore publish their result only after all
-required draws succeed.
+declared length as `N`. Use `fill_secure` to fill an existing list, or
+`secure_random_bytes(n)` to allocate a fresh `List<Byte>` of `n` secure
+random bytes. A failed OS entropy draw terminates the process before any
+of these functions can return to its caller. Key and nonce generators
+therefore publish their result only after all required draws succeed.
 
 ### What NOT to use
 
@@ -104,7 +109,8 @@ crypto.
 
 Rule of thumb: **if the output is ever going to be used as a key,
 nonce, IV, salt, or signature randomness**, it must come from
-`verum.rng.fill_secure`.
+`core.random.secure` (or `core.sys.common.random_bytes` for low-level
+fallible OS entropy draws).
 
 ### Failure is not silent
 

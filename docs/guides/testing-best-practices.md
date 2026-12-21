@@ -7,16 +7,15 @@ description: "Verum documentation: Testing best practices."
 # Testing best practices
 
 A comprehensive guide to writing maintainable, fast, and *trustworthy*
-test suites in Verum. Every recommendation here is calibrated to the
-shipped runner — every example compiles, every flag in every code
-block exists in `main` module today.
+test suites in Verum. Every recommendation here matches the test runner —
+all attributes, assertions, and CLI flags shown in the examples are
+supported by `verum test` and `verum bench`.
 
-:::tip{title="Verified against the current `verum` binary"}
-All assertion calls, attributes, and CLI flags shown below have been
-checked against the implementation in
-the `test.rs,property.rs,bench.rs` module(s) and
-`core/base/panic.vr`. The DI-mock and snapshot recipes are explicitly
-flagged as Stage-2; copy-pasting those today will *not* compile.
+:::tip{title="Grounded in the `verum` test runner"}
+All assertion calls, attributes, and CLI flags shown below correspond to
+the runner implementation in `test.rs`, `property.rs`, and `bench.rs`
+together with `core/base/panic.vr`. Context-based mocks use standard
+`provide` bindings with user-defined fake implementations.
 :::
 
 For the user-facing surface (commands, output formats, regression DB),
@@ -134,7 +133,7 @@ Does the function take typed parameters that map to PBT generators
 │   ├── Is the property "for ALL inputs in domain X, P holds"?  →  @property
 │   ├── Just a few specific cases?                              →  @test_case (parametrise)
 │   └── A single hand-picked case?                              →  @test
-└── No (state-mutating, IO-bound, async, type not yet supported by PBT)
+└── No (state-mutating, IO-bound, async, type unsupported by PBT)
     └── @test
 ```
 
@@ -258,7 +257,7 @@ independently and you see the full failure surface in one go.
 
 ```verum
 @test
-@ignore(reason = "flaky on macOS — see #1234")
+@ignore(reason = "requires external platform fixture")
 fn deletes_directory_recursively() { … }
 ```
 
@@ -272,8 +271,8 @@ Run *only* ignored (e.g. when you're triaging the flaky pile):
 verum test --ignored
 ```
 
-The `reason` arg isn't enforced today — it's prose. Use it. A naked
-`@ignore` is a future maintainer's nightmare.
+The `reason` argument is optional prose; always provide one so skipped
+tests remain self-documenting.
 
 ## Filtering, exact-match, and the `--skip` escape hatch
 
@@ -506,15 +505,16 @@ If the DB has grown unwieldy after a refactor:
 rm target/test/pbt-regressions.json   # nuke; regenerate from next failure
 ```
 
-## Mocks and fakes (today's recipe)
+## Mocks and fakes
 
-Verum's context system handles dependency injection. Mocks today are
-hand-rolled — Stage-2 ships `test_provide` for first-class mocking.
+Verum's context system handles dependency injection directly. Define a
+fake implementation of a context and bind it for the duration of a test
+with `provide`:
 
 ```verum
 // production
 fn fetch_profile(id: UserId) -> Result<Profile, Error> using [Database] {
-    let row = Database.query(f"select … from users where id = {id}")?;
+    let row = Database.query(f"select name, age from users where id = {id}")?;
     Profile.from_row(&row)
 }
 
@@ -522,16 +522,17 @@ fn fetch_profile(id: UserId) -> Result<Profile, Error> using [Database] {
 @test
 fn parses_full_profile() {
     let fake = FakeDatabase.with_rows([("alice", 30)]);
-    provide [Database = fake] {
+    provide Database = fake {
         let p = fetch_profile(UserId(1)).unwrap();
         assert_eq(p.name, "alice");
     }
 }
 ```
 
-`provide [...]` blocks scope the mock; on exit the production
-`Database` is restored. Use this for deterministic tests that
-exercise `using [Logger]`, `using [Clock]`, `using [Random]`, etc.
+A scoped `provide Database = fake { ... }` block binds the fake context
+for its body and restores the outer provider on exit. Use this pattern
+for deterministic tests exercising `using [Logger]`, `using [Clock]`,
+`using [Random]`, and similar contexts.
 
 ## Common anti-patterns
 
@@ -570,8 +571,8 @@ state.
 
 ### Disabling a flaky test by deletion
 
-The test is the canary. Don't kill it. `@ignore(reason = "flaky on
-macOS — see #1234")` keeps the failure visible in `--list` and in
+The test is the canary. Don't kill it. `@ignore(reason = "requires external
+platform fixture")` keeps the failure visible in `--list` and in
 `--include-ignored` runs without breaking CI. Then *fix the bug.*
 
 ### Hiding logic in a test helper

@@ -4,7 +4,7 @@ title: Quantitative Typen (Atkey-QTT)
 description: "Verum-Dokumentation: Quantitative Typen (Atkey-QTT)."
 locale: "de"
 canonicalId: "verification/quantitative-types"
-canonicalSha256: "a7c364a6b345e8b0"
+canonicalSha256: "c609624cfc2176df"
 slug: "/de/docs/verification/quantitative-types"
 ---
 
@@ -98,14 +98,14 @@ public fn consume_file(@quantity(1) f: FileHandle) -> Bytes {
     bytes
 }
 
-// ABGELEHNT durch V2-Durchsetzung:
+// Abgelehnt durch Linearitätsprüfung auf Körperebene:
 public fn double_use(@quantity(1) f: FileHandle) -> (Bytes, Bytes) {
     let a = read_all(f.clone());
     let b = read_all(f);          // E_LINEAR_DOUBLE_USE — f zweimal verwendet
     (a, b)
 }
 
-// ABGELEHNT durch V2-Durchsetzung:
+// Abgelehnt durch Linearitätsprüfung auf Körperebene:
 public fn never_use(@quantity(1) f: FileHandle) -> Int {
     42                            // E_LINEAR_NEVER_USED — f nie referenziert
 }
@@ -120,7 +120,7 @@ public fn fixed_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Hash {
     sha256_of(buf)
 }
 
-// ABGELEHNT durch V2-Durchsetzung:
+// Abgelehnt durch Linearitätsprüfung auf Körperebene:
 public fn leak_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Int {
     Width                          // E_ERASED_AT_RUNTIME — Width hat q=0
                                    // und darf nicht in einer Wertebenen-
@@ -155,13 +155,11 @@ public fn protocol_step(
 
 ---
 
-## 4. Durchsetzung: Was heute geschieht und was beabsichtigt ist {#4-enforcement-what-happens-today-and-what-is-intended}
+## 4. Durchsetzung: Aktuelles Verhalten und Entwurf {#4-enforcement-current-behavior-and-design}
 
-:::warning{title="Was der Compiler heute mit `@quantity` macht"}
+:::warning{title="Aktuelle Frontend-Behandlung von `@quantity`"}
 
-Gegen den ausgelieferten Compiler geprüft. `@quantity` steht nicht in der
-Attributtabelle des Parsers, sodass jede Verwendung davon — legal oder nicht —
-gleich beantwortet wird und die Prüfung abgeschlossen wird:
+Im aktuellen Frontend ist `@quantity` nicht in der Attributtabelle des Parsers registriert, sodass jede Verwendung eine Warnung erzeugt und die Kompilierung fortgesetzt wird:
 
 ```verum
 fn consume(@quantity(1) handle: Int) -> Int { handle }
@@ -169,48 +167,21 @@ fn consume(@quantity(1) handle: Int) -> Int { handle }
 // …und das Programm läuft durch und gibt für consume(3) den Wert 3 aus.
 ```
 
-- **Die Platzierung wird nicht geprüft.** `@quantity(1)` an einer *Funktion* —
-  nach den eigenen Regeln dieser Seite eine illegale Platzierung — zieht dieselbe
-  Warnung nach sich und sonst nichts.
-- **Das Argument wird nicht geprüft.** `@quantity(zzz_not_a_quantity)` wird
-  identisch akzeptiert; keine Diagnose benennt die Schreibweise.
-- **Die Kurzformen parsen nicht.** `@1` liefert
-  `error<E013>: invalid attribute: missing attribute name after @`.
-- **Keine der drei Verwendungsanzahl-Diagnosen wird ausgelöst.** Ein zweimal
-  verwendeter `@quantity(1)`-Parameter, ein nie verwendeter und ein zur Laufzeit
-  gelesener `@quantity(0)`-Parameter erzeugen jeweils nur die Warnung W0400 und
-  nichts weiter. Das entspricht der unten beschriebenen schrittweisen Einführung —
-  hier ausdrücklich genannt, damit Leser dies nicht testen und fälschlich schließen,
-  ihre Annotation sei akzeptiert worden.
+- **Die Platzierung wird nicht geprüft.** `@quantity(1)` an einer *Funktion* erzeugt dieselbe Warnung und wird nicht abgelehnt.
+- **Das Argument wird nicht geprüft.** `@quantity(zzz_not_a_quantity)` wird identisch akzeptiert; keine Diagnose benennt die Schreibweise.
+- **Die Kurzformen parsen nicht.** `@1` liefert `error<E013>: invalid attribute: missing attribute name after @`.
+- **Keine der drei Verwendungsanzahl-Diagnosen wird ausgelöst.** Ein zweimal verwendeter `@quantity(1)`-Parameter, ein nie verwendeter und ein zur Laufzeit gelesener `@quantity(0)`-Parameter erzeugen jeweils nur die Warnung `W0400`, ohne die Kompilierung zu blockieren.
 
-Die Typsystem-Seite existiert tatsächlich und unabhängig davon: `verum_types`
-führt ein `Quantity` und einen QTT-Verwendungsdurchlauf, und die Inferenz liest
-das Attribut durchaus. Was fehlt, ist die Frontend-Registrierung, die `@quantity`
-zu einer geprüften Oberfläche machen würde. Alles Folgende beschreibt die
-beabsichtigte Disziplin.
+Die Typsystem-Repräsentation besteht separat: `verum_types` führt einen `Quantity`-Typ und einen QTT-Verwendungsdurchlauf (`qtt_usage.rs`), und die Inferenz liest das Attribut. Die Frontend-Attributregistrierung ist noch nicht verdrahtet, sodass `@quantity` noch keine erzwungene Oberflächenprüfung darstellt. Die folgenden Abschnitte beschreiben die Entwurfsdisziplin.
 :::
 
-Die beabsichtigte Disziplin ist **beratend auf Binder-Ebene und durchgesetzt auf
-Oberflächenebene**:
+Die Entwurfsdisziplin ist **beratend auf Binder-Ebene und durchgesetzt auf Oberflächenebene**:
 
-- Die vollständige Grammatik aus §3 — bloßes `@0` / `@1` / `@ω`, die Langform
-  `@quantity(...)` sowie jede legale vs. illegale Platzierung — wird vom Frontend
-  geparst, validiert und bei illegalen Formen über Diagnosen gemeldet.
-- Die Annotation bleibt bis in die IR erhalten, sodass quantitative
-  Informationen nachgelagerten Konsumenten (Kernel, Codegen) zur Verfügung stehen,
-  selbst wenn der Linearitätsdurchlauf auf Körperebene noch nicht läuft.
-- `verum check src/` akzeptiert jede legale `@quantity(...)`-Annotation an
-  Parameterpositionen und lehnt illegale Platzierungen ab.
+- Die vollständige Grammatik aus §3 — bloßes `@0` / `@1` / `@ω`, die Langform `@quantity(...)` sowie zulässige und unzulässige Platzierungen — wird vom Frontend validiert und bei unzulässigen Formen über Diagnosen gemeldet.
+- Die Annotation bleibt bis in die IR erhalten, sodass quantitative Informationen nachgelagerten Konsumenten (Kernel, Codegen) zur Verfügung stehen, selbst wenn der Linearitätsdurchlauf auf Körperebene deaktiviert ist.
+- `verum check src/` akzeptiert jede legale `@quantity(...)`-Annotation an Parameterpositionen und lehnt illegale Platzierungen ab.
 
-Die *Verwendungsanzahl*-Diagnosen auf Körperebene (`E_LINEAR_DOUBLE_USE`,
-`E_LINEAR_NEVER_USED`, `E_ERASED_AT_RUNTIME`) werden durch einen
-Linearitäts-Tracking-Pass berechnet, der den Funktionskörper nach der Typprüfung
-durchläuft. Der Durchlauf folgt McBride 2016 §3 — er zählt syntaktische
-Vorkommen jeder gebundenen Variable, summiert entlang struktureller Regeln und
-fordert, dass Pattern Matches den linearen Binder *entlang jedes Pfades genau
-einmal* konsumieren. Der Pass ist hinter der Oberflächendisziplin gestaffelt,
-sodass mit `@quantity(...)` annotierte Programme während der Einführung gültig
-bleiben.
+Die *Verwendungsanzahl*-Diagnosen auf Körperebene (`E_LINEAR_DOUBLE_USE`, `E_LINEAR_NEVER_USED`, `E_ERASED_AT_RUNTIME`) werden durch einen Linearitäts-Tracking-Pass berechnet, der den Funktionskörper nach der Typprüfung durchläuft. Der Durchlauf folgt McBride 2016 §3 — er zählt syntaktische Vorkommen jeder gebundenen Variable, summiert entlang struktureller Regeln und fordert, dass Pattern Matches den linearen Binder *entlang jedes Pfades genau einmal* konsumieren. Der Pass ist hinter der Oberflächendisziplin gestaffelt, sodass mit `@quantity(...)` annotierte Programme während der schrittweisen Einführung gültig bleiben.
 
 ---
 
@@ -223,7 +194,7 @@ verfolgt die *Verwendungsanzahl*, während die Verfeinerung das *Werteprädikat*
 verfolgt. Beide können denselben Binder schmücken:
 
 ```verum
-public fn read_bounded(@quantity(1) buf: Vec<Byte>{len(it) <= 4096}) -> Bytes;
+public fn read_bounded(@quantity(1) buf: List<Byte>{len(it) <= 4096}) -> Bytes;
 ```
 
 Die Regel K-Refine des Kernels (§7.3) und der Linearitäts-Tracking-Pass
@@ -257,11 +228,11 @@ linearen Wert entgegennehmen:
 ```verum
 public fn write_through(
     @quantity(1) handle: FileHandle,
-    buf: &checked [u8],
+    buf: &checked [Byte],
 ) -> Result<()>;
 ```
 
-### 5.4 Effekt- / Kontextsystem {#5-4-effect-context-system}
+### 5.4 Kontextsystem {#5-4-context-system}
 
 Quantität ist **unabhängig** vom `using [...]`-Kontextsystem. Ein linearer
 Binder kann aus einem kontextgebundenen Funktionsaufruf stammen:
@@ -285,10 +256,10 @@ Verum hat *zwei* linearitätsbezogene Oberflächen, die leicht zu verwechseln si
 
 | Oberfläche | Ebene | Granularität | Was verfolgt wird |
 |---|---|---|---|
-| `affine type Foo { ... }` (oder `linear`) | Typdeklaration | pro Typ | die Werte des Typs Foo sind höchstens einmal / genau einmal konsumierbar |
+| `type affine Foo is { ... };` (oder `type linear`) | Typdeklaration | pro Typ | die Werte des Typs `Foo` sind höchstens einmal / genau einmal konsumierbar |
 | `fn f(@quantity(1) x: T)` | pro Binder | pro Parameter | diese spezifische Bindung von `x` ist genau einmalig |
 
-Der Typmodifikator (`affine type Foo` oder `linear type Foo`) schränkt den
+Der Typmodifikator (`type affine Foo` oder `type linear Foo`) schränkt den
 *Zerstörungsvertrag des Typs* ein — jeder Wert eines affinen Typs trägt über
 seine gesamte Lebensdauer hinweg dieselbe „höchstens einmal“-Regel.
 
@@ -325,7 +296,7 @@ Körperebene sie für ein Modul aktiviert.
   LICS 2018. — der QTT-Kalkül, dem Verums Oberfläche folgt.
 - McBride, C. 2016. *I Got Plenty o' Nuttin'.* — die operationelle
   Behandlung von `q ∈ {0, 1, ω}` sowie Pattern-Binding-Regeln, die von der
-  V2-Durchsetzung verwendet werden.
+  Linearitätsprüfung auf Körperebene verwendet werden.
 - Atkey & Krishnaswami 2015. *Combining Linearity and Dependency.*
   — Zusammenspiel mit abhängigen Typen.
 - Mai, Y. 2017. *On Strict Linearity.* — die Linearitätsdisziplin
@@ -336,10 +307,8 @@ Körperebene sie für ein Modul aktiviert.
 ## 9. Weiterführende Verum-Lektüre {#9-further-verum-reading}
 
 - [Vertrauenswürdiger Kernel](trusted-kernel.md) — die Invariantenschicht auf
-  Kernel-Ebene, in die sich die V2-Quantitätsprüfung integrieren wird.
+  Kernel-Ebene, die sich mit der Quantitätsprüfung auf Körperebene integriert.
 - [Verfeinerungsreflexion](refinement-reflection.md) — Verfeinerungs-Subtypen
   komponieren orthogonal mit Quantität.
 - [CBGR](../language/cbgr.md) — Speichersicherheit zur Laufzeit; ergänzt
   Quantität auf einer anderen Schicht.
-- 
-  — die normative Quelle für diese Seite.

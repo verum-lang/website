@@ -5,7 +5,7 @@ description: "CBGR (посилання з поколіннями та повно
 status: partial
 locale: "uk"
 canonicalId: "stdlib/mem"
-canonicalSha256: "351090953f5ffef0"
+canonicalSha256: "69e5728ecc148c34"
 slug: "/uk/docs/stdlib/mem"
 ---
 
@@ -42,12 +42,12 @@ slug: "/uk/docs/stdlib/mem"
 | `allocator.vr` | Definition | `--interp` ✓ · `--aot` очікується | повне | `core-tests/mem/allocator/` — статичні форми та реальний цикл `cbgr_alloc` через `Heap<T>` / `Shared<T>`; міжмежевий `realloc`, контекстний алокатор і повні AOT-перевірки залишаються частковими |
 | `arena.vr` | Definition | частково | повне | `core-tests/mem/arena/` — константи, конструктори `ArenaConfig` (`default`, `fixed`, `custom`), корисне навантаження варіантів `ArenaError` і життєвий цикл реальної алокації |
 | `segment.vr` | Definition | `--interp` ✓ · `--aot` очікується | повне | `core-tests/mem/segment/` — чанки по 32 MiB у стилі Mimalloc |
-| `heap.vr` | Definition | `--interp` ✓ · `--aot` очікується | повне | `core-tests/mem/heap/` — локальний для потоку швидкий шлях, реальний `Heap.new`, варіанти `HeapError`, поля `HeapStats` і перетворення `From<SegmentError>` |
+| `heap.vr` | Definition | `--interp` ✓ · `--aot` очікується | повне | `core-tests/mem/heap/` — локальний для потоку швидкий шлях, реальний `Heap.new`, варіанти `HeapError`, поля `HeapStats`, перетворення `From<SegmentError>` і ключі кодування вказівників на основі ентропії ОС (`init_encoding_keys`, `encoding_keys_are_seeded`) |
 | `diagnostics.vr` | Definition | `--interp` ✓ · `--aot` очікується | повне | `core-tests/mem/diagnostics/` — поверхня спостерігача лише для читання |
 | `cap_audit.vr` | Definition | `--interp` ✓ · `--aot` очікується | повне | `core-tests/mem/cap_audit/` — події переходів повноважень |
 | `cap_audit_ring.vr` | Definition | `--interp` ✓ · `--aot` очікується | повне | `core-tests/mem/cap_audit_ring/` — неблокуюче кільце SPMC |
 | `mem_raw.vr` (у `core.intrinsics.runtime`) | Definition | `--interp` ✓ · `--aot` ✓ | повне | `memcpy_addr`/`memmove_addr`/`memset_addr`/`memcmp_addr`/`strlen`/`strcmp` і сирі примітиви читання/запису — див. `core-tests/intrinsics/` |
-| `mod.vr` (корінь модуля) | Definition | `--interp` ✓ · `--aot` очікується | повне | `core-tests/mem/mod/` — типи кореня модуля (`UseAfterFreeError`, `RevocationError`, `CbgrTier`), аксесори рівня виконання та парасолькові реекспорти через `mount core.mem.{Name}` |
+| `mod.vr` (корінь модуля) | Definition | `--interp` ✓ · `--aot` очікується | повне | `core-tests/mem/mod/` — типи кореня модуля (`UseAfterFreeError`, `RevocationError`, `CbgrTier`), аксесори рівня виконання та парасолькові реекспорти (включно з `init_encoding_keys` і `encoding_keys_are_seeded`) через `mount core.mem.{Name}` |
 
 Модулі переходять до `--interp` ✓ · `--aot` ✓, щойно набори unit-, property-, integration- і regression-тестів проходять на обох рівнях.
 
@@ -79,7 +79,7 @@ for x in xs.iter() { s = s + *x; }
 | `arena.vr` | `GenerationalArena<T>` — масова інвалідація за O(1) |
 | `segment.vr` | `Segment` — віртуальні регіони по 32 MiB у стилі mimalloc |
 | `size_class.vr` | таблиця 73 класів розмірів (у стилі Mimalloc); `size_to_bin` / `bin_to_size` / `aligned_size` |
-| `heap.vr` | `LocalHeap` — локальна для потоку алокація |
+| `heap.vr` | `LocalHeap` — локальна для потоку алокація; `init_encoding_keys` / `encoding_keys_are_seeded` для ключів кодування вказівників списку вільних блоків |
 | `diagnostics.vr` | поверхня спостерігача `MemHeaderView` лише для читання; `live_allocations` |
 | `cap_audit.vr` | тип події переходу повноважень `CapEvent` |
 | `cap_audit_ring.vr` | неблокуючий кільцевий буфер SPMC для `CapEvent`; `record_revoke` / `record_attenuate` / `record_ref_*` / `record_gen_bump` |
@@ -759,6 +759,10 @@ init_thread_heap() -> Result<(), HeapError>
 shutdown_thread_heap()
 unsafe fn get_heap() -> Result<&mut LocalHeap, HeapError>;
 
+// Ключі кодування вказівників списку вільних блоків (реекспортуються з `core.mem`)
+init_encoding_keys()
+encoding_keys_are_seeded() -> Bool
+
 // Алокація (Рівень 0: через CBGR `cbgr_alloc`, а не напряму)
 heap_alloc(size: Int) -> Result<(&unsafe Byte, UInt32, UInt16), HeapError>
 heap_alloc_zeroed(size: Int) -> Result<(&unsafe Byte, UInt32, UInt16), HeapError>
@@ -771,6 +775,8 @@ get_heap_stats() -> HeapStats
 ```
 
 `heap_alloc` повертає `(ptr, generation, epoch)`. Для слябової алокації покоління дорівнює базовому поколінню сторінки плюс лічильник її слота. Окрема величезна (huge) алокація бере обидва значення із заголовка сегмента. Передайте збережені покоління та епоху до `heap_free_validated`. Кожна операція з купою позичає купу поточного потоку на час виклику. Сторона виклику, яка отримує змінне посилання через `get_heap`, повинна звільнити його перед наступною операцією з купою або завершенням роботи. Перша алокація отримує ідентифікатор поточного потоку від ОС. Недоступний ідентифікатор породжує `ThreadIdUnavailable`. Читання статистики залишає неініціалізовану купу недоторканою.
+
+`init_encoding_keys()` засіває ключ кодування вказівників купи процесу (`ENCODE_KEY`) із джерела ентропії ОС через `core.sys.common.random_bytes`, виконуючи обмежену 2 спробами повторну перевірку ненульового ключа й встановлюючи його атомарним порівнянням з обміном (`AcqRel`/`Acquire`). Виклик є ідемпотентним, і кожна ініціалізована слябова сторінка володіє обраним ключем, тому повторне звернення до джерела ентропії не може порушити наявні зв'язки списку вільних блоків. `encoding_keys_are_seeded() -> Bool` — 1-бітний предикат стану, що повідомляє, чи було засіяно ключ кодування вказівників купи процесу, не розкриваючи жодного біта ключа. Обидві функції реекспортуються з `core.mem`.
 
 ### `HeapStats` {#heapstats}
 
@@ -890,7 +896,7 @@ implement RevocationError {
 Система CBGR записує кожен перехід стану повноважень як
 `CapEvent` і фіксує його в неблокуюче кільце з одним виробником / багатьма
 споживачами (`cap_audit_ring.vr`). Спостерігачі — посмертні обробники паніки,
-монітори часу виконання, майбутні інтерфейси зневаджувача — читають останні події
+монітори часу виконання та інтерфейси зневаджувача — читають останні події
 через `recent(n)`.
 
 ### `CapEventKind` — тег із 6 варіантів {#capeventkind-6-variant-tag}
@@ -976,7 +982,7 @@ commit(event: CapEvent) -> UInt64                // спільний хвіст 
 
 `core.mem.diagnostics` — це поверхня інтроспекції без операцій
 зміни стану. Використовується посмертними обробниками паніки, моніторами часу виконання
-та майбутніми інтеграціями зі зневаджувачем.
+та інтеграціями зі зневаджувачем.
 
 ### `MemHeaderView` — знімок заголовка алокації {#memheaderview-snapshot-of-an-allocation-header}
 
@@ -1146,7 +1152,7 @@ fn get_tier() -> UInt8         // 0 = VBC, 1 = базовий JIT,
 Проміжного рівня JIT не існує; програма Verum виконується або в
 інтерпретаторі, або як AOT-скомпільований нативний код. `CbgrTier.BaselineJit`,
 `CbgrTier.OptimizingJit` і значення `1` / `2` у `get_tier` — це зарезервовані
-імена, які сьогодні ніщо не обирає та не повертає: трактуйте ненульовий рівень як
+імена, які не обираються й не повертаються: трактуйте ненульовий рівень як
 «скомпільований», а не як «JIT-скомпільований».
 
 ---

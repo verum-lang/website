@@ -5,7 +5,7 @@ description: "Deux formes d’aléatoire sous un même nom, afin que le choix so
 status: partial
 locale: "fr"
 canonicalId: "stdlib/random"
-canonicalSha256: "69746090962eba86"
+canonicalSha256: "62a88dd7f1d1fe86"
 slug: "/fr/docs/stdlib/random"
 ---
 
@@ -28,14 +28,16 @@ Observer quelques sorties de `deterministic` (PCG, XorShift128+, SplitMix64) ré
 
 ## `core.random.secure` {#core-random-secure}
 
-Chaque primitive cryptographique de cette bibliothèque qui a besoin d’aléatoire appelle l’intrinsèque d’exécution `verum.rng.fill_secure`. Celui-ci est lié par plateforme :
+`core.random.secure` puise dans le CSPRNG du système d’exploitation via l’intrinsèque d’exécution `@intrinsic("random_u64")`, qui en Tier 1 AOT est abaissé selon le triplet cible vers :
 
-- **Linux / Android** → appel système `getrandom(2)`.
-- **macOS / iOS** → `arc4random_buf` (CSPRNG basé sur ChaCha20).
-- **Windows** → `BCryptGenRandom(BCRYPT_USE_SYSTEM_PREFERRED_RNG)`.
-- **BSD** → `getrandom(2)` ou `arc4random_buf`.
+- **Linux** → appel système direct `getrandom(2)` avec nouvelle tentative sur `EINTR` (sans libc).
+- **macOS** → `getentropy(3)` via `libSystem`.
+- **Windows** → `ProcessPrng`.
+- **Autres cibles** → arrêt du processus (aucune source de repli n’est revendiquée).
 
-Ce sont les CSPRNG du noyau/OS, réensemencés à partir de l’entropie matérielle (`RDRAND` sur x86, `arch_get_random_*` sur ARM, aléa PMU, interruptions physiques). Ils satisfont aux exigences des générateurs de bits aléatoires `NIST SP 800-90B`.
+Le code bas niveau du runtime et de l’allocateur nécessitant un tirage faillible dans une tranche d’octets (comme l’initialisation des clés d’encodage de pointeurs du tas dans `core.mem.init_encoding_keys`) appelle `core.sys.common.random_bytes(buf: &mut [Byte]) -> Result<(), OSError>`. Sous Linux, cette fonction exécute des appels système directs `getrandom(2)` ; sous Windows, elle appelle `BCryptGenRandom` ; sous macOS, elle procède par blocs de 256 octets via `core.sys.darwin.libsystem.safe_getentropy(buf, len)`, qui s’achemine par `@intrinsic("sys_getentropy", buf, len)` en Tier 0 comme en Tier 1 AOT (en validant `0 <= len <= 256` et un pointeur `buf` non nul lorsque `len > 0`). En Tier 1 AOT, `verum_sys_getentropy` utilise l’entropie réelle du système selon le triplet cible — `getentropy` + `__error` sous Darwin, boucle d’appel système direct en ligne `SYS_GETRANDOM` réessayant `-EINTR` sous Linux, `ProcessPrng` sous Windows et `-ENOSYS` sur les cibles non prises en charge — sans bouchon de mise à zéro et sans libc hors des ABI OS documentées.
+
+Ces CSPRNG du système d’exploitation sont réensemencés à partir de l’entropie matérielle (`RDRAND` sur x86, `arch_get_random_*` sur ARM, aléa PMU, interruptions physiques) et satisfont aux exigences des générateurs de bits aléatoires `NIST SP 800-90B`.
 
 ### Quand vous avez besoin d’octets aléatoires {#when-you-need-random-bytes}
 
@@ -45,40 +47,33 @@ La plupart du temps, vous n’en avez pas besoin — les API de haut niveau s’
 - `ml_kem_keygen(variant)` — utilise le CSPRNG.
 - `ml_dsa_sign(...)` — utilise le CSPRNG pour la signature couverte (*hedged signing*).
 
-Si vous avez réellement besoin d’octets aléatoires bruts (par exemple pour générer un nonce pour un protocole que la bibliothèque ne prend pas directement en charge) :
+Lorsque vous avez directement besoin d’octets aléatoires bruts (par exemple pour générer un nonce pour un protocole personnalisé), utilisez les fonctions utilitaires de `core.random.secure` :
 
 ```verum
-fn generate_nonce() -> [Byte; 12] {
-    let filled = @intrinsic("verum.rng.fill_secure", 12);
-    let mut nonce: [Byte; 12] = [0; 12];
-    let mut i = 0;
-    while i < 12 { nonce[i] = filled[i]; i = i + 1; }
-    nonce
-}
-```
-
-Pour le cas courant, `core.random.secure` expose des fonctions utilitaires ergonomiques construites au-dessus de l’intrinsèque :
-
-```verum
-mount core.random.secure.{fill_secure, fill_secure_array};
+mount core.random.secure.{fill_secure, fill_secure_array, secure_random_bytes};
 mount core.collections.{List};
 
-let mut nonce: [Byte; 12] = [0 as Byte; 12];
-fill_secure_array<12>(&mut nonce);   // forme à taille fixe
+fn generate_nonce() -> [Byte; 12] {
+    let mut nonce: [Byte; 12] = [0_u8; 12];
+    fill_secure_array<12>(&mut nonce);   // forme à taille fixe
+    nonce
+}
 
-let mut buf: List<Byte> = List.from_elem(0 as Byte, 32);
-fill_secure(&mut buf);               // forme à taille dynamique
+let mut buf: List<Byte> = List.from_elem(0_u8, 32);
+fill_secure(&mut buf);                   // remplissage en place à taille dynamique
+
+let salt: List<Byte> = secure_random_bytes(16); // forme pratique avec allocation
 ```
 
-Les deux sont des fonctions libres dans `core.random.secure`. Utilisez `List.from_elem(value, n)` pour construire une liste de longueur `n`, et c’est cette longueur que `fill_secure` remplit (elle lit `buf.len()`, donc une liste allouée avec `with_capacity` de longueur zéro reviendrait vide).
+Toutes trois sont des fonctions libres dans `core.random.secure`. Utilisez `List.from_elem(value, n)` pour construire une liste de longueur `n`, et c’est cette longueur que `fill_secure` remplit (elle lit `buf.len()`, donc une liste allouée avec `with_capacity` de longueur zéro reviendrait vide).
 
-Utilisez `fill_secure_array<N>` pour une clé ou un nonce de taille fixe et fournissez sa longueur déclarée en tant que `N`. Utilisez `fill_secure` pour une liste. Un échec de tirage d’entropie du système d’exploitation termine le processus avant que l’une ou l’autre fonction ne puisse rendre la main à son appelant. Les générateurs de clés et de nonces ne publient donc leur résultat qu’une fois tous les tirages requis réussis.
+Utilisez `fill_secure_array<N>` pour une clé ou un nonce de taille fixe et fournissez sa longueur déclarée en tant que `N`. Utilisez `fill_secure` pour remplir une liste existante, ou `secure_random_bytes(n)` pour allouer une nouvelle `List<Byte>` de `n` octets aléatoires sécurisés. Un échec de tirage d’entropie du système d’exploitation termine le processus avant que l’une ou l’autre fonction ne puisse rendre la main à son appelant. Les générateurs de clés et de nonces ne publient donc leur résultat qu’une fois tous les tirages requis réussis.
 
 ### Ce qu’il ne faut PAS utiliser {#what-not-to-use}
 
 **N’utilisez pas** `core.random.deterministic` ni aucun autre PRNG en espace utilisateur à des fins cryptographiques. Ceux-ci sont déterministes, reproductibles et optimisés pour la vitesse — parfaits pour la simulation et les tests, fatals pour la cryptographie.
 
-Règle générale : **si la sortie doit un jour servir de clé, de nonce, d’IV, de sel ou d’aléa de signature**, elle doit provenir de `verum.rng.fill_secure`.
+Règle générale : **si la sortie doit un jour servir de clé, de nonce, d’IV, de sel ou d’aléa de signature**, elle doit provenir de `core.random.secure` (ou de `core.sys.common.random_bytes` pour les tirages faillibles d’entropie système bas niveau).
 
 ### L’échec n’est pas silencieux {#failure-is-not-silent}
 

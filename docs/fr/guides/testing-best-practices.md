@@ -4,23 +4,23 @@ title: Bonnes pratiques de test
 description: "Documentation Verum : Bonnes pratiques de test."
 locale: "fr"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "b44f1f7f0374b51d"
+canonicalSha256: "ba62042d7cc738d8"
 slug: "/fr/docs/guides/testing-best-practices"
 ---
 
 # Bonnes pratiques de test {#testing-best-practices}
 
 Un guide complet pour écrire des suites de tests maintenables, rapides et *fiables*
-en Verum. Chaque recommandation ici est calibrée sur le
-lanceur livré — chaque exemple compile, chaque option de chaque bloc de code
-existe aujourd'hui dans le module `main`.
+en Verum. Chaque recommandation ici correspond au lanceur de tests — tous les
+attributs, assertions et options CLI présentés dans les exemples sont pris en
+charge par `verum test` et `verum bench`.
 
-:::tip{title="Vérifié sur le binaire `verum` actuel"}
-Tous les appels d'assertion, attributs et options CLI présentés ci-dessous ont été
-vérifiés par rapport à l'implémentation dans
-les modules `test.rs,property.rs,bench.rs` et
-`core/base/panic.vr`. Les recettes de simulacres par injection de dépendances et d'instantanés sont explicitement
-marquées comme Stage-2 ; les copier-coller aujourd'hui ne compilerait *pas*.
+:::tip{title="Ancré dans le lanceur de tests `verum`"}
+Tous les appels d'assertion, attributs et options CLI présentés ci-dessous
+correspondent à l'implémentation du lanceur dans `test.rs`, `property.rs` et
+`bench.rs` ainsi que `core/base/panic.vr`. Les simulacres par contexte utilisent
+des liaisons `provide` standard avec des implémentations factices définies par
+l'utilisateur.
 :::
 
 Pour l'interface utilisateur (commandes, formats de sortie, base de régressions),
@@ -138,7 +138,7 @@ La fonction prend-elle des paramètres typés correspondant à des générateurs
 │   ├── La propriété est-elle « pour TOUTES les entrées du domaine X, P tient » ? →  @property
 │   ├── Seulement quelques cas précis ?                                          →  @test_case (paramétrer)
 │   └── Un seul cas choisi à la main ?                                           →  @test
-└── Non (mutation d'état, lié aux E/S, asynchrone, type pas encore pris en charge par PBT)
+└── Non (mutation d'état, lié aux E/S, asynchrone, type non pris en charge par PBT)
     └── @test
 ```
 
@@ -262,7 +262,7 @@ indépendamment et vous voyez toute la surface d'échec en une seule passe.
 
 ```verum
 @test
-@ignore(reason = "flaky on macOS — see #1234")
+@ignore(reason = "requires external platform fixture")
 fn deletes_directory_recursively() { … }
 ```
 
@@ -276,8 +276,8 @@ Exécuter *uniquement* ceux ignorés (par ex. lorsque vous triez la pile des tes
 verum test --ignored
 ```
 
-L'argument `reason` n'est pas imposé aujourd'hui — c'est de la prose. Utilisez-le. Un
-`@ignore` nu est le cauchemar du futur mainteneur.
+L'argument `reason` est une prose facultative ; renseignez-le systématiquement
+afin que les tests ignorés restent autodocumentés.
 
 ## Filtrage, correspondance exacte et échappatoire `--skip` {#filtering-exact-match-and-the-skip-escape-hatch}
 
@@ -512,15 +512,16 @@ Si la base est devenue encombrante après un remaniement :
 rm target/test/pbt-regressions.json   # supprimer ; régénérer au prochain échec
 ```
 
-## Simulacres et faux (recette actuelle) {#mocks-and-fakes-today-s-recipe}
+## Simulacres et faux {#mocks-and-fakes}
 
-Le système de contextes de Verum gère l'injection de dépendances. Les simulacres sont aujourd'hui
-écrits à la main — Stage-2 apportera `test_provide` pour un mocking de premier rang.
+Le système de contextes de Verum gère directement l'injection de dépendances.
+Définissez une implémentation factice d'un contexte et liez-la pour la durée d'un
+test avec `provide` :
 
 ```verum
 // production
 fn fetch_profile(id: UserId) -> Result<Profile, Error> using [Database] {
-    let row = Database.query(f"select … from users where id = {id}")?;
+    let row = Database.query(f"select name, age from users where id = {id}")?;
     Profile.from_row(&row)
 }
 
@@ -528,16 +529,17 @@ fn fetch_profile(id: UserId) -> Result<Profile, Error> using [Database] {
 @test
 fn parses_full_profile() {
     let fake = FakeDatabase.with_rows([("alice", 30)]);
-    provide [Database = fake] {
+    provide Database = fake {
         let p = fetch_profile(UserId(1)).unwrap();
         assert_eq(p.name, "alice");
     }
 }
 ```
 
-Les blocs `provide [...]` délimitent la portée du simulacre ; à la sortie, le `Database` de
-production est restauré. Utilisez cela pour des tests déterministes qui
-exercent `using [Logger]`, `using [Clock]`, `using [Random]`, etc.
+Un bloc à portée délimitée `provide Database = fake { ... }` lie le contexte
+factice pour son corps et restaure le fournisseur englobant à la sortie. Utilisez
+ce schéma pour des tests déterministes qui exercent `using [Logger]`,
+`using [Clock]`, `using [Random]` et des contextes similaires.
 
 ## Anti-modèles courants {#common-anti-patterns}
 
@@ -576,8 +578,8 @@ l'état.
 
 ### Désactiver un test instable en le supprimant {#disabling-a-flaky-test-by-deletion}
 
-Le test est la sentinelle. Ne le tuez pas. `@ignore(reason = "flaky on
-macOS — see #1234")` garde l'échec visible dans `--list` et dans les exécutions
+Le test est la sentinelle. Ne le tuez pas. `@ignore(reason = "requires external
+platform fixture")` garde l'échec visible dans `--list` et dans les exécutions
 `--include-ignored` sans casser la CI. Ensuite, *corrigez le bogue.*
 
 ### Dissimuler de la logique dans un utilitaire de test {#hiding-logic-in-a-test-helper}

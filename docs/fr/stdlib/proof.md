@@ -5,14 +5,15 @@ description: "Paquets de code porteur de preuve (Proof-Carrying Code) et réflex
 status: regression-only
 locale: "fr"
 canonicalId: "stdlib/proof"
-canonicalSha256: "dea312a186f00af0"
+canonicalSha256: "91c1f21170ee632d"
 slug: "/fr/docs/stdlib/proof"
 ---
 
 # `core.proof` — Infrastructure de preuve {#core-proof-proof-infrastructure}
 
-Prise en charge à l’exécution pour le stockage de paquets de preuves et la réflexion. Deux fichiers publics ; un
-fichier hérité. Ces conteneurs conservent des artefacts ; construire un paquet ou attacher
+Prise en charge à l’exécution pour le stockage de paquets de preuves, la réflexion
+de raffinement, les combinateurs de tactiques et le pont avec le noyau de preuve.
+Ces conteneurs conservent des artefacts ; construire un paquet ou attacher
 `@verify(certified)` ne vaut pas acceptation logique. Le vérificateur portable et l’élaborateur
 de source à portée sont distincts de ces porteurs d’exécution ; voir le
 [profil de vérification](../verification/knowledge-systems.md).
@@ -23,9 +24,11 @@ comme une implémentation vérifiée ni comme une preuve de sûreté du noyau de
 
 | Fichier | Contenu |
 |---|---|
-| `pcc.vr` | `GoalHash`, `ProofCertificate`, `ProofBundle`, `BundleMetadata`, `BundleCert`, opérations sur les paquets |
-| `reflection.vr` | `ReflectedFunction`, `ReflectabilityVerdict`, rendu SMT-LIB de la réflexion |
-| `contracts_old.vr` | ancienne machinerie de contrats (interne ; remplacée par la logique de Hoare dans `verum_verification`) |
+| `pcc.vr` | `GoalHash`, `ProofCertificate`, `ProofBundle`, `BundleMetadata`, opérations sur les paquets |
+| `reflection.vr` | `ReflectedFunction`, `ReflectabilityVerdict`, validation et rendu SMT-LIB |
+| `kernel_bridge.vr` | Primitives de traduction de termes de preuve de l’AST vers le noyau |
+| `tactics/` | Combinateurs de tactiques, tactiques par défaut et enregistrement de tactiques personnalisées |
+| `contracts_old.vr` | Utilitaires de contrats pour les instantanés `old(...)` |
 
 ---
 
@@ -77,44 +80,48 @@ type BundleMetadata is {
 ### `ProofBundle` {#proofbundle}
 
 ```verum
-type BundleCert is { hash: GoalHash, cert: ProofCertificate };
-
 type ProofBundle is {
     certificates: Map<Text, ProofCertificate>,
     metadata: BundleMetadata,
 };
 
-// Surface v0.1 (faisant autorité — voir core/proof/pcc.vr)
-public fn empty_bundle(compiler_version: Text, source_path: Text) -> ProofBundle;
+public fn empty_bundle(compiler: Text, source: Text) -> ProofBundle;
 public fn bundle_add(b: ProofBundle, h: GoalHash, c: ProofCertificate) -> ProofBundle;
-public fn bundle_lookup(b: ProofBundle, digest: Text) -> Maybe<ProofCertificate>;
+public fn bundle_lookup(b: &ProofBundle, digest: Text) -> Maybe<ProofCertificate>;
+public fn bundle_size(b: &ProofBundle) -> Int;
+public fn bundle_remove(b: ProofBundle, h: GoalHash) -> ProofBundle;
+public fn bundle_clear(b: ProofBundle) -> ProofBundle;
 ```
 
 Des statistiques cumulées sont accessibles directement sur le paquet via
-`b.metadata.certificate_count` et `b.metadata.total_duration_ms`
-— le constructeur `empty_bundle` les initialise et `bundle_add`
-les incrémente à chaque insertion, de sorte que les appelants n’ont pas besoin d’un
-accesseur séparé. La sémantique de fusion (combiner deux paquets) est
-reportée à une version future — aujourd’hui les appelants replient
-`bundle_add` sur la liste `certificates` du second paquet.
+`b.metadata.certificate_count` et `b.metadata.total_duration_ms` :
+`empty_bundle` les initialise à zéro, `bundle_add` les met à jour de façon
+idempotente en cas de collision de hachage de but (en remplaçant l’entrée
+précédente et en ajustant `total_duration_ms` selon l’écart sans recompter
+`certificate_count`), `bundle_remove` décrémente les deux compteurs lorsqu’une
+empreinte est présente, et `bundle_clear` réinitialise toutes les entrées tout
+en conservant `compiler_version` et `source_path`. `GoalHash` et
+`ProofCertificate` implémentent `PartialEq`, `Eq`, `Display` et `Debug`
+(`GoalHash` implémente également `Hash` et `Clone`). Pour combiner deux paquets,
+repliez `bundle_add` sur les entrées de la table `certificates` du second paquet.
 
 ### Exemple {#example}
 
 ```verum
-let mut bundle = empty_bundle("verum-0.32", "src/main.vr");
+let mut bundle = empty_bundle("verum", "src/main.vr");
 
 let cert = proof_certificate(
     "(assert (not (forall ((x Int)) (=> (> x 0) (> (+ x 1) 0)))))",
     "verum-native",
     BASE64_PROOF_BLOB,
-    duration_ms = 3,
-    timestamp = "2026-04-15T20:30:00Z",
+    3,
+    "2026-04-15T20:30:00Z",
 );
 bundle = bundle_add(bundle, goal_hash("g/binary_search/postcond#1"), cert);
 
-match bundle_lookup(bundle.clone(), "g/binary_search/postcond#1") {
-    Some(c) => print(f"verified by {c.solver} in {c.duration_ms} ms"),
-    None    => print("no certificate found"),
+match bundle_lookup(&bundle, "g/binary_search/postcond#1") {
+    Maybe.Some(c) => print(f"verified by {c.solver} in {c.duration_ms} ms"),
+    Maybe.None    => print("no certificate found"),
 }
 ```
 
@@ -157,7 +164,22 @@ fn reflected_fn(
     return_sort: Text,
     parameter_sorts: List<Text>,
 ) -> ReflectedFunction;
+
+fn try_reflected_fn(
+    name: Text,
+    parameters: List<Text>,
+    body_smtlib: Text,
+    return_sort: Text,
+    parameter_sorts: List<Text>,
+) -> Maybe<ReflectedFunction>;
+
+fn is_smtlib_simple_symbol(s: &Text) -> Bool;
+fn is_smtlib_sort_safe(s: &Text) -> Bool;
 ```
+
+`try_reflected_fn` vérifie l’égalité de longueur entre paramètres et sortes et
+rejette les identifiants ou sortes SMT-LIB non sûrs (en renvoyant `Maybe.None`
+au lieu de paniquer sur des entrées non fiables).
 
 ### `ReflectabilityVerdict` {#reflectabilityverdict}
 

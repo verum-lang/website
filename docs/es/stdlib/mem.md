@@ -5,7 +5,7 @@ description: Referencias generacionales basadas en capacidades — Heap, Shared,
 status: partial
 locale: "es"
 canonicalId: "stdlib/mem"
-canonicalSha256: "351090953f5ffef0"
+canonicalSha256: "69e5728ecc148c34"
 slug: "/es/docs/stdlib/mem"
 ---
 
@@ -42,12 +42,12 @@ La tabla refleja el ciclo de vida de `@arch_module` declarado en cada archivo fu
 | `allocator.vr` | Definition | `--interp` ✓ · `--aot` pendiente | full | `core-tests/mem/allocator/` — formas estáticas y recorridos en vivo de `cbgr_alloc` mediante `Heap<T>` / `Shared<T>`; `realloc` entre límites, asignador contextual y barridos AOT completos siguen siendo parciales |
 | `arena.vr` | Definition | parcial | full | `core-tests/mem/arena/` — constantes, constructores de `ArenaConfig` (`default`, `fixed`, `custom`), cargas de las variantes de `ArenaError` y ciclo de vida de asignación en vivo |
 | `segment.vr` | Definition | `--interp` ✓ · `--aot` pendiente | full | `core-tests/mem/segment/` — fragmentos de 32 MiB al estilo Mimalloc |
-| `heap.vr` | Definition | `--interp` ✓ · `--aot` pendiente | full | `core-tests/mem/heap/` — ruta rápida local de hilo, `Heap.new` en vivo, variantes de `HeapError`, campos de `HeapStats` y conversión `From<SegmentError>` |
+| `heap.vr` | Definition | `--interp` ✓ · `--aot` pendiente | full | `core-tests/mem/heap/` — ruta rápida local de hilo, `Heap.new` en vivo, variantes de `HeapError`, campos de `HeapStats`, conversión `From<SegmentError>` y claves de codificación de punteros basadas en entropía del SO (`init_encoding_keys`, `encoding_keys_are_seeded`) |
 | `diagnostics.vr` | Definition | `--interp` ✓ · `--aot` pendiente | full | `core-tests/mem/diagnostics/` — superficie observadora de solo lectura |
 | `cap_audit.vr` | Definition | `--interp` ✓ · `--aot` pendiente | full | `core-tests/mem/cap_audit/` — eventos de transición de capacidades |
 | `cap_audit_ring.vr` | Definition | `--interp` ✓ · `--aot` pendiente | full | `core-tests/mem/cap_audit_ring/` — anillo SPMC libre de bloqueos |
 | `mem_raw.vr` (en `core.intrinsics.runtime`) | Definition | `--interp` ✓ · `--aot` ✓ | full | `memcpy_addr`/`memmove_addr`/`memset_addr`/`memcmp_addr`/`strlen`/`strcmp` y primitivas crudas de lectura/escritura — véase `core-tests/intrinsics/` |
-| `mod.vr` (raíz del módulo) | Definition | `--interp` ✓ · `--aot` pendiente | full | `core-tests/mem/mod/` — tipos de la raíz del módulo (`UseAfterFreeError`, `RevocationError`, `CbgrTier`), accesores de nivel de ejecución y reexportaciones generales mediante `mount core.mem.{Name}` |
+| `mod.vr` (raíz del módulo) | Definition | `--interp` ✓ · `--aot` pendiente | full | `core-tests/mem/mod/` — tipos de la raíz del módulo (`UseAfterFreeError`, `RevocationError`, `CbgrTier`), accesores de nivel de ejecución y reexportaciones generales (incluidas `init_encoding_keys` y `encoding_keys_are_seeded`) mediante `mount core.mem.{Name}` |
 
 Los módulos pasan a `--interp` ✓ · `--aot` ✓ una vez que los conjuntos de pruebas unitarias, de propiedades, de integración y de regresión pasan en ambos niveles.
 
@@ -80,7 +80,7 @@ de cada módulo en `core-tests/mem/` para conocer su alcance exacto.
 | `arena.vr` | `GenerationalArena<T>` — invalidación masiva en O(1) |
 | `segment.vr` | `Segment` — regiones virtuales de 32 MiB, estilo mimalloc |
 | `size_class.vr` | Tabla de 73 clases de tamaño (estilo Mimalloc); `size_to_bin` / `bin_to_size` / `aligned_size` |
-| `heap.vr` | `LocalHeap` — asignación local de hilo |
+| `heap.vr` | `LocalHeap` — asignación local de hilo; `init_encoding_keys` / `encoding_keys_are_seeded` para claves de codificación de punteros de lista libre |
 | `diagnostics.vr` | Superficie observadora `MemHeaderView` de solo lectura; `live_allocations` |
 | `cap_audit.vr` | Tipo de evento de transición de capacidades `CapEvent` |
 | `cap_audit_ring.vr` | Búfer circular SPMC libre de bloqueos para `CapEvent`; `record_revoke` / `record_attenuate` / `record_ref_*` / `record_gen_bump` |
@@ -770,6 +770,10 @@ init_thread_heap() -> Result<(), HeapError>
 shutdown_thread_heap()
 unsafe fn get_heap() -> Result<&mut LocalHeap, HeapError>;
 
+// Claves de codificación de punteros de lista libre (reexportadas desde `core.mem`)
+init_encoding_keys()
+encoding_keys_are_seeded() -> Bool
+
 // Asignación (Nivel 0: mediante `cbgr_alloc` de CBGR en lugar de directamente)
 heap_alloc(size: Int) -> Result<(&unsafe Byte, UInt32, UInt16), HeapError>
 heap_alloc_zeroed(size: Int) -> Result<(&unsafe Byte, UInt32, UInt16), HeapError>
@@ -782,6 +786,8 @@ get_heap_stats() -> HeapStats
 ```
 
 `heap_alloc` devuelve `(ptr, generation, epoch)`. Para una asignación de losa, la generación es la generación base de la página más su contador de ranuras. Una asignación enorme dedicada toma ambos valores del encabezado del segmento. Pase la generación y época guardadas a `heap_free_validated`. Cada operación de montículo toma prestado el montículo del hilo actual durante la llamada. Un invocador que tome una referencia mutable con `get_heap` debe liberarla antes de la siguiente operación de montículo o el apagado. La primera asignación obtiene del SO el ID del hilo actual. Un ID no disponible produce `ThreadIdUnavailable`. Leer estadísticas deja intacto un montículo sin inicializar.
+
+`init_encoding_keys()` inicializa la clave de codificación de punteros del montículo del proceso (`ENCODE_KEY`) desde la fuente de entropía del SO mediante `core.sys.common.random_bytes`, con un reintento acotado de 2 intentos para obtener una clave no nula e instalación mediante comparación e intercambio atómico (`AcqRel`/`Acquire`). La llamada es idempotente y cada página de losa inicializada conserva su clave seleccionada, por lo que reintentar la fuente de entropía no puede invalidar enlaces existentes de la lista libre. `encoding_keys_are_seeded() -> Bool` es un predicado de estado de 1 bit que informa si la clave de codificación de punteros del montículo del proceso ya ha sido inicializada sin revelar ningún bit de la clave. Ambas funciones se reexportan desde `core.mem`.
 
 ### `HeapStats` {#heapstats}
 
@@ -901,7 +907,7 @@ implement RevocationError {
 El sistema CBGR registra cada transición de estado de capacidad como un
 `CapEvent` y lo confirma en un anillo libre de bloqueos de un solo productor /
 múltiples consumidores (`cap_audit_ring.vr`). Los observadores — manejadores post-mortem
-de pánico, monitores en tiempo de ejecución, futuras interfaces de depuración — leen
+de pánico, monitores en tiempo de ejecución e interfaces de depuración — leen
 los eventos recientes mediante `recent(n)`.
 
 ### `CapEventKind` — etiqueta de 6 variantes {#capeventkind-6-variant-tag}
@@ -986,8 +992,8 @@ commit(event: CapEvent) -> UInt64                // la cola compartida de los es
 ## Diagnósticos de solo lectura {#read-only-diagnostics}
 
 `core.mem.diagnostics` es la superficie de introspección — sin operaciones mutadoras.
-La utilizan manejadores post-mortem de pánico, monitores en tiempo de ejecución y
-futuras integraciones con depuradores.
+La utilizan manejadores post-mortem de pánico, monitores en tiempo de ejecución e
+integraciones con depuradores.
 
 ### `MemHeaderView` — instantánea de un encabezado de asignación {#memheaderview-snapshot-of-an-allocation-header}
 
@@ -1157,7 +1163,7 @@ produce la comprobación CBGR, no a si se ejecuta:
 No hay ningún nivel JIT intermedio; un programa Verum se ejecuta o bien en el
 intérprete o bien como código nativo compilado con AOT. `CbgrTier.BaselineJit`,
 `CbgrTier.OptimizingJit` y el `1` / `2` de `get_tier` son nombres reservados que
-nada selecciona ni devuelve hoy — trate un nivel distinto de cero como
+ni se seleccionan ni se devuelven — trate un nivel distinto de cero como
 «compilado», no como «compilado con JIT».
 
 ---

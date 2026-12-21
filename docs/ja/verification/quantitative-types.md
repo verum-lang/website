@@ -4,7 +4,7 @@ title: 量的型（Atkey QTT）
 description: "Verum ドキュメント: 量的型（Atkey QTT）。"
 locale: "ja"
 canonicalId: "verification/quantitative-types"
-canonicalSha256: "a7c364a6b345e8b0"
+canonicalSha256: "c609624cfc2176df"
 slug: "/ja/docs/verification/quantitative-types"
 ---
 
@@ -85,14 +85,14 @@ public fn consume_file(@quantity(1) f: FileHandle) -> Bytes {
     bytes
 }
 
-// V2 の強制により拒否:
+// 本体レベルの線形性強制により拒否:
 public fn double_use(@quantity(1) f: FileHandle) -> (Bytes, Bytes) {
     let a = read_all(f.clone());
     let b = read_all(f);          // E_LINEAR_DOUBLE_USE — f が 2 回使用されている
     (a, b)
 }
 
-// V2 の強制により拒否:
+// 本体レベルの線形性強制により拒否:
 public fn never_use(@quantity(1) f: FileHandle) -> Int {
     42                            // E_LINEAR_NEVER_USED — f が一度も参照されていない
 }
@@ -107,7 +107,7 @@ public fn fixed_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Hash {
     sha256_of(buf)
 }
 
-// V2 の強制により拒否:
+// 本体レベルの線形性強制により拒否:
 public fn leak_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Int {
     Width                          // E_ERASED_AT_RUNTIME — Width は q=0 であり、
                                    // 値レベル（計算上）の位置には出現できない。
@@ -141,11 +141,11 @@ public fn protocol_step(
 
 ---
 
-## 4. 強制の現状と意図された規律 {#4-enforcement-what-happens-today-and-what-is-intended}
+## 4. 強制：現在の挙動と設計 {#4-enforcement-current-behavior-and-design}
 
-:::warning{title="現在のコンパイラが `@quantity` に対して行うこと"}
+:::warning{title="現在のフロントエンドにおける `@quantity` の扱い"}
 
-出荷版のコンパイラで検査済みです。`@quantity` はパーサーの属性テーブルに含まれていないため、合法か否かにかかわらずあらゆる使用に対して同じ応答が返され、検査が完了します。
+現在のフロントエンドでは、`@quantity` はパーサーの属性テーブルに登録されていないため、あらゆる使用に対して警告が出力され、コンパイルが続行されます。
 
 ```verum
 fn consume(@quantity(1) handle: Int) -> Int { handle }
@@ -153,21 +153,21 @@ fn consume(@quantity(1) handle: Int) -> Int { handle }
 // …そしてプログラムは実行され、consume(3) に対して 3 を出力する。
 ```
 
-- **配置位置は検査されません。** このページ自身の規則では違法な配置である*関数*への `@quantity(1)` も、同じ警告を出すだけで他には何も起きません。
+- **配置位置は検査されません。** *関数*への `@quantity(1)` も同じ警告を出すだけで拒否されません。
 - **引数は検査されません。** `@quantity(zzz_not_a_quantity)` も同様に受理され、表記に言及する診断メッセージは一切出ません。
 - **裸の形式は構文解析されません。** `@1` は `error<E013>: invalid attribute: missing attribute name after @` になります。
-- **3 つの使用回数診断はいずれも発火しません。** 2 回使用された `@quantity(1)` パラメータ、一度も使用されない `@quantity(1)` パラメータ、および実行時に読み取られる `@quantity(0)` パラメータは、それぞれ W0400 警告を生成するだけでそれ以上のことは起きません。これは以下で述べる段階的導入と整合しています — 読者がテストして自分のアノテーションが受理されたと誤解しないよう、ここに明記します。
+- **3 つの使用回数診断はいずれも発火しません。** 2 回使用された `@quantity(1)` パラメータ、一度も使用されない `@quantity(1)` パラメータ、および実行時に読み取られる `@quantity(0)` パラメータは、それぞれ `W0400` 警告を出すだけでコンパイルを止めません。
 
-型システム側は実在し、独立して存在します。`verum_types` は `Quantity` と QTT 使用量ウォークを備えており、推論もこの属性を読み取ります。欠けているのは、`@quantity` を検査対象の表層構文にするためのフロントエンド登録です。以下の記述はすべて、意図された規律を説明するものです。
+型システム側の表現は別個に存在します。`verum_types` は `Quantity` 型と QTT 使用量ウォーク（`qtt_usage.rs`）を備えており、推論はこの属性を読み取ります。フロントエンドでの属性登録がまだ接続されていないため、`@quantity` はまだ強制される表層検査になっていません。以下の各節では設計上の規律を説明します。
 :::
 
-意図された規律は、**束縛子レベルでは助言的（advisory）、表層レベルでは強制**というものです。
+設計上の規律は、**束縛子レベルでは助言的（advisory）、表層レベルでは強制**というものです。
 
-- §3 の完全な文法 — 裸の `@0` / `@1` / `@ω`、`@quantity(...)` の長い形式、およびすべての合法・違法な配置 — がフロントエンドによって構文解析および検証され、違法な形式に対して診断メッセージとして表出します。
-- アノテーションは IR まで保持されるため、本体レベルの線形性ウォークがまだ実行されない場合でも、量的情報は下流の利用者（カーネル、コード生成）から利用可能です。
+- §3 の完全な文法 — 裸の `@0` / `@1` / `@ω`、`@quantity(...)` の長い形式、および合法・違法な配置 — がフロントエンドによって検証され、違法な形式に対して診断メッセージとして表出します。
+- アノテーションは IR まで保持されるため、本体レベルの線形性ウォークが無効であっても、量的情報は下流の利用者（カーネル、コード生成）から利用可能です。
 - `verum check src/` はパラメータ位置のあらゆる合法な `@quantity(...)` アノテーションを受理し、違法な配置を拒否します。
 
-本体レベルの*使用回数*診断（`E_LINEAR_DOUBLE_USE`、`E_LINEAR_NEVER_USED`、`E_ERASED_AT_RUNTIME`）は、型検査の後に関数本体を走査する線形性追跡パスによって計算されます。この走査は McBride 2016 §3 に従い、各束縛変数の構文的な出現回数を数え、構造規則に沿って合算し、パターンマッチが*すべてのパスに沿って厳密に 1 回*線形束縛子を消費することを要求します。`@quantity(...)` が付いたプログラムが段階的導入の間も有効であり続けるよう、このパスは表層規律の後ろに段階的に配置されています。
+本体レベルの*使用回数*診断（`E_LINEAR_DOUBLE_USE`、`E_LINEAR_NEVER_USED`、`E_ERASED_AT_RUNTIME`）は、型検査の後に関数本体を走査する線形性追跡パスによって計算されます。この走査は McBride 2016 §3 に従い、各束縛変数の構文的な出現回数を数え、構造規則に沿って合算し、パターンマッチが*すべてのパスに沿って厳密に 1 回*線形束縛子を消費することを要求します。`@quantity(...)` が付いたプログラムが段階的な採用の間も有効であり続けるよう、このパスは表層規律の後ろに段階的に配置されています。
 
 ---
 
@@ -178,7 +178,7 @@ fn consume(@quantity(1) handle: Int) -> Int { handle }
 量は篩部分型と直交して合成されます — 量は*使用回数*を追跡し、篩型は*値の述語*を追跡します。両方で同じ束縛子を修飾できます。
 
 ```verum
-public fn read_bounded(@quantity(1) buf: Vec<Byte>{len(it) <= 4096}) -> Bytes;
+public fn read_bounded(@quantity(1) buf: List<Byte>{len(it) <= 4096}) -> Bytes;
 ```
 
 カーネルの K-Refine 規則（§7.3）と線形性追跡パス（上記 §4.2）は、相互作用することなく同じ AST ノード上で動作します。
@@ -203,11 +203,11 @@ public fn debit_account(
 ```verum
 public fn write_through(
     @quantity(1) handle: FileHandle,
-    buf: &checked [u8],
+    buf: &checked [Byte],
 ) -> Result<()>;
 ```
 
-### 5.4 エフェクト / コンテキストシステム {#5-4-effect-context-system}
+### 5.4 コンテキストシステム {#5-4-context-system}
 
 量は `using [...]` コンテキストシステムとは**独立**しています。線形束縛子はコンテキストに束縛された関数呼び出しから得ることもできます。
 
@@ -230,10 +230,10 @@ Verum には線形性に関連する*2 つ*の表層があり、混同しやす�
 
 | 表層 | レイヤー | 粒度 | 追跡対象 |
 |---|---|---|---|
-| `affine type Foo { ... }`（または `linear`） | 型宣言 | 型単位 | 型 Foo の値が最大 1 回 / 厳密に 1 回消費可能であること |
+| `type affine Foo is { ... };`（または `type linear`） | 型宣言 | 型単位 | 型 `Foo` の値が最大 1 回 / 厳密に 1 回消費可能であること |
 | `fn f(@quantity(1) x: T)` | 束縛子単位 | パラメータ単位 | この特定の `x` の束縛が厳密に 1 回消費されること |
 
-型レベル修飾子（`affine type Foo` または `linear type Foo`）は、*型の破棄契約*を制約します — affine 型のすべての値は、そのライフタイム全体にわたって同じ「最大 1 回」の規則を持ちます。
+型レベル修飾子（`type affine Foo` または `type linear Foo`）は、*型の破棄契約*を制約します — affine 型のすべての値は、そのライフタイム全体にわたって同じ「最大 1 回」の規則を持ちます。
 
 本ページで扱う束縛子レベルの量（`@quantity(N)`）は、*この特定の使用箇所*を制約します — 同じ関数の異なるパラメータは、型が同一であっても異なる量を持つことができます。
 
@@ -257,7 +257,7 @@ verum audit --epsilon                # @enact (Actic) は量とは独立
 
 - Atkey, R. 2018. *Syntax and Semantics of Quantitative Type Theory.*
   LICS 2018. — Verum の表層構文が従う QTT 計算体系。
-- McBride, C. 2016. *I Got Plenty o' Nuttin'.* — V2 強制で使用される `q ∈ {0, 1, ω}` の操作的扱いおよびパターン束縛規則。
+- McBride, C. 2016. *I Got Plenty o' Nuttin'.* — 本体レベルの線形性強制で使用される `q ∈ {0, 1, ω}` の操作的扱いおよびパターン束縛規則。
 - Atkey & Krishnaswami 2015. *Combining Linearity and Dependency.*
   — 依存型との相互作用。
 - Mai, Y. 2017. *On Strict Linearity.* — Verum がデフォルトで採用している線形性規律（厳密に q=1 とし、affine へ緩和しない）。
@@ -266,8 +266,6 @@ verum audit --epsilon                # @enact (Actic) は量とは独立
 
 ## 9. Verum の関連ドキュメント {#9-further-verum-reading}
 
-- [信頼カーネル](trusted-kernel.md) — V2 量検査が統合されるカーネルレベルの不変条件レイヤー。
+- [信頼カーネル](trusted-kernel.md) — 本体レベルの量検査と統合されるカーネルレベルの不変条件レイヤー。
 - [篩リフレクション](refinement-reflection.md) — 篩部分型は量と直交して組み合わされる。
 - [CBGR](../language/cbgr.md) — 実行時メモリ安全性。異なるレイヤーで量を補完する。
-- 
-  — このページの規範的な出典です。

@@ -4,20 +4,20 @@ title: "渲染"
 description: "单元格、缓冲区、差分算法、同步输出——一帧如何变成终端字节流。"
 locale: "zh"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "69128a3397042a7d"
+canonicalSha256: "e0f5436ee5c5fc28"
 slug: "/zh/docs/stdlib/term/concepts/rendering"
 ---
 
 # 渲染 {#rendering}
 
-`Frame` 是指向 `Buffer` 的只写视图。`Buffer` 是一个按 `y * width + x` 索引的一维扁平 `List<Cell>`。每个 `Cell` 存储一个扩展字素簇（UTF-8 文本）及其 `Style`。
+`Frame` 是指向 `Buffer` 的只写视图。`Buffer` 是一个按 `y * width + x` 索引的一维扁平 `List<RenderCell>`（`core.term.render` 将 `RenderCell` 重导出为 `Cell`）。每个单元格存储一个扩展字素簇（UTF-8 文本）及其 `Style`。
 
-```
-struct Cell {
-    grapheme: Text,    // UAX #29 扩展字素簇，例如 "a", "👨‍👩‍👧", "ñ́"
+```verum
+public type RenderCell is {
+    grapheme: Text,    // UAX #29 扩展字素簇，例如 "a", "ñ", "漢"
     style:    Style,
     skip:     Bool,    // 宽字符簇的第二个占位单元格
-}
+};
 ```
 
 ## 双缓冲 {#double-buffering}
@@ -68,7 +68,7 @@ ESC [ ? 2026 l   (结束)
 
 ## 单元格宽度（Unicode） {#cell-widths-unicode}
 
-`Cell.width()` 由 `grapheme_width()` 计算，该函数近似实现 UAX #11 + UTS #51：
+`RenderCell.width()`（也可通过 `Cell.width()` 调用）由 `grapheme_width()` 计算，该函数近似实现 UAX #11 + UTS #51：
 
 * **0 列**——组合标记（多数书写系统的 Mn/Me）、零宽连字（ZWJ）、变体选择符、双向格式控制符、软连字符。
 * **2 列**——东亚宽字符 / 全角字符（East Asian Wide / Fullwidth）、中日韩统一表意文字、韩文音节、Extended_Pictographic。
@@ -113,6 +113,6 @@ public fn create_graphics_renderer(
 
 ## 性能调优要点 {#performance-knobs}
 
-* **内存分配。** `Buffer.new(w, h)` 只分配一个长度为 `w * h` 的 `List<Cell>`；尺寸变更很少发生。避免每帧构建临时 `Buffer`——请原地修改当前帧的缓冲区。
-* **样式修补顺序。** `buf.set_style(rect, style)` 会遍历修补区域内的每个单元格；优先将目标样式直接传给 `set_string` 和 `set_char`，以省去第二次遍历。
+* **内存分配。** `Buffer.new(w, h)` 只分配一个长度为 `w * h` 的 `List<RenderCell>`；尺寸变更很少发生。避免每帧构建临时 `Buffer`——请原地修改当前帧的缓冲区。
+* **样式修补顺序。** `buf.set_style(rect, style)` 会遍历修补区域内的每个单元格；优先将目标样式直接传给 `Buffer.set_string` 和 `RenderCell.set_char`，以省去第二次遍历。
 * **整行跳过敏感性。** 如果你的应用每一帧重绘的内容完全相同，行级快速路径能确保零字节输出，从而让事件循环在整个帧预算期间休眠于 `poll` 中。

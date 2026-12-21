@@ -5,7 +5,7 @@ description: 1 つの名前のもとに 2 種類の乱数生成器を用意し�
 status: partial
 locale: "ja"
 canonicalId: "stdlib/random"
-canonicalSha256: "69746090962eba86"
+canonicalSha256: "62a88dd7f1d1fe86"
 slug: "/ja/docs/stdlib/random"
 ---
 
@@ -28,14 +28,16 @@ slug: "/ja/docs/stdlib/random"
 
 ## `core.random.secure` {#core-random-secure}
 
-このライブラリ内で乱数を必要とするすべての暗号プリミティブは、ランタイム組み込み関数 `verum.rng.fill_secure` を呼び出します。これはプラットフォームごとに次のようにバインドされています。
+`core.random.secure` は、ランタイム組み込み関数 `@intrinsic("random_u64")` を通じて OS の CSPRNG からエントロピーを取得します。Tier 1 AOT ではターゲットトリプルに応じて次のようにローワリングされます。
 
-- **Linux / Android** → `getrandom(2)` システムコール。
-- **macOS / iOS** → `arc4random_buf`（ChaCha20 ベースの CSPRNG）。
-- **Windows** → `BCryptGenRandom(BCRYPT_USE_SYSTEM_PREFERRED_RNG)`。
-- **BSD 系** → `getrandom(2)` または `arc4random_buf`。
+- **Linux** → `EINTR` 時に再試行する直接 `getrandom(2)` システムコール（libc 非依存）。
+- **macOS** → `libSystem` 経由の `getentropy(3)`。
+- **Windows** → `ProcessPrng`。
+- **その他のターゲット** → プロセス異常終了（フォールバックソースは提供しません）。
 
-これらはカーネル/OS の CSPRNG であり、ハードウェアエントロピー（x86 の RDRAND、ARM の `arch_get_random_*`、PMU 乱数、物理割り込み）から再シードされます。`NIST SP 800-90B` の乱数ビット生成器要件を満たしています。
+失敗を返し得るバイトスライスへの取得を必要とする低レベルなランタイムやアロケータのコード（`core.mem.init_encoding_keys` におけるヒープポインタ符号化鍵のシード生成など）は、`core.sys.common.random_bytes(buf: &mut [Byte]) -> Result<(), OSError>` を呼び出します。Linux では直接 `getrandom(2)` システムコールを発行し、Windows では `BCryptGenRandom` を呼び出し、macOS では `core.sys.darwin.libsystem.safe_getentropy(buf, len)` を使って 256 バイト単位で取得します。`safe_getentropy` は Tier 0 と Tier 1 AOT の双方で `@intrinsic("sys_getentropy", buf, len)` を経由してディスパッチされ、`0 <= len <= 256` および `len > 0` 時の非ヌル `buf` を検証します。Tier 1 AOT の `verum_sys_getentropy` はターゲットトリプルごとの OS エントロピー（Darwin の `getentropy` + `__error`、Linux の `-EINTR` を再試行する直接インライン `SYS_GETRANDOM` システムコールループ、Windows の `ProcessPrng`、未対応ターゲットでは `-ENOSYS`）を使用し、ゼロ埋めスタブや文書化された OS ABI 以外の libc を一切使いません。
+
+これらの OS CSPRNG はハードウェアエントロピー（x86 の RDRAND、ARM の `arch_get_random_*`、PMU 乱数、物理割り込み）から再シードされ、`NIST SP 800-90B` の乱数ビット生成器要件を満たしています。
 
 ### ランダムなバイト列が必要な場合 {#when-you-need-random-bytes}
 
@@ -45,40 +47,33 @@ slug: "/ja/docs/stdlib/random"
 - `ml_kem_keygen(variant)` — CSPRNG を使用します。
 - `ml_dsa_sign(...)` — ヘッジ付き署名（hedged signing）のために CSPRNG を使用します。
 
-どうしても生のランダムバイト列が必要な場合（たとえば、ライブラリが直接サポートしていないプロトコル用にナンスを生成する場合）は次のようにします。
+カスタムプロトコル用のナンス生成など、生のランダムバイト列が直接必要な場合は、`core.random.secure` のヘルパーを使用してください。
 
 ```verum
-fn generate_nonce() -> [Byte; 12] {
-    let filled = @intrinsic("verum.rng.fill_secure", 12);
-    let mut nonce: [Byte; 12] = [0; 12];
-    let mut i = 0;
-    while i < 12 { nonce[i] = filled[i]; i = i + 1; }
-    nonce
-}
-```
-
-一般的なケース向けに、`core.random.secure` は組み込み関数の上に構築された使いやすいヘルパーを公開しています。
-
-```verum
-mount core.random.secure.{fill_secure, fill_secure_array};
+mount core.random.secure.{fill_secure, fill_secure_array, secure_random_bytes};
 mount core.collections.{List};
 
-let mut nonce: [Byte; 12] = [0 as Byte; 12];
-fill_secure_array<12>(&mut nonce);   // 固定長形式
+fn generate_nonce() -> [Byte; 12] {
+    let mut nonce: [Byte; 12] = [0_u8; 12];
+    fill_secure_array<12>(&mut nonce);   // 固定長形式
+    nonce
+}
 
-let mut buf: List<Byte> = List.from_elem(0 as Byte, 32);
-fill_secure(&mut buf);               // 可変長形式
+let mut buf: List<Byte> = List.from_elem(0_u8, 32);
+fill_secure(&mut buf);                   // 可変長インプレース形式
+
+let salt: List<Byte> = secure_random_bytes(16); // 新規割り当てを行う便利関数
 ```
 
-どちらも `core.random.secure` 内の自由関数です。長さ `n` のリストを構築するには `List.from_elem(value, n)` を使用してください。`fill_secure` が埋めるのはその長さ分です（`buf.len()` を読み取るため、`with_capacity` で作成した長さゼロのリストは空のまま返ってきます）。
+これら 3 つはいずれも `core.random.secure` 内の自由関数です。長さ `n` のリストを構築するには `List.from_elem(value, n)` を使用してください。`fill_secure` が埋めるのはその長さ分です（`buf.len()` を読み取るため、`with_capacity` で作成した長さゼロのリストは空のまま返ってきます）。
 
-固定長の鍵やナンスには `fill_secure_array<N>` を使用し、宣言された長さを `N` として渡します。リストには `fill_secure` を使用します。OS エントロピーの取得に失敗した場合、どちらの関数も呼び出し元に制御を返す前にプロセスを終了させます。したがって、鍵やナンスの生成器は必要な取得がすべて成功した後にのみ結果を公開します。
+固定長の鍵やナンスには `fill_secure_array<N>` を使用し、宣言された長さを `N` として渡します。既存のリストを埋めるには `fill_secure` を、安全なランダムバイト列を `n` バイト格納した新しい `List<Byte>` を確保するには `secure_random_bytes(n)` を使用します。OS エントロピーの取得に失敗した場合、いずれの関数も呼び出し元に制御を返す前にプロセスを終了させます。したがって、鍵やナンスの生成器は必要な取得がすべて成功した後にのみ結果を公開します。
 
 ### 使用してはならないもの {#what-not-to-use}
 
 暗号目的で `core.random.deterministic` やその他のユーザーランド PRNG を**決して使用しないでください**。それらは決定論的で再現可能であり、速度のために最適化されています — シミュレーションやテストには最適ですが、暗号用途では致命的です。
 
-経験則：**出力が鍵、ナンス、IV、ソルト、または署名用乱数として使われる可能性がある場合はすべて**、`verum.rng.fill_secure` から取得しなければなりません。
+経験則：**出力が鍵、ナンス、IV、ソルト、または署名用乱数として使われる可能性がある場合はすべて**、`core.random.secure`（または失敗を返し得る低レベルな OS エントロピー取得には `core.sys.common.random_bytes`）から取得しなければなりません。
 
 ### 失敗は黙殺されない {#failure-is-not-silent}
 

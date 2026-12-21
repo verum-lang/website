@@ -5,7 +5,7 @@ description: V-LLSI 内核引导 — 直接系统调用、I/O 引擎与平台抽
 status: partial
 locale: "zh"
 canonicalId: "stdlib/sys"
-canonicalSha256: "ee6bac3f018702ff"
+canonicalSha256: "e348697120c53ca9"
 slug: "/zh/docs/stdlib/sys"
 ---
 
@@ -105,11 +105,13 @@ fn sync_directory(path: &[Byte]) -> Result<(), OSError>
 fn try_lock_region(fd: FileDesc, kind: FcntlLockKind, start: Int, len: Int) -> Result<(), OSError>
 fn unlock_region(fd: FileDesc, start: Int, len: Int) -> Result<(), OSError>
 
-// 密码学随机数 — getrandom / SecRandomCopyBytes / BCryptGenRandom
+// 密码学随机数 — getrandom (Linux) / safe_getentropy (macOS) / BCryptGenRandom (Windows)
 fn random_bytes(buf: &mut [Byte]) -> Result<(), OSError>
 ```
 
 所有封装都带有 `IntrinsicHint.RequiresPermission`；能力检查由调用方负责（通常通过 `sys.permissions`）。错误为**强类型的 `OSError`**，包含原始 errno 以及本地化消息。
+
+`random_bytes(buf)` 从平台 CSPRNG 填充 `buf`：Linux 上使用遇 `EINTR` 自动重试的直接 `getrandom(2)` 系统调用，macOS 上按 256 字节分块调用 `core.sys.darwin.libsystem.safe_getentropy`，Windows 上使用 `BCryptGenRandom`。`safe_getentropy(buf: &unsafe Byte, len: Int) -> Result<(), OSError>` 在 Tier 0 与 Tier 1 AOT 中均通过 `@intrinsic("sys_getentropy", buf, len)` 分派，并校验 `0 <= len <= 256` 以及 `len > 0` 时 `buf` 非空。在 Tier 1 AOT 中，`verum_sys_getentropy` 按目标三元组调用操作系统熵源——Darwin 的 `getentropy` 与 `__error`、Linux 上遇 `-EINTR` 重试的直接内联 `SYS_GETRANDOM` 系统调用循环、Windows 的 `ProcessPrng`，以及不支持目标上的 `-ENOSYS`——不包含零填充回退，也不依赖已记录操作系统 ABI 之外的 libc。
 
 ## 页对齐 {#page-alignment}
 
@@ -663,7 +665,7 @@ implement RawUdpSocket {
 
 ## 模块状态 {#module-status}
 
-每个 `core.sys.*` 模块都带有明确的一致性状态，以便你清楚当前哪些部分可以依赖、哪些仍在演进中。该状态是通过 `core-tests/sys/<module>/` 在 `verum test --interp`（Tier 0 VBC（Verum 字节码）解释器）和 `verum test --aot`（Tier 1 LLVM AOT）下对模块 API 接口进行测试所得的真值表。
+每个 `core.sys.*` 模块都带有明确的一致性状态，以便你了解接口中哪些部分已通过一致性测试、哪些部分仍处于部分实现状态。该状态是通过 `core-tests/sys/<module>/` 在 `verum test --interp`（Tier 0 VBC（Verum 字节码）解释器）和 `verum test --aot`（Tier 1 LLVM AOT）下对模块 API 接口进行测试所得的真值表。
 
 | 状态 | 含义 |
 |---|---|
@@ -688,13 +690,13 @@ implement RawUdpSocket {
 | `process_native.vr`| **partial** | [core-tests/sys/process_native](https://github.com/verum-lang/verum/tree/main/core-tests/sys/process_native) — 单元、属性、集成与回归测试套件。涵盖 SpawnResult 记录构造及跨越 8 种捕获配置（2^3 布尔三元组）的全字段投影恒等性；-1 fd 哨兵值与有效 fd 的互斥性；通过自定义 ForkOutcome ADT 表达 fork(2) pid 三分法；SpawnResult × List<SpawnResult> 队列迭代 + Result<SpawnResult, Text> 错误通道 + 4 变体 CaptureMode 分派 + Maybe<SpawnResult> 提升。实时系统调用接口（native_spawn / native_kill / native_fd_write_all / native_fd_read_chunk）与 Windows 路径暂缓。 |
 | `context_ops.vr`   | **partial** | [core-tests/sys/context_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/context_ops) — `TLS_SLOT_COUNT`、跨越封装返回的 `tls_set`/`tls_get` 持久性、`context_provide`/`context_get`/`context_end` 依赖注入三元组以及 `defer_depth` 追踪均在 `--interp` 下通过；`defer_execute` 回调调用仍仅支持 Tier-1 AOT。 |
 | `signal.vr`        | **partial** | [core-tests/sys/signal](https://github.com/verum-lang/verum/tree/main/core-tests/sys/signal) — macOS 解释器可将真实信号投递至进程回调及作用域注册处理函数。原生 macOS 可执行文件同样支持忽略与默认处置方式。[信号处理](./signal.md) |
-| `fs_watch.vr`      | **partial** | [core-tests/sys/fs_watch](https://github.com/verum-lang/verum/tree/main/core-tests/sys/fs_watch) — 已锁定 FsEventKind 5 变体（Created/Modified/Deleted/Renamed/AttribChanged）+ Clone 实现 + FsEvent 记录往返。集成套件新增了穷举 5 变体分派 + `is_content_mutation` 谓词（Created/Modified/Deleted 对比 Renamed/AttribChanged）+ `events.iter().filter(content_mutation).count()` 在 List<FsEvent> 上的归约 + 变体模式往返恒等性。FsWatcher.new() / add / remove / wait **尚未**覆盖，原因并非缺少测试装置：`FsWatcher.new()` 在触及任何文件系统活动之前就会在解释器下因未解析的跨模块存根而 panic。此为实测结果，参见上方注意框。 |
+| `fs_watch.vr`      | **partial** | [core-tests/sys/fs_watch](https://github.com/verum-lang/verum/tree/main/core-tests/sys/fs_watch) — 已锁定 FsEventKind 5 变体（Created/Modified/Deleted/Renamed/AttribChanged）+ Clone 实现 + FsEvent 记录往返。集成套件新增了穷举 5 变体分派 + `is_content_mutation` 谓词（Created/Modified/Deleted 对比 Renamed/AttribChanged）+ `events.iter().filter(content_mutation).count()` 在 List<FsEvent> 上的归约 + 变体模式往返恒等性。FsWatcher.new() / add / remove / wait **尚未**覆盖，原因并非缺少测试装置：`FsWatcher.new()` 在触及任何文件系统活动之前就会在解释器下因未解析的跨模块存根而 panic。参见上方注意框。 |
 | `io_engine.vr`     | **partial** | [core-tests/sys/io_engine](https://github.com/verum-lang/verum/tree/main/core-tests/sys/io_engine) — 已端到端锁定 EngineDuration 环代数（from/as 缩放、饱和加/减、恒等律）+ Fd 划分（valid ↔ raw >= 0）+ Fd.INVALID = -1 + TimeSpec 记录。集成套件新增 MAX 截断处的饱和加法 + 跨复合亚秒值的 EngineDuration ↔ TimeSpec 往返 + Fd × Maybe open(2) 通道 + 基于 List 的 EngineDuration 折叠求最大值模式 + 通过 Maybe 模式匹配提升 TimeSpec。IOEngine 协议往返 + CompletionOp 18 变体 + Port/BoundPort 精化验证 + RawSocketAddr V4/V6 暂缓。 |
 | `init.vr`          | **partial** | [core-tests/sys/init](https://github.com/verum-lang/verum/tree/main/core-tests/sys/init) — 已锁定 InitError 6 变体（TlsFailed/ContextFailed/AllocatorFailed/PanicHandlerFailed/AlreadyInitialized/NotInitialized）+ Eq 定律（自反性 / 对称性 / 感知载荷）+ .message 内容。`verum_init` / `verum_shutdown` / `panic_impl` 暂缓（属于引导期与终止期函数，超出进程内测试范围）。 |
 | `durability.vr`    | **partial** | [core-tests/sys/durability](https://github.com/verum-lang/verum/tree/main/core-tests/sys/durability) — 意图命名重导出（`full_fsync` / `data_only_fsync` / `sync_directory` / `pread` / `pwrite`）通过 `public mount core.sys.common.X` 链条正常解析。已在 full_fsync + data_only_fsync 上结合无效 fd 扫描锁定错误通道（无效 fd 时返回 `Result<(), OSError>`）。正常路径往返与 pread/pwrite/sync_directory 基于 CBGR 字节切片的测试暂缓。 |
 | `locking/mod.vr` | **partial** | [core-tests/sys/locking](https://github.com/verum-lang/verum/tree/main/core-tests/sys/locking) — 已覆盖 `FileLockKind`、`LockRegion` 和 `LockError` 数据契约。区域定律包含自反性、对称性、互斥性、相邻性、单字节重叠以及 `-1` EOF 哨兵。实时 `try_lock`/`unlock` 往返测试需要 fd 测试装置。 |
 | **`darwin/errno`** | **complete** | [core-tests/sys/darwin/errno](https://github.com/verum-lang/verum/tree/main/core-tests/sys/darwin/errno) — 规范 BSD errno 值（`EAGAIN=35`、`EWOULDBLOCK` 别名、`ENOENT=2` 通用值）、具有互斥性的分类谓词以及覆盖全 `Int` 域的总函数检查。 |
-| **`darwin/libsystem`** | **partial** | [core-tests/sys/darwin/libsystem](https://github.com/verum-lang/verum/tree/main/core-tests/sys/darwin/libsystem) — POSIX/BSD 常量（`O_*`、`PROT_*`、`MAP_*`、`SEEK_*`、`MADV_*`、`CLOCK_*`）、`PROT_*` 二的幂代数、`SEEK` 划分以及 Darwin 特有标志（`O_CREAT=0x200`、`MAP_ANON=0x1000`、`O_CLOEXEC=0x1000000`）。实时 FFI 暂缓。 |
+| **`darwin/libsystem`** | **partial** | [core-tests/sys/darwin/libsystem](https://github.com/verum-lang/verum/tree/main/core-tests/sys/darwin/libsystem) — POSIX/BSD 常量（`O_*`、`PROT_*`、`MAP_*`、`SEEK_*`、`MADV_*`、`CLOCK_*`）、`PROT_*` 二的幂代数、`SEEK` 划分、Darwin 特有标志（`O_CREAT=0x200`、`MAP_ANON=0x1000`、`O_CLOEXEC=0x1000000`），以及经由 `@intrinsic("sys_getentropy", buf, len)` 的 `safe_getentropy`。其余实时 FFI 封装为部分实现。 |
 | **`darwin/mach`** | **partial** | [core-tests/sys/darwin/mach](https://github.com/verum-lang/verum/tree/main/core-tests/sys/darwin/mach) — `KERN_*`（`0..=14`、`KERN_ABORTED=14`）、`VM_PROT_*` 3 比特二的幂（`DEFAULT=READ\|WRITE=3`、`ALL=7`）以及 `KernReturn(Int32)` 位宽检查。实时 Mach FFI 暂缓。 |
 | **`darwin/thread`** | **partial** | 在原生 macOS 上，`DarwinThread.spawn` 会在带有独立 TLS 的新 pthread 上运行同步回调。调用方必须在工作线程使用期间保持不透明参数有效。`join()` 返回工作线程的结果，第二次调用 join 返回 `DarwinThreadError.AlreadyJoined`。带有捕获变量的回调会在创建线程前返回 `DarwinThreadError.CapturedCallback`。解释器报告不支持隔离 pthread 执行。[一致性测试套件](https://github.com/verum-lang/verum/tree/main/core-tests/sys/darwin/thread) |
 | **`darwin/time`** | **partial** | [core-tests/sys/darwin/time](https://github.com/verum-lang/verum/tree/main/core-tests/sys/darwin/time) — `CLOCK_*_ID` 常量（`MONOTONIC=6`，不同于 Linux 的 `1`）、两两互异检查以及内核范围边界。实时时钟读取暂缓。 |
@@ -1014,7 +1016,7 @@ mount core.sys.durability.{full_fsync, sync_directory};
 - 每个 `Syscall` 类别的内建函数都必须携带该提示；新增却未携带此提示的内建函数将在注册表构建时明确报错失败。
 - 恰好带有 `IoEffect` 的 `Time`、`Platform` 和 `Logging` 内建函数**绝对不能**携带 `RequiresPermission`。对它们进行门控会导致每次 `print()` 和 `monotonic_nanos()` 都经过权限路由器，却没有任何安全收益（没有受调用方控制的资源目标）。
 
-代码生成侧的权限检查插入（包含每 `(scope, target)` 缓存）尚未实现。
+代码生成侧的权限检查插入（包含每 `(scope, target)` 缓存）目前在降级阶段未启用。
 
 ## 平台特定模块 {#platform-specific-modules}
 
@@ -1067,10 +1069,11 @@ type SpinLock is { ... };
 ```verum
 mount sys.darwin;
 
-// libSystem.B FFI
+// libSystem.B FFI 与操作系统熵源封装
 @extern("C") fn malloc(size: Int) -> *mut Byte
 @extern("C") fn free(ptr: *mut Byte)
 @extern("C") fn read(fd: Int, buf: *mut Byte, n: Int) -> Int
+public fn safe_getentropy(buf: &unsafe Byte, len: Int) -> Result<(), OSError> // @intrinsic("sys_getentropy", buf, len)
 
 // Mach
 type mach_port_t is UInt32;

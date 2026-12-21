@@ -4,23 +4,22 @@ title: Bewährte Testpraktiken
 description: "Verum-Dokumentation: Bewährte Testpraktiken."
 locale: "de"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "b44f1f7f0374b51d"
+canonicalSha256: "ba62042d7cc738d8"
 slug: "/de/docs/guides/testing-best-practices"
 ---
 
 # Bewährte Testpraktiken {#testing-best-practices}
 
 Ein umfassender Leitfaden zum Schreiben wartbarer, schneller und *vertrauenswürdiger*
-Testsuiten in Verum. Jede Empfehlung hier ist auf den
-ausgelieferten Runner abgestimmt — jedes Beispiel kompiliert, jedes Flag in jedem Codeblock
-existiert heute im Modul `main`.
+Testsuiten in Verum. Jede Empfehlung hier entspricht dem Test-Runner — alle in den
+Beispielen gezeigten Attribute, Assertions und CLI-Flags werden von `verum test`
+und `verum bench` unterstützt.
 
-:::tip{title="Gegen das aktuelle `verum`-Binary verifiziert"}
-Alle unten gezeigten Assertion-Aufrufe, Attribute und CLI-Flags wurden
-gegen die Implementierung in
-den Modulen `test.rs,property.rs,bench.rs` sowie
-`core/base/panic.vr` geprüft. Die DI-Mock- und Snapshot-Rezepte sind explizit
-als Stage-2 gekennzeichnet; ein Copy-Paste dieser Rezepte kompiliert heute *nicht*.
+:::tip{title="Auf dem `verum`-Test-Runner aufgebaut"}
+Alle unten gezeigten Assertion-Aufrufe, Attribute und CLI-Flags entsprechen der
+Runner-Implementierung in `test.rs`, `property.rs` und `bench.rs` sowie
+`core/base/panic.vr`. Kontextbasierte Mocks verwenden reguläre `provide`-Bindungen
+mit benutzerdefinierten Fake-Implementierungen.
 :::
 
 Für die benutzerseitige Oberfläche (Befehle, Ausgabeformate, Regressions-DB)
@@ -138,7 +137,7 @@ Nimmt die Funktion typisierte Parameter entgegen, die auf PBT-Generatoren abbild
 │   ├── Lautet die Eigenschaft „für ALLE Eingaben in Domäne X gilt P“?  →  @property
 │   ├── Nur wenige spezifische Fälle?                                 →  @test_case (parametrisieren)
 │   └── Ein einzelner handverlesener Fall?                              →  @test
-└── Nein (zustandsverändernd, I/O-gebunden, async, Typ noch nicht von PBT unterstützt)
+└── Nein (zustandsverändernd, I/O-gebunden, async, Typ von PBT nicht unterstützt)
     └── @test
 ```
 
@@ -262,7 +261,7 @@ unabhängig und Sie sehen die gesamte Fehlerfläche auf einen Schlag.
 
 ```verum
 @test
-@ignore(reason = "flaky on macOS — see #1234")
+@ignore(reason = "requires external platform fixture")
 fn deletes_directory_recursively() { … }
 ```
 
@@ -276,8 +275,8 @@ verum test --include-ignored
 verum test --ignored
 ```
 
-Das `reason`-Argument wird heute nicht erzwungen — es ist Prosa. Nutzen Sie es. Ein nacktes
-`@ignore` ist der Albtraum zukünftiger Maintainer.
+Das `reason`-Argument ist optionale Prosa; geben Sie stets einen Grund an, damit
+übersprungene Tests selbstdokumentierend bleiben.
 
 ## Filtern, exakter Abgleich und die `--skip`-Ausweichoption {#filtering-exact-match-and-the-skip-escape-hatch}
 
@@ -510,15 +509,16 @@ Falls die DB nach einem Refactoring unhandlich geworden ist:
 rm target/test/pbt-regressions.json   # verwerfen; beim nächsten Fehlschlag neu erzeugen
 ```
 
-## Mocks und Fakes (heutiges Rezept) {#mocks-and-fakes-today-s-recipe}
+## Mocks und Fakes {#mocks-and-fakes}
 
-Verums Kontextsystem übernimmt Dependency Injection. Mocks werden heute
-von Hand gebaut — Stage 2 liefert `test_provide` für erstklassiges Mocking.
+Verums Kontextsystem übernimmt Dependency Injection direkt. Definieren Sie eine
+Fake-Implementierung eines Kontexts und binden Sie diese für die Dauer eines
+Tests mit `provide`:
 
 ```verum
 // Produktion
 fn fetch_profile(id: UserId) -> Result<Profile, Error> using [Database] {
-    let row = Database.query(f"select … from users where id = {id}")?;
+    let row = Database.query(f"select name, age from users where id = {id}")?;
     Profile.from_row(&row)
 }
 
@@ -526,16 +526,17 @@ fn fetch_profile(id: UserId) -> Result<Profile, Error> using [Database] {
 @test
 fn parses_full_profile() {
     let fake = FakeDatabase.with_rows([("alice", 30)]);
-    provide [Database = fake] {
+    provide Database = fake {
         let p = fetch_profile(UserId(1)).unwrap();
         assert_eq(p.name, "alice");
     }
 }
 ```
 
-`provide [...]`-Blöcke begrenzen den Gültigkeitsbereich des Mocks; beim Verlassen wird die produktive
-`Database` wiederhergestellt. Nutzen Sie dies für deterministische Tests, die
-`using [Logger]`, `using [Clock]`, `using [Random]` usw. prüfen.
+Ein bereichsgebundener `provide Database = fake { ... }`-Block bindet den
+Fake-Kontext für seinen Rumpf und stellt beim Verlassen den äußeren Provider
+wieder her. Nutzen Sie dieses Muster für deterministische Tests mit
+`using [Logger]`, `using [Clock]`, `using [Random]` und ähnlichen Kontexten.
 
 ## Häufige Anti-Muster {#common-anti-patterns}
 
@@ -574,8 +575,8 @@ Zustand.
 
 ### Einen instabilen Test durch Löschen deaktivieren {#disabling-a-flaky-test-by-deletion}
 
-Der Test ist der Kanarienvogel. Töten Sie ihn nicht. `@ignore(reason = "flaky on
-macOS — see #1234")` hält den Fehlschlag in `--list` und in
+Der Test ist der Kanarienvogel. Töten Sie ihn nicht. `@ignore(reason = "requires external
+platform fixture")` hält den Fehlschlag in `--list` und in
 `--include-ignored`-Läufen sichtbar, ohne die CI zu brechen. Und dann *beheben Sie den Bug.*
 
 ### Logik in einem Test-Helfer verstecken {#hiding-logic-in-a-test-helper}

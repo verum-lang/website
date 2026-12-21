@@ -4,23 +4,22 @@ title: "Найкращі практики тестування"
 description: "Документація Verum: найкращі практики тестування."
 locale: "uk"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "b44f1f7f0374b51d"
+canonicalSha256: "ba62042d7cc738d8"
 slug: "/uk/docs/guides/testing-best-practices"
 ---
 
 # Найкращі практики тестування {#testing-best-practices}
 
 Вичерпний посібник зі створення підтримуваних, швидких і *надійних*
-наборів тестів у Verum. Кожна рекомендація тут вивірена за
-наявним запускачем тестів — кожен приклад компілюється, кожен прапорець у кожному блоці
-коду вже існує в модулі `main`.
+наборів тестів у Verum. Кожна рекомендація тут відповідає запускачу тестів —
+усі показані в прикладах атрибути, твердження та прапорці CLI підтримуються
+командами `verum test` і `verum bench`.
 
-:::tip{title="Перевірено на поточному бінарнику `verum`"}
+:::tip{title="Ґрунтується на запускачі тестів `verum`"}
 Усі виклики тверджень (assertions), атрибути та прапорці CLI, наведені нижче,
-перевірено за реалізацією в модулях
-`test.rs,property.rs,bench.rs` та
-`core/base/panic.vr`. Рецепти для DI-моків і знімків (snapshots) явно
-позначені як Stage-2; якщо просто скопіювати їх сьогодні, вони *не* скомпілюються.
+відповідають реалізації запускача в `test.rs`, `property.rs` і `bench.rs`, а також
+`core/base/panic.vr`. Контекстні моки використовують стандартні прив'язки `provide`
+із користувацькими фейковими реалізаціями.
 :::
 
 Щодо користувацького інтерфейсу (команди, формати виводу, база регресій)
@@ -138,7 +137,7 @@ assert_eq(a, b, f"after compaction we expected idempotent merge: {a} vs {b}");
 │   ├── Це властивість «для ВСІХ входів із домену X виконується P»?  →  @property
 │   ├── Лише кілька конкретних випадків?                             →  @test_case (параметризація)
 │   └── Один вручну дібраний випадок?                                →  @test
-└── Ні (зміна стану, IO, async, тип ще не підтримується PBT)
+└── Ні (зміна стану, IO, async, тип не підтримується PBT)
     └── @test
 ```
 
@@ -262,7 +261,7 @@ fn char_counts() {
 
 ```verum
 @test
-@ignore(reason = "flaky on macOS — see #1234")
+@ignore(reason = "requires external platform fixture")
 fn deletes_directory_recursively() { … }
 ```
 
@@ -276,8 +275,8 @@ verum test --include-ignored
 verum test --ignored
 ```
 
-Аргумент `reason` сьогодні не перевіряється примусово — це текст для людей. Користуйтеся ним.
-Голий `@ignore` — це кошмар для майбутнього супровідника коду.
+Аргумент `reason` — це необов'язковий пояснювальний текст; завжди вказуйте його,
+щоб пропущені тести залишалися самодокументованими.
 
 ## Фільтрація, точний збіг і аварійний вихід `--skip` {#filtering-exact-match-and-the-skip-escape-hatch}
 
@@ -511,15 +510,16 @@ jq -e '.results[] | select(.regressed == true) | empty' diff.json
 rm target/test/pbt-regressions.json   # очистити; перегенерується з наступного збою
 ```
 
-## Моки та фейки (сьогоднішній рецепт) {#mocks-and-fakes-today-s-recipe}
+## Моки та фейки {#mocks-and-fakes}
 
-Система контекстів Verum бере на себе впровадження залежностей. Сьогодні моки пишуться
-вручну — на Stage-2 з’явиться `test_provide` для повноцінного мокінгу на рівні мови.
+Система контекстів Verum безпосередньо забезпечує впровадження залежностей.
+Визначте фейкову реалізацію контексту та прив'яжіть її на час тесту за
+допомогою `provide`:
 
 ```verum
 // продакшн
 fn fetch_profile(id: UserId) -> Result<Profile, Error> using [Database] {
-    let row = Database.query(f"select … from users where id = {id}")?;
+    let row = Database.query(f"select name, age from users where id = {id}")?;
     Profile.from_row(&row)
 }
 
@@ -527,16 +527,17 @@ fn fetch_profile(id: UserId) -> Result<Profile, Error> using [Database] {
 @test
 fn parses_full_profile() {
     let fake = FakeDatabase.with_rows([("alice", 30)]);
-    provide [Database = fake] {
+    provide Database = fake {
         let p = fetch_profile(UserId(1)).unwrap();
         assert_eq(p.name, "alice");
     }
 }
 ```
 
-Блок `provide [...]` обмежує область дії мока; після виходу відновлюється
-продакшн-реалізація `Database`. Застосовуйте це для детермінованих тестів, що
-використовують `using [Logger]`, `using [Clock]`, `using [Random]` тощо.
+Обмежений областю блок `provide Database = fake { ... }` прив'язує фейковий
+контекст для свого тіла та відновлює зовнішній провайдер після виходу.
+Використовуйте цей шаблон для детермінованих тестів, що задіюють
+`using [Logger]`, `using [Clock]`, `using [Random]` і подібні контексти.
 
 ## Поширені антипатерни {#common-anti-patterns}
 
@@ -574,8 +575,8 @@ fn bigsum() {
 
 ### Вимкнення нестабільного тесту через видалення {#disabling-a-flaky-test-by-deletion}
 
-Такий тест — це канарейка в шахті. Не вбивайте її. `@ignore(reason = "flaky on
-macOS — see #1234")` зберігає збій видимим у `--list` та в запусках
+Такий тест — це канарейка в шахті. Не вбивайте її. `@ignore(reason = "requires external
+platform fixture")` зберігає збій видимим у `--list` та в запусках
 `--include-ignored`, не ламаючи CI. А потім *виправте баг*.
 
 ### Приховування логіки в тестовому помічнику {#hiding-logic-in-a-test-helper}

@@ -5,7 +5,7 @@ description: "CBGR (ссылки с поколениями и возможнос
 status: partial
 locale: "ru"
 canonicalId: "stdlib/mem"
-canonicalSha256: "351090953f5ffef0"
+canonicalSha256: "69e5728ecc148c34"
 slug: "/ru/docs/stdlib/mem"
 ---
 
@@ -38,12 +38,12 @@ slug: "/ru/docs/stdlib/mem"
 | `allocator.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/allocator/` — статические формы и реальный цикл `cbgr_alloc` через `Heap<T>` / `Shared<T>`; межграничный `realloc`, контекстный аллокатор и полные AOT-прогоны остаются частичными |
 | `arena.vr` | Definition | partial | full | `core-tests/mem/arena/` — константы, конструкторы `ArenaConfig` (`default`, `fixed`, `custom`), полезная нагрузка вариантов `ArenaError` и реальный жизненный цикл аллокации |
 | `segment.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/segment/` — фрагменты по 32 МиБ в стиле Mimalloc |
-| `heap.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/heap/` — локальный для потока быстрый путь, реальный `Heap.new`, варианты `HeapError`, поля `HeapStats` и преобразование `From<SegmentError>` |
+| `heap.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/heap/` — локальный для потока быстрый путь, реальный `Heap.new`, варианты `HeapError`, поля `HeapStats`, преобразование `From<SegmentError>` и ключи кодирования указателей на системной энтропии (`init_encoding_keys`, `encoding_keys_are_seeded`) |
 | `diagnostics.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/diagnostics/` — интерфейс наблюдателя только для чтения |
 | `cap_audit.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/cap_audit/` — события переходов возможностей |
 | `cap_audit_ring.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/cap_audit_ring/` — неблокирующий SPMC-кольцевой буфер |
 | `mem_raw.vr` (в `core.intrinsics.runtime`) | Definition | `--interp` ✓ · `--aot` ✓ | full | `memcpy_addr`/`memmove_addr`/`memset_addr`/`memcmp_addr`/`strlen`/`strcmp` и сырые примитивы чтения/записи — см. `core-tests/intrinsics/` |
-| `mod.vr` (корень модуля) | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/mod/` — типы корня модуля (`UseAfterFreeError`, `RevocationError`, `CbgrTier`), методы доступа к уровню исполнения и зонтичные реэкспорты через `mount core.mem.{Name}` |
+| `mod.vr` (корень модуля) | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/mod/` — типы корня модуля (`UseAfterFreeError`, `RevocationError`, `CbgrTier`), методы доступа к уровню исполнения и зонтичные реэкспорты (включая `init_encoding_keys` и `encoding_keys_are_seeded`) через `mount core.mem.{Name}` |
 
 Модули переходят в статус `--interp` ✓ · `--aot` ✓ после того, как наборы unit-, property-, integration- и regression-тестов проходят на обоих уровнях.
 
@@ -72,7 +72,7 @@ for x in xs.iter() { s = s + *x; }
 | `arena.vr` | `GenerationalArena<T>` — массовая инвалидация за O(1) |
 | `segment.vr` | `Segment` — виртуальные регионы по 32 МиБ в стиле mimalloc |
 | `size_class.vr` | Таблица из 73 классов размеров (в стиле Mimalloc); `size_to_bin` / `bin_to_size` / `aligned_size` |
-| `heap.vr` | `LocalHeap` — локальная для потока аллокация |
+| `heap.vr` | `LocalHeap` — локальная для потока аллокация; `init_encoding_keys` / `encoding_keys_are_seeded` для ключей кодирования указателей списка свободных блоков |
 | `diagnostics.vr` | Интерфейс наблюдателя `MemHeaderView` только для чтения; `live_allocations` |
 | `cap_audit.vr` | Тип события перехода возможностей `CapEvent` |
 | `cap_audit_ring.vr` | Неблокирующий кольцевой буфер SPMC для `CapEvent`; `record_revoke` / `record_attenuate` / `record_ref_*` / `record_gen_bump` |
@@ -641,6 +641,10 @@ init_thread_heap() -> Result<(), HeapError>
 shutdown_thread_heap()
 unsafe fn get_heap() -> Result<&mut LocalHeap, HeapError>;
 
+// Ключи кодирования указателей списка свободных блоков (реэкспортируются из `core.mem`)
+init_encoding_keys()
+encoding_keys_are_seeded() -> Bool
+
 // Аллокация (Уровень 0: через `cbgr_alloc` CBGR, а не напрямую)
 heap_alloc(size: Int) -> Result<(&unsafe Byte, UInt32, UInt16), HeapError>
 heap_alloc_zeroed(size: Int) -> Result<(&unsafe Byte, UInt32, UInt16), HeapError>
@@ -653,6 +657,8 @@ get_heap_stats() -> HeapStats
 ```
 
 `heap_alloc` возвращает `(ptr, generation, epoch)`. Для слэб-аллокации поколение равно базовому поколению страницы плюс счётчик её слота. Выделенная огромная аллокация берёт оба значения из заголовка сегмента. Передайте сохранённые поколение и эпоху в `heap_free_validated`. Каждая операция кучи заимствует кучу текущего потока на время вызова. Вызывающая сторона, получившая изменяемую ссылку через `get_heap`, должна освободить её до следующей операции с кучей или завершения работы. Первая аллокация получает идентификатор текущего потока от ОС. Недоступность идентификатора порождает `ThreadIdUnavailable`. Чтение статистики не затрагивает неинициализированную кучу.
+
+`init_encoding_keys()` инициализирует ключ кодирования указателей кучи процесса (`ENCODE_KEY`) из источника энтропии ОС через `core.sys.common.random_bytes`, выполняя ограниченную 2 попытками проверку на ненулевое значение и устанавливая ключ атомарным сравнением с обменом (`AcqRel`/`Acquire`). Вызов идемпотентен, и каждая инициализированная слэб-страница владеет выбранным ею ключом, поэтому повторное обращение к источнику энтропии не нарушает существующие связи списка свободных блоков. `encoding_keys_are_seeded() -> Bool` — 1-битный предикат состояния, сообщающий, был ли ключ кодирования указателей кучи процесса инициализирован, не раскрывая ни одного бита ключа. Обе функции реэкспортируются из `core.mem`.
 
 ### `HeapStats` {#heapstats}
 
@@ -761,7 +767,7 @@ implement RevocationError {
 
 ## Кольцо аудита возможностей {#capability-audit-ring}
 
-Система CBGR фиксирует каждый переход состояния возможностей как `CapEvent` и записывает его в неблокирующее кольцо с одним производителем и несколькими потребителями (`cap_audit_ring.vr`). Наблюдатели — обработчики паники post-mortem, мониторы времени выполнения, будущие UI отладчиков — читают недавние события через `recent(n)`.
+Система CBGR фиксирует каждый переход состояния возможностей как `CapEvent` и записывает его в неблокирующее кольцо с одним производителем и несколькими потребителями (`cap_audit_ring.vr`). Наблюдатели — обработчики паники post-mortem, мониторы времени выполнения и UI отладчиков — читают недавние события через `recent(n)`.
 
 ### `CapEventKind` — тег из 6 вариантов {#capeventkind-6-variant-tag}
 
@@ -839,7 +845,7 @@ commit(event: CapEvent) -> UInt64                // общий хвост для
 
 ## Диагностика только для чтения {#read-only-diagnostics}
 
-`core.mem.diagnostics` — поверхность интроспекции без мутирующих операций. Используется обработчиками паники post-mortem, мониторами времени выполнения и будущими интеграциями отладчика.
+`core.mem.diagnostics` — поверхность интроспекции без мутирующих операций. Используется обработчиками паники post-mortem, мониторами времени выполнения и интеграциями отладчика.
 
 ### `MemHeaderView` — снимок заголовка аллокации {#memheaderview-snapshot-of-an-allocation-header}
 
@@ -976,7 +982,7 @@ fn get_tier() -> UInt8         // 0 = VBC, 1 = базовый JIT,
 - **Интерпретатор**: программная проверка при каждом разыменовании через опкоды VBC `Deref` / `DerefMut` — безопасный по умолчанию путь, поскольку интерпретатор валидирует каждую ссылку независимо от её статического уровня CBGR.
 - **AOT**: каждый уровень CBGR понижается в отдельную последовательность кода в LLVM IR. Ссылки Уровня 0 порождают шаблон load-compare-branch; ссылки Уровня 1, безопасность которых доказана анализом ускользания, устраняются до прямого чтения (0 нс); ссылки Уровня 2 `&unsafe T` компилируются в прямое чтение без проверки.
 
-Промежуточного уровня JIT не существует; программа на Verum исполняется либо в интерпретаторе, либо как скомпилированный AOT нативный код. `CbgrTier.BaselineJit`, `CbgrTier.OptimizingJit`, а также значения `1` / `2` из `get_tier` являются зарезервированными именами, которые сегодня ничего не выбирает и не возвращает — трактуйте ненулевой уровень как «скомпилированный», а не как «JIT-скомпилированный».
+Промежуточного уровня JIT не существует; программа на Verum исполняется либо в интерпретаторе, либо как скомпилированный AOT нативный код. `CbgrTier.BaselineJit`, `CbgrTier.OptimizingJit`, а также значения `1` / `2` из `get_tier` являются зарезервированными именами, которые не выбираются и не возвращаются — трактуйте ненулевой уровень как «скомпилированный», а не как «JIT-скомпилированный».
 
 ---
 

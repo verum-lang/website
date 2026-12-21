@@ -42,12 +42,12 @@ plus the test-coverage state in `core-tests/mem/`.
 | `allocator.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/allocator/` — static shapes and live `cbgr_alloc` round-trips via `Heap<T>` / `Shared<T>`; cross-boundary `realloc`, context-allocator, and full AOT sweeps remain partial |
 | `arena.vr` | Definition | partial | full | `core-tests/mem/arena/` — constants, `ArenaConfig` constructors (`default`, `fixed`, `custom`), `ArenaError` variant payloads, and live allocation lifecycle |
 | `segment.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/segment/` — Mimalloc-style 32 MiB chunks |
-| `heap.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/heap/` — thread-local fast path, live `Heap.new`, `HeapError` variants, `HeapStats` fields, and `From<SegmentError>` conversion |
+| `heap.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/heap/` — thread-local fast path, live `Heap.new`, `HeapError` variants, `HeapStats` fields, `From<SegmentError>` conversion, and OS-entropy pointer-encoding keys (`init_encoding_keys`, `encoding_keys_are_seeded`) |
 | `diagnostics.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/diagnostics/` — read-only observer surface |
 | `cap_audit.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/cap_audit/` — capability transition events |
 | `cap_audit_ring.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/cap_audit_ring/` — lock-free SPMC ring |
 | `mem_raw.vr` (in `core.intrinsics.runtime`) | Definition | `--interp` ✓ · `--aot` ✓ | full | `memcpy_addr`/`memmove_addr`/`memset_addr`/`memcmp_addr`/`strlen`/`strcmp` and raw load/store primitives — see `core-tests/intrinsics/` |
-| `mod.vr` (module root) | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/mod/` — module-root types (`UseAfterFreeError`, `RevocationError`, `CbgrTier`), execution-tier accessors, and umbrella re-exports through `mount core.mem.{Name}` |
+| `mod.vr` (module root) | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/mod/` — module-root types (`UseAfterFreeError`, `RevocationError`, `CbgrTier`), execution-tier accessors, and umbrella re-exports (including `init_encoding_keys` and `encoding_keys_are_seeded`) through `mount core.mem.{Name}` |
 
 Modules graduate to `--interp` ✓ · `--aot` ✓ once unit, property, integration,
 and regression suites pass on both tiers.
@@ -81,7 +81,7 @@ for its exact scope.
 | `arena.vr` | `GenerationalArena<T>` — O(1) mass invalidation |
 | `segment.vr` | `Segment` — 32 MiB virtual regions, mimalloc-style |
 | `size_class.vr` | 73-bin size class table (Mimalloc-style); `size_to_bin` / `bin_to_size` / `aligned_size` |
-| `heap.vr` | `LocalHeap` — thread-local allocation |
+| `heap.vr` | `LocalHeap` — thread-local allocation; `init_encoding_keys` / `encoding_keys_are_seeded` freelist pointer-encoding keys |
 | `diagnostics.vr` | Read-only `MemHeaderView` observer surface; `live_allocations` |
 | `cap_audit.vr` | `CapEvent` capability-transition event type |
 | `cap_audit_ring.vr` | Lock-free SPMC ring buffer for `CapEvent`; `record_revoke` / `record_attenuate` / `record_ref_*` / `record_gen_bump` |
@@ -763,6 +763,10 @@ init_thread_heap() -> Result<(), HeapError>
 shutdown_thread_heap()
 unsafe fn get_heap() -> Result<&mut LocalHeap, HeapError>;
 
+// Freelist pointer-encoding keys (re-exported from `core.mem`)
+init_encoding_keys()
+encoding_keys_are_seeded() -> Bool
+
 // Allocation (Tier-0: through CBGR `cbgr_alloc` rather than directly)
 heap_alloc(size: Int) -> Result<(&unsafe Byte, UInt32, UInt16), HeapError>
 heap_alloc_zeroed(size: Int) -> Result<(&unsafe Byte, UInt32, UInt16), HeapError>
@@ -775,6 +779,8 @@ get_heap_stats() -> HeapStats
 ```
 
 `heap_alloc` returns `(ptr, generation, epoch)`. For a slab allocation the generation is the page’s base generation plus its slot counter. A dedicated huge allocation takes both values from the segment header. Pass the saved generation and epoch to `heap_free_validated`. Each heap operation borrows the current thread’s heap for the duration of the call. A caller that takes a mutable reference with `get_heap` must release it before the next heap operation or shutdown. The first allocation obtains the current thread ID from the OS. An unavailable ID produces `ThreadIdUnavailable`. Reading statistics leaves an uninitialized heap untouched.
+
+`init_encoding_keys()` seeds the process heap pointer-encoding key (`ENCODE_KEY`) from the OS entropy source via `core.sys.common.random_bytes`, performing a bounded 2-attempt non-zero retry and installing the key with an atomic compare-and-swap (`AcqRel`/`Acquire`). The call is idempotent, and each initialized slab page owns its selected key, so retrying the entropy source cannot invalidate existing freelist links. `encoding_keys_are_seeded() -> Bool` is a 1-bit status predicate reporting whether the process heap pointer-encoding key has been seeded without disclosing any key bits. Both functions are re-exported from `core.mem`.
 
 ### `HeapStats`
 
@@ -894,7 +900,7 @@ implement RevocationError {
 The CBGR system records every capability-state transition as a
 `CapEvent` and commits it into a lock-free single-producer / multi-
 consumer ring (`cap_audit_ring.vr`).  Observers — panic post-mortem
-handlers, runtime monitors, future debugger UIs — read recent events
+handlers, runtime monitors, and debugger UIs — read recent events
 via `recent(n)`.
 
 ### `CapEventKind` — 6-variant tag
@@ -980,7 +986,7 @@ commit(event: CapEvent) -> UInt64                // the writers' shared tail
 
 `core.mem.diagnostics` is the introspection surface — no mutating
 operations.  Used by panic post-mortem handlers, runtime monitors,
-and future debugger integrations.
+and debugger integrations.
 
 ### `MemHeaderView` — snapshot of an allocation header
 
@@ -1150,7 +1156,7 @@ check is produced, not whether it runs:
 There is no JIT tier in between; a Verum program runs either in the
 interpreter or as AOT-compiled native code. `CbgrTier.BaselineJit`,
 `CbgrTier.OptimizingJit` and the `1` / `2` of `get_tier` are reserved
-names that nothing selects or returns today — treat a non-zero tier as
+names that are neither selected nor returned — treat a non-zero tier as
 "compiled", not as "JIT-compiled".
 
 ---

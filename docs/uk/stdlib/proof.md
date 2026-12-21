@@ -5,14 +5,14 @@ description: Пакети proof-carrying code та рефлексія уточн
 status: regression-only
 locale: "uk"
 canonicalId: "stdlib/proof"
-canonicalSha256: "dea312a186f00af0"
+canonicalSha256: "91c1f21170ee632d"
 slug: "/uk/docs/stdlib/proof"
 ---
 
 # `core.proof` — Інфраструктура доведень {#core-proof-proof-infrastructure}
 
-Підтримка часу виконання для зберігання пакетів доведень та рефлексії. Два
-публічних файли; один застарілий. Ці контейнери зберігають артефакти;
+Підтримка часу виконання для зберігання пакетів доведень, рефлексії уточнень,
+комбінаторів тактик і моста до ядра доведень. Ці контейнери зберігають артефакти;
 конструювання пакета або додавання `@verify(certified)` не є логічним
 прийняттям. Переносимий верифікатор (checker) та елаборатор обмеженого сирцевого
 коду відокремлені від цих носіїв часу виконання; див.
@@ -24,9 +24,11 @@ slug: "/uk/docs/stdlib/proof"
 
 | Файл | Що в ньому |
 |---|---|
-| `pcc.vr` | `GoalHash`, `ProofCertificate`, `ProofBundle`, `BundleMetadata`, `BundleCert`, операції з пакетами |
-| `reflection.vr` | `ReflectedFunction`, `ReflectabilityVerdict`, рендеринг рефлексії у SMT-LIB |
-| `contracts_old.vr` | застарілий механізм контрактів (внутрішній; замінений логікою Хоара в `verum_verification`) |
+| `pcc.vr` | `GoalHash`, `ProofCertificate`, `ProofBundle`, `BundleMetadata`, операції з пакетами |
+| `reflection.vr` | `ReflectedFunction`, `ReflectabilityVerdict`, валідація та рендеринг SMT-LIB |
+| `kernel_bridge.vr` | Примітиви трансляції термів доведень з AST до ядра |
+| `tactics/` | Комбінатори тактик, стандартні тактики та реєстрація користувацьких тактик |
+| `contracts_old.vr` | Допоміжні засоби контрактів для знімків `old(...)` |
 
 ---
 
@@ -78,43 +80,47 @@ type BundleMetadata is {
 ### `ProofBundle` {#proofbundle}
 
 ```verum
-type BundleCert is { hash: GoalHash, cert: ProofCertificate };
-
 type ProofBundle is {
     certificates: Map<Text, ProofCertificate>,
     metadata: BundleMetadata,
 };
 
-// Поверхня v0.1 (авторитетна — див. core/proof/pcc.vr)
-public fn empty_bundle(compiler_version: Text, source_path: Text) -> ProofBundle;
+public fn empty_bundle(compiler: Text, source: Text) -> ProofBundle;
 public fn bundle_add(b: ProofBundle, h: GoalHash, c: ProofCertificate) -> ProofBundle;
-public fn bundle_lookup(b: ProofBundle, digest: Text) -> Maybe<ProofCertificate>;
+public fn bundle_lookup(b: &ProofBundle, digest: Text) -> Maybe<ProofCertificate>;
+public fn bundle_size(b: &ProofBundle) -> Int;
+public fn bundle_remove(b: ProofBundle, h: GoalHash) -> ProofBundle;
+public fn bundle_clear(b: ProofBundle) -> ProofBundle;
 ```
 
 Поточна статистика доступна безпосередньо в самому пакеті через
-`b.metadata.certificate_count` та `b.metadata.total_duration_ms` — конструктор
-`empty_bundle` ініціалізує їх, а `bundle_add` збільшує при кожному вставлянні,
-тож викликачам не потрібен окремий аксесор. Семантику злиття (об'єднання двох
-пакетів) відкладено до майбутнього випуску — наразі викликачі згортають
-`bundle_add` по списку `certificates` другого пакета.
+`b.metadata.certificate_count` та `b.metadata.total_duration_ms`: `empty_bundle`
+ініціалізує їх нулем, `bundle_add` оновлює їх ідемпотентно при колізії хеша цілі
+(замінюючи попередній запис і коригуючи `total_duration_ms` на різницю без
+подвійного підрахунку `certificate_count`), `bundle_remove` зменшує обидва
+лічильники за наявності дайджесту, а `bundle_clear` очищає всі записи, зберігаючи
+`compiler_version` і `source_path`. `GoalHash` і `ProofCertificate` реалізують
+`PartialEq`, `Eq`, `Display` та `Debug` (`GoalHash` також реалізує `Hash` і
+`Clone`). Щоб об'єднати два пакети, згорніть `bundle_add` по записах відображення
+`certificates` другого пакета.
 
 ### Приклад {#example}
 
 ```verum
-let mut bundle = empty_bundle("verum-0.32", "src/main.vr");
+let mut bundle = empty_bundle("verum", "src/main.vr");
 
 let cert = proof_certificate(
     "(assert (not (forall ((x Int)) (=> (> x 0) (> (+ x 1) 0)))))",
     "verum-native",
     BASE64_PROOF_BLOB,
-    duration_ms = 3,
-    timestamp = "2026-04-15T20:30:00Z",
+    3,
+    "2026-04-15T20:30:00Z",
 );
 bundle = bundle_add(bundle, goal_hash("g/binary_search/postcond#1"), cert);
 
-match bundle_lookup(bundle.clone(), "g/binary_search/postcond#1") {
-    Some(c) => print(f"verified by {c.solver} in {c.duration_ms} ms"),
-    None    => print("no certificate found"),
+match bundle_lookup(&bundle, "g/binary_search/postcond#1") {
+    Maybe.Some(c) => print(f"verified by {c.solver} in {c.duration_ms} ms"),
+    Maybe.None    => print("no certificate found"),
 }
 ```
 
@@ -155,7 +161,22 @@ fn reflected_fn(
     return_sort: Text,
     parameter_sorts: List<Text>,
 ) -> ReflectedFunction;
+
+fn try_reflected_fn(
+    name: Text,
+    parameters: List<Text>,
+    body_smtlib: Text,
+    return_sort: Text,
+    parameter_sorts: List<Text>,
+) -> Maybe<ReflectedFunction>;
+
+fn is_smtlib_simple_symbol(s: &Text) -> Bool;
+fn is_smtlib_sort_safe(s: &Text) -> Bool;
 ```
+
+`try_reflected_fn` перевіряє збіг довжин списків параметрів і сортів та відхиляє
+небезпечні ідентифікатори або сорти SMT-LIB (повертаючи `Maybe.None` замість
+паніки на недовірених вхідних даних).
 
 ### `ReflectabilityVerdict` {#reflectabilityverdict}
 

@@ -7,10 +7,11 @@ status: regression-only
 
 # `core.proof` — Proof infrastructure
 
-Runtime support for proof-bundle storage and reflection. Two public files; one
-legacy. These containers retain artifacts; constructing a bundle or attaching
-`@verify(certified)` is not logical acceptance. The portable checker and scoped
-source elaborator are separate from these runtime carriers; see the
+Runtime support for proof-bundle storage, refinement reflection, tactic
+combinators, and proof-kernel bridging. These containers retain artifacts;
+constructing a bundle or attaching `@verify(certified)` is not logical
+acceptance. The portable checker and scoped source elaborator are separate
+from these runtime carriers; see the
 [verification profile](../verification/knowledge-systems.md).
 
 The library's older `core.verify.kernel_v0` model is also distinct from the native
@@ -19,9 +20,11 @@ as a verified implementation or a soundness proof of the production kernel.
 
 | File | What's in it |
 |---|---|
-| `pcc.vr` | `GoalHash`, `ProofCertificate`, `ProofBundle`, `BundleMetadata`, `BundleCert`, bundle ops |
-| `reflection.vr` | `ReflectedFunction`, `ReflectabilityVerdict`, reflection SMT-LIB rendering |
-| `contracts_old.vr` | legacy contract machinery (internal; replaced by Hoare logic in `verum_verification`) |
+| `pcc.vr` | `GoalHash`, `ProofCertificate`, `ProofBundle`, `BundleMetadata`, bundle operations |
+| `reflection.vr` | `ReflectedFunction`, `ReflectabilityVerdict`, SMT-LIB validation and rendering |
+| `kernel_bridge.vr` | AST-to-kernel proof-term translation primitives |
+| `tactics/` | Tactic combinators, default tactics, and custom-tactic registration |
+| `contracts_old.vr` | Snapshot `old(...)` contract helpers |
 
 ---
 
@@ -73,44 +76,48 @@ type BundleMetadata is {
 ### `ProofBundle`
 
 ```verum
-type BundleCert is { hash: GoalHash, cert: ProofCertificate };
-
 type ProofBundle is {
     certificates: Map<Text, ProofCertificate>,
     metadata: BundleMetadata,
 };
 
-// v0.1 surface (authoritative — see core/proof/pcc.vr)
-public fn empty_bundle(compiler_version: Text, source_path: Text) -> ProofBundle;
+public fn empty_bundle(compiler: Text, source: Text) -> ProofBundle;
 public fn bundle_add(b: ProofBundle, h: GoalHash, c: ProofCertificate) -> ProofBundle;
-public fn bundle_lookup(b: ProofBundle, digest: Text) -> Maybe<ProofCertificate>;
+public fn bundle_lookup(b: &ProofBundle, digest: Text) -> Maybe<ProofCertificate>;
+public fn bundle_size(b: &ProofBundle) -> Int;
+public fn bundle_remove(b: ProofBundle, h: GoalHash) -> ProofBundle;
+public fn bundle_clear(b: ProofBundle) -> ProofBundle;
 ```
 
 Running statistics are available on the bundle itself via
 `b.metadata.certificate_count` and `b.metadata.total_duration_ms`
-— the constructor `empty_bundle` seeds them and `bundle_add`
-increments them on every insertion, so callers don't need a
-separate accessor. Merge semantics (combining two bundles) are
-deferred to a future release — today callers fold
-`bundle_add` over the second bundle's `certificates` list.
+— `empty_bundle` initialises them to zero, `bundle_add` updates them
+idempotently on goal-hash collisions (replacing any prior entry and
+adjusting `total_duration_ms` by the delta without double-counting
+`certificate_count`), `bundle_remove` decrements both when a digest is
+present, and `bundle_clear` resets all entries while preserving
+`compiler_version` and `source_path`. `GoalHash` and `ProofCertificate`
+implement `PartialEq`, `Eq`, `Display`, and `Debug` (`GoalHash` also
+implements `Hash` and `Clone`). To combine two bundles, fold `bundle_add`
+over the entries of the second bundle's `certificates` map.
 
 ### Example
 
 ```verum
-let mut bundle = empty_bundle("verum-0.32", "src/main.vr");
+let mut bundle = empty_bundle("verum", "src/main.vr");
 
 let cert = proof_certificate(
     "(assert (not (forall ((x Int)) (=> (> x 0) (> (+ x 1) 0)))))",
     "verum-native",
     BASE64_PROOF_BLOB,
-    duration_ms = 3,
-    timestamp = "2026-04-15T20:30:00Z",
+    3,
+    "2026-04-15T20:30:00Z",
 );
 bundle = bundle_add(bundle, goal_hash("g/binary_search/postcond#1"), cert);
 
-match bundle_lookup(bundle.clone(), "g/binary_search/postcond#1") {
-    Some(c) => print(f"verified by {c.solver} in {c.duration_ms} ms"),
-    None    => print("no certificate found"),
+match bundle_lookup(&bundle, "g/binary_search/postcond#1") {
+    Maybe.Some(c) => print(f"verified by {c.solver} in {c.duration_ms} ms"),
+    Maybe.None    => print("no certificate found"),
 }
 ```
 
@@ -153,7 +160,22 @@ fn reflected_fn(
     return_sort: Text,
     parameter_sorts: List<Text>,
 ) -> ReflectedFunction;
+
+fn try_reflected_fn(
+    name: Text,
+    parameters: List<Text>,
+    body_smtlib: Text,
+    return_sort: Text,
+    parameter_sorts: List<Text>,
+) -> Maybe<ReflectedFunction>;
+
+fn is_smtlib_simple_symbol(s: &Text) -> Bool;
+fn is_smtlib_sort_safe(s: &Text) -> Bool;
 ```
+
+`try_reflected_fn` validates parameter-to-sort length parity and rejects
+unsafe SMT-LIB identifiers or sorts (returning `Maybe.None` rather than
+panicking on untrusted input).
 
 ### `ReflectabilityVerdict`
 

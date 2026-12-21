@@ -1,23 +1,22 @@
 ---
 sidebar_position: 10
 title: Row polymorphism
-description: Open record types parse today; what they check, and what is not implemented yet.
+description: Open record type syntax, functional record updates, and current type-checking limitations.
 ---
 
 # Row polymorphism
 
-> **TL;DR.** The **type** `{ x: Int | r }` — "a record with at least
-> `x: Int`, where `r` stands for the rest" — is part of the grammar and
-> parses today. It does **not** yet constrain anything: a record without
-> `x` is accepted where one is required. The expression-level half of the
-> design (anonymous record literals, the pipe-splat, lacks predicates) is
-> not implemented at all.
+> **Summary.** The open record **type** `{ x: Int | r }` — "a record with
+> at least `x: Int`, where `r` stands for the rest" — is part of the
+> grammar and parses in type positions. The type checker does **not** yet
+> enforce row constraints: a record without `x` is accepted where one is
+> required. The expression-level half (anonymous record literals,
+> pipe-splat updates, and lacks predicates) is not implemented.
 
-:::warning{title="Status — measured, not planned"}
-Every row in the table at the end of this page was measured with
-`verum check`, each probe differing from its control in one
-value. Three things this page previously called **Stable** do not work.
-Read the table before building on the feature.
+:::warning{title="Current type-checking limitations"}
+Each limitation in the table below can be reproduced directly by running
+`verum check` on the corresponding snippet in this page. Read the status
+table before depending on open record types for structural safety.
 :::
 
 ## The idea
@@ -35,7 +34,7 @@ That is the design. What follows is where the implementation stands.
 
 ## What parses and works
 
-**Open record types in a signature.** `grammar/verum.ebnf:1403` gives
+**Open record types in a signature.** `grammar/verum.ebnf` (`record_type` production) gives
 
 ```ebnf
 record_type = '{' , [ field_list ] , [ '|' , identifier ] , '}' ;
@@ -60,7 +59,7 @@ let plus = P { a: 5, ..base };     // ok: b comes from base
 
 It requires the **named type** in front and a **comma** before `..`.
 
-## What does not work yet
+## Current limitations
 
 **The open record type constrains nothing.** Both of these are accepted:
 
@@ -71,7 +70,7 @@ type Only  is { z: Float };
 fn dist<r>(p: { x: Float, y: Float | r }) -> Float { p.x }
 
 dist(Point { x: 3.0, y: 4.0 });   // accepted — correct
-dist(Only { z: 1.0 });            // ALSO accepted — should be refused
+dist(Only { z: 1.0 });            // ALSO accepted — not rejected yet
 ```
 
 The second call passes a record that has neither `x` nor `y`. The row type
@@ -87,10 +86,9 @@ let base = { a: 1, b: 2 };        // error<E100>: unbound variable: a
 
 the braces are parsed as a **block**, and `a` as an expression.
 
-**The pipe-splat is not the update syntax — and it silently means
-something else.** This page used to show `{ c: 3 | ..base }`. With a named
-type in front it parses, but as a *bitwise or* of `3` with the *range*
-`..base`:
+**Pipe-splat syntax is not a record update.** Writing `{ a: 5 | ..base }`
+with a named type in front parses as a *bitwise or* of `5` with the
+*range* `..base`:
 
 ```verum
 let plus = P { a: 5 | ..base };
@@ -98,30 +96,26 @@ let plus = P { a: 5 | ..base };
 //              expected 'Range<P>', found 'Int'
 ```
 
-Use the comma spelling above.
+Use the comma spelling (`P { a: 5, ..base }`) shown above.
 
-**Lacks predicates are a parse error.** `where r # y` — the constraint
-this page described as threaded through inference — is not in the grammar
-and not in the parser:
+**Lacks predicates are a parse error.** `where r # y` is not in the
+grammar or parser:
 
 ```verum
 fn rename<r>(p: { x: Int | r }) -> Int where r # y { p.x }
 // error<E032>: Parse error: expected `{` to start function body
 ```
 
-Consequently the error message this page quoted (``row `r` must lack field
-`x` ``) is not one the compiler can produce.
-
 ## Status
 
-| Feature | Status | Measured |
+| Feature | Status | Behavior |
 |---|---|---|
-| Open record type parses (`{ x: T \| r }`) | **Works** | in a signature, accepted |
+| Open record type parses (`{ x: T \| r }`) | **Works** | accepted in type signatures |
 | Open record type *checks* | **Not implemented** | a record lacking the named fields is accepted |
-| Record update `P { a: 5, ..base }` | **Works** | 0 errors |
-| Anonymous record literal `{ a: 1 }` | **Not implemented** | E100 — parsed as a block |
-| Pipe-splat `{ a: 5 \| ..base }` | **Not implemented** | parses as bit-or with a range |
-| Lacks predicate `where r # y` | **Not implemented** | E032 parse error |
+| Record update `P { a: 5, ..base }` | **Works** | compiles with 0 errors |
+| Anonymous record literal `{ a: 1 }` | **Not implemented** | `E100` — parsed as a block |
+| Pipe-splat `{ a: 5 \| ..base }` | **Not implemented** | parses as bitwise-or with a range |
+| Lacks predicate `where r # y` | **Not implemented** | `E032` parse error |
 | Two row variables `{ x: T \| r, s }` | **Not in the grammar** | one row variable only |
 | Row-based protocol dispatch | **Not implemented** | — |
 

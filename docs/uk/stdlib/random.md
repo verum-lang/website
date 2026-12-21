@@ -5,7 +5,7 @@ description: "Два види випадковості під однією на�
 status: partial
 locale: "uk"
 canonicalId: "stdlib/random"
-canonicalSha256: "69746090962eba86"
+canonicalSha256: "62a88dd7f1d1fe86"
 slug: "/uk/docs/stdlib/random"
 ---
 
@@ -28,14 +28,16 @@ slug: "/uk/docs/stdlib/random"
 
 ## `core.random.secure` {#core-random-secure}
 
-Кожен криптографічний примітив у цій бібліотеці, якому потрібна випадковість, викликає інтринсик часу виконання `verum.rng.fill_secure`. Він прив'язаний окремо для кожної платформи:
+`core.random.secure` отримує ентропію від системного CSPRNG через інтринсик часу виконання `@intrinsic("random_u64")`, який у Tier 1 AOT знижується відповідно до цільового триплета:
 
-- **Linux / Android** → системний виклик `getrandom(2)`.
-- **macOS / iOS** → `arc4random_buf` (CSPRNG на основі ChaCha20).
-- **Windows** → `BCryptGenRandom(BCRYPT_USE_SYSTEM_PREFERRED_RNG)`.
-- **BSD** → `getrandom(2)` або `arc4random_buf`.
+- **Linux** → прямий системний виклик `getrandom(2)` із повтором за `EINTR` (без libc).
+- **macOS** → `getentropy(3)` через `libSystem`.
+- **Windows** → `ProcessPrng`.
+- **Інші платформи** → аварійне завершення процесу (резервне джерело не підставляється).
 
-Це CSPRNG ядра/ОС, які повторно засіваються з апаратної ентропії (RDRAND на x86, `arch_get_random_*` на ARM, випадковість PMU, фізичні переривання). Вони задовольняють вимоги генератора випадкових бітів `NIST SP 800-90B`.
+Низькорівневий код середовища виконання й алокатора, якому потрібна вибірка в байтовий зріз із поверненням помилки (зокрема ініціалізація ключів кодування вказівників купи в `core.mem.init_encoding_keys`), викликає `core.sys.common.random_bytes(buf: &mut [Byte]) -> Result<(), OSError>`. На Linux вона виконує прямі системні виклики `getrandom(2)`; на Windows викликає `BCryptGenRandom`; на macOS розбиває буфер на фрагменти по 256 байтів через `core.sys.darwin.libsystem.safe_getentropy(buf, len)`, що диспетчеризується через `@intrinsic("sys_getentropy", buf, len)` і в Tier 0, і в Tier 1 AOT (з перевіркою `0 <= len <= 256` та ненульового `buf` для `len > 0`). У Tier 1 AOT `verum_sys_getentropy` звертається до системної ентропії за цільовим триплетом — Darwin `getentropy` з `__error`, Linux прямий вбудований цикл системного виклику `SYS_GETRANDOM` із повтором при `-EINTR`, Windows `ProcessPrng` та `-ENOSYS` на непідтримуваних цілях — без заглушки заповнення нулями та без libc поза задокументованими ABI ОС.
+
+Ці CSPRNG ОС повторно засіваються з апаратної ентропії (RDRAND на x86, `arch_get_random_*` на ARM, випадковість PMU, фізичні переривання) й задовольняють вимоги генератора випадкових бітів `NIST SP 800-90B`.
 
 ### Коли вам потрібні випадкові байти {#when-you-need-random-bytes}
 
@@ -45,40 +47,33 @@ slug: "/uk/docs/stdlib/random"
 - `ml_kem_keygen(variant)` — використовує CSPRNG.
 - `ml_dsa_sign(...)` — використовує CSPRNG для хеджованого підписування.
 
-Якщо вам справді потрібні сирі випадкові байти (наприклад, для генерації `nonce` у протоколі, який бібліотека не підтримує напряму):
+Коли сирі випадкові байти потрібні безпосередньо (наприклад, для генерації `nonce` у власному протоколі), скористайтеся допоміжними функціями з `core.random.secure`:
 
 ```verum
-fn generate_nonce() -> [Byte; 12] {
-    let filled = @intrinsic("verum.rng.fill_secure", 12);
-    let mut nonce: [Byte; 12] = [0; 12];
-    let mut i = 0;
-    while i < 12 { nonce[i] = filled[i]; i = i + 1; }
-    nonce
-}
-```
-
-Для типового випадку `core.random.secure` надає зручні допоміжні функції поверх цього інтринсика:
-
-```verum
-mount core.random.secure.{fill_secure, fill_secure_array};
+mount core.random.secure.{fill_secure, fill_secure_array, secure_random_bytes};
 mount core.collections.{List};
 
-let mut nonce: [Byte; 12] = [0 as Byte; 12];
-fill_secure_array<12>(&mut nonce);   // форма фіксованого розміру
+fn generate_nonce() -> [Byte; 12] {
+    let mut nonce: [Byte; 12] = [0_u8; 12];
+    fill_secure_array<12>(&mut nonce);   // форма фіксованого розміру
+    nonce
+}
 
-let mut buf: List<Byte> = List.from_elem(0 as Byte, 32);
-fill_secure(&mut buf);               // форма динамічного розміру
+let mut buf: List<Byte> = List.from_elem(0_u8, 32);
+fill_secure(&mut buf);                   // заповнення списку на місці
+
+let salt: List<Byte> = secure_random_bytes(16); // зручна форма з виділенням пам'яті
 ```
 
-Обидві є вільними функціями в `core.random.secure`. Використовуйте `List.from_elem(value, n)`, щоб створити список довжини `n`, і саме цю довжину заповнює `fill_secure` (функція читає `buf.len()`, тож список, створений через `with_capacity` із нульовою довжиною, повернеться порожнім).
+Усі три є вільними функціями в `core.random.secure`. Використовуйте `List.from_elem(value, n)`, щоб створити список довжини `n`, і саме цю довжину заповнює `fill_secure` (функція читає `buf.len()`, тож список, створений через `with_capacity` із нульовою довжиною, повернеться порожнім).
 
-Використовуйте `fill_secure_array<N>` для ключа або `nonce` фіксованого розміру, передаючи оголошену довжину як `N`. Для списку використовуйте `fill_secure`. Невдале отримання ентропії від ОС завершує процес до того, як будь-яка з цих функцій поверне керування викликачу. Тож генератори ключів і `nonce` публікують свій результат лише після успіху всіх потрібних вибірок.
+Використовуйте `fill_secure_array<N>` для ключа або `nonce` фіксованого розміру, передаючи оголошену довжину як `N`. Для заповнення наявного списку використовуйте `fill_secure`, а для виділення нового `List<Byte>` із `n` захищених випадкових байтів — `secure_random_bytes(n)`. Невдале отримання ентропії від ОС завершує процес до того, як будь-яка з цих функцій поверне керування викликачу. Тож генератори ключів і `nonce` публікують свій результат лише після успіху всіх потрібних вибірок.
 
 ### Чого НЕ варто використовувати {#what-not-to-use}
 
 **Не використовуйте** `core.random.deterministic` чи будь-який інший користувацький PRNG у криптографічних цілях. Вони детерміновані, відтворювані й оптимізовані під швидкодію — ідеальні для симуляцій і тестів, але фатальні для криптографії.
 
-Емпіричне правило: **якщо вивід колись використовуватиметься як ключ, `nonce`, IV, сіль або випадковість підпису**, він має походити з `verum.rng.fill_secure`.
+Емпіричне правило: **якщо вивід колись використовуватиметься як ключ, `nonce`, IV, сіль або випадковість підпису**, він має походити з `core.random.secure` (або `core.sys.common.random_bytes` для низькорівневих вибірок ентропії ОС із поверненням помилки).
 
 ### Збій не буває тихим {#failure-is-not-silent}
 

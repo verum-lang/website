@@ -94,14 +94,14 @@ public fn consume_file(@quantity(1) f: FileHandle) -> Bytes {
     bytes
 }
 
-// REJECTED by V2 enforcement:
+// Rejected by body-level linearity enforcement:
 public fn double_use(@quantity(1) f: FileHandle) -> (Bytes, Bytes) {
     let a = read_all(f.clone());
     let b = read_all(f);          // E_LINEAR_DOUBLE_USE — f used twice
     (a, b)
 }
 
-// REJECTED by V2 enforcement:
+// Rejected by body-level linearity enforcement:
 public fn never_use(@quantity(1) f: FileHandle) -> Int {
     42                            // E_LINEAR_NEVER_USED — f never referenced
 }
@@ -116,7 +116,7 @@ public fn fixed_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Hash {
     sha256_of(buf)
 }
 
-// REJECTED by V2 enforcement:
+// Rejected by body-level linearity enforcement:
 public fn leak_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Int {
     Width                          // E_ERASED_AT_RUNTIME — Width has q=0
                                    // and cannot appear in a value-level
@@ -151,13 +151,13 @@ public fn protocol_step(
 
 ---
 
-## 4. Enforcement: what happens today, and what is intended
+## 4. Enforcement: current behavior and design
 
-:::warning{title="What the compiler does with `@quantity` today"}
+:::warning{title="Current front-end handling of `@quantity`"}
 
-Checked against the shipped compiler. `@quantity` is not in the
-parser's attribute table, so every use of it — legal or not — is answered the
-same way and the check finishes:
+In the current front-end, `@quantity` is not registered in the parser's
+attribute table, so every use produces a warning and compilation
+proceeds:
 
 ```verum
 fn consume(@quantity(1) handle: Int) -> Int { handle }
@@ -165,35 +165,33 @@ fn consume(@quantity(1) handle: Int) -> Int { handle }
 // …and the program runs, printing 3 for consume(3).
 ```
 
-- **Placement is not checked.** `@quantity(1)` on a *function* — an illegal
-  placement by this page's own rules — draws the same warning, and nothing
-  else.
-- **The argument is not checked.** `@quantity(zzz_not_a_quantity)` is accepted
-  identically; no diagnostic names the spelling.
+- **Placement is not checked.** `@quantity(1)` on a *function* draws the
+  same warning and is not rejected.
+- **The argument is not checked.** `@quantity(zzz_not_a_quantity)` is
+  accepted identically; no diagnostic names the spelling.
 - **The bare forms do not parse.** `@1` gives
   `error<E013>: invalid attribute: missing attribute name after @`.
 - **None of the three use-count diagnostics fires.** A `@quantity(1)`
   parameter used twice, one used never, and a `@quantity(0)` parameter read at
-  runtime each produce the W0400 warning and nothing more. That is consistent
-  with the staging described below — stated here so a reader does not test it
-  and conclude their annotation was accepted.
+  runtime each produce the `W0400` warning without blocking compilation.
 
-The type-system side is real and separate: `verum_types` carries a `Quantity`
-and a QTT usage walk, and inference does read the attribute. What is missing
-is the front-end registration that would make `@quantity` a checked surface.
-Everything below describes the intended discipline.
+The type-system representation is separate: `verum_types` carries a
+`Quantity` type and a QTT usage walk (`qtt_usage.rs`), and inference
+reads the attribute. Front-end attribute registration is not yet wired,
+so `@quantity` is not yet an enforced surface check. The sections below
+describe the design discipline.
 :::
 
-The intended discipline is **advisory at the binder level and enforced at the
-surface level**:
+The design discipline is **advisory at the binder level and enforced at
+the surface level**:
 
 - The full grammar from §3 — bare `@0` / `@1` / `@ω`, the
-  `@quantity(...)` long form, and every legal-vs-illegal placement —
-  is parsed by the front-end, validated, and surfaced through
-  diagnostics on illegal forms.
+  `@quantity(...)` long form, and legal-vs-illegal placements —
+  is validated by the front-end and surfaced through diagnostics on
+  illegal forms.
 - The annotation is preserved through to the IR, so quantitative
   information is available to downstream consumers (kernel, codegen)
-  even when the body-level linearity walk does not yet run.
+  even when the body-level linearity walk is disabled.
 - `verum check src/` accepts every legal `@quantity(...)` annotation
   on parameter positions and rejects illegal placements.
 
@@ -205,7 +203,7 @@ occurrences of each bound variable, summing along structural rules,
 and demanding that pattern matches consume the linear binder
 *exactly once along every path*. The pass is staged behind the
 surface discipline so that programs annotated with `@quantity(...)`
-remain valid through the rollout.
+remain valid during incremental adoption.
 
 ---
 
@@ -218,7 +216,7 @@ quantity tracks *use count* while the refinement tracks *value
 predicate*. Both can decorate the same binder:
 
 ```verum
-public fn read_bounded(@quantity(1) buf: Vec<Byte>{len(it) <= 4096}) -> Bytes;
+public fn read_bounded(@quantity(1) buf: List<Byte>{len(it) <= 4096}) -> Bytes;
 ```
 
 The kernel's K-Refine rule (§7.3) and the linearity-tracking pass
@@ -251,11 +249,11 @@ take both a CBGR reference and a linear value:
 ```verum
 public fn write_through(
     @quantity(1) handle: FileHandle,
-    buf: &checked [u8],
+    buf: &checked [Byte],
 ) -> Result<()>;
 ```
 
-### 5.4 Effect / context system
+### 5.4 Context system
 
 Quantity is **independent** of the `using [...]` context system.
 A linear binder can come from a context-bound function call:
@@ -280,12 +278,12 @@ Verum has *two* linearity-related surfaces, easy to confuse:
 
 | Surface | Layer | Granularity | What it tracks |
 |---|---|---|---|
-| `affine type Foo { ... }` (or `linear`) | type declaration | per-type | the values of type Foo are at-most-once / exactly-once consumable |
+| `type affine Foo is { ... };` (or `type linear`) | type declaration | per-type | the values of type `Foo` are at-most-once / exactly-once consumable |
 | `fn f(@quantity(1) x: T)` | per-binder | per-parameter | this specific binding of `x` is exactly-once |
 
-The type-level modifier (`affine type Foo` or `linear type Foo`)
+The type-level modifier (`type affine Foo` or `type linear Foo`)
 constrains the *type's destruction contract* — every value of an
-type affine carries the same "at most once" rule across its
+affine type carries the same "at most once" rule across its
 lifetime.
 
 The binder-level quantity (`@quantity(N)` per this page) constrains
@@ -322,7 +320,7 @@ level pass enables it for a module.
   LICS 2018. — the QTT calculus Verum's surface follows.
 - McBride, C. 2016. *I Got Plenty o' Nuttin'.* — the operational
   treatment of `q ∈ {0, 1, ω}` plus pattern-binding rules used by
-  V2 enforcement.
+  body-level linearity enforcement.
 - Atkey & Krishnaswami 2015. *Combining Linearity and Dependency.*
   — interaction with dependent types.
 - Mai, Y. 2017. *On Strict Linearity.* — the linearity discipline
@@ -333,10 +331,8 @@ level pass enables it for a module.
 ## 9. Further Verum reading
 
 - [Trusted kernel](trusted-kernel.md) — the kernel-level invariant
-  layer that V2 quantity-checking will integrate with.
+  layer that integrates with body-level quantity checking.
 - [Refinement reflection](refinement-reflection.md) — refinement
   subtypes pair orthogonally with quantity.
 - [CBGR](../language/cbgr.md) — runtime memory safety; complements
   quantity at a different layer.
-- 
-  — the normative source for this page.

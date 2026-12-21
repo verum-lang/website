@@ -5,7 +5,7 @@ description: "Dos tipos de aleatoriedad bajo un mismo nombre, para que la elecci
 status: partial
 locale: "es"
 canonicalId: "stdlib/random"
-canonicalSha256: "69746090962eba86"
+canonicalSha256: "62a88dd7f1d1fe86"
 slug: "/es/docs/stdlib/random"
 ---
 
@@ -38,18 +38,33 @@ simulación reproducible.
 
 ## `core.random.secure` {#core-random-secure}
 
-Cada primitiva criptográfica de esta biblioteca que necesita aleatoriedad
-llama al intrínseco de tiempo de ejecución `verum.rng.fill_secure`. Este se enlaza
-según la plataforma:
+`core.random.secure` extrae entropía del CSPRNG del sistema operativo mediante
+el intrínseco en tiempo de ejecución `@intrinsic("random_u64")`, que en Tier 1 AOT
+se reduce según la terna objetivo (*target triple*) a:
 
-- **Linux / Android** → llamada al sistema `getrandom(2)`.
-- **macOS / iOS** → `arc4random_buf` (CSPRNG respaldado por ChaCha20).
-- **Windows** → `BCryptGenRandom(BCRYPT_USE_SYSTEM_PREFERRED_RNG)`.
-- **BSDs** → `getrandom(2)` o `arc4random_buf`.
+- **Linux** → llamada directa al sistema `getrandom(2)` reintentando `EINTR` (sin libc).
+- **macOS** → `getentropy(3)` a través de `libSystem`.
+- **Windows** → `ProcessPrng`.
+- **Otros destinos** → terminación abrupta del proceso (no se ofrece ninguna fuente de respaldo).
 
-Estos son los CSPRNGs del núcleo o del sistema operativo, reabastecidos desde entropía de hardware
+El código de bajo nivel del entorno de ejecución y del asignador que necesita
+una extracción falible sobre una porción de bytes (como la inicialización de las
+claves de codificación de punteros del montón en `core.mem.init_encoding_keys`)
+invoca `core.sys.common.random_bytes(buf: &mut [Byte]) -> Result<(), OSError>`.
+En Linux realiza llamadas directas al sistema `getrandom(2)`; en Windows invoca
+`BCryptGenRandom`; en macOS divide la lectura en bloques de 256 bytes mediante
+`core.sys.darwin.libsystem.safe_getentropy(buf, len)`, que despacha a través de
+`@intrinsic("sys_getentropy", buf, len)` tanto en Tier 0 como en Tier 1 AOT
+(validando `0 <= len <= 256` y que `buf` no sea nulo cuando `len > 0`). En
+Tier 1 AOT, `verum_sys_getentropy` utiliza entropía real del sistema operativo
+según la terna objetivo — `getentropy` + `__error` en Darwin, bucle de llamada
+directa en línea `SYS_GETRANDOM` reintentando `-EINTR` en Linux, `ProcessPrng`
+en Windows y `-ENOSYS` en destinos no soportados — sin ningún stub de relleno
+con ceros ni libc fuera de las ABI documentadas del sistema operativo.
+
+Estos CSPRNGs del sistema operativo se reabastecen desde entropía de hardware
 (RDRAND en x86, `arch_get_random_*` en ARM, aleatoriedad de PMU e interrupciones
-físicas). Cumplen los requisitos de generación de bits aleatorios de `NIST SP 800-90B`.
+físicas) y cumplen los requisitos de generación de bits aleatorios de `NIST SP 800-90B`.
 
 ### Cuándo necesitas bytes aleatorios {#when-you-need-random-bytes}
 
@@ -59,44 +74,38 @@ La mayor parte del tiempo no los necesitas; las APIs de alto nivel se encargan d
 - `ml_kem_keygen(variant)` — utiliza el CSPRNG.
 - `ml_dsa_sign(...)` — utiliza el CSPRNG para firma protegida (*hedged*).
 
-Si realmente necesitas bytes aleatorios sin procesar (por ejemplo, generar un nonce para un
-protocolo que la biblioteca no soporta directamente):
+Cuando necesites bytes aleatorios sin procesar directamente (por ejemplo, para
+generar un nonce en un protocolo personalizado), usa las funciones auxiliares de
+`core.random.secure`:
 
 ```verum
-fn generate_nonce() -> [Byte; 12] {
-    let filled = @intrinsic("verum.rng.fill_secure", 12);
-    let mut nonce: [Byte; 12] = [0; 12];
-    let mut i = 0;
-    while i < 12 { nonce[i] = filled[i]; i = i + 1; }
-    nonce
-}
-```
-
-Para el caso habitual, `core.random.secure` expone auxiliares ergonómicos
-construidos sobre el intrínseco:
-
-```verum
-mount core.random.secure.{fill_secure, fill_secure_array};
+mount core.random.secure.{fill_secure, fill_secure_array, secure_random_bytes};
 mount core.collections.{List};
 
-let mut nonce: [Byte; 12] = [0 as Byte; 12];
-fill_secure_array<12>(&mut nonce);   // forma de tamaño fijo
+fn generate_nonce() -> [Byte; 12] {
+    let mut nonce: [Byte; 12] = [0_u8; 12];
+    fill_secure_array<12>(&mut nonce);   // forma de tamaño fijo
+    nonce
+}
 
-let mut buf: List<Byte> = List.from_elem(0 as Byte, 32);
-fill_secure(&mut buf);               // forma de tamaño dinámico
+let mut buf: List<Byte> = List.from_elem(0_u8, 32);
+fill_secure(&mut buf);                   // rellenado in situ de tamaño dinámico
+
+let salt: List<Byte> = secure_random_bytes(16); // forma cómoda con asignación
 ```
 
-Ambas son funciones libres en `core.random.secure`. Usa
-`List.from_elem(value, n)` para construir una
-lista de longitud `n`, y esa longitud es la que `fill_secure` rellena (lee
-`buf.len()`, de modo que una lista creada con `with_capacity` y longitud cero volvería
-vacía).
+Las tres son funciones libres en `core.random.secure`. Usa
+`List.from_elem(value, n)` para construir una lista de longitud `n`, y esa
+longitud es la que `fill_secure` rellena (lee `buf.len()`, de modo que una lista
+creada con `with_capacity` y longitud cero volvería vacía).
 
 Usa `fill_secure_array<N>` para una clave o nonce de tamaño fijo e indica su
-longitud declarada como `N`. Usa `fill_secure` para una lista. Un fallo en la obtención
-de entropía del SO termina el proceso antes de que cualquiera de las dos funciones pueda devolver al llamador.
-Por lo tanto, los generadores de claves y nonces solo publican su resultado una vez que todas las
-extracciones requeridas tienen éxito.
+longitud declarada como `N`. Usa `fill_secure` para rellenar una lista existente,
+o `secure_random_bytes(n)` para asignar una nueva `List<Byte>` de `n` bytes
+aleatorios seguros. Un fallo en la obtención de entropía del SO termina el
+proceso antes de que cualquiera de estas funciones pueda devolver al llamador.
+Por lo tanto, los generadores de claves y nonces solo publican su resultado una
+vez que todas las extracciones requeridas tienen éxito.
 
 ### Qué NO usar {#what-not-to-use}
 
@@ -107,7 +116,8 @@ criptografía.
 
 Regla práctica: **si la salida va a usarse alguna vez como clave,
 nonce, IV, sal o aleatoriedad de firma**, debe proceder de
-`verum.rng.fill_secure`.
+`core.random.secure` (o de `core.sys.common.random_bytes` para extracciones
+falibles de entropía del SO de bajo nivel).
 
 ### El fallo no es silencioso {#failure-is-not-silent}
 

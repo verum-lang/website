@@ -4,7 +4,7 @@ title: 量化类型（Atkey QTT）
 description: "Verum 文档：量化类型（Atkey QTT）。"
 locale: "zh"
 canonicalId: "verification/quantitative-types"
-canonicalSha256: "a7c364a6b345e8b0"
+canonicalSha256: "c609624cfc2176df"
 slug: "/zh/docs/verification/quantitative-types"
 ---
 
@@ -84,14 +84,14 @@ public fn consume_file(@quantity(1) f: FileHandle) -> Bytes {
     bytes
 }
 
-// 被 V2 强制检查拒绝：
+// 被函数体级别线性度检查拒绝：
 public fn double_use(@quantity(1) f: FileHandle) -> (Bytes, Bytes) {
     let a = read_all(f.clone());
     let b = read_all(f);          // E_LINEAR_DOUBLE_USE —— f 被使用了两次
     (a, b)
 }
 
-// 被 V2 强制检查拒绝：
+// 被函数体级别线性度检查拒绝：
 public fn never_use(@quantity(1) f: FileHandle) -> Int {
     42                            // E_LINEAR_NEVER_USED —— 从未引用 f
 }
@@ -106,7 +106,7 @@ public fn fixed_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Hash {
     sha256_of(buf)
 }
 
-// 被 V2 强制检查拒绝：
+// 被函数体级别线性度检查拒绝：
 public fn leak_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Int {
     Width                          // E_ERASED_AT_RUNTIME —— Width 的 q=0，
                                    // 不能出现在值级（计算）位置。
@@ -140,11 +140,11 @@ public fn protocol_step(
 
 ---
 
-## 4. 强制检查：当前编译器行为与预期设计 {#4-enforcement-what-happens-today-and-what-is-intended}
+## 4. 强制检查：当前行为与设计 {#4-enforcement-current-behavior-and-design}
 
-:::warning{title="当前编译器如何处理 `@quantity`"}
+:::warning{title="当前前端对 `@quantity` 的处理"}
 
-已针对当前发布的编译器进行核实。`@quantity` 尚未注册在解析器的属性表中，因此无论合法与否，对它的每一次使用都会得到相同的响应并正常完成检查：
+在当前前端中，`@quantity` 尚未注册在解析器的属性表中，因此每次使用都会触发警告并继续编译：
 
 ```verum
 fn consume(@quantity(1) handle: Int) -> Int { handle }
@@ -152,21 +152,21 @@ fn consume(@quantity(1) handle: Int) -> Int { handle }
 // ……程序正常运行，对 consume(3) 打印 3。
 ```
 
-- **不会检查放置位置。** 按本页规则属于非法放置的函数级 `@quantity(1)` 只会触发相同的警告，此外别无处理。
+- **不会检查放置位置。** 函数上的 `@quantity(1)` 会产生同样的警告而不会被拒绝。
 - **不会检查参数。** `@quantity(zzz_not_a_quantity)` 也会以完全相同的方式被接受；没有任何诊断会指出拼写问题。
 - **裸形式无法解析。** `@1` 会报错 `error<E013>: invalid attribute: missing attribute name after @`。
-- **三条使用次数诊断均不会触发。** 使用两次的 `@quantity(1)` 参数、从未使用过的 `@quantity(1)` 参数，以及在运行时读取的 `@quantity(0)` 参数，各自都只产生一条 W0400 警告而无其他报错。这与下文所述的分阶段推进策略一致——在此明确说明，以免读者测试后误以为自己的标注已被系统正式接纳。
+- **三条使用次数诊断均不会触发。** 使用两次的 `@quantity(1)` 参数、从未使用过的 `@quantity(1)` 参数，以及在运行时读取的 `@quantity(0)` 参数，各自都只产生一条 `W0400` 警告而不阻断编译。
 
-类型系统侧的实现是真实且独立存在的：`verum_types` 已经包含 `Quantity` 类型和 QTT 使用次数遍历，类型推导也确实会读取该属性。目前缺失的是让 `@quantity` 成为受检表面语法的前端注册。下文其余部分描述的是预期中的完整规则。
+类型系统层的表示是独立存在的：`verum_types` 包含 `Quantity` 类型和 QTT 使用次数遍历（`qtt_usage.rs`），类型推导也会读取该属性。由于前端属性注册尚未接入，`@quantity` 尚不是强制检查的表面语法。下文描述其设计规范。
 :::
 
-预期规则在**绑定器层面采用建议性约束，在表面语法层面采用强制性检查**：
+设计规范在**绑定器层面采用建议性约束，在表面语法层面采用强制性检查**：
 
-- §3 中的完整语法——裸写法 `@0` / `@1` / `@ω`、完整写法 `@quantity(...)` 以及所有合法与非法的放置位置——均由前端解析与校验，并对非法形式输出诊断。
-- 该标注会一直保留到 IR 层，因此即使函数体级别的线性度遍历尚未启用，下游消费方（内核、代码生成）也能获取量化信息。
+- §3 中的完整语法——裸写法 `@0` / `@1` / `@ω`、完整写法 `@quantity(...)` 以及合法与非法的放置位置——由前端校验，并对非法形式输出诊断。
+- 该标注会一直保留到 IR 层，因此即使函数体级别的线性度遍历处于关闭状态，下游消费方（内核、代码生成）也能获取量化信息。
 - `verum check src/` 接受参数位置上的所有合法 `@quantity(...)` 标注，并拒绝非法放置。
 
-函数体级别的*使用次数*诊断（`E_LINEAR_DOUBLE_USE`、`E_LINEAR_NEVER_USED`、`E_ERASED_AT_RUNTIME`）由一个线性度追踪遍（pass）计算，该遍在类型检查之后遍历函数体。该遍历遵循 McBride 2016 §3——统计每个绑定变量的语法出现次数，沿结构规则求和，并要求模式匹配*在每一条路径上恰好消费线性绑定器一次*。该遍被安排在表面语法约束之后分阶段上线，以确保在演进期间带有 `@quantity(...)` 标注的程序保持有效。
+函数体级别的*使用次数*诊断（`E_LINEAR_DOUBLE_USE`、`E_LINEAR_NEVER_USED`、`E_ERASED_AT_RUNTIME`）由一个线性度追踪遍（pass）计算，该遍在类型检查之后遍历函数体。该遍历遵循 McBride 2016 §3——统计每个绑定变量的语法出现次数，沿结构规则求和，并要求模式匹配*在每一条路径上恰好消费线性绑定器一次*。该遍安排在表面语法约束之后分阶段启用，以确保在渐进采用期间带有 `@quantity(...)` 标注的程序保持有效。
 
 ---
 
@@ -177,7 +177,7 @@ fn consume(@quantity(1) handle: Int) -> Int { handle }
 数量与精化子类型正交组合——数量追踪*使用次数*，而精化类型追踪*值谓词*。两者可以修饰同一个绑定器：
 
 ```verum
-public fn read_bounded(@quantity(1) buf: Vec<Byte>{len(it) <= 4096}) -> Bytes;
+public fn read_bounded(@quantity(1) buf: List<Byte>{len(it) <= 4096}) -> Bytes;
 ```
 
 内核的 K-Refine 规则（§7.3）与线性度追踪遍（上文 §4.2）作用于同一 AST 节点，彼此互不干扰。
@@ -202,11 +202,11 @@ public fn debit_account(
 ```verum
 public fn write_through(
     @quantity(1) handle: FileHandle,
-    buf: &checked [u8],
+    buf: &checked [Byte],
 ) -> Result<()>;
 ```
 
-### 5.4 上下文系统 {#5-4-effect-context-system}
+### 5.4 上下文系统 {#5-4-context-system}
 
 数量**独立于** `using [...]` 上下文系统。线性绑定器可以来自受上下文约束的函数调用：
 
@@ -229,10 +229,10 @@ Verum 具有*两种*容易混淆的线性相关表面语法：
 
 | 表面语法 | 层级 | 粒度 | 追踪对象 |
 |---|---|---|---|
-| `affine type Foo { ... }`（或 `linear`） | 类型声明 | 按类型 | 类型 Foo 的值至多消费一次 / 恰好消费一次 |
+| `type affine Foo is { ... };`（或 `type linear`） | 类型声明 | 按类型 | 类型 `Foo` 的值至多消费一次 / 恰好消费一次 |
 | `fn f(@quantity(1) x: T)` | 按绑定器 | 按参数 | `x` 的此次特定绑定为恰好消费一次 |
 
-类型级修饰符（`affine type Foo` 或 `linear type Foo`）约束的是*类型的析构契约*——仿射（affine）类型的每一个值在其生命周期内都携带相同的“至多一次”规则。
+类型级修饰符（`type affine Foo` 或 `type linear Foo`）约束的是*类型的析构契约*——仿射（affine）类型的每一个值在其生命周期内都携带相同的“至多一次”规则。
 
 绑定器级数量（本页介绍的 `@quantity(N)`）约束的是*这个特定使用点*——同一函数的不同参数即便类型相同，也可以拥有不同的数量。
 
@@ -256,7 +256,7 @@ verum audit --epsilon                # @enact (Actic) 独立于数量
 
 - Atkey, R. 2018. *Syntax and Semantics of Quantitative Type Theory.*
   LICS 2018. —— Verum 表面语法所遵循的 QTT 演算。
-- McBride, C. 2016. *I Got Plenty o' Nuttin'.* —— V2 强制检查所采用的 `q ∈ {0, 1, ω}` 操作语义与模式绑定规则。
+- McBride, C. 2016. *I Got Plenty o' Nuttin'.* —— 函数体级别线性度检查所采用的 `q ∈ {0, 1, ω}` 操作语义与模式绑定规则。
 - Atkey & Krishnaswami 2015. *Combining Linearity and Dependency.*
   —— 与依赖类型的交互。
 - Mai, Y. 2017. *On Strict Linearity.* —— Verum 默认采用的严格线性纪律（严格遵守 q=1，不放宽为仿射）。
@@ -265,8 +265,6 @@ verum audit --epsilon                # @enact (Actic) 独立于数量
 
 ## 9. 延伸阅读 {#9-further-verum-reading}
 
-- [可信内核](trusted-kernel.md) —— V2 数量检查将与之集成的内核级不变式层。
+- [可信内核](trusted-kernel.md) —— 与函数体级别数量检查集成的内核级不变式层。
 - [精化反射](refinement-reflection.md) —— 精化子类型与数量正交配合。
 - [CBGR](../language/cbgr.md) —— 运行时内存安全；在不同层面上与数量互补。
-- 
-  —— 本页的规范性来源。

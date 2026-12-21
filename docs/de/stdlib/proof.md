@@ -5,16 +5,17 @@ description: "Proof-Carrying-Code-Bündel und Verfeinerungsreflektion — jeder 
 status: regression-only
 locale: "de"
 canonicalId: "stdlib/proof"
-canonicalSha256: "dea312a186f00af0"
+canonicalSha256: "91c1f21170ee632d"
 slug: "/de/docs/stdlib/proof"
 ---
 
 # `core.proof` — Beweisinfrastruktur {#core-proof-proof-infrastructure}
 
-Laufzeitunterstützung für die Speicherung von Beweisbündeln und für Reflektion. Zwei öffentliche
-Dateien; eine veraltet. Diese Container bewahren Artefakte auf; das Erzeugen eines Bündels oder
-das Anbringen von `@verify(certified)` stellt keine logische Akzeptanz dar. Der portable Checker
-und der bereichsgebundene Quell-Elaborator sind von diesen Laufzeitträgern getrennt; siehe das
+Laufzeitunterstützung für die Speicherung von Beweisbündeln, Verfeinerungsreflektion,
+Taktik-Kombinatoren und die Brücke zum Beweis-Kernel. Diese Container bewahren
+Artefakte auf; das Erzeugen eines Bündels oder das Anbringen von `@verify(certified)`
+stellt keine logische Akzeptanz dar. Der portable Checker und der bereichsgebundene
+Quell-Elaborator sind von diesen Laufzeitträgern getrennt; siehe das
 [Verifikationsprofil](../verification/knowledge-systems.md).
 
 Das ältere Modell `core.verify.kernel_v0` der Bibliothek ist ebenfalls vom nativen
@@ -23,9 +24,11 @@ als verifizierte Implementierung oder als Korrektheitsbeweis des Produktiv-Kerne
 
 | Datei | Inhalt |
 |---|---|
-| `pcc.vr` | `GoalHash`, `ProofCertificate`, `ProofBundle`, `BundleMetadata`, `BundleCert`, Bündel-Operationen |
-| `reflection.vr` | `ReflectedFunction`, `ReflectabilityVerdict`, SMT-LIB-Ausgabe für Reflektion |
-| `contracts_old.vr` | Veraltete Kontraktmaschinerie (intern; ersetzt durch Hoare-Logik in `verum_verification`) |
+| `pcc.vr` | `GoalHash`, `ProofCertificate`, `ProofBundle`, `BundleMetadata`, Bündel-Operationen |
+| `reflection.vr` | `ReflectedFunction`, `ReflectabilityVerdict`, SMT-LIB-Validierung und -Ausgabe |
+| `kernel_bridge.vr` | Primitive zur Übersetzung von Beweistermen zwischen AST und Kernel |
+| `tactics/` | Taktik-Kombinatoren, Standard-Taktiken und Registrierung eigener Taktiken |
+| `contracts_old.vr` | Kontrakt-Hilfsfunktionen für `old(...)`-Schnappschüsse |
 
 ---
 
@@ -77,44 +80,48 @@ type BundleMetadata is {
 ### `ProofBundle` {#proofbundle}
 
 ```verum
-type BundleCert is { hash: GoalHash, cert: ProofCertificate };
-
 type ProofBundle is {
     certificates: Map<Text, ProofCertificate>,
     metadata: BundleMetadata,
 };
 
-// v0.1-Oberfläche (maßgeblich — siehe core/proof/pcc.vr)
-public fn empty_bundle(compiler_version: Text, source_path: Text) -> ProofBundle;
+public fn empty_bundle(compiler: Text, source: Text) -> ProofBundle;
 public fn bundle_add(b: ProofBundle, h: GoalHash, c: ProofCertificate) -> ProofBundle;
-public fn bundle_lookup(b: ProofBundle, digest: Text) -> Maybe<ProofCertificate>;
+public fn bundle_lookup(b: &ProofBundle, digest: Text) -> Maybe<ProofCertificate>;
+public fn bundle_size(b: &ProofBundle) -> Int;
+public fn bundle_remove(b: ProofBundle, h: GoalHash) -> ProofBundle;
+public fn bundle_clear(b: ProofBundle) -> ProofBundle;
 ```
 
 Laufende Statistiken sind direkt am Bündel über
-`b.metadata.certificate_count` und `b.metadata.total_duration_ms` verfügbar
-— der Konstruktor `empty_bundle` initialisiert sie und `bundle_add`
-inkrementiert sie bei jedem Einfügen, sodass Aufrufer keinen separaten
-Accessor benötigen. Eine Merge-Semantik (Zusammenführen zweier Bündel)
-ist auf eine zukünftige Version verschoben — heute falten Aufrufer
-`bundle_add` über die `certificates`-Liste des zweiten Bündels.
+`b.metadata.certificate_count` und `b.metadata.total_duration_ms` verfügbar:
+`empty_bundle` initialisiert beide auf null, `bundle_add` aktualisiert sie bei
+Goal-Hash-Kollisionen idempotent (ersetzt den früheren Eintrag und passt
+`total_duration_ms` um die Differenz an, ohne `certificate_count` doppelt zu
+zählen), `bundle_remove` dekrementiert beide Werte bei vorhandenem Digest, und
+`bundle_clear` leert alle Einträge unter Beibehaltung von `compiler_version`
+und `source_path`. `GoalHash` und `ProofCertificate` implementieren `PartialEq`,
+`Eq`, `Display` und `Debug` (`GoalHash` zudem `Hash` und `Clone`). Um zwei
+Bündel zu kombinieren, falten Sie `bundle_add` über die Einträge der
+`certificates`-Map des zweiten Bündels.
 
 ### Beispiel {#example}
 
 ```verum
-let mut bundle = empty_bundle("verum-0.32", "src/main.vr");
+let mut bundle = empty_bundle("verum", "src/main.vr");
 
 let cert = proof_certificate(
     "(assert (not (forall ((x Int)) (=> (> x 0) (> (+ x 1) 0)))))",
     "verum-native",
     BASE64_PROOF_BLOB,
-    duration_ms = 3,
-    timestamp = "2026-04-15T20:30:00Z",
+    3,
+    "2026-04-15T20:30:00Z",
 );
 bundle = bundle_add(bundle, goal_hash("g/binary_search/postcond#1"), cert);
 
-match bundle_lookup(bundle.clone(), "g/binary_search/postcond#1") {
-    Some(c) => print(f"verified by {c.solver} in {c.duration_ms} ms"),
-    None    => print("no certificate found"),
+match bundle_lookup(&bundle, "g/binary_search/postcond#1") {
+    Maybe.Some(c) => print(f"verified by {c.solver} in {c.duration_ms} ms"),
+    Maybe.None    => print("no certificate found"),
 }
 ```
 
@@ -156,7 +163,22 @@ fn reflected_fn(
     return_sort: Text,
     parameter_sorts: List<Text>,
 ) -> ReflectedFunction;
+
+fn try_reflected_fn(
+    name: Text,
+    parameters: List<Text>,
+    body_smtlib: Text,
+    return_sort: Text,
+    parameter_sorts: List<Text>,
+) -> Maybe<ReflectedFunction>;
+
+fn is_smtlib_simple_symbol(s: &Text) -> Bool;
+fn is_smtlib_sort_safe(s: &Text) -> Bool;
 ```
+
+`try_reflected_fn` prüft die übereinstimmende Länge von Parametern und Sorten
+und lehnt unsichere SMT-LIB-Bezeichner oder -Sorten ab (gibt bei nicht
+vertrauenswürdiger Eingabe `Maybe.None` zurück, statt zu panicken).
 
 ### `ReflectabilityVerdict` {#reflectabilityverdict}
 

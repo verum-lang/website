@@ -4,23 +4,22 @@ title: Mejores prácticas de pruebas
 description: "Documentación de Verum: Mejores prácticas de pruebas."
 locale: "es"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "b44f1f7f0374b51d"
+canonicalSha256: "ba62042d7cc738d8"
 slug: "/es/docs/guides/testing-best-practices"
 ---
 
 # Mejores prácticas de pruebas {#testing-best-practices}
 
 Una guía completa para escribir baterías de pruebas mantenibles, rápidas y *fiables*
-en Verum. Cada recomendación aquí está calibrada respecto al ejecutor
-distribuido: cada ejemplo compila y cada opción de línea de comandos en cada bloque
-de código existe hoy en el módulo `main`.
+en Verum. Cada recomendación aquí coincide con el ejecutor de pruebas: todos los
+atributos, aserciones y opciones de CLI mostrados en los ejemplos son compatibles con
+`verum test` y `verum bench`.
 
-:::tip{title="Verificado contra el binario `verum` actual"}
-Todas las llamadas de aserción, atributos y opciones de CLI mostrados a continuación han sido
-comprobados frente a la implementación en
-los módulos `test.rs,property.rs,bench.rs` y
-`core/base/panic.vr`. Las recetas de mocks con DI y snapshots están marcadas
-explícitamente como Stage-2; copiarlas y pegarlas hoy *no* compilará.
+:::tip{title="Basado en el ejecutor de pruebas `verum`"}
+Todas las llamadas de aserción, atributos y opciones de CLI mostrados a continuación
+corresponden a la implementación del ejecutor en `test.rs`, `property.rs` y `bench.rs`,
+junto con `core/base/panic.vr`. Los mocks basados en contextos utilizan enlaces estándar
+`provide` con implementaciones falsas definidas por el usuario.
 :::
 
 Para la interfaz de usuario (comandos, formatos de salida, base de datos de regresiones),
@@ -138,7 +137,7 @@ assert_eq(a, b, f"after compaction we expected idempotent merge: {a} vs {b}");
 │   ├── ¿La propiedad es "para TODAS las entradas en el dominio X, P se cumple"? →  @property
 │   ├── ¿Solo unos pocos casos concretos?                                      →  @test_case (parametrizar)
 │   └── ¿Un único caso elegido manualmente?                                    →  @test
-└── No (muta estado, dependiente de E/S, asíncrona, tipo aún no soportado por PBT)
+└── No (muta estado, dependiente de E/S, asíncrona, tipo no soportado por PBT)
     └── @test
 ```
 
@@ -262,7 +261,7 @@ de forma independiente y ves toda la superficie de fallos de una sola vez.
 
 ```verum
 @test
-@ignore(reason = "flaky on macOS — see #1234")
+@ignore(reason = "requires external platform fixture")
 fn deletes_directory_recursively() { … }
 ```
 
@@ -276,8 +275,8 @@ Ejecuta *solo* las ignoradas (p. ej., cuando estés clasificando la lista de pru
 verum test --ignored
 ```
 
-El argumento `reason` no se exige hoy sintácticamente — es prosa. Úsalo. Un
-`@ignore` desnudo es la pesadilla de quien mantenga el código en el futuro.
+El argumento `reason` es prosa opcional; inclúyelo siempre para que las pruebas
+omitidas sigan siendo autodocumentadas.
 
 ## Filtrado, coincidencia exacta y la vía de escape `--skip` {#filtering-exact-match-and-the-skip-escape-hatch}
 
@@ -511,15 +510,16 @@ Si la BD se ha vuelto inmanejable tras una refactorización:
 rm target/test/pbt-regressions.json   # bórrala; se regenera en el próximo fallo
 ```
 
-## Mocks y fakes (receta actual) {#mocks-and-fakes-today-s-recipe}
+## Mocks y fakes {#mocks-and-fakes}
 
-El sistema de contextos de Verum gestiona la inyección de dependencias. Hoy los mocks se
-escriben a mano; Stage-2 incluirá `test_provide` para mocking de primera clase.
+El sistema de contextos de Verum gestiona la inyección de dependencias directamente.
+Define una implementación falsa de un contexto y enlázala durante la prueba mediante
+`provide`:
 
 ```verum
 // producción
 fn fetch_profile(id: UserId) -> Result<Profile, Error> using [Database] {
-    let row = Database.query(f"select … from users where id = {id}")?;
+    let row = Database.query(f"select name, age from users where id = {id}")?;
     Profile.from_row(&row)
 }
 
@@ -527,16 +527,17 @@ fn fetch_profile(id: UserId) -> Result<Profile, Error> using [Database] {
 @test
 fn parses_full_profile() {
     let fake = FakeDatabase.with_rows([("alice", 30)]);
-    provide [Database = fake] {
+    provide Database = fake {
         let p = fetch_profile(UserId(1)).unwrap();
         assert_eq(p.name, "alice");
     }
 }
 ```
 
-Los bloques `provide [...]` acotan el mock; al salir se restaura el contexto
-`Database` de producción. Úsalo para pruebas deterministas que
-ejerciten `using [Logger]`, `using [Clock]`, `using [Random]`, etc.
+Un bloque con ámbito `provide Database = fake { ... }` enlaza el contexto falso
+para su cuerpo y restaura el proveedor exterior al salir. Usa este patrón para
+pruebas deterministas que ejerciten `using [Logger]`, `using [Clock]`,
+`using [Random]` y contextos similares.
 
 ## Antipatrones frecuentes {#common-anti-patterns}
 
@@ -575,8 +576,8 @@ estado.
 
 ### Desactivar una prueba inestable borrándola {#disabling-a-flaky-test-by-deletion}
 
-La prueba es el canario en la mina. No la mates. `@ignore(reason = "flaky on
-macOS — see #1234")` mantiene el fallo visible en `--list` y en las ejecuciones con
+La prueba es el canario en la mina. No la mates. `@ignore(reason = "requires external
+platform fixture")` mantiene el fallo visible en `--list` y en las ejecuciones con
 `--include-ignored` sin romper la CI. Luego *corrige el error.*
 
 ### Ocultar lógica en un auxiliar de prueba {#hiding-logic-in-a-test-helper}

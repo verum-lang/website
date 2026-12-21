@@ -4,22 +4,23 @@ title: Rendu
 description: "Cellules, tampons, calcul de différences, sortie synchronisée — comment une trame devient des octets pour le terminal."
 locale: "fr"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "69128a3397042a7d"
+canonicalSha256: "e0f5436ee5c5fc28"
 slug: "/fr/docs/stdlib/term/concepts/rendering"
 ---
 
 # Rendu {#rendering}
 
 Une `Frame` est une vue en écriture seule sur un `Buffer`. Un `Buffer` est une
-`List<Cell>` plate indexée par `y * width + x`. Chaque `Cell` stocke un groupe de graphèmes
+`List<RenderCell>` plate indexée par `y * width + x` (`core.term.render`
+réexporte `RenderCell` sous le nom `Cell`). Chaque cellule stocke un groupe de graphèmes
 étendu (texte UTF-8) ainsi que son `Style`.
 
-```
-struct Cell {
-    grapheme: Text,    // cluster étendu UAX #29, ex. "a", "👨‍👩‍👧", "ñ́"
+```verum
+public type RenderCell is {
+    grapheme: Text,    // cluster étendu UAX #29, ex. "a", "ñ", "漢"
     style:    Style,
     skip:     Bool,    // seconde cellule d'un cluster large
-}
+};
 ```
 
 ## Double tampon {#double-buffering}
@@ -83,8 +84,8 @@ requête DECRQM et affichent comme si elle n'existait pas.
 
 ## Largeurs de cellules (Unicode) {#cell-widths-unicode}
 
-`Cell.width()` est calculé par `grapheme_width()`, qui approxime UAX #11
-+ UTS #51 :
+`RenderCell.width()` (accessible via `Cell.width()`) est calculé par
+`grapheme_width()`, qui approxime UAX #11 + UTS #51 :
 
 * **0 colonne** — marques combinantes (Mn/Me, nombreux scripts), ZWJ, sélecteurs
   de variante, format BiDi, trait d'union conditionnel.
@@ -136,11 +137,11 @@ public fn create_graphics_renderer(
 
 ## Leviers de performance {#performance-knobs}
 
-* **Allocations.** `Buffer.new(w, h)` alloue une `List<Cell>` de taille
+* **Allocations.** `Buffer.new(w, h)` alloue une `List<RenderCell>` de taille
   `w * h` ; le redimensionnement est rare. Évitez de construire des `Buffer`s jetables par trame —
   mutez le tampon de la trame sur place.
 * **Ordre d'application du style.** `buf.set_style(rect, style)` modifie chaque cellule ;
-  préférez passer directement le style cible à `set_string` et `set_char`
+  préférez passer directement le style cible à `Buffer.set_string` et `RenderCell.set_char`
   pour éviter la seconde passe.
 * **Sensibilité du saut de ligne.** Si votre application redessine tout à l'identique
   à chaque trame, le chemin rapide au niveau ligne garantit qu'aucun octet n'est émis et que

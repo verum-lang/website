@@ -5,7 +5,7 @@ description: 基于能力与代际的引用（CBGR）—— Heap、Shared、分�
 status: partial
 locale: "zh"
 canonicalId: "stdlib/mem"
-canonicalSha256: "351090953f5ffef0"
+canonicalSha256: "69e5728ecc148c34"
 slug: "/zh/docs/stdlib/mem"
 ---
 
@@ -38,12 +38,12 @@ CBGR（基于能力与代际的引用）、三层引用模型以及分配器栈�
 | `allocator.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/allocator/` — 静态形态及通过 `Heap<T>` / `Shared<T>` 进行实时 `cbgr_alloc` 往返；跨边界 `realloc`、上下文分配器与完整 AOT 扫描仍为部分覆盖 |
 | `arena.vr` | Definition | partial | full | `core-tests/mem/arena/` — 常量、`ArenaConfig` 构造器（`default`、`fixed`、`custom`）、`ArenaError` 变体负载及实时分配生命周期 |
 | `segment.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/segment/` — Mimalloc 风格的 32 MiB 块 |
-| `heap.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/heap/` — 线程本地快速路径、实时 `Heap.new`、`HeapError` 变体、`HeapStats` 字段与 `From<SegmentError>` 转换 |
+| `heap.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/heap/` — 线程本地快速路径、实时 `Heap.new`、`HeapError` 变体、`HeapStats` 字段、`From<SegmentError>` 转换与基于操作系统熵源的指针编码密钥（`init_encoding_keys`、`encoding_keys_are_seeded`） |
 | `diagnostics.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/diagnostics/` — 只读观察器接口 |
 | `cap_audit.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/cap_audit/` — 能力转换事件 |
 | `cap_audit_ring.vr` | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/cap_audit_ring/` — 无锁 SPMC 环形缓冲区 |
 | `mem_raw.vr`（位于 `core.intrinsics.runtime`） | Definition | `--interp` ✓ · `--aot` ✓ | full | `memcpy_addr`/`memmove_addr`/`memset_addr`/`memcmp_addr`/`strlen`/`strcmp` 及原始读写原语 — 参见 `core-tests/intrinsics/` |
-| `mod.vr`（模块根） | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/mod/` — 模块根类型（`UseAfterFreeError`、`RevocationError`、`CbgrTier`）、执行层级访问器以及通过 `mount core.mem.{Name}` 进行的伞状重导出 |
+| `mod.vr`（模块根） | Definition | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/mod/` — 模块根类型（`UseAfterFreeError`、`RevocationError`、`CbgrTier`）、执行层级访问器以及通过 `mount core.mem.{Name}` 进行的伞状重导出（包括 `init_encoding_keys` 与 `encoding_keys_are_seeded`） |
 
 当单元、属性、集成与回归测试套件在两个层级上均通过后，模块即可晋级为 `--interp` ✓ · `--aot` ✓。
 
@@ -72,7 +72,7 @@ for x in xs.iter() { s = s + *x; }
 | `arena.vr` | `GenerationalArena<T>` — O(1) 批量失效 |
 | `segment.vr` | `Segment` — 32 MiB 虚拟内存区域，mimalloc 风格 |
 | `size_class.vr` | 73 个箱位的尺寸分级表（Mimalloc 风格）；`size_to_bin` / `bin_to_size` / `aligned_size` |
-| `heap.vr` | `LocalHeap` — 线程本地分配 |
+| `heap.vr` | `LocalHeap` — 线程本地分配；空闲链表指针编码密钥 `init_encoding_keys` / `encoding_keys_are_seeded` |
 | `diagnostics.vr` | 只读 `MemHeaderView` 观察器接口；`live_allocations` |
 | `cap_audit.vr` | `CapEvent` 能力转换事件类型 |
 | `cap_audit_ring.vr` | 用于 `CapEvent` 的无锁 SPMC 环形缓冲区；`record_revoke` / `record_attenuate` / `record_ref_*` / `record_gen_bump` |
@@ -641,6 +641,10 @@ init_thread_heap() -> Result<(), HeapError>
 shutdown_thread_heap()
 unsafe fn get_heap() -> Result<&mut LocalHeap, HeapError>;
 
+// 空闲链表指针编码密钥（由 `core.mem` 重导出）
+init_encoding_keys()
+encoding_keys_are_seeded() -> Bool
+
 // 分配（Tier 0：通过 CBGR `cbgr_alloc` 而非直接分配）
 heap_alloc(size: Int) -> Result<(&unsafe Byte, UInt32, UInt16), HeapError>
 heap_alloc_zeroed(size: Int) -> Result<(&unsafe Byte, UInt32, UInt16), HeapError>
@@ -653,6 +657,8 @@ get_heap_stats() -> HeapStats
 ```
 
 `heap_alloc` 返回 `(ptr, generation, epoch)`。对于 slab 分配，代数为该页的基础代数加上其槽位计数器。专用的巨型分配则从段头中获取这两个值。请将保存的代数与纪元传递给 `heap_free_validated`。每次堆操作会在调用期间借用当前线程的堆。通过 `get_heap` 获取可变引用的调用方必须在下一次堆操作或关闭之前释放该引用。首次分配会从操作系统获取当前线程 ID；若 ID 不可用，则产生 `ThreadIdUnavailable`。读取统计信息不会触动未初始化的堆。
+
+`init_encoding_keys()` 通过 `core.sys.common.random_bytes` 从操作系统熵源为进程堆指针编码密钥（`ENCODE_KEY`）播种，执行最多 2 次的有界非零重试，并使用原子比较交换（`AcqRel`/`Acquire`）完成安装。该调用是幂等的，且每个已初始化的 slab 页各自持有其选定的密钥，因此重试熵源不会使现有空闲链表指针失效。`encoding_keys_are_seeded() -> Bool` 是一个 1 位状态谓词，在不泄露任何密钥位的前提下报告进程堆指针编码密钥是否已完成播种。两个函数均由 `core.mem` 重导出。
 
 ### `HeapStats` {#heapstats}
 
@@ -761,7 +767,7 @@ implement RevocationError {
 
 ## 能力审计环形缓冲区 {#capability-audit-ring}
 
-CBGR 系统将每次能力状态转换记录为一条 `CapEvent`，并提交到一个无锁单生产者/多消费者（SPMC）环形缓冲区（`cap_audit_ring.vr`）中。观察者——如 panic 事后处理器、运行时监控器、未来的调试器 UI——通过 `recent(n)` 读取最近的事件。
+CBGR 系统将每次能力状态转换记录为一条 `CapEvent`，并提交到一个无锁单生产者/多消费者（SPMC）环形缓冲区（`cap_audit_ring.vr`）中。观察者——如 panic 事后处理器、运行时监控器以及调试器 UI——通过 `recent(n)` 读取最近的事件。
 
 ### `CapEventKind` — 6 变体标签 {#capeventkind-6-variant-tag}
 
@@ -837,7 +843,7 @@ commit(event: CapEvent) -> UInt64                // 写入器的共享尾指针
 
 ## 只读诊断接口 {#read-only-diagnostics}
 
-`core.mem.diagnostics` 是内省接口——不包含任何修改操作。供 panic 事后处理器、运行时监控器以及未来的调试器集成使用。
+`core.mem.diagnostics` 是内省接口——不包含任何修改操作。供 panic 事后处理器、运行时监控器以及调试器集成使用。
 
 ### `MemHeaderView` — 分配头快照 {#memheaderview-snapshot-of-an-allocation-header}
 
@@ -974,7 +980,7 @@ fn get_tier() -> UInt8         // 0 = VBC, 1 = 基线 JIT,
 - **解释器**：每次解引用都会通过 VBC 的 `Deref` / `DerefMut` 操作码执行软件检查 —— 这是默认安全的路径，因为解释器会无视引用的静态 CBGR 层级而校验每一个引用。
 - **AOT**：每个 CBGR 层级在 LLVM IR 中降级为不同的代码序列。Tier 0 引用会生成“加载-比较-分支”模式；经逃逸分析证明安全的 Tier 1 引用会被消除为直接加载（0 ns）；Tier 2 的 `&unsafe T` 引用直接编译为无检查的加载指令。
 
-两者之间目前不存在 JIT 层级；Verum 程序要么运行在解释器中，要么作为 AOT 编译的原生代码运行。`CbgrTier.BaselineJit`、`CbgrTier.OptimizingJit` 以及 `get_tier` 的返回值 `1` / `2` 目前是保留名称，没有任何代码会选择或返回它们 —— 请将非零层级视为“已编译”，而非“JIT 编译”。
+两者之间不存在 JIT 层级；Verum 程序要么运行在解释器中，要么作为 AOT 编译的原生代码运行。`CbgrTier.BaselineJit`、`CbgrTier.OptimizingJit` 以及 `get_tier` 的返回值 `1` / `2` 是既不会被选择也不会被返回的保留名称 —— 请将非零层级视为“已编译”，而非“JIT 编译”。
 
 ---
 

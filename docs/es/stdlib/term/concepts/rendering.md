@@ -4,22 +4,23 @@ title: Renderizado
 description: Celdas, búferes, diferencias, salida sincronizada — cómo un fotograma se convierte en bytes de terminal.
 locale: "es"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "69128a3397042a7d"
+canonicalSha256: "e0f5436ee5c5fc28"
 slug: "/es/docs/stdlib/term/concepts/rendering"
 ---
 
 # Renderizado {#rendering}
 
 Un `Frame` es una vista de solo escritura sobre un `Buffer`. Un `Buffer` es una
-`List<Cell>` plana indexada por `y * width + x`. Cada `Cell` almacena un grupo
+`List<RenderCell>` plana indexada por `y * width + x` (`core.term.render`
+reexporta `RenderCell` como `Cell`). Cada celda almacena un grupo
 de grafemas extendido (texto UTF-8) más su `Style`.
 
-```
-struct Cell {
-    grapheme: Text,    // grupo extendido UAX #29, p. ej. "a", "👨‍👩‍👧", "ñ́"
+```verum
+public type RenderCell is {
+    grapheme: Text,    // grupo extendido UAX #29, p. ej. "a", "ñ", "漢"
     style:    Style,
     skip:     Bool,    // segunda celda de un grupo ancho
-}
+};
 ```
 
 ## Doble búfer {#double-buffering}
@@ -83,8 +84,8 @@ DECRQM y renderizan como si no existiera.
 
 ## Anchuras de celda (Unicode) {#cell-widths-unicode}
 
-`Cell.width()` se calcula mediante `grapheme_width()`, que aproxima UAX #11
-+ UTS #51:
+`RenderCell.width()` (accesible como `Cell.width()`) se calcula mediante
+`grapheme_width()`, que aproxima UAX #11 + UTS #51:
 
 * **0 columnas** — marcas combinantes (Mn/Me, muchos sistemas de escritura), ZWJ, selectores
   de variación, formato BiDi, guion blando.
@@ -136,11 +137,11 @@ public fn create_graphics_renderer(
 
 ## Ajustes de rendimiento {#performance-knobs}
 
-* **Asignaciones.** `Buffer.new(w, h)` asigna una `List<Cell>` de tamaño
+* **Asignaciones.** `Buffer.new(w, h)` asigna una `List<RenderCell>` de tamaño
   `w * h`; cambiar de tamaño es infrecuente. Evite crear `Buffer` desechables por fotograma:
   mute el búfer del fotograma en su lugar.
 * **Orden de aplicación de estilo.** `buf.set_style(rect, style)` parchea cada celda;
-  prefiera pasar el estilo objetivo directamente a `set_string` y `set_char`
+  prefiera pasar el estilo objetivo directamente a `Buffer.set_string` y `RenderCell.set_char`
   para omitir la segunda pasada.
 * **Sensibilidad al salto de fila.** Si su aplicación vuelve a dibujar todo de forma idéntica
   en cada fotograma, la ruta rápida a nivel de fila garantiza que se emitan cero bytes y

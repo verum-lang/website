@@ -4,16 +4,16 @@ title: 测试最佳实践
 description: "Verum 文档：测试最佳实践。"
 locale: "zh"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "b44f1f7f0374b51d"
+canonicalSha256: "ba62042d7cc738d8"
 slug: "/zh/docs/guides/testing-best-practices"
 ---
 
 # 测试最佳实践 {#testing-best-practices}
 
-一份在 Verum 中编写可维护、高速且*值得信赖*的测试套件的全面指南。本页的每条建议均已对照已交付的测试运行器校准——所有示例均可编译，且每个代码块中的每个参数标志均已在 `main` 模块中真实存在。
+一份在 Verum 中编写可维护、高速且*值得信赖*的测试套件的全面指南。本页的每条建议均与测试运行器保持一致——示例中展示的所有属性、断言与 CLI 标志均受 `verum test` 和 `verum bench` 支持。
 
-:::tip{title="已针对当前 `verum` 二进制文件核验"}
-下文展示的所有断言调用、属性与 CLI 标志均已对照 `test.rs,property.rs,bench.rs` 模块及 `core/base/panic.vr` 中的实现完成核验。依赖注入 mock 与快照测试方案已明确标注为 Stage-2 特性；今天直接复制粘贴这些片段将*无法*编译。
+:::tip{title="以 `verum` 测试运行器为依据"}
+下文展示的所有断言调用、属性与 CLI 标志均对应于 `test.rs`、`property.rs` 和 `bench.rs` 中的运行器实现及 `core/base/panic.vr`。基于上下文的 mock 使用标准的 `provide` 绑定配合用户自定义的伪造实现。
 :::
 
 有关面向用户的命令表面（命令、输出格式、回归数据库），请参见 **[工具链 → 测试](/zh/docs/tooling/testing)** 与 **[工具链 → 属性测试](/zh/docs/tooling/property-testing)**。本页聚焦于*如何用好它们*。
@@ -114,7 +114,7 @@ assert_eq(a, b, f"after compaction we expected idempotent merge: {a} vs {b}");
 │   ├── 性质是否为“对域 X 中的所有输入，P 均成立”？   →  @property
 │   ├── 仅需少量特定用例？                            →  @test_case（参数化）
 │   └── 单个手动挑选的用例？                          →  @test
-└── 否（变更状态、IO 密集、异步、或 PBT 尚不支持的类型）
+└── 否（变更状态、IO 密集、异步、或 PBT 不支持的类型）
     └── @test
 ```
 
@@ -231,7 +231,7 @@ fn char_counts() {
 
 ```verum
 @test
-@ignore(reason = "flaky on macOS — see #1234")
+@ignore(reason = "requires external platform fixture")
 fn deletes_directory_recursively() { … }
 ```
 
@@ -245,7 +245,7 @@ verum test --include-ignored
 verum test --ignored
 ```
 
-目前不会强制检查 `reason` 参数——它属于说明性文字。请务必填写。一个不写原因的裸 `@ignore` 会成为未来维护者的噩梦。
+`reason` 参数为可选的说明性文字；请务必填写，以保持被跳过测试的自文档化。
 
 ## 过滤、精确匹配与 `--skip` 逃生舱 {#filtering-exact-match-and-the-skip-escape-hatch}
 
@@ -445,14 +445,14 @@ jq -e '.results[] | select(.regressed == true) | empty' diff.json
 rm target/test/pbt-regressions.json   # 清空；下次出现失败时会自动重建
 ```
 
-## Mock 与伪造实现（当前方案） {#mocks-and-fakes-today-s-recipe}
+## Mock 与伪造实现 {#mocks-and-fakes}
 
-Verum 的上下文系统负责处理依赖注入。目前的 mock 需要手工编写——Stage-2 将交付 `test_provide` 以提供一等 mock 支持。
+Verum 的上下文系统直接负责处理依赖注入。为上下文定义一个伪造实现，并在测试期间使用 `provide` 进行绑定：
 
 ```verum
 // 生产代码
 fn fetch_profile(id: UserId) -> Result<Profile, Error> using [Database] {
-    let row = Database.query(f"select … from users where id = {id}")?;
+    let row = Database.query(f"select name, age from users where id = {id}")?;
     Profile.from_row(&row)
 }
 
@@ -460,14 +460,14 @@ fn fetch_profile(id: UserId) -> Result<Profile, Error> using [Database] {
 @test
 fn parses_full_profile() {
     let fake = FakeDatabase.with_rows([("alice", 30)]);
-    provide [Database = fake] {
+    provide Database = fake {
         let p = fetch_profile(UserId(1)).unwrap();
         assert_eq(p.name, "alice");
     }
 }
 ```
 
-`provide [...]` 代码块界定了 mock 的作用域；退出作用域时，生产环境的 `Database` 会自动恢复。利用这一机制可为使用 `using [Logger]`、`using [Clock]`、`using [Random]` 等的代码编写确定性测试。
+带作用域的 `provide Database = fake { ... }` 代码块会在其作用域内绑定伪造上下文，退出时自动恢复外层提供者。利用这一模式可为使用 `using [Logger]`、`using [Clock]`、`using [Random]` 等类似上下文的代码编写确定性测试。
 
 ## 常见反模式 {#common-anti-patterns}
 
@@ -499,7 +499,7 @@ fn bigsum() {
 
 ### 直接删除不稳定的测试 {#disabling-a-flaky-test-by-deletion}
 
-不稳定的测试是金丝雀（预警信号），不要杀掉它。使用 `@ignore(reason = "flaky on macOS — see #1234")` 可以让该失败项在 `--list` 和 `--include-ignored` 运行中保持可见，同时不阻塞 CI。然后去*修复那个 Bug*。
+不稳定的测试是金丝雀（预警信号），不要杀掉它。使用 `@ignore(reason = "requires external platform fixture")` 可以让该失败项在 `--list` 和 `--include-ignored` 运行中保持可见，同时不阻塞 CI。然后去*修复那个 Bug*。
 
 ### 在测试辅助函数中隐藏分支逻辑 {#hiding-logic-in-a-test-helper}
 

@@ -5,7 +5,7 @@ description: "Références générationnelles à capacités (CBGR) — Heap, Sha
 status: partial
 locale: "fr"
 canonicalId: "stdlib/mem"
-canonicalSha256: "351090953f5ffef0"
+canonicalSha256: "69e5728ecc148c34"
 slug: "/fr/docs/stdlib/mem"
 ---
 
@@ -42,12 +42,12 @@ Le tableau reflète le cycle de vie `@arch_module` déclaré dans chaque fichier
 | `allocator.vr` | Definition | `--interp` ✓ · `--aot` en attente | full | `core-tests/mem/allocator/` — formes statiques et allers-retours `cbgr_alloc` en direct via `Heap<T>` / `Shared<T>` ; `realloc` inter-frontières, allocateur contextuel et balayages AOT complets restent partiels |
 | `arena.vr` | Definition | partiel | full | `core-tests/mem/arena/` — constantes, constructeurs de `ArenaConfig` (`default`, `fixed`, `custom`), charges des variantes de `ArenaError` et cycle de vie d’allocation en direct |
 | `segment.vr` | Definition | `--interp` ✓ · `--aot` en attente | full | `core-tests/mem/segment/` — segments de 32 Mio à la Mimalloc |
-| `heap.vr` | Definition | `--interp` ✓ · `--aot` en attente | full | `core-tests/mem/heap/` — chemin rapide local au thread, `Heap.new` en direct, variantes de `HeapError`, champs de `HeapStats` et conversion `From<SegmentError>` |
+| `heap.vr` | Definition | `--interp` ✓ · `--aot` en attente | full | `core-tests/mem/heap/` — chemin rapide local au thread, `Heap.new` en direct, variantes de `HeapError`, champs de `HeapStats`, conversion `From<SegmentError>` et clés d’encodage de pointeurs fondées sur l’entropie du système (`init_encoding_keys`, `encoding_keys_are_seeded`) |
 | `diagnostics.vr` | Definition | `--interp` ✓ · `--aot` en attente | full | `core-tests/mem/diagnostics/` — surface d’observation en lecture seule |
 | `cap_audit.vr` | Definition | `--interp` ✓ · `--aot` en attente | full | `core-tests/mem/cap_audit/` — événements de transition de capacité |
 | `cap_audit_ring.vr` | Definition | `--interp` ✓ · `--aot` en attente | full | `core-tests/mem/cap_audit_ring/` — anneau SPMC sans verrou |
 | `mem_raw.vr` (dans `core.intrinsics.runtime`) | Definition | `--interp` ✓ · `--aot` ✓ | full | `memcpy_addr`/`memmove_addr`/`memset_addr`/`memcmp_addr`/`strlen`/`strcmp` et primitives brutes de lecture/écriture — voir `core-tests/intrinsics/` |
-| `mod.vr` (racine du module) | Definition | `--interp` ✓ · `--aot` en attente | full | `core-tests/mem/mod/` — types racine du module (`UseAfterFreeError`, `RevocationError`, `CbgrTier`), accesseurs de niveau d’exécution et réexportations globales via `mount core.mem.{Name}` |
+| `mod.vr` (racine du module) | Definition | `--interp` ✓ · `--aot` en attente | full | `core-tests/mem/mod/` — types racine du module (`UseAfterFreeError`, `RevocationError`, `CbgrTier`), accesseurs de niveau d’exécution et réexportations globales (dont `init_encoding_keys` et `encoding_keys_are_seeded`) via `mount core.mem.{Name}` |
 
 Les modules passent à `--interp` ✓ · `--aot` ✓ dès que les suites unitaires, de propriétés, d’intégration et de régression réussissent sur les deux niveaux.
 
@@ -79,7 +79,7 @@ utilisée. Voir la suite de conformité de chaque module dans `core-tests/mem/` 
 | `arena.vr` | `GenerationalArena<T>` — invalidation en masse en O(1) |
 | `segment.vr` | `Segment` — régions virtuelles de 32 Mio, à la mimalloc |
 | `size_class.vr` | Table de classes de taille à 73 tranches (à la Mimalloc) ; `size_to_bin` / `bin_to_size` / `aligned_size` |
-| `heap.vr` | `LocalHeap` — allocation locale au thread |
+| `heap.vr` | `LocalHeap` — allocation locale au thread ; clés d’encodage de pointeurs de liste libre `init_encoding_keys` / `encoding_keys_are_seeded` |
 | `diagnostics.vr` | Surface d’observation `MemHeaderView` en lecture seule ; `live_allocations` |
 | `cap_audit.vr` | Type d’événement de transition de capacité `CapEvent` |
 | `cap_audit_ring.vr` | Tampon circulaire SPMC sans verrou pour `CapEvent` ; `record_revoke` / `record_attenuate` / `record_ref_*` / `record_gen_bump` |
@@ -759,6 +759,10 @@ init_thread_heap() -> Result<(), HeapError>
 shutdown_thread_heap()
 unsafe fn get_heap() -> Result<&mut LocalHeap, HeapError>;
 
+// Clés d’encodage de pointeurs de liste libre (réexportées depuis `core.mem`)
+init_encoding_keys()
+encoding_keys_are_seeded() -> Bool
+
 // Allocation (Niveau 0 : via CBGR `cbgr_alloc` plutôt que directement)
 heap_alloc(size: Int) -> Result<(&unsafe Byte, UInt32, UInt16), HeapError>
 heap_alloc_zeroed(size: Int) -> Result<(&unsafe Byte, UInt32, UInt16), HeapError>
@@ -771,6 +775,8 @@ get_heap_stats() -> HeapStats
 ```
 
 `heap_alloc` renvoie `(ptr, generation, epoch)`. Pour une allocation dans un slab, la génération est la génération de base de la page augmentée de son compteur d’emplacements. Une allocation géante dédiée extrait les deux valeurs depuis l’en-tête de segment. Passez la génération et l’époque enregistrées à `heap_free_validated`. Chaque opération sur le tas emprunte le tas du thread courant pendant la durée de l’appel. Un appelant qui prend une référence mutable avec `get_heap` doit la libérer avant la prochaine opération sur le tas ou l’arrêt. La première allocation obtient l’identifiant du thread courant auprès du système d’exploitation. Un identifiant indisponible produit `ThreadIdUnavailable`. La lecture des statistiques laisse intact un tas non initialisé.
+
+`init_encoding_keys()` ensemence la clé d’encodage des pointeurs du tas du processus (`ENCODE_KEY`) à partir de la source d’entropie du système d’exploitation via `core.sys.common.random_bytes`, avec au plus 2 tentatives bornées pour obtenir une clé non nulle et installation par comparaison-et-échange atomique (`AcqRel`/`Acquire`). L’appel est idempotent et chaque page slab initialisée possède sa propre clé choisie, de sorte que réessayer la source d’entropie ne peut pas invalider des liens existants de liste libre. `encoding_keys_are_seeded() -> Bool` est un prédicat d’état sur 1 bit indiquant si la clé d’encodage des pointeurs du tas du processus a été ensemencée, sans divulguer aucun bit de clé. Les deux fonctions sont réexportées depuis `core.mem`.
 
 ### `HeapStats` {#heapstats}
 
@@ -890,7 +896,7 @@ implement RevocationError {
 Le système CBGR enregistre chaque transition d’état de capacité sous forme de
 `CapEvent` et l’inscrit dans un anneau sans verrou à producteur unique / consommateurs
 multiples (`cap_audit_ring.vr`). Les observateurs — gestionnaires de panique post-mortem,
-moniteurs d’exécution, futures interfaces de débogage — lisent les événements récents
+moniteurs d’exécution et interfaces de débogage — lisent les événements récents
 via `recent(n)`.
 
 ### `CapEventKind` — étiquette à 6 variantes {#capeventkind-6-variant-tag}
@@ -976,7 +982,7 @@ commit(event: CapEvent) -> UInt64                // queue partagée des écrivai
 
 `core.mem.diagnostics` est la surface d’introspection — aucune opération
 mutante. Utilisée par les gestionnaires de panique post-mortem, les moniteurs d’exécution
-et les futures intégrations de débogueur.
+et les intégrations de débogueur.
 
 ### `MemHeaderView` — instantané d’un en-tête d’allocation {#memheaderview-snapshot-of-an-allocation-header}
 
@@ -1147,7 +1153,7 @@ est produit, et non sur le fait qu’il s’exécute :
 Il n’existe pas de niveau JIT intermédiaire ; un programme Verum s’exécute soit dans
 l’interpréteur, soit en code natif compilé AOT. `CbgrTier.BaselineJit`,
 `CbgrTier.OptimizingJit` ainsi que les valeurs `1` / `2` de `get_tier` sont des noms
-réservés que rien ne sélectionne ni ne renvoie aujourd’hui — traitez un niveau non nul comme
+réservés qui ne sont ni sélectionnés ni renvoyés — traitez un niveau non nul comme
 « compilé », et non comme « compilé par JIT ».
 
 ---

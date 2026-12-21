@@ -5,7 +5,7 @@ description: "V-LLSI カーネルブートストラップ — 直接システム
 status: partial
 locale: "ja"
 canonicalId: "stdlib/sys"
-canonicalSha256: "ee6bac3f018702ff"
+canonicalSha256: "e348697120c53ca9"
 slug: "/ja/docs/stdlib/sys"
 ---
 
@@ -105,11 +105,13 @@ fn sync_directory(path: &[Byte]) -> Result<(), OSError>
 fn try_lock_region(fd: FileDesc, kind: FcntlLockKind, start: Int, len: Int) -> Result<(), OSError>
 fn unlock_region(fd: FileDesc, start: Int, len: Int) -> Result<(), OSError>
 
-// 暗号学的乱数 — getrandom / SecRandomCopyBytes / BCryptGenRandom
+// 暗号学的乱数 — getrandom (Linux) / safe_getentropy (macOS) / BCryptGenRandom (Windows)
 fn random_bytes(buf: &mut [Byte]) -> Result<(), OSError>
 ```
 
 すべてのラッパーは `IntrinsicHint.RequiresPermission` を持ちます。ケイパビリティチェックは呼び出し側の責任です（通常は `sys.permissions` を経由します）。エラーは生の errno とローカライズされたメッセージを含む**型付きの `OSError`** です。
+
+`random_bytes(buf)` はプラットフォームの CSPRNG から `buf` を満たします。Linux では `EINTR` を再試行する直接の `getrandom(2)` システムコール、macOS では 256 バイト単位の `core.sys.darwin.libsystem.safe_getentropy`、Windows では `BCryptGenRandom` を使用します。`safe_getentropy(buf: &unsafe Byte, len: Int) -> Result<(), OSError>` は Tier 0 と Tier 1 AOT の両方で `@intrinsic("sys_getentropy", buf, len)` を介してディスパッチされ、`0 <= len <= 256` および `len > 0` のときの非ヌル `buf` を検証します。Tier 1 AOT では、`verum_sys_getentropy` はターゲットトリプルに応じた OS エントロピー（Darwin の `__error` 付き `getentropy`、Linux の `-EINTR` を再試行する直接インライン `SYS_GETRANDOM` システムコールループ、Windows の `ProcessPrng`、未対応ターゲットでは `-ENOSYS`）を取得し、ゼロ埋めフォールバックも文書化された OS ABI 外の libc 依存も持ちません。
 
 ## ページアラインメント {#page-alignment}
 
@@ -668,7 +670,7 @@ implement RawUdpSocket {
 
 ## モジュールステータス {#module-status}
 
-各 `core.sys.*` モジュールは明示的な適合性ステータスを持ち、現在信頼できる部分とまだ開発中の部分を把握できるようになっています。このステータスは、`verum test --interp`（Tier 0 VBC（Verum バイトコード）インタプリタ）および `verum test --aot`（Tier 1 LLVM AOT）の両方で `core-tests/sys/<module>/` によって検証された、モジュールの API サーフェスに対する真理値表です。
+各 `core.sys.*` モジュールは明示的な適合性ステータスを持ち、サーフェスのどの部分が適合性テスト済みで、どの部分が部分実装のままであるかを確認できます。このステータスは、`verum test --interp`（Tier 0 VBC（Verum バイトコード）インタプリタ）および `verum test --aot`（Tier 1 LLVM AOT）の両方で `core-tests/sys/<module>/` によって検証された、モジュールの API サーフェスに対する真理値表です。
 
 | ステータス | 意味 |
 |---|---|
@@ -693,13 +695,13 @@ implement RawUdpSocket {
 | `process_native.vr`| **partial** | [core-tests/sys/process_native](https://github.com/verum-lang/verum/tree/main/core-tests/sys/process_native) — ユニット、プロパティ、統合、回帰の各スイート。SpawnResult レコード構築＋ 8 通りのキャプチャ設定（2^3 の Bool 三つ組）にわたる全フィールド射影の恒等性、-1 fd センチネルと有効 fd の互いに素、カスタム ForkOutcome ADT を通じた fork(2) pid の三分法、SpawnResult × List<SpawnResult> フリート反復＋ Result<SpawnResult, Text> エラーファネル＋ 4 バリアント CaptureMode ディスパッチ＋ Maybe<SpawnResult> リフトをカバーします。ライブシステムコールサーフェス（native_spawn / native_kill / native_fd_write_all / native_fd_read_chunk）＋ Windows パスは保留中です。 |
 | `context_ops.vr`   | **partial** | [core-tests/sys/context_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/context_ops) — `TLS_SLOT_COUNT`、ラッパーリターンをまたぐ `tls_set`/`tls_get` の永続性、`context_provide`/`context_get`/`context_end` の DI 三つ組、および `defer_depth` 追跡が `--interp` 下でパスします。`defer_execute` コールバック呼び出しは引き続き Tier-1 AOT のみです。 |
 | `signal.vr`        | **partial** | [core-tests/sys/signal](https://github.com/verum-lang/verum/tree/main/core-tests/sys/signal) — macOS インタプリタはプロセスコールバックおよびスコープ付き登録へ実際のシグナルを配信します。ネイティブの macOS 実行可能ファイルは、無視（ignored）およびデフォルト（default）のディスポジションもサポートします。[シグナル処理](./signal.md) |
-| `fs_watch.vr`      | **partial** | [core-tests/sys/fs_watch](https://github.com/verum-lang/verum/tree/main/core-tests/sys/fs_watch) — FsEventKind 5 バリアント（Created/Modified/Deleted/Renamed/AttribChanged）＋ Clone 実装＋ FsEvent レコードラウンドトリップが固定されています。統合スイートには、網羅的な 5 バリアントディスパッチ＋ `is_content_mutation` 述語（Created/Modified/Deleted 対 Renamed/AttribChanged）＋ List<FsEvent> 上での `events.iter().filter(content_mutation).count()` 簡約＋バリアントパターンのラウンドトリップ恒等性が含まれます。FsWatcher.new() / add / remove / wait はカバーされて**いません**。その理由はフィクスチャの欠如ではなく、`FsWatcher.new()` がファイルシステム操作に到達する前に未解決のクロスモジュールスタブによってインタプリタ上でパニックするためです。実測済み。上記の注意ボックスを参照してください。 |
+| `fs_watch.vr`      | **partial** | [core-tests/sys/fs_watch](https://github.com/verum-lang/verum/tree/main/core-tests/sys/fs_watch) — FsEventKind 5 バリアント（Created/Modified/Deleted/Renamed/AttribChanged）＋ Clone 実装＋ FsEvent レコードラウンドトリップが固定されています。統合スイートには、網羅的な 5 バリアントディスパッチ＋ `is_content_mutation` 述語（Created/Modified/Deleted 対 Renamed/AttribChanged）＋ List<FsEvent> 上での `events.iter().filter(content_mutation).count()` 簡約＋バリアントパターンのラウンドトリップ恒等性が含まれます。FsWatcher.new() / add / remove / wait はカバーされて**いません**。その理由はフィクスチャの欠如ではなく、`FsWatcher.new()` がファイルシステム操作に到達する前に未解決のクロスモジュールスタブによってインタプリタ上でパニックするためです。上記の注意ボックスを参照してください。 |
 | `io_engine.vr`     | **partial** | [core-tests/sys/io_engine](https://github.com/verum-lang/verum/tree/main/core-tests/sys/io_engine) — EngineDuration 環代数（from/as スケーリング、飽和加算/減算、恒等法則）＋ Fd 分割（valid ↔ raw >= 0）＋ Fd.INVALID = -1 ＋ TimeSpec レコードがエンドツーエンドで固定されています。統合スイートには、MAX クランプでの saturating_add ＋複合サブ秒値にわたる EngineDuration ↔ TimeSpec ラウンドトリップ＋ Fd × Maybe open(2) ファネル＋ List 上の畳み込みによる EngineDuration 最大値パターン＋ Maybe パターンマッチを介した TimeSpec リフトが含まれます。IOEngine プロトコルラウンドトリップ＋ CompletionOp 18 バリアント＋ Port/BoundPort 篩検証＋ RawSocketAddr V4/V6 は保留中です。 |
 | `init.vr`          | **partial** | [core-tests/sys/init](https://github.com/verum-lang/verum/tree/main/core-tests/sys/init) — InitError 6 バリアント（TlsFailed/ContextFailed/AllocatorFailed/PanicHandlerFailed/AlreadyInitialized/NotInitialized）＋ Eq 法則（反射律 / 対称律 / ペイロード考慮）＋ `.message` 内容が固定されています。`verum_init` / `verum_shutdown` / `panic_impl` は保留中です（ブートストラップ時＋終了時のものであり、プロセス内テストの対象外）。 |
 | `durability.vr`    | **partial** | [core-tests/sys/durability](https://github.com/verum-lang/verum/tree/main/core-tests/sys/durability) — 意図名付き再エクスポート（`full_fsync` / `data_only_fsync` / `sync_directory` / `pread` / `pwrite`）が `public mount core.sys.common.X` チェーン経由で解決されます。無効 fd のスイープにより、full_fsync ＋ data_only_fsync にわたるエラーファネル（無効 fd に対する `Result<(), OSError>`）が固定されています。正常系ラウンドトリップ＋ pread/pwrite/sync_directory の CBGR バイトスライスは保留中です。 |
 | `locking/mod.vr` | **partial** | [core-tests/sys/locking](https://github.com/verum-lang/verum/tree/main/core-tests/sys/locking) — `FileLockKind`、`LockRegion`、および `LockError` のデータ契約がカバーされています。領域法則には反射律、対称律、互いに素、隣接、1 バイト重複、および `-1` EOF センチネルが含まれます。ライブの `try_lock`/`unlock` ラウンドトリップには fd フィクスチャが必要です。 |
 | **`darwin/errno`** | **complete** | [core-tests/sys/darwin/errno](https://github.com/verum-lang/verum/tree/main/core-tests/sys/darwin/errno) — 正規の BSD errno 値（`EAGAIN=35`、`EWOULDBLOCK` エイリアス、`ENOENT=2` 共通）、互いに素性を備えた分類述語、および `Int` 全体に対する全域性チェック。 |
-| **`darwin/libsystem`** | **partial** | [core-tests/sys/darwin/libsystem](https://github.com/verum-lang/verum/tree/main/core-tests/sys/darwin/libsystem) — POSIX/BSD 定数（`O_*`、`PROT_*`、`MAP_*`、`SEEK_*`、`MADV_*`、`CLOCK_*`）、`PROT_*` の 2 のべき乗代数、`SEEK` 分割、および Darwin 固有フラグ（`O_CREAT=0x200`、`MAP_ANON=0x1000`、`O_CLOEXEC=0x1000000`）。ライブ FFI は保留中です。 |
+| **`darwin/libsystem`** | **partial** | [core-tests/sys/darwin/libsystem](https://github.com/verum-lang/verum/tree/main/core-tests/sys/darwin/libsystem) — POSIX/BSD 定数（`O_*`、`PROT_*`、`MAP_*`、`SEEK_*`、`MADV_*`、`CLOCK_*`）、`PROT_*` の 2 のべき乗代数、`SEEK` 分割、Darwin 固有フラグ（`O_CREAT=0x200`、`MAP_ANON=0x1000`、`O_CLOEXEC=0x1000000`）、および `@intrinsic("sys_getentropy", buf, len)` 経由の `safe_getentropy`。残りのライブ FFI ラッパーは部分的です。 |
 | **`darwin/mach`** | **partial** | [core-tests/sys/darwin/mach](https://github.com/verum-lang/verum/tree/main/core-tests/sys/darwin/mach) — `KERN_*`（`0..=14`、`KERN_ABORTED=14`）、`VM_PROT_*` 3 ビット 2 のべき乗（`DEFAULT=READ\|WRITE=3`、`ALL=7`）、および `KernReturn(Int32)` 幅チェック。ライブ Mach FFI は保留中です。 |
 | **`darwin/thread`** | **partial** | ネイティブ macOS 上では、`DarwinThread.spawn` が独自の TLS を持つ新しい pthread 上で同期コールバックを実行します。呼び出し側はワーカーが使用する間、不透明引数を生存させておく必要があります。`join()` はワーカーの結果を返し、2 回目の join は `DarwinThreadError.AlreadyJoined` を返します。キャプチャを持つコールバックはスレッド作成前に `DarwinThreadError.CapturedCallback` を返します。インタプリタは分離された pthread 実行が未サポートであることを報告します。[適合性スイート](https://github.com/verum-lang/verum/tree/main/core-tests/sys/darwin/thread) |
 | **`darwin/time`** | **partial** | [core-tests/sys/darwin/time](https://github.com/verum-lang/verum/tree/main/core-tests/sys/darwin/time) — `CLOCK_*_ID` 定数（`MONOTONIC=6`、Linux の `1` とは異なる）、ペアワイズ相異性、およびカーネル範囲境界。ライブクロックリーダーは保留中です。 |
@@ -1020,7 +1022,7 @@ mount core.sys.durability.{full_fsync, sync_directory};
 - すべての `Syscall` カテゴリ組み込み関数はこのヒントを持ちます。ヒントなしで新しく追加されたものはレジストリ構築時に明確に失敗します。
 - たまたま `IoEffect` を持つ `Time`、`Platform`、`Logging` の組み込み関数は、`RequiresPermission` を持っては**なりません**。これらをゲートすると、セキュリティ上の利点がないにもかかわらず（呼び出し側制御のリソースターゲットが存在しないため）、すべての `print()` と `monotonic_nanos()` が権限ルータを通過することになってしまいます。
 
-コード生成側の権限チェック挿入（`(scope, target)` ごとのキャッシングを含む）は未実装です。
+コード生成側の権限チェック挿入（`(scope, target)` ごとのキャッシングを含む）は現在ローワリングで有効になっていません。
 
 ## プラットフォーム固有モジュール {#platform-specific-modules}
 
@@ -1073,10 +1075,11 @@ type SpinLock is { ... };
 ```verum
 mount sys.darwin;
 
-// libSystem.B FFI
+// libSystem.B FFI と OS エントロピーラッパー
 @extern("C") fn malloc(size: Int) -> *mut Byte
 @extern("C") fn free(ptr: *mut Byte)
 @extern("C") fn read(fd: Int, buf: *mut Byte, n: Int) -> Int
+public fn safe_getentropy(buf: &unsafe Byte, len: Int) -> Result<(), OSError> // @intrinsic("sys_getentropy", buf, len)
 
 // Mach
 type mach_port_t is UInt32;

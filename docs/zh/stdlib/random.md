@@ -5,7 +5,7 @@ description: "同一名称下的两种随机性，让开发者在 mount 行上�
 status: partial
 locale: "zh"
 canonicalId: "stdlib/random"
-canonicalSha256: "69746090962eba86"
+canonicalSha256: "62a88dd7f1d1fe86"
 slug: "/zh/docs/stdlib/random"
 ---
 
@@ -28,14 +28,16 @@ slug: "/zh/docs/stdlib/random"
 
 ## `core.random.secure` {#core-random-secure}
 
-本库中所有需要随机性的密码学原语都会调用运行时内建函数 `verum.rng.fill_secure`。它按平台分别绑定至：
+`core.random.secure` 通过运行时内建函数 `@intrinsic("random_u64")` 从操作系统 CSPRNG 获取熵，在 Tier 1 AOT 中按目标三元组（target triple）降级为：
 
-- **Linux / Android** → `getrandom(2)` 系统调用。
-- **macOS / iOS** → `arc4random_buf`（由 ChaCha20 支撑的 CSPRNG）。
-- **Windows** → `BCryptGenRandom(BCRYPT_USE_SYSTEM_PREFERRED_RNG)`。
-- **BSD 系列** → `getrandom(2)` 或 `arc4random_buf`。
+- **Linux** → 直接调用 `getrandom(2)` 系统调用并在遇到 `EINTR` 时重试（不依赖 libc）。
+- **macOS** → 通过 `libSystem` 调用 `getentropy(3)`。
+- **Windows** → `ProcessPrng`。
+- **其他目标** → 直接中止进程（不提供回退随机源）。
 
-这些均为内核/操作系统级 CSPRNG，会从硬件熵源（x86 上的 RDRAND、ARM 上的 `arch_get_random_*`、PMU 随机性、物理中断）重新播种，并满足 `NIST SP 800-90B` 随机比特生成器要求。
+需要可返回错误的字节切片熵源抽取的底层运行时与分配器代码（例如 `core.mem.init_encoding_keys` 中的堆指针编码密钥播种）会调用 `core.sys.common.random_bytes(buf: &mut [Byte]) -> Result<(), OSError>`。在 Linux 上该函数发起直接 `getrandom(2)` 系统调用；在 Windows 上调用 `BCryptGenRandom`；在 macOS 上通过 `core.sys.darwin.libsystem.safe_getentropy(buf, len)` 以 256 字节分块获取，而 `safe_getentropy` 在 Tier 0 与 Tier 1 AOT 中均经由 `@intrinsic("sys_getentropy", buf, len)` 分派（校验 `0 <= len <= 256` 且当 `len > 0` 时 `buf` 非空）。在 Tier 1 AOT 中，`verum_sys_getentropy` 按目标三元组使用真实操作系统熵源——Darwin 上为 `getentropy` 与 `__error`，Linux 上为在 `-EINTR` 时重试的直接内联 `SYS_GETRANDOM` 系统调用循环，Windows 上为 `ProcessPrng`，不支持的目标返回 `-ENOSYS`——不包含任何清零占位实现，也不在既定操作系统 ABI 之外引入 libc。
+
+这些操作系统 CSPRNG 会从硬件熵源（x86 上的 RDRAND、ARM 上的 `arch_get_random_*`、PMU 随机性、物理中断）重新播种，并满足 `NIST SP 800-90B` 随机比特生成器要求。
 
 ### 当你需要随机字节时 {#when-you-need-random-bytes}
 
@@ -45,40 +47,33 @@ slug: "/zh/docs/stdlib/random"
 - `ml_kem_keygen(variant)` — 使用 CSPRNG。
 - `ml_dsa_sign(...)` — 使用 CSPRNG 进行对冲签名（hedged signing）。
 
-如果你确实需要原始随机字节（例如为库未直接支持的协议生成随机数 nonce）：
+当你确实需要直接获取原始随机字节（例如为自定义协议生成随机数 nonce）时，请使用 `core.random.secure` 中的辅助函数：
 
 ```verum
-fn generate_nonce() -> [Byte; 12] {
-    let filled = @intrinsic("verum.rng.fill_secure", 12);
-    let mut nonce: [Byte; 12] = [0; 12];
-    let mut i = 0;
-    while i < 12 { nonce[i] = filled[i]; i = i + 1; }
-    nonce
-}
-```
-
-针对常见场景，`core.random.secure` 在该内建函数之上提供了符合人体工程学的辅助函数：
-
-```verum
-mount core.random.secure.{fill_secure, fill_secure_array};
+mount core.random.secure.{fill_secure, fill_secure_array, secure_random_bytes};
 mount core.collections.{List};
 
-let mut nonce: [Byte; 12] = [0 as Byte; 12];
-fill_secure_array<12>(&mut nonce);   // 定长形式
+fn generate_nonce() -> [Byte; 12] {
+    let mut nonce: [Byte; 12] = [0_u8; 12];
+    fill_secure_array<12>(&mut nonce);   // 定长形式
+    nonce
+}
 
-let mut buf: List<Byte> = List.from_elem(0 as Byte, 32);
-fill_secure(&mut buf);               // 动态长度形式
+let mut buf: List<Byte> = List.from_elem(0_u8, 32);
+fill_secure(&mut buf);                   // 动态长度原地填充形式
+
+let salt: List<Byte> = secure_random_bytes(16); // 分配新列表的便捷形式
 ```
 
-两者均为 `core.random.secure` 中的自由函数。使用 `List.from_elem(value, n)` 构造长度为 `n` 的列表，`fill_secure` 填充的正是该长度（它读取 `buf.len()`，因此通过 `with_capacity` 创建的长度为零的列表返回后仍为空）。
+三者均为 `core.random.secure` 中的自由函数。使用 `List.from_elem(value, n)` 构造长度为 `n` 的列表，`fill_secure` 填充的正是该长度（它读取 `buf.len()`，因此通过 `with_capacity` 创建的长度为零的列表返回后仍为空）。
 
-对于固定大小的密钥或随机数，请使用 `fill_secure_array<N>` 并传入其声明长度 `N`；对于列表，请使用 `fill_secure`。若操作系统熵源抽取失败，进程将在任一函数返回调用方之前直接终止。因此，密钥与随机数生成器仅在所有必需抽取均成功后才会发布其结果。
+对于固定大小的密钥或随机数，请使用 `fill_secure_array<N>` 并传入其声明长度 `N`；若需填充已有列表请使用 `fill_secure`，若需新分配一个包含 `n` 字节安全随机数据的 `List<Byte>` 请使用 `secure_random_bytes(n)`。若操作系统熵源抽取失败，进程将在这些函数返回调用方之前直接终止。因此，密钥与随机数生成器仅在所有必需抽取均成功后才会发布其结果。
 
 ### 绝对不要使用的做法 {#what-not-to-use}
 
 **切勿**将 `core.random.deterministic` 或任何其他用户态 PRNG 用于密码学用途。它们具有确定性、可复现性，且针对速度进行了优化——这非常适合仿真与测试，但用于密码学则是致命的。
 
-经验法则：**如果输出未来有可能被用作密钥、随机数（nonce）、初始化向量（IV）、盐（salt）或签名随机数**，它就必须来自 `verum.rng.fill_secure`。
+经验法则：**如果输出未来有可能被用作密钥、随机数（nonce）、初始化向量（IV）、盐（salt）或签名随机数**，它就必须来自 `core.random.secure`（或在底层可失败抽取场景中使用 `core.sys.common.random_bytes`）。
 
 ### 失败绝不静默 {#failure-is-not-silent}
 

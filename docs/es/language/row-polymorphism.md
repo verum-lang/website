@@ -1,28 +1,26 @@
 ---
 sidebar_position: 10
 title: Polimorfismo de filas
-description: "Los tipos registro abiertos se analizan sintácticamente hoy; qué comprueban y qué aún no está implementado."
+description: "Sintaxis de tipos registro abiertos, actualizaciones funcionales de registros y limitaciones actuales de comprobación de tipos."
 locale: "es"
 canonicalId: "language/row-polymorphism"
-canonicalSha256: "d0fee0e172cf0d72"
+canonicalSha256: "8c8a52477dda82fa"
 slug: "/es/docs/language/row-polymorphism"
 ---
 
 # Polimorfismo de filas {#row-polymorphism}
 
-> **En resumen.** El **tipo** `{ x: Int | r }` —«un registro con al menos
+> **Resumen.** El **tipo** registro abierto `{ x: Int | r }` —«un registro con al menos
 > `x: Int`, donde `r` representa el resto»— forma parte de la gramática y
-> se analiza sintácticamente hoy. **Todavía no** restringe nada: se acepta
-> un registro sin `x` allí donde se requiere uno. La mitad a nivel de
-> expresiones del diseño (literales de registro anónimos, la expansión con
-> barra vertical y los predicados de ausencia) no está implementada en
-> absoluto.
+> se analiza sintácticamente en posiciones de tipo. El comprobador de tipos **aún no**
+> impone restricciones de fila: se acepta un registro sin `x` allí donde se requiere uno.
+> La mitad a nivel de expresiones (literales de registro anónimos, actualizaciones con
+> barra vertical y predicados de ausencia) no está implementada.
 
-:::warning{title="Estado — medido, no planificado"}
-Cada fila de la tabla al final de esta página se midió con `verum check`,
-difiriendo cada prueba de su control en un solo valor. Tres cosas que
-esta página llamaba anteriormente **Estable** no funcionan. Lea la
-tabla antes de construir sobre esta característica.
+:::warning{title="Limitaciones actuales de comprobación de tipos"}
+Cada limitación de la tabla siguiente puede reproducirse directamente ejecutando
+`verum check` sobre el fragmento correspondiente de esta página. Lea la tabla de estado
+antes de depender de los tipos registro abiertos para la seguridad estructural.
 :::
 
 ## La idea {#the-idea}
@@ -42,7 +40,7 @@ implementación.
 
 ## Qué se analiza y funciona {#what-parses-and-works}
 
-**Tipos registro abiertos en una firma.** `grammar/verum.ebnf:1403` da
+**Tipos registro abiertos en una firma.** `grammar/verum.ebnf` (producción `record_type`) da
 
 ```ebnf
 record_type = '{' , [ field_list ] , [ '|' , identifier ] , '}' ;
@@ -69,7 +67,7 @@ let plus = P { a: 5, ..base };     // ok: b proviene de base
 
 Requiere el **tipo nombrado** delante y una **coma** antes de `..`.
 
-## Qué no funciona todavía {#what-does-not-work-yet}
+## Limitaciones actuales {#current-limitations}
 
 **El tipo registro abierto no restringe nada.** Se aceptan ambos casos
 siguientes:
@@ -81,7 +79,7 @@ type Only  is { z: Float };
 fn dist<r>(p: { x: Float, y: Float | r }) -> Float { p.x }
 
 dist(Point { x: 3.0, y: 4.0 });   // aceptado — correcto
-dist(Only { z: 1.0 });            // TAMBIÉN aceptado — debería rechazarse
+dist(Only { z: 1.0 });            // TAMBIÉN aceptado — aún no se rechaza
 ```
 
 La segunda llamada pasa un registro que no tiene ni `x` ni `y`. El tipo
@@ -97,10 +95,9 @@ let base = { a: 1, b: 2 };        // error<E100>: unbound variable: a
 
 las llaves se analizan como un **bloque**, y `a` como una expresión.
 
-**La expansión con barra vertical no es la sintaxis de actualización — y
-significa silenciosamente otra cosa.** Esta página solía mostrar
-`{ c: 3 | ..base }`. Con un tipo nombrado delante se analiza, pero como
-un *OR bit a bit* de `3` con el *rango* `..base`:
+**La sintaxis con barra vertical no es una actualización de registro.**
+Escribir `{ a: 5 | ..base }` con un tipo nombrado delante se analiza como
+un *OR bit a bit* de `5` con el *rango* `..base`:
 
 ```verum
 let plus = P { a: 5 | ..base };
@@ -108,10 +105,9 @@ let plus = P { a: 5 | ..base };
 //              expected 'Range<P>', found 'Int'
 ```
 
-Use la sintaxis con coma mostrada arriba.
+Use la sintaxis con coma (`P { a: 5, ..base }`) mostrada arriba.
 
-**Los predicados de ausencia son un error de análisis.** `where r # y` —la
-restricción que esta página describía como propagada por la inferencia—
+**Los predicados de ausencia son un error de análisis.** `where r # y`
 no está en la gramática ni en el analizador sintáctico:
 
 ```verum
@@ -119,19 +115,16 @@ fn rename<r>(p: { x: Int | r }) -> Int where r # y { p.x }
 // error<E032>: Parse error: expected `{` to start function body
 ```
 
-En consecuencia, el mensaje de error que citaba esta página (``row `r`
-must lack field `x` ``) no es uno que el compilador pueda producir.
-
 ## Estado {#status}
 
-| Característica | Estado | Medido |
+| Característica | Estado | Comportamiento |
 |---|---|---|
-| El tipo registro abierto se analiza (`{ x: T \| r }`) | **Funciona** | en una firma, aceptado |
+| El tipo registro abierto se analiza (`{ x: T \| r }`) | **Funciona** | aceptado en firmas de tipo |
 | El tipo registro abierto *comprueba* | **No implementado** | se acepta un registro al que le faltan los campos nombrados |
-| Actualización de registro `P { a: 5, ..base }` | **Funciona** | 0 errores |
-| Literal de registro anónimo `{ a: 1 }` | **No implementado** | E100 — analizado como un bloque |
+| Actualización de registro `P { a: 5, ..base }` | **Funciona** | compila con 0 errores |
+| Literal de registro anónimo `{ a: 1 }` | **No implementado** | `E100` — analizado como un bloque |
 | Expansión con barra vertical `{ a: 5 \| ..base }` | **No implementado** | se analiza como OR bit a bit con un rango |
-| Predicado de ausencia `where r # y` | **No implementado** | E032 error de análisis |
+| Predicado de ausencia `where r # y` | **No implementado** | error de análisis `E032` |
 | Dos variables de fila `{ x: T \| r, s }` | **No está en la gramática** | solo una variable de fila |
 | Despacho de protocolos basado en filas | **No implementado** | — |
 

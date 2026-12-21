@@ -5,21 +5,23 @@ description: 携带证明的代码包与精化反射——所有公共类型。
 status: regression-only
 locale: "zh"
 canonicalId: "stdlib/proof"
-canonicalSha256: "dea312a186f00af0"
+canonicalSha256: "91c1f21170ee632d"
 slug: "/zh/docs/stdlib/proof"
 ---
 
 # `core.proof` — 证明基础设施 {#core-proof-proof-infrastructure}
 
-用于证明包存储与反射的运行时支持。包含两个公共文件以及一个遗留文件。这些容器仅用于保留产物；构造一个证明包或附加 `@verify(certified)` 并不构成逻辑上的认可。可移植检查器与作用域源码繁化器（elaborator）独立于这些运行时载体之外；请参阅[验证配置文件](../verification/knowledge-systems.md)。
+用于证明包存储、精化反射、策略组合子及证明内核桥接的运行时支持。这些容器仅用于保留产物；构造一个证明包或附加 `@verify(certified)` 并不构成逻辑上的认可。可移植检查器与作用域源码繁化器（elaborator）独立于这些运行时载体之外；请参阅[验证配置文件](../verification/knowledge-systems.md)。
 
 标准库中较早期的 `core.verify.kernel_v0` 模型同样独立于原生证明内核。其未完成的替换与归约例程不得被解读为经过验证的实现或生产内核的可靠性证明。
 
 | 文件 | 内容 |
 |---|---|
-| `pcc.vr` | `GoalHash`、`ProofCertificate`、`ProofBundle`、`BundleMetadata`、`BundleCert` 及包操作 |
-| `reflection.vr` | `ReflectedFunction`、`ReflectabilityVerdict`、反射的 SMT-LIB 渲染 |
-| `contracts_old.vr` | 遗留契约机制（内部使用；已被 `verum_verification` 中的霍尔逻辑取代） |
+| `pcc.vr` | `GoalHash`、`ProofCertificate`、`ProofBundle`、`BundleMetadata` 及包操作 |
+| `reflection.vr` | `ReflectedFunction`、`ReflectabilityVerdict`、SMT-LIB 校验与渲染 |
+| `kernel_bridge.vr` | AST 与证明内核之间的证明项转换原语 |
+| `tactics/` | 策略组合子、内置默认策略及自定义策略注册 |
+| `contracts_old.vr` | 用于 `old(...)` 快照的契约辅助工具 |
 
 ---
 
@@ -69,38 +71,38 @@ type BundleMetadata is {
 ### `ProofBundle` {#proofbundle}
 
 ```verum
-type BundleCert is { hash: GoalHash, cert: ProofCertificate };
-
 type ProofBundle is {
     certificates: Map<Text, ProofCertificate>,
     metadata: BundleMetadata,
 };
 
-// v0.1 公开接口（权威定义见 core/proof/pcc.vr）
-public fn empty_bundle(compiler_version: Text, source_path: Text) -> ProofBundle;
+public fn empty_bundle(compiler: Text, source: Text) -> ProofBundle;
 public fn bundle_add(b: ProofBundle, h: GoalHash, c: ProofCertificate) -> ProofBundle;
-public fn bundle_lookup(b: ProofBundle, digest: Text) -> Maybe<ProofCertificate>;
+public fn bundle_lookup(b: &ProofBundle, digest: Text) -> Maybe<ProofCertificate>;
+public fn bundle_size(b: &ProofBundle) -> Int;
+public fn bundle_remove(b: ProofBundle, h: GoalHash) -> ProofBundle;
+public fn bundle_clear(b: ProofBundle) -> ProofBundle;
 ```
 
-运行时统计信息直接通过证明包自身的 `b.metadata.certificate_count` 和 `b.metadata.total_duration_ms` 提供——构造函数 `empty_bundle` 会初始化这些字段，而 `bundle_add` 会在每次插入时递增它们，因此调用方无需单独的访问器。合并语义（将两个证明包合并为一个）留待未来版本实现——目前调用方只需遍历第二个证明包的 `certificates` 列表并折叠调用 `bundle_add` 即可。
+运行时统计信息直接通过证明包自身的 `b.metadata.certificate_count` 和 `b.metadata.total_duration_ms` 提供：`empty_bundle` 将它们初始化为零；`bundle_add` 在目标哈希冲突时以幂等方式更新（替换原有条目并按差值调整 `total_duration_ms`，不会重复计数 `certificate_count`）；`bundle_remove` 在摘要存在时递减两项计数；`bundle_clear` 清空所有条目同时保留 `compiler_version` 和 `source_path`。`GoalHash` 与 `ProofCertificate` 实现了 `PartialEq`、`Eq`、`Display` 和 `Debug`（`GoalHash` 还实现了 `Hash` 和 `Clone`）。如需合并两个证明包，可遍历第二个证明包的 `certificates` 映射条目并折叠调用 `bundle_add`。
 
 ### 示例 {#example}
 
 ```verum
-let mut bundle = empty_bundle("verum-0.32", "src/main.vr");
+let mut bundle = empty_bundle("verum", "src/main.vr");
 
 let cert = proof_certificate(
     "(assert (not (forall ((x Int)) (=> (> x 0) (> (+ x 1) 0)))))",
     "verum-native",
     BASE64_PROOF_BLOB,
-    duration_ms = 3,
-    timestamp = "2026-04-15T20:30:00Z",
+    3,
+    "2026-04-15T20:30:00Z",
 );
 bundle = bundle_add(bundle, goal_hash("g/binary_search/postcond#1"), cert);
 
-match bundle_lookup(bundle.clone(), "g/binary_search/postcond#1") {
-    Some(c) => print(f"verified by {c.solver} in {c.duration_ms} ms"),
-    None    => print("no certificate found"),
+match bundle_lookup(&bundle, "g/binary_search/postcond#1") {
+    Maybe.Some(c) => print(f"verified by {c.solver} in {c.duration_ms} ms"),
+    Maybe.None    => print("no certificate found"),
 }
 ```
 
@@ -136,7 +138,20 @@ fn reflected_fn(
     return_sort: Text,
     parameter_sorts: List<Text>,
 ) -> ReflectedFunction;
+
+fn try_reflected_fn(
+    name: Text,
+    parameters: List<Text>,
+    body_smtlib: Text,
+    return_sort: Text,
+    parameter_sorts: List<Text>,
+) -> Maybe<ReflectedFunction>;
+
+fn is_smtlib_simple_symbol(s: &Text) -> Bool;
+fn is_smtlib_sort_safe(s: &Text) -> Bool;
 ```
+
+`try_reflected_fn` 会校验参数与类属（sort）列表长度一致，并拒绝不安全的 SMT-LIB 标识符或类属（面对不可信输入时返回 `Maybe.None` 而非触发 panic）。
 
 ### `ReflectabilityVerdict` {#reflectabilityverdict}
 

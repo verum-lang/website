@@ -5,7 +5,7 @@ description: "Arranque del núcleo V-LLSI: llamadas al sistema directas, motor d
 status: partial
 locale: "es"
 canonicalId: "stdlib/sys"
-canonicalSha256: "ee6bac3f018702ff"
+canonicalSha256: "e348697120c53ca9"
 slug: "/es/docs/stdlib/sys"
 ---
 
@@ -141,7 +141,7 @@ fn sync_directory(path: &[Byte]) -> Result<(), OSError>
 fn try_lock_region(fd: FileDesc, kind: FcntlLockKind, start: Int, len: Int) -> Result<(), OSError>
 fn unlock_region(fd: FileDesc, start: Int, len: Int) -> Result<(), OSError>
 
-// Aleatoriedad criptográfica — getrandom / SecRandomCopyBytes / BCryptGenRandom
+// Aleatoriedad criptográfica — getrandom (Linux) / safe_getentropy (macOS) / BCryptGenRandom (Windows)
 fn random_bytes(buf: &mut [Byte]) -> Result<(), OSError>
 ```
 
@@ -149,6 +149,19 @@ Todos los envoltorios llevan `IntrinsicHint.RequiresPermission`; la comprobació
 capacidades es responsabilidad del llamador (normalmente a través de
 `sys.permissions`). Los errores son **`OSError` tipados** con el errno crudo más el
 mensaje localizado.
+
+`random_bytes(buf)` rellena `buf` desde el CSPRNG de la plataforma: llamadas al
+sistema directas `getrandom(2)` con reintento ante `EINTR` en Linux,
+`core.sys.darwin.libsystem.safe_getentropy` en bloques de 256 bytes en macOS y
+`BCryptGenRandom` en Windows.
+`safe_getentropy(buf: &unsafe Byte, len: Int) -> Result<(), OSError>` despacha
+mediante `@intrinsic("sys_getentropy", buf, len)` tanto en Nivel 0 como en AOT
+de Nivel 1, validando `0 <= len <= 256` y un puntero `buf` no nulo para
+`len > 0`. En AOT de Nivel 1, `verum_sys_getentropy` obtiene entropía del SO
+según el triplete destino — `getentropy` de Darwin con `__error`, bucle de
+llamada al sistema en línea directa `SYS_GETRANDOM` de Linux con reintento ante
+`-EINTR`, `ProcessPrng` de Windows y `-ENOSYS` en destinos no compatibles — sin
+relleno de ceros de respaldo y sin libc fuera de las ABI de SO documentadas.
 
 ## Alineación de página {#page-alignment}
 
@@ -806,8 +819,9 @@ El prefijo de nombre `Raw*` es obligatorio: antes del renombrado, los nombres si
 
 ## Estado de los módulos {#module-status}
 
-Cada módulo `core.sys.*` lleva un estado de conformidad explícito para que sepa en qué
-puede confiar hoy frente a lo que aún está en curso. El estado es la tabla de verdad
+Cada módulo `core.sys.*` lleva un estado de conformidad explícito para que pueda
+ver qué partes de la superficie están cubiertas por pruebas de conformidad y cuáles
+siguen siendo parciales. El estado es la tabla de verdad
 sobre la superficie de API del módulo tal como la ejercita `core-tests/sys/<module>/`
 tanto bajo `verum test --interp` (intérprete VBC de Nivel 0) como bajo
 `verum test --aot` (LLVM AOT de Nivel 1).
@@ -835,13 +849,13 @@ tanto bajo `verum test --interp` (intérprete VBC de Nivel 0) como bajo
 | `process_native.vr`| **partial** | [core-tests/sys/process_native](https://github.com/verum-lang/verum/tree/main/core-tests/sys/process_native) — Conjuntos unitario, de propiedades, de integración y de regresión. Construcción del registro SpawnResult + identidad de proyección de cada campo en 8 configuraciones de captura (2^3 ternas Bool); disjunción del centinela fd -1 frente a fds válidos; tricotomía de pid de fork(2) mediante un ADT ForkOutcome propio; iteración de flota SpawnResult × List<SpawnResult> + embudo de error Result<SpawnResult, Text> + despacho de CaptureMode de 4 variantes + elevación Maybe<SpawnResult>. La superficie de llamadas al sistema en vivo (`native_spawn` / `native_kill` / `native_fd_write_all` / `native_fd_read_chunk`) + la ruta de Windows quedan aplazadas. |
 | `context_ops.vr`   | **partial** | [core-tests/sys/context_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/context_ops) — `TLS_SLOT_COUNT`, la persistencia de `tls_set`/`tls_get` tras retornar de envoltorios, la terna de inyección de dependencias `context_provide`/`context_get`/`context_end` y el seguimiento de `defer_depth` pasan bajo `--interp`; la invocación del callback `defer_execute` sigue siendo exclusiva de AOT Nivel 1. |
 | `signal.vr`        | **partial** | [core-tests/sys/signal](https://github.com/verum-lang/verum/tree/main/core-tests/sys/signal) — el intérprete de macOS entrega señales reales a callbacks de proceso y registros con ámbito. El ejecutable nativo de macOS también admite disposiciones ignoradas y por defecto. [Manejo de señales](./signal.md) |
-| `fs_watch.vr`      | **partial** | [core-tests/sys/fs_watch](https://github.com/verum-lang/verum/tree/main/core-tests/sys/fs_watch) — FsEventKind de 5 variantes (Created/Modified/Deleted/Renamed/AttribChanged) + impl de Clone + ida y vuelta del registro FsEvent fijados. El conjunto de integración añade despacho exhaustivo de 5 variantes + predicado `is_content_mutation` (Created/Modified/Deleted frente a Renamed/AttribChanged) + reducción `events.iter().filter(content_mutation).count()` sobre List<FsEvent> + identidad de ida y vuelta en patrón de variante. FsWatcher.new() / add / remove / wait NO están cubiertos, y la razón no es la falta de un dispositivo: `FsWatcher.new()` entra en pánico bajo el intérprete con un stub entre módulos sin resolver antes de alcanzar ninguna actividad del sistema de archivos. Medido; véase el recuadro de precaución anterior. |
+| `fs_watch.vr`      | **partial** | [core-tests/sys/fs_watch](https://github.com/verum-lang/verum/tree/main/core-tests/sys/fs_watch) — FsEventKind de 5 variantes (Created/Modified/Deleted/Renamed/AttribChanged) + impl de Clone + ida y vuelta del registro FsEvent fijados. El conjunto de integración añade despacho exhaustivo de 5 variantes + predicado `is_content_mutation` (Created/Modified/Deleted frente a Renamed/AttribChanged) + reducción `events.iter().filter(content_mutation).count()` sobre List<FsEvent> + identidad de ida y vuelta en patrón de variante. FsWatcher.new() / add / remove / wait NO están cubiertos, y la razón no es la falta de un dispositivo: `FsWatcher.new()` entra en pánico bajo el intérprete con un stub entre módulos sin resolver antes de alcanzar ninguna actividad del sistema de archivos. Véase el recuadro de precaución anterior. |
 | `io_engine.vr`     | **partial** | [core-tests/sys/io_engine](https://github.com/verum-lang/verum/tree/main/core-tests/sys/io_engine) — álgebra de anillo de EngineDuration (escalado from/as, suma/resta saturada, leyes de identidad) + partición de Fd (válido ↔ raw >= 0) + Fd.INVALID = -1 + registro TimeSpec fijados de extremo a extremo. El conjunto de integración añade saturating_add en el límite MAX + ida y vuelta EngineDuration ↔ TimeSpec en valores sub-segundo compuestos + embudo Fd × Maybe open(2) + patrón EngineDuration max-via-fold sobre List + elevación de TimeSpec mediante pattern-match de Maybe. Ida y vuelta del protocolo IOEngine + CompletionOp de 18 variantes + validación de refinamiento Port/BoundPort + RawSocketAddr V4/V6 aplazados. |
 | `init.vr`          | **partial** | [core-tests/sys/init](https://github.com/verum-lang/verum/tree/main/core-tests/sys/init) — InitError de 6 variantes (TlsFailed/ContextFailed/AllocatorFailed/PanicHandlerFailed/AlreadyInitialized/NotInitialized) + leyes de Eq (reflexividad / simetría / consciente de carga útil) + contenido de .message fijados. `verum_init` / `verum_shutdown` / `panic_impl` aplazados (tiempo de arranque + tiempo de terminación; fuera de alcance para pruebas en proceso). |
 | `durability.vr`    | **partial** | [core-tests/sys/durability](https://github.com/verum-lang/verum/tree/main/core-tests/sys/durability) — las reexportaciones con nombres de intención (`full_fsync` / `data_only_fsync` / `sync_directory` / `pread` / `pwrite`) se resuelven mediante la cadena `public mount core.sys.common.X`. Embudo de error (`Result<(), OSError>` en fd inválido) fijado en full_fsync + data_only_fsync con el barrido de fd inválido. Ida y vuelta de camino feliz + porción de bytes CBGR de pread/pwrite/sync_directory aplazados. |
 | `locking/mod.vr` | **partial** | [core-tests/sys/locking](https://github.com/verum-lang/verum/tree/main/core-tests/sys/locking) — los contratos de datos de `FileLockKind`, `LockRegion` y `LockError` están cubiertos. Las leyes de región incluyen reflexividad, simetría, disjunción, adyacencia, solapamiento de un solo byte y el centinela `-1` de EOF. Las idas y vueltas reales de `try_lock`/`unlock` requieren un dispositivo de fd. |
 | **`darwin/errno`** | **complete** | [core-tests/sys/darwin/errno](https://github.com/verum-lang/verum/tree/main/core-tests/sys/darwin/errno) — valores canónicos errno de BSD (`EAGAIN=35`, `EWOULDBLOCK` con alias, `ENOENT=2` universal), predicados clasificadores con disjunción y comprobaciones totales sobre `Int`. |
-| **`darwin/libsystem`** | **partial** | [core-tests/sys/darwin/libsystem](https://github.com/verum-lang/verum/tree/main/core-tests/sys/darwin/libsystem) — constantes POSIX/BSD (`O_*`, `PROT_*`, `MAP_*`, `SEEK_*`, `MADV_*`, `CLOCK_*`), álgebra de potencias de dos de `PROT_*`, partición `SEEK` y banderas específicas de Darwin (`O_CREAT=0x200`, `MAP_ANON=0x1000`, `O_CLOEXEC=0x1000000`). FFI en vivo aplazada. |
+| **`darwin/libsystem`** | **partial** | [core-tests/sys/darwin/libsystem](https://github.com/verum-lang/verum/tree/main/core-tests/sys/darwin/libsystem) — constantes POSIX/BSD (`O_*`, `PROT_*`, `MAP_*`, `SEEK_*`, `MADV_*`, `CLOCK_*`), álgebra de potencias de dos de `PROT_*`, partición `SEEK`, banderas específicas de Darwin (`O_CREAT=0x200`, `MAP_ANON=0x1000`, `O_CLOEXEC=0x1000000`) y `safe_getentropy` mediante `@intrinsic("sys_getentropy", buf, len)`. Los envoltorios FFI en vivo restantes son parciales. |
 | **`darwin/mach`** | **partial** | [core-tests/sys/darwin/mach](https://github.com/verum-lang/verum/tree/main/core-tests/sys/darwin/mach) — `KERN_*` (`0..=14`, `KERN_ABORTED=14`), `VM_PROT_*` potencias de dos de 3 bits (`DEFAULT=READ\|WRITE=3`, `ALL=7`) y comprobaciones de ancho de `KernReturn(Int32)`. FFI de Mach en vivo aplazada. |
 | **`darwin/thread`** | **partial** | En macOS nativo, `DarwinThread.spawn` ejecuta un callback síncrono en un pthread nuevo con su propio TLS. El llamador debe mantener válido el argumento opaco mientras el trabajador lo usa. `join()` devuelve el resultado del trabajador, y un segundo join devuelve `DarwinThreadError.AlreadyJoined`. Un callback con capturas devuelve `DarwinThreadError.CapturedCallback` antes de crear el hilo. El intérprete informa que la ejecución aislada en pthread no es compatible. [Conjunto de conformidad](https://github.com/verum-lang/verum/tree/main/core-tests/sys/darwin/thread) |
 | **`darwin/time`** | **partial** | [core-tests/sys/darwin/time](https://github.com/verum-lang/verum/tree/main/core-tests/sys/darwin/time) — constantes `CLOCK_*_ID` (`MONOTONIC=6`, distinto de `1` en Linux), distinción por pares y cotas de rango del núcleo. Lectores de reloj en vivo aplazados. |
@@ -1229,7 +1243,7 @@ fijadas:
   seguridad (sin destinos de recursos controlados por el llamador).
 
 La inserción de comprobaciones de permisos en el lado de la generación de código
-(con caché por `(scope, target)`) aún no está implementada.
+(con caché por `(scope, target)`) no está activa actualmente en el descenso.
 
 ## Módulos específicos de plataforma {#platform-specific-modules}
 
@@ -1287,10 +1301,11 @@ bruto `SYS_BPF`, `SYS_PERF_EVENT_OPEN` y `SYS_IOCTL` conforme a la UAPI
 ```verum
 mount sys.darwin;
 
-// FFI de libSystem.B
+// FFI de libSystem.B y envoltorio de entropía del SO
 @extern("C") fn malloc(size: Int) -> *mut Byte
 @extern("C") fn free(ptr: *mut Byte)
 @extern("C") fn read(fd: Int, buf: *mut Byte, n: Int) -> Int
+public fn safe_getentropy(buf: &unsafe Byte, len: Int) -> Result<(), OSError> // @intrinsic("sys_getentropy", buf, len)
 
 // Mach
 type mach_port_t is UInt32;

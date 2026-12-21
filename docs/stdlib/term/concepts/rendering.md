@@ -7,15 +7,16 @@ description: Cells, buffers, diff, synchronized output — how a frame becomes t
 # Rendering
 
 A `Frame` is a write-only view onto a `Buffer`. A `Buffer` is a flat
-`List<Cell>` indexed by `y * width + x`. Every `Cell` stores an extended
+`List<RenderCell>` indexed by `y * width + x` (`core.term.render`
+re-exports `RenderCell` as `Cell`). Every cell stores an extended
 grapheme cluster (UTF-8 text) plus its `Style`.
 
-```
-struct Cell {
-    grapheme: Text,    // UAX #29 extended cluster, e.g. "a", "👨‍👩‍👧", "ñ́"
+```verum
+public type RenderCell is {
+    grapheme: Text,    // UAX #29 extended cluster, e.g. "a", "ñ", "漢"
     style:    Style,
     skip:     Bool,    // second cell of a wide cluster
-}
+};
 ```
 
 ## Double buffering
@@ -79,8 +80,8 @@ DECRQM and render as if it weren't there.
 
 ## Cell widths (Unicode)
 
-`Cell.width()` is computed by `grapheme_width()`, which approximates UAX #11
-+ UTS #51:
+`RenderCell.width()` (accessible as `Cell.width()`) is computed by
+`grapheme_width()`, which approximates UAX #11 + UTS #51:
 
 * **0 columns** — combining marks (Mn/Me, many scripts), ZWJ, variation
   selectors, BiDi format, soft hyphen.
@@ -132,12 +133,12 @@ public fn create_graphics_renderer(
 
 ## Performance knobs
 
-* **Allocations.** `Buffer.new(w, h)` allocates one `List<Cell>` of size
-  `w * h`; resizing is rare. Avoid building throwaway `Buffer`s per frame —
-  mutate the frame's buffer in place.
+* **Allocations.** `Buffer.new(w, h)` allocates one `List<RenderCell>` of
+  size `w * h`; resizing is rare. Avoid building throwaway `Buffer`s per
+  frame — mutate the frame's buffer in place.
 * **Style patch order.** `buf.set_style(rect, style)` patches every cell;
-  prefer passing the target style directly to `set_string` and `set_char`
-  to skip the second pass.
+  prefer passing the target style directly to `Buffer.set_string` and
+  `RenderCell.set_char` to skip the second pass.
 * **Row skip sensitivity.** If your app redraws everything identically
   every frame, the row-level fast path ensures zero bytes are emitted and
   the loop blocks in `poll` for the whole frame budget.

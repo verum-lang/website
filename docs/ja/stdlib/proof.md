@@ -5,21 +5,23 @@ description: 証明付きコードバンドルと篩リフレクション — �
 status: regression-only
 locale: "ja"
 canonicalId: "stdlib/proof"
-canonicalSha256: "dea312a186f00af0"
+canonicalSha256: "91c1f21170ee632d"
 slug: "/ja/docs/stdlib/proof"
 ---
 
 # `core.proof` — 証明インフラストラクチャ {#core-proof-proof-infrastructure}
 
-証明バンドルの格納とリフレクションのためのランタイムサポートです。公開ファイルが 2 つ、レガシーファイルが 1 つあります。これらのコンテナは成果物を保持するためのものであり、バンドルを構築することや `@verify(certified)` を付与すること自体は論理的な受容を意味しません。ポータブルなチェッカーおよびスコープ付きソースエラボレータは、これらのランタイムキャリアとは別個に存在します。[検証プロファイル](../verification/knowledge-systems.md) を参照してください。
+証明バンドルの格納、篩リフレクション、タクティックコンビネータ、および証明カーネルブリッジのためのランタイムサポートです。これらのコンテナは成果物を保持するためのものであり、バンドルを構築することや `@verify(certified)` を付与すること自体は論理的な受容を意味しません。ポータブルなチェッカーおよびスコープ付きソースエラボレータは、これらのランタイムキャリアとは別個に存在します。[検証プロファイル](../verification/knowledge-systems.md) を参照してください。
 
 ライブラリ内の古い `core.verify.kernel_v0` モデルもネイティブチェッカーとは別物です。その未完成の代入・簡約ルーチンを、本番の証明カーネルの検証済み実装や健全性証明として解釈してはなりません。
 
 | ファイル | 内容 |
 |---|---|
-| `pcc.vr` | `GoalHash`、`ProofCertificate`、`ProofBundle`、`BundleMetadata`、`BundleCert`、バンドル操作 |
-| `reflection.vr` | `ReflectedFunction`、`ReflectabilityVerdict`、リフレクション用 SMT-LIB レンダリング |
-| `contracts_old.vr` | レガシー契約機構（内部用；`verum_verification` の Hoare 論理に置換済み） |
+| `pcc.vr` | `GoalHash`、`ProofCertificate`、`ProofBundle`、`BundleMetadata`、バンドル操作 |
+| `reflection.vr` | `ReflectedFunction`、`ReflectabilityVerdict`、SMT-LIB 検証およびレンダリング |
+| `kernel_bridge.vr` | AST とカーネル間の証明項変換プリミティブ |
+| `tactics/` | タクティックコンビネータ、標準タクティック、およびカスタムタクティック登録 |
+| `contracts_old.vr` | スナップショット `old(...)` 契約ヘルパー |
 
 ---
 
@@ -69,38 +71,38 @@ type BundleMetadata is {
 ### `ProofBundle` {#proofbundle}
 
 ```verum
-type BundleCert is { hash: GoalHash, cert: ProofCertificate };
-
 type ProofBundle is {
     certificates: Map<Text, ProofCertificate>,
     metadata: BundleMetadata,
 };
 
-// v0.1 サーフェス（正規仕様 — core/proof/pcc.vr を参照）
-public fn empty_bundle(compiler_version: Text, source_path: Text) -> ProofBundle;
+public fn empty_bundle(compiler: Text, source: Text) -> ProofBundle;
 public fn bundle_add(b: ProofBundle, h: GoalHash, c: ProofCertificate) -> ProofBundle;
-public fn bundle_lookup(b: ProofBundle, digest: Text) -> Maybe<ProofCertificate>;
+public fn bundle_lookup(b: &ProofBundle, digest: Text) -> Maybe<ProofCertificate>;
+public fn bundle_size(b: &ProofBundle) -> Int;
+public fn bundle_remove(b: ProofBundle, h: GoalHash) -> ProofBundle;
+public fn bundle_clear(b: ProofBundle) -> ProofBundle;
 ```
 
-累積統計はバンドル自体の `b.metadata.certificate_count` および `b.metadata.total_duration_ms` から取得できます。コンストラクタ `empty_bundle` が初期値を設定し、`bundle_add` が挿入ごとにこれらをインクリメントするため、呼び出し側に別個のアクセサは不要です。マージの意味論（2 つのバンドルの統合）は将来のリリースに先送りされており、現在呼び出し側は 2 つ目のバンドルの `certificates` リストに対して `bundle_add` を畳み込み（fold）ます。
+累積統計はバンドル自体の `b.metadata.certificate_count` および `b.metadata.total_duration_ms` から取得できます。`empty_bundle` はこれらを 0 で初期化し、`bundle_add` はゴールハッシュ衝突に対して冪等に更新します（既存エントリを置換し、`certificate_count` を二重計上せずに差分だけ `total_duration_ms` を調整します）。`bundle_remove` は該当ダイジェストが存在する場合に両カウンタを減算し、`bundle_clear` は `compiler_version` と `source_path` を保持したまま全エントリを消去します。`GoalHash` と `ProofCertificate` は `PartialEq`、`Eq`、`Display`、`Debug` を実装しています（`GoalHash` はさらに `Hash` と `Clone` も実装しています）。2 つのバンドルを統合するには、2 つ目のバンドルの `certificates` マップのエントリに対して `bundle_add` を畳み込んでください。
 
 ### 例 {#example}
 
 ```verum
-let mut bundle = empty_bundle("verum-0.32", "src/main.vr");
+let mut bundle = empty_bundle("verum", "src/main.vr");
 
 let cert = proof_certificate(
     "(assert (not (forall ((x Int)) (=> (> x 0) (> (+ x 1) 0)))))",
     "verum-native",
     BASE64_PROOF_BLOB,
-    duration_ms = 3,
-    timestamp = "2026-04-15T20:30:00Z",
+    3,
+    "2026-04-15T20:30:00Z",
 );
 bundle = bundle_add(bundle, goal_hash("g/binary_search/postcond#1"), cert);
 
-match bundle_lookup(bundle.clone(), "g/binary_search/postcond#1") {
-    Some(c) => print(f"verified by {c.solver} in {c.duration_ms} ms"),
-    None    => print("no certificate found"),
+match bundle_lookup(&bundle, "g/binary_search/postcond#1") {
+    Maybe.Some(c) => print(f"verified by {c.solver} in {c.duration_ms} ms"),
+    Maybe.None    => print("no certificate found"),
 }
 ```
 
@@ -136,7 +138,20 @@ fn reflected_fn(
     return_sort: Text,
     parameter_sorts: List<Text>,
 ) -> ReflectedFunction;
+
+fn try_reflected_fn(
+    name: Text,
+    parameters: List<Text>,
+    body_smtlib: Text,
+    return_sort: Text,
+    parameter_sorts: List<Text>,
+) -> Maybe<ReflectedFunction>;
+
+fn is_smtlib_simple_symbol(s: &Text) -> Bool;
+fn is_smtlib_sort_safe(s: &Text) -> Bool;
 ```
+
+`try_reflected_fn` はパラメータリストとソートリストの長さ一致を検証し、安全でない SMT-LIB 識別子やソートを拒否します（信頼できない入力に対してパニックせず `Maybe.None` を返します）。
 
 ### `ReflectabilityVerdict` {#reflectabilityverdict}
 

@@ -4,7 +4,7 @@ title: "Types quantitatifs (Atkey QTT)"
 description: "Documentation Verum : Types quantitatifs (Atkey QTT)."
 locale: "fr"
 canonicalId: "verification/quantitative-types"
-canonicalSha256: "a7c364a6b345e8b0"
+canonicalSha256: "c609624cfc2176df"
 slug: "/fr/docs/verification/quantitative-types"
 ---
 
@@ -98,14 +98,14 @@ public fn consume_file(@quantity(1) f: FileHandle) -> Bytes {
     bytes
 }
 
-// REJETÉ par l'application V2 :
+// Rejeté par le contrôle de linéarité au niveau du corps :
 public fn double_use(@quantity(1) f: FileHandle) -> (Bytes, Bytes) {
     let a = read_all(f.clone());
     let b = read_all(f);          // E_LINEAR_DOUBLE_USE — f utilisé deux fois
     (a, b)
 }
 
-// REJETÉ par l'application V2 :
+// Rejeté par le contrôle de linéarité au niveau du corps :
 public fn never_use(@quantity(1) f: FileHandle) -> Int {
     42                            // E_LINEAR_NEVER_USED — f jamais référencé
 }
@@ -120,7 +120,7 @@ public fn fixed_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Hash {
     sha256_of(buf)
 }
 
-// REJETÉ par l'application V2 :
+// Rejeté par le contrôle de linéarité au niveau du corps :
 public fn leak_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Int {
     Width                          // E_ERASED_AT_RUNTIME — Width a q=0
                                    // et ne peut pas apparaître en position
@@ -155,13 +155,11 @@ public fn protocol_step(
 
 ---
 
-## 4. Application : ce qui se passe aujourd’hui et ce qui est visé {#4-enforcement-what-happens-today-and-what-is-intended}
+## 4. Application : comportement actuel et conception {#4-enforcement-current-behavior-and-design}
 
-:::warning{title="Ce que le compilateur fait aujourd’hui avec `@quantity`"}
+:::warning{title="Traitement actuel de `@quantity` dans le frontal"}
 
-Vérifié sur le compilateur livré. `@quantity` ne figure pas dans la table des
-attributs de l’analyseur syntaxique, de sorte que chaque utilisation — légale
-ou non — reçoit la même réponse et la vérification s’achève :
+Dans le frontal actuel, `@quantity` n’est pas enregistré dans la table des attributs de l’analyseur syntaxique, de sorte que chaque utilisation émet un avertissement et la compilation se poursuit :
 
 ```verum
 fn consume(@quantity(1) handle: Int) -> Int { handle }
@@ -169,48 +167,21 @@ fn consume(@quantity(1) handle: Int) -> Int { handle }
 // …et le programme s'exécute en affichant 3 pour consume(3).
 ```
 
-- **L’emplacement n’est pas vérifié.** `@quantity(1)` sur une *fonction* — un
-  emplacement illégal selon les propres règles de cette page — déclenche le
-  même avertissement, et rien de plus.
-- **L’argument n’est pas vérifié.** `@quantity(zzz_not_a_quantity)` est accepté
-  à l’identique ; aucun diagnostic ne mentionne cette orthographe.
-- **Les formes nues ne sont pas analysées.** `@1` donne
-  `error<E013>: invalid attribute: missing attribute name after @`.
-- **Aucun des trois diagnostics de décompte d’utilisations ne se déclenche.** Un
-  paramètre `@quantity(1)` utilisé deux fois, un autre jamais utilisé et un
-  paramètre `@quantity(0)` lu à l’exécution produisent chacun l’avertissement
-  W0400 et rien d’autre. Cela est cohérent avec le déploiement par étapes
-  décrit ci-dessous — indiqué ici afin qu’un lecteur ne le teste pas et n’en
-  conclue pas que son annotation a été acceptée.
+- **L’emplacement n’est pas vérifié.** `@quantity(1)` sur une *fonction* déclenche le même avertissement et n’est pas rejeté.
+- **L’argument n’est pas vérifié.** `@quantity(zzz_not_a_quantity)` est accepté à l’identique ; aucun diagnostic ne mentionne cette orthographe.
+- **Les formes nues ne sont pas analysées.** `@1` donne `error<E013>: invalid attribute: missing attribute name after @`.
+- **Aucun des trois diagnostics de décompte d’utilisations ne se déclenche.** Un paramètre `@quantity(1)` utilisé deux fois, un autre jamais utilisé et un paramètre `@quantity(0)` lu à l’exécution produisent chacun l’avertissement `W0400` sans bloquer la compilation.
 
-Le versant système de types est réel et distinct : `verum_types` comporte un
-type `Quantity` et un parcours d’utilisation QTT, et l’inférence lit bien
-l’attribut. Ce qui manque est l’enregistrement dans le frontal qui ferait de
-`@quantity` une surface vérifiée. Tout ce qui suit décrit la discipline visée.
+La représentation côté système de types est distincte : `verum_types` fournit un type `Quantity` et un parcours d’utilisation QTT (`qtt_usage.rs`), et l’inférence lit l’attribut. L’enregistrement de l’attribut dans le frontal n’est pas encore branché, de sorte que `@quantity` n’est pas encore une vérification de surface imposée. Les sections ci-dessous décrivent la discipline de conception.
 :::
 
-La discipline visée est **consultative au niveau du lieur et imposée au niveau
-de la surface** :
+La discipline de conception est **consultative au niveau du lieur et imposée au niveau de la surface** :
 
-- La grammaire complète du §3 — formes nues `@0` / `@1` / `@ω`, forme longue
-  `@quantity(...)` et chaque emplacement légal ou illégal — est analysée par
-  le frontal, validée et remontée via des diagnostics sur les formes illégales.
-- L’annotation est préservée jusqu’à l’IR, de sorte que l’information
-  quantitative soit disponible pour les consommateurs en aval (noyau,
-  génération de code) même lorsque le parcours de linéarité au niveau du corps
-  ne s’exécute pas encore.
-- `verum check src/` accepte toute annotation `@quantity(...)` légale sur les
-  positions de paramètre et rejette les emplacements illégaux.
+- La grammaire complète du §3 — formes nues `@0` / `@1` / `@ω`, forme longue `@quantity(...)` et emplacements légaux ou illégaux — est validée par le frontal et remontée via des diagnostics sur les formes illégales.
+- L’annotation est préservée jusqu’à l’IR, de sorte que l’information quantitative soit disponible pour les consommateurs en aval (noyau, génération de code) même lorsque le parcours de linéarité au niveau du corps est désactivé.
+- `verum check src/` accepte toute annotation `@quantity(...)` légale sur les positions de paramètre et rejette les emplacements illégaux.
 
-Les diagnostics de *décompte d’utilisations* au niveau du corps
-(`E_LINEAR_DOUBLE_USE`, `E_LINEAR_NEVER_USED`, `E_ERASED_AT_RUNTIME`) sont
-calculés par une passe de suivi de linéarité qui parcourt le corps de la
-fonction après la vérification des types. Le parcours suit McBride 2016 §3 —
-comptant les occurrences syntaxiques de chaque variable liée, sommant le long
-des règles structurelles et exigeant que le filtrage par motif consomme le
-lieur linéaire *exactement une fois le long de chaque chemin*. La passe est
-échelonnée derrière la discipline de surface afin que les programmes annotés
-avec `@quantity(...)` restent valides tout au long du déploiement.
+Les diagnostics de *décompte d’utilisations* au niveau du corps (`E_LINEAR_DOUBLE_USE`, `E_LINEAR_NEVER_USED`, `E_ERASED_AT_RUNTIME`) sont calculés par une passe de suivi de linéarité qui parcourt le corps de la fonction après la vérification des types. Le parcours suit McBride 2016 §3 — comptant les occurrences syntaxiques de chaque variable liée, sommant le long des règles structurelles et exigeant que le filtrage par motif consomme le lieur linéaire *exactement une fois le long de chaque chemin*. La passe est échelonnée derrière la discipline de surface afin que les programmes annotés avec `@quantity(...)` restent valides lors de l’adoption incrémentale.
 
 ---
 
@@ -223,7 +194,7 @@ quantité suit le *nombre d’utilisations* tandis que le raffinement suit le
 *prédicat de valeur*. Les deux peuvent décorer le même lieur :
 
 ```verum
-public fn read_bounded(@quantity(1) buf: Vec<Byte>{len(it) <= 4096}) -> Bytes;
+public fn read_bounded(@quantity(1) buf: List<Byte>{len(it) <= 4096}) -> Bytes;
 ```
 
 La règle `K-Refine` du noyau (§7.3) et la passe de suivi de linéarité (§4.2
@@ -257,11 +228,11 @@ référence CBGR et une valeur linéaire :
 ```verum
 public fn write_through(
     @quantity(1) handle: FileHandle,
-    buf: &checked [u8],
+    buf: &checked [Byte],
 ) -> Result<()>;
 ```
 
-### 5.4 Effets / système de contextes {#5-4-effect-context-system}
+### 5.4 Système de contextes {#5-4-context-system}
 
 La quantité est **indépendante** du système de contextes `using [...]`. Un
 lieur linéaire peut provenir d’un appel de fonction lié à un contexte :
@@ -286,10 +257,10 @@ Verum dispose de *deux* surfaces liées à la linéarité, faciles à confondre 
 
 | Surface | Couche | Granularité | Ce qu’elle suit |
 |---|---|---|---|
-| `affine type Foo { ... }` (ou `linear`) | déclaration de type | par type | les valeurs du type Foo sont consommables au plus une fois / exactement une fois |
+| `type affine Foo is { ... };` (ou `type linear`) | déclaration de type | par type | les valeurs du type `Foo` sont consommables au plus une fois / exactement une fois |
 | `fn f(@quantity(1) x: T)` | par lieur | par paramètre | cette liaison spécifique de `x` est exactement-une-fois |
 
-Le modificateur au niveau du type (`affine type Foo` ou `linear type Foo`)
+Le modificateur au niveau du type (`type affine Foo` ou `type linear Foo`)
 contraint le *contrat de destruction du type* — chaque valeur d’un type affine
 porte la même règle « au plus une fois » tout au long de sa durée de vie.
 
@@ -326,7 +297,7 @@ la passe au niveau du corps l’active pour un module.
   LICS 2018. — le calcul QTT que suit la surface de Verum.
 - McBride, C. 2016. *I Got Plenty o' Nuttin'.* — le traitement opérationnel de
   `q ∈ {0, 1, ω}` ainsi que les règles de liaison par motif utilisées par
-  l’application V2.
+  le contrôle de linéarité au niveau du corps.
 - Atkey & Krishnaswami 2015. *Combining Linearity and Dependency.*
   — interaction avec les types dépendants.
 - Mai, Y. 2017. *On Strict Linearity.* — la discipline de linéarité (`q=1`
@@ -337,10 +308,8 @@ la passe au niveau du corps l’active pour un module.
 ## 9. Lectures complémentaires sur Verum {#9-further-verum-reading}
 
 - [Noyau de confiance](trusted-kernel.md) — la couche d’invariants au niveau du
-  noyau avec laquelle la vérification de quantité V2 s’intégrera.
+  noyau qui s’intègre à la vérification de quantité au niveau du corps.
 - [Réflexion des raffinements](refinement-reflection.md) — les sous-types de
   raffinement se combinent orthogonalement avec la quantité.
 - [CBGR](../language/cbgr.md) — sécurité mémoire à l’exécution ; complète la
   quantité à une autre couche.
-- 
-  — la source normative de cette page.

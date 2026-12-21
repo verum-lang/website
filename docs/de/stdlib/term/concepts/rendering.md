@@ -4,22 +4,23 @@ title: Rendering
 description: "Zellen, Puffer, Diff, synchronisierte Ausgabe — wie aus einem Frame Terminal-Bytes werden."
 locale: "de"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "69128a3397042a7d"
+canonicalSha256: "e0f5436ee5c5fc28"
 slug: "/de/docs/stdlib/term/concepts/rendering"
 ---
 
 # Rendering {#rendering}
 
 Ein `Frame` ist eine reine Schreibansicht auf einen `Buffer`. Ein `Buffer` ist
-eine flache `List<Cell>`, die über `y * width + x` indiziert wird. Jede `Cell`
+eine flache `List<RenderCell>`, die über `y * width + x` indiziert wird
+(`core.term.render` re-exportiert `RenderCell` als `Cell`). Jede Zelle
 speichert einen erweiterten Graphem-Cluster (UTF-8-Text) sowie ihren `Style`.
 
-```
-struct Cell {
-    grapheme: Text,    // erweiterter UAX-#29-Cluster, z. B. "a", "👨‍👩‍👧", "ñ́"
+```verum
+public type RenderCell is {
+    grapheme: Text,    // erweiterter UAX-#29-Cluster, z. B. "a", "ñ", "漢"
     style:    Style,
     skip:     Bool,    // zweite Zelle eines breiten Clusters
-}
+};
 ```
 
 ## Doppelpufferung {#double-buffering}
@@ -88,8 +89,8 @@ ignorieren das DECRQM und rendern, als wäre es nicht vorhanden.
 
 ## Zellbreiten (Unicode) {#cell-widths-unicode}
 
-`Cell.width()` wird durch `grapheme_width()` berechnet, was UAX #11 + UTS #51
-annähert:
+`RenderCell.width()` (erreichbar als `Cell.width()`) wird durch
+`grapheme_width()` berechnet, was UAX #11 + UTS #51 annähert:
 
 * **0 Spalten** — kombinierende Zeichen (Mn/Me, viele Schriften), ZWJ,
   Variantenselektoren, BiDi-Formatzeichen, weicher Trennstrich.
@@ -143,13 +144,13 @@ public fn create_graphics_renderer(
 
 ## Stellschrauben für Performance {#performance-knobs}
 
-* **Allokationen.** `Buffer.new(w, h)` allokiert eine `List<Cell>` der Größe
+* **Allokationen.** `Buffer.new(w, h)` allokiert eine `List<RenderCell>` der Größe
   `w * h`; Größenänderungen sind selten. Vermeiden Sie es, pro Frame
   Wegwerf-`Buffer` zu erzeugen — mutieren Sie den Puffer des Frames direkt an
   Ort und Stelle.
 * **Reihenfolge von Stil-Patches.** `buf.set_style(rect, style)` passt jede
-  Zelle an; übergeben Sie den Zielstil besser direkt an `set_string` und
-  `set_char`, um den zweiten Durchlauf einzusparen.
+  Zelle an; übergeben Sie den Zielstil besser direkt an `Buffer.set_string` und
+  `RenderCell.set_char`, um den zweiten Durchlauf einzusparen.
 * **Sensitivität des Zeilen-Skips.** Wenn Ihre App in jedem Frame alles
   identisch neu zeichnet, sorgt der zeilenbasierte Fast Path dafür, dass null
   Bytes gesendet werden und die Schleife für das gesamte Frame-Budget in
