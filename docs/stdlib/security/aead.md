@@ -85,10 +85,11 @@ TLS 1.3 actually negotiates in practice.
 1. **Never reuse a nonce with the same key.** Not once. Nonce
    reuse breaks both AES-GCM and ChaCha20-Poly1305 *catastrophically*
    — the attacker can recover the authentication key and forge
-   arbitrary messages. If you might reuse nonces (stateless servers,
-   random-nonce schemes), look at AES-GCM-SIV (planned P2) or
-   XChaCha20 (planned P3) instead. For everything we ship today:
-   nonces must be **unique per (key, message)**.
+   arbitrary messages. The standard library provides AES-GCM and
+   ChaCha20-Poly1305; nonce-misuse-resistant schemes such as
+   AES-GCM-SIV and extended-nonce XChaCha20-Poly1305 are not currently
+   provided. For every shipped cipher, nonces must be **unique per
+   (key, message)**.
 
 2. **Never truncate the tag.** The full 16-byte tag is the
    authentication guarantee. Truncating to 8 or 12 bytes

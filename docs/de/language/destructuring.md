@@ -4,7 +4,7 @@ title: Destrukturierung
 description: "Tupel-, Array-, Record- und verschachtelte Destrukturierung in `let`, Zuweisungen und Parametern."
 locale: "de"
 canonicalId: "language/destructuring"
-canonicalSha256: "19196ffca1f33644"
+canonicalSha256: "1d92d4f71d4b32d5"
 slug: "/de/docs/language/destructuring"
 ---
 
@@ -149,6 +149,8 @@ let [first, ..rest] = items else {
 ```
 
 Nach `let else` ist die Bindung im Gültigkeitsbereich und hat den **verengten** Typ: `user: User` (nicht `Maybe<User>`).
+
+Temporäre Prüflinge in `let ... else` bleiben während des gesamten Musterabgleichs im Eigentum und werden sauber freigegeben, falls die Ausführung in den divergierenden `else`-Block eintritt (auch beim Stack-Unwinding). Extrahiert ein `let ... else`-Muster verschachtelte besessene, affine, `Drop`-behaftete oder generische Felder aus einem auslaufenden Temporärwert oder einem affinen/linearen Prüfling (etwa die Nutzlast einer Variante in einem affinen Datensatz), geht das Eigentum einmalig ohne doppeltes Freigeben oder unzulässiges Klonen an die lokalen Bindungen über, während nicht passende oder übersprungene Geschwisterfelder beim Verlassen des Gültigkeitsbereichs auf Ebene 0 und im nativen Ebene-1-AOT genau einmal freigegeben werden.
 
 ## `if let`-Ketten {#if-let-chains}
 

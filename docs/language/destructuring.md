@@ -159,6 +159,16 @@ let [first, ..rest] = items else {
 After `let else`, the binding is in scope and of the **narrowed** type:
 `user: User` (not `Maybe<User>`).
 
+Temporary scrutinees in `let ... else` are owned across the match and
+dropped cleanly if execution enters the diverging `else` block
+(including on unwind). When a `let ... else` pattern extracts nested
+owned, affine, drop-bearing, or generic fields from a retiring
+temporary or an affine/linear scrutinee (such as a variant payload
+stored inside an affine record), ownership transfers once to the bound
+locals without double-dropping the extracted fields or triggering an
+illegal clone, while any unmatched or skipped sibling fields drop once
+at scope exit across both Tier 0 and Tier 1 AOT.
+
 ## If-let chains
 
 Several refutable patterns can chain with `&&` in `if`/`while`:

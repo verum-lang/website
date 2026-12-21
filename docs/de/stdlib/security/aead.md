@@ -4,7 +4,7 @@ title: "aead — AEAD-Chiffren (AES-GCM, ChaCha20-Poly1305)"
 description: "Authentifizierte Verschlüsselung mit assoziierten Daten. AES-128/256-GCM und ChaCha20-Poly1305. Die von TLS 1.3 und QUIC verwendete AEAD-Schicht."
 locale: "de"
 canonicalId: "stdlib/security/aead"
-canonicalSha256: "3bc5f7f8c219b6fb"
+canonicalSha256: "a7e691fb0adaba02"
 slug: "/de/docs/stdlib/security/aead"
 ---
 
@@ -91,11 +91,11 @@ aushandelt.
    ein einziges Mal. Nonce-Wiederverwendung bricht sowohl AES-GCM als auch
    ChaCha20-Poly1305 *katastrophal* — der Angreifer kann den
    Authentifizierungsschlüssel rekonstruieren und beliebige Nachrichten
-   fälschen. Wenn Sie potenziell Nonces wiederverwenden könnten (zustandslose
-   Server, Verfahren mit zufälligen Nonces), greifen Sie stattdessen zu
-   AES-GCM-SIV (geplant P2) oder XChaCha20 (geplant P3). Für alles, was wir
-   heute ausliefern, gilt: Nonces müssen **pro (Schlüssel, Nachricht) eindeutig**
-   sein.
+   fälschen. Die Standardbibliothek stellt AES-GCM und ChaCha20-Poly1305
+   bereit; Verfahren mit Nonce-Missbrauchsresistenz wie AES-GCM-SIV und
+   XChaCha20-Poly1305 mit erweitertem Nonce werden derzeit nicht bereitgestellt.
+   Für jedes ausgelieferte Verfahren müssen Nonces **pro (Schlüssel, Nachricht)
+   eindeutig** sein.
 
 2. **Kürzen Sie niemals den Tag.** Der vollständige 16-Byte-Tag ist die
    Authentifizierungsgarantie. Eine Kürzung auf 8 oder 12 Bytes schwächt die

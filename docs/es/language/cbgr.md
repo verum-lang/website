@@ -4,7 +4,7 @@ title: CBGR
 description: "Documentación de Verum: CBGR."
 locale: "es"
 canonicalId: "language/cbgr"
-canonicalSha256: "7cf4a0c3fd024afb"
+canonicalSha256: "a4d386520c90dc4c"
 slug: "/es/docs/language/cbgr"
 ---
 
@@ -140,12 +140,22 @@ En tiempo de compilación se comprueba la dirección, y ambas mitades se verific
 ceder una capacidad no requiere ceremonia — pasa el valor. Adquirir
 una se rechaza: «una capacidad puede cederse, nunca adquirirse».
 
-No existe un método `db.readonly()`; la atenuación ocurre directamente en el
-punto de llamada a partir del conjunto de capacidades declarado del parámetro.
-Los permisos locales de préstamo de solo lectura también se hacen cumplir de
-forma nativa en las escrituras crudas de ancho fijo (`store_byte`, `store_i32`,
-`store_i64` y `*ptr = value`), de modo que un puntero derivado de un préstamo
-inmutable no puede eludir la protección de solo lectura.
+En los puntos de llamada, la atenuación ocurre directamente a partir del
+conjunto de capacidades declarado del parámetro. Las referencias también pueden
+atenuarse explícitamente mediante `r.attenuate(Capability.ReadOnly)` o
+`r.attenuate(Capability.ReadWrite)`, lo que codifica una máscara de bits de
+capacidades CBGR autoritativa (`READ` o `READ | WRITE`) y hace cumplir la no
+ampliación monótona tanto en el Nivel 0 (intérprete VBC) como en el Nivel 1
+(AOT nativo) sobre `ThinRef`, `FatRef`, ranuras proyectadas y préstamos de
+campos expuestos. Atenuar una referencia de solo lectura o ya atenuada con
+`Capability.ReadWrite` nunca recupera el permiso de escritura, y las capacidades
+no compatibles o las máscaras binarias falsificadas se rechazan explícitamente
+durante la generación de código, la decodificación de bytecode, el despacho de
+Nivel 0 y el descenso de Nivel 1. Los permisos locales de préstamo de solo
+lectura también se hacen cumplir de forma nativa en las escrituras crudas de
+ancho fijo (`store_byte`, `store_i32`, `store_i64` y `*ptr = value`), de modo
+que un puntero derivado de un préstamo inmutable no puede eludir la protección
+de solo lectura.
 
 ## Cuándo se elide la comprobación {#when-the-check-is-elided}
 

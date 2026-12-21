@@ -42,7 +42,7 @@ before a parameter:
 
 ```verum
 public fn consume_handle(@quantity(1) handle: FileHandle) -> Result<Bytes>;
-public fn fixed_width(@quantity(0) width: Int, value: Int) -> Vec<Int>;
+public fn fixed_width(@quantity(0) width: Int, value: Int) -> List<Int>;
 public fn read_freely(@quantity(omega) x: Int) -> Int;
 ```
 

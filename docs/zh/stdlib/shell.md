@@ -6,7 +6,7 @@ status: regression-only
 slug: "/zh/docs/stdlib/shell"
 locale: "zh"
 canonicalId: "stdlib/shell"
-canonicalSha256: "d3ec98418db3d1c6"
+canonicalSha256: "fe06e76bc5e63d33"
 ---
 
 # `core.shell` — 类型化 Shell 脚本编程 {#core-shell-typed-shell-scripting}
@@ -239,7 +239,7 @@ fn start_background(command: Text, grace: Duration, cancel: Bool) -> JobWait {
 
 通过 `handle.receiver.recv_fut().await` 读取事件。等待 `handle.job.kill()` 会发起取消，并在工作线程停止后返回 `ShellError.Cancelled`。工作线程退出时事件接收端会关闭。等待 `handle.job.wait()` 可观测注册错误或文件系统错误。
 
-Linux 原生后端选用 inotify，当前存在编译失败问题。Windows 轮询后端需要来自 `core.io.fs` 的目录枚举能力，而该能力目前在 Windows 上尚不可用。
+Linux 原生后端选用 inotify，当前存在编译失败问题。在 Windows 上，`watch_native` 会回退到轮询监视器，使用基于原生 Windows 目录搜索句柄与文件信息查询实现的 `core.io.fs.read_dir` 和 `core.io.fs.metadata`。
 
 ## 11. 交叉引用 {#11-cross-references}
 

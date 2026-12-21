@@ -4,7 +4,7 @@ title: 解构
 description: 在 `let`、赋值与函数参数中进行元组、数组、记录及嵌套解构。
 locale: "zh"
 canonicalId: "language/destructuring"
-canonicalSha256: "19196ffca1f33644"
+canonicalSha256: "1d92d4f71d4b32d5"
 slug: "/zh/docs/language/destructuring"
 ---
 
@@ -143,6 +143,8 @@ let [first, ..rest] = items else {
 ```
 
 经过 `let else` 之后，绑定即进入作用域，并且类型为**收窄后**的类型：`user: User`（而不是 `Maybe<User>`）。
+
+`let ... else` 中的临时待匹配值在整个匹配过程中保持所有权，如果执行进入发散的 `else` 块（包括栈展开期间），也会被干净地析构。当 `let ... else` 模式从即将结束生命周期的临时值或仿射／线性待匹配值（例如仿射记录中存储的变体载荷）中提取嵌套的拥有型、仿射、实现 `Drop` 或泛型字段时，所有权会一次性转移给局部绑定，既不会重复析构也不会触发非法克隆；而未匹配或被跳过的同级字段则在 Tier 0 与 Tier 1 AOT 上均于作用域退出时析构一次。
 
 ## If-let 链 {#if-let-chains}
 

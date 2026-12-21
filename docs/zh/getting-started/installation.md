@@ -4,7 +4,7 @@ title: 安装
 description: 安装 Verum——获取 Linux、macOS 或 Windows 的每日预构建 dev 版本，或从源码构建。
 locale: "zh"
 canonicalId: "getting-started/installation"
-canonicalSha256: "25bb3711960fa006"
+canonicalSha256: "7f23f1b942ca84dc"
 slug: "/zh/docs/getting-started/installation"
 ---
 
@@ -51,12 +51,12 @@ Verum 尚未标记带版本号的 `0.1.0` 正式版本——语言目前仍处�
 
 | 平台 | 目标三元组 | Dev 构建 |
 |------|------------|----------|
-| Linux x86_64 | `x86_64-unknown-linux-gnu` | ✅ 每日构建 |
-| Linux aarch64 | `aarch64-unknown-linux-gnu` | ✅ 每日构建 |
-| macOS Apple Silicon | `aarch64-apple-darwin` | ✅ 每日构建 |
-| macOS Intel | `x86_64-apple-darwin` | ✅ 每日构建 |
-| Windows x64 | `x86_64-pc-windows-msvc` | ✅ 每日构建 |
-| Windows ARM64 | `aarch64-pc-windows-msvc` | ⚠️ 实验性 |
+| Linux x86_64 | `x86_64-unknown-linux-gnu` | 每日构建 |
+| Linux aarch64 | `aarch64-unknown-linux-gnu` | 每日构建 |
+| macOS Apple Silicon | `aarch64-apple-darwin` | 每日构建 |
+| macOS Intel | `x86_64-apple-darwin` | 每日构建 |
+| Windows x64 | `x86_64-pc-windows-msvc` | 每日构建 |
+| Windows ARM64 | `aarch64-pc-windows-msvc` | 实验性 |
 | Linux musl / 其他 | — | 从源码构建 |
 
 此矩阵之外的任何平台均需通过[从源码构建](#build-from-source)获取。

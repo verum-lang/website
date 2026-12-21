@@ -6,7 +6,7 @@ status: regression-only
 slug: "/es/docs/stdlib/shell"
 locale: "es"
 canonicalId: "stdlib/shell"
-canonicalSha256: "d3ec98418db3d1c6"
+canonicalSha256: "fe06e76bc5e63d33"
 ---
 
 # `core.shell` — scripting de shell tipado {#core-shell-typed-shell-scripting}
@@ -250,7 +250,7 @@ Inicie un observador dentro de un `AsyncRuntime` activo. En macOS, `watch_native
 
 Lea un evento con `handle.receiver.recv_fut().await`. Esperar `handle.job.kill()` solicita la cancelación y devuelve `ShellError.Cancelled` cuando el trabajador se detiene. El receptor de eventos se cierra cuando el trabajador finaliza. Espere `handle.job.wait()` para observar un error de registro o del sistema de archivos.
 
-El backend nativo de Linux selecciona inotify y actualmente falla al compilar. El backend de sondeo de Windows requiere enumeración de directorios de `core.io.fs`, que no está disponible en Windows.
+El backend nativo de Linux selecciona inotify y actualmente falla al compilar. En Windows, `watch_native` recurre al observador por sondeo, que utiliza `core.io.fs.read_dir` y `core.io.fs.metadata` respaldados por identificadores nativos de búsqueda de directorios y consultas de información de archivos de Windows.
 
 ## 11. Referencias cruzadas {#11-cross-references}
 

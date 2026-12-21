@@ -4,7 +4,7 @@ title: Références
 description: "Documentation Verum : Références."
 locale: "fr"
 canonicalId: "language/references"
-canonicalSha256: "a80a7e635e9b82a8"
+canonicalSha256: "11bf71cbf281a81f"
 slug: "/fr/docs/language/references"
 ---
 
@@ -496,8 +496,19 @@ bits de capacité tirés de l'ensemble de capacités CBGR :
 | 7 | `NO_ESCAPE` | indice d'optimisation — la référence ne peut pas s'échapper |
 
 Les capacités s'atténuent de façon **monotone** : une référence `Database with [READ]`
-a le bit `WRITE` mis à zéro et ne peut jamais le retrouver. Le compilateur
-impose cela à chaque conversion. Les vérifications de capacité à l'exécution coûtent
+a le bit `WRITE` mis à zéro et ne peut jamais le retrouver. L'atténuation
+explicite de référence à l'exécution (`r.attenuate(Capability.ReadOnly)` et
+`r.attenuate(Capability.ReadWrite)`) encode un masque binaire de capacités CBGR
+faisant autorité (`READ` ou `READ | WRITE`) au niveau 0 (interpréteur VBC) comme
+au niveau 1 (AOT natif). Atténuer une référence mutable vers
+`Capability.ReadOnly` retire la permission d'écriture sur `ThinRef`, `FatRef`,
+les emplacements projetés et les emprunts de champs exposés, tandis qu'atténuer
+une référence en lecture seule ou déjà atténuée avec `Capability.ReadWrite` ne
+lui redonne jamais le droit d'écriture. Les capacités non prises en charge
+(comme `WriteOnly` seul ou des capacités métier personnalisées) ainsi que les
+masques binaires falsifiés ou inconnus sont rejetés explicitement à la
+génération de code, au décodage du bytecode, au dispatch de niveau 0 et à
+l'abaissement de niveau 1. Les vérifications de capacité à l'exécution coûtent
 un ET logique + un branchement (~1 ns).
 
 ## Protocole des pointeurs de danger {#hazard-pointer-protocol}

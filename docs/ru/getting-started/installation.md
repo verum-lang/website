@@ -4,7 +4,7 @@ title: Установка
 description: "Установка Verum — скачайте ежедневную предсобранную dev-сборку для Linux, macOS или Windows или соберите из исходного кода."
 locale: "ru"
 canonicalId: "getting-started/installation"
-canonicalSha256: "25bb3711960fa006"
+canonicalSha256: "7f23f1b942ca84dc"
 slug: "/ru/docs/getting-started/installation"
 ---
 
@@ -75,12 +75,12 @@ verum --version
 
 | Платформа | Целевой триплет | Dev-сборка |
 |-----------|-----------------|------------|
-| Linux x86_64 | `x86_64-unknown-linux-gnu` | ✅ ежедневно |
-| Linux aarch64 | `aarch64-unknown-linux-gnu` | ✅ ежедневно |
-| macOS Apple Silicon | `aarch64-apple-darwin` | ✅ ежедневно |
-| macOS Intel | `x86_64-apple-darwin` | ✅ ежедневно |
-| Windows x64 | `x86_64-pc-windows-msvc` | ✅ ежедневно |
-| Windows ARM64 | `aarch64-pc-windows-msvc` | ⚠️ экспериментальная |
+| Linux x86_64 | `x86_64-unknown-linux-gnu` | Ежедневно |
+| Linux aarch64 | `aarch64-unknown-linux-gnu` | Ежедневно |
+| macOS Apple Silicon | `aarch64-apple-darwin` | Ежедневно |
+| macOS Intel | `x86_64-apple-darwin` | Ежедневно |
+| Windows x64 | `x86_64-pc-windows-msvc` | Ежедневно |
+| Windows ARM64 | `aarch64-pc-windows-msvc` | Экспериментальная |
 | Linux musl / прочие | — | Сборка из исходного кода |
 
 Всё, что не входит в эту матрицу, требует [сборки из исходного кода](#build-from-source).

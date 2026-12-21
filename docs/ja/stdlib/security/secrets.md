@@ -4,7 +4,7 @@ title: "secrets — Vault / クラウドシークレットストア"
 description: "AWS Secrets Manager、GCP Secret Manager、HashiCorp Vault バックエンドを備えた統一 SecretStore プロトコル。"
 locale: "ja"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "140d30c4b4b5bad0"
+canonicalSha256: "b16d3e203aabd78f"
 slug: "/ja/docs/stdlib/security/secrets"
 ---
 
@@ -441,7 +441,7 @@ implement CachedSecret {
 ```verum
 implement Drop for Secret {
     fn drop(&mut self) {
-        // ベストエフォート — util.zeroise が必要 (計画中 P1)
+        // core.subtle.zeroize を用いてシークレットのバイト列を消去する
         core.subtle.zeroize.secure_zero(&mut self.data);
     }
 }

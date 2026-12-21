@@ -6,7 +6,7 @@ status: regression-only
 slug: "/ru/docs/stdlib/shell"
 locale: "ru"
 canonicalId: "stdlib/shell"
-canonicalSha256: "d3ec98418db3d1c6"
+canonicalSha256: "fe06e76bc5e63d33"
 ---
 
 # `core.shell` — типизированные сценарии оболочки {#core-shell-typed-shell-scripting}
@@ -384,8 +384,9 @@ UTF-8. Концы строк удаляются, а последняя стро�
 или файловой системы.
 
 Нативный бэкенд Linux выбирает inotify и в настоящее время не компилируется.
-Бэкенд опроса Windows требует перечисления каталогов из `core.io.fs`, что
-недоступно в Windows.
+В Windows `watch_native` переключается на наблюдатель с опросом, использующий
+`core.io.fs.read_dir` и `core.io.fs.metadata` поверх нативных дескрипторов
+поиска каталогов и запросов сведений о файлах Windows.
 
 ## 11. Перекрёстные ссылки {#11-cross-references}
 

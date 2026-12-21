@@ -4,7 +4,7 @@ title: "secrets — magasins de secrets Vault / cloud"
 description: "Protocole unifié SecretStore avec les backends AWS Secrets Manager, GCP Secret Manager et HashiCorp Vault."
 locale: "fr"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "140d30c4b4b5bad0"
+canonicalSha256: "b16d3e203aabd78f"
 slug: "/fr/docs/stdlib/security/secrets"
 ---
 
@@ -458,7 +458,7 @@ Les secrets dans `Secret.data` et leurs dérivés doivent être effacés de la m
 ```verum
 implement Drop for Secret {
     fn drop(&mut self) {
-        // Au mieux — requiert util.zeroise (planifié P1)
+        // Effacer les octets secrets à l'aide de core.subtle.zeroize
         core.subtle.zeroize.secure_zero(&mut self.data);
     }
 }

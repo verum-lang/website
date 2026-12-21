@@ -310,7 +310,7 @@ Start a watcher inside an active `AsyncRuntime`. On macOS, `watch_native(pattern
 
 Read an event with `handle.receiver.recv_fut().await`. Awaiting `handle.job.kill()` requests cancellation and returns `ShellError.Cancelled` after the worker stops. The event receiver closes when the worker exits. Await `handle.job.wait()` to observe a registration or filesystem error.
 
-The Linux native backend selects inotify and currently fails to compile. The Windows polling backend requires directory enumeration from `core.io.fs`, which is unavailable on Windows.
+The Linux native backend selects inotify and currently fails to compile. On Windows, `watch_native` falls back to the polling watcher, which uses `core.io.fs.read_dir` and `core.io.fs.metadata` backed by native Windows directory search handles and file-information queries.
 
 ## 11. Cross-references
 

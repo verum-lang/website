@@ -4,7 +4,7 @@ title: Installation
 description: "Verum installieren — laden Sie einen täglichen vorkompilierten Dev-Build für Linux, macOS oder Windows herunter oder kompilieren Sie aus dem Quellcode."
 locale: "de"
 canonicalId: "getting-started/installation"
-canonicalSha256: "25bb3711960fa006"
+canonicalSha256: "7f23f1b942ca84dc"
 slug: "/de/docs/getting-started/installation"
 ---
 
@@ -75,12 +75,12 @@ Bemühen gebaut und kann an manchen Tagen in den Assets fehlen.
 
 | Plattform | Target-Triple | Dev-Build |
 |-----------|---------------|-----------|
-| Linux x86_64 | `x86_64-unknown-linux-gnu` | ✅ täglich |
-| Linux aarch64 | `aarch64-unknown-linux-gnu` | ✅ täglich |
-| macOS Apple Silicon | `aarch64-apple-darwin` | ✅ täglich |
-| macOS Intel | `x86_64-apple-darwin` | ✅ täglich |
-| Windows x64 | `x86_64-pc-windows-msvc` | ✅ täglich |
-| Windows ARM64 | `aarch64-pc-windows-msvc` | ⚠️ experimentell |
+| Linux x86_64 | `x86_64-unknown-linux-gnu` | Täglich |
+| Linux aarch64 | `aarch64-unknown-linux-gnu` | Täglich |
+| macOS Apple Silicon | `aarch64-apple-darwin` | Täglich |
+| macOS Intel | `x86_64-apple-darwin` | Täglich |
+| Windows x64 | `x86_64-pc-windows-msvc` | Täglich |
+| Windows ARM64 | `aarch64-pc-windows-msvc` | Experimentell |
 | Linux musl / andere | — | Aus dem Quellcode kompilieren |
 
 Alles außerhalb dieser Matrix erfordert einen

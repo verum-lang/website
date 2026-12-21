@@ -4,7 +4,7 @@ title: Installation
 description: "Installer Verum — récupérer une build quotidienne précompilée dev pour Linux, macOS ou Windows, ou compiler depuis les sources."
 locale: "fr"
 canonicalId: "getting-started/installation"
-canonicalSha256: "25bb3711960fa006"
+canonicalSha256: "7f23f1b942ca84dc"
 slug: "/fr/docs/getting-started/installation"
 ---
 
@@ -74,12 +74,12 @@ occasionnellement manquer parmi les artefacts d’une journée donnée.
 
 | Plateforme | Triplet cible | Build dev |
 |------------|---------------|-----------|
-| Linux x86_64 | `x86_64-unknown-linux-gnu` | ✅ quotidienne |
-| Linux aarch64 | `aarch64-unknown-linux-gnu` | ✅ quotidienne |
-| macOS Apple Silicon | `aarch64-apple-darwin` | ✅ quotidienne |
-| macOS Intel | `x86_64-apple-darwin` | ✅ quotidienne |
-| Windows x64 | `x86_64-pc-windows-msvc` | ✅ quotidienne |
-| Windows ARM64 | `aarch64-pc-windows-msvc` | ⚠️ expérimentale |
+| Linux x86_64 | `x86_64-unknown-linux-gnu` | Quotidienne |
+| Linux aarch64 | `aarch64-unknown-linux-gnu` | Quotidienne |
+| macOS Apple Silicon | `aarch64-apple-darwin` | Quotidienne |
+| macOS Intel | `x86_64-apple-darwin` | Quotidienne |
+| Windows x64 | `x86_64-pc-windows-msvc` | Quotidienne |
+| Windows ARM64 | `aarch64-pc-windows-msvc` | Expérimentale |
 | Linux musl / autre | — | Compiler depuis les sources |
 
 Tout ce qui sort de cette matrice nécessite une

@@ -4,7 +4,7 @@ title: Referenzen
 description: "Verum-Dokumentation: Referenzen."
 locale: "de"
 canonicalId: "language/references"
-canonicalSha256: "a80a7e635e9b82a8"
+canonicalSha256: "11bf71cbf281a81f"
 slug: "/de/docs/language/references"
 ---
 
@@ -554,9 +554,20 @@ dem CBGR-Capability-Satz:
 | 7 | `NO_ESCAPE` | Optimierungshinweis — Referenz kann nicht entweichen |
 
 Capabilities werden **monoton** abgeschwächt: Eine Referenz `Database with [READ]`
-hat `WRITE` gelöscht und kann es niemals zurückerlangen. Der Compiler erzwingt
-dies bei jeder Konversion. Capability-Prüfungen zur Laufzeit kosten ein AND +
-eine Verzweigung (~1 ns).
+hat `WRITE` gelöscht und kann es niemals zurückerlangen. Explizite
+Laufzeit-Abschwächung von Referenzen (`r.attenuate(Capability.ReadOnly)` und
+`r.attenuate(Capability.ReadWrite)`) kodiert eine maßgebliche
+CBGR-Capability-Bitmaske (`READ` oder `READ | WRITE`) sowohl auf Ebene 0
+(VBC-Interpreter) als auch auf Ebene 1 (natives AOT). Das Abschwächen einer
+veränderlichen Referenz auf `Capability.ReadOnly` entfernt die Schreibberechtigung
+über `ThinRef`, `FatRef`, projizierte Slots und freigelegte Feldausleihen,
+während das Anwenden von `Capability.ReadWrite` auf eine Nur-Lese- oder bereits
+abgeschwächte Referenz diese niemals wieder beschreibbar macht. Nicht
+unterstützte Capabilities (etwa reines `WriteOnly` oder benutzerdefinierte
+Domänen-Capabilities) sowie gefälschte oder unbekannte Wire-Capability-Masken
+werden bei der Codegenerierung, beim Bytecode-Dekodieren, beim Ebene-0-Dispatch
+und beim Ebene-1-Lowering explizit abgewiesen. Capability-Prüfungen zur Laufzeit
+kosten ein AND + eine Verzweigung (~1 ns).
 
 ## Hazard-Pointer-Protokoll {#hazard-pointer-protocol}
 

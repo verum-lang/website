@@ -6,7 +6,7 @@ status: regression-only
 slug: "/ja/docs/stdlib/shell"
 locale: "ja"
 canonicalId: "stdlib/shell"
-canonicalSha256: "d3ec98418db3d1c6"
+canonicalSha256: "fe06e76bc5e63d33"
 ---
 
 # `core.shell` — 型付きシェルスクリプト {#core-shell-typed-shell-scripting}
@@ -238,7 +238,7 @@ fn start_background(command: Text, grace: Duration, cancel: Bool) -> JobWait {
 
 イベントの読み取りには `handle.receiver.recv_fut().await` を使用します。`handle.job.kill()` を await するとキャンセルが要求され、ワーカーの停止後に `ShellError.Cancelled` が返されます。ワーカーが終了するとイベントレシーバは閉じます。登録エラーまたはファイルシステムエラーを観測するには `handle.job.wait()` を await します。
 
-Linux ネイティブバックエンドは inotify を選択しますが、現在コンパイルに失敗します。Windows ポーリングバックエンドは `core.io.fs` のディレクトリ列挙を必要としますが、これは Windows では利用できません。
+Linux ネイティブバックエンドは inotify を選択しますが、現在コンパイルに失敗します。Windows では `watch_native` はポーリングウォッチャーにフォールバックし、ネイティブの Windows ディレクトリ検索ハンドルとファイル情報クエリに基づく `core.io.fs.read_dir` および `core.io.fs.metadata` を使用します。
 
 ## 11. 相互参照 {#11-cross-references}
 

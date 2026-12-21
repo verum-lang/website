@@ -4,7 +4,7 @@ title: Установлення
 description: "Установлення Verum — завантажте щоденну попередньо зібрану dev-збірку для Linux, macOS чи Windows або зберіть із вихідного коду."
 locale: "uk"
 canonicalId: "getting-started/installation"
-canonicalSha256: "25bb3711960fa006"
+canonicalSha256: "7f23f1b942ca84dc"
 slug: "/uk/docs/getting-started/installation"
 ---
 
@@ -75,12 +75,12 @@ Verum іще не має тегованого версіонованого ре�
 
 | Платформа | Цільова трійка | Dev-збірка |
 |-----------|----------------|------------|
-| Linux x86_64 | `x86_64-unknown-linux-gnu` | ✅ щоденно |
-| Linux aarch64 | `aarch64-unknown-linux-gnu` | ✅ щоденно |
-| macOS Apple Silicon | `aarch64-apple-darwin` | ✅ щоденно |
-| macOS Intel | `x86_64-apple-darwin` | ✅ щоденно |
-| Windows x64 | `x86_64-pc-windows-msvc` | ✅ щоденно |
-| Windows ARM64 | `aarch64-pc-windows-msvc` | ⚠️ експериментально |
+| Linux x86_64 | `x86_64-unknown-linux-gnu` | Щоденно |
+| Linux aarch64 | `aarch64-unknown-linux-gnu` | Щоденно |
+| macOS Apple Silicon | `aarch64-apple-darwin` | Щоденно |
+| macOS Intel | `x86_64-apple-darwin` | Щоденно |
+| Windows x64 | `x86_64-pc-windows-msvc` | Щоденно |
+| Windows ARM64 | `aarch64-pc-windows-msvc` | Експериментально |
 | Linux musl / інше | — | Збирання з вихідного коду |
 
 Усе поза цією матрицею потребує [збирання з вихідного коду](#build-from-source).

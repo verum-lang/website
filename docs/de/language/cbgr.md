@@ -4,7 +4,7 @@ title: CBGR
 description: "Verum-Dokumentation: CBGR."
 locale: "de"
 canonicalId: "language/cbgr"
-canonicalSha256: "7cf4a0c3fd024afb"
+canonicalSha256: "a4d386520c90dc4c"
 slug: "/de/docs/language/cbgr"
 ---
 
@@ -150,11 +150,20 @@ sodass das Weitergeben einer Capability keine Zeremonie erfordert —
 übergeben Sie einfach den Wert. Das Erwerben einer Capability wird
 abgewiesen: „eine Capability kann abgegeben, niemals erworben werden“.
 
-Es gibt keine Methode `db.readonly()`; die Abschwächung erfolgt direkt am
-Aufrufspunkt aus der deklarierten Capability-Menge des Parameters. Lokale
-Nur-Lese-Borrow-Berechtigungen werden auch bei rohen Schreibvorgängen fester
-Breite (`store_byte`, `store_i32`, `store_i64` und rohem `*ptr = value`) nativ
-durchgesetzt, sodass ein aus einer unveränderlichen Ausleihe abgeleiteter
+An Aufrufspunkten erfolgt die Abschwächung direkt aus der deklarierten
+Capability-Menge des Parameters. Referenzen lassen sich außerdem explizit mit
+`r.attenuate(Capability.ReadOnly)` oder `r.attenuate(Capability.ReadWrite)`
+abschwächen; dabei wird eine maßgebliche CBGR-Capability-Bitmaske (`READ` oder
+`READ | WRITE`) kodiert und monotone Nicht-Erweiterung sowohl auf Ebene 0
+(VBC-Interpreter) als auch auf Ebene 1 (natives AOT) für `ThinRef`, `FatRef`,
+projizierte Slots und freigelegte Feldausleihen durchgesetzt. Das Abschwächen
+einer Nur-Lese- oder bereits abgeschwächten Referenz mit `Capability.ReadWrite`
+gewinnt niemals Schreibrechte zurück, und nicht unterstützte Capabilities oder
+gefälschte Wire-Capability-Masken werden während Codegenerierung,
+Bytecode-Dekodierung, Ebene-0-Dispatch und Ebene-1-Lowering explizit abgewiesen.
+Lokale Nur-Lese-Borrow-Berechtigungen werden auch bei rohen Schreibvorgängen
+fester Breite (`store_byte`, `store_i32`, `store_i64` und rohem `*ptr = value`)
+nativ durchgesetzt, sodass ein aus einer unveränderlichen Ausleihe abgeleiteter
 Zeiger den Schreibschutz nicht umgehen kann.
 
 ## Wann die Prüfung entfällt {#when-the-check-is-elided}

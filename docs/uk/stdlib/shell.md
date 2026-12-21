@@ -6,7 +6,7 @@ status: regression-only
 slug: "/uk/docs/stdlib/shell"
 locale: "uk"
 canonicalId: "stdlib/shell"
-canonicalSha256: "d3ec98418db3d1c6"
+canonicalSha256: "fe06e76bc5e63d33"
 ---
 
 # `core.shell` — типізований скриптинг оболонки {#core-shell-typed-shell-scripting}
@@ -313,7 +313,7 @@ fn start_background(command: Text, grace: Duration, cancel: Bool) -> JobWait {
 
 Читання події виконується через `handle.receiver.recv_fut().await`. Очікування `handle.job.kill()` запитує скасування й повертає `ShellError.Cancelled` після зупинки робочого потоку. Отримувач подій закривається при виході робочого потоку. Очікуйте `handle.job.wait()`, щоб зафіксувати помилку реєстрації або файлової системи.
 
-Нативний бекенд Linux обирає inotify й наразі не компілюється. Бекенд опитування для Windows потребує переліку каталогів із `core.io.fs`, який недоступний на Windows.
+Нативний бекенд Linux обирає inotify й наразі не компілюється. На Windows `watch_native` переходить на спостерігач з опитуванням, який використовує `core.io.fs.read_dir` і `core.io.fs.metadata` на базі нативних дескрипторів пошуку каталогів і запитів відомостей про файли Windows.
 
 ## 11. Перехресні посилання {#11-cross-references}
 

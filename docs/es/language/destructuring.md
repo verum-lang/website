@@ -4,7 +4,7 @@ title: Desestructuración
 description: Desestructuración de tuplas, arreglos, registros y estructuras anidadas en `let`, asignaciones y parámetros.
 locale: "es"
 canonicalId: "language/destructuring"
-canonicalSha256: "19196ffca1f33644"
+canonicalSha256: "1d92d4f71d4b32d5"
 slug: "/es/docs/language/destructuring"
 ---
 
@@ -162,6 +162,16 @@ let [first, ..rest] = items else {
 
 Después de `let else`, el enlace queda en el ámbito y con el tipo **acotado**:
 `user: User` (no `Maybe<User>`).
+
+Los escrutinios temporales en `let ... else` permanecen en propiedad durante
+toda la coincidencia y se liberan limpiamente si la ejecución entra en el bloque
+divergente `else` (incluido durante el desenrollado de pila). Cuando un patrón
+`let ... else` extrae campos anidados propios, afines, con `Drop` o genéricos de
+un temporal que expira o de un escrutinio afín/lineal (como la carga útil de una
+variante almacenada dentro de un registro afín), la propiedad se transfiere una
+sola vez a los enlaces locales sin doble liberación ni clonación ilegal,
+mientras que los campos hermanos no coincidentes u omitidos se liberan una sola
+vez al salir del ámbito tanto en el Nivel 0 como en el AOT nativo del Nivel 1.
 
 ## Cadenas `if-let` {#if-let-chains}
 

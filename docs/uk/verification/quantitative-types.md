@@ -4,7 +4,7 @@ title: "Кількісні типи (Atkey QTT)"
 description: "Документація Verum: Кількісні типи (Atkey QTT)."
 locale: "uk"
 canonicalId: "verification/quantitative-types"
-canonicalSha256: "356fb2600b92db4d"
+canonicalSha256: "a7c364a6b345e8b0"
 slug: "/uk/docs/verification/quantitative-types"
 ---
 
@@ -46,7 +46,7 @@ slug: "/uk/docs/verification/quantitative-types"
 
 ```verum
 public fn consume_handle(@quantity(1) handle: FileHandle) -> Result<Bytes>;
-public fn fixed_width(@quantity(0) width: Int, value: Int) -> Vec<Int>;
+public fn fixed_width(@quantity(0) width: Int, value: Int) -> List<Int>;
 public fn read_freely(@quantity(omega) x: Int) -> Int;
 ```
 

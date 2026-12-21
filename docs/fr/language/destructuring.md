@@ -4,7 +4,7 @@ title: "Déstructuration"
 description: "Déstructuration de tuples, tableaux, enregistrements et motifs imbriqués dans `let`, l'affectation et les paramètres."
 locale: "fr"
 canonicalId: "language/destructuring"
-canonicalSha256: "19196ffca1f33644"
+canonicalSha256: "1d92d4f71d4b32d5"
 slug: "/fr/docs/language/destructuring"
 ---
 
@@ -150,6 +150,8 @@ let [first, ..rest] = items else {
 ```
 
 Après `let else`, la liaison est dans la portée avec le type **affiné** : `user: User` (et non `Maybe<User>`).
+
+Les valeurs temporaires examinées dans `let ... else` restent possédées pendant toute la correspondance et sont libérées proprement si l'exécution entre dans le bloc divergent `else` (y compris lors du déroulement de pile). Lorsqu'un motif `let ... else` extrait des champs imbriqués possédés, affines, dotés de `Drop` ou génériques depuis un temporaire en fin de vie ou une valeur affine/linéaire (comme la charge utile d'une variante dans un enregistrement affine), la propriété est transférée une seule fois aux liaisons locales sans double libération ni clonage illégal, tandis que les champs frères non retenus ou ignorés sont libérés une fois en sortie de portée aux niveaux 0 et AOT natif de niveau 1.
 
 ## Chaînes `if let` {#if-let-chains}
 

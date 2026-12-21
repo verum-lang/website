@@ -4,7 +4,7 @@ title: Referencias
 description: "Documentación de Verum: Referencias."
 locale: "es"
 canonicalId: "language/references"
-canonicalSha256: "a80a7e635e9b82a8"
+canonicalSha256: "11bf71cbf281a81f"
 slug: "/es/docs/language/references"
 ---
 
@@ -548,9 +548,20 @@ tomados del conjunto de capacidades de CBGR:
 | 7 | `NO_ESCAPE` | sugerencia de optimización — la referencia no puede escapar |
 
 Las capacidades se atenúan **monótonamente**: una referencia `Database with [READ]`
-tiene `WRITE` desactivado y nunca podrá recuperarlo. El compilador hace cumplir
-esto en cada conversión. Las comprobaciones de capacidad en tiempo de ejecución
-cuestan un AND + un salto (~1 ns).
+tiene `WRITE` desactivado y nunca podrá recuperarlo. La atenuación explícita de
+referencias en tiempo de ejecución (`r.attenuate(Capability.ReadOnly)` y
+`r.attenuate(Capability.ReadWrite)`) codifica una máscara de bits de capacidades
+CBGR autoritativa (`READ` o `READ | WRITE`) tanto en el Nivel 0 (intérprete VBC)
+como en el Nivel 1 (AOT nativo). Atenuar una referencia mutable a
+`Capability.ReadOnly` elimina el permiso de escritura en `ThinRef`, `FatRef`,
+ranuras proyectadas y préstamos de campos expuestos, mientras que atenuar una
+referencia de solo lectura o ya atenuada con `Capability.ReadWrite` nunca la
+amplía de nuevo a escritura. Las capacidades no compatibles (como `WriteOnly`
+aislado o capacidades de dominio personalizadas) y las máscaras de bits falsas o
+desconocidas se rechazan explícitamente en la generación de código, la
+decodificación de bytecode, el despacho de Nivel 0 y el descenso de Nivel 1. Las
+comprobaciones de capacidad en tiempo de ejecución cuestan un AND + un salto
+(~1 ns).
 
 ## Protocolo de punteros de riesgo {#hazard-pointer-protocol}
 

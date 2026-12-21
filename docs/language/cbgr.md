@@ -136,11 +136,20 @@ At compile time the direction is checked, and both halves were checked with a co
 giving a capability away needs no ceremony — pass the value. Acquiring
 one is refused: "a capability may be given away, never acquired".
 
-There is no `db.readonly()` method; attenuation happens directly at the call
-site from the parameter's declared capability set. Local read-only borrow grants
-are also enforced natively across fixed-width raw stores (`store_byte`,
-`store_i32`, `store_i64`, and raw `*ptr = value`), so a pointer derived from an
-immutable borrow cannot bypass read-only protection.
+At call sites, attenuation happens directly from the parameter's declared
+capability set. References can also be attenuated explicitly with
+`r.attenuate(Capability.ReadOnly)` or `r.attenuate(Capability.ReadWrite)`,
+which encodes an authoritative CBGR capability bitmask (`READ` or
+`READ | WRITE`) and enforces monotonic non-widening across both Tier 0
+(VBC interpreter) and Tier 1 (native AOT) for `ThinRef`, `FatRef`,
+projected slots, and exposed field borrows. Attenuating a read-only or
+already-attenuated reference with `Capability.ReadWrite` never regains
+write permission, and unsupported capabilities or forged wire capability
+masks are rejected explicitly during codegen, bytecode decode, Tier 0
+dispatch, and Tier 1 lowering. Local read-only borrow grants are also
+enforced natively across fixed-width raw stores (`store_byte`,
+`store_i32`, `store_i64`, and raw `*ptr = value`), so a pointer derived
+from an immutable borrow cannot bypass read-only protection.
 
 ## When the check is elided
 

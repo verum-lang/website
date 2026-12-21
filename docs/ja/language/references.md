@@ -4,7 +4,7 @@ title: 参照
 description: "Verum ドキュメント: 参照。"
 locale: "ja"
 canonicalId: "language/references"
-canonicalSha256: "a80a7e635e9b82a8"
+canonicalSha256: "11bf71cbf281a81f"
 slug: "/ja/docs/language/references"
 ---
 
@@ -332,7 +332,7 @@ let u: &unsafe Int  = &unsafe x;    // 明示的
 | 6 | `MUTABLE` | `&mut` 意味論 |
 | 7 | `NO_ESCAPE` | 最適化ヒント — 参照はエスケープできない |
 
-ケイパビリティは**単調に（monotonically）**減衰します：`Database with [READ]` 参照は `WRITE` がクリアされており、二度と取り戻すことはできません。コンパイラはすべての変換箇所でこれを強制します。実行時のケイパビリティチェックのコストは AND 命令 1回 + 分岐 1回（~1 ns）です。
+ケイパビリティは**単調に（monotonically）**減衰します：`Database with [READ]` 参照は `WRITE` がクリアされており、二度と取り戻すことはできません。明示的な実行時参照減衰（`r.attenuate(Capability.ReadOnly)` および `r.attenuate(Capability.ReadWrite)`）は、Tier 0（VBC インタプリタ）と Tier 1（ネイティブ AOT）の両方で権威ある CBGR ケイパビリティビットマスク（`READ` または `READ | WRITE`）をエンコードします。可変参照を `Capability.ReadOnly` へ減衰させると `ThinRef`、`FatRef`、射影スロット、露出したフィールド借用全体で書き込み権限が除去され、読み取り専用または減衰済みの参照に `Capability.ReadWrite` を適用しても書き込み可能へ拡張されることはありません。未対応のケイパビリティ（単独の `WriteOnly` やカスタムドメインケイパビリティなど）や偽造・未知のワイヤビットマスクは、コード生成、バイトコードデコード、Tier 0 ディスパッチ、Tier 1 ローワリングの各段階で明示的に拒否されます。実行時のケイパビリティチェックのコストは AND 命令 1回 + 分岐 1回（~1 ns）です。
 
 ## ハザードポインタプロトコル {#hazard-pointer-protocol}
 

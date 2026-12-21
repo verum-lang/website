@@ -4,7 +4,7 @@ title: "aead — AEAD 密码算法（AES-GCM、ChaCha20-Poly1305）"
 description: "带关联数据的认证加密（AEAD）。AES-128/256-GCM 与 ChaCha20-Poly1305。TLS 1.3 与 QUIC 所使用的 AEAD 层。"
 locale: "zh"
 canonicalId: "stdlib/security/aead"
-canonicalSha256: "3bc5f7f8c219b6fb"
+canonicalSha256: "a7e691fb0adaba02"
 slug: "/zh/docs/stdlib/security/aead"
 ---
 
@@ -68,7 +68,7 @@ TLS 1.3（RFC 8446）强制要求使用 AEAD。QUIC（RFC 9001）强制要求使
 
 ## 三条铁律——请读两遍 {#the-three-hard-rules-read-twice}
 
-1. **绝不要在同一密钥下复用 nonce。** 一次都不行。nonce 复用会*灾难性地*击穿 AES-GCM 与 ChaCha20-Poly1305——攻击者可以恢复认证密钥并伪造任意消息。如果你存在复用 nonce 的风险（无状态服务器、随机 nonce 方案），请改用 AES-GCM-SIV（规划于 P2）或 XChaCha20（规划于 P3）。对于我们今天提供的所有方案：nonce 必须**针对每个 `(key, message)` 保持唯一**。
+1. **绝不要在同一密钥下复用 nonce。** 一次都不行。nonce 复用会*灾难性地*击穿 AES-GCM 与 ChaCha20-Poly1305——攻击者可以恢复认证密钥并伪造任意消息。标准库提供 AES-GCM 与 ChaCha20-Poly1305；当前不提供 AES-GCM-SIV 等抗 nonce 误用方案或扩展 nonce 的 XChaCha20-Poly1305。对于标准库提供的每一种算法，nonce 都必须**针对每个 `(key, message)` 保持唯一**。
 
 2. **绝不要截断认证标签。** 完整的 16 字节标签才是认证强度的保证。将其截断为 8 或 12 字节会显著削弱抗伪造界限。
 

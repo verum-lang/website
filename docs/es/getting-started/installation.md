@@ -4,7 +4,7 @@ title: Instalación
 description: "Instala Verum: obtén una compilación diaria precompilada de desarrollo para Linux, macOS o Windows, o compila desde el código fuente."
 locale: "es"
 canonicalId: "getting-started/installation"
-canonicalSha256: "25bb3711960fa006"
+canonicalSha256: "7f23f1b942ca84dc"
 slug: "/es/docs/getting-started/installation"
 ---
 
@@ -76,12 +76,12 @@ concreto.
 
 | Plataforma | Triple de destino | Compilación dev |
 |------------|-------------------|-----------------|
-| Linux x86_64 | `x86_64-unknown-linux-gnu` | ✅ diaria |
-| Linux aarch64 | `aarch64-unknown-linux-gnu` | ✅ diaria |
-| macOS Apple Silicon | `aarch64-apple-darwin` | ✅ diaria |
-| macOS Intel | `x86_64-apple-darwin` | ✅ diaria |
-| Windows x64 | `x86_64-pc-windows-msvc` | ✅ diaria |
-| Windows ARM64 | `aarch64-pc-windows-msvc` | ⚠️ experimental |
+| Linux x86_64 | `x86_64-unknown-linux-gnu` | Diaria |
+| Linux aarch64 | `aarch64-unknown-linux-gnu` | Diaria |
+| macOS Apple Silicon | `aarch64-apple-darwin` | Diaria |
+| macOS Intel | `x86_64-apple-darwin` | Diaria |
+| Windows x64 | `x86_64-pc-windows-msvc` | Diaria |
+| Windows ARM64 | `aarch64-pc-windows-msvc` | Experimental |
 | Linux musl / otros | — | Compilar desde el código fuente |
 
 Cualquier plataforma fuera de esta matriz requiere una

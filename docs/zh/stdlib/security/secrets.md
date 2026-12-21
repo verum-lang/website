@@ -4,7 +4,7 @@ title: "secrets — Vault / 云密钥存储"
 description: "统一的 SecretStore 协议，支持 AWS Secrets Manager、GCP Secret Manager 和 HashiCorp Vault 后端。"
 locale: "zh"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "140d30c4b4b5bad0"
+canonicalSha256: "b16d3e203aabd78f"
 slug: "/zh/docs/stdlib/security/secrets"
 ---
 
@@ -441,7 +441,7 @@ implement CachedSecret {
 ```verum
 implement Drop for Secret {
     fn drop(&mut self) {
-        // 尽力而为 —— 需要 util.zeroise（计划中 P1）
+        // 使用 core.subtle.zeroize 擦除密钥字节
         core.subtle.zeroize.secure_zero(&mut self.data);
     }
 }

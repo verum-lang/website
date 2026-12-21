@@ -4,7 +4,7 @@ title: "secrets — сховища секретів Vault / хмарні сер�
 description: "Уніфікований протокол SecretStore із бекендами AWS Secrets Manager, GCP Secret Manager і HashiCorp Vault."
 locale: "uk"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "140d30c4b4b5bad0"
+canonicalSha256: "b16d3e203aabd78f"
 slug: "/uk/docs/stdlib/security/secrets"
 ---
 
@@ -493,7 +493,7 @@ implement CachedSecret {
 ```verum
 implement Drop for Secret {
     fn drop(&mut self) {
-        // Якнайкраще зусилля — потребує util.zeroise (заплановано P1)
+        // Очищення байтів секрету за допомогою core.subtle.zeroize
         core.subtle.zeroize.secure_zero(&mut self.data);
     }
 }

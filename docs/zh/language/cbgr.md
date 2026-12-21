@@ -4,7 +4,7 @@ title: CBGR
 description: "Verum 文档：CBGR（基于能力与代际的引用）。"
 locale: "zh"
 canonicalId: "language/cbgr"
-canonicalSha256: "7cf4a0c3fd024afb"
+canonicalSha256: "a4d386520c90dc4c"
 slug: "/zh/docs/language/cbgr"
 ---
 
@@ -99,7 +99,7 @@ fn deref(r: ThinRef<T>) -> &T {
 
 `ReadWrite` 授予 `Read` 与 `Write`，而 `Admin` 授予全部权限，因此放弃能力无需任何仪式——直接传入值即可。而尝试获取能力则会被拒绝：“能力只能被交出，绝不能被索取”。
 
-并不存在 `db.readonly()` 这样的方法；衰减直接在调用点根据参数所声明的能力集自动完成。局部只读借用权限也会在定宽原始写入（`store_byte`、`store_i32`、`store_i64` 以及原始 `*ptr = value`）上原生强制执行，因此从不可变借用派生的指针无法绕过只读保护。
+在调用点，衰减直接根据参数所声明的能力集自动完成。引用也可以通过 `r.attenuate(Capability.ReadOnly)` 或 `r.attenuate(Capability.ReadWrite)` 显式衰减，编码权威的 CBGR 能力位掩码（`READ` 或 `READ | WRITE`），并在 Tier 0（VBC 解释器）与 Tier 1（原生 AOT）上针对 `ThinRef`、`FatRef`、投影槽位以及暴露的字段借用强制执行单调不拓宽。对只读或已衰减的引用应用 `Capability.ReadWrite` 绝不会重新获得写权限，不受支持的能力或伪造的线缆能力掩码也会在代码生成、字节码解码、Tier 0 分派与 Tier 1 降级期间被显式拒绝。局部只读借用权限也会在定宽原始写入（`store_byte`、`store_i32`、`store_i64` 以及原始 `*ptr = value`）上原生强制执行，因此从不可变借用派生的指针无法绕过只读保护。
 
 ## 何时会省略检查 {#when-the-check-is-elided}
 

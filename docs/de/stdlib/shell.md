@@ -6,7 +6,7 @@ status: regression-only
 slug: "/de/docs/stdlib/shell"
 locale: "de"
 canonicalId: "stdlib/shell"
-canonicalSha256: "d3ec98418db3d1c6"
+canonicalSha256: "fe06e76bc5e63d33"
 ---
 
 # `core.shell` — Typisiertes Shell-Scripting {#core-shell-typed-shell-scripting}
@@ -405,8 +405,9 @@ beendet wird. Warten Sie auf `handle.job.wait()`, um einen Registrierungs- oder
 Dateisystemfehler zu beobachten.
 
 Das native Linux-Backend wählt inotify und schlägt derzeit bei der Kompilierung
-fehl. Das Windows-Polling-Backend erfordert Verzeichnisauflistung aus
-`core.io.fs`, die unter Windows nicht verfügbar ist.
+fehl. Unter Windows fällt `watch_native` auf den Polling-Watcher zurück, der
+`core.io.fs.read_dir` und `core.io.fs.metadata` auf Basis nativer
+Windows-Verzeichnissuch-Handles und Dateiinformationsabfragen nutzt.
 
 ## 11. Querverweise {#11-cross-references}
 

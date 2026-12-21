@@ -4,7 +4,7 @@ title: CBGR
 description: "Documentation Verum : CBGR (références générationnelles à capacités)."
 locale: "fr"
 canonicalId: "language/cbgr"
-canonicalSha256: "7cf4a0c3fd024afb"
+canonicalSha256: "a4d386520c90dc4c"
 slug: "/fr/docs/language/cbgr"
 ---
 
@@ -140,12 +140,22 @@ un branchement (~1 ns).
 céder une capacité ne demande aucune cérémonie — passez simplement la valeur. En acquérir
 une est refusé : « une capacité peut être cédée, jamais acquise ».
 
-Il n’existe pas de méthode `db.readonly()` ; l’atténuation s’opère directement
-au point d’appel d’après l’ensemble de capacités déclaré par le paramètre. Les
-autorisations locales d’emprunt en lecture seule sont également appliquées
-nativement lors des écritures brutes de largeur fixe (`store_byte`, `store_i32`,
-`store_i64` et `*ptr = value`), si bien qu’un pointeur dérivé d’un emprunt
-immuable ne peut pas contourner la protection en lecture seule.
+Aux points d’appel, l’atténuation s’opère directement d’après l’ensemble de
+capacités déclaré par le paramètre. Les références peuvent également être
+atténuées explicitement via `r.attenuate(Capability.ReadOnly)` ou
+`r.attenuate(Capability.ReadWrite)`, ce qui encode un masque binaire de
+capacités CBGR faisant autorité (`READ` ou `READ | WRITE`) et impose une
+non-extension monotone au niveau 0 (interpréteur VBC) comme au niveau 1 (AOT
+natif) sur `ThinRef`, `FatRef`, les emplacements projetés et les emprunts de
+champs exposés. Atténuer une référence en lecture seule ou déjà atténuée avec
+`Capability.ReadWrite` ne redonne jamais la permission d’écriture, et les
+capacités non prises en charge ou les masques binaires falsifiés sont rejetés
+explicitement lors de la génération de code, du décodage du bytecode, du
+dispatch de niveau 0 et de l’abaissement de niveau 1. Les autorisations locales
+d’emprunt en lecture seule sont également appliquées nativement lors des
+écritures brutes de largeur fixe (`store_byte`, `store_i32`, `store_i64` et
+`*ptr = value`), si bien qu’un pointeur dérivé d’un emprunt immuable ne peut pas
+contourner la protection en lecture seule.
 
 ## Quand la vérification est élidée {#when-the-check-is-elided}
 

@@ -4,7 +4,7 @@ title: 量化类型（Atkey QTT）
 description: "Verum 文档：量化类型（Atkey QTT）。"
 locale: "zh"
 canonicalId: "verification/quantitative-types"
-canonicalSha256: "356fb2600b92db4d"
+canonicalSha256: "a7c364a6b345e8b0"
 slug: "/zh/docs/verification/quantitative-types"
 ---
 
@@ -37,7 +37,7 @@ Verum 内核的默认值为 `Many`——在没有显式数量标注时，绑定�
 
 ```verum
 public fn consume_handle(@quantity(1) handle: FileHandle) -> Result<Bytes>;
-public fn fixed_width(@quantity(0) width: Int, value: Int) -> Vec<Int>;
+public fn fixed_width(@quantity(0) width: Int, value: Int) -> List<Int>;
 public fn read_freely(@quantity(omega) x: Int) -> Int;
 ```
 

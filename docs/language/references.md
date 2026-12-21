@@ -491,9 +491,19 @@ capability bits drawn from the CBGR capability set:
 | 7 | `NO_ESCAPE` | optimisation hint — reference cannot escape |
 
 Capabilities attenuate **monotonically**: a `Database with [READ]`
-reference has `WRITE` cleared and can never regain it. The compiler
-enforces this at every conversion. Capability checks at runtime cost
-one AND + one branch (~1 ns).
+reference has `WRITE` cleared and can never regain it. Explicit
+runtime reference attenuation (`r.attenuate(Capability.ReadOnly)` and
+`r.attenuate(Capability.ReadWrite)`) encodes an authoritative CBGR
+capability bitmask (`READ` or `READ | WRITE`) across both Tier 0 (VBC
+interpreter) and Tier 1 (native AOT). Attenuating a mutable reference
+to `Capability.ReadOnly` strips write permission across `ThinRef`,
+`FatRef`, projected slots, and exposed field borrows, while
+attenuating a read-only or already-attenuated reference with
+`Capability.ReadWrite` never widens it back to writable. Unsupported
+capabilities (such as bare `WriteOnly` or custom domain capabilities)
+and forged or unknown wire capability masks are rejected explicitly at
+codegen, bytecode decode, Tier 0 dispatch, and Tier 1 lowering.
+Capability checks at runtime cost one AND + one branch (~1 ns).
 
 ## Hazard-pointer protocol
 

@@ -4,7 +4,7 @@ title: 引用
 description: "Verum 文档：引用。"
 locale: "zh"
 canonicalId: "language/references"
-canonicalSha256: "a80a7e635e9b82a8"
+canonicalSha256: "11bf71cbf281a81f"
 slug: "/zh/docs/language/references"
 ---
 
@@ -460,8 +460,14 @@ let u: &unsafe Int  = &unsafe x;    // 显式指定
 | 7 | `NO_ESCAPE` | 优化提示 —— 引用无法逃逸 |
 
 能力会**单调**衰减：`Database with [READ]` 引用的 `WRITE` 位已被清除，
-且永远无法重新获得。编译器会在每次转换时强制检查这一点。运行时的能力
-检查代价仅为一次 AND 运算加一次分支跳转（约 1 ns）。
+且永远无法重新获得。显式运行时引用衰减（`r.attenuate(Capability.ReadOnly)`
+与 `r.attenuate(Capability.ReadWrite)`）在 Tier 0（VBC 解释器）与 Tier 1
+（原生 AOT）上统一编码权威的 CBGR 能力位掩码（`READ` 或 `READ | WRITE`）。
+将可变引用衰减为 `Capability.ReadOnly` 会在 `ThinRef`、`FatRef`、投影槽位与
+暴露的字段借用上剥离写权限，而对只读或已衰减的引用应用 `Capability.ReadWrite`
+绝不会将其重新拓宽为可写。不受支持的能力（如单独的 `WriteOnly` 或自定义领域能力）
+以及伪造或未知的线缆能力掩码会在代码生成、字节码解码、Tier 0 分派与 Tier 1 降级
+阶段被显式拒绝。运行时的能力检查代价仅为一次 AND 运算加一次分支跳转（约 1 ns）。
 
 ## 风险指针协议 {#hazard-pointer-protocol}
 

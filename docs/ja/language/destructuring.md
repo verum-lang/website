@@ -4,7 +4,7 @@ title: 分解
 description: "`let`、代入、関数パラメータにおけるタプル、配列、レコード、およびネストしたパターンの分解。"
 locale: "ja"
 canonicalId: "language/destructuring"
-canonicalSha256: "19196ffca1f33644"
+canonicalSha256: "1d92d4f71d4b32d5"
 slug: "/ja/docs/language/destructuring"
 ---
 
@@ -143,6 +143,8 @@ let [first, ..rest] = items else {
 ```
 
 `let else` の後では、束縛はスコープ内にあり、**絞り込まれた**型を持ちます（`Maybe<User>` ではなく `user: User`）。
+
+`let ... else` における一時値の検査対象は照合全体を通じて所有され、発散する `else` ブロックに入った場合（アンワインド時を含む）に確実に破棄されます。終了する一時値やアフィン／線形な検査対象（アフィンレコード内のバリアントペイロードなど）から、ネストされた所有・アフィン・`Drop` 付き・ジェネリックなフィールドを `let ... else` パターンで取り出す場合、二重破棄や不正なクローンを起こさずに所有権がローカル束縛へ 1 回だけ移転され、一致しなかったりスキップされた兄弟フィールドは Tier 0 と Tier 1 AOT の双方でスコープ終了時に 1 回だけ破棄されます。
 
 ## if-let チェーン {#if-let-chains}
 

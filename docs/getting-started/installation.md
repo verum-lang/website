@@ -70,12 +70,12 @@ occasionally be missing from a given day's assets.
 
 | Platform | Target triple | Dev build |
 |----------|---------------|-----------|
-| Linux x86_64 | `x86_64-unknown-linux-gnu` | ✅ daily |
-| Linux aarch64 | `aarch64-unknown-linux-gnu` | ✅ daily |
-| macOS Apple Silicon | `aarch64-apple-darwin` | ✅ daily |
-| macOS Intel | `x86_64-apple-darwin` | ✅ daily |
-| Windows x64 | `x86_64-pc-windows-msvc` | ✅ daily |
-| Windows ARM64 | `aarch64-pc-windows-msvc` | ⚠️ experimental |
+| Linux x86_64 | `x86_64-unknown-linux-gnu` | Daily |
+| Linux aarch64 | `aarch64-unknown-linux-gnu` | Daily |
+| macOS Apple Silicon | `aarch64-apple-darwin` | Daily |
+| macOS Intel | `x86_64-apple-darwin` | Daily |
+| Windows x64 | `x86_64-pc-windows-msvc` | Daily |
+| Windows ARM64 | `aarch64-pc-windows-msvc` | Experimental |
 | Linux musl / other | — | Build from source |
 
 Anything outside this matrix requires a [source build](#build-from-source).

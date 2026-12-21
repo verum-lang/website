@@ -4,7 +4,7 @@ title: インストール
 description: Verum をインストール — Linux、macOS、Windows 向けの日次ビルド済み dev バイナリの取得、またはソースからのビルド方法を解説します。
 locale: "ja"
 canonicalId: "getting-started/installation"
-canonicalSha256: "25bb3711960fa006"
+canonicalSha256: "7f23f1b942ca84dc"
 slug: "/ja/docs/getting-started/installation"
 ---
 
@@ -50,12 +50,12 @@ Verum はまだバージョン付きの `0.1.0` リリースをタグ付けし�
 
 | プラットフォーム | ターゲットトリプル | dev ビルド |
 |---|---|---|
-| Linux x86_64 | `x86_64-unknown-linux-gnu` | ✅ 毎日 |
-| Linux aarch64 | `aarch64-unknown-linux-gnu` | ✅ 毎日 |
-| macOS Apple Silicon | `aarch64-apple-darwin` | ✅ 毎日 |
-| macOS Intel | `x86_64-apple-darwin` | ✅ 毎日 |
-| Windows x64 | `x86_64-pc-windows-msvc` | ✅ 毎日 |
-| Windows ARM64 | `aarch64-pc-windows-msvc` | ⚠️ 実験的 |
+| Linux x86_64 | `x86_64-unknown-linux-gnu` | 毎日 |
+| Linux aarch64 | `aarch64-unknown-linux-gnu` | 毎日 |
+| macOS Apple Silicon | `aarch64-apple-darwin` | 毎日 |
+| macOS Intel | `x86_64-apple-darwin` | 毎日 |
+| Windows x64 | `x86_64-pc-windows-msvc` | 毎日 |
+| Windows ARM64 | `aarch64-pc-windows-msvc` | 実験的 |
 | Linux musl / その他 | — | ソースからビルド |
 
 このマトリクス以外の環境では[ソースからのビルド](#build-from-source)が必要です。

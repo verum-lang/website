@@ -4,7 +4,7 @@ title: "aead — Chiffrements AEAD (AES-GCM, ChaCha20-Poly1305)"
 description: "Chiffrement authentifié avec données associées. AES-128/256-GCM et ChaCha20-Poly1305. La couche AEAD utilisée par TLS 1.3 et QUIC."
 locale: "fr"
 canonicalId: "stdlib/security/aead"
-canonicalSha256: "3bc5f7f8c219b6fb"
+canonicalSha256: "a7e691fb0adaba02"
 slug: "/fr/docs/stdlib/security/aead"
 ---
 
@@ -94,11 +94,11 @@ TLS 1.3.
 1. **Ne réutilisez jamais un nonce avec la même clé.** Pas même une seule fois.
    La réutilisation d’un nonce casse *catastrophiquement* aussi bien AES-GCM
    que ChaCha20-Poly1305 — l’attaquant peut retrouver la clé
-   d’authentification et forger des messages arbitraires. Si vous risquez de
-   réutiliser des nonces (serveurs sans état, schémas à nonce aléatoire),
-   orientez-vous plutôt vers AES-GCM-SIV (prévu en P2) ou XChaCha20 (prévu en
-   P3). Pour tout ce que nous livrons aujourd’hui : les nonces doivent être
-   **uniques par couple (clé, message)**.
+   d’authentification et forger des messages arbitraires. La bibliothèque
+   standard fournit AES-GCM et ChaCha20-Poly1305 ; les schémas résistants au
+   mauvais usage des nonces tels qu’AES-GCM-SIV et XChaCha20-Poly1305 à nonce
+   étendu ne sont pas fournis actuellement. Pour chaque algorithme livré, les
+   nonces doivent être **uniques par couple (clé, message)**.
 
 2. **Ne tronquez jamais l’étiquette (`tag`).** L’étiquette complète de 16 octets
    constitue la garantie d’authentification. La tronquer à 8 ou 12 octets

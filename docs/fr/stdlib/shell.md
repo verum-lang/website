@@ -6,7 +6,7 @@ status: regression-only
 slug: "/fr/docs/stdlib/shell"
 locale: "fr"
 canonicalId: "stdlib/shell"
-canonicalSha256: "d3ec98418db3d1c6"
+canonicalSha256: "fe06e76bc5e63d33"
 ---
 
 # `core.shell` — scripts shell typés {#core-shell-typed-shell-scripting}
@@ -250,7 +250,7 @@ Démarrez un observateur à l’intérieur d’un `AsyncRuntime` actif. Sous mac
 
 Lisez un événement avec `handle.receiver.recv_fut().await`. Attendre `handle.job.kill()` demande l’annulation et renvoie `ShellError.Cancelled` une fois le travailleur arrêté. Le récepteur d’événements se ferme lorsque le travailleur s’arrête. Attendez `handle.job.wait()` pour observer une erreur d’enregistrement ou de système de fichiers.
 
-Le backend natif Linux sélectionne inotify et échoue actuellement à la compilation. Le backend de scrutation Windows requiert l’énumération de répertoires depuis `core.io.fs`, qui est indisponible sous Windows.
+Le backend natif Linux sélectionne inotify et échoue actuellement à la compilation. Sous Windows, `watch_native` bascule vers l’observateur par scrutation, qui utilise `core.io.fs.read_dir` et `core.io.fs.metadata` appuyés sur les descripteurs natifs de recherche de répertoires et les requêtes d’informations de fichiers de Windows.
 
 ## 11. Références croisées {#11-cross-references}
 

@@ -4,7 +4,7 @@ title: "secrets — almacenes de secretos de Vault / en la nube"
 description: "Protocolo unificado SecretStore con backends de AWS Secrets Manager, GCP Secret Manager y HashiCorp Vault."
 locale: "es"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "140d30c4b4b5bad0"
+canonicalSha256: "b16d3e203aabd78f"
 slug: "/es/docs/stdlib/security/secrets"
 ---
 
@@ -490,7 +490,7 @@ memoria cuando ya no sean necesarios:
 ```verum
 implement Drop for Secret {
     fn drop(&mut self) {
-        // Mejor esfuerzo — requiere util.zeroise (planificado P1)
+        // Borrar los bytes del secreto usando core.subtle.zeroize
         core.subtle.zeroize.secure_zero(&mut self.data);
     }
 }

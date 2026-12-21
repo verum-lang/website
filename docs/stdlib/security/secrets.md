@@ -484,7 +484,7 @@ memory when no longer needed:
 ```verum
 implement Drop for Secret {
     fn drop(&mut self) {
-        // Best effort — requires util.zeroise (planned P1)
+        // Wipe secret bytes using core.subtle.zeroize
         core.subtle.zeroize.secure_zero(&mut self.data);
     }
 }
