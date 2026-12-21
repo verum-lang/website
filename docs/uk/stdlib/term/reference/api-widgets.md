@@ -1,18 +1,22 @@
 ---
+locale: "uk"
 sidebar_position: 1
 title: "Довідник API — віджети"
-description: Повний довідник сигнатур для кожного віджета в `core.term.widget`.
-locale: "uk"
+description: "Повний довідник сигнатур для кожного віджета в `core.term.widget`."
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "d299080d9b75e992"
+canonicalSha256: "58b22415755c04bd"
 slug: "/uk/docs/stdlib/term/reference/api-widgets"
 ---
 
 # Довідник API — віджети {#api-reference-widgets}
 
-Усі віджети містяться в `core.term.widget`. Більшість із них повторно
-експортується з `core.term.widget.*`, а також із `core.term.app.*`. Ця
-сторінка є стислим довідником; покрокові пояснення див. у
+Усі віджети розташовані в `core.term.widget` і реекспортуються як із
+`core.term.widget.*`, так і з кореневого модуля `core.term.*`. Чотири віджети
+мають коротші псевдоніми в цих реекспортах, зберігаючи повні назви у своїх
+підмодулях: `TextSpan` (`Span`), `TableRow` (`Row`), `TermGauge` (`Gauge`) та
+`TermSplit` (`Split`). Модуль `core.term.app` експортує каркас застосунку
+(`Model`, `Command`, `Subscription`, запити введення, засоби доступності), а не
+віджети. Ця сторінка є стислим довідником; докладніші пояснення наведено в
 [каталозі віджетів](../widgets/overview.md).
 
 ## Протоколи {#protocols}
@@ -34,154 +38,185 @@ public type Styled is protocol {
 
 ## `Block` {#block}
 
+`Block` реалізує `Widget` і `Styled`. Методи-будівельники споживають `self` за
+значенням і повертають `Block`; метод `inner` позичає `&self`.
+
 ```verum
-Block.new() -> Block
-    .title(text: Text) -> Self
-    .title_alignment(a: Alignment) -> Self
-    .borders(b: Borders) -> Self
-    .border_type(t: BorderType) -> Self
-    .border_style(s: Style) -> Self
-    .style(s: Style) -> Self
-    .padding(top: Int, right: Int, bottom: Int, left: Int) -> Self
-    .inner(area: Rect) -> Rect
+public type BorderType is
+    | None
+    | Plain
+    | Rounded
+    | Double
+    | Thick
+    | Custom { public chars: BorderChars };
+
+public type Alignment is Left | Center | Right;
 ```
+
+| Метод | Дія |
+| --- | --- |
+| `Block.new() -> Block` | Створити блок із `Borders.NONE`, `BorderType.Rounded`, `Alignment.Left` та `Margin.ZERO` |
+| `.title(self, title: Text) -> Block` | Задати заголовок на верхній межі |
+| `.title_alignment(self, align: Alignment) -> Block` | Вирівняти заголовок (`Left`, `Center`, `Right`) |
+| `.borders(self, borders: Borders) -> Block` | Вибрати сторони рамки (`NONE`, `TOP`, `RIGHT`, `BOTTOM`, `LEFT`, `ALL` або `.union(other)`) |
+| `.border_type(self, bt: BorderType) -> Block` | Вибрати гліфи ліній рамки (`None`, `Plain`, `Rounded`, `Double`, `Thick` або `Custom`) |
+| `.border_style(self, style: Style) -> Block` | Задати стиль, що застосовується до гліфів рамки й заголовка |
+| `.style(self, style: Style) -> Block` | Задати стиль тла та заповнення вмісту (`Styled`) |
+| `.padding(self, padding: Margin) -> Block` | Задати внутрішні відступи вмісту за допомогою `Margin` |
+| `.inner(&self, area: Rect) -> Rect` | Обчислити внутрішню область, що залишається після рамок і відступів |
 
 ## `Paragraph` {#paragraph}
 
+`Paragraph` реалізує `Widget` і `Styled`. `TextSpan` реекспортується як `Span`
+із `core.term.widget` і `core.term`.
+
 ```verum
-Paragraph.new() -> Paragraph
-    .text(lines: List<Line>) -> Self
-    .wrap(w: Wrap) -> Self           // NoWrap | WordWrap | CharWrap
-    .alignment(a: Alignment) -> Self
-    .block(b: Block) -> Self
-    .scroll(offset: (Int, Int)) -> Self   // (x, y), а не один Int
+public type Wrap is
+    | NoWrap
+    | WordWrap
+    | CharWrap;
 ```
 
-Формуйте рядок зі стилізованих фрагментів за допомогою `Line.from(spans)`
-або поєднуйте два фрагменти викликом `first.then(second)`. Для огляду
-рядка використовуйте такі методи:
+| Метод | Дія |
+| --- | --- |
+| `Paragraph.new() -> Paragraph` | Створити порожній абзац (`Wrap.NoWrap`, `Alignment.Left`, прокручування `(0, 0)`) |
+| `.text(self, text: List<Line>) -> Paragraph` | Задати рядки для відображення |
+| `.wrap(self, wrap: Wrap) -> Paragraph` | Вибрати режим перенесення (`NoWrap`, `WordWrap`, `CharWrap`) |
+| `.alignment(self, alignment: Alignment) -> Paragraph` | Задати горизонтальне вирівнювання рядків |
+| `.block(self, block: Block) -> Paragraph` | Обгорнути абзац у `Block` |
+| `.style(self, style: Style) -> Paragraph` | Задати базовий стиль (`Styled`) |
+| `.scroll(self, scroll: (Int, Int)) -> Paragraph` | Задати `(horizontal_offset, vertical_offset)` у клітинках/рядках |
+
+Складайте рядок зі стилізованих фрагментів через `Line.from(spans)`,
+`Line.raw(text)` або `Line.styled(text, style)`, або об'єднуйте два значення
+`TextSpan` за допомогою `first.then(second)`. Для інспектування фрагментів і
+рядків використовуйте наведені нижче методи:
 
 | Метод | Результат |
-|---|---|
-| `line.spans()` | Зріз лише для читання `&[TextSpan]` у порядку відображення. |
-| `span.content()` | Спільне посилання на `Text` фрагмента. |
-| `span.style()` | Значення `Style`, яке можна опитувати або використовувати як основу для іншого стилю. |
+| --- | --- |
+| `TextSpan.raw(content: Text) -> TextSpan` | Створити нестилізований фрагмент |
+| `TextSpan.styled(content: Text, style: Style) -> TextSpan` | Створити стилізований фрагмент |
+| `span.content(&self) -> &Text` | Спільне посилання на `Text` фрагмента |
+| `span.style(&self) -> Style` | Копія `Style` фрагмента |
+| `span.width(&self) -> Int` | Ширина відображення у стовпцях термінала |
+| `line.spans(&self) -> &[TextSpan]` | Зріз фрагментів лише для читання у порядку відображення |
+| `line.width(&self) -> Int` | Загальна ширина відображення всіх фрагментів |
 
 ## `SelectableList` {#selectablelist}
 
+`SelectableList` реалізує `Styled` і `StatefulWidget` із
+`type State = ListState`. Обидва методи `new` і `highlight_symbol` приймають
+значення у власності (`List<Line>` і `Text`).
+
 ```verum
-SelectableList.new(items: &List<Text>) -> Self
-    .block(b: Block) -> Self
-    .highlight_style(s: Style) -> Self
-    .highlight_symbol(sym: &Text) -> Self
-    .render(area, f.buffer, &mut ListState)
-
-// Із core/term/widget/list.vr. `selected` — це ПОЛЕ, а не метод,
-// а переміщення виконують `next` / `previous`, кожен із яких приймає
-// загальну кількість елементів, оскільки стан не зберігає сам список.
-type ListState is { selected: Maybe<Int>, offset: Int };
-
-ListState.new() -> ListState
-ListState.with_selected(idx: Int) -> ListState
-    fn next(&mut self, total: Int)
-    fn previous(&mut self, total: Int)
-    fn unselect(&mut self)
+public type ListState is {
+    selected: Maybe<Int>,
+    offset: Int,
+};
 ```
+
+| Метод | Дія |
+| --- | --- |
+| `SelectableList.new(items: List<Line>) -> SelectableList` | Створити список із переданих у власність елементів `Line` (типовий маркер `">> "`) |
+| `.block(self, block: Block) -> SelectableList` | Обгорнути список у `Block` |
+| `.style(self, style: Style) -> SelectableList` | Задати базовий стиль (`Styled`) |
+| `.highlight_style(self, style: Style) -> SelectableList` | Задати стиль для вибраного рядка |
+| `.highlight_symbol(self, symbol: Text) -> SelectableList` | Задати префікс, що відображається перед вибраним рядком |
+| `ListState.new() -> ListState` | Створити стан без вибору зі зміщенням `0` |
+| `ListState.with_selected(idx: Int) -> ListState` | Створити стан із вибраним елементом `idx` |
+| `state.next(&mut self, total: Int)` | Перемістити вибір на один елемент уперед із циклічним переходом від `total - 1` до `0` |
+| `state.previous(&mut self, total: Int)` | Перемістити вибір на один елемент угору із циклічним переходом від `0` до `total - 1` |
+| `state.unselect(&mut self)` | Скинути `selected` у `Maybe.None` |
 
 ## `Table` {#table}
 
-Ширини стовпців передаються як аргумент КОНСТРУКТОРА — будівельника
-`.widths(…)` немає — а типом рядка є `TableRow`, чий `new` приймає
-ТЕКСТИ комірок. `TableCell` — це тип стилізованої комірки.
+Ширини стовпців є аргументом конструктора — методу-будівельника `.widths(...)`
+немає. `TableRow` реекспортується як `Row` із `core.term.widget` і `core.term`;
+`TableRow.new` приймає значення `Text` для комірок, а `TableCell` представляє
+окремо стилізовану комірку. `Table` реалізує `StatefulWidget` із
+`type State = TableState`.
 
 ```verum
-Table.new(rows: List<TableRow>, widths: List<LayoutConstraint>) -> Self
-    .header(row: TableRow) -> Self
-    .footer(row: TableRow) -> Self
-    .block(b: Block) -> Self
-    .style(s: Style) -> Self
-    .highlight_style(s: Style) -> Self
-    .highlight_symbol(sym: Text) -> Self
-    .highlight_spacing(sp: HighlightSpacing) -> Self
-    .column_spacing(n: Int) -> Self
+public type HighlightSpacing is Always | WhenSelected | Never;
 
-TableRow.new(cells: List<Text>) -> TableRow
-    .styled(cells: List<Text>, style: Style) -> TableRow   // конструктор
-    .height(h: Int) -> Self
-    .style(s: Style) -> Self
-    .bottom_margin(m: Int) -> Self
-
-TableCell.raw(text: Text) / .styled(text: Text, style: Style)
-         / .from_line(line: Line)
+public type TableState is {
+    selected: Maybe<Int>,
+    offset: Int,
+};
 ```
+
+| Метод | Дія |
+| --- | --- |
+| `Table.new(rows: List<TableRow>, widths: List<LayoutConstraint>) -> Table` | Створити таблицю зі списком рядків і обмеженнями стовпців |
+| `.header(self, row: TableRow) -> Table` | Задати необов'язковий рядок заголовка |
+| `.footer(self, row: TableRow) -> Table` | Задати необов'язковий підсумковий рядок |
+| `.block(self, block: Block) -> Table` | Обгорнути таблицю в `Block` |
+| `.style(self, style: Style) -> Table` | Задати базовий стиль таблиці |
+| `.highlight_style(self, style: Style) -> Table` | Задати стиль, що застосовується до вибраного рядка |
+| `.highlight_symbol(self, sym: Text) -> Table` | Задати префікс для вибраного рядка |
+| `.highlight_spacing(self, hs: HighlightSpacing) -> Table` | Керувати резервуванням стовпця підсвічування |
+| `.column_spacing(self, spacing: Int) -> Table` | Задати проміжок між стовпцями у клітинках (типово `1`) |
+| `TableRow.new(cells: List<Text>) -> TableRow` | Побудувати нестилізований рядок із текстових рядків |
+| `TableRow.styled(cells: List<Text>, style: Style) -> TableRow` | Побудувати рядок з єдиним стилем |
+| `row.height(self, h: Int) -> TableRow` | Задати висоту рядка у лініях (типово `1`) |
+| `row.style(self, s: Style) -> TableRow` | Задати стиль рядка |
+| `row.bottom_margin(self, m: Int) -> TableRow` | Задати відступ під рядком (типово `0`) |
+| `TableCell.raw(text: Text) -> TableCell` | Створити звичайну комірку |
+| `TableCell.styled(text: Text, style: Style) -> TableCell` | Створити стилізовану комірку |
+| `TableCell.from_line(line: Line) -> TableCell` | Створити комірку з наявного `Line` |
+| `TableState.new() -> TableState` | Створити стан таблиці без вибору |
+| `TableState.with_selected(idx: Int) -> TableState` | Створити стан таблиці з вибраним рядком `idx` |
+| `state.select(&mut self, index: Maybe<Int>)` | Встановити або скинути вибраний рядок |
+| `state.next(&mut self, total: Int)` | Переміститися вниз з обмеженням на `total - 1` |
+| `state.previous(&mut self)` | Переміститися вгору з обмеженням на `0` |
+| `state.first(&mut self)` | Перейти до рядка `0` |
+| `state.last(&mut self, total: Int)` | Перейти до рядка `(total - 1).max(0)` |
 
 ## `TextInput` {#textinput}
 
-```verum
-TextInput.new() -> TextInput
-    .block(b: Block) -> Self
-    .placeholder(t: Text) -> Self
-    .placeholder_style(s: Style) -> Self
-    .cursor_style(s: Style) -> Self
-    .selection_style(s: Style) -> Self
-    .mask(ch: Char) -> Self           // для паролів
+`TextInput` реалізує `Styled` і `StatefulWidget` із
+`type State = TextInputState`. Обидва `TextInputState.new()` і
+`TextInputState.with_value(value)` є асоційованими конструкторами.
 
-TextInputState.new() -> TextInputState
-    .with_value(t: Text) -> Self
-    .history_cap(n: Int) -> Self
-
-    // виділення
-    fn has_selection(&self) -> Bool
-    fn selection_range(&self) -> (Int, Int)
-    fn selected_text(&self) -> Text
-    fn select_all(&mut self)
-    fn clear_selection(&mut self)
-
-    // історія
-    fn undo(&mut self) -> Bool
-    fn redo(&mut self) -> Bool
-
-    // зміна тексту
-    fn insert_char(&mut self, ch: Char)
-    fn insert_text(&mut self, t: &Text)
-    fn delete_backward(&mut self)
-    fn delete_forward(&mut self)
-    fn delete_word_backward(&mut self)
-    fn delete_word_forward(&mut self)
-    fn kill_to_end(&mut self) -> Text
-    fn kill_to_start(&mut self) -> Text
-    fn delete_selection(&mut self) -> Text
-    fn clear(&mut self)
-
-    // навігація (extend: чи розширювати виділення)
-    fn move_left(&mut self, extend: Bool)
-    fn move_right(&mut self, extend: Bool)
-    fn move_word_left(&mut self, extend: Bool)
-    fn move_word_right(&mut self, extend: Bool)
-    fn move_home(&mut self, extend: Bool)
-    fn move_end(&mut self, extend: Bool)
-
-    // буфер обміну
-    fn copy(&self) -> Text
-    fn cut(&mut self) -> Text
-    fn paste(&mut self, t: &Text)
-
-    // стандартний диспетчер із комбінаціями Emacs
-    fn handle_key(&mut self, ke: KeyEvent) -> Bool
-```
+| Метод | Дія |
+| --- | --- |
+| `TextInput.new() -> TextInput` | Створити однорядкове поле введення тексту |
+| `.block(self, block: Block) -> TextInput` | Обгорнути поле введення в `Block` |
+| `.style(self, style: Style) -> TextInput` | Задати базовий стиль (`Styled`) |
+| `.placeholder(self, text: Text) -> TextInput` | Задати текст-підказку, коли значення порожнє |
+| `.placeholder_style(self, style: Style) -> TextInput` | Задати стиль тексту-підказки |
+| `.cursor_style(self, style: Style) -> TextInput` | Задати стиль клітинки курсора |
+| `.selection_style(self, style: Style) -> TextInput` | Задати стиль підсвічування виділення |
+| `.mask(self, ch: Char) -> TextInput` | Маскувати кожну графему символом `ch` (наприклад, для паролів) |
+| `TextInputState.new() -> TextInputState` | Створити порожній стан редактора (типовий ліміт скасувань `64`) |
+| `TextInputState.with_value(value: Text) -> TextInputState` | Створити стан, ініціалізований значенням `value`, із курсором у кінці |
+| `state.history_cap(self, cap: Int) -> TextInputState` | Задати максимальну кількість збережених знімків скасування (обмежується до `>= 1`) |
+| `state.has_selection(&self) -> Bool` | Повернути `true`, коли якір відрізняється від позиції курсора |
+| `state.selection_range(&self) -> (Int, Int)` | Повернути впорядковані байтові зміщення `(start, end)` |
+| `state.selected_text(&self) -> Text` | Повернути виділений підрядок (порожній, якщо виділення немає) |
+| `state.select_all(&mut self)` / `.clear_selection(&mut self)` | Виділити весь текст або згорнути виділення до курсора |
+| `state.undo(&mut self) -> Bool` / `.redo(&mut self) -> Bool` | Перейти на крок назад або вперед в історії редагування |
+| `state.insert_char(&mut self, ch: Char)` / `.insert_text(&mut self, text: &Text)` | Вставити в позиції курсора (замінюючи активне виділення) |
+| `state.delete_backward(&mut self)` / `.delete_forward(&mut self)` | Видалити одну графему перед або після курсора (або виділення) |
+| `state.delete_word_backward(&mut self)` / `.delete_word_forward(&mut self)` | Видалити слово перед або після курсора |
+| `state.kill_to_end(&mut self) -> Text` / `.kill_to_start(&mut self) -> Text` | Вирізати від курсора до кінця або початку рядка |
+| `state.delete_selection(&mut self) -> Text` / `.clear(&mut self)` | Видалити виділення або очистити весь буфер |
+| `state.move_left` / `move_right` / `move_word_left` / `move_word_right` / `move_home` / `move_end(&mut self, extend_selection: Bool)` | Перемістити курсор; розширити виділення, якщо `extend_selection` дорівнює `true` |
+| `state.copy(&self) -> Text` / `.cut(&mut self) -> Text` / `.paste(&mut self, text: &Text)` | Допоміжні методи буфера обміну на рівні віджета |
+| `state.handle_key(&mut self, ke: KeyEvent) -> Bool` | Обробити стандартні комбінації клавіш Emacs/readline; повернути `true`, якщо подію оброблено |
 
 Типові комбінації клавіш (через `handle_key`):
 
 | Клавіша | Дія |
 |---|---|
-| Ctrl+A / Home | Початок рядка |
-| Ctrl+E / End | Кінець рядка |
+| Ctrl+A / Home | На початок рядка |
+| Ctrl+E / End | У кінець рядка |
 | Ctrl+B / ← | На графему ліворуч |
 | Ctrl+F / → | На графему праворуч |
 | Alt+B / Ctrl+← | На слово ліворуч |
 | Alt+F / Ctrl+→ | На слово праворуч |
-| Ctrl+K | Видалити до кінця рядка |
-| Ctrl+U | Видалити до початку рядка |
+| Ctrl+K | Вирізати до кінця |
+| Ctrl+U | Вирізати до початку |
 | Ctrl+W / Ctrl+Backspace | Видалити слово ліворуч |
 | Alt+D / Ctrl+Delete | Видалити слово праворуч |
 | Ctrl+H / Backspace | Видалити символ ліворуч |
@@ -192,105 +227,118 @@ TextInputState.new() -> TextInputState
 
 ## `TextArea` {#textarea}
 
-```verum
-TextArea.new() -> TextArea
-    .block(b: Block) -> Self
-    .cursor_style(s: Style) -> Self
-    .selection_style(s: Style) -> Self
-    .line_numbers(on: Bool) -> Self
-    .line_number_style(s: Style) -> Self
-    .wrap(w: WrapMode) -> Self        // NoWrap | CharWrap | WordWrap
-    .tab_width(n: Int) -> Self
+`TextArea` реалізує `Styled` і `StatefulWidget` із
+`type State = TextAreaState`. `TextAreaState.new()` і
+`TextAreaState.from_text(text)` є асоційованими конструкторами.
 
-TextAreaState.new() -> TextAreaState
-    .from_text(t: &Text) -> Self
-    fn to_text(&self) -> Text
-    fn has_selection(&self) -> Bool
-    fn selection_range(&self) -> (Pos, Pos)
-    fn undo(&mut self) -> Bool
-    fn redo(&mut self) -> Bool
-    fn insert_char(&mut self, ch: Char)
-    fn insert_text(&mut self, t: &Text)
-    fn insert_newline(&mut self)
-    fn delete_backward(&mut self)
-    fn delete_forward(&mut self)
-    fn move_left / right / up / down / line_start / line_end / document_start / document_end
-    fn copy(&self) -> Text
-    fn cut(&mut self) -> Text
-    fn paste(&mut self, t: &Text)
-    fn handle_key(&mut self, ke: KeyEvent) -> Bool
+```verum
+public type WrapMode is NoWrap | CharWrap | WordWrap;
+
+public type Pos is {
+    line: Int,
+    col: Int,
+};
 ```
+
+| Метод | Дія |
+| --- | --- |
+| `TextArea.new() -> TextArea` | Створити багаторядковий редактор (`WrapMode.NoWrap`, `tab_width: 4`) |
+| `.block(self, b: Block) -> TextArea` | Обгорнути редактор у `Block` |
+| `.style(self, st: Style) -> TextArea` | Задати базовий стиль (`Styled`) |
+| `.cursor_style(self, s: Style) -> TextArea` | Задати стиль клітинки курсора |
+| `.selection_style(self, s: Style) -> TextArea` | Задати стиль підсвічування виділення |
+| `.line_numbers(self, on: Bool) -> TextArea` | Увімкнути або вимкнути поле нумерації рядків |
+| `.line_number_style(self, s: Style) -> TextArea` | Задати стиль поля нумерації рядків |
+| `.wrap(self, w: WrapMode) -> TextArea` | Задати режим перенесення під час відображення |
+| `.tab_width(self, n: Int) -> TextArea` | Задати кількість пробілів на табуляцію (обмежується до `>= 1`) |
+| `TextAreaState.new() -> TextAreaState` | Створити порожній однорядковий стан |
+| `TextAreaState.from_text(text: &Text) -> TextAreaState` | Розбити `text` за `'\n'` і встановити курсор у кінці |
+| `state.to_text(&self) -> Text` | Об'єднати рядки через `"\n"` |
+| `state.has_selection(&self) -> Bool` / `.selection_range(&self) -> (Pos, Pos)` | Перевірити наявність виділення й отримати впорядковані позиції `(start, end)` |
+| `state.select_all(&mut self)` / `.clear_selection(&mut self)` | Виділити весь документ або згорнути виділення |
+| `state.undo(&mut self) -> Bool` / `.redo(&mut self) -> Bool` | Перейти в історії редагування (обмежена `64` знімками) |
+| `state.insert_char(&mut self, ch: Char)` / `.insert_text(&mut self, text: &Text)` / `.insert_newline(&mut self)` | Вставити текст або розбити рядок у позиції курсора |
+| `state.delete_backward(&mut self)` / `.delete_forward(&mut self)` | Видалити графему, об'єднати рядки або прибрати виділення |
+| `state.move_left` / `move_right` / `move_up` / `move_down` / `move_line_start` / `move_line_end` / `move_document_start` / `move_document_end(&mut self, ext: Bool)` | Перемістити курсор із необов'язковим розширенням виділення |
+| `state.copy(&self) -> Text` / `.cut(&mut self) -> Text` / `.paste(&mut self, text: &Text)` | Допоміжні методи буфера обміну для одного або кількох рядків |
+| `state.handle_key(&mut self, ke: KeyEvent) -> Bool` | Обробити навігацію, редагування, Enter, Tab, Ctrl+A/E/Z/Y і Ctrl+Home/End |
 
 ## `Dropdown<T>` {#dropdown}
 
-```verum
-Dropdown.new(items: List<T>, label_fn: fn(&T) -> Text) -> Dropdown<T>
-    .placeholder(t: Text) -> Self
-    .closed_block(b: Block) -> Self
-    .open_block(b: Block) -> Self
-    .highlight_style(s: Style) -> Self
-    .chevron_style(s: Style) -> Self
-    .placeholder_style(s: Style) -> Self
-    .search_style(s: Style) -> Self
-    .max_visible(n: Int) -> Self
-    .searchable(on: Bool) -> Self
+`Dropdown<T>` реалізує `Styled` і `StatefulWidget` із
+`type State = DropdownState`. `DropdownState.new()` і
+`DropdownState.with_selected(idx)` є асоційованими конструкторами.
 
-DropdownState.new() -> DropdownState
-    .with_selected(idx: Int) -> Self
-    fn toggle(&mut self)
-    fn close(&mut self)
-    fn open_it(&mut self)
-    fn selected_index(&self) -> Maybe<Int>
-    fn handle_key<T>(&mut self, d: &Dropdown<T>, ke: KeyEvent) -> Bool
-```
+| Метод | Дія |
+| --- | --- |
+| `Dropdown.new(items: List<T>, label_fn: fn(&T) -> Text) -> Dropdown<T>` | Створити віджет вибору зі списком елементів і функцією форматування підписів |
+| `.placeholder(self, t: Text) -> Dropdown<T>` | Задати текст, що показується, коли жоден елемент не вибрано (типово `"(select)"`) |
+| `.closed_block(self, b: Block) -> Dropdown<T>` | Задати необов'язковий `Block` навколо згорнутого заголовка |
+| `.open_block(self, b: Block) -> Dropdown<T>` | Задати `Block` навколо розгорнутого спливного списку |
+| `.style(self, st: Style) -> Dropdown<T>` | Задати базовий стиль (`Styled`) |
+| `.highlight_style(self, s: Style) -> Dropdown<T>` | Задати стиль підсвіченого елемента спливного списку |
+| `.chevron_style(self, s: Style) -> Dropdown<T>` | Задати стиль шеврона відкритого/закритого стану |
+| `.placeholder_style(self, s: Style) -> Dropdown<T>` | Задати стиль тексту-підказки |
+| `.search_style(self, s: Style) -> Dropdown<T>` | Задати стиль рядка інкрементального пошуку |
+| `.max_visible(self, n: Int) -> Dropdown<T>` | Задати кількість видимих рядків спливного списку (типово `8`, обмежується до `>= 1`) |
+| `.searchable(self, on: Bool) -> Dropdown<T>` | Увімкнути або вимкнути регістронезалежну фільтрацію за підрядком |
+| `DropdownState.new() -> DropdownState` | Створити закритий стан списку без вибору |
+| `DropdownState.with_selected(idx: Int) -> DropdownState` | Створити закритий стан із попередньо вибраним елементом `idx` |
+| `state.toggle(&mut self)` / `.close(&mut self)` / `.open_it(&mut self)` | Відкрити або закрити спливний список (закриття очищає пошуковий запит) |
+| `state.selected_index(&self) -> Maybe<Int>` | Повернути індекс вибраного елемента в `items` |
+| `state.handle_key<T>(&mut self, d: &Dropdown<T>, ke: KeyEvent) -> Bool` | Обробити Enter/Space/Escape/стрілки/PageUp/PageDown/Home/End та введення пошуку |
 
 ## `TermSplit` {#termsplit}
 
+`TermSplit` реекспортується як `Split` із `core.term.widget` і `core.term`.
+Замість безпосередньої реалізації `Widget` він обчислює прямокутники панелей
+методом `layout` і малює роздільник методом `render_divider`. Розміри панелей
+зберігаються в `SplitState` (`SplitState.ratio` або `SplitState.fixed`).
+
 ```verum
-TermSplit.horizontal() -> TermSplit
-TermSplit.vertical()   -> TermSplit
-    .divider_style(s: Style) -> Self
-    .dragging_style(s: Style) -> Self
-    .show_divider(on: Bool) -> Self
-    .divider_width(n: Int) -> Self
-    .min_first(n: Int) -> Self
-    .min_second(n: Int) -> Self
+public type SplitOrientation is Horizontal | Vertical;
 
-    fn layout(&self, area: Rect, state: &SplitState) -> (Rect, Rect, Rect)
-    fn render_divider(&self, area: Rect, buf: &mut Buffer, state: &SplitState)
-
-SplitState.ratio(r: Float) -> SplitState
-SplitState.fixed(n: Int)   -> SplitState
-    fn resize(&mut self, delta, available, min_first, min_second)
-    fn set_ratio(&mut self, r: Float)
-    fn set_fixed(&mut self, n: Int)
-    fn focus_next(&mut self)
-    fn handle_resize_key(&mut self, split: &TermSplit, area: Rect, ke: KeyEvent, step: Int) -> Bool
-    fn handle_mouse(&mut self, split: &TermSplit, area: Rect, me: MouseEvent) -> Bool
+public type SplitSize is
+    | Ratio(Float)
+    | Fixed(Int);
 ```
+
+| Метод | Дія |
+| --- | --- |
+| `TermSplit.horizontal() -> TermSplit` | Ліва й права панелі, розділені вертикальним роздільником (`min_first: 3`, `min_second: 3`) |
+| `TermSplit.vertical() -> TermSplit` | Верхня й нижня панелі, розділені горизонтальним роздільником |
+| `.divider_style(self, s: Style) -> TermSplit` | Задати стиль роздільника у стані спокою |
+| `.dragging_style(self, s: Style) -> TermSplit` | Задати стиль роздільника під час перетягування |
+| `.show_divider(self, on: Bool) -> TermSplit` | Показати або приховати роздільник |
+| `.divider_width(self, w: Int) -> TermSplit` | Задати товщину роздільника у клітинках (типово `1`, обмежується до `>= 0`) |
+| `.min_first(self, n: Int) -> TermSplit` | Задати мінімальний розмір першої панелі |
+| `.min_second(self, n: Int) -> TermSplit` | Задати мінімальний розмір другої панелі |
+| `.layout(&self, area: Rect, state: &SplitState) -> (Rect, Rect, Rect)` | Обчислити прямокутники `(first_pane, divider, second_pane)` |
+| `.render_divider(&self, area: Rect, buf: &mut Buffer, state: &SplitState)` | Намалювати роздільник у прямокутнику роздільника |
+| `SplitState.ratio(r: Float) -> SplitState` | Ініціалізувати частку першої панелі, обмежену діапазоном `[0.0, 1.0]` |
+| `SplitState.fixed(n: Int) -> SplitState` | Ініціалізувати фіксовану кількість клітинок першої панелі (`>= 0`) |
+| `state.resize(&mut self, delta: Int, available: Int, min_first: Int, min_second: Int)` | Змістити позицію роздільника на `delta` клітинок у межах допустимих обмежень |
+| `state.set_ratio(&mut self, r: Float)` / `.set_fixed(&mut self, n: Int)` | Перемкнути режим розрахунку розміру й значення |
+| `state.focus_next(&mut self)` | Перемкнути `focused_pane` між `0` і `1` |
+| `state.handle_resize_key(&mut self, split: &TermSplit, area: Rect, ke: KeyEvent, step: Int) -> Bool` | Обробити зміну розміру через `Ctrl+Arrow` уздовж осі поділу |
+| `state.handle_mouse(&mut self, split: &TermSplit, area: Rect, me: MouseEvent) -> Bool` | Відстежувати перетягування роздільника лівою кнопкою миші |
 
 ## Інші віджети {#other-widgets}
 
-Наведені нижче віджети задокументовано безпосередньо в [каталозі
-віджетів](../widgets/overview.md). Вони реалізують `Widget` або
-`StatefulWidget`; їхні конструктори залежать від конкретного віджета:
+Решту віджетів описано з прикладами в [каталозі віджетів](../widgets/overview.md).
+Кожен із них реалізує `Widget` або `StatefulWidget`; нижче наведено їхні
+конструктори й основні методи налаштування:
 
-```verum
-TermGauge.new()                       // далі .ratio(f) або .percent(n)
-Tabs.new(titles: List<Text>)
-Scrollbar.vertical() / .horizontal()  // орієнтація задається конструктором;
-                                      // Scrollbar.new немає
-Canvas.new()                          // .x_bounds(min, max) приймає ДВА
-                                      // Float; .paint приймає Shape
-Sparkline.new(data: List<Float>) / .empty()
-BarChart.new(groups: List<BarGroup>) / .empty()
-Tree.new(items: List<TreeItem<T>>)
-Menu.new(items: List<MenuItem>)
-Dialog.new(body: Text)                // тіло передається в конструктор
-DialogButton.new(label) / .styled(label, style, focused_style)
-Spinner.new(frames: SpinnerFrames)    // або скорочені варіанти
-Spinner.dots() / .line() / .moon() / .earth() / .arrows() / .blocks()
-Notification.info(msg) / .warning(msg) / .error(msg) / .success(msg)
-                                      // створюється за РІВНЕМ;
-                                      // Notification.new немає
-```
+| Віджет | Протокол | Конструктори та примітки |
+| --- | --- | --- |
+| `TermGauge` (реекспортується як `Gauge`) | `Widget` | `TermGauge.new()` — ланцюжок `.ratio(Float)` або `.percent(Int)`, `.label(TextSpan)` / `.label_text(Text)`, `.block(Block)`, `.gauge_style(Style)`, `.style(Style)`, `.use_unicode(Bool)` |
+| `Tabs` | `Widget` | `Tabs.new(titles: List<Text>)` або `Tabs.from_lines(titles: List<Line>)` — ланцюжок `.select(Int)`, `.block(Block)`, `.divider(Text)`, `.padding(left: Int, right: Int)` |
+| `Scrollbar` | `StatefulWidget` (`ScrollbarState`) | `Scrollbar.vertical()` або `Scrollbar.horizontal()` (немає `Scrollbar.new`); `ScrollbarState.new(content_length: Int, viewport_length: Int)` |
+| `Canvas` | `Widget`, `Styled` | `Canvas.new()` — ланцюжок `.x_bounds(min: Float, max: Float)`, `.y_bounds(min: Float, max: Float)`, `.marker(Marker)`, `.paint(shape: Heap<dyn Shape>)` |
+| `Sparkline` | `Widget` | `Sparkline.new(data: List<Float>)` або `Sparkline.empty()` — ланцюжок `.data(List<Float>)`, `.max(Float)`, `.direction(SparkDirection)`, `.bar_set(BarSet)` |
+| `BarChart` | `Widget` | `BarChart.new(groups: List<BarGroup>)` або `BarChart.empty()` — `Bar.new(value: Float)`, `BarGroup.new(bars)` / `BarGroup.labeled(label, bars)` |
+| `Tree<T>` | `StatefulWidget` (`TreeState`), `Styled` | `Tree.new(items: List<TreeItem<T>>)` — `TreeItem.leaf(text: Line, data: T)` або `TreeItem.node(text: Line, children: List<TreeItem<T>>, data: T)` |
+| `Menu` | `StatefulWidget` (`MenuState`), `Styled` | `Menu.new(items: List<MenuItem>)` — `MenuItem.new(label: Text)` або `MenuItem.separator()` |
+| `Dialog` | `StatefulWidget` (`DialogState`) | `Dialog.new(body: Text)` — `DialogButton.new(label: Text)` або `DialogButton.styled(label: Text, style: Style, focused_style: Style)` |
+| `Spinner` | `StatefulWidget` (`SpinnerState`) | `Spinner.new(frames: SpinnerFrames)` або скорочення `Spinner.dots()`, `.line()`, `.moon()`, `.earth()`, `.arrows()`, `.blocks()` |
+| `Notification` | `Widget` | `Notification.info(msg: Text)`, `.warning(msg: Text)`, `.error(msg: Text)`, `.success(msg: Text)` (немає `Notification.new`) |

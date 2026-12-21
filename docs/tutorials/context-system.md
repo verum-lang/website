@@ -6,9 +6,9 @@ description: Refactor a dirty globals-soup function into clean, testable, contex
 
 # Tutorial: Context System
 
-Verum's context system replaces the usual soup of global state,
-thread-locals, and dependency-injection frameworks with a **typed,
-explicit, compile-time-checked** mechanism.
+Verum's context system replaces ambient global state, thread-locals, and
+dependency-injection frameworks with a **typed, explicit, compile-time-checked**
+mechanism.
 
 This tutorial takes a function written in the "implicit globals"
 style and refactors it step by step. By the end you'll have a clean
@@ -33,8 +33,11 @@ fn order_total(order_id: Int) -> Float {
     let db     = unsafe { GLOBAL_DB.clone().unwrap() };
 
     logger.info(f"computing total for order {order_id}");
-    let order  = db.find_order(order_id).unwrap();
-    let total  = order.items.iter().map(|i| i.price * i.quantity).sum();
+    let order = db.find_order(order_id).unwrap();
+    let mut total = 0.0;
+    for item in &order.items {
+        total = total + item.price * item.quantity.to_f64();
+    }
     logger.info(f"order {order_id} total = {total}");
     total
 }
@@ -53,7 +56,11 @@ Let's fix it.
 
 ## Step 1 — Identify the dependencies
 
-Declare `Logger` and `Database` as context protocols so the application can supply a concrete implementation of each.
+Declare `Logger` and `Database` as context protocols so the application can
+supply a concrete implementation of each (the equivalent form
+`context type Logger is protocol { ... };` has identical semantics). Note that
+`core.context.standard` ships general-purpose `Logger` and `Database` contexts;
+here we define domain-specific context protocols tailored to `Order` records.
 
 ```verum
 context protocol Logger {
@@ -79,11 +86,12 @@ fn order_total(order_id: Int) -> Result<Float, Error>
     using [Database, Logger]
 {
     Logger.info(f"computing total for order {order_id}");
-    let order  = Database.find_order(order_id)
+    let order = Database.find_order(order_id)
         .ok_or(Error.OrderNotFound(order_id))?;
-    let total  = order.items.iter()
-        .map(|i| i.price * i.quantity)
-        .sum();
+    let mut total = 0.0;
+    for item in &order.items {
+        total = total + item.price * item.quantity.to_f64();
+    }
     Logger.info(f"order {order_id} total = {total}");
     Result.Ok(total)
 }
@@ -94,7 +102,14 @@ now tells the whole truth about what the function needs.
 
 ## Step 3 — Implement the contexts
 
+`core.sync.mutex.Mutex.lock()` is synchronous and returns a
+`Result<MutexGuard<T>, PoisonError<MutexGuard<T>>>`. Access the inner `Mutex`
+through `Shared.get()`.
+
 ```verum
+mount core.base.memory.Shared;
+mount core.sync.mutex.Mutex;
+
 type ConsoleLogger is { prefix: Text };
 
 implement Logger for ConsoleLogger {
@@ -113,58 +128,86 @@ type MemoryDatabase is {
     orders: Shared<Mutex<Map<Int, Order>>>,
 };
 
+implement MemoryDatabase {
+    fn seeded_with(orders: List<Order>) -> MemoryDatabase {
+        let mut map: Map<Int, Order> = Map.new();
+        for order in orders {
+            map.insert(order.id, order);
+        }
+        MemoryDatabase { orders: Shared.new(Mutex.new(map)) }
+    }
+}
+
 implement Database for MemoryDatabase {
     fn find_order(&self, id: Int) -> Maybe<Order> {
-        self.orders.lock().await.get(&id).cloned()
+        let guard = self.orders.get().lock().unwrap();
+        match (*guard).get(&id) {
+            Maybe.Some(order) => Maybe.Some(order.clone()),
+            Maybe.None => Maybe.None,
+        }
     }
     fn save(&self, order: &Order) -> Result<(), DbError> {
-        self.orders.lock().await.insert(order.id, order.clone());
+        let mut guard = self.orders.get().lock().unwrap();
+        (*guard).insert(order.id, order.clone());
         Result.Ok(())
     }
 }
 ```
 
 Two concrete implementations — one that logs to the console, one
-that stores orders in memory. We could just as easily implement
-`Logger` for a file logger, a syslog handler, or `/dev/null`.
+that stores orders in memory. You can just as easily implement
+`Logger` for a file logger, a syslog handler, or a sink that discards output.
 
 ## Step 4 — Provide at the entry point
 
 ```verum
 fn main() {
     let logger = ConsoleLogger { prefix: "app" };
-    let db     = MemoryDatabase {
-        orders: Shared.new(Mutex.new(Map.new())),
-    };
+    let db     = MemoryDatabase.seeded_with(List.from([
+        Order { id: 42, items: List.from([
+            Item { price: 10.0, quantity: 2 },
+            Item { price: 5.0,  quantity: 3 },
+        ])},
+    ]));
 
     provide Logger = logger,
             Database = db {
-        seed_test_data();
         match order_total(42) {
-            Result.Ok(total)  => print(f"total: {total}"),
-            Result.Err(e)     => print(f"error: {e}"),
+            Result.Ok(total) => print(f"total: {total}"),
+            Result.Err(e)    => print(f"error: {e}"),
         }
     }
 }
 ```
 
-`provide Context = value in { ... }` injects the context into the
-block's scope. Inside, any function that declares `using [Context]`
-finds the provided value.
+Multi-context `provide A = x, B = y { ... }` takes comma-separated bindings and
+a mandatory block. For a single context you can write `provide Logger = logger;`
+(active until the end of the enclosing block), `provide Logger = logger { ... }`,
+or `provide Logger = logger in { ... }`. Inside the scope, any function that
+declares `using [Context]` resolves the provided value.
 
 ## Step 5 — Tests, no mocking framework
 
 ```verum
 // tests/order_test.vr
 mount my_project.*;
+mount core.base.memory.Shared;
+mount core.sync.mutex.Mutex;
 
 type TestLog is {
     messages: Shared<Mutex<List<Text>>>,
 };
 
+implement Clone for TestLog {
+    fn clone(&self) -> TestLog {
+        TestLog { messages: self.messages.clone() }
+    }
+}
+
 implement Logger for TestLog {
     fn info(&self, msg: Text) {
-        self.messages.lock().await.push(f"INFO: {msg}");
+        let mut guard = self.messages.get().lock().unwrap();
+        (*guard).push(f"INFO: {msg}");
     }
     fn warn(&self, msg: Text) { }
     fn error(&self, msg: Text) { }
@@ -186,42 +229,54 @@ fn test_order_total() {
         assert_eq(total, 35.0);
     }
 
-    let messages = log.messages.lock().await.clone();
+    let messages = (*log.messages.get().lock().unwrap()).clone();
     assert_eq(messages.len(), 2);
-    assert(messages[0].contains(&Text.from("computing total")));
+    assert(messages[0].contains("computing total"));
 }
 ```
 
 No `when(x).thenReturn(y)`. No `@MockBean`. No test fixture
-inheritance hell. Just ordinary values and `provide`.
+inheritance hierarchy. Just ordinary values and `provide`.
 
 ## Step 6 — Advanced: negative contexts for purity proofs
 
-Pure functions can **declare what they refuse** to use:
+Functions can **declare which declared contexts they refuse** to use with `!`:
 
 ```verum
-using Pure = [!IO, !State<_>, !Random];
+context IO {
+    fn write(msg: Text);
+}
 
-fn sum(xs: &List<Int>) -> Int using Pure {
-    xs.iter().sum()
+fn sum(xs: &List<Int>) -> Int using [!IO] {
+    let mut total = 0;
+    let mut i = 0;
+    while i < xs.len() {
+        total = total + xs[i];
+        i = i + 1;
+    }
+    total
 }
 ```
 
-A caller that provides `IO` to `sum` is rejected at compile time.
-This is how Verum encodes "pure code" without making purity a
-second type system — pure is just "absent IO, State, Random".
+If `sum` calls any function whose `using` clause includes `IO`, the compiler
+rejects it. Every excluded name must refer to a declared context in scope
+(an undeclared name is rejected with `error<E605>: undefined context`), so a
+typo cannot silently look like a guarantee. Note that `IO` above is an
+application-declared context — compiler-inferred computational properties
+(`Pure`, `IO`, `Async`, `Fallible`, `Mutates`) are tracked separately and never
+appear in `using`.
 
 ## Step 7 — Advanced: conditional contexts
 
 Opt-in features via compile-time flags:
 
 ```verum
-fn fast_path(x: &Data)
+fn fast_path(x: &Data) -> Value
     using [Database,
-           Cache if cfg.enable_cache,
+           Cache if cfg.cache,
            Metrics if cfg.metrics]
 {
-    if cfg.enable_cache {
+    if cfg.cache {
         if let Maybe.Some(v) = Cache.get(x.key) { return v; }
     }
     let result = Database.query(x);
@@ -233,7 +288,7 @@ fn fast_path(x: &Data)
 ```
 
 Build without `--features cache` and the `Cache` requirement
-disappears; build with it, and callers must provide a `Cache`.
+disappears; build with `--features cache`, and callers must provide a `Cache`.
 
 ## Step 8 — Choose context identities
 
@@ -242,17 +297,18 @@ operation. Give each role its own context declaration and require both in
 the operation's signature. The provider can connect each role to a
 different database.
 
-Use an alias such as `Database as db` to choose the local name for a
-dependency. Two aliases of the same declaration share one runtime slot.
+Use an alias such as `Database as db` (or `db: Database`) to choose the local
+name for a dependency. Two aliases of the same declaration share one runtime
+slot.
 
 ## What you learned
 
 - How to **extract implicit state** into typed contexts.
 - How `using [...]` makes dependencies part of the signature.
 - How `provide` injects concrete implementations.
-- How the context system makes **tests trivial** — just provide
+- How the context system makes **tests straightforward** — just provide
   different values.
-- How negative contexts (`!IO`) encode purity.
+- How negative contexts (`!IO`) exclude specific contexts at compile time.
 - How conditional contexts (`X if cfg.flag`) give feature-flag DI.
 - When independent dependencies need separate context declarations.
 

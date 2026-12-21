@@ -1,123 +1,163 @@
 ---
 sidebar_position: 7
-title: "Кэш (cache)"
-description: "Абстрактная подсистема кэширования — протокол CacheBackend и конкретные адаптеры (Redis, в будущем LRU и Memcached)."
-status: regression-only
 locale: "ru"
+title: "Кэш (cache)"
+description: "Абстрактная подсистема кэширования — протокол CacheBackend, модели значений и ошибок, типизированные вспомогательные функции и адаптер Redis."
+status: regression-only
 canonicalId: "stdlib/cache"
-canonicalSha256: "f38d7c00767db2f2"
+canonicalSha256: "e0dadf8c3aa8f95e"
 slug: "/ru/docs/stdlib/cache"
 ---
 
-# `core.cache` — абстрактная подсистема кэширования {#core-cache-abstract-cache-subsystem}
+# `core.cache` — Абстрактная подсистема кэширования {#core-cache-abstract-cache-subsystem}
 
-`core.cache` предоставляет интерфейс кэширования, не зависящий от бэкенда.
-Потребители программируют относительно протокола `CacheBackend` и выбирают
-конкретный адаптер (сейчас Redis; в дальнейшем — in-memory LRU, Memcached и др.
-по мере появления адаптеров) на этапе конструирования.
+Модуль `core.cache` предоставляет интерфейс кэширования, не привязанный к
+конкретному бэкенду. Потребители программируют против протокола `CacheBackend` и
+выбирают конкретный адаптер (в настоящее время `RedisCacheAdapter` поверх
+`core.redis`) в момент конструирования.
 
-Это отделяет *что* вы кэшируете (поверхность протокола) от *где* оно хранится
-(реализация бэкенда). Один и тот же вызывающий код работает без изменений с
-любым бэкендом.
+Такое разделение отделяет *что* кэшируется (контракт протокола) от *где* оно
+хранится (реализация бэкенда), позволяя вызывающему коду не зависеть от
+конкретного хранилища.
 
-## Структура {#layout}
+## Структура модуля {#layout}
 
 | Файл | Содержимое |
 |---|---|
-| `mod.vr` | реэкспорты |
-| `types.vr` | протокол `CacheBackend` + модель значений и ошибок |
-| `adapters/redis.vr` | адаптер поверх `core.redis` |
+| `mod.vr` | Публичные реэкспорты (`CacheBackend`, `CacheError`, `CacheValue`, `CacheTtl`, типизированные вспомогательные функции) |
+| `types.vr` | Протокол `CacheBackend`, модели значений, TTL и ошибок, а также обобщённые вспомогательные функции |
+| `adapters/mod.vr` | Зонтичный модуль адаптеров |
+| `adapters/redis.vr` | Адаптер `RedisCacheAdapter` поверх `core.redis` |
 
-Дисциплина композиции: адаптеры НИКОГДА не реализуют заново задачи уровня
-протокола. Они делегируют их нижележащей многоцелевой подсистеме (например,
-`core.redis` для Redis) и выставляют наружу только поверхность формы
-`CacheBackend`. Новые бэкенды добавляются в `core/cache/adapters/<name>.vr` и не
-требуют изменений в вышестоящем коде.
+Дисциплина композиции: адаптеры не переписывают заново задачи уровня протокола.
+Они делегируют работу нижележащей многоцелевой подсистеме (например, `core.redis`
+для Redis) и выставляют наружу только поверхность, соответствующую
+`CacheBackend`. Дополнительные бэкенды размещаются в
+`core/cache/adapters/<name>.vr` без необходимости менять вызывающий код.
 
 ## Модель значений {#value-model}
 
 ```verum
 @derive(Eq, Clone, Debug)
 public type CacheValue is
-    | Bytes(List<Byte>)              // сырая байтовая полезная нагрузка
+    | Bytes(List<Byte>)              // сырой байтовый блок
     | TextValue(Text)                // строка UTF-8 (обычно JSON)
     | Counter(Int)                   // монотонный счётчик — атомарные INCR/DECR
-    | StringSet(List<Text>);         // множество строк (теги / группы инвалидации)
+    | StringSet(List<Text>);         // множество строк (тегирование / группы инвалидации)
 
-@derive(Eq, Clone, Debug)
+@derive(Eq, Debug)
 public type CacheTtl is
-    | Persistent                     // без истечения срока
-    | Seconds(Int { >= 1 })          // истекает через N секунд
-    | Millis(Int { >= 1 });          // точность до миллисекунд
+    | Persistent                     // без истечения срока действия
+    | Seconds(Int { >= 1 })          // истечь через N секунд
+    | Millis(Int { >= 1 });          // субсекундная точность
+
+implement Clone for CacheTtl {
+    fn clone(&self) -> Self { *self }
+}
 ```
 
-Различение вариантов является частью контракта: бэкенд, хранящий `Counter`,
-предоставляет атомарные INCR/DECR; бэкенд, хранящий `StringSet`, предоставляет
-операции принадлежности множеству; бэкенды ОБЯЗАНЫ без потерь сохранять тег
-варианта при записи и чтении.
+`core.cache` также экспортирует три вспомогательные функции для инспекции
+значений и TTL:
+
+- `cache_value_kind(&CacheValue) -> Text` — возвращает `"Bytes"`, `"TextValue"`,
+  `"Counter"` или `"StringSet"`.
+- `ttl_to_seconds(&CacheTtl) -> Maybe<Int>` — возвращает `Maybe.None` для
+  `Persistent`, округляет `Millis` вверх до целых секунд по формуле
+  `(ms + 999) / 1000`.
+- `ttl_to_millis(&CacheTtl) -> Maybe<Int>` — возвращает `Maybe.None` для
+  `Persistent` либо длительность в миллисекундах в остальных случаях.
+
+Примечание о точности сопоставления с бэкендом: в `RedisCacheAdapter` метод
+`set` кодирует `Bytes`, `TextValue` (UTF-8) и `Counter` (десятичный текст) в
+строковые значения Redis, а `get` / `mget` возвращают сохранённые значения как
+`CacheValue.Bytes`. Передача `CacheValue.StringSet` в `RedisCacheAdapter.set`
+или `set_if_absent` возвращает `CacheError.Encoding`; для работы с множествами
+Redis используйте `core.redis.commands.sadd` напрямую.
 
 ## Модель ошибок {#error-model}
 
 ```verum
 public type CacheError is
     | NotFound(Text)                                         // ключ отсутствует или истёк
-    | Network(Text)                                          // доступность бэкенда
-    | Encoding(Text)                                         // сериализация / десериализация
+    | Network(Text)                                          // недоступность бэкенда
+    | Encoding(Text)                                         // ошибка сериализации / десериализации
     | TypeMismatch { public expected: Text, public found: Text }
     | TooLarge { size: Int, limit: Int }                     // значение превысило лимит бэкенда
     | InvalidKey(Text)                                       // ключ нарушает ограничения бэкенда
     | Backend(Text);                                         // общая ошибка конкретного бэкенда
 ```
 
-Бэкенд сообщает запрошенный и сохранённый типы в публичных полях `expected` и
-`found` варианта `CacheError.TypeMismatch`. Адаптер кэша Redis сохраняет оба
-имени при преобразовании ошибки `RedisError.TypeMismatch`.
+Бэкенд сообщает ожидаемый и фактически хранимый типы в публичных полях
+`expected` и `found` варианта `CacheError.TypeMismatch`. `RedisCacheAdapter`
+преобразует `RedisError.TypeMismatch` с сохранением обоих полей, напрямую
+отображает `NotFound` и `Network`, а сбои `Auth`, `InvalidReply`,
+`RedirectLoop` и `Backend` оборачивает в `CacheError.Backend`.
 
-`Display` и `Debug` форматируют каждый вариант для журналирования.
+Реализации `Display` и `Debug` форматируют каждый вариант для журналирования.
 
 ## Протокол CacheBackend {#cachebackend-protocol}
 
-Каждый конкретный бэкенд реализует следующие примитивы. Вспомогательные
-функции более высокого уровня (типизированные get/set, сериализация JSON,
-изолированные пространства имён) предоставляются как методы по умолчанию,
-компонующиеся поверх примитивов:
+Каждый конкретный бэкенд реализует восемь `async`-примитивов:
+
+```verum
+public type CacheBackend is protocol {
+    async fn get(&self, key: &Text) -> Result<Maybe<CacheValue>, CacheError>;
+    async fn set(&self, key: &Text, value: &CacheValue, ttl: &CacheTtl) -> Result<(), CacheError>;
+    async fn set_if_absent(&self, key: &Text, value: &CacheValue, ttl: &CacheTtl) -> Result<Bool, CacheError>;
+    async fn delete(&self, key: &Text) -> Result<Int, CacheError>;
+    async fn mget(&self, keys: &List<Text>) -> Result<List<Maybe<CacheValue>>, CacheError>;
+    async fn incr_by(&self, key: &Text, delta: Int) -> Result<Int, CacheError>;
+    async fn expire(&self, key: &Text, ttl: &CacheTtl) -> Result<Bool, CacheError>;
+    async fn ping(&self) -> Result<(), CacheError>;
+};
+```
 
 | Примитив | Назначение |
 |---|---|
-| `async get(&self, key)` | Получить значение по ключу; `None`, если отсутствует или истекло |
-| `async set(&self, key, value, ttl)` | Сохранить значение с TTL; заменяет существующее |
-| `async set_if_absent(&self, key, value, ttl)` | Атомарная запись при отсутствии; `true` при сохранении |
-| `async delete(&self, key)` | Удалить; возвращает число удалённых ключей (0 или 1) |
-| `async mget(&self, keys)` | Атомарное множественное чтение; по одной записи на каждый запрошенный ключ в исходном порядке |
-| `async incr_by(&self, key, delta)` | Атомарное приращение счётчика; создаёт с 0, если отсутствует |
-| `async expire(&self, key, ttl)` | Задать TTL для существующего ключа; `false`, если отсутствует |
-| `async ping(&self)` | Проверка работоспособности туда и обратно |
+| `get(&self, key)` | Получить значение по ключу; `Maybe.None`, если ключ отсутствует или истёк |
+| `set(&self, key, value, ttl)` | Сохранить значение с TTL; перезаписывает существующую запись |
+| `set_if_absent(&self, key, value, ttl)` | Сохранить только при отсутствии ключа; возвращает `true`, если запись создана |
+| `delete(&self, key)` | Удалить ключ; возвращает число удалённых ключей (`0` или `1`) |
+| `mget(&self, keys)` | Получить несколько ключей; возвращает по одному элементу на ключ в порядке запроса |
+| `incr_by(&self, key, delta)` | Атомарно увеличить счётчик; создаёт счётчик с `0`, если ключа нет |
+| `expire(&self, key, ttl)` | Обновить TTL (`Persistent` снимает срок действия); `false`, если ключ отсутствует |
+| `ping(&self)` | Проверка доступности (round-trip) |
 
-Все операции — `async fn`, поэтому диспетчеризация к бэкенду неблокирующая.
-Ошибки возвращаются через `Result<T, CacheError>`, чтобы вызывающая сторона
-могла сопоставлять режимы отказа по образцу.
+Более высокоуровневые операции предоставляются как отдельные обобщённые
+`async`-функции в `core.cache` (а не методы протокола по умолчанию):
+
+- `get_text<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<Text>, CacheError>`
+- `get_bytes<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<List<Byte>>, CacheError>`
+- `set_text<C: CacheBackend>(c: &C, key: &Text, value: Text, ttl: &CacheTtl) -> Result<(), CacheError>`
+- `set_bytes<C: CacheBackend>(c: &C, key: &Text, value: List<Byte>, ttl: &CacheTtl) -> Result<(), CacheError>`
+- `get_and_delete<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<CacheValue>, CacheError>` (выполняет `get`, а затем `delete`, если ключ найден)
+
+`RedisCacheAdapter` (`core.cache.adapters.redis`) создаётся через
+`from_client(client: RedisClient)` или
+`connect_url(url: &Text) -> Result<RedisCacheAdapter, CacheError> using [Logger]`.
+Учтите, что при конечном TTL `RedisCacheAdapter.set_if_absent` вызывает `set_nx`,
+а затем `pexpire` (две команды Redis вместо одной `SET ... NX PX`).
 
 ## Статус {#status}
 
 | Файл | Статус | Примечания |
 |---|---|---|
-| `mod.vr` | **без документации** | только реэкспорты — набора тестов соответствия пока нет |
-| `types.vr` | **только регрессионные тесты** | протокол + модель значений и ошибок — [core-tests/cache/types](https://github.com/verum-lang/verum/tree/main/core-tests/cache/types) |
-| `adapters/redis.vr` | **без документации** | строится на `core.redis`; зависит от стабильности этого модуля — набора тестов соответствия пока нет |
+| `mod.vr` | **undocumented** | Только реэкспорты |
+| `types.vr` | **regression-only** | Протокол, модели значений и ошибок, вспомогательные функции — [core-tests/cache/types](https://github.com/verum-lang/verum/tree/main/core-tests/cache/types) |
+| `adapters/redis.vr` | **undocumented** | Делегирует в `core.redis` |
 
 ## Контракт адаптера для новых бэкендов {#adapter-contract-for-new-backends}
 
 Чтобы добавить бэкенд `XYZ`:
 
-1. Добавьте `core/cache/adapters/xyz.vr`.
+1. Добавьте файл `core/cache/adapters/xyz.vr`.
 2. Реализуйте `CacheBackend` для `XyzAdapter`.
-3. Делегируйте задачи уровня протокола модулю `core.xyz` (многоцелевой
-   подсистеме) — пулинг соединений, повторы, редактирование секретов.
-4. Выставляйте наружу только методы формы `CacheBackend`.
-5. Добавьте регрессионный тест в `core-tests/cache/xyz/`, который проверяет
-   полный набор примитивов на заглушке бэкенда.
+3. Делегируйте задачи уровня протокола — пул соединений, повторы, сокрытие
+   секретов в логах — многоцелевой подсистеме `core.xyz`.
+4. Предоставляйте наружу только методы, соответствующие `CacheBackend`.
+5. Добавьте регрессионный тест в `core-tests/cache/xyz/`, проверяющий весь
+   набор примитивов на заглушке бэкенда.
 
-Протокол `CacheBackend` служит разделительным барьером: вызывающим сторонам
-не важно, какой адаптер загружен; `XyzAdapter` не важно, какие вызывающие
-стороны его используют. Это канонический шаблон композиции подсистем
-стандартной библиотеки.
+Протокол `CacheBackend` задаёт границу абстракции: вызывающий код остаётся
+отвязанным от выбранного адаптера, а каждый адаптер сосредоточен исключительно
+на трансляции вызовов `CacheBackend` в вызовы нижележащего клиента.

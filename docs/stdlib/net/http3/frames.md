@@ -18,15 +18,18 @@ HTTP/3 Frame Format {
 
 Frames are carried on:
 
-- **Control stream** — server-initiated uni stream 0x03; SETTINGS,
-  CANCEL_PUSH, GOAWAY, MAX_PUSH_ID.
-- **Request / response streams** — bidi streams 0x00–0xFFFFFFFC;
-  DATA, HEADERS, PUSH_PROMISE.
-- **Push stream** — server-initiated uni stream 0x01; HEADERS, DATA.
+- **Control stream** — unidirectional stream with stream-type prefix `0x00`
+  opened once by each peer; carries `SETTINGS`, `CANCEL_PUSH`, `GOAWAY`, and
+  `MAX_PUSH_ID`.
+- **Request / response streams** — client-initiated bidirectional QUIC streams
+  (stream IDs `4 × N`, up to `2⁶² − 4`); carry `DATA`, `HEADERS`, and
+  (server → client) `PUSH_PROMISE`.
+- **Push stream** — server-initiated unidirectional stream with stream-type
+  prefix `0x01` followed by the `push_id` varint; carries `HEADERS` and `DATA`.
 
-Both Type and Length are QUIC varints (§16). Unknown frame types on
-request or control streams MUST be ignored (§7.2.8). GREASE frame
-types `0x1F × N + 0x21` from RFC 8701 exercise that discipline.
+Both Type and Length are QUIC variable-length integers (RFC 9000 §16). Unknown
+frame types on request or control streams MUST be ignored (RFC 9114 §7.2.8).
+GREASE frame types `0x1F × N + 0x21` from RFC 8701 exercise that discipline.
 
 ## Frame catalogue
 
@@ -34,12 +37,19 @@ types `0x1F × N + 0x21` from RFC 8701 exercise that discipline.
 |-----:|------|:-------:|:-------:|-----------|
 | 0x00 | `DATA` | — | ✓ | Body byte stream |
 | 0x01 | `HEADERS` | — | ✓ | QPACK-encoded field section |
-| 0x03 | `CANCEL_PUSH` | ✓ | — | Reject a server push (push_id varint) |
-| 0x04 | `SETTINGS` | ✓ | — | Parameter list (id, value) varint pairs |
-| 0x05 | `PUSH_PROMISE` | — | ✓ | Server push announce (push_id + headers) |
-| 0x07 | `GOAWAY` | ✓ | — | Graceful shutdown (stream_id or push_id) |
-| 0x0D | `MAX_PUSH_ID` | ✓ | — | Raise push budget (max_push_id) |
-| any | `ReservedFrame` | both | both | Pass-through, ignore .8 |
+| 0x03 | `CANCEL_PUSH` | ✓ | — | Reject a server push (`push_id` varint) |
+| 0x04 | `SETTINGS` | ✓ | — | Parameter list `(id, value)` varint pairs |
+| 0x05 | `PUSH_PROMISE` | — | ✓ | Server push announce (`push_id` + headers) |
+| 0x07 | `GOAWAY` | ✓ | — | Graceful shutdown (`stream_id` or `push_id`) |
+| 0x0D | `MAX_PUSH_ID` | ✓ | — | Raise push budget (`max_push_id`) |
+| any | `ReservedFrame` | both | both | Pass-through; ignored per RFC 9114 §7.2.8 |
+
+In `core.net.h3.frame`, `encode_frame(&H3Frame, &mut List<Byte>)` and
+`decode_frame(&[Byte], Int) -> Result<(H3Frame, Int), H3FrameError>` serialize
+and parse the `H3Frame` sum type (`DataFrame`, `HeadersFrame`,
+`CancelPushFrame`, `SettingsFrame`, `PushPromiseFrame`, `GoawayFrame`,
+`MaxPushIdFrame`, `ReservedFrame`). Decode errors surface as `H3FrameError`
+(`Truncated`, `VarintFailure`, or `InvalidValue(Text)`).
 
 ## SETTINGS frame body (§7.2.4)
 
@@ -54,7 +64,7 @@ SETTINGS Frame {
 }
 ```
 
-Registered identifiers:
+Registered identifiers (`core.net.h3.frame` and `core.net.h3.settings`):
 
 | ID | Name | Default | RFC |
 |---:|------|--------:|-----|
@@ -64,15 +74,16 @@ Registered identifiers:
 | 0x08 | `ENABLE_CONNECT_PROTOCOL` | 0 (off) | RFC 9220 |
 | 0x33 | `H3_DATAGRAM` | 0 (off) | RFC 9297 |
 
-`H3Settings.defaults()` omits identifier 0x06. To advertise a finite
+`H3Settings.defaults()` omits identifier `0x06`. To advertise a finite
 maximum uncompressed field-section size, call `with_field_section_limit(n)`.
-Zero is encoded explicitly. Values above 2⁶² − 1 return
+Zero is encoded explicitly. Values above `2⁶² − 1` (`QUIC_VARINT_MAX`) return
 `H3Error.SettingOutOfRange` because they cannot fit in a QUIC variable-length
 integer. `field_section_limit()` returns `Maybe.None` when the peer omitted
-the setting and `Maybe.Some(n)` when it supplied a value.
-[RFC 9114 §4.2.2](https://www.rfc-editor.org/rfc/rfc9114#section-4.2.2)
+the setting and `Maybe.Some(n)` when it supplied a value. Unknown identifiers
+are preserved in `H3Settings.extras`.
+See [RFC 9114 §4.2.2](https://www.rfc-editor.org/rfc/rfc9114#section-4.2.2).
 
-Byte-exact SETTINGS with `qpack_max_table_capacity=4`,
+Byte-exact `SETTINGS` with `qpack_max_table_capacity=4`,
 `max_field_section_size=8`:
 
 ```
@@ -89,16 +100,16 @@ See [`frame_encode_kat`](#references) and
 
 | Frame | On control | On request | On push |
 |-------|:---:|:---:|:---:|
-| DATA | ✗ | ✓ | ✓ |
-| HEADERS | ✗ | ✓ | ✓ |
-| CANCEL_PUSH | ✓ | ✗ | ✗ |
-| SETTINGS | first only | ✗ | ✗ |
-| PUSH_PROMISE | ✗ | ✓ (client → server) | ✗ |
-| GOAWAY | ✓ | ✗ | ✗ |
-| MAX_PUSH_ID | ✓ | ✗ | ✗ |
-| ReservedFrame | ✓ | ✓ | ✓ |
+| `DATA` | ✗ | ✓ | ✓ |
+| `HEADERS` | ✗ | ✓ | ✓ |
+| `CANCEL_PUSH` | ✓ | ✗ | ✗ |
+| `SETTINGS` | first only | ✗ | ✗ |
+| `PUSH_PROMISE` | ✗ | ✓ (server → client) | ✗ |
+| `GOAWAY` | ✓ | ✗ | ✗ |
+| `MAX_PUSH_ID` | ✓ | ✗ | ✗ |
+| `ReservedFrame` | ✓ | ✓ | ✓ |
 
-The ADT carries this in two predicate methods:
+The `H3Frame` type exposes two predicate methods:
 
 ```verum
 implement H3Frame {
@@ -107,12 +118,15 @@ implement H3Frame {
 }
 ```
 
-Illegal frame on the wrong stream triggers `H3Error.FRAME_UNEXPECTED`.
+An illegal frame on the wrong stream produces
+`H3Error.UnexpectedFrame { on_stream_kind, frame_type }` (and a duplicate
+`SETTINGS` frame produces `H3Error.SettingsRepeat`); both map to the wire
+application code `H3ErrorCode.H3_FRAME_UNEXPECTED` (`0x0105`).
 
 ## Connection establishment
 
-First byte on the control stream must be the stream-type prefix
-(varint `0x00` for control), followed immediately by a SETTINGS frame:
+Each peer opens its control stream by writing the stream-type prefix (varint
+`0x00` for control), followed immediately by a `SETTINGS` frame:
 
 ```
 [0x00]                                ← control stream type (varint)
@@ -120,22 +134,23 @@ First byte on the control stream must be the stream-type prefix
 [further control frames...]
 ```
 
-Other server-initiated uni streams:
+Other unidirectional stream types (`UniStreamType`, encoded/decoded by
+`encode_stream_type` and `decode_stream_type`):
 
+- **Push stream** — type `0x01` (followed by `push_id` varint, server-initiated)
 - **QPACK encoder stream** — type `0x02`
 - **QPACK decoder stream** — type `0x03`
 
-Client emits its own encoder / decoder streams mirroring the roles.
-See [QPACK](./qpack).
+Each endpoint emits its own control, encoder, and decoder unidirectional
+streams. See [QPACK](./qpack).
 
 ## Server push flow
 
-Client permits push by advertising `MAX_PUSH_ID`; server opens a
-PUSH_PROMISE on a request stream referencing a pushed-resource
-`push_id`; server subsequently opens a push uni-stream carrying the
-response headers + body.
+The client permits push by advertising `MAX_PUSH_ID`; the server sends a
+`PUSH_PROMISE` on a request stream referencing a pushed-resource `push_id`,
+then opens a push unidirectional stream carrying the response headers and body.
 
-PUSH_PROMISE wire:
+`PUSH_PROMISE` wire layout:
 
 ```
 [0x05]                          ← type
@@ -156,11 +171,12 @@ See [server push](./server-push).
 Graceful-shutdown signal on the control stream. Payload is a single
 varint:
 
-- **From server:** the last `stream_id` the server will process.
+- **From server:** the last client-initiated request `stream_id` the server
+  will process.
 - **From client:** the last `push_id` the client will accept.
 
-Further streams above that id must be reset with
-`H3_REQUEST_CANCELLED`.
+Further streams above that identifier are rejected with
+`H3ErrorCode.H3_REQUEST_CANCELLED` (`0x010C`).
 
 ## References
 

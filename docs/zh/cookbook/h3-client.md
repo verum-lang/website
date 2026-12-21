@@ -1,19 +1,19 @@
 ---
-title: HTTP/3 客户端
-description: "在纯 Verum QUIC 协议栈之上使用 `core.net.h3.client.H3Client` 发起 HTTP/3 请求。"
+title: "HTTP/3 客户端"
+description: "基于纯 Verum QUIC 协议栈，使用 `core.net.h3.client.H3Client` 配置 HTTP/3 客户端设置、构建请求并读取响应。"
 locale: "zh"
 canonicalId: "cookbook/h3-client"
-canonicalSha256: "12efbb3d85e533d8"
+canonicalSha256: "18e7e772273ec313"
 slug: "/zh/docs/cookbook/h3-client"
 ---
 
 # HTTP/3 客户端 {#http-3-client}
 
-HTTP/3 的消息和帧 API 运行在 QUIC 流字节之上。目前高层客户端会解析对端地址并排队建立其控制流，但它的传输层尚未交换应用字节。下面的示例涵盖连接配置以及在内存中处理响应数据。
+HTTP/3 消息与帧 API 直接操作 QUIC 流字节。`H3Client` 会解析对端地址，并在内存中的 `H3Connection` 上排队初始化 HTTP/3 控制流与 QPACK 单向流，而其 QUIC 网络传输收发钩子目前尚未对接真实对端字节交换。以下示例演示如何在内存中配置客户端选项与设置、构造请求以及检视响应。
 
-## 配置字段节限制 {#configure-a-field-section-limit}
+## 配置字段区大小上限 {#configure-a-field-section-limit}
 
-向对端通告其发送的未压缩字段节（field section）上限为 32 KiB。默认情况下会省略该设置。将其设为 0 表示一个有限的限制。
+向对端通告 32 KiB 的未压缩字段区大小上限。`H3Settings.defaults()` 默认不携带该设置项（`field_section_limit()` 返回 `Maybe.None`）。传入 `0_u64` 会通告有限的零字节上限；超过 `QUIC_VARINT_MAX`（`2⁶² − 1`）的值会返回 `H3Error.SettingOutOfRange`。
 
 ```verum
 mount core.net.h3.settings.H3Settings;
@@ -24,15 +24,26 @@ fn limited_settings() -> Result<H3Settings, H3Error> {
 }
 ```
 
-在创建客户端之前，将返回的设置传给 `ClientOptions.default().with_settings(settings)`。
+在创建客户端之前，将返回的设置传入 `ClientOptions.default().with_settings(settings)`。`ClientOptions.default()` 默认使用空信任库（`TrustStore.empty()`）、ALPN `[b"h3"]`、30 秒 `idle_timeout`、10 秒 `connect_timeout` 以及 `verify_hostname: true`；如需加载系统信任锚，可调用 `ClientOptions.with_system_trust()`。
 
 ## 构建请求 {#build-a-request}
 
-`H3Request.get(authority, path)` 用于构建 GET 请求。需要携带拥有所有权的字节请求体时使用 `H3Request.post(authority, path, body)`，并链式调用 `with_header(name, value)` 来提供内容类型或其他字段。`to_field_list()` 会先输出请求伪首部（pseudo-header），随后按添加顺序输出常规首部。将请求传给 `client.send(&req)`。客户端的 `get(path)` 和 `post(path, content_type, body)` 辅助方法会使用连接 URL 中的 authority。
+`H3Request.get(authority, path)` 用于构建 HTTPS GET 请求。使用 `H3Request.post(authority, path, body)` 传入拥有所有权的 `List<Byte>` 请求体，并可链式调用 `with_header(name, value)` 添加 `content-type` 或其他头部字段。`to_field_list()` 会先输出四个请求伪头部（`:method`、`:scheme`、`:authority`、`:path`），再按插入顺序输出常规头部。
+
+```verum
+mount core.net.h3.request.H3Request;
+
+fn build_json_post(payload: List<Byte>) -> H3Request {
+    H3Request.post("api.example.com", "/v1/items", payload)
+        .with_header("content-type", "application/json")
+}
+```
+
+在 `H3Client` 上调用 `send(&req).await` 会将该请求排入下一个客户端双向流，并持续驱动事件循环直至收到响应或超过 `idle_timeout`。便捷方法 `get(path).await` 与 `post(path, content_type, body).await` 会直接复用从连接 URL 解析出的 authority。
 
 ## 读取响应 {#read-a-response}
 
-直接读取其字段：`status` 是 `UInt16`，`body` 是拥有所有权的 `List<Byte>`。`headers` 和 `trailers` 列表包含带有 `name` 和 `value` 文本的 `QpackHeaderField` 值。当重复首部名称的顺序很重要时，请按列表顺序遍历。空的 `trailers` 列表表示响应不包含尾部字段节。
+直接访问 `H3Response` 的公开字段：`status` 为 `UInt16`，`body` 为拥有所有权的 `List<Byte>`，`headers` 和 `trailers` 均为 `QpackHeaderField` 列表（包含 `name` 与 `value` 文本字段）。当重复字段名具有语义意义时，按列表顺序遍历即可。空的 `trailers` 列表表示响应不包含尾部字段区。
 
 ```verum
 mount core.net.h3.request.H3Response;
@@ -42,17 +53,19 @@ fn response_size(response: &H3Response) -> (UInt16, Int) {
 }
 ```
 
-构造响应时，状态码 200 可使用 `H3Response.ok(body)`，或使用 `H3Response.status(code)` 显式指定状态码。使用 `with_header(name, value)` 追加首部。在将响应传给 `H3Connection.send_response` 之前，你可以设置响应体并追加尾部首部。参见 [HTTP/3 响应示例](/zh/docs/stdlib/net/http3/)。
+构造响应时，可使用 `H3Response.ok(body)` 创建状态码为 `200_u16` 的响应，或使用 `H3Response.status(code)` 指定显式状态码，并通过 `with_header(name, value)` 追加头部字段。在将响应传给 `H3Connection.send_response` 之前，还可以设置 `body` 和 `trailers`。详见 [HTTP/3 模块概览](/zh/docs/stdlib/net/http3/)。
 
-## 传输与会话恢复 {#transport-and-resumption}
+## 传输层与会话恢复 {#transport-and-resumption}
 
-`H3Client.connect` 会解析 HTTPS URL 并解析对端地址。`connect_resumed` 还会对照 TLS 会话票据检查早期数据（early-data）长度。这两个构造器都会构建内存中的 HTTP/3 连接。与对端之间发送请求、接收响应以及确认早期数据是否被接受，都需要 QUIC 流传输支持。字段节限制独立于票据的早期数据限制来控制 HTTP/3 首部大小。
+`H3Client.connect(url_text, opts).await` 会解析 `https` URL（对其他任意协议方案返回 `H3ClientError.UnsupportedScheme`），通过 `core.net.dns.resolve_async` 解析对端地址（或直接解析带方括号的 IPv6 字面量），并创建内存态的 `H3Connection.new_client(opts.settings)`。可通过 `authority()`、`peer_addr()` 和 `selected_alpn()` 检视已解析的连接状态。
 
-## 错误 {#errors}
+`H3Client.connect_resumed(url_text, opts, session, early_data).await` 会先检查 `early_data.len()` 是否超过 `session.early_data_limit()`，超出时返回 `H3ClientError.EarlyDataTooLarge`，随后再委托给 `H3Client.connect`。发送请求、接收对端响应以及确认 0-RTT 早期数据是否被接受均需要已接入的 QUIC 流传输层；未接入时，`send`、`get` 和 `post` 会在等待满 `opts.idle_timeout` 后返回 `H3ClientError.Timeout`。字段区大小上限独立于会话票据的早期数据上限，专门控制 HTTP/3 头部大小。
+
+## 错误类型 {#errors}
 
 ```verum
 public type H3ClientError is
-    | UrlParse(UrlError)
+      UrlParse(UrlError)
     | UnsupportedScheme(Text)
     | Resolve(Text)
     | Trust(TrustError)
@@ -64,10 +77,10 @@ public type H3ClientError is
     | Closed;
 ```
 
-`H3Layer(_)` 包装了 RFC 9114 §8.1 定义的错误码——请参阅 [`h3_error_variants`](/zh/docs/stdlib/net/http3/)。
+`H3Layer(_)` 封装了 RFC 9114 §8.1 错误模型——请参阅 [HTTP/3 错误目录](/zh/docs/stdlib/net/http3/)。
 
 ## 延伸阅读 {#see-also}
 
-- [HTTP/3 帧](/zh/docs/stdlib/net/http3/frames) — `H3Client` 发出的线缆层格式。
-- [QPACK](/zh/docs/stdlib/net/http3/qpack) — 请求首部如何压缩。
-- [`core.net.quic.api.QuicClient`](/zh/docs/cookbook/quic-client) — 底层的传输实现。
+- [HTTP/3 帧格式](/zh/docs/stdlib/net/http3/frames) — `H3Client` 发送的线缆帧层。
+- [QPACK](/zh/docs/stdlib/net/http3/qpack) — 请求头部的压缩机制。
+- [`core.net.quic.api.QuicClient`](/zh/docs/cookbook/quic-client) — 底层 QUIC 传输客户端。

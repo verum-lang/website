@@ -8,17 +8,21 @@ description: Structured-header Priority value, PRIORITY_UPDATE frames, and sched
 
 RFC 9218 defines a small, cross-version priority scheme that
 supersedes the HTTP/2 stream-dependency tree. The same scheme applies
-to HTTP/2 (RFC 9113 §5.3.2) and HTTP/3 (this module).
+to HTTP/2 (RFC 9113 §5.3.2) and HTTP/3 (`core.net.h3.priority`).
 
 ## Typed priority
 
-`H3Priority.default()` returns urgency 3 with incremental delivery disabled.
-`H3Priority.new(urgency, incremental)` clamps urgency to 7, with 0 the
-highest priority. Use `urgency()` and `is_incremental()` to read the values.
+`DEFAULT_URGENCY` is `3_u8` and `MAX_URGENCY` is `7_u8`.
+`H3Priority.default()` returns urgency `3_u8` with incremental delivery
+disabled (`false`). `H3Priority.new(urgency, incremental)` clamps urgency
+above `7_u8` to `7_u8`, with `0_u8` the highest priority and `7_u8` for
+background traffic. Use `urgency()` and `is_incremental()` to read the values,
+and `beats(&other)` to compare two priorities (lower urgency wins; ties favor
+non-incremental traffic).
 
 ## Priority header (§4)
 
-Wire form is a Structured Field dictionary emitted in the request or
+The wire form is a Structured Field dictionary emitted in request or
 response headers:
 
 ```
@@ -27,31 +31,41 @@ priority: u=0               ← highest urgency, non-incremental
 priority: u=6, i=?0         ← explicit "not incremental"
 ```
 
-Parser:
+Parser and encoder:
 
 ```verum
 mount core.net.h3.priority.{H3Priority, parse_header, encode_header};
 
-let p = parse_header("u=0, i".as_bytes()).unwrap();
-assert(p.urgency() == 0_u8);
-assert(p.is_incremental());
+fn roundtrip_priority() {
+    let p = parse_header("u=0, i".as_bytes()).unwrap();
+    assert(p.urgency() == 0_u8);
+    assert(p.is_incremental());
 
-let hdr_value = encode_header(&p);       // encoded header bytes
+    let hdr_value = encode_header(&p);       // encoded header bytes
+    assert(parse_header(hdr_value.as_slice()).unwrap().urgency() == 0_u8);
+}
 ```
 
-Silent-tolerance rules (§4.2):
+Parsing rules in `core.net.h3.priority.parse_header`:
 
-- Unknown dictionary keys are ignored.
-- `parse_header` rejects out-of-range urgency. Weft’s `PrioritySlot` uses its
-  default when parsing fails. Use `is_explicit()` to check whether a parsed
-  value was used and `into_h3_priority()` to obtain that value.
-- Missing keys fall back to defaults.
+- Missing `u` or `i` keys fall back to the RFC 9218 defaults (`urgency = 3_u8`,
+  `incremental = false`).
+- Single-digit urgency values outside `0..=7` (`u=8`, `u=9`) return
+  `PriorityParseError.UrgencyOutOfRange(Int)`.
+- The parser implements the minimal RFC 9218 subset (`u=<digit>`, `i`, `i=?1`,
+  `i=?0`, and whitespace-separated commas); unknown dictionary keys or
+  malformed tokens return `PriorityParseError.Malformed`.
+- Weft's `core.net.weft.h3_priority.PrioritySlot` (`extract(&req)` /
+  `PrioritySlot.from_header_value(bytes)`) falls back to `PrioritySlot.default()`
+  whenever the header is absent or `parse_header` fails. Use `is_explicit()` to
+  check whether a parsed header was used, `into_h3_priority()` to obtain the
+  `H3Priority`, and `before(&other)` to compare slots.
 
 See [`priority_rfc9218`](#references).
 
 ## PRIORITY_UPDATE frame (§7)
 
-Clients and servers can update priority of an outstanding stream or
+Clients and servers can update the priority of an outstanding stream or
 push at any time via a control-stream frame:
 
 ```
@@ -64,15 +78,19 @@ Frame Payload {
 }
 ```
 
-The frame types are greased-size varints (≥ 4 bytes on the wire)
-signalling "extension, may be absent" .8.
+The frame types are 4-byte QUIC variable-length integers signalling an
+extension frame that peers may ignore when unsupported (RFC 9114 §7.2.8).
 
-ADT:
+Types and constants in `core.net.h3.priority`:
 
 ```verum
+public type PriorityUpdateTarget is
+      RequestStream(UInt64)
+    | PushId(UInt64);
+
 public type PriorityUpdate is {
-    target: PriorityUpdateTarget,   // Request(stream_id) | Push(push_id)
-    field_value: List<Byte>,        // the raw Priority field-value
+    target: PriorityUpdateTarget,
+    field_value: List<Byte>,        // raw Priority field-value bytes
 };
 
 implement PriorityUpdate {
@@ -81,29 +99,35 @@ implement PriorityUpdate {
         -> PriorityUpdate;
 }
 
-public const PRIORITY_UPDATE_REQUEST: UInt64 = 0xF0700;
-public const PRIORITY_UPDATE_PUSH:    UInt64 = 0xF0701;
+public const PRIORITY_UPDATE_REQUEST: UInt64 = 0xF0700_u64;
+public const PRIORITY_UPDATE_PUSH:    UInt64 = 0xF0701_u64;
 ```
 
 ## SETTINGS interaction
 
-Servers advertise `SETTINGS_NO_RFC7540_PRIORITIES = 0x09` (value 1)
-to indicate they've disabled the legacy HTTP/2 stream-dependency tree
-and rely solely on RFC 9218. Clients MAY skip emitting
-`HEADERS.stream_dependency` when this setting is set.
+RFC 9218 §5.1 defines `SETTINGS_NO_RFC7540_PRIORITIES` (`0x09`, value `1`) for
+HTTP/2 peers to signal that the legacy RFC 7540 stream-dependency tree is
+disabled in favor of RFC 9218. HTTP/3 has no RFC 7540 stream-dependency tree,
+so `core.net.h3.frame` does not define a dedicated constant for `0x09`; any
+peer-advertised `0x09` entry passes through in `H3Settings.extras`.
 
 ## Scheduler integration
 
-The priority layer is *parsing only* — it does NOT implement
-send-ordering. The actual scheduler lives in `core.net.h3.server` /
-`client`. This module hands typed `H3Priority` values to the
-send-queue, which consumes them via a comparator:
+`core.net.h3.priority` is a wire codec and priority model — it does not
+perform send-queue scheduling itself. Ordering is expressed by
+`H3Priority.beats(&other)` (and wrapped for Weft handlers by
+`PrioritySlot.before(&other)`):
 
 ```
 1. Lower urgency sends first.
-2. Within same urgency, non-incremental sends before incremental.
-3. Within same urgency + incremental, round-robin.
+2. Within the same urgency, non-incremental sends before incremental.
+3. Ties between equal urgency and incremental flag are left to the scheduler (e.g. round-robin).
 ```
+
+`core.net.h3.server` and `core.net.h3.client` currently emit responses in
+completion order and do not reorder outbound streams by `H3Priority`
+automatically; schedulers and Weft layers consume `H3Priority` / `PrioritySlot`
+explicitly.
 
 ## References
 

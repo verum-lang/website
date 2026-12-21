@@ -1,29 +1,29 @@
 ---
 sidebar_position: 9
-title: "Kontextsystem (DI)"
-description: "Eine unübersichtliche Funktion mit globalem Zustand schrittweise in sauberen, testbaren, kontextgesteuerten Code umbauen."
 locale: "de"
 canonicalId: "tutorials/context-system"
-canonicalSha256: "66f9366e1378a5fc"
+canonicalSha256: "0562196155480661"
 slug: "/de/docs/tutorials/context-system"
+title: "Kontextsystem (DI)"
+description: "Refaktorisierung einer Funktion mit globalem Zustand in sauberen, testbaren, kontextgesteuerten Code."
 ---
 
 # Tutorial: Kontextsystem {#tutorial-context-system}
 
-Das Kontextsystem von Verum ersetzt das übliche Durcheinander aus globalem Zustand,
-Thread-Locals und Dependency-Injection-Frameworks durch einen **typisierten,
-expliziten und zur Kompilierzeit geprüften** Mechanismus.
+Verums Kontextsystem ersetzt impliziten globalen Zustand, Thread-Locals und
+Dependency-Injection-Frameworks durch einen **typisierten, expliziten, zur
+Kompilierzeit geprüften** Mechanismus.
 
-Dieses Tutorial nimmt eine im Stil „impliziter globaler Variablen“ geschriebene Funktion
-und refaktorisiert sie Schritt für Schritt. Am Ende erhalten Sie eine saubere
-Funktion, deren Abhängigkeiten vollständig in der Signatur stehen — sowie Tests,
-die ganz ohne Mocking-Framework auskommen.
+Dieses Tutorial nimmt eine Funktion im Stil „impliziter globaler Variablen“ und
+refaktorisiert sie Schritt für Schritt. Am Ende erhalten Sie eine saubere
+Funktion, deren Abhängigkeiten vollständig in der Signatur stehen — samt Tests,
+die ohne Mocking-Framework auskommen.
 
-**Dauer: 30 Minuten.**
+**Zeitaufwand: 30 Minuten.**
 
-**Voraussetzungen:** [Hello, World](/de/docs/getting-started/hello-world).
+**Voraussetzungen:** [Hallo Welt](/de/docs/getting-started/hello-world).
 
-## Ausgangspunkt — ein vertrautes Chaos {#the-starting-point-a-familiar-mess}
+## Der Ausgangspunkt — ein bekanntes Durcheinander {#the-starting-point-a-familiar-mess}
 
 ```verum
 // SCHLECHTER CODE — nur zur Veranschaulichung
@@ -37,8 +37,11 @@ fn order_total(order_id: Int) -> Float {
     let db     = unsafe { GLOBAL_DB.clone().unwrap() };
 
     logger.info(f"computing total for order {order_id}");
-    let order  = db.find_order(order_id).unwrap();
-    let total  = order.items.iter().map(|i| i.price * i.quantity).sum();
+    let order = db.find_order(order_id).unwrap();
+    let mut total = 0.0;
+    for item in &order.items {
+        total = total + item.price * item.quantity.to_f64();
+    }
     logger.info(f"order {order_id} total = {total}");
     total
 }
@@ -46,18 +49,24 @@ fn order_total(order_id: Int) -> Float {
 
 Probleme:
 
-- **`static mut`** — impliziter Zustand, vor der Signatur verborgen,
+- **`static mut`** — impliziter Zustand, vor der Signatur verborgen und
   testfeindlich.
 - **`unsafe`** für den Zugriff — der Compiler hat keine Ahnung, was passiert.
-- **`.unwrap()`** — sind die globalen Variablen nicht initialisiert, stürzt
-  die Funktion zur Laufzeit ab.
-- **Testen erfordert einen globalen Reset** — jeder Test kann Zustand überschreiben.
+- **`.unwrap()`** — sind die globalen Variablen nicht initialisiert, stürzt die
+  Funktion zur Laufzeit mit einer Panic ab.
+- **Tests erfordern ein globales Zurücksetzen** — jeder Test kann fremden
+  Zustand überschreiben.
 
 Beheben wir das.
 
 ## Schritt 1 — Abhängigkeiten identifizieren {#step-1-identify-the-dependencies}
 
-Deklarieren Sie `Logger` und `Database` als Kontextprotokolle, damit die Anwendung jeweils eine konkrete Implementierung bereitstellen kann.
+Deklarieren Sie `Logger` und `Database` als Kontextprotokolle, damit die
+Anwendung jeweils eine konkrete Implementierung bereitstellen kann (die
+äquivalente Form `context type Logger is protocol { ... };` hat dieselbe
+Semantik). Beachten Sie, dass `core.context.standard` allgemeine `Logger`- und
+`Database`-Kontexte mitliefert; hier definieren wir domänenspezifische
+Kontextprotokolle, die auf `Order`-Datensätze zugeschnitten sind.
 
 ```verum
 context protocol Logger {
@@ -72,9 +81,10 @@ context protocol Database {
 }
 ```
 
-Jede Deklaration gibt einer Implementierung ihren Methodenvertrag vor und stellt
-Aufrufern einen Namen zur Anforderung über `using` bereit. Bei `provide` prüft der
-Compiler, ob der übergebene Wert das gewählte Protokoll implementiert.
+Jede Deklaration gibt einer Implementierung ihren Methodenvertrag und gibt
+Aufrufern einen Namen, den sie mit `using` anfordern können. Bei `provide`
+prüft der Compiler, dass der übergebene Wert das gewählte Protokoll
+implementiert.
 
 ## Schritt 2 — Abhängigkeiten in der Signatur deklarieren {#step-2-declare-the-dependencies-in-the-signature}
 
@@ -83,11 +93,12 @@ fn order_total(order_id: Int) -> Result<Float, Error>
     using [Database, Logger]
 {
     Logger.info(f"computing total for order {order_id}");
-    let order  = Database.find_order(order_id)
+    let order = Database.find_order(order_id)
         .ok_or(Error.OrderNotFound(order_id))?;
-    let total  = order.items.iter()
-        .map(|i| i.price * i.quantity)
-        .sum();
+    let mut total = 0.0;
+    for item in &order.items {
+        total = total + item.price * item.quantity.to_f64();
+    }
     Logger.info(f"order {order_id} total = {total}");
     Result.Ok(total)
 }
@@ -98,7 +109,14 @@ sagt nun die volle Wahrheit darüber, was die Funktion benötigt.
 
 ## Schritt 3 — Kontexte implementieren {#step-3-implement-the-contexts}
 
+`core.sync.mutex.Mutex.lock()` ist synchron und liefert ein
+`Result<MutexGuard<T>, PoisonError<MutexGuard<T>>>`. Auf den inneren `Mutex`
+greifen Sie über `Shared.get()` zu.
+
 ```verum
+mount core.base.memory.Shared;
+mount core.sync.mutex.Mutex;
+
 type ConsoleLogger is { prefix: Text };
 
 implement Logger for ConsoleLogger {
@@ -117,58 +135,88 @@ type MemoryDatabase is {
     orders: Shared<Mutex<Map<Int, Order>>>,
 };
 
+implement MemoryDatabase {
+    fn seeded_with(orders: List<Order>) -> MemoryDatabase {
+        let mut map: Map<Int, Order> = Map.new();
+        for order in orders {
+            map.insert(order.id, order);
+        }
+        MemoryDatabase { orders: Shared.new(Mutex.new(map)) }
+    }
+}
+
 implement Database for MemoryDatabase {
     fn find_order(&self, id: Int) -> Maybe<Order> {
-        self.orders.lock().await.get(&id).cloned()
+        let guard = self.orders.get().lock().unwrap();
+        match (*guard).get(&id) {
+            Maybe.Some(order) => Maybe.Some(order.clone()),
+            Maybe.None => Maybe.None,
+        }
     }
     fn save(&self, order: &Order) -> Result<(), DbError> {
-        self.orders.lock().await.insert(order.id, order.clone());
+        let mut guard = self.orders.get().lock().unwrap();
+        (*guard).insert(order.id, order.clone());
         Result.Ok(())
     }
 }
 ```
 
-Zwei konkrete Implementierungen — eine protokolliert auf die Konsole, die andere
-speichert Bestellungen im Arbeitsspeicher. Ebenso leicht ließe sich `Logger`
-für einen Datei-Logger, einen Syslog-Handler oder `/dev/null` implementieren.
+Zwei konkrete Implementierungen — eine, die auf die Konsole protokolliert, und
+eine, die Bestellungen im Speicher hält. Genauso leicht können Sie `Logger` für
+einen Datei-Logger, einen Syslog-Handler oder eine Senke implementieren, die
+Ausgaben verwirft.
 
-## Schritt 4 — Am Einstiegspunkt bereitstellen (`provide`) {#step-4-provide-at-the-entry-point}
+## Schritt 4 — Am Einstiegspunkt bereitstellen {#step-4-provide-at-the-entry-point}
 
 ```verum
 fn main() {
     let logger = ConsoleLogger { prefix: "app" };
-    let db     = MemoryDatabase {
-        orders: Shared.new(Mutex.new(Map.new())),
-    };
+    let db     = MemoryDatabase.seeded_with(List.from([
+        Order { id: 42, items: List.from([
+            Item { price: 10.0, quantity: 2 },
+            Item { price: 5.0,  quantity: 3 },
+        ])},
+    ]));
 
     provide Logger = logger,
             Database = db {
-        seed_test_data();
         match order_total(42) {
-            Result.Ok(total)  => print(f"total: {total}"),
-            Result.Err(e)     => print(f"error: {e}"),
+            Result.Ok(total) => print(f"total: {total}"),
+            Result.Err(e)    => print(f"error: {e}"),
         }
     }
 }
 ```
 
-`provide Context = value in { ... }` injiziert den Kontext in den
-Gültigkeitsbereich des Blocks. Darin findet jede Funktion, die `using [Context]`
-deklariert, den bereitgestellten Wert.
+Mehrkontext-`provide A = x, B = y { ... }` nimmt kommagetrennte Bindungen und
+einen zwingenden Block entgegen. Für einen einzelnen Kontext können Sie
+`provide Logger = logger;` (aktiv bis zum Ende des umschließenden Blocks),
+`provide Logger = logger { ... }` oder `provide Logger = logger in { ... }`
+schreiben. Innerhalb des Geltungsbereichs löst jede Funktion, die
+`using [Context]` deklariert, den bereitgestellten Wert auf.
 
 ## Schritt 5 — Tests ohne Mocking-Framework {#step-5-tests-no-mocking-framework}
 
 ```verum
 // tests/order_test.vr
 mount my_project.*;
+mount core.base.memory.Shared;
+mount core.sync.mutex.Mutex;
 
 type TestLog is {
     messages: Shared<Mutex<List<Text>>>,
 };
 
+implement Clone for TestLog {
+    fn clone(&self) -> TestLog {
+        TestLog { messages: self.messages.clone() }
+    }
+}
+
 implement Logger for TestLog {
     fn info(&self, msg: Text) {
-        self.messages.lock().await.push(f"INFO: {msg}");
+        let mut guard = self.messages.get().lock().unwrap();
+        (*guard).push(f"INFO: {msg}");
     }
     fn warn(&self, msg: Text) { }
     fn error(&self, msg: Text) { }
@@ -190,42 +238,56 @@ fn test_order_total() {
         assert_eq(total, 35.0);
     }
 
-    let messages = log.messages.lock().await.clone();
+    let messages = (*log.messages.get().lock().unwrap()).clone();
     assert_eq(messages.len(), 2);
-    assert(messages[0].contains(&Text.from("computing total")));
+    assert(messages[0].contains("computing total"));
 }
 ```
 
-Kein `when(x).thenReturn(y)`. Kein `@MockBean`. Keine Vererbungshölle bei
-Test-Fixtures. Nur gewöhnliche Werte und `provide`.
+Kein `when(x).thenReturn(y)`. Kein `@MockBean`. Keine Vererbungshierarchie für
+Test-Fixtures. Einfach gewöhnliche Werte und `provide`.
 
-## Schritt 6 — Fortgeschritten: negative Kontexte für Reinheitsbeweise {#step-6-advanced-negative-contexts-for-purity-proofs}
+## Schritt 6 — Fortgeschritten: Negative Kontexte für Reinheitsnachweise {#step-6-advanced-negative-contexts-for-purity-proofs}
 
-Reine Funktionen können **deklarieren, was sie ablehnen** zu verwenden:
+Funktionen können mit `!` **deklarieren, welche deklarierten Kontexte sie
+ausschließen**:
 
 ```verum
-using Pure = [!IO, !State<_>, !Random];
+context IO {
+    fn write(msg: Text);
+}
 
-fn sum(xs: &List<Int>) -> Int using Pure {
-    xs.iter().sum()
+fn sum(xs: &List<Int>) -> Int using [!IO] {
+    let mut total = 0;
+    let mut i = 0;
+    while i < xs.len() {
+        total = total + xs[i];
+        i = i + 1;
+    }
+    total
 }
 ```
 
-Ein Aufrufer, der `sum` einen `IO`-Kontext bereitstellt, wird zur Kompilierzeit abgewiesen.
-So kodiert Verum „reinen Code“, ohne aus Reinheit ein zweites Typsystem zu
-machen — rein bedeutet schlicht „Abwesenheit von IO, State, Random“.
+Ruft `sum` irgendeine Funktion auf, deren `using`-Klausel `IO` enthält, weist
+der Compiler dies zurück. Jeder ausgeschlossene Name muss auf einen im
+Geltungsbereich deklarierten Kontext verweisen (ein nicht deklarierter Name
+wird mit `error<E605>: undefined context` abgewiesen), sodass ein Tippfehler
+niemals stillschweigend wie eine Garantie wirkt. Beachten Sie, dass `IO` oben
+ein von der Anwendung deklarierter Kontext ist — vom Compiler abgeleitete
+Berechnungseigenschaften (`Pure`, `IO`, `Async`, `Fallible`, `Mutates`) werden
+getrennt verfolgt und erscheinen niemals in `using`.
 
-## Schritt 7 — Fortgeschritten: bedingte Kontexte {#step-7-advanced-conditional-contexts}
+## Schritt 7 — Fortgeschritten: Bedingte Kontexte {#step-7-advanced-conditional-contexts}
 
-Opt-in-Funktionen über Compile-Time-Flags:
+Optionale Funktionen über Kompilierzeit-Flags:
 
 ```verum
-fn fast_path(x: &Data)
+fn fast_path(x: &Data) -> Value
     using [Database,
-           Cache if cfg.enable_cache,
+           Cache if cfg.cache,
            Metrics if cfg.metrics]
 {
-    if cfg.enable_cache {
+    if cfg.cache {
         if let Maybe.Some(v) = Cache.get(x.key) { return v; }
     }
     let result = Database.query(x);
@@ -236,39 +298,42 @@ fn fast_path(x: &Data)
 }
 ```
 
-Bauen Sie ohne `--features cache`, entfällt die `Cache`-Anforderung;
-bauen Sie damit, müssen Aufrufer einen `Cache` bereitstellen.
+Kompilieren Sie ohne `--features cache`, verschwindet die `Cache`-Anforderung;
+kompilieren Sie mit `--features cache`, müssen Aufrufer einen `Cache`
+bereitstellen.
 
 ## Schritt 8 — Kontextidentitäten wählen {#step-8-choose-context-identities}
 
-Angenommen, eine Bestellung muss in einem Vorgang in eine Primärdatenbank und in ein
-Replikat geschrieben werden. Geben Sie jeder Rolle eine eigene Kontextdeklaration und
-verlangen Sie beide in der Signatur der Operation. Der Bereitsteller kann jede Rolle mit
-einer anderen Datenbank verbinden.
+Angenommen, eine Bestellung muss innerhalb einer einzigen Operation in eine
+Primärdatenbank und eine Replik geschrieben werden. Geben Sie jeder Rolle eine
+eigene Kontextdeklaration und fordern Sie beide in der Signatur der Operation
+an. Der Bereitsteller kann jede Rolle mit einer eigenen Datenbank verbinden.
 
-Verwenden Sie einen Alias wie `Database as db`, um den lokalen Namen einer
-Abhängigkeit zu wählen. Zwei Aliase derselben Deklaration teilen sich denselben Laufzeit-Slot.
+Verwenden Sie einen Alias wie `Database as db` (oder `db: Database`), um den
+lokalen Namen einer Abhängigkeit zu wählen. Zwei Aliase derselben Deklaration
+teilen sich denselben Laufzeit-Slot.
 
 ## Was Sie gelernt haben {#what-you-learned}
 
-- Wie man **impliziten Zustand** in typisierte Kontexte auslagert.
+- Wie Sie **impliziten Zustand** in typisierte Kontexte auslagern.
 - Wie `using [...]` Abhängigkeiten zum Bestandteil der Signatur macht.
 - Wie `provide` konkrete Implementierungen injiziert.
-- Wie das Kontextsystem **Tests trivial macht** — man stellt einfach
-  andere Werte bereit.
-- Wie negative Kontexte (`!IO`) Reinheit ausdrücken.
-- Wie bedingte Kontexte (`X if cfg.flag`) Feature-Flag-gestützte DI ermöglichen.
+- Wie das Kontextsystem **Tests geradlinig** macht — einfach andere Werte
+  bereitstellen.
+- Wie negative Kontexte (`!IO`) bestimmte Kontexte zur Kompilierzeit
+  ausschließen.
+- Wie bedingte Kontexte (`X if cfg.flag`) Feature-Flag-gesteuerte DI bieten.
 - Wann unabhängige Abhängigkeiten getrennte Kontextdeklarationen benötigen.
 
-## Weiterführende Themen {#where-to-go-next}
+## Wie es weitergeht {#where-to-go-next}
 
 - **[language/context-system](/de/docs/language/context-system)** — die
   normative Referenz.
 - **[language/capability-types](/de/docs/language/capability-types)** —
-  Capability-Abschwächung auf Typebene mit `Database with [Read]`.
+  typgestützte Capability-Einschränkung mit `Database with [Read]`.
 - **[`stdlib/context`](/de/docs/stdlib/context)** — die Typen `Provider`,
   `Scope` und `ContextError`.
 - **[tutorials/async-pipeline](/de/docs/tutorials/async-pipeline)** —
-  Kontextweitergabe über asynchrone Grenzen hinweg.
+  Kontextweitergabe über `async`-Grenzen hinweg.
 - **[tutorials/http-service](/de/docs/tutorials/http-service)** — ein realer
-  Dienst, von Grund auf mit Kontexten gebaut.
+  Dienst im Context-First-Design.

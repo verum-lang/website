@@ -1,18 +1,23 @@
 ---
 sidebar_position: 9
-title: Система контекстов (DI)
-description: Пошаговый рефакторинг функции с глобальным состоянием в чистый, тестируемый код на основе контекстов.
 locale: "ru"
+title: "Система контекстов (DI)"
+description: "Пошаговый рефакторинг функции с неявными глобальными переменными в чистый, тестируемый код на основе системы контекстов."
 canonicalId: "tutorials/context-system"
-canonicalSha256: "66f9366e1378a5fc"
+canonicalSha256: "0562196155480661"
 slug: "/ru/docs/tutorials/context-system"
 ---
 
-# Руководство: Система контекстов {#tutorial-context-system}
+# Руководство: система контекстов {#tutorial-context-system}
 
-Система контекстов Verum заменяет привычную мешанину из глобального состояния, локальных переменных потоков и фреймворков внедрения зависимостей (DI) на **типизированный, явный и проверяемый на этапе компиляции** механизм.
+Система контекстов Verum заменяет неявное глобальное состояние, локальные
+переменные потоков (thread-local) и фреймворки внедрения зависимостей
+**типизированным, явным и проверяемым на этапе компиляции** механизмом.
 
-В этом руководстве мы возьмём функцию, написанную в стиле «неявных глобальных переменных», и шаг за шагом проведём её рефакторинг. В итоге вы получите чистую функцию, все зависимости которой видны прямо в сигнатуре, и тесты, которым не нужен никакой фреймворк мокирования.
+В этом руководстве мы возьмём функцию, написанную в стиле «неявных глобальных
+переменных», и шаг за шагом переработаем её. В итоге вы получите чистую
+функцию, все зависимости которой перечислены в её сигнатуре, и тесты, которым
+не нужен никакой фреймворк для моков.
 
 **Время: 30 минут.**
 
@@ -32,25 +37,37 @@ fn order_total(order_id: Int) -> Float {
     let db     = unsafe { GLOBAL_DB.clone().unwrap() };
 
     logger.info(f"computing total for order {order_id}");
-    let order  = db.find_order(order_id).unwrap();
-    let total  = order.items.iter().map(|i| i.price * i.quantity).sum();
+    let order = db.find_order(order_id).unwrap();
+    let mut total = 0.0;
+    for item in &order.items {
+        total = total + item.price * item.quantity.to_f64();
+    }
     logger.info(f"order {order_id} total = {total}");
     total
 }
 ```
 
-Проблемы такого кода:
+Проблемы такого подхода:
 
-- **`static mut`** — неявное состояние, скрытое от сигнатуры и крайне неудобное для тестирования.
-- **`unsafe`** для доступа к нему — компилятор понятия не имеет, что там происходит.
-- **`.unwrap()`** — если глобальные переменные не инициализированы, функция упадёт с паникой во время выполнения.
-- **Тестирование требует глобального сброса** — каждый тест может затереть общее состояние.
+- **`static mut`** — неявное состояние, скрытое от сигнатуры и враждебное к
+  тестированию.
+- **`unsafe`** для доступа к нему — компилятор не имеет представления о том,
+  что происходит.
+- **`.unwrap()`** — если глобальные переменные не инициализированы, функция
+  упадёт с паникой во время выполнения.
+- **Тестирование требует глобального сброса** — каждый тест рискует испортить
+  состояние других тестов.
 
 Исправим это.
 
-## Шаг 1 — Выделите зависимости {#step-1-identify-the-dependencies}
+## Шаг 1 — Выявление зависимостей {#step-1-identify-the-dependencies}
 
-Объявите `Logger` и `Database` как контекстные протоколы, чтобы приложение могло передавать конкретную реализацию каждого из них.
+Объявите `Logger` и `Database` как контекстные протоколы, чтобы приложение
+могло подставлять конкретную реализацию для каждого из них (эквивалентная форма
+`context type Logger is protocol { ... };` обладает точно такой же семантикой).
+Отметим, что в `core.context.standard` поставляются универсальные контексты
+`Logger` и `Database`; здесь мы определяем предметные контекстные протоколы,
+рассчитанные на записи `Order`.
 
 ```verum
 context protocol Logger {
@@ -65,30 +82,41 @@ context protocol Database {
 }
 ```
 
-Каждое объявление задаёт контракт методов для реализации и даёт вызывающим сторонам имя, которое можно запросить через `using`. В точке `provide` компилятор проверяет, что переданное значение реализует выбранный протокол.
+Каждое объявление задаёт контракт методов для реализации и даёт вызывающему
+коду имя, которое можно запросить через `using`. В точке `provide` компилятор
+проверяет, что переданное значение реализует выбранный протокол.
 
-## Шаг 2 — Укажите зависимости в сигнатуре {#step-2-declare-the-dependencies-in-the-signature}
+## Шаг 2 — Объявление зависимостей в сигнатуре {#step-2-declare-the-dependencies-in-the-signature}
 
 ```verum
 fn order_total(order_id: Int) -> Result<Float, Error>
     using [Database, Logger]
 {
     Logger.info(f"computing total for order {order_id}");
-    let order  = Database.find_order(order_id)
+    let order = Database.find_order(order_id)
         .ok_or(Error.OrderNotFound(order_id))?;
-    let total  = order.items.iter()
-        .map(|i| i.price * i.quantity)
-        .sum();
+    let mut total = 0.0;
+    for item in &order.items {
+        total = total + item.price * item.quantity.to_f64();
+    }
     Logger.info(f"order {order_id} total = {total}");
     Result.Ok(total)
 }
 ```
 
-Никаких глобальных переменных. Никакого `unsafe`. Никаких `.unwrap()`. Сигнатура функции теперь говорит всю правду о том, что ей нужно для работы.
+Никаких глобальных переменных. Никакого `unsafe`. Никакого `.unwrap()`. Теперь
+сигнатура функции полностью раскрывает всё, что ей нужно для работы.
 
-## Шаг 3 — Реализуйте контексты {#step-3-implement-the-contexts}
+## Шаг 3 — Реализация контекстов {#step-3-implement-the-contexts}
+
+Метод `core.sync.mutex.Mutex.lock()` является синхронным и возвращает
+`Result<MutexGuard<T>, PoisonError<MutexGuard<T>>>`. Доступ к внутреннему
+`Mutex` осуществляется через `Shared.get()`.
 
 ```verum
+mount core.base.memory.Shared;
+mount core.sync.mutex.Mutex;
+
 type ConsoleLogger is { prefix: Text };
 
 implement Logger for ConsoleLogger {
@@ -107,54 +135,87 @@ type MemoryDatabase is {
     orders: Shared<Mutex<Map<Int, Order>>>,
 };
 
+implement MemoryDatabase {
+    fn seeded_with(orders: List<Order>) -> MemoryDatabase {
+        let mut map: Map<Int, Order> = Map.new();
+        for order in orders {
+            map.insert(order.id, order);
+        }
+        MemoryDatabase { orders: Shared.new(Mutex.new(map)) }
+    }
+}
+
 implement Database for MemoryDatabase {
     fn find_order(&self, id: Int) -> Maybe<Order> {
-        self.orders.lock().await.get(&id).cloned()
+        let guard = self.orders.get().lock().unwrap();
+        match (*guard).get(&id) {
+            Maybe.Some(order) => Maybe.Some(order.clone()),
+            Maybe.None => Maybe.None,
+        }
     }
     fn save(&self, order: &Order) -> Result<(), DbError> {
-        self.orders.lock().await.insert(order.id, order.clone());
+        let mut guard = self.orders.get().lock().unwrap();
+        (*guard).insert(order.id, order.clone());
         Result.Ok(())
     }
 }
 ```
 
-Две конкретные реализации: одна пишет логи в консоль, другая хранит заказы в памяти. С тем же успехом мы могли бы реализовать `Logger` для записи в файл, обработчика syslog или `/dev/null`.
+Две конкретные реализации: одна пишет журнал в консоль, другая хранит заказы в
+памяти. Точно так же легко реализовать `Logger` для файлового журнала,
+обработчика syslog или «глухого» приёмника, отбрасывающего вывод.
 
-## Шаг 4 — Предоставьте реализации в точке входа {#step-4-provide-at-the-entry-point}
+## Шаг 4 — Предоставление зависимостей в точке входа {#step-4-provide-at-the-entry-point}
 
 ```verum
 fn main() {
     let logger = ConsoleLogger { prefix: "app" };
-    let db     = MemoryDatabase {
-        orders: Shared.new(Mutex.new(Map.new())),
-    };
+    let db     = MemoryDatabase.seeded_with(List.from([
+        Order { id: 42, items: List.from([
+            Item { price: 10.0, quantity: 2 },
+            Item { price: 5.0,  quantity: 3 },
+        ])},
+    ]));
 
     provide Logger = logger,
             Database = db {
-        seed_test_data();
         match order_total(42) {
-            Result.Ok(total)  => print(f"total: {total}"),
-            Result.Err(e)     => print(f"error: {e}"),
+            Result.Ok(total) => print(f"total: {total}"),
+            Result.Err(e)    => print(f"error: {e}"),
         }
     }
 }
 ```
 
-Конструкция `provide Context = value in { ... }` внедряет контекст в область видимости блока. Внутри него любая функция, объявившая `using [Context]`, получает предоставленное значение.
+Форма для нескольких контекстов `provide A = x, B = y { ... }` принимает
+привязки через запятую и обязательный блок. Для одного контекста можно написать
+`provide Logger = logger;` (действует до конца охватывающего блока),
+`provide Logger = logger { ... }` или `provide Logger = logger in { ... }`.
+Внутри этой области видимости любая функция с объявлением `using [Context]`
+получает предоставленное значение.
 
-## Шаг 5 — Тесты без фреймворка мокирования {#step-5-tests-no-mocking-framework}
+## Шаг 5 — Тесты без фреймворка для моков {#step-5-tests-no-mocking-framework}
 
 ```verum
 // tests/order_test.vr
 mount my_project.*;
+mount core.base.memory.Shared;
+mount core.sync.mutex.Mutex;
 
 type TestLog is {
     messages: Shared<Mutex<List<Text>>>,
 };
 
+implement Clone for TestLog {
+    fn clone(&self) -> TestLog {
+        TestLog { messages: self.messages.clone() }
+    }
+}
+
 implement Logger for TestLog {
     fn info(&self, msg: Text) {
-        self.messages.lock().await.push(f"INFO: {msg}");
+        let mut guard = self.messages.get().lock().unwrap();
+        (*guard).push(f"INFO: {msg}");
     }
     fn warn(&self, msg: Text) { }
     fn error(&self, msg: Text) { }
@@ -176,39 +237,56 @@ fn test_order_total() {
         assert_eq(total, 35.0);
     }
 
-    let messages = log.messages.lock().await.clone();
+    let messages = (*log.messages.get().lock().unwrap()).clone();
     assert_eq(messages.len(), 2);
-    assert(messages[0].contains(&Text.from("computing total")));
+    assert(messages[0].contains("computing total"));
 }
 ```
 
-Никаких `when(x).thenReturn(y)`. Никаких `@MockBean`. Никакого ада с наследованием тестовых фикстур. Только обычные значения и `provide`.
+Никаких `when(x).thenReturn(y)`. Никаких `@MockBean`. Никакой иерархии
+наследования тестовых фикстур. Только обычные значения и `provide`.
 
-## Шаг 6 — Дополнительно: негативные контексты для доказательства чистоты {#step-6-advanced-negative-contexts-for-purity-proofs}
+## Шаг 6 — Дополнительно: отрицательные контексты для доказательства чистоты {#step-6-advanced-negative-contexts-for-purity-proofs}
 
-Чистые функции могут **явно объявить, от чего они отказываются**:
+Функции могут с помощью `!` **объявлять, какие из объявленных контекстов они
+отказываются использовать**:
 
 ```verum
-using Pure = [!IO, !State<_>, !Random];
+context IO {
+    fn write(msg: Text);
+}
 
-fn sum(xs: &List<Int>) -> Int using Pure {
-    xs.iter().sum()
+fn sum(xs: &List<Int>) -> Int using [!IO] {
+    let mut total = 0;
+    let mut i = 0;
+    while i < xs.len() {
+        total = total + xs[i];
+        i = i + 1;
+    }
+    total
 }
 ```
 
-Вызывающий код, который предоставляет `IO` функции `sum`, будет отклонён на этапе компиляции. Так в Verum выражается «чистый код» без создания второй системы типов — чистота означает просто «отсутствие IO, State и Random».
+Если `sum` вызовет любую функцию, в предложении `using` которой указан `IO`,
+компилятор отклонит такой код. Каждое исключаемое имя должно ссылаться на
+объявленный в области видимости контекст (необъявленное имя отклоняется с
+ошибкой `error<E605>: undefined context`), поэтому опечатка не может незаметно
+превратиться в ложную гарантию. Обратите внимание, что `IO` выше — это
+контекст, объявленный самим приложением; выводимые компилятором вычислительные
+свойства (`Pure`, `IO`, `Async`, `Fallible`, `Mutates`) отслеживаются отдельно
+и никогда не указываются в `using`.
 
 ## Шаг 7 — Дополнительно: условные контексты {#step-7-advanced-conditional-contexts}
 
-Опциональные возможности через флаги времени компиляции:
+Подключаемые возможности через флаги времени компиляции:
 
 ```verum
-fn fast_path(x: &Data)
+fn fast_path(x: &Data) -> Value
     using [Database,
-           Cache if cfg.enable_cache,
+           Cache if cfg.cache,
            Metrics if cfg.metrics]
 {
-    if cfg.enable_cache {
+    if cfg.cache {
         if let Maybe.Some(v) = Cache.get(x.key) { return v; }
     }
     let result = Database.query(x);
@@ -219,28 +297,42 @@ fn fast_path(x: &Data)
 }
 ```
 
-Если собрать проект без `--features cache`, требование `Cache` исчезает; если собрать с ним — вызывающий код обязан предоставить `Cache`.
+При сборке без `--features cache` требование к `Cache` исчезает; при сборке с
+`--features cache` вызывающая сторона обязана предоставить `Cache`.
 
-## Шаг 8 — Выбор идентичности контекстов {#step-8-choose-context-identities}
+## Шаг 8 — Выбор идентичностей контекстов {#step-8-choose-context-identities}
 
-Предположим, заказ нужно записать одновременно в основную базу данных и в реплику в рамках одной операции. Задайте для каждой роли собственное объявление контекста и укажите оба в сигнатуре операции. Тогда сторона `provide` сможет подключить к каждой роли свою базу данных.
+Допустим, заказ нужно записать в основную базу данных и в реплику за одну
+операцию. Выделите для каждой роли собственное объявление контекста и
+потребуйте оба в сигнатуре операции. Поставщик контекста сможет подключить
+каждую роль к своей базе данных.
 
-Используйте псевдоним вроде `Database as db`, чтобы задать локальное имя зависимости. Два псевдонима одного и того же объявления разделяют один и тот же слот времени выполнения.
+Чтобы выбрать локальное имя для зависимости, используйте псевдоним вида
+`Database as db` (или `db: Database`). Два псевдонима одного и того же
+объявления разделяют один и тот же слот времени выполнения.
 
-## Что вы узнали {#what-you-learned}
+## Чему вы научились {#what-you-learned}
 
-- Как **выносить неявное состояние** в типизированные контексты.
-- Как `using [...]` делает зависимости частью сигнатуры.
+- Как **вынести неявное состояние** в типизированные контексты.
+- Как `using [...]` делает зависимости частью сигнатуры функции.
 - Как `provide` внедряет конкретные реализации.
-- Как система контекстов делает **тестирование тривиальным** — достаточно подставить другие значения.
-- Как негативные контексты (`!IO`) выражают чистоту функций.
-- Как условные контексты (`X if cfg.flag`) реализуют DI на основе фича-флагов.
-- В каких случаях независимым зависимостям нужны отдельные объявления контекстов.
+- Почему система контекстов делает **тестирование простым** — достаточно
+  предоставить другие значения.
+- Как отрицательные контексты (`!IO`) исключают указанные контексты на этапе
+  компиляции.
+- Как условные контексты (`X if cfg.flag`) реализуют внедрение зависимостей по
+  флагам возможностей.
+- Когда независимым зависимостям требуются отдельные объявления контекстов.
 
 ## Куда двигаться дальше {#where-to-go-next}
 
-- **[language/context-system](/ru/docs/language/context-system)** — нормативный справочник.
-- **[language/capability-types](/ru/docs/language/capability-types)** — ограничение возможностей на уровне типов через `Database with [Read]`.
-- **[`stdlib/context`](/ru/docs/stdlib/context)** — типы `Provider`, `Scope` и `ContextError`.
-- **[tutorials/async-pipeline](/ru/docs/tutorials/async-pipeline)** — проброс контекстов через асинхронные границы.
-- **[tutorials/http-service](/ru/docs/tutorials/http-service)** — реальный сервис, построенный вокруг системы контекстов.
+- **[language/context-system](/ru/docs/language/context-system)** —
+  нормативный справочник.
+- **[language/capability-types](/ru/docs/language/capability-types)** —
+  ослабление полномочий на уровне типов вида `Database with [Read]`.
+- **[`stdlib/context`](/ru/docs/stdlib/context)** — типы `Provider`,
+  `Scope` и `ContextError`.
+- **[tutorials/async-pipeline](/ru/docs/tutorials/async-pipeline)** —
+  распространение контекстов через асинхронные границы.
+- **[tutorials/http-service](/ru/docs/tutorials/http-service)** — реальный
+  сервис, построенный вокруг контекстов.

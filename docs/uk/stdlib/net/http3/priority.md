@@ -1,82 +1,103 @@
 ---
-sidebar_position: 4
-title: "Пріоритет HTTP (RFC 9218)"
-description: "Значення Priority у форматі Structured-Header, фрейми PRIORITY_UPDATE та інтеграція з планувальником."
 locale: "uk"
+sidebar_position: 4
+title: "Пріоритетність HTTP (RFC 9218)"
+description: "Значення структурованого заголовка Priority, фрейми PRIORITY_UPDATE та інтеграція з планувальником."
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "72733f257e60a329"
+canonicalSha256: "d884a01e18ba6420"
 slug: "/uk/docs/stdlib/net/http3/priority"
 ---
 
-# Пріоритет HTTP — RFC 9218 {#http-priority-rfc-9218}
+# Пріоритетність HTTP — RFC 9218 {#http-priority-rfc-9218}
 
-RFC 9218 визначає компактну міжверсійну схему пріоритетів, яка
-замінює дерево залежностей потоків HTTP/2. Та сама схема застосовується
-до HTTP/2 (RFC 9113 §5.3.2) та HTTP/3 (цей модуль).
+RFC 9218 визначає компактну міжверсійну схему пріоритетності, яка замінює
+дерево залежностей потоків HTTP/2. Та сама схема застосовується в HTTP/2
+(RFC 9113 §5.3.2) і HTTP/3 (`core.net.h3.priority`).
 
 ## Типізований пріоритет {#typed-priority}
 
-`H3Priority.default()` повертає терміновість 3 із вимкненим інкрементальним доставлянням.
-`H3Priority.new(urgency, incremental)` обмежує терміновість значенням 7, де 0 —
-найвищий пріоритет. Використовуйте `urgency()` та `is_incremental()`, щоб зчитати значення.
+`DEFAULT_URGENCY` дорівнює `3_u8`, а `MAX_URGENCY` — `7_u8`.
+`H3Priority.default()` повертає терміновість `3_u8` із вимкненою інкрементальною
+доставкою (`false`). `H3Priority.new(urgency, incremental)` обмежує значення
+терміновості, більші за `7_u8`, до `7_u8`, де `0_u8` — найвищий пріоритет, а
+`7_u8` призначено для фонового трафіку. Використовуйте `urgency()` та
+`is_incremental()` для читання значень і `beats(&other)` для порівняння двох
+пріоритетів (перемагає менше значення терміновості; за рівності перевагу має
+неінкрементальний трафік).
 
 ## Заголовок Priority (§4) {#priority-header-4}
 
-Мережевою формою є словник Structured Field, що передається в заголовках запиту або
-відповіді:
+Дротова форма — це словник структурованих полів (Structured Field), що
+передається в заголовках запиту або відповіді:
 
 ```
 priority: u=3, i
 priority: u=0               ← найвища терміновість, неінкрементальний
-priority: u=6, i=?0         ← явно «не інкрементальний»
+priority: u=6, i=?0         ← явне «неінкрементальний»
 ```
 
-Парсер:
+Парсер і кодувальник:
 
 ```verum
 mount core.net.h3.priority.{H3Priority, parse_header, encode_header};
 
-let p = parse_header("u=0, i".as_bytes()).unwrap();
-assert(p.urgency() == 0_u8);
-assert(p.is_incremental());
+fn roundtrip_priority() {
+    let p = parse_header("u=0, i".as_bytes()).unwrap();
+    assert(p.urgency() == 0_u8);
+    assert(p.is_incremental());
 
-let hdr_value = encode_header(&p);       // закодовані байти заголовка
+    let hdr_value = encode_header(&p);       // закодовані байти заголовка
+    assert(parse_header(hdr_value.as_slice()).unwrap().urgency() == 0_u8);
+}
 ```
 
-Правила мовчазної толерантності (§4.2):
+Правила розбору в `core.net.h3.priority.parse_header`:
 
-- Невідомі ключі словника ігноруються.
-- `parse_header` відхиляє терміновість поза допустимим діапазоном. `PrioritySlot` у Weft використовує
-  значення за замовчуванням, коли розбір завершується невдачею. Використовуйте `is_explicit()`, щоб перевірити, чи було використано розібране
-  значення, і `into_h3_priority()`, щоб отримати це значення.
-- Відсутні ключі відкочуються до значень за замовчуванням.
+- Відсутні ключі `u` або `i` набувають типових значень RFC 9218
+  (`urgency = 3_u8`, `incremental = false`).
+- Одноцифрові значення терміновості поза `0..=7` (`u=8`, `u=9`) повертають
+  `PriorityParseError.UrgencyOutOfRange(Int)`.
+- Парсер реалізує мінімальну підмножину RFC 9218 (`u=<цифра>`, `i`, `i=?1`,
+  `i=?0` і коми, розділені пробілами); невідомі ключі словника або некоректні
+  токени повертають `PriorityParseError.Malformed`.
+- `core.net.weft.h3_priority.PrioritySlot` у Weft (`extract(&req)` /
+  `PrioritySlot.from_header_value(bytes)`) переходить на `PrioritySlot.default()`
+  щоразу, коли заголовок відсутній або `parse_header` завершується помилкою.
+  Використовуйте `is_explicit()`, щоб перевірити, чи застосовано розібраний
+  заголовок, `into_h3_priority()`, щоб отримати `H3Priority`, і `before(&other)`
+  для порівняння слотів.
 
 Див. [`priority_rfc9218`](#references).
 
 ## Фрейм PRIORITY_UPDATE (§7) {#priorityupdate-frame-7}
 
-Клієнти й сервери можуть у будь-який момент оновити пріоритет активного потоку або
-проштовхування за допомогою фрейму в потоці керування:
+Клієнти й сервери можуть у будь-який момент оновити пріоритет активного потоку
+або серверного надсилання через фрейм у потоці керування:
 
 ```
-PRIORITY_UPDATE (потоки запитів)     — тип фрейму 0xF0700
-PRIORITY_UPDATE (ідентифікатори push) — тип фрейму 0xF0701
+PRIORITY_UPDATE (потоки запитів) — тип фрейму 0xF0700
+PRIORITY_UPDATE (push ID)        — тип фрейму 0xF0701
 
 Frame Payload {
     Prioritized Element ID (i),     ← stream_id або push_id
-    Priority Field Value (..)       ← байти Structured-Header
+    Priority Field Value (..)       ← байти структурованого заголовка
 }
 ```
 
-Типи фреймів є числами змінної довжини varint розміру GREASE (≥ 4 байти на лінії),
-що сигналізують «розширення, може бути відсутнім» .8.
+Ці типи фреймів є 4-байтовими цілими змінної довжини QUIC, що позначають
+фрейм розширення, який співрозмовники можуть ігнорувати за відсутності
+підтримки (RFC 9114 §7.2.8).
 
-Алгебраїчний тип даних:
+Типи та константи в `core.net.h3.priority`:
 
 ```verum
+public type PriorityUpdateTarget is
+      RequestStream(UInt64)
+    | PushId(UInt64);
+
 public type PriorityUpdate is {
-    target: PriorityUpdateTarget,   // Request(stream_id) | Push(push_id)
-    field_value: List<Byte>,        // сире значення поля Priority
+    target: PriorityUpdateTarget,
+    field_value: List<Byte>,        // сирі байти значення поля Priority
 };
 
 implement PriorityUpdate {
@@ -85,31 +106,37 @@ implement PriorityUpdate {
         -> PriorityUpdate;
 }
 
-public const PRIORITY_UPDATE_REQUEST: UInt64 = 0xF0700;
-public const PRIORITY_UPDATE_PUSH:    UInt64 = 0xF0701;
+public const PRIORITY_UPDATE_REQUEST: UInt64 = 0xF0700_u64;
+public const PRIORITY_UPDATE_PUSH:    UInt64 = 0xF0701_u64;
 ```
 
 ## Взаємодія із SETTINGS {#settings-interaction}
 
-Сервери оголошують `SETTINGS_NO_RFC7540_PRIORITIES = 0x09` (значення 1),
-щоб показати, що вони вимкнули застаріле дерево залежностей потоків HTTP/2
-і покладаються виключно на RFC 9218. Клієнти МОЖУТЬ пропускати надсилання
-`HEADERS.stream_dependency`, коли цей параметр установлено.
+RFC 9218 §5.1 визначає `SETTINGS_NO_RFC7540_PRIORITIES` (`0x09`, значення `1`)
+для вузлів HTTP/2, щоб повідомити про вимкнення застарілого дерева залежностей
+потоків RFC 7540 на користь RFC 9218. В HTTP/3 немає дерева залежностей потоків
+RFC 7540, тому `core.net.h3.frame` не визначає окремої константи для `0x09`;
+будь-який оголошений співрозмовником запис `0x09` проходить наскрізно у
+`H3Settings.extras`.
 
 ## Інтеграція з планувальником {#scheduler-integration}
 
-Рівень пріоритетів відповідає *лише за розбір* — він НЕ реалізує
-впорядкування надсилання. Самий планувальник розташований у `core.net.h3.server` /
-`client`. Цей модуль передає типізовані значення `H3Priority` у
-чергу надсилання, яка споживає їх через компаратор:
+`core.net.h3.priority` є дротовим кодеком і моделлю пріоритетів — він не
+виконує планування черги відправлення самостійно. Порядок виражається через
+`H3Priority.beats(&other)` (і обгорнутий для обробників Weft через
+`PrioritySlot.before(&other)`):
 
 ```
-1. Нижча терміновість (менше число) надсилається першою.
-2. За однакової терміновості неінкрементальні надсилаються перед інкрементальними.
-3. За однакової терміновості та інкрементальності — за циклічним алгоритмом (round-robin).
+1. Менша терміновість надсилається першою.
+2. У межах однієї терміновості неінкрементальний трафік надсилається перед інкрементальним.
+3. Випадки рівності за терміновістю та прапорцем інкрементальності залишаються на розсуд планувальника (наприклад, round-robin).
 ```
 
-## Посилання {#references}
+`core.net.h3.server` і `core.net.h3.client` наразі видають відповіді в порядку
+завершення й не перевпорядковують вихідні потоки за `H3Priority` автоматично;
+планувальники та шари Weft споживають `H3Priority` / `PrioritySlot` явно.
+
+## Джерела {#references}
 
 - `core/net/h3/priority.vr`
 - `vcs/specs/L2-standard/net/h3/priority_rfc9218.vr`
