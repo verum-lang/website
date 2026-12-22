@@ -5,7 +5,7 @@ description: "抽象缓存子系统 — CacheBackend 协议、值与错误模型
 status: regression-only
 locale: "zh"
 canonicalId: "stdlib/cache"
-canonicalSha256: "e0dadf8c3aa8f95e"
+canonicalSha256: "6f8fbade8891458c"
 slug: "/zh/docs/stdlib/cache"
 ---
 
@@ -108,7 +108,7 @@ public type CacheBackend is protocol {
 - `set_bytes<C: CacheBackend>(c: &C, key: &Text, value: List<Byte>, ttl: &CacheTtl) -> Result<(), CacheError>`
 - `get_and_delete<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<CacheValue>, CacheError>`（先执行 `get`，若存在再执行 `delete`）
 
-可通过 `from_client(client: RedisClient)` 或 `connect_url(url: &Text) -> Result<RedisCacheAdapter, CacheError> using [Logger]` 构造 `RedisCacheAdapter`（位于 `core.cache.adapters.redis`）。需要注意，当请求有限 TTL 时，`RedisCacheAdapter.set_if_absent` 会依次调用 `set_nx` 与 `pexpire`（即两条 Redis 命令，而非单条 `SET ... NX PX`）。
+可通过 `from_client(client: RedisClient)` 或 `connect_url(url: &Text) -> Result<RedisCacheAdapter, CacheError>` 构造 `RedisCacheAdapter`（位于 `core.cache.adapters.redis`）。需要注意，当请求有限 TTL 时，`RedisCacheAdapter.set_if_absent` 会依次调用 `set_nx` 与 `pexpire`（即两条 Redis 命令，而非单条 `SET ... NX PX`）。
 
 ## 实现状态 {#status}
 

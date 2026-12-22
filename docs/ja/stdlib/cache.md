@@ -5,7 +5,7 @@ description: "抽象キャッシュサブシステム — CacheBackend プロト
 status: regression-only
 locale: "ja"
 canonicalId: "stdlib/cache"
-canonicalSha256: "e0dadf8c3aa8f95e"
+canonicalSha256: "6f8fbade8891458c"
 slug: "/ja/docs/stdlib/cache"
 ---
 
@@ -108,7 +108,7 @@ public type CacheBackend is protocol {
 - `set_bytes<C: CacheBackend>(c: &C, key: &Text, value: List<Byte>, ttl: &CacheTtl) -> Result<(), CacheError>`
 - `get_and_delete<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<CacheValue>, CacheError>`（値が存在する場合、`get` に続けて `delete` を実行）
 
-`RedisCacheAdapter`（`core.cache.adapters.redis`）は `from_client(client: RedisClient)` または `connect_url(url: &Text) -> Result<RedisCacheAdapter, CacheError> using [Logger]` で構築します。なお、`RedisCacheAdapter.set_if_absent` は有限の TTL が指定された場合、単一の `SET ... NX PX` ではなく `set_nx` に続けて `pexpire` を呼び出します（2 つの Redis コマンドを発行します）。
+`RedisCacheAdapter`（`core.cache.adapters.redis`）は `from_client(client: RedisClient)` または `connect_url(url: &Text) -> Result<RedisCacheAdapter, CacheError>` で構築します。なお、`RedisCacheAdapter.set_if_absent` は有限の TTL が指定された場合、単一の `SET ... NX PX` ではなく `set_nx` に続けて `pexpire` を呼び出します（2 つの Redis コマンドを発行します）。
 
 ## 実装状況 {#status}
 

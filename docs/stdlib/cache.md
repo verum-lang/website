@@ -126,7 +126,7 @@ Higher-level operations are provided as standalone generic `async` functions in
 
 Construct `RedisCacheAdapter` (`core.cache.adapters.redis`) with
 `from_client(client: RedisClient)` or
-`connect_url(url: &Text) -> Result<RedisCacheAdapter, CacheError> using [Logger]`.
+`connect_url(url: &Text) -> Result<RedisCacheAdapter, CacheError>`.
 Note that `RedisCacheAdapter.set_if_absent` calls `set_nx` followed by `pexpire`
 when a finite TTL is requested (two Redis commands rather than a single
 `SET ... NX PX`).

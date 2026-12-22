@@ -5,7 +5,7 @@ description: "Subsistema multiusos de Redis — cliente RESP3 + comandos + pub/s
 status: regression-only
 locale: "es"
 canonicalId: "stdlib/redis"
-canonicalSha256: "e24d01a0244f8c76"
+canonicalSha256: "d35cd1e5e28c14c7"
 slug: "/es/docs/stdlib/redis"
 ---
 
@@ -115,8 +115,8 @@ public type RedisConfig is {
     client_name:        Maybe<Text>,
 };
 
-public async fn connect(config: RedisConfig) -> Result<RedisClient, RedisError> using [Logger];
-public async fn connect_url(url: &Text) -> Result<RedisClient, RedisError> using [Logger];
+public async fn connect(config: RedisConfig) -> Result<RedisClient, RedisError>;
+public async fn connect_url(url: &Text) -> Result<RedisClient, RedisError>;
 public fn redis_config_default() -> RedisConfig;
 ```
 

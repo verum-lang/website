@@ -111,8 +111,8 @@ public type RedisConfig is {
     client_name:        Maybe<Text>,
 };
 
-public async fn connect(config: RedisConfig) -> Result<RedisClient, RedisError> using [Logger];
-public async fn connect_url(url: &Text) -> Result<RedisClient, RedisError> using [Logger];
+public async fn connect(config: RedisConfig) -> Result<RedisClient, RedisError>;
+public async fn connect_url(url: &Text) -> Result<RedisClient, RedisError>;
 public fn redis_config_default() -> RedisConfig;
 ```
 

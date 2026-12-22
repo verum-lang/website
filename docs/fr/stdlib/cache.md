@@ -5,7 +5,7 @@ description: "Sous-système de cache abstrait — protocole CacheBackend, modèl
 status: regression-only
 locale: "fr"
 canonicalId: "stdlib/cache"
-canonicalSha256: "e0dadf8c3aa8f95e"
+canonicalSha256: "6f8fbade8891458c"
 slug: "/fr/docs/stdlib/cache"
 ---
 
@@ -135,7 +135,7 @@ protocole) :
 
 Construisez `RedisCacheAdapter` (`core.cache.adapters.redis`) avec
 `from_client(client: RedisClient)` ou
-`connect_url(url: &Text) -> Result<RedisCacheAdapter, CacheError> using [Logger]`.
+`connect_url(url: &Text) -> Result<RedisCacheAdapter, CacheError>`.
 Notez que `RedisCacheAdapter.set_if_absent` appelle `set_nx` suivi de `pexpire`
 lorsqu'une TTL finie est demandée (deux commandes Redis plutôt qu'un unique
 `SET ... NX PX`).

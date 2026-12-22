@@ -5,7 +5,7 @@ title: "caché"
 description: "Subsistema de caché abstracto — protocolo CacheBackend, modelos de valores y errores, utilidades tipadas y el adaptador de Redis."
 status: regression-only
 canonicalId: "stdlib/cache"
-canonicalSha256: "e0dadf8c3aa8f95e"
+canonicalSha256: "6f8fbade8891458c"
 slug: "/es/docs/stdlib/cache"
 ---
 
@@ -134,7 +134,7 @@ protocolo):
 
 Construye `RedisCacheAdapter` (`core.cache.adapters.redis`) con
 `from_client(client: RedisClient)` o
-`connect_url(url: &Text) -> Result<RedisCacheAdapter, CacheError> using [Logger]`.
+`connect_url(url: &Text) -> Result<RedisCacheAdapter, CacheError>`.
 Ten en cuenta que `RedisCacheAdapter.set_if_absent` llama a `set_nx` seguido de
 `pexpire` cuando se solicita un TTL finito (dos comandos de Redis en lugar de un
 único `SET ... NX PX`).

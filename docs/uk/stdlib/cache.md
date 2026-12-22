@@ -5,7 +5,7 @@ title: "Кешування (cache)"
 description: "Абстрактна підсистема кешування — протокол CacheBackend, моделі значень і помилок, типізовані допоміжні функції та адаптер Redis."
 status: regression-only
 canonicalId: "stdlib/cache"
-canonicalSha256: "e0dadf8c3aa8f95e"
+canonicalSha256: "6f8fbade8891458c"
 slug: "/uk/docs/stdlib/cache"
 ---
 
@@ -132,7 +132,7 @@ public type CacheBackend is protocol {
 
 Створюйте `RedisCacheAdapter` (`core.cache.adapters.redis`) за допомогою
 `from_client(client: RedisClient)` або
-`connect_url(url: &Text) -> Result<RedisCacheAdapter, CacheError> using [Logger]`.
+`connect_url(url: &Text) -> Result<RedisCacheAdapter, CacheError>`.
 Зверніть увагу, що `RedisCacheAdapter.set_if_absent` викликає `set_nx`, а потім
 `pexpire`, коли запитано скінченний TTL (дві команди Redis замість єдиної
 `SET ... NX PX`).

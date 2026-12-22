@@ -2,7 +2,7 @@
 sidebar_position: 7
 locale: "de"
 canonicalId: "stdlib/cache"
-canonicalSha256: "e0dadf8c3aa8f95e"
+canonicalSha256: "6f8fbade8891458c"
 slug: "/de/docs/stdlib/cache"
 title: "cache"
 description: "Abstraktes Cache-Subsystem — CacheBackend-Protokoll, Werte- und Fehlermodelle, typisierte Hilfsfunktionen und der Redis-Adapter."
@@ -133,7 +133,7 @@ in `core.cache` bereit (anstelle von Standardmethoden im Protokoll):
 
 Konstruieren Sie `RedisCacheAdapter` (`core.cache.adapters.redis`) mit
 `from_client(client: RedisClient)` oder
-`connect_url(url: &Text) -> Result<RedisCacheAdapter, CacheError> using [Logger]`.
+`connect_url(url: &Text) -> Result<RedisCacheAdapter, CacheError>`.
 Beachten Sie, dass `RedisCacheAdapter.set_if_absent` bei einer endlichen TTL
 `set_nx` gefolgt von `pexpire` aufruft (zwei Redis-Befehle statt eines einzelnen
 `SET ... NX PX`).
