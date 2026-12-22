@@ -1620,9 +1620,7 @@ Callers supply the restriction maps first and handle the `Result` returned by
 - **`bitvec/`** — bit-vectors for cryptography.
 - **`observational/`** — observational type theory.
 - **`examples/`** — worked examples covering the algebra and topology layers.
-- **`internal`** — library internals (`@allow(internal_api)` gated); direct
-  raw VBC/MLIR emit helpers trap explicitly because raw emission is unavailable
-  in the runtime.
+- **`internal`** — Library internals require `@allow(internal_api)`. For operations marked `@stub_runtime(OPERATION)`, including raw VBC/MLIR emission, the type checker reports `E434` at the call or function reference. The diagnostic names the missing operation. Choose a supported API before running the program.
 - **`simple/` / `advanced/`** — convenience API / fine-grained API.
   `core.math.advanced.Workspace.from_buffer(&mut bytes, first, length)`
   borrows a range of an existing `List<Byte>`. It returns

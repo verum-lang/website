@@ -5,7 +5,7 @@ description: "Pila matemática por capas: libm, álgebra lineal, cálculo, tenso
 status: partial
 locale: "es"
 canonicalId: "stdlib/math"
-canonicalSha256: "882da685aaa8ef3a"
+canonicalSha256: "0f2756579864967c"
 slug: "/es/docs/stdlib/math"
 ---
 
@@ -1621,10 +1621,7 @@ Los invocadores suministran primero los morfismos de restricción y manejan el
 - **`bitvec/`** — vectores de bits para criptografía.
 - **`observational/`** — teoría de tipos observacional.
 - **`examples/`** — ejemplos desarrollados que cubren las capas de álgebra y topología.
-- **`internal`** — elementos internos de la biblioteca (controlados por
-  `@allow(internal_api)`); los auxiliares directos de emisión VBC/MLIR en
-  bruto producen una trampa explícita porque la emisión en bruto no está
-  disponible en el entorno de ejecución.
+- **`internal`** — El acceso a las funciones internas requiere `@allow(internal_api)`. Para las operaciones marcadas con `@stub_runtime(OPERATION)`, incluida la emisión directa de VBC/MLIR, el comprobador de tipos indica `E434` en la llamada o en la referencia a la función. El mensaje nombra la operación no disponible. Elige una API compatible antes de ejecutar el programa.
 - **`simple/` / `advanced/`** — API de conveniencia / API de grano fino.
   `core.math.advanced.Workspace.from_buffer(&mut bytes, first, length)`
   toma prestado un rango de una `List<Byte>` existente. Devuelve

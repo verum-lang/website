@@ -5,7 +5,7 @@ description: "Geschichteter Mathematik-Stack — libm, linalg, Analysis, Tensore
 status: partial
 locale: "de"
 canonicalId: "stdlib/math"
-canonicalSha256: "882da685aaa8ef3a"
+canonicalSha256: "0f2756579864967c"
 slug: "/de/docs/stdlib/math"
 ---
 
@@ -1898,9 +1898,7 @@ Aufrufer übergeben zuerst die Einschränkungsabbildungen und behandeln das von
 - **`bitvec/`** — Bitvektoren für Kryptographie.
 - **`observational/`** — observationale Typentheorie.
 - **`examples/`** — ausgearbeitete Beispiele zu den Algebra- und Topologie-Ebenen.
-- **`internal`** — Bibliotheksinterna (durch `@allow(internal_api)` geschützt);
-  direkte rohe VBC-/MLIR-Emit-Hilfsfunktionen lösen explizit einen Trap aus, da
-  rohe Emission in der Laufzeit nicht verfügbar ist.
+- **`internal`** — Der Zugriff auf interne Funktionen erfordert `@allow(internal_api)`. Bei Operationen mit `@stub_runtime(OPERATION)`, darunter die direkte Ausgabe von VBC/MLIR, meldet die Typprüfung `E434` am Aufruf oder am Funktionsverweis. Die Meldung nennt die fehlende Operation. Wählen Sie vor der Ausführung eine unterstützte API.
 - **`simple/` / `advanced/`** — Komfort-API / feingranulare API.
   `core.math.advanced.Workspace.from_buffer(&mut bytes, first, length)` leiht
   einen Bereich einer bestehenden `List<Byte>` aus. Es gibt

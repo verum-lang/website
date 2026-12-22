@@ -5,7 +5,7 @@ description: "Многослойный математический стек —
 status: partial
 locale: "ru"
 canonicalId: "stdlib/math"
-canonicalSha256: "882da685aaa8ef3a"
+canonicalSha256: "0f2756579864967c"
 slug: "/ru/docs/stdlib/math"
 ---
 
@@ -1842,9 +1842,7 @@ RAGPipeline.new(embedder, generator, vector_store)
 - **`bitvec/`** — битовые векторы для криптографии.
 - **`observational/`** — наблюдательная теория типов.
 - **`examples/`** — разобранные примеры по слоям алгебры и топологии.
-- **`internal`** — внутренние модули библиотеки (защищены `@allow(internal_api)`);
-  прямые низкоуровневые помощники эмиссии VBC/MLIR вызывают явную ловушку,
-  поскольку сырая эмиссия недоступна в среде выполнения.
+- **`internal`** — Для доступа к внутренним функциям требуется `@allow(internal_api)`. Если операция помечена `@stub_runtime(OPERATION)`, проверка типов выдаёт `E434` в месте вызова или получения ссылки на функцию. Это касается и прямой генерации VBC/MLIR. В сообщении указано имя недоступной операции. До запуска выберите поддерживаемый API.
 - **`simple/` / `advanced/`** — упрощённый API / низкоуровневый API.
   `core.math.advanced.Workspace.from_buffer(&mut bytes, first, length)`
   заимствует диапазон существующего `List<Byte>`. Она возвращает

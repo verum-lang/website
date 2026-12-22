@@ -5,7 +5,7 @@ description: "階層化数学スタック — libm、線形代数、微分積分
 status: partial
 locale: "ja"
 canonicalId: "stdlib/math"
-canonicalSha256: "882da685aaa8ef3a"
+canonicalSha256: "0f2756579864967c"
 slug: "/ja/docs/stdlib/math"
 ---
 
@@ -1014,7 +1014,7 @@ RAGPipeline.new(embedder, generator, vector_store)
 - **`bitvec/`** — 暗号用ビットベクトル。
 - **`observational/`** — 観測型理論（observational type theory）。
 - **`examples/`** — 代数および位相レイヤーを網羅する実例集。
-- **`internal`** — ライブラリ内部実装（`@allow(internal_api)` で保護）。生 VBC/MLIR の直接出力ヘルパーはランタイム上で生出力が利用できないため、明示的にトラップします。
+- **`internal`** — 内部関数にアクセスするには `@allow(internal_api)` が必要です。VBC/MLIR の直接出力など、`@stub_runtime(OPERATION)` が付いた操作では、型検査時に関数の呼び出しまたは参照の位置に `E434` が表示されます。メッセージで利用できない操作の名前を確認し、実行前にサポートされている API を選んでください。
 - **`simple/` / `advanced/`** — 利便性 API / きめ細かな制御 API。
   `core.math.advanced.Workspace.from_buffer(&mut bytes, first, length)` は既存の `List<Byte>` の範囲を借用します。範囲が初期化済みリストに収まり、そのバイト列が連続したアドレスを占める場合に `Maybe.Some(workspace)` を返します。空の範囲は有効です。範囲外の位置およびワードサイズ・バイトスロットの空でないスパンは `Maybe.None` を返します。ワークスペースは供給されたホストアドレス可能なストレージを使用します。
 

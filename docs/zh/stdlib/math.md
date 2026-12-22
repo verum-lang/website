@@ -5,7 +5,7 @@ description: "分层数学栈 —— libm、线性代数、微积分、张量、
 status: partial
 locale: "zh"
 canonicalId: "stdlib/math"
-canonicalSha256: "882da685aaa8ef3a"
+canonicalSha256: "0f2756579864967c"
 slug: "/zh/docs/stdlib/math"
 ---
 
@@ -1002,7 +1002,7 @@ Dirac 测度在其所在点处对可观测量求值。使用 `giry_unit(referenc
 - **`bitvec/`** — 用于密码学的位向量。
 - **`observational/`** — 观察类型论（observational type theory）。
 - **`examples/`** — 涵盖代数与拓扑层的完整示例。
-- **`internal`** — 库内部实现（受 `@allow(internal_api)` 门控）；直接原生 VBC/MLIR 发射辅助函数会显式触发陷阱，因为运行时不提供原生字节码/MLIR 发射能力。
+- **`internal`** — 访问内部函数需要 `@allow(internal_api)`。对于标有 `@stub_runtime(OPERATION)` 的操作（包括直接生成 VBC/MLIR），类型检查器会在调用或引用函数的位置报告 `E434`。请根据消息中列出的不可用操作名称，在运行前改用受支持的 API。
 - **`simple/` / `advanced/`** — 便捷 API / 细粒度 API。
   `core.math.advanced.Workspace.from_buffer(&mut bytes, first, length)` 借用现有 `List<Byte>` 的一段范围。当该范围位于已初始化列表内且其字节占据连续地址时，返回 `Maybe.Some(workspace)`。空范围有效。越界位置以及由字长大小字节槽构成的非空跨度返回 `Maybe.None`。该工作区使用所提供的主机可寻址存储。
 

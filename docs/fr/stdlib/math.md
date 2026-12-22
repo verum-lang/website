@@ -5,7 +5,7 @@ description: "Pile mathématique en couches — libm, algèbre linéaire, calcul
 status: partial
 locale: "fr"
 canonicalId: "stdlib/math"
-canonicalSha256: "882da685aaa8ef3a"
+canonicalSha256: "0f2756579864967c"
 slug: "/fr/docs/stdlib/math"
 ---
 
@@ -1755,10 +1755,7 @@ Les appelants fournissent d'abord les applications de restriction et traitent le
 - **`bitvec/`** — vecteurs de bits pour la cryptographie.
 - **`observational/`** — théorie des types observationnelle.
 - **`examples/`** — exemples détaillés couvrant les couches d'algèbre et de topologie.
-- **`internal`** — mécanismes internes de la bibliothèque (protégés par
-  `@allow(internal_api)`) ; les fonctions auxiliaires directes d'émission
-  VBC/MLIR brute déclenchent un piège explicite car l'émission brute est
-  indisponible dans le runtime.
+- **`internal`** — L’accès aux fonctions internes exige `@allow(internal_api)`. Pour les opérations marquées `@stub_runtime(OPERATION)`, dont l’émission directe de VBC/MLIR, le vérificateur de types signale `E434` sur l’appel ou la référence à la fonction. Le message précise le nom de l’opération indisponible. Choisissez une API prise en charge avant l’exécution.
 - **`simple/` / `advanced/`** — API de commodité / API fine.
   `core.math.advanced.Workspace.from_buffer(&mut bytes, first, length)` emprunte une plage
   d'une `List<Byte>` existante. Elle renvoie `Maybe.Some(workspace)` lorsque la plage tient
