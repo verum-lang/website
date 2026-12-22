@@ -309,9 +309,10 @@ button, summary { cursor: pointer; }
   margin-bottom: -10px;
 }
 .system-tools a { padding: 10px 12px; border-radius: var(--verum-radius); }
-.system-tools a + a { border-inline-start: 1px solid var(--verum-border); border-start-start-radius: 0; border-end-start-radius: 0; }
 .home :is(.topology-node, .system-tools, .home-tasks, .start-paths, .layer-list) > a:is(:hover, :focus-visible) {
   background: color-mix(in srgb, var(--verum-accent) 12%, var(--verum-surface));
+}
+.home .topology-node > a:is(:hover, :focus-visible) {
   border-color: var(--verum-accent);
 }
 .home :is(.topology-node, .system-tools, .home-tasks, .start-paths, .layer-list) > a:focus-visible {
@@ -333,8 +334,7 @@ button, summary { cursor: pointer; }
   .topology-node > a { padding: 12px; }
 }
 @container (max-width: 350px) {
-  .system-tools { grid-template-columns: minmax(0, 1fr); }
-  .system-tools a + a { border-inline-start: 0; }
+  .system-tools { grid-template-columns: minmax(0, 1fr); row-gap: 8px; }
 }
 
 
@@ -452,7 +452,6 @@ button, summary { cursor: pointer; }
   text-decoration: none;
   transition: background 0.15s;
 }
-.layer-list > a:hover { background: var(--verum-surface); }
 .layer-number {
   font: 600 0.78rem/1 var(--verum-font-mono);
   color: var(--verum-accent);
@@ -491,7 +490,7 @@ button, summary { cursor: pointer; }
   background: var(--verum-surface);
   overflow: hidden;
 }
-.contract-panel { display: grid; grid-template-rows: auto 1fr; min-width: 0; }
+.contract-panel { display: grid; grid-row: span 2; grid-template-rows: subgrid; min-width: 0; }
 .contract-panel + .contract-panel { border-left: 1px solid var(--verum-border); }
 .file-label {
   font: 600 0.7rem/1.4 var(--verum-font-mono);
@@ -584,10 +583,12 @@ button, summary { cursor: pointer; }
   overflow: hidden;
 }
 .start-paths > a {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  display: grid;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  align-items: start;
+  justify-items: start;
+  overflow-wrap: anywhere;
   min-width: 0;
   padding: 26px;
   border-radius: 0;
@@ -608,7 +609,6 @@ button, summary { cursor: pointer; }
   margin: 10px 0;
 }
 .start-paths p {
-  flex: 1;
   font-size: 0.975rem;
   color: var(--verum-text-muted);
   margin: 0 0 22px;
