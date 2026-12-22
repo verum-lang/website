@@ -5,7 +5,7 @@ description: "Pile mathématique en couches — libm, algèbre linéaire, calcul
 status: partial
 locale: "fr"
 canonicalId: "stdlib/math"
-canonicalSha256: "bad45352f49b39b5"
+canonicalSha256: "882da685aaa8ef3a"
 slug: "/fr/docs/stdlib/math"
 ---
 
@@ -873,7 +873,7 @@ les appels imbriqués à `enable_grad`. La destruction du garde restaure le mode
 Une exception vérifiée restaure le mode qui était actif à l'entrée de l'expression `try` du
 bloc de récupération.
 
-Ces fonctions utilisent `AutodiffContext`. `with_no_grad(f)` et `with_inference(f)`
+L’enregistrement suit le calcul en cours et ne nécessite aucun fournisseur de `AutodiffContext`. `with_no_grad(f)` et `with_inference(f)`
 maintiennent le garde correspondant pendant l'exécution de `f`. Démarrer une dérivée alors
 que l'enregistrement est suspendu signale une erreur. Un calcul scalaire effectué pendant
 que l'enregistrement est suspendu contribue tout de même sa valeur au résultat et contribue

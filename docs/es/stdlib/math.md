@@ -5,7 +5,7 @@ description: "Pila matemática por capas: libm, álgebra lineal, cálculo, tenso
 status: partial
 locale: "es"
 canonicalId: "stdlib/math"
-canonicalSha256: "bad45352f49b39b5"
+canonicalSha256: "882da685aaa8ef3a"
 slug: "/es/docs/stdlib/math"
 ---
 
@@ -880,7 +880,7 @@ recompute(values)
 
 `GradientScope.no_grad()` suspende el registro en la cinta actual. `GradientScope.enable_grad()` puede reanudar el registro dentro de un ámbito `no_grad`. `GradientScope.inference_mode()` mantiene el registro suspendido incluso a través de llamadas anidadas a `enable_grad`. Liberar la guarda restaura el modo envolvente. Una excepción comprobada restaura el modo que estaba activo al entrar en la expresión `try` del bloque de recuperación.
 
-Estas funciones usan `AutodiffContext`. `with_no_grad(f)` y `with_inference(f)` mantienen la guarda correspondiente mientras se ejecuta `f`. Iniciar una derivada mientras el registro está suspendido informa de un error. Un cálculo escalar realizado mientras el registro está suspendido sigue aportando su valor al resultado y aporta cero a su derivada.
+El registro se limita al cálculo en curso y no requiere un proveedor de `AutodiffContext`. `with_no_grad(f)` y `with_inference(f)` mantienen la guarda correspondiente mientras se ejecuta `f`. Iniciar una derivada mientras el registro está suspendido informa de un error. Un cálculo escalar realizado mientras el registro está suspendido sigue aportando su valor al resultado y aporta cero a su derivada.
 
 ### Posiciones de puntos de control {#checkpoint-positions}
 

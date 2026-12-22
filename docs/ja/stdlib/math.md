@@ -5,7 +5,7 @@ description: "階層化数学スタック — libm、線形代数、微分積分
 status: partial
 locale: "ja"
 canonicalId: "stdlib/math"
-canonicalSha256: "bad45352f49b39b5"
+canonicalSha256: "882da685aaa8ef3a"
 slug: "/ja/docs/stdlib/math"
 ---
 
@@ -608,7 +608,7 @@ recompute(values)
 
 `GradientScope.no_grad()` は現在のテープへの記録を一時停止します。`GradientScope.enable_grad()` は `no_grad` スコープ内で記録を再開できます。`GradientScope.inference_mode()` は、ネストされた `enable_grad` 呼び出しがあっても記録を一時停止したまま保ちます。ガードを破棄すると外側のモードが復元されます。検査済み例外は、リカバリブロックの `try` 式に入った時点で有効だったモードを復元します。
 
-これらの関数は `AutodiffContext` を使用します。`with_no_grad(f)` および `with_inference(f)` は `f` の実行中に対応するガードを保持します。記録が一時停止されている間に微分を開始するとエラーが報告されます。記録が一時停止されている間に実行されたスカラー計算は、結果へは値を寄与させつつ、その微分へはゼロを寄与させます。
+記録モードは実行中の計算に適用され、`AutodiffContext` の提供は不要です。`with_no_grad(f)` および `with_inference(f)` は `f` の実行中に対応するガードを保持します。記録が一時停止されている間に微分を開始するとエラーが報告されます。記録が一時停止されている間に実行されたスカラー計算は、結果へは値を寄与させつつ、その微分へはゼロを寄与させます。
 
 ### チェックポイント位置 {#checkpoint-positions}
 

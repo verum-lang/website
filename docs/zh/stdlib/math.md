@@ -5,7 +5,7 @@ description: "分层数学栈 —— libm、线性代数、微积分、张量、
 status: partial
 locale: "zh"
 canonicalId: "stdlib/math"
-canonicalSha256: "bad45352f49b39b5"
+canonicalSha256: "882da685aaa8ef3a"
 slug: "/zh/docs/stdlib/math"
 ---
 
@@ -599,7 +599,7 @@ recompute(values)
 
 `GradientScope.no_grad()` 暂停当前磁带上的记录。`GradientScope.enable_grad()` 可以在 `no_grad` 作用域内部恢复记录。`GradientScope.inference_mode()` 会在嵌套调用 `enable_grad` 期间保持记录暂停。释放守卫对象（guard）会恢复外层模式。受检异常（checked exception）会恢复在进入恢复块的 `try` 表达式时处于活动状态的模式。
 
-这些函数使用 `AutodiffContext`。`with_no_grad(f)` 和 `with_inference(f)` 在 `f` 运行期间持有相应的守卫对象。在记录暂停时启动求导会报告错误。在记录暂停期间执行的标量计算仍会将其值贡献给结果，并对其导数贡献零。
+记录模式随当前计算生效，无需提供 `AutodiffContext`。`with_no_grad(f)` 和 `with_inference(f)` 在 `f` 运行期间持有相应的守卫对象。在记录暂停时启动求导会报告错误。在记录暂停期间执行的标量计算仍会将其值贡献给结果，并对其导数贡献零。
 
 ### 检查点位置 {#checkpoint-positions}
 

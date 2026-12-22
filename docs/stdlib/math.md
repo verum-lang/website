@@ -878,7 +878,7 @@ recompute(values)
 
 `GradientScope.no_grad()` suspends recording on the current tape. `GradientScope.enable_grad()` can resume recording inside a `no_grad` scope. `GradientScope.inference_mode()` keeps recording suspended through nested calls to `enable_grad`. Dropping the guard restores the enclosing mode. A checked exception restores the mode that was active on entry to the recovery block's `try` expression.
 
-These functions use `AutodiffContext`. `with_no_grad(f)` and `with_inference(f)` hold the corresponding guard while `f` runs. Starting a derivative while recording is suspended reports an error. A scalar calculation performed while recording is suspended still contributes its value to the result and contributes zero to its derivative.
+Recording follows the active computation and does not require an `AutodiffContext` provider. `with_no_grad(f)` and `with_inference(f)` hold the corresponding guard while `f` runs. Starting a derivative while recording is suspended reports an error. A scalar calculation performed while recording is suspended still contributes its value to the result and contributes zero to its derivative.
 
 ### Checkpoint positions
 

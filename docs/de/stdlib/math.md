@@ -5,7 +5,7 @@ description: "Geschichteter Mathematik-Stack — libm, linalg, Analysis, Tensore
 status: partial
 locale: "de"
 canonicalId: "stdlib/math"
-canonicalSha256: "bad45352f49b39b5"
+canonicalSha256: "882da685aaa8ef3a"
 slug: "/de/docs/stdlib/math"
 ---
 
@@ -925,7 +925,7 @@ ausgesetzt. Das Verwerfen des Guards stellt den umschließenden Modus wieder her
 Eine geprüfte Ausnahme stellt den Modus wieder her, der beim Eintritt in den
 `try`-Ausdruck des Wiederherstellungsblocks aktiv war.
 
-Diese Funktionen verwenden `AutodiffContext`. `with_no_grad(f)` und
+Die Aufzeichnung folgt der laufenden Berechnung und benötigt keinen Anbieter für `AutodiffContext`. `with_no_grad(f)` und
 `with_inference(f)` halten den entsprechenden Guard, während `f` läuft. Das
 Starten einer Ableitung bei ausgesetzter Aufzeichnung meldet einen Fehler. Eine
 skalare Berechnung, die bei ausgesetzter Aufzeichnung durchgeführt wird, trägt
