@@ -4,7 +4,7 @@ title: Comandos de la CLI
 description: "Documentación de Verum: Comandos de la CLI."
 locale: "es"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "29ef47539f38fa56"
+canonicalSha256: "979e6e8302d37691"
 slug: "/es/docs/reference/cli-commands"
 ---
 
@@ -366,6 +366,7 @@ proyecto, cuando se omite `FILE`). Consulte también
   invariantes de bucle, …). Implica `--profile`.
 - `--export <PATH>` — escribe el informe de perfilado como JSON en `PATH`.
   Implica `--profile`. Pensado para seguimiento de tendencias en CI.
+  Ejecuta `verum verify --export report.json` en el directorio del proyecto sin indicar un archivo fuente. En cada teorema, consulta primero `status`. El valor `timeout` indica que se agotó el tiempo, `interrupted` que se interrumpió el solucionador e `inconclusive` que la comprobación no pudo decidir el objetivo. Si aparece `failed` y `counterexample` está vacío, consulta `diagnostic` para saber por qué quedó pendiente la demostración. Para reproducir el fallo hacen falta los valores del modelo.
 
 **Depuración**:
 - `--dump-smt <DIR>` — vuelca cada consulta SMT-LIB generada, un archivo por

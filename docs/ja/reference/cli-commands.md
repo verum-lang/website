@@ -4,7 +4,7 @@ title: CLI コマンド
 description: "Verum ドキュメント: CLI コマンド。"
 locale: "ja"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "29ef47539f38fa56"
+canonicalSha256: "979e6e8302d37691"
 slug: "/ja/docs/reference/cli-commands"
 ---
 
@@ -254,6 +254,7 @@ Verum の静的解析スイートです。`verum.toml` の `[lint]` ブロック
 - `--profile` — 関数ごとの所要時間、ボトルネックカテゴリ、キャッシュ統計、順位付けされた推奨事項を表示します。実行終了時に出力されます。
 - `--profile-obligation` — 各関数の所要時間を個別の証明義務（事前条件、事後条件、篩チェック、ループ不変条件など）に分解します。`--profile` を暗黙的に有効にします。
 - `--export <PATH>` — プロファイルレポートを JSON として `PATH` に書き出します。`--profile` を暗黙的に有効にします。CI の傾向追跡向けです。
+  プロジェクトのディレクトリで、ソースファイルを指定せずに `verum verify --export report.json` を実行します。定理の結果では最初に `status` を確認します。`timeout` は制限時間の超過、`interrupted` はソルバーの中断、`inconclusive` は検証で結論を出せなかったことを示します。`failed` で `counterexample` が空の場合は、`diagnostic` で証明が完了しなかった理由を確認できます。反例の再現にはモデルが示す値を使います。
 
 **デバッグ**:
 - `--dump-smt <DIR>` — 生成されたすべての SMT-LIB クエリを、検証義務ごとに 1 ファイル（`<function>-<idx>.smt2`）としてダンプします。検証器自体は引き続き実行され、ダンプは副作用として行われます。ダンプしたクエリは `--check-smt-formula` で再生できます。

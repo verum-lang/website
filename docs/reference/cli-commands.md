@@ -362,6 +362,7 @@ project, when `FILE` is omitted). See also
   loop invariants, …). Implies `--profile`.
 - `--export <PATH>` — write the profile report as JSON to `PATH`.
   Implies `--profile`. Intended for CI trend tracking.
+  Run `verum verify --export report.json` in the project directory without a file argument. For a theorem, read `status` before using `counterexample`. `timeout` means the time budget ran out, `interrupted` means the solver was stopped, and `inconclusive` means the check could not decide the goal. If `failed` has no counterexample, read `diagnostic` to see why the proof remains open. Only a reported model gives inputs to check.
 
 **Debugging**:
 - `--dump-smt <DIR>` — dump every generated SMT-LIB query, one file per

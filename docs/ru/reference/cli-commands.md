@@ -4,7 +4,7 @@ title: Команды CLI
 description: "Документация Verum: команды CLI."
 locale: "ru"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "29ef47539f38fa56"
+canonicalSha256: "979e6e8302d37691"
 slug: "/ru/docs/reference/cli-commands"
 ---
 
@@ -370,6 +370,7 @@ human / sarif / tap / gha) и ветки baseline / fix буферизуют в�
   инварианты циклов, …). Подразумевает `--profile`.
 - `--export <PATH>` — записать отчёт профилирования в формате JSON в `PATH`.
   Подразумевает `--profile`. Предназначено для отслеживания трендов в CI.
+  Запустите `verum verify --export report.json` в каталоге проекта без пути к исходному файлу. В записи теоремы сначала проверьте `status`. При `timeout` истекло время, при `interrupted` работа решателя была прервана, а при `inconclusive` установить истинность утверждения не удалось. Если указан `failed` и поле `counterexample` пусто, в `diagnostic` ищите причину незавершённого доказательства. Для воспроизведения ошибки нужны значения из модели.
 
 **Отладка**:
 - `--dump-smt <DIR>` — выгрузить каждый сгенерированный запрос SMT-LIB, по одному файлу на
