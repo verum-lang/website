@@ -4,7 +4,7 @@ title: Verum Studio
 description: "Ein browserbasierter grafischer Arbeitsbereich für lokales und Remote-Node-Editing von Verum, interaktives VBC-Debugging, Proof Infoview, CBGR-Heraufstufung, Checkpoints und geprüfte Agenten-Zusammenarbeit."
 locale: "de"
 canonicalId: "tooling/studio"
-canonicalSha256: "62625bf1153c3269"
+canonicalSha256: "349fb258db019346"
 slug: "/de/docs/tooling/studio"
 ---
 
@@ -679,6 +679,8 @@ Ergebnis listet die geprüften Funktionsverträge und Aufrufverpflichtungen mit
 ihren Eigentümern und Aufgerufenen auf. Klappen Sie **Vollständiger
 Prüfbericht** auf, um die exakten Quellbereiche und das Beweisbündel
 einzusehen.
+
+Aktivieren Sie bei einem endlichen Vertrag **Check for admissible inputs**, um die Existenz von Argumenten für `requires` gesondert zu beweisen. Ist der Eingabebereich leer, meldet Studio diese Prüfung auch bei gültiger Implikation als fehlgeschlagen. Wiederholen Sie die Prüfung, um ein gespeichertes Ergebnis zu bestätigen.
 
 Verwenden Sie **Beweisposition anzeigen** neben einer Deklaration,
 Verpflichtung oder verorteten Diagnose, um deren exakten Quellbereich

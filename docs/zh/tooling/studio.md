@@ -4,7 +4,7 @@ title: Verum Studio
 description: 面向本地与远程节点 Verum 编辑、交互式 VBC 调试、Proof Infoview、CBGR 提升、检查点以及经审核智能体协作的浏览器图形化工作区。
 locale: "zh"
 canonicalId: "tooling/studio"
-canonicalSha256: "62625bf1153c3269"
+canonicalSha256: "349fb258db019346"
 slug: "/zh/docs/tooling/studio"
 ---
 
@@ -493,6 +493,8 @@ Studio 会在当前已连接的会话内为每个文档单独记忆证明范围�
 [有限源码配置（finite source profile）](./native-proof-replay.md#finite-source-function-contracts) 会检查布尔型及无字段变体函数，包括对带有契约的辅助函数进行的受保护调用（guarded calls）。
 成功的结果会列出已检查的函数契约和调用义务及其所属声明与被调用方。
 展开 **Full checker report（完整检查器报告）** 可查看精确的源码范围与证明包。
+
+对于有限契约，启用 **Check for admissible inputs** 可单独证明存在满足 `requires` 的参数。若合法输入集合为空，即使蕴含式成立，Studio 也会将这项检查标记为失败。请重新运行检查以确认已保存的结果。
 
 使用声明、义务或带位置信息的诊断旁的 **Reveal proof location（定位证明位置）**，可选中其精确源码。
 调用义务会定位到调用点；函数契约会定位到其声明位置。

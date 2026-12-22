@@ -4,7 +4,7 @@ title: Verum Studio
 description: "Un espace de travail graphique dans le navigateur pour l'édition Verum en local et sur nœud distant, le débogage VBC interactif, Proof Infoview, la promotion CBGR, les points de contrôle et la collaboration supervisée avec des agents."
 locale: "fr"
 canonicalId: "tooling/studio"
-canonicalSha256: "62625bf1153c3269"
+canonicalSha256: "349fb258db019346"
 slug: "/fr/docs/tooling/studio"
 ---
 
@@ -628,6 +628,8 @@ les fonctions booléennes et à variantes sans champs, y compris les appels gard
 assistants sous contrat. Un résultat réussi répertorie les contrats de fonction vérifiés et
 les obligations d'appel avec leurs propriétaires et appelés. Développez **Rapport complet du
 vérificateur** pour inspecter les plages source exactes et le paquet de preuve.
+
+Pour un contrat fini, activez **Check for admissible inputs** afin de prouver séparément qu’il existe des arguments satisfaisant `requires`. Si le domaine est vide, Studio signale un échec de cette vérification même si l’implication est valide. Relancez la vérification pour confirmer un résultat enregistré.
 
 Utilisez **Révéler l'emplacement de la preuve** à côté d'une déclaration, d'une obligation
 ou d'un diagnostic localisé pour sélectionner son emplacement exact dans la source. Les

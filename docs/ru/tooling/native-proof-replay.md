@@ -4,7 +4,7 @@ title: Нативный реплей доказательств
 description: "Документация Verum: Нативный реплей доказательств."
 locale: "ru"
 canonicalId: "tooling/native-proof-replay"
-canonicalSha256: "ccab2c5fbd0fcf98"
+canonicalSha256: "034be242b6eeb46d"
 slug: "/ru/docs/tooling/native-proof-replay"
 ---
 
@@ -157,6 +157,8 @@ fn publish(ready: Bool, accepted: Bool) -> Bool
 cargo build --locked -p verum_source_proof --bin verum-source-replay
 target/debug/verum-source-replay --worker < request.json
 ```
+
+Чтобы проверить, существуют ли допустимые входы, запустите `verum-source-replay --check-requires < request.json` с поддерживающей этот параметр версией проверяющего модуля. Выберите `finish` из примера выше. У допустимого набора аргументов `ready = true`. Поле `implementation.requires_evidence.status` содержит отдельный результат проверки предусловий. При `inhabited` приложен проверенный набор аргументов, при `empty` доказано отсутствие таких наборов, а при `inconclusive` вопрос остался открытым. Для `publish` результатом будет `unconditional`, поскольку у неё нет входных предусловий.
 
 Успешный отчёт включает замкнутое суждение, транслированную функцию и её тип, точные хеши
 исходного текста и объявления, а также хеши объявлений вспомогательных функций и типов,

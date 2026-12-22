@@ -590,6 +590,8 @@ contracted helpers. A successful result lists the checked function contracts
 and call obligations with their owners and callees. Expand **Full checker
 report** to inspect the exact source ranges and proof bundle.
 
+For a finite contract, enable **Check for admissible inputs** to request a separate proof that some arguments satisfy `requires`. If the domain is empty, Studio marks this check as failed even when the implication is valid. Run the check again to confirm a saved result.
+
 Use **Reveal proof location** beside a declaration, obligation or located
 diagnostic to select its exact source. Call obligations reveal the call site;
 function contracts reveal their declaration. Navigation can reopen the recorded file. Studio verifies the source and range

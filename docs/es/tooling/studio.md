@@ -4,7 +4,7 @@ title: Verum Studio
 description: "Un espacio de trabajo gráfico basado en navegador para edición local y en nodo remoto de Verum, depuración interactiva de VBC, Proof Infoview, promoción CBGR, puntos de control y colaboración revisada con agentes."
 locale: "es"
 canonicalId: "tooling/studio"
-canonicalSha256: "62625bf1153c3269"
+canonicalSha256: "349fb258db019346"
 slug: "/es/docs/tooling/studio"
 ---
 
@@ -597,6 +597,8 @@ comprueba funciones booleanas y con variantes sin campos, incluidas las llamadas
 auxiliares con contrato. Un resultado exitoso enumera los contratos de función comprobados
 y las obligaciones de llamada con sus propietarios y funciones llamadas. Expanda **Informe completo del
 verificador** para inspeccionar los rangos exactos del código fuente y el paquete de pruebas.
+
+Para un contrato finito, active **Check for admissible inputs** si desea demostrar por separado que existen argumentos que satisfacen `requires`. Si el dominio está vacío, Studio indica que esta comprobación ha fallado aunque la implicación sea válida. Repita la comprobación para confirmar un resultado guardado.
 
 Use **Mostrar ubicación de la prueba** junto a una declaración, obligación o diagnóstico
 ubicado para seleccionar su código fuente exacto. Las obligaciones de llamada muestran el sitio de la llamada;

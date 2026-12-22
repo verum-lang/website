@@ -4,7 +4,7 @@ title: "ネイティブ証明リプレイ"
 description: "Verum ドキュメント: ネイティブ証明リプレイ。"
 locale: "ja"
 canonicalId: "tooling/native-proof-replay"
-canonicalSha256: "ccab2c5fbd0fcf98"
+canonicalSha256: "034be242b6eeb46d"
 slug: "/ja/docs/tooling/native-proof-replay"
 ---
 
@@ -140,6 +140,8 @@ fn publish(ready: Bool, accepted: Bool) -> Bool
 cargo build --locked -p verum_source_proof --bin verum-source-replay
 target/debug/verum-source-replay --worker < request.json
 ```
+
+事前条件を満たす入力があるかを調べるには、このオプションに対応したバージョンで `verum-source-replay --check-requires < request.json` を実行します。上の例で `finish` を選ぶと、有効な引数の組は必ず `ready = true` を満たします。契約の判定とは別に `implementation.requires_evidence.status` を確認してください。`inhabited` には検証済みの引数の組が含まれ、`empty` はそのような組が存在しないことを証明します。`inconclusive` では結論が出ていません。`publish` には事前条件がないため、結果は `unconditional` です。
 
 成功したレポートには、閉じた判断、変換された関数とその型、厳密なソース／宣言ハッシュ、および証明で使用されたヘルパー宣言と型宣言のハッシュが含まれます。
 その `implementation.obligations` エントリは、所有者、種別、および呼び出し義務については厳密な呼び出し範囲と呼び出し先によって各バンドル構成要素の位置を特定します。

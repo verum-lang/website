@@ -4,7 +4,7 @@ title: Rejeu de preuves natif
 description: "Documentation Verum : Rejeu de preuves natif."
 locale: "fr"
 canonicalId: "tooling/native-proof-replay"
-canonicalSha256: "ccab2c5fbd0fcf98"
+canonicalSha256: "034be242b6eeb46d"
 slug: "/fr/docs/tooling/native-proof-replay"
 ---
 
@@ -166,6 +166,8 @@ Soumettez l’exemple complet en tant que `source` dans une requête avec
 cargo build --locked -p verum_source_proof --bin verum-source-replay
 target/debug/verum-source-replay --worker < request.json
 ```
+
+Pour vérifier que les préconditions admettent une entrée, exécutez `verum-source-replay --check-requires < request.json` avec une version qui prend en charge cette option. Sélectionnez `finish` dans l’exemple ci-dessus. Tout témoin doit avoir `ready = true`. Le champ `implementation.requires_evidence.status` donne un résultat distinct du verdict sur le contrat. La valeur `inhabited` fournit un tuple vérifié, `empty` prouve qu’aucun tuple ne convient et `inconclusive` laisse la question ouverte. Pour `publish`, le résultat est `unconditional` car cette fonction n’a aucune précondition.
 
 Un rapport réussi inclut le jugement clos, la fonction traduite et son type, les hachages
 exacts de la source et de la déclaration, ainsi que les hachages des déclarations

@@ -4,7 +4,7 @@ title: 原生证明回放
 description: "Verum 文档：原生证明回放。"
 locale: "zh"
 canonicalId: "tooling/native-proof-replay"
-canonicalSha256: "ccab2c5fbd0fcf98"
+canonicalSha256: "034be242b6eeb46d"
 slug: "/zh/docs/tooling/native-proof-replay"
 ---
 
@@ -138,6 +138,8 @@ fn publish(ready: Bool, accepted: Bool) -> Bool
 cargo build --locked -p verum_source_proof --bin verum-source-replay
 target/debug/verum-source-replay --worker < request.json
 ```
+
+要检查是否存在满足前置条件的输入，请使用支持此选项的版本运行 `verum-source-replay --check-requires < request.json`。选择上例中的 `finish` 时，任何合法参数组合都必须满足 `ready = true`。请在契约判定之外单独查看 `implementation.requires_evidence.status`。`inhabited` 提供一组已验证的参数，`empty` 证明不存在符合条件的参数组合，`inconclusive` 表示尚无结论。`publish` 没有前置条件，因此结果为 `unconditional`。
 
 成功报告包括闭合判断、翻译后的函数及其类型、精确的源码/声明哈希，以及证明所使用的辅助函数和类型声明的哈希。
 报告中的 `implementation.obligations` 条目按所属声明、类型以及（对于调用义务）精确调用范围和被调用方来定位每个证明包组件。

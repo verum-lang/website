@@ -4,7 +4,7 @@ title: Reproducción nativa de pruebas
 description: "Documentación de Verum: Reproducción nativa de pruebas."
 locale: "es"
 canonicalId: "tooling/native-proof-replay"
-canonicalSha256: "ccab2c5fbd0fcf98"
+canonicalSha256: "034be242b6eeb46d"
 slug: "/es/docs/tooling/native-proof-replay"
 ---
 
@@ -143,6 +143,8 @@ Envíe el ejemplo completo como `source` en una solicitud con
 cargo build --locked -p verum_source_proof --bin verum-source-replay
 target/debug/verum-source-replay --worker < request.json
 ```
+
+Para comprobar si las precondiciones admiten alguna entrada, ejecute `verum-source-replay --check-requires < request.json` con una versión que admita esta opción. Seleccione `finish` en el ejemplo anterior. Todo testigo debe cumplir `ready = true`. El campo `implementation.requires_evidence.status` ofrece un resultado independiente del veredicto del contrato. El valor `inhabited` incluye una tupla verificada, `empty` demuestra que ninguna tupla cumple las condiciones e `inconclusive` deja la cuestión abierta. Para `publish` el resultado es `unconditional` porque la función carece de precondiciones.
 
 Un informe exitoso incluye el juicio cerrado, la función traducida y su tipo,
 los hashes exactos de la fuente y de la declaración, y los hashes de las

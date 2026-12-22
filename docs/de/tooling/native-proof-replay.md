@@ -4,7 +4,7 @@ title: Natives Beweis-Replay
 description: "Verum-Dokumentation: Natives Beweis-Replay."
 locale: "de"
 canonicalId: "tooling/native-proof-replay"
-canonicalSha256: "ccab2c5fbd0fcf98"
+canonicalSha256: "034be242b6eeb46d"
 slug: "/de/docs/tooling/native-proof-replay"
 ---
 
@@ -145,6 +145,8 @@ die ausgegebenen Beweisterme.
 cargo build --locked -p verum_source_proof --bin verum-source-replay
 target/debug/verum-source-replay --worker < request.json
 ```
+
+Ob es zulässige Eingaben gibt, prüfen Sie mit `verum-source-replay --check-requires < request.json` in einer Version, die diese Option unterstützt. Wählen Sie im obigen Beispiel `finish`. Für jedes zulässige Tupel muss `ready = true` gelten. Das Feld `implementation.requires_evidence.status` liefert ein eigenes Ergebnis. Bei `inhabited` liegt ein geprüftes Argumenttupel vor, bei `empty` ist bewiesen, dass kein Tupel die Bedingungen erfüllt, und bei `inconclusive` bleibt die Frage offen. Für `publish` lautet das Ergebnis `unconditional`, da die Funktion keine Vorbedingungen hat.
 
 Ein erfolgreicher Bericht enthält das geschlossene Urteil, die übersetzte
 Funktion und ihren Typ, exakte Quell- und Deklarations-Hashes sowie Hashes der

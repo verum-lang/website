@@ -4,7 +4,7 @@ title: "Нативне відтворення доведень"
 description: "Документація Verum: нативне відтворення доведень."
 locale: "uk"
 canonicalId: "tooling/native-proof-replay"
-canonicalSha256: "ccab2c5fbd0fcf98"
+canonicalSha256: "034be242b6eeb46d"
 slug: "/uk/docs/tooling/native-proof-replay"
 ---
 
@@ -167,6 +167,8 @@ fn publish(ready: Bool, accepted: Bool) -> Bool
 cargo build --locked -p verum_source_proof --bin verum-source-replay
 target/debug/verum-source-replay --worker < request.json
 ```
+
+Щоб перевірити наявність допустимих входів, виконайте `verum-source-replay --check-requires < request.json` у версії, яка підтримує цей параметр. Виберіть `finish` із прикладу вище. Допустимий набір аргументів повинен мати `ready = true`. Поле `implementation.requires_evidence.status` містить окремий результат перевірки передумов. За значення `inhabited` додано перевірений набір аргументів, за `empty` доведено відсутність таких наборів, а за `inconclusive` питання залишається відкритим. Для `publish` результатом буде `unconditional`, оскільки ця функція не має вхідних передумов.
 
 Успішний звіт містить замкнуте судження, трансльовану функцію та її тип, точні
 хеші вихідного коду й декларації, а також хеші допоміжних декларацій і декларацій

@@ -131,6 +131,8 @@ cargo build --locked -p verum_source_proof --bin verum-source-replay
 target/debug/verum-source-replay --worker < request.json
 ```
 
+To check whether the preconditions admit any input, use `verum-source-replay --check-requires < request.json` with a worker that supports this option. Select `finish` in the example above. A witness must have `ready = true`. Read `implementation.requires_evidence.status` separately from the contract verdict. The value `inhabited` includes a checked argument tuple, `empty` proves that no tuple qualifies, and `inconclusive` leaves the question open. Selecting `publish` yields `unconditional` because it has no entry precondition.
+
 A successful report includes the closed judgment, translated function and its
 type, exact source/declaration hashes, and hashes of the helper and type
 declarations used by the proof. Its `implementation.obligations` entries locate
