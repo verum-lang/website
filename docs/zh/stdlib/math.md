@@ -5,7 +5,7 @@ description: "分层数学栈 —— libm、线性代数、微积分、张量、
 status: partial
 locale: "zh"
 canonicalId: "stdlib/math"
-canonicalSha256: "0f2756579864967c"
+canonicalSha256: "5bf34d76f2e055d5"
 slug: "/zh/docs/stdlib/math"
 ---
 
@@ -509,6 +509,10 @@ fn make_sheet() -> DynTensor<Float> using [ComputeDevice] {
 
 `core.math.tensor.mm` 将两个二阶张量相乘。例如，`[[1, -2, 3], [4, 0, -1]]` 乘以 `[[2, 1], [-1, 3], [0, 2]]` 得到 `[[4, 1], [8, 2]]`。`bmm` 将两个批次大小相等的三阶张量中的矩阵两两配对相乘。`matmul` 广播前导批次维度，并将左操作数的最后一轴与右操作数的矩阵行轴进行缩并。大小为 1 的批次轴可以独立扩展。两个向量产生标量点积。向量与矩阵配对产生向量。空缩并产生全零。不兼容的缩并维度或批次维度会引发错误。
 
+`TensorView<T>.as_strided(tensor_handle(&source), shape, strides, offset)` 按 `source` 的逻辑顺序对元素计数。偏移量指定视图的首个元素。形状为 `[2, 2]`、步长为 `[3, -1]`、偏移量为 `2` 时，选中元素的索引为 `[[2, 1], [5, 4]]`。视图保留对原张量的引用。`to_tensor()` 将选中的值写入新张量。
+
+对索引张量 `indices: DynTensor<USize>` 调用 `indices.cast<Float32>()` 会保留形状，并将每个整数直接舍入为 binary32。例如，`16777217` 会变为 `16777216`。需要精确索引时，请使用原始张量。
+
 ### 归约与分类 {#reductions-and-classification}
 
 在 VBC（Verum 字节码）中，`core.math.simple.sum`、`mean`、`min` 和 `max` 将整个张量归约为一个标量。`sum_dim` 和 `mean_dim` 移除所选轴并按顺序保留其余轴。负轴从末尾开始计数。对于形状为 `[2, 3, 4]`、包含整数 0 到 23 的张量，沿轴 1 求和的结果形状为 `[2, 4]`，其在 `[1, 2]` 处的元素为 54。`core.math.tensor.sum_keepdim` 保留该轴且长度为 1。超出张量秩的轴会引发错误。在 macOS 原生后端上，对形状为 `[2, 3]` 的张量进行轴归约时，在需要三个列和的位置可能会产生单元素张量。
@@ -594,6 +598,8 @@ GradientScope.inference_mode()
 core.math.autodiff.checkpoint(f, x)         // 标记活动梯度磁带
 recompute(values)
 ```
+
+`ComputeGraph.new()` 创建空图。`record_op` 按操作数的顺序记录依赖关系。外部输入不会产生边。同一个计算结果使用两次，图中就会增加两条边。重复使用已分配的输出 ID 或将输入 ID 用作输出 ID 时，`record_op` 会返回错误，图保持不变。单独记录计算图不会计算梯度。
 
 ### 记录作用域 {#recording-scopes}
 
@@ -1003,6 +1009,11 @@ Dirac 测度在其所在点处对可观测量求值。使用 `giry_unit(referenc
 - **`observational/`** — 观察类型论（observational type theory）。
 - **`examples/`** — 涵盖代数与拓扑层的完整示例。
 - **`internal`** — 访问内部函数需要 `@allow(internal_api)`。对于标有 `@stub_runtime(OPERATION)` 的操作（包括直接生成 VBC/MLIR），类型检查器会在调用或引用函数的位置报告 `E434`。请根据消息中列出的不可用操作名称，在运行前改用受支持的 API。
+
+  `copy_bytes` 和 `fill_bytes` 在写入前会检查整个范围。如果源范围和目标范围在同一个可变字节切片中重叠，请使用 `copy_bytes_within`。`compare_bytes` 将各字节按无符号整数进行比较，零字节也参与比较。范围无效时返回 `Result.Err(ByteSpanError)`。
+
+  `Value.from_int(n)` 返回 `IntegerValue`。有符号 48 位整数范围内的值可以直接存入一个 VBC 字中。超出该范围的值存储在 `IntegerValue` 拥有的 `I64` 中。`to_int()` 可还原原始整数。虚拟机表中的索引不能用作内联字。
+
 - **`simple/` / `advanced/`** — 便捷 API / 细粒度 API。
   `core.math.advanced.Workspace.from_buffer(&mut bytes, first, length)` 借用现有 `List<Byte>` 的一段范围。当该范围位于已初始化列表内且其字节占据连续地址时，返回 `Maybe.Some(workspace)`。空范围有效。越界位置以及由字长大小字节槽构成的非空跨度返回 `Maybe.None`。该工作区使用所提供的主机可寻址存储。
 

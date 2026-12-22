@@ -5,7 +5,7 @@ description: "Geschichteter Mathematik-Stack — libm, linalg, Analysis, Tensore
 status: partial
 locale: "de"
 canonicalId: "stdlib/math"
-canonicalSha256: "0f2756579864967c"
+canonicalSha256: "5bf34d76f2e055d5"
 slug: "/de/docs/stdlib/math"
 ---
 
@@ -775,6 +775,10 @@ Vektor gepaart mit einer Matrix erzeugt einen Vektor. Eine leere Kontraktion
 erzeugt Nullen. Inkompatible Kontraktions- oder Batch-Dimensionen lösen einen
 Fehler aus.
 
+`TensorView<T>.as_strided(tensor_handle(&source), shape, strides, offset)` zählt die Elemente in der logischen Reihenfolge von `source`. Der Versatz `offset` bestimmt das erste Element der Ansicht. Bei der Form `[2, 2]`, den Schrittweiten `[3, -1]` und dem Versatz `2` wählt die Ansicht die Indizes `[[2, 1], [5, 4]]` aus. Sie hält den Speicher des Basistensors am Leben. `to_tensor()` materialisiert die ausgewählten Werte.
+
+Bei einem Indextensor `indices: DynTensor<USize>` behält `indices.cast<Float32>()` die Form bei und rundet jede ganze Zahl direkt auf das Format binary32. Aus `16777217` wird zum Beispiel `16777216`. Für die exakte Indizierung benötigen Sie den ursprünglichen Tensor.
+
 ### Reduktionen und Klassifikation {#reductions-and-classification}
 
 Im VBC reduzieren `core.math.simple.sum`, `mean`, `min` und `max` den gesamten
@@ -914,6 +918,8 @@ GradientScope.inference_mode()
 core.math.autodiff.checkpoint(f, x)         // aktives Gradienten-Tape markieren
 recompute(values)
 ```
+
+`ComputeGraph.new()` erzeugt einen leeren Graphen. `record_op` erfasst die Abhängigkeiten in der Reihenfolge der Operanden. Externe Eingaben erzeugen keine Kanten. Wenn Sie denselben berechneten Wert zweimal verwenden, entstehen zwei Kanten. Wenn Sie eine Ausgabe-ID erneut verwenden oder eine Eingabe als Ausgabe angeben, gibt `record_op` einen Fehler zurück. Der Graph bleibt dabei unverändert. Das Aufzeichnen allein berechnet noch keine Gradienten.
 
 ### Aufzeichnungsbereiche {#recording-scopes}
 
@@ -1899,6 +1905,11 @@ Aufrufer übergeben zuerst die Einschränkungsabbildungen und behandeln das von
 - **`observational/`** — observationale Typentheorie.
 - **`examples/`** — ausgearbeitete Beispiele zu den Algebra- und Topologie-Ebenen.
 - **`internal`** — Der Zugriff auf interne Funktionen erfordert `@allow(internal_api)`. Bei Operationen mit `@stub_runtime(OPERATION)`, darunter die direkte Ausgabe von VBC/MLIR, meldet die Typprüfung `E434` am Aufruf oder am Funktionsverweis. Die Meldung nennt die fehlende Operation. Wählen Sie vor der Ausführung eine unterstützte API.
+
+  `copy_bytes` und `fill_bytes` prüfen vor dem ersten Schreibzugriff den gesamten Bereich. Verwenden Sie `copy_bytes_within`, wenn sich die Bereiche innerhalb desselben veränderbaren Byte-Slices überlappen. `compare_bytes` vergleicht die Bytes als vorzeichenlose Zahlen und berücksichtigt auch Nullbytes. Bei ungültigen Bereichen geben die Funktionen `Result.Err(ByteSpanError)` zurück.
+
+  `Value.from_int(n)` gibt einen `IntegerValue` zurück. Ganze Zahlen, die sich mit Vorzeichen in 48 Bit darstellen lassen, passen direkt in ein VBC-Wort. Für Werte außerhalb dieses Bereichs besitzt `IntegerValue` einen eigenen `I64`. `to_int()` liefert die ursprüngliche Zahl zurück. Ein Index in eine Tabelle der virtuellen Maschine ist als direkt kodiertes VBC-Wort ungültig.
+
 - **`simple/` / `advanced/`** — Komfort-API / feingranulare API.
   `core.math.advanced.Workspace.from_buffer(&mut bytes, first, length)` leiht
   einen Bereich einer bestehenden `List<Byte>` aus. Es gibt

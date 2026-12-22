@@ -5,7 +5,7 @@ description: "階層化数学スタック — libm、線形代数、微分積分
 status: partial
 locale: "ja"
 canonicalId: "stdlib/math"
-canonicalSha256: "0f2756579864967c"
+canonicalSha256: "5bf34d76f2e055d5"
 slug: "/ja/docs/stdlib/math"
 ---
 
@@ -518,6 +518,10 @@ CPU プロバイダを使用すると、`make_sheet().get(&[1, 2])` は `-3.5` �
 
 `core.math.tensor.mm` は 2 つのランク 2 テンソルを乗算します。たとえば、`[[1, -2, 3], [4, 0, -1]]` と `[[2, 1], [-1, 3], [0, 2]]` の積は `[[4, 1], [8, 2]]` になります。`bmm` は同じバッチサイズを持つ 2 つのランク 3 テンソル内の行列同士をペアで乗算します。`matmul` は先頭のバッチ次元をブロードキャストし、左オペランドの末尾軸と右オペランドの行列行軸を縮約します。サイズ 1 のバッチ軸は独立して拡張できます。2 つのベクトルはスカラー内積を生成します。ベクトルと行列の組み合わせはベクトルを生成します。空の縮約はゼロを生成します。縮約次元またはバッチ次元に互換性がない場合はエラーが発生します。
 
+`TensorView<T>.as_strided(tensor_handle(&source), shape, strides, offset)` は、`source` の論理的な順序に従って要素を数えます。オフセットはビューの先頭要素を指定します。形状が `[2, 2]`、ストライドが `[3, -1]`、オフセットが `2` の場合、選択される要素のインデックスは `[[2, 1], [5, 4]]` です。ビューは元のテンソルを保持します。`to_tensor()` は選択した値を新しいテンソルに格納します。
+
+インデックスのテンソル `indices: DynTensor<USize>` に対して `indices.cast<Float32>()` を呼び出すと、形状を保ったまま各整数を直接 binary32 に丸めます。たとえば `16777217` は `16777216` になります。正確な位置を参照するには元のテンソルを使ってください。
+
 ### リダクションと分類 {#reductions-and-classification}
 
 VBC（Verum バイトコード）では、`core.math.simple.sum`、`mean`、`min`、および `max` がテンソル全体をスカラーに縮約します。`sum_dim` と `mean_dim` は選択された軸を削除し、残りの軸を元の順序で保持します。負の軸は末尾から数えます。形状 `[2, 3, 4]` に 0 から 23 の整数を格納したテンソルでは、軸 1 に沿った和の形状は `[2, 4]` となり、`[1, 2]` の要素は 54 になります。`core.math.tensor.sum_keepdim` はその軸を長さ 1 として保持します。テンソルのランク外の軸を指定するとエラーが発生します。macOS ネイティブバックエンドでは、形状 `[2, 3]` に対する軸リダクションで、3 つの列和が必要な箇所に 1 要素テンソルが生成される場合があります。
@@ -603,6 +607,8 @@ GradientScope.inference_mode()
 core.math.autodiff.checkpoint(f, x)         // 有効な勾配テープにマークを付ける
 recompute(values)
 ```
+
+`ComputeGraph.new()` は空のグラフを作成します。`record_op` はオペランドの順に依存関係を記録します。外部入力には辺を追加しません。計算済みの値を 2 回使うと、辺が 2 本追加されます。既に割り当てた出力 ID を再利用したり、入力 ID を出力に指定したりすると、グラフを変更せずにエラーを返します。グラフを記録するだけでは勾配は計算されません。
 
 ### 記録スコープ {#recording-scopes}
 
@@ -1015,6 +1021,11 @@ RAGPipeline.new(embedder, generator, vector_store)
 - **`observational/`** — 観測型理論（observational type theory）。
 - **`examples/`** — 代数および位相レイヤーを網羅する実例集。
 - **`internal`** — 内部関数にアクセスするには `@allow(internal_api)` が必要です。VBC/MLIR の直接出力など、`@stub_runtime(OPERATION)` が付いた操作では、型検査時に関数の呼び出しまたは参照の位置に `E434` が表示されます。メッセージで利用できない操作の名前を確認し、実行前にサポートされている API を選んでください。
+
+  `copy_bytes` と `fill_bytes` は書き込み前に範囲全体を検証します。同じ可変バイトスライス内でコピー元とコピー先が重なる場合は `copy_bytes_within` を使います。`compare_bytes` はゼロを含む各バイトを符号なし整数として比較します。範囲が無効な場合は `Result.Err(ByteSpanError)` を返します。
+
+  `Value.from_int(n)` は `IntegerValue` を返します。符号付き 48 ビット整数の範囲に収まる値は VBC の 1 ワードに直接格納されます。範囲外の値は `IntegerValue` が所有する `I64` に格納されます。`to_int()` で元の整数を取り出せます。VM のテーブルを参照するインデックスは、インライン形式のワードとしては無効です。
+
 - **`simple/` / `advanced/`** — 利便性 API / きめ細かな制御 API。
   `core.math.advanced.Workspace.from_buffer(&mut bytes, first, length)` は既存の `List<Byte>` の範囲を借用します。範囲が初期化済みリストに収まり、そのバイト列が連続したアドレスを占める場合に `Maybe.Some(workspace)` を返します。空の範囲は有効です。範囲外の位置およびワードサイズ・バイトスロットの空でないスパンは `Maybe.None` を返します。ワークスペースは供給されたホストアドレス可能なストレージを使用します。
 

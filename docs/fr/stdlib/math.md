@@ -5,7 +5,7 @@ description: "Pile mathématique en couches — libm, algèbre linéaire, calcul
 status: partial
 locale: "fr"
 canonicalId: "stdlib/math"
-canonicalSha256: "0f2756579864967c"
+canonicalSha256: "5bf34d76f2e055d5"
 slug: "/fr/docs/stdlib/math"
 ---
 
@@ -735,6 +735,10 @@ axes de lot singletons peuvent s'étendre indépendamment. Deux vecteurs produis
 scalaire. Un vecteur apparié avec une matrice produit un vecteur. Une contraction vide
 produit des zéros. Des dimensions de contraction ou de lot incompatibles lèvent une erreur.
 
+`TensorView<T>.as_strided(tensor_handle(&source), shape, strides, offset)` compte les éléments dans l’ordre logique de `source`. Le décalage `offset` désigne le premier élément de la vue. Avec la forme `[2, 2]`, les pas `[3, -1]` et le décalage `2`, la vue sélectionne les indices `[[2, 1], [5, 4]]`. Elle maintient le stockage du tenseur de base en vie. `to_tensor()` matérialise les valeurs sélectionnées.
+
+Pour un tenseur d’indices `indices: DynTensor<USize>`, l’appel à `indices.cast<Float32>()` conserve la forme et arrondit chaque entier directement au format binary32. Par exemple, `16777217` devient `16777216`. Gardez le tenseur d’origine pour accéder aux positions exactes.
+
 ### Réductions et classification {#reductions-and-classification}
 
 En VBC, `core.math.simple.sum`, `mean`, `min` et `max` réduisent tout le tenseur en un
@@ -863,6 +867,8 @@ GradientScope.inference_mode()
 core.math.autodiff.checkpoint(f, x)         // marque le ruban de gradient actif
 recompute(values)
 ```
+
+`ComputeGraph.new()` crée un graphe vide. `record_op` enregistre les dépendances dans l’ordre des opérandes. Les entrées externes n’ajoutent aucune arête. Utiliser deux fois une même valeur calculée ajoute deux arêtes. Si vous réutilisez un identifiant de sortie ou employez une entrée comme sortie, `record_op` renvoie une erreur et laisse le graphe intact. Le seul enregistrement des opérations ne calcule pas les gradients.
 
 ### Portées d'enregistrement {#recording-scopes}
 
@@ -1756,6 +1762,11 @@ Les appelants fournissent d'abord les applications de restriction et traitent le
 - **`observational/`** — théorie des types observationnelle.
 - **`examples/`** — exemples détaillés couvrant les couches d'algèbre et de topologie.
 - **`internal`** — L’accès aux fonctions internes exige `@allow(internal_api)`. Pour les opérations marquées `@stub_runtime(OPERATION)`, dont l’émission directe de VBC/MLIR, le vérificateur de types signale `E434` sur l’appel ou la référence à la fonction. Le message précise le nom de l’opération indisponible. Choisissez une API prise en charge avant l’exécution.
+
+  `copy_bytes` et `fill_bytes` vérifient toute la plage avant la première écriture. Si les plages se chevauchent dans une même tranche mutable d’octets, utilisez `copy_bytes_within`. `compare_bytes` compare les octets comme des entiers non signés, y compris les octets nuls. En cas de plage invalide, ces fonctions renvoient `Result.Err(ByteSpanError)`.
+
+  `Value.from_int(n)` renvoie un `IntegerValue`. Les entiers signés représentables sur 48 bits tiennent directement dans un mot VBC. Pour les autres valeurs, `IntegerValue` possède un `I64`. `to_int()` restitue le nombre d’origine. Un indice dans une table de la machine virtuelle ne peut pas servir de mot VBC contenant directement l’entier.
+
 - **`simple/` / `advanced/`** — API de commodité / API fine.
   `core.math.advanced.Workspace.from_buffer(&mut bytes, first, length)` emprunte une plage
   d'une `List<Byte>` existante. Elle renvoie `Maybe.Some(workspace)` lorsque la plage tient

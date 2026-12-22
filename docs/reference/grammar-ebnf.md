@@ -1226,7 +1226,7 @@ primary_expr    = literal_expr
                 | typeof_expr ;
 
 inject_expr         = 'inject' , path ;
-tensor_literal_expr = 'tensor' , '<' , shape_params , '>' , type_expr , '{' , tensor_elements , '}' ;
+tensor_literal_expr = 'tensor' , '<' , [ shape_params ] , '>' , type_expr , '{' , [ tensor_elements ] , '}' ;
 ```
 
 `using [Log]` makes `Log.note(...)` callable by name; `inject Log`

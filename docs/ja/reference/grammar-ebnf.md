@@ -4,7 +4,7 @@ title: 文法 (EBNF)
 description: Verum の字句文法および構文文法の完全な仕様 — 規範的リファレンス。
 locale: "ja"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "b185abc81070eac7"
+canonicalSha256: "6feed61f0e788e74"
 slug: "/ja/docs/reference/grammar-ebnf"
 ---
 
@@ -1117,7 +1117,7 @@ primary_expr    = literal_expr
                 | typeof_expr ;
 
 inject_expr         = 'inject' , path ;
-tensor_literal_expr = 'tensor' , '<' , shape_params , '>' , type_expr , '{' , tensor_elements , '}' ;
+tensor_literal_expr = 'tensor' , '<' , [ shape_params ] , '>' , type_expr , '{' , [ tensor_elements ] , '}' ;
 ```
 
 `using [Log]` は `Log.note(...)` を名前で呼び出し可能にし、`inject Log` は提供されたコンテキストインスタンスを、受け渡しや格納のための値として指し示します。

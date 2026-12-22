@@ -737,6 +737,10 @@ Two vectors produce a scalar dot product. A vector paired with a matrix
 produces a vector. An empty contraction produces zeros. Incompatible
 contraction or batch dimensions raise an error.
 
+`TensorView<T>.as_strided(tensor_handle(&source), shape, strides, offset)` counts elements in the logical order of `source`. The offset selects the first element. Shape `[2, 2]`, strides `[3, -1]` and offset `2` select indices `[[2, 1], [5, 4]]`. The view retains the base tensor. Call `to_tensor()` to materialize the selected values.
+
+For an index tensor `indices: DynTensor<USize>`, `indices.cast<Float32>()` preserves the shape and rounds each integer directly to binary32. For example, `16777217` becomes `16777216`. Keep the original index tensor for exact lookups.
+
 ### Reductions and classification
 
 In VBC, `core.math.simple.sum`, `mean`, `min` and `max` reduce the whole
@@ -873,6 +877,8 @@ GradientScope.inference_mode()
 core.math.autodiff.checkpoint(f, x)         // mark the active gradient tape
 recompute(values)
 ```
+
+`ComputeGraph.new()` creates an empty graph. The `record_op` method records dependencies in operand order. External inputs contribute no edge. Using a computed value twice adds two edges. Reusing an output ID or using an input as the output returns an error without changing the graph. Recording alone does not compute gradients.
 
 ### Recording scopes
 
@@ -1621,6 +1627,11 @@ Callers supply the restriction maps first and handle the `Result` returned by
 - **`observational/`** — observational type theory.
 - **`examples/`** — worked examples covering the algebra and topology layers.
 - **`internal`** — Library internals require `@allow(internal_api)`. For operations marked `@stub_runtime(OPERATION)`, including raw VBC/MLIR emission, the type checker reports `E434` at the call or function reference. The diagnostic names the missing operation. Choose a supported API before running the program.
+
+  `copy_bytes` and `fill_bytes` validate the entire range before writing. For overlapping ranges within one mutable byte slice use `copy_bytes_within`. The `compare_bytes` function compares unsigned bytes, including zeros. Invalid ranges return `Result.Err(ByteSpanError)`.
+
+  `Value.from_int(n)` returns an `IntegerValue`. Signed 48-bit integers fit in one VBC word. Outside this range the value owns an `I64` payload. Call `to_int()` to recover the original number. A VM table index is invalid as an inline word.
+
 - **`simple/` / `advanced/`** — convenience API / fine-grained API.
   `core.math.advanced.Workspace.from_buffer(&mut bytes, first, length)`
   borrows a range of an existing `List<Byte>`. It returns

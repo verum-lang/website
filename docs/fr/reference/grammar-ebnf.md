@@ -4,7 +4,7 @@ title: Grammaire (EBNF)
 description: La grammaire lexicale et syntaxique complète de Verum — la spécification de référence.
 locale: "fr"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "b185abc81070eac7"
+canonicalSha256: "6feed61f0e788e74"
 slug: "/fr/docs/reference/grammar-ebnf"
 ---
 
@@ -1229,7 +1229,7 @@ primary_expr    = literal_expr
                 | typeof_expr ;
 
 inject_expr         = 'inject' , path ;
-tensor_literal_expr = 'tensor' , '<' , shape_params , '>' , type_expr , '{' , tensor_elements , '}' ;
+tensor_literal_expr = 'tensor' , '<' , [ shape_params ] , '>' , type_expr , '{' , [ tensor_elements ] , '}' ;
 ```
 
 `using [Log]` rend `Log.note(...)` appelable par son nom ; `inject Log`

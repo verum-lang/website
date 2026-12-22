@@ -4,7 +4,7 @@ title: Gramática (EBNF)
 description: "La gramática léxica y sintáctica completa de Verum: la especificación autoritativa."
 locale: "es"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "b185abc81070eac7"
+canonicalSha256: "6feed61f0e788e74"
 slug: "/es/docs/reference/grammar-ebnf"
 ---
 
@@ -1226,7 +1226,7 @@ primary_expr    = literal_expr
                 | typeof_expr ;
 
 inject_expr         = 'inject' , path ;
-tensor_literal_expr = 'tensor' , '<' , shape_params , '>' , type_expr , '{' , tensor_elements , '}' ;
+tensor_literal_expr = 'tensor' , '<' , [ shape_params ] , '>' , type_expr , '{' , [ tensor_elements ] , '}' ;
 ```
 
 `using [Log]` hace que `Log.note(...)` sea invocable por nombre; `inject Log`

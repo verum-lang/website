@@ -4,7 +4,7 @@ title: 语法（EBNF）
 description: Verum 的完整词法与句法语法——权威规范。
 locale: "zh"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "b185abc81070eac7"
+canonicalSha256: "6feed61f0e788e74"
 slug: "/zh/docs/reference/grammar-ebnf"
 ---
 
@@ -1116,7 +1116,7 @@ primary_expr    = literal_expr
                 | typeof_expr ;
 
 inject_expr         = 'inject' , path ;
-tensor_literal_expr = 'tensor' , '<' , shape_params , '>' , type_expr , '{' , tensor_elements , '}' ;
+tensor_literal_expr = 'tensor' , '<' , [ shape_params ] , '>' , type_expr , '{' , [ tensor_elements ] , '}' ;
 ```
 
 `using [Log]` 使 `Log.note(...)` 可按名称调用；`inject Log` 则将所提供的上下文实例作为一个值来命名，以便继续传递或存储。

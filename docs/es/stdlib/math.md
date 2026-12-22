@@ -5,7 +5,7 @@ description: "Pila matemática por capas: libm, álgebra lineal, cálculo, tenso
 status: partial
 locale: "es"
 canonicalId: "stdlib/math"
-canonicalSha256: "0f2756579864967c"
+canonicalSha256: "5bf34d76f2e055d5"
 slug: "/es/docs/stdlib/math"
 ---
 
@@ -739,6 +739,10 @@ Dos vectores producen un producto escalar. Un vector emparejado con una matriz
 produce un vector. Una contracción vacía produce ceros. Dimensiones de
 contracción o lote incompatibles lanzan un error.
 
+`TensorView<T>.as_strided(tensor_handle(&source), shape, strides, offset)` cuenta los elementos en el orden lógico de `source`. El desplazamiento `offset` determina el primer elemento de la vista. Con la forma `[2, 2]`, los pasos `[3, -1]` y el desplazamiento `2`, la vista selecciona los índices `[[2, 1], [5, 4]]`. La vista mantiene activo el almacenamiento del tensor base. `to_tensor()` materializa los valores seleccionados.
+
+En un tensor de índices `indices: DynTensor<USize>`, la llamada a `indices.cast<Float32>()` conserva la forma y redondea cada entero directamente a binary32. Por ejemplo, `16777217` se convierte en `16777216`. Conserva el tensor original para consultar posiciones exactas.
+
 ### Reducciones y clasificación {#reductions-and-classification}
 
 En VBC, `core.math.simple.sum`, `mean`, `min` y `max` reducen todo el
@@ -875,6 +879,8 @@ GradientScope.inference_mode()
 core.math.autodiff.checkpoint(f, x)         // marca la cinta de gradientes activa
 recompute(values)
 ```
+
+`ComputeGraph.new()` crea un grafo vacío. `record_op` registra las dependencias en el orden de los operandos. Las entradas externas no generan aristas. Usar dos veces el mismo valor calculado añade dos aristas. Si reutilizas un identificador de salida o usas una entrada como salida, `record_op` devuelve un error sin modificar el grafo. El registro de las operaciones por sí solo no calcula los gradientes.
 
 ### Ámbitos de registro {#recording-scopes}
 
@@ -1622,6 +1628,11 @@ Los invocadores suministran primero los morfismos de restricción y manejan el
 - **`observational/`** — teoría de tipos observacional.
 - **`examples/`** — ejemplos desarrollados que cubren las capas de álgebra y topología.
 - **`internal`** — El acceso a las funciones internas requiere `@allow(internal_api)`. Para las operaciones marcadas con `@stub_runtime(OPERATION)`, incluida la emisión directa de VBC/MLIR, el comprobador de tipos indica `E434` en la llamada o en la referencia a la función. El mensaje nombra la operación no disponible. Elige una API compatible antes de ejecutar el programa.
+
+  `copy_bytes` y `fill_bytes` validan todo el rango antes de escribir el primer byte. Si los rangos se solapan en un mismo slice mutable de bytes, usa `copy_bytes_within`. `compare_bytes` compara los bytes como enteros sin signo, incluidos los bytes de valor cero. Si un rango no es válido, estas funciones devuelven `Result.Err(ByteSpanError)`.
+
+  `Value.from_int(n)` devuelve un `IntegerValue`. Los enteros que se pueden representar con signo en 48 bits caben directamente en una palabra VBC. Para los valores fuera de ese rango, `IntegerValue` almacena un `I64` de su propiedad. `to_int()` recupera el número original. Un índice de una tabla de la máquina virtual no es válido como palabra VBC que codifica directamente el entero.
+
 - **`simple/` / `advanced/`** — API de conveniencia / API de grano fino.
   `core.math.advanced.Workspace.from_buffer(&mut bytes, first, length)`
   toma prestado un rango de una `List<Byte>` existente. Devuelve
