@@ -280,7 +280,7 @@ Remaining partial runtime lowerings:
 
 | Module | Partial subtree | Current status |
 | --- | --- | --- |
-| [`core.math`](/docs/stdlib/math) | `core.math.cubical` (`@builtin_unglue`) | Cubical type-theory surface compiles; runtime lowering for `@builtin_unglue` extraction remains partial. |
+| [`core.math`](/docs/stdlib/math) | [`core.math.cubical`](/docs/reference/meta-functions#empty-face-glue) | On the empty face `@builtin_glue_empty` stores the global base and `@builtin_unglue` returns it. Construction on a nonempty face is unsupported. |
 | [`core.net`](/docs/stdlib/net) | `core.net.quic.transport.batch_io` | Optional OS batch-UDP (`sendmmsg`/`recvmmsg`) fast-path intrinsics remain partial; standard single-datagram QUIC I/O runs in pure Verum. |
 
 Consult the [status convention](/docs/stdlib/status-convention) and each module's status panel before depending on a specific backend path.

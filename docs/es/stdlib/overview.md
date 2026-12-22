@@ -4,7 +4,7 @@ title: Descripción general de la biblioteca estándar
 description: "Una biblioteca estándar de Verum coherente: 53 módulos principales organizados en una jerarquía de dependencias de 9 anillos, índice rápido de tareas, tipos semánticos y disponibilidad en tiempo de ejecución."
 locale: "es"
 canonicalId: "stdlib/overview"
-canonicalSha256: "fb1f6bbc39176e71"
+canonicalSha256: "e7fc2eed554f78f4"
 slug: "/es/docs/stdlib/overview"
 ---
 
@@ -284,7 +284,7 @@ Reducciones parciales pendientes en tiempo de ejecución:
 
 | Módulo | Subárbol parcial | Estado actual |
 | --- | --- | --- |
-| [`core.math`](/es/docs/stdlib/math) | `core.math.cubical` (`@builtin_unglue`) | La superficie de teoría de tipos cúbica compila; la reducción en tiempo de ejecución para la extracción `@builtin_unglue` sigue siendo parcial. |
+| [`core.math`](/es/docs/stdlib/math) | [`core.math.cubical`](/es/docs/reference/meta-functions#empty-face-glue) | En la cara vacía, `@builtin_glue_empty` guarda el valor base global y `@builtin_unglue` lo devuelve. La construcción en una cara no vacía no está disponible. |
 | [`core.net`](/es/docs/stdlib/net) | `core.net.quic.transport.batch_io` | Los intrínsecos opcionales de ruta rápida para UDP por lotes del SO (`sendmmsg`/`recvmmsg`) siguen siendo parciales; la E/S QUIC estándar de datagrama único se ejecuta en Verum puro. |
 
 Consulta la [convención de estados](/es/docs/stdlib/status-convention) y el panel de estado de cada módulo antes de depender de una ruta de motor concreta.

@@ -4,7 +4,7 @@ title: メタ関数
 description: "`@` 接頭辞のコンパイル時関数および式位置のコンパイラプリミティブの完全なレジストリ。"
 locale: "ja"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "f6c9b767e53ba4cd"
+canonicalSha256: "56ea6db9093a4dc1"
 slug: "/ja/docs/reference/meta-functions"
 ---
 
@@ -117,18 +117,18 @@ type Buffer is [Byte; @const(64 * 4)];
   交わり（meet: `i ∧ j`）および結び（join: `i ∨ j`）を計算します。
 - `@builtin_interval_eq(i, j)` は 2 つの区間項の等価性を比較します。
 
+### 空の面における `Glue` {#empty-face-glue}
+
+`@builtin_glue_empty(@builtin_i0, family, evidence, base)` は型 `Glue<A>(@builtin_i0, family, evidence)` の値を構成します。端点を表すプリミティブ `@builtin_i0` を直接指定してください。変数名が `i0` であることだけでは、面が空であることを証明できません。コンパイラは `family: pure fn(I) -> Type`、`evidence: fn(i: I) -> Equiv<family(i), A>`、`base: A` を検査します。空の面には壁がないため、同値写像は適用されません。
+
+射影を繰り返すと、同じ基底値を何度も取り出せます。そのため、`@builtin_glue_empty` は基底値がアフィン型の値または排他的借用の場合、エラー `E405` で拒否します。
+
+`@builtin_unglue(g)` は検査済みの値 `g` から型 `A` の大域的な基底値を取り出します。`Glue` 型以外の引数を渡すとエラー `E0444` が発生します。この実行規則では空でない面上のグラフは構成できません。カーネルは未検査の `Glue` 項を受理しません。
+
 ### オープンな `@builtin_*` 名前空間 {#the-open-builtin-namespace}
 
-（上記の明示的な 6 つの区間行を除く）`builtin_` で始まる名前を持つ式位置の呼び出し
-はすべて、オープンな `@builtin_*` 名前空間（`verum_ast::meta_fn::is_builtin_namespace`）
-に属します。その意味論と結果型は、`REGISTRY` 内の固定アリティ行ではなく、標準
-ライブラリの宣言箇所に由来します。
+`@builtin_*` 名前空間には、上記の登録済みの区間演算と `Glue` 演算が含まれます。`REGISTRY` に登録されていない名前には、標準ライブラリの宣言と専用の型付け規則が適用されます。以下のキュービカル演算にはそれぞれ固有の規則があります。
 
-この名前空間にあるいくつかのキュービカルプリミティブには、専用の型チェッカ規則が
-適用されます：
-
-- `@builtin_unglue(g)` — キュービカル `Glue` 値をそのキャリア型へ除去します
-  （引数 1 つ。`Glue` 以外の引数は `E0444` で失敗します）。
 - `@builtin_hcomp(phi, walls, base)` — 区間範囲 `phi: Interval`、壁族
   `Interval -> A`、および基底証人 `base: A` に対する同質合成（homogeneous
   composition）を行います（引数 3 つ）。
@@ -495,7 +495,7 @@ meta fn describe<T>() using [TypeInfo] {
 | `project_git_revision()` | `() -> Text` | `""` | `@project_git_revision` は `E0410`（メタ組み込みのみ） |
 | `project_build_time_ms()` | `() -> UInt` | `0` | `@project_build_time_ms` は `E0410`（メタ組み込みのみ） |
 
-## 完全なレジストリ一覧（全 66 行 ＋ `@builtin_*`） {#complete-registry-summary-all-66-rows-builtin}
+## 完全なレジストリ一覧 {#complete-registry-summary-all-66-rows-builtin}
 
 以下の各エントリは `crates/verum_ast/src/meta_fn.rs::REGISTRY` と厳密に一致します。
 **未実装** と記された行は呼び出し時に `E0442` で拒否されます。
@@ -509,7 +509,9 @@ meta fn describe<T>() using [TypeInfo] {
 | `@builtin_interval_meet` | `Exact(2)` | `[Interval, Interval]` | なし | `Interval` | 実装済み |
 | `@builtin_interval_join` | `Exact(2)` | `[Interval, Interval]` | なし | `Interval` | 実装済み |
 | `@builtin_interval_eq` | `Exact(2)` | `[Interval, Interval]` | なし | `Bool` | 実装済み |
-| `@builtin_*`（オープン名前空間） | 宣言定義 | 宣言定義 | なし | 宣言定義 | 実装済み |
+| `@builtin_glue_empty` | `Exact(4)` | `[Interval, Any, Any, Any]` | なし | `Glue<A>(@builtin_i0, family, evidence)` | 実装済み |
+| `@builtin_unglue` | `Exact(1)` | `[Any]` | なし | `A` | 実装済み |
+| `@builtin_*`（オープン名前空間） | 宣言定義 | 宣言定義 | なし | 宣言定義 | 宣言定義 |
 | `@error` | `Exact(1)` | `[TextLiteral]` | あり | `!` (`E0445`) | 実装済み |
 | `@warning` | `Exact(1)` | `[TextLiteral]` | あり | `()` | 実装済み |
 | `@stringify` | `Exact(1)` | `[Any]` | あり | `Text` | 実装済み |

@@ -4,7 +4,7 @@ title: 标准库概览
 description: "统一连贯的 Verum 标准库——按 9 环依赖层次组织的 53 个核心模块、快速任务索引、语义类型与运行时可用性。"
 locale: "zh"
 canonicalId: "stdlib/overview"
-canonicalSha256: "fb1f6bbc39176e71"
+canonicalSha256: "e7fc2eed554f78f4"
 slug: "/zh/docs/stdlib/overview"
 ---
 
@@ -284,7 +284,7 @@ python3 scripts/ci/check_core_rings.py
 
 | 模块 | 部分降级子树 | 当前状态 |
 | --- | --- | --- |
-| [`core.math`](/zh/docs/stdlib/math) | `core.math.cubical` (`@builtin_unglue`) | 立方体类型论接口表面可编译；`@builtin_unglue` 提取的运行时降级仍为部分实现。 |
+| [`core.math`](/zh/docs/stdlib/math) | [`core.math.cubical`](/zh/docs/reference/meta-functions#empty-face-glue) | 在空面上，`@builtin_glue_empty` 保存全局基值，`@builtin_unglue` 返回该值。不支持在非空面上构造。 |
 | [`core.net`](/zh/docs/stdlib/net) | `core.net.quic.transport.batch_io` | 可选的操作系统批量 UDP（`sendmmsg`/`recvmmsg`）快速路径内建函数仍为部分实现；标准的单数据报 QUIC I/O 以纯 Verum 运行。 |
 
 在依赖特定后端路径之前，请查阅[状态约定](/zh/docs/stdlib/status-convention)及各模块的状态面板。

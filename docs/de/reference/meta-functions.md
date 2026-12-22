@@ -4,7 +4,7 @@ title: Metafunktionen
 description: Vollständiges Verzeichnis der `@`-Präfix-Kompilierzeitfunktionen und Compiler-Primitive in Ausdrucksposition.
 locale: "de"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "f6c9b767e53ba4cd"
+canonicalSha256: "56ea6db9093a4dc1"
 slug: "/de/docs/reference/meta-functions"
 ---
 
@@ -124,19 +124,18 @@ geprüften `Interval`-Operanden ausgeführt:
   das Infimum (`i ∧ j`) und Supremum (`i ∨ j`) im De-Morgan-Verband.
 - `@builtin_interval_eq(i, j)` vergleicht zwei Intervallterme auf Gleichheit.
 
+### `Glue` auf der leeren Seite {#empty-face-glue}
+
+`@builtin_glue_empty(@builtin_i0, family, evidence, base)` erzeugt einen Wert vom Typ `Glue<A>(@builtin_i0, family, evidence)`. Geben Sie den primitiven Endpunkt `@builtin_i0` direkt an. Eine Variable namens `i0` beweist nicht, dass die Seite leer ist. Der Compiler prüft `family: pure fn(I) -> Type`, `evidence: fn(i: I) -> Equiv<family(i), A>` und `base: A`. Auf der leeren Seite gibt es keine Wände, daher wird keine Abbildung der Äquivalenz angewendet.
+
+Die Projektion kann denselben Basiswert mehrfach zurückgeben. Deshalb weist `@builtin_glue_empty` einen affinen Basiswert oder eine exklusive Ausleihe mit dem Fehler `E405` zurück.
+
+`@builtin_unglue(g)` gibt den globalen Basiswert vom Typ `A` aus dem geprüften Wert `g` zurück. Ein Argument außerhalb von `Glue` führt zum Fehler `E0444`. Diese Laufzeitregel erlaubt keine Konstruktion von Graphen auf nichtleeren Seiten. Der Kern weist ungeprüfte `Glue`-Terme zurück.
+
 ### Der offene `@builtin_*`-Namensraum {#the-open-builtin-namespace}
 
-Jeder Aufruf in Ausdrucksposition, dessen Name mit `builtin_` beginnt
-(außerhalb der sechs expliziten Intervallzeilen oben), gehört zum offenen
-`@builtin_*`-Namensraum (`verum_ast::meta_fn::is_builtin_namespace`). Seine
-Semantik und sein Ergebnistyp stammen von seiner Deklarationsstelle in der
-Standardbibliothek statt aus einer festen Stelligkeitszeile in `REGISTRY`.
+Der Namensraum `@builtin_*` umfasst die oben registrierten Intervall- und `Glue`-Operationen. Bei Namen ohne Eintrag in `REGISTRY` verwendet der Compiler die Deklaration aus der Standardbibliothek und die jeweiligen Typisierungsregeln. Für die folgenden kubischen Operationen gelten eigene Regeln.
 
-Mehrere kubische Primitive in diesem Namensraum tragen dedizierte
-Typprüfer-Regeln:
-
-- `@builtin_unglue(g)` — eliminiert einen kubischen `Glue`-Wert auf seinen
-  Trägertyp (1 Argument; Nicht-`Glue`-Argumente schlagen mit `E0444` fehl).
 - `@builtin_hcomp(phi, walls, base)` — homogene Komposition über eine
   Intervallausdehnung `phi: Interval`, eine Wandfamilie `Interval -> A` und
   einen Basiszeugen `base: A` (3 Argumente).
@@ -520,7 +519,7 @@ Build-Zeit):
 | `project_git_revision()` | `() -> Text` | `""` | `E0410` als `@project_git_revision` (nur Meta-Builtin) |
 | `project_build_time_ms()` | `() -> UInt` | `0` | `E0410` als `@project_build_time_ms` (nur Meta-Builtin) |
 
-## Vollständige Registerübersicht (alle 66 Zeilen + `@builtin_*`) {#complete-registry-summary-all-66-rows-builtin}
+## Vollständige Registerübersicht {#complete-registry-summary-all-66-rows-builtin}
 
 Jeder nachstehende Eintrag entspricht wörtlich
 `crates/verum_ast/src/meta_fn.rs::REGISTRY`. Mit **Nicht implementiert**
@@ -535,7 +534,9 @@ gekennzeichnete Zeilen werden beim Aufruf mit `E0442` abgelehnt.
 | `@builtin_interval_meet` | `Exact(2)` | `[Interval, Interval]` | nein | `Interval` | Implementiert |
 | `@builtin_interval_join` | `Exact(2)` | `[Interval, Interval]` | nein | `Interval` | Implementiert |
 | `@builtin_interval_eq` | `Exact(2)` | `[Interval, Interval]` | nein | `Bool` | Implementiert |
-| `@builtin_*` (offener Namensraum) | deklarationsdefiniert | deklarationsdefiniert | nein | deklarationsdefiniert | Implementiert |
+| `@builtin_glue_empty` | `Exact(4)` | `[Interval, Any, Any, Any]` | nein | `Glue<A>(@builtin_i0, family, evidence)` | Implementiert |
+| `@builtin_unglue` | `Exact(1)` | `[Any]` | nein | `A` | Implementiert |
+| `@builtin_*` (offener Namensraum) | deklarationsdefiniert | deklarationsdefiniert | nein | deklarationsdefiniert | deklarationsdefiniert |
 | `@error` | `Exact(1)` | `[TextLiteral]` | ja | `!` (`E0445`) | Implementiert |
 | `@warning` | `Exact(1)` | `[TextLiteral]` | ja | `()` | Implementiert |
 | `@stringify` | `Exact(1)` | `[Any]` | ja | `Text` | Implementiert |

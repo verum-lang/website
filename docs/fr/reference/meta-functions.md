@@ -4,7 +4,7 @@ title: Méta-fonctions
 description: Registre complet des fonctions de compilation préfixées par @ et des primitives du compilateur en position d’expression.
 locale: "fr"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "f6c9b767e53ba4cd"
+canonicalSha256: "56ea6db9093a4dc1"
 slug: "/fr/docs/reference/meta-functions"
 ---
 
@@ -125,19 +125,18 @@ cubique avec des opérandes `Interval` vérifiés :
   du treillis de De Morgan.
 - `@builtin_interval_eq(i, j)` compare deux termes d’intervalle pour l’égalité.
 
+### `Glue` sur la face vide {#empty-face-glue}
+
+`@builtin_glue_empty(@builtin_i0, family, evidence, base)` construit une valeur de type `Glue<A>(@builtin_i0, family, evidence)`. Passez directement la primitive `@builtin_i0`. Une variable nommée `i0` ne prouve pas que la face est vide. Le compilateur vérifie `family: pure fn(I) -> Type`, `evidence: fn(i: I) -> Equiv<family(i), A>` et `base: A`. La face vide n’a aucune paroi, donc aucune application de l’équivalence n’est évaluée.
+
+Plusieurs projections peuvent restituer la même valeur de base. C’est pourquoi `@builtin_glue_empty` refuse une base affine ou un emprunt exclusif avec l’erreur `E405`.
+
+`@builtin_unglue(g)` renvoie la valeur de base globale de type `A` contenue dans la valeur vérifiée `g`. Un argument qui n’est pas de type `Glue` déclenche l’erreur `E0444`. Cette règle d’exécution ne permet pas de construire des graphes sur des faces non vides. Le noyau rejette les termes `Glue` non vérifiés.
+
 ### L’espace de noms ouvert `@builtin_*` {#the-open-builtin-namespace}
 
-Tout appel en position d’expression dont le nom commence par `builtin_` (en
-dehors des six lignes explicites d’intervalle ci-dessus) appartient à l’espace de
-noms ouvert `@builtin_*` (`verum_ast::meta_fn::is_builtin_namespace`). Sa
-sémantique et son type résultat proviennent de son site de déclaration dans la
-bibliothèque standard plutôt que d’une ligne d’arité fixe dans `REGISTRY`.
+L’espace de noms `@builtin_*` comprend les opérations sur les intervalles et sur `Glue` enregistrées ci-dessus. Pour les noms absents de `REGISTRY`, le compilateur utilise la déclaration de la bibliothèque standard et les règles de typage spécifiques. Les opérations cubiques suivantes ont leurs propres règles.
 
-Plusieurs primitives cubiques de cet espace de noms disposent de règles dédiées
-dans le vérificateur de types :
-
-- `@builtin_unglue(g)` — élimine une valeur cubique `Glue` vers son type
-  porteur (1 argument ; les arguments autres que `Glue` échouent avec `E0444`).
 - `@builtin_hcomp(phi, walls, base)` — composition homogène sur une étendue
   d’intervalle `phi: Interval`, une famille de parois `Interval -> A` et un
   témoin de base `base: A` (3 arguments).
@@ -521,7 +520,7 @@ déterministes pour les compilations reproductibles (`--no-version-stamp` produi
 | `project_git_revision()` | `() -> Text` | `""` | `E0410` comme `@project_git_revision` (méta-fonction intégrée uniquement) |
 | `project_build_time_ms()` | `() -> UInt` | `0` | `E0410` comme `@project_build_time_ms` (méta-fonction intégrée uniquement) |
 
-## Récapitulatif complet du registre (les 66 entrées + `@builtin_*`) {#complete-registry-summary-all-66-rows-builtin}
+## Récapitulatif complet du registre {#complete-registry-summary-all-66-rows-builtin}
 
 Chaque entrée ci-dessous correspond mot pour mot à
 `crates/verum_ast/src/meta_fn.rs::REGISTRY`. Les lignes marquées **Non
@@ -536,7 +535,9 @@ implémentée** sont refusées avec `E0442` au moment de l’appel.
 | `@builtin_interval_meet` | `Exact(2)` | `[Interval, Interval]` | non | `Interval` | Implémentée |
 | `@builtin_interval_join` | `Exact(2)` | `[Interval, Interval]` | non | `Interval` | Implémentée |
 | `@builtin_interval_eq` | `Exact(2)` | `[Interval, Interval]` | non | `Bool` | Implémentée |
-| `@builtin_*` (espace de noms ouvert) | défini par déclaration | défini par déclaration | non | défini par déclaration | Implémentée |
+| `@builtin_glue_empty` | `Exact(4)` | `[Interval, Any, Any, Any]` | non | `Glue<A>(@builtin_i0, family, evidence)` | Implémentée |
+| `@builtin_unglue` | `Exact(1)` | `[Any]` | non | `A` | Implémentée |
+| `@builtin_*` (espace de noms ouvert) | défini par déclaration | défini par déclaration | non | défini par déclaration | défini par déclaration |
 | `@error` | `Exact(1)` | `[TextLiteral]` | oui | `!` (`E0445`) | Implémentée |
 | `@warning` | `Exact(1)` | `[TextLiteral]` | oui | `()` | Implémentée |
 | `@stringify` | `Exact(1)` | `[Any]` | oui | `Text` | Implémentée |

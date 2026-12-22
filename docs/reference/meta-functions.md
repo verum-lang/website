@@ -117,19 +117,18 @@ checked `Interval` operands:
   De Morgan lattice meet (`i ∧ j`) and join (`i ∨ j`).
 - `@builtin_interval_eq(i, j)` compares two interval terms for equality.
 
+### `Glue` on the empty face {#empty-face-glue}
+
+`@builtin_glue_empty(@builtin_i0, family, evidence, base)` constructs a value of `Glue<A>(@builtin_i0, family, evidence)`. Pass the primitive endpoint directly. A variable named `i0` cannot establish that the face is empty. The compiler checks `family: pure fn(I) -> Type`, `evidence: fn(i: I) -> Equiv<family(i), A>` and `base: A`. There are no walls on this face, so no equivalence map runs.
+
+Repeated projections can return the same base. To preserve ownership, `@builtin_glue_empty` rejects an affine base or an exclusive borrow with `E405`.
+
+`@builtin_unglue(g)` returns the global base of type `A` stored in the checked value `g`. Passing a value outside `Glue` raises `E0444`. This runtime rule does not construct graphs on nonempty faces or admit unchecked `Glue` terms in the kernel.
+
 ### The open `@builtin_*` namespace
 
-Any expression-position call whose name begins with `builtin_` (outside the
-six explicit interval rows above) belongs to the open `@builtin_*` namespace
-(`verum_ast::meta_fn::is_builtin_namespace`). Its semantics and result type
-come from its standard-library declaration site rather than a fixed arity row
-in `REGISTRY`.
+The `@builtin_*` namespace includes the registered interval and `Glue` operations above. For names without an entry in `REGISTRY`, the compiler uses the standard-library declaration and any dedicated typing rule. The following cubical operations have their own rules.
 
-Several cubical primitives in this namespace carry dedicated type-checker
-rules:
-
-- `@builtin_unglue(g)` — eliminates a cubical `Glue` value to its carrier type
-  (1 argument; non-`Glue` arguments fail with `E0444`).
 - `@builtin_hcomp(phi, walls, base)` — homogeneous composition over an interval
   extent `phi: Interval`, wall family `Interval -> A`, and base witness `base: A`
   (3 arguments).
@@ -500,7 +499,7 @@ and build timestamp) with deterministic fallbacks for reproducible builds
 | `project_git_revision()` | `() -> Text` | `""` | `E0410` as `@project_git_revision` (meta builtin only) |
 | `project_build_time_ms()` | `() -> UInt` | `0` | `E0410` as `@project_build_time_ms` (meta builtin only) |
 
-## Complete registry summary (all 66 rows + `@builtin_*`)
+## Complete registry summary {#complete-registry-summary-all-66-rows-builtin}
 
 Every entry below matches `crates/verum_ast/src/meta_fn.rs::REGISTRY` verbatim.
 Rows marked **Unimplemented** are refused with `E0442` at call time.
@@ -514,7 +513,9 @@ Rows marked **Unimplemented** are refused with `E0442` at call time.
 | `@builtin_interval_meet` | `Exact(2)` | `[Interval, Interval]` | no | `Interval` | Implemented |
 | `@builtin_interval_join` | `Exact(2)` | `[Interval, Interval]` | no | `Interval` | Implemented |
 | `@builtin_interval_eq` | `Exact(2)` | `[Interval, Interval]` | no | `Bool` | Implemented |
-| `@builtin_*` (open namespace) | declaration-defined | declaration-defined | no | declaration-defined | Implemented |
+| `@builtin_glue_empty` | `Exact(4)` | `[Interval, Any, Any, Any]` | no | `Glue<A>(@builtin_i0, family, evidence)` | Implemented |
+| `@builtin_unglue` | `Exact(1)` | `[Any]` | no | `A` | Implemented |
+| `@builtin_*` (open namespace) | declaration-defined | declaration-defined | no | declaration-defined | declaration-defined |
 | `@error` | `Exact(1)` | `[TextLiteral]` | yes | `!` (`E0445`) | Implemented |
 | `@warning` | `Exact(1)` | `[TextLiteral]` | yes | `()` | Implemented |
 | `@stringify` | `Exact(1)` | `[Any]` | yes | `Text` | Implemented |

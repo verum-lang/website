@@ -4,7 +4,7 @@ title: "Présentation de la bibliothèque standard"
 description: "Une bibliothèque standard Verum cohérente — 53 modules de base organisés en une hiérarchie de dépendances à 9 anneaux, index rapide des tâches, types sémantiques et disponibilité selon les profils d’exécution."
 locale: "fr"
 canonicalId: "stdlib/overview"
-canonicalSha256: "fb1f6bbc39176e71"
+canonicalSha256: "e7fc2eed554f78f4"
 slug: "/fr/docs/stdlib/overview"
 ---
 
@@ -284,7 +284,7 @@ Abaissements d’exécution encore partiels :
 
 | Module | Sous-arborescence partielle | Statut actuel |
 | --- | --- | --- |
-| [`core.math`](/fr/docs/stdlib/math) | `core.math.cubical` (`@builtin_unglue`) | La surface de théorie des types cubique compile ; l’abaissement à l’exécution pour l’extraction `@builtin_unglue` reste partiel. |
+| [`core.math`](/fr/docs/stdlib/math) | [`core.math.cubical`](/fr/docs/reference/meta-functions#empty-face-glue) | Sur la face vide, `@builtin_glue_empty` conserve la valeur de base globale et `@builtin_unglue` la renvoie. La construction sur une face non vide n’est pas prise en charge. |
 | [`core.net`](/fr/docs/stdlib/net) | `core.net.quic.transport.batch_io` | Les intrinsèques optionnelles d’accélération UDP par lots (`sendmmsg`/`recvmmsg`) restent partielles ; les E/S QUIC standard par datagramme unique s’exécutent en Verum pur. |
 
 Consultez la [convention de statut](/fr/docs/stdlib/status-convention) et le panneau de statut de chaque module avant de dépendre d’un chemin de backend particulier.

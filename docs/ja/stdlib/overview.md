@@ -4,7 +4,7 @@ title: 標準ライブラリ概要
 description: 1 つの一貫した Verum 標準ライブラリ — 9 リングの依存階層に整理された 53 のコアモジュール、タスク別クイックインデックス、セマンティック型、およびランタイム可用性。
 locale: "ja"
 canonicalId: "stdlib/overview"
-canonicalSha256: "fb1f6bbc39176e71"
+canonicalSha256: "e7fc2eed554f78f4"
 slug: "/ja/docs/stdlib/overview"
 ---
 
@@ -284,7 +284,7 @@ python3 scripts/ci/check_core_rings.py
 
 | モジュール | 部分的なサブツリー | 現在のステータス |
 | --- | --- | --- |
-| [`core.math`](/ja/docs/stdlib/math) | `core.math.cubical`（`@builtin_unglue`） | キュービカル型理論サーフェスはコンパイルされますが、`@builtin_unglue` 抽出のランタイムローワリングは一部未完のままです。 |
+| [`core.math`](/ja/docs/stdlib/math) | [`core.math.cubical`](/ja/docs/reference/meta-functions#empty-face-glue) | 空の面では `@builtin_glue_empty` が大域的な基底値を保存し、`@builtin_unglue` がその値を返します。空でない面での構成には対応していません。 |
 | [`core.net`](/ja/docs/stdlib/net) | `core.net.quic.transport.batch_io` | オプションの OS バッチ UDP（`sendmmsg`/`recvmmsg`）高速パス組み込み関数は一部未完のままですが、標準の単一データグラム QUIC I/O は純粋 Verum で動作します。 |
 
 特定のバックエンドパスに依存する前に、[ステータス規約](/ja/docs/stdlib/status-convention)および各モジュールのステータスパネルを確認してください。

@@ -4,7 +4,7 @@ title: Überblick über die Standardbibliothek
 description: "Eine kohärente Verum-Standardbibliothek — 53 Kernmodule in einer 9-Ringe-Abhängigkeitshierarchie, schneller Aufgabenindex, semantische Typen und Laufzeitverfügbarkeit."
 locale: "de"
 canonicalId: "stdlib/overview"
-canonicalSha256: "fb1f6bbc39176e71"
+canonicalSha256: "e7fc2eed554f78f4"
 slug: "/de/docs/stdlib/overview"
 ---
 
@@ -284,7 +284,7 @@ Verbleibende partielle Laufzeit-Lowerings:
 
 | Modul | Partieller Teilbaum | Aktueller Status |
 | --- | --- | --- |
-| [`core.math`](/de/docs/stdlib/math) | `core.math.cubical` (`@builtin_unglue`) | Oberfläche für kubische Typtheorie kompiliert; Laufzeit-Lowering für `@builtin_unglue`-Extraktion bleibt partiell. |
+| [`core.math`](/de/docs/stdlib/math) | [`core.math.cubical`](/de/docs/reference/meta-functions#empty-face-glue) | Auf der leeren Seite speichert `@builtin_glue_empty` den globalen Basiswert und `@builtin_unglue` gibt ihn zurück. Die Konstruktion auf einer nichtleeren Seite wird nicht unterstützt. |
 | [`core.net`](/de/docs/stdlib/net) | `core.net.quic.transport.batch_io` | Optionale OS-Batch-UDP-Fast-Path-Intrinsics (`sendmmsg`/`recvmmsg`) bleiben partiell; reguläre Einzel-Datagramm-QUIC-I/O läuft in reinem Verum. |
 
 Konsultieren Sie die [Statuskonvention](/de/docs/stdlib/status-convention) und das Statuspanel des jeweiligen Moduls, bevor Sie sich auf einen bestimmten Backend-Pfad verlassen.

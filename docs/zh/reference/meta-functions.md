@@ -4,7 +4,7 @@ title: 元函数
 description: "`@` 前缀编译期函数与表达式位置编译器原语的完整注册表。"
 locale: "zh"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "f6c9b767e53ba4cd"
+canonicalSha256: "56ea6db9093a4dc1"
 slug: "/zh/docs/reference/meta-functions"
 ---
 
@@ -101,13 +101,18 @@ type Buffer is [Byte; @const(64 * 4)];
 - `@builtin_interval_meet(i, j)` 与 `@builtin_interval_join(i, j)` 计算德摩根格交（`i ∧ j`）与并（`i ∨ j`）。
 - `@builtin_interval_eq(i, j)` 比较两个区间项是否相等。
 
+### 空面上的 `Glue` {#empty-face-glue}
+
+`@builtin_glue_empty(@builtin_i0, family, evidence, base)` 构造类型为 `Glue<A>(@builtin_i0, family, evidence)` 的值。请直接传入端点原语 `@builtin_i0`。变量名为 `i0` 并不能证明该面为空。编译器检查 `family: pure fn(I) -> Type`、`evidence: fn(i: I) -> Equiv<family(i), A>` 和 `base: A`。空面没有侧壁，因此不会调用等价映射。
+
+多次投影可以取回同一个基值。因此，若基值为仿射类型的值或独占借用，`@builtin_glue_empty` 会报错 `E405`。
+
+`@builtin_unglue(g)` 从已检查的值 `g` 中取出类型为 `A` 的全局基值。传入非 `Glue` 类型的参数会触发错误 `E0444`。这条运行时规则不支持在非空面上构造图。内核会拒绝未经检查的 `Glue` 项。
+
 ### 开放的 `@builtin_*` 命名空间 {#the-open-builtin-namespace}
 
-任何名称以 `builtin_` 开头的表达式位置调用（除上述六个显式区间条目外）均属于开放的 `@builtin_*` 命名空间（`verum_ast::meta_fn::is_builtin_namespace`）。其语义与结果类型来自其在标准库中的声明位置，而非 `REGISTRY` 中的固定元数条目。
+`@builtin_*` 命名空间包含上文已注册的区间运算和 `Glue` 运算。对于 `REGISTRY` 中没有条目的名称，编译器会使用标准库中的声明及相应的类型检查规则。以下立方运算各有专门的规则。
 
-该命名空间中的若干立方原语带有专门的类型检查规则：
-
-- `@builtin_unglue(g)` — 将立方 `Glue` 值消去为其载体类型（1 个参数；非 `Glue` 参数会触发 `E0444` 错误）。
 - `@builtin_hcomp(phi, walls, base)` — 在区间范围 `phi: Interval`、壁面族 `Interval -> A` 与底面见证 `base: A` 上执行齐次复合（3 个参数）。
 - `@builtin_path_app(p, i)` — 在 `i: Interval` 处应用立方 `Path` `p`（2 个参数）。
 - `@builtin_transport(p, x)` — 沿类型路径 `p` 传输 `x`（2 个参数）。
@@ -424,7 +429,7 @@ meta fn describe<T>() using [TypeInfo] {
 | `project_git_revision()` | `() -> Text` | `""` | `@project_git_revision` 报 `E0410`（仅限元内置函数） |
 | `project_build_time_ms()` | `() -> UInt` | `0` | `@project_build_time_ms` 报 `E0410`（仅限元内置函数） |
 
-## 完整注册表汇总（全部 66 行 + `@builtin_*`） {#complete-registry-summary-all-66-rows-builtin}
+## 完整注册表汇总 {#complete-registry-summary-all-66-rows-builtin}
 
 下表中的每一项均与 `crates/verum_ast/src/meta_fn.rs::REGISTRY` 完全一致。标记为**未实现**的行在调用时会报错 `E0442` 并被拒绝。
 
@@ -437,7 +442,9 @@ meta fn describe<T>() using [TypeInfo] {
 | `@builtin_interval_meet` | `Exact(2)` | `[Interval, Interval]` | 否 | `Interval` | 已实现 |
 | `@builtin_interval_join` | `Exact(2)` | `[Interval, Interval]` | 否 | `Interval` | 已实现 |
 | `@builtin_interval_eq` | `Exact(2)` | `[Interval, Interval]` | 否 | `Bool` | 已实现 |
-| `@builtin_*`（开放命名空间） | 由声明定义 | 由声明定义 | 否 | 由声明定义 | 已实现 |
+| `@builtin_glue_empty` | `Exact(4)` | `[Interval, Any, Any, Any]` | 否 | `Glue<A>(@builtin_i0, family, evidence)` | 已实现 |
+| `@builtin_unglue` | `Exact(1)` | `[Any]` | 否 | `A` | 已实现 |
+| `@builtin_*`（开放命名空间） | 由声明定义 | 由声明定义 | 否 | 由声明定义 | 由声明定义 |
 | `@error` | `Exact(1)` | `[TextLiteral]` | 是 | `!`（`E0445`） | 已实现 |
 | `@warning` | `Exact(1)` | `[TextLiteral]` | 是 | `()` | 已实现 |
 | `@stringify` | `Exact(1)` | `[Any]` | 是 | `Text` | 已实现 |

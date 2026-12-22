@@ -4,7 +4,7 @@ title: Огляд стандартної бібліотеки
 description: "Єдина узгоджена стандартна бібліотека Verum — 53 основні модулі, організовані в 9-кільцеву ієрархію залежностей, швидкий покажчик завдань, семантичні типи та доступність середовища виконання."
 locale: "uk"
 canonicalId: "stdlib/overview"
-canonicalSha256: "fb1f6bbc39176e71"
+canonicalSha256: "e7fc2eed554f78f4"
 slug: "/uk/docs/stdlib/overview"
 ---
 
@@ -284,7 +284,7 @@ python3 scripts/ci/check_core_rings.py
 
 | Модуль | Часткове піддерево | Поточний стан |
 | --- | --- | --- |
-| [`core.math`](/uk/docs/stdlib/math) | `core.math.cubical` (`@builtin_unglue`) | Поверхня кубічної теорії типів компілюється; зниження часу виконання для вилучення `@builtin_unglue` залишається частковим. |
+| [`core.math`](/uk/docs/stdlib/math) | [`core.math.cubical`](/uk/docs/reference/meta-functions#empty-face-glue) | На порожній грані `@builtin_glue_empty` зберігає глобальне базове значення, а `@builtin_unglue` повертає його. Побудова на непорожній грані не підтримується. |
 | [`core.net`](/uk/docs/stdlib/net) | `core.net.quic.transport.batch_io` | Необов'язкові інтринсики швидкого шляху пакетного UDP-вводу-виводу ОС (`sendmmsg`/`recvmmsg`) залишаються частковими; стандартний однодейтаграмний I/O QUIC працює чистою мовою Verum. |
 
 Перш ніж покладатися на конкретний бекенд-шлях, ознайомтеся з [конвенцією статусів](/uk/docs/stdlib/status-convention) і панеллю статусу кожного модуля.
