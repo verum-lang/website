@@ -1,108 +1,113 @@
 ---
 id: "page:/de/blog/verum-examined"
 slug: "/de/blog/verum-examined"
-title: "Verum im Detail: Programmintention prüfbar machen"
-description: "KI-Agenten erleichtern die gemeinsame Erstellung von Code, Tests und Erklärungen. Sie erleichtern es aber auch, dass dasselbe Missverständnis in allen dreien auftritt. Eine überzeugende Erklärung und eine grüne Testsuite"
+title: "Was kann Verum über eine Portnummer beweisen?"
+description: "Ein Verum-Skript deckt einen Fehler an der Grenze 65535 auf. Am selben Beispiel sehen Sie, was Tests, Verträge und die erneute Prüfung eines Beweises leisten."
 tags: ["design", "philosophy", "verification", "llm", "types", "memory"]
 locale: "de"
 canonicalId: "page:/blog/verum-examined"
-canonicalSha256: "d9026aa5a4b5bc8a"
+canonicalSha256: "07235fad4d65bb11"
 ---
 
-# Verum im Detail: Programmintention prüfbar machen {#verum-examined-making-program-intent-checkable}
+# Was kann Verum über eine Portnummer beweisen? {#verum-examined-making-program-intent-checkable}
 
-*Veröffentlicht 2026-04-17 · Verum Team*
+[Verum-Entwicklerblog](/de/blog) · 1 / 3 · *Veröffentlicht 2026-04-17 · Verum Team*
 
-KI-Agenten erleichtern die gemeinsame Erstellung von Code, Tests und Erklärungen. Sie erleichtern es aber auch, dass dasselbe Missverständnis in allen dreien auftritt. Eine überzeugende Erklärung und eine grüne Testsuite können mit einer Implementierung übereinstimmen und zugleich der Anforderung widersprechen.
+Ein Kollege ändert die Prüfung der Konfiguration. In der Entwicklung startet der Server weiterhin auf Port 443. Ein Kunde kann denselben Dienst auf Port 65535 plötzlich nicht mehr bereitstellen. Beide Teams haben mit ihrem gewohnten Port getestet. Wie hätte man den Unterschied vor der Auslieferung bemerken können?
 
-Verum ist eine Sprachplattform, die rund um eine praktische Antwort darauf entwickelt wird: mehr von der Intention eines Programms in Formen zu bringen, die Werkzeuge prüfen können, und die Aussagekraft jedes Ergebnisses explizit zu machen. Systemprogrammierung, Verträge, Theoremdeklarationen, Architekturanalyse und Beweis-Replay gehören in einen zusammenhängenden Workflow.
+Unser Dienst soll auf **einem festen Port von 1 bis einschließlich 65535** lauschen. Auf manchen Systemen kann man mit dem Wert null das Betriebssystem einen freien Port wählen lassen. Diese Möglichkeit schließen wir aus, weil die Clients die Adresse im Voraus kennen müssen.
 
-Das ist die Richtung der Plattform. Es ist keine Behauptung, dass jedes Verum-Programm, jede Standardbibliotheks-Operation, jedes Backend oder jeder mathematische Korpus bereits verifiziert sei. Verum zu verstehen bedeutet, sowohl seine Mechanismen als auch die Grenzen zwischen ihnen zu verstehen.
+## Mit einem Skript beginnen {#a-language-surface-that-exposes-intent}
 
-## Eine Sprachoberfläche, die Intention offenlegt {#a-language-surface-that-exposes-intent}
-
-Verum verwendet Records, Varianten, Protokolle, Funktionen, Module und explizite Abhängigkeiten. Ein Record wird mit `type … is` eingeführt, eine Protokollimplementierung mit `implement` und eine Modulabhängigkeit mit `mount`. Compile-Time-Attribute nutzen `@`; es gibt kein Makroaufruf-Suffix im Rust-Stil.
-
-Die [Grammatik](https://github.com/verum-lang/verum/blob/main/grammar/verum.ebnf) ist die Syntaxreferenz. Sie ist präziser als der Slogan, Verum habe nur drei Schlüsselwörter: `let`, `fn` und `is` bilden das Kernvokabular, doch weitere Kontrollfluss- und sonstige Wörter sind an bestimmten Positionen reserviert. Eine vertraute Schreibweise aus einer anderen Sprache ist nicht automatisch gültiges Verum.
-
-Das Gestaltungsprinzip ist semantische Ehrlichkeit. Ein Name soll ein Konzept erklären; eine Annotation soll eine nachvollziehbare Verpflichtung erzeugen; eine Diagnose soll benennen, was fehlgeschlagen ist. Dies ist ein Maßstab, an dem die Implementierung getestet werden muss, keine Garantie, die man schon durch das Aussprechen des Prinzips erhält.
-
-## Typen und Verträge machen Anforderungen inspizierbar {#types-and-contracts-make-requirements-inspectable}
-
-Eine Verfeinerung (Refinement) fügt einem Typ ein Prädikat hinzu. Beispielsweise kann ein Portwert seinen zulässigen Bereich mitführen:
+Verum ist auch eine Skriptsprache. Speichern Sie diesen Code als `port.vr`. Die Zeile mit `#!` muss ganz am Anfang stehen.
 
 ```verum
-type Port is Int { 1 <= self && self <= 65535 };
+#!/usr/bin/env verum
+fn valid_port(n: Int) -> Bool { n > 0 && n < 65536 }
+assert(!valid_port(0));
+assert(valid_port(1));
+assert(valid_port(443));
+assert(valid_port(65535));
+assert(!valid_port(65536));
+print("ports checked");
+```
 
-fn preserve_port(port: Port) -> Port {
-    port
+```bash
+verum port.vr
+```
+
+Bei Erfolg gibt das Skript `ports checked` aus und endet mit dem Status 0. Jedes `assert` bricht das Skript ab, wenn seine Bedingung falsch ist. Das `!` kehrt den Wahrheitswert um. Die erste Prüfung erwartet also, dass die Funktion die Null ablehnt.
+
+Verum erkennt das Skript an der ersten Zeile und führt die Anweisungen der Reihe nach aus. Ein Projektmanifest und eine `main`-Funktion können Sie sich sparen. Die [Anleitung für Skripte](/de/docs/getting-started/script-mode) erklärt auch, wie Sie Code über die Befehlszeile oder die Standardeingabe übergeben.
+
+Jeder der fünf Fälle erfüllt einen Zweck. Port 443 steht für den Normalfall. An beiden Grenzen prüfen wir je einen zulässigen Wert und seinen unzulässigen Nachbarn. Ändern Sie `n < 65536` in `n < 65535`. Die vierte Prüfung erkennt genau den Fehler, auf den der Kunde gestoßen ist. Stellen Sie den ursprünglichen Vergleich wieder her.
+
+## Die Anforderung als Vertrag formulieren {#types-and-contracts-make-requirements-inspectable}
+
+Speichern Sie die folgende Deklaration in einer eigenen Datei namens `policy.vr`. So können Sie die Funktion unabhängig vom Skript prüfen.
+
+```verum
+fn valid_port(n: Int) -> Bool
+    ensures result == (1 <= n && n <= 65535)
+{
+    n > 0 && n < 65536
 }
 ```
 
-Der nützliche Schritt liegt darin, den Bereich aus verstreuten Kommentaren in eine API zu verlagern. Ob eine bestimmte Verpflichtung entlastet wird, hängt vom Verifikationsmodus, dem unterstützten Ausdrucksfragment und dem beteiligten Beweispfad ab. Ein beliebiges Prädikat über einer Collection, einem fremden Aufruf oder einer rekursiven Funktion wird nicht dadurch entscheidbar, dass es in geschweiften Klammern steht.
+Mit dem Parametertyp `Int` kann die Funktion auch Werte entgegennehmen, die sie ablehnen soll. Der Typ `Bool` sagt dem Aufrufer, wie er die Antwort lesen muss. Die [Nachbedingung](/de/docs/verification/contracts) hinter `ensures` legt genau fest, wann diese Antwort wahr sein muss. Entscheidend ist der Vergleich mit `==`. Die Forderung „Jeder akzeptierte Port liegt im zulässigen Bereich“ würde selbst eine Funktion erfüllen, die alle Ports ablehnt.
 
-Verum bietet außerdem `requires`- und `ensures`-Verträge, Theoremdeklarationen und Taktiken wie `omega`, `simp` und `auto`. Sie stellen verschiedene Möglichkeiten bereit, Verpflichtungen auszudrücken und zu entlasten. Die Namen von Taktiken beschreiben eine Benutzerschnittstelle; sie implizieren nicht dieselben Algorithmen oder dieselbe Vollständigkeit wie gleichnamige Taktiken in einem anderen Beweiser. Siehe [Refinement-Reflection](/de/docs/verification/refinement-reflection) für die unterstützte Verbindung zwischen Funktionsrümpfen und logischen Ausdrücken.
+Der Funktionsrumpf verwendet eine exklusive Obergrenze. Der Vertrag übernimmt die inklusive Grenze aus der Anforderung. Bei der Codeprüfung können Sie den Vertrag direkt mit der Aufgabenstellung abgleichen und dem Verifizierer die Prüfung der beiden Ausdrücke auf Gleichwertigkeit überlassen.
 
-Für Systemcode zählt die arithmetische Interpretation. Ein Theorem über mathematische Ganzzahlen etabliert nicht automatisch das Verhalten einer Maschinenoperation fester Breite. Überlauf, Vorzeichenbehaftetheit, Abschneiden (Truncation) und das gewählte Backend müssen in der jeweiligen Semantik erscheinen. Ebenso benötigt eine Zusicherung über einen Heap eine Eigentümerschafts- und Layout-Semantik, nicht bloß eine ganzzahlige Adresse.
+## Prüfen, ob der Fehler auffällt {#verification-results-have-different-meanings}
 
-## Verifikationsergebnisse haben unterschiedliche Bedeutungen {#verification-results-have-different-meanings}
+```bash
+verum check policy.vr
+verum verify policy.vr
+```
 
-Verum unterstützt Verifikationsstrategien darunter `runtime`, `static`, `formal`, `thorough` und `certified`. Die [Verifikationspipeline](/de/docs/architecture/verification-pipeline) beschreibt deren Implementierung und unterstützte Routen. Die Strategiewahl ist eine Anforderung an die Art der Prüfung; ein stärker klingender Name ist noch kein Nachweis, dass jede angeforderte Verpflichtung behandelt wurde.
+`check` erkennt Syntax- und Typfehler. `verify` untersucht, ob die Nachbedingung für alle Eingaben gilt, die das Modell erfasst. Für die ursprüngliche Funktion `valid_port` sollte der Bericht eine erfüllte Beweisverpflichtung ausweisen. Fehlt der Solver, läuft die Zeit ab oder wurde gar keine Verpflichtung geprüft, bleibt die Frage offen.
 
-Drei Unterscheidungen sind in der Praxis entscheidend:
+Ändern Sie die letzte Ziffer erneut, diesmal **nur im Funktionsrumpf** in `policy.vr`. Lassen Sie `ensures` unverändert. Der Ausdruck hat weiterhin den Typ `Bool`. Jetzt meldet `verify` ein Gegenbeispiel mit `n = 65535` und `result = false`. Sie können es von Hand nachvollziehen. Der Rumpf fragt, ob 65535 kleiner als sich selbst ist, während der Vertrag Gleichheit zulässt. Akzeptiert der Verifizierer beide Varianten, sollten Sie der Ursache nachgehen. Stellen Sie anschließend den ursprünglichen Rumpf wieder her.
 
-| Ergebnis | Was es etabliert | Was weiterhin Evidenz benötigt |
-|---|---|---|
-| Eine Quelldatei wird geparst und typgeprüft | Das akzeptierte Programm erfüllt die ausgeführten Prüfungen | Das beabsichtigte Verhalten, ausgelassene Verträge und Ausführungspfade |
-| Eine Taktik entlastet eine Aussage | Das deklarierte Ziel folgt über diesen Beweissuchpfad und seine Annahmen | Ein abspielbares Zertifikat und die Korrespondenz zur beabsichtigten Anforderung |
-| Ein Kernel akzeptiert ein Beweisartefakt | Die kodierte Aussage folgt unter diesem Kernel und dieser Axiomgrenze | Dass die Aussage die Implementierung und das ausgerollte Artefakt modelliert |
+## Was passiert beim Neuladen der Konfiguration? {#memory-safety-has-an-explicit-cost-model}
 
-Der Compiler selbst trifft diese Unterscheidung: [`ProofSummary`](https://github.com/verum-lang/verum/blob/main/crates/verum_compiler/src/phases/proof_verification.rs) ist Verifikationsmetadaten-Information, kein abspielbares Kernel-Zertifikat. Ein fehlgeschlagener ausgeschriebener Theorembeweis ist auf dem SMT-gestützten Beweispfad ein Kompilierungsfehler; ein zugestandener (admitted) Beweis trägt eine Warnung über einen unvollständigen Beweis. Diese Ausgänge müssen in der Release-Richtlinie unterscheidbar bleiben.
+Die Funktion erhält die Portnummer als Wert. Sie kann auch dann zu Ende laufen, wenn der Dienst direkt nach dem Aufruf die Konfiguration austauscht. Stellen Sie sich nun vor, Sie hätten eine Referenz auf die alte Konfiguration gespeichert und würden nach dem Neuladen darauf zugreifen.
 
-Externes Beweis-Replay liefert eine weitere nützliche Grenze. Verums Lean-Modelle umfassen exakte endliche Wahrscheinlichkeitsgesetze, Zustandsübergänge, Eigentümerschaftsbeziehungen und injektive Kodierungen. Einige verfügen über Adapter, die eingefrorene native Exporte mit dem Modell abgleichen. Das ist konkrete Verifikationsarbeit, doch weder ein Exportformat noch ein erfolgreiches endliches Replay beweist beliebige Quellcode-zu-Maschinencode-Korrektheit. Siehe [Differenzielle Drei-Kernel-Prüfung](/de/docs/architecture/three-kernel-differential) für eine verwandte Unterscheidung: Unabhängige Implementierungen können Abweichungen aufdecken, während Übereinstimmung allein nicht beweist, dass eine gemeinsame Spezifikation richtig ist.
+Verums [CBGR-Verfahren](/de/docs/language/cbgr) verknüpft eine Referenz mit der Generation einer Speicherbelegung und mit Zugriffsrechten. Belegt ein neues Objekt dieselbe Adresse, wird die alte Referenz dadurch nicht wieder gültig. Gewöhnliche `&T`-Referenzen können Prüfungen zur Laufzeit erfordern. Bei `&checked T` muss der Compiler die Sicherheit statisch nachweisen. Mit `&unsafe T` übernehmen Sie selbst diese Verantwortung. Übergeben Sie nur die Portnummer, bleibt die Prüfung unabhängig von der Lebensdauer der Konfiguration.
 
-## Speichersicherheit hat ein explizites Kostenmodell {#memory-safety-has-an-explicit-cost-model}
+## Entscheidung und Ausführung trennen {#dependencies-computation-and-architecture-answer-different-questions}
 
-Verums Referenzvokabular trennt drei Optionen:
+Ein zulässiger Port kann bereits belegt sein. Trennen Sie die Bereichsprüfung vom Code, der den Socket öffnet. Dieser Code benötigt Zugriff auf das Betriebssystem und muss melden können, wenn die Bindung an den Port fehlschlägt. Mit `using [...]` lässt sich angeben, welche Kontextanbieter er dafür braucht.
 
-| Referenzform | Vorgesehene Disziplin |
-|---|---|
-| `&T`, `&mut T` | CBGR (Capability-basierte Generationenreferenzen), mit Laufzeitvalidierung wo erforderlich |
-| `&checked T` | Eine Referenz, deren erforderliche Sicherheitsbedingungen durch Compiler-Analyse nachgewiesen sind |
-| `&unsafe T` | Explizite Verantwortung für Sicherheit außerhalb dieser automatischen Garantien |
+Das erleichtert die Fehlersuche. Die Zahl 65535 können Sie ohne Socket prüfen. Wie der Dienst reagiert, wenn ein anderer Prozess den Port belegt, ermitteln Sie mit einem Integrationstest auf dem Zielsystem.
 
-Generationenidentitäten helfen, veraltete Referenzen aufzuspüren; Capabilities beschreiben zulässige Operationen. Die Compiler-Analyse kann Prüfungen entfernen, wenn die nötigen Bedingungen nachgewiesen sind. Das ist ein technischer Kompromiss zwischen statischem Schließen, Laufzeitprüfung und expliziten unsicheren Grenzen.
+## Dasselbe Skript auf zwei Wegen ausführen {#one-compilation-architecture-separately-validated-executions}
 
-Es ist nicht sinnvoll, einer Referenzform einen universellen Nanosekundenwert zuzuweisen. Das Ergebnis hängt von Target, Optimierung, Zugriffsmuster, Instrumentierung und davon ab, welche Prüfungen tatsächlich verbleiben. Ebenso wenig beweist das Vorhandensein eines CBGR-Typs, dass jedes zeigererzeugende Intrinsic, jeder fremde Aufruf oder jedes AOT-Lowering seine Repräsentation bewahrt. Die [Speichersicherheits-Referenz](/de/docs/language/cbgr) und backend-spezifische Tests sind die passenden Stellen, um eine konkrete Nutzung zu bewerten.
+```bash
+verum run --interp port.vr
+verum run --aot port.vr
+```
 
-## Abhängigkeiten, Berechnung und Architektur beantworten verschiedene Fragen {#dependencies-computation-and-architecture-answer-different-questions}
+Der [Compiler](/de/docs/architecture/compilation-pipeline) erzeugt Verum Bytecode (VBC). Der Interpreter führt diese Anweisungen aus. Bei der Ahead-of-Time-Kompilierung (AOT) übersetzt LLVM sie in nativen Code. Vergleichen Sie die Ausgaben und den Exit-Status beider Läufe. Bauen Sie den Fehler wieder ein, sollten beide am selben `assert` anhalten. Damit vergleichen Sie das Verhalten beider Ausführungswege für die Operationen dieses Skripts auf Ihrem Rechner.
 
-Eine `using [...]`-Klausel beschreibt Kontextanbieter, die eine Funktion benötigt. Berechnungseigenschaften von Funktionen beschreiben Aspekte ihrer Ausführung. Architektonische Capabilities beschreiben zulässige Operationen und Grenzen. Diese stehen miteinander in Beziehung, doch keines kann das andere ersetzen.
+## Einen Teil der Aussage erneut prüfen {#packages-and-foundations-need-an-auditable-trust-boundary}
 
-Einen Datenbank-Anbieter zu injizieren besagt beispielsweise, woher eine Operation eine Abhängigkeit bezieht. Es begründet weder Autorisierung noch Transaktionsatomarität noch sicheren Abbruch. Eine Architekturdeklaration kann diese Verpflichtungen sichtbar machen; ein Vertrag oder Übergangsmodell muss das relevante Verhalten beschreiben; die Implementierung und ihre Fehlerpfade müssen es erfüllen.
+Angenommen, beide Vergleiche mit den Grenzwerten liegen bereits vor. Für die beiden Wahrheitswerte gibt es vier mögliche Kombinationen. Speichern Sie dieses Modell separat als `decision.vr`.
 
-Sprache und Standardbibliothek enthalten Maschinerie für Nebenläufigkeit, Abbruch, Supervision und Ausführungsumgebungen. Ihre Existenz ist nützlich, aber eine Deklaration oder Laufzeit-Datenstruktur ist kein Beweis für Fehlertoleranz. Ein Dienst benötigt weiterhin die Validierung von Scheduling, Ressourcenerschöpfung, partieller E/A, Herunterfahren und Wiederherstellung auf seinem gewählten Ausführungspfad. Siehe [Architektur als Typen](/de/blog/architecture-as-types) dazu, wie Deklarationen und Evidenz zusammenwirken sollten.
+```verum
+fn accept(lower: Bool, upper: Bool) -> Bool
+    ensures result == (lower && upper)
+{
+    if lower { upper } else { false }
+}
+```
 
-## Eine Kompilierungsarchitektur, getrennt validierte Ausführungen {#one-compilation-architecture-separately-validated-executions}
+Richten Sie in [Verum Studio](/de/docs/tooling/studio) den Worker für die Beweisprüfung ein und öffnen Sie **Execution options**. Wählen Sie unter **Proof scope** den Eintrag **Finite function contract**, geben Sie unter **Proof declaration** den Namen `accept` ein und klicken Sie auf **Check a declaration**. Bei der [erneuten Beweisprüfung](/de/docs/tooling/native-proof-replay) prüft der Kernel den Beweis für die formale Übersetzung der Deklaration. Ersetzen Sie `else { false }` durch `else { true }`, ist der Vertrag immer dann verletzt, wenn `lower` falsch ist.
 
-Verum folgt dem Prinzip VBC-first: Die Haupt-Kompilierungspipeline erzeugt VBC (Verum Bytecode), der interpretiert oder über das native Backend abgesenkt (lowered) wird. Ein gemeinsames Frontend reduziert duplizierte Sprachmaschinerie. Es macht den Interpreter und die AOT-Implementierung jedoch nicht automatisch per Konstruktion äquivalent.
+Das Modell erfasst sogar den Fall, dass beide Vergleiche fehlschlagen. Für eine ganze Zahl ist das hier unmöglich. Die Grenzen 1 und 65535 kommen im Modell gar nicht vor. Deshalb kann der Beweis für `accept` korrekt sein, obwohl sich beim vorherigen Zahlenvergleich ein Fehler eingeschlichen hat.
 
-Jede Operation benötigt weiterhin konsistente Repräsentation, konsistenten Dispatch, konsistentes Fehlerverhalten und konsistente Plattforminteraktion. Differenzielle Tests, Prüfungen des Intrinsic-Vertrags sowie explizite Ablehnungen für nicht unterstützte Operationen helfen, Abweichungen zu erkennen. Ein erfolgreicher Interpreter-Test ist Evidenz über diese Ausführung; eine Aussage über nativen Code benötigt eine eigene Ausführung oder ein begründetes Korrespondenzargument. Die [Kompilierungspipeline](/de/docs/architecture/compilation-pipeline) erläutert diese Aufteilung.
+## Die Änderung mit einem Agenten prüfen {#the-platform-we-are-building}
 
-Die Standardbibliothek ist größtenteils in Verum geschrieben und ruft Laufzeit-Intrinsics sowie Plattformschnittstellen auf. Die strikte **Anforderung ohne libc (Zero-libc) gilt für generierte AOT-Artefakte**, vorbehaltlich der dokumentierten macOS-System-ABI-Ausnahme. Die Host-CLI und der Interpreter dürfen Basis-OS-Bibliotheken nutzen und unterliegen einer separaten Portabilitätsanforderung auf sauberen Systemen. Die [Zero-libc-Referenz](/de/docs/architecture/no-libc-architecture) dokumentiert Implementierungslücken und Artefaktprüfungen; eine Richtlinie auf Quellebene ersetzt nicht die Inspektion eines erzeugten Binaries.
+Erstellen Sie in Studio einen Prüfpunkt, bevor Sie einen KI-Agenten mit der Änderung beauftragen. Geben Sie ihm die Grenzfälle und lassen Sie ihn zuerst den Fehler an einem Beispiel reproduzieren. Prüfen Sie die Änderungen gegenüber dem Prüfpunkt. Hat der Agent sowohl den Vergleich als auch die erwartete Antwort geändert, klären Sie, ob sich die Anforderung tatsächlich geändert hat.
 
-## Pakete und Grundlagen brauchen eine auditierbare Vertrauensgrenze {#packages-and-foundations-need-an-auditable-trust-boundary}
-
-Ein `cog` ist Verums Paketeinheit. Code gemeinsam mit Typmetadaten, Provenienz, Signaturen und Beweisartefakten zu verpacken ist Teil der Ausrichtung der Plattform. Diese Bestandteile begründen unterschiedliche Eigenschaften: Eine Signatur kann ein Artefakt authentifizieren, während sich ein Beweis auf eine Aussage bezieht. Keines beweist das andere.
-
-Ebenso hält eine Framework-Annotation eine logische Abhängigkeit fest; sie beweist nicht die zitierte Mathematik. Ein Beweiskorpus muss seine Annahmen, geprüften Theoremaussagen, ungelösten Verpflichtungen und Replay-Ergebnisse offenlegen. Abhängige oder kubische Konstrukte, architektonische Grundlagenprofile oder ein fremdes Exportziel zu unterstützen zertifiziert weder ein gesamtes mathematisches Rahmenwerk noch jede Übersetzung zwischen Grundlagen.
-
-Die maßgebliche Frage für einen Abnehmer ist konkret: Welche Aussage wurde geprüft, unter welchen Axiomen, von welchem Prüfer, gegen welches Artefakt? Verums [Leitfaden zu Beweiskorpora](/de/docs/verification/proof-corpora) und die [Diskussion über den vertrauenswürdigen Kernel](/de/docs/verification/trusted-kernel) sollten mit dieser Frage im Blick gelesen werden.
-
-## Die Plattform, die wir bauen {#the-platform-we-are-building}
-
-Ziel ist es, Entwicklern zu ermöglichen, eine Invariante einmal zu formulieren und über Implementierung, Testen, Beweisen, Optimierung und Distribution hinweg wiederzuverwenden. KI-Agenten können dann Code- und Beweiskandidaten vorschlagen, während mechanisch geprüfte Verpflichtungen eingrenzen, was als Abschluss gilt.
-
-Das produktiv zu machen erfordert mehr als nur das Hinzufügen von Theoremsyntax. Es erfordert brauchbare Vertragsbibliotheken, exakte Modelle der Auswirkungen auf den Programmzustand, verlässliche Diagnosen, erschwingliche inkrementelle Prüfung und Korrespondenz zwischen Beweisen und ausgeführtem Code. Das sind aktive Implementierungsaufgaben.
-
-Verum soll Vertrauen verdienen, indem es seine Evidenz inspizierbar und seine fehlenden Garantien sichtbar macht. Die [Sprachtour](/de/docs/getting-started/tour) führt in die Oberfläche ein; [warum ein grüner Build nicht ausreicht, wenn Agenten die Tests schreiben](/de/blog/ai-agents-tests-and-proofs) erläutert den Verifikations-Workflow, auf den diese Plattform hinarbeitet.
+Angenommen, der Dienst bestätigt, dass er Version 42 der Konfiguration gespeichert hat. Welche Version lädt er nach einem Stromausfall? Der [zweite Artikel](/de/blog/architecture-as-types) untersucht, wann beim Schreiben in die Datenbank diese Bestätigung gerechtfertigt ist. Der [dritte](/de/blog/ai-agents-tests-and-proofs) zeigt, wie Sie die Änderungen eines Agenten unabhängig überprüfen können, selbst wenn alle Tests die erwarteten Werte liefern.

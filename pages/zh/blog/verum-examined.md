@@ -1,108 +1,113 @@
 ---
 id: "page:/zh/blog/verum-examined"
 slug: "/zh/blog/verum-examined"
-title: "审视 Verum：让程序意图变得可检查"
-description: "AI 智能体让同时生成代码、测试与解释变得更容易，也让同一个误解更容易同时出现在这三者之中。一份令人信服的解释与一套绿灯测试……"
+title: "对于一个端口号，Verum 能证明什么？"
+description: "用 Verum 写一段脚本，找出上限 65535 处一位数字之差造成的错误，看看测试、契约和证明重放各自能验证什么。"
 tags: ["design", "philosophy", "verification", "llm", "types", "memory"]
 locale: "zh"
 canonicalId: "page:/blog/verum-examined"
-canonicalSha256: "d9026aa5a4b5bc8a"
+canonicalSha256: "07235fad4d65bb11"
 ---
 
-# 审视 Verum：让程序意图变得可检查 {#verum-examined-making-program-intent-checkable}
+# 对于一个端口号，Verum 能证明什么？ {#verum-examined-making-program-intent-checkable}
 
-*发布于 2026-04-17 · Verum 团队*
+[Verum 工程博客](/zh/blog) · 1 / 3 · *发布于 2026-04-17 · Verum 团队*
 
-AI 智能体让同时生成代码、测试与解释变得更容易，也让同一个误解更容易同时出现在这三者之中。一份令人信服的解释与一套绿灯测试套件，完全可能与实现代码保持一致，却与真实需求相抵触。
+同事修改了配置校验逻辑。开发环境中的服务器依旧能在端口 443 上启动，使用端口 65535 的客户却再也部署不了同一个服务。两个团队都用自己平时的端口做了测试。怎样才能在发布前发现这个差异？
 
-Verum 是一个围绕务实回应而持续开发的语言平台：将更多的程序意图放入工具可检查的形式之中，并使每一项结果的强度保持显式可见。系统编程、契约、定理声明、架构分析以及证明回放，应当同属于一条相互连接的工作流。
+我们的服务需要监听一个**固定端口，端口号从 1 到 65535，包含两端**。在有些系统上，传入零可以让操作系统自动分配空闲端口。这里的客户端需要提前知道连接地址，所以我们明确排除这种用法。
 
-这是该平台的前进方向，而非宣称每一个 Verum 程序、标准库操作、编译后端或数学语料库都已经完成验证。理解 Verum 既意味着理解它的机制，也意味着理解这些机制之间的边界。
+## 从脚本开始 {#a-language-surface-that-exposes-intent}
 
-## 暴露意图的语言表层 {#a-language-surface-that-exposes-intent}
-
-Verum 使用记录类型、变体、协议、函数、模块以及显式依赖。记录类型通过 `type … is` 引入，协议实现通过 `implement` 引入，模块依赖则通过 `mount` 引入。编译期属性使用 `@` 前缀；语言中不存在 Rust 风格的宏调用后缀。
-
-[语法规范](https://github.com/verum-lang/verum/blob/main/grammar/verum.ebnf)是权威的语法参考。它比“Verum 只有三个关键字”这一口号更加精确：`let`、`fn` 与 `is` 是核心词汇，但控制流及其他若干词语在特定语法位置上同样是保留字。来自其他语言的熟悉拼写，并不自动成为合法的 Verum 语法。
-
-其设计原则是语义诚实：名称应当解释概念；注解应当创建可追踪的义务；诊断信息应当说明究竟是什么失败了。这是实现必须接受检验的标准，而非仅靠命名该原则就能自动获得的保证。
-
-## 类型与契约让需求变得可检查 {#types-and-contracts-make-requirements-inspectable}
-
-精化（refinement）为类型附加上一条谓词。例如，端口值可以直接携带其允许的取值范围：
+Verum 也可以用作脚本语言。将下面的代码保存为 `port.vr`，把以 `#!` 开头的那一行放在文件最前面。
 
 ```verum
-type Port is Int { 1 <= self && self <= 65535 };
+#!/usr/bin/env verum
+fn valid_port(n: Int) -> Bool { n > 0 && n < 65536 }
+assert(!valid_port(0));
+assert(valid_port(1));
+assert(valid_port(443));
+assert(valid_port(65535));
+assert(!valid_port(65536));
+print("ports checked");
+```
 
-fn preserve_port(port: Port) -> Port {
-    port
+```bash
+verum port.vr
+```
+
+运行成功时，脚本会输出 `ports checked`，退出码为 0。每条 `assert` 都会在条件为假时停止脚本。`!` 表示逻辑取反，所以第一条断言要求函数拒绝零。
+
+Verum 根据第一行识别脚本，按顺序执行各条语句。你无须编写项目清单或 `main` 函数。[脚本指南](/zh/docs/getting-started/script-mode)还介绍了如何通过命令行和标准输入传入代码。
+
+这五个例子各有用途。443 是常见端口。对于上下两端，我们都选了一个合法值和紧挨着它的非法值。试着把 `n < 65536` 改为 `n < 65535`。第四条断言恰好能发现客户遇到的问题。试完后把比较式改回去。
+
+## 把需求写成契约 {#types-and-contracts-make-requirements-inspectable}
+
+把下面的声明单独保存为 `policy.vr`。这个文件里只有一个函数，便于脱离脚本单独验证。
+
+```verum
+fn valid_port(n: Int) -> Bool
+    ensures result == (1 <= n && n <= 65535)
+{
+    n > 0 && n < 65536
 }
 ```
 
-这一步的价值在于将取值范围从零散的注释移入 API 本身。至于某个具体验证义务能否被消解，则取决于验证模式、所支持的表达式片段以及涉及的证明路径。出现在花括号内的任意集合谓词、外部调用或递归函数，并不会因为写进花括号就自动变得可判定。
+参数的类型是 `Int`，因此函数也能接收那些应当拒绝的数值。返回类型 `Bool` 告诉调用者，答案只有真和假两种。`ensures` 后面的[后置条件](/zh/docs/verification/contracts)准确规定了何时应当返回真。这里的等号很关键。如果只要求“所有被接受的端口都在范围内”，那么一个拒绝所有端口的函数也能满足要求。
 
-Verum 还提供 `requires` 与 `ensures` 契约、定理声明以及诸如 `omega`、`simp` 和 `auto` 等证明策略。这些机制提供了表达与消解义务的不同途径。策略的名称描述的是用户接口；它们并不意味着与另一款证明器中同名策略拥有相同的算法或完备性。关于函数体与逻辑表达式之间受支持的关联，请参阅[精化反射](/zh/docs/verification/refinement-reflection)。
+函数体用小于号表示上限。契约照着需求写，明确包含上限值。审查代码时，可以直接把契约与需求对照，再让验证器判断两个表达式是否等价。
 
-对于系统级代码，算术解释至关重要。一条针对数学整数的定理，并不会自动确立定长机器运算的行为。溢出、有符号性、截断以及所选编译后端，都必须体现在相应的语义之中。同样，关于堆内存的断言需要的是所有权与内存布局语义，而不仅仅是一个整数地址。
+## 确认检查真的能发现错误 {#verification-results-have-different-meanings}
 
-## 验证结果具有不同的含义 {#verification-results-have-different-meanings}
+```bash
+verum check policy.vr
+verum verify policy.vr
+```
 
-Verum 支持多种验证策略，包括 `runtime`、`static`、`formal`、`thorough` 与 `certified`。[验证管线](/zh/docs/architecture/verification-pipeline)文档描述了它们的实现与受支持路径。策略选择是对某种检查方式的请求；听起来更强的名字本身，并不是每一个被请求的义务都已得到处理的证据。
+`check` 检查语法和类型错误。`verify` 尝试证明，对于模型涵盖的所有输入，后置条件都成立。对原版 `valid_port` 运行验证后，报告应显示一项证明义务已完成。如果求解器不可用、验证超时，或者根本没有检查任何证明义务，就还不能下结论。
 
-实践中有三项区分尤为关键：
+再次改动最后一位数字，这次**只改 `policy.vr` 的函数体**，保持 `ensures` 不变。表达式的类型仍是 `Bool`。这时 `verify` 会给出反例，`n = 65535`，`result = false`。你可以手算核对。函数体判断 65535 是否小于它自己，契约却允许相等。如果验证器接受了这两个版本，就需要查明原因。继续之前，请恢复原来的函数体。
 
-| 结果 | 它确立了什么 | 仍需要什么证据 |
-|---|---|---|
-| 源码通过解析与类型检查 | 被接受的程序满足了实际运行过的检查 | 其预期行为、省略的契约以及执行路径 |
-| 某条策略消解了一个命题 | 所声明的目标可通过该证明搜索路径及其假设推导出来 | 可回放的证书，以及与预期需求之间的对应关系 |
-| 证明内核接受了一份证明产物 | 被编码的命题在该证明内核与公理边界下成立 | 该命题确实对实现与已部署产物进行了准确建模 |
+## 重新加载配置会怎样？ {#memory-safety-has-an-explicit-cost-model}
 
-编译器自身也做出了这一区分：[`ProofSummary`](https://github.com/verum-lang/verum/blob/main/crates/verum_compiler/src/phases/proof_verification.rs) 是验证元数据，而非可回放的证明内核证书。在启用 SMT 的证明路径上，编写的定理证明失败会触发编译错误；而一条被 `admit` 放行的证明则会携带未完成证明的警告。这些结果在发布策略中必须保持明确可分。
+函数按值接收一个整数。即使服务在调用后立刻替换了配置，函数也能完成自己的工作。假如我们保留的是指向旧配置的引用，重新加载后还要使用它，又会怎样？
 
-外部证明回放提供了另一道有用的边界。Verum 的 Lean 模型涵盖了精确有限概率律、状态转移、所有权关系以及单射编码。其中部分模型配有适配器，用于将冻结的原生导出结果与模型进行比对。这是扎实的验证工作，但无论是导出格式还是成功的有限回放，都无法证明任意源码到机器码的正确性。有关相关的区分，请参阅[三内核差分检查](/zh/docs/architecture/three-kernel-differential)：独立实现可以暴露出彼此的分歧，但一致本身并不能证明共享规范是正确的。
+Verum 的 [CBGR 机制](/zh/docs/language/cbgr)将引用与内存分配的代次和访问权限关联起来。即便新对象复用了同一个地址，旧引用也不会因此重新生效。普通引用 `&T` 可能需要运行时检查。对于 `&checked T`，编译器必须通过静态分析确定其安全性。使用 `&unsafe T` 时，程序员要自己承担相应的安全责任。只传端口号，就能让校验函数独立于配置对象的生命周期。
 
-## 内存安全拥有显式的成本模型 {#memory-safety-has-an-explicit-cost-model}
+## 把判定和实际操作分开 {#dependencies-computation-and-architecture-answer-different-questions}
 
-Verum 的引用词汇表区分了三种选择：
+端口号在允许的范围内，端口也可能已经被占用。请把检查范围的逻辑与打开套接字的代码分开。后者需要访问操作系统，还要能报告端口绑定失败。Verum 的 `using [...]` 子句可以声明这段代码需要哪些上下文提供者。
 
-| 引用形式 | 预期约束规范 |
-|---|---|
-| `&T`, `&mut T` | CBGR（基于能力与代际的引用），在需要时进行运行时校验 |
-| `&checked T` | 其所需安全条件已由编译器分析确立的引用 |
-| `&unsafe T` | 显式承担上述自动保证之外的安全性责任 |
+分开之后，复现问题更容易。检查 65535 这个数字时，完全可以不打开套接字。要了解另一个进程占用端口时服务如何响应，可以在目标系统上运行集成测试。
 
-代际标识有助于检测悬垂（失效）引用；能力则描述被允许执行的操作。当必要条件确立时，编译器分析可以消除运行期检查。这是在静态推理、运行时检查与显式非安全边界之间做出的工程权衡。
+## 用两种方式运行同一个脚本 {#one-compilation-architecture-separately-validated-executions}
 
-为某一种引用形式赋予一个放之四海而皆准的纳秒级开销数值并无意义。实际结果取决于目标平台、编译优化、访问模式、插桩方式以及最终究竟保留了哪些检查。同样，CBGR 类型的存在本身也不证明每一个产生指针的内部原语、外部调用或 AOT 降级路径都保留了其表示。评估具体使用场景时，应当查阅[内存安全参考](/zh/docs/language/cbgr)与对应后端的测试。
+```bash
+verum run --interp port.vr
+verum run --aot port.vr
+```
 
-## 依赖、计算与架构回答不同的问题 {#dependencies-computation-and-architecture-answer-different-questions}
+[编译器](/zh/docs/architecture/compilation-pipeline)生成 Verum 字节码（VBC）。解释器执行这些指令。采用提前编译（AOT）时，编译器通过 LLVM 将指令转换为原生代码。比较两次运行的输出和退出码。再次引入刚才的错误，两次运行都应停在同一条 `assert` 上。这样可以比较两种执行方式在你的机器上如何处理这段脚本用到的操作。
 
-`using [...]` 子句描述函数所需的上下文提供者；函数计算属性描述其计算的侧面特征；架构能力则描述被允许的操作与边界。三者彼此相关，但不能互相替代。
+## 缩小问题，再重放证明 {#packages-and-foundations-need-an-auditable-trust-boundary}
 
-例如，注入一个数据库提供者只说明操作从何处获取依赖，它并不确立鉴权、事务原子性或安全取消。架构声明可以让这些义务显式可见；契约或状态转移模型必须描述相关行为；而实现及其失败路径则必须满足这些约束。
+假设已经分别做完了下限和上限的比较。两个布尔值只有四种组合。把下面的模型单独保存为 `decision.vr`。
 
-语言与标准库包含并发、取消、监督以及执行环境等机制。这些机制的存在固然有用，但一份声明或一个运行时数据结构本身并不是容错性的证明。服务依然需要在其选定的执行路径上验证调度、资源耗尽、部分 I/O、优雅停机与故障恢复。关于声明与证据应当如何协同，请参阅[架构即类型](/zh/blog/architecture-as-types)。
+```verum
+fn accept(lower: Bool, upper: Bool) -> Bool
+    ensures result == (lower && upper)
+{
+    if lower { upper } else { false }
+}
+```
 
-## 同一套编译架构，各自独立验证的执行路径 {#one-compilation-architecture-separately-validated-executions}
+在已配置源码证明工作进程的 [Verum Studio](/zh/docs/tooling/studio) 中打开 **Execution options**。在 **Proof scope** 下选择 **Finite function contract**，在 **Proof declaration** 中输入 `accept`，然后点击 **Check a declaration**。[重放证明](/zh/docs/tooling/native-proof-replay)时，内核会针对声明转换得到的形式化表示检查证明。把 `else { false }` 改成 `else { true }` 后，只要 `lower` 为假，契约就会被违反。
 
-Verum 采用 VBC 优先（VBC-first）架构：主编译管线生成 VBC（Verum 字节码），随后由解释器执行，或通过原生后端降级编译。共享前端减少了重复的语言基础设施，但这并不意味着解释器与 AOT 实现在构造上天然等价。
+模型连两个比较结果都为假的组合也涵盖了，尽管这里没有任何整数能产生这种组合。另一方面，模型中没有 1 和 65535 这两个边界值。因此，即使 `accept` 的证明通过了检查，调用前的数值比较仍可能有误。
 
-每一项操作依然需要保持一致的表示、分派、失败行为以及平台交互。差分测试、内部原语契约检查以及对未支持操作的显式拒绝，有助于尽早发现分歧。解释器测试的成功只构成关于该执行路径的证据；任何面向原生执行的宣称，都需要其自身的原生执行验证或有充分依据的对应性论证。[编译管线](/zh/docs/architecture/compilation-pipeline)文档解释了这一划分。
+## 与智能体一起审查改动 {#the-platform-we-are-building}
 
-标准库大部分由 Verum 编写，并调用运行时内部原语与平台接口。严格的**无 libc（no-libc）要求适用于生成的 AOT 产物**，同时遵循已记录的 macOS 系统 ABI 例外。宿主 CLI 与解释器可以使用基准操作系统库，并拥有独立的干净系统可移植性要求。[无 libc 架构参考](/zh/docs/architecture/no-libc-architecture)记录了实现缺口与产物检查方法；源码层面的策略不能替代对产出二进制文件的实际检查。
+请先在 Studio 中创建检查点，再让 AI 智能体修改端口校验逻辑。把边界用例交给它，请它先提供一个能复现错误的例子。对照检查点审查改动。如果智能体把比较式和预期答案一起改了，就要确认需求本身是否也发生了变化。
 
-## 软件包与基础框架需要可审计的信任边界 {#packages-and-foundations-need-an-auditable-trust-boundary}
-
-`cog` 是 Verum 的软件包单元。将代码与类型元数据、溯源信息、签名及证明产物打包在一起，是平台的重要演进方向。这些构件分别确立不同的性质：签名能够认证产物来源，而证明针对的是某个命题，二者不能互相替代。
-
-同样，理论框架注解记录的是一条逻辑依赖，它并不证明所引用的数学体系。证明语料库必须暴露其前提假设、已检查的定理陈述、未解决的义务以及证明回放结果。支持依赖类型或立方体构造、架构基础框架配置，或外部导出目标，并不意味着已经认证了整套数学基础框架或基础框架之间的每一种转换。
-
-对使用方而言，真正关键的问题非常具体：哪一条陈述在哪些公理下、由哪一个检查器、针对哪一份产物完成了检查？阅读 Verum 的[证明语料库指南](/zh/docs/verification/proof-corpora)与[可信内核探讨](/zh/docs/verification/trusted-kernel)时，应当始终带着这个问题。
-
-## 我们正在构建的平台 {#the-platform-we-are-building}
-
-我们的目标是让开发者只需陈述一次不变量，便可在实现、测试、证明、优化与分发等各个环节中加以复用。AI 智能体随后可以提出代码与证明候选方案，而由机械检查的义务来限定究竟什么才算完成。
-
-要让这一流程真正富有生产力，绝非仅仅增加定理语法那么简单。它还需要实用的契约库、对程序状态副作用的精确建模、可靠的诊断信息、成本可控的增量检查，以及证明与实际执行代码之间的对应关系。这些都是当前正在推进的实现责任。
-
-Verum 应当通过让证据可检查、让缺失的保证显式可见来赢得信任。[语言导览](/zh/docs/getting-started/tour)介绍了语言表层；而[当 AI 智能体编写测试时，绿灯构建还远远不够](/zh/blog/ai-agents-tests-and-proofs)一文则阐述了该平台正努力实现的验证工作流。
+假设服务确认已保存第 42 版配置。此时突然断电，重启后会加载哪个版本？[第二篇文章](/zh/blog/architecture-as-types)会沿着数据库的写入流程，探讨何时可以确认保存成功。[第三篇文章](/zh/blog/ai-agents-tests-and-proofs)则讨论一个容易忽略的问题。所有测试都返回了预期值，这时该如何独立审查智能体的改动？

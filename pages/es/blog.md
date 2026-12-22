@@ -1,34 +1,31 @@
 ---
 id: "page:/es/blog"
 slug: "/es/blog"
-title: "Blog de Ingeniería de Verum"
-description: "Artículos sobre el diseño del lenguaje Verum, verificación, tipos arquitectónicos e ingeniería de software verificable."
+title: "Blog de ingeniería de Verum"
+description: "Tres casos en Verum para detectar un error de límites en un script, una escritura perdida y una infracción de contrato que las pruebas pasan por alto."
 locale: "es"
 canonicalId: "page:/blog"
-canonicalSha256: "665d648ef64d25fc"
+canonicalSha256: "42942e0c6187d224"
 ---
 
-# Blog de Ingeniería de Verum {#verum-engineering-blog}
+# Blog de ingeniería de Verum {#verum-engineering-blog}
 
-Ensayos técnicos sobre el diseño del lenguaje Verum, tipos arquitectónicos, fronteras de verificación y construcción de sistemas fiables.
+¿Cómo puede pasar inadvertido un fallo? Empezamos con un script que puedes ejecutar. En cada artículo cambiamos un detalle y buscamos qué hay que observar para descubrir el error.
 
-## [Cuando los agentes de IA escriben las pruebas, una compilación en verde no es suficiente](/es/blog/ai-agents-tests-and-proofs) {#when-ai-agents-write-the-tests-a-green-build-is-not-enough}
-*2026-10-28 · Equipo de Verum*
+## [¿Qué puede demostrar Verum sobre un número de puerto?](/es/blog/verum-examined) {#verum-examined-making-program-intent-checkable}
 
-Por qué el código escrito por agentes necesita especificaciones independientes, pruebas discriminatorias, pruebas verificadas por máquina y evidencia vinculada a la implementación, y cómo Verum busca conectarlas.
-
-[Leer artículo →](/es/blog/ai-agents-tests-and-proofs)
-
-## [Arquitectura como tipos: contratos que sobreviven a cambios escritos por agentes](/es/blog/architecture-as-types) {#architecture-as-types-contracts-that-survive-agent-written-changes}
-*2026-04-25 · Equipo de Verum*
-
-Un módulo puede seguir estando bien tipado mientras viola la razón por la que existe. Una capa de persistencia puede adquirir una dependencia de red inesperada. Un manejador de peticiones puede devolver éxito antes de que su transacción sea duradera
-
-[Leer artículo →](/es/blog/architecture-as-types)
-
-## [Verum, bajo examen: hacer comprobable la intención del programa](/es/blog/verum-examined) {#verum-examined-making-program-intent-checkable}
 *2026-04-17 · Equipo de Verum*
 
-Los agentes de IA facilitan producir código, pruebas y explicaciones juntos. También facilitan que el mismo malentendido aparezca en los tres. Una explicación convincente y un conjunto de pruebas en verde
+El servicio acepta el puerto 443 y rechaza el 65535. Ejecuta el script, cambia una comparación y pide al verificador que encuentre la entrada que incumple el contrato.
 
-[Leer artículo →](/es/blog/verum-examined)
+## [¿Cuándo podemos dar por terminada una escritura?](/es/blog/architecture-as-types) {#architecture-as-types-contracts-that-survive-agent-written-changes}
+
+*2026-04-25 · Equipo de Verum*
+
+El cliente recibe la confirmación de que se ha guardado la versión 42. Tras reiniciar, lee la 41. Seguimos la escritura para decidir en qué punto simular el fallo.
+
+## [Agentes de IA, ocho respuestas correctas y un contrato incumplido](/es/blog/ai-agents-tests-and-proofs) {#when-ai-agents-write-the-tests-a-green-build-is-not-enough}
+
+*2026-10-28 · Equipo de Verum*
+
+Un agente modifica una condición. Las ocho salidas siguen siendo correctas. Al revisar la secuencia de llamadas aparece la precondición que las pruebas dejaron sin comprobar.

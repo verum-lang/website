@@ -1,105 +1,108 @@
 ---
 id: "page:/blog/verum-examined"
 slug: "/blog/verum-examined"
-title: "Verum, examined: making program intent checkable"
-description: "AI agents make it easier to produce code, tests, and explanations together. They also make it easier for the same misunderstanding to appear in all three. A convincing explanation and a green test sui"
+title: "What can Verum prove about a port number?"
+description: "Write a Verum script, catch a one-character mistake at port 65535, and see what tests, contracts and proof replay each establish."
 tags: ["design", "philosophy", "verification", "llm", "types", "memory"]
 ---
 
-# Verum, examined: making program intent checkable
+# What can Verum prove about a port number? {#verum-examined-making-program-intent-checkable}
 
-*Published 2026-04-17 · Verum Team*
+[Verum Engineering Blog](/blog) · 1 / 3 · *Published 2026-04-17 · Verum Team*
 
-AI agents make it easier to produce code, tests, and explanations together. They also make it easier for the same misunderstanding to appear in all three. A convincing explanation and a green test suite can agree with an implementation while disagreeing with the requirement.
+A colleague changes a configuration check. The development server still starts on port 443. A customer running the same service on 65535 can no longer deploy it. Both teams tested their usual port. What would have caught the difference before release?
 
-Verum is a language platform being developed around a practical response: put more of a program's intent into forms that tools can check, and make the strength of each result explicit. Systems programming, contracts, theorem declarations, architectural analysis, and proof replay belong in a connected workflow.
+Our service requires a **fixed listening port from 1 through 65535, inclusive**. Some systems let you request an automatically assigned port by passing zero. We deliberately exclude that option because our clients need a predictable address.
 
-That is the direction of the platform. It is not a claim that every Verum program, standard-library operation, backend, or mathematical corpus is already verified. Understanding Verum means understanding both its mechanisms and the boundaries between them.
+## Start with a script {#a-language-surface-that-exposes-intent}
 
-## A language surface that exposes intent
-
-Verum uses records, variants, protocols, functions, modules, and explicit dependencies. A record is introduced with `type … is`, a protocol implementation with `implement`, and a module dependency with `mount`. Compile-time attributes use `@`; there is no Rust-style macro invocation suffix.
-
-The [grammar](https://github.com/verum-lang/verum/blob/main/grammar/verum.ebnf) is the syntax reference. It is more precise than the slogan that Verum has only three keywords: `let`, `fn`, and `is` are core vocabulary, but additional control-flow and other words are reserved in particular positions. A familiar spelling from another language is not automatically valid Verum.
-
-The design principle is semantic honesty. A name should explain a concept; an annotation should create a traceable obligation; a diagnostic should say what failed. This is a standard against which the implementation must be tested, not a guarantee obtained by naming the principle.
-
-## Types and contracts make requirements inspectable
-
-A refinement adds a predicate to a type. For example, a port value can carry its permitted range:
+Verum is also a scripting language. Save this as `port.vr`, with the `#!` line first.
 
 ```verum
-type Port is Int { 1 <= self && self <= 65535 };
+#!/usr/bin/env verum
+fn valid_port(n: Int) -> Bool { n > 0 && n < 65536 }
+assert(!valid_port(0));
+assert(valid_port(1));
+assert(valid_port(443));
+assert(valid_port(65535));
+assert(!valid_port(65536));
+print("ports checked");
+```
 
-fn preserve_port(port: Port) -> Port {
-    port
+```bash
+verum port.vr
+```
+
+A successful run prints `ports checked` and exits with status 0. Each `assert` stops the script if its condition is false. The `!` reverses a Boolean, so the first assertion expects zero to be rejected. The first line tells Verum to execute the statements in order. There is no project manifest or `main` function to write. The [script guide](/docs/getting-started/script-mode) also covers input from the command line and standard input.
+
+The five examples serve different purposes. Port 443 is an ordinary case. Each pair at the edges puts an accepted value beside a rejected one. Try changing `n < 65536` to `n < 65535`. The fourth assertion catches exactly the failure our customer saw. Restore the original line.
+
+## Turn the rule into a contract {#types-and-contracts-make-requirements-inspectable}
+
+Save the following declaration in a separate file, `policy.vr`. It contains just the function so you can check it independently of the script.
+
+```verum
+fn valid_port(n: Int) -> Bool
+    ensures result == (1 <= n && n <= 65535)
+{
+    n > 0 && n < 65536
 }
 ```
 
-The useful step is moving the range from scattered comments into an API. Whether a particular obligation is discharged depends on the verification mode, the supported expression fragment, and the proof path involved. An arbitrary predicate over a collection, foreign call, or recursive function does not become decidable because it appears inside braces.
+Here `Int` lets the function inspect even an invalid input. `Bool` tells the caller how to read the answer. The [postcondition](/docs/verification/contracts) after `ensures` says precisely when that answer must be true. Equality matters. A condition that only said “every accepted port is in range” would let an implementation reject every port.
 
-Verum also has `requires` and `ensures` contracts, theorem declarations, and tactics such as `omega`, `simp`, and `auto`. These provide different ways to express and discharge obligations. The names of tactics describe a user interface; they do not imply identical algorithms or completeness to similarly named tactics in another prover. See [refinement reflection](/docs/verification/refinement-reflection) for the supported connection between function bodies and logical expressions.
+The body uses an exclusive upper bound. The contract uses the inclusive limit from the requirement. A reviewer can read the intended policy directly and leave the equivalence of the two expressions to the verifier.
 
-For systems code, the arithmetic interpretation matters. A mathematical-integer theorem does not automatically establish the behavior of a fixed-width machine operation. Overflow, signedness, truncation, and the selected backend must appear in the relevant semantics. Likewise, an assertion about a heap needs ownership and layout semantics, not only an integer address.
+## Check that a mistake is detected {#verification-results-have-different-meanings}
 
-## Verification results have different meanings
+```bash
+verum check policy.vr
+verum verify policy.vr
+```
 
-Verum supports verification strategies including `runtime`, `static`, `formal`, `thorough`, and `certified`. The [verification pipeline](/docs/architecture/verification-pipeline) describes their implementation and supported routes. Strategy selection is a request for a kind of checking; a stronger-sounding name is not evidence that every requested obligation was handled.
+`check` looks for source and type errors. `verify` asks the verifier to establish the postcondition for all inputs in the supported model. For the original `valid_port`, look for one proved obligation. A missing solver, a timeout or a run that checks no obligations leaves the question open.
 
-Three distinctions matter in practice:
+Repeat the one-character change in the **body only** of `policy.vr`. Keep `ensures` intact. The edited expression still has type `Bool`. On this version `verify` reports a counterexample with `n = 65535` and `result = false`. You can check it by hand. The body asks whether 65535 is less than itself, while the contract allows equality. A verification procedure that accepts both versions needs investigation. Restore the body before continuing.
 
-| Result | What it establishes | What still needs evidence |
-|---|---|---|
-| A source file parses and type-checks | The accepted program satisfies the checks that ran | Its intended behavior, omitted contracts, and execution paths |
-| A tactic discharges a proposition | The declared goal follows through that proof-search path and its assumptions | A replayable certificate and correspondence to the intended requirement |
-| A kernel accepts a proof artifact | The encoded proposition follows under that kernel and axiom boundary | That the proposition models the implementation and the deployed artifact |
+## What happens when the configuration changes? {#memory-safety-has-an-explicit-cost-model}
 
-The compiler itself makes this distinction: [`ProofSummary`](https://github.com/verum-lang/verum/blob/main/crates/verum_compiler/src/phases/proof_verification.rs) is verification metadata, not a replayable kernel certificate. A failed written theorem proof is a compilation error on the SMT-enabled proof path; an admitted proof carries an incomplete-proof warning. Those outcomes must remain distinguishable in release policy.
+Our function takes an integer by value. It can finish its work even if the service replaces its configuration immediately afterwards. Imagine instead keeping a reference to the old configuration across a reload.
 
-External replay provides another useful boundary. Verum's Lean models include exact finite probability laws, state transitions, ownership relationships, and injective encodings. Some have adapters that compare frozen native exports with the model. That is concrete verification work, but neither an export format nor a successful finite replay proves arbitrary source-to-machine-code correctness. See [three-kernel differential checking](/docs/architecture/three-kernel-differential) for a related distinction: independent implementations can expose disagreement, while agreement alone does not prove that a shared specification is right.
+Verum’s [capability-based generational references](/docs/language/cbgr) (CBGR) associate a reference with an allocation generation and access rights. Reusing an address for a new object does not make an old reference valid again. Ordinary `&T` references can involve runtime checks. With `&checked T` the compiler must establish safety statically. With `&unsafe T` the programmer assumes the relevant safety obligations. Passing just the port keeps this particular lifetime question out of the validator.
 
-## Memory safety has an explicit cost model
+## Keep the decision separate from the operation {#dependencies-computation-and-architecture-answer-different-questions}
 
-Verum's reference vocabulary separates three choices:
+A port can be in range and already occupied. Keep the range check independent of the code that opens a socket. The latter needs access to the operating system and a way to report a failed bind. A Verum `using [...]` clause can state which context providers that code requires.
 
-| Reference form | Intended discipline |
-|---|---|
-| `&T`, `&mut T` | Capability-based generational references, with runtime validation where required |
-| `&checked T` | A reference whose required safety conditions are established by compiler analysis |
-| `&unsafe T` | Explicit responsibility for safety outside those automatic guarantees |
+This split also makes failures easier to reproduce. You can test 65535 without opening a socket. To find out how your service responds when a second process owns the port, run an integration test on the target system.
 
-Generational identities help detect stale references; capabilities describe permitted operations. Compiler analysis can remove checks when the necessary conditions are established. This is an engineering trade-off between static reasoning, runtime checking, and explicit unsafe boundaries.
+## Run the same script two ways {#one-compilation-architecture-separately-validated-executions}
 
-It is not meaningful to assign one universal nanosecond cost to a reference form. The result depends on target, optimization, access pattern, instrumentation, and which checks actually remain. Nor does the presence of a CBGR type prove that every pointer-producing intrinsic, foreign call, or AOT lowering preserves its representation. The [memory-safety reference](/docs/language/cbgr) and backend-specific tests are the appropriate places to assess a concrete use.
+```bash
+verum run --interp port.vr
+verum run --aot port.vr
+```
 
-## Dependencies, computation, and architecture answer different questions
+The [compiler](/docs/architecture/compilation-pipeline) produces Verum Bytecode (VBC). The interpreter executes those instructions. The ahead-of-time backend lowers them through LLVM to native code. Compare the message and exit status on both runs. If you repeat the bad edit, both should stop at the same assertion. This comparison tells you how the two backends handle the operations in this script on your machine.
 
-A `using [...]` clause describes context providers a function needs. Function properties describe aspects of its computation. Architectural capabilities describe permitted operations and boundaries. These are related, but one cannot substitute for another.
+## Replay a smaller claim {#packages-and-foundations-need-an-auditable-trust-boundary}
 
-For example, injecting a database provider says where an operation obtains a dependency. It does not establish authorization, transaction atomicity, or safe cancellation. An architectural declaration can make those obligations visible; a contract or transition model must describe the relevant behavior; the implementation and its failure paths must satisfy it.
+Suppose two checks have already established whether the number meets the lower and upper bounds. The remaining decision has just four possible input pairs. Save this model by itself as `decision.vr`.
 
-The language and standard library contain concurrency, cancellation, supervision, and execution-environment machinery. Their existence is useful, but a declaration or runtime data structure is not a proof of fault tolerance. A service still needs validation of scheduling, resource exhaustion, partial I/O, shutdown, and recovery on its chosen execution path. See [architecture as types](/blog/architecture-as-types) for how declarations and evidence should interact.
+```verum
+fn accept(lower: Bool, upper: Bool) -> Bool
+    ensures result == (lower && upper)
+{
+    if lower { upper } else { false }
+}
+```
 
-## One compilation architecture, separately validated executions
+In [Verum Studio](/docs/tooling/studio) with a source proof worker configured, open **Execution options**, select **Finite function contract** under **Proof scope**, enter `accept` under **Proof declaration**, then choose **Check a declaration**. [Native proof replay](/docs/tooling/native-proof-replay) checks the proof for the translated declaration. Changing `else { false }` to `else { true }` breaks it whenever `lower` is false.
 
-Verum is VBC-first: the main compilation pipeline produces Verum Bytecode, which is interpreted or lowered through the native backend. Sharing the front end reduces duplicated language machinery. It does not make the interpreter and AOT implementation equivalent by construction.
+The finite model covers even the pair where both checks fail. No integer can produce that pair here. It knows nothing about the numbers 1 and 65535. A wrong comparison upstream can therefore survive a successful replay of `accept`.
 
-Each operation still needs consistent representation, dispatch, failure behavior, and platform interaction. Differential tests, intrinsic-contract checks, and explicit refusals for unsupported operations help detect divergence. A successful interpreter test is evidence about that execution; a native claim needs its own execution or a justified correspondence argument. The [compilation pipeline](/docs/architecture/compilation-pipeline) explains this division.
+## Review the change together {#the-platform-we-are-building}
 
-The standard library is largely written in Verum and calls into runtime intrinsics and platform interfaces. The strict **no-libc requirement applies to generated AOT artifacts**, subject to the documented macOS system-ABI exception. The host CLI and interpreter may use baseline OS libraries and have a separate clean-system portability requirement. The [no-libc reference](/docs/architecture/no-libc-architecture) records implementation gaps and artifact checks; a source-level policy is not a substitute for inspecting a produced binary.
+Create a checkpoint in Studio before asking an AI agent to change the validator. Give it the boundary cases and ask for the failing example first. Review the diff against the checkpoint. If the agent changed both the comparison and the expected answer, decide whether the policy itself was supposed to change.
 
-## Packages and foundations need an auditable trust boundary
-
-A cog is Verum's package unit. Packaging code together with type metadata, provenance, signatures, and proof artifacts is part of the platform's direction. These pieces establish different properties: a signature can authenticate an artifact, while a proof concerns a proposition. Neither establishes the other.
-
-Likewise, a framework annotation records a logical dependency; it does not prove the cited mathematics. A proof corpus must expose its assumptions, checked theorem statements, unresolved obligations, and replay results. Supporting dependent or cubical constructs, architectural foundation profiles, or a foreign export target does not certify an entire mathematical framework or every translation between foundations.
-
-The relevant question for a consumer is specific: which statement was checked, under which axioms, by which checker, against which artifact? Verum's [proof-corpus guidance](/docs/verification/proof-corpora) and [trusted-kernel discussion](/docs/verification/trusted-kernel) should be read with that question in mind.
-
-## The platform we are building
-
-The aim is to let a developer state an invariant once and reuse it across implementation, testing, proof, optimization, and distribution. AI agents can then propose code and proof candidates while mechanically checked obligations constrain what counts as completion.
-
-Making this productive requires more than adding theorem syntax. It requires useful libraries of contracts, exact models of effects on program state, reliable diagnostics, affordable incremental checking, and correspondence between proofs and executed code. Those are active implementation responsibilities.
-
-Verum should earn trust by making its evidence inspectable and its missing guarantees visible. The [language tour](/docs/getting-started/tour) introduces the surface; [why a green build is insufficient when agents write the tests](/blog/ai-agents-tests-and-proofs) explains the verification workflow this platform is working toward.
+Suppose the service confirms that it saved configuration version 42. Which version will it load after a power cut? [The second article](/blog/architecture-as-types) follows that promise through a database write. [The third](/blog/ai-agents-tests-and-proofs) shows how to review an agent’s change when every test returns the expected value.

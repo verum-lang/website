@@ -1,124 +1,91 @@
 ---
 id: "page:/es/blog/architecture-as-types"
 slug: "/es/blog/architecture-as-types"
-title: "Arquitectura como tipos: contratos que sobreviven a cambios escritos por agentes"
-description: "Un módulo puede seguir estando bien tipado mientras viola la razón por la que existe. Una capa de persistencia puede adquirir una dependencia de red inesperada. Un manejador de peticiones puede devolver éxito antes de que su transacción sea duradera"
+title: "¿Cuándo podemos dar por terminada una escritura?"
+description: "Los tipos arquitectónicos de Verum pueden detectar accesos de red imprevistos. Para comprobar si la versión 42 sobrevive a un corte de luz, simulamos un fallo."
 tags: ["architecture", "ats-v", "cve", "types", "llm", "verification"]
 locale: "es"
 canonicalId: "page:/blog/architecture-as-types"
-canonicalSha256: "4282245282e5d85f"
+canonicalSha256: "013177d17521870c"
 ---
 
-# Arquitectura como tipos: contratos que sobreviven a cambios escritos por agentes {#architecture-as-types-contracts-that-survive-agent-written-changes}
+# ¿Cuándo podemos dar por terminada una escritura? {#architecture-as-types-contracts-that-survive-agent-written-changes}
 
-*Publicado el 2026-04-25 · Equipo de Verum*
+[Blog de ingeniería de Verum](/es/blog) · 2 / 3 · *Publicado el 2026-04-25 · Equipo de Verum*
 
-Un módulo puede seguir estando bien tipado mientras viola la razón por la que existe. Una capa de persistencia puede adquirir una dependencia de red inesperada. Un manejador de peticiones puede devolver éxito antes de que su transacción sea duradera. Una refactorización puede preservar la salida de hoy mientras cambia lo que observa una acción posterior.
+El cliente ve «Versión 42 guardada». Actualiza la página y vuelve a leer la 42. El servidor se queda sin corriente. Cuando se restablece el servicio, el mismo cliente recibe la versión 41.
 
-Estos son requisitos arquitectónicos. Mantenerlos solo en prosa hace que sea fácil pasarlos por alto, especialmente cuando un agente de IA edita una pequeña parte de un sistema más grande con un contexto incompleto. El Sistema de Tipos Arquitectónicos de Verum, ATS-V, da a esos requisitos una superficie estructurada y la conecta con el análisis y las auditorías del compilador.
+Un agente de IA ha reducido el tiempo de guardado. Ahora el servicio responde al cliente antes de que la base de datos confirme que la transacción ha quedado grabada de forma duradera. El código que atiende la petición y la prueba leen de la misma caché. La prueba también tarda menos.
 
-La distinción es esencial: **una declaración registra una afirmación; el análisis y la evidencia determinan qué respalda esa afirmación**. Una anotación no puede hacer que un módulo sea correcto simplemente llamándolo teorema.
+## ¿Qué le prometimos al cliente? {#start-with-questions-the-system-must-answer}
 
-## Empieza por las preguntas que el sistema debe responder {#start-with-questions-the-system-must-answer}
+Un solo cliente puede modificar el documento. En disco está la versión 41. El cliente envía el nuevo contenido con la clave de petición `k`. No hay más modificaciones. **Si el cliente recibe la confirmación de la versión 42, tras la recuperación un nuevo lector debe obtener exactamente los bytes enviados, con el número 42.** Suponemos que el sistema de almacenamiento conserva las transacciones confirmadas aunque se corte la corriente.
 
-La arquitectura se vuelve útil para las herramientas cuando se expresa como restricciones concretas. ¿Qué operaciones puede realizar un módulo? ¿Qué recursos pueden cruzar su frontera? ¿Qué debe suministrar quien lo invoca? ¿Qué estados de fallo están permitidos? ¿De qué supuestos depende una prueba?
+También puede agotarse el tiempo de espera. El cliente sigue sin saber si la transacción llegó a completarse. En nuestro servicio, si ya se completó, repetir la petición con la misma clave `k` y los mismos bytes debe devolver el mismo número de versión. El servicio debe rechazar esa clave si el contenido cambia.
 
-ATS-V agrupa esta información en un `Shape`. Su vocabulario incluye los siguientes conceptos:
+## Qué ve el compilador {#what-the-compiler-actually-checks}
 
-| Concepto | Pregunta de ingeniería |
-|---|---|
-| Capability | ¿Qué operaciones y recursos están permitidos? |
-| Boundary | ¿Qué puede cruzar el borde de un módulo y bajo qué condiciones? |
-| Composition | ¿Qué componentes pueden conectarse? |
-| Lifecycle | ¿Qué tipo de afirmación se está haciendo y qué tan madura es su evidencia? |
-| Foundation | ¿Qué supuestos lógicos o perfil de marco se declaran? |
-| Tier | ¿Qué entorno de ejecución se pretende usar? |
-| Stratum | ¿Qué clasificación formal se declara? |
-| Shape | ¿Cómo se combinan estas declaraciones para el análisis? |
-
-La [referencia de primitivas](/es/docs/architecture-types/primitives) describe los portadores. Las [declaraciones fuente](https://github.com/verum-lang/verum/blob/main/core/architecture/types.vr) definen la API real. Un vocabulario estructurado hace que los requisitos sean inspeccionables; no convierte en decidible cada propiedad expresada en ese vocabulario.
-
-Una pequeña declaración puede empezar de forma modesta:
+Los tipos arquitectónicos ayudan a separar el permiso de escritura de las garantías que ofrece quien escribe. El módulo de publicación necesita escribir en la base de datos de versiones. Para comprobar la declaración basta con este archivo `publisher.vr`.
 
 ```verum
 @arch_module(
-    foundation: Foundation.ZfcTwoInacc,
-    stratum: MsfsStratum.LFnd,
-    lifecycle: Lifecycle.Definition("1.0"),
+    requires = [Capability.Write(ResourceTag.Database("versions"))],
+    lifecycle = Lifecycle.Definition,
 )
-module example.policy;
+module example.publisher;
 ```
 
-Esto declara un perfil de fundamento, un estrato y un ciclo de vida. No aporta una demostración matemática de un fundamento ni certifica un protocolo de pagos. `Definition` es deliberado: adjuntar `Lifecycle.Theorem(...)` sin la evidencia correspondiente haría una afirmación más fuerte, no crearía esa evidencia.
+El sistema de tipos arquitectónicos de Verum (ATS-V) registra el requisito en el `Shape` del módulo. La [guía de referencia](/es/docs/architecture-types/primitives) y las [declaraciones de tipos](https://github.com/verum-lang/verum/blob/main/core/architecture/types.vr) distinguen las capacidades que el módulo necesita de las que ofrece. Omitir `requires` deja esa restricción sin especificar. Escribir `requires = []` prohíbe expresamente todas las capacidades que se cotejan con esa lista.
 
-## Qué comprueba realmente el compilador {#what-the-compiler-actually-checks}
+Supongamos que una función auxiliar empieza a enviar avisos por HTTP. Durante la compilación, el [análisis arquitectónico](https://github.com/verum-lang/verum/blob/main/crates/verum_compiler/src/pipeline/ats_v_phase.rs) rastrea las operaciones reconocidas a través de llamadas locales y aprovecha los resúmenes disponibles de funciones importadas. Si detecta una petición HTTP saliente, con la lista anterior emitirá el aviso `CapabilityEscalation`. Una llamada a código externo puede pasar inadvertida. Para adelantar la respuesta bastan las mismas capacidades de siempre.
 
-La [fase arquitectónica](https://github.com/verum-lang/verum/blob/main/crates/verum_compiler/src/pipeline/ats_v_phase.rs) procesa anotaciones `@arch_module` y emite diagnósticos desde el verificador arquitectónico. También extrae hechos de capacidades reconocidos a partir de los cuerpos de las funciones y los propaga mediante resúmenes de llamadas. Por ello, los grafos de llamadas locales y los resúmenes importados disponibles aportan información más allá del texto de la anotación.
+## Tres comprobaciones del módulo de publicación {#three-axes-three-different-obligations}
 
-Esta es una dirección importante: las declaraciones deben restringir el comportamiento inferido, en lugar de inventar hechos sobre él. Su cobertura sigue dependiendo de lo que el extractor reconozca, de qué resúmenes estén disponibles y de cómo se representen las llamadas y fronteras. Una lista de capacidades no es un entorno aislado (sandbox) del sistema operativo, y la inferencia estática no es evidencia de que una función externa arbitraria obedezca esa lista.
+Probemos tres modificaciones por separado. A cada una le corresponde [una comprobación distinta](/es/docs/architecture-types/orthogonality).
 
-La severidad de los diagnósticos también importa. El compilador mantiene una afirmación arquitectónica falsa como error cuando el verificador puede demostrar la contradicción. Algunas **obligaciones incumplidas son advertencias**, delegando el juicio estricto a la auditoría arquitectónica y a su política de CI. Los módulos sin anotar no se someten automáticamente a las mismas comprobaciones de declaración. Por lo tanto, una compilación ordinaria exitosa no puede interpretarse como una certificación arquitectónica completa.
+| Modificación | Dónde buscar el fallo |
+|---|---|
+| Añadir peticiones HTTP salientes al módulo que escribe en la base de datos | ATS-V compara las capacidades inferidas con la lista explícita de `requires`. |
+| Leer del almacenamiento en la función `pure fn` que calcula el número de versión | Las propiedades computacionales de la función revelan el conflicto entre `IO` y la pureza. |
+| Llamar a una función que declara `using [Database]` sin aportar ni propagar ese contexto | El verificador de contextos busca un proveedor en el punto de llamada. |
 
-Esta separación puede respaldar la adopción gradual sin hacer desaparecer la evidencia faltante. Un equipo debe decidir qué obligaciones bloquean una versión y exigir las comprobaciones correspondientes. Una advertencia que nadie consume es una obligación abierta, incluso cuando la aplicación compila.
+Una implementación de prueba de `Database` puede aceptar todas las escrituras y olvidarlas al cerrarse. Aun así, puede superar las tres comprobaciones.
 
-## Tres ejes, tres obligaciones distintas {#three-axes-three-different-obligations}
+## ¿Qué acredita la evidencia? {#lifecycle-labels-must-follow-evidence}
 
-Las capacidades, las propiedades de función y los proveedores de contexto son fáciles de confundir porque todos pueden aparecer cerca de la declaración de una función. Responden preguntas distintas:
+Ejecuta `verum arch check publisher.vr --strict --format json`. Busca `example.publisher` en `modules`. Comprueba que `annotated` valga `true` y que `shape.requires` incluya el nombre de la base de datos. El comando valida la declaración. El ejemplo pasa aunque el archivo no contenga ninguna función que escriba datos.
 
-| Eje | Pregunta | Ejemplo de una garantía faltante |
-|---|---|---|
-| Capacidad arquitectónica | ¿Está permitida esta operación aquí? | El permiso para escribir no establece atomicidad |
-| Propiedad de función | ¿Qué tipo de cómputo realiza el cuerpo? | Ser pura no establece que una fórmula sea correcta |
-| Dependencia de contexto | ¿Qué proveedor debe suministrarse? | Recibir un proveedor de base de datos no establece autorización |
+Cambia solo `Lifecycle.Definition` por `Lifecycle.Theorem("1.0")` y repite el comando. Ahora falla con `CveIncomplete`. Faltan un testigo constructivo, una estrategia de verificación y un artefacto ejecutable. Incluso con esos campos completos queda una pregunta para quien revisa el código. ¿Qué proposición queda demostrada?
 
-La [referencia de ortogonalidad](/es/docs/architecture-types/orthogonality) explica la distinción. Un diseño robusto usa los ejes en conjunto y añade los contratos que estos no expresan.
+El contrato «si la respuesta indica éxito, la escritura está en la cola» podría cumplirse incluso con el error. El [proceso de verificación](/es/docs/architecture/verification-pipeline) trabaja con la poscondición que le damos. Para nuestro caso hay que relacionar la respuesta con el registro persistente de `k`, incluidos el número de versión y los bytes.
 
-Considera una publicación duradera. Declarar acceso a una base de datos y a un almacenamiento de objetos no demuestra que una versión publicada sea legible tras un fallo. El diseño necesita estados para preparación, instalación duradera, confirmación (commit) y visibilidad de lectura. Debe especificar quién es propietario de los datos provisionales, qué transiciones pueden reintentarse y qué ocurre si llega una cancelación entre pasos.
+## Simular un fallo antes y después del *commit* {#architectural-analysis-has-a-model-boundary}
 
-Esa máquina de estados aporta obligaciones que una declaración de capacidad por sí sola no puede expresar. Las pruebas pueden ejercitar caídas en fronteras seleccionadas; una prueba de transición puede establecer un invariante a lo largo de todas las transiciones modeladas; una comprobación de correspondencia nativa puede establecer qué operaciones implementadas las realizan. Cada una responde a una parte distinta del requisito de publicación.
+Una sola transacción guarda los bytes, actualiza la versión vigente y asocia `k` con 42. Detenemos la escritura en cada uno de estos puntos y simulamos la pérdida del estado volátil. Después leemos con una conexión nueva y la caché vacía.
 
-## Las etiquetas de ciclo de vida deben seguir a la evidencia {#lifecycle-labels-must-follow-evidence}
+| Momento del fallo | Resultado esperado |
+|---|---|
+| Antes del *commit*, con la 42 solo en memoria | Se recupera la 41. Si el cliente ya recibió la confirmación de la 42, hay un fallo. |
+| Tras el *commit* duradero, antes de recibir la respuesta | Se recupera la 42. Repetir `k` devuelve la 42 sin crear la 43. |
+| Tras recibir la confirmación | Se leen la versión 42 y los bytes originales sin repetir la petición. |
 
-El vocabulario de ciclo de vida de ATS-V distingue definiciones, hipótesis, resultados condicionales, postulados, interpretaciones, teoremas y afirmaciones retractadas. La clasificación asociada Constructivo / Verificable / Ejecutable ayuda a organizar la evidencia esperada en distintos niveles.
+Como control negativo, envía la confirmación en el primer punto. La prueba debe fallar ahí. Reiniciar el proceso puede dejar intacta la caché de páginas del sistema operativo. Para simular un corte de luz hay que poder descartar las escrituras pendientes de volcado a disco.
 
-Estas etiquetas son útiles solo cuando su interpretación es explícita. Un postulado amplía la frontera de supuestos. Un teorema condicional conserva sus hipótesis. Una definición introduce un objeto. Un testigo ejecutable demuestra un caso. Ninguno se convierte en un teorema matemático universal mediante un cambio de metadatos.
+## Cómo interpretar la auditoría {#audit-reports-are-structured-evidence-not-a-blanket-verdict}
 
-Un modo de fallo concreto es un registro de banderas booleanas como «lema de capital verificado» y «umbral verificado». Demostrar que la conjunción de esas banderas implica una de ellas es lógicamente válido. No dice nada sobre si el lema de capital o el umbral nombrados son verdaderos. La prueba ha certificado la estructura booleana del registro, mientras que un lector puede dar erróneamente crédito a las matemáticas subyacentes.
+Ejecuta por separado estos [comandos de auditoría](/es/docs/architecture-types/audit-protocol) desde el directorio del proyecto.
 
-El remedio consiste en conectar los objetos matemáticos y las proposiciones reales con la evidencia. El [ejemplo finito de KT](/es/blog/ai-agents-tests-and-proofs#when-the-test-and-the-claim-agree-on-the-wrong-mathematics) muestra por qué esto importa en un corpus desarrollado por agentes. Los metadatos de ciclo de vida deben exponer esa distinción, no ocultarla.
+```sh
+verum audit --arch-corpus --format json
+verum audit --bundle --format json
+```
 
-## El análisis arquitectónico tiene una frontera de modelo {#architectural-analysis-has-a-model-boundary}
+En `target/audit-reports/arch-corpus.json`, revisa `cogs` y los campos `annotated_mount_count` y `violations` de cada entrada. El análisis sigue los enlaces que logra resolver entre módulos anotados. Puede omitir archivos o anotaciones que no consiga analizar. Antes de dar por bueno un recuento de cero infracciones, busca el módulo de publicación y las dependencias previstas.
 
-ATS-V incluye análisis para defectos arquitectónicos y maquinaria adicional para relaciones temporales, contrafactuales y de refactorización. Son formas útiles de formular preguntas precisas sobre un modelo declarado.
+La opción `--bundle` puede producir `target/audit-reports/bundle.json` aunque el comando termine con error. Incluso si `execution_status` vale `completed`, revisa `checks_passed` y los errores de cada control en `gates`. El valor de `proof_status` es `no_bound_proof_evidence`. El informe no demuestra que el controlador de almacenamiento en producción cumpla la garantía de durabilidad.
 
-Un registro temporal puede representar un observador, un evento o un ordenamiento. No establece que un evento en producción ocurriera en el instante físico registrado. Un evaluador contrafactual puede comparar alternativas modeladas. No ejecuta cada despliegue alternativo. Un analizador puede reconocer un patrón de refactorización y sus obligaciones declaradas de preservación. Reconocer el patrón no es una prueba de que un código fuente arbitrario preserve todo el comportamiento observable.
+## Dos puntos del código que conviene revisar {#the-direction-less-annotation-stronger-correspondence}
 
-Esta frontera es particularmente importante para los agentes de IA. Un agente puede producir metadatos plausibles para todos estos conceptos. El resultado importante es la evidencia obtenida del modelo verificado y su conexión con la implementación, no el volumen de anotaciones generadas.
+Pide al agente que señale la operación a partir de la cual se puede recuperar la versión 42 y la primera línea que permite confirmar el éxito al cliente. Después pídele que muestre cómo falla la prueba al invertir esos pasos.
 
-Para sistemas con estado, la preservación suele tener una forma temporal: los estados equivalentes deben seguir siendo equivalentes después de cada acción permitida. La igualdad de salida en el instante actual es más débil. Esos requisitos pertenecen a la semántica de transición y a las obligaciones de prueba, junto con las declaraciones arquitectónicas que los hacen descubribles.
-
-## Los informes de auditoría son evidencia estructurada, no un veredicto general {#audit-reports-are-structured-evidence-not-a-blanket-verdict}
-
-Comandos como `verum audit --bundle` recopilan resultados de las compuertas configuradas. Un consumidor debe inspeccionar qué compuertas se ejecutaron, qué comprobaron, qué artefactos utilizaron y qué resultados faltaron, no estuvieron disponibles o fueron condicionales. Un resumen booleano no puede ampliar el alcance de las comprobaciones subyacentes.
-
-Un registro de auditoría útil conecta:
-
-1. El requisito declarado y su enunciado formal.
-2. Los supuestos, la semántica respaldada y las obligaciones sin resolver.
-3. Las identidades del código fuente, las dependencias, la configuración y los artefactos.
-4. El verificador, su resultado y cualquier prueba reproducible.
-5. La correspondencia con la implementación y la evidencia en tiempo de ejecución cuando sea necesario.
-
-Esta es una disciplina de revisión, no una promesa de que toda exportación de auditoría actual ya proporcione esa cadena completa. El [protocolo de auditoría](/es/docs/architecture-types/audit-protocol) y la [tubería de verificación](/es/docs/architecture/verification-pipeline) describen utilidades individuales. La política de publicación debe basarse en su alcance real.
-
-Una firma puede preservar la procedencia de un informe sin hacer verdaderas sus afirmaciones. Repetir la misma comprobación puede confirmar la reproducibilidad sin añadir una especificación independiente. Ejecutar varios agentes puede mejorar la revisión mientras deja intacto un supuesto compartido. La independencia proviene de la evidencia y del método, no simplemente del número de participantes.
-
-## La dirección: menos anotaciones, correspondencia más sólida {#the-direction-less-annotation-stronger-correspondence}
-
-La experiencia de desarrollo deseada consiste en enunciar la intención arquitectónica en una frontera significativa y hacer que la plataforma derive las obligaciones rutinarias. Los resúmenes del grafo de llamadas deben componerse; los contratos reutilizables deben evitar código repetitivo; los cambios deben invalidar solo la evidencia a la que afectan; los diagnósticos deben mostrar un contraejemplo o la premisa exacta que falta.
-
-Para un cambio escrito por un agente, la revisión debe facilitar ver si el agente modificó la implementación, debilitó el requisito, añadió un supuesto o eludió una comprobación. Son operaciones distintas y deben permanecer diferenciables incluso cuando todas producen código sintácticamente válido.
-
-Verum cuenta con piezas de este flujo de trabajo: declaraciones arquitectónicas estructuradas, análisis de cuerpos, comprobación de contratos y teoremas, metadatos explícitos de prueba y reproducción externa acotada. La inferencia completa a través de fronteras arbitrarias de lenguaje y código externo, la correspondencia temporal integral y una cadena automática de pruebas vinculada al artefacto siguen siendo objetivos más amplios.
-
-La arquitectura como tipos tiene éxito cuando un requisito sigue siendo exigible a través de una refactorización ordinaria, un parche generado, una transformación del compilador y una publicación. Los diagramas, las discusiones de diseño, las pruebas y el criterio operativo siguen importando. La contribución del lenguaje es hacer que una mayor parte de sus conclusiones sea precisa, reutilizable y difícil de descartar en silencio.
+El [artículo sobre los números de puerto](/es/blog/verum-examined) convierte un caso límite en un contrato. El [ejemplo del predictor KT](/es/blog/ai-agents-tests-and-proofs#when-the-test-and-the-claim-agree-on-the-wrong-mathematics) muestra por qué la ventaja de unir dos secuencias concretas no se extiende a cualquier par de secuencias.
