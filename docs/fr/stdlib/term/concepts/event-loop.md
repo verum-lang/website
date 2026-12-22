@@ -4,7 +4,7 @@ title: La boucle d'événements
 description: "Comment les événements circulent depuis termios jusqu'à `update`, et comment les commandes asynchrones effectuent le trajet retour."
 locale: "fr"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "8dc633fa3f28b8ab"
+canonicalSha256: "79555814748ca44e"
 slug: "/fr/docs/stdlib/term/concepts/event-loop"
 ---
 
@@ -25,7 +25,7 @@ sequenceDiagram
     participant L as Boucle principale
     participant M as Model
     participant D as Répartiteur
-    participant C as channel&lt;Msg&gt;
+    participant C as channel<Msg>
 
     L->>+L: draw(frame) { model.view(frame) }
     L->>C: try_recv (draine jusqu'à 64 msgs)
@@ -70,9 +70,9 @@ tick afin qu’un producteur actif ne puisse pas affamer l’entrée du terminal
 
 ```mermaid
 flowchart LR
-    update -->|Command.Async(fut)| P["File AppPlan"]
+    update -->|"Command.Async(fut)"| P["File AppPlan"]
     P -->|poll_msg| F["AppFuture&lt;Msg&gt;"]
-    F -->|Poll.Ready(msg)| M["Model.update"]
+    F -->|"Poll.Ready(msg)"| M["Model.update"]
     M -->|Command| P
 ```
 

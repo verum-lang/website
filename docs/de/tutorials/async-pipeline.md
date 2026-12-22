@@ -21,7 +21,7 @@ flowchart LR
     Parser[Parser]
     Validator[Validator]
     Writer[Writer]
-    output([output])
+    output(["Ausgabe"])
 
     stdin --> Parser --> Validator --> Writer --> output
     Writer -. "Backpressure" .-> Parser

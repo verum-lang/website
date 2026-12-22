@@ -90,7 +90,7 @@ ask for — even a 24-bit RGB — is lowered to that profile by `adapt_color`:
 
 ```mermaid
 flowchart LR
-    RGB[Rgb(31,144,255)] --> LAB[CIELAB L*a*b*]
+    RGB["Rgb(31,144,255)"] --> LAB["CIELAB L*a*b*"]
     LAB --> N[Nearest palette match]
     N --> Out[Base16 / Ansi256 / passthrough]
 ```

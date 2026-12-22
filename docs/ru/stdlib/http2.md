@@ -224,17 +224,17 @@ fn encode_and_read() -> Result<List<HeaderField>, HpackError> {
 ```mermaid
 stateDiagram-v2
     [*] --> Idle
-    Idle --> ReservedLocal: send PUSH_PROMISE
-    Idle --> ReservedRemote: recv PUSH_PROMISE
-    Idle --> Open: send/recv HEADERS (no END_STREAM)
-    Idle --> HalfClosedLocal: send HEADERS + END_STREAM
-    Idle --> HalfClosedRemote: recv HEADERS + END_STREAM
-    ReservedLocal --> HalfClosedRemote: send HEADERS
-    ReservedRemote --> HalfClosedLocal: recv HEADERS
-    Open --> HalfClosedLocal: send END_STREAM
-    Open --> HalfClosedRemote: recv END_STREAM
-    HalfClosedLocal --> Closed: recv END_STREAM or RST_STREAM
-    HalfClosedRemote --> Closed: send END_STREAM or RST_STREAM
+    Idle --> ReservedLocal: Отправка PUSH_PROMISE
+    Idle --> ReservedRemote: Получение PUSH_PROMISE
+    Idle --> Open: Отправка или получение HEADERS без END_STREAM
+    Idle --> HalfClosedLocal: Отправка HEADERS + END_STREAM
+    Idle --> HalfClosedRemote: Получение HEADERS + END_STREAM
+    ReservedLocal --> HalfClosedRemote: Отправка HEADERS
+    ReservedRemote --> HalfClosedLocal: Получение HEADERS
+    Open --> HalfClosedLocal: Отправка END_STREAM
+    Open --> HalfClosedRemote: Получение END_STREAM
+    HalfClosedLocal --> Closed: Получение END_STREAM или RST_STREAM
+    HalfClosedRemote --> Closed: Отправка END_STREAM или RST_STREAM
     Open --> Closed: RST_STREAM
     ReservedLocal --> Closed: RST_STREAM
     ReservedRemote --> Closed: RST_STREAM

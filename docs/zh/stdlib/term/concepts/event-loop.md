@@ -4,7 +4,7 @@ title: "事件循环"
 description: "事件如何从 termios 向上传递至 `update`，以及异步命令如何往返传回。"
 locale: "zh"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "8dc633fa3f28b8ab"
+canonicalSha256: "79555814748ca44e"
 slug: "/zh/docs/stdlib/term/concepts/event-loop"
 ---
 
@@ -17,30 +17,30 @@ slug: "/zh/docs/stdlib/term/concepts/event-loop"
 ```mermaid
 sequenceDiagram
     autonumber
-    participant U as User
-    participant K as Kernel (tty)
+    participant U as 用户
+    participant K as 内核 (tty)
     participant S as EventStream
-    participant L as Main loop
+    participant L as 主循环
     participant M as Model
-    participant D as Dispatcher
-    participant C as channel&lt;Msg&gt;
+    participant D as 调度器
+    participant C as channel<Msg>
 
     L->>+L: draw(frame) { model.view(frame) }
-    L->>C: try_recv (drain up to 64 msgs)
+    L->>C: try_recv（最多取出 64 条消息）
     C-->>L: msgs
-    L->>M: update(msg) per drained msg
+    L->>M: 对每条取出的消息调用 update(msg)
     M-->>L: Command
     L->>D: dispatch(Cmd)
-    D->>C: send(msg) from spawned async
-    U->>K: keypress
-    K->>S: byte stream
+    D->>C: 新启动的异步任务调用 send(msg)
+    U->>K: 按键
+    K->>S: 字节流
     L->>S: poll(16ms)
     S-->>L: Event
     L->>M: handle_event(Event) -> Maybe<Msg>
     L->>M: update(msg)
     M-->>L: Command
     L->>D: dispatch(Cmd)
-    L->>L: next tick
+    L->>L: 下一次 tick
 ```
 
 每次 tick 都按 **渲染 → 步进活跃计划 → 轮询** 的顺序执行。在无负载情况下，`run_loop` 会在 `events.poll_result(frame_budget)` 中阻塞最多一帧的时间（16 ms），然后在收到事件或超时时解除阻塞——即使在空闲状态下也能维持稳定的 ~60 FPS 节拍，从而确保 `Subscription.Interval` 与 `Once` 定时器按时触发。
@@ -57,9 +57,9 @@ sequenceDiagram
 
 ```mermaid
 flowchart LR
-    update -->|Command.Async(fut)| P["AppPlan 队列"]
+    update -->|"Command.Async(fut)"| P["AppPlan 队列"]
     P -->|poll_msg| F["AppFuture&lt;Msg&gt;"]
-    F -->|Poll.Ready(msg)| M["Model.update"]
+    F -->|"Poll.Ready(msg)"| M["Model.update"]
     M -->|Command| P
 ```
 

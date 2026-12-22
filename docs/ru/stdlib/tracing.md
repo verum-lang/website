@@ -52,7 +52,7 @@ flowchart LR
     S -->|SamplingDecision| T
     T -->|on_start| P[ProcessorHandle]
     Sp[Span.end] -->|on_end SpanData| P
-    P -->|export batch| E[ExporterHandle]
+    P -->|"экспорт пакета"| E[ExporterHandle]
     E --> Back[("Бэкенд")]
 ```
 

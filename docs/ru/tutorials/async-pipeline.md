@@ -21,7 +21,7 @@ flowchart LR
     Parser["Парсер"]
     Validator["Валидатор"]
     Writer["Запись"]
-    output([output])
+    output(["Вывод"])
 
     stdin --> Parser --> Validator --> Writer --> output
     Writer -. "обратное давление" .-> Parser

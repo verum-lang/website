@@ -4,7 +4,7 @@ title: Styles et thèmes
 description: "Couleurs, modificateurs, thèmes et sous-échantillonnage perceptuel pour les terminaux 16 couleurs."
 locale: "fr"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "511d3e7c024fa669"
+canonicalSha256: "52c2065693221e4a"
 slug: "/fr/docs/stdlib/term/guides/styling-theming"
 ---
 
@@ -94,7 +94,7 @@ demandez — même du RGB 24 bits — est ramené à ce profil par `adapt_color`
 
 ```mermaid
 flowchart LR
-    RGB[Rgb(31,144,255)] --> LAB[CIELAB L*a*b*]
+    RGB["Rgb(31,144,255)"] --> LAB["CIELAB L*a*b*"]
     LAB --> N[Correspondance palette la plus proche]
     N --> Out[Base16 / Ansi256 / sans conversion]
 ```

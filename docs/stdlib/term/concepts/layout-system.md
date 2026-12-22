@@ -75,7 +75,7 @@ flowchart LR
     Items -->|flex-basis| B[Basis]
     Items -->|justify-content| J[Justified]
     Items -->|align-items| A[Cross-aligned]
-    A --> Out["List<Rect>"]
+    A --> Out["List&lt;Rect&gt;"]
 ```
 
 Full CSS Flexbox:

@@ -21,7 +21,7 @@ flowchart LR
     Parser["Парсер"]
     Validator["Валідатор"]
     Writer["Записувач"]
-    output([output])
+    output(["Виведення"])
 
     stdin --> Parser --> Validator --> Writer --> output
     Writer -. "зворотний тиск" .-> Parser

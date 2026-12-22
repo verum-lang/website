@@ -4,7 +4,7 @@ title: Die Event-Loop
 description: "Wie Ereignisse von termios bis zu `update` fließen und wie asynchrone Commands wieder zurückkehren."
 locale: "de"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "8dc633fa3f28b8ab"
+canonicalSha256: "79555814748ca44e"
 slug: "/de/docs/stdlib/term/concepts/event-loop"
 ---
 
@@ -25,7 +25,7 @@ sequenceDiagram
     participant L as Hauptschleife
     participant M as Model
     participant D as Dispatcher
-    participant C as channel&lt;Msg&gt;
+    participant C as channel<Msg>
 
     L->>+L: draw(frame) { model.view(frame) }
     L->>C: try_recv (bis zu 64 Msgs leeren)
@@ -69,9 +69,9 @@ aktiver Produzent die Terminaleingabe nicht aushungern kann.
 
 ```mermaid
 flowchart LR
-    update -->|Command.Async(fut)| P["AppPlan-Warteschlange"]
+    update -->|"Command.Async(fut)"| P["AppPlan-Warteschlange"]
     P -->|poll_msg| F["AppFuture&lt;Msg&gt;"]
-    F -->|Poll.Ready(msg)| M["Model.update"]
+    F -->|"Poll.Ready(msg)"| M["Model.update"]
     M -->|Command| P
 ```
 

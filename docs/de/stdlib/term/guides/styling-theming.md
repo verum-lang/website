@@ -4,7 +4,7 @@ title: Styling & Themes
 description: "Farben, Modifikatoren, Themes und wahrnehmungsgerechtes Downsampling für 16-Farben-Terminals."
 locale: "de"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "511d3e7c024fa669"
+canonicalSha256: "52c2065693221e4a"
 slug: "/de/docs/stdlib/term/guides/styling-theming"
 ---
 

@@ -4,7 +4,7 @@ title: Компонування
 description: Rect, LayoutConstraint, FlexLayout, GridLayout — три взаємодоповнювальні рушії компонування.
 locale: "uk"
 canonicalId: "stdlib/term/concepts/layout-system"
-canonicalSha256: "a0290552b05bf6a7"
+canonicalSha256: "fff7fd0aa48f1368"
 slug: "/uk/docs/stdlib/term/concepts/layout-system"
 ---
 
@@ -76,12 +76,12 @@ let chunks = TermLayout.vertical()
 ```mermaid
 flowchart LR
     direction LR
-    C[Container Rect] --> Items
-    Items -->|flex-grow/shrink| G[Growing]
-    Items -->|flex-basis| B[Basis]
-    Items -->|justify-content| J[Justified]
-    Items -->|align-items| A[Cross-aligned]
-    A --> Out["List<Rect>"]
+    C["Rect контейнера"] --> Items["Елементи"]
+    Items -->|flex-grow/shrink| G["Розтягування й стискання"]
+    Items -->|flex-basis| B["Базовий розмір"]
+    Items -->|justify-content| J["Уздовж головної осі"]
+    Items -->|align-items| A["Уздовж поперечної осі"]
+    A --> Out["List&lt;Rect&gt;"]
 ```
 
 Повноцінний CSS Flexbox:

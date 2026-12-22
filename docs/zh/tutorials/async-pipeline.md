@@ -17,10 +17,10 @@ slug: "/zh/docs/tutorials/async-pipeline"
 ```mermaid
 flowchart LR
     stdin([stdin])
-    Parser[Parser]
-    Validator[Validator]
-    Writer[Writer]
-    output([output])
+    Parser["解析器"]
+    Validator["校验器"]
+    Writer["写入器"]
+    output(["输出"])
 
     stdin --> Parser --> Validator --> Writer --> output
     Writer -. "背压" .-> Parser

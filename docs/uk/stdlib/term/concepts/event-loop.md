@@ -4,7 +4,7 @@ title: "Цикл подій"
 description: "Як події проходять від termios до `update` і як асинхронні команди повертаються назад."
 locale: "uk"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "8dc633fa3f28b8ab"
+canonicalSha256: "79555814748ca44e"
 slug: "/uk/docs/stdlib/term/concepts/event-loop"
 ---
 
@@ -23,7 +23,7 @@ sequenceDiagram
     participant L as Головний цикл
     participant M as Модель
     participant D as Диспетчер
-    participant C as channel&lt;Msg&gt;
+    participant C as channel<Msg>
 
     L->>+L: draw(frame) { model.view(frame) }
     L->>C: try_recv (дренувати до 64 повідомлень)
@@ -57,9 +57,9 @@ sequenceDiagram
 
 ```mermaid
 flowchart LR
-    update -->|Command.Async(fut)| P["Черга AppPlan"]
+    update -->|"Command.Async(fut)"| P["Черга AppPlan"]
     P -->|poll_msg| F["AppFuture&lt;Msg&gt;"]
-    F -->|Poll.Ready(msg)| M["Model.update"]
+    F -->|"Poll.Ready(msg)"| M["Model.update"]
     M -->|Command| P
 ```
 

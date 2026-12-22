@@ -21,7 +21,7 @@ sequenceDiagram
     participant L as Main loop
     participant M as Model
     participant D as Dispatcher
-    participant C as channel&lt;Msg&gt;
+    participant C as channel<Msg>
 
     L->>+L: draw(frame) { model.view(frame) }
     L->>C: try_recv (drain up to 64 msgs)
@@ -64,9 +64,9 @@ is capped at 64 steps per tick so a busy producer cannot starve terminal input.
 
 ```mermaid
 flowchart LR
-    update -->|Command.Async(fut)| P[AppPlan queue]
+    update -->|"Command.Async(fut)"| P[AppPlan queue]
     P -->|poll_msg| F["AppFuture&lt;Msg&gt;"]
-    F -->|Poll.Ready(msg)| M[Model.update]
+    F -->|"Poll.Ready(msg)"| M[Model.update]
     M -->|Command| P
 ```
 

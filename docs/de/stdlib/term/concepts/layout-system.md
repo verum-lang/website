@@ -4,7 +4,7 @@ title: Layout
 description: "Rect, LayoutConstraint, FlexLayout, GridLayout — drei komplementäre Layout-Engines."
 locale: "de"
 canonicalId: "stdlib/term/concepts/layout-system"
-canonicalSha256: "a0290552b05bf6a7"
+canonicalSha256: "fff7fd0aa48f1368"
 slug: "/de/docs/stdlib/term/concepts/layout-system"
 ---
 
@@ -78,12 +78,12 @@ Nutzen Sie `TermLayout` für eindimensionale Aufteilungen (Werkzeugleiste
 ```mermaid
 flowchart LR
     direction LR
-    C[Container Rect] --> Items
-    Items -->|flex-grow/shrink| G[Growing]
-    Items -->|flex-basis| B[Basis]
-    Items -->|justify-content| J[Justified]
-    Items -->|align-items| A[Cross-aligned]
-    A --> Out["List<Rect>"]
+    C["Rect des Containers"] --> Items["Elemente"]
+    Items -->|flex-grow/shrink| G["Wachsen und Schrumpfen"]
+    Items -->|flex-basis| B["Basisgröße"]
+    Items -->|justify-content| J["Auf der Hauptachse"]
+    Items -->|align-items| A["Auf der Querachse"]
+    A --> Out["List&lt;Rect&gt;"]
 ```
 
 Vollständiges CSS Flexbox:

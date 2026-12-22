@@ -202,17 +202,17 @@ fn encode_and_read() -> Result<List<HeaderField>, HpackError> {
 ```mermaid
 stateDiagram-v2
     [*] --> Idle
-    Idle --> ReservedLocal: send PUSH_PROMISE
-    Idle --> ReservedRemote: recv PUSH_PROMISE
-    Idle --> Open: send/recv HEADERS (no END_STREAM)
-    Idle --> HalfClosedLocal: send HEADERS + END_STREAM
-    Idle --> HalfClosedRemote: recv HEADERS + END_STREAM
-    ReservedLocal --> HalfClosedRemote: send HEADERS
-    ReservedRemote --> HalfClosedLocal: recv HEADERS
-    Open --> HalfClosedLocal: send END_STREAM
-    Open --> HalfClosedRemote: recv END_STREAM
-    HalfClosedLocal --> Closed: recv END_STREAM or RST_STREAM
-    HalfClosedRemote --> Closed: send END_STREAM or RST_STREAM
+    Idle --> ReservedLocal: PUSH_PROMISE を送信
+    Idle --> ReservedRemote: PUSH_PROMISE を受信
+    Idle --> Open: HEADERS を送受信（END_STREAM なし）
+    Idle --> HalfClosedLocal: HEADERS + END_STREAM を送信
+    Idle --> HalfClosedRemote: HEADERS + END_STREAM を受信
+    ReservedLocal --> HalfClosedRemote: HEADERS を送信
+    ReservedRemote --> HalfClosedLocal: HEADERS を受信
+    Open --> HalfClosedLocal: END_STREAM を送信
+    Open --> HalfClosedRemote: END_STREAM を受信
+    HalfClosedLocal --> Closed: END_STREAM または RST_STREAM を受信
+    HalfClosedRemote --> Closed: END_STREAM または RST_STREAM を送信
     Open --> Closed: RST_STREAM
     ReservedLocal --> Closed: RST_STREAM
     ReservedRemote --> Closed: RST_STREAM

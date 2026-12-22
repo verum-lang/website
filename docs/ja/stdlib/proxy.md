@@ -84,7 +84,7 @@ stateDiagram-v2
     Closed --> Open: consecutive_failures ≥ failure_threshold
     Open --> HalfOpen: now - opened_at ≥ reset_timeout
     HalfOpen --> Closed: consecutive_successes ≥ success_threshold
-    HalfOpen --> Open: any failure
+    HalfOpen --> Open: 1 回でも失敗
 ```
 
 ```verum

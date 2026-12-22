@@ -4,7 +4,7 @@ title: スタイリングとテーマ
 description: カラー、修飾子、テーマ、および 16 色端末向けの知覚的ダウンサンプリング。
 locale: "ja"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "511d3e7c024fa669"
+canonicalSha256: "52c2065693221e4a"
 slug: "/ja/docs/stdlib/term/guides/styling-theming"
 ---
 

@@ -4,7 +4,7 @@ title: レイアウト
 description: Rect、LayoutConstraint、FlexLayout、GridLayout — 相互補完的な 3 つのレイアウトエンジン。
 locale: "ja"
 canonicalId: "stdlib/term/concepts/layout-system"
-canonicalSha256: "a0290552b05bf6a7"
+canonicalSha256: "fff7fd0aa48f1368"
 slug: "/ja/docs/stdlib/term/concepts/layout-system"
 ---
 
@@ -64,12 +64,12 @@ let chunks = TermLayout.vertical()
 ```mermaid
 flowchart LR
     direction LR
-    C[Container Rect] --> Items
-    Items -->|flex-grow/shrink| G[Growing]
-    Items -->|flex-basis| B[Basis]
-    Items -->|justify-content| J[Justified]
-    Items -->|align-items| A[Cross-aligned]
-    A --> Out["List<Rect>"]
+    C["コンテナの Rect"] --> Items["要素"]
+    Items -->|flex-grow/shrink| G["拡大と縮小"]
+    Items -->|flex-basis| B["基本サイズ"]
+    Items -->|justify-content| J["主軸方向の配置"]
+    Items -->|align-items| A["交差軸方向の配置"]
+    A --> Out["List&lt;Rect&gt;"]
 ```
 
 完全な CSS Flexbox を備えています。

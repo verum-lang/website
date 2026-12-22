@@ -4,7 +4,7 @@ title: "Стилізація та теми"
 description: "Кольори, модифікатори, теми та перцептивне зменшення палітри для 16-колірних терміналів."
 locale: "uk"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "511d3e7c024fa669"
+canonicalSha256: "52c2065693221e4a"
 slug: "/uk/docs/stdlib/term/guides/styling-theming"
 ---
 

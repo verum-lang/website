@@ -4,7 +4,7 @@ title: イベントループ
 description: termios から `update` へのイベントの流れと、非同期コマンドの往復処理の仕組み。
 locale: "ja"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "8dc633fa3f28b8ab"
+canonicalSha256: "79555814748ca44e"
 slug: "/ja/docs/stdlib/term/concepts/event-loop"
 ---
 
@@ -23,7 +23,7 @@ sequenceDiagram
     participant L as メインループ
     participant M as Model
     participant D as ディスパッチャ
-    participant C as channel&lt;Msg&gt;
+    participant C as channel<Msg>
 
     L->>+L: draw(frame) { model.view(frame) }
     L->>C: try_recv (最大 64 件のメッセージをドレイン)
@@ -57,9 +57,9 @@ sequenceDiagram
 
 ```mermaid
 flowchart LR
-    update -->|Command.Async(fut)| P["AppPlan キュー"]
+    update -->|"Command.Async(fut)"| P["AppPlan キュー"]
     P -->|poll_msg| F["AppFuture&lt;Msg&gt;"]
-    F -->|Poll.Ready(msg)| M["Model.update"]
+    F -->|"Poll.Ready(msg)"| M["Model.update"]
     M -->|Command| P
 ```
 

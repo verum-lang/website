@@ -71,7 +71,7 @@ flowchart LR
     S -->|SamplingDecision| T
     T -->|on_start| P[ProcessorHandle]
     Sp[Span.end] -->|on_end SpanData| P
-    P -->|export batch| E[ExporterHandle]
+    P -->|"export du lot"| E[ExporterHandle]
     E --> Back[(Backend)]
 ```
 

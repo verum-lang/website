@@ -4,7 +4,7 @@ title: Mise en page
 description: Rect, LayoutConstraint, FlexLayout, GridLayout — trois moteurs de mise en page complémentaires.
 locale: "fr"
 canonicalId: "stdlib/term/concepts/layout-system"
-canonicalSha256: "a0290552b05bf6a7"
+canonicalSha256: "fff7fd0aa48f1368"
 slug: "/fr/docs/stdlib/term/concepts/layout-system"
 ---
 
@@ -76,12 +76,12 @@ Utilisez `TermLayout` pour un découpage unidimensionnel (barre d'outils
 ```mermaid
 flowchart LR
     direction LR
-    C[Container Rect] --> Items
-    Items -->|flex-grow/shrink| G[Growing]
-    Items -->|flex-basis| B[Basis]
-    Items -->|justify-content| J[Justified]
-    Items -->|align-items| A[Cross-aligned]
-    A --> Out["List<Rect>"]
+    C["Rect du conteneur"] --> Items["Éléments"]
+    Items -->|flex-grow/shrink| G["Agrandissement et réduction"]
+    Items -->|flex-basis| B["Taille de base"]
+    Items -->|justify-content| J["Sur l’axe principal"]
+    Items -->|align-items| A["Sur l’axe transversal"]
+    A --> Out["List&lt;Rect&gt;"]
 ```
 
 CSS Flexbox complet :

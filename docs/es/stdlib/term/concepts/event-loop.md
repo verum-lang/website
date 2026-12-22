@@ -4,7 +4,7 @@ title: El bucle de eventos
 description: Cómo fluyen los eventos desde termios hasta `update`, y cómo regresan los comandos asíncronos.
 locale: "es"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "8dc633fa3f28b8ab"
+canonicalSha256: "79555814748ca44e"
 slug: "/es/docs/stdlib/term/concepts/event-loop"
 ---
 
@@ -25,7 +25,7 @@ sequenceDiagram
     participant L as Bucle principal
     participant M as Model
     participant D as Despachador
-    participant C as channel&lt;Msg&gt;
+    participant C as channel<Msg>
 
     L->>+L: draw(frame) { model.view(frame) }
     L->>C: try_recv (drena hasta 64 mensajes)
@@ -70,9 +70,9 @@ entrada del terminal.
 
 ```mermaid
 flowchart LR
-    update -->|Command.Async(fut)| P["Cola AppPlan"]
+    update -->|"Command.Async(fut)"| P["Cola AppPlan"]
     P -->|poll_msg| F["AppFuture&lt;Msg&gt;"]
-    F -->|Poll.Ready(msg)| M["Model.update"]
+    F -->|"Poll.Ready(msg)"| M["Model.update"]
     M -->|Command| P
 ```
 

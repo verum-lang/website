@@ -4,7 +4,7 @@ title: 布局系统
 description: Rect、LayoutConstraint、FlexLayout、GridLayout——三种互补的布局引擎。
 locale: "zh"
 canonicalId: "stdlib/term/concepts/layout-system"
-canonicalSha256: "a0290552b05bf6a7"
+canonicalSha256: "fff7fd0aa48f1368"
 slug: "/zh/docs/stdlib/term/concepts/layout-system"
 ---
 
@@ -64,12 +64,12 @@ let chunks = TermLayout.vertical()
 ```mermaid
 flowchart LR
     direction LR
-    C[Container Rect] --> Items
-    Items -->|flex-grow/shrink| G[Growing]
-    Items -->|flex-basis| B[Basis]
-    Items -->|justify-content| J[Justified]
-    Items -->|align-items| A[Cross-aligned]
-    A --> Out["List<Rect>"]
+    C["容器的 Rect"] --> Items["元素"]
+    Items -->|flex-grow/shrink| G["伸缩"]
+    Items -->|flex-basis| B["基础尺寸"]
+    Items -->|justify-content| J["主轴对齐"]
+    Items -->|align-items| A["交叉轴对齐"]
+    A --> Out["List&lt;Rect&gt;"]
 ```
 
 完整实现 CSS Flexbox：

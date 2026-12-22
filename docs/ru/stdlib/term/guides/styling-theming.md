@@ -4,7 +4,7 @@ title: Стилизация и темы
 description: Цвета, модификаторы, темы и перцептивное понижение палитры для 16-цветных терминалов.
 locale: "ru"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "511d3e7c024fa669"
+canonicalSha256: "52c2065693221e4a"
 slug: "/ru/docs/stdlib/term/guides/styling-theming"
 ---
 
@@ -85,7 +85,7 @@ CROSSED_OUT     OVERLINED
 
 ```mermaid
 flowchart LR
-    RGB[Rgb(31,144,255)] --> LAB[CIELAB L*a*b*]
+    RGB["Rgb(31,144,255)"] --> LAB["CIELAB L*a*b*"]
     LAB --> N["Ближайшее совпадение в палитре"]
     N --> Out["Base16 / Ansi256 / сквозная передача"]
 ```

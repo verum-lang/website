@@ -4,7 +4,7 @@ title: Disposición
 description: Rect, LayoutConstraint, FlexLayout, GridLayout — tres motores de disposición complementarios.
 locale: "es"
 canonicalId: "stdlib/term/concepts/layout-system"
-canonicalSha256: "a0290552b05bf6a7"
+canonicalSha256: "fff7fd0aa48f1368"
 slug: "/es/docs/stdlib/term/concepts/layout-system"
 ---
 
@@ -77,12 +77,12 @@ herramientas / cuerpo / línea de estado) sin ajuste en varias líneas.
 ```mermaid
 flowchart LR
     direction LR
-    C[Container Rect] --> Items
-    Items -->|flex-grow/shrink| G[Growing]
-    Items -->|flex-basis| B[Basis]
-    Items -->|justify-content| J[Justified]
-    Items -->|align-items| A[Cross-aligned]
-    A --> Out["List<Rect>"]
+    C["Rect del contenedor"] --> Items["Elementos"]
+    Items -->|flex-grow/shrink| G["Expansión y contracción"]
+    Items -->|flex-basis| B["Tamaño base"]
+    Items -->|justify-content| J["En el eje principal"]
+    Items -->|align-items| A["En el eje transversal"]
+    A --> Out["List&lt;Rect&gt;"]
 ```
 
 CSS Flexbox completo:

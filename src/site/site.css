@@ -863,7 +863,6 @@ button, summary { cursor: pointer; }
 .lumen-code-block { font-size: var(--lumen-code-font-size, 0.85rem); }
 .lumen-doc .katex-display { overflow-x: auto; overflow-y: hidden; padding: 8px 0; }
 .lumen-doc .lumen-diagram { margin: 24px 0; }
-.lumen-diagram-content svg { min-width: 24rem; }
 
 /* Scoped Document Prose — stops at Prism island boundaries */
 @scope (.lumen-doc) to ([data-lumen-island], [data-example], .conformance-status) {

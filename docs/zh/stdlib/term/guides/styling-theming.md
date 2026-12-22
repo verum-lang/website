@@ -4,7 +4,7 @@ title: "样式与主题"
 description: "颜色、修饰符、主题，以及面向 16 色终端的感知降采样。"
 locale: "zh"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "511d3e7c024fa669"
+canonicalSha256: "52c2065693221e4a"
 slug: "/zh/docs/stdlib/term/guides/styling-theming"
 ---
 
