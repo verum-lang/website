@@ -1,7 +1,8 @@
 import './src/site/highlight.ts';
 import { defineLumenConfig } from '@omnitron-dev/lumen';
-import { SUPPORTED_LOCALES } from './src/site/i18n.ts';
-import { blogGate } from './src/site/blog.ts';
+import { orderArticles } from '@omnitron-dev/lumen-ui/blocks';
+import { localeFromRoute, stripLocalePrefix, SUPPORTED_LOCALES, TRAILING_SLASH } from './src/site/i18n.ts';
+import { blogGate, blogPosts } from './src/site/blog.ts';
 import { translationGate } from './src/site/translations.ts';
 import { SiteLayout } from './src/site/layout.tsx';
 import { documentIslands } from './src/site/islands.ts';
@@ -23,8 +24,13 @@ export default defineLumenConfig({
     locales: [...SUPPORTED_LOCALES],
   },
   islands: documentIslands,
+  documentIndex: ({ document, documents }) => {
+    const route = document.routePath;
+    if (!route || stripLocalePrefix(route) !== '/blog') return undefined;
+    return orderArticles(blogPosts(documents, localeFromRoute(route))).map((post) => post.documentId);
+  },
   gates: [translationGate, conformanceGate, blogGate],
-  trailingSlash: true,
+  trailingSlash: TRAILING_SLASH,
   externalSsrStyles: true,
   cacheSsrThemes: true,
   onBrokenLinks: 'throw',

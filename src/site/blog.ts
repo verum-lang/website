@@ -1,24 +1,15 @@
 import type { LumenNode } from '@omnitron-dev/lumen-ast';
 import type { CorpusDocument, CorpusGate, LumenGateDiagnostic } from '@omnitron-dev/lumen';
+import type { ArticleFeedItem } from '@omnitron-dev/lumen-ui/blocks';
 import { localizeRoute, stripLocalePrefix, type SiteLocale } from './i18n.ts';
 import { corpusIndex } from './translations.ts';
 
 type Documents = readonly CorpusDocument[];
-type Cover = { src: string; alt: string; width: number; height: number };
-export type BlogPost = {
-  documentId: string;
-  id: string;
-  href: string;
-  title: string;
-  description: string;
-  authors: readonly string[];
-  publishedAt: string;
-  cover?: Cover;
-};
+type BlogPost = ArticleFeedItem & { documentId: string };
 
 // Decorative illustrations are shared. Meaning-bearing art must supply
 // alternative text in the language of each article.
-function blogCover(value: unknown): Cover | undefined {
+function blogCover(value: unknown): ArticleFeedItem['cover'] {
   if (value === undefined) return undefined;
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Expected a cover object.');
   const { src, width, height, alt = '' } = value as Record<string, unknown>;
@@ -100,11 +91,7 @@ export function blogPosts(documents: Documents, locale: SiteLocale): BlogPost[] 
   const prefix = localizeRoute('/blog/', locale);
   const entries = documents.filter((doc) => doc.routePath?.startsWith(prefix));
   if (!entries.length) throw new Error('No articles for ' + prefix);
-  // Strict ISO calendar dates sort in publication order without a local time zone.
-  return entries.map((doc) => article(doc, documents)).sort((a, b) => {
-    if (a.publishedAt !== b.publishedAt) return a.publishedAt > b.publishedAt ? -1 : 1;
-    return a.href < b.href ? -1 : a.href > b.href ? 1 : 0;
-  });
+  return entries.map((doc) => article(doc, documents));
 }
 
 export const blogGate: CorpusGate = {

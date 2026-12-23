@@ -101,8 +101,9 @@ an in-memory recovery model without writing to a database.
 
 ### Blog index
 
-The Lumen layout builds the HTML cards from the localized public articles. It puts the latest publication first, breaking ties by
-URL. Link each article back to its localized blog index. Keep the matching Markdown links in each localized blog index for readers of Markdown and the agent export. The publication suite verifies their order.
+Lumen builds the HTML cards, Markdown index and agent export from the same
+public documents. It puts the latest publication first, breaking ties by
+URL. Link each article back to its localized blog index. Keep the introduction in `pages/blog.md`. No manual list is needed.
 
 ## Search and rendering
 

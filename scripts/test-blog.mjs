@@ -24,12 +24,12 @@ test('article discovery follows the localized public projection, even for a new 
     article('new'), post, article('logic', 'ja'),
   ];
   assert.equal(blogGate.run({ documents }).passed, true);
-  assert.deepEqual(blogPosts(documents, 'en').map(p => p.id), ['logic', 'new']);
+  assert.deepEqual(blogPosts(documents, 'en').map(p => p.id), ['new', 'logic']);
   assert.deepEqual(blogPosts(documents, 'ja'), [{
     id: 'logic', title: 'logic ja', href: '/ja/blog/logic/', documentId: 'jalogic',
     publishedAt: '2024-02-29', authors: ['Team ja'], description: 'Description ja', cover: { ...art, alt: '' },
   }]);
-  assert.equal(blogPosts(documents, 'en')[1].cover, undefined);
+  assert.equal(blogPosts(documents, 'en')[0].cover, undefined);
 });
 
 test('a shared informative cover retains the translation’s own alternative text', () => {
@@ -80,12 +80,6 @@ for (const [label, mutate] of Object.entries({
     assert.ok(result.diagnostics.some(d => d.file && d.code === 'VERUM_BLOG' && d.severity === 'error'));
   });
 }
-
-test('a newer post wins and ties use the public route with its trailing slash', () => {
-  const docs = ['proof', 'proof2', 'proof-api', 'latest'].map(slug => article(slug));
-  docs[3].frontmatter.publishedAt = '2026-10-28';
-  assert.deepEqual(blogPosts(docs, 'en').map(p => p.id), ['latest', 'proof-api', 'proof', 'proof2']);
-});
 
 test('localized engineering examples preserve the tested commands and inputs in order', () => {
   const original = article('example');

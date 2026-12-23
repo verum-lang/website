@@ -1,5 +1,6 @@
 import React from 'react';
 import { Button, Menu, MenuItem } from '@omnitron-dev/prism/ui';
+import { preventCurrentPageNavigation } from '@omnitron-dev/lumen-ui/layout';
 import { useMenu } from '@omnitron-dev/prism/components';
 import { CheckIcon, ChevronDownIcon } from '@omnitron-dev/prism/icons';
 import { LOCALE_INFO, SITE_STRINGS, SUPPORTED_LOCALES, localeSwitchHref, type SiteLocale } from './i18n.ts';
@@ -54,13 +55,13 @@ export function LocaleSelector({ locale, hrefs, disabled = false }: LocaleSelect
             <MenuItem
               key={loc}
               component="a"
-              href={localeSwitchHref(hrefs[loc])}
+              href={current ? hrefs[loc] : localeSwitchHref(hrefs[loc])}
               lang={loc}
               hrefLang={info.hrefLang}
               selected={current}
               aria-current={current ? 'page' : undefined}
               onClick={(event) => {
-                if (current) event.preventDefault();
+                if (current) preventCurrentPageNavigation(event, { trailingSlash: 'ignore' });
                 handleClose();
               }}
             >

@@ -1,11 +1,12 @@
 import React, { useContext, useEffect, useState } from 'react';
+import { preventCurrentPageNavigation, staticPageLinkProps } from '@omnitron-dev/lumen-ui/layout';
 import { useMediaQuery } from '@omnitron-dev/prism/core';
 import { Button, IconButton, List, ListItemButton, ListItemText } from '@omnitron-dev/prism/ui';
 import { MenuIcon, CloseIcon } from '@omnitron-dev/prism/icons';
 import { Drawer } from '@omnitron-dev/prism/components';
 import { DocSidebar, type DocSidebarItem } from '@omnitron-dev/prism/components/doc-layout';
 import { SearchControls } from './search-trigger.tsx';
-import { LOCALE_INFO, SITE_STRINGS, SUPPORTED_LOCALES, localeSwitchHref, stripLocalePrefix, type SiteLocale } from './i18n.ts';
+import { LOCALE_INFO, SITE_STRINGS, SUPPORTED_LOCALES, localeSwitchHref, pageHref, stripLocalePrefix, type SiteLocale } from './i18n.ts';
 
 export interface NavSection {
   id: string;
@@ -105,7 +106,7 @@ function currentLocation(href: string, id: string, { currentPath, sectionId }: N
   if (target === path) return 'page' as const;
   const basePath = stripLocalePrefix(path);
   const baseId = id.replace(/^(?:ru|uk|es|fr|de|ja|zh)-/, '');
-  if (baseId === 'blog' && basePath.startsWith('/blog')) return 'location' as const;
+  if (baseId === 'blog' && basePath.startsWith('/blog/')) return 'location' as const;
   if (baseId === 'studio' && (basePath === '/studio' || basePath === '/docs/tooling/studio')) {
     return 'location' as const;
   }
@@ -122,11 +123,14 @@ export function MainNavigation(location: NavigationLocation) {
       {items.map(({ id, label, href }) => (
         <Button
           key={id}
-          href={href}
+          component="a"
+          {...staticPageLinkProps(pageHref(href), currentLocation(href, id, location), {
+            trailingSlash: 'ignore',
+            fallback: 'label',
+          })}
           variant="text"
           color="inherit"
           size="small"
-          aria-current={currentLocation(href, id, location)}
         >
           {label}
         </Button>
@@ -147,10 +151,9 @@ export function StaticLocaleNavigation({
       {SUPPORTED_LOCALES.map((loc) => (
         <a
           key={loc}
-          href={hrefs[loc]}
+          {...staticPageLinkProps(hrefs[loc], locale === loc ? 'page' : undefined, { fallback: 'label' })}
           lang={loc}
-          hrefLang={LOCALE_INFO[loc].hrefLang}
-          aria-current={locale === loc ? 'page' : undefined}
+          hrefLang={locale === loc ? undefined : LOCALE_INFO[loc].hrefLang}
         >
           {LOCALE_INFO[loc].nativeName}
         </a>
@@ -229,7 +232,16 @@ export function MobileNavigation({ disabled = false, localeHrefs, ...location }:
             {items.map(({ id, label, href }) => {
               const current = currentLocation(href, id, location);
               return (
-                <ListItemButton key={id} component="a" href={href} selected={Boolean(current)} aria-current={current}>
+                <ListItemButton
+                  key={id}
+                  component="a"
+                  href={pageHref(href)}
+                  selected={Boolean(current)}
+                  aria-current={current}
+                  onClick={event => {
+                    if (preventCurrentPageNavigation(event, { trailingSlash: 'ignore' })) drawerProps.onClose();
+                  }}
+                >
                   <ListItemText primary={label} />
                 </ListItemButton>
               );
@@ -299,7 +311,7 @@ export function SectionNavigation({
         PaperProps={{ role: 'dialog', 'aria-label': strings.docSectionsAria, 'aria-modal': true }}
       >
         <nav aria-label={strings.mobileDocNavAria}>
-          <DocSidebar items={items} activeId={activeId} />
+          <DocSidebar items={items} activeId={activeId} onCurrentPageClick={drawerProps.onClose} />
         </nav>
       </Drawer>
     </>

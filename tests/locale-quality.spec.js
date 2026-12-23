@@ -97,8 +97,17 @@ test.describe('language navigation without JavaScript', () => {
         const link = nav.getByRole('link', { name: nativeName, exact: true });
         await expect(link).toBeVisible();
         await expect(link).toHaveAttribute('lang', code);
-        await expect(link).toHaveAttribute('hreflang', code);
-        await expect(link).toHaveAttribute('href', intro(code));
+        if (code === 'uk') {
+          await expect(link).toHaveAttribute('aria-current', 'page');
+          await expect(link).toHaveAttribute('aria-disabled', 'true');
+          await expect(link).toHaveAttribute('tabindex', '-1');
+          await expect(link).not.toHaveAttribute('href');
+          await expect(link).toHaveAttribute('data-lumen-href', intro(code) + '/');
+        } else {
+          await expect(link).not.toHaveAttribute('aria-current');
+          await expect(link).toHaveAttribute('hreflang', code);
+          await expect(link).toHaveAttribute('href', intro(code) + '/');
+        }
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       await nav.getByRole('link', { name: '日本語' }).click();

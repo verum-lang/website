@@ -1,3 +1,11 @@
+// Logical document paths have no trailing slash. Published directory
+// URLs must match the Pages route on the first request.
+export const TRAILING_SLASH = true;
+
+export function pageHref(route: string): string {
+  return TRAILING_SLASH && !route.endsWith('/') && !route.endsWith('.html') ? route + '/' : route;
+}
+
 export const SUPPORTED_LOCALES = ['en', 'ru', 'uk', 'es', 'fr', 'de', 'ja', 'zh'] as const;
 export type SiteLocale = (typeof SUPPORTED_LOCALES)[number];
 export const TRANSLATED_LOCALES = ['ru', 'uk', 'es', 'fr', 'de', 'ja', 'zh'] as const;

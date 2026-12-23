@@ -1,4 +1,5 @@
 import React, { useMemo, useRef } from 'react';
+import { staticPageLinkProps } from '@omnitron-dev/lumen-ui/layout';
 import { useDocSidebarScroll, type DocSidebarItem } from '@omnitron-dev/prism/components/doc-layout';
 import { SITE_STRINGS, type SiteLocale } from './i18n.ts';
 import { SectionNavigation } from './navigation.tsx';
@@ -36,7 +37,10 @@ export function SectionDrawer({ entries, activePath, title, locale }: SectionPro
 export function SectionIndex({ entries, activePath, title, locale }: SectionProps) {
   function links(nodes: Entry[]): React.ReactNode {
     return nodes.map(([label, target], index) => typeof target === 'string' ? (
-      <a key={index} href={target} aria-current={target === activePath ? 'page' : undefined}>{label}</a>
+      <a key={index} {...staticPageLinkProps(target, target === activePath ? 'page' : undefined, {
+        trailingSlash: 'ignore',
+        fallback: 'label',
+      })}>{label}</a>
     ) : (
       <details key={index} open>
         <summary>{label}</summary>

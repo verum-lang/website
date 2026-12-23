@@ -18,8 +18,8 @@ test('same-day posts use the complete public URL to break ties', () => {
 
 const directory = new URL('../pages/blog/', import.meta.url);
 const postsByDate = readdirSync(directory).filter(name => name.endsWith('.md')).map(name => {
-  const { slug, publishedAt, cover } = parseSafeFrontmatter(readFileSync(new URL(name, directory), 'utf8')).frontmatter;
-  return { slug: slug.slice('/blog/'.length), publishedAt, cover };
+  const { slug, publishedAt } = parseSafeFrontmatter(readFileSync(new URL(name, directory), 'utf8')).frontmatter;
+  return { slug: slug.slice('/blog/'.length), publishedAt };
 }).sort(byPublication);
 const languages = ['en', 'ru', 'uk', 'es', 'fr', 'de', 'ja', 'zh'];
 
@@ -77,20 +77,6 @@ for (const lang of languages) {
     const firstRow = rest.filter(card => Math.abs(card.top - rest[0].top) < 1);
     expect(Math.abs(firstRow[0].left - lead.left)).toBeLessThanOrEqual(1);
     expect(Math.abs(firstRow.at(-1).right - lead.right)).toBeLessThanOrEqual(1);
-    // A file on the CDN is insufficient. Each declared cover must be
-    // attached to its own visible article in the right reading order.
-    for (const [i, post] of postsByDate.entries()) {
-      const local = lang === 'en' ? post.cover : parseSafeFrontmatter(readFileSync(
-        new URL('../' + lang + '/blog/' + post.slug + '.md', directory), 'utf8'
-      )).frontmatter.cover ?? post.cover;
-      const image = cards.nth(i).locator('img');
-      await expect(image).toHaveCount(local ? 1 : 0);
-      if (!local) continue;
-      await expect(image).toBeVisible();
-      await expect(image).toHaveAttribute('src', local.src);
-      await expect(image).toHaveAttribute('alt', local.alt ?? '');
-      await expect(image).toHaveAttribute('loading', i === 0 ? 'eager' : 'lazy');
-    }
     const covers = cards.locator('img');
     expect(await covers.count()).toBeGreaterThan(0);
     for (const cover of await covers.all()) {

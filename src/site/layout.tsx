@@ -5,9 +5,9 @@ import { PrismProvider, PrismThemeScript } from '@omnitron-dev/prism/core';
 import { Link } from '@omnitron-dev/prism/ui';
 import { Breadcrumbs } from '@omnitron-dev/prism/components/breadcrumbs';
 import { SectionIndex, sectionEntries } from './sidebar.tsx';
-import { BlogFeed } from './blog-feed.tsx';
+import { ArticleFeed } from '@omnitron-dev/lumen-ui/blocks';
 import { blogPosts } from './blog.ts';
-import { DocLayout, DocSectionNav, DocPagination } from '@omnitron-dev/lumen-ui/layout';
+import { DocLayout, DocSectionNav, DocPagination, staticPageLinkProps } from '@omnitron-dev/lumen-ui/layout';
 import type { LumenPageLayoutProps, LumenSidebarItem } from '@omnitron-dev/lumen';
 import { PortalIslandHost } from '@omnitron-dev/lumen-ui/runtime';
 import { verumTheme } from './theme.ts';
@@ -22,6 +22,7 @@ import { LocaleSelector } from './locale-selector.tsx';
 import { MainNavigation, MobileNavigation, StaticLocaleNavigation, SECTIONS_BY_LOCALE } from './navigation.tsx';
 import {
   DOCUMENT_STRINGS,
+  pageHref,
   LOCALE_INFO,
   SUPPORTED_LOCALES,
   localeFromRoute,
@@ -168,6 +169,7 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
 
   const { byId, byRoute } = corpusIndex(documents);
   const hrefs = alternateRoutes(doc, documents);
+  for (const loc of SUPPORTED_LOCALES) hrefs[loc] = pageHref(hrefs[loc]);
 
   const contains = (items: LumenSidebarItem[]): boolean =>
     items.some((item) =>
@@ -274,10 +276,11 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
     zh: 'Verum 标志。面向可验证系统的平台。',
   }[locale];
 
-  const alternateUrl = (path: string) => {
-    const slash = config.trailingSlash && !path.endsWith('/') && !path.endsWith('.html');
-    return siteUrl + path + (slash ? '/' : '');
-  };
+  const alternateUrl = (path: string) => siteUrl + path;
+  const homeLink = staticPageLinkProps(pageHref(homeHref), isHome ? 'page' : undefined, {
+    trailingSlash: 'ignore',
+    fallback: 'label',
+  });
 
   return (
     <PrismProvider modeStorageKey="verum-theme" defaultMode="dark" themeOverrides={verumTheme}>
@@ -308,7 +311,7 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
           {strings.skipToContent}
         </a>
         <header className="site-header">
-          <a href={homeHref} className="brand" aria-label={strings.homeAria}>
+          <a {...homeLink} className="brand" aria-label={strings.homeAria}>
             <VerumBrand size={28} />
           </a>
           <div className="header-navigation">
@@ -358,11 +361,12 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
           <Home {...homeProps} />
         ) : isBlog ? (
           <main id="main-content" className="blog-index" tabIndex={-1}>
-            <header className="lumen-doc">
-              <h1 id={doc.headers?.find(h => h.depth === 1)?.id}>{doc.title}</h1>
-              <p>{String(doc.frontmatter?.description ?? '')}</p>
-            </header>
-            <BlogFeed items={blogPosts(documents, locale)} locale={locale} />
+            {children}
+            <ArticleFeed
+              items={blogPosts(documents, locale)}
+              locale={locale}
+              featured="latest"
+            />
             {pageExports}
           </main>
         ) : (
@@ -438,7 +442,7 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
         <footer className="site-footer">
           <div className="footer-main">
             <div className="footer-about">
-              <Link className="footer-name" href={homeHref}>
+              <Link component="a" className="footer-name" {...homeLink}>
                 <VerumBrand size={22} />
               </Link>
               <p>{strings.footerTagline}</p>
