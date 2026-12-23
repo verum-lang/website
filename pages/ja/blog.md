@@ -3,15 +3,15 @@ id: "page:/ja/blog"
 slug: "/ja/blog"
 ogType: "website"
 title: "Verum エンジニアリングブログ"
-description: "Verum スクリプトのテスト、書き込みが失われた原因の調査、AI エージェントが書いたコードの契約検証を実例で紹介します。"
+description: "プログラミング言語 Verum の進化と活用事例を紹介します。"
 locale: "ja"
 canonicalId: "page:/blog"
-canonicalSha256: "042cf97387050aa2"
+canonicalSha256: "167b87decd42fb68"
 ---
 
 # Verum エンジニアリングブログ {#verum-engineering-blog}
 
-たった 1 行の変更で生じたバグをどう見つけるか。Verum のプログラムを書き換え、関数の呼び出しをたどりながら、テストで確認できることと証明できることを探ります。
+プログラミング言語 Verum の進化と活用事例を紹介します。
 
 ## [AI エージェントと、8 通りの正しい答えの裏で破られた契約](/ja/blog/ai-agents-tests-and-proofs) {#when-ai-agents-write-the-tests-a-green-build-is-not-enough}
 

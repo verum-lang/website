@@ -3,15 +3,15 @@ id: "page:/ru/blog"
 slug: "/ru/blog"
 ogType: "website"
 title: "Инженерный блог Verum"
-description: "Разбираем, как тестировать скрипты на Verum, искать причину потери данных и проверять контракты в коде ИИ-агентов."
+description: "О языке Verum, его развитии и применении на практике."
 locale: "ru"
 canonicalId: "page:/blog"
-canonicalSha256: "042cf97387050aa2"
+canonicalSha256: "167b87decd42fb68"
 ---
 
 # Инженерный блог Verum {#verum-engineering-blog}
 
-Как поймать ошибку в одной строке? Меняем программу на Verum, прослеживаем вызовы и выясняем, что именно проверяют тесты и что удаётся доказать.
+О языке Verum, его развитии и применении на практике.
 
 ## [ИИ-агенты, восемь верных ответов и один нарушенный контракт](/ru/blog/ai-agents-tests-and-proofs) {#when-ai-agents-write-the-tests-a-green-build-is-not-enough}
 

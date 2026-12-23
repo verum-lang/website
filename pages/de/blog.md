@@ -3,15 +3,15 @@ id: "page:/de/blog"
 slug: "/de/blog"
 ogType: "website"
 title: "Verum-Entwicklerblog"
-description: "Verum-Skripte testen, Datenverlust nach einem Neustart untersuchen und Verträge im Code von KI-Agenten prüfen."
+description: "Über die Sprache Verum, ihre Entwicklung und ihren Einsatz in der Praxis."
 locale: "de"
 canonicalId: "page:/blog"
-canonicalSha256: "042cf97387050aa2"
+canonicalSha256: "167b87decd42fb68"
 ---
 
 # Verum-Entwicklerblog {#verum-engineering-blog}
 
-Wie lässt sich ein Fehler in einer einzigen Zeile aufspüren? Wir ändern ein Verum-Programm und verfolgen die Aufrufe. So sehen wir, was die Tests prüfen und was sich beweisen lässt.
+Über die Sprache Verum, ihre Entwicklung und ihren Einsatz in der Praxis.
 
 ## [KI-Agenten, acht richtige Antworten und ein verletzter Vertrag](/de/blog/ai-agents-tests-and-proofs) {#when-ai-agents-write-the-tests-a-green-build-is-not-enough}
 

@@ -3,15 +3,15 @@ id: "page:/es/blog"
 slug: "/es/blog"
 ogType: "website"
 title: "Blog de ingeniería de Verum"
-description: "Cómo probar scripts de Verum, rastrear escrituras perdidas y comprobar contratos en el código de agentes de IA."
+description: "El lenguaje Verum, su evolución y sus usos en la práctica."
 locale: "es"
 canonicalId: "page:/blog"
-canonicalSha256: "042cf97387050aa2"
+canonicalSha256: "167b87decd42fb68"
 ---
 
 # Blog de ingeniería de Verum {#verum-engineering-blog}
 
-¿Cómo detectar un fallo al cambiar una sola línea? Modificamos un programa en Verum y seguimos las llamadas para ver qué cubren las pruebas y qué podemos demostrar.
+El lenguaje Verum, su evolución y sus usos en la práctica.
 
 ## [Agentes de IA, ocho respuestas correctas y un contrato incumplido](/es/blog/ai-agents-tests-and-proofs) {#when-ai-agents-write-the-tests-a-green-build-is-not-enough}
 

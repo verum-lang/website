@@ -3,15 +3,15 @@ id: "page:/zh/blog"
 slug: "/zh/blog"
 ogType: "website"
 title: "Verum 工程博客"
-description: "结合实例，介绍如何测试 Verum 脚本、追查数据写入后丢失的原因，以及验证 AI 智能体编写的代码是否遵守契约。"
+description: "了解 Verum 编程语言的演进与实际应用。"
 locale: "zh"
 canonicalId: "page:/blog"
-canonicalSha256: "042cf97387050aa2"
+canonicalSha256: "167b87decd42fb68"
 ---
 
 # Verum 工程博客 {#verum-engineering-blog}
 
-只改了一行代码，怎样发现其中的错误？我们动手修改 Verum 程序，跟踪函数调用，看看哪些行为能通过测试来检查，哪些性质可以严格证明。
+了解 Verum 编程语言的演进与实际应用。
 
 ## [AI 智能体、八个正确答案和一份被违反的契约](/zh/blog/ai-agents-tests-and-proofs) {#when-ai-agents-write-the-tests-a-green-build-is-not-enough}
 

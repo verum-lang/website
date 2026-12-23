@@ -3,12 +3,12 @@ id: "page:/blog"
 slug: "/blog"
 ogType: "website"
 title: "Verum Engineering Blog"
-description: "Engineering notes on testing Verum scripts, tracing lost writes and checking contracts in code written by AI agents."
+description: "The Verum language, how it evolves and how people use it."
 ---
 
 # Verum Engineering Blog {#verum-engineering-blog}
 
-Which check would catch a one-line mistake? We change a Verum program, follow the calls and see exactly what the tests and proofs cover.
+The Verum language, how it evolves and how people use it.
 
 ## [AI agents, eight correct answers and one broken contract](/blog/ai-agents-tests-and-proofs) {#when-ai-agents-write-the-tests-a-green-build-is-not-enough}
 
