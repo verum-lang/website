@@ -5,7 +5,7 @@ description: "分层数学栈 —— libm、线性代数、微积分、张量、
 status: partial
 locale: "zh"
 canonicalId: "stdlib/math"
-canonicalSha256: "34782f4a904daf08"
+canonicalSha256: "5ba29e02631bf3b3"
 slug: "/zh/docs/stdlib/math"
 ---
 
@@ -515,6 +515,12 @@ fn make_sheet() -> DynTensor<Float> using [ComputeDevice] {
 
 `core.math.internal.tensor_debug_info` 返回 `DynTensor` 的快照。`id` 在运行时标识该结果。`storage_size` 表示为数据分配的字节数，可能与逻辑元素个数乘以元素类型大小的结果不同。
 
+在 CPU 上将两个矩阵相乘时，请按元素类型选择 `PrecisionMode` 的实现。`Float32` 使用 `MatrixFloat32`，`Float` 使用 `MatrixFloat64`。两种模式都保留次正规数，并舍入到最近值，距离相同时取偶数。`core.math.advanced.matmul_precise` 在每个轴上的分块大小均为 32。`matmul_tiled` 接受三个正的分块大小，并要求通过 `ComputeDevice` 选择 CPU。两个函数均拒绝 `Float16`、`BFloat16`、`TensorFloat32` 模式以及与元素类型不匹配的精度。
+
+在 `core.math.advanced` 中，`CpuStream.new(DeviceId.cpu(), initial, tasks)` 接管一批 `CpuTask` 的所有权。`record_event(&work, 2)` 在第二个任务之后设置标记，不执行任务。`wait_event(work, &event)` 按顺序执行到标记处，跳过已完成的任务。后续操作请使用它返回的流。`stream_synchronize` 执行剩余任务并返回流。`with_stream` 执行剩余任务并将最终状态传给回调函数。该流会拒绝其他批次的事件，也不会向 GPU 提交任务。
+
+在 `core.math.advanced` 中，请使用 `register_kernel` 成功时返回的新 `KernelRegistry<T>`。原注册表保持不变。`core.math.internal.invoke_kernel_direct(&registry, &name, inputs)` 按名称精确查找内核并借用输入张量。它只接受 CPU 上的 `Float` 或 `Float32` 张量。调用两个已注册的函数前，注册表会检查目标平台的 SIMD 支持和输入数量。形状函数先计算预期形状。如果内核返回的结果在秩或任一轴的长度上与预期不符，调用会返回 `KernelError.ShapeMismatch`。
+
 对索引张量 `indices: DynTensor<USize>` 调用 `indices.cast<Float32>()` 会保留形状，并将每个整数直接舍入为 binary32。例如，`16777217` 会变为 `16777216`。需要精确索引时，请使用原始张量。
 
 ### 归约与分类 {#reductions-and-classification}
@@ -604,6 +610,10 @@ recompute(values)
 ```
 
 `ComputeGraph.new()` 创建空图。`record_op` 按操作数的顺序记录依赖关系。外部输入不会产生边。同一个计算结果使用两次，图中就会增加两条边。重复使用已分配的输出 ID 或将输入 ID 用作输出 ID 时，`record_op` 会返回错误，图保持不变。单独记录计算图不会计算梯度。
+
+`core.math.autodiff.TensorTape` 显式记录 CPU 运算。对图中的每个叶节点调用 `watch(&w)`。`apply` 支持 `Add`、`Sub`、`Mul`、`Div`、`Neg` 和对所有元素求和的 `Sum`。对于自定义运算，请在同一条磁带上调用 `register_vjp` 和 `apply_custom`。`backward(&loss)` 要求传入已记录且只有一个元素的损失张量。只有参与损失计算的叶节点才能通过 `get_grad(&w)` 取得梯度。
+
+要计算两步的平均梯度，先调用 `accumulated_backward(&first, 2, false)`，再对相同的权重调用 `watch`，记录第二张图，最后调用 `accumulated_backward(&second, 2, true)`。只有完成最后一步后才能取得本地平均值。当 `w = 3`，两次损失分别为 `w²` 和 `4w` 时，梯度为 `(6 + 4) / 2 = 5`。下一批次需要新建磁带。
 
 ### 记录作用域 {#recording-scopes}
 
@@ -796,6 +806,8 @@ BalanceLoss.new(num_experts)
 使用可克隆的 actor 类型消息调用 `mesh.broadcast(message)`。其返回的 `List<Bool>` 按秩顺序记录每个邮箱是否接受了该消息。已满或已关闭的邮箱返回 `false`。调用 `mesh.process_one(rank)` 将最旧的消息投递给该 actor 并返回其可选回复。空邮箱在打开时报告 `TryRecvError.Empty`，关闭后报告 `TryRecvError.Disconnected`。
 
 `mesh.slice_mesh(selector)` 沿主机、GPU 和流水线轴选择秩。两个重叠的选择会寻址到相同的 actor。将原始 mesh 传递给选择对象的 `broadcast`、`process_one` 或 `close` 方法。对于具有 2 个 GPU 和 2 个流水线槽的 mesh，选择 GPU 1 和所有流水线槽将定位到秩 2 和 3。
+
+`RdmaRef<T>.from_local(value, actor)` 将值的所有权移交给传输层。请提供具有唯一域 ID 的可信 `RdmaContext`，并为值类型实现 `RdmaPayload`。区域令牌标识注册的具体代次。`fetch` 和 `write` 在传输前检查域和注册的有效性。调用 `is_valid()` 后注册仍可能被撤销，因此提供方必须在实际读写时再次核验所有者和注册代次。标准库不包含 RDMA 硬件驱动程序。
 
 ---
 
@@ -1012,7 +1024,9 @@ Dirac 测度在其所在点处对可观测量求值。使用 `giry_unit(referenc
 - **`bitvec/`** — 用于密码学的位向量。
 - **`observational/`** — 观察类型论（observational type theory）。
 - **`examples/`** — 涵盖代数与拓扑层的完整示例。
-- **`internal`** — 访问内部函数需要 `@allow(internal_api)`。对于标有 `@stub_runtime(OPERATION)` 的操作（包括直接生成 VBC/MLIR），类型检查器会在调用或引用函数的位置报告 `E434`。请根据消息中列出的不可用操作名称，在运行前改用受支持的 API。
+- **`internal`** — `core.math.bytecode.FunctionBody` 生成用于标量运算、位计数和读取张量元数据的无分支 VBC。`core.math.mlir.MLIRBuilder` 生成标量运算的 MLIR。`emit` 推断结果类型，`emit_typed` 检查结果类型是否与指定类型一致。两个构建器都会在追加指令前检查操作数的类型及其是否属于当前构建器。`finish` 返回字节序列或模块文本，不执行生成的代码。
+
+  在 `core.math.internal` 中，`ffi_symbol` 从传入的 `FFIExport` 条目中查找库名和符号名都完全匹配的项。没有匹配项或存在多个匹配项时，函数返回错误。`ffi_call_raw` 在调用已注册的适配器之前检查参数个数。适配器接收零到三个 `USize` 参数，并返回一个 `USize` 值。查找时不会加载库，也不会将整数当作函数地址。
 
   `copy_bytes` 和 `fill_bytes` 在写入前会检查整个范围。如果源范围和目标范围在同一个可变字节切片中重叠，请使用 `copy_bytes_within`。`compare_bytes` 将各字节按无符号整数进行比较，零字节也参与比较。范围无效时返回 `Result.Err(ByteSpanError)`。
 

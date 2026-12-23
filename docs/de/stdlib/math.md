@@ -5,7 +5,7 @@ description: "Geschichteter Mathematik-Stack — libm, linalg, Analysis, Tensore
 status: partial
 locale: "de"
 canonicalId: "stdlib/math"
-canonicalSha256: "34782f4a904daf08"
+canonicalSha256: "5ba29e02631bf3b3"
 slug: "/de/docs/stdlib/math"
 ---
 
@@ -781,6 +781,12 @@ Fehler aus.
 
 `core.math.internal.tensor_debug_info` liefert eine Momentaufnahme eines `DynTensor`. Die `id` bezeichnet das Ergebnis innerhalb der Laufzeitumgebung. `storage_size` gibt die für Nutzdaten reservierten Bytes an. Dieser Wert kann vom Produkt aus logischer Elementzahl und Größe des Elementtyps abweichen.
 
+Für zwei Matrizen auf der CPU wählen Sie die Implementierung von `PrecisionMode` passend zum Elementtyp. Verwenden Sie `MatrixFloat32` für `Float32` und `MatrixFloat64` für `Float`. Beide Modi erhalten subnormale Werte und runden auf den nächsten Wert, bei gleichem Abstand auf den geraden. `core.math.advanced.matmul_precise` verwendet entlang jeder Achse eine Blockgröße von 32. `matmul_tiled` erwartet drei positive Blockgrößen und die CPU als `ComputeDevice`. Beide Funktionen lehnen die Modi `Float16`, `BFloat16` und `TensorFloat32` sowie jede vom Elementtyp abweichende Genauigkeit ab.
+
+In `core.math.advanced` übernimmt `CpuStream.new(DeviceId.cpu(), initial, tasks)` einen Stapel von Aufgaben des Typs `CpuTask`. `record_event(&work, 2)` setzt eine Marke nach der zweiten Aufgabe, ohne eine Aufgabe auszuführen. Verwenden Sie den von `wait_event(work, &event)` zurückgegebenen Stream weiter. Der Aufruf führt die Aufgaben bis zur Marke aus und überspringt bereits erledigte Aufgaben. `stream_synchronize` führt die restlichen Aufgaben aus und gibt den Stream zurück. `with_stream` führt sie aus und übergibt den Endzustand an eine Rückruffunktion. Der Stream lehnt Ereignisse anderer Stapel ab und übermittelt keine Aufgaben an die GPU.
+
+Verwenden Sie in `core.math.advanced` die neue `KernelRegistry<T>`, die `register_kernel` bei Erfolg zurückgibt. Das ursprüngliche Register bleibt unverändert. `core.math.internal.invoke_kernel_direct(&registry, &name, inputs)` sucht nach dem exakten Namen und leiht die Eingabetensoren aus. Zulässig sind CPU-Tensoren vom Typ `Float` oder `Float32`. Vor dem Aufruf der beiden registrierten Funktionen prüft das Register die SIMD-Unterstützung der Zielplattform und die Anzahl der Eingaben. Zuerst wird die erwartete Form berechnet. Weicht der Rang oder eine Achsenlänge des Ergebnisses ab, liefert der Aufruf `KernelError.ShapeMismatch`.
+
 Bei einem Indextensor `indices: DynTensor<USize>` behält `indices.cast<Float32>()` die Form bei und rundet jede ganze Zahl direkt auf das Format binary32. Aus `16777217` wird zum Beispiel `16777216`. Für die exakte Indizierung benötigen Sie den ursprünglichen Tensor.
 
 ### Reduktionen und Klassifikation {#reductions-and-classification}
@@ -924,6 +930,10 @@ recompute(values)
 ```
 
 `ComputeGraph.new()` erzeugt einen leeren Graphen. `record_op` erfasst die Abhängigkeiten in der Reihenfolge der Operanden. Externe Eingaben erzeugen keine Kanten. Wenn Sie denselben berechneten Wert zweimal verwenden, entstehen zwei Kanten. Wenn Sie eine Ausgabe-ID erneut verwenden oder eine Eingabe als Ausgabe angeben, gibt `record_op` einen Fehler zurück. Der Graph bleibt dabei unverändert. Das Aufzeichnen allein berechnet noch keine Gradienten.
+
+`core.math.autodiff.TensorTape` zeichnet CPU-Operationen explizit auf. Rufen Sie für jedes Blatt des Graphen `watch(&w)` auf. Verwenden Sie `apply` für `Add`, `Sub`, `Mul`, `Div`, `Neg` und die Summe aller Elemente mit `Sum`. Für eigene Operationen rufen Sie `register_vjp` und `apply_custom` auf demselben Tape auf. `backward(&loss)` erwartet einen aufgezeichneten Verlusttensor mit genau einem Element. `get_grad(&w)` liefert nur für Blätter, die zum Verlust beigetragen haben, einen Gradienten.
+
+Für den Mittelwert über zwei Schritte rufen Sie `accumulated_backward(&first, 2, false)` auf, erfassen dieselben Gewichte erneut mit `watch`, zeichnen den zweiten Graphen auf und rufen `accumulated_backward(&second, 2, true)` auf. Der lokale Mittelwert ist erst nach dem letzten Schritt verfügbar. Für `w = 3` und die Verlustfunktionen `w²` und `4w` beträgt der Gradient `(6 + 4) / 2 = 5`. Erstellen Sie für den nächsten Batch ein neues Tape.
 
 ### Aufzeichnungsbereiche {#recording-scopes}
 
@@ -1364,6 +1374,8 @@ Pipeline-Achsen aus. Zwei überlappende Auswahlen adressieren dieselben Aktoren.
 Übergeben Sie das ursprüngliche Mesh an die Methode `broadcast`, `process_one`
 oder `close` einer Auswahl. Für ein Mesh mit zwei GPUs und zwei Pipeline-Slots
 zielt die Auswahl von GPU 1 und allen Pipeline-Slots auf die Ränge 2 und 3.
+
+`RdmaRef<T>.from_local(value, actor)` überträgt das Eigentum am Wert an die Transportschicht. Stellen Sie einen vertrauenswürdigen `RdmaContext` mit eindeutiger Domänenkennung bereit und implementieren Sie `RdmaPayload` für den Werttyp. Das Regionstoken kennzeichnet eine Generation der Registrierung. `fetch` und `write` prüfen vor der Übertragung die Domäne und die Gültigkeit der Registrierung. Da die Registrierung nach `is_valid()` widerrufen werden kann, muss der Anbieter Eigentümer und Generation beim Lesen oder Schreiben erneut prüfen. Die Standardbibliothek enthält keinen RDMA-Hardwaretreiber.
 
 ---
 
@@ -1908,7 +1920,9 @@ Aufrufer übergeben zuerst die Einschränkungsabbildungen und behandeln das von
 - **`bitvec/`** — Bitvektoren für Kryptographie.
 - **`observational/`** — observationale Typentheorie.
 - **`examples/`** — ausgearbeitete Beispiele zu den Algebra- und Topologie-Ebenen.
-- **`internal`** — Der Zugriff auf interne Funktionen erfordert `@allow(internal_api)`. Bei Operationen mit `@stub_runtime(OPERATION)`, darunter die direkte Ausgabe von VBC/MLIR, meldet die Typprüfung `E434` am Aufruf oder am Funktionsverweis. Die Meldung nennt die fehlende Operation. Wählen Sie vor der Ausführung eine unterstützte API.
+- **`internal`** — `core.math.bytecode.FunctionBody` erzeugt verzweigungsfreien VBC für skalare Arithmetik, das Zählen von Bits und das Lesen von Tensormetadaten. `core.math.mlir.MLIRBuilder` erzeugt MLIR für skalare Operationen. `emit` leitet den Ergebnistyp ab und `emit_typed` prüft den angeforderten Typ. Vor dem Anfügen einer Anweisung prüft jeder Builder die Typen der Operanden und ihre Zugehörigkeit zum Builder. `finish` gibt die Bytes oder den Modultext zurück, ohne den erzeugten Code auszuführen.
+
+  In `core.math.internal` sucht `ffi_symbol` in den übergebenen `FFIExport`-Einträgen nach der exakten Kombination aus Bibliotheks- und Symbolnamen. Bei keinem oder mehreren Treffern gibt die Funktion einen Fehler zurück. `ffi_call_raw` prüft die Anzahl der Argumente vor dem Aufruf des registrierten Adapters. Der Adapter nimmt null bis drei `USize`-Argumente entgegen und gibt einen `USize`-Wert zurück. Die Suche lädt keine Bibliothek und interpretiert keine Ganzzahl als Funktionsadresse.
 
   `copy_bytes` und `fill_bytes` prüfen vor dem ersten Schreibzugriff den gesamten Bereich. Verwenden Sie `copy_bytes_within`, wenn sich die Bereiche innerhalb desselben veränderbaren Byte-Slices überlappen. `compare_bytes` vergleicht die Bytes als vorzeichenlose Zahlen und berücksichtigt auch Nullbytes. Bei ungültigen Bereichen geben die Funktionen `Result.Err(ByteSpanError)` zurück.
 

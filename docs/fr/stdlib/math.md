@@ -5,7 +5,7 @@ description: "Pile mathématique en couches — libm, algèbre linéaire, calcul
 status: partial
 locale: "fr"
 canonicalId: "stdlib/math"
-canonicalSha256: "34782f4a904daf08"
+canonicalSha256: "5ba29e02631bf3b3"
 slug: "/fr/docs/stdlib/math"
 ---
 
@@ -741,6 +741,12 @@ produit des zéros. Des dimensions de contraction ou de lot incompatibles lèven
 
 `core.math.internal.tensor_debug_info` fournit un instantané du `DynTensor`. Le champ `id` identifie le résultat dans l’environnement d’exécution. `storage_size` indique le nombre d’octets alloués aux données. Il peut différer du produit du nombre logique d’éléments par la taille de leur type.
 
+Pour multiplier deux matrices sur le CPU, choisissez l’implémentation de `PrecisionMode` selon le type des éléments. Utilisez `MatrixFloat32` pour `Float32` et `MatrixFloat64` pour `Float`. Ces deux modes préservent les nombres sous-normaux et arrondissent au plus proche, avec départage au pair. `core.math.advanced.matmul_precise` utilise des blocs de taille 32 sur chaque axe. `matmul_tiled` prend trois tailles de bloc strictement positives et exige que `ComputeDevice` sélectionne le CPU. Les deux fonctions refusent les modes `Float16`, `BFloat16` et `TensorFloat32` ainsi que toute précision incompatible avec le type des éléments.
+
+Dans `core.math.advanced`, `CpuStream.new(DeviceId.cpu(), initial, tasks)` prend possession d’un lot de tâches `CpuTask`. `record_event(&work, 2)` place un repère après la deuxième tâche sans en exécuter aucune. Conservez le flux renvoyé par `wait_event(work, &event)`. Cet appel exécute les tâches jusqu’au repère sans répéter celles déjà terminées. `stream_synchronize` exécute les tâches restantes et renvoie le flux. `with_stream` les exécute et transmet l’état final à une fonction de rappel. Le flux refuse les événements d’un autre lot et n’envoie aucune tâche au GPU.
+
+Dans `core.math.advanced`, conservez le nouveau `KernelRegistry<T>` renvoyé par `register_kernel` en cas de succès. Le registre initial reste intact. `core.math.internal.invoke_kernel_direct(&registry, &name, inputs)` recherche le nom exact et emprunte les tenseurs d’entrée. Seuls les tenseurs `Float` ou `Float32` sur CPU sont admis. Avant d’appeler les deux fonctions enregistrées, le registre vérifie les capacités SIMD de la cible et le nombre d’entrées. Il calcule d’abord la forme attendue. Si le rang ou la taille d’un axe du résultat diffère, l’appel renvoie `KernelError.ShapeMismatch`.
+
 Pour un tenseur d’indices `indices: DynTensor<USize>`, l’appel à `indices.cast<Float32>()` conserve la forme et arrondit chaque entier directement au format binary32. Par exemple, `16777217` devient `16777216`. Gardez le tenseur d’origine pour accéder aux positions exactes.
 
 ### Réductions et classification {#reductions-and-classification}
@@ -873,6 +879,10 @@ recompute(values)
 ```
 
 `ComputeGraph.new()` crée un graphe vide. `record_op` enregistre les dépendances dans l’ordre des opérandes. Les entrées externes n’ajoutent aucune arête. Utiliser deux fois une même valeur calculée ajoute deux arêtes. Si vous réutilisez un identifiant de sortie ou employez une entrée comme sortie, `record_op` renvoie une erreur et laisse le graphe intact. Le seul enregistrement des opérations ne calcule pas les gradients.
+
+`core.math.autodiff.TensorTape` enregistre explicitement les opérations sur CPU. Appelez `watch(&w)` pour chaque feuille du graphe. Utilisez `apply` pour `Add`, `Sub`, `Mul`, `Div`, `Neg` et la somme de tous les éléments avec `Sum`. Pour une opération personnalisée, appelez `register_vjp` et `apply_custom` sur le même ruban. `backward(&loss)` exige un tenseur de perte enregistré à un seul élément. `get_grad(&w)` renvoie un gradient uniquement pour les feuilles qui ont contribué à la perte.
+
+Pour calculer le gradient moyen sur deux étapes, appelez `accumulated_backward(&first, 2, false)`, rappelez `watch` pour les mêmes poids, enregistrez le second graphe et appelez `accumulated_backward(&second, 2, true)`. La moyenne locale devient disponible à la dernière étape. Pour `w = 3` et les pertes `w²` et `4w`, le gradient vaut `(6 + 4) / 2 = 5`. Créez un nouveau ruban pour le lot suivant.
 
 ### Portées d'enregistrement {#recording-scopes}
 
@@ -1280,6 +1290,8 @@ Deux sélections qui se chevauchent désignent les mêmes acteurs. Passez le mai
 à la méthode `broadcast`, `process_one` ou `close` d'une sélection. Pour un maillage à deux
 GPU et deux emplacements de pipeline, sélectionner le GPU 1 et tous les emplacements de
 pipeline cible les rangs 2 et 3.
+
+`RdmaRef<T>.from_local(value, actor)` transfère la propriété de la valeur au transport. Fournissez un `RdmaContext` de confiance avec un identifiant de domaine unique et implémentez `RdmaPayload` pour le type de la valeur. Le jeton de région désigne une génération de l’enregistrement. `fetch` et `write` vérifient le domaine et la validité de l’enregistrement avant le transfert. Une révocation reste possible après `is_valid()`. Le fournisseur doit donc revérifier le propriétaire et la génération au moment de la lecture ou de l’écriture. La bibliothèque standard ne fournit aucun pilote matériel RDMA.
 
 ---
 
@@ -1765,7 +1777,9 @@ Les appelants fournissent d'abord les applications de restriction et traitent le
 - **`bitvec/`** — vecteurs de bits pour la cryptographie.
 - **`observational/`** — théorie des types observationnelle.
 - **`examples/`** — exemples détaillés couvrant les couches d'algèbre et de topologie.
-- **`internal`** — L’accès aux fonctions internes exige `@allow(internal_api)`. Pour les opérations marquées `@stub_runtime(OPERATION)`, dont l’émission directe de VBC/MLIR, le vérificateur de types signale `E434` sur l’appel ou la référence à la fonction. Le message précise le nom de l’opération indisponible. Choisissez une API prise en charge avant l’exécution.
+- **`internal`** — `core.math.bytecode.FunctionBody` génère du code VBC sans branchement pour l’arithmétique scalaire, le comptage de bits et la lecture des métadonnées de tenseurs. `core.math.mlir.MLIRBuilder` génère du MLIR pour les opérations scalaires. `emit` déduit le type du résultat et `emit_typed` vérifie le type demandé. Avant d’ajouter une instruction, chaque constructeur vérifie le type des opérandes et s’assure qu’ils lui appartiennent. `finish` renvoie les octets ou le texte du module sans exécuter le code généré.
+
+  Dans `core.math.internal`, `ffi_symbol` recherche la paire exacte de noms de bibliothèque et de symbole parmi les entrées `FFIExport` fournies. La fonction renvoie une erreur si elle ne trouve aucune correspondance ou en trouve plusieurs. `ffi_call_raw` vérifie le nombre d’arguments avant d’appeler l’adaptateur enregistré. Celui-ci accepte de zéro à trois arguments `USize` et renvoie une valeur `USize`. La recherche ne charge aucune bibliothèque et n’interprète aucun entier comme une adresse de fonction.
 
   `copy_bytes` et `fill_bytes` vérifient toute la plage avant la première écriture. Si les plages se chevauchent dans une même tranche mutable d’octets, utilisez `copy_bytes_within`. `compare_bytes` compare les octets comme des entiers non signés, y compris les octets nuls. En cas de plage invalide, ces fonctions renvoient `Result.Err(ByteSpanError)`.
 

@@ -743,6 +743,12 @@ contraction or batch dimensions raise an error.
 
 `core.math.internal.tensor_debug_info` takes a snapshot of a `DynTensor`. Its `id` identifies the result within the runtime. `storage_size` counts allocated payload bytes, which can differ from the logical element count times the size of the element type.
 
+For two CPU matrices, set `PrecisionMode` to `MatrixFloat32` for `Float32` elements or `MatrixFloat64` for `Float`. Both modes round to nearest, with ties to even, and preserve subnormal values. `core.math.advanced.matmul_precise` uses tiles of size 32 along each axis. `matmul_tiled` takes three positive tile sizes and requires a CPU `ComputeDevice`. Both reject mismatched element types and the `Float16`, `BFloat16` and `TensorFloat32` modes.
+
+In `core.math.advanced`, `CpuStream.new(DeviceId.cpu(), initial, tasks)` takes ownership of a batch of `CpuTask` values. `record_event(&work, 2)` marks the point after two tasks without running them. Keep the stream returned by `wait_event(work, &event)`. The call runs tasks up to that point without repeating completed tasks. `stream_synchronize` runs the rest and returns the stream. `with_stream` runs the remaining tasks and passes the final state to a callback. The stream rejects events from another batch and cannot submit work to a GPU.
+
+To register a CPU kernel in `core.math.advanced`, keep the new `KernelRegistry<T>` that `register_kernel` returns on success. The original registry stays unchanged. `core.math.internal.invoke_kernel_direct(&registry, &name, inputs)` looks up the exact name and borrows the input tensors. It accepts CPU tensors of type `Float` or `Float32` and checks the target’s SIMD support and input count before running either callback. The shape callback runs first. If the kernel returns a different rank or axis length, the call returns `KernelError.ShapeMismatch`.
+
 For an index tensor `indices: DynTensor<USize>`, `indices.cast<Float32>()` preserves the shape and rounds each integer directly to binary32. For example, `16777217` becomes `16777216`. Keep the original index tensor for exact lookups.
 
 ### Reductions and classification
@@ -883,6 +889,10 @@ recompute(values)
 ```
 
 `ComputeGraph.new()` creates an empty graph. The `record_op` method records dependencies in operand order. External inputs contribute no edge. Using a computed value twice adds two edges. Reusing an output ID or using an input as the output returns an error without changing the graph. Recording alone does not compute gradients.
+
+`core.math.autodiff.TensorTape` records CPU operations explicitly. Call `watch(&w)` on each leaf. Use `apply` for `Add`, `Sub`, `Mul`, `Div`, `Neg` and a full `Sum`. For a custom operation, call `register_vjp` and `apply_custom` on the same tape. `backward(&loss)` requires a recorded loss with one element. `get_grad(&w)` returns a gradient only for leaves that contributed to the loss.
+
+To average gradients over two steps, use `accumulated_backward(&first, 2, false)`, call `watch` again on the same weights, record the second graph and call `accumulated_backward(&second, 2, true)`. Only the final step makes the local mean available. For `w = 3` and losses `w²` and `4w`, the gradient is `(6 + 4) / 2 = 5`. Start a new tape for the next batch.
 
 ### Recording scopes
 
@@ -1217,6 +1227,8 @@ produces an error before a model call or parameter update.
 Call `mesh.broadcast(message)` with a clonable message of the actor type. Its `List<Bool>` records whether each mailbox accepted the message in rank order. A full or closed mailbox returns `false`. Calling `mesh.process_one(rank)` delivers the oldest message to that actor and returns its optional reply. An empty mailbox reports `TryRecvError.Empty` while open and `TryRecvError.Disconnected` after closing.
 
 `mesh.slice_mesh(selector)` selects ranks along the host, GPU, and pipeline axes. Two overlapping selections address the same actors. Pass the original mesh to a selection’s `broadcast`, `process_one`, or `close` method. For a mesh with two GPUs and two pipeline slots, selecting GPU 1 and all pipeline slots targets ranks 2 and 3.
+
+`RdmaRef<T>.from_local(value, actor)` transfers ownership to the transport. Supply a trusted `RdmaContext` with a unique domain ID and implement `RdmaPayload` for the value type. Each region token identifies a single generation of a registration. `fetch` and `write` check the domain and liveness before transfer. A registration can expire after `is_valid()`, so the provider must recheck the owner and generation when it reads or writes. The standard library supplies no hardware RDMA driver.
 
 ---
 
@@ -1630,7 +1642,9 @@ Callers supply the restriction maps first and handle the `Result` returned by
 - **`bitvec/`** — bit-vectors for cryptography.
 - **`observational/`** — observational type theory.
 - **`examples/`** — worked examples covering the algebra and topology layers.
-- **`internal`** — Library internals require `@allow(internal_api)`. For operations marked `@stub_runtime(OPERATION)`, including raw VBC/MLIR emission, the type checker reports `E434` at the call or function reference. The diagnostic names the missing operation. Choose a supported API before running the program.
+- **`internal`** — `core.math.bytecode.FunctionBody` exports straight-line VBC for scalar arithmetic, bit counts and tensor metadata. `core.math.mlir.MLIRBuilder` exports scalar MLIR. `emit` infers the result type and `emit_typed` checks the requested type. Both builders check operand types and ownership before appending an instruction. Use `finish` to export the bytes or module text without executing the generated code.
+
+  In `core.math.internal`, `ffi_symbol` looks up an exact library and symbol pair in the `FFIExport` entries you supply. Missing or duplicate matches return an error. `ffi_call_raw` checks the arity before calling the registered adapter. The adapter takes zero to three `USize` arguments and returns one `USize`. Lookup never loads a library or treats an integer as a function address.
 
   `copy_bytes` and `fill_bytes` validate the entire range before writing. For overlapping ranges within one mutable byte slice use `copy_bytes_within`. The `compare_bytes` function compares unsigned bytes, including zeros. Invalid ranges return `Result.Err(ByteSpanError)`.
 

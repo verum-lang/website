@@ -5,7 +5,7 @@ description: "階層化数学スタック — libm、線形代数、微分積分
 status: partial
 locale: "ja"
 canonicalId: "stdlib/math"
-canonicalSha256: "34782f4a904daf08"
+canonicalSha256: "5ba29e02631bf3b3"
 slug: "/ja/docs/stdlib/math"
 ---
 
@@ -524,6 +524,12 @@ CPU プロバイダを使用すると、`make_sheet().get(&[1, 2])` は `-3.5` �
 
 `core.math.internal.tensor_debug_info` は `DynTensor` のスナップショットを返します。`id` はランタイム内で結果を識別します。`storage_size` はデータ用に確保したバイト数を示します。論理要素数と要素型のサイズの積とは異なる場合があります。
 
+CPU 上で行列を 2 つ掛け合わせるときは、要素型に応じて `PrecisionMode` の実装を選びます。`Float32` には `MatrixFloat32`、`Float` には `MatrixFloat64` を使います。どちらも非正規化数を保持し、最近接値に丸めます。中間値では偶数を選びます。`core.math.advanced.matmul_precise` のタイルサイズは各軸とも 32 です。`matmul_tiled` には正のタイルサイズを 3 つ指定し、`ComputeDevice` で CPU を選びます。どちらの関数も `Float16`、`BFloat16`、`TensorFloat32` と、要素型に一致しない精度を拒否します。
+
+`core.math.advanced` の `CpuStream.new(DeviceId.cpu(), initial, tasks)` は、`CpuTask` のバッチの所有権を受け取ります。`record_event(&work, 2)` はタスクを実行せずに 2 番目のタスクの直後に目印を付けます。`wait_event(work, &event)` は完了済みのタスクを飛ばして目印まで実行します。以後は戻り値のストリームを使ってください。`stream_synchronize` は残りのタスクを実行し、ストリームを返します。`with_stream` は残りのタスクを実行して最終状態をコールバックに渡します。このストリームは別のバッチのイベントを拒否し、GPU へのタスク送信には対応しません。
+
+`core.math.advanced` では、`register_kernel` が成功時に返す新しい `KernelRegistry<T>` を使います。元のレジストリは変わりません。`core.math.internal.invoke_kernel_direct(&registry, &name, inputs)` は名前が完全に一致するカーネルを検索し、入力テンソルを借用します。対象は CPU 上の `Float` または `Float32` のテンソルです。登録した 2 つの関数を呼ぶ前に、ターゲットの SIMD 対応と入力数を確認します。まず形状関数で期待する形状を求めます。結果のランクまたはいずれかの軸の長さが異なると、`KernelError.ShapeMismatch` を返します。
+
 インデックスのテンソル `indices: DynTensor<USize>` に対して `indices.cast<Float32>()` を呼び出すと、形状を保ったまま各整数を直接 binary32 に丸めます。たとえば `16777217` は `16777216` になります。正確な位置を参照するには元のテンソルを使ってください。
 
 ### リダクションと分類 {#reductions-and-classification}
@@ -613,6 +619,10 @@ recompute(values)
 ```
 
 `ComputeGraph.new()` は空のグラフを作成します。`record_op` はオペランドの順に依存関係を記録します。外部入力には辺を追加しません。計算済みの値を 2 回使うと、辺が 2 本追加されます。既に割り当てた出力 ID を再利用したり、入力 ID を出力に指定したりすると、グラフを変更せずにエラーを返します。グラフを記録するだけでは勾配は計算されません。
+
+`core.math.autodiff.TensorTape` では CPU の演算を明示的に記録します。グラフの各葉に対して `watch(&w)` を呼びます。`apply` は `Add`、`Sub`、`Mul`、`Div`、`Neg` と全要素の総和 `Sum` に対応します。独自の演算には同じテープで `register_vjp` と `apply_custom` を呼びます。`backward(&loss)` には記録済みの要素数 1 の損失テンソルを渡します。`get_grad(&w)` で勾配を取得できるのは損失の計算に使った葉だけです。
+
+2 ステップの勾配を平均するには、`accumulated_backward(&first, 2, false)` を呼び、同じ重みにもう一度 `watch` を適用して 2 番目のグラフを記録し、`accumulated_backward(&second, 2, true)` を呼びます。ローカルの平均は最終ステップで初めて取得できます。`w = 3` で損失が `w²` と `4w` の場合、勾配は `(6 + 4) / 2 = 5` です。次のバッチには新しいテープを作成します。
 
 ### 記録スコープ {#recording-scopes}
 
@@ -804,6 +814,8 @@ BalanceLoss.new(num_experts)
 アクター型のクローン可能なメッセージで `mesh.broadcast(message)` を呼び出します。返される `List<Bool>` は各メールボックスがメッセージを受理したかどうかをランク順で記録します。満杯またはクローズ済みのメールボックスは `false` を返します。`mesh.process_one(rank)` を呼び出すと、そのアクターに最も古いメッセージを配信し、任意の応答を返します。空のメールボックスはオープン中は `TryRecvError.Empty` を、クローズ後は `TryRecvError.Disconnected` を報告します。
 
 `mesh.slice_mesh(selector)` はホスト、GPU、およびパイプラインの各軸に沿ってランクを選択します。重複する 2 つの選択は同じアクターを指します。選択結果の `broadcast`、`process_one`、または `close` メソッドには元のメッシュを渡してください。2 つの GPU と 2 つのパイプラインスロットを持つメッシュで GPU 1 と全パイプラインスロットを選択すると、ランク 2 と 3 が対象になります。
+
+`RdmaRef<T>.from_local(value, actor)` は値の所有権を転送層に渡します。一意のドメイン ID を持つ信頼できる `RdmaContext` を用意し、値の型に `RdmaPayload` を実装してください。領域トークンは登録の世代を識別します。`fetch` と `write` は転送前にドメインと登録の有効性を確認します。`is_valid()` の後に登録が取り消される可能性があるため、プロバイダーは読み書きの時点で所有者と世代を再確認する必要があります。標準ライブラリに RDMA ハードウェア用ドライバーは含まれません。
 
 ---
 
@@ -1024,7 +1036,9 @@ RAGPipeline.new(embedder, generator, vector_store)
 - **`bitvec/`** — 暗号用ビットベクトル。
 - **`observational/`** — 観測型理論（observational type theory）。
 - **`examples/`** — 代数および位相レイヤーを網羅する実例集。
-- **`internal`** — 内部関数にアクセスするには `@allow(internal_api)` が必要です。VBC/MLIR の直接出力など、`@stub_runtime(OPERATION)` が付いた操作では、型検査時に関数の呼び出しまたは参照の位置に `E434` が表示されます。メッセージで利用できない操作の名前を確認し、実行前にサポートされている API を選んでください。
+- **`internal`** — `core.math.bytecode.FunctionBody` は、スカラー演算、ビット数のカウント、テンソルのメタデータの読み取りに使える分岐のない VBC を生成します。`core.math.mlir.MLIRBuilder` はスカラー演算の MLIR を生成します。`emit` は結果の型を推論し、`emit_typed` は指定された型と照合します。どちらのビルダーも命令の追加前に、オペランドの型と、そのオペランドが自身に属することを確認します。`finish` は生成したコードを実行せずにバイト列またはモジュールのテキストを返します。
+
+  `core.math.internal` の `ffi_symbol` は、指定された `FFIExport` の中からライブラリ名とシンボル名が両方とも完全に一致する項目を探します。該当する項目がない場合や複数ある場合はエラーを返します。`ffi_call_raw` は引数の数を検査してから、登録済みのアダプターを呼び出します。アダプターは `USize` の引数を 0～3 個受け取り、`USize` の値を 1 つ返します。検索時にライブラリを読み込んだり、整数を関数のアドレスとして扱ったりすることはありません。
 
   `copy_bytes` と `fill_bytes` は書き込み前に範囲全体を検証します。同じ可変バイトスライス内でコピー元とコピー先が重なる場合は `copy_bytes_within` を使います。`compare_bytes` はゼロを含む各バイトを符号なし整数として比較します。範囲が無効な場合は `Result.Err(ByteSpanError)` を返します。
 
