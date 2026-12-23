@@ -5,7 +5,7 @@ description: "Прелюдія Verum — Maybe, Result, Iterator, протоко
 status: partial
 locale: "uk"
 canonicalId: "stdlib/base"
-canonicalSha256: "fa6b98581b57b22b"
+canonicalSha256: "06c0e52e372a8d2f"
 slug: "/uk/docs/stdlib/base"
 ---
 
@@ -80,8 +80,8 @@ VBC Рівня 0), так і під `verum test --aot` (нативний AOT LLV
 | `coercion.vr`        | **partial** | [core-tests/base/coercion](https://github.com/verum-lang/verum/tree/main/core-tests/base/coercion) — маркерні протоколи `IntCoercible`, `Indexable`, `RangeLike`, `TensorLike` і `BytewiseFfi` покрито; числове приведення полів залишається частковим. |
 | `mod.vr`             | **partial** | [core-tests/base/mod](https://github.com/verum-lang/verum/tree/main/core-tests/base/mod) — модульний, властивісний, інтеграційний, прелюдійний і регресійний набори проходять під `--interp`, охоплюючи реекспорти прелюдії (`Maybe`, `Result`, `Ordering`, `List`, `Map`, `Set`, `Heap`), псевдоніми типів (`Byte`, `Bytes`, `TextResult`), константи версій і доступність `Eq`/`Ord`/`Clone`. Відомі обмеження: включний діапазон `(1..=10).sum()` і семантика скидання `take(&mut x)` залишаються частковими. |
 | `string_distance.vr` | **partial** | [core-tests/base/string_distance](https://github.com/verum-lang/verum/tree/main/core-tests/base/string_distance) — модульний, властивісний, інтеграційний і регресійний набори проходять під `--interp`, охоплюючи повну й обмежену відстань Левенштейна, подібність Джаро та Джаро–Вінклера, а також `closest_text` / `closest_n`. Прямий доступ до компонентів кортежа через `List<(Text, Int)>[i].0` вимагає спершу деструктуризувати його через типізовану локальну змінну. |
-| `semver.vr`          | **partial** | [core-tests/base/semver](https://github.com/verum-lang/verum/tree/main/core-tests/base/semver) — модульний, властивісний, інтеграційний і регресійний набори проходять під `--interp`, охоплюючи п'ятипольний запис `SemVer`, упорядкування за пріоритетом і `SemVerError`. |
-| `semver_constraint.vr` | **partial** | [core-tests/base/semver_constraint](https://github.com/verum-lang/verum/tree/main/core-tests/base/semver_constraint) — модульний, властивісний, інтеграційний і регресійний набори проходять під `--interp`, охоплюючи дев'ятиваріантний `SemVerConstraint`, зручні конструктори (`exact`, `caret`, `tilde`, `tilde_major`, `tilde_minor`, `x_range_major`, `x_range_minor`), композицію зі згладжуванням і поглинанням (`and` / `or`) та `MatchOptions`. |
+| `semver.vr`          | **partial** | [core-tests/base/semver](https://github.com/verum-lang/verum/tree/main/core-tests/base/semver) — [Порівняння версій](#semver-semantic-versioning-2-0-0) і доступ до складників версії лише для читання. |
+| `semver_constraint.vr` | **partial** | [core-tests/base/semver_constraint](https://github.com/verum-lang/verum/tree/main/core-tests/base/semver_constraint) — [Вимоги до версій](#version-requirements) для публікації та розширені вирази. `SemVerConstraint.Comparator` зберігає інформацію про пропущені складники. |
 | `retry.vr`           | **partial** | [Тести відповідності повторних спроб](https://github.com/verum-lang/verum/tree/main/core-tests/base/retry). Допоміжні функції повторних спроб повертають перший успіх або помилку зі спроби, яка зупинила операцію. Типи помилок можна використовувати без реалізації `Clone`. |
 
 Таблиця статусів відображає покриття відповідності під час виконання, тоді як метадані початкового коду кожного модуля (`lifecycle: Lifecycle.Definition`) фіксують його життєвий цикл оголошення в стандартній бібліотеці. Звертайтеся до таблиці вище щодо поточного покриття бекендів.
@@ -1765,20 +1765,50 @@ let hex = nanoid.generate_with_alphabet(b"0123456789abcdef", 16);
 
 ### `semver` — семантичне версіонування 2.0.0 {#semver-semantic-versioning-2-0-0}
 
-```verum
-let v = semver.parse(&Text.from("1.0.0-beta.1+build.5"))?;
-// v.major = 1, v.pre_release = ["beta", "1"], v.build_meta = ["build", "5"]
+Поля `SemVer` приватні. `SemVer.parse` розбирає повну версію. Методи `major()`,
+`minor()` і `patch()` повертають `UInt64`. Метод `prerelease_identifiers()` повертає
+посилання `&List<Text>`. Для стабільного випуску список порожній. `Display` включає
+метадані збірки.
 
-let a = semver.parse(&Text.from("1.0.0-alpha"))?;
-let b = semver.parse(&Text.from("1.0.0"))?;
-assert(semver.cmp(&a, &b) < 0);      // реліз > пререліз (§11.3)
+```verum
+mount core.base.semver.SemVer;
+
+fn main() {
+    let a = SemVer.parse(&"1.2.3-beta.1+build.5").unwrap();
+    let b = SemVer.parse(&"1.2.3").unwrap();
+    assert(a.major() == 1_u64);
+    assert(a.prerelease_identifiers().len() == 2);
+    assert(a.cmp(&b) is Ordering.Less);
+}
 ```
 
-Суворий розбирач §9 — початкові нулі в числових ідентифікаторах
-відхиляються. Повний порядок §11: major/minor/patch →
-пререліз-проти-релізу → числові < буквено-цифрові → менше
-ідентифікаторів < більше за рівного спільного префікса. Метадані
-збірки ігноруються під час визначення пріоритету (§10).
+Метод `cmp` порівнює послідовно major, minor і patch. Якщо вони однакові, передреліз
+передує випуску. Ідентифікатори передрелізу порівнюються по черзі, числові передують
+буквено-цифровим. За однакового префікса першим іде коротший список. Метадані збірки
+не впливають на пріоритет.
+
+`compare_prerelease` порівнює лише передрелізну частину з уже розібраним списком
+`&List<Text>` і повертає `Ordering` без перевірки ідентифікаторів. Числові
+ідентифікатори передрелізу можуть виходити за межі `UInt64`.
+
+### Вимоги до версій {#version-requirements}
+
+Для
+[залежностей, що публікуються](/uk/docs/reference/verum-toml#version-requirements),
+використовуйте `core.base.semver_constraint.parse_cargo`. Функція `parse_extended`
+та її псевдонім `parse` також допускають альтернативи через `||` і розділення
+порівнянь пробілами або табуляцією. Кожна альтернатива може містити до 32 порівнянь.
+Діапазони через дефіс і групування дужками не підтримуються.
+
+Обидва парсери повертають `Result<SemVerConstraint, SemVerConstraintError>`. Числові
+складники версії мають уміщатися в `UInt64`. У них і числових ідентифікаторах
+передрелізу заборонені початкові нулі. Суфікси передрелізу та збірки потребують
+повної версії `major.minor.patch`.
+
+`matches_default` допускає передреліз, лише якщо у відповідній альтернативі явно
+вказано передреліз із тими самими major, minor і patch. `matches_allow_prerelease`
+знімає цю умову, зберігаючи всі порівняння. Метадані збірки на результат не
+впливають.
 
 ### `glob` — зіставлення шаблонів у стилі оболонки {#glob-shell-style-pattern-matching}
 

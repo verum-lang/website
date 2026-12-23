@@ -75,8 +75,8 @@ for the discovery contract).
 | `coercion.vr`        | **partial** | [core-tests/base/coercion](https://github.com/verum-lang/verum/tree/main/core-tests/base/coercion) — `IntCoercible`, `Indexable`, `RangeLike`, `TensorLike`, and `BytewiseFfi` marker protocols are covered; numeric field coercion remains partial. |
 | `mod.vr`             | **partial** | [core-tests/base/mod](https://github.com/verum-lang/verum/tree/main/core-tests/base/mod) — unit, property, integration, prelude, and regression suites pass under `--interp`, covering prelude re-exports (`Maybe`, `Result`, `Ordering`, `List`, `Map`, `Set`, `Heap`), type aliases (`Byte`, `Bytes`, `TextResult`), version constants, and `Eq`/`Ord`/`Clone` accessibility. Known limitations: inclusive `(1..=10).sum()` and `take(&mut x)` reset semantics remain partial. |
 | `string_distance.vr` | **partial** | [core-tests/base/string_distance](https://github.com/verum-lang/verum/tree/main/core-tests/base/string_distance) — unit, property, integration, and regression suites pass under `--interp`, covering full and bounded Levenshtein distance, Jaro and Jaro-Winkler similarity, and `closest_text` / `closest_n`. Accessing tuple components directly through `List<(Text, Int)>[i].0` requires destructuring through a typed local first. |
-| `semver.vr`          | **partial** | [core-tests/base/semver](https://github.com/verum-lang/verum/tree/main/core-tests/base/semver) — unit, property, integration, and regression suites pass under `--interp`, covering the five-field `SemVer` record, precedence ordering, and `SemVerError`. |
-| `semver_constraint.vr` | **partial** | [core-tests/base/semver_constraint](https://github.com/verum-lang/verum/tree/main/core-tests/base/semver_constraint) — unit, property, integration, and regression suites pass under `--interp`, covering the nine-variant `SemVerConstraint`, convenience constructors (`exact`, `caret`, `tilde`, `tilde_major`, `tilde_minor`, `x_range_major`, `x_range_minor`), flatten-and-absorb composition (`and` / `or`), and `MatchOptions`. |
+| `semver.vr`          | **partial** | [core-tests/base/semver](https://github.com/verum-lang/verum/tree/main/core-tests/base/semver) — [Version precedence](#semver-semantic-versioning-2-0-0) and read-only access to version components. |
+| `semver_constraint.vr` | **partial** | [core-tests/base/semver_constraint](https://github.com/verum-lang/verum/tree/main/core-tests/base/semver_constraint) — [Version requirements](#version-requirements) for publication and extended expressions. `SemVerConstraint.Comparator` records which components were omitted. |
 | `retry.vr`           | **partial** | [Retry conformance tests](https://github.com/verum-lang/verum/tree/main/core-tests/base/retry). The retry helpers return the first success or the error from the attempt that stopped the operation. Error types can be used without a `Clone` implementation. |
 
 The status table reflects runtime conformance coverage, while each module's source metadata (`lifecycle: Lifecycle.Definition`) records its declaration lifecycle in the standard library. Consult the table above for current backend coverage.
@@ -1753,20 +1753,48 @@ collision ≈ 1 per 2.4 × 10¹⁸ IDs at default length.
 
 ### `semver` — Semantic Versioning 2.0.0
 
-```verum
-let v = semver.parse(&Text.from("1.0.0-beta.1+build.5"))?;
-// v.major = 1, v.pre_release = ["beta", "1"], v.build_meta = ["build", "5"]
+`SemVer` has private fields. `SemVer.parse` reads a full version. `major()`,
+`minor()` and `patch()` return `UInt64`. `prerelease_identifiers()` returns
+`&List<Text>`. For a release, the list is empty. `Display` includes build metadata.
 
-let a = semver.parse(&Text.from("1.0.0-alpha"))?;
-let b = semver.parse(&Text.from("1.0.0"))?;
-assert(semver.cmp(&a, &b) < 0);      // release > prerelease (§11.3)
+```verum
+mount core.base.semver.SemVer;
+
+fn main() {
+    let a = SemVer.parse(&"1.2.3-beta.1+build.5").unwrap();
+    let b = SemVer.parse(&"1.2.3").unwrap();
+    assert(a.major() == 1_u64);
+    assert(a.prerelease_identifiers().len() == 2);
+    assert(a.cmp(&b) is Ordering.Less);
+}
 ```
 
-Strict §9 parser — leading zeros in numeric identifiers
-rejected. Full §11 total ordering: major/minor/patch →
-prerelease-vs-release → numeric < alphanumeric → fewer
-identifiers < more at common prefix equal. Build metadata
-ignored in precedence (§10).
+`cmp` orders versions by major, minor, then patch. For the same numbers, a
+prerelease precedes the release. Compare prerelease identifiers in order, with
+numeric identifiers before alphanumeric ones. For a shared prefix the shorter list
+comes first. Build metadata does not affect precedence.
+
+`compare_prerelease` compares just the prerelease part with a parsed `&List<Text>`
+and returns `Ordering` without validating the identifiers. Numeric prerelease
+identifiers can exceed `UInt64`.
+
+### Version requirements
+
+For [published dependencies](/docs/reference/verum-toml#version-requirements), use
+`core.base.semver_constraint.parse_cargo`. `parse_extended` and its alias `parse`
+also allow `||` alternatives and spaces or tabs between comparisons. Each
+alternative allows up to 32 comparisons. Hyphen ranges and parentheses are
+unsupported.
+
+Both parsers return `Result<SemVerConstraint, SemVerConstraintError>`. Numeric
+version components must fit `UInt64`. Leading zeros are invalid in these components
+and in numeric prerelease identifiers. Prerelease and build suffixes require a full
+`major.minor.patch` version.
+
+`matches_default` accepts a prerelease only if a matching alternative explicitly
+mentions a prerelease with the same major, minor and patch.
+`matches_allow_prerelease` removes this condition but still checks the comparisons.
+Build metadata has no effect on matching.
 
 ### `glob` — shell-style pattern matching
 

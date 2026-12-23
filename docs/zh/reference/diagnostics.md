@@ -3,7 +3,7 @@ title: 诊断代码
 description: 您最常遇到的诊断代码、它们的含义以及通常的触发原因。
 locale: "zh"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "8fcb74d95613521c"
+canonicalSha256: "824d8c73cf220b0c"
 slug: "/zh/docs/reference/diagnostics"
 ---
 
@@ -145,6 +145,8 @@ mount core.collections.list.{NoSuchSymbol};  // error<E401>: cannot find `NoSuch
 
 如果在 `mount` 语句中看到表示模块未找到的 `E402` 或表示符号未找到的 `E401`，请查阅下方的 `E4xx` 表格——除模块查找失败外，这些代码还承载了多种含义。
 :::
+
+遇到[记录字段](/zh/docs/language/types#field-visibility)的 `E202` 错误时，请使用公开的工厂函数或访问方法。如果编译器报告缺少[可见性元数据](/zh/docs/architecture/vbc-bytecode#archive-compatibility-and-field-visibility)，请从源码重新编译声明该类型的 cog。
 
 ## 内存 — `E3xx` {#memory-e3xx}
 

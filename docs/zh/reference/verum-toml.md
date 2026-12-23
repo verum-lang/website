@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Verum 文档：Verum.toml。"
 locale: "zh"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "a695a89845d022c7"
+canonicalSha256: "81b896d6daae94af"
 slug: "/zh/docs/reference/verum-toml"
 ---
 
@@ -78,11 +78,17 @@ codegen = "0.2"
 
 若用于源码发布，`[dependencies]` 中的每一项都需要显式且有效的版本约束。详细条目会保留特性列表（feature list）以及两个布尔选项。即使存在版本号，来源字段（`path`、`git`、`branch`、`tag`、`rev`）也会被拒绝；发布过程不会重写这些字段。显式的 `"*"` 会被接受，而缺少版本号则会报错。参见[Cog 包](/zh/docs/tooling/cog-packages#dependencies)。
 
-版本说明符遵循 SemVer：
+### 版本约束 {#version-requirements}
+
+发布时可使用 Cargo 版本约束语法。
+
 - `"1.4"` — `^1.4`（`>= 1.4.0, < 2.0.0`）。
 - `"=1.4.2"` — 精确匹配 1.4.2。
 - `"~1.4.2"` — `>= 1.4.2, < 1.5.0`。
 - `">=1.4, <2.0"` — 显式范围。
+- `0` 和 `^0` 允许稳定的 `0.x` 版本。`^0.0` 允许稳定的 `0.0.x` 版本。
+
+请单独使用 通配符（`*`、`x` 或 `X`），或指定最多 32 个逗号分隔的比较条件。所有条件均须满足。运算符和逗号两侧可有 ASCII 空格。空字符串、`||` 和 `>=1.4 <2.0` 均无效。参见[预发布版匹配规则](/zh/docs/stdlib/base#version-requirements)。
 
 ## `[features]` {#features}
 

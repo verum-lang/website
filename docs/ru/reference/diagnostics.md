@@ -3,7 +3,7 @@ title: Коды диагностики
 description: Коды диагностики, с которыми вы столкнётесь вероятнее всего, их значения и типичные причины.
 locale: "ru"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "8fcb74d95613521c"
+canonicalSha256: "824d8c73cf220b0c"
 slug: "/ru/docs/reference/diagnostics"
 ---
 
@@ -182,6 +182,12 @@ mount core.collections.list.{NoSuchSymbol};  // error<E401>: cannot find `NoSuch
 символа в инструкции `mount`, обратитесь к таблице `E4xx` ниже — эти коды
 совмещают несколько значений помимо ошибок поиска модулей.
 :::
+
+При ошибке `E202` для [поля записи](/ru/docs/language/types#field-visibility)
+используйте публичную фабрику или методы доступа. Если компилятор сообщает об
+отсутствии
+[метаданных видимости](/ru/docs/architecture/vbc-bytecode#archive-compatibility-and-field-visibility),
+пересоберите из исходников cog, где объявлен тип.
 
 ## Память — `E3xx` {#memory-e3xx}
 

@@ -4,7 +4,7 @@ title: Module
 description: "Verum-Dokumentation: Module."
 locale: "de"
 canonicalId: "language/modules"
-canonicalSha256: "909da4fae1d95696"
+canonicalSha256: "d94590b58900e1c3"
 slug: "/de/docs/language/modules"
 ---
 
@@ -82,6 +82,11 @@ Im Quellcode definierte assoziierte Konstanten behalten ihren deklarierenden Typ
 über Importe und umbenannte Bindungen hinweg bei. Der Import eines Typs legt seine
 privaten Konstanten nicht offen. Ein lokaler Wert mit demselben Namen wie ein Typ hat Vorrang;
 ein Elementzugriff verwendet dann diesen Wert statt des Typkonstruktors.
+
+Jedes [Record-Feld](/de/docs/language/types#field-visibility) hat eine eigene
+Sichtbarkeit. Typ- und Modulaliase sowie Werte aus einer Fabrikfunktion behalten die
+ursprünglichen Zugriffsrechte der Felder. Ein relativer Pfad in `pub(in path)`
+beginnt im deklarierenden Modul.
 
 Sichtbarkeitsmodifikatoren gelten für einzelne Deklarationen. `public` und `pub`
 sind gleichwertige Schreibweisen; eine unmarkierte Deklaration ist privat. Die Grammatik akzeptiert außerdem

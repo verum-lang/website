@@ -4,7 +4,7 @@ title: Cog パッケージ
 description: "Verum ドキュメント：Cog パッケージ。"
 locale: "ja"
 canonicalId: "tooling/cog-packages"
-canonicalSha256: "3046a8f5ae2c660b"
+canonicalSha256: "c6057fc1b1ee3427"
 slug: "/ja/docs/tooling/cog-packages"
 ---
 
@@ -140,6 +140,8 @@ transport = { version = "2.0", features = ["tls"], optional = true, default-feat
 公開処理では `features`、`optional`、`default-features`（明示的な空リストや `false` 値を含む）が保持されます。
 マニフェストでは `default_features` も受け付けられます。公開される詳細な依存関係には明示的で有効なバージョン要件が
 必須です。明示的な `"*"` は許可されますが、バージョンが欠落している場合はエラーとなります。
+
+[公開時のバージョン要件](/ja/docs/reference/verum-toml#version-requirements)は [`parse_cargo`](/ja/docs/stdlib/base#version-requirements) で検証します。`parse` の拡張構文では、公開時に使えない式も受け付けます。構文を解析するだけでは、依存関係の解決やインストールは行われません。
 
 開発用にはローカルパスおよび Git ソースを宣言できます：
 

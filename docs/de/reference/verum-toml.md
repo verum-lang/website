@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Verum-Dokumentation: Verum.toml."
 locale: "de"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "a695a89845d022c7"
+canonicalSha256: "81b896d6daae94af"
 slug: "/de/docs/reference/verum-toml"
 ---
 
@@ -95,11 +95,21 @@ ist; bei der Veröffentlichung werden sie nicht umgeschrieben. Ein explizites
 `"*"` wird akzeptiert, während eine fehlende Version ein Fehler ist. Siehe
 [Cog-Pakete](/de/docs/tooling/cog-packages#dependencies).
 
-Versionsangaben folgen SemVer:
+### Versionsanforderungen {#version-requirements}
+
+Die Veröffentlichung akzeptiert die Cargo-Syntax für Versionsanforderungen.
+
 - `"1.4"` — `^1.4` (`>= 1.4.0, < 2.0.0`).
 - `"=1.4.2"` — exakt 1.4.2.
 - `"~1.4.2"` — `>= 1.4.2, < 1.5.0`.
 - `">=1.4, <2.0"` — expliziter Bereich.
+- `0` und `^0` erlauben stabile `0.x`-Versionen. `^0.0` erlaubt stabile `0.0.x`-Versionen.
+
+Geben Sie ein einzelnes Platzhalterzeichen (`*`, `x` oder `X`) an oder bis zu 32
+durch Kommas getrennte Vergleiche. Alle Vergleiche müssen zutreffen.
+ASCII-Leerzeichen sind um Operatoren und Kommas zulässig. Leere Zeichenketten, `||`
+und `>=1.4 <2.0` sind ungültig. Siehe
+[Regeln für Vorabversionen](/de/docs/stdlib/base#version-requirements).
 
 ## `[features]` {#features}
 

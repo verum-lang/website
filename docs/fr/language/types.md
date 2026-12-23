@@ -4,7 +4,7 @@ title: Types
 description: Le système de types unifié de Verum — types primitifs, enregistrements, types somme, tuples, tableaux, tranches, fonctions, génériques, types de raffinement, types dépendants et types à capacités.
 locale: "fr"
 canonicalId: "language/types"
-canonicalSha256: "d5f4cbde4d09f650"
+canonicalSha256: "345a6561a5c82c3c"
 slug: "/fr/docs/language/types"
 ---
 
@@ -114,6 +114,22 @@ sous-ensemble des champs :
 ```verum
 let p2 = Point { x: 3.0, ..p };    // copie y depuis p
 ```
+
+### Visibilité des champs {#field-visibility}
+
+Quand on exporte un enregistrement, les champs sans modificateur restent privés au
+module qui les déclare. Pour un accès direct depuis un autre module, déclarez le
+champ `public`. Vous pouvez aussi proposer une fabrique et des accesseurs publics.
+Les exemples ci-dessus utilisent les champs dans leur module de déclaration.
+
+La lecture, l’écriture et la mention d’un champ dans un motif nécessitent l’accès à
+ce champ. La construction requiert l’accès à tous les champs, y compris ceux fournis
+par `..base` ou par défaut. Vous pouvez passer ou emprunter une valeur de son type
+nommé sans accéder à ses champs privés.
+
+La conversion vers un enregistrement structurel fermé ne peut pas exposer les champs
+privés. Le retour au type nommé exige le droit de le construire, même si les noms et
+les types des champs coïncident.
 
 ### Polymorphisme de rangée {#row-polymorphism}
 

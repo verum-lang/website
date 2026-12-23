@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Verum ドキュメント: Verum.toml。"
 locale: "ja"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "a695a89845d022c7"
+canonicalSha256: "81b896d6daae94af"
 slug: "/ja/docs/reference/verum-toml"
 ---
 
@@ -77,11 +77,17 @@ codegen = "0.2"
 
 ソース公開（publication）では、`[dependencies]` のすべてのエントリに有効かつ明示的なバージョン要件が必要です。詳細エントリでは、フィーチャーリストと両方の真偽値オプションが保持されます。ソースフィールド（`path`、`git`、`branch`、`tag`、`rev`）は、`version` が指定されていても拒否されます。公開処理ではこれらを書き換えません。明示的な `"*"` は受け入れられますが、バージョンの欠落はエラーになります。[Cog パッケージ](/ja/docs/tooling/cog-packages#dependencies)を参照してください。
 
-バージョン指定子は SemVer に従います。
+### バージョン要件 {#version-requirements}
+
+公開時のバージョン要件には Cargo 互換の構文を使えます。
+
 - `"1.4"` — `^1.4`（`>= 1.4.0, < 2.0.0`）。
 - `"=1.4.2"` — 厳密に 1.4.2。
 - `"~1.4.2"` — `>= 1.4.2, < 1.5.0`。
 - `">=1.4, <2.0"` — 明示的な範囲指定。
+- `0` と `^0` は `0.x` の安定版を許可します。`^0.0` は `0.0.x` の安定版を許可します。
+
+ワイルドカード（`*`、`x`、`X`）を単独で指定するか、最大 32 個の比較をカンマで区切ります。すべての比較条件を満たす必要があります。演算子やカンマの前後には ASCII の空白を入れられます。空文字列、`||`、`>=1.4 <2.0` は無効です。[プレリリースの判定規則](/ja/docs/stdlib/base#version-requirements)を参照してください。
 
 ## `[features]` {#features}
 

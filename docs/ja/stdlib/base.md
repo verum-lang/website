@@ -5,7 +5,7 @@ description: "Verum プレリュード — Maybe、Result、Iterator、演算子
 status: partial
 locale: "ja"
 canonicalId: "stdlib/base"
-canonicalSha256: "fa6b98581b57b22b"
+canonicalSha256: "06c0e52e372a8d2f"
 slug: "/ja/docs/stdlib/base"
 ---
 
@@ -70,8 +70,8 @@ slug: "/ja/docs/stdlib/base"
 | `coercion.vr`        | **partial** | [core-tests/base/coercion](https://github.com/verum-lang/verum/tree/main/core-tests/base/coercion) — `IntCoercible`、`Indexable`、`RangeLike`、`TensorLike`、`BytewiseFfi` マーカープロトコルがカバーされています。数値フィールドの強制変換は引き続き部分的です。 |
 | `mod.vr`             | **partial** | [core-tests/base/mod](https://github.com/verum-lang/verum/tree/main/core-tests/base/mod) — ユニット、プロパティ、統合、プレリュード、回帰の各スイートが `--interp` 下でパスし、プレリュード再エクスポート（`Maybe`, `Result`, `Ordering`, `List`, `Map`, `Set`, `Heap`）、型エイリアス（`Byte`, `Bytes`, `TextResult`）、バージョン定数、および `Eq`/`Ord`/`Clone` へのアクセス可能性をカバーします。既知の制限事項: 両端包含の `(1..=10).sum()` と `take(&mut x)` のリセット挙動は引き続き部分的です。 |
 | `string_distance.vr` | **partial** | [core-tests/base/string_distance](https://github.com/verum-lang/verum/tree/main/core-tests/base/string_distance) — ユニット、プロパティ、統合、回帰の各スイートが `--interp` 下でパスし、完全および上限付き Levenshtein 距離、Jaro / Jaro-Winkler 類似度、および `closest_text` / `closest_n` をカバーします。`List<(Text, Int)>[i].0` 経由でのタプル要素への直接アクセスには、型付きローカル変数経由の分配束縛が必要です。 |
-| `semver.vr`          | **partial** | [core-tests/base/semver](https://github.com/verum-lang/verum/tree/main/core-tests/base/semver) — ユニット、プロパティ、統合、回帰の各スイートが `--interp` 下でパスし、5 フィールドの `SemVer` レコード、優先順位による順序付け、および `SemVerError` をカバーします。 |
-| `semver_constraint.vr` | **partial** | [core-tests/base/semver_constraint](https://github.com/verum-lang/verum/tree/main/core-tests/base/semver_constraint) — ユニット、プロパティ、統合、回帰の各スイートが `--interp` 下でパスし、9 バリアントの `SemVerConstraint`、コンビニエンスコンストラクタ（`exact`, `caret`, `tilde`, `tilde_major`, `tilde_minor`, `x_range_major`, `x_range_minor`）、平坦化と吸収による合成（`and` / `or`）、および `MatchOptions` をカバーします。 |
+| `semver.vr`          | **partial** | [core-tests/base/semver](https://github.com/verum-lang/verum/tree/main/core-tests/base/semver) — [バージョンの優先順位](#semver-semantic-versioning-2-0-0)と各構成要素への読み取り専用アクセス。 |
+| `semver_constraint.vr` | **partial** | [core-tests/base/semver_constraint](https://github.com/verum-lang/verum/tree/main/core-tests/base/semver_constraint) — 公開時の[バージョン要件](#version-requirements)と拡張式。解析後の `SemVerConstraint.Comparator` はどの要素が省略されたかを保持します。 |
 | `retry.vr`           | **partial** | [Retry 適合性テスト](https://github.com/verum-lang/verum/tree/main/core-tests/base/retry)。リトライヘルパーは最初の成功、または操作を停止させた試行からのエラーを返します。エラー型は `Clone` 実装なしでも使用できます。 |
 
 このステータステーブルは実行時の適合性カバレッジを反映しており、各モジュールのソースメタデータ（`lifecycle: Lifecycle.Definition`）は標準ライブラリ内での宣言ライフサイクルを記録しています。現在のバックエンド別カバレッジについては上記のテーブルを参照してください。
@@ -1506,16 +1506,31 @@ JS/Go/Rust/Python の `nanoid` ライブラリとバイト単位で完全に互�
 
 ### `semver` — セマンティックバージョニング 2.0.0 {#semver-semantic-versioning-2-0-0}
 
-```verum
-let v = semver.parse(&Text.from("1.0.0-beta.1+build.5"))?;
-// v.major = 1, v.pre_release = ["beta", "1"], v.build_meta = ["build", "5"]
+`SemVer` のフィールドは非公開です。`SemVer.parse` は完全なバージョンを解析します。`major()`、`minor()`、`patch()` は `UInt64` を返します。`prerelease_identifiers()` は参照 `&List<Text>` を返し、正式版ではリストは空です。`Display` の出力にはビルドメタデータも含まれます。
 
-let a = semver.parse(&Text.from("1.0.0-alpha"))?;
-let b = semver.parse(&Text.from("1.0.0"))?;
-assert(semver.cmp(&a, &b) < 0);      // リリース版 > プレリリース版 (§11.3)
+```verum
+mount core.base.semver.SemVer;
+
+fn main() {
+    let a = SemVer.parse(&"1.2.3-beta.1+build.5").unwrap();
+    let b = SemVer.parse(&"1.2.3").unwrap();
+    assert(a.major() == 1_u64);
+    assert(a.prerelease_identifiers().len() == 2);
+    assert(a.cmp(&b) is Ordering.Less);
+}
 ```
 
-厳格な §9 パーサ — 数値識別子の先頭ゼロは拒否されます。完全な §11 全順序：major/minor/patch → プレリリース対リリース → 数値 < 英数字 → 共通プレフィックスが等しい場合は識別子数が少ない < 多い。ビルドメタデータは優先順位では無視されます（§10）。
+`cmp` はメジャー、マイナー、パッチの順に比較します。これらが同じならプレリリース版は正式版よりも前に並びます。プレリリース識別子は先頭から順に比較し、数値識別子は英数字識別子よりも前に並びます。一方が他方の接頭辞であれば短いリストが先です。ビルドメタデータは優先順位に影響しません。
+
+`compare_prerelease` はプレリリース部分だけを解析済みのリスト `&List<Text>` と比較し、識別子を検証せずに `Ordering` を返します。プレリリースの数値識別子は `UInt64` の範囲を超えてもかまいません。
+
+### バージョン要件 {#version-requirements}
+
+[公開する依存関係](/ja/docs/reference/verum-toml#version-requirements)の検証には `core.base.semver_constraint.parse_cargo` を使います。`parse_extended` とその別名 `parse` は、`||` による選択肢と、空白やタブで区切った比較にも対応します。各選択肢では最大 32 個の比較を指定できます。ハイフンによる範囲や丸括弧には対応していません。
+
+両方のパーサは `Result<SemVerConstraint, SemVerConstraintError>` を返します。バージョン番号の各数値は `UInt64` に収まる必要があります。これらの数値とプレリリースの数値識別子には先頭のゼロを付けられません。プレリリースやビルドの接尾辞には完全な `major.minor.patch` が必要です。
+
+`matches_default` は、条件を満たす選択肢にメジャー、マイナー、パッチがすべて同じプレリリースが明記されている場合に限り、プレリリースを受け入れます。`matches_allow_prerelease` はこの追加条件を外し、各比較はそのまま適用します。ビルドメタデータは判定に影響しません。
 
 ### `glob` — シェル形式のパターンマッチング {#glob-shell-style-pattern-matching}
 

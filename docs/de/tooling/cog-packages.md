@@ -4,7 +4,7 @@ title: "Cog-Pakete"
 description: "Verum-Dokumentation: Cog-Pakete."
 locale: "de"
 canonicalId: "tooling/cog-packages"
-canonicalSha256: "3046a8f5ae2c660b"
+canonicalSha256: "c6057fc1b1ee3427"
 slug: "/de/docs/tooling/cog-packages"
 ---
 
@@ -170,6 +170,12 @@ einschließlich explizit leerer Listen und `false`-Werte. `default_features` wir
 Manifest ebenfalls akzeptiert. Eine detaillierte veröffentlichte Abhängigkeit muss
 eine explizite, gültige Versionsanforderung enthalten; ein explizites `"*"` ist
 zulässig, eine fehlende Version ist jedoch ein Fehler.
+
+Prüfen Sie eine
+[Versionsanforderung für die Veröffentlichung](/de/docs/reference/verum-toml#version-requirements)
+mit [`parse_cargo`](/de/docs/stdlib/base#version-requirements). Die erweiterte
+Grammatik von `parse` akzeptiert zusätzliche Ausdrücke. Das Parsen allein löst keine
+Abhängigkeit auf und installiert sie auch nicht.
 
 Lokale und Git-Quellen können für die Entwicklung deklariert werden:
 

@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Documentation Verum : Verum.toml."
 locale: "fr"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "a695a89845d022c7"
+canonicalSha256: "81b896d6daae94af"
 slug: "/fr/docs/reference/verum-toml"
 ---
 
@@ -77,11 +77,20 @@ Champs détaillés de dépendance : `version`, `path`, `git`, `branch`, `tag`, `
 
 Pour la publication de sources, chaque entrée de `[dependencies]` requiert une contrainte de version explicite valide. Les entrées détaillées conservent la liste des fonctionnalités et les deux options booléennes. Les champs de source (`path`, `git`, `branch`, `tag`, `rev`) sont refusés même lorsqu'une version est présente ; la publication ne les réécrit pas. Un `"*"` explicite est accepté, tandis qu'une version manquante provoque une erreur. Voir [Paquets Cog](/fr/docs/tooling/cog-packages#dependencies).
 
-Les spécificateurs de version suivent SemVer :
+### Contraintes de version {#version-requirements}
+
+La publication accepte la syntaxe des contraintes de version de Cargo.
+
 - `"1.4"` — `^1.4` (`>= 1.4.0, < 2.0.0`).
 - `"=1.4.2"` — exactement 1.4.2.
 - `"~1.4.2"` — `>= 1.4.2, < 1.5.0`.
 - `">=1.4, <2.0"` — intervalle explicite.
+- `0` et `^0` admettent les versions stables `0.x`. `^0.0` admet les versions stables `0.0.x`.
+
+Indiquez un seul joker (`*`, `x` ou `X`) ou jusqu’à 32 comparaisons séparées par des
+virgules. Toutes doivent être satisfaites. Les espaces ASCII sont autorisés autour
+des opérateurs et des virgules. La chaîne vide, `||` et `>=1.4 <2.0` sont refusés.
+Voir les [règles des pré-versions](/fr/docs/stdlib/base#version-requirements).
 
 ## `[features]` {#features}
 

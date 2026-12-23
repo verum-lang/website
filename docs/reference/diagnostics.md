@@ -180,6 +180,11 @@ If you see `E402` for a missing module or `E401` for a missing symbol in a
 multiple meanings in addition to module lookup failures.
 :::
 
+For `E202` on a [record field](/docs/language/types#field-visibility), use the
+type’s public factory or accessors. If the compiler reports missing
+[visibility metadata](/docs/architecture/vbc-bytecode#archive-compatibility-and-field-visibility),
+rebuild the declaring cog from source.
+
 ## Memory — `E3xx`
 
 | Code | Meaning |

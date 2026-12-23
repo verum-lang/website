@@ -89,11 +89,20 @@ when a version is present; publication does not rewrite them. An explicit
 `"*"` is accepted, while a missing version is an error. See
 [Cog packages](/docs/tooling/cog-packages#dependencies).
 
-Version specifiers follow SemVer:
+### Version requirements
+
+Publication accepts Cargo-compatible version requirements.
+
 - `"1.4"` — `^1.4` (`>= 1.4.0, < 2.0.0`).
 - `"=1.4.2"` — exactly 1.4.2.
 - `"~1.4.2"` — `>= 1.4.2, < 1.5.0`.
 - `">=1.4, <2.0"` — explicit range.
+- `0` and `^0` accept stable `0.x` versions. `^0.0` accepts stable `0.0.x` versions.
+
+Specify a single wildcard (`*`, `x` or `X`) or up to 32 comparisons separated by
+commas. All comparisons must hold. ASCII spaces are allowed around operators and
+commas. Empty strings, `||` and `>=1.4 <2.0` are invalid. See
+[prerelease matching](/docs/stdlib/base#version-requirements).
 
 ## `[features]`
 

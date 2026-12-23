@@ -4,7 +4,7 @@ title: 模块
 description: "Verum 文档：模块。"
 locale: "zh"
 canonicalId: "language/modules"
-canonicalSha256: "909da4fae1d95696"
+canonicalSha256: "d94590b58900e1c3"
 slug: "/zh/docs/language/modules"
 ---
 
@@ -51,6 +51,8 @@ fn answer() -> Int { 42 }
 ## 可见性 {#visibility}
 
 源码中定义的关联常量在经过导入与重命名绑定后仍保留其声明类型与可见性。导入一个类型并不会暴露其私有常量。与类型同名的局部值优先；此时成员访问使用的是该值，而非类型构造器。
+
+每个[记录字段](/zh/docs/language/types#field-visibility)都有自己的可见性。类型别名、模块别名和工厂返回的值都保留字段原有的访问权限。`pub(in path)` 中的相对路径以声明该字段的模块为起点。
 
 可见性修饰符作用于单个声明。`public` 与 `pub` 是等价拼写；未标注的声明默认为私有。文法还接受受限的公开形式：`internal`、`protected` 以及显式的 `private`。
 

@@ -79,6 +79,11 @@ through imports and renamed bindings. Importing a type does not expose its
 private constants. A local value that shares a type name takes precedence;
 member access then uses that value rather than the type constructor.
 
+Each [record field](/docs/language/types#field-visibility) has its own visibility. A
+type or module alias and a value returned by a factory retain the original field
+permissions. The compiler resolves a relative path in `pub(in path)` from the
+declaring module.
+
 Visibility modifiers apply to individual declarations. `public` and `pub`
 are equivalent spellings; an unmarked declaration is private. The grammar also
 accepts restricted public forms, `internal`, `protected` and explicit `private`.

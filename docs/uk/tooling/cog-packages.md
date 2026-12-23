@@ -4,7 +4,7 @@ title: Пакети Cog
 description: "Документація Verum: Пакети Cog."
 locale: "uk"
 canonicalId: "tooling/cog-packages"
-canonicalSha256: "3046a8f5ae2c660b"
+canonicalSha256: "c6057fc1b1ee3427"
 slug: "/uk/docs/tooling/cog-packages"
 ---
 
@@ -167,6 +167,12 @@ transport = { version = "2.0", features = ["tls"], optional = true, default-feat
 списками та значеннями `false`. У маніфесті також приймається
 `default_features`. Розгорнута опублікована залежність повинна містити явну
 коректну вимогу до версії; явне `"*"` дозволене, але відсутня версія є помилкою.
+
+Для перевірки
+[вимоги під час публікації](/uk/docs/reference/verum-toml#version-requirements)
+використовуйте [`parse_cargo`](/uk/docs/stdlib/base#version-requirements). Розширена
+граматика `parse` допускає додаткові вирази. Розбір вимоги не виконує розв’язання чи
+встановлення залежності.
 
 Локальні та Git-джерела можна оголошувати для розробки:
 

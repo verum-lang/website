@@ -3,7 +3,7 @@ title: 診断コード
 description: 遭遇する可能性が最も高い診断コード、その意味、および一般的な原因。
 locale: "ja"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "8fcb74d95613521c"
+canonicalSha256: "824d8c73cf220b0c"
 slug: "/ja/docs/reference/diagnostics"
 ---
 
@@ -144,6 +144,8 @@ mount core.collections.list.{NoSuchSymbol};  // error<E401>: cannot find `NoSuch
 
 `mount` 文でモジュール未検出の `E402` やシンボル未検出の `E401` に遭遇した場合は、下の `E4xx` 表を参照してください。これらのコードはモジュール解決エラー以外にも複数の意味を担っています。
 :::
+
+[レコードのフィールド](/ja/docs/language/types#field-visibility)で `E202` が出た場合は、公開ファクトリやアクセサを使用してください。[可視性のメタデータ](/ja/docs/architecture/vbc-bytecode#archive-compatibility-and-field-visibility)が不足している場合は、型を宣言した cog をソースから再ビルドしてください。
 
 ## メモリ — `E3xx` {#memory-e3xx}
 

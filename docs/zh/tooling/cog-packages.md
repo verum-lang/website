@@ -4,7 +4,7 @@ title: Cog 包
 description: "Verum 文档：Cog 包。"
 locale: "zh"
 canonicalId: "tooling/cog-packages"
-canonicalSha256: "3046a8f5ae2c660b"
+canonicalSha256: "c6057fc1b1ee3427"
 slug: "/zh/docs/tooling/cog-packages"
 ---
 
@@ -134,6 +134,8 @@ transport = { version = "2.0", features = ["tls"], optional = true, default-feat
 发布会保留 `features`、`optional` 和 `default-features`，包括显式空列表和 `false` 值。
 清单中同样接受 `default_features`。
 详细声明的发布依赖必须包含显式且有效的版本约束；允许显式写成 `"*"`，但缺少版本字段会报错。
+
+用 [`parse_cargo`](/zh/docs/stdlib/base#version-requirements) 检查[发布时的版本约束](/zh/docs/reference/verum-toml#version-requirements)。`parse` 的扩展语法还接受其他表达式。仅解析版本约束不会解析依赖关系或安装依赖项。
 
 开发阶段可以声明本地路径和 Git 源：
 

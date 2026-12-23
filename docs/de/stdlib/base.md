@@ -5,7 +5,7 @@ description: Das Verum-Präludium — Maybe, Result, Iterator, Operatorprotokoll
 status: partial
 locale: "de"
 canonicalId: "stdlib/base"
-canonicalSha256: "fa6b98581b57b22b"
+canonicalSha256: "06c0e52e372a8d2f"
 slug: "/de/docs/stdlib/base"
 ---
 
@@ -79,8 +79,8 @@ für den Erkennungsvertrag).
 | `coercion.vr`        | **partial** | [core-tests/base/coercion](https://github.com/verum-lang/verum/tree/main/core-tests/base/coercion) — die Marker-Protokolle `IntCoercible`, `Indexable`, `RangeLike`, `TensorLike` und `BytewiseFfi` sind abgedeckt; numerische Feldkoerzion bleibt partiell. |
 | `mod.vr`             | **partial** | [core-tests/base/mod](https://github.com/verum-lang/verum/tree/main/core-tests/base/mod) — Unit-, Property-, Integrations-, Präludium- und Regressionssuiten bestehen unter `--interp` und decken Präludium-Re-Exporte (`Maybe`, `Result`, `Ordering`, `List`, `Map`, `Set`, `Heap`), Typaliase (`Byte`, `Bytes`, `TextResult`), Versionskonstanten und `Eq`/`Ord`/`Clone`-Zugänglichkeit ab. Bekannte Einschränkungen: inklusives `(1..=10).sum()` und die Rücksetzsemantik von `take(&mut x)` bleiben partiell. |
 | `string_distance.vr` | **partial** | [core-tests/base/string_distance](https://github.com/verum-lang/verum/tree/main/core-tests/base/string_distance) — Unit-, Property-, Integrations- und Regressionssuiten bestehen unter `--interp` und decken vollständige und begrenzte Levenshtein-Distanz, Jaro- und Jaro-Winkler-Ähnlichkeit sowie `closest_text` / `closest_n` ab. Der direkte Zugriff auf Tupelkomponenten über `List<(Text, Int)>[i].0` erfordert zuerst eine Destrukturierung über eine typisierte lokale Variable. |
-| `semver.vr`          | **partial** | [core-tests/base/semver](https://github.com/verum-lang/verum/tree/main/core-tests/base/semver) — Unit-, Property-, Integrations- und Regressionssuiten bestehen unter `--interp` und decken den fünffeldrigen Record `SemVer`, Präzedenzordnung und `SemVerError` ab. |
-| `semver_constraint.vr` | **partial** | [core-tests/base/semver_constraint](https://github.com/verum-lang/verum/tree/main/core-tests/base/semver_constraint) — Unit-, Property-, Integrations- und Regressionssuiten bestehen unter `--interp` und decken das neunvariantige `SemVerConstraint`, Komfortkonstruktoren (`exact`, `caret`, `tilde`, `tilde_major`, `tilde_minor`, `x_range_major`, `x_range_minor`), Flatten-and-Absorb-Komposition (`and` / `or`) und `MatchOptions` ab. |
+| `semver.vr`          | **partial** | [core-tests/base/semver](https://github.com/verum-lang/verum/tree/main/core-tests/base/semver) — [Versionsrangfolge](#semver-semantic-versioning-2-0-0) und Lesezugriff auf Versionsbestandteile. |
+| `semver_constraint.vr` | **partial** | [core-tests/base/semver_constraint](https://github.com/verum-lang/verum/tree/main/core-tests/base/semver_constraint) — [Versionsanforderungen](#version-requirements) für die Veröffentlichung und erweiterte Ausdrücke. Ein `SemVerConstraint.Comparator` merkt sich ausgelassene Bestandteile. |
 | `retry.vr`           | **partial** | [Retry-Konformitätstests](https://github.com/verum-lang/verum/tree/main/core-tests/base/retry). Die Retry-Hilfsfunktionen geben den ersten Erfolg oder den Fehler des Versuchs zurück, der die Operation beendet hat. Fehlertypen können ohne eine `Clone`-Implementierung verwendet werden. |
 
 Die Statustabelle spiegelt die Laufzeit-Konformitätsabdeckung wider, während die Quellmetadaten jedes Moduls (`lifecycle: Lifecycle.Definition`) seinen Deklarationslebenszyklus in der Standardbibliothek festhalten. Konsultieren Sie die obige Tabelle für die aktuelle Backend-Abdeckung.
@@ -1761,20 +1761,52 @@ bei Standardlänge.
 
 ### `semver` — Semantic Versioning 2.0.0 {#semver-semantic-versioning-2-0-0}
 
-```verum
-let v = semver.parse(&Text.from("1.0.0-beta.1+build.5"))?;
-// v.major = 1, v.pre_release = ["beta", "1"], v.build_meta = ["build", "5"]
+Die Felder von `SemVer` sind privat. `SemVer.parse` liest eine vollständige Version.
+`major()`, `minor()` und `patch()` liefern `UInt64`. `prerelease_identifiers()`
+liefert eine Referenz `&List<Text>`. Bei einem Release ist die Liste leer. `Display`
+gibt auch die Build-Metadaten aus.
 
-let a = semver.parse(&Text.from("1.0.0-alpha"))?;
-let b = semver.parse(&Text.from("1.0.0"))?;
-assert(semver.cmp(&a, &b) < 0);      // Release > Vorabversion (§11.3)
+```verum
+mount core.base.semver.SemVer;
+
+fn main() {
+    let a = SemVer.parse(&"1.2.3-beta.1+build.5").unwrap();
+    let b = SemVer.parse(&"1.2.3").unwrap();
+    assert(a.major() == 1_u64);
+    assert(a.prerelease_identifiers().len() == 2);
+    assert(a.cmp(&b) is Ordering.Less);
+}
 ```
 
-Strikter §9-Parser — führende Nullen in numerischen Bezeichnern werden
-zurückgewiesen. Vollständige §11-Totalordnung: Major/Minor/Patch →
-Vorabversion-vs-Release → numerisch < alphanumerisch → weniger Bezeichner
-< mehr bei gleichem gemeinsamen Präfix. Build-Metadaten werden bei der
-Präzedenz ignoriert (§10).
+`cmp` vergleicht nacheinander Major-, Minor- und Patchnummer. Bei gleichen Nummern
+kommt die Vorabversion vor dem Release. Die Bezeichner der Vorabversion werden der
+Reihe nach verglichen, numerische Bezeichner stehen vor alphanumerischen. Bei
+gleichem Präfix steht die kürzere Liste zuerst. Build-Metadaten beeinflussen die
+Rangfolge nicht.
+
+`compare_prerelease` vergleicht nur den Vorabversionsteil mit einer bereits
+eingelesenen Liste `&List<Text>` und liefert `Ordering`, ohne die Bezeichner zu
+validieren. Numerische Bezeichner von Vorabversionen können den Wertebereich von
+`UInt64` überschreiten.
+
+### Versionsanforderungen {#version-requirements}
+
+Für
+[veröffentlichte Abhängigkeiten](/de/docs/reference/verum-toml#version-requirements)
+verwenden Sie `core.base.semver_constraint.parse_cargo`. `parse_extended` und sein
+Alias `parse` unterstützen auch Alternativen mit `||` und Vergleiche mit Leerzeichen
+oder Tabulatoren als Trennzeichen. Jede Alternative erlaubt bis zu 32 Vergleiche.
+Bereiche mit Bindestrich und Klammern werden nicht unterstützt.
+
+Beide Parser liefern `Result<SemVerConstraint, SemVerConstraintError>`. Numerische
+Versionsbestandteile müssen in `UInt64` passen. Bei ihnen und bei numerischen
+Bezeichnern von Vorabversionen sind führende Nullen unzulässig. Suffixe für
+Vorabversionen und Builds erfordern die vollständige Version `major.minor.patch`.
+
+`matches_default` akzeptiert eine Vorabversion nur, wenn eine erfüllte Alternative
+ausdrücklich eine Vorabversion mit denselben Major-, Minor- und Patchnummern nennt.
+`matches_allow_prerelease` hebt diese Bedingung auf und prüft weiterhin die
+Vergleiche. Build-Metadaten haben keinen Einfluss auf das Ergebnis.
 
 ### `glob` — Musterabgleich im Shell-Stil {#glob-shell-style-pattern-matching}
 

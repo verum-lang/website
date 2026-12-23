@@ -3,7 +3,7 @@ title: Diagnosecodes
 description: Die Diagnosecodes, denen Sie am ehesten begegnen werden, was sie bedeuten und was sie normalerweise auslöst.
 locale: "de"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "8fcb74d95613521c"
+canonicalSha256: "824d8c73cf220b0c"
 slug: "/de/docs/reference/diagnostics"
 ---
 
@@ -190,6 +190,11 @@ Wenn Sie `E402` für ein fehlendes Modul oder `E401` für ein fehlendes Symbol i
 einer `mount`-Anweisung sehen, schlagen Sie in der `E4xx`-Tabelle unten nach —
 diese Codes tragen neben Modulauflösungsfehlern mehrere Bedeutungen.
 :::
+
+Bei `E202` für ein [Record-Feld](/de/docs/language/types#field-visibility) verwenden
+Sie die öffentliche Fabrikfunktion oder die Zugriffsmethoden des Typs. Fehlen
+[Metadaten zur Sichtbarkeit](/de/docs/architecture/vbc-bytecode#archive-compatibility-and-field-visibility),
+erstellen Sie den deklarierenden Cog aus dem Quellcode neu.
 
 ## Speicher — `E3xx` {#memory-e3xx}
 

@@ -4,7 +4,7 @@ title: Tipos
 description: Sistema de tipos unificado de Verum — primitivos, registros, tipos suma, tuplas, arreglos, slices, funciones, genéricos, refinamientos, tipos dependientes y tipos con capacidades.
 locale: "es"
 canonicalId: "language/types"
-canonicalSha256: "d5f4cbde4d09f650"
+canonicalSha256: "345a6561a5c82c3c"
 slug: "/es/docs/language/types"
 ---
 
@@ -111,6 +111,22 @@ La actualización de registro rellena los campos restantes a partir de un valor 
 ```verum
 let p2 = Point { x: 3.0, ..p };    // copia y desde p
 ```
+
+### Visibilidad de los campos {#field-visibility}
+
+Al exportar un registro, los campos sin modificador siguen siendo privados para el
+módulo que los declara. Para permitir el acceso directo desde otros módulos, declare
+el campo como `public`. También puede ofrecer una fábrica y métodos de acceso
+públicos. Los ejemplos anteriores usan los campos dentro del módulo que los declara.
+
+Leer, escribir o nombrar un campo en un patrón exige acceso a ese campo. La
+construcción exige acceso a todos los campos, incluidos los que provienen de
+`..base` o tienen valores predeterminados. Puede pasar o tomar prestado un valor de
+su tipo nominal sin acceder a sus campos privados.
+
+La conversión a un registro estructural cerrado no puede exponer campos privados. La
+conversión inversa al tipo nominal exige permiso para construirlo, aunque coincidan
+los nombres y tipos de los campos.
 
 ### Polimorfismo de filas {#row-polymorphism}
 

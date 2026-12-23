@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Documentación de Verum: Verum.toml."
 locale: "es"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "a695a89845d022c7"
+canonicalSha256: "81b896d6daae94af"
 slug: "/es/docs/reference/verum-toml"
 ---
 
@@ -93,11 +93,20 @@ cuando hay una versión presente; la publicación no los reescribe. Se acepta un
 mientras que la ausencia de versión constituye un error. Véase
 [Paquetes Cog](/es/docs/tooling/cog-packages#dependencies).
 
-Los especificadores de versión siguen SemVer:
+### Requisitos de versión {#version-requirements}
+
+La publicación admite la sintaxis de requisitos de versión de Cargo.
+
 - `"1.4"` — `^1.4` (`>= 1.4.0, < 2.0.0`).
 - `"=1.4.2"` — exactamente 1.4.2.
 - `"~1.4.2"` — `>= 1.4.2, < 1.5.0`.
 - `">=1.4, <2.0"` — rango explícito.
+- `0` y `^0` admiten versiones estables `0.x`. `^0.0` admite versiones estables `0.0.x`.
+
+Indique un único comodín (`*`, `x` o `X`) o hasta 32 comparaciones separadas por
+comas. Todas deben cumplirse. Se permiten espacios ASCII alrededor de operadores y
+comas. Se rechazan las cadenas vacías, `||` y `>=1.4 <2.0`. Consulte las
+[reglas de prelanzamiento](/es/docs/stdlib/base#version-requirements).
 
 ## `[features]` {#features}
 

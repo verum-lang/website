@@ -5,7 +5,7 @@ description: El preludio de Verum — Maybe, Result, Iterator, protocolos de ope
 status: partial
 locale: "es"
 canonicalId: "stdlib/base"
-canonicalSha256: "fa6b98581b57b22b"
+canonicalSha256: "06c0e52e372a8d2f"
 slug: "/es/docs/stdlib/base"
 ---
 
@@ -70,8 +70,8 @@ Cada módulo `core.base.*` tiene un estado de conformidad explícito que muestra
 | `coercion.vr`        | **partial** | [core-tests/base/coercion](https://github.com/verum-lang/verum/tree/main/core-tests/base/coercion) — están cubiertos los protocolos marcadores `IntCoercible`, `Indexable`, `RangeLike`, `TensorLike` y `BytewiseFfi`; la coerción numérica de campos sigue siendo parcial. |
 | `mod.vr`             | **partial** | [core-tests/base/mod](https://github.com/verum-lang/verum/tree/main/core-tests/base/mod) — las suites unitarias, de propiedades, de integración, del preludio y de regresión pasan bajo `--interp`, cubriendo reexportaciones del preludio (`Maybe`, `Result`, `Ordering`, `List`, `Map`, `Set`, `Heap`), alias de tipos (`Byte`, `Bytes`, `TextResult`), constantes de versión y accesibilidad de `Eq`/`Ord`/`Clone`. Limitaciones conocidas: `(1..=10).sum()` inclusivo y la semántica de reinicio de `take(&mut x)` siguen siendo parciales. |
 | `string_distance.vr` | **partial** | [core-tests/base/string_distance](https://github.com/verum-lang/verum/tree/main/core-tests/base/string_distance) — las suites unitarias, de propiedades, de integración y de regresión pasan bajo `--interp`, cubriendo distancia de Levenshtein completa y acotada, similitud Jaro y Jaro-Winkler, y `closest_text` / `closest_n`. Acceder directamente a componentes de tupla mediante `List<(Text, Int)>[i].0` requiere desestructurar primero a través de una variable local tipada. |
-| `semver.vr`          | **partial** | [core-tests/base/semver](https://github.com/verum-lang/verum/tree/main/core-tests/base/semver) — las suites unitarias, de propiedades, de integración y de regresión pasan bajo `--interp`, cubriendo el registro `SemVer` de cinco campos, el ordenamiento por precedencia y `SemVerError`. |
-| `semver_constraint.vr` | **partial** | [core-tests/base/semver_constraint](https://github.com/verum-lang/verum/tree/main/core-tests/base/semver_constraint) — las suites unitarias, de propiedades, de integración y de regresión pasan bajo `--interp`, cubriendo `SemVerConstraint` de nueve variantes, constructores de conveniencia (`exact`, `caret`, `tilde`, `tilde_major`, `tilde_minor`, `x_range_major`, `x_range_minor`), composición con aplanamiento y absorción (`and` / `or`) y `MatchOptions`. |
+| `semver.vr`          | **partial** | [core-tests/base/semver](https://github.com/verum-lang/verum/tree/main/core-tests/base/semver) — [Precedencia de versiones](#semver-semantic-versioning-2-0-0) y acceso de solo lectura a sus componentes. |
+| `semver_constraint.vr` | **partial** | [core-tests/base/semver_constraint](https://github.com/verum-lang/verum/tree/main/core-tests/base/semver_constraint) — [Requisitos de versión](#version-requirements) para la publicación y expresiones extendidas. Un `SemVerConstraint.Comparator` conserva la información sobre los componentes omitidos. |
 | `retry.vr`           | **partial** | [Pruebas de conformidad de retry](https://github.com/verum-lang/verum/tree/main/core-tests/base/retry). Los helpers de reintento devuelven el primer éxito o el error del intento que detuvo la operación. Los tipos de error pueden usarse sin una implementación de `Clone`. |
 
 La tabla de estado refleja la cobertura de conformidad en tiempo de ejecución, mientras que los metadatos fuente de cada módulo (`lifecycle: Lifecycle.Definition`) registran su ciclo de vida de declaración en la biblioteca estándar. Consulta la tabla anterior para la cobertura actual por backend.
@@ -1748,20 +1748,52 @@ que cubre el alfabeto elimina el sesgo de módulo. Colisión por paradoja del cu
 
 ### `semver` — Versionado semántico 2.0.0 {#semver-semantic-versioning-2-0-0}
 
-```verum
-let v = semver.parse(&Text.from("1.0.0-beta.1+build.5"))?;
-// v.major = 1, v.pre_release = ["beta", "1"], v.build_meta = ["build", "5"]
+Los campos de `SemVer` son privados. `SemVer.parse` analiza una versión completa.
+`major()`, `minor()` y `patch()` devuelven `UInt64`. `prerelease_identifiers()`
+devuelve una referencia `&List<Text>`. En una versión estable la lista está vacía.
+`Display` incluye los metadatos de compilación.
 
-let a = semver.parse(&Text.from("1.0.0-alpha"))?;
-let b = semver.parse(&Text.from("1.0.0"))?;
-assert(semver.cmp(&a, &b) < 0);      // release > prerelease (§11.3)
+```verum
+mount core.base.semver.SemVer;
+
+fn main() {
+    let a = SemVer.parse(&"1.2.3-beta.1+build.5").unwrap();
+    let b = SemVer.parse(&"1.2.3").unwrap();
+    assert(a.major() == 1_u64);
+    assert(a.prerelease_identifiers().len() == 2);
+    assert(a.cmp(&b) is Ordering.Less);
+}
 ```
 
-Analizador estricto §9 — se rechazan los ceros a la izquierda en identificadores
-numéricos. Orden total completo §11: mayor/menor/parche →
-prelanzamiento frente a lanzamiento → numérico < alfanumérico → menos
-identificadores < más cuando el prefijo común es igual. Metadatos de compilación
-ignorados en la precedencia (§10).
+`cmp` compara en orden los números de versión mayor, menor y de parche. A igualdad
+de números, el prelanzamiento precede a la versión final. Los identificadores de
+prelanzamiento se comparan en orden, los numéricos antes que los alfanuméricos. Si
+el prefijo coincide, la lista más corta va primero. Los metadatos de compilación no
+afectan a la precedencia.
+
+`compare_prerelease` compara solo la parte de prelanzamiento con una lista
+`&List<Text>` ya analizada y devuelve `Ordering` sin validar los identificadores.
+Los identificadores numéricos de prelanzamiento pueden superar el límite de
+`UInt64`.
+
+### Requisitos de versión {#version-requirements}
+
+Para las
+[dependencias publicadas](/es/docs/reference/verum-toml#version-requirements), use
+`core.base.semver_constraint.parse_cargo`. `parse_extended` y su alias `parse`
+admiten además alternativas con `||` y comparaciones separadas por espacios o
+tabulaciones. Cada alternativa permite hasta 32 comparaciones. No se admiten
+intervalos con guion ni paréntesis.
+
+Ambos analizadores devuelven `Result<SemVerConstraint, SemVerConstraintError>`. Los
+componentes numéricos deben caber en `UInt64`. Tanto ellos como los identificadores
+numéricos de prelanzamiento rechazan los ceros iniciales. Los sufijos de
+prelanzamiento y compilación requieren una versión completa `major.minor.patch`.
+
+`matches_default` admite un prelanzamiento solo si una alternativa que se cumple
+menciona expresamente un prelanzamiento con los mismos números de versión mayor,
+menor y de parche. `matches_allow_prerelease` elimina esta condición y mantiene las
+comparaciones. Los metadatos de compilación no afectan al resultado.
 
 ### `glob` — coincidencia de patrones estilo shell {#glob-shell-style-pattern-matching}
 

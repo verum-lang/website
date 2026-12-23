@@ -4,7 +4,7 @@ title: "Paquets Cog"
 description: "Documentation Verum : paquets Cog."
 locale: "fr"
 canonicalId: "tooling/cog-packages"
-canonicalSha256: "3046a8f5ae2c660b"
+canonicalSha256: "c6057fc1b1ee3427"
 slug: "/fr/docs/tooling/cog-packages"
 ---
 
@@ -157,6 +157,12 @@ listes explicitement vides et les valeurs `false`. `default_features` est égale
 le manifeste. Une dépendance publiée détaillée doit contenir une exigence de version explicite et
 valide ; un `"*"` explicite est autorisé, mais une version manquante est une
 erreur.
+
+Vérifiez une
+[contrainte de publication](/fr/docs/reference/verum-toml#version-requirements) avec
+[`parse_cargo`](/fr/docs/stdlib/base#version-requirements). La grammaire étendue de
+`parse` accepte des expressions supplémentaires. L’analyse seule ne résout ni
+n’installe la dépendance.
 
 Des sources locales et Git peuvent être déclarées pour le développement :
 

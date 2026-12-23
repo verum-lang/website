@@ -4,7 +4,7 @@ title: 类型
 description: "Verum 的统一类型系统——基本类型、记录类型、和类型、元组、数组、切片、函数、泛型、精化类型、依赖类型与能力类型。"
 locale: "zh"
 canonicalId: "language/types"
-canonicalSha256: "d5f4cbde4d09f650"
+canonicalSha256: "345a6561a5c82c3c"
 slug: "/zh/docs/language/types"
 ---
 
@@ -91,6 +91,14 @@ let bad = Point { x: 1.0 };
 ```verum
 let p2 = Point { x: 3.0, ..p };    // 从 p 复制 y
 ```
+
+### 字段可见性 {#field-visibility}
+
+导出记录类型后，未指定修饰符的字段仍为声明模块私有。要让其他模块直接访问，请将字段声明为 `public`。也可以提供公开的工厂函数和访问方法。上面的示例在声明字段的模块中使用这些字段。
+
+读取、写入或在模式中指定字段名都需要相应字段的访问权限。构造记录需要所有字段的访问权限，包括由 `..base` 或默认值填充的字段。按原有的具名类型传递或借用值无需访问其私有字段。
+
+转换为封闭结构记录不能暴露私有字段。即使字段名称和类型完全一致，转换回具名类型仍须具有该类型的构造权限。
 
 ### 行多态 {#row-polymorphism}
 

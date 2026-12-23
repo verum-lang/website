@@ -4,7 +4,7 @@ title: "Modules"
 description: "Documentation Verum : Modules."
 locale: "fr"
 canonicalId: "language/modules"
-canonicalSha256: "909da4fae1d95696"
+canonicalSha256: "d94590b58900e1c3"
 slug: "/fr/docs/language/modules"
 ---
 
@@ -88,6 +88,11 @@ déclarant et leur visibilité à travers les importations et les liaisons
 renommées. Importer un type n’expose pas ses constantes privées. Une valeur
 locale qui partage un nom de type a la priorité ; l’accès aux membres utilise
 alors cette valeur plutôt que le constructeur de type.
+
+Chaque [champ d’un enregistrement](/fr/docs/language/types#field-visibility) a sa
+propre visibilité. Les alias de types et de modules et les valeurs renvoyées par une
+fabrique conservent les droits d’accès aux champs. Un chemin relatif dans
+`pub(in path)` part du module où le champ est déclaré.
 
 Les modificateurs de visibilité s’appliquent aux déclarations individuelles.
 `public` et `pub` sont des graphies équivalentes ; une déclaration sans

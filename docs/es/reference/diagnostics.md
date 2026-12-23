@@ -3,7 +3,7 @@ title: Códigos de diagnóstico
 description: Los códigos de diagnóstico que es más probable que encuentre, qué significan y qué suele causarlos.
 locale: "es"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "8fcb74d95613521c"
+canonicalSha256: "824d8c73cf220b0c"
 slug: "/es/docs/reference/diagnostics"
 ---
 
@@ -187,6 +187,12 @@ Si recibes `E402` por un módulo inexistente o `E401` por un símbolo ausente
 en una sentencia `mount`, consulta la tabla `E4xx` más abajo: esos códigos
 abarcan varios significados además de los errores de búsqueda de módulos.
 :::
+
+Si `E202` afecta a un [campo de registro](/es/docs/language/types#field-visibility),
+use la fábrica pública o los métodos de acceso del tipo. Si el compilador indica que
+faltan
+[metadatos de visibilidad](/es/docs/architecture/vbc-bytecode#archive-compatibility-and-field-visibility),
+vuelva a compilar desde el código fuente el cog que declara el tipo.
 
 ## Memoria — `E3xx` {#memory-e3xx}
 

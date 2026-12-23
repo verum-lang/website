@@ -4,7 +4,7 @@ title: Typen
 description: Verums einheitliches Typsystem — Primitive, Records, Summentypen, Tupel, Arrays, Slices, Funktionen, Generics, Verfeinerungstypen, abhängige Typen und Capability-Typen.
 locale: "de"
 canonicalId: "language/types"
-canonicalSha256: "d5f4cbde4d09f650"
+canonicalSha256: "345a6561a5c82c3c"
 slug: "/de/docs/language/types"
 ---
 
@@ -114,6 +114,22 @@ ist die einzige Form, die eine Teilmenge der Felder benennen darf:
 ```verum
 let p2 = Point { x: 3.0, ..p };    // kopiert y aus p
 ```
+
+### Sichtbarkeit von Feldern {#field-visibility}
+
+Beim Export eines Records bleiben Felder ohne Modifikator im deklarierenden Modul
+privat. Für den direkten Zugriff aus anderen Modulen deklarieren Sie das Feld als
+`public`. Sie können auch öffentliche Fabrikfunktionen und Zugriffsmethoden
+anbieten. Die Beispiele oben verwenden die Felder im deklarierenden Modul.
+
+Lesen, Schreiben und die Angabe eines Feldnamens in einem Muster erfordern Zugriff
+auf das Feld. Die Konstruktion erfordert Zugriff auf alle Felder, auch auf die aus
+`..base` oder mit Standardwerten. Sie können einen Wert seines benannten Typs ohne
+Zugriff auf private Felder übergeben oder ausleihen.
+
+Eine Konvertierung in einen geschlossenen strukturellen Record darf keine privaten
+Felder offenlegen. Die Rückkonvertierung in den benannten Typ erfordert die
+Berechtigung zur Konstruktion, selbst wenn Feldnamen und Feldtypen übereinstimmen.
 
 ### Row-Polymorphismus {#row-polymorphism}
 

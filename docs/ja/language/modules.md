@@ -4,7 +4,7 @@ title: モジュール
 description: "Verum ドキュメント: モジュール。"
 locale: "ja"
 canonicalId: "language/modules"
-canonicalSha256: "909da4fae1d95696"
+canonicalSha256: "d94590b58900e1c3"
 slug: "/ja/docs/language/modules"
 ---
 
@@ -51,6 +51,8 @@ fn answer() -> Int { 42 }
 ## 可視性 {#visibility}
 
 ソースで定義された関連定数は、インポートや名前変更された束縛を通じても、元の宣言型と可視性を保持します。型をインポートしても、その非公開定数は公開されません。型名と同じ名前を持つローカル値は優先されます。その場合、メンバアクセスは型コンストラクタではなくその値を使用します。
+
+[レコードの各フィールド](/ja/docs/language/types#field-visibility)には個別の可視性があります。型やモジュールの別名を使っても、ファクトリから値を受け取っても、フィールドのアクセス権は変わりません。`pub(in path)` の相対パスは、フィールドの宣言元モジュールを起点とします。
 
 可視性修飾子は個々の宣言に適用されます。`public` と `pub` は同等の表記であり、修飾子のない宣言は非公開（private）です。文法では制限付きの公開形式である `internal`、`protected`、および明示的な `private` も受理されます。
 

@@ -3,7 +3,7 @@ title: Codes de diagnostic
 description: Les codes de diagnostic que vous êtes le plus susceptible de rencontrer, leur signification et leurs causes habituelles.
 locale: "fr"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "8fcb74d95613521c"
+canonicalSha256: "824d8c73cf220b0c"
 slug: "/fr/docs/reference/diagnostics"
 ---
 
@@ -184,6 +184,12 @@ introuvable dans une instruction `mount`, consultez le tableau `E4xx`
 ci-dessous : ces codes portent plusieurs significations en plus des échecs de
 résolution de module.
 :::
+
+Si `E202` porte sur un
+[champ d’enregistrement](/fr/docs/language/types#field-visibility), utilisez la
+fabrique publique ou les accesseurs du type. Si le compilateur signale l’absence de
+[métadonnées de visibilité](/fr/docs/architecture/vbc-bytecode#archive-compatibility-and-field-visibility),
+recompilez le cog qui déclare le type à partir de ses sources.
 
 ## Mémoire — `E3xx` {#memory-e3xx}
 

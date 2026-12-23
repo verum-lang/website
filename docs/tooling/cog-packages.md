@@ -154,6 +154,11 @@ the manifest. A detailed published dependency must contain an explicit valid
 version requirement; an explicit `"*"` is allowed, but a missing version is an
 error.
 
+Check a [publication requirement](/docs/reference/verum-toml#version-requirements)
+with [`parse_cargo`](/docs/stdlib/base#version-requirements). The extended grammar
+of `parse` accepts additional expressions. Parsing alone does not resolve or install
+a dependency.
+
 Local and Git sources can be declared for development:
 
 ```toml

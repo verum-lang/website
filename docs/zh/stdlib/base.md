@@ -5,7 +5,7 @@ description: "Verum 预导入模块（prelude）—— Maybe、Result、Iterator
 status: partial
 locale: "zh"
 canonicalId: "stdlib/base"
-canonicalSha256: "fa6b98581b57b22b"
+canonicalSha256: "06c0e52e372a8d2f"
 slug: "/zh/docs/stdlib/base"
 ---
 
@@ -70,8 +70,8 @@ slug: "/zh/docs/stdlib/base"
 | `coercion.vr`        | **partial** | [core-tests/base/coercion](https://github.com/verum-lang/verum/tree/main/core-tests/base/coercion) —— 已覆盖 `IntCoercible`、`Indexable`、`RangeLike`、`TensorLike` 与 `BytewiseFfi` 标记协议；数值字段强制转换仍处于部分支持状态。 |
 | `mod.vr`             | **partial** | [core-tests/base/mod](https://github.com/verum-lang/verum/tree/main/core-tests/base/mod) —— 单元、属性、集成、预导入与回归测试套件在 `--interp` 下通过，覆盖预导入重导出（`Maybe`、`Result`、`Ordering`、`List`、`Map`、`Set`、`Heap`）、类型别名（`Byte`、`Bytes`、`TextResult`）、版本常量以及 `Eq`/`Ord`/`Clone` 可访问性。已知限制：闭区间 `(1..=10).sum()` 与 `take(&mut x)` 重置语义仍处于部分支持状态。 |
 | `string_distance.vr` | **partial** | [core-tests/base/string_distance](https://github.com/verum-lang/verum/tree/main/core-tests/base/string_distance) —— 单元、属性、集成与回归测试套件在 `--interp` 下通过，覆盖全量与有界 Levenshtein 距离、Jaro 与 Jaro-Winkler 相似度以及 `closest_text` / `closest_n`。通过 `List<(Text, Int)>[i].0` 直接访问元组分量需先通过带类型的局部变量解构。 |
-| `semver.vr`          | **partial** | [core-tests/base/semver](https://github.com/verum-lang/verum/tree/main/core-tests/base/semver) —— 单元、属性、集成与回归测试套件在 `--interp` 下通过，覆盖五字段 `SemVer` 记录、优先级排序与 `SemVerError`。 |
-| `semver_constraint.vr` | **partial** | [core-tests/base/semver_constraint](https://github.com/verum-lang/verum/tree/main/core-tests/base/semver_constraint) —— 单元、属性、集成与回归测试套件在 `--interp` 下通过，覆盖九变体 `SemVerConstraint`、便捷构造器（`exact`、`caret`、`tilde`、`tilde_major`、`tilde_minor`、`x_range_major`、`x_range_minor`）、扁平化与吸收组合（`and` / `or`）以及 `MatchOptions`。 |
+| `semver.vr`          | **partial** | [core-tests/base/semver](https://github.com/verum-lang/verum/tree/main/core-tests/base/semver) — [版本优先级](#semver-semantic-versioning-2-0-0)与版本各部分的只读访问。 |
+| `semver_constraint.vr` | **partial** | [core-tests/base/semver_constraint](https://github.com/verum-lang/verum/tree/main/core-tests/base/semver_constraint) — 发布时的[版本约束](#version-requirements)与扩展表达式。解析得到的 `SemVerConstraint.Comparator` 保留哪些版本分量被省略的信息。 |
 | `retry.vr`           | **partial** | [重试一致性测试](https://github.com/verum-lang/verum/tree/main/core-tests/base/retry)。重试辅助函数返回首次成功的结果，或返回中止该操作的尝试所产生的错误。错误类型无需实现 `Clone` 即可使用。 |
 
 状态表反映当前运行时一致性覆盖情况，而各模块的源码元数据（`lifecycle: Lifecycle.Definition`）记录其在标准库中的声明生命周期。请以上表为准了解当前各后端的覆盖状态。
@@ -1505,16 +1505,31 @@ let hex = nanoid.generate_with_alphabet(b"0123456789abcdef", 16);
 
 ### `semver` — 语义化版本 2.0.0 {#semver-semantic-versioning-2-0-0}
 
-```verum
-let v = semver.parse(&Text.from("1.0.0-beta.1+build.5"))?;
-// v.major = 1, v.pre_release = ["beta", "1"], v.build_meta = ["build", "5"]
+`SemVer` 的字段是私有的。用 `SemVer.parse` 解析完整版本。`major()`、`minor()` 和 `patch()` 返回 `UInt64`。`prerelease_identifiers()` 返回引用 `&List<Text>`，正式版的列表为空。`Display` 输出包含构建元数据。
 
-let a = semver.parse(&Text.from("1.0.0-alpha"))?;
-let b = semver.parse(&Text.from("1.0.0"))?;
-assert(semver.cmp(&a, &b) < 0);      // 正式版 > 预发布版（§11.3）
+```verum
+mount core.base.semver.SemVer;
+
+fn main() {
+    let a = SemVer.parse(&"1.2.3-beta.1+build.5").unwrap();
+    let b = SemVer.parse(&"1.2.3").unwrap();
+    assert(a.major() == 1_u64);
+    assert(a.prerelease_identifiers().len() == 2);
+    assert(a.cmp(&b) is Ordering.Less);
+}
 ```
 
-严格的 §9 解析器——拒绝数值标识符中的前导零。完整的 §11 全序关系：主版本/次版本/修订号 → 预发布版对比正式版 → 纯数字 < 字母数字 → 当公共前缀相同时，标识符更少者 < 更多者。构建元数据在优先级比较中予以忽略（§10）。
+`cmp` 依次比较主版本号、次版本号和修订号。三者都相同时，预发布版优先级低于正式版。逐个比较预发布标识符时，数字标识符排在字母数字标识符之前。若一个列表是另一个的前缀，较短的列表在前。构建元数据不影响优先级。
+
+`compare_prerelease` 仅将预发布部分与已解析的列表 `&List<Text>` 比较，返回 `Ordering`，不校验标识符。预发布版本的数字标识符可以超出 `UInt64` 的范围。
+
+### 版本约束 {#version-requirements}
+
+请用 `core.base.semver_constraint.parse_cargo` 校验[发布的依赖项](/zh/docs/reference/verum-toml#version-requirements)。`parse_extended` 及其别名 `parse` 还支持用 `||` 分隔备选条件组，并用空格或制表符分隔比较条件。每组最多允许 32 个比较条件。不支持用连字符表示区间或用圆括号分组。
+
+两个解析器均返回 `Result<SemVerConstraint, SemVerConstraintError>`。版本号的数字分量必须在 `UInt64` 范围内。这些分量和预发布版的数字标识符都不能有前导零。预发布和构建后缀要求完整的 `major.minor.patch` 版本号。
+
+仅当某个满足条件的组显式包含主、次、修订版本号均相同的预发布版时，`matches_default` 才接受预发布版。`matches_allow_prerelease` 取消这一附加要求，仍会检查各个比较条件。构建元数据不影响匹配。
 
 ### `glob` — Shell 风格模式匹配 {#glob-shell-style-pattern-matching}
 

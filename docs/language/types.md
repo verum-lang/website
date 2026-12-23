@@ -108,6 +108,22 @@ one form that may name a subset of fields:
 let p2 = Point { x: 3.0, ..p };    // copies y from p
 ```
 
+### Field visibility
+
+Exporting a record leaves unmarked fields private to their declaring module. Make a
+field `public` to allow direct access from other modules. A public factory and
+accessors can provide controlled access instead. The examples above use fields in
+their declaring module.
+
+Reading, writing or naming a field in a pattern requires access to that field.
+Construction requires access to every field, including those supplied by `..base` or
+a default. You can pass or borrow a value of its named type without accessing its
+private fields.
+
+Converting to a closed structural record cannot expose private fields. Converting
+back to a named type requires permission to construct it, even if the fields have
+identical names and types.
+
 ### Row polymorphism
 
 Record types can be *extensible* — specify known fields and leave the
