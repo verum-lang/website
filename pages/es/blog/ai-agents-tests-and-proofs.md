@@ -3,10 +3,12 @@ id: "page:/es/blog/ai-agents-tests-and-proofs"
 slug: "/es/blog/ai-agents-tests-and-proofs"
 title: "Agentes de IA, ocho respuestas correctas y un contrato incumplido"
 description: "Cómo revisar un cambio propuesto por un agente de IA en Verum. Seguimos una llamada, buscamos entradas admisibles y comprobamos qué demuestra el certificado."
+publishedAt: "2026-10-28"
+authors: ["Equipo de Verum"]
 tags: ["ai-agents", "testing", "verification", "architecture", "research"]
 locale: "es"
 canonicalId: "page:/blog/ai-agents-tests-and-proofs"
-canonicalSha256: "595b403ed63f0c7b"
+canonicalSha256: "8f6db5bc9710b8e0"
 ---
 
 # Agentes de IA, ocho respuestas correctas y un contrato incumplido {#when-ai-agents-write-the-tests-a-green-build-is-not-enough}

@@ -3,10 +3,12 @@ id: "page:/fr/blog/architecture-as-types"
 slug: "/fr/blog/architecture-as-types"
 title: "Quand peut-on considérer une écriture comme terminée ?"
 description: "Les types architecturaux de Verum peuvent signaler un appel réseau imprévu. Pour savoir si la version 42 résiste à une panne, il faut aussi tester la reprise."
+publishedAt: "2026-04-25"
+authors: ["Équipe Verum"]
 tags: ["architecture", "ats-v", "cve", "types", "llm", "verification"]
 locale: "fr"
 canonicalId: "page:/blog/architecture-as-types"
-canonicalSha256: "013177d17521870c"
+canonicalSha256: "81df8504bd808143"
 ---
 
 # Quand peut-on considérer une écriture comme terminée ? {#architecture-as-types-contracts-that-survive-agent-written-changes}

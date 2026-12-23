@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540" fill="none">
+  <defs>
+    <radialGradient id="field" r=".72">
+      <stop stop-color="#2b3264"/><stop offset="1" stop-color="#0b162a"/>
+    </radialGradient>
+    <linearGradient id="surface" x2=".85" y2="1">
+      <stop stop-color="#6587eb"/><stop offset=".52" stop-color="#37448b"/><stop offset="1" stop-color="#282c63"/>
+    </linearGradient>
+    <linearGradient id="edge">
+      <stop stop-color="#647eff"/><stop offset=".49" stop-color="#a894ff"/><stop offset=".51" stop-color="#5f43a4"/><stop offset="1" stop-color="#4c5fbc"/>
+    </linearGradient>
+    <pattern id="grid" width="96" height="44" patternUnits="userSpaceOnUse">
+      <path d="M48 0 96 22 48 44 0 22Z" stroke="#878ade" opacity=".17"/>
+    </pattern>
+    <g id="layer" stroke-width="2.5" stroke-linejoin="round">
+      <path d="M-277 0V23Q-277 32-257 41L-25 147Q0 158 25 147L257 41Q277 32 277 23V0" fill="url(#edge)" stroke="#958cff"/>
+      <path d="M-25-124Q0-135 25-124L257-18Q297 0 257 18L25 124Q0 135-25 124L-257 18Q-297 0-257-18Z" fill="url(#surface)" stroke="#b9c4ff"/>
+      <path d="M-218 0 0 100 218 0 0-100Z" stroke="#91a1fc" stroke-dasharray="8 7"/>
+      <path d="m-211 59 68 31" stroke="#ceecff" stroke-width="5" stroke-linecap="round"/>
+    </g>
+  </defs>
+  <path d="M0 0h960v540H0z" fill="url(#field)"/>
+  <path d="M0 0h960v540H0z" fill="url(#grid)"/>
+  <g transform="translate(480 352)">
+    <use href="#layer" y="16"/>
+    <use href="#layer" y="-49"/>
+    <path d="M-277-170V-52M277-170V-52M0-38V82" stroke="#a99fff" stroke-width="3" stroke-dasharray="6 8"/>
+    <use href="#layer" y="-180"/>
+    <path d="M-121-177-10-126 118-185" stroke="#ccbdff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M-121-211-10-160 118-219" stroke="#91f1ff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M-276-180H-480M480-180H277M277-34H480M-480-34H-277" stroke="#a098fc" stroke-width="3" opacity=".65"/>
+    <g stroke="#9cffff" fill="#264875" stroke-width="4">
+      <circle cx="-359" cy="-180" r="10"/><circle cx="359" cy="-180" r="10"/>
+      <circle cx="359" cy="-34" r="10"/><circle cx="-359" cy="-34" r="10"/>
+    </g>
+  </g>
+</svg>

@@ -3,6 +3,9 @@ id: "page:/blog/ai-agents-tests-and-proofs"
 slug: "/blog/ai-agents-tests-and-proofs"
 title: "AI agents, eight correct answers and one broken contract"
 description: "How to review an AI agent’s patch in Verum when every output looks right. Trace a call, test a precondition and replay the proof against the exact claim."
+publishedAt: "2026-10-28"
+authors: ["Verum Team"]
+cover: { src: "/img/blog/ai-agents-tests-and-proofs.svg", width: 960, height: 540 }
 tags: ["ai-agents", "testing", "verification", "architecture", "research"]
 ---
 

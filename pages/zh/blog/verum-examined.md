@@ -3,10 +3,12 @@ id: "page:/zh/blog/verum-examined"
 slug: "/zh/blog/verum-examined"
 title: "对于一个端口号，Verum 能证明什么？"
 description: "用 Verum 写一段脚本，找出上限 65535 处一位数字之差造成的错误，看看测试、契约和证明重放各自能验证什么。"
+publishedAt: "2026-04-17"
+authors: ["Verum 团队"]
 tags: ["design", "philosophy", "verification", "llm", "types", "memory"]
 locale: "zh"
 canonicalId: "page:/blog/verum-examined"
-canonicalSha256: "07235fad4d65bb11"
+canonicalSha256: "64173d0d8e3501cc"
 ---
 
 # 对于一个端口号，Verum 能证明什么？ {#verum-examined-making-program-intent-checkable}

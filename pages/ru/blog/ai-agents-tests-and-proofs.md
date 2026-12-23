@@ -3,10 +3,12 @@ id: "page:/ru/blog/ai-agents-tests-and-proofs"
 slug: "/ru/blog/ai-agents-tests-and-proofs"
 title: "ИИ-агенты, восемь верных ответов и один нарушенный контракт"
 description: "Как проверить правку ИИ-агента в Verum, если все ответы верны. Проследим вызов, проверим выполнимость предусловия и заново проверим доказательство нужного утверждения."
+publishedAt: "2026-10-28"
+authors: ["Команда Verum"]
 tags: ["ai-agents", "testing", "verification", "architecture", "research"]
 locale: "ru"
 canonicalId: "page:/blog/ai-agents-tests-and-proofs"
-canonicalSha256: "595b403ed63f0c7b"
+canonicalSha256: "8f6db5bc9710b8e0"
 ---
 
 # ИИ-агенты, восемь верных ответов и один нарушенный контракт {#when-ai-agents-write-the-tests-a-green-build-is-not-enough}

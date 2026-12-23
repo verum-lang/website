@@ -3,10 +3,12 @@ id: "page:/uk/blog/ai-agents-tests-and-proofs"
 slug: "/uk/blog/ai-agents-tests-and-proofs"
 title: "ШІ-агенти, вісім правильних відповідей і один порушений контракт"
 description: "Як перевірити зміни ШІ-агента у Verum, коли всі результати правильні. Простежимо виклик, знайдемо допустимі аргументи й повторно перевіримо доведення."
+publishedAt: "2026-10-28"
+authors: ["Команда Verum"]
 tags: ["ai-agents", "testing", "verification", "architecture", "research"]
 locale: "uk"
 canonicalId: "page:/blog/ai-agents-tests-and-proofs"
-canonicalSha256: "595b403ed63f0c7b"
+canonicalSha256: "8f6db5bc9710b8e0"
 ---
 
 # ШІ-агенти, вісім правильних відповідей і один порушений контракт {#when-ai-agents-write-the-tests-a-green-build-is-not-enough}

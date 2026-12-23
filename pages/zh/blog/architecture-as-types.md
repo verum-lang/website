@@ -3,10 +3,12 @@ id: "page:/zh/blog/architecture-as-types"
 slug: "/zh/blog/architecture-as-types"
 title: "一次写入何时才算完成？"
 description: "Verum 的架构类型可以发现意外引入的网络调用。要知道已确认保存的第 42 版能否经受断电，还得在提交前后分别模拟故障。"
+publishedAt: "2026-04-25"
+authors: ["Verum 团队"]
 tags: ["architecture", "ats-v", "cve", "types", "llm", "verification"]
 locale: "zh"
 canonicalId: "page:/blog/architecture-as-types"
-canonicalSha256: "013177d17521870c"
+canonicalSha256: "81df8504bd808143"
 ---
 
 # 一次写入何时才算完成？ {#architecture-as-types-contracts-that-survive-agent-written-changes}

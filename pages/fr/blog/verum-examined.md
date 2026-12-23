@@ -3,10 +3,12 @@ id: "page:/fr/blog/verum-examined"
 slug: "/fr/blog/verum-examined"
 title: "Que peut prouver Verum à propos d’un numéro de port ?"
 description: "Écrivez un script en Verum, repérez une erreur d’un chiffre à la borne 65535 et découvrez la portée des tests, des contrats et du rejeu de preuves."
+publishedAt: "2026-04-17"
+authors: ["Équipe Verum"]
 tags: ["design", "philosophy", "verification", "llm", "types", "memory"]
 locale: "fr"
 canonicalId: "page:/blog/verum-examined"
-canonicalSha256: "07235fad4d65bb11"
+canonicalSha256: "64173d0d8e3501cc"
 ---
 
 # Que peut prouver Verum à propos d’un numéro de port ? {#verum-examined-making-program-intent-checkable}

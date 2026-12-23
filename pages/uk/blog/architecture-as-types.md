@@ -3,10 +3,12 @@ id: "page:/uk/blog/architecture-as-types"
 slug: "/uk/blog/architecture-as-types"
 title: "Коли запис можна вважати завершеним?"
 description: "Архітектурні типи Verum допомагають виявити несподіваний мережевий виклик. На прикладі версії 42 перевіримо, чи вціліють підтверджені дані після збою."
+publishedAt: "2026-04-25"
+authors: ["Команда Verum"]
 tags: ["architecture", "ats-v", "cve", "types", "llm", "verification"]
 locale: "uk"
 canonicalId: "page:/blog/architecture-as-types"
-canonicalSha256: "013177d17521870c"
+canonicalSha256: "81df8504bd808143"
 ---
 
 # Коли запис можна вважати завершеним? {#architecture-as-types-contracts-that-survive-agent-written-changes}

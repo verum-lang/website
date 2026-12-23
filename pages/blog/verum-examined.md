@@ -3,6 +3,9 @@ id: "page:/blog/verum-examined"
 slug: "/blog/verum-examined"
 title: "What can Verum prove about a port number?"
 description: "Write a Verum script, catch a one-character mistake at port 65535, and see what tests, contracts and proof replay each establish."
+publishedAt: "2026-04-17"
+authors: ["Verum Team"]
+cover: { src: "/img/blog/verum-examined.svg", width: 960, height: 540 }
 tags: ["design", "philosophy", "verification", "llm", "types", "memory"]
 ---
 

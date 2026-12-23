@@ -3,6 +3,9 @@ id: "page:/blog/architecture-as-types"
 slug: "/blog/architecture-as-types"
 title: "When is a write really complete?"
 description: "Verum’s architectural types can flag unexpected network access. To check whether version 42 survives a power cut, interrupt the write on either side of commit."
+publishedAt: "2026-04-25"
+authors: ["Verum Team"]
+cover: { src: "/img/blog/architecture-as-types.svg", width: 960, height: 540 }
 tags: ["architecture", "ats-v", "cve", "types", "llm", "verification"]
 ---
 

@@ -3,10 +3,12 @@ id: "page:/fr/blog/ai-agents-tests-and-proofs"
 slug: "/fr/blog/ai-agents-tests-and-proofs"
 title: "Agents d’IA, huit réponses justes et un contrat enfreint"
 description: "Comment examiner une modification proposée par un agent d’IA dans Verum quand toutes les réponses sont justes. Suivons un appel et vérifions la portée exacte de la preuve."
+publishedAt: "2026-10-28"
+authors: ["Équipe Verum"]
 tags: ["ai-agents", "testing", "verification", "architecture", "research"]
 locale: "fr"
 canonicalId: "page:/blog/ai-agents-tests-and-proofs"
-canonicalSha256: "595b403ed63f0c7b"
+canonicalSha256: "8f6db5bc9710b8e0"
 ---
 
 # Agents d’IA, huit réponses justes et un contrat enfreint {#when-ai-agents-write-the-tests-a-green-build-is-not-enough}

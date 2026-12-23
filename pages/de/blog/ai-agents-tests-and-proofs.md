@@ -3,10 +3,12 @@ id: "page:/de/blog/ai-agents-tests-and-proofs"
 slug: "/de/blog/ai-agents-tests-and-proofs"
 title: "KI-Agenten, acht richtige Antworten und ein verletzter Vertrag"
 description: "Wie prüft man eine Änderung eines KI-Agenten in Verum, wenn alle Ergebnisse stimmen? Wir verfolgen einen Aufruf, prüfen seine Vorbedingung und kontrollieren den Beweis."
+publishedAt: "2026-10-28"
+authors: ["Verum Team"]
 tags: ["ai-agents", "testing", "verification", "architecture", "research"]
 locale: "de"
 canonicalId: "page:/blog/ai-agents-tests-and-proofs"
-canonicalSha256: "595b403ed63f0c7b"
+canonicalSha256: "8f6db5bc9710b8e0"
 ---
 
 # KI-Agenten, acht richtige Antworten und ein verletzter Vertrag {#when-ai-agents-write-the-tests-a-green-build-is-not-enough}

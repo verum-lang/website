@@ -1,6 +1,13 @@
 import { expect, test } from '@playwright/test';
+import { readFileSync, readdirSync } from 'node:fs';
+import { parseSafeFrontmatter } from '@omnitron-dev/lumen-ast';
 
-const series = ['verum-examined', 'architecture-as-types', 'ai-agents-tests-and-proofs'];
+const directory = new URL('../pages/blog/', import.meta.url);
+const postsByDate = readdirSync(directory).filter(name => name.endsWith('.md')).map(name => {
+  const { slug, publishedAt } = parseSafeFrontmatter(readFileSync(new URL(name, directory), 'utf8')).frontmatter;
+  return { slug: slug.slice('/blog/'.length), publishedAt };
+}).sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt) ||
+  (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));
 const languages = ['en', 'ru', 'uk', 'es', 'fr', 'de', 'ja', 'zh'];
 
 async function checkArticle(page, lang, route) {
@@ -32,19 +39,22 @@ async function checkArticle(page, lang, route) {
 }
 
 for (const lang of languages) {
-  test('Blog reading order, descriptions and return links in ' + lang, async ({ page }) => {
+  test('Newest posts first, descriptions and return links in ' + lang, async ({ page }) => {
     const base = (lang === 'en' ? '' : '/' + lang) + '/blog/';
     const index = await checkArticle(page, lang, base);
     const entries = await index.article.locator('h2 > a').evaluateAll((nodes) =>
       nodes.map((a) => ({ path: new URL(a.href).pathname, title: a.textContent.trim(), id: a.parentElement.id })));
-    const paths = series.map((slug) => base + slug + '/');
-    const posts = entries.filter((entry) => paths.includes(entry.path));
+    const paths = postsByDate.map(({ slug }) => base + slug + '/');
+    const posts = entries.filter((entry) => entry.path.startsWith(base));
+    const dates = await index.article.locator('h2 + p > em').allTextContents();
+    expect(dates.map((date) => date.slice(0, 10))).toEqual(postsByDate.map((post) => post.publishedAt));
     expect(posts.map((entry) => entry.path)).toEqual(paths);
     const descriptions = new Set([index.description]);
-    for (const post of posts) {
+    for (const [i, post] of posts.entries()) {
       const { article, description, links } = await checkArticle(page, lang, post.path);
       const h1 = article.locator('h1');
       await expect(h1).toHaveText(post.title);
+      await expect(article.locator(':scope > p').first()).toContainText(postsByDate[i].publishedAt);
       await expect(h1).toHaveAttribute('id', post.id);
       expect(links).toContain(base);
       expect(links.some((link) => link !== post.path && paths.includes(link))).toBe(true);

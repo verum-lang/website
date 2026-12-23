@@ -3,10 +3,12 @@ id: "page:/ja/blog/verum-examined"
 slug: "/ja/blog/verum-examined"
 title: "ポート番号の検査で、Verum は何を証明できるのか"
 description: "Verum でスクリプトを書き、上限の 65535 で生じる 1 桁の誤りを見つけます。同じ例を使って、テストと契約、証明の再検証がそれぞれ何を確かめるのかを見ていきます。"
+publishedAt: "2026-04-17"
+authors: ["Verum Team"]
 tags: ["design", "philosophy", "verification", "llm", "types", "memory"]
 locale: "ja"
 canonicalId: "page:/blog/verum-examined"
-canonicalSha256: "07235fad4d65bb11"
+canonicalSha256: "64173d0d8e3501cc"
 ---
 
 # ポート番号の検査で、Verum は何を証明できるのか {#verum-examined-making-program-intent-checkable}

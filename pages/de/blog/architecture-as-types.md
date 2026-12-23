@@ -3,10 +3,12 @@ id: "page:/de/blog/architecture-as-types"
 slug: "/de/blog/architecture-as-types"
 title: "Wann ist ein Schreibvorgang wirklich abgeschlossen?"
 description: "Verums Architekturtypen können unerwartete Netzwerkzugriffe erkennen. Ob die bestätigte Version 42 einen Stromausfall übersteht, zeigt ein gezielter Test."
+publishedAt: "2026-04-25"
+authors: ["Verum Team"]
 tags: ["architecture", "ats-v", "cve", "types", "llm", "verification"]
 locale: "de"
 canonicalId: "page:/blog/architecture-as-types"
-canonicalSha256: "013177d17521870c"
+canonicalSha256: "81df8504bd808143"
 ---
 
 # Wann ist ein Schreibvorgang wirklich abgeschlossen? {#architecture-as-types-contracts-that-survive-agent-written-changes}

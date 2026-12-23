@@ -2,21 +2,21 @@
 id: "page:/de/blog"
 slug: "/de/blog"
 title: "Verum-Entwicklerblog"
-description: "Drei Fallstudien mit Verum über eine falsche Bereichsgrenze in einem Skript, verlorene Daten und eine Vertragsverletzung trotz bestandener Tests."
+description: "Verum-Skripte testen, Datenverlust nach einem Neustart untersuchen und Verträge im Code von KI-Agenten prüfen."
 locale: "de"
 canonicalId: "page:/blog"
-canonicalSha256: "42942e0c6187d224"
+canonicalSha256: "f91e3c3a4ae792d7"
 ---
 
 # Verum-Entwicklerblog {#verum-engineering-blog}
 
-Wie kann ein Fehler eine Prüfung überstehen? Den Anfang macht ein Skript zum Ausprobieren. In jedem Beitrag ändern wir ein Detail und untersuchen, woran sich der Fehler erkennen lässt.
+Wie lässt sich ein Fehler in einer einzigen Zeile aufspüren? Wir ändern ein Verum-Programm und verfolgen die Aufrufe. So sehen wir, was die Tests prüfen und was sich beweisen lässt.
 
-## [Was kann Verum über eine Portnummer beweisen?](/de/blog/verum-examined) {#verum-examined-making-program-intent-checkable}
+## [KI-Agenten, acht richtige Antworten und ein verletzter Vertrag](/de/blog/ai-agents-tests-and-proofs) {#when-ai-agents-write-the-tests-a-green-build-is-not-enough}
 
-*2026-04-17 · Verum-Team*
+*2026-10-28 · Verum-Team*
 
-Der Dienst akzeptiert Port 443, lehnt aber 65535 ab. Ändern Sie einen Vergleich im Skript und lassen Sie den Verifizierer die Eingabe finden, die den Vertrag verletzt.
+Ein KI-Agent ändert eine Verzweigung. Alle acht Ergebnisse bleiben gleich. Erst die Folge der Aufrufe zeigt, welche Vorbedingung die Tests übersehen haben.
 
 ## [Wann ist ein Schreibvorgang wirklich abgeschlossen?](/de/blog/architecture-as-types) {#architecture-as-types-contracts-that-survive-agent-written-changes}
 
@@ -24,8 +24,8 @@ Der Dienst akzeptiert Port 443, lehnt aber 65535 ab. Ändern Sie einen Vergleich
 
 Der Client erhält eine Bestätigung für Version 42. Nach dem Neustart liest er Version 41. Wir verfolgen den Schreibvorgang und überlegen, wann ein Test den Prozess unterbrechen sollte.
 
-## [KI-Agenten, acht richtige Antworten und ein verletzter Vertrag](/de/blog/ai-agents-tests-and-proofs) {#when-ai-agents-write-the-tests-a-green-build-is-not-enough}
+## [Was kann Verum über eine Portnummer beweisen?](/de/blog/verum-examined) {#verum-examined-making-program-intent-checkable}
 
-*2026-10-28 · Verum-Team*
+*2026-04-17 · Verum-Team*
 
-Ein KI-Agent ändert eine Verzweigung. Alle acht Ergebnisse bleiben gleich. Erst die Folge der Aufrufe zeigt, welche Vorbedingung die Tests übersehen haben.
+Der Dienst akzeptiert Port 443, lehnt aber 65535 ab. Ändern Sie einen Vergleich im Skript und lassen Sie den Verifizierer die Eingabe finden, die den Vertrag verletzt.

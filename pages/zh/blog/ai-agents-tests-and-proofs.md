@@ -3,10 +3,12 @@ id: "page:/zh/blog/ai-agents-tests-and-proofs"
 slug: "/zh/blog/ai-agents-tests-and-proofs"
 title: "AI 智能体、八个正确答案和一份被违反的契约"
 description: "当所有输出都正确时，如何审查 AI 智能体对 Verum 代码的修改？我们追踪一次调用，寻找满足前置条件的输入，并核对证明究竟保证了什么。"
+publishedAt: "2026-10-28"
+authors: ["Verum 团队"]
 tags: ["ai-agents", "testing", "verification", "architecture", "research"]
 locale: "zh"
 canonicalId: "page:/blog/ai-agents-tests-and-proofs"
-canonicalSha256: "595b403ed63f0c7b"
+canonicalSha256: "8f6db5bc9710b8e0"
 ---
 
 # AI 智能体、八个正确答案和一份被违反的契约 {#when-ai-agents-write-the-tests-a-green-build-is-not-enough}

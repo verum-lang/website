@@ -3,10 +3,12 @@ id: "page:/es/blog/architecture-as-types"
 slug: "/es/blog/architecture-as-types"
 title: "¿Cuándo podemos dar por terminada una escritura?"
 description: "Los tipos arquitectónicos de Verum pueden detectar accesos de red imprevistos. Para comprobar si la versión 42 sobrevive a un corte de luz, simulamos un fallo."
+publishedAt: "2026-04-25"
+authors: ["Equipo de Verum"]
 tags: ["architecture", "ats-v", "cve", "types", "llm", "verification"]
 locale: "es"
 canonicalId: "page:/blog/architecture-as-types"
-canonicalSha256: "013177d17521870c"
+canonicalSha256: "81df8504bd808143"
 ---
 
 # ¿Cuándo podemos dar por terminada una escritura? {#architecture-as-types-contracts-that-survive-agent-written-changes}

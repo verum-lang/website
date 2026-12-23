@@ -3,10 +3,12 @@ id: "page:/ja/blog/ai-agents-tests-and-proofs"
 slug: "/ja/blog/ai-agents-tests-and-proofs"
 title: "AI エージェントと、8 通りの正しい答えの裏で破られた契約"
 description: "AI エージェントの修正で出力がすべて正しいとき、Verum で何を調べるべきか。呼び出しを追い、事前条件を満たす入力を探し、証明が保証する範囲を確かめます。"
+publishedAt: "2026-10-28"
+authors: ["Verum Team"]
 tags: ["ai-agents", "testing", "verification", "architecture", "research"]
 locale: "ja"
 canonicalId: "page:/blog/ai-agents-tests-and-proofs"
-canonicalSha256: "595b403ed63f0c7b"
+canonicalSha256: "8f6db5bc9710b8e0"
 ---
 
 # AI エージェントと、8 通りの正しい答えの裏で破られた契約 {#when-ai-agents-write-the-tests-a-green-build-is-not-enough}

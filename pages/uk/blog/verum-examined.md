@@ -3,10 +3,12 @@ id: "page:/uk/blog/verum-examined"
 slug: "/uk/blog/verum-examined"
 title: "Що Verum може довести про номер порту?"
 description: "Напишемо скрипт на Verum, знайдемо помилку в одній цифрі на межі 65535 і з’ясуємо, що перевіряють тести, контракти та ядро доведення."
+publishedAt: "2026-04-17"
+authors: ["Команда Verum"]
 tags: ["design", "philosophy", "verification", "llm", "types", "memory"]
 locale: "uk"
 canonicalId: "page:/blog/verum-examined"
-canonicalSha256: "07235fad4d65bb11"
+canonicalSha256: "64173d0d8e3501cc"
 ---
 
 # Що Verum може довести про номер порту? {#verum-examined-making-program-intent-checkable}

@@ -3,10 +3,12 @@ id: "page:/ja/blog/architecture-as-types"
 slug: "/ja/blog/architecture-as-types"
 title: "書き込みが完了したと言えるのはいつか"
 description: "Verum のアーキテクチャ型は、想定外のネットワーク呼び出しを検出できます。保存を通知したバージョン 42 が停電後も読めるか、障害を起こして確かめます。"
+publishedAt: "2026-04-25"
+authors: ["Verum Team"]
 tags: ["architecture", "ats-v", "cve", "types", "llm", "verification"]
 locale: "ja"
 canonicalId: "page:/blog/architecture-as-types"
-canonicalSha256: "013177d17521870c"
+canonicalSha256: "81df8504bd808143"
 ---
 
 # 書き込みが完了したと言えるのはいつか {#architecture-as-types-contracts-that-survive-agent-written-changes}

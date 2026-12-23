@@ -2,21 +2,21 @@
 id: "page:/es/blog"
 slug: "/es/blog"
 title: "Blog de ingeniería de Verum"
-description: "Tres casos en Verum para detectar un error de límites en un script, una escritura perdida y una infracción de contrato que las pruebas pasan por alto."
+description: "Cómo probar scripts de Verum, rastrear escrituras perdidas y comprobar contratos en el código de agentes de IA."
 locale: "es"
 canonicalId: "page:/blog"
-canonicalSha256: "42942e0c6187d224"
+canonicalSha256: "f91e3c3a4ae792d7"
 ---
 
 # Blog de ingeniería de Verum {#verum-engineering-blog}
 
-¿Cómo puede pasar inadvertido un fallo? Empezamos con un script que puedes ejecutar. En cada artículo cambiamos un detalle y buscamos qué hay que observar para descubrir el error.
+¿Cómo detectar un fallo al cambiar una sola línea? Modificamos un programa en Verum y seguimos las llamadas para ver qué cubren las pruebas y qué podemos demostrar.
 
-## [¿Qué puede demostrar Verum sobre un número de puerto?](/es/blog/verum-examined) {#verum-examined-making-program-intent-checkable}
+## [Agentes de IA, ocho respuestas correctas y un contrato incumplido](/es/blog/ai-agents-tests-and-proofs) {#when-ai-agents-write-the-tests-a-green-build-is-not-enough}
 
-*2026-04-17 · Equipo de Verum*
+*2026-10-28 · Equipo de Verum*
 
-El servicio acepta el puerto 443 y rechaza el 65535. Ejecuta el script, cambia una comparación y pide al verificador que encuentre la entrada que incumple el contrato.
+Un agente modifica una condición. Las ocho salidas siguen siendo correctas. Al revisar la secuencia de llamadas aparece la precondición que las pruebas dejaron sin comprobar.
 
 ## [¿Cuándo podemos dar por terminada una escritura?](/es/blog/architecture-as-types) {#architecture-as-types-contracts-that-survive-agent-written-changes}
 
@@ -24,8 +24,8 @@ El servicio acepta el puerto 443 y rechaza el 65535. Ejecuta el script, cambia u
 
 El cliente recibe la confirmación de que se ha guardado la versión 42. Tras reiniciar, lee la 41. Seguimos la escritura para decidir en qué punto simular el fallo.
 
-## [Agentes de IA, ocho respuestas correctas y un contrato incumplido](/es/blog/ai-agents-tests-and-proofs) {#when-ai-agents-write-the-tests-a-green-build-is-not-enough}
+## [¿Qué puede demostrar Verum sobre un número de puerto?](/es/blog/verum-examined) {#verum-examined-making-program-intent-checkable}
 
-*2026-10-28 · Equipo de Verum*
+*2026-04-17 · Equipo de Verum*
 
-Un agente modifica una condición. Las ocho salidas siguen siendo correctas. Al revisar la secuencia de llamadas aparece la precondición que las pruebas dejaron sin comprobar.
+El servicio acepta el puerto 443 y rechaza el 65535. Ejecuta el script, cambia una comparación y pide al verificador que encuentre la entrada que incumple el contrato.

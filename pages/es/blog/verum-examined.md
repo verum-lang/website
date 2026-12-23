@@ -3,10 +3,12 @@ id: "page:/es/blog/verum-examined"
 slug: "/es/blog/verum-examined"
 title: "¿Qué puede demostrar Verum sobre un número de puerto?"
 description: "Un script de Verum detecta un error en el puerto 65535. Descubre qué comprueban los tests, los contratos y la revisión de una demostración."
+publishedAt: "2026-04-17"
+authors: ["Equipo de Verum"]
 tags: ["design", "philosophy", "verification", "llm", "types", "memory"]
 locale: "es"
 canonicalId: "page:/blog/verum-examined"
-canonicalSha256: "07235fad4d65bb11"
+canonicalSha256: "64173d0d8e3501cc"
 ---
 
 # ¿Qué puede demostrar Verum sobre un número de puerto? {#verum-examined-making-program-intent-checkable}

@@ -3,10 +3,12 @@ id: "page:/ru/blog/architecture-as-types"
 slug: "/ru/blog/architecture-as-types"
 title: "Когда запись можно считать завершённой?"
 description: "Архитектурные типы Verum помогают обнаружить неожиданный сетевой вызов. Проверить, что подтверждённая запись переживёт сбой, поможет эксперимент с версией 42."
+publishedAt: "2026-04-25"
+authors: ["Команда Verum"]
 tags: ["architecture", "ats-v", "cve", "types", "llm", "verification"]
 locale: "ru"
 canonicalId: "page:/blog/architecture-as-types"
-canonicalSha256: "013177d17521870c"
+canonicalSha256: "81df8504bd808143"
 ---
 
 # Когда запись можно считать завершённой? {#architecture-as-types-contracts-that-survive-agent-written-changes}

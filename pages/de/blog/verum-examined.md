@@ -3,10 +3,12 @@ id: "page:/de/blog/verum-examined"
 slug: "/de/blog/verum-examined"
 title: "Was kann Verum über eine Portnummer beweisen?"
 description: "Ein Verum-Skript deckt einen Fehler an der Grenze 65535 auf. Am selben Beispiel sehen Sie, was Tests, Verträge und die erneute Prüfung eines Beweises leisten."
+publishedAt: "2026-04-17"
+authors: ["Verum Team"]
 tags: ["design", "philosophy", "verification", "llm", "types", "memory"]
 locale: "de"
 canonicalId: "page:/blog/verum-examined"
-canonicalSha256: "07235fad4d65bb11"
+canonicalSha256: "64173d0d8e3501cc"
 ---
 
 # Was kann Verum über eine Portnummer beweisen? {#verum-examined-making-program-intent-checkable}
