@@ -1,11 +1,12 @@
 ---
 id: "page:/de/blog"
 slug: "/de/blog"
+ogType: "website"
 title: "Verum-Entwicklerblog"
 description: "Verum-Skripte testen, Datenverlust nach einem Neustart untersuchen und Verträge im Code von KI-Agenten prüfen."
 locale: "de"
 canonicalId: "page:/blog"
-canonicalSha256: "f91e3c3a4ae792d7"
+canonicalSha256: "042cf97387050aa2"
 ---
 
 # Verum-Entwicklerblog {#verum-engineering-blog}

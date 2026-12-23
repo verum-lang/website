@@ -1,6 +1,7 @@
 import './src/site/highlight.ts';
 import { defineLumenConfig } from '@omnitron-dev/lumen';
 import { SUPPORTED_LOCALES } from './src/site/i18n.ts';
+import { blogGate } from './src/site/blog.ts';
 import { translationGate } from './src/site/translations.ts';
 import { SiteLayout } from './src/site/layout.tsx';
 import { documentIslands } from './src/site/islands.ts';
@@ -22,7 +23,7 @@ export default defineLumenConfig({
     locales: [...SUPPORTED_LOCALES],
   },
   islands: documentIslands,
-  gates: [translationGate, conformanceGate],
+  gates: [translationGate, conformanceGate, blogGate],
   trailingSlash: true,
   externalSsrStyles: true,
   cacheSsrThemes: true,

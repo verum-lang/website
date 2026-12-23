@@ -54,7 +54,7 @@ jobs:
         run: python3 scripts/check-doc-freshness-labels.py
 
       - name: Test translation and route checks
-        run: node --test scripts/test-translations.mjs scripts/test-check-routes.js scripts/test-live-pages.mjs
+        run: node --test scripts/test-blog.mjs scripts/test-translations.mjs scripts/test-check-routes.js scripts/test-live-pages.mjs
 
       - name: Test Pages packaging and size checks
         run: python3 -B scripts/test-pages-artifact.py

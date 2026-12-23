@@ -5,6 +5,8 @@ import { PrismProvider, PrismThemeScript } from '@omnitron-dev/prism/core';
 import { Link } from '@omnitron-dev/prism/ui';
 import { Breadcrumbs } from '@omnitron-dev/prism/components/breadcrumbs';
 import { SectionIndex, sectionEntries } from './sidebar.tsx';
+import { BlogFeed } from './blog-feed.tsx';
+import { blogPosts } from './blog.ts';
 import { DocLayout, DocSectionNav, DocPagination } from '@omnitron-dev/lumen-ui/layout';
 import type { LumenPageLayoutProps, LumenSidebarItem } from '@omnitron-dev/lumen';
 import { PortalIslandHost } from '@omnitron-dev/lumen-ui/runtime';
@@ -182,6 +184,7 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
   });
   const items = group?.[1] ?? [];
   const isHome = doc.frontmatter?.layout === 'home';
+  const isBlog = stripLocalePrefix(doc.routePath) === '/blog';
   const isStudioPage = stripLocalePrefix(doc.routePath) === '/studio';
   const homeProps = isHome
     ? {
@@ -353,6 +356,15 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
 
         {homeProps ? (
           <Home {...homeProps} />
+        ) : isBlog ? (
+          <main id="main-content" className="blog-index" tabIndex={-1}>
+            <header className="lumen-doc">
+              <h1 id={doc.headers?.find(h => h.depth === 1)?.id}>{doc.title}</h1>
+              <p>{String(doc.frontmatter?.description ?? '')}</p>
+            </header>
+            <BlogFeed items={blogPosts(documents, locale)} locale={locale} />
+            {pageExports}
+          </main>
         ) : (
           <>
             <Breadcrumbs

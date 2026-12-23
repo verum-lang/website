@@ -144,7 +144,7 @@ function checkSocial(route, head) {
   }
   for (const [tag, value] of Object.entries({
     'og:url': origin + publicPath(route),
-    'og:type': pages.get(route).base === '/' ? 'website' : 'article',
+    'og:type': ['/', '/blog'].includes(pages.get(route).base) ? 'website' : 'article',
     'og:image': origin + cardPath,
     'og:image:type': 'image/png',
     'og:image:width': '1200',

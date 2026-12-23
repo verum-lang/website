@@ -1,11 +1,12 @@
 ---
 id: "page:/ru/blog"
 slug: "/ru/blog"
+ogType: "website"
 title: "Инженерный блог Verum"
 description: "Разбираем, как тестировать скрипты на Verum, искать причину потери данных и проверять контракты в коде ИИ-агентов."
 locale: "ru"
 canonicalId: "page:/blog"
-canonicalSha256: "f91e3c3a4ae792d7"
+canonicalSha256: "042cf97387050aa2"
 ---
 
 # Инженерный блог Verum {#verum-engineering-blog}

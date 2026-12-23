@@ -1,11 +1,12 @@
 ---
 id: "page:/es/blog"
 slug: "/es/blog"
+ogType: "website"
 title: "Blog de ingeniería de Verum"
 description: "Cómo probar scripts de Verum, rastrear escrituras perdidas y comprobar contratos en el código de agentes de IA."
 locale: "es"
 canonicalId: "page:/blog"
-canonicalSha256: "f91e3c3a4ae792d7"
+canonicalSha256: "042cf97387050aa2"
 ---
 
 # Blog de ingeniería de Verum {#verum-engineering-blog}

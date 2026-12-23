@@ -75,13 +75,17 @@ export async function verifyPublication(expected, request = fetch, sleep = wait)
   }
   checkSegments(name, await checked('pagefind/' + name), entry, clients);
 
-  const targets = new Set();
+  // The corpus gate pairs article routes across all locales. A stale
+  // translation or cover at the CDN must also fail the live check.
+  const posts = files.filter(file => /^blog\/(?:[a-z0-9-]+\/)+index\.html$/.test(file));
+  if (!posts.length) throw new Error('No published blog articles in the release manifest');
+  const targets = new Set(files.filter(file => /^img\/blog\/[a-z0-9-]+\.(?:svg|webp|avif|png)$/.test(file)));
   const card = await checked('img/social-card.png');
   const versioned = 'img/social-card.' + hash(card, 'hex').slice(0, 16) + '.png';
   if (!(await checked(versioned)).equals(card)) throw new Error('Mismatched public social cards');
   for (const locale of languages) {
     const prefix = locale === 'en' ? '' : locale + '/';
-    for (const page of ['index.html', 'search/index.html', 'docs/intro/index.html']) targets.add(prefix + page);
+    for (const page of ['index.html', 'search/index.html', 'docs/intro/index.html', 'blog/index.html', 'blog.md', ...posts]) targets.add(prefix + page);
     const info = metadata.languages?.[locale];
     if (!info?.hash?.startsWith(locale + '_')) throw new Error('Missing Pagefind metadata for ' + locale);
     targets.add('pagefind/pagefind.' + info.hash + '.pf_meta');

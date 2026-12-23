@@ -1,11 +1,12 @@
 ---
 id: "page:/zh/blog"
 slug: "/zh/blog"
+ogType: "website"
 title: "Verum 工程博客"
 description: "结合实例，介绍如何测试 Verum 脚本、追查数据写入后丢失的原因，以及验证 AI 智能体编写的代码是否遵守契约。"
 locale: "zh"
 canonicalId: "page:/blog"
-canonicalSha256: "f91e3c3a4ae792d7"
+canonicalSha256: "042cf97387050aa2"
 ---
 
 # Verum 工程博客 {#verum-engineering-blog}

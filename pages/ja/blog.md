@@ -1,11 +1,12 @@
 ---
 id: "page:/ja/blog"
 slug: "/ja/blog"
+ogType: "website"
 title: "Verum エンジニアリングブログ"
 description: "Verum スクリプトのテスト、書き込みが失われた原因の調査、AI エージェントが書いたコードの契約検証を実例で紹介します。"
 locale: "ja"
 canonicalId: "page:/blog"
-canonicalSha256: "f91e3c3a4ae792d7"
+canonicalSha256: "042cf97387050aa2"
 ---
 
 # Verum エンジニアリングブログ {#verum-engineering-blog}

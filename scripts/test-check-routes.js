@@ -75,7 +75,7 @@ function fixture(t, mutateTitles = () => {}) {
       const file = route === '/404.html' ? path(code) : join(path(code), 'index.html');
       const canonical = 'https://verum-lang.org/' + file.replace(/^\//, '').replace(/index\.html$/, '');
       write(file, `<html lang="${code}"><head><meta name="description" content="Page"><link rel="canonical" href="${canonical}">${links}
-        <meta property="og:type" content="${route === '/' ? 'website' : 'article'}">
+        <meta property="og:type" content="${route === '/' || route === '/blog' ? 'website' : 'article'}">
         <meta property="og:url" content="${canonical}">
         <meta property="og:image" content="${image}"><meta property="og:image:type" content="image/png">
         <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
@@ -188,14 +188,20 @@ test('a localized page cannot reuse a stale card or advertise a second preview',
   assert.match(result.stderr, /missing or incorrect twitter:image/);
 });
 
-test('only localized roots advertise the website Open Graph type', (t) => {
+test('localized home and blog indexes use website, individual articles use article', (t) => {
   const { read, write, check } = fixture(t);
   const home = 'ru/index.html';
+  const blog = 'fr/blog/index.html';
+  const post = 'uk/blog/verum-examined/index.html';
+  write(blog, read(blog).replace('content="website"', 'content="article"'));
+  write(post, read(post).replace('content="article"', 'content="website"'));
   const doc = 'de/docs/intro/index.html';
   write(home, read(home).replace('content="website"', 'content="article"'));
   write(doc, read(doc).replace('content="article"', 'content="website"'));
   const result = check();
   assert.equal(result.status, 1);
   assert.ok(result.stderr.includes('/ru: missing or incorrect og:type'));
+  assert.ok(result.stderr.includes('/fr/blog: missing or incorrect og:type'));
+  assert.ok(result.stderr.includes('/uk/blog/verum-examined: missing or incorrect og:type'));
   assert.ok(result.stderr.includes('/de/docs/intro: missing or incorrect og:type'));
 });

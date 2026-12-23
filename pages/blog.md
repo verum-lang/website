@@ -1,6 +1,7 @@
 ---
 id: "page:/blog"
 slug: "/blog"
+ogType: "website"
 title: "Verum Engineering Blog"
 description: "Engineering notes on testing Verum scripts, tracing lost writes and checking contracts in code written by AI agents."
 ---

@@ -17,7 +17,7 @@ pnpm install --frozen-lockfile
 
 ## GitHub Pages
 
-Pushes to `main` enter a release queue. GitHub Actions installs the locked dependencies, builds the site, runs the browser suite, checks the Pages archive and deploys it to [verum-lang.org](https://verum-lang.org/). A failed build stops before deployment. The final job checks the live manifest against the exact upload and verifies the home, search and introductory pages, their startup scripts and styles, title indexes, Pagefind metadata, WebAssembly modules, language filters and the Japanese segmentation table. It also verifies a sample of full-text index and result files for each language. A failed live check reports a problem with the deployed site and does not roll it back.
+Pushes to `main` enter a release queue. GitHub Actions installs the locked dependencies, builds the site, runs the browser suite, checks the Pages archive and deploys it to [verum-lang.org](https://verum-lang.org/). A failed build stops before deployment. The final job checks the live manifest against the exact upload and verifies the home, search and introductory pages, their startup scripts and styles, title indexes, Pagefind metadata, WebAssembly modules, language filters and the Japanese segmentation table. For each language it checks the blog index, its Markdown mirror and every article. It fetches shared blog covers once and verifies a sample of full-text index and result files for each language. A failed live check reports a problem with the deployed site and does not roll it back.
 
 The source build uses the dedicated registry reader `verum_website_ci`. Set `OMNITRON_REGISTRY_READ_USER` as an Actions variable and `OMNITRON_REGISTRY_READ_PASSWORD` as a repository Actions secret available to the build job. Keep the reader's package permissions in sync with the lockfile, including pnpm itself. Pull requests run public checks without using registry credentials.
 
@@ -52,12 +52,37 @@ omnitron stack start verum-docs dev --working-tree
 1. `node scripts/check-content.mjs` — validates Lumen admonition syntax (`:::note{title="..."}`) and rejects non-public local paths.
 2. `python3 scripts/check-no-internal-artefacts.py` — enforces zero internal artefacts (commit hashes, tracker numbers, FV labels, test/LOC counts). The public-content job checks out the public Verum history for commit and crate references. Locally, supply `--verum-repo PATH` if Verum is outside the sibling directory.
 3. `python3 scripts/check-doc-freshness-labels.py` — enforces zero dated status/freshness labels in reference docs.
-4. `pnpm exec lumen build` — compiles all docs and pages with `onBrokenLinks: 'throw'`, `onBrokenAnchors: 'throw'`, and the native `translationGate` and `conformanceGate`. Missing translations, stale canonical hashes, duplicate English article text, mismatched public routes and inconsistent module status stop the build before rendering.
+4. `pnpm exec lumen build` — compiles all docs and pages with `onBrokenLinks: 'throw'`, `onBrokenAnchors: 'throw'`, and the `translationGate`, `blogGate` and `conformanceGate` checks. Missing translations, stale canonical hashes, duplicate English article text, mismatched public routes and inconsistent module status stop the build before rendering.
 5. `node scripts/check-routes.js` — audits every emitted HTML file, meta description, unique IDs, internal links/anchors, exact 1-to-1 route parity across all 8 locales (`en`, `ru`, `uk`, `es`, `fr`, `de`, `ja`, `zh`), zero GitHub Pages directory collisions, heading IDs, language alternates, Pagefind counts, the destinations and hashes of each localized title index, the Japanese segmentation table and its references from both Pagefind clients, and all 20 EN+RU Studio theme captures.
 6. `python3 scripts/check-rendered-docs.py` — checks for leaked JSX/imports, validates table widths including row and column spans, and compares each rendered status panel with the metadata read by Lumen. The panel must follow the page title.
 7. `python3 scripts/check-pages-artifact.py` — checks the uncompressed Pages archive, including tar padding, against a 1,000,000,000-byte budget. CI also compares every file in the uploaded tar with the build before deployment.
 
-Run `node --test scripts/test-translations.mjs scripts/test-check-routes.js scripts/test-live-pages.mjs` and `python3 -B scripts/test-pages-artifact.py` to exercise the release checks with valid and deliberately invalid inputs. Set `LUMEN_OUT_DIR` to use a separate output directory for a full build and its checks.
+Run `node --test scripts/test-blog.mjs scripts/test-translations.mjs scripts/test-check-routes.js scripts/test-live-pages.mjs` and `python3 -B scripts/test-pages-artifact.py` to exercise the release checks with valid and deliberately invalid inputs. Set `LUMEN_OUT_DIR` to use a separate output directory for a full build and its checks.
+
+## Publishing a blog article
+
+Add the English Markdown file under `pages/blog/` and its translations under
+`pages/<locale>/blog/`. Give each article a single H1 matching its title.
+Keep its explicit heading ID unique across the blog and identical in every
+translation. The same anchor works on the index and on the article.
+
+Along with the page title, description and route, supply publication details
+in frontmatter. Use the original calendar date on every translation. The
+byline in the article should match it.
+
+```yaml
+publishedAt: "2026-10-28"
+authors: ["Verum Team"]
+cover: { src: "/img/blog/ai-agents-tests-and-proofs.svg", width: 960, height: 540 }
+```
+
+Covers are optional. Put each file in `static/img/blog/` and record its
+intrinsic dimensions. Decorative covers on English articles are shared
+across languages. If the image adds information, include an `alt` field
+inside `cover` in every language.
+
+The Lumen layout builds the HTML cards from the localized public articles. It puts the latest publication first, breaking ties by
+URL. Link each article back to its localized blog index. Keep the matching Markdown links in each localized blog index for readers of Markdown and the agent export. The publication suite verifies their order.
 
 ## Search and rendering
 

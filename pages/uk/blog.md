@@ -1,11 +1,12 @@
 ---
 id: "page:/uk/blog"
 slug: "/uk/blog"
+ogType: "website"
 title: "Інженерний блог Verum"
 description: "Розбираємо, як тестувати скрипти на Verum, шукати причину втрати даних і перевіряти контракти в коді ШІ-агентів."
 locale: "uk"
 canonicalId: "page:/blog"
-canonicalSha256: "f91e3c3a4ae792d7"
+canonicalSha256: "042cf97387050aa2"
 ---
 
 # Інженерний блог Verum {#verum-engineering-blog}
