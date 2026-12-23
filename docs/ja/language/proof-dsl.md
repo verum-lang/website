@@ -4,7 +4,7 @@ title: 証明 DSL
 description: Verum における定理、補題、タクティク、計算証明。
 locale: "ja"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "a17ea2d56ff6e93e"
+canonicalSha256: "9a6fe738ec2768d2"
 slug: "/ja/docs/language/proof-dsl"
 ---
 
@@ -49,6 +49,7 @@ theorem add_comm(a: Int, b: Int)
 
 - パラメータリストは全称量化される変数を与えます。
 - `requires` / `ensures` は事前条件と事後条件を記述します。
+- 1 つ以上の `ensures` 節の後に `: P` が続く場合、同じ仮定のもとで各事後条件と `P` の両方を証明する必要があります。
 - `proof` 本体は証明項（タクティク式、明示的な項、または構造化ブロック）です。
 
 ### `lemma` — 補助的結果 {#lemma-auxiliary-results}

@@ -59,6 +59,7 @@ theorem add_comm(a: Int, b: Int)
 
 - The parameter list gives the universally quantified variables.
 - `requires` / `ensures` state the pre- and post-conditions.
+- If `: P` follows one or more `ensures` clauses, the proof must establish every postcondition and `P` under the same assumptions.
 - The `proof` body is the proof term — a tactic expression, an explicit
   term, or a structured block.
 

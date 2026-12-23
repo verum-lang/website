@@ -5,7 +5,7 @@ description: "Pile mathématique en couches — libm, algèbre linéaire, calcul
 status: partial
 locale: "fr"
 canonicalId: "stdlib/math"
-canonicalSha256: "5bf34d76f2e055d5"
+canonicalSha256: "6430273165d7d46f"
 slug: "/fr/docs/stdlib/math"
 ---
 
@@ -736,6 +736,10 @@ scalaire. Un vecteur apparié avec une matrice produit un vecteur. Une contracti
 produit des zéros. Des dimensions de contraction ou de lot incompatibles lèvent une erreur.
 
 `TensorView<T>.as_strided(tensor_handle(&source), shape, strides, offset)` compte les éléments dans l’ordre logique de `source`. Le décalage `offset` désigne le premier élément de la vue. Avec la forme `[2, 2]`, les pas `[3, -1]` et le décalage `2`, la vue sélectionne les indices `[[2, 1], [5, 4]]`. Elle maintient le stockage du tenseur de base en vie. `to_tensor()` matérialise les valeurs sélectionnées.
+
+`core.math.advanced.tensor_with_buffer` emprunte une tranche modifiable sans copier ses éléments. Avec la forme `[2, 2]` et les pas `[3, 1]`, les lignes occupent les positions `0, 1` et `3, 4`. La position `2` reste intacte. Conservez la vue renvoyée par `write` pour le prochain accès. Pour inverser les lignes, utilisez `HostTensorView<Float>.at_offset` avec les pas `[-3, 1]` et la position initiale `3`. Les plages des axes accessibles en écriture doivent être disjointes.
+
+`core.math.internal.tensor_debug_info` fournit un instantané du `DynTensor`. Le champ `id` identifie le résultat dans l’environnement d’exécution. `storage_size` indique le nombre d’octets alloués aux données. Il peut différer du produit du nombre logique d’éléments par la taille de leur type.
 
 Pour un tenseur d’indices `indices: DynTensor<USize>`, l’appel à `indices.cast<Float32>()` conserve la forme et arrondit chaque entier directement au format binary32. Par exemple, `16777217` devient `16777216`. Gardez le tenseur d’origine pour accéder aux positions exactes.
 

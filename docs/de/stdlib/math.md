@@ -5,7 +5,7 @@ description: "Geschichteter Mathematik-Stack — libm, linalg, Analysis, Tensore
 status: partial
 locale: "de"
 canonicalId: "stdlib/math"
-canonicalSha256: "5bf34d76f2e055d5"
+canonicalSha256: "6430273165d7d46f"
 slug: "/de/docs/stdlib/math"
 ---
 
@@ -776,6 +776,10 @@ erzeugt Nullen. Inkompatible Kontraktions- oder Batch-Dimensionen lösen einen
 Fehler aus.
 
 `TensorView<T>.as_strided(tensor_handle(&source), shape, strides, offset)` zählt die Elemente in der logischen Reihenfolge von `source`. Der Versatz `offset` bestimmt das erste Element der Ansicht. Bei der Form `[2, 2]`, den Schrittweiten `[3, -1]` und dem Versatz `2` wählt die Ansicht die Indizes `[[2, 1], [5, 4]]` aus. Sie hält den Speicher des Basistensors am Leben. `to_tensor()` materialisiert die ausgewählten Werte.
+
+`core.math.advanced.tensor_with_buffer` leiht einen veränderbaren Slice aus, ohne Elemente zu kopieren. Bei der Form `[2, 2]` und den Schrittweiten `[3, 1]` belegen die Zeilen die Positionen `0, 1` und `3, 4`. Position `2` bleibt unverändert. Verwenden Sie für den nächsten Zugriff die von `write` zurückgegebene Sicht. Für die umgekehrte Zeilenfolge verwenden Sie `HostTensorView<Float>.at_offset` mit den Schrittweiten `[-3, 1]` und der Startposition `3`. Zum Schreiben müssen die Bereiche der Achsen disjunkt sein.
+
+`core.math.internal.tensor_debug_info` liefert eine Momentaufnahme eines `DynTensor`. Die `id` bezeichnet das Ergebnis innerhalb der Laufzeitumgebung. `storage_size` gibt die für Nutzdaten reservierten Bytes an. Dieser Wert kann vom Produkt aus logischer Elementzahl und Größe des Elementtyps abweichen.
 
 Bei einem Indextensor `indices: DynTensor<USize>` behält `indices.cast<Float32>()` die Form bei und rundet jede ganze Zahl direkt auf das Format binary32. Aus `16777217` wird zum Beispiel `16777216`. Für die exakte Indizierung benötigen Sie den ursprünglichen Tensor.
 

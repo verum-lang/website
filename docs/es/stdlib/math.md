@@ -5,7 +5,7 @@ description: "Pila matemática por capas: libm, álgebra lineal, cálculo, tenso
 status: partial
 locale: "es"
 canonicalId: "stdlib/math"
-canonicalSha256: "5bf34d76f2e055d5"
+canonicalSha256: "6430273165d7d46f"
 slug: "/es/docs/stdlib/math"
 ---
 
@@ -740,6 +740,10 @@ produce un vector. Una contracción vacía produce ceros. Dimensiones de
 contracción o lote incompatibles lanzan un error.
 
 `TensorView<T>.as_strided(tensor_handle(&source), shape, strides, offset)` cuenta los elementos en el orden lógico de `source`. El desplazamiento `offset` determina el primer elemento de la vista. Con la forma `[2, 2]`, los pasos `[3, -1]` y el desplazamiento `2`, la vista selecciona los índices `[[2, 1], [5, 4]]`. La vista mantiene activo el almacenamiento del tensor base. `to_tensor()` materializa los valores seleccionados.
+
+`core.math.advanced.tensor_with_buffer` toma prestado un segmento mutable sin copiar sus elementos. Con la forma `[2, 2]` y los pasos `[3, 1]`, las filas ocupan las posiciones `0, 1` y `3, 4`. La posición `2` queda intacta. Conserva la vista que devuelve `write` para el siguiente acceso. Para invertir el orden de las filas, usa `HostTensorView<Float>.at_offset` con los pasos `[-3, 1]` y el origen `3`. Los intervalos de los ejes deben ser disjuntos para permitir la escritura.
+
+`core.math.internal.tensor_debug_info` ofrece una instantánea de un `DynTensor`. El campo `id` identifica el resultado en el entorno de ejecución. `storage_size` indica los bytes reservados para los datos. Puede diferir del producto del número lógico de elementos por el tamaño de su tipo.
 
 En un tensor de índices `indices: DynTensor<USize>`, la llamada a `indices.cast<Float32>()` conserva la forma y redondea cada entero directamente a binary32. Por ejemplo, `16777217` se convierte en `16777216`. Conserva el tensor original para consultar posiciones exactas.
 

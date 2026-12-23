@@ -4,7 +4,7 @@ title: DSL de preuve
 description: Théorèmes, lemmes, tactiques et preuves calculatoires en Verum.
 locale: "fr"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "a17ea2d56ff6e93e"
+canonicalSha256: "9a6fe738ec2768d2"
 slug: "/fr/docs/language/proof-dsl"
 ---
 
@@ -63,6 +63,7 @@ theorem add_comm(a: Int, b: Int)
 
 - La liste des paramètres donne les variables quantifiées universellement.
 - `requires` / `ensures` énoncent les préconditions et postconditions.
+- Si une ou plusieurs clauses `ensures` sont suivies de `: P`, la preuve doit établir chaque postcondition et `P` sous les mêmes hypothèses.
 - Le corps `proof` est le terme de preuve — une expression de tactique, un terme
   explicite ou un bloc structuré.
 

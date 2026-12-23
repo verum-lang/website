@@ -5,7 +5,7 @@ description: "分层数学栈 —— libm、线性代数、微积分、张量、
 status: partial
 locale: "zh"
 canonicalId: "stdlib/math"
-canonicalSha256: "5bf34d76f2e055d5"
+canonicalSha256: "6430273165d7d46f"
 slug: "/zh/docs/stdlib/math"
 ---
 
@@ -510,6 +510,10 @@ fn make_sheet() -> DynTensor<Float> using [ComputeDevice] {
 `core.math.tensor.mm` 将两个二阶张量相乘。例如，`[[1, -2, 3], [4, 0, -1]]` 乘以 `[[2, 1], [-1, 3], [0, 2]]` 得到 `[[4, 1], [8, 2]]`。`bmm` 将两个批次大小相等的三阶张量中的矩阵两两配对相乘。`matmul` 广播前导批次维度，并将左操作数的最后一轴与右操作数的矩阵行轴进行缩并。大小为 1 的批次轴可以独立扩展。两个向量产生标量点积。向量与矩阵配对产生向量。空缩并产生全零。不兼容的缩并维度或批次维度会引发错误。
 
 `TensorView<T>.as_strided(tensor_handle(&source), shape, strides, offset)` 按 `source` 的逻辑顺序对元素计数。偏移量指定视图的首个元素。形状为 `[2, 2]`、步长为 `[3, -1]`、偏移量为 `2` 时，选中元素的索引为 `[[2, 1], [5, 4]]`。视图保留对原张量的引用。`to_tensor()` 将选中的值写入新张量。
+
+`core.math.advanced.tensor_with_buffer` 借用可写切片，无需复制元素。形状为 `[2, 2]`、步长为 `[3, 1]` 时，两行分别占据位置 `0, 1` 和 `3, 4`，位置 `2` 的元素保持不变。下次访问时使用 `write` 返回的视图。若要颠倒行序，请调用 `HostTensorView<Float>.at_offset`，传入步长 `[-3, 1]` 和起始位置 `3`。写入时各轴的跨度不能重叠。
+
+`core.math.internal.tensor_debug_info` 返回 `DynTensor` 的快照。`id` 在运行时标识该结果。`storage_size` 表示为数据分配的字节数，可能与逻辑元素个数乘以元素类型大小的结果不同。
 
 对索引张量 `indices: DynTensor<USize>` 调用 `indices.cast<Float32>()` 会保留形状，并将每个整数直接舍入为 binary32。例如，`16777217` 会变为 `16777216`。需要精确索引时，请使用原始张量。
 

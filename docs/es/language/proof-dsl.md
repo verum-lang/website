@@ -4,7 +4,7 @@ title: DSL de pruebas
 description: Teoremas, lemas, tácticas y pruebas calculacionales en Verum.
 locale: "es"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "a17ea2d56ff6e93e"
+canonicalSha256: "9a6fe738ec2768d2"
 slug: "/es/docs/language/proof-dsl"
 ---
 
@@ -64,6 +64,7 @@ theorem add_comm(a: Int, b: Int)
 
 - La lista de parámetros proporciona las variables cuantificadas universalmente.
 - `requires` / `ensures` establecen las precondiciones y postcondiciones.
+- Si tras una o varias cláusulas `ensures` aparece `: P`, la demostración debe establecer cada postcondición y `P` bajo las mismas hipótesis.
 - El cuerpo `proof` es el término de prueba: una expresión de táctica, un
   término explícito o un bloque estructurado.
 

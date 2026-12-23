@@ -739,6 +739,10 @@ contraction or batch dimensions raise an error.
 
 `TensorView<T>.as_strided(tensor_handle(&source), shape, strides, offset)` counts elements in the logical order of `source`. The offset selects the first element. Shape `[2, 2]`, strides `[3, -1]` and offset `2` select indices `[[2, 1], [5, 4]]`. The view retains the base tensor. Call `to_tensor()` to materialize the selected values.
 
+`core.math.advanced.tensor_with_buffer` borrows a writable slice without copying its elements. With shape `[2, 2]` and strides `[3, 1]`, the two rows occupy positions `0, 1` and `3, 4`. The element at position `2` stays untouched. Keep the view returned by `write` for the next access. For a reversed row order, use `HostTensorView<Float>.at_offset` with strides `[-3, 1]` and origin `3`. Writable axes must have disjoint spans.
+
+`core.math.internal.tensor_debug_info` takes a snapshot of a `DynTensor`. Its `id` identifies the result within the runtime. `storage_size` counts allocated payload bytes, which can differ from the logical element count times the size of the element type.
+
 For an index tensor `indices: DynTensor<USize>`, `indices.cast<Float32>()` preserves the shape and rounds each integer directly to binary32. For example, `16777217` becomes `16777216`. Keep the original index tensor for exact lookups.
 
 ### Reductions and classification

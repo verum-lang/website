@@ -4,7 +4,7 @@ title: 证明 DSL
 description: "Verum 中的定理、引理、策略与演算式证明。"
 locale: "zh"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "a17ea2d56ff6e93e"
+canonicalSha256: "9a6fe738ec2768d2"
 slug: "/zh/docs/language/proof-dsl"
 ---
 
@@ -58,6 +58,7 @@ theorem add_comm(a: Int, b: Int)
 
 - 参数列表给出了全称量化的变量。
 - `requires` / `ensures` 陈述前置条件与后置条件。
+- 如果一个或多个 `ensures` 子句后还有 `: P`，则必须在相同的假设下证明每个后置条件和 `P`。
 - `proof` 主体是证明项——可以是一个策略表达式、一个显式项，
   或者一个结构化代码块。
 

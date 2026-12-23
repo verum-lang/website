@@ -4,7 +4,7 @@ title: Beweis-DSL
 description: Theoreme, Lemmata, Taktiken und Kalkulationsbeweise in Verum.
 locale: "de"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "a17ea2d56ff6e93e"
+canonicalSha256: "9a6fe738ec2768d2"
 slug: "/de/docs/language/proof-dsl"
 ---
 
@@ -64,6 +64,7 @@ theorem add_comm(a: Int, b: Int)
 
 - Die Parameterliste gibt die allquantifizierten Variablen an.
 - `requires` / `ensures` legen Vor- und Nachbedingungen fest.
+- Folgt auf eine oder mehrere `ensures`-Klauseln ein `: P`, muss der Beweis unter denselben Annahmen jede Nachbedingung und `P` zeigen.
 - Der `proof`-Rumpf ist der Beweisterm — ein Taktik-Ausdruck, ein expliziter
   Term oder ein strukturierter Block.
 

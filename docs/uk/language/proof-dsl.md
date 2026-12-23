@@ -4,7 +4,7 @@ title: DSL доведень
 description: Теореми, леми, тактики та обчислювальні доведення у Verum.
 locale: "uk"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "a17ea2d56ff6e93e"
+canonicalSha256: "9a6fe738ec2768d2"
 slug: "/uk/docs/language/proof-dsl"
 ---
 
@@ -63,6 +63,7 @@ theorem add_comm(a: Int, b: Int)
 
 - Список параметрів задає змінні з квантором загальності.
 - `requires` / `ensures` визначають передумови та постумови.
+- Якщо після однієї чи кількох умов `ensures` записано `: P`, за тих самих передумов потрібно довести кожну постумову та `P`.
 - Тіло `proof` — це терм доведення: вираз тактики, явний терм або
   структурований блок.
 
