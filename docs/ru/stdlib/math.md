@@ -5,7 +5,7 @@ description: "Многослойный математический стек —
 status: partial
 locale: "ru"
 canonicalId: "stdlib/math"
-canonicalSha256: "6430273165d7d46f"
+canonicalSha256: "34782f4a904daf08"
 slug: "/ru/docs/stdlib/math"
 ---
 
@@ -869,7 +869,7 @@ assert_eq(result[1], words[1]);
 type DiffMode is ReverseMode | ForwardMode | MixedMode { threshold: Float };
 
 DiffMode.auto(input_dim, output_dim) -> DiffMode
-// Выбирает ForwardMode, когда output_dim / input_dim > 1, иначе ReverseMode.
+// Выбирает ForwardMode, когда output_dim > input_dim, иначе ReverseMode.
 
 type Differentiable is protocol {
     type Tangent;     type Cotangent;

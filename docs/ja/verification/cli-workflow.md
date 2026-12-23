@@ -4,7 +4,7 @@ title: "CLI ワークフロー"
 description: "Verum ドキュメント: CLI ワークフロー。"
 locale: "ja"
 canonicalId: "verification/cli-workflow"
-canonicalSha256: "d87da87babf43698"
+canonicalSha256: "a73a2b4987d92038"
 slug: "/ja/docs/verification/cli-workflow"
 ---
 
@@ -66,10 +66,10 @@ verum check [FILE] [OPTIONS]
 ## 3. `verum verify` — 主力検証コマンド {#3-verum-verify-flagship-verification}
 
 ```bash
-verum verify [TARGET] [OPTIONS]
+verum verify [FILE] [OPTIONS]
 ```
 
-`TARGET` にはファイル、ディレクトリ（再帰的に検証）、またはプロジェクトルートを指定できます。
+`FILE` にソースファイルを 1 つ指定します。省略すると、現在のディレクトリのプロジェクトを検証します。
 
 ### モードフラグ（レイヤー 1: `VerificationLevel`） {#mode-flags-layer-1-verificationlevel}
 
@@ -109,9 +109,9 @@ verum verify [TARGET] [OPTIONS]
 | フラグ | 意味 |
 |---|---|
 | `--timeout 60` | 証明義務ごとのタイムアウト（秒）。戦略のデフォルトを上書きします。 |
-| `--budget 5m` | `verify` 実行全体の総時間バジェット。 |
+| `--budget 5m` | プロジェクトの時間枠を `120s`、`2m`、`1h`、または秒数で指定します。`FILE` を指定した場合は警告が表示され、時間枠は適用されません。 |
 
-`--budget` は厳格な実時間バジェットを適用します（個別の `--budget-policy` CLI フラグはありません）。
+プロジェクトのディレクトリで `verum verify --budget 5m` を実行します。実行中の問い合わせは時間枠を超えて続く場合があります。個々の問い合わせの制限時間は `--timeout` で指定します。
 
 ### 反例 {#counterexamples}
 
@@ -121,9 +121,10 @@ verum verify [TARGET] [OPTIONS]
 
 | フラグ | 意味 |
 |---|---|
-| `--profile` | 関数ごとの所要時間を stderr に出力します。 |
+| `--profile` | 解析、証明の準備、検証にかかった時間をそれぞれ表示します。 |
 | `--show-cost` | 証明義務ごとの理論分類コストを出力します。（単数形 — `--show-costs` は拒否されます。） |
-| `--profile-obligation` | 証明義務ごとの内訳表（最も遅い 10 件の証明義務、時間 ms ＋ 割合 %）。`--profile` を含意します。 |
+| `--profile-obligation` | `--profile` を有効にし、失敗した検査も含めて所要時間の長い順に最大 10 件を表示します。 |
+| `--export PATH` | `--profile` を有効にし、レポートを JSON で保存します。単一ファイルの例は `verum verify src/main.vr --export report.json` です。 |
 
 ### エクスポート {#export}
 
@@ -260,11 +261,10 @@ verum check
 ### 4.2 コミット前完全証明 {#4-2-pre-commit-full-proof}
 
 ```bash
-verum verify --mode static --timeout 60 \
-             --export target/verify-ci.json
+verum verify src/main.vr --timeout 60 --profile-obligation --export verify-ci.json
 ```
 
-すべての篩および `ensures` 節を証明します；失敗時は簡潔な反例を出力し、ダッシュボード用に JSON をエクスポートします。
+レポートの出力先にはソースファイルと異なるパスを指定してください。証明に失敗しても JSON が出力される場合があります。終了コードと各結果の `status` を確認してください。
 
 ### 4.3 リリース品質の認証 {#4-3-release-grade-certification}
 
@@ -430,7 +430,7 @@ export-proofs = "target/release/proofs/"
 paths = [ "tests/fixtures/**" ]
 ```
 
-`verum verify --profile release` は `release` 上書きブロックを選択し、その上に指定された CLI フラグが個々の設定を上書きします。
+`verum verify --verify-profile release` は `release` 上書きブロックを選択し、その上に指定された CLI フラグが個々の設定を上書きします。
 
 ---
 
@@ -461,7 +461,7 @@ paths = [ "tests/fixtures/**" ]
 
 | 症状 | 最初に試すこと |
 |---|---|
-| 「ソルバーがタイムアウトした」 | `--timeout 120`、または実行全体の `--budget` を引き上げる |
+| 「ソルバーがタイムアウトした」 | `--timeout 120` |
 | 「ソルバーが unknown を返した」 | `--solver portfolio`（ソルバーアダプタを競争させる） |
 | 「反例が最小ではない」 | これを調整するフラグはありません；`--interactive` で手動調査してください |
 | 「検証が遅い」 | `--profile-obligation` で最も遅い 10 件を確認し、次に `verum smt-stats` |

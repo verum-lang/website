@@ -5,7 +5,7 @@ description: "Багатошаровий математичний стек — l
 status: partial
 locale: "uk"
 canonicalId: "stdlib/math"
-canonicalSha256: "6430273165d7d46f"
+canonicalSha256: "34782f4a904daf08"
 slug: "/uk/docs/stdlib/math"
 ---
 
@@ -850,7 +850,7 @@ assert_eq(result[1], words[1]);
 type DiffMode is ReverseMode | ForwardMode | MixedMode { threshold: Float };
 
 DiffMode.auto(input_dim, output_dim) -> DiffMode
-// Обирає ForwardMode, коли output_dim / input_dim > 1, інакше ReverseMode.
+// Обирає ForwardMode, коли output_dim > input_dim, інакше ReverseMode.
 
 type Differentiable is protocol {
     type Tangent;     type Cotangent;

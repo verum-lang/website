@@ -4,7 +4,7 @@ title: パフォーマンスチューニング
 description: "Verum ドキュメント: パフォーマンスチューニング。"
 locale: "ja"
 canonicalId: "verification/performance"
-canonicalSha256: "70191d1de16c6b49"
+canonicalSha256: "479b6a15f4c4b8d4"
 slug: "/ja/docs/verification/performance"
 ---
 
@@ -240,28 +240,15 @@ Verum は SMT の結果を 2 つのレベルでキャッシュします。
 
 ### 7.1 `--profile-obligation` {#7-1-profile-obligation}
 
-証明義務ごとの内訳を表示する機能です:
-
 ```bash
-verum verify --profile-obligation src/
+verum verify src/main.vr --profile-obligation --export report.json
 ```
 
-出力には標準のプロファイルレポートに加えて、経過時間でソートされた「Slowest obligations（最も遅い証明義務）」テーブルが含まれます。
+個々の検査は速くてもコマンド全体に時間がかかる場合は、`timings.analysis_secs`（読み込みと型検査）、`timings.preparation_secs`（証明の準備）、`timings.verification_secs`（検証）を比較してください。合計は `total_time_secs` になります。
 
-```text
-Slowest obligations:
-============================================================
-  obligation                             time (ms)   share %
-  ----------------------------------------------------------------
-  sort.postcondition                       184.2     62.1%
-  sort.loop_inv.inner                       46.7     15.7%
-  sort.pre                                  22.1      7.4%
-  map.get_or.pre                            12.5      4.2%
-  …
-  (… 17 more obligations omitted; pass --export to dump full list)
-```
+検証時間には、契約（`contract_solver_secs`）と関数本体（`body_solver_secs`）の検査でソルバーを直接呼び出した時間が含まれます。いずれも `timings` 内のフィールドです。合計に加えると二重計上になります。
 
-ベリファイアが証明義務ごとの計測情報を取得できる場合（`VerificationReport::add_obligation_timings` が設定されている場合）、各行は `function.obligation`（例: `sort.postcondition`、`sort.loop_inv.inner`）としてラベル付けされます。そうでない場合、表示は関数粒度の集計（関数ごとに 1 行）へフォールバックします。
+端末には最大 10 件が表示されます。`timings.obligations` には失敗を含むすべての計測結果が入ります。`name` は `sort.ensures[0]` や `sort.body obligations` などの検査名、`secs` は所要時間（秒）です。個別の計測結果がない場合、端末には関数ごとの合計時間が表示されます。
 
 ### 7.2 SMT デバッグ用サイドチャネル {#7-2-smt-debugging-side-channels}
 

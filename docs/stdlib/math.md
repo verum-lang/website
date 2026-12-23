@@ -846,7 +846,7 @@ intrinsics.
 type DiffMode is ReverseMode | ForwardMode | MixedMode { threshold: Float };
 
 DiffMode.auto(input_dim, output_dim) -> DiffMode
-// Picks ForwardMode when output_dim / input_dim > 1, else ReverseMode.
+// Picks ForwardMode when output_dim > input_dim, else ReverseMode.
 
 type Differentiable is protocol {
     type Tangent;     type Cotangent;

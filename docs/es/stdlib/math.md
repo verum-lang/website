@@ -5,7 +5,7 @@ description: "Pila matemática por capas: libm, álgebra lineal, cálculo, tenso
 status: partial
 locale: "es"
 canonicalId: "stdlib/math"
-canonicalSha256: "6430273165d7d46f"
+canonicalSha256: "34782f4a904daf08"
 slug: "/es/docs/stdlib/math"
 ---
 
@@ -848,7 +848,7 @@ del lado del dispositivo.
 type DiffMode is ReverseMode | ForwardMode | MixedMode { threshold: Float };
 
 DiffMode.auto(input_dim, output_dim) -> DiffMode
-// Elige ForwardMode cuando output_dim / input_dim > 1; en caso contrario, ReverseMode.
+// Elige ForwardMode cuando output_dim > input_dim y ReverseMode en caso contrario.
 
 type Differentiable is protocol {
     type Tangent;     type Cotangent;

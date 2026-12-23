@@ -4,7 +4,7 @@ title: "命令行界面 (CLI)"
 description: "Verum 文档：命令行界面 (CLI)。"
 locale: "zh"
 canonicalId: "tooling/cli"
-canonicalSha256: "223314d0e125d79d"
+canonicalSha256: "7b764ea873907fff"
 slug: "/zh/docs/tooling/cli"
 ---
 
@@ -287,10 +287,10 @@ verum fmt [--check]
 
 | 标志 | 用途 |
 |------|------|
-| `--profile` | 按函数统计耗时、瓶颈类别与缓存统计；在运行结束时打印。 |
-| `--profile-obligation` | 将每个函数的耗时拆分为各个独立验证义务（前置/后置条件、精化、循环不变量）。隐含启用 `--profile`。 |
-| `--budget DURATION` | 全项目挂钟时间预算——`120s`、`2m`、`1h` 或纯整数（秒）。超时则使构建失败。 |
-| `--export PATH` | 将性能分析报告以 JSON 写入 `PATH`。隐含启用 `--profile`。 |
+| `--profile` | 分别显示分析、证明准备和验证所用的时间。 |
+| `--profile-obligation` | 启用 `--profile`，按耗时从长到短列出最多 10 项检查，包括失败的检查。 |
+| `--budget DURATION` | 设置项目时间预算，可用 `120s`、`2m`、`1h` 或纯数字表示秒数。指定 `FILE` 时，命令会发出警告并忽略预算。 |
+| `--export PATH` | 启用 `--profile` 并保存 JSON 报告。检查单个文件时可运行 `verum verify src/main.vr --export report.json`。 |
 | `--distributed-cache URL` | S3 / Redis 共享证明缓存（如 `s3://bucket/verify-cache`）。 |
 | `--verify-profile NAME` | 应用 `verum.toml` 中的 `[verify.profiles.<NAME>]`。CLI 标志仍优先于配置文件。 |
 | `--diff GIT_REF` | 仅验证自该 Git 引用（`HEAD~1`、`origin/main`、`abc123`）以来源码发生变更的函数。 |

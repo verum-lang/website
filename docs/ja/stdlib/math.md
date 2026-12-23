@@ -5,7 +5,7 @@ description: "階層化数学スタック — libm、線形代数、微分積分
 status: partial
 locale: "ja"
 canonicalId: "stdlib/math"
-canonicalSha256: "6430273165d7d46f"
+canonicalSha256: "34782f4a904daf08"
 slug: "/ja/docs/stdlib/math"
 ---
 
@@ -576,7 +576,7 @@ assert_eq(result[1], words[1]);
 type DiffMode is ReverseMode | ForwardMode | MixedMode { threshold: Float };
 
 DiffMode.auto(input_dim, output_dim) -> DiffMode
-// output_dim / input_dim > 1 のとき ForwardMode を選び、それ以外は ReverseMode を選ぶ
+// output_dim > input_dim のとき ForwardMode を選び、それ以外は ReverseMode を選ぶ
 
 type Differentiable is protocol {
     type Tangent;     type Cotangent;

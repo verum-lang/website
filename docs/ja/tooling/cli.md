@@ -4,7 +4,7 @@ title: CLI
 description: "Verum ドキュメント: CLI。"
 locale: "ja"
 canonicalId: "tooling/cli"
-canonicalSha256: "223314d0e125d79d"
+canonicalSha256: "7b764ea873907fff"
 slug: "/ja/docs/tooling/cli"
 ---
 
@@ -287,10 +287,10 @@ verum fmt [--check]
 
 | フラグ | 目的 |
 |--------|------|
-| `--profile` | 関数ごとの所要時間、ボトルネックカテゴリ、キャッシュ統計を実行終了時に表示します。 |
-| `--profile-obligation` | 各関数の時間を個々の義務（事前/事後条件、篩、ループ不変条件）に分解します。`--profile` を暗黙的に有効にします。 |
-| `--budget DURATION` | プロジェクト全体の経過時間予算 — `120s`、`2m`、`1h`、または整数値（秒）。上限を超えるとビルドを失敗させます。 |
-| `--export PATH` | プロファイルレポートを JSON として `PATH` に書き出します。`--profile` を暗黙的に有効にします。 |
+| `--profile` | 解析、証明の準備、検証にかかった時間をそれぞれ表示します。 |
+| `--profile-obligation` | `--profile` を有効にし、失敗した検査も含めて所要時間の長い順に最大 10 件を表示します。 |
+| `--budget DURATION` | プロジェクトの時間枠を `120s`、`2m`、`1h`、または秒数で指定します。`FILE` を指定した場合は警告が表示され、時間枠は適用されません。 |
+| `--export PATH` | `--profile` を有効にし、レポートを JSON で保存します。単一ファイルの例は `verum verify src/main.vr --export report.json` です。 |
 | `--distributed-cache URL` | S3 / Redis 共有証明キャッシュ（例：`s3://bucket/verify-cache`）。 |
 | `--verify-profile NAME` | `verum.toml` の `[verify.profiles.<NAME>]` を適用します。CLI フラグが常にプロファイルより優先されます。 |
 | `--diff GIT_REF` | 指定された参照（`HEAD~1`、`origin/main`、`abc123`）以降にソースが変更された関数のみを検証します。 |

@@ -4,7 +4,7 @@ title: "CLI 命令"
 description: "Verum 文档：CLI 命令。"
 locale: "zh"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "979e6e8302d37691"
+canonicalSha256: "96c507b8d3a68975"
 slug: "/zh/docs/reference/cli-commands"
 ---
 
@@ -241,7 +241,7 @@ Verum 的静态分析套件。可通过 `verum.toml` 中的 `[lint]` 块配置�
 - `--verify-profile <NAME>` — 应用 `verum.toml` 中具名的 `[verify.profiles.<NAME>]` 配置档。CLI 标志优先级仍高于配置档；配置档优先级高于顶层 `[verify]` 块。
 
 **预算与缓存**：
-- `--budget <DURATION>` — 项目级挂钟时间预算；超出后构建失败。接受 `120s`、`5m`、`1h` 或纯数字（秒）。
+- `--budget <DURATION>` — 设置项目时间预算，可用 `120s`、`2m`、`1h` 或纯数字表示秒数。指定 `FILE` 时，命令会发出警告并忽略预算。
 - `--cache` — 写入并读取磁盘上的证明缓存（默认位于 `.verum/verify-cache`）。
 - `--closure-cache` — 启用按定理闭包哈希的增量验证缓存（默认根目录 `target/.verum_cache/closure-hashes/`）。
 - `--closure-cache-root <PATH>` — 覆盖闭包缓存根目录（隐含 `--closure-cache`）。
@@ -250,10 +250,11 @@ Verum 的静态分析套件。可通过 `verum.toml` 中的 `[lint]` 块配置�
 - `--ladder-format <plain|json>` — `--ladder` 的输出格式（默认 `plain`）。
 
 **性能剖析**：
-- `--profile` — 每个函数的耗时、瓶颈类别、缓存统计、排序后的优化建议。在运行结束时打印。
-- `--profile-obligation` — 将每个函数的耗时细分为具体的证明义务（前置条件、后置条件、精化检查、循环不变式等）。隐含 `--profile`。
-- `--export <PATH>` — 将剖析报告以 JSON 格式写入 `PATH`。隐含 `--profile`。用于 CI 趋势跟踪。
-  在项目目录中执行 `verum verify --export report.json`，省略源文件参数。检查定理时，请先查看 `status`。`timeout` 表示已超时，`interrupted` 表示求解器被中断，`inconclusive` 表示此次检查无法判定结论。若状态为 `failed` 且 `counterexample` 为空，请查看 `diagnostic` 了解证明未完成的原因。复现反例需要使用模型给出的值。
+- `--profile` — 分别显示分析、证明准备和验证所用的时间。
+- `--profile-obligation` — 启用 `--profile`，按耗时从长到短列出最多 10 项检查，包括失败的检查。
+- `--export <PATH>` — 启用 `--profile` 并保存 JSON 报告。检查单个文件时可运行 `verum verify src/main.vr --export report.json`。
+  验证项目时，每个文件的报告都会写入同一路径。要保留所有报告，请为每个 `FILE` 指定不同的输出路径。
+  检查定理时，请先查看 `status`。`timeout` 表示已超时，`interrupted` 表示求解器被中断，`inconclusive` 表示此次检查无法判定结论。若状态为 `failed` 且 `counterexample` 为空，请查看 `diagnostic` 了解证明未完成的原因。复现反例需要使用模型给出的值。
 
 **调试**：
 - `--dump-smt <DIR>` — 转储生成的每一条 SMT-LIB 查询，每个义务一个文件（`<function>-<idx>.smt2`）。验证器仍正常运行；转储属于副作用。可使用 `--check-smt-formula` 回放转储的查询。

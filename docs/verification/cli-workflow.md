@@ -71,11 +71,10 @@ when discharging proof obligations.
 ## 3. `verum verify` — flagship verification
 
 ```bash
-verum verify [TARGET] [OPTIONS]
+verum verify [FILE] [OPTIONS]
 ```
 
-`TARGET` can be a file, a directory (recursively verified), or a
-project root.
+Pass a single source file as `FILE` or omit it to verify the project in the current directory.
 
 ### Mode flags (layer 1: `VerificationLevel`)
 
@@ -119,9 +118,9 @@ declaration with `@verify(...)` attributes or via `verum build --verify <STRATEG
 | Flag            | Meaning                                                      |
 |-----------------|--------------------------------------------------------------|
 | `--timeout 60`  | Per-obligation timeout (seconds). Overrides strategy default. |
-| `--budget 5m`   | Total time budget for the entire `verify` run.               |
+| `--budget 5m`   | Sets the project time budget (`120s`, `2m`, `1h` or a number of seconds). With `FILE`, the CLI warns and ignores the budget. |
 
-`--budget` enforces a hard wall-clock budget (there is no separate `--budget-policy` CLI flag).
+Run `verum verify --budget 5m` from the project directory. A running solver query can finish after the budget expires. Use `--timeout` to limit each query.
 
 ### Counterexamples
 
@@ -131,9 +130,10 @@ See also [Counterexamples](./counterexamples.md). Counterexample reporting runs 
 
 | Flag                  | Meaning                                                                        |
 |-----------------------|--------------------------------------------------------------------------------|
-| `--profile`           | Emit per-function time to stderr.                                              |
+| `--profile`           | Shows how much time analysis, proof preparation and verification each take. |
 | `--show-cost`         | Emit theory-taxonomy cost per obligation. (Singular — `--show-costs` is rejected.) |
-| `--profile-obligation` | Per-obligation breakdown table (slowest 10 obligations, time-ms + share-%). Implies `--profile`. |
+| `--profile-obligation` | Enables `--profile` and lists up to ten of the slowest checks, including failed attempts. |
+| `--export PATH` | Enables `--profile` and saves a JSON report. For a single file, use `verum verify src/main.vr --export report.json`. |
 
 ### Export
 
@@ -295,12 +295,10 @@ Just type-check, invoke SMT only for refinements, 3s timeout each.
 ### 4.2 Pre-commit full proof
 
 ```bash
-verum verify --mode static --timeout 60 \
-             --export target/verify-ci.json
+verum verify src/main.vr --timeout 60 --profile-obligation --export verify-ci.json
 ```
 
-Every refinement + ensures clause proven; short counterexamples on
-failure; JSON export for dashboard.
+Use a separate output path for the report. A failed proof can still produce JSON. Check the exit code and the `status` of each result.
 
 ### 4.3 Release-grade certification
 
@@ -482,7 +480,7 @@ export-proofs = "target/release/proofs/"
 paths = [ "tests/fixtures/**" ]
 ```
 
-`verum verify --profile release` picks the `release` override
+`verum verify --verify-profile release` picks the `release` override
 block; CLI flags on top of that override individual settings.
 
 ---
@@ -525,7 +523,7 @@ The flags in this table are accepted by the CLI.
 
 | Symptom                                      | First thing to try                                    |
 |----------------------------------------------|--------------------------------------------------------|
-| "Solver timeout"                             | `--timeout 120`, or raise the whole-run `--budget`     |
+| "Solver timeout"                             | `--timeout 120` |
 | "Solver returned unknown"                    | `--solver portfolio` (race solver adapters)            |
 | "Counterexample not minimal"                 | No flag tunes this; `--interactive` to inspect it by hand |
 | "Verification is slow"                       | `--profile-obligation` for the slowest ten, then `verum smt-stats` |

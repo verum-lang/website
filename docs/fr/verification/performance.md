@@ -4,7 +4,7 @@ title: "Réglage des performances"
 description: "Documentation Verum : Réglage des performances."
 locale: "fr"
 canonicalId: "verification/performance"
-canonicalSha256: "70191d1de16c6b49"
+canonicalSha256: "479b6a15f4c4b8d4"
 slug: "/fr/docs/verification/performance"
 ---
 
@@ -339,33 +339,15 @@ Les entrées du cache sont invalidées lorsque :
 
 ### 7.1 `--profile-obligation` {#7-1-profile-obligation}
 
-La surface de ventilation par obligation :
-
 ```bash
-verum verify --profile-obligation src/
+verum verify src/main.vr --profile-obligation --export report.json
 ```
 
-La sortie inclut le rapport de profilage standard ainsi qu'un tableau
-« Slowest obligations » trié par temps écoulé :
+Si les vérifications individuelles sont rapides mais que la commande prend du temps, comparez `timings.analysis_secs` (chargement et vérification des types), `timings.preparation_secs` (préparation des preuves) et `timings.verification_secs` (vérification). Leur somme correspond à `total_time_secs`.
 
-```text
-Slowest obligations:
-============================================================
-  obligation                             time (ms)   share %
-  ----------------------------------------------------------------
-  sort.postcondition                       184.2     62.1%
-  sort.loop_inv.inner                       46.7     15.7%
-  sort.pre                                  22.1      7.4%
-  map.get_or.pre                            12.5      4.2%
-  …
-  (… 17 more obligations omitted; pass --export to dump full list)
-```
+La durée de vérification inclut déjà les appels directs au solveur pour les contrats (`contract_solver_secs`) et les corps de fonction (`body_solver_secs`). Les deux champs figurent sous `timings`. Les ajouter au total reviendrait à compter ces durées deux fois.
 
-Lorsque le vérificateur dispose de l'instrumentation par obligation
-(`VerificationReport::add_obligation_timings` renseigné), les lignes
-sont étiquetées `function.obligation` — par ex. `sort.postcondition`,
-`sort.loop_inv.inner`. Sinon, le rendu se replie sur des agrégats à la
-granularité des fonctions (une ligne par fonction).
+Le terminal affiche jusqu’à dix lignes. `timings.obligations` contient toutes les tentatives chronométrées, y compris les échecs. `name` identifie la vérification, par exemple `sort.ensures[0]` ou `sort.body obligations`, et `secs` indique sa durée en secondes. En l’absence de mesures individuelles, le terminal affiche les totaux par fonction.
 
 ### 7.2 Canaux auxiliaires de débogage SMT {#7-2-smt-debugging-side-channels}
 

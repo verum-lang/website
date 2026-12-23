@@ -4,7 +4,7 @@ title: "Рабочий процесс CLI"
 description: "Документация Verum: рабочий процесс CLI."
 locale: "ru"
 canonicalId: "verification/cli-workflow"
-canonicalSha256: "d87da87babf43698"
+canonicalSha256: "a73a2b4987d92038"
 slug: "/ru/docs/verification/cli-workflow"
 ---
 
@@ -74,11 +74,10 @@ verum check [FILE] [OPTIONS]
 ## 3. `verum verify` — флагманская верификация {#3-verum-verify-flagship-verification}
 
 ```bash
-verum verify [TARGET] [OPTIONS]
+verum verify [FILE] [OPTIONS]
 ```
 
-`TARGET` может быть файлом, каталогом (верифицируется рекурсивно) или корнем
-проекта.
+Укажите один исходный файл в аргументе `FILE` или опустите аргумент, чтобы проверить проект в текущем каталоге.
 
 ### Флаги режима (уровень 1: `VerificationLevel`) {#mode-flags-layer-1-verificationlevel}
 
@@ -118,9 +117,9 @@ verum verify [TARGET] [OPTIONS]
 | Флаг                          | Значение                                                      |
 |-------------------------------|---------------------------------------------------------------|
 | `--timeout 60`                | Таймаут на одно обязательство (в секундах). Переопределяет значение стратегии по умолчанию. |
-| `--budget 5m`                 | Общий бюджет времени на весь запуск `verify`.                 |
+| `--budget 5m`                 | Задаёт бюджет проекта (`120s`, `2m`, `1h` или число секунд). При указании `FILE` команда предупреждает, что бюджет не применяется. |
 
-`--budget` задаёт жёсткий лимит времени (отдельного флага `--budget-policy` в CLI нет).
+Запустите `verum verify --budget 5m` из каталога проекта. Начатый запрос к решателю может завершиться после исчерпания бюджета. Время отдельного запроса ограничивает `--timeout`.
 
 ### Контрпримеры {#counterexamples}
 
@@ -130,9 +129,10 @@ verum verify [TARGET] [OPTIONS]
 
 | Флаг                   | Значение                                                                       |
 |------------------------|--------------------------------------------------------------------------------|
-| `--profile`            | Вывести время по функциям в `stderr`.                                          |
+| `--profile`            | Показывает время анализа, подготовки доказательств и верификации. |
 | `--show-cost`          | Вывести стоимость таксономии теорий по обязательствам. (Единственное число — `--show-costs` отклоняется.) |
-| `--profile-obligation` | Таблица разбивки по обязательствам (10 самых медленных обязательств, время в мс + доля в %). Подразумевает `--profile`. |
+| `--profile-obligation` | Включает `--profile` и выводит до десяти самых долгих проверок, включая неудачные попытки. |
+| `--export PATH` | Включает `--profile` и сохраняет отчёт в JSON. Для одного файла используйте `verum verify src/main.vr --export report.json`. |
 
 ### Экспорт {#export}
 
@@ -291,12 +291,10 @@ verum check
 ### 4.2 Полное доказательство перед коммитом {#4-2-pre-commit-full-proof}
 
 ```bash
-verum verify --mode static --timeout 60 \
-             --export target/verify-ci.json
+verum verify src/main.vr --timeout 60 --profile-obligation --export verify-ci.json
 ```
 
-Каждое уточнение и условие `ensures` доказано; краткие контрпримеры при
-сбое; экспорт в JSON для панели мониторинга.
+Выберите для отчёта отдельный путь. Даже если доказательство не прошло проверку, команда может записать JSON. Проверьте код выхода и поле `status` каждого результата.
 
 ### 4.3 Сертификация уровня релиза {#4-3-release-grade-certification}
 
@@ -477,7 +475,7 @@ export-proofs = "target/release/proofs/"
 paths = [ "tests/fixtures/**" ]
 ```
 
-`verum verify --profile release` выбирает блок переопределений `release`;
+`verum verify --verify-profile release` выбирает блок переопределений `release`;
 флаги CLI поверх него переопределяют отдельные параметры.
 
 ---
@@ -521,7 +519,7 @@ paths = [ "tests/fixtures/**" ]
 
 | Симптом                                      | Что попробовать в первую очередь                      |
 |----------------------------------------------|-------------------------------------------------------|
-| «Solver timeout»                             | `--timeout 120` или увеличить общий `--budget`        |
+| «Solver timeout»                             | `--timeout 120` |
 | «Solver returned unknown»                    | `--solver portfolio` (гонка адаптеров решателей)      |
 | «Counterexample not minimal»                 | Никакой флаг это не настраивает; используйте `--interactive` для ручного осмотра |
 | «Verification is slow»                       | `--profile-obligation` для десяти самых медленных, затем `verum smt-stats` |

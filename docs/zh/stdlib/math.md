@@ -5,7 +5,7 @@ description: "分层数学栈 —— libm、线性代数、微积分、张量、
 status: partial
 locale: "zh"
 canonicalId: "stdlib/math"
-canonicalSha256: "6430273165d7d46f"
+canonicalSha256: "34782f4a904daf08"
 slug: "/zh/docs/stdlib/math"
 ---
 
@@ -567,7 +567,7 @@ assert_eq(result[1], words[1]);
 type DiffMode is ReverseMode | ForwardMode | MixedMode { threshold: Float };
 
 DiffMode.auto(input_dim, output_dim) -> DiffMode
-// 当 output_dim / input_dim > 1 时选择 ForwardMode，否则选择 ReverseMode。
+// 当 output_dim > input_dim 时选择 ForwardMode，否则选择 ReverseMode。
 
 type Differentiable is protocol {
     type Tangent;     type Cotangent;

@@ -402,10 +402,10 @@ provides a native proof term. See [Proof-honesty audit](../verification/proof-ho
 
 | Flag | Purpose |
 |------|---------|
-| `--profile` | Per-function timings, bottleneck categories, cache stats; printed at end of run. |
-| `--profile-obligation` | Break each function's time into individual obligations (pre/postconditions, refinements, loop invariants). Implies `--profile`. |
-| `--budget DURATION` | Project-wide wall-clock budget — `120s`, `2m`, `1h`, or bare integer (seconds). Fails the build past the limit. |
-| `--export PATH` | Write profile report as JSON to `PATH`. Implies `--profile`. |
+| `--profile` | Shows how much time analysis, proof preparation and verification each take. |
+| `--profile-obligation` | Enables `--profile` and lists up to ten of the slowest checks, including failed attempts. |
+| `--budget DURATION` | Sets the project time budget (`120s`, `2m`, `1h` or a number of seconds). With `FILE`, the CLI warns and ignores the budget. |
+| `--export PATH` | Enables `--profile` and saves a JSON report. For a single file, use `verum verify src/main.vr --export report.json`. |
 | `--distributed-cache URL` | S3 / Redis shared proof cache (e.g. `s3://bucket/verify-cache`). |
 | `--verify-profile NAME` | Apply `[verify.profiles.<NAME>]` from `verum.toml`. CLI flags still win over the profile. |
 | `--diff GIT_REF` | Only verify functions whose source has changed since the ref (`HEAD~1`, `origin/main`, `abc123`). |

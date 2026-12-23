@@ -4,7 +4,7 @@ title: CLI-Befehle
 description: "Verum-Dokumentation: CLI-Befehle."
 locale: "de"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "979e6e8302d37691"
+canonicalSha256: "96c507b8d3a68975"
 slug: "/de/docs/reference/cli-commands"
 ---
 
@@ -345,8 +345,7 @@ Projekt, wenn `FILE` weggelassen wird). Siehe auch
   Profil überschreibt den Top-Level-Block `[verify]`.
 
 **Budget & Cache**:
-- `--budget <DURATION>` — projektweites Echtzeit-Budget; bei Überschreitung schlägt der Build
-  fehl. Akzeptiert `120s`, `5m`, `1h` oder eine reine Zahl (Sekunden).
+- `--budget <DURATION>` — Legt das Projektbudget fest (`120s`, `2m`, `1h` oder eine Zahl in Sekunden). Bei Angabe von `FILE` warnt die CLI und ignoriert das Budget.
 - `--cache` — befüllt und liest den Festplatten-Beweis-Cache (Standard unter
   `.verum/verify-cache`).
 - `--closure-cache` — aktiviert den inkrementellen Verifikations-Cache pro Theorem
@@ -362,14 +361,11 @@ Projekt, wenn `FILE` weggelassen wird). Siehe auch
 - `--ladder-format <plain|json>` — Ausgabeformat für `--ladder` (Standard `plain`).
 
 **Profiling**:
-- `--profile` — Laufzeiten pro Funktion, Engpasskategorien, Cache-Statistiken,
-  gewichtete Empfehlungen. Am Ende des Laufs ausgegeben.
-- `--profile-obligation` — schlüsselt die Zeit jeder Funktion in einzelne
-  Verifikationsbedingungen (Vorbedingungen, Nachbedingungen, Verfeinerungsprüfungen,
-  Schleifeninvarianten, …) auf. Impliziert `--profile`.
-- `--export <PATH>` — schreibt den Profiling-Bericht als JSON nach `PATH`.
-  Impliziert `--profile`. Gedacht für CI-Trendverfolgung.
-  Führen Sie `verum verify --export report.json` im Projektverzeichnis ohne Angabe einer Quelldatei aus. Prüfen Sie bei einem Theorem zuerst `status`. Der Wert `timeout` steht für ein abgelaufenes Zeitlimit, `interrupted` für einen unterbrochenen Solver und `inconclusive` für ein unentschiedenes Ergebnis. Steht dort `failed` und ist `counterexample` leer, erklärt `diagnostic`, warum der Beweis offen bleibt. Zum Nachvollziehen eines Gegenbeispiels benötigen Sie die Werte aus dem Modell.
+- `--profile` — Zeigt die Dauer von Analyse, Beweisvorbereitung und Verifikation an.
+- `--profile-obligation` — Aktiviert `--profile` und zeigt bis zu zehn der zeitaufwendigsten Prüfungen an, auch fehlgeschlagene Versuche.
+- `--export <PATH>` — Aktiviert `--profile` und speichert einen JSON-Bericht. Verwenden Sie für eine einzelne Datei `verum verify src/main.vr --export report.json`.
+  Bei der Projektprüfung wird jeder Dateibericht unter demselben Pfad gespeichert. Um alle Berichte zu behalten, wählen Sie für jede Quelldatei einen eigenen Ausgabepfad.
+  Prüfen Sie bei einem Theorem zuerst `status`. Der Wert `timeout` steht für ein abgelaufenes Zeitlimit, `interrupted` für einen unterbrochenen Solver und `inconclusive` für ein unentschiedenes Ergebnis. Steht dort `failed` und ist `counterexample` leer, erklärt `diagnostic`, warum der Beweis offen bleibt. Zum Nachvollziehen eines Gegenbeispiels benötigen Sie die Werte aus dem Modell.
 
 **Debugging**:
 - `--dump-smt <DIR>` — schreibt jede erzeugte SMT-LIB-Abfrage heraus, eine Datei pro

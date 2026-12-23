@@ -4,7 +4,7 @@ title: Leistungsoptimierung
 description: "Verum-Dokumentation: Leistungsoptimierung."
 locale: "de"
 canonicalId: "verification/performance"
-canonicalSha256: "70191d1de16c6b49"
+canonicalSha256: "479b6a15f4c4b8d4"
 slug: "/de/docs/verification/performance"
 ---
 
@@ -335,34 +335,15 @@ Cache-Einträge werden invalidiert, wenn:
 
 ### 7.1 `--profile-obligation` {#7-1-profile-obligation}
 
-Die Oberfläche für die Aufschlüsselung je Verpflichtung:
-
 ```bash
-verum verify --profile-obligation src/
+verum verify src/main.vr --profile-obligation --export report.json
 ```
 
-Die Ausgabe enthält den Standard-Profilbericht sowie eine Tabelle
-„Slowest obligations“, sortiert nach Laufzeit (Wall-Clock):
+Wenn einzelne Prüfungen schnell sind, der Befehl aber lange dauert, vergleichen Sie `timings.analysis_secs` (Laden und Typprüfung), `timings.preparation_secs` (Beweisvorbereitung) und `timings.verification_secs` (Verifikation). Die Summe ergibt `total_time_secs`.
 
-```text
-Slowest obligations:
-============================================================
-  obligation                             time (ms)   share %
-  ----------------------------------------------------------------
-  sort.postcondition                       184.2     62.1%
-  sort.loop_inv.inner                       46.7     15.7%
-  sort.pre                                  22.1      7.4%
-  map.get_or.pre                            12.5      4.2%
-  …
-  (… 17 more obligations omitted; pass --export to dump full list)
-```
+Die Verifikationszeit enthält bereits die direkten Solver-Aufrufe für Verträge (`contract_solver_secs`) und Funktionsrümpfe (`body_solver_secs`). Beide Felder stehen unter `timings`. Addieren Sie diese Zeiten nicht erneut zur Gesamtdauer.
 
-Wenn dem Verifier eine Instrumentierung pro Verpflichtung zur
-Verfügung steht (`VerificationReport::add_obligation_timings`
-befüllt), werden Zeilen als `function.obligation` beschriftet —
-z. B. `sort.postcondition`, `sort.loop_inv.inner`. Andernfalls fällt
-die Darstellung auf funktionsgranulare Aggregate zurück (eine Zeile
-pro Funktion).
+Das Terminal zeigt bis zu zehn Zeilen. `timings.obligations` enthält alle erfassten Versuche einschließlich der fehlgeschlagenen. `name` bezeichnet die Prüfung, etwa `sort.ensures[0]` oder `sort.body obligations`, und `secs` ihre Dauer in Sekunden. Fehlen Einzelmessungen, zeigt das Terminal die Gesamtzeiten je Funktion an.
 
 ### 7.2 SMT-Debugging-Seitenkanäle {#7-2-smt-debugging-side-channels}
 

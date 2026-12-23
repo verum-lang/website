@@ -338,8 +338,7 @@ project, when `FILE` is omitted). See also
   profile wins over the top-level `[verify]` block.
 
 **Budget & cache**:
-- `--budget <DURATION>` — project-wide wall-clock budget; build fails
-  past this. Accepts `120s`, `5m`, `1h`, or a bare number (seconds).
+- `--budget <DURATION>` — sets the project time budget (`120s`, `2m`, `1h` or a number of seconds). With `FILE`, the CLI warns and ignores the budget.
 - `--cache` — populate and read the on-disk proof cache (default at
   `.verum/verify-cache`).
 - `--closure-cache` — enable the per-theorem closure-hash incremental
@@ -355,14 +354,11 @@ project, when `FILE` is omitted). See also
 - `--ladder-format <plain|json>` — output format for `--ladder` (default `plain`).
 
 **Profiling**:
-- `--profile` — per-function timings, bottleneck categories, cache
-  stats, ranked recommendations. Printed at end of run.
-- `--profile-obligation` — break each function's time into individual
-  proof obligations (preconditions, postconditions, refinement checks,
-  loop invariants, …). Implies `--profile`.
-- `--export <PATH>` — write the profile report as JSON to `PATH`.
-  Implies `--profile`. Intended for CI trend tracking.
-  Run `verum verify --export report.json` in the project directory without a file argument. For a theorem, read `status` before using `counterexample`. `timeout` means the time budget ran out, `interrupted` means the solver was stopped, and `inconclusive` means the check could not decide the goal. If `failed` has no counterexample, read `diagnostic` to see why the proof remains open. Only a reported model gives inputs to check.
+- `--profile` — shows how much time analysis, proof preparation and verification each take.
+- `--profile-obligation` — enables `--profile` and lists up to ten of the slowest checks, including failed attempts.
+- `--export <PATH>` — enables `--profile` and saves a JSON report. For a single file, use `verum verify src/main.vr --export report.json`.
+  In a project run, each file writes to the same path. To retain separate reports, use a different output path for each `FILE`.
+  For a theorem, read `status` before using `counterexample`. `timeout` means the time budget ran out, `interrupted` means the solver was stopped, and `inconclusive` means the check could not decide the goal. If `failed` has no counterexample, read `diagnostic` to see why the proof remains open. Only a reported model gives inputs to check.
 
 **Debugging**:
 - `--dump-smt <DIR>` — dump every generated SMT-LIB query, one file per

@@ -4,7 +4,7 @@ title: 性能调优
 description: "Verum 文档：性能调优。"
 locale: "zh"
 canonicalId: "verification/performance"
-canonicalSha256: "70191d1de16c6b49"
+canonicalSha256: "479b6a15f4c4b8d4"
 slug: "/zh/docs/verification/performance"
 ---
 
@@ -270,30 +270,15 @@ Verum 在两个层级上缓存 SMT 结果：
 
 ### 7.1 `--profile-obligation` {#7-1-profile-obligation}
 
-逐条义务的耗时分解接口：
-
 ```bash
-verum verify --profile-obligation src/
+verum verify src/main.vr --profile-obligation --export report.json
 ```
 
-输出包含标准性能分析报告，以及按挂钟时间排序的“Slowest obligations（最慢义务）”表：
+如果单项检查很快，但整个命令耗时较长，请比较 `timings.analysis_secs`（加载和类型检查）、`timings.preparation_secs`（证明准备）和 `timings.verification_secs`（验证）。三项之和等于 `total_time_secs`。
 
-```text
-Slowest obligations:
-============================================================
-  obligation                             time (ms)   share %
-  ----------------------------------------------------------------
-  sort.postcondition                       184.2     62.1%
-  sort.loop_inv.inner                       46.7     15.7%
-  sort.pre                                  22.1      7.4%
-  map.get_or.pre                            12.5      4.2%
-  …
-  (… 17 more obligations omitted; pass --export to dump full list)
-```
+验证时间已包含直接调用求解器检查契约（`contract_solver_secs`）和函数体（`body_solver_secs`）的耗时。这两个字段均位于 `timings` 下，再加到总耗时中会造成重复计算。
 
-当验证器具备逐条义务的埋点数据时（已填充 `VerificationReport::add_obligation_timings`），
-各行会标注为 `function.obligation`——例如 `sort.postcondition`、`sort.loop_inv.inner`。
-否则渲染结果将回退到函数粒度的聚合（每个函数一行）。
+终端最多显示 10 条记录。`timings.obligations` 包含所有计时记录，包括失败的检查。`name` 表示检查名称，例如 `sort.ensures[0]` 或 `sort.body obligations`，`secs` 表示耗时，单位为秒。如果没有单项计时记录，终端会按函数显示总耗时。
 
 ### 7.2 SMT 调试侧通道 {#7-2-smt-debugging-side-channels}
 

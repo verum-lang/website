@@ -4,7 +4,7 @@ title: CLI コマンド
 description: "Verum ドキュメント: CLI コマンド。"
 locale: "ja"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "979e6e8302d37691"
+canonicalSha256: "96c507b8d3a68975"
 slug: "/ja/docs/reference/cli-commands"
 ---
 
@@ -242,7 +242,7 @@ Verum の静的解析スイートです。`verum.toml` の `[lint]` ブロック
 - `--verify-profile <NAME>` — `verum.toml` の名前付きプロファイル `[verify.profiles.<NAME>]` を適用します。CLI フラグは依然としてプロファイルに優先し、プロファイルはトップレベルの `[verify]` ブロックに優先します。
 
 **予算とキャッシュ**:
-- `--budget <DURATION>` — プロジェクト全体のウォールクロック予算。これを超過するとビルドは失敗します。`120s`、`5m`、`1h`、または数値のみ（秒）を指定できます。
+- `--budget <DURATION>` — プロジェクトの時間枠を `120s`、`2m`、`1h`、または秒数で指定します。`FILE` を指定した場合は警告が表示され、時間枠は適用されません。
 - `--cache` — ディスク上の証明キャッシュ（デフォルトは `.verum/verify-cache`）への書き込みと読み込みを行います。
 - `--closure-cache` — 定理ごとの閉包ハッシュに基づく増分検証キャッシュを有効にします（デフォルトのルートは `target/.verum_cache/closure-hashes/`）。
 - `--closure-cache-root <PATH>` — 閉包キャッシュのルートディレクトリを上書きします（`--closure-cache` を暗黙的に有効にします）。
@@ -251,10 +251,11 @@ Verum の静的解析スイートです。`verum.toml` の `[lint]` ブロック
 - `--ladder-format <plain|json>` — `--ladder` の出力形式（デフォルトは `plain`）。
 
 **プロファイリング**:
-- `--profile` — 関数ごとの所要時間、ボトルネックカテゴリ、キャッシュ統計、順位付けされた推奨事項を表示します。実行終了時に出力されます。
-- `--profile-obligation` — 各関数の所要時間を個別の証明義務（事前条件、事後条件、篩チェック、ループ不変条件など）に分解します。`--profile` を暗黙的に有効にします。
-- `--export <PATH>` — プロファイルレポートを JSON として `PATH` に書き出します。`--profile` を暗黙的に有効にします。CI の傾向追跡向けです。
-  プロジェクトのディレクトリで、ソースファイルを指定せずに `verum verify --export report.json` を実行します。定理の結果では最初に `status` を確認します。`timeout` は制限時間の超過、`interrupted` はソルバーの中断、`inconclusive` は検証で結論を出せなかったことを示します。`failed` で `counterexample` が空の場合は、`diagnostic` で証明が完了しなかった理由を確認できます。反例の再現にはモデルが示す値を使います。
+- `--profile` — 解析、証明の準備、検証にかかった時間をそれぞれ表示します。
+- `--profile-obligation` — `--profile` を有効にし、失敗した検査も含めて所要時間の長い順に最大 10 件を表示します。
+- `--export <PATH>` — `--profile` を有効にし、レポートを JSON で保存します。単一ファイルの例は `verum verify src/main.vr --export report.json` です。
+  プロジェクトの検証では、各ファイルのレポートが同じパスに書き込まれます。すべてのレポートを残すには、`FILE` ごとに異なる出力先を指定してください。
+  定理の結果では最初に `status` を確認します。`timeout` は制限時間の超過、`interrupted` はソルバーの中断、`inconclusive` は検証で結論を出せなかったことを示します。`failed` で `counterexample` が空の場合は、`diagnostic` で証明が完了しなかった理由を確認できます。反例の再現にはモデルが示す値を使います。
 
 **デバッグ**:
 - `--dump-smt <DIR>` — 生成されたすべての SMT-LIB クエリを、検証義務ごとに 1 ファイル（`<function>-<idx>.smt2`）としてダンプします。検証器自体は引き続き実行され、ダンプは副作用として行われます。ダンプしたクエリは `--check-smt-formula` で再生できます。

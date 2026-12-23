@@ -4,7 +4,7 @@ title: Flujo de trabajo en la CLI
 description: "Documentación de Verum: Flujo de trabajo en la CLI."
 locale: "es"
 canonicalId: "verification/cli-workflow"
-canonicalSha256: "d87da87babf43698"
+canonicalSha256: "a73a2b4987d92038"
 slug: "/es/docs/verification/cli-workflow"
 ---
 
@@ -74,11 +74,10 @@ al descargar obligaciones de prueba.
 ## 3. `verum verify` — verificación insignia {#3-verum-verify-flagship-verification}
 
 ```bash
-verum verify [TARGET] [OPTIONS]
+verum verify [FILE] [OPTIONS]
 ```
 
-`TARGET` puede ser un archivo, un directorio (verificado
-recursivamente) o la raíz de un proyecto.
+Indica un único archivo fuente en `FILE` u omite el argumento para verificar el proyecto del directorio actual.
 
 ### Indicadores de modo (capa 1: `VerificationLevel`) {#mode-flags-layer-1-verificationlevel}
 
@@ -118,9 +117,9 @@ recursivamente) o la raíz de un proyecto.
 | Indicador                     | Significado                                                      |
 |-------------------------------|------------------------------------------------------------------|
 | `--timeout 60`                | Límite de tiempo por obligación (segundos). Sobrescribe el valor predeterminado de la estrategia. |
-| `--budget 5m`                 | Presupuesto de tiempo total para toda la ejecución de `verify`.  |
+| `--budget 5m`                 | Establece el presupuesto del proyecto (`120s`, `2m`, `1h` o un número de segundos). Si se indica `FILE`, la CLI avisa de que el presupuesto no se aplicará. |
 
-`--budget` impone un límite estricto de tiempo de reloj (no existe un indicador CLI `--budget-policy` independiente).
+Ejecuta `verum verify --budget 5m` en el directorio del proyecto. Una consulta en curso puede terminar después de que se agote el presupuesto. Usa `--timeout` para limitar el tiempo de cada consulta.
 
 ### Contraejemplos {#counterexamples}
 
@@ -130,9 +129,10 @@ Véase también [Contraejemplos](./counterexamples.md). La generación de contra
 
 | Indicador              | Significado                                                                        |
 |------------------------|------------------------------------------------------------------------------------|
-| `--profile`            | Emite el tiempo por función a stderr.                                              |
+| `--profile`            | Muestra el tiempo dedicado al análisis, a la preparación de las pruebas y a la verificación. |
 | `--show-cost`          | Emite el costo de taxonomía de teorías por obligación. (En singular — `--show-costs` se rechaza.) |
-| `--profile-obligation` | Tabla de desglose por obligación (las 10 obligaciones más lentas, tiempo en ms + porcentaje). Implica `--profile`. |
+| `--profile-obligation` | Activa `--profile` y muestra hasta diez de las comprobaciones más lentas, incluidas las fallidas. |
+| `--export PATH` | Activa `--profile` y guarda un informe JSON. Para un solo archivo, usa `verum verify src/main.vr --export report.json`. |
 
 ### Exportación {#export}
 
@@ -299,12 +299,10 @@ límite de tiempo de 3 s cada uno.
 ### 4.2 Prueba completa previa al commit {#4-2-pre-commit-full-proof}
 
 ```bash
-verum verify --mode static --timeout 60 \
-             --export target/verify-ci.json
+verum verify src/main.vr --timeout 60 --profile-obligation --export verify-ci.json
 ```
 
-Cada refinamiento + cláusula `ensures` demostrada; contraejemplos breves
-en caso de fallo; exportación JSON para el panel de control.
+Elige una ruta independiente para el informe. La CLI puede guardar el JSON incluso si falla una prueba. Comprueba el código de salida y el campo `status` de cada resultado.
 
 ### 4.3 Certificación de grado de lanzamiento {#4-3-release-grade-certification}
 
@@ -487,7 +485,7 @@ export-proofs = "target/release/proofs/"
 paths = [ "tests/fixtures/**" ]
 ```
 
-`verum verify --profile release` selecciona el bloque de sobrescritura
+`verum verify --verify-profile release` selecciona el bloque de sobrescritura
 `release`; los indicadores de la CLI encima de este sobrescriben ajustes
 individuales.
 
@@ -534,7 +532,7 @@ Los indicadores de esta tabla son aceptados por la CLI.
 
 | Síntoma                                      | Qué probar primero                                    |
 |----------------------------------------------|--------------------------------------------------------|
-| «Solver timeout»                             | `--timeout 120`, o aumentar el `--budget` de toda la ejecución |
+| «Solver timeout»                             | `--timeout 120` |
 | «Solver returned unknown»                    | `--solver portfolio` (carrera entre adaptadores de solucionador) |
 | «Counterexample not minimal»                 | Ningún indicador ajusta esto; `--interactive` para inspeccionarlo manualmente |
 | «Verification is slow»                       | `--profile-obligation` para las diez más lentas y luego `verum smt-stats` |

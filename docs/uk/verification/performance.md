@@ -4,7 +4,7 @@ title: Налаштування продуктивності
 description: "Документація Verum: налаштування продуктивності."
 locale: "uk"
 canonicalId: "verification/performance"
-canonicalSha256: "70191d1de16c6b49"
+canonicalSha256: "479b6a15f4c4b8d4"
 slug: "/uk/docs/verification/performance"
 ---
 
@@ -324,33 +324,15 @@ Verum кешує результати SMT на двох рівнях:
 
 ### 7.1 `--profile-obligation` {#7-1-profile-obligation}
 
-Інтерфейс деталізації за кожним зобов’язанням:
-
 ```bash
-verum verify --profile-obligation src/
+verum verify src/main.vr --profile-obligation --export report.json
 ```
 
-Вивід містить стандартний звіт профілю плюс таблицю «Найповільніші
-зобов’язання», відсортовану за астрономічним часом:
+Якщо окремі перевірки швидкі, а команда працює довго, порівняйте `timings.analysis_secs` (завантаження й перевірка типів), `timings.preparation_secs` (підготовка доведень) і `timings.verification_secs` (верифікація). Їхня сума дорівнює `total_time_secs`.
 
-```text
-Slowest obligations:
-============================================================
-  obligation                             time (ms)   share %
-  ----------------------------------------------------------------
-  sort.postcondition                       184.2     62.1%
-  sort.loop_inv.inner                       46.7     15.7%
-  sort.pre                                  22.1      7.4%
-  map.get_or.pre                            12.5      4.2%
-  …
-  (… 17 more obligations omitted; pass --export to dump full list)
-```
+Час верифікації вже охоплює прямі виклики розв’язувача для контрактів (`contract_solver_secs`) і тіл функцій (`body_solver_secs`). Обидва поля містяться в `timings`. Повторно додавати їх до підсумку не потрібно.
 
-Коли верифікатор має доступну інструментацію на рівні зобов’язань
-(заповнено `VerificationReport::add_obligation_timings`), рядки
-позначаються як `function.obligation` — наприклад, `sort.postcondition`,
-`sort.loop_inv.inner`. Інакше відображення відкочується до агрегатів на
-рівні функцій (один рядок на функцію).
+Термінал показує до десяти рядків. У `timings.obligations` зберігаються всі виміряні спроби, зокрема й невдалі. Поле `name` позначає перевірку, наприклад `sort.ensures[0]` або `sort.body obligations`, а `secs` містить її тривалість у секундах. Якщо окремих вимірів немає, термінал показує підсумки за функціями.
 
 ### 7.2 Побічні канали налагодження SMT {#7-2-smt-debugging-side-channels}
 

@@ -5,7 +5,7 @@ description: "Geschichteter Mathematik-Stack — libm, linalg, Analysis, Tensore
 status: partial
 locale: "de"
 canonicalId: "stdlib/math"
-canonicalSha256: "6430273165d7d46f"
+canonicalSha256: "34782f4a904daf08"
 slug: "/de/docs/stdlib/math"
 ---
 
@@ -887,7 +887,7 @@ Intrinsiken.
 type DiffMode is ReverseMode | ForwardMode | MixedMode { threshold: Float };
 
 DiffMode.auto(input_dim, output_dim) -> DiffMode
-// Wählt ForwardMode, wenn output_dim / input_dim > 1, sonst ReverseMode.
+// Wählt ForwardMode, wenn output_dim > input_dim, sonst ReverseMode.
 
 type Differentiable is protocol {
     type Tangent;     type Cotangent;

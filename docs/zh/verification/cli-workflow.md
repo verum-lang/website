@@ -4,7 +4,7 @@ title: "CLI 工作流"
 description: "Verum 文档：CLI 工作流。"
 locale: "zh"
 canonicalId: "verification/cli-workflow"
-canonicalSha256: "d87da87babf43698"
+canonicalSha256: "a73a2b4987d92038"
 slug: "/zh/docs/verification/cli-workflow"
 ---
 
@@ -67,10 +67,10 @@ verum check [FILE] [OPTIONS]
 ## 3. `verum verify` — 旗舰验证命令 {#3-verum-verify-flagship-verification}
 
 ```bash
-verum verify [TARGET] [OPTIONS]
+verum verify [FILE] [OPTIONS]
 ```
 
-`TARGET` 可以是单个文件、目录（递归验证）或项目根目录。
+用 `FILE` 指定一个源文件，省略该参数时会验证当前目录中的项目。
 
 ### 模式标志（第 1 层：`VerificationLevel`） {#mode-flags-layer-1-verificationlevel}
 
@@ -110,9 +110,9 @@ verum verify [TARGET] [OPTIONS]
 | 标志                     | 含义                                                         |
 |--------------------------|---------------------------------------------------------------|
 | `--timeout 60`           | 单个义务的超时时间（秒）。覆盖策略默认值。                    |
-| `--budget 5m`            | 整次 `verify` 运行的总时间预算。                              |
+| `--budget 5m`            | 设置项目时间预算，可用 `120s`、`2m`、`1h` 或纯数字表示秒数。指定 `FILE` 时，命令会发出警告并忽略预算。 |
 
-`--budget` 强制执行硬性挂钟时间预算（CLI 中不存在单独的 `--budget-policy` 标志）。
+在项目目录中运行 `verum verify --budget 5m`。预算耗尽后，正在执行的查询仍可能继续运行。可用 `--timeout` 限制每次查询的时间。
 
 ### 反例 {#counterexamples}
 
@@ -122,9 +122,10 @@ verum verify [TARGET] [OPTIONS]
 
 | 标志                  | 含义                                                                           |
 |-----------------------|--------------------------------------------------------------------------------|
-| `--profile`           | 向 stderr 输出按函数粒度的耗时。                                               |
+| `--profile`           | 分别显示分析、证明准备和验证所用的时间。 |
 | `--show-cost`         | 输出每个义务的理论分类开销。（单数形式——`--show-costs` 会被拒绝。）          |
-| `--profile-obligation` | 按义务分解的明细表（最慢的 10 个义务，耗时 ms + 占比 %）。隐含启用 `--profile`。|
+| `--profile-obligation` | 启用 `--profile`，按耗时从长到短列出最多 10 项检查，包括失败的检查。 |
+| `--export PATH` | 启用 `--profile` 并保存 JSON 报告。检查单个文件时可运行 `verum verify src/main.vr --export report.json`。 |
 
 ### 导出 {#export}
 
@@ -261,11 +262,10 @@ verum check
 ### 4.2 提交前完整证明 {#4-2-pre-commit-full-proof}
 
 ```bash
-verum verify --mode static --timeout 60 \
-             --export target/verify-ci.json
+verum verify src/main.vr --timeout 60 --profile-obligation --export verify-ci.json
 ```
 
-验证每一个精化与 ensures 子句；失败时给出简短反例；导出 JSON 供看板使用。
+请将报告保存到与源文件不同的路径。即使证明失败，也可能生成 JSON。请检查退出码和每项结果的 `status`。
 
 ### 4.3 发布级认证 {#4-3-release-grade-certification}
 
@@ -431,7 +431,7 @@ export-proofs = "target/release/proofs/"
 paths = [ "tests/fixtures/**" ]
 ```
 
-`verum verify --profile release` 会选用 `release` 覆盖配置块；在此之上传递的 CLI 标志则会覆盖各个单独设置。
+`verum verify --verify-profile release` 会选用 `release` 覆盖配置块；在此之上传递的 CLI 标志则会覆盖各个单独设置。
 
 ---
 
@@ -462,7 +462,7 @@ paths = [ "tests/fixtures/**" ]
 
 | 症状                                         | 首要尝试方案                                          |
 |----------------------------------------------|--------------------------------------------------------|
-| “Solver timeout”（求解器超时）               | `--timeout 120`，或提高整次运行的 `--budget`           |
+| “Solver timeout”（求解器超时）               | `--timeout 120` |
 | “Solver returned unknown”（求解器返回 unknown） | `--solver portfolio`（跨求解器适配器竞速）           |
 | “Counterexample not minimal”（反例未最小化）| 没有标志可调优此项；使用 `--interactive` 手动检查     |
 | “Verification is slow”（验证速度慢）         | 用 `--profile-obligation` 查看最慢的十个，再运行 `verum smt-stats` |

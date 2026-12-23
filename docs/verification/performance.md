@@ -319,34 +319,15 @@ Cache entries are invalidated when:
 
 ### 7.1 `--profile-obligation`
 
-The per-obligation breakdown surface:
-
 ```bash
-verum verify --profile-obligation src/
+verum verify src/main.vr --profile-obligation --export report.json
 ```
 
-Output includes the standard profile report plus a
-"Slowest obligations" table sorted by wall-clock time:
+If individual checks are fast but the command is slow, compare `timings.analysis_secs` (loading and type checking), `timings.preparation_secs` (proof setup) and `timings.verification_secs` (checking). Together they account for `total_time_secs`.
 
-```text
-Slowest obligations:
-============================================================
-  obligation                             time (ms)   share %
-  ----------------------------------------------------------------
-  sort.postcondition                       184.2     62.1%
-  sort.loop_inv.inner                       46.7     15.7%
-  sort.pre                                  22.1      7.4%
-  map.get_or.pre                            12.5      4.2%
-  …
-  (… 17 more obligations omitted; pass --export to dump full list)
-```
+The verification phase includes direct solver calls for contracts (`contract_solver_secs`) and function bodies (`body_solver_secs`). Both fields are under `timings`. Adding them to the total would count that time twice.
 
-When the verifier has per-obligation instrumentation
-available (`VerificationReport::add_obligation_timings`
-populated), rows are labelled `function.obligation` —
-e.g. `sort.postcondition`, `sort.loop_inv.inner`. Otherwise
-the rendering falls back to function-granular aggregates
-(one row per function).
+The terminal shows up to ten rows. `timings.obligations` contains all recorded attempts, including failures. Each `name` identifies a check such as `sort.ensures[0]` or `sort.body obligations`, and `secs` gives its duration. If no individual checks were recorded, the terminal falls back to function totals.
 
 ### 7.2 SMT debugging side channels
 

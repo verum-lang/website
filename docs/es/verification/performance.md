@@ -4,7 +4,7 @@ title: Ajuste de rendimiento
 description: "Documentación de Verum: Ajuste de rendimiento."
 locale: "es"
 canonicalId: "verification/performance"
-canonicalSha256: "70191d1de16c6b49"
+canonicalSha256: "479b6a15f4c4b8d4"
 slug: "/es/docs/verification/performance"
 ---
 
@@ -242,28 +242,15 @@ Las entradas de caché se invalidan cuando:
 
 ### 7.1 `--profile-obligation` {#7-1-profile-obligation}
 
-La superficie de desglose por obligación:
-
 ```bash
-verum verify --profile-obligation src/
+verum verify src/main.vr --profile-obligation --export report.json
 ```
 
-La salida incluye el informe de perfilado estándar más una tabla «Slowest obligations» ordenada por tiempo de reloj de pared:
+Si las comprobaciones individuales son rápidas pero el comando tarda mucho, compara `timings.analysis_secs` (carga y comprobación de tipos), `timings.preparation_secs` (preparación de las pruebas) y `timings.verification_secs` (verificación). Su suma equivale a `total_time_secs`.
 
-```text
-Slowest obligations:
-============================================================
-  obligation                             time (ms)   share %
-  ----------------------------------------------------------------
-  sort.postcondition                       184.2     62.1%
-  sort.loop_inv.inner                       46.7     15.7%
-  sort.pre                                  22.1      7.4%
-  map.get_or.pre                            12.5      4.2%
-  …
-  (… 17 more obligations omitted; pass --export to dump full list)
-```
+La verificación ya incluye las llamadas directas al solucionador para los contratos (`contract_solver_secs`) y los cuerpos de las funciones (`body_solver_secs`). Ambos campos están en `timings`. Sumarlos al total duplicaría ese tiempo.
 
-Cuando el verificador dispone de instrumentación por obligación (`VerificationReport::add_obligation_timings` poblado), las filas se etiquetan como `function.obligation` —p. ej., `sort.postcondition`, `sort.loop_inv.inner`. De lo contrario, la presentación recurre a agregados con granularidad de función (una fila por función).
+La terminal muestra hasta diez filas. `timings.obligations` incluye todos los intentos registrados, incluso los fallidos. `name` identifica la comprobación, por ejemplo `sort.ensures[0]` o `sort.body obligations`, y `secs` indica su duración en segundos. Si no hay mediciones individuales, la terminal muestra los totales por función.
 
 ### 7.2 Canales laterales de depuración SMT {#7-2-smt-debugging-side-channels}
 

@@ -4,7 +4,7 @@ title: CLI
 description: "Verum-Dokumentation: CLI."
 locale: "de"
 canonicalId: "tooling/cli"
-canonicalSha256: "223314d0e125d79d"
+canonicalSha256: "7b764ea873907fff"
 slug: "/de/docs/tooling/cli"
 ---
 
@@ -404,10 +404,10 @@ liefert einen nativen Beweisterm. Siehe [Proof-Honesty-Audit](../verification/pr
 
 | Flag | Zweck |
 |------|---------|
-| `--profile` | Laufzeiten pro Funktion, Engpasskategorien, Cache-Statistiken; Ausgabe am Ende des Laufs. |
-| `--profile-obligation` | Schlüsselt die Zeit jeder Funktion in einzelne Verpflichtungen auf (Vor-/Nachbedingungen, Verfeinerungen, Schleifeninvarianten). Impliziert `--profile`. |
-| `--budget DURATION` | Projektweites Echtzeit-Budget — `120s`, `2m`, `1h` oder bloße Ganzzahl (Sekunden). Lässt den Build bei Überschreitung fehlschlagen. |
-| `--export PATH` | Schreibt den Profilbericht als JSON nach `PATH`. Impliziert `--profile`. |
+| `--profile` | Zeigt die Dauer von Analyse, Beweisvorbereitung und Verifikation an. |
+| `--profile-obligation` | Aktiviert `--profile` und zeigt bis zu zehn der zeitaufwendigsten Prüfungen an, auch fehlgeschlagene Versuche. |
+| `--budget DURATION` | Legt das Projektbudget fest (`120s`, `2m`, `1h` oder eine Zahl in Sekunden). Bei Angabe von `FILE` warnt die CLI und ignoriert das Budget. |
+| `--export PATH` | Aktiviert `--profile` und speichert einen JSON-Bericht. Verwenden Sie für eine einzelne Datei `verum verify src/main.vr --export report.json`. |
 | `--distributed-cache URL` | Gemeinsamer S3- / Redis-Beweiscache (z. B. `s3://bucket/verify-cache`). |
 | `--verify-profile NAME` | Wendet `[verify.profiles.<NAME>]` aus `verum.toml` an. CLI-Flags haben weiterhin Vorrang vor dem Profil. |
 | `--diff GIT_REF` | Verifiziert nur Funktionen, deren Quelltext sich seit der Referenz geändert hat (`HEAD~1`, `origin/main`, `abc123`). |

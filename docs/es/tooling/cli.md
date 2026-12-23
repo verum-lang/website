@@ -4,7 +4,7 @@ title: CLI
 description: "Documentación de Verum: CLI."
 locale: "es"
 canonicalId: "tooling/cli"
-canonicalSha256: "223314d0e125d79d"
+canonicalSha256: "7b764ea873907fff"
 slug: "/es/docs/tooling/cli"
 ---
 
@@ -436,10 +436,10 @@ proporcionan un término de prueba nativo. Consulta
 
 | Indicador | Propósito |
 |-----------|-----------|
-| `--profile` | Tiempos por función, categorías de cuello de botella, estadísticas de caché; impreso al final de la ejecución. |
-| `--profile-obligation` | Desglosa el tiempo de cada función en obligaciones individuales (pre/postcondiciones, refinamientos, invariantes de bucle). Implica `--profile`. |
-| `--budget DURATION` | Presupuesto de tiempo real para todo el proyecto: `120s`, `2m`, `1h` o entero sin unidad (segundos). Hace fallar la compilación si se supera el límite. |
-| `--export PATH` | Escribe el informe de perfilado como JSON en `PATH`. Implica `--profile`. |
+| `--profile` | Muestra el tiempo dedicado al análisis, a la preparación de las pruebas y a la verificación. |
+| `--profile-obligation` | Activa `--profile` y muestra hasta diez de las comprobaciones más lentas, incluidas las fallidas. |
+| `--budget DURATION` | Establece el presupuesto del proyecto (`120s`, `2m`, `1h` o un número de segundos). Si se indica `FILE`, la CLI avisa de que el presupuesto no se aplicará. |
+| `--export PATH` | Activa `--profile` y guarda un informe JSON. Para un solo archivo, usa `verum verify src/main.vr --export report.json`. |
 | `--distributed-cache URL` | Caché de pruebas compartida S3 / Redis (p. ej. `s3://bucket/verify-cache`). |
 | `--verify-profile NAME` | Aplica `[verify.profiles.<NAME>]` de `verum.toml`. Los indicadores de CLI siguen prevaleciendo sobre el perfil. |
 | `--diff GIT_REF` | Solo verifica las funciones cuyo código fuente haya cambiado desde la referencia (`HEAD~1`, `origin/main`, `abc123`). |

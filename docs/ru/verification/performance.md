@@ -4,7 +4,7 @@ title: "Настройка производительности"
 description: "Документация Verum: настройка производительности верификации."
 locale: "ru"
 canonicalId: "verification/performance"
-canonicalSha256: "70191d1de16c6b49"
+canonicalSha256: "479b6a15f4c4b8d4"
 slug: "/ru/docs/verification/performance"
 ---
 
@@ -328,34 +328,15 @@ Verum кэширует результаты SMT на двух уровнях:
 
 ### 7.1 `--profile-obligation` {#7-1-profile-obligation}
 
-Интерфейс разбивки по отдельным обязательствам:
-
 ```bash
-verum verify --profile-obligation src/
+verum verify src/main.vr --profile-obligation --export report.json
 ```
 
-Вывод включает стандартный отчёт профиля и таблицу
-«Slowest obligations», отсортированную по астрономическому времени:
+Если отдельные проверки проходят быстро, а команда работает долго, сравните `timings.analysis_secs` (загрузка и проверка типов), `timings.preparation_secs` (подготовка доказательств) и `timings.verification_secs` (верификация). Их сумма равна `total_time_secs`.
 
-```text
-Slowest obligations:
-============================================================
-  obligation                             time (ms)   share %
-  ----------------------------------------------------------------
-  sort.postcondition                       184.2     62.1%
-  sort.loop_inv.inner                       46.7     15.7%
-  sort.pre                                  22.1      7.4%
-  map.get_or.pre                            12.5      4.2%
-  …
-  (… 17 more obligations omitted; pass --export to dump full list)
-```
+Время верификации уже включает прямые вызовы решателя для контрактов (`contract_solver_secs`) и тел функций (`body_solver_secs`). Оба поля находятся в `timings`. Прибавлять их к итогу повторно не нужно.
 
-Когда у верификатора доступна инструментация по отдельным
-обязательствам (заполнен `VerificationReport::add_obligation_timings`),
-строки помечаются как `function.obligation` — например,
-`sort.postcondition`, `sort.loop_inv.inner`. В противном случае
-вывод откатывается к агрегации на уровне функций (по одной строке на
-функцию).
+В терминале видно до десяти строк. В `timings.obligations` сохраняются все замеренные попытки, включая неудачные. Поле `name` указывает проверку, например `sort.ensures[0]` или `sort.body obligations`, а `secs` содержит её длительность в секундах. Если отдельных замеров нет, в терминале выводятся итоги по функциям.
 
 ### 7.2 Побочные каналы отладки SMT {#7-2-smt-debugging-side-channels}
 

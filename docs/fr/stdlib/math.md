@@ -5,7 +5,7 @@ description: "Pile mathématique en couches — libm, algèbre linéaire, calcul
 status: partial
 locale: "fr"
 canonicalId: "stdlib/math"
-canonicalSha256: "6430273165d7d46f"
+canonicalSha256: "34782f4a904daf08"
 slug: "/fr/docs/stdlib/math"
 ---
 
@@ -836,7 +836,7 @@ périphérique.
 type DiffMode is ReverseMode | ForwardMode | MixedMode { threshold: Float };
 
 DiffMode.auto(input_dim, output_dim) -> DiffMode
-// Choisit ForwardMode lorsque output_dim / input_dim > 1, sinon ReverseMode.
+// Choisit ForwardMode lorsque output_dim > input_dim, sinon ReverseMode.
 
 type Differentiable is protocol {
     type Tangent;     type Cotangent;
