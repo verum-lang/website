@@ -81,6 +81,26 @@ intrinsic dimensions. Decorative covers on English articles are shared
 across languages. If the image adds information, include an `alt` field
 inside `cover` in every language.
 
+### Check the engineering series
+
+Keep Verum, shell, TOML and diff blocks identical in each translation.
+The blog gate compares them in reading order, including nested examples.
+After reviewing the source, repeat the experiments with a built Verum CLI.
+Run this separately from the website build. It executes the Verum examples
+from the English articles in isolated temporary directories.
+
+```sh
+VERUM_BIN=/path/to/verum VERUM_SOURCE_REPLAY=/path/to/verum-source-replay node scripts/check-blog-examples.mjs
+```
+
+The runner checks both the normal cases and the intentional failures.
+If the worker is omitted, it reports that the proof replay was skipped.
+For a full editorial review, supply both tools. The examples use the
+interpreter, the verifier and the architecture checker. They exercise
+an in-memory recovery model without writing to a database.
+
+### Blog index
+
 The Lumen layout builds the HTML cards from the localized public articles. It puts the latest publication first, breaking ties by
 URL. Link each article back to its localized blog index. Keep the matching Markdown links in each localized blog index for readers of Markdown and the agent export. The publication suite verifies their order.
 

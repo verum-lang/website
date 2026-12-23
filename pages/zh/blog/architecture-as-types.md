@@ -1,33 +1,132 @@
 ---
 id: "page:/zh/blog/architecture-as-types"
 slug: "/zh/blog/architecture-as-types"
-title: "一次写入何时才算完成？"
-description: "Verum 的架构类型可以发现意外引入的网络调用。要知道已确认保存的第 42 版能否经受断电，还得在提交前后分别模拟故障。"
+title: "缓存里是第 42 版，重启后还剩什么？"
+description: "在 Verum 测试中移动一行代码，让程序提前确认写入成功。再试着只丢掉请求键，看看为什么一次重试就会创建第 43 版。"
 publishedAt: "2026-04-25"
 authors: ["Verum 团队"]
-tags: ["architecture", "ats-v", "cve", "types", "llm", "verification"]
+tags: ["architecture", "ats-v", "testing", "recovery"]
 locale: "zh"
 canonicalId: "page:/blog/architecture-as-types"
-canonicalSha256: "81df8504bd808143"
+canonicalSha256: "067be108e9dd1c08"
 ---
 
-# 一次写入何时才算完成？ {#architecture-as-types-contracts-that-survive-agent-written-changes}
+# 缓存里是第 42 版，重启后还剩什么？ {#architecture-as-types-contracts-that-survive-agent-written-changes}
 
 [Verum 工程博客](/zh/blog) · 2 / 3 · *发布于 2026-04-25 · Verum 团队*
 
-客户端显示“第 42 版已保存”。刷新页面，读到的仍是第 42 版。随后服务器断电。服务恢复后，同一个客户端读到的却是第 41 版。
+```text
+queued cache=42 recovered=41 ack=true
+```
 
-为了缩短保存时的等待时间，AI 智能体让请求处理函数提前返回成功，省去了等待数据库确认事务已持久化的时间。处理函数和测试都从同一个缓存读取数据。连测试也跑得更快了。
+这行输出来自一次失败的 Verum 测试。客户端已经收到第 42 版保存成功的确认。通过缓存读取，拿到的也会是第 42 版。可如果只能读取已提交的那行数据，拿到的就是第 41 版。
 
-## 服务向客户端承诺了什么？ {#start-with-questions-the-system-must-answer}
+只需移动一行代码，就能造成这样的差异。我们先把确认写入的时机从提交后移到提交前。再试另一处改动，让文档得以保留，却丢掉处理重试所需的信息。整个实验都在内存中运行，每次中断后保留哪些状态，由我们明确指定。
 
-假设只有一个客户端能修改这份文档。磁盘上存着第 41 版。客户端发送新的内容，随请求带上键 `k`，之后再也没有人编辑文档。**一旦客户端收到第 42 版保存成功的回复，服务恢复后，新接入的读者就必须能以版本号 42 读到与原请求逐字节相同的内容。** 这里假定存储系统能兑现其持久性承诺，断电后仍会保留已提交的数据。
+## 我们向客户端承诺了什么？ {#start-with-questions-the-system-must-answer}
 
-客户端也可能等到超时。仅凭超时无法判断事务是否已经提交。我们约定，如果事务已经提交，用同一个键 `k` 和相同的字节重试，服务必须返回原来的版本号。如果键相同而内容不同，服务必须拒绝请求。
+设有一份文档，只有一个进程负责写入。第 41 版的正文是 `"red"`。一个键为 7 的请求要求将正文改为 `"blue"`。此后没有其他编辑操作。我们有三项要求。
 
-## 编译器能看到什么？ {#what-the-compiler-actually-checks}
+- 客户端一旦收到成功响应，故障恢复后就必须能读到第 42 版，正文为 `"blue"`。
+- 如果请求已经提交，但客户端没有收到响应，用相同的键和正文重试时，必须复用第 42 版。如果键相同而内容不同，就必须报告冲突。
+- 如果处理过程没有中断，客户端就必须实际收到响应。否则，只要始终不回复，就能轻易满足第一项要求。
 
-架构类型能帮我们区分执行写入所需的权限和写入方对外作出的承诺。发布模块需要向版本数据库写入数据。要先检查这项声明，`publisher.vr` 文件只需包含以下内容。
+在模型中，版本号、请求键和正文通过一次原子操作一起提交。缓存保存准备写入的那行数据。模拟中断后，写入方只保留 `saved`。客户端用 `ack` 单独记录自己是否收到了成功响应。即使写入方发生故障，也无法抹去客户端已经收到的承诺。
+
+## 在写入过程中的三个位置模拟中断 {#architectural-analysis-has-a-model-boundary}
+
+在空目录下创建 `tests/recovery.vr`。每次调用 `probe`，都要看一下如果写入在此处中断，通过两种途径读取数据会分别得到什么。随后程序继续执行，这样一次运行就能检查下一个中断点。处理重试的函数只接收中断后保留下来的那行数据和本次请求，返回值说明下一步该怎么做。
+
+```verum
+type Row is { version: Int, key: Int, body: Text };
+type Plan is Append(Int) | Reuse(Int) | Conflict;
+
+fn retry(saved: Row, key: Int, body: Text) -> Plan {
+    if saved.key != key {
+        Plan.Append(saved.version + 1)
+    } else if saved.body == body {
+        Plan.Reuse(saved.version)
+    } else {
+        Plan.Conflict
+    }
+}
+
+fn probe(point: Text, cache: Row, saved: Row, ack: Bool) {
+    let warm = cache.version;
+    let cold = saved.version;
+    print(f"{point} cache={warm} recovered={cold} ack={ack}");
+    assert(warm == 42);
+    if ack {
+        assert(cold == 42);
+        assert(saved.body == "blue");
+    }
+}
+
+fn main() {
+    let mut saved = Row { version: 41, key: 6, body: "red" };
+    let cache = Row { version: 42, key: 7, body: "blue" };
+    let mut ack = false;
+
+    probe("queued", cache, saved, ack);
+    assert(retry(saved, 7, "blue") is Plan.Append(42));
+
+    saved = cache;
+    probe("committed", cache, saved, ack);
+    assert(retry(saved, 7, "blue") is Plan.Reuse(42));
+    assert(retry(saved, 7, "red") is Plan.Conflict);
+
+    ack = true;
+    probe("delivered", cache, saved, ack);
+    assert(ack);
+}
+```
+
+```sh
+verum check tests/recovery.vr
+verum run --interp tests/recovery.vr
+```
+
+解释器输出三行后正常退出。
+
+```text
+queued cache=42 recovered=41 ack=false
+committed cache=42 recovered=42 ack=false
+delivered cache=42 recovered=42 ack=true
+```
+
+比较前两行。对正在等待响应的客户端来说，两种情况看起来一样。对从缓存读取数据的一方来说也是如此。但重试时要做的事不同。提交前需要新增第 42 版，提交后则要复用已有的第 42 版。测试如果只检查重试返回的版本号，就可能漏掉这个区别。所以断言既要检查变体，也要检查它携带的值，区分 `Append(42)` 和 `Reuse(42)`。
+
+## 为什么读缓存会让人误以为写入成功 {#three-axes-three-different-obligations}
+
+把 `ack = true;` 从 `main` 末尾移到 `probe("queued", cache, saved, ack);` 的正前方。保留后面的两次探测，重新运行刚才的命令。
+
+代码依然能通过 `check`。解释器打印本文开头的那行输出，然后以退出码 1 结束。对 `warm` 的断言通过了。由于 `cold` 仍然是 41，`if ack` 中的第一条断言失败。恰好在这段时间内，一旦发生故障，客户端手里的成功响应就可能还在，而确认已保存的数据却丢了。
+
+要把这个例子保留为[项目测试](/zh/docs/tooling/testing)，请在与 `tests` 目录同级的位置创建 `Verum.toml` 文件。
+
+```toml
+[cog]
+name = "recovery"
+version = "0.1.0"
+```
+
+```sh
+verum test --interp --test-threads 1
+```
+
+测试运行器把整个文件识别为一项测试。提前回复时，它会报告 `probe` 中的失败。把那行代码移回原位，再跑一次测试，报告中应该有一项通过。如果缺少清单文件，测试运行器会在查找测试时停止，程序根本不会运行。
+
+## 只丢掉请求键 {#audit-reports-are-structured-evidence-not-a-blanket-verdict}
+
+从能通过测试的版本开始，把 `saved = cache;` 换成 `saved = Row { version: 42, key: 6, body: "blue" };`。重新运行解释器。前两行输出与测试通过时完全相同，但这次期望得到 `Reuse(42)` 的断言失败了。
+
+中断后保留下来的那行数据里存着上一次请求的键。键为 7 的请求再次到达时，`retry` 会进入第一个分支，给出 `Append(43)`。即使重新从存储中读取数据，只核对版本号和正文也察觉不到请求键已经丢失。这就是要把请求记录和处理结果一起提交的原因。
+
+恢复原来的赋值语句，试着把 `ack = true;` 整行删掉。三次 `probe` 调用都能顺利结束，最后的 `assert(ack)` 却会失败。这条断言检查的是这段程序中正常完成写入的那条执行路径。要验证真实客户端的等待时间是否有上限，还需要单独测试。
+
+## 架构声明能说明什么？ {#what-the-compiler-actually-checks}
+
+前面两处改动分别涉及操作顺序和一行数据的内容。做这两处改动都无需改变写入权限。要了解[架构类型](/zh/docs/architecture-types/primitives)能检查到哪里，请把下面的声明单独保存为 `publisher.vr`。
 
 ```verum
 @arch_module(
@@ -37,57 +136,18 @@ canonicalSha256: "81df8504bd808143"
 module example.publisher;
 ```
 
-Verum 的架构类型系统（ATS-V）把这项要求记在模块的 `Shape` 中。[参考手册](/zh/docs/architecture-types/primitives)和[类型声明](https://github.com/verum-lang/verum/blob/main/core/architecture/types.vr)区分了模块自身需要的能力和它向外部提供的能力。省略 `requires` 表示没有指定这项约束。显式写成 `requires = []` 则禁止使用受这份清单约束的任何能力。
-
-假设有人在辅助函数里加了一条 HTTP 通知。编译时，[架构分析器](https://github.com/verum-lang/verum/blob/main/crates/verum_compiler/src/pipeline/ats_v_phase.rs)沿本地调用链追踪能识别的操作，也会利用已有的导入函数摘要。按照上面的清单，一旦检测到对外发送的 HTTP 请求，它就会给出 `CapabilityEscalation` 警告。外部库里的调用可能逃过分析。至于把成功回复提前，原来的权限就够了。
-
-## 对发布模块做三项检查 {#three-axes-three-different-obligations}
-
-分别尝试下面三项改动。每一项都对应[不同的检查](/zh/docs/architecture-types/orthogonality)。
-
-| 改动 | 在哪里发现问题 |
-|---|---|
-| 让写数据库的模块向外发送 HTTP 请求 | ATS-V 把推断出的能力与显式声明的 `requires` 清单逐项核对。 |
-| 在计算版本号的 `pure fn` 中读取存储设备 | 检查函数的计算属性时，会发现 `IO` 与纯函数的要求冲突。 |
-| 调用声明了 `using [Database]` 的函数，却没有提供或传递该上下文 | 上下文检查器会在调用处查找提供者。 |
-
-测试可以提供一个 `Database` 的替身，接受每次写入，在进程结束时丢弃全部数据。三项检查仍然可能全部通过。
-
-## 证据究竟支持哪个结论？ {#lifecycle-labels-must-follow-evidence}
-
-运行 `verum arch check publisher.vr --strict --format json`。在 `modules` 中找到 `example.publisher`，确认 `annotated` 为 `true`，并在 `shape.requires` 中核对数据库名称。这条命令检查的是声明。文件里连写入函数都没有，示例照样能通过。
-
-只把 `Lifecycle.Definition` 换成 `Lifecycle.Theorem("1.0")`，再运行一次。命令会报错退出，诊断为 `CveIncomplete`。这份声明缺少构造性见证、验证策略和可执行产物。即使填全了这些字段，审查者仍需追问，证据证明的究竟是哪个命题？
-
-假如契约只要求“返回成功时，写入任务已入队”，开头那个有缺陷的处理函数也可能满足它。[验证流程](/zh/docs/architecture/verification-pipeline)以给定的后置条件为准。这里需要在模型中把回复和键 `k` 对应的持久化记录联系起来，同时核对版本号和字节内容。
-
-## 在提交前后分别模拟故障 {#architectural-analysis-has-a-model-boundary}
-
-用一个事务保存字节、更新当前版本，并把 `k` 映射到 42。依次在以下时刻暂停写入，模拟易失性内存中的数据全部丢失，再清空缓存，通过新连接读取文档。
-
-| 故障时刻 | 预期结果 |
-|---|---|
-| 提交前，第 42 版只在内存中 | 恢复后读到第 41 版。如果客户端已经收到第 42 版保存成功的回复，就发现了缺陷。 |
-| 事务已提交并持久化，回复尚未送达 | 恢复后读到第 42 版。用 `k` 重试仍返回 42，不会创建第 43 版。 |
-| 成功回复已送达 | 无须重试即可读到第 42 版和原始字节。 |
-
-再做一次反向验证，故意在第一个时刻就发出成功回复。此时测试必须失败。仅仅重启进程，操作系统的页缓存可能仍然完好。要模拟断电，测试环境必须能丢弃尚未落盘的写入。
-
-## 怎样看审计报告？ {#audit-reports-are-structured-evidence-not-a-blanket-verdict}
-
-在项目目录下分别执行这两条[审计命令](/zh/docs/architecture-types/audit-protocol)。
-
 ```sh
-verum audit --arch-corpus --format json
-verum audit --bundle --format json
+verum arch check publisher.vr --strict --format json
 ```
 
-打开 `target/audit-reports/arch-corpus.json`，查看 `cogs` 以及各项中的 `annotated_mount_count` 和 `violations`。分析器会沿着带注解模块之间能解析出的依赖关系进行检查。解析失败的文件或注解可能被跳过。看到违规数为零，先确认报告确实涵盖了发布模块及其预期依赖。
+在 `modules` 数组里找到 `example.publisher`。它的 `annotated` 标志为真，`shape.requires` 记录了对 `versions` 数据库的写入权限。即使文件中完全没有实现写入逻辑，也能通过检查。
 
-带 `--bundle` 的命令即使报错退出，也可能写出 `target/audit-reports/bundle.json`。即使 `execution_status` 为 `completed`，也要检查 `checks_passed` 和 `gates` 中各项的错误信息。`proof_status` 的值是 `no_bound_proof_evidence`。这份报告无法证明生产环境中的存储驱动兑现了持久性承诺。
+把 `Lifecycle.Definition` 改成 `Lifecycle.Theorem("1.0")`，再次运行命令。检查器会报告 `CveIncomplete`。这个生命周期阶段要求提供构造性见证、验证策略和可执行产物。只改标签无法补齐这些材料。你还需要说明这些证据应当证明写入方的哪一项性质。
 
-## 审查代码时找到这两处 {#the-direction-less-annotation-stronger-correspondence}
+## 真实系统中应该在哪里中断写入？ {#the-direction-less-annotation-stronger-correspondence}
 
-请智能体指出，执行哪一步之后第 42 版就能在故障后恢复，最早又能在哪一行发出成功回复。接着请它交换这两步的顺序，展示测试失败的过程。
+在模型里，执行一次赋值后，整行数据就都能恢复了。测试实际存储系统时，要先确定针对你关心的故障，哪项操作的契约提供了同样的保证。分两次运行，分别在这项操作的前一刻和后一刻暂停写入进程。在该进程之外记录收到的响应，再中断写入进程。随后用新的读取实例核对版本号和正文，并检查重试时做出的决定。还要覆盖提交后响应丢失的情况。
 
-[关于端口号的文章](/zh/blog/verum-examined)展示了如何把一个边界情况写成契约。[KT 预测器的例子](/zh/blog/ai-agents-tests-and-proofs#when-the-test-and-the-claim-agree-on-the-wrong-mathematics)则说明了为什么合并一对序列能带来收益，换一对序列却可能得不偿失。
+这个例子没有调用 `fsync`，也没有写文件。重启进程后，操作系统缓存的写入数据可能依然完好。要验证断电时的行为，测试环境必须能丢弃尚未刷入持久存储的数据。另外，一旦允许后续编辑，只保留最近一次请求的键就不足以识别更早请求的重试了。
+
+[端口号的例子](/zh/blog/verum-examined)说明，看似合理的契约也可能让一个毫无用处的函数通过验证。[下一篇](/zh/blog/ai-agents-tests-and-proofs)将讨论审查代码时即使核对了每一个返回值，仍可能遗漏什么。

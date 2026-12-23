@@ -1,52 +1,89 @@
 ---
 id: "page:/fr/blog/verum-examined"
 slug: "/fr/blog/verum-examined"
-title: "Que peut prouver Verum à propos d’un numéro de port ?"
-description: "Écrivez un script en Verum, repérez une erreur d’un chiffre à la borne 65535 et découvrez la portée des tests, des contrats et du rejeu de preuves."
+title: "Pourquoi Verum accepte le port zéro à un endroit et le refuse à un autre"
+description: "Comparez deux appels à la bibliothèque standard, repérez une erreur à la borne 65535 et découvrez pourquoi le vérificateur accepte une fonction qui refuse tous les ports."
 publishedAt: "2026-04-17"
 authors: ["Équipe Verum"]
-tags: ["design", "philosophy", "verification", "llm", "types", "memory"]
+tags: ["scripting", "testing", "contracts", "verification"]
 locale: "fr"
 canonicalId: "page:/blog/verum-examined"
-canonicalSha256: "64173d0d8e3501cc"
+canonicalSha256: "d9c57ff91a5882ba"
 ---
 
-# Que peut prouver Verum à propos d’un numéro de port ? {#verum-examined-making-program-intent-checkable}
+# Pourquoi Verum accepte le port zéro à un endroit et le refuse à un autre {#verum-examined-making-program-intent-checkable}
 
 [Blog d’ingénierie de Verum](/fr/blog) · 1 / 3 · *Publié le 2026-04-17 · Équipe Verum*
 
-Un collègue modifie la validation de la configuration. En développement, le serveur démarre toujours sur le port 443. Chez un client qui utilise le port 65535, impossible de déployer le même service. Chaque équipe a fait un essai avec son port habituel. Comment repérer cet écart avant la mise en production ?
+Avec la bibliothèque standard de Verum, on peut créer une adresse de socket IPv4 avec le port zéro et relire la valeur zéro. Passez le même entier à l’analyseur de la configuration du shell et vous obtiendrez une erreur. Sur lequel des deux faut-il prendre exemple pour valider un numéro de port ?
 
-Le service doit écouter sur **un port fixe compris entre 1 et 65535, bornes incluses**. Sur certains systèmes, passer zéro revient à demander au système d’exploitation de choisir un port libre. Nous écartons cette possibilité car les clients doivent connaître l’adresse à l’avance.
+Dans notre configuration, le champ doit désigner un **port fixe**. La règle est donc précise. Il faut accepter tous les entiers de 1 à 65535 inclus et refuser tous les autres. Nous allons comparer une petite fonction à celle de la bibliothèque, introduire une erreur d’un chiffre, puis soumettre au vérificateur une version bien pire dont il pourra prouver la correction.
 
-## Commencer par un script {#a-language-surface-that-exposes-intent}
+## Quel appel accepte zéro ? {#a-language-surface-that-exposes-intent}
 
-Verum est aussi un langage de script. Enregistrez ce code dans `port.vr` en plaçant la ligne qui commence par `#!` tout en haut du fichier.
+[`SocketAddrV4.new`](https://github.com/verum-lang/verum/blob/main/core/net/addr.vr) construit une adresse. Zéro fait partie des valeurs admises. [`PortNumber.parse`](https://github.com/verum-lang/verum/blob/main/core/shell/verify.vr) prend un entier et renvoie un `Result`. Sa borne inférieure est 1. On peut appeler les deux fonctions sans ouvrir de socket.
+
+Enregistrez ce code dans `ports.vr`. La première ligne active le [mode script](/fr/docs/getting-started/script-mode), qui permet de placer les appels à côté des déclarations de fonctions.
 
 ```verum
 #!/usr/bin/env verum
+mount core.shell.verify.{PortNumber};
+mount core.net.addr.{Ipv4Addr, SocketAddrV4};
+
 fn valid_port(n: Int) -> Bool { n > 0 && n < 65536 }
-assert(!valid_port(0));
-assert(valid_port(1));
-assert(valid_port(443));
-assert(valid_port(65535));
-assert(!valid_port(65536));
-print("ports checked");
+
+fn sample(n: Int, expected: Bool) {
+    let parsed = PortNumber.parse(n).is_ok();
+    let ours = valid_port(n);
+    print(f"{n} parser={parsed} policy={ours}");
+    assert(parsed == expected);
+    assert(ours == expected);
+}
+
+let addr = SocketAddrV4.new(Ipv4Addr.localhost(), 0);
+assert(addr.port() == 0);
+sample(443, true);
+sample(-1, false);
+sample(0, false);
+sample(1, true);
+sample(65534, true);
+sample(65535, true);
+sample(65536, false);
 ```
 
-```bash
-verum port.vr
+```sh
+verum check ports.vr
+verum run --interp ports.vr
 ```
 
-Si tout se passe bien, le script affiche `ports checked` et se termine avec le code 0. Chaque `assert` interrompt le script si sa condition est fausse. Le `!` inverse la valeur logique. La première assertion exige donc que la fonction refuse zéro.
+L’assertion sur l’adresse est satisfaite. L’interpréteur affiche les lignes suivantes et se termine sans erreur.
 
-Verum reconnaît le script à la première ligne et exécute les instructions dans l’ordre. Vous pouvez vous passer du manifeste de projet et de la fonction `main`. Le [guide des scripts](/fr/docs/getting-started/script-mode) explique aussi comment fournir du code en ligne de commande ou sur l’entrée standard.
+```text
+443 parser=true policy=true
+-1 parser=false policy=false
+0 parser=false policy=false
+1 parser=true policy=true
+65534 parser=true policy=true
+65535 parser=true policy=true
+65536 parser=false policy=false
+```
 
-Les cinq exemples ont chacun un rôle. Le port 443 représente un cas courant. À chaque borne, on teste une valeur admise et sa voisine immédiate hors de l’intervalle. Remplacez `n < 65536` par `n < 65535`. La quatrième assertion détecte précisément l’erreur rencontrée par le client. Rétablissez la comparaison initiale.
+À quoi sert `expected` si l’on dispose déjà de deux implémentations à comparer ? Si toutes les deux acceptaient zéro, elles seraient d’accord tout en enfreignant la règle de configuration. Chaque assertion compare la réponse obtenue à la décision inscrite dans le cas de test.
 
-## Traduire l’exigence en contrat {#types-and-contracts-make-requirements-inspectable}
+## La dernière ligne avant l’échec de l’assertion {#verification-results-have-different-meanings}
 
-Enregistrez la déclaration suivante dans un fichier distinct, `policy.vr`. Il ne contient que la fonction, ce qui permet de la vérifier indépendamment du script.
+Dans `valid_port` uniquement, remplacez `n < 65536` par `n < 65535`. Relancez les mêmes commandes. Les deux expressions sont de type `Bool`, donc `check` réussit toujours. Les deux dernières lignes qu’affiche l’interpréteur sont les suivantes.
+
+```text
+65534 parser=true policy=true
+65535 parser=true policy=false
+```
+
+La deuxième assertion de `sample` échoue et le processus se termine avec le code 1. En lisant le rapport de test, notez l’absence de la ligne pour 65536. Le cas figure dans le fichier, mais cette exécution s’est arrêtée avant de l’atteindre. Rétablissez la comparaison initiale.
+
+## Quelle entrée met la règle en défaut ? {#types-and-contracts-make-requirements-inspectable}
+
+Placez le prédicat dans un fichier distinct, `policy.vr`. Dans la [postcondition](/fr/docs/verification/contracts), incluez les deux bornes comme le demande la règle. Dans le corps de la fonction, gardez l’inégalité stricte pour la borne supérieure.
 
 ```verum
 fn valid_port(n: Int) -> Bool
@@ -56,60 +93,46 @@ fn valid_port(n: Int) -> Bool
 }
 ```
 
-Le type `Int` permet de soumettre à la fonction même les valeurs qu’elle doit refuser. Le type `Bool` indique comment lire la réponse. La [postcondition](/fr/docs/verification/contracts) qui suit `ensures` définit exactement quand cette réponse doit être vraie. L’égalité est essentielle. Si l’on exigeait seulement que tout port accepté appartienne à l’intervalle, une fonction qui refuserait tous les ports satisferait le contrat.
-
-Le corps utilise une borne supérieure stricte. Le contrat inclut la limite indiquée dans le cahier des charges. Lors de la revue, on peut confronter le contrat à la demande initiale et confier au vérificateur le soin d’établir l’équivalence des expressions.
-
-## S’assurer que l’erreur est détectée {#verification-results-have-different-meanings}
-
-```bash
+```sh
 verum check policy.vr
 verum verify policy.vr
 ```
 
-`check` détecte les erreurs de syntaxe et de typage. `verify` cherche à établir la postcondition pour toutes les entrées couvertes par le modèle. Pour la version initiale de `valid_port`, le rapport doit indiquer une obligation prouvée. Si le solveur est indisponible, si le délai expire ou si aucune obligation n’a été examinée, la question reste ouverte.
+Le rapport de vérification indique `1 proved`. Pour mettre en évidence une violation, le vérificateur doit trouver un entier pour lequel le corps renvoie une valeur différente de celle qu’exige la postcondition. Le plus grand entier strictement inférieur à 65536 est 65535. À l’autre extrémité, le plus petit entier strictement positif est 1. Les deux expressions concordent sur tout l’intervalle et en dehors.
 
-Modifiez de nouveau le dernier chiffre, cette fois **uniquement dans le corps** de la fonction de `policy.vr`. Gardez `ensures` intact. L’expression reste de type `Bool`. Pour cette version, `verify` fournit un contre-exemple avec `n = 65535` et `result = false`. On peut le vérifier à la main. Le corps demande si 65535 est strictement inférieur à lui-même, alors que le contrat autorise l’égalité. Si le vérificateur accepte les deux versions, cherchez pourquoi. Rétablissez ensuite le corps initial.
+Modifiez de nouveau le dernier chiffre dans le corps de la fonction de `policy.vr`, sans toucher à `ensures`. Cette fois, `verify` échoue et fournit le contre-exemple suivant.
 
-## Que se passe-t-il lors d’un changement de configuration ? {#memory-safety-has-an-explicit-cost-model}
-
-La fonction reçoit un entier par valeur. Elle peut terminer son travail même si le service remplace sa configuration juste après l’appel. Imaginez que vous ayez conservé une référence à l’ancienne configuration pour la consulter après le rechargement.
-
-Le [mécanisme CBGR de Verum](/fr/docs/language/cbgr) associe une référence à une génération d’allocation et à des droits d’accès. Réutiliser la même adresse pour un nouvel objet ne rend pas l’ancienne référence valide. Les références ordinaires `&T` peuvent nécessiter des contrôles à l’exécution. Avec `&checked T`, le compilateur doit établir la sûreté de l’accès par analyse statique. Avec `&unsafe T`, cette responsabilité vous incombe. En transmettant seulement le numéro de port, on rend la validation indépendante de la durée de vie de la configuration.
-
-## Séparer la décision de l’opération {#dependencies-computation-and-architecture-answer-different-questions}
-
-Un port autorisé peut déjà être occupé. Séparez la vérification de l’intervalle du code qui ouvre la socket. Ce dernier doit accéder au système d’exploitation et pouvoir signaler l’échec de la liaison au port. Une clause `using [...]` permet de déclarer les fournisseurs de contexte dont il dépend.
-
-Cette séparation facilite la reproduction des erreurs. On peut tester 65535 sans ouvrir de socket. Pour savoir comment le service réagit si un autre processus occupe le port, lancez un test d’intégration sur le système cible.
-
-## Exécuter le même script de deux façons {#one-compilation-architecture-separately-validated-executions}
-
-```bash
-verum run --interp port.vr
-verum run --aot port.vr
+```text
+n = 65535
+result = false
 ```
 
-Le [compilateur](/fr/docs/architecture/compilation-pipeline) produit le bytecode Verum (VBC). L’interpréteur exécute ces instructions. La compilation anticipée (AOT) les transforme en code natif via LLVM. Comparez le message et le code de sortie des deux exécutions. Si vous réintroduisez l’erreur, les deux devraient s’arrêter au même `assert`. Vous pouvez ainsi comparer le comportement des deux modes pour les opérations de ce script sur votre machine.
+Le vérificateur n’a reçu aucune liste de ports à essayer. On lui a donné une fonction et un énoncé portant sur sa valeur de retour. Si le délai expirait ou si le rapport ne contenait aucune obligation de preuve, la question resterait ouverte.
 
-## Rejouer une preuve sur une partie du problème {#packages-and-foundations-need-an-auditable-trust-boundary}
+## Une fonction vérifiée qui refuse tous les ports {#packages-and-foundations-need-an-auditable-trust-boundary}
 
-Supposons que les deux comparaisons aient déjà eu lieu. Les deux résultats booléens donnent quatre couples possibles. Enregistrez ce modèle à part dans `decision.vr`.
+Lors d’une revue de code, on pourrait vous demander de « vérifier que tout port accepté appartient à l’intervalle autorisé ». Essayez précisément cette formulation dans `weak.vr`.
 
 ```verum
-fn accept(lower: Bool, upper: Bool) -> Bool
-    ensures result == (lower && upper)
+fn valid_port(n: Int) -> Bool
+    ensures !result || (1 <= n && n <= 65535)
 {
-    if lower { upper } else { false }
+    false
 }
 ```
 
-Dans [Verum Studio](/fr/docs/tooling/studio), une fois le processus de vérification des preuves configuré, ouvrez **Execution options**. Choisissez **Finite function contract** sous **Proof scope**, saisissez `accept` sous **Proof declaration**, puis cliquez sur **Check a declaration**. Lors du [rejeu de la preuve](/fr/docs/tooling/native-proof-replay), le noyau vérifie la preuve sur la traduction formelle de la déclaration. Remplacer `else { false }` par `else { true }` viole le contrat chaque fois que `lower` est faux.
+```sh
+verum verify weak.vr
+```
 
-Le modèle couvre même le cas où les deux comparaisons échouent, ce qui est impossible ici pour un entier. Il ignore tout des bornes 1 et 65535. La preuve de `accept` peut donc être valide malgré une erreur de comparaison en amont.
+Le rapport indique de nouveau `1 proved`. Lisez `!result || …` de gauche à droite. Chaque fois que la fonction refuse un port, le premier terme est déjà vrai. Avec cette fonction, aucune entrée ne nécessite d’évaluer le second terme.
 
-## Examiner la modification avec un agent {#the-platform-we-are-building}
+Remplacez uniquement `!result ||` par `result ==` et vérifiez de nouveau le fichier. Une fois rétablie la règle initiale, qui vaut dans les deux sens, nous avons obtenu `n = 1` et `result = false`. N’importe quel entier de l’intervalle autorisé révélerait le même défaut.
 
-Créez un point de contrôle dans Studio avant de confier la modification à un agent d’IA. Donnez-lui les cas limites et demandez-lui d’abord un exemple qui reproduit l’erreur. Examinez les différences par rapport au point de contrôle. Si l’agent a modifié la comparaison et le résultat attendu, vérifiez si l’exigence devait elle aussi changer.
+## Quels cas garder dans la suite de tests ? {#dependencies-computation-and-architecture-answer-different-questions}
 
-Imaginons que le service confirme l’enregistrement de la version 42 de la configuration. Quelle version chargera-t-il après une coupure de courant ? Le [deuxième article](/fr/blog/architecture-as-types) examine à quel moment de l’écriture en base on peut donner cette confirmation. Le [troisième](/fr/blog/ai-agents-tests-and-proofs) montre comment vérifier indépendamment les modifications d’un agent même si tous les tests renvoient les valeurs attendues.
+Gardez le cas du port zéro avec les deux appels à la bibliothèque. Il indique quelle API convient à ce champ. Conservez aussi le cas 65535, qui permet de distinguer les deux bornes supérieures. Lors de la revue d’un nouveau contrat, essayez de remplacer le corps de la fonction par une constante. Si la preuve passe toujours, vérifiez dans quel sens vous avez formulé l’exigence.
+
+La preuve de `policy.vr` porte sur le prédicat appliqué aux entiers. Le script teste l’analyseur sur sept entrées. Aucun des deux exercices n’analyse une chaîne de configuration ni ne tente de lier une socket à une adresse. Un test de déploiement doit encore tenter cette liaison et gérer le cas où le port est occupé.
+
+[L’article suivant](/fr/blog/architecture-as-types) examine à quel moment un processus peut confirmer une écriture. [Le troisième](/fr/blog/ai-agents-tests-and-proofs) étudie une modification qui conserve toutes les valeurs de retour tout en violant la précondition d’un appel.

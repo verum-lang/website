@@ -1,52 +1,89 @@
 ---
 id: "page:/zh/blog/verum-examined"
 slug: "/zh/blog/verum-examined"
-title: "对于一个端口号，Verum 能证明什么？"
-description: "用 Verum 写一段脚本，找出上限 65535 处一位数字之差造成的错误，看看测试、契约和证明重放各自能验证什么。"
+title: "为什么 Verum 有时允许端口号为 0，有时却不允许？"
+description: "对比标准库中的两个函数，找出端口号为 65535 时才会暴露的错误，再看看为什么一个拒绝所有端口的函数也能通过验证。"
 publishedAt: "2026-04-17"
 authors: ["Verum 团队"]
-tags: ["design", "philosophy", "verification", "llm", "types", "memory"]
+tags: ["scripting", "testing", "contracts", "verification"]
 locale: "zh"
 canonicalId: "page:/blog/verum-examined"
-canonicalSha256: "64173d0d8e3501cc"
+canonicalSha256: "d9c57ff91a5882ba"
 ---
 
-# 对于一个端口号，Verum 能证明什么？ {#verum-examined-making-program-intent-checkable}
+# 为什么 Verum 有时允许端口号为 0，有时却不允许？ {#verum-examined-making-program-intent-checkable}
 
 [Verum 工程博客](/zh/blog) · 1 / 3 · *发布于 2026-04-17 · Verum 团队*
 
-同事修改了配置校验逻辑。开发环境中的服务器依旧能在端口 443 上启动，使用端口 65535 的客户却再也部署不了同一个服务。两个团队都用自己平时的端口做了测试。怎样才能在发布前发现这个差异？
+在 Verum 标准库中，构造 IPv4 套接字地址时可以把端口号设为 0，读出来的值也是 0。把同一个整数传给 shell 配置解析器，却会得到一个错误。编写配置校验函数时，该以哪一个为准？
 
-我们的服务需要监听一个**固定端口，端口号从 1 到 65535，包含两端**。在有些系统上，传入零可以让操作系统自动分配空闲端口。这里的客户端需要提前知道连接地址，所以我们明确排除这种用法。
+我们需要一个用来指定**固定端口**的配置项。这样一来，规则就明确了。接受 1 到 65535 之间的所有整数，包括两个端点，拒绝其他一切值。我们先写一个简短的函数，与标准库的实现做比较，再故意改错一位数字。最后，我们会给验证器一个错误更严重的实现，看看它为什么仍能证明这段代码符合契约。
 
-## 从脚本开始 {#a-language-surface-that-exposes-intent}
+## 哪个操作允许端口号为 0？ {#a-language-surface-that-exposes-intent}
 
-Verum 也可以用作脚本语言。将下面的代码保存为 `port.vr`，把以 `#!` 开头的那一行放在文件最前面。
+[`SocketAddrV4.new`](https://github.com/verum-lang/verum/blob/main/core/net/addr.vr) 用来构造地址，允许的端口号范围包含 0。[`PortNumber.parse`](https://github.com/verum-lang/verum/blob/main/core/shell/verify.vr) 接收一个整数，返回一个 `Result`，允许的最小值是 1。调用这两个函数都不需要打开套接字。
+
+将下面的代码保存为 `ports.vr`。第一行启用[脚本模式](/zh/docs/getting-started/script-mode)，因此可以把函数调用和函数声明写在同一层级。
 
 ```verum
 #!/usr/bin/env verum
+mount core.shell.verify.{PortNumber};
+mount core.net.addr.{Ipv4Addr, SocketAddrV4};
+
 fn valid_port(n: Int) -> Bool { n > 0 && n < 65536 }
-assert(!valid_port(0));
-assert(valid_port(1));
-assert(valid_port(443));
-assert(valid_port(65535));
-assert(!valid_port(65536));
-print("ports checked");
+
+fn sample(n: Int, expected: Bool) {
+    let parsed = PortNumber.parse(n).is_ok();
+    let ours = valid_port(n);
+    print(f"{n} parser={parsed} policy={ours}");
+    assert(parsed == expected);
+    assert(ours == expected);
+}
+
+let addr = SocketAddrV4.new(Ipv4Addr.localhost(), 0);
+assert(addr.port() == 0);
+sample(443, true);
+sample(-1, false);
+sample(0, false);
+sample(1, true);
+sample(65534, true);
+sample(65535, true);
+sample(65536, false);
 ```
 
-```bash
-verum port.vr
+```sh
+verum check ports.vr
+verum run --interp ports.vr
 ```
 
-运行成功时，脚本会输出 `ports checked`，退出码为 0。每条 `assert` 都会在条件为假时停止脚本。`!` 表示逻辑取反，所以第一条断言要求函数拒绝零。
+检查地址中端口号的断言通过了。解释器打印以下几行后正常退出。
 
-Verum 根据第一行识别脚本，按顺序执行各条语句。你无须编写项目清单或 `main` 函数。[脚本指南](/zh/docs/getting-started/script-mode)还介绍了如何通过命令行和标准输入传入代码。
+```text
+443 parser=true policy=true
+-1 parser=false policy=false
+0 parser=false policy=false
+1 parser=true policy=true
+65534 parser=true policy=true
+65535 parser=true policy=true
+65536 parser=false policy=false
+```
 
-这五个例子各有用途。443 是常见端口。对于上下两端，我们都选了一个合法值和紧挨着它的非法值。试着把 `n < 65536` 改为 `n < 65535`。第四条断言恰好能发现客户遇到的问题。试完后把比较式改回去。
+既然有两份实现可以相互对照，为什么还要传入 `expected`？假如两者都接受 0，结果就会完全一致，却都违反了配置规则。这里的两条断言分别把各自的结果与测试用例中写明的预期值进行比较。
 
-## 把需求写成契约 {#types-and-contracts-make-requirements-inspectable}
+## 断言失败前的最后一行输出 {#verification-results-have-different-meanings}
 
-把下面的声明单独保存为 `policy.vr`。这个文件里只有一个函数，便于脱离脚本单独验证。
+只在 `valid_port` 中把 `n < 65536` 改成 `n < 65535`，再执行同样的命令。改动前后表达式的类型都是 `Bool`，所以 `check` 依然通过。解释器输出的最后两行如下。
+
+```text
+65534 parser=true policy=true
+65535 parser=true policy=false
+```
+
+`sample` 中的第二条断言失败，进程以退出码 1 结束。读测试报告时，要留意缺失的那一行。文件里虽然写了 65536 这个用例，这次运行却没能执行到它。现在把比较表达式改回原样。
+
+## 让验证器找出违反规则的输入 {#types-and-contracts-make-requirements-inspectable}
+
+把这个谓词单独放进 `policy.vr` 文件。在[后置条件](/zh/docs/verification/contracts)中按需求写出包含两端的范围，函数体中保留不含上界的写法。
 
 ```verum
 fn valid_port(n: Int) -> Bool
@@ -56,60 +93,46 @@ fn valid_port(n: Int) -> Bool
 }
 ```
 
-参数的类型是 `Int`，因此函数也能接收那些应当拒绝的数值。返回类型 `Bool` 告诉调用者，答案只有真和假两种。`ensures` 后面的[后置条件](/zh/docs/verification/contracts)准确规定了何时应当返回真。这里的等号很关键。如果只要求“所有被接受的端口都在范围内”，那么一个拒绝所有端口的函数也能满足要求。
-
-函数体用小于号表示上限。契约照着需求写，明确包含上限值。审查代码时，可以直接把契约与需求对照，再让验证器判断两个表达式是否等价。
-
-## 确认检查真的能发现错误 {#verification-results-have-different-meanings}
-
-```bash
+```sh
 verum check policy.vr
 verum verify policy.vr
 ```
 
-`check` 检查语法和类型错误。`verify` 尝试证明，对于模型涵盖的所有输入，后置条件都成立。对原版 `valid_port` 运行验证后，报告应显示一项证明义务已完成。如果求解器不可用、验证超时，或者根本没有检查任何证明义务，就还不能下结论。
+验证报告显示 `1 proved`。要证明存在违规情况，验证器需要找到一个整数，使函数体的返回值不满足后置条件。严格小于 65536 的最大整数是 65535，另一端严格大于 0 的最小整数是 1。无论在范围内还是范围外，两个表达式的值都一致。
 
-再次改动最后一位数字，这次**只改 `policy.vr` 的函数体**，保持 `ensures` 不变。表达式的类型仍是 `Bool`。这时 `verify` 会给出反例，`n = 65535`，`result = false`。你可以手算核对。函数体判断 65535 是否小于它自己，契约却允许相等。如果验证器接受了这两个版本，就需要查明原因。继续之前，请恢复原来的函数体。
+在 `policy.vr` 的函数体中重做刚才的改动，保持 `ensures` 不变。这次 `verify` 以失败状态退出，并给出以下反例。
 
-## 重新加载配置会怎样？ {#memory-safety-has-an-explicit-cost-model}
-
-函数按值接收一个整数。即使服务在调用后立刻替换了配置，函数也能完成自己的工作。假如我们保留的是指向旧配置的引用，重新加载后还要使用它，又会怎样？
-
-Verum 的 [CBGR 机制](/zh/docs/language/cbgr)将引用与内存分配的代次和访问权限关联起来。即便新对象复用了同一个地址，旧引用也不会因此重新生效。普通引用 `&T` 可能需要运行时检查。对于 `&checked T`，编译器必须通过静态分析确定其安全性。使用 `&unsafe T` 时，程序员要自己承担相应的安全责任。只传端口号，就能让校验函数独立于配置对象的生命周期。
-
-## 把判定和实际操作分开 {#dependencies-computation-and-architecture-answer-different-questions}
-
-端口号在允许的范围内，端口也可能已经被占用。请把检查范围的逻辑与打开套接字的代码分开。后者需要访问操作系统，还要能报告端口绑定失败。Verum 的 `using [...]` 子句可以声明这段代码需要哪些上下文提供者。
-
-分开之后，复现问题更容易。检查 65535 这个数字时，完全可以不打开套接字。要了解另一个进程占用端口时服务如何响应，可以在目标系统上运行集成测试。
-
-## 用两种方式运行同一个脚本 {#one-compilation-architecture-separately-validated-executions}
-
-```bash
-verum run --interp port.vr
-verum run --aot port.vr
+```text
+n = 65535
+result = false
 ```
 
-[编译器](/zh/docs/architecture/compilation-pipeline)生成 Verum 字节码（VBC）。解释器执行这些指令。采用提前编译（AOT）时，编译器通过 LLVM 将指令转换为原生代码。比较两次运行的输出和退出码。再次引入刚才的错误，两次运行都应停在同一条 `assert` 上。这样可以比较两种执行方式在你的机器上如何处理这段脚本用到的操作。
+我们交给验证器的是一个函数和一条关于返回值的断言，没有提供用作样本的端口号列表。如果验证超时，或报告中没有任何证明义务，就仍然无法判断这条断言是否成立。
 
-## 缩小问题，再重放证明 {#packages-and-foundations-need-an-auditable-trust-boundary}
+## 拒绝所有端口的函数也能通过验证 {#packages-and-foundations-need-an-auditable-trust-boundary}
 
-假设已经分别做完了下限和上限的比较。两个布尔值只有四种组合。把下面的模型单独保存为 `decision.vr`。
+代码审查时，同事可能会提醒你，所有通过校验的端口号都必须在允许的范围内。我们把这条要求原样写进 `weak.vr`。
 
 ```verum
-fn accept(lower: Bool, upper: Bool) -> Bool
-    ensures result == (lower && upper)
+fn valid_port(n: Int) -> Bool
+    ensures !result || (1 <= n && n <= 65535)
 {
-    if lower { upper } else { false }
+    false
 }
 ```
 
-在已配置源码证明工作进程的 [Verum Studio](/zh/docs/tooling/studio) 中打开 **Execution options**。在 **Proof scope** 下选择 **Finite function contract**，在 **Proof declaration** 中输入 `accept`，然后点击 **Check a declaration**。[重放证明](/zh/docs/tooling/native-proof-replay)时，内核会针对声明转换得到的形式化表示检查证明。把 `else { false }` 改成 `else { true }` 后，只要 `lower` 为假，契约就会被违反。
+```sh
+verum verify weak.vr
+```
 
-模型连两个比较结果都为假的组合也涵盖了，尽管这里没有任何整数能产生这种组合。另一方面，模型中没有 1 和 65535 这两个边界值。因此，即使 `accept` 的证明通过了检查，调用前的数值比较仍可能有误。
+报告再次显示 `1 proved`。从左往右读 `!result || …`。只要函数拒绝某个端口，左边就已经为真了。对这个实现来说，无论输入是什么，都用不着计算右边的表达式。
 
-## 与智能体一起审查改动 {#the-platform-we-are-building}
+只把 `!result ||` 换成 `result ==`，重新验证文件。恢复原来的双向约束后，我们这次得到的反例是 `n = 1`、`result = false`。允许范围内的任何整数都能暴露同一个问题。
 
-请先在 Studio 中创建检查点，再让 AI 智能体修改端口校验逻辑。把边界用例交给它，请它先提供一个能复现错误的例子。对照检查点审查改动。如果智能体把比较式和预期答案一起改了，就要确认需求本身是否也发生了变化。
+## 测试套件里应该保留什么？ {#dependencies-computation-and-architecture-answer-different-questions}
 
-假设服务确认已保存第 42 版配置。此时突然断电，重启后会加载哪个版本？[第二篇文章](/zh/blog/architecture-as-types)会沿着数据库的写入流程，探讨何时可以确认保存成功。[第三篇文章](/zh/blog/ai-agents-tests-and-proofs)则讨论一个容易忽略的问题。所有测试都返回了预期值，这时该如何独立审查智能体的改动？
+把端口号为 0 的用例和两次标准库调用放在一起，就能看出哪个 API 符合这个配置项的要求。保留 65535 这个用例，它能区分两种上界写法。审查新契约时，试着把函数体换成一个常量。如果证明仍然通过，就检查一下契约规定了哪个方向的蕴含关系。
+
+`policy.vr` 中的证明涵盖了这个整数谓词。脚本用 7 个输入测试了解析器。这两项检查都没有解析配置字符串，也没有尝试把套接字绑定到地址。部署时仍需实际尝试绑定，并处理端口已被占用的情况。
+
+[下一篇](/zh/blog/architecture-as-types)讨论写入方何时可以确认变更已完成。[第三篇](/zh/blog/ai-agents-tests-and-proofs)分析一次代码修改。修改后所有输出都保持不变，但有一次调用违反了前置条件。

@@ -1,31 +1,130 @@
 ---
 id: "page:/blog/architecture-as-types"
 slug: "/blog/architecture-as-types"
-title: "When is a write really complete?"
-description: "Verum’s architectural types can flag unexpected network access. To check whether version 42 survives a power cut, interrupt the write on either side of commit."
+title: "The cache says 42. What survives a restart?"
+description: "Move one line in a Verum test to acknowledge a write too early. Then lose just the request key and see why a retry would create version 43."
 publishedAt: "2026-04-25"
 authors: ["Verum Team"]
 cover: { src: "/img/blog/architecture-as-types.svg", width: 960, height: 540 }
-tags: ["architecture", "ats-v", "cve", "types", "llm", "verification"]
+tags: ["architecture", "ats-v", "testing", "recovery"]
 ---
 
-# When is a write really complete? {#architecture-as-types-contracts-that-survive-agent-written-changes}
+# The cache says 42. What survives a restart? {#architecture-as-types-contracts-that-survive-agent-written-changes}
 
 [Verum Engineering Blog](/blog) · 2 / 3 · *Published 2026-04-25 · Verum Team*
 
-The client sees “Version 42 saved.” It refreshes the page and reads 42. Then the server loses power. After recovery the same client reads 41.
+```text
+queued cache=42 recovered=41 ack=true
+```
 
-An AI agent has shortened the wait for a save. The handler now replies before the database confirms a durable commit. Both the handler and its test read through the same cache. The test gets faster too.
+That line comes from a failing Verum test. A client received confirmation for version 42. A read through the cache would return 42. A reader with access only to the committed row would get 41.
 
-## What did the service promise? {#start-with-questions-the-system-must-answer}
+It takes one line of code to produce this discrepancy. We'll move the acknowledgement across the commit, then try a second change that preserves the document but loses the information needed to handle a retry. The experiment runs entirely in memory. We choose exactly which state survives each interruption.
 
-Consider one document, one writer and no later edits. The service starts with version 41 on disk. The client sends new bytes with request key `k`. **Once the client receives success for 42, a fresh reader after recovery must get exactly those bytes as version 42.** We assume the storage system honours its durability guarantee across power loss.
+## What has the client been promised? {#start-with-questions-the-system-must-answer}
 
-The client may also time out. A timeout tells it nothing about whether the write committed. For this service, retrying `k` with the same bytes must return the same version if the write already committed. Reusing `k` with different bytes must fail.
+Take one document and one writer. Version 41 contains `"red"`. A request with key 7 asks to replace it with `"blue"`. There are no later edits. We want three things.
 
-## What the compiler can see {#what-the-compiler-actually-checks}
+- Once the client receives success, recovery must return version 42 with body `"blue"`.
+- If the client misses the reply, retrying a committed request with the same key and body must reuse version 42. The same key with different contents must produce a conflict.
+- On the uninterrupted path, the client must actually receive a reply. Silence would make the first condition too easy to satisfy.
 
-Architectural types separate permission to write from the writer’s promise. Save this declaration in `publisher.vr`.
+We'll model one atomic commit of the version, key and body. The cache holds the proposed row. Only `saved` survives a simulated interruption. The client keeps its own observation, `ack`, so a failure of the writer cannot erase a promise the client already received.
+
+## Stop at three points in the write {#architectural-analysis-has-a-model-boundary}
+
+In an empty directory, create `tests/recovery.vr`. Each call to `probe` asks what two readers would see if the write stopped there. Execution then continues so the same run covers the next interruption point. The retry function gets only the surviving row and the incoming request. Its result describes what to do next.
+
+```verum
+type Row is { version: Int, key: Int, body: Text };
+type Plan is Append(Int) | Reuse(Int) | Conflict;
+
+fn retry(saved: Row, key: Int, body: Text) -> Plan {
+    if saved.key != key {
+        Plan.Append(saved.version + 1)
+    } else if saved.body == body {
+        Plan.Reuse(saved.version)
+    } else {
+        Plan.Conflict
+    }
+}
+
+fn probe(point: Text, cache: Row, saved: Row, ack: Bool) {
+    let warm = cache.version;
+    let cold = saved.version;
+    print(f"{point} cache={warm} recovered={cold} ack={ack}");
+    assert(warm == 42);
+    if ack {
+        assert(cold == 42);
+        assert(saved.body == "blue");
+    }
+}
+
+fn main() {
+    let mut saved = Row { version: 41, key: 6, body: "red" };
+    let cache = Row { version: 42, key: 7, body: "blue" };
+    let mut ack = false;
+
+    probe("queued", cache, saved, ack);
+    assert(retry(saved, 7, "blue") is Plan.Append(42));
+
+    saved = cache;
+    probe("committed", cache, saved, ack);
+    assert(retry(saved, 7, "blue") is Plan.Reuse(42));
+    assert(retry(saved, 7, "red") is Plan.Conflict);
+
+    ack = true;
+    probe("delivered", cache, saved, ack);
+    assert(ack);
+}
+```
+
+```sh
+verum check tests/recovery.vr
+verum run --interp tests/recovery.vr
+```
+
+The interpreter prints three lines and exits successfully.
+
+```text
+queued cache=42 recovered=41 ack=false
+committed cache=42 recovered=42 ack=false
+delivered cache=42 recovered=42 ack=true
+```
+
+Look at the first two lines. A client waiting for a reply sees the same thing in both cases. So does a reader using the cache. Yet a retry has to do different work. Before commit it must append version 42. After commit it must reuse 42. A test that checks only the number returned by the retry could miss this distinction. That's why the assertions check both the variant and its payload, `Append(42)` or `Reuse(42)`.
+
+## Make a cache read give false reassurance {#three-axes-three-different-obligations}
+
+Move `ack = true;` from the end of `main` to just before `probe("queued", cache, saved, ack);`. Keep both probes that follow it and rerun the commands.
+
+The source still passes `check`. The interpreter prints the line at the top of this article and exits with code 1. The assertion on `warm` succeeds. The first assertion inside `if ack` fails because `cold` is still 41. This is the precise interval in which a successful response could outlive the data it describes.
+
+To keep this as a [project test](/docs/tooling/testing), add a file named `Verum.toml` alongside the `tests` directory.
+
+```toml
+[cog]
+name = "recovery"
+version = "0.1.0"
+```
+
+```sh
+verum test --interp --test-threads 1
+```
+
+The runner finds one whole-file test. With the early reply it reports a failure in `probe`. Return the line to its original position and run the test again. It should report one pass. A missing manifest stops discovery before the program runs.
+
+## Lose just the key {#audit-reports-are-structured-evidence-not-a-blanket-verdict}
+
+Starting from the passing version, replace `saved = cache;` with `saved = Row { version: 42, key: 6, body: "blue" };`. Run the interpreter again. The first two printed lines look exactly as they did in the passing run. The assertion expecting `Reuse(42)` now fails.
+
+The surviving row carries the previous request's key. When key 7 arrives again, `retry` takes the first branch and proposes `Append(43)`. Even a fresh reader checking the version and body would have missed the lost key. This is a reason to commit the record of the request together with its result.
+
+Restore the assignment and try removing `ack = true;` altogether. All three calls to `probe` finish. The final `assert(ack)` fails. That last assertion checks the particular successful path in this program. A bound on the time a real client must wait would need a separate test.
+
+## What does an architectural declaration establish? {#what-the-compiler-actually-checks}
+
+The two changes above concern the order of operations and the contents of a row. You can make both while retaining exactly the same permission to write. To see the scope of an [architectural type](/docs/architecture-types/primitives), save the following declaration separately as `publisher.vr`.
 
 ```verum
 @arch_module(
@@ -35,57 +134,18 @@ Architectural types separate permission to write from the writer’s promise. Sa
 module example.publisher;
 ```
 
-Verum’s architectural type system (ATS-V) records this requirement in the module’s `Shape`. The [reference](/docs/architecture-types/primitives) and [type declarations](https://github.com/verum-lang/verum/blob/main/core/architecture/types.vr) distinguish capabilities a module requires from those it exposes. Omitting `requires` leaves this constraint unspecified. Writing `requires = []` explicitly rules out every capability checked against that list.
-
-Suppose a helper starts sending an HTTP notification. During compilation, the [architectural analysis](https://github.com/verum-lang/verum/blob/main/crates/verum_compiler/src/pipeline/ats_v_phase.rs) propagates recognised operations through local calls and available imported summaries. If it detects outbound HTTP, the compiler issues a `CapabilityEscalation` warning for this declaration. An opaque foreign call may escape that analysis. Moving the reply earlier uses exactly the same capabilities as before.
-
-## Three checks on a publisher {#three-axes-three-different-obligations}
-
-Try each change separately to see [which check applies](/docs/architecture-types/orthogonality).
-
-| Change | Where to look |
-|---|---|
-| Add outbound HTTP to a database writer | ATS-V compares inferred capabilities with the explicit `requires` list. |
-| Read from storage inside a `pure fn` that calculates a version number | The function’s computational properties expose the conflict between `IO` and purity. |
-| Call a function that declares `using [Database]` without supplying or forwarding that context | The context checker looks for a provider at the call site. |
-
-A test double can supply `Database`, accept every write and forget everything at shutdown. All three checks can still pass.
-
-## What counts as evidence? {#lifecycle-labels-must-follow-evidence}
-
-Run `verum arch check publisher.vr --strict --format json`. Look for `example.publisher` in `modules`, with `annotated` set to `true` and the database name under `shape.requires`. This command checks the declaration. It accepts the example even though the file contains no writer.
-
-Change only `Lifecycle.Definition` to `Lifecycle.Theorem("1.0")` and run it again. The command exits with an error and reports `CveIncomplete`. The declaration lacks a constructive witness, a verification strategy and an executable artefact. Even with those fields filled in, which proposition does the evidence establish?
-
-A function contract such as “success implies queued” could be true in the faulty handler. The [verification pipeline](/docs/architecture/verification-pipeline) can only work with the postcondition supplied. A useful model relates the reply to the durable record for `k`, including its version and bytes.
-
-## Crash the service on either side of commit {#architectural-analysis-has-a-model-boundary}
-
-One transaction stores the bytes, updates the current version and maps `k` to 42. Hold the writer at each boundary and simulate loss of volatile state. Read through a new connection with an empty cache.
-
-| Point of failure | Expected observation |
-|---|---|
-| Before commit, with 42 only in memory | Recovery shows 41. Any success already received for 42 is a defect. |
-| After durable commit, before delivery of the reply | Recovery shows 42. Retrying `k` returns 42 without creating 43. |
-| After delivery of success | Recovery shows 42 and the original bytes, even without a retry. |
-
-For a negative control, deliberately reply at the first boundary. The test must fail there. A process restart may leave the operating system’s page cache intact. Testing power loss requires a harness that can discard unflushed writes.
-
-## Read the audit report against the claim {#audit-reports-are-structured-evidence-not-a-blanket-verdict}
-
-From the project directory, run the [audit commands](/docs/architecture-types/audit-protocol) separately.
-
 ```sh
-verum audit --arch-corpus --format json
-verum audit --bundle --format json
+verum arch check publisher.vr --strict --format json
 ```
 
-In `target/audit-reports/arch-corpus.json`, inspect `cogs`, `annotated_mount_count` for each entry and `violations`. This analysis follows resolved links among annotated modules. Files or annotations that fail to parse can be skipped. Check for the publisher and its expected dependencies before accepting a zero count.
+In the `modules` array, find `example.publisher`. Its `annotated` flag is true, and `shape.requires` records write access to the database named `versions`. This file passes with no writer implementation at all.
 
-The bundle can exit with an error and still write `target/audit-reports/bundle.json`. Even when `execution_status` is `completed`, inspect `checks_passed` and individual errors in `gates`. The bundle records `proof_status` as `no_bound_proof_evidence`. It supplies no proof that the deployed storage driver honours the commit boundary.
+Change `Lifecycle.Definition` to `Lifecycle.Theorem("1.0")` and run the command again. The checker reports `CveIncomplete`. That lifecycle requires a constructive witness, a verification strategy and an executable artefact. Changing the label alone supplies none of them. You still need to specify which property of the writer the evidence should establish.
 
-## The question to ask in review {#the-direction-less-annotation-stronger-correspondence}
+## Where to interrupt a real writer {#the-direction-less-annotation-stronger-correspondence}
 
-Ask the agent to point to the operation that makes 42 recoverable and the first line that can send success. Then ask for the failing trace when those two steps trade places.
+In the model, a single assignment makes the entire row recoverable. In a real storage test, identify the operation whose contract promises that result for the failure you care about. Pause the writer on either side of that operation. Record any reply outside the writer, interrupt it, then open a fresh reader and check the version, contents and retry decision. Include a run that loses the reply after commit.
 
-The [port number example](/blog/verum-examined) turns a boundary case into a contract. [The KT predictor example](/blog/ai-agents-tests-and-proofs#when-the-test-and-the-claim-agree-on-the-wrong-mathematics) shows why one profitable merge cannot justify merging every pair of histories.
+The example never calls `fsync` or writes a file. Restarting a process can leave the operating system's cached writes intact. A claim about power loss needs a test environment that can discard unflushed writes. And once later edits are allowed, keeping only the most recent request key no longer suffices to recognise older retries.
+
+[The port example](/blog/verum-examined) shows how an apparently reasonable contract can accept a useless function. [The next article](/blog/ai-agents-tests-and-proofs) asks what a reviewer can miss even after checking every return value.

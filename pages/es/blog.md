@@ -6,27 +6,27 @@ title: "Blog de ingeniería de Verum"
 description: "El lenguaje Verum, su evolución y sus usos en la práctica."
 locale: "es"
 canonicalId: "page:/blog"
-canonicalSha256: "167b87decd42fb68"
+canonicalSha256: "f6f9a602eb45d1e7"
 ---
 
 # Blog de ingeniería de Verum {#verum-engineering-blog}
 
 El lenguaje Verum, su evolución y sus usos en la práctica.
 
-## [Agentes de IA, ocho respuestas correctas y un contrato incumplido](/es/blog/ai-agents-tests-and-proofs) {#when-ai-agents-write-the-tests-a-green-build-is-not-enough}
+## [Cómo revisar un cambio de un agente de IA que da el resultado correcto para cada entrada](/es/blog/ai-agents-tests-and-proofs) {#when-ai-agents-write-the-tests-a-green-build-is-not-enough}
 
 *2026-10-28 · Equipo de Verum*
 
-Un agente modifica una condición. Las ocho salidas siguen siendo correctas. Al revisar la secuencia de llamadas aparece la precondición que las pruebas dejaron sin comprobar.
+Cambia una condición y las ocho aserciones se cumplen. Si introduces el error en una aserción, la demostración sigue siendo válida. Reproduce ambos casos en Verum.
 
-## [¿Cuándo podemos dar por terminada una escritura?](/es/blog/architecture-as-types) {#architecture-as-types-contracts-that-survive-agent-written-changes}
+## [La caché indica la versión 42. ¿Qué queda tras reiniciar?](/es/blog/architecture-as-types) {#architecture-as-types-contracts-that-survive-agent-written-changes}
 
 *2026-04-25 · Equipo de Verum*
 
-El cliente recibe la confirmación de que se ha guardado la versión 42. Tras reiniciar, lee la 41. Seguimos la escritura para decidir en qué punto simular el fallo.
+Mueve una línea en una prueba de Verum para confirmar la escritura antes de tiempo. Si solo se pierde la clave de la petición, ¿por qué un reintento crearía la versión 43?
 
-## [¿Qué puede demostrar Verum sobre un número de puerto?](/es/blog/verum-examined) {#verum-examined-making-program-intent-checkable}
+## [Por qué Verum acepta el puerto cero en un sitio y lo rechaza en otro](/es/blog/verum-examined) {#verum-examined-making-program-intent-checkable}
 
 *2026-04-17 · Equipo de Verum*
 
-El servicio acepta el puerto 443 y rechaza el 65535. Ejecuta el script, cambia una comparación y pide al verificador que encuentre la entrada que incumple el contrato.
+Compara dos llamadas a la biblioteca estándar, detecta un error en el límite 65535 y descubre por qué el verificador puede aceptar una función que rechaza todos los puertos.

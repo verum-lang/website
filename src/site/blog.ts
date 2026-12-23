@@ -1,3 +1,4 @@
+import type { LumenNode } from '@omnitron-dev/lumen-ast';
 import type { CorpusDocument, CorpusGate, LumenGateDiagnostic } from '@omnitron-dev/lumen';
 import { localizeRoute, stripLocalePrefix, type SiteLocale } from './i18n.ts';
 import { corpusIndex } from './translations.ts';
@@ -32,6 +33,32 @@ function blogCover(value: unknown): Cover | undefined {
   return { src, width, height, alt };
 }
 
+// A translation can have the current source hash yet change a boundary
+// value, remove a failing test or run a different verifier command.
+function* examples(nodes: LumenNode[]): Generator<{ lang: string; value: string }> {
+  for (const node of nodes) {
+    if (node.type === 'codeBlock' && node.lang && ['verum', 'sh', 'bash', 'shell', 'diff', 'toml'].includes(node.lang)) {
+      if (typeof node.value !== 'string') throw new Error('Missing source for ' + node.lang + ' example.');
+      yield { lang: node.lang, value: node.value };
+    } else if ('children' in node && node.children) {
+      yield* examples(node.children);
+    }
+  }
+}
+
+function checkExamples(source: CorpusDocument, translation: CorpusDocument) {
+  const translated = examples(translation.ast?.children ?? []);
+  let position = 0;
+  for (const block of examples(source.ast?.children ?? [])) {
+    position++;
+    const next = translated.next();
+    if (next.done || next.value.lang !== block.lang || next.value.value !== block.value) {
+      throw new Error(`Example ${position} (${block.lang}) must match the tested source in ${source.path}.`);
+    }
+  }
+  if (!translated.next().done) throw new Error(`Extra example ${position + 1} compared with ${source.path}.`);
+}
+
 function article(doc: CorpusDocument, documents: Documents): BlogPost {
   if (!doc.routePath) throw new Error('Missing article route.');
   const { publishedAt, authors, description, canonicalId } = doc.frontmatter ?? {};
@@ -50,6 +77,7 @@ function article(doc: CorpusDocument, documents: Documents): BlogPost {
   if (original?.frontmatter?.publishedAt !== publishedAt || original.routePath !== stripLocalePrefix(doc.routePath)) {
     throw new Error('The canonical article, route and publication date must agree across locales.');
   }
+  if (doc !== original) checkExamples(original, doc);
   if (!Array.isArray(authors) || !authors.length || authors.some((name) => typeof name !== 'string' || !name.trim())) {
     throw new Error('Provide the localized names of the article authors.');
   }

@@ -1,33 +1,132 @@
 ---
 id: "page:/ja/blog/architecture-as-types"
 slug: "/ja/blog/architecture-as-types"
-title: "書き込みが完了したと言えるのはいつか"
-description: "Verum のアーキテクチャ型は、想定外のネットワーク呼び出しを検出できます。保存を通知したバージョン 42 が停電後も読めるか、障害を起こして確かめます。"
+title: "キャッシュにはバージョン 42。再起動後に残るのは？"
+description: "Verum のテストで 1 行だけ移動し、書き込みの完了を早まって通知してみます。次に、リクエストのキーだけを失ったとき、なぜ再試行でバージョン 43 が作られるのかを調べます。"
 publishedAt: "2026-04-25"
 authors: ["Verum Team"]
-tags: ["architecture", "ats-v", "cve", "types", "llm", "verification"]
+tags: ["architecture", "ats-v", "testing", "recovery"]
 locale: "ja"
 canonicalId: "page:/blog/architecture-as-types"
-canonicalSha256: "81df8504bd808143"
+canonicalSha256: "067be108e9dd1c08"
 ---
 
-# 書き込みが完了したと言えるのはいつか {#architecture-as-types-contracts-that-survive-agent-written-changes}
+# キャッシュにはバージョン 42。再起動後に残るのは？ {#architecture-as-types-contracts-that-survive-agent-written-changes}
 
 [Verum エンジニアリングブログ](/ja/blog) · 2 / 3 · *2026-04-25 公開 · Verum Team*
 
-クライアントに「バージョン 42 を保存しました」と表示されます。ページを再読み込みしても 42 のままです。ところがサーバーの電源が落ち、復旧後に同じクライアントで読み込むと、バージョン 41 に戻っています。
+```text
+queued cache=42 recovered=41 ack=true
+```
 
-AI エージェントが保存時の待ち時間を短縮しました。データベースから永続化の完了通知が届く前に、リクエストを処理するハンドラーが成功を返すようにしたのです。ハンドラーもテストも同じキャッシュを読んでいます。テストの実行時間まで短くなりました。
+これは、Verum のテストが失敗したときの出力です。クライアントにはバージョン 42 の保存完了が通知されました。キャッシュ経由で読めば 42 が返ります。ところが、コミット済みの行だけを参照すると 41 が返ります。
 
-## サービスは何を約束したのか {#start-with-questions-the-system-must-answer}
+この食い違いを起こすには、コードを 1 行移動するだけで十分です。まず、コミットの後に送っていた完了通知を、コミットの前に送るようにします。次に、文書は残っても再試行の処理に必要な情報が失われる変更を試します。実験はすべてメモリ上で行い、処理を中断したときにどの状態が残るかは、こちらで明示的に決めます。
 
-文書は一つで、書き込めるクライアントも一つだけです。ディスクにはバージョン 41 があります。クライアントはリクエストキー `k` を付けて新しい内容を送ります。その後の編集はありません。**クライアントがバージョン 42 の保存成功を受け取ったら、復旧後に別のクライアントがバージョン 42 を読み出したとき、送信したバイト列と完全に一致する必要があります。** ストレージは、停電してもコミット済みのデータを保持するという前提です。
+## クライアントに何を約束したか {#start-with-questions-the-system-must-answer}
 
-応答を待つ間にタイムアウトすることもあります。それだけではコミットの成否は分かりません。このサービスでは、コミット済みなら、同じキー `k` と同じバイト列で再試行すると同じバージョン番号を返すことにします。同じキーで異なる内容が届いた場合は拒否します。
+文書は 1 件、書き込みを行うプロセスも 1 つです。バージョン 41 の本文は `"red"` です。キーが 7 のリクエストで本文を `"blue"` に変更します。その後の編集はありません。要件は 3 つです。
 
-## コンパイラに見える範囲 {#what-the-compiler-actually-checks}
+- クライアントが成功応答を受け取ったら、復旧後には本文が `"blue"` のバージョン 42 を読み出せること。
+- コミット後に応答が届かず、クライアントが同じキーと本文で再試行したら、既存のバージョン 42 を再利用すること。同じキーで本文が違う場合は競合とすること。
+- 処理が中断されなければ、クライアントに実際に応答が届くこと。一切応答しなければ、最初の要件は簡単に満たせてしまいます。
 
-アーキテクチャ型を使うと、書き込みに必要な権限と、書き込む側が利用者に約束することを切り分けられます。公開処理を担うモジュールには、バージョン管理用データベースへの書き込み権限が必要です。まずは次の内容だけを `publisher.vr` に保存して宣言を検査します。
+モデルでは、バージョン番号、キー、本文を 1 回のコミットでアトミックに保存します。キャッシュには書き込み予定の行を置きます。中断を模擬したときに書き込み側に残るのは `saved` だけです。応答を受け取ったかどうかは、クライアント側で `ack` に記録します。書き込み側に障害が発生しても、クライアントにすでに伝えた約束は消えません。
+
+## 書き込みを 3 か所で止めてみる {#architectural-analysis-has-a-model-boundary}
+
+空のディレクトリに `tests/recovery.vr` を作成します。`probe` を呼ぶたびに、その時点で書き込みが止まったら 2 通りの読み方で何が見えるかを調べます。そのまま実行を続けるので、同じ実行で次の中断箇所も調べられます。再試行を処理する関数に渡すのは、中断後も残る行と、届いたリクエストだけです。戻り値は次に取るべき動作を表します。
+
+```verum
+type Row is { version: Int, key: Int, body: Text };
+type Plan is Append(Int) | Reuse(Int) | Conflict;
+
+fn retry(saved: Row, key: Int, body: Text) -> Plan {
+    if saved.key != key {
+        Plan.Append(saved.version + 1)
+    } else if saved.body == body {
+        Plan.Reuse(saved.version)
+    } else {
+        Plan.Conflict
+    }
+}
+
+fn probe(point: Text, cache: Row, saved: Row, ack: Bool) {
+    let warm = cache.version;
+    let cold = saved.version;
+    print(f"{point} cache={warm} recovered={cold} ack={ack}");
+    assert(warm == 42);
+    if ack {
+        assert(cold == 42);
+        assert(saved.body == "blue");
+    }
+}
+
+fn main() {
+    let mut saved = Row { version: 41, key: 6, body: "red" };
+    let cache = Row { version: 42, key: 7, body: "blue" };
+    let mut ack = false;
+
+    probe("queued", cache, saved, ack);
+    assert(retry(saved, 7, "blue") is Plan.Append(42));
+
+    saved = cache;
+    probe("committed", cache, saved, ack);
+    assert(retry(saved, 7, "blue") is Plan.Reuse(42));
+    assert(retry(saved, 7, "red") is Plan.Conflict);
+
+    ack = true;
+    probe("delivered", cache, saved, ack);
+    assert(ack);
+}
+```
+
+```sh
+verum check tests/recovery.vr
+verum run --interp tests/recovery.vr
+```
+
+インタープリターは 3 行を出力し、正常終了します。
+
+```text
+queued cache=42 recovered=41 ack=false
+committed cache=42 recovered=42 ack=false
+delivered cache=42 recovered=42 ack=true
+```
+
+最初の 2 行を見比べてください。応答を待つクライアントから見ると、どちらも同じ状態です。キャッシュから読み取る側にも違いは見えません。ところが、再試行時に必要な処理は異なります。コミット前ならバージョン 42 を追加し、コミット後なら既存の 42 を再利用します。再試行時に返る番号だけをテストすると、この違いを見落としかねません。そこでアサーションでは `Append(42)` と `Reuse(42)` を区別し、バリアントとその中の値の両方を調べています。
+
+## キャッシュから読めるだけで安心してしまう例 {#three-axes-three-different-obligations}
+
+`main` の末尾にある `ack = true;` を `probe("queued", cache, saved, ack);` の直前に移します。後続の 2 回の呼び出しはそのまま残し、もう一度同じコマンドを実行します。
+
+変更後も `check` は成功します。インタープリターは記事の冒頭に示した 1 行を出力し、終了コード 1 で終了します。`warm` のアサーションは成功します。`cold` はまだ 41 なので、`if ack` の中の最初のアサーションが失敗します。まさにこの間に障害が起きると、成功応答を受け取った事実だけが残り、保存したはずのデータは失われます。
+
+この例を[プロジェクトのテスト](/ja/docs/tooling/testing)として残すには、`tests` ディレクトリと同じ階層に `Verum.toml` を追加します。
+
+```toml
+[cog]
+name = "recovery"
+version = "0.1.0"
+```
+
+```sh
+verum test --interp --test-threads 1
+```
+
+テストランナーはファイル全体を 1 件のテストとして認識します。応答を早めた状態では `probe` での失敗を報告します。移動した行を元に戻してテストを再実行してください。成功が 1 件になるはずです。マニフェストがないと、プログラムの実行前にテストの検出が中断します。
+
+## キーだけを失ってみる {#audit-reports-are-structured-evidence-not-a-blanket-verdict}
+
+テストが成功する状態から、`saved = cache;` を `saved = Row { version: 42, key: 6, body: "blue" };` に置き換えます。インタープリターをもう一度実行します。最初の 2 行の出力は成功時とまったく同じです。今度は `Reuse(42)` を期待するアサーションが失敗します。
+
+残った行には前のリクエストのキーが入っています。キー 7 のリクエストがもう一度届くと、`retry` は最初の分岐に入り、`Append(43)` を提案します。新たにストレージから読み出してバージョンと本文を照合しても、キーの消失は見落としてしまいます。これがリクエストの記録と処理結果を一緒にコミットする理由です。
+
+代入を元に戻し、今度は `ack = true;` を丸ごと削除してみてください。`probe` の呼び出しは 3 回とも最後まで進みます。失敗するのは末尾の `assert(ack)` です。このアサーションが確認するのは、このプログラムで中断せずに処理が成功する経路です。実際のクライアントの待ち時間に上限を設けるなら、別のテストが必要です。
+
+## アーキテクチャの宣言で何がわかるか {#what-the-compiler-actually-checks}
+
+先ほどの 2 つの変更で変わったのは、処理の順序と行の中身です。どちらも書き込み権限を一切変えずに行えます。[アーキテクチャ型](/ja/docs/architecture-types/primitives)が扱う範囲を確かめるため、次の宣言を別のファイル `publisher.vr` に保存します。
 
 ```verum
 @arch_module(
@@ -37,57 +136,18 @@ AI エージェントが保存時の待ち時間を短縮しました。デー�
 module example.publisher;
 ```
 
-Verum のアーキテクチャ型システム（ATS-V）はこの要件をモジュールの `Shape` に記録します。[リファレンス](/ja/docs/architecture-types/primitives)と[型宣言](https://github.com/verum-lang/verum/blob/main/core/architecture/types.vr)では、モジュール自身が必要とする権限と、外部に提供する権限を区別しています。`requires` を省くとこの制約は未指定になります。`requires = []` と明記すると、このリストで検査する権限を一切使えなくなります。
-
-補助関数に HTTP で通知を送る処理を追加してみましょう。コンパイル時の[アーキテクチャ解析](https://github.com/verum-lang/verum/blob/main/crates/verum_compiler/src/pipeline/ats_v_phase.rs)は、認識できた操作をローカルな呼び出し関係に沿って追跡し、インポートした関数について利用可能な解析結果も参照します。外向きの HTTP 通信を検出すると、上の宣言では `CapabilityEscalation` という警告が出ます。外部ライブラリの中の処理までは見えないことがあります。一方、成功応答を早めるのに追加の権限は要りません。
-
-## 公開モジュールを三つの観点から検査する {#three-axes-three-different-obligations}
-
-次の変更を一つずつ加えると、[それぞれ異なる検査](/ja/docs/architecture-types/orthogonality)が働きます。
-
-| 変更 | どこで分かるか |
-|---|---|
-| データベースに書き込むモジュールから HTTP リクエストを送る | ATS-V が推論した権限を明示的な `requires` のリストと照合します。 |
-| バージョン番号を計算する `pure fn` の中でストレージから読み出す | 関数の計算上の性質を検査すると、`IO` が純粋性と両立しないことが分かります。 |
-| `using [Database]` を宣言した関数を、コンテキストを提供も引き渡しもせずに呼ぶ | コンテキストの検査で、呼び出し元にプロバイダーがあるかを調べます。 |
-
-テスト用の `Database` が書き込みをすべて受け付け、終了時に全データを捨てる実装でも、三つの検査をすべて通る可能性があります。
-
-## 証拠から何が言えるか {#lifecycle-labels-must-follow-evidence}
-
-`verum arch check publisher.vr --strict --format json` を実行してください。`modules` の中の `example.publisher` を探し、`annotated` が `true` で、`shape.requires` にデータベース名が入っていることを確認します。このコマンドは宣言を検査します。ファイルに書き込み関数が一つもなくても、この例は検査を通ります。
-
-`Lifecycle.Definition` だけを `Lifecycle.Theorem("1.0")` に置き換えて再実行すると、`CveIncomplete` というエラーで終了します。宣言には構成的な証人、検証戦略、実行可能な成果物が欠けています。これらの欄が埋まっていても、レビューで確認すべきことが残ります。証明されたのはどの命題でしょうか。
-
-「成功を返したなら書き込みはキューに入っている」という契約なら、冒頭のハンドラーでも満たせます。[検証パイプライン](/ja/docs/architecture/verification-pipeline)が扱うのは、与えられた事後条件です。この例では、応答と、キー `k` に対応する永続化済みのレコードを結び付ける必要があります。バージョン番号とバイト列の両方が対象です。
-
-## コミットの前後で障害を起こす {#architectural-analysis-has-a-model-boundary}
-
-一つのトランザクションでバイト列を保存し、現在のバージョンを更新して、`k` と 42 を対応付けます。次の各時点で書き込みを止め、揮発性メモリの内容が失われた状態を再現します。その後、キャッシュを空にして新しい接続で読み出します。
-
-| 障害の時点 | 期待する結果 |
-|---|---|
-| コミット前で 42 がメモリにしかない | 復旧すると 41 が読めます。すでに 42 の保存成功が届いていたら不具合です。 |
-| コミットによる永続化が済み、応答はまだ届いていない | 42 が読めます。`k` で再試行すると 42 が返り、43 は作られません。 |
-| 保存成功の応答が届いた後 | 再試行しなくても 42 と元のバイト列が読めます。 |
-
-対照実験として、最初の時点でわざと成功を返します。ここでテストが失敗することを確かめてください。プロセスを再起動しただけでは OS のページキャッシュが残ることがあります。停電を再現するには、ディスクに反映されていない書き込みを破棄できる試験環境が必要です。
-
-## 監査レポートをどう読むか {#audit-reports-are-structured-evidence-not-a-blanket-verdict}
-
-プロジェクトのディレクトリで次の[監査コマンド](/ja/docs/architecture-types/audit-protocol)を個別に実行します。
-
 ```sh
-verum audit --arch-corpus --format json
-verum audit --bundle --format json
+verum arch check publisher.vr --strict --format json
 ```
 
-`target/audit-reports/arch-corpus.json` の `cogs` と、各項目の `annotated_mount_count` および `violations` を確認します。解析がたどるのは、アノテーション付きのモジュール間で解決できた依存関係です。構文解析に失敗したファイルやアノテーションは対象から漏れることがあります。違反がゼロでも、公開モジュールと想定した依存先が含まれているかを先に確かめましょう。
+`modules` 配列の中から `example.publisher` を探してください。`annotated` フラグが真になり、`shape.requires` には `versions` というデータベースへの書き込み権限が記録されています。このファイルには書き込み処理の実装がまったくありませんが、検査を通ります。
 
-`--bundle` を指定したコマンドは、エラーで終了しても `target/audit-reports/bundle.json` を出力することがあります。`execution_status` が `completed` でも、`checks_passed` と `gates` 内の個々のエラーを確認します。`proof_status` は `no_bound_proof_evidence` です。本番のストレージドライバーが永続性の約束を守るかどうかは、このレポートだけでは分かりません。
+`Lifecycle.Definition` を `Lifecycle.Theorem("1.0")` に変更して同じコマンドを実行すると、検査器は `CveIncomplete` を報告します。このライフサイクルでは、構成的な証人、検証戦略、実行可能な成果物が必要です。ラベルを変えるだけではどれも用意できません。これらの証拠で書き込み処理のどの性質を示したいのかも、明記する必要があります。
 
-## レビューで確認する二か所 {#the-direction-less-annotation-stronger-correspondence}
+## 実際の書き込みをどこで中断するか {#the-direction-less-annotation-stronger-correspondence}
 
-エージェントに、バージョン 42 が復旧可能になる操作と、成功を送信できる最初の行を示してもらいましょう。次に、この二つの順序を入れ替えたときにテストが失敗する様子を見せてもらいます。
+モデルでは、代入を 1 回行うと行全体を復元できるようになります。実際のストレージをテストするときは、想定する障害が起きても行全体を復元できると契約で保証している操作を特定します。その操作の直前と直後で、それぞれ書き込み処理を一時停止します。届いた応答は書き込みプロセスの外で記録し、プロセスを中断します。それから新たに読み取り処理を開始し、バージョン、本文、再試行時の判断を確かめます。コミット後に応答が失われるケースも試してください。
 
-[ポート番号の記事](/ja/blog/verum-examined)では、境界値の扱いを契約として記述します。[KT 予測器の例](/ja/blog/ai-agents-tests-and-proofs#when-the-test-and-the-claim-agree-on-the-wrong-mathematics)では、ある二つの系列を結合して得をしても、別の組み合わせでは損をする理由を説明します。
+この例では `fsync` は呼ばず、ファイルにも書き込みません。プロセスを再起動しても、OS のキャッシュに書き込み内容が残ることがあります。停電時の挙動を検証するには、まだストレージに書き出されていないデータを破棄できるテスト環境が必要です。また、その後の編集も許すなら、直近のリクエストのキーだけを保存しても、それ以前のリクエストの再試行は識別できません。
+
+[ポート番号の例](/ja/blog/verum-examined)では、一見もっともな契約を役に立たない関数が満たしてしまう理由を見ました。[次の記事](/ja/blog/ai-agents-tests-and-proofs)では、すべての戻り値を確認してもレビューで見落としうる問題を取り上げます。

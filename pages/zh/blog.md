@@ -6,27 +6,27 @@ title: "Verum 工程博客"
 description: "了解 Verum 编程语言的演进与实际应用。"
 locale: "zh"
 canonicalId: "page:/blog"
-canonicalSha256: "167b87decd42fb68"
+canonicalSha256: "f6f9a602eb45d1e7"
 ---
 
 # Verum 工程博客 {#verum-engineering-blog}
 
 了解 Verum 编程语言的演进与实际应用。
 
-## [AI 智能体、八个正确答案和一份被违反的契约](/zh/blog/ai-agents-tests-and-proofs) {#when-ai-agents-write-the-tests-a-green-build-is-not-enough}
+## [AI 生成的补丁通过了所有输入测试，还要审查什么？](/zh/blog/ai-agents-tests-and-proofs) {#when-ai-agents-write-the-tests-a-green-build-is-not-enough}
 
 *2026-10-28 · Verum 团队*
 
-智能体修改了分支条件，八种输入的输出都保持不变。跟踪沿途的函数调用，才能发现测试遗漏的前置条件违规。
+改动分支条件，八条断言全部通过。换个实验，只把一条断言改错，证明仍能通过。用 Verum 复现这两种结果。
 
-## [一次写入何时才算完成？](/zh/blog/architecture-as-types) {#architecture-as-types-contracts-that-survive-agent-written-changes}
+## [缓存里是第 42 版，重启后还剩什么？](/zh/blog/architecture-as-types) {#architecture-as-types-contracts-that-survive-agent-written-changes}
 
 *2026-04-25 · Verum 团队*
 
-客户端收到了版本 42 保存成功的确认，重启后读到的却是版本 41。沿着写入流程，找出恢复测试该在哪一步模拟故障。
+在 Verum 测试中移动一行代码，让程序提前确认写入成功。再试着只丢掉请求键，看看为什么一次重试就会创建第 43 版。
 
-## [对于一个端口号，Verum 能证明什么？](/zh/blog/verum-examined) {#verum-examined-making-program-intent-checkable}
+## [为什么 Verum 有时允许端口号为 0，有时却不允许？](/zh/blog/verum-examined) {#verum-examined-making-program-intent-checkable}
 
 *2026-04-17 · Verum 团队*
 
-服务接受端口 443，却拒绝 65535。运行脚本，改动一个比较运算符，再让验证器找出违反契约的输入。
+对比标准库中的两个函数，找出端口号为 65535 时才会暴露的错误，再看看为什么一个拒绝所有端口的函数也能通过验证。

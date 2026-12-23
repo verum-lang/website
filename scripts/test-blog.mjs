@@ -86,3 +86,28 @@ test('a newer post wins and ties use the public route with its trailing slash', 
   docs[3].frontmatter.publishedAt = '2026-10-28';
   assert.deepEqual(blogPosts(docs, 'en').map(p => p.id), ['latest', 'proof-api', 'proof', 'proof2']);
 });
+
+test('localized engineering examples preserve the tested commands and inputs in order', () => {
+  const original = article('example');
+  const localized = article('example', 'uk');
+  const code = { type: 'codeBlock', lang: 'verum', value: 'sample(65535, true);' };
+  const command = { type: 'codeBlock', lang: 'sh', value: 'verum verify policy.vr' };
+  original.ast = { children: [{ type: 'admonition', children: [code] }, command] };
+  const check = children => {
+    localized.ast = { children };
+    return blogGate.run({ documents: [original, localized] });
+  };
+  assert.equal(check([{type: 'text', value: 'Перевірка'}, code, command]).passed, true);
+  for (const [children, block] of [
+    [[{ ...code, value: 'sample(65534, true);' }, command], 1],
+    [[code, { ...command, value: 'verum check policy.vr' }], 2],
+    [[{ ...code, lang: 'text' }, command], 1],
+    [[command, code], 1], [[code], 2], [[code, command, code], 3],
+  ]) {
+    const report = check(children);
+    assert.equal(report.passed, false);
+    assert.equal(report.diagnostics.length, 1);
+    assert.equal(report.diagnostics[0].file, localized.path);
+    assert.match(report.diagnostics[0].message, new RegExp('example ' + block, 'i'));
+  }
+});

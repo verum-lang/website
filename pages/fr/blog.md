@@ -6,27 +6,27 @@ title: "Blog d’ingénierie de Verum"
 description: "Le langage Verum, son évolution et ses usages."
 locale: "fr"
 canonicalId: "page:/blog"
-canonicalSha256: "167b87decd42fb68"
+canonicalSha256: "f6f9a602eb45d1e7"
 ---
 
 # Blog d’ingénierie de Verum {#verum-engineering-blog}
 
 Le langage Verum, son évolution et ses usages.
 
-## [Agents d’IA, huit réponses justes et un contrat enfreint](/fr/blog/ai-agents-tests-and-proofs) {#when-ai-agents-write-the-tests-a-green-build-is-not-enough}
+## [Comment relire un correctif proposé par une IA quand tous les tests d’entrée passent ?](/fr/blog/ai-agents-tests-and-proofs) {#when-ai-agents-write-the-tests-a-green-build-is-not-enough}
 
 *2026-10-28 · Équipe Verum*
 
-Un agent modifie une condition. Les huit résultats restent identiques. L’examen des appels révèle la précondition qui a échappé aux tests.
+Une condition change et les huit assertions restent vraies. Introduisez plutôt une erreur dans une assertion et la preuve tient toujours. Reproduisez les deux cas en Verum.
 
-## [Quand peut-on considérer une écriture comme terminée ?](/fr/blog/architecture-as-types) {#architecture-as-types-contracts-that-survive-agent-written-changes}
+## [Le cache indique la version 42. Que reste-t-il après un redémarrage ?](/fr/blog/architecture-as-types) {#architecture-as-types-contracts-that-survive-agent-written-changes}
 
 *2026-04-25 · Équipe Verum*
 
-Le client reçoit la confirmation de l’enregistrement de la version 42. Après redémarrage, il lit la version 41. Suivons l’écriture pour décider à quel moment simuler une panne.
+Déplacez une ligne dans un test Verum pour confirmer une écriture trop tôt. Si seule la clé de la requête se perd, pourquoi un nouvel essai créerait-il la version 43 ?
 
-## [Que peut prouver Verum à propos d’un numéro de port ?](/fr/blog/verum-examined) {#verum-examined-making-program-intent-checkable}
+## [Pourquoi Verum accepte le port zéro à un endroit et le refuse à un autre](/fr/blog/verum-examined) {#verum-examined-making-program-intent-checkable}
 
 *2026-04-17 · Équipe Verum*
 
-Le service accepte le port 443 mais refuse le port 65535. Exécutez le script, modifiez une comparaison et demandez au vérificateur quelle entrée enfreint le contrat.
+Comparez deux appels à la bibliothèque standard, repérez une erreur à la borne 65535 et découvrez pourquoi le vérificateur accepte une fonction qui refuse tous les ports.

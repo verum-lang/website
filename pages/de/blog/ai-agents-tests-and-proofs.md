@@ -1,123 +1,151 @@
 ---
 id: "page:/de/blog/ai-agents-tests-and-proofs"
 slug: "/de/blog/ai-agents-tests-and-proofs"
-title: "KI-Agenten, acht richtige Antworten und ein verletzter Vertrag"
-description: "Wie prüft man eine Änderung eines KI-Agenten in Verum, wenn alle Ergebnisse stimmen? Wir verfolgen einen Aufruf, prüfen seine Vorbedingung und kontrollieren den Beweis."
+title: "Ein KI-Patch liefert für jede Eingabe das richtige Ergebnis. Wie prüft man ihn?"
+description: "Nach einer Änderung der Verzweigung bestehen alle acht Assertions. Bauen Sie den Fehler stattdessen in eine Assertion ein, gelingt der Beweis weiterhin. Probieren Sie beides in Verum aus."
 publishedAt: "2026-10-28"
 authors: ["Verum Team"]
-tags: ["ai-agents", "testing", "verification", "architecture", "research"]
+tags: ["ai-agents", "testing", "contracts", "verification"]
 locale: "de"
 canonicalId: "page:/blog/ai-agents-tests-and-proofs"
-canonicalSha256: "8f6db5bc9710b8e0"
+canonicalSha256: "07b16a8cf9907e44"
 ---
 
-# KI-Agenten, acht richtige Antworten und ein verletzter Vertrag {#when-ai-agents-write-the-tests-a-green-build-is-not-enough}
+# Ein KI-Patch liefert für jede Eingabe das richtige Ergebnis. Wie prüft man ihn? {#when-ai-agents-write-the-tests-a-green-build-is-not-enough}
 
 [Verum-Entwicklerblog](/de/blog) · 3 / 3 · *Veröffentlicht 2026-10-28 · Verum Team*
 
-Geben Sie einem Programmieragenten eine Funktion mit drei booleschen Parametern und lassen Sie ihn jede Kombination testen. Er kann eine vollständige Wahrheitstabelle aufstellen, jede Zelle mit einer unabhängig geschriebenen Spezifikation abgleichen und trotzdem einen Fehler übersehen.
+Probieren Sie diese Übung zum Code-Review mit einem Programmieragenten aus. Fragen Sie ihn, ob sich `if ready && requested` gefahrlos zu `if requested` vereinfachen lässt. Dafür spricht auf den ersten Blick, dass eine Hilfsfunktion bei der Berechnung des Ergebnisses ohnehin `ready` prüft und die Tests alle Kombinationen der drei booleschen Eingaben abdecken.
 
-Probieren Sie es an [einem kleinen Beispiel in Verum](https://github.com/verum-lang/verum/blob/main/crates/verum_source_proof/tests/fixtures/contracted_transition.vr) aus. Was sollte der Agent **zusätzlich zum Rückgabewert** aufzeichnen?
+Im folgenden Beispiel erfüllt das geänderte Programm tatsächlich alle acht Assertions. Der Verifizierer findet einen Aufruf, der bei zwei dieser Eingaben den Vertrag der Hilfsfunktion verletzt. Wir können beides nachvollziehen und dann den Versuch umkehren, indem wir nur eine einzige Assertion verfälschen.
 
-## Was in einer fehlerfreien Wahrheitstabelle fehlt {#the-feedback-loop-can-validate-its-own-misunderstanding}
+## Eine vollständige Tabelle der Rückgabewerte {#the-feedback-loop-can-validate-its-own-misunderstanding}
 
-Die Funktion `publish(ready, requested, accepted)` soll genau dann wahr zurückgeben, wenn alle drei Argumente wahr sind. Gilt `ready && requested`, ruft sie `checked_finish(ready, accepted)` auf. Andernfalls gibt sie falsch zurück. Die Hilfsfunktion ruft ihrerseits `finish` auf. Deren Rumpf berechnet `ready && accepted`. Beide Hilfsfunktionen setzen voraus, dass `ready` wahr ist.
+Speichern Sie dieses [Verum-Beispiel](https://github.com/verum-lang/verum/blob/main/crates/verum_source_proof/tests/fixtures/contracted_transition.vr) als `contracted_transition.vr`. Die Einstiegsfunktion ruft `publish` mit jeder möglichen Eingabe genau einmal auf. Ob etwas veröffentlicht werden soll, ist hier eine rein boolesche Entscheidung. Keine Nachricht verlässt den Prozess.
 
-Nun vereinfacht jemand die Verzweigungsbedingung zu `requested` und begründet das damit, dass `finish` ohnehin prüfe, ob alles bereit ist. Rechnen Sie die booleschen Ausdrücke auf dem Papier durch. Für jeden Rückgabewert stimmt die Begründung. Allerdings lässt die Änderung auch einen Aufruf außerhalb des vereinbarten Definitionsbereichs zu.
+```verum
+fn finish(ready: Bool, accepted: Bool) -> Bool
+    requires ready
+    ensures result == accepted
+{
+    ready && accepted
+}
 
-## Eine Bedingung ändern und den Aufruf verfolgen {#more-execution-is-not-necessarily-more-discrimination}
+fn checked_finish(ready: Bool, accepted: Bool) -> Bool
+    requires ready
+    ensures result == accepted
+{
+    let permission = ready;
+    finish(permission, accepted)
+}
+
+fn publish(ready: Bool, requested: Bool, accepted: Bool) -> Bool
+    ensures result == (ready && requested && accepted)
+{
+    if ready && requested {
+        checked_finish(ready, accepted)
+    } else {
+        false
+    }
+}
+
+fn main() {
+    assert(!publish(false, false, false));
+    assert(!publish(false, false, true));
+    assert(!publish(false, true, false));
+    assert(!publish(false, true, true));
+    assert(!publish(true, false, false));
+    assert(!publish(true, false, true));
+    assert(!publish(true, true, false));
+    assert(publish(true, true, true));
+    print("contracted-transition: all input cases passed");
+}
+```
+
+Führen Sie die drei Befehle einzeln aus, damit ein Fehler bei einem Befehl das Ergebnis des nächsten nicht verdeckt.
+
+```sh
+verum check contracted_transition.vr
+verum run --interp contracted_transition.vr
+verum verify contracted_transition.vr
+```
+
+Das Programm gibt `contracted-transition: all input cases passed` aus. Der [Verifikationsbericht](/de/docs/architecture/verification-pipeline) weist drei Funktionen mit bewiesenen Verträgen aus. Außerdem steht dort `main: no obligations`. Merken Sie sich diese letzte Zeile.
+
+## Eine Teilbedingung entfernen {#more-execution-is-not-necessarily-more-discrimination}
+
+Nehmen Sie in `publish` nur die folgende Änderung vor und führen Sie alle drei Befehle erneut aus.
 
 ```diff
 -    if ready && requested {
 +    if requested {
 ```
 
-Betrachten wir `(false, true, true)`. Die ursprüngliche Fassung gibt sofort falsch zurück. Die geänderte ruft `checked_finish(false, true)` auf. Wertet man die Funktionsrümpfe als boolesche Formeln aus, erhält man weiterhin falsch. Eine Ausführung mit aktiver Prüfung der Vorbedingungen kann bereits am Aufruf abbrechen.
+`check` ist erfolgreich. Der Interpreter gibt genau dieselbe Meldung aus. Laut Verifikationsbericht bestehen `finish` und `checked_finish` weiterhin die Prüfung. Der Fehler liegt in `publish`.
 
-Bitten Sie den Agenten um einen Test, der diese Abläufe unterscheidet. Ein Ablaufprotokoll kann zeigen, ob die Hilfsfunktion ausgeführt wurde. Weiter reicht die Frage, ob jeder erreichbare Aufruf seine Vorbedingung erfüllt. Die [Tests zur erneuten Prüfung des Quelltexts](https://github.com/verum-lang/verum/blob/main/crates/verum_source_proof/tests/finite.rs) untersuchen in diesem Beispiel fünf Beweisverpflichtungen, jeweils einen Vertrag pro Funktion und eine Vorbedingung an jeder der beiden Aufrufstellen. Wer nur die Ausgaben durchgeht, übersieht den zweiten Teil.
+```text
+Counterexample:
+  ready = false
+  requested = true
 
-## Wer darf das Abnahmekriterium ändern? {#a-green-target-can-move-while-the-agent-is-pursuing-it}
+Violates: call to 'checked_finish' requires ready (precondition)
+```
 
-Der Agent könnte `requires ready` entfernen, damit die Prüfung erfolgreich verläuft. Dadurch erhalten alle Aufrufer ein neues Recht. Eine künftige Implementierung von `finish` könnte aber schon beim Öffnen einer Ressource voraussetzen, dass alles bereit ist. Wer den Vertrag verantwortet, sollte über die Erweiterung des Definitionsbereichs entscheiden und alle Implementierungen prüfen, die sich darauf stützen.
+Warum fehlt `accepted` im Gegenbeispiel zu einer Funktion mit drei Argumenten? Setzen wir die beiden Werte ein, die der Verifizierer angibt.
 
-Wir lassen uns Änderungen am Vertrag gesondert zeigen. Wenige Zeilen darüber, was Aufrufer künftig tun dürfen, verraten oft mehr als eine Seite generierter Tests.
+| `accepted` | Ursprünglicher Ablauf | Geänderter Ablauf | Rückgabewert in beiden Fällen |
+|---|---|---|---|
+| `false` | Kein Aufruf | `checked_finish(false, false)` | `false` |
+| `true` | Kein Aufruf | `checked_finish(false, true)` | `false` |
 
-## Einen Fehler über mehrere Versionen hinweg reproduzierbar halten {#repositories-evolve-their-obligations-must-survive}
+Beide Aufrufe verletzen `requires ready`, bevor es auf den Wert von `accepted` ankommt. Wenn der Interpreter in `finish` den Ausdruck `ready && accepted` auswertet, ergibt sich weiterhin `false`. Genau das erwarten die dritte und die vierte Assertion. Auch mit weiteren Zeilen in dieser Tabelle ließen sich die beiden Abläufe anhand der Rückgabewerte nicht unterscheiden.
 
-Bewahren Sie die ursprüngliche Eingabe auf und halten Sie fest, warum sie wichtig war. Wenn der Code der Hilfsfunktion beim Umbau direkt an die Aufrufstelle wandert, verliert eine Prüfung ihres Namens den Sinn. Die Regel „Erst veröffentlichen, wenn alles bereit ist“ könnte weiterhin gelten. Wer diese Formulierung wählt, muss zeigen, welche Operation tatsächlich veröffentlicht. Unser boolesches Beispiel speichert keine Daten und gibt keine Zusage zur Dauerhaftigkeit.
+Was wäre, wenn der Agent `requires ready` aus beiden Hilfsfunktionen entfernen würde? Damit ändert er, was alle Aufrufer tun dürfen. Zugleich entsteht eine neue Beweisverpflichtung. Für `finish(false, true)` liefert der Rumpf `false`, während `ensures result == accepted` den Wert `true` verlangt. Eine Vertragsänderung braucht ein eigenes Review.
 
-## Was den Bericht des Agenten stützt {#the-report-is-another-artifact-to-verify}
+## Einen Fehler in den Test einbauen {#the-evaluator-itself-can-be-wrong}
 
-Bei einer Negativkontrolle zählt der genaue Ort der Ablehnung. Ein fehlender Import kann den Prozess mit einem Fehler beenden, bevor der Prüfer den Aufruf überhaupt erreicht. Halten Sie den genauen Quelltext, die ausgewählte Deklaration, die Werkzeugkennung, den Befehl, den Exitcode und die vollständige Antwort fest. Eine zweite Person sollte den Lauf wiederholen und dieselbe Beweisverpflichtung finden können.
+Stellen Sie die ursprüngliche Verzweigung wieder her. Ändern Sie nur die letzte Assertion in `main`.
 
-## Was ein Neustart sichtbar macht {#why-stateful-systems-expose-the-weakness}
+```diff
+-    assert(publish(true, true, true));
++    assert(!publish(true, true, true));
+```
 
-Angenommen, ein Dienst verspricht, dass eine bestätigte Version einen Neustart übersteht. Halten Sie den Schreibvorgang zwischen dem Einreihen des Auftrags und dem dauerhaften Speichern an. Bestätigt der Dienst die Version, stoppen Sie den Prozess, öffnen Sie den Speicher erneut und lesen Sie die Version anhand ihrer Kennung. Wer nur das erfolgreiche Einreihen prüft, übersieht einen Datenverlust. Selbst durch die Prüfung der Dauerhaftigkeit käme ein Dienst, der nie etwas bestätigt. Eine eigene Fortschrittsanforderung muss festlegen, wann ein funktionsfähiger Dienst dem Client eine Antwort schuldet.
+Diesmal bricht der Interpreter an der Assertion ab. Der Verifizierer meldet weiterhin drei Funktionen mit bewiesenen Verträgen und `main: no obligations`. Die Assertion erwartet die falsche Antwort. Die Verträge der drei Funktionen sind unverändert.
 
-## Was wir bei der Arbeit mit SYNARC gelernt haben {#lessons-from-an-agent-developed-learning-system}
+Vergleichen wir die Ergebnisse. Jede Änderung geht von der Originaldatei aus.
 
-In der Zusammenarbeit mit [SYNARC](https://synarc.ai) begegnete uns dieselbe Frage bei einem lernenden System. Drei kleine Beispiele zeigen, wie die Wahl der Beobachtung den Schluss beeinflusst.
+| Quelltext | `check` | `run --interp` | `verify` |
+|---|---|---|---|
+| Original | Erfolgreich | Alle acht erfüllt | Drei Verträge bewiesen |
+| `ready &&` entfernt | Erfolgreich | Alle acht erfüllt | Vorbedingung beim Aufruf in `publish` verletzt |
+| Letzte Assertion negiert | Erfolgreich | Assertion in `main` schlägt fehl | Drei Verträge bewiesen |
 
-### Wann lohnt es sich, zwei Verläufe zusammenzuführen? {#when-the-test-and-the-claim-agree-on-the-wrong-mathematics}
+Mit diesen beiden kleinen Änderungen prüfen Sie das Reviewverfahren selbst. Wenn Ihre automatischen Prüfungen eine davon durchlassen, können Sie am Ergebnis ablesen, welche Beobachtung gefehlt hat.
 
-Der binäre Krichevsky-Trofimov-Prädiktor (KT) setzt den Zähler jedes Symbols anfangs auf ½. Mit `Q` bezeichnen wir die Wahrscheinlichkeit, die er einer geordneten Symbolfolge zuweist. Beim getrennten Codieren zweier Wörter beginnen die Zähler vor dem zweiten Wort wieder beim Anfangswert. Beim Zusammenführen bleiben die Häufigkeiten des ersten Wortes erhalten.
+## Die Nachweise für eine einzelne Deklaration prüfen {#the-verum-workflow-we-want-to-make-ordinary}
 
-Bei einem festen Gewicht von einem Drittel lohnt sich die Zusammenführung, wenn die Wahrscheinlichkeit des verketteten Wortes geteilt durch das Produkt der Einzelwahrscheinlichkeiten größer als drei ist. Auf sechzehn Nullen folgen entweder weitere sechzehn Nullen oder sechzehn Einsen. Das [Lean-Modell](https://github.com/verum-lang/verum/blob/main/verification/external/lean/VerumExternalReplay/KTMerge.lean) leitet beide Quotienten aus dem sequenziellen Prädiktor ab.
+Sie können den Aufruf noch auf einem zweiten Weg untersuchen. Dazu benötigen Sie `jq` und den separaten [Worker zur nativen Beweisprüfung anhand des Quelltexts](/de/docs/tooling/native-proof-replay). Führen Sie den folgenden Befehlsblock für jede Fassung von `contracted_transition.vr` in einem eigenen Verzeichnis aus, damit alle drei Berichte erhalten bleiben.
 
-$$
-\frac{Q(0^{32})}{Q(0^{16})\,Q(0^{16})}
-=\frac{315208830571481}{62142696120150}>3,
-$$
-
-$$
-\frac{Q(0^{16}1^{16})}{Q(0^{16})\,Q(1^{16})}
-=\frac{1}{601080390}<1.
-$$
-
-Bei unabhängigen Würfen einer fairen Münze hat jede der beiden vollständigen Folgen die Wahrscheinlichkeit `2⁻³²`. Die erste spielt die Kosten ein. Die zweite verliert schon vor Abzug der Kosten. Dieser Verlust bleibt für entgegengesetzte Serien jeder positiven Länge `n` bestehen. Nach `j` Einsen hat die Wahrscheinlichkeit der nächsten Eins in beiden Fällen denselben Zähler `j + 1/2`. Der Nenner beträgt nach dem Zusammenführen aber `n + j + 1` statt `j + 1`. Jeder Faktor ist kleiner. Eine gemeinsame Verteilung der Quelle garantiert somit keine feste Länge, ab der sich die Zusammenführung immer auszahlt.
-
-Der Beweis, dass der erste Bruch größer als drei ist, klärt allein die Arithmetik. Den Bezug zum Prädiktor sichern [eigene Prüfungen und gezielt falsche Varianten](https://github.com/verum-lang/verum/blob/main/verification/external/lean/test_kt_merge.py) ab.
-
-### Eine spätere Aktion trennt zwei gleiche Beobachtungen {#equal-observations-now-do-not-imply-equal-behavior-later}
-
-Betrachten wir nur die Parität, erscheinen die Zustände 0 und 2 gleich. Wir teilen beide Zahlen ganzzahlig durch zwei und betrachten erneut die Parität. Jetzt ist eine Zahl gerade, die andere ungerade. Prüfen Sie vor dem Zusammenlegen von Zuständen, ob jede erlaubte Aktion die vorgeschlagene Äquivalenz erhält. Bei deterministischen Übergängen folgt daraus zusammen mit der Übereinstimmung der aktuellen Beobachtungen durch Induktion die Übereinstimmung entlang jeder endlichen Aktionsfolge.
-
-### Ein Zurücksetzen kann das bewertete Ereignis löschen {#a-successful-reset-can-erase-the-event-being-judged}
-
-Eine Aktion beendet eine Episode. Nach dem Zurücksetzen liegt die erste Beobachtung der nächsten Episode vor. Mit welcher Beobachtung sollte der Prädiktor für die ursprüngliche Aktion trainiert werden? Das [Modell zur Erfassung von Aktionen](https://github.com/verum-lang/verum/blob/main/verification/external/lean/VerumExternalReplay/ActionCapture.lean) speichert beide in getrennten Feldern. Ein erfolgreicher Neustart kann eine fehlende Abschlussbeobachtung nicht ersetzen.
-
-### Den Prüfer durch gezieltes Auslassen eines Eintrags testen {#the-evaluator-itself-can-be-wrong}
-
-Der [Exportprüfer](https://github.com/verum-lang/verum/blob/main/verification/external/lean/check_action_capture_export.py) vergleicht die gelieferten Einträge mit dem Modell. Welche Einträge haben ihn erreicht? Lässt der Erzeuger eine gescheiterte Episode komplett weg, kann die Datei in sich stimmig bleiben. Vergleichen Sie den Export mit einem unabhängig geführten Protokoll der versandten Aktionen. Die Übereinstimmung aller gelieferten Fälle sagt über den fehlenden Fall nichts aus.
-
-## Die Vorhersage vor Bekanntgabe des Ergebnisses festhalten {#frontier-ai-adds-a-moving-evaluator}
-
-Speichern Sie bei einem adaptiven Prädiktor die Vorhersage und die zugehörige Zustandsversion, bevor Sie die nächste Beobachtung offenlegen. Bewerten Sie die gespeicherte Vorhersage und lassen Sie erst danach die Aktualisierung zu. Ändern Sie zur Kontrolle nur die künftige Beobachtung bei identischer Vorgeschichte und gleichen Zufallswerten. Ändert sich die frühere Vorhersage, untersuchen Sie, wie Informationen aus der Zukunft hineingelangt sind. Auch ein Datenleck kann für reproduzierbar gute Ergebnisse sorgen.
-
-## Was ein Beweisprüfer feststellen kann {#proof-producing-agents-need-an-independent-checker-too}
-
-Aus `x == 7` soll `x < 8` folgen. Ersetzen Sie die Folgerung durch `x == 8`. Die Belegung `x = 7` erfüllt die Voraussetzung und widerlegt die neue Aussage. Sie ist ein **Modell der Voraussetzung und der negierten Folgerung**. Ein Beweiszertifikat enthält eine Herleitung für ein bestimmtes Urteil. Ein Prüfer kann diese Herleitung unter den angegebenen Annahmen kontrollieren.
-
-Machen Sie die Voraussetzung nun widersprüchlich. Beide Implikationen gelten, doch keine beschreibt einen möglichen Aufruf. Deshalb verlangen wir gesondert einen Zeugen, der die Vorbedingungen erfüllt.
-
-## Eine reproduzierbare Aufgabe für den Agenten in Verum {#the-verum-workflow-we-want-to-make-ordinary}
-
-Speichern Sie das verlinkte Beispiel als `contracted_transition.vr`. Sind `jq` und `verum-source-replay` über `PATH` erreichbar, führen Sie die folgenden Befehle im selben Verzeichnis aus. Anfrage und vollständige Antwort bleiben für die Prüfung erhalten.
-
-```bash
+```sh
 jq -Rs '{profile: "verum-source-finite/1", declaration: "publish", source: .}' \
   < contracted_transition.vr > request.json
 verum-source-replay --worker < request.json > report.json
-jq '{status, diagnostic, obligations: .implementation.obligations}' report.json
+jq '{status, accepted: .native.accepted, cases: .implementation.input_cases,
+     obligations: [.implementation.obligations[]? |
+       [.owner.declaration, .kind, .callee.declaration]], diagnostic}' report.json
 ```
 
-1. Folgen Sie der [Anleitung zur nativen Beweisprüfung](/de/docs/tooling/native-proof-replay). Setzen Sie das vollständige Beispiel in das Feld `source` der JSON-Anfrage, wählen Sie `verum-source-finite/1` und tragen Sie `publish` unter `declaration` ein. Übergeben Sie die Anfrage über die Standardeingabe an `verum-source-replay --worker`. Bei uns stand im Feld `status` der JSON-Antwort `verified`, und `implementation.obligations` enthielt fünf Einträge. Prüfen Sie die Quelltextbereiche der Aufrufe.
-2. Ändern Sie die Verzweigungsbedingung. **Der Prozess endete in beiden Fällen mit Exitcode 0.** Nach der Änderung lautete `status` allerdings `rejected`, `diagnostic.code` enthielt `type_mismatch` und `diagnostic.message` verwies auf die Beweisverpflichtung `BodyCall` in `publish`. Bei nicht unterstützter Syntax oder ausgeschöpftem Ressourcenbudget bleibt die Frage offen.
-3. Wählen Sie `finish` und verwenden Sie `--check-requires`. Lesen Sie `implementation.requires_evidence.status` aus. Wir erhielten `inhabited` mit einem Zeugen, für den `ready = true` galt. Die [Tests des Prüfprozesses](https://github.com/verum-lang/verum/blob/main/crates/verum_source_proof/tests/finite_requires_worker.rs) zeigen auch eine bewiesene Implikation mit `a && !a` und dem Status `empty`. Fehlt die Vorbedingung, lautet das Ergebnis `unconditional`. Bei `inconclusive` bleibt die Erfüllbarkeit offen.
-4. Prüfen Sie das Zertifikat unabhängig für die erwartete Aussage erneut. Der Regressionstest entfernt einen Hilfsbeweis und verlangt, dass beide nativen Prüfverfahren das veränderte Bündel ablehnen.
+Für die Originaldatei lautet das Ergebnis `verified` und das Feld `accepted` hat den Wert `true`. Die ausgewählte Funktion hat acht mögliche Eingaben. Der Bericht führt fünf Beweisverpflichtungen auf. Drei Einträge haben die Art `function_contract`. Die beiden Einträge der Art `body_call` beschreiben den Aufruf von `checked_finish` in `publish` und den Aufruf von `finish` in `checked_finish`. Das sind zwei Aufrufstellen im Quelltext. Die beiden Zeilen unserer Tabelle betreffen dagegen zwei verschiedene Eingaben, die dieselbe Aufrufstelle erreichen.
 
-## Welche Aussage wir mittragen würden {#what-exists-and-what-remains-to-build}
+Mit der geänderten Verzweigung lautet das Ergebnis `rejected`. Das Feld `accepted` steht auf `false` und der Diagnosecode lautet `type_mismatch`. Die Meldung nennt die Beweisverpflichtung `BodyCall` in `publish`. Der Quelltext hatte `verum check` bereits bestanden. Der Typkonflikt trat hier bei der nativen Prüfung eines Beweises auf.
 
-Der Compiler hält in [`ProofSummary`](https://github.com/verum-lang/verum/blob/main/crates/verum_compiler/src/phases/proof_verification.rs) Metadaten zur Verifikation fest. Die [Verifikationspipeline](/de/docs/architecture/verification-pipeline) und die erneute Prüfung anhand des Quelltexts liefern unterschiedliche Nachweise. In diesem Beispiel würden wir eine geprüfte Aussage über die übersetzten Funktionen und deren Aufrufe akzeptieren. Das Team des Dienstes würden wir weiterhin bitten, den Neustartversuch mit der zur Auslieferung vorgesehenen Binärdatei durchzuführen.
+Für die Datei mit der negierten Assertion lautet das Ergebnis weiterhin `verified`. Vergleichen Sie `source.sha256` und `source.span.sha256` in den vollständigen Berichten. Der Hashwert der Datei hat sich geändert, der Hashwert der ausgewählten Deklaration ist gleich geblieben. `main` ruft `publish` auf. Wer `publish` und die von dort erreichbaren Hilfsfunktionen prüft, prüft damit noch nicht die Erwartungen des Aufrufers.
 
-Die ersten beiden Teile der Reihe zeigen, [wie Verum die Absicht eines Programms ausdrückt](/de/blog/verum-examined) und [wie Typen Architektur beschreiben](/de/blog/architecture-as-types).
+## Was Sie vom Agenten verlangen sollten {#what-exists-and-what-remains-to-build}
+
+Alle drei Worker-Prozesse endeten mit dem Exitcode 0, auch derjenige, der den Beweis ablehnte. Bewahren Sie die Anfrage und die vollständige Antwort zusammen mit dem exakten Quelltext, der Kennung des Werkzeugs und dem Exitcode auf. Prüfen Sie die ausgewählte Deklaration und das Urteil. Soll ein Negativtest einen fehlerhaften Aufruf aufdecken, verlangen Sie die Diagnose genau zu diesem Aufruf. Bei nicht unterstützter Syntax oder einem erreichten Ressourcenlimit bleibt die Frage offen.
+
+Lassen Sie sich bei diesem Patch vom Agenten zeigen, wie die Bedingung sicherstellt, dass `ready` an der Aufrufstelle wahr ist. Die ursprüngliche Bedingung leistet das. Die vorgeschlagene Vereinfachung kann es nicht. Jede der beiden Tabellenzeilen zum Gegenbeispiel erklärt schon für sich, warum Sie den Patch trotz aller korrekten Rückgabewerte ablehnen sollten.
+
+[Das Beispiel mit den Portnummern](/de/blog/verum-examined) prüft, ob ein Vertrag die Anforderung vollständig erfasst. [Das Beispiel zur Wiederherstellung](/de/blog/architecture-as-types) zeigt, wie zwei erneute Versuche durch unterschiedliche Operationen dieselbe Versionsnummer liefern können.
