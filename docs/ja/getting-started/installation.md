@@ -4,7 +4,7 @@ title: インストール
 description: "安定版の提供状況を確認し、Linux、macOS、Windows 向けの開発版をインストールする方法や、ソースから Verum をビルドする方法を紹介します。"
 locale: "ja"
 canonicalId: "getting-started/installation"
-canonicalSha256: "a8d1af6d25f2885d"
+canonicalSha256: "8783cd6020dab507"
 slug: "/ja/docs/getting-started/installation"
 ---
 
@@ -16,41 +16,17 @@ Verum は**単一のバイナリ** `verum` として配布されており、こ�
 
 このページには、確認済みの安定版アーカイブはまだありません。[開発版をインストールする](#quick-install-30-seconds)か、[ソースからビルド](#build-from-source)してください。
 
-## 開発版のクイックインストール {#quick-install-30-seconds}
+## 開発版のダウンロード {#quick-install-30-seconds}
 
-ローリングリリース [`dev`](https://github.com/verum-lang/verum/releases/tag/dev) から日次ビルド済みバイナリをダウンロードし、`verum --version` で動作確認を行います。
+[dev リリース](https://github.com/verum-lang/verum/releases/tag/dev)を開き、[プラットフォーム一覧](#supported-platforms)で Verum を実行するマシンに合うアーカイブを選びます。アーカイブと、そのファイル名の末尾に `.sha256` が付いたファイルを空のフォルダーにダウンロードしてください。ファイル名は変更しません。
 
-**macOS (Apple Silicon):**
+お使いの環境に合わせて [Linux](#linux-x8664)、[macOS](#macos-apple-silicon)、[Windows](#windows-x64) の検証手順に進んでください。[安定版](#stable-downloads)でも同じコマンドを使えます。
 
-```bash
-curl -LO https://github.com/verum-lang/verum/releases/download/dev/verum-dev-aarch64-apple-darwin.tar.gz
-tar xzf verum-dev-aarch64-apple-darwin.tar.gz
-xattr -d com.apple.quarantine verum 2>/dev/null || true
-sudo install -m755 verum /usr/local/bin/verum
-verum --version
-```
-
-**Linux (x86_64):**
-
-```bash
-curl -LO https://github.com/verum-lang/verum/releases/download/dev/verum-dev-x86_64-unknown-linux-gnu.tar.gz
-tar xzf verum-dev-x86_64-unknown-linux-gnu.tar.gz
-sudo install -Dm755 verum /usr/local/bin/verum
-verum --version
-```
-
-**Windows PowerShell**、**Linux ARM64**、**Intel macOS**、または SHA-256 検証コマンドが必要な場合は、**[dev ビルド（ローリングリリース）](#dev-builds-rolling-release)** へ進んでください。ツールチェーンを自分でコンパイルしたい場合は、**[ソースからのビルド](#build-from-source)** へ進んでください。クリーンな OS インストール環境での共有ライブラリ要件については、**[依存関係のステータス](#what-the-verum-binary-itself-links-against)** を参照してください。
-
-:::info{title="日次ビルド済み開発スナップショット"}
-
-ビルド済みバイナリはローリング [`dev`](https://github.com/verum-lang/verum/releases/tag/dev) リリースを通じて公開されています。継続的インテグレーション（CI）がプラットフォームマトリクス全体を毎日再ビルドし、単一の `dev` タグを新しくビルドされた `main` コミットへ移動します。これらは最先端の開発スナップショットであり、日ごとに挙動が変わる可能性があります。詳細は下の **[dev ビルド](#dev-builds-rolling-release)** を参照してください。
-
-タグ付けされたバージョン付きアーカイブ（`verum-<tag>-<triple>.tar.gz`）は[リリースワークフロー](https://github.com/verum-lang/verum/blob/main/.github/workflows/release.yml)によって公開されます。アーカイブの構成と検証コマンドについては、下の **[バージョン付きリリース](#versioned-releases-once-tagged)** を参照してください。
-:::
+`dev` のビルドは毎日 06:00 UTC にスケジュールされており、手動でも実行できます。ビルドに失敗した環境のアーカイブは公開されないことがあります。同じタグのファイルが更新されるため、インストールを再現するには[固定バージョン](#versioned-releases-once-tagged)を選んでください。
 
 ## サポートされているプラットフォーム {#supported-platforms}
 
-ローリング `dev` リリースでは、毎日 **6 つ**のターゲットトリプルをビルドしています。そのうち 5 つは非実験的（non-experimental）サポートであり、Windows-on-ARM はベストエフォートでビルドされるため、日によってはアセットが存在しない場合があります。
+Linux では `uname -m` を実行します。x64 には `x86_64`、ARM64 には `aarch64` を選びます。macOS では「この Mac について」でチップまたはプロセッサを確認してください。Windows では「設定 → システム → バージョン情報」でシステムの種類を確認します。Windows ARM64 のサポートは実験的です。
 
 | プラットフォーム | ターゲットトリプル | dev ビルド |
 |---|---|---|
@@ -99,68 +75,80 @@ SMT バックエンドはバイナリ内にバンドルされており、ケイ�
 
 `NoLibcConfig` はネイティブリンカの構成を記述しますが、一部のコンパイラドライバリンクでは依然としてデフォルトライブラリが使用される場合があり、終端パスにはターゲット固有の移行作業が残っています。通常の数値出力では、独自実装のフォーマッタと共通のターゲット認識ライタが使用されていますが、特定の生成コードのチェックによってすべてのランタイムパスや公開バイナリが保証されるわけではありません。したがって、AOT や `--static-link` を選択しただけでは libc 非依存（no-libc）への適合性は証明されません。[検証手順](/ja/docs/architecture/no-libc-architecture#5-verification-procedure)を用いて実際の出力を監査してください。静的 ELF であるという主張には、ターゲットトリプルやコンパイル成功からの推測ではなく、生成された ELF の検査が必要です。
 
-## dev ビルド（ローリングリリース） {#dev-builds-rolling-release}
+## アーカイブの検証と展開 {#dev-builds-rolling-release}
 
-Verum をインストールする最速の方法は、ローリングリリース [`dev`](https://github.com/verum-lang/verum/releases/tag/dev) からビルド済みバイナリをダウンロードすることです。ダウンロードしたアセットを利用するために LLVM や Verum をコンパイルする必要はありませんが、[共有ライブラリ要件](#what-the-verum-binary-itself-links-against)は引き続き適用されます。
+2 つのファイルを保存したフォルダーでターミナルを開き、該当する OS のコマンドを実行します。アーカイブの SHA-256 とファイル名を照合し、新しい `verum-bin` フォルダーに展開して、その実行ファイルを直接起動します。これにより、`PATH` にある古いバージョンを誤って確認するのを防げます。
 
-**`dev` リリースの仕組み:** GitHub Actions ジョブが **1 日 1 回（06:00 UTC）**、および重要な修正後のオンデマンド実行で 6 トリプルのプラットフォームマトリクス全体を再ビルドし、単一の `dev` タグをビルド済みコミットへ移動してすべてのアセットを置き換えます。したがって、リリースには常に日次更新された最新の `main` コミット 1 つ分のバイナリが保持されます。
+チェックサムが一致しない場合は作業を中止し、同じリリースから両方のファイルをダウンロードし直してください。チェックサムが一致すればファイルの完全性を確認できますが、それだけで発行元を特定することはできません。
 
-:::caution{title="これらは開発スナップショットです"}
-`dev` バイナリは `main` の先端を追跡しているため、日ごとに挙動が変わる可能性があります。言語を試したり進捗を追ったりするには最適ですが、特定のコミットからのソースビルドを使えばプロジェクトのための固定された基準点を得られます。開発スナップショットでは、ビルド間の後方互換性は保証されません。
-:::
-
-各実行では、トリプルごとに `verum-dev-<triple>.tar.gz`（Linux / macOS）または `verum-dev-<triple>.zip`（Windows）アーカイブと、対応する `.sha256` が公開されます。内部のバイナリは[上記](#what-the-verum-binary-itself-links-against)で説明した `verum` ツールチェーンです。
-
-### Linux (x86_64) {#linux-x8664}
+### Linux (x86-64, ARM64) {#linux-x8664}
 
 ```bash
-curl -LO https://github.com/verum-lang/verum/releases/download/dev/verum-dev-x86_64-unknown-linux-gnu.tar.gz
-curl -LO https://github.com/verum-lang/verum/releases/download/dev/verum-dev-x86_64-unknown-linux-gnu.tar.gz.sha256
-shasum -a 256 -c verum-dev-x86_64-unknown-linux-gnu.tar.gz.sha256
-tar xzf verum-dev-x86_64-unknown-linux-gnu.tar.gz
-sudo install -Dm755 verum /usr/local/bin/verum
-verum --version
+(
+  set -e
+  set -- verum-*-*-unknown-linux-gnu.tar.gz
+  [ "$#" = 1 ] && [ -f "$1" ] || { echo "Expected one archive"; exit 1; }
+  hash=$(sha256sum "$1")
+  hash=${hash%% *}
+  entry=$(cat "$1.sha256")
+  entry=${entry%$'\r'}
+  [ "$entry" = "$hash  $1" ] || [ "$entry" = "$hash *$1" ] || {
+    echo "SHA-256 mismatch"
+    exit 1
+  }
+  mkdir verum-bin
+  tar -xzf "$1" -C verum-bin verum
+  ./verum-bin/verum --version
+)
 ```
 
-Linux ARM64 の場合は、すべての URL で `x86_64-unknown-linux-gnu` → `aarch64-unknown-linux-gnu` に置き換えてください。
-
-### macOS (Apple Silicon) {#macos-apple-silicon}
+### macOS (Apple Silicon, Intel) {#macos-apple-silicon}
 
 ```bash
-curl -LO https://github.com/verum-lang/verum/releases/download/dev/verum-dev-aarch64-apple-darwin.tar.gz
-curl -LO https://github.com/verum-lang/verum/releases/download/dev/verum-dev-aarch64-apple-darwin.tar.gz.sha256
-shasum -a 256 -c verum-dev-aarch64-apple-darwin.tar.gz.sha256
-tar xzf verum-dev-aarch64-apple-darwin.tar.gz
-# Gatekeeper がダウンロード済みバイナリを隔離するため、xattr を削除します:
-xattr -d com.apple.quarantine verum 2>/dev/null || true
-sudo install -m755 verum /usr/local/bin/verum
-verum --version
+(
+  set -e
+  set -- verum-*-*-apple-darwin.tar.gz
+  [ "$#" = 1 ] && [ -f "$1" ] || { echo "Expected one archive"; exit 1; }
+  hash=$(shasum -a 256 "$1")
+  hash=${hash%% *}
+  entry=$(cat "$1.sha256")
+  entry=${entry%$'\r'}
+  [ "$entry" = "$hash  $1" ] || [ "$entry" = "$hash *$1" ] || {
+    echo "SHA-256 mismatch"
+    exit 1
+  }
+  mkdir verum-bin
+  tar -xzf "$1" -C verum-bin verum
+  ./verum-bin/verum --version
+)
 ```
 
-Intel macOS の場合は、`aarch64-apple-darwin` → `x86_64-apple-darwin` に置き換えてください。
-
-### Windows (x64) {#windows-x64}
-
-[`dev` リリース](https://github.com/verum-lang/verum/releases/tag/dev)から `verum-dev-x86_64-pc-windows-msvc.zip` とその `.sha256` をダウンロードして検証し、`verum.exe` を `PATH` に配置します。
+### Windows (PowerShell, x64, ARM64) {#windows-x64}
 
 ```powershell
-$base = "https://github.com/verum-lang/verum/releases/download/dev"
-$asset = "verum-dev-x86_64-pc-windows-msvc.zip"
-Invoke-WebRequest "$base/$asset" -OutFile $asset
-Invoke-WebRequest "$base/$asset.sha256" -OutFile "$asset.sha256"
-# 検証（2 つのハッシュを比較します）:
-(Get-FileHash $asset -Algorithm SHA256).Hash.ToLower()
-Get-Content "$asset.sha256"
-Expand-Archive $asset -DestinationPath $env:USERPROFILE\verum
-# $env:USERPROFILE\verum を PATH に追加してから以下を実行します:
-verum --version
+& {
+    $ErrorActionPreference = 'Stop'
+    $files = @(Get-ChildItem -File -Filter 'verum-*-*-pc-windows-msvc.zip')
+    if ($files.Count -ne 1) { throw 'Expected one archive' }
+    $name = $files[0].Name
+    $hash = (Get-FileHash -LiteralPath $name -Algorithm SHA256).Hash.ToLowerInvariant()
+    $entry = (Get-Content -LiteralPath "$name.sha256" -Raw).TrimEnd()
+    if ($entry -cnotin @("$hash  $name", "$hash *$name")) {
+        throw 'SHA-256 mismatch'
+    }
+    New-Item -ItemType Directory -Path verum-bin | Out-Null
+    Expand-Archive -LiteralPath $name -DestinationPath verum-bin
+    & .\verum-bin\verum.exe --version
+}
 ```
 
-Windows-on-ARM（`aarch64-pc-windows-msvc`）はベストエフォートでビルドされるため、日によっては欠落している場合があります。アセットが見当たらない場合は（WSL2 経由で）ソースビルドにフォールバックしてください。
+### PATH の設定と Verum の更新 {#staying-current}
 
-### 最新版の維持 {#staying-current}
+安定版の `--version` は、タグの先頭の `v` を除いたバージョンを `verum X.Y.Z` の形式で表示します。どのフォルダーからでも `verum` を実行するには、`verum-bin` の絶対パスを `PATH` に追加し、新しいターミナルを開きます。
 
-`verum upgrade` コマンドはありません。最新の dev ビルドへ移行するには、お使いのプラットフォーム向けのアーカイブを再ダウンロードしてバイナリを上書きしてください。上記の `dev` URL は常に最新の日次ビルドを指します。すでに実行中のプロセスは、再起動するまで古い inode を開き続けます。
+Linux と macOS では `command -v verum`、PowerShell では `Get-Command verum -All` を実行します。別のバージョンが先に見つかる場合は `PATH` のディレクトリの順序を調整し、`verum --version` を再実行します。
+
+更新時は新しいフォルダーで同じ手順を繰り返し、新しいバージョンが起動することを確認してから `PATH` を変更します。
 
 ## ソースからのビルド {#build-from-source}
 
@@ -321,63 +309,34 @@ verum-<tag>-<triple>.zip         # Windows
 
 ## インストールの確認 {#verify-the-install}
 
-```bash
-$ verum --version
-verum <version>
-```
-
-ビルド、バックエンド、および機能の詳細全体を確認するには `verum info --all` を使用します。
+`PATH` から実行したバージョンが展開直後に確認したものと一致するか確認します。`verum info --all` にはコンパイラの構成要素、機能、リンクされた LLVM のバージョンが表示されます。出力を絞るには `verum info --features` または `verum info --llvm` を使います。
 
 ```bash
-$ verum info --all
-Verum Compiler Information
-==================================================
-Version: <version>
-Repository: https://github.com/verum-lang/verum
-
-Features:
-  ✓ Refinement types with SMT verification
-  ✓ CBGR memory management (<15ns design target)
-  ✓ Bidirectional type checking
-  ✓ Stream comprehensions
-  ✓ Context system (DI)
-
-LLVM Backend:
-  Version: 21.x.y
-  Bindings: verum_llvm (in-tree fork)
-
-Components:
-  Lexer: verum_lexer v<version>
-  Parser: verum_parser v<version>
-  Type Checker: verum_types v<version>
-  Proof Engine: Verum formal verifier v<version>
-  CBGR Runtime: verum_cbgr v<version>
-
-Usage:
-  Project commands: verum build, verum run, verum test
-  Single file commands: verum run <file.vr>, verum check <file.vr>
-  For help: verum --help
+verum --version
+verum info --all
 ```
-
-必要に応じて、`verum info --features` および `verum info --llvm` で出力を特定の項目だけに絞り込めます。
 
 ### インストールの健全性チェック {#check-installation-health}
 
+プロジェクトのディレクトリで `verum doctor` を実行します。インストール状態、キャッシュ、コンテンツストア、権限の構文を確認できます。`verum.lock` は現在のディレクトリでのみ検索します。ファイルがない場合、`project_lockfile` は `pass` になり、検査を省略したことが表示されます。
+
 ```bash
 verum doctor
+verum doctor --json --strict
 ```
 
-これにより、コンパイラバージョン、ユーザーディレクトリ、キャッシュ、コンテンツストア、パーミッション文法、および（存在する場合は）プロジェクトロックファイルが検査されます。機械可読なレポートが必要な場合は `verum doctor --json` を使用してください。[CLI の健全性チェックと診断](/ja/docs/tooling/cli#health-diagnostics-verum-doctor)も参照してください。
+CI では各行を個別の JSON オブジェクトとして読み取ります。各検査には `id`、`status`、`summary` があり、`hint` が付くこともあります。`verum.lock` を読み取れない場合など、警告のみのときの終了コードは通常 `0`、`--strict` を指定すると `1` です。検査に失敗した場合はどちらも `2` を返します。
+
+[CLI の健全性チェックと診断](/ja/docs/tooling/cli#health-diagnostics-verum-doctor)
 
 ### 検証スタックの診断 {#diagnose-the-verification-stack}
 
-ソルバの診断には **`verum smt-info`** を使用します。
+`verum smt-info` で利用可能なエンジン、機能、戦略を確認できます。`verum smt-info --json` は単一の JSON オブジェクトを返します。必要な機能がない場合は、まず `engines` と `capabilities` を確認してください。このコマンドはプロジェクトの証明を検査せず、タイムアウトの設定も表示しません。
 
 ```bash
 verum smt-info
+verum smt-info --json
 ```
-
-これにより、SMT ソルバの可用性、フォールバックルーティング、および現在のモジュール単位のタイムアウト設定が報告されます。篩の検証や `@verify(formal)` の検証義務が期待通りに動作しない場合は、まずここから確認してください。
 
 ## シェル補完 {#shell-completions}
 
@@ -503,15 +462,7 @@ args = ["lsp"]
 
 ## アンインストール {#uninstall}
 
-インストール時に使用した方法でコンパイラを削除します。
-
-```bash
-# cargo install でインストールした場合:
-cargo uninstall verum_cli
-
-# /usr/local/bin にコピーした場合:
-sudo rm /usr/local/bin/verum
-```
+アーカイブからインストールした場合は、`PATH` から `verum-bin` のパスを削除します。フォルダーを削除する前に、展開したファイル以外に何もないことを確認します。Cargo でインストールした場合は `cargo uninstall verum_cli` を実行します。手動でコピーした場合はパスを確認し、そのコピーだけを削除してください。
 
 コンパイラを削除しても、ユーザーディレクトリ `~/.verum/` は残ります。ここには設定、署名鍵、検証統計、キャッシュ（コンパイル済みスクリプト実行ファイルを含む）、および `verum stdlib install` でインストールしたオプションの標準ライブラリソース SDK が含まれる場合があります。このディレクトリを削除する前に、必要な設定や鍵を退避してください。プロジェクトのソースファイルはそれぞれのディレクトリに保存されています。
 
@@ -519,9 +470,7 @@ sudo rm /usr/local/bin/verum
 
 ### リリースアーカイブ URL で `404: Not Found` が発生する {#404-not-found-on-the-release-archive-url}
 
-**バージョン付き** URL（`.../releases/download/<tag>/...`）が 404 を返す場合、そのタグのリリースは存在しません。代わりに **[dev ビルド](#dev-builds-rolling-release)** または **[ソースからのビルド](#build-from-source)** を使用してください。
-
-**dev** URL（`.../releases/download/dev/verum-dev-<triple>...`）が 404 になる場合は、ファイル名内のトリプルがお使いのプラットフォームと厳密に一致しているか確認してください（`linux-x86_64` ではなく `x86_64-unknown-linux-gnu` のように、アセット名には完全な LLVM ターゲットトリプルが使用されます）。また、実験的な `aarch64-pc-windows-msvc` アセットは、その日のビルドが失敗した場合に実際に存在しないことがあります。その場合はソースビルドにフォールバックしてください。
+[リリースページ](https://github.com/verum-lang/verum/releases)でタグとファイル名を確認します。タグが存在しても該当のアーカイブがない場合があります。その場合は[ソースからビルド](#build-from-source)してください。
 
 ### `error: failed to download \`rustc nightly-...\`` が発生する {#error-failed-to-download-rustc-nightly}
 
@@ -566,20 +515,11 @@ VERUM_LLVM_DIR=/path/to/your/llvm/install \
 
 ### macOS: "cannot be opened because the developer cannot be verified" {#macos-cannot-be-opened-because-the-developer-cannot-be-verified}
 
-Gatekeeper が未署名のダウンロード済みバイナリをブロックしています。隔離属性を消去してください。
-
-```bash
-xattr -d com.apple.quarantine /usr/local/bin/verum
-```
+Gatekeeper は有効なままにしてください。macOS が開発元を確認できない場合は [Apple のガイド](https://support.apple.com/en-us/102445)を参照してください。入手元を確認できないファイルは開かず、[ソースからビルド](#build-from-source)してください。
 
 ### `verum: command not found` {#verum-command-not-found}
 
-バイナリが `$PATH` 上にありません。`/usr/local/bin`（Linux・macOS の両方でデフォルトの `$PATH` に含まれます）へ再インストールするか、配置したディレクトリを PATH に追加してください。
-
-```bash
-echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
-source ~/.zshrc
-```
+`./verum-bin/verum --version`、PowerShell では `.\verum-bin\verum.exe --version` で展開したファイルを確認します。実行できた場合は [PATH の設定](#staying-current)を確認してください。
 
 ### SMT 検証がタイムアウトする {#smt-verification-times-out}
 

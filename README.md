@@ -81,7 +81,10 @@ python3 -B scripts/sync-downloads.py --tag "$TAG" --from-dir "$directory" --chec
 ```
 
 The importer checks the manifest, SHA256SUMS and the GitHub upload sizes and
-digests for all six archives and both metadata files. Verum’s release workflow
+digests for all six archives and both metadata files. Each platform link is
+paired with the matching SHA-256 file. The importer checks its upload size and
+digest against the exact checksum line for that archive, including the filename.
+It accepts the text and binary markers and LF or CRLF. Verum’s release workflow
 validates the contents of the per-archive checksum, host dependencies report
 and standard library report. The site requires all 18 companion files and checks
 their published names, upload states, IDs, sizes, digest formats and URLs.

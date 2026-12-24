@@ -4,7 +4,7 @@ title: Установлення
 description: "Як дізнатися, чи доступна стабільна версія Verum, встановити збірку dev для Linux, macOS або Windows і зібрати Verum із вихідного коду."
 locale: "uk"
 canonicalId: "getting-started/installation"
-canonicalSha256: "a8d1af6d25f2885d"
+canonicalSha256: "8783cd6020dab507"
 slug: "/uk/docs/getting-started/installation"
 ---
 
@@ -18,60 +18,17 @@ Verum постачається як **єдиний бінарний файл** �
 
 Перевірених архівів стабільної версії на цій сторінці поки немає. Можна встановити [збірку dev](#quick-install-30-seconds) або [зібрати Verum із вихідного коду](#build-from-source).
 
-## Швидке встановлення збірки dev {#quick-install-30-seconds}
+## Завантаження збірки для розробки {#quick-install-30-seconds}
 
-Завантажте щоденну попередньо зібрану бінарну збірку з ковзного релізу
-[`dev`](https://github.com/verum-lang/verum/releases/tag/dev)
-і перевірте `verum --version`:
+Відкрийте [випуск dev](https://github.com/verum-lang/verum/releases/tag/dev). За [таблицею платформ](#supported-platforms) виберіть архів для комп’ютера, на якому запускатимете Verum. Завантажте архів і однойменний файл із суфіксом `.sha256` до порожньої папки. Збережіть початкові імена файлів.
 
-**macOS (Apple Silicon):**
+Перейдіть до перевірки для [Linux](#linux-x8664), [macOS](#macos-apple-silicon) або [Windows](#windows-x64). Ті самі команди підходять для [стабільних версій](#stable-downloads).
 
-```bash
-curl -LO https://github.com/verum-lang/verum/releases/download/dev/verum-dev-aarch64-apple-darwin.tar.gz
-tar xzf verum-dev-aarch64-apple-darwin.tar.gz
-xattr -d com.apple.quarantine verum 2>/dev/null || true
-sudo install -m755 verum /usr/local/bin/verum
-verum --version
-```
-
-**Linux (x86_64):**
-
-```bash
-curl -LO https://github.com/verum-lang/verum/releases/download/dev/verum-dev-x86_64-unknown-linux-gnu.tar.gz
-tar xzf verum-dev-x86_64-unknown-linux-gnu.tar.gz
-sudo install -Dm755 verum /usr/local/bin/verum
-verum --version
-```
-
-Потрібні команди для **Windows PowerShell**, **Linux ARM64**, **Intel macOS**
-або перевірки SHA-256? Перейдіть до розділу
-**[Dev-збірки (ковзний реліз)](#dev-builds-rolling-release)**.
-Хочете скомпілювати інструментарій самостійно? Перейдіть до розділу
-**[Збирання з вихідного коду](#build-from-source)**. Щоб дізнатися про вимоги
-до спільних бібліотек на чистих установленнях ОС, див.
-**[статус залежностей](#what-the-verum-binary-itself-links-against)**.
-
-:::info{title="Щоденні попередньо зібрані знімки розробки"}
-
-Попередньо зібрані бінарні файли публікуються через ковзний реліз
-[`dev`](https://github.com/verum-lang/verum/releases/tag/dev): система
-безперервної інтеграції щодня перезбирає всю матрицю платформ і переносить
-єдиний тег `dev` на щойно зібраний коміт гілки `main`. Це найсвіжіші знімки,
-які можуть змінюватися день у день. Див.
-**[Dev-збірки](#dev-builds-rolling-release)** нижче.
-
-Теговані версіоновані архіви (`verum-<tag>-<triple>.tar.gz`) публікуються
-[робочим процесом релізу](https://github.com/verum-lang/verum/blob/main/.github/workflows/release.yml);
-див. **[Версіоновані релізи](#versioned-releases-once-tagged)** нижче щодо
-структури архівів і команд перевірки.
-:::
+Збірка `dev` запускається щодня о 06:00 UTC за розкладом або вручну. Якщо збірка для певної платформи завершилася помилкою, її архіву може не бути. Файли під цим тегом змінюються. Для відтворюваного встановлення виберіть [конкретну версію](#versioned-releases-once-tagged).
 
 ## Підтримувані платформи {#supported-platforms}
 
-Ковзний реліз `dev` щодня збирає **шість** цільових трійок (target triples).
-П’ять із них не є експериментальними; Windows на ARM збирається за принципом
-найкращих зусиль (best-effort) і інколи може бути відсутньою серед артефактів
-певного дня.
+У Linux виконайте `uname -m`. Для x64 виберіть `x86_64`, для ARM64 — `aarch64`. У macOS перегляньте модель чипа чи процесора в меню **«Про цей Mac»**. У Windows перегляньте «Тип системи» у розділі **Параметри → Система → Про систему**. Підтримка Windows ARM64 експериментальна.
 
 | Платформа | Цільова трійка | Dev-збірка |
 |-----------|----------------|------------|
@@ -156,92 +113,80 @@ Coq / Rocq та Isabelle/HOL. [Верифікація зовнішніми до�
 Твердження про статичний ELF вимагає перевірки отриманого ELF, а не
 екстраполяції з цільової трійки чи успішної компіляції.
 
-## Dev-збірки (ковзний реліз) {#dev-builds-rolling-release}
+## Перевірка й розпакування архіву {#dev-builds-rolling-release}
 
-Найшвидший спосіб установити Verum — завантажити попередньо зібраний
-бінарний файл із ковзного релізу
-[`dev`](https://github.com/verum-lang/verum/releases/tag/dev).
-Вам не потрібно компілювати LLVM чи Verum, щоб скористатися завантаженим
-артефактом, проте його [вимоги до спільних бібліотек](#what-the-verum-binary-itself-links-against)
-усе одно діють.
+Відкрийте термінал у папці з обома файлами. Виконайте команди для своєї системи. Вони перевірять SHA-256 та ім’я архіву, розпакують його в нову папку `verum-bin` і запустять файл безпосередньо з неї. Так ви випадково не перевірите старішу копію з `PATH`.
 
-**Як працює реліз `dev`.** Завдання GitHub Actions перезбирає всю матрицю із
-шести цільових платформ **раз на день (06:00 UTC)** — і на вимогу після
-важливого виправлення — а потім переміщує єдиний тег `dev` на
-зібраний коміт і замінює всі артефакти. Отже, реліз завжди містить бінарні
-файли одного свіжого коміту `main`, що оновлюються щодня.
+Якщо контрольна сума не збігається, зупиніться. Знову завантажте обидва файли з одного випуску. Збіг суми підтверджує цілісність архіву. Сам по собі він не дає змоги встановити особу видавця.
 
-:::caution{title="Це знімки стану розробки"}
-Бінарні файли `dev` відстежують верхівку `main`, і їхня поведінка може
-змінюватися день у день. Вони чудово підходять для знайомства з мовою та
-стеження за її розвитком, тоді як збірка з вихідного коду на конкретному коміті
-надає зафіксовану опорну точку для проєкту. Знімки розробки не надають
-гарантій зворотної сумісності між збірками.
-:::
-
-Кожен запуск публікує для кожної трійки архів `verum-dev-<triple>.tar.gz`
-(Linux / macOS) або `verum-dev-<triple>.zip` (Windows), а також відповідний
-файл `.sha256`. Бінарний файл усередині — це інструментарій `verum`,
-описаний [вище](#what-the-verum-binary-itself-links-against).
-
-### Linux (x86_64) {#linux-x8664}
+### Linux (x86-64, ARM64) {#linux-x8664}
 
 ```bash
-curl -LO https://github.com/verum-lang/verum/releases/download/dev/verum-dev-x86_64-unknown-linux-gnu.tar.gz
-curl -LO https://github.com/verum-lang/verum/releases/download/dev/verum-dev-x86_64-unknown-linux-gnu.tar.gz.sha256
-shasum -a 256 -c verum-dev-x86_64-unknown-linux-gnu.tar.gz.sha256
-tar xzf verum-dev-x86_64-unknown-linux-gnu.tar.gz
-sudo install -Dm755 verum /usr/local/bin/verum
-verum --version
+(
+  set -e
+  set -- verum-*-*-unknown-linux-gnu.tar.gz
+  [ "$#" = 1 ] && [ -f "$1" ] || { echo "Expected one archive"; exit 1; }
+  hash=$(sha256sum "$1")
+  hash=${hash%% *}
+  entry=$(cat "$1.sha256")
+  entry=${entry%$'\r'}
+  [ "$entry" = "$hash  $1" ] || [ "$entry" = "$hash *$1" ] || {
+    echo "SHA-256 mismatch"
+    exit 1
+  }
+  mkdir verum-bin
+  tar -xzf "$1" -C verum-bin verum
+  ./verum-bin/verum --version
+)
 ```
 
-Для Linux ARM64 замініть `x86_64-unknown-linux-gnu` →
-`aarch64-unknown-linux-gnu` у кожному URL.
-
-### macOS (Apple Silicon) {#macos-apple-silicon}
+### macOS (Apple Silicon, Intel) {#macos-apple-silicon}
 
 ```bash
-curl -LO https://github.com/verum-lang/verum/releases/download/dev/verum-dev-aarch64-apple-darwin.tar.gz
-curl -LO https://github.com/verum-lang/verum/releases/download/dev/verum-dev-aarch64-apple-darwin.tar.gz.sha256
-shasum -a 256 -c verum-dev-aarch64-apple-darwin.tar.gz.sha256
-tar xzf verum-dev-aarch64-apple-darwin.tar.gz
-# Gatekeeper поміщає завантажені бінарні файли в карантин; зніміть xattr:
-xattr -d com.apple.quarantine verum 2>/dev/null || true
-sudo install -m755 verum /usr/local/bin/verum
-verum --version
+(
+  set -e
+  set -- verum-*-*-apple-darwin.tar.gz
+  [ "$#" = 1 ] && [ -f "$1" ] || { echo "Expected one archive"; exit 1; }
+  hash=$(shasum -a 256 "$1")
+  hash=${hash%% *}
+  entry=$(cat "$1.sha256")
+  entry=${entry%$'\r'}
+  [ "$entry" = "$hash  $1" ] || [ "$entry" = "$hash *$1" ] || {
+    echo "SHA-256 mismatch"
+    exit 1
+  }
+  mkdir verum-bin
+  tar -xzf "$1" -C verum-bin verum
+  ./verum-bin/verum --version
+)
 ```
 
-Для Intel macOS замініть `aarch64-apple-darwin` → `x86_64-apple-darwin`.
-
-### Windows (x64) {#windows-x64}
-
-Завантажте `verum-dev-x86_64-pc-windows-msvc.zip` і його `.sha256` із
-[релізу `dev`](https://github.com/verum-lang/verum/releases/tag/dev),
-перевірте хеш і додайте `verum.exe` до вашого `PATH`:
+### Windows (PowerShell, x64, ARM64) {#windows-x64}
 
 ```powershell
-$base = "https://github.com/verum-lang/verum/releases/download/dev"
-$asset = "verum-dev-x86_64-pc-windows-msvc.zip"
-Invoke-WebRequest "$base/$asset" -OutFile $asset
-Invoke-WebRequest "$base/$asset.sha256" -OutFile "$asset.sha256"
-# Перевірка (порівняйте два хеші):
-(Get-FileHash $asset -Algorithm SHA256).Hash.ToLower()
-Get-Content "$asset.sha256"
-Expand-Archive $asset -DestinationPath $env:USERPROFILE\verum
-# Додайте $env:USERPROFILE\verum до вашого PATH, потім:
-verum --version
+& {
+    $ErrorActionPreference = 'Stop'
+    $files = @(Get-ChildItem -File -Filter 'verum-*-*-pc-windows-msvc.zip')
+    if ($files.Count -ne 1) { throw 'Expected one archive' }
+    $name = $files[0].Name
+    $hash = (Get-FileHash -LiteralPath $name -Algorithm SHA256).Hash.ToLowerInvariant()
+    $entry = (Get-Content -LiteralPath "$name.sha256" -Raw).TrimEnd()
+    if ($entry -cnotin @("$hash  $name", "$hash *$name")) {
+        throw 'SHA-256 mismatch'
+    }
+    New-Item -ItemType Directory -Path verum-bin | Out-Null
+    Expand-Archive -LiteralPath $name -DestinationPath verum-bin
+    & .\verum-bin\verum.exe --version
+}
 ```
 
-Windows на ARM (`aarch64-pc-windows-msvc`) збирається за принципом найкращих
-зусиль і в деякі дні може бути відсутньою — у разі відсутності артефакту
-скористайтеся збиранням із вихідного коду (через WSL2).
+### Налаштування PATH та оновлення {#staying-current}
 
-### Оновлення до актуальної версії {#staying-current}
+Для стабільного випуску `--version` виводить версію без початкової `v` із тега, наприклад `verum X.Y.Z`. Щоб викликати `verum` з будь-якої папки, додайте повний шлях до `verum-bin` у `PATH` і відкрийте новий термінал.
 
-Команди `verum upgrade` немає. Щоб оновитися до останньої dev-збірки,
-повторно завантажте архів для вашої платформи та замініть бінарний файл на
-місці — наведені вище URL `dev` завжди ведуть до найновішої щоденної збірки.
-Уже запущені процеси тримають відкритим свій старий inode до перезапуску.
+У Linux і macOS виконайте `command -v verum`, у PowerShell — `Get-Command verum -All`. Якщо першою вказано іншу копію, змініть порядок каталогів у `PATH` і знову виконайте `verum --version`.
+
+Для оновлення повторіть перевірку в новій папці. Змініть `PATH`, коли переконаєтеся, що нова версія запускається.
 
 ## Збирання з вихідного коду {#build-from-source}
 
@@ -447,71 +392,34 @@ verum-<tag>-<triple>.zip         # Windows
 
 ## Перевірка встановлення {#verify-the-install}
 
-```bash
-$ verum --version
-verum <version>
-```
-
-Щоб отримати повні відомості про збірку, бекенд і можливості, виконайте `verum info --all`:
+Звірте версію з `PATH` із тією, яку перевірили після розпакування. Команда `verum info --all` показує компоненти компілятора, його можливості й версію підключеної LLVM. Для короткого звіту використовуйте `verum info --features` або `verum info --llvm`.
 
 ```bash
-$ verum info --all
-Verum Compiler Information
-==================================================
-Version: <version>
-Repository: https://github.com/verum-lang/verum
-
-Features:
-  ✓ Refinement types with SMT verification
-  ✓ CBGR memory management (<15ns design target)
-  ✓ Bidirectional type checking
-  ✓ Stream comprehensions
-  ✓ Context system (DI)
-
-LLVM Backend:
-  Version: 21.x.y
-  Bindings: verum_llvm (in-tree fork)
-
-Components:
-  Lexer: verum_lexer v<version>
-  Parser: verum_parser v<version>
-  Type Checker: verum_types v<version>
-  Proof Engine: Verum formal verifier v<version>
-  CBGR Runtime: verum_cbgr v<version>
-
-Usage:
-  Project commands: verum build, verum run, verum test
-  Single file commands: verum run <file.vr>, verum check <file.vr>
-  For help: verum --help
+verum --version
+verum info --all
 ```
-
-Команди `verum info --features` і `verum info --llvm` звужують вивід лише
-до одного зрізу, якщо це потрібно.
 
 ### Перевірка стану встановлення {#check-installation-health}
 
+Запустіть `verum doctor` із каталогу проєкту. Команда перевіряє встановлення, кеші, сховище вмісту й синтаксис дозволів. Вона шукає `verum.lock` лише в поточному каталозі. Якщо файлу немає, для `project_lockfile` буде статус `pass` із поясненням, що перевірку пропущено.
+
 ```bash
 verum doctor
+verum doctor --json --strict
 ```
 
-Ця команда перевіряє версію компілятора, каталог користувача, кеші,
-сховище вмісту, граматику дозволів і файл блокування проєкту (lockfile),
-якщо він наявний. Використовуйте `verum doctor --json` для
-машинозчитуваного звіту. Див.
-[Діагностика стану CLI](/uk/docs/tooling/cli#health-diagnostics-verum-doctor).
+У CI розбирайте кожен рядок як окремий об’єкт JSON. Кожна перевірка має поля `id`, `status` і `summary`, іноді додається `hint`. За наявності попередження, наприклад про неможливість прочитати `verum.lock`, код завершення за замовчуванням дорівнює `0`, а з `--strict` — `1`. Помилка перевірки в обох режимах повертає `2`.
+
+[Діагностика стану CLI](/uk/docs/tooling/cli#health-diagnostics-verum-doctor)
 
 ### Діагностика стеку верифікації {#diagnose-the-verification-stack}
 
-Використовуйте **`verum smt-info`** для діагностики розв’язувача:
+Команда `verum smt-info` показує доступні рушії, їхні можливості та стратегії. `verum smt-info --json` повертає один об’єкт JSON. Якщо потрібна функція недоступна, почніть із полів `engines` і `capabilities`. Команда не перевіряє доведення проєкту й не показує його налаштувань тайм-аутів.
 
 ```bash
 verum smt-info
+verum smt-info --json
 ```
-
-Команда повідомляє про доступність SMT-розв’язувача, резервну
-маршрутизацію та поточну по-модульну конфігурацію тайм-аутів. Якщо
-валідація уточнень або зобов’язання `@verify(formal)` поводяться
-неправильно, починайте звідси.
 
 ## Автодоповнення оболонки {#shell-completions}
 
@@ -657,15 +565,7 @@ args = ["lsp"]
 
 ## Видалення {#uninstall}
 
-Видаліть компілятор тим самим способом, яким ви його встановлювали:
-
-```bash
-# Установлено через cargo install:
-cargo uninstall verum_cli
-
-# Скопійовано в /usr/local/bin:
-sudo rm /usr/local/bin/verum
-```
+Якщо ви розпакували архів, вилучіть шлях до `verum-bin` із `PATH`. Перш ніж видалити папку, переконайтеся, що в ній залишились лише файли з архіву. Для встановлення через Cargo виконайте `cargo uninstall verum_cli`. Якщо скопіювали файл вручну, перевірте його шлях і видаліть лише цю копію.
 
 Каталог користувача `~/.verum/` залишається після видалення компілятора.
 Він може містити налаштування, ключі підпису, статистику верифікації, кеші
@@ -678,18 +578,7 @@ sudo rm /usr/local/bin/verum
 
 ### `404: Not Found` за URL релізного архіву {#404-not-found-on-the-release-archive-url}
 
-Якщо **версіонований** URL (`.../releases/download/<tag>/...`) повертає 404,
-для цього тегу не існує релізу. Натомість скористайтеся
-**[dev-збіркою](#dev-builds-rolling-release)** або
-**[збиранням із вихідного коду](#build-from-source)**.
-
-Якщо **dev** URL (`.../releases/download/dev/verum-dev-<triple>...`) повертає
-404, перевірте, чи трійка в назві файлу точно відповідає вашій платформі
-(наприклад, `x86_64-unknown-linux-gnu`, а не `linux-x86_64`) — назви
-артефактів використовують повні цільові трійки LLVM. Експериментальний
-артефакт `aarch64-pc-windows-msvc` також може бути відсутній у день, коли
-відповідна гілка збирання зазнала невдачі; у такому разі зберіть із
-вихідного коду.
+Звірте тег та повне ім’я файлу на [сторінці випусків](https://github.com/verum-lang/verum/releases). Навіть для наявного тега потрібного архіву може не бути. Якщо немає збірки для вашої платформи, [зіберіть Verum з вихідного коду](#build-from-source).
 
 ### `error: failed to download \`rustc nightly-...\`` {#error-failed-to-download-rustc-nightly}
 
@@ -761,23 +650,11 @@ VERUM_LLVM_DIR=/path/to/your/llvm/install \
 
 ### macOS: "cannot be opened because the developer cannot be verified" {#macos-cannot-be-opened-because-the-developer-cannot-be-verified}
 
-Gatekeeper блокує непідписані завантажені бінарні файли. Зніміть атрибут
-карантину:
-
-```bash
-xattr -d com.apple.quarantine /usr/local/bin/verum
-```
+Залиште Gatekeeper увімкненим. Якщо macOS не може перевірити розробника, ознайомтеся з [рекомендаціями Apple](https://support.apple.com/en-us/102445). Якщо ви не впевнені у походженні файлу, не запускайте його й [зіберіть Verum із вихідного коду](#build-from-source).
 
 ### `verum: command not found` {#verum-command-not-found}
 
-Бінарного файлу немає в `$PATH`. Або перевстановіть його в `/usr/local/bin`
-(який є в типовому `$PATH` і в Linux, і в macOS), або додайте використаний
-вами каталог:
-
-```bash
-echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
-source ~/.zshrc
-```
+Перевірте локальний файл командою `./verum-bin/verum --version` або `.\verum-bin\verum.exe --version` у PowerShell. Якщо вона спрацювала, перевірте [налаштування PATH](#staying-current).
 
 ### Вичерпання часу очікування SMT-верифікації {#smt-verification-times-out}
 

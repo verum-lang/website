@@ -4,7 +4,7 @@ title: 安装
 description: "查看稳定版的发布情况，安装适用于 Linux、macOS 或 Windows 的开发版，或从源码构建 Verum。"
 locale: "zh"
 canonicalId: "getting-started/installation"
-canonicalSha256: "a8d1af6d25f2885d"
+canonicalSha256: "8783cd6020dab507"
 slug: "/zh/docs/getting-started/installation"
 ---
 
@@ -16,42 +16,17 @@ Verum 以**单个二进制文件**——`verum`——的形式分发，其中完
 
 本页暂未提供经过核验的稳定版压缩包。你可以[安装开发版](#quick-install-30-seconds)或[从源码构建](#build-from-source)。
 
-## 快速安装开发版 {#quick-install-30-seconds}
+## 下载开发版 {#quick-install-30-seconds}
 
-从滚动发布的 [`dev`](https://github.com/verum-lang/verum/releases/tag/dev) 版本中下载每日预构建二进制文件，并验证 `verum --version`：
+打开 [dev 发布页](https://github.com/verum-lang/verum/releases/tag/dev)，对照[平台表](#supported-platforms)选择运行 Verum 的计算机所需的压缩包。将压缩包和同名的 `.sha256` 文件下载到一个空文件夹中，保留原文件名。
 
-**macOS (Apple Silicon)：**
+请按系统查看校验步骤：[Linux](#linux-x8664)、[macOS](#macos-apple-silicon) 或 [Windows](#windows-x64)。这些命令也适用于[稳定版](#stable-downloads)。
 
-```bash
-curl -LO https://github.com/verum-lang/verum/releases/download/dev/verum-dev-aarch64-apple-darwin.tar.gz
-tar xzf verum-dev-aarch64-apple-darwin.tar.gz
-xattr -d com.apple.quarantine verum 2>/dev/null || true
-sudo install -m755 verum /usr/local/bin/verum
-verum --version
-```
-
-**Linux (x86_64)：**
-
-```bash
-curl -LO https://github.com/verum-lang/verum/releases/download/dev/verum-dev-x86_64-unknown-linux-gnu.tar.gz
-tar xzf verum-dev-x86_64-unknown-linux-gnu.tar.gz
-sudo install -Dm755 verum /usr/local/bin/verum
-verum --version
-```
-
-需要 **Windows PowerShell**、**Linux ARM64**、**Intel macOS** 或 SHA-256 校验命令？请跳转至 **[Dev 构建（滚动发布）](#dev-builds-rolling-release)**。
-想要自己编译工具链？请跳转至**[从源码构建](#build-from-source)**。关于纯净操作系统安装环境下的共享库要求，请参阅**[依赖状态](#what-the-verum-binary-itself-links-against)**。
-
-:::info{title="每日预构建开发快照"}
-
-预构建二进制文件通过滚动 [`dev`](https://github.com/verum-lang/verum/releases/tag/dev) 版本发布：持续集成每天重新构建完整的平台矩阵，并将唯一的 `dev` 标签移动至最新构建的 `main` 提交。这些属于前沿开发快照，行为可能逐日变化。请参阅下方的 **[Dev 构建](#dev-builds-rolling-release)**。
-
-带标签的版本化归档包（`verum-<tag>-<triple>.tar.gz`）由[发布工作流](https://github.com/verum-lang/verum/blob/main/.github/workflows/release.yml)发布；归档包布局与校验命令请参阅下方的 **[版本化发布](#versioned-releases-once-tagged)**。
-:::
+`dev` 构建计划每天在 UTC 06:00 运行，也可手动触发。如果某平台构建失败，发布页可能缺少对应的压缩包。同一标签下的文件会更新。要复现安装环境，请选择[固定版本](#versioned-releases-once-tagged)。
 
 ## 支持的平台 {#supported-platforms}
 
-滚动 `dev` 发布每天构建**六个**目标三元组（target triple）。其中五个为非实验性平台；Windows-on-ARM 为尽力构建（best-effort），在某天的发布产物中可能会偶尔缺失。
+在 Linux 上运行 `uname -m`，x64 选择 `x86_64`，ARM64 选择 `aarch64`。在 macOS 上，打开“关于本机”查看芯片或处理器。在 Windows 上，打开“设置 → 系统 → 系统信息”查看系统类型。Windows ARM64 支持仍属实验性质。
 
 | 平台 | 目标三元组 | Dev 构建 |
 |------|------------|----------|
@@ -100,68 +75,80 @@ SMT 后端已内置于二进制文件中，并通过能力配置文件进行路�
 
 `NoLibcConfig` 描述了原生链接器配置，但某些编译器驱动的链接过程仍可能使用默认库，并且终端输出路径仍保留了部分特定于目标平台的迁移工作。普通数值打印使用自有格式化器及通用的目标感知写入器；聚焦型生成代码检查并不能为所有运行时路径或已发布二进制文件提供认证。因此，选择 AOT 或 `--static-link` 本身并不证明符合无 libc 一致性。请使用[验证流程](/zh/docs/architecture/no-libc-architecture#5-verification-procedure)审计实际输出。要声明产物为静态 ELF，必须实际检查生成的 ELF 文件，而不能仅凭目标三元组或编译成功来外推。
 
-## Dev 构建（滚动发布） {#dev-builds-rolling-release}
+## 校验并解压 {#dev-builds-rolling-release}
 
-安装 Verum 最快的方式是从滚动发布的 [`dev`](https://github.com/verum-lang/verum/releases/tag/dev) 版本下载预构建二进制文件。使用下载的产物无需自行编译 LLVM 或 Verum，但仍需满足其[共享库要求](#what-the-verum-binary-itself-links-against)。
+在存放这两个文件的文件夹中打开终端，执行对应系统的命令。命令会校验压缩包的 SHA-256 和文件名，将其解压到新建的 `verum-bin` 文件夹，并直接运行其中的程序，避免误用 `PATH` 中的旧版。
 
-**`dev` 发布的工作方式。**一个 GitHub Actions 任务**每天一次（06:00 UTC）**——以及在重要修复后按需——重新构建完整的六平台三元组矩阵，然后将唯一的 `dev` 标签移动到新构建的提交并替换所有产物。因此，该发布始终包含一个近期 `main` 提交的二进制文件，每日刷新。
+若校验和不符，请停止安装，并从同一版本重新下载这两个文件。校验和一致可以确认文件的完整性，但单凭这一点无法确认发布者身份。
 
-:::caution{title="这些是开发快照"}
-`dev` 二进制文件追踪 `main` 分支的最新状态，其行为可能逐日变化。它们非常适合体验语言并跟进开发进展，而在特定提交上从源码构建则可为项目提供固定的参考点。开发快照在各构建之间不提供向后兼容性保证。
-:::
-
-每次构建都会按三元组发布一个 `verum-dev-<triple>.tar.gz`（Linux / macOS）或 `verum-dev-<triple>.zip`（Windows）归档包，以及对应的 `.sha256` 校验文件。其中的二进制文件即为[上文](#what-the-verum-binary-itself-links-against)所述的 `verum` 工具链。
-
-### Linux (x86_64) {#linux-x8664}
+### Linux (x86-64, ARM64) {#linux-x8664}
 
 ```bash
-curl -LO https://github.com/verum-lang/verum/releases/download/dev/verum-dev-x86_64-unknown-linux-gnu.tar.gz
-curl -LO https://github.com/verum-lang/verum/releases/download/dev/verum-dev-x86_64-unknown-linux-gnu.tar.gz.sha256
-shasum -a 256 -c verum-dev-x86_64-unknown-linux-gnu.tar.gz.sha256
-tar xzf verum-dev-x86_64-unknown-linux-gnu.tar.gz
-sudo install -Dm755 verum /usr/local/bin/verum
-verum --version
+(
+  set -e
+  set -- verum-*-*-unknown-linux-gnu.tar.gz
+  [ "$#" = 1 ] && [ -f "$1" ] || { echo "Expected one archive"; exit 1; }
+  hash=$(sha256sum "$1")
+  hash=${hash%% *}
+  entry=$(cat "$1.sha256")
+  entry=${entry%$'\r'}
+  [ "$entry" = "$hash  $1" ] || [ "$entry" = "$hash *$1" ] || {
+    echo "SHA-256 mismatch"
+    exit 1
+  }
+  mkdir verum-bin
+  tar -xzf "$1" -C verum-bin verum
+  ./verum-bin/verum --version
+)
 ```
 
-对于 Linux ARM64，请将每个 URL 中的 `x86_64-unknown-linux-gnu` 替换为 `aarch64-unknown-linux-gnu`。
-
-### macOS (Apple Silicon) {#macos-apple-silicon}
+### macOS (Apple Silicon, Intel) {#macos-apple-silicon}
 
 ```bash
-curl -LO https://github.com/verum-lang/verum/releases/download/dev/verum-dev-aarch64-apple-darwin.tar.gz
-curl -LO https://github.com/verum-lang/verum/releases/download/dev/verum-dev-aarch64-apple-darwin.tar.gz.sha256
-shasum -a 256 -c verum-dev-aarch64-apple-darwin.tar.gz.sha256
-tar xzf verum-dev-aarch64-apple-darwin.tar.gz
-# Gatekeeper 会对下载的二进制文件施加隔离属性；请清除 xattr：
-xattr -d com.apple.quarantine verum 2>/dev/null || true
-sudo install -m755 verum /usr/local/bin/verum
-verum --version
+(
+  set -e
+  set -- verum-*-*-apple-darwin.tar.gz
+  [ "$#" = 1 ] && [ -f "$1" ] || { echo "Expected one archive"; exit 1; }
+  hash=$(shasum -a 256 "$1")
+  hash=${hash%% *}
+  entry=$(cat "$1.sha256")
+  entry=${entry%$'\r'}
+  [ "$entry" = "$hash  $1" ] || [ "$entry" = "$hash *$1" ] || {
+    echo "SHA-256 mismatch"
+    exit 1
+  }
+  mkdir verum-bin
+  tar -xzf "$1" -C verum-bin verum
+  ./verum-bin/verum --version
+)
 ```
 
-对于 Intel macOS，请将 `aarch64-apple-darwin` 替换为 `x86_64-apple-darwin`。
-
-### Windows (x64) {#windows-x64}
-
-从 [`dev` 发布页面](https://github.com/verum-lang/verum/releases/tag/dev)下载 `verum-dev-x86_64-pc-windows-msvc.zip` 及其 `.sha256` 文件，校验哈希并将 `verum.exe` 加入 `PATH`：
+### Windows (PowerShell, x64, ARM64) {#windows-x64}
 
 ```powershell
-$base = "https://github.com/verum-lang/verum/releases/download/dev"
-$asset = "verum-dev-x86_64-pc-windows-msvc.zip"
-Invoke-WebRequest "$base/$asset" -OutFile $asset
-Invoke-WebRequest "$base/$asset.sha256" -OutFile "$asset.sha256"
-# 校验（对比两个哈希值）：
-(Get-FileHash $asset -Algorithm SHA256).Hash.ToLower()
-Get-Content "$asset.sha256"
-Expand-Archive $asset -DestinationPath $env:USERPROFILE\verum
-# 将 $env:USERPROFILE\verum 添加到你的 PATH，然后运行：
-verum --version
+& {
+    $ErrorActionPreference = 'Stop'
+    $files = @(Get-ChildItem -File -Filter 'verum-*-*-pc-windows-msvc.zip')
+    if ($files.Count -ne 1) { throw 'Expected one archive' }
+    $name = $files[0].Name
+    $hash = (Get-FileHash -LiteralPath $name -Algorithm SHA256).Hash.ToLowerInvariant()
+    $entry = (Get-Content -LiteralPath "$name.sha256" -Raw).TrimEnd()
+    if ($entry -cnotin @("$hash  $name", "$hash *$name")) {
+        throw 'SHA-256 mismatch'
+    }
+    New-Item -ItemType Directory -Path verum-bin | Out-Null
+    Expand-Archive -LiteralPath $name -DestinationPath verum-bin
+    & .\verum-bin\verum.exe --version
+}
 ```
 
-Windows-on-ARM（`aarch64-pc-windows-msvc`）为尽力构建，某些日期可能会缺席——如果缺少该产物，请改用（通过 WSL2）从源码构建。
+### 配置 PATH 和更新 Verum {#staying-current}
 
-### 保持更新 {#staying-current}
+稳定版的 `--version` 输出应与去掉开头 `v` 的标签一致，例如 `verum X.Y.Z`。要在任意文件夹中运行 `verum`，请将 `verum-bin` 的绝对路径加入 `PATH`，然后打开新终端。
 
-目前没有 `verum upgrade` 命令。要更新到最新的 dev 构建，请重新下载对应平台的归档包并原地替换二进制文件——上述 `dev` URL 始终解析为最新的每日构建。已在运行中的进程会继续持有旧的 inode，直到重启为止。
+在 Linux 或 macOS 上运行 `command -v verum`，在 PowerShell 中运行 `Get-Command verum -All`。如果排在第一位的是其他版本，请调整 `PATH` 中的目录顺序并再次运行 `verum --version`。
+
+更新时，请在新文件夹中重复校验步骤。确认新版本可以运行后再修改 `PATH`。
 
 ## 从源码构建 {#build-from-source}
 
@@ -322,63 +309,34 @@ verum-<tag>-<triple>.zip         # Windows
 
 ## 验证安装 {#verify-the-install}
 
-```bash
-$ verum --version
-verum <version>
-```
-
-如需查看完整的构建、后端与特性详情，请使用 `verum info --all`：
+核对从 `PATH` 运行的版本是否与解压后检查的版本一致。`verum info --all` 会列出编译器组件、功能和链接的 LLVM 版本。如需简短报告，请使用 `verum info --features` 或 `verum info --llvm`。
 
 ```bash
-$ verum info --all
-Verum Compiler Information
-==================================================
-Version: <version>
-Repository: https://github.com/verum-lang/verum
-
-Features:
-  ✓ Refinement types with SMT verification
-  ✓ CBGR memory management (<15ns design target)
-  ✓ Bidirectional type checking
-  ✓ Stream comprehensions
-  ✓ Context system (DI)
-
-LLVM Backend:
-  Version: 21.x.y
-  Bindings: verum_llvm (in-tree fork)
-
-Components:
-  Lexer: verum_lexer v<version>
-  Parser: verum_parser v<version>
-  Type Checker: verum_types v<version>
-  Proof Engine: Verum formal verifier v<version>
-  CBGR Runtime: verum_cbgr v<version>
-
-Usage:
-  Project commands: verum build, verum run, verum test
-  Single file commands: verum run <file.vr>, verum check <file.vr>
-  For help: verum --help
+verum --version
+verum info --all
 ```
-
-如果你只需要其中某一部分信息，`verum info --features` 和 `verum info --llvm` 可以缩小输出范围。
 
 ### 检查安装健康状态 {#check-installation-health}
 
+在项目目录中运行 `verum doctor`，检查安装状态、缓存、内容存储和权限语法。该命令仅在当前目录中查找 `verum.lock`。如果文件不存在，`project_lockfile` 会显示 `pass`，并注明已跳过检查。
+
 ```bash
 verum doctor
+verum doctor --json --strict
 ```
 
-该命令会检查编译器版本、用户目录、缓存、内容存储、权限语法，以及在存在项目锁文件时检查该锁文件。使用 `verum doctor --json` 可输出机器可读报告。请参阅 [CLI 健康检查与诊断](/zh/docs/tooling/cli#health-diagnostics-verum-doctor)。
+在 CI 中，请将每行解析为独立的 JSON 对象。每项检查都包含 `id`、`status` 和 `summary`，有时还会包含 `hint`。如果只有警告，例如无法读取 `verum.lock`，默认退出码为 `0`，加上 `--strict` 时为 `1`。检查失败时，两种模式都返回 `2`。
+
+[CLI 健康检查与诊断](/zh/docs/tooling/cli#health-diagnostics-verum-doctor)
 
 ### 诊断验证技术栈 {#diagnose-the-verification-stack}
 
-使用 **`verum smt-info`** 查看求解器诊断信息：
+`verum smt-info` 会显示可用的引擎、功能和策略。`verum smt-info --json` 返回单个 JSON 对象。如果缺少某项功能，请先检查 `engines` 和 `capabilities`。此命令不会检查项目的证明，也不会显示项目的超时设置。
 
 ```bash
 verum smt-info
+verum smt-info --json
 ```
-
-它会报告 SMT 求解器可用性、回退路由以及当前的按模块超时配置。如果精化类型验证或 `@verify(formal)` 验证义务表现异常，请从这里开始排查。
 
 ## Shell 自动补全 {#shell-completions}
 
@@ -504,15 +462,7 @@ args = ["lsp"]
 
 ## 卸载 {#uninstall}
 
-使用与你当初安装时相对应的方式移除编译器：
-
-```bash
-# 若使用 cargo install 安装：
-cargo uninstall verum_cli
-
-# 若手动复制到 /usr/local/bin：
-sudo rm /usr/local/bin/verum
-```
+若使用压缩包安装，请从 `PATH` 移除 `verum-bin` 的路径。删除该文件夹前，请确认其中只有解压得到的文件。若使用 Cargo 安装，请运行 `cargo uninstall verum_cli`。若手动复制过可执行文件，请核对路径后仅删除该副本。
 
 移除编译器后，用户目录 `~/.verum/` 仍会保留。其中可能包含设置、签名密钥、验证统计信息、缓存（包括已编译的脚本可执行文件）以及通过 `verum stdlib install` 安装的可选标准库源码 SDK。在删除该目录之前，请先保留你所需的设置或密钥。项目源码文件存放在各自的项目目录中。
 
@@ -520,9 +470,7 @@ sudo rm /usr/local/bin/verum
 
 ### 发布归档 URL 返回 `404: Not Found` {#404-not-found-on-the-release-archive-url}
 
-如果**版本化** URL（`.../releases/download/<tag>/...`）返回 404，说明该标签不存在对应的发布。请改用 **[dev 构建](#dev-builds-rolling-release)** 或**[从源码构建](#build-from-source)**。
-
-如果 **dev** URL（`.../releases/download/dev/verum-dev-<triple>...`）返回 404，请检查文件名中的三元组是否与你的平台完全匹配（例如 `x86_64-unknown-linux-gnu`，而不是 `linux-x86_64`）——产物名称使用的是完整的 LLVM 目标三元组。实验性的 `aarch64-pc-windows-msvc` 产物也可能在某天构建分支失败时确实缺失；此时请回退到从源码构建。
+在[发布页](https://github.com/verum-lang/verum/releases)核对标签和完整文件名。即使标签存在，也可能缺少所需的压缩包。如果没有对应的平台版本，请[从源码构建](#build-from-source)。
 
 ### 下载失败：`error: failed to download \`rustc nightly-...\`` {#error-failed-to-download-rustc-nightly}
 
@@ -567,20 +515,11 @@ VERUM_LLVM_DIR=/path/to/your/llvm/install \
 
 ### macOS：“无法打开，因为无法验证开发者” {#macos-cannot-be-opened-because-the-developer-cannot-be-verified}
 
-Gatekeeper 会拦截未经签名的下载二进制文件。清除隔离属性即可：
-
-```bash
-xattr -d com.apple.quarantine /usr/local/bin/verum
-```
+请保持 Gatekeeper 开启。如果 macOS 无法验证开发者身份，请参阅 [Apple 的说明](https://support.apple.com/en-us/102445)。若无法确认文件来源，请勿打开该文件，改为[从源码构建](#build-from-source)。
 
 ### `verum: command not found` {#verum-command-not-found}
 
-二进制文件不在 `$PATH` 中。请将其重新安装到 `/usr/local/bin`（Linux 与 macOS 的默认 `$PATH` 均包含此路径），或将你使用的目录加入环境变量：
-
-```bash
-echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
-source ~/.zshrc
-```
+运行 `./verum-bin/verum --version`，在 PowerShell 中则运行 `.\verum-bin\verum.exe --version`。如果本地程序运行正常，请检查 [PATH 设置](#staying-current)。
 
 ### SMT 验证超时 {#smt-verification-times-out}
 

@@ -30,6 +30,7 @@ class Copy(NamedTuple):
     heading: str
     pending: str
     verify: str
+    guide: str
     experimental: str
 
 
@@ -39,6 +40,7 @@ COPY = {
         "No verified stable download is listed here yet. "
         "Try a [dev build](#quick-install-30-seconds) or [build from source](#build-from-source).",
         "Before extracting the archive, compare its SHA-256 with [SHA256SUMS]({sums}).",
+        "Download the archive and its SHA-256 file, then [verify and extract the archive](#dev-builds-rolling-release).",
         "experimental",
     ),
     "ru": Copy(
@@ -46,6 +48,7 @@ COPY = {
         "Проверенных архивов стабильной версии на этой странице пока нет. "
         "Можно установить [сборку dev](#quick-install-30-seconds) или [собрать Verum из исходников](#build-from-source).",
         "Перед распаковкой сверьте SHA-256 архива со значением в [SHA256SUMS]({sums}).",
+        "Скачайте архив и его файл SHA-256, затем [проверьте и распакуйте архив](#dev-builds-rolling-release).",
         "экспериментальная поддержка",
     ),
     "uk": Copy(
@@ -53,6 +56,7 @@ COPY = {
         "Перевірених архівів стабільної версії на цій сторінці поки немає. "
         "Можна встановити [збірку dev](#quick-install-30-seconds) або [зібрати Verum із вихідного коду](#build-from-source).",
         "Перед розпакуванням звірте SHA-256 архіву зі значенням у [SHA256SUMS]({sums}).",
+        "Завантажте архів і його файл SHA-256, потім [перевірте й розпакуйте архів](#dev-builds-rolling-release).",
         "експериментальна підтримка",
     ),
     "de": Copy(
@@ -61,6 +65,7 @@ COPY = {
         "Sie können einen [Dev-Build installieren](#quick-install-30-seconds) oder "
         "[Verum aus dem Quellcode kompilieren](#build-from-source).",
         "Vergleichen Sie vor dem Entpacken den SHA-256-Wert des Archivs mit dem Eintrag in [SHA256SUMS]({sums}).",
+        "Laden Sie Archiv und SHA-256-Datei herunter und [prüfen und entpacken Sie das Archiv](#dev-builds-rolling-release).",
         "experimentell",
     ),
     "es": Copy(
@@ -68,6 +73,7 @@ COPY = {
         "Todavía no hay descargas verificadas de una versión estable en esta página. "
         "Puedes instalar una [compilación dev](#quick-install-30-seconds) o [compilar desde el código fuente](#build-from-source).",
         "Antes de extraer el archivo, compara su SHA-256 con el valor indicado en [SHA256SUMS]({sums}).",
+        "Descarga el paquete y el archivo SHA-256. [Verifica y extrae el paquete](#dev-builds-rolling-release).",
         "experimental",
     ),
     "fr": Copy(
@@ -75,6 +81,7 @@ COPY = {
         "Cette page ne propose pas encore d’archive vérifiée d’une version stable. "
         "Vous pouvez installer une [version dev](#quick-install-30-seconds) ou [compiler Verum à partir des sources](#build-from-source).",
         "Avant de décompresser l’archive, comparez son empreinte SHA-256 à celle indiquée dans [SHA256SUMS]({sums}).",
+        "Téléchargez l’archive et son fichier SHA-256, puis [vérifiez et décompressez l’archive](#dev-builds-rolling-release).",
         "prise en charge expérimentale",
     ),
     "ja": Copy(
@@ -82,12 +89,14 @@ COPY = {
         "このページには、確認済みの安定版アーカイブはまだありません。"
         "[開発版をインストールする](#quick-install-30-seconds)か、[ソースからビルド](#build-from-source)してください。",
         "展開する前に、アーカイブの SHA-256 が [SHA256SUMS]({sums}) の値と一致することを確認してください。",
+        "アーカイブと SHA-256 ファイルをダウンロードし、[アーカイブを検証して展開](#dev-builds-rolling-release)してください。",
         "実験的サポート",
     ),
     "zh": Copy(
         "下载稳定版",
         "本页暂未提供经过核验的稳定版压缩包。你可以[安装开发版](#quick-install-30-seconds)或[从源码构建](#build-from-source)。",
         "解压前，请核对压缩包的 SHA-256 是否与 [SHA256SUMS]({sums}) 中的值一致。",
+        "请下载压缩包及其 SHA-256 文件，然后[校验并解压](#dev-builds-rolling-release)。",
         "实验性支持",
     ),
 }
@@ -151,6 +160,15 @@ def sums(rows):
     return "".join(f"{row['sha256']}  {row['filename']}\n" for row in rows.values()).encode()
 
 
+def checksum_metadata(row):
+    """GitHub's upload digest must identify a checksum line for this exact archive."""
+    # check_release_assets.py accepts both GNU file markers and normalizes CRLF.
+    for marker in (" ", "*"):
+        for ending in ("\n", "\r\n"):
+            data = f"{row['sha256']} {marker}{row['filename']}{ending}".encode()
+            yield len(data), f"sha256:{digest(data)}"
+
+
 def receipt(manifest, release):
     """Check the GitHub REST response. Retain public metadata for the complete release."""
     rows = downloads(manifest)
@@ -163,6 +181,7 @@ def receipt(manifest, release):
             and isinstance(release.get("assets"), list), f"expected published Verum release {tag}")
     datetime.strptime(release["published_at"], "%Y-%m-%dT%H:%M:%SZ")
     expected = {row["filename"]: (row["bytes"], row["sha256"]) for row in rows.values()}
+    checksums = {row["filename"] + ".sha256": row for row in rows.values()}
     sidecars = {name + suffix for name in expected
                 for suffix in (".sha256", ".stdlib.json", ".host-dependencies.json")}
     for name, data in (("downloads.json", encode(manifest)), ("SHA256SUMS", sums(rows))):
@@ -186,6 +205,9 @@ def receipt(manifest, release):
             size, sha = expected[name]
             require(asset["size"] == size and asset["digest"] == f"sha256:{sha}",
                     f"GitHub asset does not match {name}")
+        if name in checksums:
+            require((asset["size"], asset["digest"]) in checksum_metadata(checksums[name]),
+                    f"checksum file does not match {name}")
         evidence[name] = {key: asset[key] for key in (
             "id", "name", "state", "size", "digest", "browser_download_url",
         )}
@@ -233,10 +255,11 @@ def section(lang, snapshot):
         if lang in ("ru", "uk", "de", "es", "fr"):
             size = size.replace(".", ",")
         note = f" · {copy.experimental}" if row["experimental"] else ""
-        items.append(f"- [{label}]({base}/{row['filename']}) · {size} MiB{note}")
+        url = f"{base}/{row['filename']}"
+        items.append(f"- [{label}]({url}) · {size} MiB{note} · [SHA-256 ({label})]({url}.sha256)")
     verify = copy.verify.format(sums=f"{base}/SHA256SUMS")
     return (heading + f"[Verum {tag}]({RELEASES}/tag/{tag}) · [downloads.json]({base}/downloads.json)\n\n"
-            + "\n".join(items) + "\n\n" + verify + "\n\n")
+            + copy.guide + "\n\n" + "\n".join(items) + "\n\n" + verify + "\n\n")
 
 
 def pages(root, old, new):

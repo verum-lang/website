@@ -119,7 +119,9 @@ class Downloads(unittest.TestCase):
                 ext = ".zip" if "windows" in triple else ".tar.gz"
                 url = f"{BASE}/download/{TAG}/verum-{TAG}-{triple}{ext}"
                 self.assertEqual(text.count(url + ")"), 1)
-            self.assertEqual(text.count(f"{BASE}/download/{TAG}/"), 8)
+                self.assertEqual(text.count(url + ".sha256)"), 1)
+            self.assertEqual(text.count(f"{BASE}/download/{TAG}/"), 14)
+            self.assertIn("](#dev-builds-rolling-release)", text)
             if lang != "en":
                 self.assertIn(sha(published[0])[:16], text)
         write_release(self.directory, "v1.10.0")
@@ -202,6 +204,25 @@ class Downloads(unittest.TestCase):
                 changed[index] = {**file, **patch}
                 with self.subTest(name=file["name"], patch=patch), self.assertRaises(ValueError):
                     sync.receipt(manifest, {**data, "assets": changed})
+
+    def test_checksum_upload_must_match_its_archive(self):
+        release = json.loads((self.directory / "release.json").read_bytes())
+        manifest = json.loads((self.directory / "downloads.json").read_bytes())
+        for row in manifest["downloads"]:
+            name = row["filename"]
+            asset = next(item for item in release["assets"] if item["name"] == name + ".sha256")
+            for marker in (" ", "*"):
+                for newline in ("\n", "\r\n"):
+                    line = f"{row['sha256']} {marker}{name}{newline}".encode()
+                    asset.update(size=len(line), digest="sha256:" + sha(line))
+                    sync.receipt(manifest, release)
+            valid = dict(asset)
+            for invalid in (line.replace(name.encode(), name.upper().encode()),
+                            b"0" * 64 + line[64:], line + line, line[:-2]):
+                asset.update(size=len(invalid), digest="sha256:" + sha(invalid))
+                with self.subTest(archive=name), self.assertRaisesRegex(ValueError, "checksum file"):
+                    sync.receipt(manifest, release)
+            asset.update(valid)
 
     def test_same_tag_cannot_change_sidecar_digest(self):
         self.apply()

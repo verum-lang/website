@@ -4,7 +4,7 @@ title: Installation
 description: "Verfügbarkeit einer stabilen Version prüfen, einen Dev-Build für Linux, macOS oder Windows installieren oder Verum aus dem Quellcode kompilieren."
 locale: "de"
 canonicalId: "getting-started/installation"
-canonicalSha256: "a8d1af6d25f2885d"
+canonicalSha256: "8783cd6020dab507"
 slug: "/de/docs/getting-started/installation"
 ---
 
@@ -18,62 +18,17 @@ Studio, den Formatter und den Test-Runner enthält.
 
 Hier ist noch kein geprüftes Archiv einer stabilen Version verfügbar. Sie können einen [Dev-Build installieren](#quick-install-30-seconds) oder [Verum aus dem Quellcode kompilieren](#build-from-source).
 
-## Schnellinstallation eines Dev-Builds {#quick-install-30-seconds}
+## Entwicklungsversion herunterladen {#quick-install-30-seconds}
 
-Laden Sie eine tägliche vorkompilierte Binärdatei aus dem laufenden
-[`dev`](https://github.com/verum-lang/verum/releases/tag/dev)-Release
-herunter und überprüfen Sie `verum --version`:
+Öffnen Sie das [dev-Release](https://github.com/verum-lang/verum/releases/tag/dev). Wählen Sie in der [Plattformtabelle](#supported-platforms) das Archiv für den Computer, auf dem Verum laufen soll. Laden Sie das Archiv und die zugehörige Datei mit der Endung `.sha256` in einen leeren Ordner herunter. Behalten Sie beide Dateinamen bei.
 
-**macOS (Apple Silicon):**
+Zur Überprüfung unter [Linux](#linux-x8664), [macOS](#macos-apple-silicon) oder [Windows](#windows-x64). Dieselben Befehle gelten für [stabile Versionen](#stable-downloads).
 
-```bash
-curl -LO https://github.com/verum-lang/verum/releases/download/dev/verum-dev-aarch64-apple-darwin.tar.gz
-tar xzf verum-dev-aarch64-apple-darwin.tar.gz
-xattr -d com.apple.quarantine verum 2>/dev/null || true
-sudo install -m755 verum /usr/local/bin/verum
-verum --version
-```
-
-**Linux (x86_64):**
-
-```bash
-curl -LO https://github.com/verum-lang/verum/releases/download/dev/verum-dev-x86_64-unknown-linux-gnu.tar.gz
-tar xzf verum-dev-x86_64-unknown-linux-gnu.tar.gz
-sudo install -Dm755 verum /usr/local/bin/verum
-verum --version
-```
-
-Benötigen Sie **Windows PowerShell**, **Linux ARM64**, **Intel macOS**
-oder Befehle zur SHA-256-Prüfung? Springen Sie zu
-**[Dev-Builds (Rolling Release)](#dev-builds-rolling-release)**.
-Möchten Sie die Toolchain selbst kompilieren? Springen Sie zu
-**[Aus dem Quellcode kompilieren](#build-from-source)**. Informationen zu
-Anforderungen an gemeinsam genutzte Bibliotheken auf sauberen
-OS-Installationen finden Sie unter
-**[Abhängigkeitsstatus](#what-the-verum-binary-itself-links-against)**.
-
-:::info{title="Täglich vorkompilierte Entwicklungs-Snapshots"}
-
-Vorkompilierte Binärdateien werden über das fortlaufende
-[`dev`](https://github.com/verum-lang/verum/releases/tag/dev)-Release
-veröffentlicht: Continuous Integration baut die gesamte Plattform-Matrix
-täglich neu und verschiebt das einzelne `dev`-Tag auf den frisch gebauten
-`main`-Commit. Dies sind aktuelle Entwicklungs-Snapshots, die sich von Tag
-zu Tag ändern können. Siehe **[Dev-Builds](#dev-builds-rolling-release)**
-unten.
-
-Getaggte versionierte Archive (`verum-<tag>-<triple>.tar.gz`) werden über
-den [Release-Workflow](https://github.com/verum-lang/verum/blob/main/.github/workflows/release.yml)
-veröffentlicht; siehe
-**[Versionierte Releases](#versioned-releases-once-tagged)** unten für das
-Archivlayout und die Prüfbefehle.
-:::
+Der `dev`-Build ist täglich um 06:00 UTC geplant und kann auch manuell gestartet werden. Schlägt der Build für eine Plattform fehl, kann das Archiv fehlen. Die Dateien unter diesem Tag ändern sich. Wählen Sie für eine reproduzierbare Installation eine [feste Version](#versioned-releases-once-tagged).
 
 ## Unterstützte Plattformen {#supported-platforms}
 
-Das Rolling-`dev`-Release baut jeden Tag **sechs** Target-Triples.
-Fünf davon sind nicht-experimentell; Windows-on-ARM wird nach bestem
-Bemühen gebaut und kann an manchen Tagen in den Assets fehlen.
+Führen Sie unter Linux `uname -m` aus. Wählen Sie `x86_64` für x64 und `aarch64` für ARM64. Unter macOS finden Sie den Chip oder Prozessor unter **Über diesen Mac**. Unter Windows steht der Systemtyp unter **Einstellungen → System → Info**. Die Unterstützung für Windows ARM64 ist experimentell.
 
 | Plattform | Target-Triple | Dev-Build |
 |-----------|---------------|-----------|
@@ -163,99 +118,80 @@ Eine Aussage über ein statisches ELF erfordert die Inspektion des
 erzeugten ELF, nicht eine Extrapolation aus einem Target-Triple oder
 einer erfolgreichen Kompilierung.
 
-## Dev-Builds (Rolling Release) {#dev-builds-rolling-release}
+## Archiv prüfen und entpacken {#dev-builds-rolling-release}
 
-Der schnellste Weg, Verum zu installieren, besteht darin, eine
-vorkompilierte Binärdatei aus dem fortlaufenden
-[`dev`](https://github.com/verum-lang/verum/releases/tag/dev)-Release
-herunterzuladen. Sie müssen weder LLVM noch Verum kompilieren, um ein
-heruntergeladenes Asset zu verwenden, aber seine
-[Anforderungen an gemeinsam genutzte Bibliotheken](#what-the-verum-binary-itself-links-against)
-gelten weiterhin.
+Öffnen Sie ein Terminal im Ordner mit den beiden Dateien. Führen Sie die Befehle für Ihr System aus. Sie prüfen die SHA-256-Prüfsumme und den Dateinamen, entpacken das Archiv in den neuen Ordner `verum-bin` und starten genau diese Kopie. So prüfen Sie nicht versehentlich eine ältere Version im `PATH`.
 
-**So funktioniert das `dev`-Release.** Ein GitHub-Actions-Job baut die
-gesamte Sechs-Triple-Plattform-Matrix **einmal täglich (06:00 UTC)** —
-und bei Bedarf nach einem wichtigen Fix — neu, verschiebt dann das
-einzelne `dev`-Tag auf den gebauten Commit und ersetzt jedes Asset. Das
-Release enthält somit stets die Binärdateien eines aktuellen
-`main`-Commits, täglich aktualisiert.
+Brechen Sie bei einer abweichenden Prüfsumme ab. Laden Sie beide Dateien erneut aus demselben Release herunter. Eine übereinstimmende Prüfsumme bestätigt die Integrität der Datei. Sie allein belegt die Identität des Herausgebers nicht.
 
-:::caution{title="Dies sind Entwicklungs-Snapshots"}
-Die `dev`-Binärdateien folgen der Spitze von `main` und können ihr
-Verhalten von Tag zu Tag ändern. Sie eignen sich ideal, um die Sprache
-auszuprobieren und ihren Fortschritt zu verfolgen, während ein
-Quellcode-Build auf einem bestimmten Commit einen gepinnten Referenzpunkt
-für ein Projekt liefert. Entwicklungs-Snapshots bieten keine Garantie auf
-Abwärtskompatibilität zwischen Builds.
-:::
-
-Jeder Lauf veröffentlicht pro Triple ein `verum-dev-<triple>.tar.gz`-Archiv
-(Linux / macOS) bzw. `verum-dev-<triple>.zip`-Archiv (Windows) sowie eine
-passende `.sha256`-Datei. Die darin enthaltene Binärdatei ist die
-[oben](#what-the-verum-binary-itself-links-against) beschriebene
-`verum`-Toolchain.
-
-### Linux (x86_64) {#linux-x8664}
+### Linux (x86-64, ARM64) {#linux-x8664}
 
 ```bash
-curl -LO https://github.com/verum-lang/verum/releases/download/dev/verum-dev-x86_64-unknown-linux-gnu.tar.gz
-curl -LO https://github.com/verum-lang/verum/releases/download/dev/verum-dev-x86_64-unknown-linux-gnu.tar.gz.sha256
-shasum -a 256 -c verum-dev-x86_64-unknown-linux-gnu.tar.gz.sha256
-tar xzf verum-dev-x86_64-unknown-linux-gnu.tar.gz
-sudo install -Dm755 verum /usr/local/bin/verum
-verum --version
+(
+  set -e
+  set -- verum-*-*-unknown-linux-gnu.tar.gz
+  [ "$#" = 1 ] && [ -f "$1" ] || { echo "Expected one archive"; exit 1; }
+  hash=$(sha256sum "$1")
+  hash=${hash%% *}
+  entry=$(cat "$1.sha256")
+  entry=${entry%$'\r'}
+  [ "$entry" = "$hash  $1" ] || [ "$entry" = "$hash *$1" ] || {
+    echo "SHA-256 mismatch"
+    exit 1
+  }
+  mkdir verum-bin
+  tar -xzf "$1" -C verum-bin verum
+  ./verum-bin/verum --version
+)
 ```
 
-Für Linux ARM64 ersetzen Sie in jeder URL `x86_64-unknown-linux-gnu` →
-`aarch64-unknown-linux-gnu`.
-
-### macOS (Apple Silicon) {#macos-apple-silicon}
+### macOS (Apple Silicon, Intel) {#macos-apple-silicon}
 
 ```bash
-curl -LO https://github.com/verum-lang/verum/releases/download/dev/verum-dev-aarch64-apple-darwin.tar.gz
-curl -LO https://github.com/verum-lang/verum/releases/download/dev/verum-dev-aarch64-apple-darwin.tar.gz.sha256
-shasum -a 256 -c verum-dev-aarch64-apple-darwin.tar.gz.sha256
-tar xzf verum-dev-aarch64-apple-darwin.tar.gz
-# Gatekeeper setzt heruntergeladene Binärdateien unter Quarantäne; xattr entfernen:
-xattr -d com.apple.quarantine verum 2>/dev/null || true
-sudo install -m755 verum /usr/local/bin/verum
-verum --version
+(
+  set -e
+  set -- verum-*-*-apple-darwin.tar.gz
+  [ "$#" = 1 ] && [ -f "$1" ] || { echo "Expected one archive"; exit 1; }
+  hash=$(shasum -a 256 "$1")
+  hash=${hash%% *}
+  entry=$(cat "$1.sha256")
+  entry=${entry%$'\r'}
+  [ "$entry" = "$hash  $1" ] || [ "$entry" = "$hash *$1" ] || {
+    echo "SHA-256 mismatch"
+    exit 1
+  }
+  mkdir verum-bin
+  tar -xzf "$1" -C verum-bin verum
+  ./verum-bin/verum --version
+)
 ```
 
-Für Intel macOS ersetzen Sie `aarch64-apple-darwin` → `x86_64-apple-darwin`.
-
-### Windows (x64) {#windows-x64}
-
-Laden Sie `verum-dev-x86_64-pc-windows-msvc.zip` und die zugehörige
-`.sha256`-Datei aus dem
-[`dev`-Release](https://github.com/verum-lang/verum/releases/tag/dev)
-herunter, prüfen Sie die Prüfsumme und legen Sie `verum.exe` in Ihrem
-`PATH` ab:
+### Windows (PowerShell, x64, ARM64) {#windows-x64}
 
 ```powershell
-$base = "https://github.com/verum-lang/verum/releases/download/dev"
-$asset = "verum-dev-x86_64-pc-windows-msvc.zip"
-Invoke-WebRequest "$base/$asset" -OutFile $asset
-Invoke-WebRequest "$base/$asset.sha256" -OutFile "$asset.sha256"
-# Prüfen (die beiden Hashes vergleichen):
-(Get-FileHash $asset -Algorithm SHA256).Hash.ToLower()
-Get-Content "$asset.sha256"
-Expand-Archive $asset -DestinationPath $env:USERPROFILE\verum
-# $env:USERPROFILE\verum zum PATH hinzufügen, danach:
-verum --version
+& {
+    $ErrorActionPreference = 'Stop'
+    $files = @(Get-ChildItem -File -Filter 'verum-*-*-pc-windows-msvc.zip')
+    if ($files.Count -ne 1) { throw 'Expected one archive' }
+    $name = $files[0].Name
+    $hash = (Get-FileHash -LiteralPath $name -Algorithm SHA256).Hash.ToLowerInvariant()
+    $entry = (Get-Content -LiteralPath "$name.sha256" -Raw).TrimEnd()
+    if ($entry -cnotin @("$hash  $name", "$hash *$name")) {
+        throw 'SHA-256 mismatch'
+    }
+    New-Item -ItemType Directory -Path verum-bin | Out-Null
+    Expand-Archive -LiteralPath $name -DestinationPath verum-bin
+    & .\verum-bin\verum.exe --version
+}
 ```
 
-Windows-on-ARM (`aarch64-pc-windows-msvc`) wird nach bestem Bemühen
-gebaut und kann an manchen Tagen fehlen — weichen Sie auf einen
-Quellcode-Build (über WSL2) aus, falls das Asset fehlt.
+### PATH einrichten und Verum aktualisieren {#staying-current}
 
-### Aktuell bleiben {#staying-current}
+Bei einer stabilen Version zeigt `--version` den Tag ohne das erste `v` an, etwa `verum X.Y.Z`. Um `verum` in jedem Ordner aufzurufen, fügen Sie den absoluten Pfad zu `verum-bin` zum `PATH` hinzu und öffnen Sie ein neues Terminal.
 
-Es gibt keinen `verum upgrade`-Befehl. Um auf den neuesten Dev-Build zu
-wechseln, laden Sie das Archiv für Ihre Plattform erneut herunter und
-ersetzen Sie die Binärdatei direkt — die oben genannten `dev`-URLs lösen
-stets auf den neuesten täglichen Build auf. Bereits laufende Prozesse
-behalten ihren alten Inode offen, bis sie neu gestartet werden.
+Führen Sie unter Linux und macOS `command -v verum` aus, in PowerShell `Get-Command verum -All`. Steht eine andere Kopie an erster Stelle, ändern Sie die Reihenfolge der Verzeichnisse im `PATH` und führen Sie `verum --version` erneut aus.
+
+Wiederholen Sie die Prüfung für ein Update in einem neuen Ordner. Ändern Sie `PATH` erst, wenn die neue Version läuft.
 
 ## Aus dem Quellcode kompilieren {#build-from-source}
 
@@ -471,72 +407,34 @@ Laden Sie die unter `filename` genannte Datei herunter. Vergleichen Sie vor dem 
 
 ## Installation überprüfen {#verify-the-install}
 
-```bash
-$ verum --version
-verum <version>
-```
-
-Für vollständige Build-, Backend- und Feature-Details verwenden Sie
-`verum info --all`:
+Vergleichen Sie die Version im `PATH` mit der Version, die Sie nach dem Entpacken geprüft haben. `verum info --all` zeigt die Compilerkomponenten, Funktionen und die eingebundene LLVM-Version an. Für einen kürzeren Bericht verwenden Sie `verum info --features` oder `verum info --llvm`.
 
 ```bash
-$ verum info --all
-Verum Compiler Information
-==================================================
-Version: <version>
-Repository: https://github.com/verum-lang/verum
-
-Features:
-  ✓ Refinement types with SMT verification
-  ✓ CBGR memory management (<15ns design target)
-  ✓ Bidirectional type checking
-  ✓ Stream comprehensions
-  ✓ Context system (DI)
-
-LLVM Backend:
-  Version: 21.x.y
-  Bindings: verum_llvm (in-tree fork)
-
-Components:
-  Lexer: verum_lexer v<version>
-  Parser: verum_parser v<version>
-  Type Checker: verum_types v<version>
-  Proof Engine: Verum formal verifier v<version>
-  CBGR Runtime: verum_cbgr v<version>
-
-Usage:
-  Project commands: verum build, verum run, verum test
-  Single file commands: verum run <file.vr>, verum check <file.vr>
-  For help: verum --help
+verum --version
+verum info --all
 ```
-
-`verum info --features` und `verum info --llvm` grenzen die Ausgabe bei
-Bedarf auf genau einen Bereich ein.
 
 ### Installationszustand prüfen {#check-installation-health}
 
+Führen Sie `verum doctor` im Projektverzeichnis aus. Der Befehl prüft Installation, Caches, Inhaltsspeicher und Berechtigungssyntax. Er sucht `verum.lock` nur im aktuellen Verzeichnis. Fehlt die Datei, meldet `project_lockfile` den Status `pass` mit dem Hinweis, dass die Prüfung übersprungen wurde.
+
 ```bash
 verum doctor
+verum doctor --json --strict
 ```
 
-Dies prüft die Compiler-Version, das Benutzerverzeichnis, Caches, den
-Content-Store, die Berechtigungsgrammatik und, falls vorhanden, das
-Projekt-Lockfile. Verwenden Sie `verum doctor --json` für einen
-maschinenlesbaren Bericht. Siehe
-[CLI-Zustandsprüfung und Diagnosen](/de/docs/tooling/cli#health-diagnostics-verum-doctor).
+Lesen Sie in Ihrer CI jede Zeile als eigenes JSON-Objekt ein. Jede Prüfung enthält `id`, `status` und `summary`, manchmal auch `hint`. Bei einer Warnung, etwa einer unlesbaren `verum.lock`, ist der Exitcode normalerweise `0`, mit `--strict` dagegen `1`. Eine fehlgeschlagene Prüfung liefert in beiden Fällen `2`.
+
+[CLI-Zustandsprüfung und Diagnosen](/de/docs/tooling/cli#health-diagnostics-verum-doctor)
 
 ### Verifikations-Stack diagnostizieren {#diagnose-the-verification-stack}
 
-Verwenden Sie **`verum smt-info`** für Solver-Diagnosen:
+`verum smt-info` zeigt verfügbare Engines, Funktionen und Strategien an. `verum smt-info --json` liefert ein einzelnes JSON-Objekt. Prüfen Sie bei einer fehlenden Funktion zuerst `engines` und `capabilities`. Der Befehl prüft keine Projektbeweise und zeigt keine Zeitlimits des Projekts an.
 
 ```bash
 verum smt-info
+verum smt-info --json
 ```
-
-Es meldet die Verfügbarkeit der SMT-Solver, das Fallback-Routing und die
-aktuelle Timeout-Konfiguration pro Modul. Wenn die Verfeinerungsvalidierung
-oder `@verify(formal)`-Verpflichtungen Probleme bereiten, beginnen Sie
-hier.
 
 ## Shell-Vervollständigungen {#shell-completions}
 
@@ -687,16 +585,7 @@ args = ["lsp"]
 
 ## Deinstallieren {#uninstall}
 
-Entfernen Sie den Compiler mit der Methode, mit der Sie ihn installiert
-haben:
-
-```bash
-# Mit cargo install installiert:
-cargo uninstall verum_cli
-
-# Nach /usr/local/bin kopiert:
-sudo rm /usr/local/bin/verum
-```
+Entfernen Sie bei einer Archivinstallation den Pfad zu `verum-bin` aus `PATH`. Löschen Sie den Ordner erst, wenn er nur die entpackten Dateien enthält. Verwenden Sie bei einer Cargo-Installation `cargo uninstall verum_cli`. Prüfen Sie bei einer manuellen Kopie den Pfad und entfernen Sie nur diese Kopie.
 
 Das Benutzerverzeichnis `~/.verum/` bleibt nach dem Entfernen des
 Compilers erhalten. Es kann Einstellungen, Signaturschlüssel,
@@ -710,19 +599,7 @@ löschen. Projektquelldateien liegen in ihren eigenen Verzeichnissen.
 
 ### `404: Not Found` bei der Release-Archiv-URL {#404-not-found-on-the-release-archive-url}
 
-Wenn eine **versionierte** URL (`.../releases/download/<tag>/...`)
-einen 404-Fehler liefert, existiert für dieses Tag kein Release. Verwenden
-Sie stattdessen einen **[Dev-Build](#dev-builds-rolling-release)** oder
-einen **[Quellcode-Build](#build-from-source)**.
-
-Wenn eine **dev**-URL (`.../releases/download/dev/verum-dev-<triple>...`)
-einen 404-Fehler liefert, prüfen Sie, ob das Triple im Dateinamen exakt
-Ihrer Plattform entspricht (z. B. `x86_64-unknown-linux-gnu`, nicht
-`linux-x86_64`) — die Asset-Namen verwenden vollständige
-LLVM-Target-Triples. Das experimentelle Asset
-`aarch64-pc-windows-msvc` kann an einem Tag, an dem sein Build-Zweig
-fehlgeschlagen ist, auch tatsächlich fehlen; weichen Sie auf einen
-Quellcode-Build aus.
+Prüfen Sie Tag und Dateinamen auf der [Release-Seite](https://github.com/verum-lang/verum/releases). Das Archiv kann auch bei vorhandenem Tag fehlen. In diesem Fall [kompilieren Sie Verum aus dem Quellcode](#build-from-source).
 
 ### `error: failed to download \`rustc nightly-...\`` {#error-failed-to-download-rustc-nightly}
 
@@ -800,24 +677,11 @@ OS-Baseline entsprechen. Dies ist getrennt von der
 
 ### macOS: „kann nicht geöffnet werden, da der Entwickler nicht verifiziert werden kann“ {#macos-cannot-be-opened-because-the-developer-cannot-be-verified}
 
-Gatekeeper blockiert unsignierte heruntergeladene Binärdateien. Entfernen
-Sie das Quarantäne-Attribut:
-
-```bash
-xattr -d com.apple.quarantine /usr/local/bin/verum
-```
+Lassen Sie Gatekeeper aktiviert. Kann macOS den Entwickler nicht verifizieren, lesen Sie die [Hinweise von Apple](https://support.apple.com/en-us/102445). Bei unklarer Herkunft öffnen Sie die Datei nicht und [kompilieren Verum aus dem Quellcode](#build-from-source).
 
 ### `verum: command not found` {#verum-command-not-found}
 
-Die Binärdatei befindet sich nicht in `$PATH`. Installieren Sie sie
-entweder erneut nach `/usr/local/bin` (was unter Linux wie macOS im
-Standard-`$PATH` liegt) oder fügen Sie das verwendete Verzeichnis
-hinzu:
-
-```bash
-echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
-source ~/.zshrc
-```
+Testen Sie die lokale Datei mit `./verum-bin/verum --version` oder in PowerShell mit `.\verum-bin\verum.exe --version`. Funktioniert der Aufruf, prüfen Sie die [PATH-Einstellungen](#staying-current).
 
 ### SMT-Verifikation läuft in ein Timeout {#smt-verification-times-out}
 
