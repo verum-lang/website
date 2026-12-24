@@ -5,14 +5,14 @@ title: "はじめに"
 description: "「はじめに」配下の Verum ドキュメントページ一覧。"
 locale: "ja"
 canonicalId: "page:/docs/category/getting-started"
-canonicalSha256: "80e812f8a9dff8c5"
+canonicalSha256: "ecb480b403cf3d7b"
 ---
 
 # はじめに {#getting-started}
 
 **はじめに**内のすべてのガイドとリファレンスページを閲覧できます：
 
-- [インストール](/ja/docs/getting-started/installation) — Verum のインストール — Linux、macOS、Windows 向けの日次ビルド済み開発版を入手するか、ソースからビルドします。
+- [インストール](/ja/docs/getting-started/installation) — 安定版の提供状況を確認し、Linux、macOS、Windows 向けの開発版をインストールする方法や、ソースから Verum をビルドする方法を紹介します。
 - [最初の 1 時間](/ja/docs/getting-started/first-hour) — Studio ワークスペースを開き、プログラムとスクリプトを実行し、境界付き関数コントラクトを検証します。
 - [メンタルモデルとロゼッタストーン](/ja/docs/getting-started/mental-model) — Rust、TypeScript、Go、または C++ からの移行 — 並列構文マップと Verum における 5 つの主要なパラダイムシフト。
 - [Hello, World](/ja/docs/getting-started/hello-world) — 最初の Verum プログラム — 標準的な出力、篩型、そして実際に動作する SMT。

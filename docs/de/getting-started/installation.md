@@ -1,10 +1,10 @@
 ---
 sidebar_position: 1
 title: Installation
-description: "Verum installieren — laden Sie einen täglichen vorkompilierten Dev-Build für Linux, macOS oder Windows herunter oder kompilieren Sie aus dem Quellcode."
+description: "Verfügbarkeit einer stabilen Version prüfen, einen Dev-Build für Linux, macOS oder Windows installieren oder Verum aus dem Quellcode kompilieren."
 locale: "de"
 canonicalId: "getting-started/installation"
-canonicalSha256: "953afbc9a27a502c"
+canonicalSha256: "a8d1af6d25f2885d"
 slug: "/de/docs/getting-started/installation"
 ---
 
@@ -14,7 +14,11 @@ Verum wird als **einzelne Binärdatei** — `verum` — ausgeliefert, die den
 Compiler, den Bytecode-Interpreter, das LLVM-AOT-Backend, den LSP-Server,
 Studio, den Formatter und den Test-Runner enthält.
 
-## Schnellinstallation (30 Sekunden) {#quick-install-30-seconds}
+## Stabile Version {#stable-downloads}
+
+Hier ist noch kein geprüftes Archiv einer stabilen Version verfügbar. Sie können einen [Dev-Build installieren](#quick-install-30-seconds) oder [Verum aus dem Quellcode kompilieren](#build-from-source).
+
+## Schnellinstallation eines Dev-Builds {#quick-install-30-seconds}
 
 Laden Sie eine tägliche vorkompilierte Binärdatei aus dem laufenden
 [`dev`](https://github.com/verum-lang/verum/releases/tag/dev)-Release

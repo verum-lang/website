@@ -5,14 +5,14 @@ title: "Premiers pas"
 description: "Index des pages de documentation Verum dans Premiers pas."
 locale: "fr"
 canonicalId: "page:/docs/category/getting-started"
-canonicalSha256: "80e812f8a9dff8c5"
+canonicalSha256: "ecb480b403cf3d7b"
 ---
 
 # Premiers pas {#getting-started}
 
 Parcourez tous les guides et pages de référence de la section **Premiers pas** :
 
-- [Installation](/fr/docs/getting-started/installation) — Installer Verum : téléchargez une version de développement précompilée quotidienne pour Linux, macOS ou Windows, ou compilez depuis les sources.
+- [Installation](/fr/docs/getting-started/installation) — Vérifier la disponibilité de la version stable, installer une version dev pour Linux, macOS ou Windows ou compiler Verum à partir des sources.
 - [Votre première heure](/fr/docs/getting-started/first-hour) — Ouvrez un espace de travail Studio, exécutez un programme et un script, et vérifiez le contrat d'une fonction bornée.
 - [Modèle mental et pierre de Rosette](/fr/docs/getting-started/mental-model) — Vous venez de Rust, TypeScript, Go ou C++ : tableau comparatif de la syntaxe et les cinq changements de paradigme fondamentaux de Verum.
 - [Hello, World](/fr/docs/getting-started/hello-world) — Votre premier programme Verum : l'affichage canonique, un type de raffinement et la vérification SMT en action.

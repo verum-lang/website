@@ -1,7 +1,7 @@
 ---
 sidebar_position: 1
 title: Installation
-description: Install Verum — grab a daily prebuilt dev build for Linux, macOS, or Windows, or build from source.
+description: "Check stable release availability, install a dev build for Linux, macOS or Windows, or build Verum from source."
 ---
 
 # Installation
@@ -10,7 +10,11 @@ Verum ships as a **single binary** — `verum` — that contains the
 compiler, bytecode interpreter, LLVM AOT backend, LSP server, Studio,
 formatter, and test runner.
 
-## Quick install (30 seconds)
+## Stable downloads {#stable-downloads}
+
+No verified stable download is listed here yet. Try a [dev build](#quick-install-30-seconds) or [build from source](#build-from-source).
+
+## Quick install of a dev build {#quick-install-30-seconds}
 
 Download a daily prebuilt binary from the rolling
 [`dev`](https://github.com/verum-lang/verum/releases/tag/dev) release

@@ -1,10 +1,10 @@
 ---
 sidebar_position: 1
 title: インストール
-description: Verum をインストール — Linux、macOS、Windows 向けの日次ビルド済み dev バイナリの取得、またはソースからのビルド方法を解説します。
+description: "安定版の提供状況を確認し、Linux、macOS、Windows 向けの開発版をインストールする方法や、ソースから Verum をビルドする方法を紹介します。"
 locale: "ja"
 canonicalId: "getting-started/installation"
-canonicalSha256: "953afbc9a27a502c"
+canonicalSha256: "a8d1af6d25f2885d"
 slug: "/ja/docs/getting-started/installation"
 ---
 
@@ -12,7 +12,11 @@ slug: "/ja/docs/getting-started/installation"
 
 Verum は**単一のバイナリ** `verum` として配布されており、この中にコンパイラ、バイトコードインタープリタ、LLVM AOT バックエンド、LSP サーバ、Verum Studio、フォーマッタ、およびテストランナーがすべて含まれています。
 
-## クイックインストール（30 秒） {#quick-install-30-seconds}
+## 安定版のダウンロード {#stable-downloads}
+
+このページには、確認済みの安定版アーカイブはまだありません。[開発版をインストールする](#quick-install-30-seconds)か、[ソースからビルド](#build-from-source)してください。
+
+## 開発版のクイックインストール {#quick-install-30-seconds}
 
 ローリングリリース [`dev`](https://github.com/verum-lang/verum/releases/tag/dev) から日次ビルド済みバイナリをダウンロードし、`verum --version` で動作確認を行います。
 

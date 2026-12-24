@@ -1,10 +1,10 @@
 ---
 sidebar_position: 1
 title: 安装
-description: 安装 Verum——获取 Linux、macOS 或 Windows 的每日预构建 dev 版本，或从源码构建。
+description: "查看稳定版的发布情况，安装适用于 Linux、macOS 或 Windows 的开发版，或从源码构建 Verum。"
 locale: "zh"
 canonicalId: "getting-started/installation"
-canonicalSha256: "953afbc9a27a502c"
+canonicalSha256: "a8d1af6d25f2885d"
 slug: "/zh/docs/getting-started/installation"
 ---
 
@@ -12,7 +12,11 @@ slug: "/zh/docs/getting-started/installation"
 
 Verum 以**单个二进制文件**——`verum`——的形式分发，其中完整包含了编译器、字节码解释器、LLVM AOT 后端、LSP 服务器、Verum Studio、格式化工具与测试运行器。
 
-## 快速安装（30 秒） {#quick-install-30-seconds}
+## 下载稳定版 {#stable-downloads}
+
+本页暂未提供经过核验的稳定版压缩包。你可以[安装开发版](#quick-install-30-seconds)或[从源码构建](#build-from-source)。
+
+## 快速安装开发版 {#quick-install-30-seconds}
 
 从滚动发布的 [`dev`](https://github.com/verum-lang/verum/releases/tag/dev) 版本中下载每日预构建二进制文件，并验证 `verum --version`：
 

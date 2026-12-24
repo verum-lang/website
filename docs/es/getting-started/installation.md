@@ -1,10 +1,10 @@
 ---
 sidebar_position: 1
 title: Instalación
-description: "Instala Verum: obtén una compilación diaria precompilada de desarrollo para Linux, macOS o Windows, o compila desde el código fuente."
+description: "Consulta la disponibilidad de la versión estable, instala una compilación dev para Linux, macOS o Windows o compila Verum desde el código fuente."
 locale: "es"
 canonicalId: "getting-started/installation"
-canonicalSha256: "953afbc9a27a502c"
+canonicalSha256: "a8d1af6d25f2885d"
 slug: "/es/docs/getting-started/installation"
 ---
 
@@ -14,7 +14,11 @@ Verum se distribuye como un **único binario** —`verum`— que contiene el
 compilador, el intérprete de bytecode, el backend AOT de LLVM, el servidor
 LSP, Studio, el formateador y el ejecutor de pruebas.
 
-## Instalación rápida (30 segundos) {#quick-install-30-seconds}
+## Versión estable {#stable-downloads}
+
+Todavía no hay descargas verificadas de una versión estable en esta página. Puedes instalar una [compilación dev](#quick-install-30-seconds) o [compilar desde el código fuente](#build-from-source).
+
+## Instalación rápida de una compilación dev {#quick-install-30-seconds}
 
 Descarga un binario diario precompilado desde la publicación continua
 [`dev`](https://github.com/verum-lang/verum/releases/tag/dev) y verifica

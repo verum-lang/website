@@ -52,12 +52,44 @@ omnitron stack start verum-docs dev --working-tree
 1. `node scripts/check-content.mjs` — validates Lumen admonition syntax (`:::note{title="..."}`) and rejects non-public local paths.
 2. `python3 scripts/check-no-internal-artefacts.py` — enforces zero internal artefacts (commit hashes, tracker numbers, FV labels, test/LOC counts). The public-content job checks out the public Verum history for commit and crate references. Locally, supply `--verum-repo PATH` if Verum is outside the sibling directory.
 3. `python3 scripts/check-doc-freshness-labels.py` — enforces zero dated status/freshness labels in reference docs.
-4. `pnpm exec lumen build` — compiles all docs and pages with `onBrokenLinks: 'throw'`, `onBrokenAnchors: 'throw'`, and the `translationGate`, `blogGate` and `conformanceGate` checks. Missing translations, stale canonical hashes, duplicate English article text, mismatched public routes and inconsistent module status stop the build before rendering.
-5. `node scripts/check-routes.js` — audits every emitted HTML file, meta description, unique IDs, internal links/anchors, exact 1-to-1 route parity across all 8 locales (`en`, `ru`, `uk`, `es`, `fr`, `de`, `ja`, `zh`), zero GitHub Pages directory collisions, heading IDs, language alternates, Pagefind counts, the destinations and hashes of each localized title index, the Japanese segmentation table and its references from both Pagefind clients, and all 20 EN+RU Studio theme captures.
-6. `python3 scripts/check-rendered-docs.py` — checks for leaked JSX/imports, validates table widths including row and column spans, and compares each rendered status panel with the metadata read by Lumen. The panel must follow the page title.
-7. `python3 scripts/check-pages-artifact.py` — checks the uncompressed Pages archive, including tar padding, against a 1,000,000,000-byte budget. CI also compares every file in the uploaded tar with the build before deployment.
+4. `python3 -B scripts/sync-downloads.py --check` — verifies the stable release metadata and its Markdown in all eight installation guides offline.
+5. `pnpm exec lumen build` — compiles all docs and pages with `onBrokenLinks: 'throw'`, `onBrokenAnchors: 'throw'`, and the `translationGate`, `blogGate` and `conformanceGate` checks. Missing translations, stale canonical hashes, duplicate English article text, mismatched public routes and inconsistent module status stop the build before rendering.
+6. `node scripts/check-routes.js` — audits every emitted HTML file, meta description, unique IDs, internal links/anchors, exact 1-to-1 route parity across all 8 locales (`en`, `ru`, `uk`, `es`, `fr`, `de`, `ja`, `zh`), zero GitHub Pages directory collisions, heading IDs, language alternates, Pagefind counts, the destinations and hashes of each localized title index, the Japanese segmentation table and its references from both Pagefind clients, and all 20 EN+RU Studio theme captures.
+7. `python3 scripts/check-rendered-docs.py` — checks for leaked JSX/imports, validates table widths including row and column spans, and compares each rendered status panel with the metadata read by Lumen. The panel must follow the page title.
+8. `python3 scripts/check-pages-artifact.py` — checks the uncompressed Pages archive, including tar padding, against a 1,000,000,000-byte budget. CI also compares every file in the uploaded tar with the build before deployment.
 
 Run `node --test scripts/test-blog.mjs scripts/test-translations.mjs scripts/test-check-routes.js scripts/test-live-pages.mjs` and `python3 -B scripts/test-pages-artifact.py` to exercise the release checks with valid and deliberately invalid inputs. Set `LUMEN_OUT_DIR` to use a separate output directory for a full build and its checks.
+
+## Publishing stable download links
+
+The installation guides have a `#stable-downloads` section. With no
+`src/data/verum-release.json` they explicitly offer development builds and
+source instructions. Keep that state until a complete stable release exists.
+Edit the section copy in `scripts/sync-downloads.py` and the eight guides
+together. Run `python3 -B scripts/test-sync-downloads.py` to exercise the importer.
+
+After publication, obtain the receipt directly from the official repository.
+Set `TAG` to the reviewed stable tag. Only these two `gh` commands use the network.
+
+```sh
+: "${TAG:?Set TAG to the published stable tag}"
+directory=$(mktemp -d)
+gh api "repos/verum-lang/verum/releases/tags/$TAG" > "$directory/release.json"
+gh release download "$TAG" --repo verum-lang/verum --dir "$directory" -p downloads.json -p SHA256SUMS
+python3 -B scripts/sync-downloads.py --tag "$TAG" --from-dir "$directory"
+python3 -B scripts/sync-downloads.py --tag "$TAG" --from-dir "$directory" --check
+```
+
+The importer checks the manifest, SHA256SUMS and the GitHub upload sizes and
+digests for all six archives and both metadata files. Verum’s release workflow
+validates the contents of the per-archive checksum, host dependencies report
+and standard library report. The site requires all 18 companion files and checks
+their published names, upload states, IDs, sizes, digest formats and URLs.
+The snapshot retains metadata for all 26 assets. The importer rejects prereleases,
+rollbacks, same-tag changes and drift in the translated sections. The local
+receipt is trusted input. Review its origin and the changes to the snapshot
+and eight guides together before running the usual build and browser checks.
+An offline build cannot establish continued availability on GitHub.
 
 ## Publishing a blog article
 

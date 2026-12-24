@@ -1,10 +1,10 @@
 ---
 sidebar_position: 1
 title: Установка
-description: "Установка Verum — скачайте ежедневную предсобранную dev-сборку для Linux, macOS или Windows или соберите из исходного кода."
+description: "Как узнать, доступна ли стабильная версия Verum, установить сборку dev для Linux, macOS или Windows и собрать Verum из исходников."
 locale: "ru"
 canonicalId: "getting-started/installation"
-canonicalSha256: "953afbc9a27a502c"
+canonicalSha256: "a8d1af6d25f2885d"
 slug: "/ru/docs/getting-started/installation"
 ---
 
@@ -14,7 +14,11 @@ Verum поставляется в виде **единого бинарного �
 компилятор, интерпретатор байткода, AOT-бэкенд LLVM, сервер LSP, Studio,
 средство форматирования и инструмент запуска тестов.
 
-## Быстрая установка (30 секунд) {#quick-install-30-seconds}
+## Стабильная версия {#stable-downloads}
+
+Проверенных архивов стабильной версии на этой странице пока нет. Можно установить [сборку dev](#quick-install-30-seconds) или [собрать Verum из исходников](#build-from-source).
+
+## Быстрая установка сборки dev {#quick-install-30-seconds}
 
 Скачайте ежедневный предсобранный бинарный файл из скользящего релиза
 [`dev`](https://github.com/verum-lang/verum/releases/tag/dev)

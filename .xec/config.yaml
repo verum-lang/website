@@ -11,6 +11,8 @@ tasks:
         command: python3 scripts/check-no-internal-artefacts.py
       - name: Verify no editorial date labels
         command: python3 scripts/check-doc-freshness-labels.py
+      - name: Verify stable download links in every locale
+        command: python3 -B scripts/sync-downloads.py --check
       - name: Compile with Lumen
         command: pnpm exec lumen build
       - name: Verify generated routes and anchors
