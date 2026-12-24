@@ -4,7 +4,7 @@ title: CLI
 description: "Documentation Verum : CLI."
 locale: "fr"
 canonicalId: "tooling/cli"
-canonicalSha256: "8d2c4ff14bb80a83"
+canonicalSha256: "9700123094099f9e"
 slug: "/fr/docs/tooling/cli"
 ---
 
@@ -907,6 +907,7 @@ dans l'ordre de l'archive et prend en charge les membres compressés comme non c
   `match_count` et un tableau `matches`. Chaque correspondance comporte `module`, `id` et
   `text`. Une recherche réussie sans correspondance renvoie un tableau vide
   dans `matches`.
+  Le champ `archive_blake3` contient l’empreinte de tous les octets de l’archive, compression comprise. Comparez-la à la valeur `archive=` du reçu de compilation de la bibliothèque standard.
 
 Les requêtes sur les chaînes valident tout le bytecode. `--dump-fn` vérifie les hachages des membres
 et ne décode que les corps de fonctions correspondants. Un échec de vérification fait quitter

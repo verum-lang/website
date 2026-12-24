@@ -4,7 +4,7 @@ title: CLI
 description: "Verum-Dokumentation: CLI."
 locale: "de"
 canonicalId: "tooling/cli"
-canonicalSha256: "8d2c4ff14bb80a83"
+canonicalSha256: "9700123094099f9e"
 slug: "/de/docs/tooling/cli"
 ---
 
@@ -908,6 +908,7 @@ in Archivreihenfolge und unterstützt sowohl komprimierte als auch unkomprimiert
   `match_count` und ein `matches`-Array. Jeder Treffer hat `module`, `id` und
   `text`. Eine erfolgreiche Suche ohne Treffer liefert ein leeres Array
   in `matches`.
+  Das Feld `archive_blake3` enthält den Hash aller Bytes des Archivs einschließlich der Komprimierung. Er lässt sich mit `archive=` im Build-Nachweis der Standardbibliothek vergleichen.
 
 String-Abfragen validieren den gesamten Bytecode. `--dump-fn` prüft Mitglieder-Hashes
 und dekodiert nur die passenden Funktionsrümpfe. Eine fehlgeschlagene Prüfung lässt

@@ -4,7 +4,7 @@ title: CLI
 description: "Documentación de Verum: CLI."
 locale: "es"
 canonicalId: "tooling/cli"
-canonicalSha256: "8d2c4ff14bb80a83"
+canonicalSha256: "9700123094099f9e"
 slug: "/es/docs/tooling/cli"
 ---
 
@@ -967,6 +967,7 @@ comprimir.
   `modules_scanned`, `string_count`, `match_count` y un arreglo `matches`.
   Cada coincidencia tiene `module`, `id` y `text`. Una búsqueda exitosa sin
   coincidencias devuelve un arreglo vacío en `matches`.
+  El campo `archive_blake3` contiene el hash de todos los bytes del archivo, incluida la compresión. Compáralo con el valor de `archive=` en el comprobante de compilación de la biblioteca estándar.
 
 Las consultas de cadenas validan todo el bytecode. `--dump-fn` comprueba
 los hashes de los miembros y decodifica solo los cuerpos de las funciones

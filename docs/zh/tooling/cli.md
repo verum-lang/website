@@ -4,7 +4,7 @@ title: "命令行界面 (CLI)"
 description: "Verum 文档：命令行界面 (CLI)。"
 locale: "zh"
 canonicalId: "tooling/cli"
-canonicalSha256: "8d2c4ff14bb80a83"
+canonicalSha256: "9700123094099f9e"
 slug: "/zh/docs/tooling/cli"
 ---
 
@@ -635,6 +635,7 @@ verum vbc-version <ARCHIVE.vbca> --find-strings <TEXT>
 - `--dump-fn` 打印名称包含该子串的每个函数的字节与解码指令。没有字节码的声明会标为 `EMPTY BODY`。
 - `--string` 在每个模块中查找数字字符串 ID。ID 在模块内是局部的。从反汇编输出读取方法 ID 时，请使用包含该函数的模块对应的行。
 - `--find-strings` 在每个字符串表（包括字面量和诊断消息）中搜索区分大小写的子串。JSON 报告包含 `is_stdlib`、`module_count`、`modules_scanned`、`string_count`、`match_count` 以及 `matches` 数组。每个匹配项包含 `module`、`id` 与 `text`。成功搜索但无匹配项时，`matches` 返回空数组。
+  `archive_blake3` 是对归档文件全部字节（包括压缩后的数据）计算得到的哈希值。可将其与标准库构建记录中的 `archive=` 值进行比对。
 
 字符串查询会验证所有字节码。`--dump-fn` 会检查成员哈希并仅解码匹配的函数体。检查失败会使命令出错退出。使用任何已打印的行之前请先检查退出状态。JSON 报告仅在扫描完成后才写入。
 

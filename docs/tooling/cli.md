@@ -904,6 +904,7 @@ in archive order and supports both compressed and uncompressed members.
   `match_count` and a `matches` array. Each match has `module`, `id` and
   `text`. A successful search with no matches returns an empty array
   in `matches`.
+  The `archive_blake3` field identifies the exact bytes of the entire archive, including any compression. Compare it with `archive=` in the compiler’s bake receipt.
 
 String queries validate all bytecode. `--dump-fn` checks member hashes
 and decodes only the matching function bodies. A failed check makes

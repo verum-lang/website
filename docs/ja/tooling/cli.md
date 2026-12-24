@@ -4,7 +4,7 @@ title: CLI
 description: "Verum ドキュメント: CLI。"
 locale: "ja"
 canonicalId: "tooling/cli"
-canonicalSha256: "8d2c4ff14bb80a83"
+canonicalSha256: "9700123094099f9e"
 slug: "/ja/docs/tooling/cli"
 ---
 
@@ -635,6 +635,7 @@ verum vbc-version <ARCHIVE.vbca> --find-strings <TEXT>
 - `--dump-fn` は、名前に部分文字列を含むすべての関数のバイト列とデコード済み命令を出力します。バイトコードを持たない宣言には `EMPTY BODY` と表示されます。
 - `--string` は各モジュール内の数値文字列 ID を検索します。ID はモジュール内でローカルです。逆アセンブリからメソッド ID を読み取る場合は、その関数を含むモジュールの行を使用してください。
 - `--find-strings` はリテラルや診断メッセージを含むすべての文字列テーブルから大文字・小文字を区別して部分文字列を検索します。JSON レポートには `is_stdlib`、`module_count`、`modules_scanned`、`string_count`、`match_count`、および `matches` 配列が含まれます。各一致項目には `module`、`id`、`text` が含まれます。一致なしで検索が成功した場合は `matches` に空配列が返されます。
+  `archive_blake3` は、圧縮の有無を含め、アーカイブ全体のバイト列から計算したハッシュです。標準ライブラリのビルド記録にある `archive=` の値と照合できます。
 
 文字列クエリはすべてのバイトコードを検証します。`--dump-fn` はメンバハッシュを検査し、一致する関数本体のみをデコードします。検査に失敗するとコマンドはエラーで終了します。すでに出力された行を利用する前に終了ステータスを確認してください。JSON レポートは走査が完了した後にのみ出力されます。
 

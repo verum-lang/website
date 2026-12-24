@@ -4,7 +4,7 @@ title: CLI
 description: "Документация Verum: интерфейс командной строки (CLI)."
 locale: "ru"
 canonicalId: "tooling/cli"
-canonicalSha256: "8d2c4ff14bb80a83"
+canonicalSha256: "9700123094099f9e"
 slug: "/ru/docs/tooling/cli"
 ---
 
@@ -942,6 +942,7 @@ verum vbc-version <ARCHIVE.vbca> --find-strings <TEXT>
   `module_count`, `modules_scanned`, `string_count`, `match_count` и массив
   `matches`. Каждое совпадение содержит `module`, `id` и `text`. Успешный поиск
   без совпадений возвращает пустой массив в `matches`.
+  Поле `archive_blake3` содержит хеш всех байтов архива с учётом сжатия. Его можно сверить со значением `archive=` в квитанции сборки стандартной библиотеки.
 
 Строковые запросы валидируют весь байткод. `--dump-fn` проверяет хеши элементов
 и декодирует только совпадающие тела функций. Неудавшаяся проверка приводит к
