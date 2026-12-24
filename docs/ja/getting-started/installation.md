@@ -4,7 +4,7 @@ title: インストール
 description: Verum をインストール — Linux、macOS、Windows 向けの日次ビルド済み dev バイナリの取得、またはソースからのビルド方法を解説します。
 locale: "ja"
 canonicalId: "getting-started/installation"
-canonicalSha256: "75883c36ccc650f6"
+canonicalSha256: "953afbc9a27a502c"
 slug: "/ja/docs/getting-started/installation"
 ---
 
@@ -302,16 +302,18 @@ cargo build --release -p verum_cli \
 
 ソースからのコンパイル時にツリー内 LLVM ビルドをスキップするには、`VERUM_LLVM_DIR` でビルド済み LLVM 21 インストールを指定するか、ビルド済みの `dev` アーカイブをインストールしてください。
 
-## バージョン付きリリース {#versioned-releases-once-tagged}
+## リリースの選び方 {#versioned-releases-once-tagged}
 
-タグ付けされた `v*` リリースでは、[リリースワークフロー](https://github.com/verum-lang/verum/blob/main/.github/workflows/release.yml)によってプレリリースではない通常の GitHub リリースが生成されたリリースノートとともに公開され、`dev` ビルドと同じ 6 プラットフォームマトリクスにわたってトリプルごとに 1 つのアーカイブが配布されます。
+[Verum のリリース一覧](https://github.com/verum-lang/verum/releases)から `vX.Y.Z` 形式の固定バージョンを選びます。`-rc.1` などの接尾辞はプレリリースを示します。`dev` の内容は更新されるため、同じ環境を再現するには正確なタグ、ターゲットトリプル、アーカイブのチェックサムを記録してください。
+
+リリースに `downloads.json` が含まれる場合は、`channel` が `stable` であり、`tag` が選んだバージョンと一致することを確認します。`downloads` から OS と CPU アーキテクチャに合う項目を選びます。`experimental: true` のプラットフォームは安定版でも実験的サポートの対象です。
 
 ```
 verum-<tag>-<triple>.tar.gz      # Linux / macOS
 verum-<tag>-<triple>.zip         # Windows
 ```
 
-各アーカイブには対応する `.sha256` が付属し、タグ付きリリースには統合された `SHA256SUMS` ファイルも含まれます。インストール手順は上記の [dev ビルドの手順](#dev-builds-rolling-release)と同じで、`dev` の URL をタグ付きリリース URL（`.../releases/download/<tag>/verum-<tag>-<triple>...`）に置き換えます。対象のタグが公開されていない場合は、代わりに `dev` ビルドをダウンロードするかソースからビルドしてください。
+`filename` に記載されたファイルをダウンロードし、展開前に SHA-256 を `sha256` または `SHA256SUMS` と照合します。`stdlib_sha256` は実行ファイルに組み込まれた標準ライブラリのハッシュです。`<filename>.stdlib.json` にはアーカイブの検査結果、スクリプトの実行結果、誤りを加えたスクリプトの診断結果が記録されます。
 
 ## インストールの確認 {#verify-the-install}
 

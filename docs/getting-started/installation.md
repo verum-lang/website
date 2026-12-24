@@ -415,25 +415,18 @@ To skip the in-tree LLVM build when compiling from source, point at a
 prebuilt LLVM 21 installation via `VERUM_LLVM_DIR` or install a prebuilt
 `dev` archive.
 
-## Versioned releases {#versioned-releases-once-tagged}
+## Choose a release {#versioned-releases-once-tagged}
 
-For tagged `v*` releases, the
-[release workflow](https://github.com/verum-lang/verum/blob/main/.github/workflows/release.yml)
-publishes a non-pre-release GitHub release with generated notes and one
-archive per triple across the same six-platform matrix as the `dev`
-builds:
+Open [Verum releases](https://github.com/verum-lang/verum/releases) and select a fixed version such as `vX.Y.Z`. Tags with a suffix such as `-rc.1` identify prereleases. The `dev` build changes over time. For a reproducible installation, record the exact tag, target triple and archive checksum.
+
+When the release includes `downloads.json`, check that `channel` is `stable` and `tag` matches the selected version. In `downloads`, choose the entry for your OS and CPU. An entry with `experimental: true` still has experimental support, even in a stable release.
 
 ```
 verum-<tag>-<triple>.tar.gz      # Linux / macOS
 verum-<tag>-<triple>.zip         # Windows
 ```
 
-Each archive ships with a matching `.sha256`, and tagged releases also
-carry a combined `SHA256SUMS` file. Installation follows the same
-[dev-build steps](#dev-builds-rolling-release) above, substituting the
-tagged release URL (`.../releases/download/<tag>/verum-<tag>-<triple>...`)
-for the `dev` URL. If a tag has not been published, download a `dev`
-build or build from source instead.
+Download the file named by `filename`. Compare its SHA-256 with `sha256` or `SHA256SUMS` before extracting it. `stdlib_sha256` identifies the standard library embedded in the executable. The package report `<filename>.stdlib.json` records the archive checks, script execution and the diagnostic for an invalid script.
 
 ## Verify the install
 

@@ -4,7 +4,7 @@ title: Installation
 description: "Verum installieren — laden Sie einen täglichen vorkompilierten Dev-Build für Linux, macOS oder Windows herunter oder kompilieren Sie aus dem Quellcode."
 locale: "de"
 canonicalId: "getting-started/installation"
-canonicalSha256: "75883c36ccc650f6"
+canonicalSha256: "953afbc9a27a502c"
 slug: "/de/docs/getting-started/installation"
 ---
 
@@ -452,27 +452,18 @@ Um den In-Tree-LLVM-Build bei der Kompilierung aus dem Quellcode zu
 überspringen, verweisen Sie über `VERUM_LLVM_DIR` auf eine vorkompilierte
 LLVM-21-Installation oder installieren Sie ein vorkompiliertes `dev`-Archiv.
 
-## Versionierte Releases {#versioned-releases-once-tagged}
+## Eine Version auswählen {#versioned-releases-once-tagged}
 
-Für getaggte `v*`-Releases veröffentlicht der
-[Release-Workflow](https://github.com/verum-lang/verum/blob/main/.github/workflows/release.yml)
-ein reguläres (Nicht-Pre-Release-)GitHub-Release mit generierten
-Release Notes und einem Archiv pro Triple über dieselbe
-Sechs-Plattformen-Matrix wie bei den `dev`-Builds:
+Öffnen Sie die [Verum-Releases](https://github.com/verum-lang/verum/releases) und wählen Sie eine feste Version im Format `vX.Y.Z`. Ein Zusatz wie `-rc.1` kennzeichnet eine Vorabversion. Der Build `dev` ändert sich laufend. Halten Sie für eine reproduzierbare Installation den genauen Tag, das Zieltripel und die Prüfsumme des Archivs fest.
+
+Wenn das Release eine Datei `downloads.json` enthält, prüfen Sie, ob `channel` den Wert `stable` hat und `tag` der gewählten Version entspricht. Wählen Sie unter `downloads` Ihr Betriebssystem und die Prozessorarchitektur aus. Bei `experimental: true` bleibt die Plattformunterstützung auch in einer stabilen Version experimentell.
 
 ```
 verum-<tag>-<triple>.tar.gz      # Linux / macOS
 verum-<tag>-<triple>.zip         # Windows
 ```
 
-Jedes Archiv wird mit einer passenden `.sha256`-Datei ausgeliefert, und
-getaggte Releases enthalten zusätzlich eine kombinierte `SHA256SUMS`-Datei.
-Die Installation folgt denselben obigen
-[Dev-Build-Schritten](#dev-builds-rolling-release), wobei die `dev`-URL
-durch die URL des getaggten Releases
-(`.../releases/download/<tag>/verum-<tag>-<triple>...`) ersetzt wird.
-Wurde ein Tag nicht veröffentlicht, laden Sie stattdessen einen `dev`-Build
-herunter oder kompilieren Sie aus dem Quellcode.
+Laden Sie die unter `filename` genannte Datei herunter. Vergleichen Sie vor dem Entpacken ihre SHA-256-Prüfsumme mit `sha256` oder `SHA256SUMS`. `stdlib_sha256` bezeichnet die eingebettete Standardbibliothek. Der Bericht `<filename>.stdlib.json` dokumentiert die Archivprüfung, die Ausführung eines Skripts und die Diagnose für ein fehlerhaftes Skript.
 
 ## Installation überprüfen {#verify-the-install}
 

@@ -4,7 +4,7 @@ title: 安装
 description: 安装 Verum——获取 Linux、macOS 或 Windows 的每日预构建 dev 版本，或从源码构建。
 locale: "zh"
 canonicalId: "getting-started/installation"
-canonicalSha256: "75883c36ccc650f6"
+canonicalSha256: "953afbc9a27a502c"
 slug: "/zh/docs/getting-started/installation"
 ---
 
@@ -303,16 +303,18 @@ cargo build --release -p verum_cli \
 
 要在从源码编译时跳过树内 LLVM 构建，请通过 `VERUM_LLVM_DIR` 指向预构建的 LLVM 21 安装目录，或直接安装预构建的 `dev` 归档包。
 
-## 版本化发布 {#versioned-releases-once-tagged}
+## 选择发行版 {#versioned-releases-once-tagged}
 
-对于带 `v*` 标签的发布，[发布工作流](https://github.com/verum-lang/verum/blob/main/.github/workflows/release.yml)会发布一个非预发布的 GitHub Release，附带自动生成的发行说明，并在与 `dev` 构建相同的六平台矩阵上为每个三元组提供一个归档包：
+打开 [Verum 发行版列表](https://github.com/verum-lang/verum/releases)，选择格式为 `vX.Y.Z` 的固定版本。`-rc.1` 等后缀表示预发布版本。`dev` 构建会持续更新。要复现安装环境，请记录确切的标签、目标三元组和压缩包校验和。
+
+如果发行版包含 `downloads.json`，请确认 `channel` 的值为 `stable`，并且 `tag` 与所选版本一致。在 `downloads` 中找到与操作系统和处理器架构匹配的条目。标记为 `experimental: true` 的平台在稳定版中仍属于实验性支持。
 
 ```
 verum-<tag>-<triple>.tar.gz      # Linux / macOS
 verum-<tag>-<triple>.zip         # Windows
 ```
 
-每个归档包都会随附匹配的 `.sha256` 文件，且带标签的发布还会附带一个汇总的 `SHA256SUMS` 文件。安装方式遵循上方的 [dev 构建步骤](#dev-builds-rolling-release)，只需将 `dev` URL 替换为带标签的发布 URL（`.../releases/download/<tag>/verum-<tag>-<triple>...`）。如果某个标签尚未发布，请改为下载 `dev` 构建或从源码构建。
+下载 `filename` 指定的文件，解压前将其 SHA-256 与 `sha256` 或 `SHA256SUMS` 核对。`stdlib_sha256` 表示可执行文件内嵌标准库的哈希值。`<filename>.stdlib.json` 报告记录了压缩包检查结果、脚本运行结果以及对错误脚本的诊断结果。
 
 ## 验证安装 {#verify-the-install}
 

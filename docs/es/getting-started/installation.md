@@ -4,7 +4,7 @@ title: Instalación
 description: "Instala Verum: obtén una compilación diaria precompilada de desarrollo para Linux, macOS o Windows, o compila desde el código fuente."
 locale: "es"
 canonicalId: "getting-started/installation"
-canonicalSha256: "75883c36ccc650f6"
+canonicalSha256: "953afbc9a27a502c"
 slug: "/es/docs/getting-started/installation"
 ---
 
@@ -450,27 +450,18 @@ Para omitir la compilación de LLVM incluida en el árbol al compilar desde
 el código fuente, apunta a una instalación precompilada de LLVM 21 mediante
 `VERUM_LLVM_DIR` o instala un archivo precompilado `dev`.
 
-## Versiones etiquetadas {#versioned-releases-once-tagged}
+## Elegir una versión {#versioned-releases-once-tagged}
 
-Para las publicaciones con etiqueta `v*`, el
-[flujo de trabajo de publicación](https://github.com/verum-lang/verum/blob/main/.github/workflows/release.yml)
-publica una versión normal (no preliminar) en GitHub con notas generadas y
-un archivo por triple en la misma matriz de seis plataformas que las
-compilaciones `dev`:
+Abra las [versiones de Verum](https://github.com/verum-lang/verum/releases) y elija una versión fija con el formato `vX.Y.Z`. Un sufijo como `-rc.1` identifica una versión preliminar. La compilación `dev` cambia con el tiempo. Para reproducir la instalación, guarde la etiqueta exacta, la tripleta de destino y la suma de comprobación del archivo.
+
+Si la versión incluye `downloads.json`, compruebe que `channel` sea `stable` y que `tag` coincida con la versión elegida. Busque en `downloads` su sistema operativo y la arquitectura de su procesador. Si aparece `experimental: true`, la compatibilidad con esa plataforma sigue siendo experimental incluso en una versión estable.
 
 ```
 verum-<tag>-<triple>.tar.gz      # Linux / macOS
 verum-<tag>-<triple>.zip         # Windows
 ```
 
-Cada archivo incluye un `.sha256` correspondiente, y las publicaciones
-etiquetadas también incluyen un archivo combinado `SHA256SUMS`. La
-instalación sigue los mismos
-[pasos de compilación dev](#dev-builds-rolling-release) anteriores,
-sustituyendo la URL de `dev` por la URL de la publicación etiquetada
-(`.../releases/download/<tag>/verum-<tag>-<triple>...`). Si una etiqueta no
-se ha publicado, descarga una compilación `dev` o compila desde el código
-fuente en su lugar.
+Descargue el archivo indicado por `filename`. Antes de extraerlo, compare su SHA-256 con `sha256` o `SHA256SUMS`. El campo `stdlib_sha256` identifica la biblioteca estándar integrada en el ejecutable. El informe `<filename>.stdlib.json` recoge las comprobaciones del archivo, la ejecución de un script y el diagnóstico de un script con errores.
 
 ## Verificar la instalación {#verify-the-install}
 

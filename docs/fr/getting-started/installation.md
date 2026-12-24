@@ -4,7 +4,7 @@ title: Installation
 description: "Installer Verum — récupérer une build quotidienne précompilée dev pour Linux, macOS ou Windows, ou compiler depuis les sources."
 locale: "fr"
 canonicalId: "getting-started/installation"
-canonicalSha256: "75883c36ccc650f6"
+canonicalSha256: "953afbc9a27a502c"
 slug: "/fr/docs/getting-started/installation"
 ---
 
@@ -442,25 +442,18 @@ Pour éviter la compilation LLVM intégrée lors d’une compilation depuis les
 sources, pointez vers une installation LLVM 21 précompilée via
 `VERUM_LLVM_DIR` ou installez une archive `dev` précompilée.
 
-## Versions taguées {#versioned-releases-once-tagged}
+## Choisir une version {#versioned-releases-once-tagged}
 
-Pour les versions taguées `v*`, le
-[workflow de publication](https://github.com/verum-lang/verum/blob/main/.github/workflows/release.yml)
-publie une release GitHub normale (non pré-version) avec des notes générées
-et une archive par triplet sur la même matrice à six plateformes que les
-builds `dev` :
+Consultez les [versions de Verum](https://github.com/verum-lang/verum/releases) et choisissez une version fixe au format `vX.Y.Z`. Un suffixe comme `-rc.1` indique une préversion. La compilation `dev` évolue. Pour reproduire l’installation, conservez le tag exact, le triplet cible et la somme de contrôle de l’archive.
+
+Si la version contient `downloads.json`, vérifiez que `channel` vaut `stable` et que `tag` correspond à la version choisie. Dans `downloads`, cherchez votre système et l’architecture du processeur. La mention `experimental: true` indique que la prise en charge de cette plateforme reste expérimentale, même dans une version stable.
 
 ```
 verum-<tag>-<triple>.tar.gz      # Linux / macOS
 verum-<tag>-<triple>.zip         # Windows
 ```
 
-Chaque archive est accompagnée d’un `.sha256` correspondant, et les releases
-taguées comportent également un fichier combiné `SHA256SUMS`. L’installation
-suit les mêmes [étapes des builds dev](#dev-builds-rolling-release) ci-dessus,
-en remplaçant l’URL `dev` par l’URL de la release taguée
-(`.../releases/download/<tag>/verum-<tag>-<triple>...`). Si un tag n’a pas
-été publié, téléchargez plutôt une build `dev` ou compilez depuis les sources.
+Téléchargez le fichier indiqué par `filename`. Avant de le décompresser, comparez sa somme SHA-256 à `sha256` ou à `SHA256SUMS`. Le champ `stdlib_sha256` identifie la bibliothèque standard intégrée à l’exécutable. Le rapport `<filename>.stdlib.json` décrit les contrôles de l’archive, l’exécution du script et le diagnostic obtenu après introduction d’une erreur.
 
 ## Vérifier l’installation {#verify-the-install}
 
