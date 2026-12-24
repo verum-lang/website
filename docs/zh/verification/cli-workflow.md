@@ -4,7 +4,7 @@ title: "CLI 工作流"
 description: "验证 Verum 契约，分析证明失败的原因，并在 CI 中可靠地使用 JSON 报告。"
 locale: "zh"
 canonicalId: "verification/cli-workflow"
-canonicalSha256: "d47d486e9e160153"
+canonicalSha256: "9918402b6e0c731b"
 slug: "/zh/docs/verification/cli-workflow"
 ---
 
@@ -187,6 +187,8 @@ total_budget = "30m"
 分别统计 `proved` 和 `tactic_checked`。`no_obligations` 表示没有需要证明的义务。`assumed`、`admitted`、`skipped` 和 `timeout` 都不能表明证明已完成。
 
 对于定理，`function` 的值可能是 `theorem workspace_window_fits`。匹配名称时请保留前缀。对于反向测试，还应检查 `counterexample` 是否包含预期的值。
+
+汇总字段 `failed` 包含三种结果。请逐项查看每个声明的 `results[].status`。状态为 `failed` 的记录可能附有反例。`interrupted` 表示验证中断，`inconclusive` 表示验证未能得出结论。后两种情况都无法判定命题的真假。
 
 ### 10.2 读取对应的 JSON 格式 {#10-2-json-schema-stability}
 

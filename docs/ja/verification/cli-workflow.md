@@ -4,7 +4,7 @@ title: "CLI ワークフロー"
 description: "Verum の契約を検証し、証明に失敗した原因を調べ、CI で JSON レポートを正しく扱う方法を説明します。"
 locale: "ja"
 canonicalId: "verification/cli-workflow"
-canonicalSha256: "d47d486e9e160153"
+canonicalSha256: "9918402b6e0c731b"
 slug: "/ja/docs/verification/cli-workflow"
 ---
 
@@ -187,6 +187,8 @@ CI ではプロセスの終了コードを確認し、期待する宣言をそ�
 `proved` と `tactic_checked` は別々に数えます。`no_obligations` は証明する義務がなかったことを示します。`assumed`、`admitted`、`skipped`、`timeout` は証明の完了を示しません。
 
 定理の場合、`function` には `theorem workspace_window_fits` のような値が入ります。名前の照合では接頭辞も含めてください。失敗を期待するテストでは、`counterexample` に期待した値があることも確認します。
+
+集計値 `failed` には 3 種類の結果が含まれます。宣言ごとに `results[].status` を確認してください。`failed` の行には反例が含まれることがあります。`interrupted` は検証が途中で中断されたこと、`inconclusive` は結論が出なかったことを示します。いずれも命題の真偽は未確定です。
 
 ### 10.2 対応する JSON 形式を読む {#10-2-json-schema-stability}
 

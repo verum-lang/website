@@ -184,6 +184,8 @@ Count `proved` and `tactic_checked` separately. `no_obligations` means there was
 
 A theorem can appear as `theorem workspace_window_fits` in the `function` field. Keep the prefix when matching the name. For a negative test, also check that `counterexample` contains the expected witness.
 
+The `failed` total includes three outcomes. Check `results[].status` for each declaration. A `failed` row can include a counterexample. An `interrupted` check stopped early, and an `inconclusive` check could not decide the claim. Both leave it open.
+
 ### 10.2 Read the matching JSON format {#10-2-json-schema-stability}
 
 `verify --export` produces `results` and aggregate counts. `verify --ladder --ladder-format json` produces `theorems` and `totals`. `audit --format json` has its own format. `verum verify` has no general `--json` flag.

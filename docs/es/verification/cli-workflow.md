@@ -4,7 +4,7 @@ title: Flujo de trabajo en la CLI
 description: "Cómo verificar contratos de Verum, diagnosticar pruebas fallidas y usar informes JSON en la integración continua."
 locale: "es"
 canonicalId: "verification/cli-workflow"
-canonicalSha256: "d47d486e9e160153"
+canonicalSha256: "9918402b6e0c731b"
 slug: "/es/docs/verification/cli-workflow"
 ---
 
@@ -187,6 +187,8 @@ En CI, comprueba el código de salida y busca cada declaración esperada en `res
 Cuenta `proved` y `tactic_checked` por separado. `no_obligations` indica que no había nada que demostrar. `assumed`, `admitted`, `skipped` y `timeout` no acreditan una demostración completa.
 
 Para un teorema, `function` puede contener `theorem workspace_window_fits`. Conserva el prefijo al comparar nombres. En una prueba negativa, confirma también que `counterexample` contiene los valores esperados.
+
+El total `failed` agrupa tres resultados. Consulta `results[].status` para cada declaración. Una fila con `failed` puede incluir un contraejemplo. Con `interrupted` se interrumpió la comprobación y con `inconclusive` no se llegó a una conclusión. En ambos casos la cuestión sigue abierta.
 
 ### 10.2 Leer el formato JSON correspondiente {#10-2-json-schema-stability}
 

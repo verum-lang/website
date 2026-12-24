@@ -4,7 +4,7 @@ title: "Робочий процес CLI"
 description: "Як перевіряти контракти Verum, аналізувати помилки доведення й використовувати звіти JSON у CI."
 locale: "uk"
 canonicalId: "verification/cli-workflow"
-canonicalSha256: "d47d486e9e160153"
+canonicalSha256: "9918402b6e0c731b"
 slug: "/uk/docs/verification/cli-workflow"
 ---
 
@@ -187,6 +187,8 @@ total_budget = "30m"
 Рахуйте `proved` і `tactic_checked` окремо. `no_obligations` означає, що доводити було нічого. `assumed`, `admitted`, `skipped` і `timeout` не підтверджують завершеного доведення.
 
 Для теореми поле `function` може містити `theorem workspace_window_fits`. Під час зіставлення імен зберігайте префікс. У негативному тесті також перевірте наявність очікуваних значень у `counterexample`.
+
+Загальний лічильник `failed` охоплює три результати. Перевіряйте `results[].status` для кожного оголошення. Рядок зі статусом `failed` може містити контрприклад. Якщо статус `interrupted`, перевірку перервано. За статусу `inconclusive` перевірка не дала однозначної відповіді. В обох випадках питання залишається відкритим.
 
 ### 10.2 Читання форматів JSON {#10-2-json-schema-stability}
 

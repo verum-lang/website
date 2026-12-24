@@ -4,7 +4,7 @@ title: "CLI-Workflow"
 description: "Verum-Verträge prüfen, fehlgeschlagene Beweise untersuchen und JSON-Berichte in der CI zuverlässig auswerten."
 locale: "de"
 canonicalId: "verification/cli-workflow"
-canonicalSha256: "d47d486e9e160153"
+canonicalSha256: "9918402b6e0c731b"
 slug: "/de/docs/verification/cli-workflow"
 ---
 
@@ -187,6 +187,8 @@ Prüfen Sie in der CI den Exitcode und suchen Sie jede erwartete Deklaration anh
 Zählen Sie `proved` und `tactic_checked` getrennt. `no_obligations` bedeutet, dass keine Beweispflicht entstand. `assumed`, `admitted`, `skipped` und `timeout` belegen keinen abgeschlossenen Beweis.
 
 Bei einem Theorem kann `function` den Wert `theorem workspace_window_fits` enthalten. Behalten Sie beim Namensvergleich das Präfix bei. Prüfen Sie beim Negativtest zusätzlich die erwarteten Werte in `counterexample`.
+
+Der Gesamtwert `failed` umfasst drei Ergebnisse. Prüfe `results[].status` für jede Deklaration. Bei `failed` kann ein Gegenbeispiel vorliegen. Bei `interrupted` wurde die Prüfung abgebrochen, bei `inconclusive` blieb sie ergebnislos. In beiden Fällen bleibt die Aussage offen.
 
 ### 10.2 Das passende JSON-Format lesen {#10-2-json-schema-stability}
 

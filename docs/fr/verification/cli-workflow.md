@@ -4,7 +4,7 @@ title: "Flux de travail CLI"
 description: "Vérifier des contrats Verum, comprendre les échecs de preuve et exploiter les rapports JSON en intégration continue."
 locale: "fr"
 canonicalId: "verification/cli-workflow"
-canonicalSha256: "d47d486e9e160153"
+canonicalSha256: "9918402b6e0c731b"
 slug: "/fr/docs/verification/cli-workflow"
 ---
 
@@ -187,6 +187,8 @@ En CI, vérifiez le code de sortie du processus, puis recherchez chaque déclara
 Comptez séparément `proved` et `tactic_checked`. `no_obligations` indique qu’il n’y avait rien à prouver. `assumed`, `admitted`, `skipped` et `timeout` ne démontrent pas qu’une preuve est achevée.
 
 Pour un théorème, `function` peut contenir `theorem workspace_window_fits`. Conservez le préfixe lors de la comparaison des noms. Pour un test négatif, vérifiez aussi les valeurs attendues dans `counterexample`.
+
+Le total `failed` regroupe trois résultats. Consultez `results[].status` pour chaque déclaration. Une ligne `failed` peut contenir un contre-exemple. Avec `interrupted`, la vérification s’est interrompue. Avec `inconclusive`, elle n’a pas permis de conclure. Dans les deux cas, la question reste ouverte.
 
 ### 10.2 Lire le format JSON approprié {#10-2-json-schema-stability}
 
