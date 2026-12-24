@@ -4,7 +4,7 @@ title: CLI
 description: "Документация Verum: интерфейс командной строки (CLI)."
 locale: "ru"
 canonicalId: "tooling/cli"
-canonicalSha256: "7b764ea873907fff"
+canonicalSha256: "8d2c4ff14bb80a83"
 slug: "/ru/docs/tooling/cli"
 ---
 
@@ -251,17 +251,19 @@ verum inspect BINARY [--json]         # что этот бинарный фай�
 ## Верификация и анализ {#verification-analysis}
 
 ```bash
-verum verify [FILE] --mode <runtime|static|formal|fast|thorough|certified|synthesize> \
-                    --solver <auto|portfolio|capability> \
-                    --timeout 120 [--cache] [--function NAME] [--diff GIT_REF] \
-                    [--verify-profile NAME] [--smt-proof-preference auto] \
-                    [--profile] [--profile-obligation] [--budget DURATION] \
-                    [--export PATH] [--distributed-cache URL] \
-                    [--closure-cache] [--closure-cache-root PATH] \
-                    [--ladder] [--ladder-format plain|json] \
-                    [--dump-smt DIR] [--check-smt-formula FILE] \
-                    [--solver-protocol] [--show-cost] [--compare-modes] \
-                    [--interactive] [--interactive-tactic] [--lsp-mode]
+verum verify FILE [--mode auto|runtime|proof|thorough|certified|compare|cubical|dependent] \
+                  [--function NAME] [--profile-obligation] [--export PATH] \
+                  [--solver auto|portfolio|capability] [--timeout SECONDS] \
+                  [--smt-proof-preference FORMAT] [--show-cost] [--profile] \
+                  [--dump-smt DIR] [--solver-protocol]
+verum verify FILE --lsp-mode
+verum verify --check-smt-formula FILE
+verum verify [--mode runtime|proof|thorough|certified|compare|cubical|dependent] \
+             [--verify-profile NAME] [--budget DURATION] [--diff GIT_REF] \
+             [--solver auto|portfolio|capability] [--timeout SECONDS] [--profile] \
+             [--compare-modes] [--interactive] [--interactive-tactic] \
+             [--distributed-cache URL] [--closure-cache] [--closure-cache-root PATH]
+verum verify --ladder [--ladder-format plain|json]
 verum analyze [--escape] [--context] [--refinement] [--all]
 verum audit [--details] [--direct-only] [--framework-axioms] \
              [--kernel-rules] [--epsilon] [--coord] [--no-coord] \
@@ -424,6 +426,8 @@ verum fmt [--check]
 
 ### Профилирование и бюджеты верификации — `verum verify` {#verification-profiling--budgets}
 
+По умолчанию действует `--mode proof`. Значения `thorough` и `certified` выбирают соответствующие стратегии. При проверке файла `compare`, `cubical` и `dependent` также запускают режим доказательства. В режиме `runtime` для проекта выполняется проверка без доказательства контрактов. Файловые отчёты и коды возврата разобраны в [руководстве по проверке](../verification/cli-workflow.md).
+
 | Флаг | Назначение |
 |------|------------|
 | `--profile` | Показывает время анализа, подготовки доказательств и верификации. |
@@ -431,17 +435,17 @@ verum fmt [--check]
 | `--budget DURATION` | Задаёт бюджет проекта (`120s`, `2m`, `1h` или число секунд). При указании `FILE` команда предупреждает, что бюджет не применяется. |
 | `--export PATH` | Включает `--profile` и сохраняет отчёт в JSON. Для одного файла используйте `verum verify src/main.vr --export report.json`. |
 | `--distributed-cache URL` | Разделяемый кэш доказательств S3 / Redis (например, `s3://bucket/verify-cache`). |
-| `--verify-profile NAME` | Применить `[verify.profiles.<NAME>]` из `verum.toml`. Флаги CLI по-прежнему имеют приоритет над профилем. |
-| `--diff GIT_REF` | Верифицировать только те функции, чей исходный код изменился начиная с указанной ссылки (`HEAD~1`, `origin/main`, `abc123`). |
+| `--verify-profile NAME` | Для проекта выбирает профиль из `[verify.profiles]` в `verum.toml`. |
+| `--diff GIT_REF` | Список изменений, полученный через `--diff`, не гарантирует, что проверка ограничится этими файлами. Для изолированной проверки укажите путь к конкретному файлу. |
 | `--dump-smt DIR` | Сохранить каждый запрос SMT-LIB в `DIR/<function>-<idx>.smt2`. |
 | `--check-smt-formula FILE` | Отправить необработанный файл `.smt2` настроенному решателю; печатает `sat/unsat/unknown`. Игнорирует аргумент `FILE`. |
 | `--solver-protocol` | Записывать каждое отправленное/полученное сообщение решателя в stderr с префиксом `[→]` / `[←]`. |
-| `--lsp-mode` | Выводить JSON объектов `Diagnostic` LSP в stdout по одному на строку. Подавляет человекочитаемый вывод. |
-| `--interactive-tactic` | Тактический REPL в стиле Ltac2 — печатает цель, принимает тактики построчно. |
-| `--smt-proof-preference FORMAT` | Предпочитаемый формат сертификата доказательства, экспортируемый стратегией `Certified` (`verum-native \| canonical \| alethe`). По умолчанию `verum-native`. |
-| `--closure-cache` | Включить инкрементальную верификацию по хешу замыкания на уровне отдельных теорем. Доказательства теорем, чей отпечаток + вердикт `Ok` находятся в кэше, пропускаются без вызова повторной проверки SMT/ядра. См. **[Инструменты → Инкрементальный кэш](/ru/docs/tooling/incremental-cache)**. |
-| `--closure-cache-root PATH` | Переопределить корень кэша (по умолчанию `<input.parent>/target/.verum_cache/closure-hashes/`). Подразумевает `--closure-cache`. Типичный сценарий для CI — указать здесь общий путь NFS. |
-| `--ladder` | Направить каждую аннотацию `@verify(strategy)` через типизированный диспетчер 13-уровневой лестницы стратегий. Выдаёт вердикты по теоремам (`Closed` / `Open` / `DispatchPending` / `Timeout`) и итоговую сводку. Ненулевой код возврата при `Open` / `Timeout` (реальные сбои); `DispatchPending` носит информационный характер. См. **[Верификация → Рабочий процесс CLI → Лестница](/ru/docs/verification/cli-workflow)**. |
+| `--lsp-mode` | `--lsp-mode` выводит диагностику построчно и завершает работу до экспорта отчёта и обычной проверки результата. Для CI опустите этот флаг и удалите `VERUM_LSP_MODE` из окружения. |
+| `--interactive-tactic` | Открывает тот же интерактивный сеанс проекта, что и `--interactive`. Опустите `FILE`. |
+| `--smt-proof-preference FORMAT` | Проверяет название формата (`verum-native` по умолчанию, `canonical` или `alethe`). Сертификат не записывает. |
+| `--closure-cache` | Для проекта `--closure-cache` запрашивает кэширование результатов проверки теорем. `--closure-cache-root PATH` также задаёт каталог. Сравнивайте запуски с одинаковыми [входными данными](../tooling/incremental-cache.md) и проверяйте попадания в кэш, прежде чем связывать с ним ускорение. |
+| `--closure-cache-root PATH` | Задаёт каталог кэша теорем проекта и подразумевает `--closure-cache`. |
+| `--ladder` | [`verum verify --ladder --ladder-format json`](../verification/cli-workflow.md#ladder-dispatch-ladder) отдельно запускает диспетчер стратегий проекта. В поле `theorems[].verdict` значения `open` и `timeout` означают ошибку. `dispatch_pending` считается ошибкой для `thorough` и `certified`, а для остальных стратегий носит информационный характер. Только `closed` означает, что диспетчер закрыл обязательство. |
 | `--ladder-format plain\|json` | Формат вывода для `--ladder`. Формат JSON подходит для использования в CI и IDE. |
 
 Эквиваленты в манифесте `[verify]`: `total_budget`, `slow_threshold`,

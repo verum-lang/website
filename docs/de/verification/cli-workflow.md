@@ -1,555 +1,216 @@
 ---
 sidebar_position: 13
 title: "CLI-Workflow"
-description: "Verum-Dokumentation: CLI-Workflow."
+description: "Verum-Verträge prüfen, fehlgeschlagene Beweise untersuchen und JSON-Berichte in der CI zuverlässig auswerten."
 locale: "de"
 canonicalId: "verification/cli-workflow"
-canonicalSha256: "a73a2b4987d92038"
+canonicalSha256: "d47d486e9e160153"
 slug: "/de/docs/verification/cli-workflow"
 ---
 
 # CLI-Workflow {#cli-workflow}
 
-> Jede in diesem Abschnitt dokumentierte Verifikationsfähigkeit ist
-> über die Kommandozeile erreichbar. Diese Seite ist die einzige
-> Referenz: jedes Flag, jeder Unterbefehl und jedes Zusammenspiel
-> zwischen ihnen.
-
-Wenn Sie neu bei der Verum-CLI sind, lesen Sie zuerst
-[Tooling → CLI](../tooling/cli.md) für einen Überblick über den
-gesamten Befehlssatz. Diese Seite setzt voraus, dass Sie wissen, wie
-`verum` ausgeführt wird, und konzentriert sich auf die
-**Verifikations-Teilmenge**.
-
----
+Suchen Sie zunächst mit `verum check` nach Syntax- und Typfehlern. Prüfen Sie anschließend mit `verum verify` den Vertrag selbst. Das [Beispiel](#4-typical-invocations) zeigt eine erfüllte und eine verletzte Nachbedingung sowie eine Division durch null.
 
 ## 1. Befehlsübersicht {#1-command-overview}
 
-Die CLI-Einstiegspunkte, die die Verifikation berühren:
+Verwenden Sie beim Entwickeln `check` und `verify`. `analyze` untersucht das Projekt, `audit` die zugrunde liegenden Annahmen. `smt-info` beschreibt die verfügbaren Solver, `smt-stats` liest Telemetriedaten. Weitere Befehle finden Sie in der [CLI-Referenz](../tooling/cli.md).
 
-| Befehl            | Zweck                                                              | Hier behandelt? |
-|-------------------|--------------------------------------------------------------------|-----------------|
-| `verum check`     | Nur Typprüfung (keine Code-Erzeugung, optional Verfeinerungsprüfung). | §2           |
-| `verum verify`    | Vollständige Verifikation; der Flaggschiff-Befehl.                 | §3, §4          |
-| `verum analyze`   | Suite für statische Analyse (Escape, Kontext, Verfeinerungsabdeckung). | §5          |
-| `verum smt-stats` | Telemetrie-Ausgabe aus dem Sitzungsstatistik-Cache.                | §6              |
-| `verum smt-info`  | Bericht über SMT-Backend-Verknüpfung / Version / Fähigkeiten.      | §7              |
-| `verum audit`     | Aufzählung der Vertrauensgrenzen (Framework-Axiome, Admits, Kernel-Regeln). | §8     |
-| `verum extract`   | Curry-Howard-Programmextraktion aus konstruktiven Beweisen nach Verum/OCaml/Lean/Coq. | [Programmextraktion](./program-extraction.md) |
-| `verum export`    | Export von Beweiszertifikaten an externe Beweiser (Lean / Coq / Dedukti / Metamath). | [Beweisexport](./proof-export.md) |
+## 2. `verum check` — Eine Datei oder ein Projekt prüfen {#2-verum-check-type-check-with-optional-refinement}
 
-Jedes in diesem Dokument beschriebene Flag, jeder Unterbefehl und
-jedes Ausgabeformat ist Teil der ausgelieferten CLI-Oberfläche.
-
----
-
-## 2. `verum check` — Typprüfung mit optionaler Verfeinerung {#2-verum-check-type-check-with-optional-refinement}
-
-```bash
-verum check [FILE] [OPTIONS]
+```text
+verum check [PATH] [--parse-only] [--script]
+verum check --workspace
 ```
 
 ### Flags {#flags}
 
-| Flag              | Standard | Wirkung                                                                  |
-|-------------------|----------|--------------------------------------------------------------------------|
-| `--workspace`     | aus      | Jeden Cog im Workspace prüfen.                                           |
-| `--parse-only`    | aus      | Nur Syntax parsen, ohne Typprüfung auszuführen.                          |
-| `--no-refinement` | aus      | Verfeinerungstypprüfung deaktivieren (überschreibt `[types].refinement`). |
-| `--verbose`       | aus      | Modulweise Zeiten und Diagnosedetails ausgeben.                          |
-
-`verum check` akzeptiert weder `--strict` noch `--no-stdlib`; verwenden Sie `verum verify`, um die vollständige Verifikationspipeline auszuführen.
+Bei einer einzelnen Datei beendet `--parse-only` die Prüfung nach der Syntaxanalyse. Verwenden Sie `--script` für eine Datei mit Skriptsyntax oder `--workspace` für einen Arbeitsbereich. Diese beiden Optionen schließen sich aus.
 
 ### Exit-Codes {#exit-codes}
 
-| Code | Bedeutung                  |
-|------|----------------------------|
-| 0    | Typprüfung bestanden.      |
-| 1    | Syntax- oder Typfehler.    |
+Bei Erfolg liefert der Befehl `0`. Ein Kompilierungsfehler bei der Syntax- oder Typprüfung einer Datei liefert `101`. Prüfen Sie bei anderen Fehlercodes die Diagnose.
 
-`check` ist deutlich schneller als `verify`, da es die vollständige formale
-Verifikationspipeline überspringt. Verwenden Sie es in schnellen CI-Schleifen
-und führen Sie `verum verify` aus, um Beweisverpflichtungen zu entlasten.
+## 3. `verum verify` — Verträge und Theoreme verifizieren {#3-verum-verify-flagship-verification}
 
----
-
-## 3. `verum verify` — Flaggschiff-Verifikation {#3-verum-verify-flagship-verification}
-
-```bash
+```text
 verum verify [FILE] [OPTIONS]
 ```
 
-Geben Sie mit `FILE` eine einzelne Quelldatei an oder lassen Sie das Argument weg, um das Projekt im aktuellen Verzeichnis zu prüfen.
+Mit `FILE` prüft der Verifizierer eine Datei. Wählen Sie mit `--function NAME` eine Deklaration aus. Ohne Pfad starten Sie den Befehl im Projektverzeichnis. Führen Sie für getrennte Berichte je Datei einen eigenen Aufruf mit eigenem Ausgabepfad aus.
 
-### Modus-Flags (Schicht 1: `VerificationLevel`) {#mode-flags-layer-1-verificationlevel}
+### Verifikationsmodi {#mode-flags-layer-1-verificationlevel}
 
-| Flag                  | Bildet ab auf           | Bedeutung                                                      |
-|-----------------------|-------------------------|----------------------------------------------------------------|
-| `--mode runtime`      | `Runtime`               | Kein SMT; Laufzeit-Assertions kompilieren. (`check` ist meist besser.) |
-| `--mode static`       | `Static` (Standard)     | SMT; Build bei unbeweisbaren Verpflichtungen abbrechen.        |
-| `--mode proof`        | `Proof`                 | SMT + Kernel-Replay; Zertifikate nach `target/proofs/` ausgeben. |
-| `--mode cubical`      | cubical Kernel-Regeln   | `HComp` / `Transp` / `Glue` / `PathTy`-Kernel-Regeln für Pfadtyp-Schließen aktivieren. |
-| `--mode dependent`    | Π/Σ-Taktiken            | Abhängige Typ-Taktiken über Π / Σ / induktiven Typen aktivieren. |
+Die Voreinstellung ist `--mode proof`. Mit `thorough` oder `certified` wählen Sie die entsprechende Strategie. Bei einzelnen Dateien führen auch `cubical` und `dependent` zur Beweisprüfung. Im Projektmodus `runtime` werden die Dateien ohne Vertragsbeweise geprüft.
 
-### Strategie-Flags (Schicht 2: `VerifyStrategy`) {#strategy-flags-layer-2-verifystrategy}
+### Strategie wählen {#strategy-flags-layer-2-verifystrategy}
 
-:::caution{title="`verum verify` bietet kein `--strategy`-Flag"}
-`verum verify` wählt das Verifikationsverhalten über `--mode` (`runtime` / `static` / `proof` / `cubical` / `dependent`), `--solver`, `--timeout`, `--budget` und `--ladder` (die Übergabe von `--strategy` schlägt mit einem Fehler wegen eines unerwarteten Arguments fehl). Die folgenden Strategien werden pro Deklaration über `@verify(...)`-Attribute oder per `verum build --verify <STRATEGY>` gewählt.
-:::
-
-| Attribut | Bildet ab auf           | Zeitlimit | Extras                              |
-|-------------------------------|-------------------------|-----------|-------------------------------------|
-| `@verify(fast)`             | `Fast`                  | 3 s       | Nur statische Kodierung.            |
-| `@verify(static)` (Standard)| `Static`                | 30 s      | Einzelner Solver-Aufruf.            |
-| `@verify(formal)`           | `Formal`                | 60 s      | Vollständige Taktikbibliothek.      |
-| `@verify(thorough)`         | `Thorough`              | 300 s     | Portfolio-Wettlauf über Solver-Adapter. |
-| `@verify(certified)`        | `Certified`             | 300 s     | Portfolio + Kernel-Replay + Kreuzvalidierung. |
-| `@verify(synthesize)`       | `Synthesize`            | 600 s     | SyGuS-Rumpfsynthese (erfordert `synth-fun` in der Verpflichtung). |
+`verum verify` lehnt `--mode static` ab und kennt keine Option `--strategy`. Die [Strategieauswahl](#ladder-dispatch-ladder) zeigt, wie die Angaben in `@verify(...)` je Deklaration verarbeitet werden.
 
 ### Solver-Auswahl {#solver-selection}
 
-| Flag                | Bedeutung                                                     |
-|---------------------|---------------------------------------------------------------|
-| `--solver auto`     | Capability-Router entscheidet (Standard).                     |
-| `--solver portfolio`| Paralleler Wettlauf über Verifikationsstrategien, erstes `unsat` gewinnt. |
-| `--solver capability`| Expliziter Aufruf des Capability-Routers (Diagnose).         |
+Standardmäßig gilt `--solver auto`. `--solver capability` wählt nach Fähigkeiten des Solvers aus, `--solver portfolio` fordert mehrere Strategien an. Halten Sie für Vergleiche die Auswahl fest.
 
 ### Zeitlimit und Budget {#timeout-and-budget}
 
-| Flag                          | Bedeutung                                                      |
-|-------------------------------|----------------------------------------------------------------|
-| `--timeout 60`                | Zeitlimit pro Verpflichtung (Sekunden). Überschreibt den Strategie-Standard. |
-| `--budget 5m`                 | Legt das Projektbudget fest (`120s`, `2m`, `1h` oder eine Zahl in Sekunden). Bei Angabe von `FILE` warnt die CLI und ignoriert das Budget. |
-
-Führen Sie `verum verify --budget 5m` im Projektverzeichnis aus. Eine laufende Solver-Anfrage kann erst nach Ablauf des Budgets enden. Mit `--timeout` begrenzen Sie die Dauer einzelner Anfragen.
+`--timeout 60` gibt das Zeitlimit des Solvers in Sekunden an. `--budget 5m` begrenzt einen Projektlauf. Bereits laufende Anfragen können später enden. Bei Angabe von `FILE` ignoriert die CLI `--budget` mit einer Warnung.
 
 ### Gegenbeispiele {#counterexamples}
 
-Siehe auch [Gegenbeispiele](./counterexamples.md). Die Gegenbeispiel-Berichterstattung läuft bei fehlgeschlagenen Verifikationsverpflichtungen automatisch und lässt sich unter `[verify]` in `verum.toml` konfigurieren. `verum verify` stellt keine separaten CLI-Flags `--counterexample` oder `--minimize-timeout` bereit; verwenden Sie `--dump-smt <DIR>` oder `--solver-protocol`, um rohe Solver-Anfragen zu untersuchen.
+Bei `failed` kann `counterexample` ein Modell als Text enthalten. Prüfen Sie die Werte anhand der verletzten Bedingung. Ein fehlendes Modell oder `timeout` belegt kein [Gegenbeispiel](./counterexamples.md).
 
 ### Profiling {#profiling}
 
-| Flag                   | Bedeutung                                                                       |
-|------------------------|---------------------------------------------------------------------------------|
-| `--profile`            | Zeigt die Dauer von Analyse, Beweisvorbereitung und Verifikation an. |
-| `--show-cost`          | Kosten der Theorietaxonomie pro Verpflichtung ausgeben. (Singular — `--show-costs` wird abgelehnt.) |
-| `--profile-obligation` | Aktiviert `--profile` und zeigt bis zu zehn der zeitaufwendigsten Prüfungen an, auch fehlgeschlagene Versuche. |
-| `--export PATH` | Aktiviert `--profile` und speichert einen JSON-Bericht. Verwenden Sie für eine einzelne Datei `verum verify src/main.vr --export report.json`. |
+`--profile` weist die Zeiten für Analyse, Beweisvorbereitung und Verifikation getrennt aus. `--profile-obligation` zeigt zusätzlich bis zu zehn der langsamsten Prüfungen. `--profile-obligation` und `--export PATH` aktivieren jeweils die Profilierung. `--show-cost` ergänzt Empfehlungen.
 
 ### Export {#export}
 
-| Flag                               | Bedeutung                                                  |
-|------------------------------------|------------------------------------------------------------|
-| `verum export --to lean -o PATH`   | Nur-Aussage-Zertifikate für Lean 4 (`axiom` / `theorem … := sorry`). |
-| `verum export --to coq -o PATH`    | Nur-Aussage-Zertifikate für Coq (`Axiom` / `Theorem … Admitted.`). |
-| `verum export --to dedukti -o PATH`| Aussagen im neutralen Austauschformat `name : type.`.      |
-| `verum export --to metamath -o PATH`| Metamath-Grundgerüst `$a` / `$p … $= ? $.`.                |
-| `verum export-proofs --to FMT`     | Alias für `verum export --to FMT`.                         |
+`verum verify FILE --export report.json` schreibt einen Verifikationsbericht. Wählen Sie bei jedem Aufruf einen neuen Pfad, der sich von der Quelldatei unterscheidet. Bei einem frühen Fehler kann ein älterer Bericht unverändert bleiben.
 
-Die werkzeugübergreifende Nachprüfung läuft wöchentlich über den
-GitHub-Actions-Workflow `cert-interop.yml` — er exportiert alle vier
-Formate, leitet sie durch `lean4` / `coqc` / `dkcheck` / `mmverify.py`
-und veröffentlicht eine Markdown-Matrixzusammenfassung.
+`verum export` und sein Alias `verum export-proofs` unterstützen `typed-ir` und `owl2-fs`. Bei Beweiszertifikaten für Lean, Coq, Agda, Dedukti oder Metamath liefert die CLI vor dem Schreiben `106`. Siehe [Beweisexport](./proof-export.md).
 
 ### Vergleichs- und interaktive Modi {#comparison-and-interactive-modes}
 
-| Flag              | Bedeutung                                                     |
-|-------------------|---------------------------------------------------------------|
-| `--compare-modes` | Fast/Static/Formal/Thorough nebeneinander ausführen; Deltas berichten. |
-| `--interactive`   | Nach dem ersten Fehlschlag in die REPL wechseln; `help` zeigt Befehle. |
+Bei Projekten vergleicht `--compare-modes` die Beweisprüfung mit der einfachen Prüfung. `--interactive` und `--interactive-tactic` starten dieselbe interaktive Sitzung. Lassen Sie bei diesen Optionen `FILE` weg.
 
 ### Leiter-Dispatch (`--ladder`) {#ladder-dispatch-ladder}
 
-Leitet jede `@verify(strategy)`-Annotation im Projekt über den
-typisierten 13-Strategien-Leiter-Dispatcher
-(`verum_verification::ladder_dispatch::DefaultLadderDispatcher`).
-
-| Flag | Bedeutung |
-|---|---|
-| `--ladder` | Standard-Verifikation abkürzen und Leiter-Urteile pro Theorem ausgeben. |
-| `--ladder-format plain\|json` | Ausgabeformat (Standard `plain`). |
-
-Urteile pro Theorem:
-
-- **Closed** — vom Kernel unter der angeforderten Strategie akzeptiert.
-- **Open** — vom Kernel abgelehnt; nennt einen konkreten Fehlergrund.
-- **DispatchPending** — Strategie ist annotiert, aber der V0-Dispatcher
-  hat noch kein Backend (beratend; Exit nicht fatal).
-- **Timeout** — Strategie hat ihr Budget überschritten (harter Fehlschlag).
-
-Der Exit-Code ist nur bei Open / Timeout ungleich Null — DispatchPending
-ist für die 11 Strategien zu erwarten, die sich noch im aktuellen
-Framework-Hochlauf befinden (Fast, Formal, Proof, Thorough, Reliable,
-Certified, CoherentStatic, CoherentRuntime, Coherent, ComplexityTyped,
-Synthesize). V0 implementiert nur Runtime + Static Ende-zu-Ende; der
-typisierte Bestätigungsvertrag ist das, was Ihnen die Leiter heute
-bietet.
-
-Plain-Ausgabe:
-
-```
-Ladder dispatch — per-theorem @verify(strategy) verdicts
-
-  Theorem / lemma / corollary       Strategy            Verdict             Detail
-  ─────────────────────────────────  ──────────────────  ──────────────────  ────────────────────
-  ring_add_comm                      formal              dispatch_pending    V1: portfolio SMT
-  cbgr_check_runtime                 runtime             closed              runtime-assertion: cbgr_check_runtime (CBGR check fires at call site) (0ms)
-
-  Verdict totals:
-    closed              2
-    open                0
-    dispatch_pending    8
-    timeout             0
-    total              10
-
-  Files: 14 scanned, 14 parsed, 0 skipped
-```
-
-JSON-Struktur:
-
-```json
-{
-  "schema_version": 1,
-  "theorem_count": 10,
-  "totals": { "closed": 2, "open": 0, "dispatch_pending": 8, "timeout": 0 },
-  "files": { "scanned": 14, "parsed": 14, "skipped": 0 },
-  "theorems": [
-    { "kind": "theorem", "name": "ring_add_comm",
-      "file": "src/algebra.vr", "strategy": "formal",
-      "verdict": "dispatch_pending",
-      "detail": "V1: portfolio SMT via verum_smt::backend_switcher" }
-  ]
-}
-```
-
-Die ν-Monotonie-Invariante (entlang des monotonen Rückgrats bilden die
-`Implemented`-Strategien ein nach unten abgeschlossenes Anfangssegment)
-wird zur Audit-Zeit über
-`verum_verification::ladder_dispatch::verify_monotonicity`
-durchgesetzt.
+`verum verify --ladder --ladder-format json` ruft den Strategiedispatcher für das Projekt separat auf. In `theorems[].verdict` kennzeichnen `open` und `timeout` einen Fehler. `dispatch_pending` ist für `thorough` und `certified` ein Fehler, sonst ein Hinweis. Nur `closed` kennzeichnet eine abgeschlossene Beweispflicht.
 
 ### Inkrementelle Closure-Cache-Verifikation (`--closure-cache`) {#closure-cache-incremental-verification-closure-cache}
 
-Urteils-Cache pro Theorem. Theorembeweise, deren Closure-Hash +
-Ok-Urteil bereits gecacht sind, werden übersprungen, ohne die
-erneute SMT-/Kernel-Prüfung aufzurufen.
-
-| Flag | Bedeutung |
-|---|---|
-| `--closure-cache` | Cache aktivieren (Standard aus). |
-| `--closure-cache-root PATH` | Überschreibt das Standardverzeichnis `<input.parent>/target/.verum_cache/closure-hashes/`. Impliziert `--closure-cache`. |
-
-Die Zusammenfassungszeile des Verify-Laufs enthält Treffer-/Fehl-Telemetrie:
-
-```
-Theorem verification: 142/142 verified, 0 failed, 0 axioms (search: 142 attempts, 142 hits)
-Closure cache: 138 hit(s), 4 miss(es), 97.2% hit-ratio
-```
-
-Der Cache-Schlüssel enthält `verum_kernel::VVA_VERSION` — jede Änderung
-einer Kernel-Regel macht ALLE gecachten Einträge bedingungslos ungültig.
-Siehe **[Tooling → Inkrementeller Cache](/de/docs/tooling/incremental-cache)**
-für die vollständige Referenz (Speicherlayout, JSON-Schema, verteilte
-CI-Muster, Trait-Oberfläche).
+Bei Projekten fordert `--closure-cache` die Zwischenspeicherung von Theoremergebnissen an. `--closure-cache-root PATH` legt zusätzlich das Verzeichnis fest. Vergleichen Sie dieselben [Eingaben](../tooling/incremental-cache.md) und prüfen Sie die Cache-Treffer, bevor Sie eine Beschleunigung auf den Cache zurückführen.
 
 ### Debug-Flags {#debug-flags}
 
-| Flag                       | Bedeutung                                                         |
-|----------------------------|-------------------------------------------------------------------|
-| `--dump-smt DIR`           | Jede Solver-Abfrage als `DIR/<prefix>-<NNNNN>.smt2` ausgeben.     |
-| `--check-smt-formula FILE` | Eine rohe SMT-LIB-2-Datei über den aktuellen Solver erneut prüfen — umgeht die Verum-Pipeline. |
-| `--solver-protocol`        | Mit `[→]`/`[←]` präfigierte Solver-Befehle + Urteile nach `stderr` streamen. |
-| `--lsp-mode`               | Eine JSON-Diagnose pro Zeile auf `stdout` ausgeben (LSP-verarbeitbar). |
-| `--profile-obligation`     | Zeitaufschlüsselung pro Verpflichtung im Haupt-Profilbericht.     |
-| `--diff GIT_REF`           | Verifikation auf `.vr`-Dateien beschränken, die seit `GIT_REF` geändert wurden. |
-| `--interactive-tactic`     | In eine Taktikkonsole pro Ziel wechseln statt in die Gesamtprogramm-REPL. |
-| `--verify-profile NAME`    | Einen `[verify.profiles.<name>]`-Block aus `verum.toml` anwenden. |
-| `--smt-proof-preference`   | Bevorzugtes Beweiszertifikatsformat (`verum-native \| canonical \| alethe`; Standard: `verum-native`). |
+`--dump-smt DIR` und `--solver-protocol` helfen bei der Analyse von Solver-Anfragen. `--check-smt-formula FILE` prüft separat eine SMT-Formel. `--smt-proof-preference` allein erzeugt kein Zertifikat.
 
-Die drei SMT-Debug-Flags kommunizieren über
-Umgebungsvariablen-Seitenkanäle (`VERUM_DUMP_SMT_DIR`,
-`VERUM_SOLVER_PROTOCOL`), die die Solver-Backends an ihren
-`assert`- / `check_sat`-Grenzen auswerten. `VERUM_LSP_MODE=1` ist das
-Umgebungsvariablen-Äquivalent zu `--lsp-mode` für Nicht-CLI-Aufrufer.
+Die mit `--diff` ermittelte Liste geänderter Dateien garantiert keine Beschränkung der Prüfung auf diese Dateien. Geben Sie für eine isolierte Prüfung einen Dateipfad an.
 
 ### Exit-Codes {#exit-codes-1}
 
-| Code | Bedeutung                                                                        |
-|------|----------------------------------------------------------------------------------|
-| 0    | Alle Verpflichtungen entlastet (oder alle Fehlschläge weich auf Laufzeit zurückgefallen, falls konfiguriert). |
-| 1    | Typfehler.                                                                       |
-| 2    | Mindestens eine Verpflichtung fehlgeschlagen (Fehler-Policy).                    |
-| 3    | Budget überschritten.                                                            |
-| 4    | Solver-Absturz / Backend nicht verfügbar.                                        |
+Ein normaler Aufruf von `verum verify FILE` liefert bei Erfolg `0`. Verifikationsfehler einschließlich verletzter Beweispflichten und Zeitüberschreitungen liefern `105`. Die CLI kann vor der Rückgabe von `105` bereits JSON schreiben. Andere Fehler wie ungültige Argumente können andere Codes haben.
 
----
+## 4. Drei Verifikationsergebnisse auswerten {#4-typical-invocations}
 
-## 4. Typische Aufrufe {#4-typical-invocations}
+Speichern Sie den Code als `sample.vr` in einem neuen Verzeichnis. Alle drei Funktionen bestehen die Typprüfung. Nur die erste erfüllt alle Beweispflichten.
 
-### 4.1 Schnelle CI-Schleife {#4-1-ci-fast-loop}
-
-```bash
-verum check
+```verum
+@no_implicit_prelude module test.sample;
+fn unchanged(x: Int) -> Int ensures result == x { x }
+fn broken(x: Int) -> Int ensures result > x { x }
+fn quotient(a: Int, b: Int) -> Int { a / b }
 ```
 
-Nur Typprüfung, ruft SMT ausschließlich für Verfeinerungen auf,
-jeweils 3 s Zeitlimit.
-
-### 4.2 Vollständiger Pre-Commit-Beweis {#4-2-pre-commit-full-proof}
+### 4.1 Eingabe prüfen {#4-1-ci-fast-loop}
 
 ```bash
-verum verify src/main.vr --timeout 60 --profile-obligation --export verify-ci.json
+verum check sample.vr
 ```
 
-Wählen Sie für den Bericht einen eigenen Pfad. Auch bei einem fehlgeschlagenen Beweis kann die CLI JSON schreiben. Prüfen Sie den Exitcode und den `status` jedes Ergebnisses.
+Dieser Schritt erkennt Fehler im Quelltext vor der Verifikation.
 
-### 4.3 Zertifizierung auf Release-Niveau {#4-3-release-grade-certification}
+### 4.2 Den unveränderten Wert prüfen {#4-2-pre-commit-full-proof}
 
 ```bash
-verum verify --mode proof \
-             --budget 30m \
-             --profile --show-cost
-verum export-proofs --to lean --output target/lean/export.lean
+verum verify sample.vr --function unchanged --profile-obligation --export unchanged.json
 ```
 
-Vollständiges Kernel-Replay, Portfolio-Wettlauf, Kreuzvalidierung,
-Zertifikate zur Archivierung geschrieben. Budget-begrenzt.
+Erwarten Sie `0` und genau einen Eintrag mit `unchanged` in `function` und `proved` in `status`. Der Funktionsrumpf liefert genau den zugesicherten Wert.
 
-### 4.4 Gezieltes Debugging {#4-4-targeted-debug}
+### 4.3 Die Nachbedingung widerlegen {#4-3-release-grade-certification}
 
 ```bash
-verum verify --mode static \
-             core/math/arith.vr::safe_div \
-             --interactive
+verum verify sample.vr --function broken --profile-obligation --export broken.json
 ```
 
-Einzelne Verpflichtung, maximales Detail, Wechsel in den interaktiven
-Explorer bei Fehlschlag.
+Erwarten Sie für `broken` den Code `105` und `failed`. Die Funktion liefert weiterhin `x`. Jedes Modell mit `result = x` widerspricht der strikten Ungleichung. Entscheidend ist dieses Verhältnis, die konkrete Zahl kann variieren.
 
-### 4.5 Migrations-Audit {#4-5-migration-audit}
+### 4.4 Einen Fehler im Funktionsrumpf finden {#4-4-targeted-debug}
 
 ```bash
-verum verify --compare-modes core/
+verum verify sample.vr --function quotient --profile-obligation --export quotient.json
 ```
 
-Führt für jede Verpflichtung in `core/` Fast / Static / Formal /
-Thorough aus und berichtet Zeitdeltas — nützlich bei der Entscheidung,
-auf welcher Stufe eine gegebene Datei festgeschrieben werden soll.
+Erwarten Sie für `quotient` den Code `105` und `failed`. Auch ohne explizite Nachbedingung muss die Division sicher sein. Das Modell zeigt `b = 0`. Schließen Sie null per Vorbedingung aus oder behandeln Sie den Fall im Funktionsrumpf.
 
----
+Diese Felder stammen aus `results[0]` in `quotient.json`. Das Modell liegt als Text vor und die Formatierung kann variieren.
+
+```json
+{
+  "function": "quotient",
+  "status": "failed",
+  "counterexample": "Counterexample:\n  b = 0\n\nViolates: divisor is non-zero (division by zero)\n"
+}
+```
+
+### 4.5 Änderungen in der CI prüfen {#4-5-migration-audit}
+
+Prüfen Sie das Original und eine Kopie mit genau einer geänderten Bedingung. Das Original muss bestehen, die geänderte Deklaration muss wie erwartet scheitern und alle übrigen Ergebnisse müssen gleich bleiben. Syntaxfehler, Zeitüberschreitungen oder andere Fehler machen den Test ungültig.
 
 ## 5. `verum analyze` — Suite für statische Analyse {#5-verum-analyze-static-analysis-suite}
 
-```bash
-verum analyze [OPTIONS]
-```
+`--escape` untersucht den Gültigkeitsbereich von Referenzen, `--context` die Kontextnutzung und `--refinement` die Abdeckung durch Verfeinerungen. `--all` fordert alle drei Analysen an.
 
-Getrennt vom SMT-Verifikationspfad; diese Prüfungen laufen auf dem
-typisierten AST und dem CBGR-Erreichbarkeitsgraphen.
+## 6. `verum smt-stats` — Solver-Statistiken {#6-verum-smt-stats-telemetry}
 
-| Flag              | Standard | Wirkung                                                         |
-|-------------------|----------|-----------------------------------------------------------------|
-| `--escape`        | ein      | Escape-Analyse für die CBGR-Stufenhochsetzung.                  |
-| `--context`       | ein      | Nutzung des Kontextsystems (fehlendes `using [...]`, ungenutzter Kontext). |
-| `--refinement`    | ein      | Verfeinerungsabdeckung („welche Funktionen Verfeinerungen haben, welche nicht“). |
-| `--all`           | aus      | Alle Unteranalysen aktivieren.                                  |
-
-`verum analyze` akzeptiert weder `--lifetime` noch `--json`.
-
-`analyze` ergänzt `verify`. `verify` beweist, was Sie geschrieben
-haben; `analyze` meldet, was Sie schreiben könnten, um stärkere
-Garantien zu erhalten.
-
----
-
-## 6. `verum smt-stats` — Telemetrie {#6-verum-smt-stats-telemetry}
-
-```bash
-verum smt-stats [OPTIONS]
-```
-
-Liest aus dem Sitzungsstatistik-Cache unter `target/smt_stats.json`.
-Nützlich nach einem CI-Lauf, um zu sehen, wo die Zeit geblieben ist.
-
-| Flag          | Wirkung                                            |
-|---------------|----------------------------------------------------|
-| `--json`      | JSON-Ausgabe.                                      |
-| `--reset`     | Cache leeren.                                      |
-
-`verum smt-stats` gibt die Sitzungszusammenfassung direkt aus (optional mit `--json` und `--reset`) und akzeptiert weder `--top` noch `--by-theory`.
-
-Beispielausgabe:
-
-```text
-SMT statistics — session 2026-04-24 11:32:17
-Total obligations: 4,821
-Total time:        18m 42s
-Cache hits:        2,314  (48%)
-
-By theory:
-    LIA                   1,822   avg 11 ms
-    nonlinear arith         412   avg 187 ms
-    strings                  83   avg 402 ms
-    bitvector               301   avg 9 ms
-    arrays + LIA            645   avg 24 ms
-    quantifiers (FMF)        89   avg 1,201 ms
-    mixed theories          152   avg 88 ms
-
-By strategy lane:
-    primary engine      3,945  (82%)   avg 18 ms
-    fallback engine       612  (13%)   avg 142 ms
-    portfolio             264   (5%)   avg 98 ms
-
-Top 5 slowest:
-    1. core/math/real.vr::integral_convergence     12,400 ms
-    2. core/math/linalg.vr::eigen_decomp             8,920 ms
-    3. ...
-```
-
----
+`verum smt-stats --json` liest gespeicherte Solver-Statistiken. Sichern Sie die Daten vor `--reset`. Eine Sitzung kann mehrere Dateien umfassen.
 
 ## 7. `verum smt-info` — Backend-Diagnose {#7-verum-smt-info-backend-diagnostics}
 
-```bash
-verum smt-info [OPTIONS]
-```
-
-Gibt verknüpfte Solver-Versionen, verfügbare Theorien, Taktiken und
-Build-Konfiguration aus.
-
-| Flag      | Wirkung       |
-|-----------|---------------|
-| `--json`  | JSON-Ausgabe. |
-
-Verwenden Sie dies bei Fehlerberichten — die Solver-Version ist das
-wichtigste einzelne Kontextdatum.
-
----
+Vergleichen Sie bei abweichenden Ergebnissen für dieselben Eingaben die Ausgabe von `verum smt-info --json` lokal und in der CI.
 
 ## 8. `verum audit` — Aufzählung der Vertrauensgrenzen {#8-verum-audit-trusted-boundary-enumeration}
 
-```bash
-verum audit [OPTIONS]
-```
-
-| Flag                        | Wirkung                                                   |
-|-----------------------------|-----------------------------------------------------------|
-| `--framework-axioms`        | Alle von der öffentlichen API aus erreichbaren `@framework`-markierten Axiome auflisten. |
-| `--kernel-rules`            | Die 38 Kernel-Inferenzregeln auflisten (für das Audit). Das TCB-Fragment (Var/Univ/Pi/Lam/App/Sigma/Pair/Fst/Snd) ist die strukturelle Unterliste; cubical-, Verfeinerungs-, Quotienten-, induktive, SMT-/Axiom- und Diakrisis-Regeln bauen darauf auf. Siehe die Beweisbaum-Regeln des Kernels, `KernelRule`. |
-| `--proof-honesty` | Beweisrümpfe auf leere Verpflichtungen und unverifizierte `admit`-Stellen prüfen. |
-| `--trust-extension-report` | Jede Kernel-Korrektheitsregel als `proved`, `discharged-by-framework` oder `admitted` klassifizieren. |
-| `--dependent-theorems <AXIOM>` | Alle Theoreme auflisten, deren Beweis transitiv von `<AXIOM>` abhängt. |
-| `--format {plain,json}`     | Ausgabeformat.                                            |
-
-`verum audit` akzeptiert weder `--admits`, `--cone` noch `--since`.
-
-Beispiel:
-
-```bash
-verum audit --framework-axioms --format json | jq .
-```
-
-Gibt JSON aus, das jedes transitiv in `core.math` verwendete
-Framework-Axiom samt Zitationen und Framework-IDs auflistet. Nützlich
-für Supply-Chain-Prüfungen.
-
----
+Prüfen Sie mit `verum audit --proof-honesty` die Beweisqualität und mit `--framework-axioms` die Annahmen. `--format json` liefert maschinenlesbare Auditdaten.
 
 ## 9. Referenz der Konfigurationsdatei {#9-configuration-file-reference}
 
-`verum.toml` im Projektwurzelverzeichnis legt Standardwerte fest.
-Jedes CLI-Flag kann auf Dateiebene mit `@verify(attr = value)` am
-Dateianfang oder auf Deklarationsebene mit `@verify(...)` an der
-Deklaration überschrieben werden.
+Legen Sie in der `verum.toml` des Projekts ein Zeitbudget fest und überschreiben Sie es bei Bedarf in einem benannten Profil.
 
 ```toml
 [verify]
-mode       = "static"
-strategy   = "formal"
-timeout    = 60
-counterexample = "standard"
-budget     = "10m"
+total_budget = "5m"
 
 [verify.profiles.release]
-mode       = "proof"
-strategy   = "certified"
-timeout    = 300
-counterexample = "full"
-budget     = "30m"
-export-proofs = "target/release/proofs/"
-
-[verify.exclude]
-paths = [ "tests/fixtures/**" ]
+total_budget = "30m"
 ```
 
-`verum verify --verify-profile release` wählt den Überschreibungsblock
-`release`; zusätzlich übergebene CLI-Flags überschreiben einzelne
-Einstellungen daraus.
-
----
+Wählen Sie das Projektprofil mit `verum verify --verify-profile release`. Ein explizites `--budget` hat Vorrang.
 
 ## 10. Interoperabilität {#10-interoperability}
 
 ### 10.1 Exit-Code-Vertrag {#10-1-exit-code-contract}
 
-Alle `verum verify`- / `verum check`-Läufe halten den Exit-Code-Vertrag
-aus §3 ein. CI-Skripte sollten Exit 1 (Benutzer-Typfehler, kein
-Fortfahren möglich) von Exit 2 (Beweis fehlgeschlagen, möglicherweise
-bekannt unstabil) und Exit 3 (Budget erschöpft, mit größerem Budget
-wiederholen) unterscheiden.
+Prüfen Sie in der CI den Exitcode und suchen Sie jede erwartete Deklaration anhand von `results[].function`. Prüfen Sie `status` und gegebenenfalls `diagnostic`. Weisen Sie fehlende und doppelte Ergebnisse zurück.
 
-### 10.2 Stabilität des JSON-Schemas {#10-2-json-schema-stability}
+Zählen Sie `proved` und `tactic_checked` getrennt. `no_obligations` bedeutet, dass keine Beweispflicht entstand. `assumed`, `admitted`, `skipped` und `timeout` belegen keinen abgeschlossenen Beweis.
 
-Die Ausgabe von `--format json` besitzt eine Schemaversion
-(`"schema_version": 1`). `verum audit` nimmt `--format {plain,json}`
-entgegen; ein bloßes `--json` wird abgelehnt. Das Schema ist stabil;
-untersuchen Sie die ausgegebene Struktur, indem Sie
-`verum audit --format json` auf einem kleinen Projekt ausführen —
-`verum verify` besitzt kein eigenes `--json`. Eine konsolidierte
-Referenz liegt unter `docs/architecture/` neben den anderen
-Tooling-Schemas.
+Bei einem Theorem kann `function` den Wert `theorem workspace_window_fits` enthalten. Behalten Sie beim Namensvergleich das Präfix bei. Prüfen Sie beim Negativtest zusätzlich die erwarteten Werte in `counterexample`.
 
-### 10.3 LSP {#10-3-lsp}
+### 10.2 Das passende JSON-Format lesen {#10-2-json-schema-stability}
 
-Der [LSP-Server](../tooling/lsp.md) steuert die Verifikation im
-Hintergrund für Diagnosen direkt im Editor. `verum verify` besitzt
-genau für diesen Aufrufer das Flag `--lsp-mode`. Benutzer können den
-LSP-Verifikationsmodus in den Editoreinstellungen anpassen, ohne
-`verum.toml` anzufassen.
+`verify --export` liefert `results` und Summen. `verify --ladder --ladder-format json` liefert `theorems` und `totals`. `audit --format json` hat ein eigenes Format. `verum verify` kennt kein allgemeines `--json`.
 
-:::caution{title="Eine frühere Version dieser Seite nannte als LSP-Aufruf"}
-`verify --mode static --strategy fast --counterexample=minimal --json`.
-Drei dieser vier Flags existieren beim ausgelieferten `verum verify`
-nicht; nur `--mode` existiert.
-:::
+### 10.3 LSP und Studio {#10-3-lsp}
 
----
+`--lsp-mode` gibt Diagnosen zeilenweise aus und kehrt vor dem Berichtsexport und der üblichen Auswertung des Exitcodes zurück. Lassen Sie diese Option in der CI weg und entfernen Sie `VERUM_LSP_MODE` aus der Umgebung.
+
+[Studio](../tooling/studio.md) verwendet `verum-source-replay` für einzelne Beweisprüfungen. Halten Sie die gewählte Deklaration und das Profil zusammen mit einem separaten CLI-Bericht fest.
 
 ## 11. Kurztabelle zur Fehlerbehebung {#11-troubleshooting-quick-table}
 
-Die Flags in dieser Tabelle werden von der CLI akzeptiert.
-
-| Symptom                                      | Erster Versuch                                        |
-|----------------------------------------------|-------------------------------------------------------|
-| „Solver timeout“                             | `--timeout 120` |
-| „Solver returned unknown“                    | `--solver portfolio` (Wettlauf der Solver-Adapter)    |
-| „Counterexample not minimal“                 | Kein Flag steuert dies; `--interactive` zur manuellen Inspektion |
-| „Verification is slow“                       | `--profile-obligation` für die zehn langsamsten, dann `verum smt-stats` |
-| „Proof works locally, fails in CI“           | `verum smt-info` auf beiden Seiten; Solver-Versionsabweichung prüfen |
-| „Failure diagnostic is cryptic“              | `--interactive` (oder `--interactive-tactic`)         |
-| „Framework-axiom count rising“               | `verum audit --framework-axioms`                      |
-| „Certificates absent after `--mode proof`“   | Sicherstellen, dass `target/proofs/` existiert        |
-
----
+| Symptom | Maßnahme |
+| --- | --- |
+| Bericht fehlt | Prüfen Sie Zielverzeichnis, Quelldiagnosen und LSP-Modus. |
+| Unerwarteter Erfolg | Prüfen Sie den Deklarationsnamen, `no_obligations` und eine eventuell leere Ergebnismenge. |
+| Lange Laufzeit | Trennen Sie mit `--profile-obligation` Solver-Zeit von Analyse und Vorbereitung. |
+| Zertifikat fehlt | Prüfen Sie das gewünschte Format und die Diagnose für `106`. |
 
 ## 12. Siehe auch {#12-see-also}
 
-- [Graduelle Verifikation](./gradual-verification.md) — die beiden
-  Schichten hinter `VerificationLevel` (`--mode`) und `VerifyStrategy` (`@verify(...)`).
-- [Vertrauenswürdiger Kernel](./trusted-kernel.md) — was die Strategie
-  `Certified` unter der Haube tut.
-- [SMT-Routing](./smt-routing.md) — wie `--solver auto` Backends
-  auswählt.
-- [Gegenbeispiele](./counterexamples.md) — Interpretation der Gegenbeispiel-Ausgabe.
-- [Tooling → CLI](../tooling/cli.md) — der übrige Teil der
-  Verum-CLI-Oberfläche.
+- [Graduelle Verifikation](./gradual-verification.md)
+- [Vertrauenswürdiger Kernel](./trusted-kernel.md)
+- [SMT-Routing](./smt-routing.md)
+- [Gegenbeispiele](./counterexamples.md)
+- [Tooling → CLI](../tooling/cli.md)

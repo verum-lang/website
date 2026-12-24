@@ -4,7 +4,7 @@ title: "命令行界面 (CLI)"
 description: "Verum 文档：命令行界面 (CLI)。"
 locale: "zh"
 canonicalId: "tooling/cli"
-canonicalSha256: "7b764ea873907fff"
+canonicalSha256: "8d2c4ff14bb80a83"
 slug: "/zh/docs/tooling/cli"
 ---
 
@@ -138,17 +138,19 @@ verum inspect BINARY [--json]         # 该二进制文件声称能做什么？
 ## 验证与分析 {#verification-analysis}
 
 ```bash
-verum verify [FILE] --mode <runtime|static|formal|fast|thorough|certified|synthesize> \
-                    --solver <auto|portfolio|capability> \
-                    --timeout 120 [--cache] [--function NAME] [--diff GIT_REF] \
-                    [--verify-profile NAME] [--smt-proof-preference auto] \
-                    [--profile] [--profile-obligation] [--budget DURATION] \
-                    [--export PATH] [--distributed-cache URL] \
-                    [--closure-cache] [--closure-cache-root PATH] \
-                    [--ladder] [--ladder-format plain|json] \
-                    [--dump-smt DIR] [--check-smt-formula FILE] \
-                    [--solver-protocol] [--show-cost] [--compare-modes] \
-                    [--interactive] [--interactive-tactic] [--lsp-mode]
+verum verify FILE [--mode auto|runtime|proof|thorough|certified|compare|cubical|dependent] \
+                  [--function NAME] [--profile-obligation] [--export PATH] \
+                  [--solver auto|portfolio|capability] [--timeout SECONDS] \
+                  [--smt-proof-preference FORMAT] [--show-cost] [--profile] \
+                  [--dump-smt DIR] [--solver-protocol]
+verum verify FILE --lsp-mode
+verum verify --check-smt-formula FILE
+verum verify [--mode runtime|proof|thorough|certified|compare|cubical|dependent] \
+             [--verify-profile NAME] [--budget DURATION] [--diff GIT_REF] \
+             [--solver auto|portfolio|capability] [--timeout SECONDS] [--profile] \
+             [--compare-modes] [--interactive] [--interactive-tactic] \
+             [--distributed-cache URL] [--closure-cache] [--closure-cache-root PATH]
+verum verify --ladder [--ladder-format plain|json]
 verum analyze [--escape] [--context] [--refinement] [--all]
 verum audit [--details] [--direct-only] [--framework-axioms] \
              [--kernel-rules] [--epsilon] [--coord] [--no-coord] \
@@ -285,6 +287,8 @@ verum fmt [--check]
 
 ### 验证性能分析与预算 —— `verum verify` {#verification-profiling--budgets}
 
+默认为 `--mode proof`。`thorough` 和 `certified` 分别选择对应的策略。验证单个文件时，`compare`、`cubical` 和 `dependent` 也走证明流程。项目的 `runtime` 模式只做检查，不证明契约。 文件报告和退出码详见[验证指南](../verification/cli-workflow.md)。
+
 | 标志 | 用途 |
 |------|------|
 | `--profile` | 分别显示分析、证明准备和验证所用的时间。 |
@@ -292,17 +296,17 @@ verum fmt [--check]
 | `--budget DURATION` | 设置项目时间预算，可用 `120s`、`2m`、`1h` 或纯数字表示秒数。指定 `FILE` 时，命令会发出警告并忽略预算。 |
 | `--export PATH` | 启用 `--profile` 并保存 JSON 报告。检查单个文件时可运行 `verum verify src/main.vr --export report.json`。 |
 | `--distributed-cache URL` | S3 / Redis 共享证明缓存（如 `s3://bucket/verify-cache`）。 |
-| `--verify-profile NAME` | 应用 `verum.toml` 中的 `[verify.profiles.<NAME>]`。CLI 标志仍优先于配置文件。 |
-| `--diff GIT_REF` | 仅验证自该 Git 引用（`HEAD~1`、`origin/main`、`abc123`）以来源码发生变更的函数。 |
+| `--verify-profile NAME` | 从项目 `verum.toml` 的 `[verify.profiles]` 中选择配置。 |
+| `--diff GIT_REF` | `--diff` 列出的变更文件不保证是唯一的验证对象。需要单独验证一个文件时，请指定其路径。 |
 | `--dump-smt DIR` | 将每条 SMT-LIB 查询转储至 `DIR/<function>-<idx>.smt2`。 |
 | `--check-smt-formula FILE` | 将原始 `.smt2` 文件派发给已配置的求解器；输出 `sat/unsat/unknown`。忽略 `FILE` 位置参数。 |
 | `--solver-protocol` | 在 stderr 上记录每次求解器收发，前缀为 `[→]` / `[←]`。 |
-| `--lsp-mode` | 在 stdout 上输出 LSP `Diagnostic` JSON，每行一条。抑制人类可读输出。 |
-| `--interactive-tactic` | Ltac2 风格策略 REPL——打印目标，按行接收策略输入。 |
-| `--smt-proof-preference FORMAT` | `Certified` 策略导出证明证书时偏好的格式（`verum-native \| canonical \| alethe`）。默认为 `verum-native`。 |
-| `--closure-cache` | 启用按定理闭包哈希的增量验证。指纹与 Ok 判定已缓存的定理证明将直接跳过，不再调用 SMT/内核重新检查。见 **[工具链 → 增量缓存](/zh/docs/tooling/incremental-cache)**。 |
-| `--closure-cache-root PATH` | 覆盖缓存根目录（默认 `<input.parent>/target/.verum_cache/closure-hashes/`）。隐含启用 `--closure-cache`。标准 CI 用法是将其指向共享 NFS 路径。 |
-| `--ladder` | 将每个 `@verify(strategy)` 注解路由至强类型的 13 策略阶梯派发器。输出按定理划分的判定（Closed / Open / DispatchPending / Timeout）及汇总统计。出现 Open / Timeout 时返回非零退出码（真正失败）；DispatchPending 为提示性结果。见 **[验证 → CLI 工作流 → 阶梯](/zh/docs/verification/cli-workflow)**。 |
+| `--lsp-mode` | `--lsp-mode` 逐行输出诊断，并在导出报告和按常规判断退出状态之前返回。在 CI 中请省略此选项并取消设置环境变量 `VERUM_LSP_MODE`。 |
+| `--interactive-tactic` | 打开与 `--interactive` 相同的项目交互会话。请省略 `FILE`。 |
+| `--smt-proof-preference FORMAT` | 检查格式名称（默认为 `verum-native`，也可以选择 `canonical` 或 `alethe`），不写出证书。 |
+| `--closure-cache` | 在项目中，`--closure-cache` 请求缓存定理的验证结果。`--closure-cache-root PATH` 还指定缓存目录。请使用相同的[输入](../tooling/incremental-cache.md)进行比较，并在确认缓存命中后再判断是否由缓存带来提速。 |
+| `--closure-cache-root PATH` | 指定项目定理缓存目录，同时启用 `--closure-cache`。 |
+| `--ladder` | [`verum verify --ladder --ladder-format json`](../verification/cli-workflow.md#ladder-dispatch-ladder) 单独运行项目的策略调度器。查看 `theorems[].verdict`。`open` 和 `timeout` 表示失败。`dispatch_pending` 在 `thorough` 和 `certified` 下表示失败，对其他策略只作提示。只有 `closed` 表示调度器完成了该证明义务。 |
 | `--ladder-format plain\|json` | `--ladder` 的输出格式。JSON 适合 CI / IDE 消费。 |
 
 `[verify]` 中的清单等价配置：`total_budget`、`slow_threshold`、`distributed_cache`、`cache_dir`、`cache_max_size`、`cache_ttl`、`profile_slow_functions`、`profile_threshold`、`profiles.<name>.*`。CLI 标志始终覆盖清单设置。

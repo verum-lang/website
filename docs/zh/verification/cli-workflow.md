@@ -1,482 +1,216 @@
 ---
 sidebar_position: 13
 title: "CLI 工作流"
-description: "Verum 文档：CLI 工作流。"
+description: "验证 Verum 契约，分析证明失败的原因，并在 CI 中可靠地使用 JSON 报告。"
 locale: "zh"
 canonicalId: "verification/cli-workflow"
-canonicalSha256: "a73a2b4987d92038"
+canonicalSha256: "d47d486e9e160153"
 slug: "/zh/docs/verification/cli-workflow"
 ---
 
 # CLI 工作流 {#cli-workflow}
 
-> 本节所记录的每一项验证能力均可从命令行访问。
-> 本页是唯一的参考手册：涵盖每个标志、每个子命令以及它们之间的所有交互。
-
-如果您是 Verum CLI 的新用户，请先阅读 [工具链 → CLI](../tooling/cli.md) 以了解整体命令集。本页假设您已经知道如何运行 `verum`，并将重点放在**验证子集**上。
-
----
+先用 `verum check` 查找语法和类型错误，再用 `verum verify` 验证契约。[示例](#4-typical-invocations)展示了满足后置条件、违反后置条件和除零这三种情况。
 
 ## 1. 命令概览 {#1-command-overview}
 
-涉及验证的 CLI 入口点：
+编辑代码时使用 `check` 和 `verify`。用 `analyze` 分析项目，用 `audit` 审查所依赖的假设。`smt-info` 显示可用的求解器，`smt-stats` 读取遥测数据。其他命令见 [CLI 参考](../tooling/cli.md)。
 
-| 命令              | 用途                                                           | 本页涵盖？ |
-|-------------------|----------------------------------------------------------------|---------------|
-| `verum check`     | 仅执行类型检查（无代码生成，可选精化检查）。                   | §2            |
-| `verum verify`    | 完整验证；核心旗舰命令。                                       | §3, §4        |
-| `verum analyze`   | 静态分析套件（逃逸分析、上下文、精化覆盖率）。                 | §5            |
-| `verum smt-stats` | 从会话统计缓存转储遥测数据。                                   | §6            |
-| `verum smt-info`  | SMT 后端链接 / 版本 / 能力报告。                               | §7            |
-| `verum audit`     | 可信边界枚举（框架公理、admit、内核规则）。                    | §8            |
-| `verum extract`   | 从构造性证明进行 Curry-Howard 程序提取至 Verum/OCaml/Lean/Coq。| [程序提取](./program-extraction.md) |
-| `verum export`    | 向外部证明器导出证明证书（Lean / Coq / Dedukti / Metamath）。  | [证明导出](./proof-export.md) |
+## 2. `verum check` — 检查文件或项目 {#2-verum-check-type-check-with-optional-refinement}
 
-本文档所述的每一个标志、子命令及输出格式均属于已发布的 CLI 接口。
-
----
-
-## 2. `verum check` — 带可选精化检查的类型检查 {#2-verum-check-type-check-with-optional-refinement}
-
-```bash
-verum check [FILE] [OPTIONS]
+```text
+verum check [PATH] [--parse-only] [--script]
+verum check --workspace
 ```
 
 ### 标志 {#flags}
 
-| 标志 | 默认值 | 效果 |
-|------|--------|------|
-| `--workspace` | 关闭 | 检查工作区中的每个 cog。 |
-| `--parse-only` | 关闭 | 仅做语法解析，不执行类型检查。 |
-| `--no-refinement` | 关闭 | 禁用精化类型检查（覆盖 `[types].refinement`）。 |
-| `--verbose` | 关闭 | 打印按模块统计的耗时与诊断详情。 |
-
-`verum check` 不接受 `--strict` 或 `--no-stdlib`；需要运行完整验证流水线时请使用 `verum verify`。
+指定文件时，`--parse-only` 在语法分析后停止。对采用脚本语法的文件使用 `--script`，对工作区使用 `--workspace`。后两个选项不能同时使用。
 
 ### 退出码 {#exit-codes}
 
-| 代码 | 含义 |
-|------|------|
-| 0 | 类型检查通过。 |
-| 1 | 语法或类型错误。 |
+检查成功时返回 `0`。对文件进行语法分析或类型检查时发生编译错误会返回 `101`。遇到其他非零退出码，请查看诊断信息。
 
-`check` 跳过了完整的形式化验证流水线，因此比 `verify` 快得多。可在快速 CI 循环中使用，并在需要消解证明义务时运行 `verum verify`。
+## 3. `verum verify` — 验证契约和定理 {#3-verum-verify-flagship-verification}
 
----
-
-## 3. `verum verify` — 旗舰验证命令 {#3-verum-verify-flagship-verification}
-
-```bash
+```text
 verum verify [FILE] [OPTIONS]
 ```
 
-用 `FILE` 指定一个源文件，省略该参数时会验证当前目录中的项目。
+指定 `FILE` 时，验证器分析单个文件。可以用 `--function NAME` 选择声明。省略路径时，请在项目根目录运行命令。需要单独的报告时，请逐个验证文件，并为每个文件指定不同的输出路径。
 
-### 模式标志（第 1 层：`VerificationLevel`） {#mode-flags-layer-1-verificationlevel}
+### 验证模式 {#mode-flags-layer-1-verificationlevel}
 
-| 标志                  | 映射到                 | 含义                                                          |
-|-----------------------|------------------------|---------------------------------------------------------------|
-| `--mode runtime`      | `Runtime`              | 不使用 SMT；编译运行时断言。（通常 `check` 更合适。）         |
-| `--mode static`       | `Static`（默认）       | 使用 SMT；若存在不可证明的义务则构建失败。                    |
-| `--mode proof`        | `Proof`                | SMT + 内核回放；向 `target/proofs/` 发出证书。                |
-| `--mode cubical`      | 立方内核规则           | 启用 HComp / Transp / Glue / PathTy 内核规则用于路径类型推理。 |
-| `--mode dependent`    | Π/Σ 策略               | 启用基于 Π / Σ / 归纳类型的依赖类型策略。                     |
+默认为 `--mode proof`。`thorough` 和 `certified` 分别选择对应的策略。验证单个文件时，`cubical` 和 `dependent` 也走证明流程。项目的 `runtime` 模式只做检查，不证明契约。
 
-### 策略标志（第 2 层：`VerifyStrategy`） {#strategy-flags-layer-2-verifystrategy}
+### 选择策略 {#strategy-flags-layer-2-verifystrategy}
 
-:::caution{title="`verum verify` 不提供 `--strategy` 标志"}
-`verum verify` 通过 `--mode`（`runtime` / `static` / `proof` / `cubical` / `dependent`）、`--solver`、`--timeout`、`--budget` 与 `--ladder` 控制验证行为（传入 `--strategy` 会报未知参数错误）。下表中的策略名称通过声明上的 `@verify(...)` 属性或 `verum build --verify <STRATEGY>` 进行选择。
-:::
-
-| 属性 | 映射到                 | 超时    | 附加行为                            |
-|-------------------------------|------------------------|---------|-------------------------------------|
-| `@verify(fast)`             | `Fast`                 | 3 s     | 仅静态编码。                        |
-| `@verify(static)`（默认）   | `Static`               | 30 s    | 单次求解器调用。                    |
-| `@verify(formal)`           | `Formal`               | 60 s    | 完整策略库。                        |
-| `@verify(thorough)`         | `Thorough`             | 300 s   | 跨求解器适配器的组合竞速（portfolio race）。 |
-| `@verify(certified)`        | `Certified`            | 300 s   | 组合竞速 + 证明回放（内核回放） + 交叉验证。 |
-| `@verify(synthesize)`       | `Synthesize`           | 600 s   | SyGuS 函数体综合（要求义务中包含 `synth-fun`）。 |
+`verum verify` 拒绝 `--mode static`，也不提供 `--strategy` 选项。要了解每个声明的 `@verify(...)` 请求如何处理，请参阅[策略调度](#ladder-dispatch-ladder)。
 
 ### 求解器选择 {#solver-selection}
 
-| 标志                | 含义                                                        |
-|---------------------|-------------------------------------------------------------|
-| `--solver auto`     | 由能力路由器决定（默认）。                                  |
-| `--solver portfolio`| 跨多种验证策略并行竞速，首个返回 `unsat` 者胜出。           |
-| `--solver capability`| 显式调用能力路由器（诊断用途）。                           |
+默认为 `--solver auto`。使用 `--solver capability` 按求解器能力选择，或用 `--solver portfolio` 请求多种策略。比较多次运行时，请记录所选策略。
 
 ### 超时与预算 {#timeout-and-budget}
 
-| 标志                     | 含义                                                         |
-|--------------------------|---------------------------------------------------------------|
-| `--timeout 60`           | 单个义务的超时时间（秒）。覆盖策略默认值。                    |
-| `--budget 5m`            | 设置项目时间预算，可用 `120s`、`2m`、`1h` 或纯数字表示秒数。指定 `FILE` 时，命令会发出警告并忽略预算。 |
-
-在项目目录中运行 `verum verify --budget 5m`。预算耗尽后，正在执行的查询仍可能继续运行。可用 `--timeout` 限制每次查询的时间。
+`--timeout 60` 以秒为单位设置求解器超时。`--budget 5m` 限制整个项目的验证时间。已经发出的查询可能稍后才完成。指定 `FILE` 时，CLI 会发出警告并忽略 `--budget`。
 
 ### 反例 {#counterexamples}
 
-另请参阅[反例](./counterexamples.md)。验证义务失败时会自动报告反例，并可在 `verum.toml` 的 `[verify]` 中进行配置。`verum verify` 不提供单独的 `--counterexample` 或 `--minimize-timeout` CLI 标志；如需查看原始求解器查询，请使用 `--dump-smt <DIR>` 或 `--solver-protocol`。
+`failed` 结果可能在 `counterexample` 中包含文本形式的模型。请对照违反的条件检查模型中的值。没有模型或出现 `timeout` 都不能证明找到了[反例](./counterexamples.md)。
 
 ### 性能剖析 {#profiling}
 
-| 标志                  | 含义                                                                           |
-|-----------------------|--------------------------------------------------------------------------------|
-| `--profile`           | 分别显示分析、证明准备和验证所用的时间。 |
-| `--show-cost`         | 输出每个义务的理论分类开销。（单数形式——`--show-costs` 会被拒绝。）          |
-| `--profile-obligation` | 启用 `--profile`，按耗时从长到短列出最多 10 项检查，包括失败的检查。 |
-| `--export PATH` | 启用 `--profile` 并保存 JSON 报告。检查单个文件时可运行 `verum verify src/main.vr --export report.json`。 |
+`--profile` 分别显示分析、证明准备和验证的耗时。`--profile-obligation` 还会列出最多十项最慢的检查。`--profile-obligation` 和 `--export PATH` 都会启用性能分析。添加 `--show-cost` 可查看建议。
 
 ### 导出 {#export}
 
-| 标志                              | 含义                                                     |
-|-----------------------------------|----------------------------------------------------------|
-| `verum export --to lean -o PATH`  | Lean 4 仅语句证书（`axiom` / `theorem … := sorry`）。     |
-| `verum export --to coq -o PATH`   | Coq 仅语句证书（`Axiom` / `Theorem … Admitted.`）。      |
-| `verum export --to dedukti -o PATH` | 中立交换格式 `name : type.` 语句。                     |
-| `verum export --to metamath -o PATH` | Metamath `$a` / `$p … $= ? $.` 脚手架。               |
-| `verum export-proofs --to FMT`    | `verum export --to FMT` 的别名。                         |
+`verum verify FILE --export report.json` 写出验证报告。每次运行都应选择新的输出路径，并与源文件路径区分开。如果早期发生错误，旧报告可能仍保留在原处。
 
-跨工具复核每周通过 `cert-interop.yml` GitHub Actions 工作流运行——导出全部四种格式，分别通过 `lean4` / `coqc` / `dkcheck` / `mmverify.py` 管道检查，并发布 Markdown 矩阵摘要。
+`verum export` 及其别名 `verum export-proofs` 支持 `typed-ir` 和 `owl2-fs`。请求 Lean、Coq、Agda、Dedukti 或 Metamath 证明证书时，命令会在写文件前返回 `106`。详见[证明导出](./proof-export.md)。
 
 ### 对比与交互模式 {#comparison-and-interactive-modes}
 
-| 标志                | 含义                                                        |
-|---------------------|-------------------------------------------------------------|
-| `--compare-modes`   | 并排运行 Fast/Static/Formal/Thorough；报告差异。            |
-| `--interactive`     | 在首次失败后进入 REPL；使用 `help` 查看可用命令。           |
+对于项目，`--compare-modes` 比较证明验证和普通检查。`--interactive` 和 `--interactive-tactic` 打开相同的交互会话。使用这些选项时请省略 `FILE`。
 
 ### 阶梯分派 (`--ladder`) {#ladder-dispatch-ladder}
 
-将项目中的每一个 `@verify(strategy)` 注解路由至类型化的 13 策略阶梯分派器（`verum_verification::ladder_dispatch::DefaultLadderDispatcher`）。
-
-| 标志 | 含义 |
-|---|---|
-| `--ladder` | 短路标准验证并输出逐定理的阶梯判定结果。 |
-| `--ladder-format plain\|json` | 输出格式（默认 `plain`）。 |
-
-逐定理判定结果（verdict）：
-
-- **Closed** —— 内核在所请求的策略下接受。
-- **Open** —— 内核拒绝；附带具体失败原因。
-- **DispatchPending** —— 策略已注解，但 V0 分派器尚无后端（建议性结果；非致命退出）。
-- **Timeout** —— 策略在其预算内超时（硬性失败）。
-
-仅在出现 Open / Timeout 时退出码才为非零——对于仍在当前框架爬坡阶段的 11 个策略（Fast、Formal、Proof、Thorough、Reliable、Certified、CoherentStatic、CoherentRuntime、Coherent、ComplexityTyped、Synthesize），返回 DispatchPending 属于预期行为。V0 目前仅端到端实现了 Runtime + Static；阶梯分派今天为您提供的正是这一类型化确认契约。
-
-纯文本输出：
-
-```
-Ladder dispatch — per-theorem @verify(strategy) verdicts
-
-  Theorem / lemma / corollary       Strategy            Verdict             Detail
-  ─────────────────────────────────  ──────────────────  ──────────────────  ────────────────────
-  ring_add_comm                      formal              dispatch_pending    V1: portfolio SMT
-  cbgr_check_runtime                 runtime             closed              runtime-assertion: cbgr_check_runtime (CBGR check fires at call site) (0ms)
-
-  Verdict totals:
-    closed              2
-    open                0
-    dispatch_pending    8
-    timeout             0
-    total              10
-
-  Files: 14 scanned, 14 parsed, 0 skipped
-```
-
-JSON 结构：
-
-```json
-{
-  "schema_version": 1,
-  "theorem_count": 10,
-  "totals": { "closed": 2, "open": 0, "dispatch_pending": 8, "timeout": 0 },
-  "files": { "scanned": 14, "parsed": 14, "skipped": 0 },
-  "theorems": [
-    { "kind": "theorem", "name": "ring_add_comm",
-      "file": "src/algebra.vr", "strategy": "formal",
-      "verdict": "dispatch_pending",
-      "detail": "V1: portfolio SMT via verum_smt::backend_switcher" }
-  ]
-}
-```
-
-ν-单调性不变量（沿着单调骨干，`Implemented` 策略构成一个向下封闭的初始段）在审计时通过 `verum_verification::ladder_dispatch::verify_monotonicity` 强制执行。
+`verum verify --ladder --ladder-format json` 单独运行项目的策略调度器。查看 `theorems[].verdict`。`open` 和 `timeout` 表示失败。`dispatch_pending` 在 `thorough` 和 `certified` 下表示失败，对其他策略只作提示。只有 `closed` 表示调度器完成了该证明义务。
 
 ### 闭包缓存增量验证 (`--closure-cache`) {#closure-cache-incremental-verification-closure-cache}
 
-按定理粒度的判定结果缓存。对于闭包哈希 + Ok 判定结果已缓存的定理证明，将直接跳过而不调用 SMT/内核复核。
-
-| 标志 | 含义 |
-|---|---|
-| `--closure-cache` | 启用缓存（默认关闭）。 |
-| `--closure-cache-root PATH` | 覆盖默认路径 `<input.parent>/target/.verum_cache/closure-hashes/`。隐含启用 `--closure-cache`。 |
-
-验证运行的摘要行包含命中/未命中遥测信息：
-
-```
-Theorem verification: 142/142 verified, 0 failed, 0 axioms (search: 142 attempts, 142 hits)
-Closure cache: 138 hit(s), 4 miss(es), 97.2% hit-ratio
-```
-
-缓存键包含 `verum_kernel::VVA_VERSION`——任何对内核规则的编辑都会无条件使所有缓存条目失效。完整参考（存储布局、JSON 模式、分布式 CI 模式、trait 接口）请参见 **[工具链 → 增量缓存](/zh/docs/tooling/incremental-cache)**。
+在项目中，`--closure-cache` 请求缓存定理的验证结果。`--closure-cache-root PATH` 还指定缓存目录。请使用相同的[输入](../tooling/incremental-cache.md)进行比较，并在确认缓存命中后再判断是否由缓存带来提速。
 
 ### 调试标志 {#debug-flags}
 
-| 标志                       | 含义                                                              |
-|----------------------------|-------------------------------------------------------------------|
-| `--dump-smt DIR`           | 将每条求解器查询转储为 `DIR/<prefix>-<NNNNN>.smt2`。              |
-| `--check-smt-formula FILE` | 通过当前求解器重新检查原始 SMT-LIB 2 文件——短路 Verum 流水线。    |
-| `--solver-protocol`        | 将带 `[→]`-/`[←]`- 前缀的求解器命令 + 判定结果流式输出到 stderr。 |
-| `--lsp-mode`               | 在 stdout 上每行输出一条 JSON 诊断信息（供 LSP 消费）。           |
-| `--profile-obligation`     | 在主性能剖析报告下输出按义务粒度的耗时明细。                      |
-| `--diff GIT_REF`           | 将验证范围限定为自 `GIT_REF` 以来发生变更的 `.vr` 文件。          |
-| `--interactive-tactic`     | 进入按目标粒度的策略控制台，而非全程序 REPL。                     |
-| `--verify-profile NAME`    | 应用 `verum.toml` 中的 `[verify.profiles.<name>]` 配置块。        |
-| `--smt-proof-preference`   | 偏好的证明证书格式（`verum-native \| canonical \| alethe`；默认为 `verum-native`）。 |
+使用 `--dump-smt DIR` 和 `--solver-protocol` 检查求解器查询。`--check-smt-formula FILE` 单独检查一条 SMT 公式。仅指定 `--smt-proof-preference` 不会生成证书。
 
-上述三个 SMT 调试标志通过环境变量侧信道（`VERUM_DUMP_SMT_DIR`、`VERUM_SOLVER_PROTOCOL`）传递，求解器后端会在其 `assert` / `check_sat` 边界处消费这些变量。`VERUM_LSP_MODE=1` 是面向非 CLI 调用方、等价于 `--lsp-mode` 的环境变量。
+`--diff` 列出的变更文件不保证是唯一的验证对象。需要单独验证一个文件时，请指定其路径。
 
 ### 退出码 {#exit-codes-1}
 
-| 退出码 | 含义                                                                     |
-|------|---------------------------------------------------------------------------|
-| 0    | 所有义务均已消除（或按配置所有失败均已软回退到运行时检查）。              |
-| 1    | 类型错误。                                                               |
-| 2    | 至少有一个义务失败（错误级别策略）。                                      |
-| 3    | 超出时间预算。                                                            |
-| 4    | 求解器崩溃 / 后端不可用。                                                 |
+正常执行 `verum verify FILE` 时，成功返回 `0`。验证错误（包括义务未满足和超时）返回 `105`。CLI 可能在返回 `105` 之前就写出了 JSON。参数无效等其他错误可能有不同的退出码。
 
----
+## 4. 解读三种验证结果 {#4-typical-invocations}
 
-## 4. 典型调用方式 {#4-typical-invocations}
+在新目录中将以下代码保存为 `sample.vr`。三个函数都能通过类型检查，只有第一个满足全部证明义务。
 
-### 4.1 CI 快速循环 {#4-1-ci-fast-loop}
-
-```bash
-verum check
+```verum
+@no_implicit_prelude module test.sample;
+fn unchanged(x: Int) -> Int ensures result == x { x }
+fn broken(x: Int) -> Int ensures result > x { x }
+fn quotient(a: Int, b: Int) -> Int { a / b }
 ```
 
-仅执行类型检查，仅对精化类型调用 SMT，每次超时 3 秒。
-
-### 4.2 提交前完整证明 {#4-2-pre-commit-full-proof}
+### 4.1 检查输入 {#4-1-ci-fast-loop}
 
 ```bash
-verum verify src/main.vr --timeout 60 --profile-obligation --export verify-ci.json
+verum check sample.vr
 ```
 
-请将报告保存到与源文件不同的路径。即使证明失败，也可能生成 JSON。请检查退出码和每项结果的 `status`。
+这一步可以在运行验证器之前发现源代码错误。
 
-### 4.3 发布级认证 {#4-3-release-grade-certification}
+### 4.2 验证返回值保持不变 {#4-2-pre-commit-full-proof}
 
 ```bash
-verum verify --mode proof \
-             --budget 30m \
-             --profile --show-cost
-verum export-proofs --to lean --output target/lean/export.lean
+verum verify sample.vr --function unchanged --profile-obligation --export unchanged.json
 ```
 
-执行完整内核回放、组合竞速与交叉验证，并将证书写入归档路径。受预算上限约束。
+预期退出码为 `0`，并且只有一条结果，其 `function` 为 `unchanged`，`status` 为 `proved`。函数体返回的正是契约承诺的值。
 
-### 4.4 定向调试 {#4-4-targeted-debug}
+### 4.3 验证后置条件被违反 {#4-3-release-grade-certification}
 
 ```bash
-verum verify --mode static \
-             core/math/arith.vr::safe_div \
-             --interactive
+verum verify sample.vr --function broken --profile-obligation --export broken.json
 ```
 
-针对单个义务输出最大细节，并在失败时进入交互式探索器。
+对于 `broken`，预期结果是 `105` 和 `failed`。函数体依然返回 `x`。任何满足 `result = x` 的模型都会违反严格不等式。请检查这一关系，无需依赖某个特定整数。
 
-### 4.5 迁移审计 {#4-5-migration-audit}
+### 4.4 定位函数体中的错误 {#4-4-targeted-debug}
 
 ```bash
-verum verify --compare-modes core/
+verum verify sample.vr --function quotient --profile-obligation --export quotient.json
 ```
 
-对 `core/` 中的每一个义务运行 Fast / Static / Formal / Thorough 并报告耗时差异——有助于决定将指定文件固定在哪个验证级别。
+对于 `quotient`，预期结果是 `105` 和 `failed`。即使没有显式的后置条件，也必须保证除法安全。模型给出 `b = 0`。可以通过前置条件要求除数非零，也可以在函数体中处理零值。
 
----
+以下字段取自 `quotient.json` 的 `results[0]`。模型以文本形式提供，格式可能变化。
+
+```json
+{
+  "function": "quotient",
+  "status": "failed",
+  "counterexample": "Counterexample:\n  b = 0\n\nViolates: divisor is non-zero (division by zero)\n"
+}
+```
+
+### 4.5 在 CI 中检查变更 {#4-5-migration-audit}
+
+分别验证原始代码和只改动一个条件的副本。原始代码应成功，改动的声明应按预期失败，其余结果应保持一致。语法错误、超时或其他无关故障都会使这个测试失效。
 
 ## 5. `verum analyze` — 静态分析套件 {#5-verum-analyze-static-analysis-suite}
 
-```bash
-verum analyze [OPTIONS]
-```
+使用 `--escape` 检查引用逃逸，`--context` 检查上下文使用情况，`--refinement` 检查精化类型的覆盖情况。`--all` 请求全部三项分析。
 
-独立于 SMT 验证路径；这些检查运行在类型化 AST 与 CBGR（基于能力与代际的引用）可达性图之上。
+## 6. `verum smt-stats` — 求解器统计 {#6-verum-smt-stats-telemetry}
 
-| 标志              | 默认值 | 效果                                                       |
-|-------------------|---------|-------------------------------------------------------------|
-| `--escape`        | on      | CBGR 层级提升逃逸分析。                                    |
-| `--context`       | on      | 上下文系统使用情况（缺失 `using [...]`、未使用的上下文）。  |
-| `--refinement`    | on      | 精化覆盖率（“哪些函数有精化、哪些没有”）。                  |
-| `--all`           | off     | 启用所有子分析。                                            |
-
-`verum analyze` 不接受 `--lifetime` 或 `--json`。
-
-`analyze` 与 `verify` 互为补充。`verify` 证明您已经写下的约束；`analyze` 报告您还可以补写哪些约束以获得更强的保证。
-
----
-
-## 6. `verum smt-stats` — 遥测 {#6-verum-smt-stats-telemetry}
-
-```bash
-verum smt-stats [OPTIONS]
-```
-
-从位于 `target/smt_stats.json` 的会话统计缓存中读取数据。适合在 CI 运行结束后查看时间消耗分布。
-
-| 标志       | 效果                                               |
-|------------|----------------------------------------------------|
-| `--json`   | JSON 输出。                                        |
-| `--reset`  | 清除缓存。                                         |
-
-`verum smt-stats` 直接输出会话汇总（可选 `--json` 与 `--reset`），不接受 `--top` 或 `--by-theory`。
-
-输出示例：
-
-```text
-SMT statistics — session 2026-04-24 11:32:17
-Total obligations: 4,821
-Total time:        18m 42s
-Cache hits:        2,314  (48%)
-
-By theory:
-    LIA                   1,822   avg 11 ms
-    nonlinear arith         412   avg 187 ms
-    strings                  83   avg 402 ms
-    bitvector               301   avg 9 ms
-    arrays + LIA            645   avg 24 ms
-    quantifiers (FMF)        89   avg 1,201 ms
-    mixed theories          152   avg 88 ms
-
-By strategy lane:
-    primary engine      3,945  (82%)   avg 18 ms
-    fallback engine       612  (13%)   avg 142 ms
-    portfolio             264   (5%)   avg 98 ms
-
-Top 5 slowest:
-    1. core/math/real.vr::integral_convergence     12,400 ms
-    2. core/math/linalg.vr::eigen_decomp             8,920 ms
-    3. ...
-```
-
----
+`verum smt-stats --json` 读取已记录的求解器统计数据。在使用 `--reset` 之前请保存数据。会话汇总可能包含多个文件。
 
 ## 7. `verum smt-info` — 后端诊断 {#7-verum-smt-info-backend-diagnostics}
 
-```bash
-verum smt-info [OPTIONS]
-```
-
-打印已链接的求解器版本、可用理论、策略及构建配置。
-
-| 标志      | 效果            |
-|-----------|-----------------|
-| `--json`  | JSON 输出。     |
-
-提交缺陷报告时请使用此命令——求解器版本是最重要的上下文信息。
-
----
+如果相同的输入在本地和 CI 中产生不同结果，请比较两个环境中 `verum smt-info --json` 的输出。
 
 ## 8. `verum audit` — 可信边界枚举 {#8-verum-audit-trusted-boundary-enumeration}
 
-```bash
-verum audit [OPTIONS]
-```
-
-| 标志                        | 效果                                                      |
-|-----------------------------|-----------------------------------------------------------|
-| `--framework-axioms`        | 列出从公共 API 可达的所有带 `@framework` 标记的公理。     |
-| `--kernel-rules`            | 列出 38 条内核推理规则（用于审计）。TCB 片段（Var/Univ/Pi/Lam/App/Sigma/Pair/Fst/Snd）是结构化子名册；立方、精化、商、归纳、SMT/公理与 Diakrisis 规则叠加其上。参见内核的证明树规则 `KernelRule`。 |
-| `--proof-honesty` | 审计证明体是否存在空泛义务或未验证的 `admit`。 |
-| `--trust-extension-report` | 将每条内核可靠性规则分类为 `proved`、`discharged-by-framework` 或 `admitted`。 |
-| `--dependent-theorems <AXIOM>` | 列出证明传递依赖于 `<AXIOM>` 的全部定理。 |
-| `--format {plain,json}`     | 输出格式。                                                |
-
-`verum audit` 不接受 `--admits`、`--cone` 或 `--since`。
-
-示例：
-
-```bash
-verum audit --framework-axioms --format json | jq .
-```
-
-输出 JSON，列出 `core.math` 中传递使用的每一条框架公理及其引文和框架 ID。适合用于供应链审查。
-
----
+使用 `verum audit --proof-honesty` 检查证明质量，用 `--framework-axioms` 审查假设。选择 `--format json` 获取机器可读的审计输出。
 
 ## 9. 配置文件参考 {#9-configuration-file-reference}
 
-项目根目录下的 `verum.toml` 用于设置默认值。任何 CLI 标志都可以在文件级通过文件顶部的 `@verify(attr = value)` 覆盖，或在声明级通过声明上的 `@verify(...)` 覆盖。
+在项目的 `verum.toml` 中设置默认时间预算，必要时在命名配置中覆盖该值。
 
 ```toml
 [verify]
-mode       = "static"
-strategy   = "formal"
-timeout    = 60
-counterexample = "standard"
-budget     = "10m"
+total_budget = "5m"
 
 [verify.profiles.release]
-mode       = "proof"
-strategy   = "certified"
-timeout    = 300
-counterexample = "full"
-budget     = "30m"
-export-proofs = "target/release/proofs/"
-
-[verify.exclude]
-paths = [ "tests/fixtures/**" ]
+total_budget = "30m"
 ```
 
-`verum verify --verify-profile release` 会选用 `release` 覆盖配置块；在此之上传递的 CLI 标志则会覆盖各个单独设置。
-
----
+用 `verum verify --verify-profile release` 选择此项目配置。显式指定的 `--budget` 优先。
 
 ## 10. 互操作性 {#10-interoperability}
 
 ### 10.1 退出码契约 {#10-1-exit-code-contract}
 
-所有 `verum verify` / `verum check` 运行均遵循 §3 中的退出码契约。CI 脚本应当区分退出码 1（用户类型错误，无法继续）、退出码 2（证明失败，可能属于已知不稳定项）以及退出码 3（预算耗尽，可增加预算后重试）。
+在 CI 中先检查进程退出码，再通过 `results[].function` 查找每条预期声明。检查 `status`，若存在 `diagnostic` 则一并查看。拒绝缺失或重复的结果。
 
-### 10.2 JSON 模式稳定性 {#10-2-json-schema-stability}
+分别统计 `proved` 和 `tactic_checked`。`no_obligations` 表示没有需要证明的义务。`assumed`、`admitted`、`skipped` 和 `timeout` 都不能表明证明已完成。
 
-`--format json` 输出包含模式版本号（`"schema_version": 1`）。`verum audit` 接受 `--format {plain,json}`；单独的 `--json` 会被拒绝。该模式保持稳定；您可以通过在小型项目上运行 `verum audit --format json` 来查看发出的结构——`verum verify` 本身不提供 `--json`。与其他工具链模式并列的汇总参考文档位于 `docs/architecture/` 下。
+对于定理，`function` 的值可能是 `theorem workspace_window_fits`。匹配名称时请保留前缀。对于反向测试，还应检查 `counterexample` 是否包含预期的值。
 
-### 10.3 LSP {#10-3-lsp}
+### 10.2 读取对应的 JSON 格式 {#10-2-json-schema-stability}
 
-[LSP 服务器](../tooling/lsp.md) 在后台驱动验证，以提供编辑器内诊断信息。`verum verify` 专门为此调用方提供了 `--lsp-mode` 标志。用户无需修改 `verum.toml`，即可在编辑器设置中调整 LSP 验证模式。
+`verify --export` 输出 `results` 和汇总计数。`verify --ladder --ladder-format json` 输出 `theorems` 和 `totals`。`audit --format json` 有自己的格式。`verum verify` 没有通用的 `--json` 选项。
 
-:::caution{title="本页早期版本曾将 LSP 的调用写作"}
-`verify --mode static --strategy fast --counterexample=minimal --json`。
-这四个标志中有三个在已发布的 `verum verify` 中并不存在；仅 `--mode` 存在。
-:::
+### 10.3 LSP 与 Studio {#10-3-lsp}
 
----
+`--lsp-mode` 逐行输出诊断，并在导出报告和按常规判断退出状态之前返回。在 CI 中请省略此选项并取消设置环境变量 `VERUM_LSP_MODE`。
+
+[Studio](../tooling/studio.md) 使用 `verum-source-replay` 检查单个证明。请将选中的声明和配置与单独生成的 CLI 报告一起记录。
 
 ## 11. 故障排查速查表 {#11-troubleshooting-quick-table}
 
-此表中的标志均被 CLI 接受。
-
-| 症状                                         | 首要尝试方案                                          |
-|----------------------------------------------|--------------------------------------------------------|
-| “Solver timeout”（求解器超时）               | `--timeout 120` |
-| “Solver returned unknown”（求解器返回 unknown） | `--solver portfolio`（跨求解器适配器竞速）           |
-| “Counterexample not minimal”（反例未最小化）| 没有标志可调优此项；使用 `--interactive` 手动检查     |
-| “Verification is slow”（验证速度慢）         | 用 `--profile-obligation` 查看最慢的十个，再运行 `verum smt-stats` |
-| “Proof works locally, fails in CI”（本地通过但 CI 失败） | 两端运行 `verum smt-info`；检查求解器版本漂移 |
-| “Failure diagnostic is cryptic”（失败诊断晦涩） | `--interactive`（或 `--interactive-tactic`）         |
-| “Framework-axiom count rising”（框架公理数量上升） | `verum audit --framework-axioms`                   |
-| “Certificates absent after `--mode proof`”（`--mode proof` 后缺失证书） | 确保 `target/proofs/` 目录存在     |
-
----
+| 现象 | 措施 |
+| --- | --- |
+| 没有报告 | 检查目标目录、源代码诊断和 LSP 模式。 |
+| 意外成功 | 检查声明名称、`no_obligations` 以及结果集是否为空。 |
+| 验证缓慢 | 用 `--profile-obligation` 区分求解器耗时与分析、准备耗时。 |
+| 缺少证书 | 查看请求的格式和 `106` 对应的诊断。 |
 
 ## 12. 延伸阅读 {#12-see-also}
 
-- [渐进式验证](./gradual-verification.md) —— `VerificationLevel`（`--mode`）与 `VerifyStrategy`（`@verify(...)`）背后的两个层次。
-- [可信内核](./trusted-kernel.md) —— `Certified` 策略在底层的工作机制。
-- [SMT 路由](./smt-routing.md) —— `--solver auto` 如何选择后端。
-- [反例](./counterexamples.md) —— 解读反例输出。
-- [工具链 → CLI](../tooling/cli.md) —— Verum CLI 的其余命令界面。
+- [渐进式验证](./gradual-verification.md)
+- [可信内核](./trusted-kernel.md)
+- [SMT 路由](./smt-routing.md)
+- [反例](./counterexamples.md)
+- [工具链 → CLI](../tooling/cli.md)
