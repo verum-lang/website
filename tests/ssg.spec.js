@@ -1,4 +1,17 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+
+test('Cloudflare font hints match the SSR body on document routes only', async ({ page }) => {
+  await page.goto('/docs/intro/');
+  const hints = await page.locator('body link[rel="preload"][as="font"]').evaluateAll(links =>
+    links.map(link => `<${new URL(link.href).pathname}>; rel=preload; as=font; type="${link.type}"; crossorigin`));
+  expect(hints).toHaveLength(3);
+  const rules = readFileSync(new URL('../static/_headers', import.meta.url), 'utf8');
+  const fontRules = rules.split(/\r?\n(?=\/)/).filter(rule => /as=font/.test(rule));
+  expect(fontRules.map(rule => rule.trim())).toEqual(
+    ['/', '/*/'].map(path => path + '\n  Link: ' + hints.join(', ')),
+  );
+});
 
 test('SSR head exposes canonical alternates, icons and styles without client JavaScript', async ({ browser }) => {
   const page = await browser.newPage({ javaScriptEnabled: false });

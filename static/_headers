@@ -4,6 +4,13 @@
   X-Frame-Options: SAMEORIGIN
   Permissions-Policy: camera=(), microphone=(), geolocation=()
 
+# Only HTML routes. Match the SSR hints so browsers reuse the same requests.
+/
+  Link: </fonts/golos-text.woff2>; rel=preload; as=font; type="font/woff2"; crossorigin, </fonts/manrope.woff2>; rel=preload; as=font; type="font/woff2"; crossorigin, </fonts/JetBrainsMono-Regular.woff2>; rel=preload; as=font; type="font/woff2"; crossorigin
+
+/*/
+  Link: </fonts/golos-text.woff2>; rel=preload; as=font; type="font/woff2"; crossorigin, </fonts/manrope.woff2>; rel=preload; as=font; type="font/woff2"; crossorigin, </fonts/JetBrainsMono-Regular.woff2>; rel=preload; as=font; type="font/woff2"; crossorigin
+
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
