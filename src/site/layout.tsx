@@ -13,6 +13,7 @@ import { verumTheme } from './theme.ts';
 import { VerumBrand } from './brand.tsx';
 import { alternateRoutes, corpusIndex } from './translations.ts';
 import { documentNavigation } from './document-navigation.ts';
+import { reserveCodeSpace } from './code-layout.ts';
 import { injectConformancePanel, parseConformanceFrontmatter } from './conformance-panel.tsx';
 import { SearchTrigger } from './search-trigger.tsx';
 import { Home, VERUM_CLI_EXAMPLES, scriptExample, verumSourceExample } from './home.tsx';
@@ -226,6 +227,17 @@ const ARTICLE_FEED_LABELS: Partial<Record<SiteLocale, Partial<ArticleFeedLabels>
 
 const LOCALE_SIDEBAR_PREFIX_RE = /^(?:pt-br|zh-tw|ru|uk|es|fr|de|ja|zh|ko|pl|it|tr|vi|id)-/;
 
+// React hoists JSX link elements into the head. Keep these static hints
+// at the start of the body so font fetches overlap parsing without holding
+// the first paint. Only literal same-origin URLs belong in this fragment.
+const fontHints = {
+  __html: [
+    '<link rel="preload" as="font" type="font/woff2" href="/fonts/golos-text.woff2" crossorigin="anonymous">',
+    '<link rel="preload" as="font" type="font/woff2" href="/fonts/manrope.woff2" crossorigin="anonymous">',
+    '<link rel="preload" as="font" type="font/woff2" href="/fonts/JetBrainsMono-Regular.woff2" crossorigin="anonymous">',
+  ].join(''),
+};
+
 export function SiteLayout({ children, document: doc, documents, config }: LumenPageLayoutProps) {
   if (!doc.routePath) throw new Error(`Page document has no public route: ${doc.id}`);
   const locale = resolveLocale(doc.locale ?? localeFromRoute(doc.routePath));
@@ -312,7 +324,7 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
   const breadcrumbLinks = [...ancestors].map(([href, name]) => ({ href, name }));
 
   const conformance = parseConformanceFrontmatter(doc.frontmatter as Record<string, unknown> | undefined);
-  const contentWithConformance = injectConformancePanel(children, conformance, locale);
+  const contentWithConformance = injectConformancePanel(reserveCodeSpace(children), conformance, locale);
 
   const pageExports = (
     <div className="page-exports">
@@ -380,11 +392,9 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
         <link key={loc} rel="alternate" hrefLang={LOCALE_INFO[loc].hrefLang} href={alternateUrl(hrefs[loc])} />
       ))}
       <link rel="alternate" hrefLang="x-default" href={alternateUrl(hrefs.en)} />
-      <link rel="preload" as="font" type="font/woff2" href="/fonts/golos-text.woff2" crossOrigin="anonymous" />
-      <link rel="preload" as="font" type="font/woff2" href="/fonts/manrope.woff2" crossOrigin="anonymous" />
-      <link rel="preload" as="font" type="font/woff2" href="/fonts/JetBrainsMono-Regular.woff2" crossOrigin="anonymous" />
       <PrismThemeScript modeStorageKey="verum-theme" defaultMode="dark" />
       <div className="verum-site" data-locale={locale} data-standalone={standalone || undefined}>
+        <div hidden dangerouslySetInnerHTML={fontHints} />
         <a className="skip-link" href="#main-content">
           {strings.skipToContent}
         </a>

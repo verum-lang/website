@@ -889,6 +889,20 @@ button, summary { cursor: pointer; }
 .lumen-doc .katex-display { overflow-x: auto; overflow-y: hidden; padding: 8px 0; }
 .lumen-doc .lumen-diagram { margin: 24px 0; }
 
+/* Match Lumen's copy control layout. The code's max-content width
+   determines whether it fits next to the float. Reserve both axes so
+   activating a block never moves the following heading. */
+@supports (contain-intrinsic-block-size: auto calc(attr(data-lines type(<integer>)) * 1lh)) {
+  @media screen and (scripting: enabled) {
+    .lumen-doc pre.lumen-code-block > code.shiki[data-lines][data-cols] {
+      content-visibility: auto;
+      contain-intrinsic-block-size: auto calc(attr(data-lines type(<integer>)) * 1lh);
+      contain-intrinsic-inline-size: auto calc(attr(data-cols type(<integer>)) * 1ch);
+      overflow-clip-margin: 0.25em;
+    }
+  }
+}
+
 /* Scoped Document Prose — stops at Prism island boundaries */
 @scope (.lumen-doc) to ([data-lumen-island], [data-example], .conformance-status) {
   :scope h1 {
