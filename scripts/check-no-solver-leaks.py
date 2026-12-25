@@ -90,7 +90,10 @@ def run_self_test() -> None:
 
 
 def run_check(root: Path, en_only: bool = False) -> list[str]:
-    translated_locales = {"ru", "uk", "es", "fr", "de", "ja", "zh"}
+    translated_locales = {
+        "ru", "uk", "es", "fr", "de", "ja", "zh",
+        "pt-br", "ko", "zh-tw", "pl", "it", "tr", "vi", "id",
+    }
     errors: list[str] = []
     files_scanned = 0
     for dirname in SCAN_DIRS:

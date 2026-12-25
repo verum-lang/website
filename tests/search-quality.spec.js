@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { parseSafeFrontmatter } from '@omnitron-dev/lumen-ast';
 import { expect, test } from '@playwright/test';
 
-const locales = ['en', 'ru', 'uk', 'es', 'fr', 'de', 'ja', 'zh'];
+const locales = ['en', 'ru', 'uk', 'es', 'fr', 'de', 'ja', 'zh', 'pt-br', 'ko', 'zh-tw', 'pl', 'it', 'tr', 'vi', 'id'];
 const titleSlugs = [
   'getting-started/installation',
   'language/memory-model', 'language/types', 'language/dependent-types', 'language/generics',
@@ -74,7 +74,8 @@ for (const locale of locales) {
     expect(repeat.paths).toEqual(cold.paths);
     expect(requests.slice(beforeRepeat), 'An identical query should reuse the index and fragments').toEqual([]);
     const titles = requests.filter(path => path.startsWith('/pagefind/lumen-titles.'));
-    expect(titles).toEqual([expect.stringContaining('/pagefind/lumen-titles.' + locale + '.')]);
+    const [tag] = Intl.getCanonicalLocales(locale);
+    expect(titles).toEqual([expect.stringContaining('/pagefind/lumen-titles.' + tag + '.')]);
     const metadata = requests.filter((path) => path.endsWith('.pf_meta'));
     expect(metadata).toEqual([expect.stringContaining('/pagefind/pagefind.' + locale + '_')]);
     for (const path of [...cold.paths, ...cbgr.paths]) {

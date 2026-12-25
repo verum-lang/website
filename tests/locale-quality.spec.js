@@ -9,10 +9,22 @@ const locales = [
   ['de', 'Deutsch', 'Sprache', 'Navigation öffnen', 'In diesem Abschnitt', 'Menü schließen', 'Installation'],
   ['ja', '日本語', '言語', 'ナビゲーションを開く', 'このセクション内', 'メニューを閉じる', 'インストール'],
   ['zh', '中文', '语言', '打开导航', '本节目录', '关闭菜单', '安装'],
+  ['pt-br', 'Português (BR)', 'Idioma', 'Abrir navegação', 'Nesta seção', 'Fechar menu', 'Instalação'],
+  ['ko', '한국어', '언어', '탐색 열기', '이 섹션', '메뉴 닫기', '설치'],
+  ['zh-tw', '繁體中文', '語言', '開啟導覽', '本節目錄', '關閉選單', '安裝'],
+  ['pl', 'Polski', 'Język', 'Otwórz nawigację', 'W tej sekcji', 'Zamknij menu', 'Instalacja'],
+  ['it', 'Italiano', 'Lingua', 'Apri navigazione', 'In questa sezione', 'Chiudi menu', 'Installazione'],
+  ['tr', 'Türkçe', 'Dil', 'Gezinmeyi aç', 'Bu bölümde', 'Menüyü kapat', 'Kurulum'],
+  ['vi', 'Tiếng Việt', 'Ngôn ngữ', 'Mở điều hướng', 'Trong mục này', 'Đóng trình đơn', 'Cài đặt'],
+  ['id', 'Bahasa Indonesia', 'Bahasa', 'Buka navigasi', 'Di bagian ini', 'Tutup menu', 'Instalasi'],
 ];
 
-const themeNames = ['Color theme', 'Тема оформления', 'Тема оформлення', 'Tema de color',
-  'Thème de couleur', 'Farbschema', 'カラーテーマ', '配色主题'];
+const themeNames = [
+  'Color theme', 'Тема оформления', 'Тема оформлення', 'Tema de color',
+  'Thème de couleur', 'Farbschema', 'カラーテーマ', '配色主题',
+  'Tema de cor', '색상 테마', '色彩主題', 'Motyw kolorystyczny',
+  'Tema cromatico', 'Renk teması', 'Chủ đề màu', 'Tema warna',
+];
 
 const query = '?ref=manual&tag=C%2B%2B&tag=verum';
 const hash = '#current-implementation';

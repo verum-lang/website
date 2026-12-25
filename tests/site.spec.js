@@ -9,11 +9,19 @@ const ALL_LOCALES = [
   { code: 'de', prefix: '/de', h1Home: 'Vom Skript', studioRegion: 'Interaktive Screenshot-Galerie von Verum Studio', partialBadge: 'teilweise', matrixRegion: 'Spezifikationsmatrix der Verum-Plattform' },
   { code: 'ja', prefix: '/ja', h1Home: 'スクリプトから', studioRegion: 'Verum Studio インタラクティブスクリーンショットギャラリー', partialBadge: '部分対応', matrixRegion: 'Verum プラットフォーム仕様マトリクス' },
   { code: 'zh', prefix: '/zh', h1Home: '从脚本', studioRegion: 'Verum Studio 交互式截图展示', partialBadge: '部分覆盖', matrixRegion: 'Verum 平台架构规范矩阵' },
+  { code: 'pt-br', prefix: '/pt-br', h1Home: 'De scripts', studioRegion: 'Galeria interativa de capturas do Verum Studio', partialBadge: 'parcial', matrixRegion: 'Matriz de especificação da plataforma Verum' },
+  { code: 'ko', prefix: '/ko', h1Home: '스크립트에서', studioRegion: 'Verum Studio 대화형 스크린샷 갤러리', partialBadge: '부분 지원', matrixRegion: 'Verum 플랫폼 사양 매트릭스' },
+  { code: 'zh-tw', prefix: '/zh-tw', h1Home: '從指令碼', studioRegion: 'Verum Studio 互動式螢幕截圖展示', partialBadge: '部分覆蓋', matrixRegion: 'Verum 平台架構規範矩陣' },
+  { code: 'pl', prefix: '/pl', h1Home: 'Od skryptu', studioRegion: 'Interaktywna galeria zrzutów ekranu Verum Studio', partialBadge: 'częściowe', matrixRegion: 'Macierz specyfikacji platformy Verum' },
+  { code: 'it', prefix: '/it', h1Home: 'Dallo script', studioRegion: 'Galleria interattiva di schermate di Verum Studio', partialBadge: 'parziale', matrixRegion: 'Matrice di specifica della piattaforma Verum' },
+  { code: 'tr', prefix: '/tr', h1Home: 'Betikten', studioRegion: 'Verum Studio etkileşimli ekran görüntüsü galerisi', partialBadge: 'kısmi', matrixRegion: 'Verum platformu belirtim matrisi' },
+  { code: 'vi', prefix: '/vi', h1Home: 'Từ tập lệnh', studioRegion: 'Thư viện ảnh chụp màn hình tương tác Verum Studio', partialBadge: 'một phần', matrixRegion: 'Ma trận đặc tả nền tảng Verum' },
+  { code: 'id', prefix: '/id', h1Home: 'Dari skrip', studioRegion: 'Galeri tangkapan layar interaktif Verum Studio', partialBadge: 'parsial', matrixRegion: 'Matriks spesifikasi platform Verum' },
 ];
 
 async function chooseTheme(page, mode) {
-  await page.getByRole('button', { name: /^(?:Color theme|Тема оформления|Тема оформлення|Tema de color|Thème de couleur|Farbschema|カラーテーマ|配色主题):/ }).click();
-  await page.getByRole('menuitem', { name: new RegExp('^' + mode + '(?: · (?:current|текущая|поточна|actual|actuel|aktuell|現在|当前))?$') }).click();
+  await page.getByRole('button', { name: /^(?:Color theme|Тема оформления|Тема оформлення|Tema de color|Thème de couleur|Farbschema|カラーテーマ|配色主题|Tema de cor|색상 테마|色彩主題|Motyw kolorystyczny|Tema cromatico|Renk teması|Chủ đề màu|Tema warna):/ }).click();
+  await page.getByRole('menuitem', { name: new RegExp('^' + mode + '(?: · (?:current|текущая|поточна|actual|actuel|aktuell|現在|当前|atual|현재|目前|bieżący|attuale|geçerli|hiện tại|saat ini))?$') }).click();
   await expect(page.getByRole('menu')).toHaveCount(0);
 }
 
@@ -42,7 +50,7 @@ for (const width of [320, 768, 1440]) {
   }
 }
 
-test('all 8 locales render home, studio, intro, and conformance panels cleanly without overflow', async ({ page }) => {
+test('all 16 locales render home, studio, intro, and conformance panels cleanly without overflow', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -82,7 +90,7 @@ test('theme toggle switches Light, Dark, and System cleanly', async ({ page }) =
   await expect(page.locator('html')).toHaveAttribute('data-prism-color-scheme', 'dark');
 });
 
-test('locale switcher toggles across EN, UK, JA, ZH, RU preserving exact route and anchor', async ({ page }) => {
+test('locale switcher toggles across EN, UK, JA, ZH, PT-BR, KO, ZH-TW preserving exact route and anchor', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/docs/intro#current-implementation');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
@@ -103,6 +111,21 @@ test('locale switcher toggles across EN, UK, JA, ZH, RU preserving exact route a
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh');
 
   await page.getByRole('button', { name: '语言: ZH' }).click();
+  await page.getByRole('menuitem', { name: /Português \(BR\) \(PT-BR\)/ }).click();
+  await expect(page).toHaveURL(/\/pt-br\/docs\/intro\/?#current-implementation$/);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'pt-br');
+
+  await page.getByRole('button', { name: 'Idioma: PT-BR' }).click();
+  await page.getByRole('menuitem', { name: /한국어 \(KO\)/ }).click();
+  await expect(page).toHaveURL(/\/ko\/docs\/intro\/?#current-implementation$/);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
+
+  await page.getByRole('button', { name: '언어: KO' }).click();
+  await page.getByRole('menuitem', { name: /繁體中文 \(ZH-TW\)/ }).click();
+  await expect(page).toHaveURL(/\/zh-tw\/docs\/intro\/?#current-implementation$/);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'zh-tw');
+
+  await page.getByRole('button', { name: '語言: ZH-TW' }).click();
   await page.getByRole('menuitem', { name: /English \(EN\)/ }).click();
   await expect(page).toHaveURL(/\/docs\/intro\/?#current-implementation$/);
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');

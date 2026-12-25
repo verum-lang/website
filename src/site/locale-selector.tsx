@@ -46,7 +46,17 @@ export function LocaleSelector({ locale, hrefs, disabled = false }: LocaleSelect
         {...menuProps}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-        slotProps={{ list: { 'aria-label': strings.localeAria }, paper: { sx: { minWidth: 190 } } }}
+        slotProps={{
+          list: { 'aria-label': strings.localeAria },
+          paper: {
+            sx: {
+              minWidth: 190,
+              maxHeight: 'min(420px, 75dvh)',
+              bgcolor: 'var(--verum-surface)',
+              backgroundImage: 'none',
+            },
+          },
+        }}
       >
         {SUPPORTED_LOCALES.map((loc) => {
           const info = LOCALE_INFO[loc];

@@ -8,7 +8,10 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const checker = fileURLToPath(new URL('./check-routes.js', import.meta.url));
-const locales = ['en', 'ru', 'uk', 'es', 'fr', 'de', 'ja', 'zh'];
+const locales = [
+  'en', 'ru', 'uk', 'es', 'fr', 'de', 'ja', 'zh',
+  'pt-br', 'ko', 'zh-tw', 'pl', 'it', 'tr', 'vi', 'id',
+];
 const routes = [
   '/', '/404.html', '/studio', '/search', '/blog', '/blog/verum-examined',
   '/blog/architecture-as-types', '/blog/ai-agents-tests-and-proofs', '/docs/intro',
@@ -32,8 +35,8 @@ function fixture(t, mutateTitles = () => {}) {
   write('img/social-card.png', card);
   write(cardPath, card);
   const image = 'https://verum-lang.org/' + cardPath;
-  write('CNAME', 'verum-lang.org');
-  write('.nojekyll');
+  write('_headers', '/*\n  X-Content-Type-Options: nosniff\n');
+  write('_redirects', '/pt /pt-br/ 301\n');
   for (const name of ['workspace', 'proof', 'diagnostics', 'architecture', 'commands']) {
     for (const theme of ['dark', 'light']) {
       write(`img/studio/${name}-${theme}.png`);
@@ -52,6 +55,7 @@ function fixture(t, mutateTitles = () => {}) {
     write('pagefind/' + file, JSON.stringify({ path: name, digest: hash, index }));
   }
 
+  const titleFiles = new Map();
   for (const code of locales) {
     const rows = routes.map(route => {
       const path = (code === 'en' ? '' : '/' + code) + route;
@@ -60,7 +64,10 @@ function fixture(t, mutateTitles = () => {}) {
     mutateTitles(code, rows);
     const bytes = JSON.stringify(rows);
     const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 16);
-    write(`pagefind/lumen-titles.${code}.${hash}.json`, bytes);
+    const [tag] = Intl.getCanonicalLocales(code);
+    const path = `pagefind/lumen-titles.${tag}.${hash}.json`;
+    titleFiles.set(code, path);
+    write(path, bytes);
   }
   for (const route of routes) {
     const path = (code) => code === 'en' || code === 'x-default' ? route : '/' + code + (route === '/' ? '' : route);
@@ -87,7 +94,9 @@ function fixture(t, mutateTitles = () => {}) {
   }
 
   return {
+    titleFiles,
     write,
+    remove: (path) => rmSync(join(dir, path), { force: true }),
     read: (path) => readFileSync(join(dir, path), 'utf8'),
     check: () => spawnSync(process.execPath, [checker], {
       env: { ...process.env, LUMEN_OUT_DIR: dir },
@@ -100,7 +109,7 @@ test('checks every translated route, heading and local anchor, including forward
   const { read, write, check } = fixture(t);
   const pristine = check();
   assert.equal(pristine.status, 0, pristine.stderr);
-  assert.match(pristine.stdout, /128 generated pages/);
+  assert.match(pristine.stdout, /256 generated pages/);
 
   const path = 'fr/docs/intro/index.html';
   write(path, read(path)
@@ -129,14 +138,34 @@ test('rejects incomplete, extra and mismatched Pagefind language counts', (t) =>
   const { languages } = JSON.parse(read(path));
   languages.es.page_count--;
   delete languages.ja;
-  languages.it = { page_count: 1 };
+  languages.sv = { page_count: 1 };
   write(path, JSON.stringify({ languages }));
   const bad = check();
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /Pagefind es: expected 16 indexed pages, got 15/);
   assert.match(bad.stderr, /Pagefind ja: expected 16 indexed pages, got none/);
-  assert.match(bad.stderr, /Unexpected Pagefind language: it/);
+  assert.match(bad.stderr, /Unexpected Pagefind language: sv/);
 });
+
+for (const [locale, tag] of [['pt-br', 'pt-BR'], ['zh-tw', 'zh-TW']]) {
+  test(`requires one title index with canonical tag ${tag}`, (t) => {
+    const { titleFiles, read, write, remove, check } = fixture(t);
+    const original = titleFiles.get(locale);
+    assert.ok(original.startsWith('pagefind/lumen-titles.' + tag + '.'));
+    const bytes = read(original);
+    const duplicate = `pagefind/lumen-titles.${locale}.0000000000000000.json`;
+    write(duplicate, bytes);
+    const both = check();
+    assert.equal(both.status, 1);
+    assert.ok(both.stderr.includes(`Expected one title index for ${locale}, got 2`));
+    remove(duplicate);
+    remove(original);
+    write(original.toLowerCase(), bytes);
+    const wrongCase = check();
+    assert.equal(wrongCase.status, 1);
+    assert.ok(wrongCase.stderr.includes('Expected title index tag ' + tag));
+  });
+}
 
 test('rejects duplicate, empty and cross-language titles even with correct counts', (t) => {
   const { check } = fixture(t, (code, rows) => {
@@ -152,19 +181,21 @@ test('rejects duplicate, empty and cross-language titles even with correct count
   assert.match(bad.stderr, /Missing 1 title destination\(s\) for uk/);
 });
 
-test('uses the real Pages directory URL for relative links and checks canonical hosts', (t) => {
-  const { read, write, check } = fixture(t);
-  const file = 'ru/docs/intro/index.html';
-  write('ru/docs/intro/detail.png', 'png');
+test('uses the real Pages directory URL for relative links, checks canonical hosts and Cloudflare Pages config files', (t) => {
+  const { read, write, remove, check } = fixture(t);
+  const file = 'pt-br/docs/intro/index.html';
+  write('pt-br/docs/intro/detail.png', 'png');
   write(file, read(file).replace('</body>', '<img src="detail.png"></body>'));
   const good = check();
   assert.equal(good.status, 0, good.stderr);
-  write('CNAME', 'wrong.example');
+  remove('_headers');
+  remove('_redirects');
   write(file, read(file).replace('rel="canonical" href="https://verum-lang.org', 'rel="canonical" href="https://wrong.example'));
   const bad = check();
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /incorrect canonical URL/);
-  assert.match(bad.stderr, /CNAME does not match/);
+  assert.match(bad.stderr, /Missing Cloudflare Pages artifact file: _headers/);
+  assert.match(bad.stderr, /Missing Cloudflare Pages artifact file: _redirects/);
 });
 
 test('rejects a previous Japanese segmentation table even if language counts are unchanged', (t) => {

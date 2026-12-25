@@ -3,14 +3,14 @@ import { expect, test } from '@playwright/test';
 test('SSR head exposes canonical alternates, icons and styles without client JavaScript', async ({ browser }) => {
   const page = await browser.newPage({ javaScriptEnabled: false });
   try {
-    for (const path of ['/', '/ru/docs/intro/', '/zh/studio/', '/ja/404.html']) {
+    for (const path of ['/', '/ru/docs/intro/', '/zh/studio/', '/ja/404.html', '/pt-br/docs/intro/', '/ko/docs/intro/', '/zh-tw/studio/']) {
       const response = await page.goto(path);
       expect(response.ok(), path).toBe(true);
       const head = page.locator('head');
       const canonical = await head.locator('link[rel="canonical"]').getAttribute('href');
       expect(new URL(canonical).pathname).toBe(path);
       const alternatives = head.locator('link[rel="alternate"][hreflang]');
-      await expect(alternatives).toHaveCount(9);
+      await expect(alternatives).toHaveCount(17);
       const current = await page.locator('html').getAttribute('lang');
       await expect(head.locator('link[hreflang="' + current + '"]')).toHaveAttribute('href', canonical);
       await expect(head.locator('link[rel="icon"][type="image/svg+xml"]')).toHaveCount(1);

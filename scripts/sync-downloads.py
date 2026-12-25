@@ -99,6 +99,69 @@ COPY = {
         "请下载压缩包及其 SHA-256 文件，然后[校验并解压](#dev-builds-rolling-release)。",
         "实验性支持",
     ),
+    "pt-br": Copy(
+        "Downloads estáveis",
+        "Ainda não há downloads verificados de uma versão estável listados aqui. "
+        "Experimente uma [compilação dev](#quick-install-30-seconds) ou [compile a partir do código-fonte](#build-from-source).",
+        "Antes de extrair o arquivo, compare seu SHA-256 com [SHA256SUMS]({sums}).",
+        "Baixe o arquivo e o respectivo arquivo SHA-256 e, em seguida, [verifique e extraia o arquivo](#dev-builds-rolling-release).",
+        "experimental",
+    ),
+    "ko": Copy(
+        "안정 버전 다운로드",
+        "이 페이지에는 아직 검증된 안정 버전 다운로드가 없습니다. "
+        "[개발 빌드](#quick-install-30-seconds)를 사용하거나 [소스에서 빌드](#build-from-source)하세요.",
+        "아카이브를 압축 해제하기 전에 SHA-256 값을 [SHA256SUMS]({sums})와 비교하세요.",
+        "아카이브와 해당 SHA-256 파일을 다운로드한 뒤 [아카이브를 검증하고 압축을 해제](#dev-builds-rolling-release)하세요.",
+        "실험적 지원",
+    ),
+    "zh-tw": Copy(
+        "穩定版下載",
+        "本頁尚未列出經過驗證的穩定版下載。你可以試用[開發版建置](#quick-install-30-seconds)或[從原始碼建置](#build-from-source)。",
+        "解壓縮前，請將壓縮檔的 SHA-256 與 [SHA256SUMS]({sums}) 中的雜湊值核對。",
+        "請下載壓縮檔及其 SHA-256 檔案，然後[驗證並解壓縮檔案](#dev-builds-rolling-release)。",
+        "實驗性支援",
+    ),
+    "pl": Copy(
+        "Wersja stabilna",
+        "Na tej stronie nie ma jeszcze zweryfikowanych archiwów wersji stabilnej. "
+        "Możesz zainstalować [kompilację dev](#quick-install-30-seconds) lub [zbudować Verum ze źródeł](#build-from-source).",
+        "Przed rozpakowaniem archiwum porównaj jego sumę SHA-256 z wpisem w [SHA256SUMS]({sums}).",
+        "Pobierz archiwum i jego plik SHA-256, a następnie [zweryfikuj i rozpakuj archiwum](#dev-builds-rolling-release).",
+        "wsparcie eksperymentalne",
+    ),
+    "it": Copy(
+        "Download stabili",
+        "Su questa pagina non è ancora elencato alcun download verificato di una versione stabile. "
+        "Puoi provare una [build dev](#quick-install-30-seconds) oppure [compilare dai sorgenti](#build-from-source).",
+        "Prima di estrarre l’archivio, confronta il suo SHA-256 con [SHA256SUMS]({sums}).",
+        "Scarica l’archivio e il relativo file SHA-256, quindi [verifica ed estrai l’archivio](#dev-builds-rolling-release).",
+        "sperimentale",
+    ),
+    "tr": Copy(
+        "Kararlı sürümler",
+        "Bu sayfada henüz doğrulanmış bir kararlı sürüm arşivi listelenmemektedir. "
+        "Bir [dev derlemesini](#quick-install-30-seconds) deneyebilir veya [kaynak koddan derleyebilirsiniz](#build-from-source).",
+        "Arşivi çıkarmadan önce SHA-256 değerini [SHA256SUMS]({sums}) ile karşılaştırın.",
+        "Arşivi ve SHA-256 dosyasını indirin, ardından [arşivi doğrulayıp çıkarın](#dev-builds-rolling-release).",
+        "deneysel",
+    ),
+    "vi": Copy(
+        "Bản tải xuống ổn định",
+        "Trang này hiện chưa có bản tải xuống ổn định nào được xác minh. "
+        "Hãy thử [bản dựng dev](#quick-install-30-seconds) hoặc [biên dịch từ mã nguồn](#build-from-source).",
+        "Trước khi giải nén tệp lưu trữ, hãy đối chiếu mã SHA-256 của tệp với [SHA256SUMS]({sums}).",
+        "Tải xuống tệp lưu trữ cùng tệp SHA-256 tương ứng, sau đó [xác minh và giải nén tệp lưu trữ](#dev-builds-rolling-release).",
+        "thử nghiệm",
+    ),
+    "id": Copy(
+        "Unduhan stabil",
+        "Belum ada unduhan versi stabil terverifikasi yang tercantum di sini. "
+        "Coba [build dev](#quick-install-30-seconds) atau [bangun dari kode sumber](#build-from-source).",
+        "Sebelum mengekstrak arsip, bandingkan SHA-256 arsip dengan [SHA256SUMS]({sums}).",
+        "Unduh arsip beserta berkas SHA-256-nya, lalu [verifikasi dan ekstrak arsip](#dev-builds-rolling-release).",
+        "eksperimental",
+    ),
 }
 
 
@@ -252,7 +315,7 @@ def section(lang, snapshot):
     for triple, label in HOSTS.items():
         row = rows[triple]
         size = f"{row['bytes'] / (1024 * 1024):.1f}"
-        if lang in ("ru", "uk", "de", "es", "fr"):
+        if lang in ("ru", "uk", "de", "es", "fr", "pt-br", "pl", "it", "tr", "vi", "id"):
             size = size.replace(".", ",")
         note = f" · {copy.experimental}" if row["experimental"] else ""
         url = f"{base}/{row['filename']}"

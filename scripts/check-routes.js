@@ -7,7 +7,10 @@ import { resolve, relative, join } from 'node:path';
 const root = resolve(import.meta.dirname, '..');
 const output = resolve(root, process.env.LUMEN_OUT_DIR || 'build');
 const origin = 'https://verum-lang.org';
-const TRANSLATED_LOCALES = ['ru', 'uk', 'es', 'fr', 'de', 'ja', 'zh'];
+const TRANSLATED_LOCALES = [
+  'ru', 'uk', 'es', 'fr', 'de', 'ja', 'zh',
+  'pt-br', 'ko', 'zh-tw', 'pl', 'it', 'tr', 'vi', 'id',
+];
 const locales = ['en', ...TRANSLATED_LOCALES];
 const alternateLanguages = [...locales, 'x-default'];
 const pages = new Map();
@@ -42,7 +45,7 @@ function scan(dir) {
       if (subdirs.has(stem) && !existsSync(join(dir, stem, 'index.html'))) {
         collisions++;
         fail(
-          `GitHub Pages directory collision: ${relative(output, file)} collides with directory ${relative(output, join(dir, stem))}/ (missing index.html)`,
+          `Pages directory collision: ${relative(output, file)} collides with directory ${relative(output, join(dir, stem))}/ (missing index.html)`,
         );
       }
       const path = relative(output, file).replace(/\\/g, '/');
@@ -85,8 +88,8 @@ for (const route of enRequiredRoutes) {
 }
 
 const requiredFiles = [
-  'CNAME',
-  '.nojekyll',
+  '_headers',
+  '_redirects',
   '404.html',
   'index.html',
   'blog/index.html',
@@ -94,13 +97,8 @@ const requiredFiles = [
 ];
 for (const requiredFile of requiredFiles) {
   if (!existsSync(join(output, requiredFile))) {
-    fail(`Missing GitHub Pages artifact file: ${requiredFile}`);
+    fail(`Missing Cloudflare Pages artifact file: ${requiredFile}`);
   }
-}
-
-const cname = join(output, 'CNAME');
-if (existsSync(cname) && readFileSync(cname, 'utf8').trim() !== new URL(origin).hostname) {
-  fail('CNAME does not match the canonical site origin ' + origin);
 }
 
 const studioNames = ['workspace', 'proof', 'diagnostics', 'architecture', 'commands'];
@@ -288,11 +286,15 @@ for (const { route, path, anchor } of crossPageAnchors) {
 // A full Pagefind index can still coexist with a missing or stale title
 // index. Check the exact destinations, not only the number of rows.
 function checkTitles(locale, files) {
-  const names = files.filter(name => name.startsWith('lumen-titles.' + locale + '.'));
+  // Lumen uses canonical language tags for titles. Count case variants
+  // together so a stale lowercase file cannot coexist with a regional index.
+  const [tag] = Intl.getCanonicalLocales(locale);
+  const names = files.filter(name => name.toLowerCase().startsWith('lumen-titles.' + locale + '.'));
   if (names.length !== 1) return fail(`Expected one title index for ${locale}, got ${names.length}`);
+  if (!names[0].startsWith('lumen-titles.' + tag + '.')) return fail('Expected title index tag ' + tag);
   const bytes = readFileSync(join(output, 'pagefind', names[0]));
   const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 16);
-  if (names[0] !== `lumen-titles.${locale}.${hash}.json`) fail(`Incorrect title index hash for ${locale}`);
+  if (names[0] !== `lumen-titles.${tag}.${hash}.json`) fail(`Incorrect title index hash for ${locale}`);
   const pending = new Set();
   for (const [route, page] of pages) {
     if (page.locale !== locale) continue;

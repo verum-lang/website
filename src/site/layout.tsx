@@ -4,8 +4,8 @@ import { renderCodeBlockHtml } from '@omnitron-dev/lumen-ast';
 import { PrismProvider, PrismThemeScript } from '@omnitron-dev/prism/core';
 import { Link } from '@omnitron-dev/prism/ui';
 import { Breadcrumbs } from '@omnitron-dev/prism/components/breadcrumbs';
-import { SectionIndex, sectionEntries } from './sidebar.tsx';
-import { ArticleFeed } from '@omnitron-dev/lumen-ui/blocks';
+import { SectionIndex, sectionSize } from './sidebar.tsx';
+import { ArticleFeed, type ArticleFeedLabels } from '@omnitron-dev/lumen-ui/blocks';
 import { blogPosts } from './blog.ts';
 import { DocLayout, DocSectionNav, DocPagination, staticPageLinkProps } from '@omnitron-dev/lumen-ui/layout';
 import type { LumenPageLayoutProps, LumenSidebarItem } from '@omnitron-dev/lumen';
@@ -104,6 +104,62 @@ const FOOTER_LABELS_BY_LOCALE: Record<
     platform: ['验证概览', '架构即类型', '编译流水线', '无 libc AOT', '可信证明内核'],
     tools: ['Verum Studio', 'Studio 使用手册', 'CLI 参考', '语法规范 (EBNF)', '博客与文章', 'GitHub 源码 ↗'],
   },
+  'pt-br': {
+    groups: ['Aprender', 'Linguagem e biblioteca', 'Verificação e arquitetura', 'Ferramentas e referência'],
+    learn: ['Introdução', 'Instalação', 'Tour pela linguagem', 'Tutoriais', 'Livro de receitas'],
+    language: ['Sintaxe e tipos', 'Tipos de refinamento', 'Memória e CBGR', 'Sistema de contextos', 'Biblioteca padrão'],
+    platform: ['Visão geral da verificação', 'Arquitetura como tipos', 'Pipeline de compilação', 'AOT sem libc', 'Núcleo confiável'],
+    tools: ['Verum Studio', 'Manual do Studio', 'Referência CLI', 'Gramática (EBNF)', 'Blog e ensaios', 'Código no GitHub ↗'],
+  },
+  ko: {
+    groups: ['학습', '언어와 표준 라이브러리', '검증과 아키텍처', '도구와 레퍼런스'],
+    learn: ['소개', '설치', '언어 둘러보기', '튜토리얼', '쿡북'],
+    language: ['문법과 타입', '정제 타입', '메모리와 CBGR', '컨텍스트 시스템', '표준 라이브러리'],
+    platform: ['검증 개요', '타입으로서의 아키텍처', '컴파일 파이프라인', 'No-libc AOT', '신뢰 커널'],
+    tools: ['Verum Studio', 'Studio 매뉴얼', 'CLI 레퍼런스', '문법 (EBNF)', '블로그와 에세이', 'GitHub 소스 ↗'],
+  },
+  'zh-tw': {
+    groups: ['學習指南', '語言與標準函式庫', '驗證與架構', '工具與參考'],
+    learn: ['簡介', '安裝', '語言導覽', '教學課程', '實戰手冊'],
+    language: ['語法與型別', '精化型別', '記憶體與 CBGR', '上下文系統', '標準函式庫'],
+    platform: ['驗證概覽', '架構即型別', '編譯管線', '無 libc AOT', '可信核心'],
+    tools: ['Verum Studio', 'Studio 手冊', 'CLI 參考', '語法規範 (EBNF)', '部落格與文章', 'GitHub 原始碼 ↗'],
+  },
+  pl: {
+    groups: ['Nauka', 'Język i biblioteka', 'Weryfikacja i architektura', 'Narzędzia i dokumentacja'],
+    learn: ['Wprowadzenie', 'Instalacja', 'Przewodnik po języku', 'Samouczki', 'Zbiór przepisów'],
+    language: ['Składnia i typy', 'Typy rafinowane', 'Pamięć i CBGR', 'System kontekstów', 'Biblioteka standardowa'],
+    platform: ['Przegląd weryfikacji', 'Architektura jako typy', 'Potok kompilacji', 'AOT bez libc', 'Zaufane jądro'],
+    tools: ['Verum Studio', 'Podręcznik Studio', 'Dokumentacja CLI', 'Gramatyka (EBNF)', 'Blog i eseje', 'Kod na GitHubie ↗'],
+  },
+  it: {
+    groups: ['Impara', 'Linguaggio e libreria', 'Verifica e architettura', 'Strumenti e riferimento'],
+    learn: ['Introduzione', 'Installazione', 'Tour del linguaggio', 'Tutorial', 'Ricettario'],
+    language: ['Sintassi e tipi', 'Tipi di raffinamento', 'Memoria e CBGR', 'Sistema di contesti', 'Libreria standard'],
+    platform: ['Panoramica verifica', 'Architettura come tipi', 'Pipeline di compilazione', 'AOT senza libc', 'Kernel fidato'],
+    tools: ['Verum Studio', 'Manuale Studio', 'Riferimento CLI', 'Grammatica (EBNF)', 'Blog e saggi', 'Codice su GitHub ↗'],
+  },
+  tr: {
+    groups: ['Öğren', 'Dil ve standart kütüphane', 'Doğrulama ve mimari', 'Araçlar ve başvuru'],
+    learn: ['Giriş', 'Kurulum', 'Dil turu', 'Eğitimler', 'Tarif kitabı'],
+    language: ['Sözdizimi ve tipler', 'İnceltme tipleri', 'Bellek ve CBGR', 'Bağlam sistemi', 'Standart kütüphane'],
+    platform: ['Doğrulama özeti', 'Tipler olarak mimari', 'Derleme hattı', 'libc’siz AOT', 'Güvenilir çekirdek'],
+    tools: ['Verum Studio', 'Studio kılavuzu', 'CLI başvurusu', 'Dilbilgisi (EBNF)', 'Blog ve makaleler', 'GitHub’da kaynak kod ↗'],
+  },
+  vi: {
+    groups: ['Học tập', 'Ngôn ngữ & thư viện', 'Kiểm chứng & kiến trúc', 'Công cụ & tham chiếu'],
+    learn: ['Giới thiệu', 'Cài đặt', 'Khám phá ngôn ngữ', 'Hướng dẫn', 'Sổ tay mẫu'],
+    language: ['Cú pháp & kiểu dữ liệu', 'Kiểu tinh chỉnh', 'Bộ nhớ & CBGR', 'Hệ thống ngữ cảnh', 'Thư viện chuẩn'],
+    platform: ['Tổng quan kiểm chứng', 'Kiến trúc dưới dạng kiểu', 'Quy trình biên dịch', 'AOT không libc', 'Nhân tin cậy'],
+    tools: ['Verum Studio', 'Sổ tay Studio', 'Tham chiếu CLI', 'Ngữ pháp (EBNF)', 'Blog & bài viết', 'Mã nguồn trên GitHub ↗'],
+  },
+  id: {
+    groups: ['Belajar', 'Bahasa & Pustaka', 'Verifikasi & Arsitektur', 'Alat & Referensi'],
+    learn: ['Pengantar', 'Instalasi', 'Tur bahasa', 'Tutorial', 'Resep kode'],
+    language: ['Sintaks & tipe', 'Tipe penyempurnaan', 'Memori & CBGR', 'Sistem konteks', 'Pustaka standar'],
+    platform: ['Ringkasan verifikasi', 'Arsitektur sebagai tipe', 'Alur kompilasi', 'AOT tanpa libc', 'Kernel tepercaya'],
+    tools: ['Verum Studio', 'Panduan Studio', 'Referensi CLI', 'Tata bahasa (EBNF)', 'Blog & esai', 'Kode di GitHub ↗'],
+  },
 };
 
 function buildFooterGroups(locale: SiteLocale): readonly FooterGroup[] {
@@ -158,7 +214,18 @@ function buildFooterGroups(locale: SiteLocale): readonly FooterGroup[] {
   ];
 }
 
-const LOCALE_SIDEBAR_PREFIX_RE = /^(?:ru|uk|es|fr|de|ja|zh)-/;
+const ARTICLE_FEED_LABELS: Partial<Record<SiteLocale, Partial<ArticleFeedLabels>>> = {
+  'pt-br': { feed: 'Artigos', featured: 'Artigo mais recente', authors: 'Autores', tags: 'Tags' },
+  ko: { feed: '아티클', featured: '최신 글', authors: '작성자', tags: '태그' },
+  'zh-tw': { feed: '文章', featured: '最新文章', authors: '作者', tags: '標籤' },
+  pl: { feed: 'Artykuły', featured: 'Najnowszy artykuł', authors: 'Autorzy', tags: 'Tagi' },
+  it: { feed: 'Articoli', featured: 'Ultimo articolo', authors: 'Autori', tags: 'Tag' },
+  tr: { feed: 'Makaleler', featured: 'En son makale', authors: 'Yazarlar', tags: 'Etiketler' },
+  vi: { feed: 'Bài viết', featured: 'Bài viết mới nhất', authors: 'Tác giả', tags: 'Thẻ' },
+  id: { feed: 'Artikel', featured: 'Artikel terbaru', authors: 'Penulis', tags: 'Tag' },
+};
+
+const LOCALE_SIDEBAR_PREFIX_RE = /^(?:pt-br|zh-tw|ru|uk|es|fr|de|ja|zh|ko|pl|it|tr|vi|id)-/;
 
 export function SiteLayout({ children, document: doc, documents, config }: LumenPageLayoutProps) {
   if (!doc.routePath) throw new Error(`Page document has no public route: ${doc.id}`);
@@ -180,9 +247,8 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
 
   // Match only sidebars belonging to the active locale.
   const group = Object.entries(config.sidebars).find(([name, items]) => {
-    const matchesLocale =
-      locale === 'en' ? !LOCALE_SIDEBAR_PREFIX_RE.test(name) : name.startsWith(`${locale}-`);
-    return matchesLocale && contains(items);
+    const sidebarLocale = name.match(LOCALE_SIDEBAR_PREFIX_RE)?.[0].slice(0, -1) ?? 'en';
+    return sidebarLocale === locale && contains(items);
   });
   const items = group?.[1] ?? [];
   const isHome = doc.frontmatter?.layout === 'home';
@@ -199,12 +265,12 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
 
   const headings = (doc.headers ?? [])
     .filter((h) => h.depth === 2 || h.depth === 3)
-    .map((h) => ({ ...h, level: h.depth }));
+    .map(({ id, title, depth }) => ({ id, title, level: depth }));
   const section = sections.find((entry) => entry.id === group?.[0]);
   const overviewHeadings = headings.filter((heading) => heading.level === 2);
   const navigationTitle = section?.label ?? strings.documentationLabel;
   const { navigation, pagination, parents } = documentNavigation(items, byId, byRoute, doc.id, navigationTitle, locale);
-  const sidebarProps = { entries: sectionEntries(navigation), activePath: doc.routePath, title: navigationTitle, locale };
+  const sidebarProps = { activePath: doc.routePath, title: navigationTitle, locale };
   const location = {
     currentPath: doc.routePath,
     sectionId: section?.id ?? null,
@@ -265,7 +331,7 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
   // The image path changes with its bytes. Social clients can keep a
   // preview image cached even after refreshing the document itself.
   const card = siteUrl + '/img/social-card.bce44de7585c884c.png';
-  const cardAlt = {
+  const cardAlt = ({
     en: 'Verum logo. A platform for verifiable systems.',
     ru: 'Логотип Verum. Платформа для верифицируемых систем.',
     uk: 'Логотип Verum. Платформа для систем, які можна верифікувати.',
@@ -274,7 +340,15 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
     de: 'Verum-Logo. Eine Plattform für verifizierbare Systeme.',
     ja: 'Verum のロゴ。検証可能なシステムのためのプラットフォーム。',
     zh: 'Verum 标志。面向可验证系统的平台。',
-  }[locale];
+    'pt-br': 'Logotipo do Verum. Uma plataforma para sistemas verificáveis.',
+    ko: 'Verum 로고. 검증 가능한 시스템을 위한 플랫폼.',
+    'zh-tw': 'Verum 標誌。面向可驗證系統的平台。',
+    pl: 'Logo Verum. Platforma dla systemów weryfikowalnych.',
+    it: 'Logo di Verum. Una piattaforma per sistemi verificabili.',
+    tr: 'Verum logosu. Doğrulanabilir sistemler için bir platform.',
+    vi: 'Biểu trưng Verum. Nền tảng dành cho các hệ thống có thể kiểm chứng.',
+    id: 'Logo Verum. Platform untuk sistem yang dapat diverifikasi.',
+  } satisfies Record<SiteLocale, string>)[locale];
 
   const alternateUrl = (path: string) => siteUrl + path;
   const homeLink = staticPageLinkProps(pageHref(homeHref), isHome ? 'page' : undefined, {
@@ -365,6 +439,7 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
             <ArticleFeed
               items={blogPosts(documents, locale)}
               locale={locale}
+              labels={ARTICLE_FEED_LABELS[locale]}
               featured="latest"
             />
             {pageExports}
@@ -386,11 +461,11 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
                       islandId="documentation-navigation"
                       component="SectionDrawer"
                       hydrate="load"
-                      props={sidebarProps}
+                      props={{ ...sidebarProps, size: sectionSize(navigation) }}
                     >
                       {null}
                     </PortalIslandHost>
-                    <SectionIndex {...sidebarProps} />
+                    <SectionIndex {...sidebarProps} items={navigation} />
                   </>
                 ) : undefined
               }

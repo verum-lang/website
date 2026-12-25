@@ -23,11 +23,15 @@ function fixture(change = () => {}) {
   for (const name of ['react.abcd.js', 'ssr.css', 'main.css', 'client.js']) add('assets/' + name);
   add('img/blog/logic.svg');
   const languages = {};
-  for (const lang of ['en', 'ru', 'uk', 'es', 'fr', 'de', 'ja', 'zh']) {
+  for (const lang of [
+    'en', 'ru', 'uk', 'es', 'fr', 'de', 'ja', 'zh',
+    'pt-br', 'ko', 'zh-tw', 'pl', 'it', 'tr', 'vi', 'id',
+  ]) {
     const prefix = lang === 'en' ? '' : lang + '/';
     for (const dir of ['', 'search/', 'docs/intro/', 'blog/', 'blog/logic/']) add(prefix + dir + 'index.html', html);
     add(prefix + 'blog.md');
-    add('pagefind/lumen-titles.' + lang + '.f1aa.json');
+    const [tag] = Intl.getCanonicalLocales(lang);
+    add('pagefind/lumen-titles.' + tag + '.f1aa.json');
     languages[lang] = { hash: lang + '_b32', wasm: lang === 'en' ? 'en' : null, page_count: 1 };
     add('pagefind/pagefind.' + lang + '_b32.pf_meta');
     for (const kind of ['index', 'fragment', 'filter']) {
@@ -70,8 +74,8 @@ test('waits for the published manifest and retries only unavailable or stale fil
       if (url === '/pagefind/pagefind.ja_b32.pf_meta') return new Response('', { status: 503 });
     }
   });
-  assert.equal(count, 101);
-  assert.equal(calls.size, 102);
+  assert.equal(count, 189);
+  assert.equal(calls.size, 190);
   assert.equal(calls.get('/assets/react.abcd.js'), 1);
   assert.equal(calls.get('/assets/client.js'), 1);
   assert.equal(calls.get('/assets/ssr.css'), 1);
@@ -91,6 +95,22 @@ test('rejects a corrupt title index even with a correct status and length', asyn
   await assert.rejects(verify(path => path.includes('lumen-titles.uk.')
     ? new Response('tampered' + path) : undefined), /lumen-titles.uk.*differs/);
 });
+
+for (const [locale, tag] of [['pt-br', 'pt-BR'], ['zh-tw', 'zh-TW']]) {
+  test(`checks the canonical ${tag} title index independently of lowercase Pagefind keys`, async () => {
+    const canonical = `pagefind/lumen-titles.${tag}.f1aa.json`;
+    const { verify, calls } = fixture();
+    await verify();
+    assert.equal(calls.get('/' + canonical), 1);
+    assert.equal(calls.get(`/pagefind/pagefind.${locale}_b32.pf_meta`), 1);
+    await assert.rejects(fixture((_, add) => add(canonical.toLowerCase())).verify(),
+      { message: 'Expected one title index for ' + locale });
+    await assert.rejects(fixture((files, add) => {
+      delete files[canonical];
+      add(canonical.toLowerCase());
+    }).verify(), { message: 'Expected title index tag ' + tag });
+  });
+}
 
 test('rejects missing or ambiguous indexes and missing localized routes', async () => {
   await assert.rejects(fixture(files => { delete files['pagefind/pagefind.de_b32.pf_meta']; }).verify(), /pagefind\.de_b32\.pf_meta/);
@@ -145,14 +165,19 @@ test('checks every published blog mirror, article and shared cover', async () =>
   const { verify, calls } = fixture();
   await verify();
   assert.equal(calls.get('/img/blog/logic.svg'), 1);
-  for (const locale of ['', 'ru/', 'uk/', 'es/', 'fr/', 'de/', 'ja/', 'zh/']) {
+  for (const locale of [
+    '', 'ru/', 'uk/', 'es/', 'fr/', 'de/', 'ja/', 'zh/',
+    'pt-br/', 'ko/', 'zh-tw/', 'pl/', 'it/', 'tr/', 'vi/', 'id/',
+  ]) {
     for (const route of ['blog/', 'blog.md', 'blog/logic/']) {
       assert.equal(calls.get('/' + locale + route), 1);
     }
   }
   await assert.rejects(fixture(files => { delete files['ja/blog/logic/index.html']; }).verify(),
     /Missing from release manifest: ja\/blog\/logic/);
-  for (const target of ['/de/blog/', '/fr/blog.md', '/ru/blog/logic/', '/img/blog/logic.svg']) {
+  await assert.rejects(fixture(files => { delete files['pt-br/blog/logic/index.html']; }).verify(),
+    /Missing from release manifest: pt-br\/blog\/logic/);
+  for (const target of ['/de/blog/', '/fr/blog.md', '/ru/blog/logic/', '/zh-tw/blog.md', '/img/blog/logic.svg']) {
     const stale = fixture();
     await assert.rejects(stale.verify(path => path === target ? new Response('old') : undefined),
       error => error.message.includes(target) && error.message.includes('differs'));

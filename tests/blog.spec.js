@@ -21,7 +21,7 @@ const postsByDate = readdirSync(directory).filter(name => name.endsWith('.md')).
   const { slug, publishedAt } = parseSafeFrontmatter(readFileSync(new URL(name, directory), 'utf8')).frontmatter;
   return { slug: slug.slice('/blog/'.length), publishedAt };
 }).sort(byPublication);
-const languages = ['en', 'ru', 'uk', 'es', 'fr', 'de', 'ja', 'zh'];
+const languages = ['en', 'ru', 'uk', 'es', 'fr', 'de', 'ja', 'zh', 'pt-br', 'ko', 'zh-tw', 'pl', 'it', 'tr', 'vi', 'id'];
 
 async function checkArticle(page, lang, route) {
   const response = await page.goto(route, { waitUntil: 'domcontentloaded' });
@@ -37,7 +37,7 @@ async function checkArticle(page, lang, route) {
     nodes.map((a) => new URL(a.href).pathname));
   const root = lang === 'en' ? '/' : '/' + lang + '/';
   for (const link of links) {
-    if (lang === 'en') expect(link).not.toMatch(/^\/(?:ru|uk|es|fr|de|ja|zh)\//);
+    if (lang === 'en') expect(link).not.toMatch(/^\/(?:pt-br|zh-tw|ru|uk|es|fr|de|ja|zh|ko|pl|it|tr|vi|id)\//);
     else expect(link, route).toMatch(new RegExp('^' + root));
   }
   for (const width of [320, 1440]) {

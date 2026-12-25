@@ -4,7 +4,10 @@ import { createHash } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
 
 const origin = 'https://verum-lang.org';
-const languages = ['en', 'ru', 'uk', 'es', 'fr', 'de', 'ja', 'zh'];
+const languages = [
+  'en', 'ru', 'uk', 'es', 'fr', 'de', 'ja', 'zh',
+  'pt-br', 'ko', 'zh-tw', 'pl', 'it', 'tr', 'vi', 'id',
+];
 const hash = (bytes, encoding) => createHash('sha256').update(bytes).digest(encoding);
 
 // Pages may report success before all edge caches serve the same generation.
@@ -90,8 +93,11 @@ export async function verifyPublication(expected, request = fetch, sleep = wait)
     if (!info?.hash?.startsWith(locale + '_')) throw new Error('Missing Pagefind metadata for ' + locale);
     targets.add('pagefind/pagefind.' + info.hash + '.pf_meta');
     targets.add('pagefind/wasm.' + (info.wasm || 'unknown') + '.pagefind');
-    const titles = files.filter(path => path.startsWith('pagefind/lumen-titles.' + locale + '.') && path.endsWith('.json'));
+    // Pagefind keys stay lowercase. Lumen names title indexes with canonical tags.
+    const [tag] = Intl.getCanonicalLocales(locale);
+    const titles = files.filter(path => path.toLowerCase().startsWith('pagefind/lumen-titles.' + locale + '.') && path.endsWith('.json'));
     if (titles.length !== 1) throw new Error('Expected one title index for ' + locale);
+    if (!titles[0].startsWith('pagefind/lumen-titles.' + tag + '.')) throw new Error('Expected title index tag ' + tag);
     targets.add(titles[0]);
 
     // A working title index can hide an unavailable full-text index.
@@ -120,5 +126,5 @@ export async function verifyPublication(expected, request = fetch, sleep = wait)
 
 if (import.meta.main) {
   const count = await verifyPublication(process.argv[2]);
-  console.log('Verified the published manifest and ' + count + ' files across eight languages on ' + origin);
+  console.log('Verified the published manifest and ' + count + ' files across 16 languages on ' + origin);
 }

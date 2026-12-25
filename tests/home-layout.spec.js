@@ -37,7 +37,7 @@ for (const width of [1440, 320]) {
     expect(Math.max(...starts) - Math.min(...starts)).toBeLessThanOrEqual(1);
   });
 }
-for (const locale of ['en', 'de', 'es', 'fr', 'ja', 'ru', 'uk', 'zh']) {
+for (const locale of ['en', 'ru', 'uk', 'es', 'fr', 'de', 'ja', 'zh', 'pt-br', 'ko', 'zh-tw', 'pl', 'it', 'tr', 'vi', 'id']) {
   test('home cards keep one shape and align translated content in ' + locale, async ({ page }) => {
     await page.goto(locale === 'en' ? '/' : '/' + locale + '/');
     await page.evaluate(() => document.fonts.ready);

@@ -14,6 +14,7 @@ import { ThemeSelector } from './theme-selector.tsx';
 import { LocaleSelector } from './locale-selector.tsx';
 import { MobileNavigation } from './navigation.tsx';
 import { resolveLocale, type SiteLocale } from './i18n.ts';
+import { SEARCH_MESSAGE_OVERRIDES } from './search-locales.ts';
 
 function SearchPage({ locale = 'en' }: { locale?: SiteLocale }) {
   return React.createElement(SearchTrigger, { full: true, locale });
@@ -32,7 +33,7 @@ const islands = {
   SectionDrawer,
   MobileNavigation,
   DocSectionNav,
-  MermaidDiagram: lazy(() => import('@omnitron-dev/lumen-ui').then(m => ({ default: m.MermaidDiagram }))),
+  MermaidDiagram: lazy(() => import('./mermaid-diagram.tsx').then(m => ({ default: m.MermaidDiagram }))),
   ThemeSelector,
   LocaleSelector,
   SearchTrigger,
@@ -82,6 +83,7 @@ function SiteClient() {
         returnFocusRef: headerButton,
         onClose: () => setSearchOpen(false),
         locale,
+        messages: SEARCH_MESSAGE_OVERRIDES[locale],
         pagefindLanguage: locale,
         debounceMs: 90,
         maxResults: 14,

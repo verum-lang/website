@@ -170,7 +170,11 @@ def self_test():
 def main():
     self_test()
     build = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / (os.environ.get('LUMEN_OUT_DIR') or 'build')
-    doc_roots = [build / 'docs'] + [build / loc / 'docs' for loc in ('ru', 'uk', 'es', 'fr', 'de', 'ja', 'zh')]
+    translated_locales = (
+        'ru', 'uk', 'es', 'fr', 'de', 'ja', 'zh',
+        'pt-br', 'ko', 'zh-tw', 'pl', 'it', 'tr', 'vi', 'id',
+    )
+    doc_roots = [build / 'docs'] + [build / loc / 'docs' for loc in translated_locales]
     files = sorted(p for root_dir in doc_roots if root_dir.exists() for p in root_dir.rglob('*.html'))
     if not files:
         print(f'FAIL: no rendered docs found in {build / "docs"}')

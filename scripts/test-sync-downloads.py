@@ -77,7 +77,11 @@ class Downloads(unittest.TestCase):
         self.snapshot = self.root / sync.SNAPSHOT
         self.snapshot.parent.mkdir(parents=True)
         self.guides = {}
-        for lang in ("en", "de", "es", "fr", "ja", "ru", "uk", "zh"):
+        self.expected_locales = (
+            "en", "ru", "uk", "es", "fr", "de", "ja", "zh",
+            "pt-br", "ko", "zh-tw", "pl", "it", "tr", "vi", "id",
+        )
+        for lang in self.expected_locales:
             guide = self.root / "docs" / (lang if lang != "en" else "") / "getting-started/installation.md"
             guide.parent.mkdir(parents=True)
             self.guides[lang] = guide
@@ -111,10 +115,14 @@ class Downloads(unittest.TestCase):
         self.assertEqual(self.apply(check=True), TAG)
         self.apply()
         self.assertEqual(self.state(), published)
+        self.assertEqual(set(sync.COPY), set(self.expected_locales))
+        self.assertEqual(len(sync.COPY), 16)
+        decimal_comma = {"ru", "uk", "de", "es", "fr", "pt-br", "pl", "it", "tr", "vi", "id"}
         for lang, guide in self.guides.items():
             text = guide.read_text(encoding="utf-8")
             self.assertIn("/releases/tag/dev", text)
             self.assertIn(sync.COPY[lang].experimental, text)
+            self.assertIn("0,0 MiB" if lang in decimal_comma else "0.0 MiB", text)
             for triple in TARGETS:
                 ext = ".zip" if "windows" in triple else ".tar.gz"
                 url = f"{BASE}/download/{TAG}/verum-{TAG}-{triple}{ext}"
@@ -253,7 +261,8 @@ class Downloads(unittest.TestCase):
 
     def test_detect_drift_before_writing_any_page(self):
         for lang, field in (("zh", b"stable-downloads"), ("ru", b"canonicalSha256"),
-                            ("en", b"Title"), ("uk", b"quick-install-30-seconds"), ("ja", b"build-from-source")):
+                            ("en", b"Title"), ("uk", b"quick-install-30-seconds"), ("ja", b"build-from-source"),
+                            ("pt-br", b"stable-downloads"), ("ko", b"canonicalSha256"), ("zh-tw", b"quick-install-30-seconds")):
             guide = self.guides[lang]
             original = guide.read_bytes()
             guide.write_bytes(original.replace(field, b"edited", 1))
