@@ -195,9 +195,9 @@ def report(entries: dict[str, int], max_files: int = PAID_MAX_FILES, *, staged: 
         )
     if len(entries) > FREE_MAX_FILES:
         print(
-            f'  note: {len(entries):,} files exceed the Cloudflare Pages Free plan limit '
-            f'({FREE_MAX_FILES:,}); Paid Cloudflare Pages + Wrangler v4 '
-            '(PAGES_WRANGLER_MAJOR_VERSION=4) is required'
+            f'  note: {len(entries):,} files exceed the Cloudflare Free plan limit '
+            f'({FREE_MAX_FILES:,}); Cloudflare Workers Paid (100,000 static assets) + '
+            'Wrangler >= 4.34 is required'
         )
 
 

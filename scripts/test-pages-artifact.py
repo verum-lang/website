@@ -149,12 +149,12 @@ class CloudflarePagesChecks(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'exceeding limit'):
             pages.stage_cloudflare(self.site, self.stage, max_files=count - 2)
 
-        # Exceeding FREE_MAX_FILES prints Paid + Wrangler v4 advisory without failing.
+        # Exceeding FREE_MAX_FILES prints Workers Paid + Wrangler advisory without failing.
         buf = io.StringIO()
         with patch.object(pages, 'FREE_MAX_FILES', count - 1), redirect_stdout(buf):
             pages.report(entries, max_files=count + 10, staged=True)
-        self.assertIn('Paid Cloudflare Pages', buf.getvalue())
-        self.assertIn('PAGES_WRANGLER_MAJOR_VERSION=4', buf.getvalue())
+        self.assertIn('Cloudflare Workers Paid', buf.getvalue())
+        self.assertIn('Wrangler >= 4.34', buf.getvalue())
 
     def test_overlapping_stage_directory_rejected(self):
         with self.assertRaisesRegex(ValueError, 'must not overlap'):

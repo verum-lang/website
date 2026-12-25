@@ -128,7 +128,7 @@ jobs:
           retention-days: 3
 
   deploy:
-    name: Deploy to Cloudflare Pages
+    name: Deploy to Cloudflare Workers Static Assets
     # Keep Cloudflare credentials isolated from build/test execution.
     if: >-
       !cancelled() && needs.build.result == 'success' &&
@@ -141,21 +141,26 @@ jobs:
       name: cloudflare-pages
       url: https://verum-lang.org
     steps:
-      - name: Download staged Cloudflare Pages output
+      - name: Check out Wrangler configuration
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+          sparse-checkout: wrangler.jsonc
+
+      - name: Download staged static site output
         uses: actions/download-artifact@v8.0.2
         with:
           name: cloudflare-pages-site
           path: build-cf
 
-      - name: Deploy verified site to Cloudflare Pages
+      - name: Deploy verified static site to Cloudflare Workers
         uses: cloudflare/wrangler-action@v3
-        env:
-          PAGES_WRANGLER_MAJOR_VERSION: '4'
         with:
           wranglerVersion: '4'
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy build-cf --project-name=${{ vars.CF_PAGES_PROJECT || 'verum-lang-website' }} --branch=main --commit-dirty=true
+          command: deploy --name=${{ vars.CF_WORKER_NAME || vars.CF_PAGES_PROJECT || 'verum-lang-website' }}
 
   verify-publication:
     name: Verify verum-lang.org in all 16 languages

@@ -1,5 +1,10 @@
 {
   "name": "verum-lang-website",
-  "pages_build_output_dir": "./build-cf",
-  "compatibility_date": "2025-12-01"
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./build-cf",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  }
 }
