@@ -1,0 +1,133 @@
+---
+sidebar_position: 4
+title: Klawiatura i mysz
+description: "Obsługa danych wejściowych na każdym poziomie — od dopasowania wzorców `KeyCode` po mysz SGR."
+locale: "pl"
+canonicalId: "stdlib/term/guides/keyboard-mouse"
+canonicalSha256: "458f6e5f83d9212a"
+slug: "/pl/docs/stdlib/term/guides/keyboard-mouse"
+---
+
+# Klawiatura i mysz {#keyboard-mouse}
+
+## Zdarzenia klawiatury {#key-events}
+
+Wejście z klawiatury trafia jako `Event.Key(ke)`. Odczytaj kod klawisza za pomocą
+`ke.code()` i sprawdź flagi modyfikatorów przy użyciu `ke.modifiers()`. Parser ANSI
+`InputParser` emituje `KeyEventKind.Press` dla rozpoznanych sekwencji klawiszy.
+
+### Dopasowanie wzorców {#matching}
+
+```verum
+match event {
+    Event.Key(ke) => match ke.code() {
+        KeyCode.Char('q') if ke.modifiers().is_empty() => quit(),
+        KeyCode.Char('s') if ke.modifiers().contains(Modifiers.CTRL) => save(),
+        KeyCode.Fn(5) => refresh(),        // wariant to `Fn`, a nie `F`
+        KeyCode.Escape | KeyCode.Char('q') => quit(),
+        _ => {}
+    },
+    _ => {}
+}
+```
+
+### Typowe wzorce {#common-patterns}
+
+* **Nawigacja w stylu Vima** — `KeyCode.Char('j') | KeyCode.Down` w jednej gałęzi.
+* **Globalne skróty klawiszowe** — przechwytuj przed rozdysponowaniem zależnym od trybu w `handle_event`:
+  ```verum
+  if let Event.Key(ke) = &event {
+      if ke.is_ctrl_c() { return Some(Msg.Quit); }
+  }
+  ```
+* **Przełączniki trybów** — przechowuj `Mode` w swoim modelu i dopasowuj po nim w pierwszej kolejności.
+
+## Zdarzenia myszy {#mouse-events}
+
+W trybie SGR raport myszy dociera jako `Event.Mouse(me)`. Parser
+konwertuje jednobazową kolumnę i wiersz terminala na pozycję opartą na indeksowaniu od zera.
+Użyj `me.kind()`, aby rozróżnić akcje przycisków, ruch oraz przewijanie kółkiem. Shift,
+Alt i Ctrl pozostają dostępne poprzez `me.modifiers()`.
+
+Warianty `MouseEventKind`:
+
+* `Down(button)` / `Up(button)` / `Drag(button)` gdzie `button: Left | Right | Middle`
+* `Moved` — wskaźnik nad terminalem bez wciśniętego przycisku
+* `ScrollUp` / `ScrollDown` / `ScrollLeft` / `ScrollRight`
+
+### Testowanie trafień {#hit-testing}
+
+```verum
+let r = some_widget_area;
+let (column, row) = me.position();
+if r.contains(column, row) {
+    // kliknięto wewnątrz widżetu
+}
+```
+
+### Obsługa przeciągania {#drag-handling}
+
+Utrzymuj flagę `dragging: Bool` w stanie i korzystaj z `Drag(button)`, dopóki jest
+ustawiona. Metoda `handle_mouse` widżetu `Split` demonstruje ten wzorzec.
+
+## Zdarzenia wklejania {#paste-events}
+
+Jeśli włączone jest wklejanie w nawiasach (domyślnie we frameworku aplikacji), cała
+wklejona zawartość dociera jako pojedyncze zdarzenie `Event.Paste(Text)` — nigdy nie jest
+przeplatana pojedynczymi naciśnięciami klawiszy. Ma to znaczenie przy polach na hasło oraz każdym
+wejściu podatnym na podszywanie się przez wklejanie (paste-spoofing).
+
+## Zdarzenia fokusu {#focus-events}
+
+`Event.FocusGained` / `Event.FocusLost` w terminalach obsługujących tryb 1004.
+Przydatne do:
+
+* wstrzymywania animacji / timerów, gdy okno znajduje się w tle
+* zapisywania znacznika „aktualnie edytowane” dla znaków zachęty powłoki
+* odświeżania danych, które mogły się zmienić w czasie utraty fokusu
+
+## Domyślne mechanizmy obsługi {#default-dispatchers}
+
+Widżety z wbudowaną obsługą klawiatury udostępniają `handle_key(ke)` zwracające
+`Bool`:
+
+| Widżet | Skróty klawiszowe |
+|---|---|
+| `TextInput` | Styl Emacsa (zob. [dokumentację API](../reference/api-widgets.md#textinput)) |
+| `TextArea` | Uproszczony styl Emacsa + Enter wstawia nowy wiersz |
+| `Dropdown` | Up/Down/PgUp/PgDn/Home/End/Enter/Esc/Backspace do wyszukiwania |
+| `Split` przez `SplitState.handle_resize_key` | Zmiana rozmiaru za pomocą Ctrl+Strzałka |
+
+Twoja funkcja `handle_event` powinna:
+
+1. Najpierw obsłużyć globalne skróty klawiszowe.
+2. Przekierować zdarzenie do `handle_key` widżetu posiadającego fokus.
+3. W razie braku dopasowania przejść do akcji na poziomie aplikacji.
+
+```verum
+fn handle_event(&self, event: Event) -> Maybe<Msg> {
+    let Event.Key(ke) = event else { return None; };
+
+    // Globalne
+    if ke.is_ctrl_c() { return Some(Msg.Quit); }
+
+    // Dla widżetu z fokusem
+    match self.focus {
+        FocusSearch => Some(Msg.SearchKey(ke)),
+        FocusList   => match ke.code() {
+            KeyCode.Up   => Some(Msg.ListUp),
+            KeyCode.Down => Some(Msg.ListDown),
+            _ => None,
+        },
+    }
+}
+```
+
+Następnie w `update`:
+
+```verum
+Msg.SearchKey(ke) => {
+    let _ = self.search.handle_key(ke);
+    none()
+}
+```

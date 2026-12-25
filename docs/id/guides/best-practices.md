@@ -1,0 +1,238 @@
+---
+sidebar_position: 3
+title: Praktik terbaik
+description: Pola yang menjadi konvergensi stdlib dan kode Verum produksi.
+locale: "id"
+canonicalId: "guides/best-practices"
+canonicalSha256: "d214b10ea179bef4"
+slug: "/id/docs/guides/best-practices"
+---
+
+# Praktik terbaik {#best-practices}
+
+Idiom dan prinsip pengorganisasian yang menjadi konvergensi bagi pengguna
+berpengalaman. Singkat, berpendirian tegas, disertai alasan.
+
+## Modelkan domain Anda, lalu data Anda {#model-your-domain-then-your-data}
+
+Verum memberi Anda tipe penyempurnaan, tipe jumlah, rekaman, dan newtype.
+Gunakan semuanya dalam urutan tersebut saat membentuk domain baru.
+
+1. **Tipe penyempurnaan** menangkap invarian: `Port is Int { 1..=65535 }`,
+   `NonEmpty<T> is List<T> { self.len() > 0 }`.
+2. **Tipe jumlah** menangkap alternatif yang harus ditangani secara menyeluruh:
+   `type Outcome is Success(Data) | Failure(Reason)`.
+3. **Rekaman** membundel field bernama: `type User is { id, name, email }`.
+4. **Newtype** membedakan tipe primitif yang identik secara struktural:
+   `type UserId is (Int) { self > 0 }`.
+
+Jangan langsung menggunakan `Int` / `Text` polos jika newtype dapat digunakan.
+
+## Jadikan keadaan tidak valid tidak dapat direpresentasikan {#make-invalid-states-unrepresentable}
+
+Kompilator hanya dapat mencegah kesalahan yang telah Anda nyatakan dalam tipe.
+Tukarkan pemeriksaan runtime defensif dengan pengkodean tingkat tipe:
+
+```verum
+// Lemah — setiap pemanggil harus ingat untuk memeriksa
+fn process(user: User, is_authenticated: Bool) { ... }
+
+// Kuat — tipe menyatakan bahwa pemeriksaan telah terjadi
+fn process(user: AuthenticatedUser) { ... }
+```
+
+## Jaga agar penyempurnaan tetap ringkas {#keep-refinements-small}
+
+Predikat yang singkat dan dapat diputuskan hanya memakan waktu milidetik bagi
+pemecah SMT; predikat yang kompleks dengan kuantor, manipulasi string, dan
+referensi lintas-parameter dapat memakan waktu detik. Jika sebuah penyempurnaan
+membesar, ekstraklah menjadi predikat pembantu murni yang bernama — ini menggunakan
+kembali fragmen bukti dan mempercepat pemecah.
+
+## Mulai dengan `@verify(static)`, tingkatkan jika sepadan {#start-with-verify-static-upgrade-where-it-pays}
+
+Setiap fungsi mendapatkan verifikasi statis secara gratis. Gunakan
+`@verify(formal)` pada fungsi-fungsi yang kontraknya benar-benar menalar
+tentang nilai. Gunakan `@verify(thorough)` untuk kode kritis-keselamatan:
+kriptografi, invarian protokol, kernel.
+
+## Utamakan konkurensi terstruktur {#prefer-structured-concurrency}
+
+Setiap `spawn` yang harus selesai sebelum pemanggil kembali seharusnya berada
+di dalam `nursery`. Tugas lepas-lalu-lupakan (penerbit metrik, perulangan yang
+berjalan lama) berada di bawah `Supervisor`. `spawn` polos hanya untuk pekerjaan
+sangat singkat bertipe "jalankan ini sekarang, kami tidak peduli hasilnya".
+
+## Jadikan konteks bagian dari tanda tangan tipe {#make-contexts-part-of-the-type-signature}
+
+Jika fungsi Anda menggunakan `Database`, nyatakanlah: `using [Database]`. Jangan
+menyembunyikannya di balik "konfigurasi global". Kompilator menyebarkan deklarasi
+tersebut melintasi `spawn` dan `.await`; pengujian dapat melakukan `provide`
+untuk mock tanpa kerangka mocking apa pun.
+
+Kelompokkan himpunan yang umum ke dalam `using Name = [...]`:
+
+```verum
+using WebRequest = [Database, Logger, Cache, Clock, Metrics];
+
+fn handle(req: Request) -> Response using [WebRequest] { ... }
+```
+
+## Utamakan `&T` dibanding `&checked T` dibanding `&unsafe T` {#prefer-t-to-checked-t-to-unsafe-t}
+
+- **Gunakan `&T` secara bawaan.** Analisis pelolosan (escape analysis) mempromosikan sebagian besar darinya.
+- **Minta `&checked T` secara eksplisit** ketika selisih 1,2–1,7 ns pun berarti dan
+  Anda ingin kompilator membuktikan bahwa pemeriksaan dapat dilewati.
+- **Gunakan `&unsafe T` hanya** saat Anda memerlukan FFI atau primitif; pasangkan
+  dengan komentar `// SAFETY: ...`.
+
+## Kembalikan `Result<T, E>`, teruskan dengan `?` {#return-result-propagate-with}
+
+Jangan melakukan panic pada galat yang dapat dipulihkan. Pustaka yang mengalami
+panic pada masukan tidak valid lebih sulit disusun daripada pustaka yang
+mengembalikan `Result`.
+
+## Gunakan enum galat bertipe untuk batas pustaka {#use-typed-error-enums-for-library-boundaries}
+
+```verum
+type ApiError is
+    | NotFound
+    | Unauthorized
+    | RateLimited { retry_after: Duration }
+    | Upstream(Error);
+```
+
+Pemanggil dapat melakukan `match` secara presisi; perubahan di hilir tidak merusak
+penanganan di sisi pemanggil.
+
+## Gunakan `Maybe` alih-alih nilai sentinel {#embrace-maybe-over-sentinel-values}
+
+`Maybe.None` lebih jelas daripada `-1`, `""`, atau `List.new()` sebagai nilai
+penampung sementara. Kompilator memaksa penanganan; nilai sentinel mudah membusuk.
+
+## Jaga agar fungsi tetap pendek; ekstrak tanpa ragu {#keep-functions-short-extract-ruthlessly}
+
+Tanda tangan tipe Verum yang eksplisit membuat fungsi panjang terasa menyulitkan.
+Itu adalah fitur — ia mendorong Anda menuju unit kecil yang dapat disusun.
+Usahakan fungsi dengan kontrak yang jelas; biarkan sistem tipe mendokumentasikannya.
+
+## Utamakan iterator daripada perulangan berbasis indeks {#prefer-iterators-to-index-based-loops}
+
+```verum
+// Jangan
+let mut i = 0;
+while i < xs.len() {
+    process(&xs[i]);
+    i += 1;
+}
+
+// Lakukan
+for x in xs.iter() {
+    process(x);
+}
+```
+
+Iterator dapat disusun, aman dari batas indeks, dan memungkinkan varian paralel /
+malas tanpa pemfaktoran ulang.
+
+## Tulis `@test` di dekat kode yang diuji {#write-test-near-the-code-under-test}
+
+Uji unit dengan `@test` berada di berkas yang sama dengan kode yang diuji (atau
+di berkas `_test.vr` yang berdampingan). Uji integrasi berada di `tests/`. Jangan
+menumpuk kode khusus pengujian di sumber utama tanpa gerbang `@cfg(test)`.
+
+```verum
+public fn parse_date(s: &Text) -> Result<Date, ParseError> { ... }
+
+@cfg(test)
+module tests {
+    @test fn parses_iso_8601() { ... }
+    @test fn rejects_invalid() { ... }
+}
+```
+
+## Uji properti untuk segala hal yang bersifat aljabar {#property-tests-for-anything-algebraic}
+
+```verum
+@property
+fn sort_is_idempotent(xs: List<Int>) {
+    assert_eq(xs.sorted().sorted(), xs.sorted());
+}
+
+@property
+fn reverse_reverse_is_identity(xs: List<Int>) {
+    assert_eq(xs.reversed().reversed(), xs);
+}
+```
+
+VCS Verum memiliki kerangka pengujian properti bawaan. Gunakan untuk invarian
+struktur data, uji bolak-balik (round-trip) pengurai, dan hal lain yang
+spesifikasinya berupa identitas matematis.
+
+## Tolok ukur berada di dekat kode yang diukurnya {#benchmarks-belong-next-to-the-code-they-measure}
+
+```verum
+@bench
+fn bench_fibonacci_iter(b: &mut Bencher) {
+    b.iter(|| fibonacci_iterative(30));
+}
+```
+
+Jalankan dengan `verum bench`. Jaga agar tolok ukur bermakna: jangan membandingkan
+kode yang berat di konstruktor kecuali memang itu yang sedang Anda ukur.
+
+## Dokumentasi adalah hasil kerja kelas satu {#documentation-is-a-first-class-deliverable}
+
+`///` pada setiap item `public`. Sertakan contoh singkat jika tanda tangan tidak
+cukup menjelaskan dirinya sendiri. Generator dokumentasi (`verum doc`)
+mengekstrak ini menjadi situs yang dapat dinavigasi.
+
+## Mengorganisasikan sebuah cog {#organising-a-cog}
+
+```
+my-cog/
+├── verum.toml
+├── README.md
+├── src/
+│   ├── lib.vr             # ekspor ulang API publik
+│   ├── types.vr           # tipe inti
+│   ├── parser.vr          # satu konsep per berkas
+│   ├── serde.vr
+│   └── internal/          # pembantu non-publik
+│       ├── mod.vr
+│       └── util.vr
+├── tests/
+│   └── integration.vr
+├── benches/
+│   └── perf.vr
+└── examples/
+    └── quickstart.vr
+```
+
+## Permukaan penamaan — secara berurutan {#naming-surface-in-order}
+
+1. **Kata benda** — `User`, `Request`, `Connection`.
+2. **Kata sifat** — `Sorted<T>`, `Validated`, `NonEmpty<T>`.
+3. **Kata kerja** — `process`, `validate`, `connect`.
+4. **Kata keterangan** (jarang) — `eagerly_collect`, `lazily_map`. Hanya ketika
+   ada varian murah dan mahal yang keduanya layak dipertahankan.
+
+## Jangan melakukan parameterisasi berlebihan {#don-t-over-parameterise}
+
+Fungsi yang menerima `Collection<Display + Hash + Ord>` kemungkinan melakukan
+terlalu banyak hal. Condonglah ke tipe konkret hingga polimorfisme benar-benar
+sepadan. Tambahkan generik ketika Anda memiliki dua pemanggil konkret.
+
+## Optimalkan setelah pemrofilan {#optimise-after-profiling}
+
+`verum profile` dan `verum bench` adalah sumber kebenaran Anda. Jangan
+mengoptimalkan secara manual sebelum mengukur — analisis pelolosan (escape analysis)
+CBGR (referensi generasional berbasis kapabilitas) sangat baik, dan LLVM bahkan
+lebih baik lagi. Kombinasi keduanya sering kali mengalahkan kode "cepat" tulisan tangan.
+
+## Lihat juga {#see-also}
+
+- **[Panduan gaya](/id/docs/guides/style-guide)** — aturan tingkat
+  yang lebih rendah.
+- **[Pola penyempurnaan](/id/docs/cookbook/refinements)**.
+- **[Nursery](/id/docs/cookbook/nursery)**.

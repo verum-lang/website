@@ -1,0 +1,218 @@
+---
+sidebar_position: 8
+title: "Connection — HTTP/1.1 ardışık düzeni"
+description: "Parçalı girdi kod çözme, aşama son süreleri, yük boyutu üst sınırı, boşaltma duyarlı bağlantı kapatma uzlaşması ve her okumada iptal ile bağlantı başına HTTP/1.1 keep-alive döngüsü."
+locale: "tr"
+canonicalId: "stdlib/net/weft/connection"
+canonicalSha256: "858215eb25ad2d8e"
+slug: "/tr/docs/stdlib/net/weft/connection"
+---
+
+# `core.net.weft.connection` {#core-net-weft-connection}
+
+Bağlantı başına HTTP/1.1 ardışık düzeni. Başlatılan tek bir görev, istekler
+gelirken tek bir `WeftTransport` akışını (düz TCP, TLS sarmalanmış TCP veya
+özel bir aktarım) keep-alive döngüsü boyunca sürer; istemci kapattığında,
+dinleyici boşalttığında, bir son süre dolduğunda veya iptal belirteci
+tetiklendiğinde çıkar.
+
+Kaynak: `core/net/weft/connection.vr`.
+
+## `ConnectionConfig` {#connectionconfig}
+
+```verum
+public type ConnectionConfig is {
+    max_request_size: Int,                  // default 1 MiB
+    read_buffer_capacity: Int,              // default 16 KiB
+    keep_alive: Bool,                       // default true
+    header_deadline_ms: Int,                // default 5_000 (0 disables)
+    body_deadline_ms: Int,                  // default 30_000 (0 disables)
+    idle_deadline_ms: Int,                  // default 60_000 (0 disables)
+    pool: Maybe<Shared<BufferPool>>,        // default Maybe.None
+    arena_pool: Maybe<Shared<ArenaPool>>,   // default Maybe.None
+};
+
+implement ConnectionConfig {
+    public fn default() -> ConnectionConfig {
+        ConnectionConfig {
+            max_request_size: 1 * 1024 * 1024,
+            read_buffer_capacity: 16 * 1024,
+            keep_alive: true,
+            header_deadline_ms: 5_000,
+            body_deadline_ms: 30_000,
+            idle_deadline_ms: 60_000,
+            pool: Maybe.None,
+            arena_pool: Maybe.None,
+        }
+    }
+
+    public fn with_pool(self, pool: Shared<BufferPool>) -> ConnectionConfig;
+    public fn with_arena_pool(self, arena_pool: Shared<ArenaPool>) -> ConnectionConfig;
+}
+```
+
+Dinleyici düzeyindeki geçersiz kılmalar `ListenerConfig.connection` üzerinden
+akar. `with_pool` seçeneğini etkinleştirmek mesaj başına bir `BufferHandle`
+yuvası kiralar ve gelen okumaları o dilime yansıtır; `with_arena_pool`
+seçeneğini etkinleştirmek ise bırakıldığında arenası sıfırlanan istek başına
+bir `ArenaLease` kiralar.
+
+## `serve_http1` — ardışık düzen giriş noktası {#servehttp1-the-pipeline-entry-point}
+
+```verum
+public async fn serve_http1<T: WeftTransport, S: Handler>(
+    mut stream: T,
+    peer_addr: SocketAddr,
+    app: &S,
+    token: CancellationToken,
+    draining: Shared<AtomicBool>,
+    mut config: ConnectionConfig,
+) -> Result<(), ConnError>;
+```
+
+Yürütücü, bağlantının süresi boyunca işleyicinin sahipliğini üstlenir.
+HTTP/1.1 döngüsü her istek boyunca bu işleyiciyi ödünç alır.
+
+Davranış:
+
+1. Her döngü yinelemesinin başında **belirteç denetimi**. İptal edilmişse
+   `Result.Err(ConnError.Cancelled)` döndürür.
+2. **Boşaltma denetimi** — dinleyici düzeyindeki `draining` bayrağı
+   ayarlanmışsa sonraki mesaj için keep-alive devre dışı bırakılır; böylece
+   yanıta `Connection: close` damgalanır ve döngü yanıtı yazdıktan sonra çıkar.
+3. **İstek okuma** — etkin aşama son süresiyle (ilk istekte `header_deadline_ms`;
+   sonraki keep-alive isteklerinin ilk baytından önce `idle_deadline_ms`, ilk
+   baytta `header_deadline_ms` değerine geçerek) `read_until` üzerinden bayt
+   biriktirir ve `ParseProgress.Done { consumed, body_len, body_start }` veya
+   `ParseProgress.Error` elde etmek için `HttpParser` bileşenini besler.
+   `max_request_size` değerini aşmak `413` (`ConnError.TooLarge`) döndürür;
+   son sürenin dolması `408` (`ConnError.ReadTimeout`) döndürür.
+4. **Bekleme süresi damgası** — CoDel kabul katmanının aşağı akışta kuyruk
+   süresini hesaplayabilmesi için `x-weft-submitted-at` (ms) değerini kaydeder.
+   İstemci tarafından sağlanan herhangi bir değer, enjeksiyon girişimlerini
+   algılamak için `x-weft-submitted-at-client` olarak korunur.
+5. **Gövde okuma** — `body_deadline_ms` altında `content-length` veya parçalı
+   (chunked) okuma. Katı üst sınır `max_request_size` değeridir. Aşırı büyük
+   gövdeler `413` (`ConnError.TooLarge`), bozuk parçalar `400` (`ConnError.Parse`)
+   ve gövde zaman aşımları `408` (`ConnError.ReadTimeout`) döndürür.
+6. Bir `try ... recover` panik çiti içinde `app.handle(request)` işlevine **sevk**.
+   İşleyici hataları `IntoResponse` üzerinden işlenir; bir işleyici paniği,
+   panik yükünü yansıtmadan `Connection: close` ile genel bir
+   `500 Internal Server Error` üretir.
+7. HTTP sürümüne, istek `Connection` başlığına, sunucu yapılandırmasına,
+   panik kurtarma durumuna ve boşaltma durumuna göre yanıta
+   `Connection: keep-alive` veya `Connection: close` **damgalama**.
+8. **Yanıt yazma** — yanıt çerçevesini `List<Byte>` içine serileştirir ve
+   `stream.write_frame(out).await` üzerinden gönderir. G/Ç hataları
+   `Result.Err(ConnError.IoFailed(e))` döndürür.
+9. **Döngüye devam veya dönüş** — `KeepAlive.Continue` bağlantıyı sürdürür;
+   `KeepAlive.Close` ise `Result.Ok(())` ile temiz biçimde çıkar.
+
+## `ConnError` — türlendirilmiş bağlantı döngüsü hataları {#connerror-typed-connection-loop-errors}
+
+```verum
+public type ConnError is
+    | ClientClosed
+    | Cancelled
+    | IoFailed(IoError)                    // the typed error, not Text
+    | Parse(ParseError)
+    | TooLarge
+    | UnsupportedTransferEncoding(Text)
+    | ReadTimeout                          // slowloris guard
+    | HandlerError(WeftError);
+```
+
+Bunlar istemciye hiçbir zaman tel baytı olarak ulaşmaz — günlükleme ve metrikler
+için iç sınıflandırmalardır. Hata yüzeye çıktığında tel yanıtı çoktan yazılmıştır
+(veya yazılamamıştır).
+
+## Bekleme süresi damgalama {#sojourn-time-stamping}
+
+Damga, dinleyicinin isteği okumaya başladığı anda yakalanan bir milisaniye
+zaman damgasıdır. CoDel katmanı bunu okur ve kuyruk süresini elde etmek için
+`now - stamp` hesaplar. p95 bekleme süresi kesintisiz 5 saniye boyunca
+`target` (varsayılan 100 ms) değerini aşarsa katman eşzamanlılık sınırını
+daraltır — uygulama katmanı FQ-CoDel.
+
+Damga izleme için de yararlıdır: kabulden işleyici başlangıcına kadar geçen
+süre, aradaki her katmanı ölçümlemeden size kuyruk derinliğini verir.
+
+## Parçalı aktarım kodlaması {#chunked-transfer-encoding}
+
+Girdi parçalı kod çözmesi `core.net.http_parser` içindeki `ChunkedDecoder`
+üzerinden geçer. Kod çözücüye biriken arabellek dilimleri verilir ve şu
+`ChunkProgress` varyantları üretilir:
+
+- Her parçanın yükü için `ChunkOutput { consumed, data_start, data_len }`
+  (bağlantı, gövde çıktı arabelleğine `data_len` bayt ekler);
+- Sıfır uzunluklu parça ve sonlandırıcı (trailer terminator) sonrasında
+  `ChunkEnd { consumed }`. Sayım son boş satırı da içerir.
+- Daha fazla bayt gerektiğinde `ChunkNeedMore` (bağlantı akıştan daha fazla
+  veri okur ve yeniden besler);
+- Protokol ihlalinde `ChunkErr(error)` — bağlantı 400 yanıtı yazar ve
+  `ConnError.Parse(error)` döndürür.
+
+Çözülmüş toplam gövde boyutunun katı üst sınırı `max_request_size` değeridir.
+Kötü niyetli veya hatalı bir istemci süresiz olarak parça akıtarak belleği
+tüketemez.
+
+Sunucu tarafı yanıtları sabit `content-length` çerçevelemesi kullanır;
+parçalı yanıt akışı kullanılamaz.
+
+## Keep-alive kararı {#keep-alive-decision}
+
+```verum
+fn decide_keep_alive(
+    version: &Version,
+    headers: &Headers,
+    server_allows: Bool,
+) -> Bool;
+```
+
+Kurallar:
+
+- Sunucu yapılandırması keep-alive özelliğini devre dışı bırakıyorsa veya
+  dinleyici boşaltıyorsa `false` döndürün.
+- HTTP/1.1 için: istemci `Connection: close` göndermediyse **keep-alive**.
+- HTTP/1.0 için: **yalnızca** istemci `Connection: keep-alive` gönderdiyse keep-alive.
+- Diğer sürümler için: keep-alive yok (HTTP/2 / HTTP/3 kendi çoğullamasını
+  kullanır; bu yola ulaşılmamalıdır).
+
+Karşılaştırma, ödünç alınan değer üzerinde ASCII-hızlı `eq_ignore_case`
+şeklindedir — istek başına yeni `Text` ayırması yapılmaz.
+
+## İptal yayılımı {#cancellation-propagation}
+
+Her başlık ve gövde okuması, bağlantının `CancellationToken` belirteci ve etkin
+aşama son süresiyle `read_until` kullanır. Akış:
+
+1. `accept_loop`, dinleyici düzeyindeki belirteci başlatılan göreve kopyalar.
+2. `serve_http1`, her döngü yinelemesinin başında `token.is_cancelled()` denetimi yapar.
+3. `read_until` içinde her yoklama, `poll_transport_read` çağrısından önce
+   `token.throw_if_cancelled()` ve aşama son süresini denetler.
+4. İşleyicinin `await` noktaları da `provide CancellationToken = ...` aracılığıyla
+   yayıldığında aynı belirteci gözlemleyebilir.
+
+Kapatma istendiğinde, boşta veya okuma hâlindeki her bağlantı bir sonraki
+yoklamasında veya `idle_deadline_ms` / `header_deadline_ms` içinde iptali
+gözlemler; etkin bir `write_frame` ise aktarım başarısız olmadıkça veya yarı
+kapalı olmadıkça yanıtını iletmeyi tamamlar.
+
+## Durum {#status}
+
+- **Gerçekleştirim**: keep-alive, parçalı girdi kod çözme, başlık/gövde/boşta
+  kalma son süreleri, boşaltma duyarlı kapatma uzlaşması, 408/413/400/500
+  yanıtları, isteğe bağlı `BufferPool` ve `ArenaPool` bağlantısı ve okuma
+  başına iptal.
+- **Uyumluluk**: `hello_world`, `slow_loris_pool_exhaustion` ve
+  `graceful_shutdown` test paketleri tarafından kapsanmaktadır.
+- **Sınırlamalar**: parçalı yanıt çıktısı (sunucu tarafı akış), HTTP/1.1
+  ardışık düzenleme (pipelining — tek bir bağlantıda aynı anda birden fazla istek)
+  ve HTTP yükseltme yan bant işlemesi (WebSocket yükseltmesi ayrı bir `WsRunner`
+  tarafından işlenir).
+
+## İlgili belgeler {#related-documentation}
+
+- [Listener](./listener)
+- [Transport](./transport)
+- [TLS](../tls/)

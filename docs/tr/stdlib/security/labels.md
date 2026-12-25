@@ -1,0 +1,102 @@
+---
+sidebar_position: 12
+title: labels — çalışma zamanı sınıflandırma etiketleri
+description: Etiket değerleri, açık akış karşılaştırmaları ve Labeled sarmalayıcı API'si.
+locale: "tr"
+canonicalId: "stdlib/security/labels"
+canonicalSha256: "e4d9378061f99f20"
+slug: "/tr/docs/stdlib/security/labels"
+---
+
+# `core.security.labels` — çalışma zamanı sınıflandırma etiketleri {#core-security-labels-runtime-classification-tags}
+
+`core.security.labels`, değerleri sınıflandırma etiketleriyle eşleştirir ve bu etiketleri karşılaştırmak ile birleştirmek için işlevler sunar. Etiket bir çalışma zamanı değeridir: `Secret` taşıyan `Labeled<Text>` ile `Public` taşıyan `Labeled<Text>` aynı türe sahiptir. Sarmalayıcı, bilginin bir günlüğe, yanıta veya başka bir çıktıya ulaşmasını otomatik olarak engellemez.
+
+## Etiketler ve sıralama {#labels-and-ordering}
+
+```verum
+mount core.security.labels.{
+    Label, Labeled, labeled, flows_to, join, combine,
+};
+
+public type Label is
+    | Public
+    | Internal
+    | Secret
+    | TopSecret
+    | Custom { name: Text };
+```
+
+`flows_to(lo, hi)`, şu kurallı sıralamaya göre bir `Bool` döndürür:
+
+```text
+Public ⊑ Internal ⊑ Secret ⊑ TopSecret
+```
+
+İşlev etiketleri karşılaştırır; sonucun nasıl kullanılacağına çağıran karar verir. Örneğin, `Secret` etiketinden `Public` etiketine karşılaştırma `false` döndürürken tersi karşılaştırma `true` döndürür.
+
+Özel (custom) bir etiket yalnızca aynı ada sahip özel bir etikete akabilir. `Public` ve `TopSecret` dâhil hiçbir kurallı etikete doğru veya onlardan dışarıya akmaz. Modülde ek sıralama ilişkileri bildirmek için bir API yoktur. Uygulamanız farklı bir sıralama gerektiriyorsa, bu ilkeyi ayrı olarak uygulamalı ve yürütmelidir.
+
+## `Labeled<T>` sarmalayıcısı {#the-labeled-wrapper}
+
+`Labeled<T>`, bir `label: Label` ve bir `value: T` alanı saklar. Her iki alan da bildiriminde özeldir (private). Genel API `labeled` oluşturucusunu ve `combine` işlevini sağlar; alan erişimcileri, çıkarma yöntemi veya `map` işlevi sunmaz. Dış kod, kaydı doğrudan oluşturmak veya alanlarını okumak yerine dışa aktarılan işlemleri kullanmalıdır.
+
+```verum
+public fn labeled<T>(label: Label, value: T) -> Labeled<T>;
+
+public fn combine<T, U>(
+    a: Labeled<T>,
+    b: Labeled<U>,
+    op: fn(T, U) -> T,
+) -> Labeled<T>;
+```
+
+`labeled`, değerin nasıl elde edildiğini doğrulamadan verilen etiketi ekler. `combine`, iki ham değerle `op` işlevini çağırır ve ardından sonucunu `join` ile birleştirilmiş etiketle döndürür. Geri çağrı `T` döndürür; dolayısıyla `combine`, `Labeled<T>` türünden `Labeled<U>` türüne genel bir dönüşüm değildir.
+
+Geri çağrı sıradan bir işlevdir. Etiket yayılımı, geri çağrının yan etkilerini kısıtlamaz veya argümanlarını açığa çıkarmasını engellemez. Gizliliğin önemli olduğu her yerde geri çağrı davranışını ve çıktı işlemlerini gözden geçirin; özel alanlar tek başına bilgi akışı denetimini sağlamaz.
+
+## Etiketleri karşılaştırma ve birleştirme {#comparing-and-combining-tags}
+
+```verum
+public fn flows_to(lo: Label, hi: Label) -> Bool;
+public fn join(a: Label, b: Label) -> Label;
+```
+
+| Girdiler | `join` sonucu |
+|---|---|
+| İki kurallı etiket | Kurallı sıralamadaki daha yüksek etiket |
+| Aynı ada sahip özel etiketler | O özel etiket |
+| Farklı özel etiketler veya bir özel ve bir kurallı etiket | `TopSecret` |
+
+Kurallı etiketler için `join` en küçük üst sınırı hesaplar. Karşılaştırılamayan özel etiketler için `TopSecret` geri dönüşü yalnızca bir dönüş değeridir: `flows_to`, özel bir etiketten `TopSecret` etiketine akışı yine de reddeder. Bu geri dönüşü, her iki girdinin de özel bir ilke altında sonuca akabileceğinin kanıtı olarak değerlendirmeyin.
+
+## Bir uygulamada etiketleri kullanma {#using-labels-in-an-application}
+
+Uygulamanızın ilgili etiketlere sahip olduğu noktalarda açık sınıflandırma kararları için `Label` ve `flows_to` kullanın. İlkesini zorunlu kılmak istediğiniz işlemden önce sonucu denetleyin. Sarmalayıcının genel bir inceleme API'si olmadığından, genel arayüzü üzerinden denetimli bir günlükleme veya serileştirme bağdaştırıcısı sağlamaz.
+
+```verum
+mount core.security.labels.{Label, Labeled, labeled, flows_to, join, combine};
+
+fn main() {
+    assert(flows_to(Label.Public, Label.Secret));
+    assert(!flows_to(Label.Secret, Label.Public));
+
+    let a: Labeled<Int> = labeled(Label.Internal, 10);
+    let b: Labeled<Int> = labeled(Label.Secret, 20);
+    let _sum: Labeled<Int> = combine(a, b, |x, y| x + y);
+
+    let combined_tag = join(Label.Internal, Label.Secret);
+    assert(flows_to(combined_tag, Label.TopSecret));
+    print("labels: ok");
+}
+```
+
+Bu çıktıları üreten uygulama kodu aracılığıyla sırları günlüklerden ve herkese açık yanıtlardan uzak tutun. Bir `Labeled<T>` oluşturmak günlükleyicinin etiketini izlemesini sağlamaz ve sıradan bir `Text`, bu sarmalayıcıdan geçtiği için statik olarak kısıtlanmış bir türe dönüşmez.
+
+Modül herhangi bir `declassify(Labeled<T>)` işlemi, otomatik etiket düşürme denetimi veya `verum analyze --label-lattice` komutu sağlamaz. Derleyici sınıflandırma ek açıklamaları ayrı bir mekanizmadır; çalışma zamanı `Label` alanı bunları yapılandırmaz. Bir işlemi yetkilendirmek için ek açıklamalara güvenmeden önce [yetki sınırlamaları](/tr/docs/stdlib/security/capabilities) sayfasına bakın.
+
+## Kaynak ve ilgili kılavuzlar {#source-and-related-guidance}
+
+- [`core/security/labels.vr`](https://github.com/verum-lang/verum/blob/main/core/security/labels.vr) — yukarıdaki işlevlerin bildirimleri ve uygulamaları.
+- [Güvenlik kılavuzu](/tr/docs/guides/security) — uygulama güvenliği pratikleri.
+- [Bölgeler](/tr/docs/stdlib/security/regions) — bellek bölgesi API'leri ve sınırlamaları.

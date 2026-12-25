@@ -1,0 +1,185 @@
+---
+sidebar_position: 3
+title: Resep tata letak
+description: Pola tata letak umum yang diselesaikan dengan TermLayout, FlexLayout, dan GridLayout.
+locale: "id"
+canonicalId: "stdlib/term/guides/layout-guide"
+canonicalSha256: "d3ad7c06087765f5"
+slug: "/id/docs/stdlib/term/guides/layout-guide"
+---
+
+# Resep tata letak {#layout-recipes}
+
+Sepuluh tata letak yang akan sering Anda gunakan berulang kali.
+
+## Header / isi / footer {#header-body-footer}
+
+```verum
+let chunks = TermLayout.vertical()
+    .constraints([
+        LayoutConstraint.Length(3),
+        LayoutConstraint.Fill(1),
+        LayoutConstraint.Length(1),
+    ])
+    .split(frame.size());
+
+let (header, body, footer) = (chunks[0], chunks[1], chunks[2]);
+```
+
+Pintasan: `header_body_footer(area, 3, 1)`.
+
+## Bilah samping + utama {#sidebar-main}
+
+```verum
+let chunks = TermLayout.horizontal()
+    .constraints([LayoutConstraint.Length(25), LayoutConstraint.Fill(1)])
+    .split(area);
+```
+
+Pintasan: `sidebar_main(area, 25)`. Untuk bilah samping yang **ukurannya dapat diubah**,
+gunakan widget [`Split`](../widgets/overview.md) (`TermSplit`).
+
+## Kolom sama lebar {#equal-columns}
+
+```verum
+let cols = TermLayout.horizontal()
+    .constraints([
+        LayoutConstraint.Fill(1), LayoutConstraint.Fill(1),
+        LayoutConstraint.Fill(1), LayoutConstraint.Fill(1),
+    ])
+    .spacing(1)
+    .split(area);
+```
+
+Pintasan: `equal_columns(area, 4)` (menggunakan `Fill(1)` dengan jarak 1 sel;
+gunakan `LayoutConstraint.Ratio(1, 4)` atau hilangkan `.spacing(1)` jika Anda
+menginginkan jarak nol).
+
+## Kotak terpusat {#centered-box}
+
+```verum
+let pop = centered(area, 60, 20);       // jendela 60×20 yang dipusatkan di area
+```
+
+Pemusatan horizontal manual yang setara dengan `FlexLayout` (gabungkan dengan
+`FlexLayout.column()` vertikal untuk membatasi tinggi juga):
+
+```verum
+let rows = FlexLayout.column()
+    .justify(JustifyContent.Center)
+    .compute(area, &[FlexItem.new().fixed(20)]);
+
+let centered_cols = FlexLayout.row()
+    .justify(JustifyContent.Center)
+    .compute(rows[0], &[FlexItem.new().fixed(60)]);
+```
+
+## Bilah alat dengan bagian tengah fleksibel {#toolbar-with-flexible-middle}
+
+```verum
+let items = [
+    FlexItem.new().fixed(10),              // tombol kiri
+    FlexItem.new().grow(1.0),              // tengah — meluas
+    FlexItem.new().fixed(15),              // status kanan
+];
+let rects = FlexLayout.row().gap(1).compute(area, &items);
+```
+
+## Kartu yang membungkus baris {#wrapping-cards}
+
+```verum
+FlexLayout.row()
+    .wrap(FlexWrap.Wrap)
+    .justify(JustifyContent.FlexStart)
+    .align_content(AlignContent.FlexStart)
+    .gap(1)
+    .compute(area, &cards)
+```
+
+Kartu akan membungkus ke baris tambahan saat sumbu utama meluap.
+
+## Formulir dengan kolom label {#form-with-label-column}
+
+```verum
+let rows = GridLayout.new(
+        [GridTrack.Fixed(12), GridTrack.Fr(1.0)],
+        [GridTrack.Fixed(1), GridTrack.Fixed(1), GridTrack.Fixed(1)],
+    )
+    .gap(1)
+    .compute(&area);
+
+// rows[0] = [label_rect, input_rect]
+```
+
+## Dasbor (header + kartu 2×2) {#dashboard-header-2-2-cards}
+
+```verum
+let page = TermLayout.vertical()
+    .constraints([LayoutConstraint.Length(3), LayoutConstraint.Fill(1)])
+    .split(area);
+
+let grid = GridLayout.new(
+        [GridTrack.Fr(1.0), GridTrack.Fr(1.0)],
+        [GridTrack.Fr(1.0), GridTrack.Fr(1.0)],
+    )
+    .gap(1)
+    .compute(&page[1]);
+
+// grid[0][0], grid[0][1], grid[1][0], grid[1][1] adalah keempat kartu
+```
+
+## Tiga kolom responsif {#responsive-three-column}
+
+```verum
+mount core.term.layout.responsive.{DESKTOP, matches_breakpoint};
+
+let panes = if !matches_breakpoint(area.width(), &DESKTOP) {
+    // Lebih sempit dari 120 kolom — tumpuk secara vertikal
+    TermLayout.vertical().constraints([
+        LayoutConstraint.Fill(1),
+        LayoutConstraint.Fill(1),
+        LayoutConstraint.Fill(1),
+    ]).split(area)
+} else {
+    // 120+ kolom — berdampingan
+    TermLayout.horizontal().constraints([
+        LayoutConstraint.Fill(1),
+        LayoutConstraint.Fill(1),
+        LayoutConstraint.Fill(1),
+    ]).split(area)
+};
+```
+
+## Panel terbagi yang dapat diubah ukurannya {#resizable-split-panes}
+
+```verum
+// Di dalam Widget.render(&self, area: Rect, buf: &mut Buffer):
+let split = TermSplit.horizontal()
+    .min_first(15)
+    .min_second(20);
+let (left, div, right) = split.layout(area, &self.split_state);
+split.render_divider(div, buf, &self.split_state);
+self.sidebar.render(left, buf);
+self.main.render(right, buf);
+
+// Di dalam handle_event:
+if let Event.Mouse(me) = event {
+    self.split_state.handle_mouse(&split, area, me);
+}
+if let Event.Key(ke) = event {
+    self.split_state.handle_resize_key(&split, area, ke, 2);
+}
+```
+
+## Margin dan padding {#margins-and-padding}
+
+`Rect.inner(margin)` menyusutkan keempat sisi, dan `Block.padding(margin)`
+menerapkan padding di dalam bingkai:
+
+```verum
+let body = Block.new().borders(Borders.ALL).inner(frame.size());
+let content = body.inner(Margin.symmetric(2, 1));   // 2 kolom horizontal, 1 baris vertikal
+```
+
+`Block.inner` mengurangi satu sel per sisi berbingkai dan setiap `Block.padding`
+yang dikonfigurasi; memanggil `body.inner(...)` menerapkan margin tambahan di atasnya.

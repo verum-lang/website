@@ -1,0 +1,1052 @@
+---
+title: "Loom — SQLite motorunun derinlemesine incelemesi"
+description: "VFS'ten genel API'ye kadar core.database.sqlite.native katman mimarisi; modül düzeyinde ayrıştırma, veri akışı, değişmezler ve belirtim bölümlerine bağlantılar."
+status: partial
+sidebar_position: 2
+locale: "tr"
+canonicalId: "stdlib/database-sqlite-architecture"
+canonicalSha256: "8b7e870282cbba1b"
+slug: "/tr/docs/stdlib/database-sqlite-architecture"
+---
+
+# Loom — SQLite motorunun derinlemesine incelemesi {#loom-sqlite-engine-deep-dive}
+
+Bu sayfa, [`core.database`](./database) içindeki üst düzey genel bakışı,
+`core/database/sqlite/native/l*` altındaki her modülün katman katman
+ayrıntılı bir incelemesiyle tamamlar. Katalog yüzeyinin aksine doğrudan
+motorun kendisini öğrenmeye başlarken bu sayfayı bir okuma sırası
+olarak kullanabilirsiniz.
+
+Tasarım, L0'dan L7'ye kadar sekiz katmana ayrılır ve iki kesin kurala
+dayanır: her katman yalnızca kendisinin altındaki katmanlara bağımlıdır ve
+her katmanın yukarıya doğru tek bir kararlı sınırı vardır. Kataloglar
+motorun *yanında* durur — çağrı zincirinin bir parçası değil, ilgili
+özelliğe sahip olan katman tarafından tüketilen tiplenmiş belirtimlerdir.
+
+Katman ayrımı (harici bir kaynağa ihtiyaç duymamanız için burada
+özetlenmiştir):
+
+| Katman | Sorumluluk | Üst katmana sunulan yukarı yönlü sözleşme |
+|--------|------------|-------------------------------------------|
+| L0 | VFS — dosya açma / pread / pwrite / fsync / kilitleme | sanal bir dosya üzerinde bayt düzeyinde sayfa G/Ç'si |
+| L1 | Sayfalayıcı (Pager) — sayfa önbelleği, günlük modu (geri alma veya WAL), CRC | sağlama toplamı garantili tiplenmiş `Page` tanıtıcıları |
+| L2 | Kayıt kodlayıcı/çözücü — varint, sütunlu yerleşim, tür yakınlığı | `Row` ↔ ham kayıt baytları |
+| L3 | B-ağacı — dizin sayfaları, dengeleme, aralık taraması | imleç + ekleme/silme destekli tiplenmiş `Btree<K, V>` |
+| L4 | VDBE — bayt kodu yorumlayıcısı, yazmaç dosyası | işlem kodu akışı → satır akışı |
+| L5 | Derleyici — SQL → VDBE programı | SQL `Text` metninden `Statement` |
+| L6 | Oturum — çoklu deyim durumu, kaydetme noktaları (savepoint), kancalar | oturum kapsamlı `Connection` görünümü |
+| L7 | Genel API — `Database`, `PreparedStatement` | her kullanıcının bağlandığı yüzey |
+
+## Kuşbakışı görünüm {#bird-s-eye}
+
+```text
+                ┌────────────────────────────┐
+                │  L7  Genel API             │  Database, PreparedStatement
+                │     (cephe)                │  open_*, query_*, transaction
+                └─────────────┬──────────────┘
+                              ▼
+                ┌────────────────────────────┐
+                │  L6  Oturum                │  Connection, SchemaCache,
+                │     (bağlantı durumu)      │  L4 imleçleriyle çift yönlü köprü
+                └─────────────┬──────────────┘
+                              ▼
+                ┌────────────────────────────┐
+                │  L5  SQL ön ucu            │  lexer→parser→AST→resolver
+                │     (metin → bayt kodu)    │  →planner→codegen
+                └─────────────┬──────────────┘
+                              ▼
+                ┌────────────────────────────┐
+                │  L4  VDBE                  │  Program (89 işlem kodu),
+                │     (bayt kodu VM)         │  Register, Cursor tablosu
+                └─────────────┬──────────────┘
+                              ▼
+                ┌────────────────────────────┐
+                │  L3  B-ağacı               │  Cursor, Page, Balance,
+                │     (anahtarlı sayfalar)   │  Taşma zinciri (Overflow chain)
+                └─────────────┬──────────────┘
+                              ▼
+                ┌────────────────────────────┐
+                │  L2  Kayıt                 │  Varint, tür yakınlığı,
+                │     (satır kodlayıcı)      │  harmanlama, katı mod
+                └─────────────┬──────────────┘
+                              ▼
+                ┌────────────────────────────┐
+                │  L1  Sayfalayıcı           │  Actor, sayfa önbelleği,
+                │     (kalıcı sayfalar)      │  WAL + geri alma günlüğü
+                └─────────────┬──────────────┘
+                              ▼
+                ┌────────────────────────────┐
+                │  L0  VFS                   │  VfsProtocol, MemDb,
+                │     (ham baytlar)          │  Posix, Mock, kilitleme, shm
+                └────────────────────────────┘
+```
+
+"Genel yüzey nedir?" sorusu için yukarıdan aşağıya; "bir INSERT işlemi
+gerçekte ne yapar?" sorusu için aşağıdan yukarıya okuyun. Bu belgenin
+geri kalanı katmanları aşağıdan yukarıya doğru inceler; çünkü garantilerin
+birbirinin üzerine inşa edilme sırası budur.
+
+## L0 — sanal dosya sistemi {#l0-virtual-filesystem}
+
+**Sorumluluk.** İşletim sistemini asgari bir kalıcı bayt depolama
+protokolünün arkasına gizlemek. L0'ın üzerindeki her şey yalnızca
+`VfsProtocol` ile konuşur. Bu katman sayfaları, işlemleri (transaction)
+veya SQL'i BİLMEZ — yalnızca dosyaları ve baytları bilir.
+
+**Dosyalar.** `core/database/sqlite/native/l0_vfs/` (9 dosya).
+
+| Dosya | Amaç |
+|-------|------|
+| `vfs_protocol.vr` | `VfsProtocol` protokol tanımı (open/delete/access/full_pathname/randomness/sleep/current_time) ile `OpenFlags` bit alanı, `AccessKind` numaralandırması, `VfsError` |
+| `posix_vfs.vr` | Üretim arka ucu. `pread`/`pwrite`/`fsync`/`fdatasync`, POSIX öneri kilitleri (advisory locking); `core.sys.locking` + `core.sys.durability` kapılarına bağlıdır |
+| `memdb_vfs.vr` | `:memory:` veritabanları ve DST çalıştırmaları için saf RAM gerçeklemesi. Sayfa hizalı parça deposu; belirlenimci (deterministic) |
+| `mock_vfs.vr` | Hata enjeksiyonu arka ucu. `pwrite_returns_short`, `fsync_fails`, zamanlanmış gecikmeler — belirlenimci benzetim testleri tarafından kullanılır |
+| `locking.vr` | SQLite'ın beş durumlu dosya düzeyi kilit durum makinesi (UNLOCKED → SHARED → RESERVED → PENDING → EXCLUSIVE) ve iyi bilinen bayt ofsetleri: `PENDING_BYTE = 0x40000000`, `RESERVED_BYTE = 0x40000001`, `SHARED_FIRST = 0x40000002`, `SHARED_SIZE = 510` |
+| `shm.vr` | Bölge eşlemeli ve öneri kilitli, süreç içi WAL dizini kesimleri |
+| `clock.vr` | xCurrentTime / xCurrentTimeInt64 yüzeyleri; bkz. `vfs_xcurrenttime_api` kataloğu |
+| `registry.vr` | Adlandırılmış VFS kayıt defteri (`sqlite3_vfs_register`); açılış sırasında VFS zincirini çözümler |
+| `mod.vr` | Genel dışa aktarımlar |
+
+`ShmSegment.map(index, size, extend)`, 32 KiB'lık bir bölgenin değiştirilebilir
+bir dilimini döndürür. Yeni bir bölge sıfırlarla doldurulur. Dilim kapsam
+dışına çıktığında, aynı dizini yeniden eşlemek o dilim üzerinden yazılan
+baytları gösterir. `extend=false` ile eksik bir dizin istendiğinde `NotFound`
+döner. Her iki kesim gerçeklemesi de bölgelerini süreç belleğinde tutar.
+`MappedFileShm` ayrıca VFS yolunu da kaydeder.
+
+**Yukarı yönlü sınır.** `SqliteFile` (açılmış bir dosya tanıtıcısı) ve
+`VfsProtocol` örneği. L1 her ikisini de bağlantı açılışında edinir ve
+bağlantı ömrü boyunca saklar.
+
+**Değişmezler.**
+- Bir dosya tanıtıcısı asla kendi VFS örneğinden daha uzun yaşamaz.
+- Kilitleme geçişleri `locking.vr` içindeki doğrusal sırayı izler;
+  kural dışı atlamalar (ör. doğrudan `SHARED → EXCLUSIVE`) hata ayıklama
+  (debug) derlemesinde panik üretir, sürüm (release) derlemesinde `VfsError`
+  döndürür.
+- `xRandomness` üretim kullanımı için belirlenimci olmayan baytlar üretmelidir;
+  `vfs_xrandomness_api` kataloğu kaynakları kaliteye göre sınıflandırır,
+  böylece üretim `PosixVfs` arka ucu sahte veya düşük kaliteli entropiyi
+  reddeder.
+
+**Kanıtlanmış çalıştırma testleri.**
+- `vcs/specs/L2-standard/database/sqlite/l0_vfs/memdb_open_write_read.vr`
+  — bellek içi dosyayı aç, 0 ve 4096 ofsetlerine 128 bayt yaz,
+  her ikisini geri oku, bayt düzeyinde birebir doğrula, kapat.
+
+## L1 — sayfalayıcı (aktör) {#l1-pager-actor}
+
+**Sorumluluk.** Ham bayt depolamasını kalıcı, işlemsel (transactional)
+*sayfalara* dönüştürmek. Sayfa önbelleğinin, WAL veya geri alma günlüğünün
+ve denetim noktası (checkpoint) döngüsünün sahibidir. L1'in üzerindeki
+her şey sayfaları görür — asla baytları görmez.
+
+**Dosyalar.** `core/database/sqlite/native/l1_pager/` (12 dosya).
+
+| Dosya | Amaç |
+|-------|------|
+| `pager.vr` | Genel yüzey — `Pager.read_page(pgno)`, `Pager.write_page(pgno, bytes)`, `Pager.begin_tx`, `Pager.commit`, `Pager.rollback` |
+| `actor.vr` | Sayfalayıcı denetimli bir aktör olarak çalışır. Eşzamanlı okuyucular bir anlık görüntüyü paylaşır; yazmalar posta kutusu üzerinden sıralanır |
+| `page_cache.vr` | Sahip olunan sayfa tamponlarının LRU önbelleği. Nesil damgaları bayat girdileri geçersiz kılar. Sabitlenmiş (pinned) sayfalar ve geçerli kirli sayfalar serbest bırakılabilene kadar yerleşik kalır. |
+| `db_header.vr` | 100 baytlık SQLite veritabanı dosya üstbilgisi (`magic`, `page_size`, `file_change_counter`, `database_size`, `freelist_trunk`, 68. ofsette `application_id`, 60. ofsette `user_version`, vb.). Ofsetler `application_id_pragma` ve `user_version_pragma` kataloglarına bağlanır |
+| `recovery.vr` | Bağlantı açılışında sıcak günlük (hot-journal) algılama ve geri alma. Bkz. `hot_journal_detector` kataloğu |
+| `checkpointer.vr` | WAL modu denetim noktası döngüsü. Posta kutusu derinliği aracılığıyla geri basınç (backpressure) uygulayan kardeş aktör olarak çalışır |
+| `savepoint.vr` | Sayfalayıcı içinde SAVEPOINT / RELEASE / ROLLBACK TO muhasebesi |
+| `snapshot.vr` | sqlite3_snapshot_get / _open gerçeklemesi; `snapshot_get_open_api` ile bağlanır |
+| `journal/wal.vr` | WAL sağlama toplamı ve kablo biçimi. Her biri 24 baytlık bir üstbilgi ve bir sayfa veri içeren çerçevelerden önce 32 baytlık bir dosya üstbilgisi gelir. |
+| `journal/rollback.vr` | Geri alma günlüğü yerleşimi — `journal_header_api` uyarınca kodlanır |
+| `mod.vr` | Genel dışa aktarımlar |
+
+`native.encryption.cipher` içindeki sayfa şifreleyicileri 32 baytlık bir
+anahtar kullanır. AES-256-GCM ve ChaCha20-Poly1305; 12 baytlık bir tek
+kullanımlık sayı (nonce), şifrelenmiş sayfa baytları ve 16 baytlık bir
+kimlik doğrulama etiketi kodlar. Şifre çözme, yanlış anahtar veya değiştirilmiş
+etiket için `CeAuthFailure`, tek kullanımlık sayıyı ve etiketi tutamayacak
+kadar kısa bir çerçeve için ise `CeMalformedPage` döndürür. Şifreleme, tek
+kullanımlık sayıyı sayfa numarasından türetir. Aynı sayfayı aynı anahtarla
+yeniden yazmak o tek kullanımlık sayıyı yeniden kullanır; bu nedenle bu
+kurucular böyle bir yeniden yazma için taze bir anahtar gerektirir.
+
+**Sayfa erişimi.** `pager_read` sahip olunan bir `PageFrame` döndürür.
+Bir çerçeveyi incelemek için `page_number()`, `bytes()` ve `is_dirty()`
+yöntemlerini kullanın. Bir sayfayı değiştirmek için `pager_write` işlevine
+`PageFrame.new(number, data)` geçirin. Yazmalar veritabanı dosyasına
+`pager_flush` veya `pager_commit` sırasında ulaşır.
+
+**Değişmezler.**
+- Bir okumadan döndürülen çerçeve kendi sayfa görüntüsünün sahibidir.
+  Sonraki önbellek değiştirmeleri ve denetim noktaları o çerçevedeki baytları
+  korur.
+- WAL sihirli sayısı (magic), iki yuvarlanan 32 bitlik toplam için
+  little-endian veya big-endian girdi sözcüklerini seçer. Kurtarma,
+  dosya üstbilgisinin ilk 24 baytını, ardından her çerçeve üstbilgisinin
+  ilk sekiz baytını ve sayfa içeriğini denetler. Yeniden açılan bir
+  yazıcı, doğrulanan son işlemden devam eder. [SQLite WAL dosya biçimi](https://www.sqlite.org/fileformat2.html#walformat)
+- Sıcak günlük algılama her açılışta ilk okumadan önce çalışır.
+
+**Davranışı sabitleyen kataloglar.** `pager_state_machine`,
+`mmap_region_api`, `checkpoint_frame_range`,
+`journal_mode_pragma_api`, `wal_index`, `walblock`,
+`subjournal_api`.
+
+## L2 — kayıt kodlayıcı/çözücü {#l2-record-codec}
+
+**Sorumluluk.** SQLite'ın satır kayıt biçimini kodlamak/çözmek. Bir bayt
+dizisini okur ve tiplenmiş yazmaç değerlerinden oluşan bir liste üretir;
+bunları geri yazar.
+
+**Dosyalar.** `core/database/sqlite/native/l2_record/` (7 dosya).
+
+| Dosya | Amaç |
+|-------|------|
+| `record.vr` | Kayıt üstbilgisi ayrıştırıcısı/oluşturucusu; ham yük baytlarının izlediği varint önekli tür kodları |
+| `varint.vr` | SQLite varint kodlayıcı/çözücüsü (1..9 bayt; yüksek bit devamlılığı). `varint_roundtrip.vr` içinde C-SQLite vektörlerine karşı gidiş-dönüş testi yapılmıştır |
+| `affinity.vr` | Tür yakınlığı sınıflandırıcısı (TEXT / NUMERIC / INTEGER / REAL / BLOB); `affinity_matrix_api` kataloğunu yansıtır |
+| `type_coercion.vr` | Yakınlık güdümlü örtük dönüştürme (aritmetik için TEXT→NUMERIC; birleştirme için INTEGER→TEXT); 7 yönlü sınıflandırıcı |
+| `collation.vr` | `Collation` protokolü; yerleşik olarak BINARY, NOCASE, RTRIM ile gelir |
+| `strict.vr` | STRICT tablo sütun türü zorlaması; bildirilen türle eşleşmeyen değerleri reddeder |
+| `mod.vr` | Genel dışa aktarımlar |
+
+**Yukarı yönlü sınır.** `Record` — değiştirilemez bir satır ve derleme için
+`RecordBuilder`. L3, kayıtları B-ağacı hücreleri içinde saklar.
+
+**Değişmezler.**
+- Gidiş-dönüş: İyi biçimlendirilmiş her kayıt için `decode(encode(r)) ≡ r`.
+  `vcs/specs/L2-standard/database/sqlite/l2_record/` içinde özellik
+  testleri (property tests) yapılmıştır.
+- Varint asla 9 bayttan uzun bir kodlama üretmez; kurallı (canonical)
+  asgariden asla daha kısa olmaz.
+- Katı mod (Strict-mode), bir değeri ancak ve ancak yakınlık zorlaması
+  onu değiştirecekse reddeder.
+
+**Davranışı sabitleyen kataloglar.** `varint_encode_api`,
+`serial_type_api`, `affinity_matrix_api`,
+`numeric_affinity_coerce_api`, `collation_policy_api`,
+`text_to_int_strict_api`.
+
+## L3 — B-ağacı {#l3-b-tree}
+
+**Sorumluluk.** Sayfaları sıralı anahtarlı yapılara düzenlemek. Anahtara
+göre ileri / geri tarama ve arama yapan imleçlerin yanı sıra ekleme/silme
+sırasında sayfaları bölen ve birleştiren dengeleme algoritmasının da sahibidir.
+
+`core/database/sqlite/native/l3_btree/` içindeki seçili modüller
+
+| Dosya | Amaç |
+|-------|------|
+| `comparator.vr` | İşaretli 64 bitlik satır kimliklerini (rowid) karşılaştırır ve tek bir sayfada bir anahtarı veya ekleme konumunu bulur |
+| `btree.vr` | Genel `Btree` yüzeyi — `open_table(rootpgno)`, `cursor_open`, `cursor_close` |
+| `cursor.vr` | `Cursor.seek_ge(key)`, `Cursor.next`, `Cursor.prev`, `Cursor.row()`, `Cursor.insert(key, payload)`, `Cursor.delete()`, `Cursor.close` |
+| `page_layout.vr` | 4 hücre türlü sayfa biçimi: yaprak-tablo (0x0D), iç-tablo (0x05), yaprak-dizin (0x0A), iç-dizin (0x02) |
+| `balance.vr` | `btree_balance_strategy` uyarınca 3 stratejili dengeleyici (Quick / Deeper / Nonroot) |
+| `overflow.vr` | Hücre-yükü taşma zinciri. En az/en çok yerel eşikler belirtim formülüyle eşleşir |
+| `integrity.vr` | Bir B-ağacı sayfası üzerinde yapısal denetimler ve ayrı bir boş liste (free-list) zinciri denetimi |
+| `mod.vr` | Genel dışa aktarımlar |
+
+`check_page(page_no, page_bytes, page_start)`, kesilmiş bir üstbilgi veya
+işaretçi dizisi, geçersiz bir üstbilgi ofseti ya da bildirilen içerik
+bölgesi dışındaki bir hücre işaretçisi için sayfa numarasını raporlar.
+Bilinmeyen bir sayfa türü ham baytını korur. İşaretçi dizisi anahtar
+sırasındadır, bu nedenle fiziksel ofsetleri artabilir veya azalabilir.
+`check_tree` sağlanan kök sayfayı denetler. `check_freelist` boş liste
+gövde zincirini izler ve sayısını bildirilen uzunlukla karşılaştırır.
+
+**Yukarı yönlü sınır.** `Cursor` — bir B-ağacı içindeki durumlu bir
+konum; imleç yöntemleri dışında VDBE'ye kapalıdır.
+
+`binary_search_cells`, sıralı bir sayfanın hücre sayısını, bir hedefi ve
+belirli bir dizindeki hücre anahtarını okuyan bir geri çağrıyı alır. İsabet
+halinde o dizini `Equal` ile döndürür. Iskalamada, ilk büyük hücreyi
+`Greater` ile veya imleç sonun ötesine aitse hücre sayısını `Less` ile
+döndürür. Boş bir sayfa `Less` ile sıfır dizinini döndürür.
+
+`materialize_page(bytes, db_header_offset, budget)`, tek bir B-ağacı
+sayfasındaki hücreleri okur. Veritabanı üstbilgi değerlerini kullanarak
+`compute_local_payload_budget(page_size, reserved)` ile `budget` oluşturun.
+Birinci sayfa için 100, diğer sayfalar için 0 ofsetini kullanın.
+Kodlayıcı/çözücü sağlanan geometriyi denetler ve her fiziksel sayfanın
+sonundaki ayrılmış baytları korur.
+
+`op_column`, imlecin sayfa deposu aracılığıyla seçilen tablo veya dizin
+kaydını okur. Taşma sayfalarını izler, ayrılmış son ek (trailer) baytlarına
+uyar ve metni veritabanı üstbilgisinin UTF-8, UTF-16LE veya UTF-16BE
+kodlamasıyla çözer. Saklanan bir SQL `NULL` değeri her sütunda null
+kalır. Bir tablo hücresinin işaretli satır tanımlayıcısını okumak için
+`op_rowid` kullanın. Eksik sayfalar, hatalı biçimlendirilmiş kayıtlar ve
+geçersiz imleç konumları imleç hataları döndürür.
+
+`serialize_page`, somutlaştırılmış bir sayfayı özgün sayfa boyutunda
+yeniden paketler. Taşma yüküne sahip bir hücre için somutlaştırılmış hücre,
+o sayfada saklanan baytları ve ilk taşma sayfasına giden dört baytlık
+işaretçiyi içerir. Kaydın geri kalanını okumak taşma zincirini izlemeyi
+gerektirir. Yerel yük uzunluğu seçimi hem B-ağacı sayfa türüne hem de
+kullanılabilir sayfa boyutuna bağlıdır.
+[SQLite B-ağacı sayfa biçimi](https://www.sqlite.org/fileformat2.html#b_tree_pages)
+
+Yüksekliği değiştiğinde bir kök mevcut sayfa numarasında kalır.
+`apply_balance_decision`, büyüme sırasında B-ağacı içeriğini ayrılmış
+bir alt sayfaya taşır. Veritabanı ayrılmış alan kullanıyorsa hedef sayfa
+tamponunu sağlayın. Küçülme sırasında işlem kökün tek alt sayfasını izler.
+İçeriği köke sığarsa, sonuç değiştirilecek kökü ve kullanımdan kaldırılacak
+alt sayfa numarasını içerir. Sığmazsa, sonuç hiçbir sayfa değişikliği içermez.
+Döndürülen yazmalar ve kullanımdan kaldırmalar bir sayfalayıcı işleminde
+birlikte uygulanmalıdır. Birinci sayfadaki veritabanı üstbilgisi ve mevcut
+sayfa son ekleri fiziksel konumlarında kalır. Sağlama toplamlarını veya
+kimliği doğrulanmış son ekleri sürdüren bir VFS uzantısı, bu son eklerin
+gerektirdiği tüm değişikliklerin sahibidir.
+
+`op_insert` ve `op_delete` VDBE imleç işlemleri, somutlaştırılmış bir
+yaprağın kodlanmış hücrelerini yazar. Eklemeler, SQLite'ın sayfa içi
+biçiminde eksiksiz bir hücre gerektirir. Sayfayı değiştirmeden önce
+yazıcı geometrisini, imleç konumunu ve sonuç için yeterli alanı doğrular.
+Birinci sayfa veritabanı üstbilgisini, her sayfa ise ayrılmış son ekini
+korur. Bölme, kardeş sayfa, üst ayırıcı güncellemesi veya taşma zinciri
+değişikliği gerektiren bir işlem hata döndürür ve saklanan sayfaya dokunmaz.
+
+B-ağacı tasarımı şu değişmezlere sahiptir:
+- B-ağacı derinliği asla `log_minfanout(table_size)` değerini aşmaz.
+- `balance()` sonrasında tüm yaprak sayfalar ≥ min-local doluluğa sahiptir veya köktür.
+- Taşma zincirleri çevrimsizdir (`core.collections.btree` içinde kodlanmıştır).
+- Hücre sıralaması tamdır: sayfanın harmanlamasına göre `key(cell[i]) < key(cell[i+1])`.
+
+**Davranışı sabitleyen kataloglar.** `btree_balance_invariant`,
+`btree_balance_strategy`, `btree_cell_parse_api`,
+`btree_seek_op_codes`, `overflow_page_api`,
+`master_btree_meta`, `integrity_walker_api`,
+`bloom_filter_api`.
+
+## L4 — VDBE {#l4-vdbe}
+
+**Sorumluluk.** L5'in ürettiği bayt kodu programlarını çalıştırmak. Bu,
+yazmaç-SSA (register-SSA) tabanlı bir sanal makinedir; komut kümesini
+`core/database/sqlite/native/l4_vdbe/opcode.vr` tanımlar.
+
+**Dosyalar.** `core/database/sqlite/native/l4_vdbe/` (7 dosya).
+
+| Dosya | Amaç |
+|-------|------|
+| `program.vr` | Derlenmiş bayt kodu kapsayıcısı — işlem kodları dizisi, sabit havuzu, parametre eşlemi, imleç tanımlayıcıları |
+| `opcode.vr` | `Op` numaralandırması. Her varyant kendi işlenen yazmacını/atlama hedefini satır içi kodlanmış olarak taşır |
+| `register.vr` | `Register` değer türü — `Null` / `Int(Int64)` / `Real(Float)` / `Text(Text)` / `Blob(Bytes)` ile `vdbe_register_model` içinden `Mem` bayrakları |
+| `cursor_table.vr` | Deyim başına imleç tablosu — `cur_idx` ile dizinlenen N yuva; `cursor_table.vr` aracılığıyla L3 imleçlerine köprü kurar |
+| `interpreter.vr` | Adım tabanlı getir-çöz-yürüt döngüsü. `step(&mut VdbeState) → StepResult` çağrısı `Done` / `Row` / `Yield` / `Error` döndürür |
+| `optimizer.vr` | Bayt kodu düzeyinde gözetleme deliği (peephole) eniyilemesi; bugün etkisiz |
+| `mod.vr` | Genel dışa aktarımlar |
+
+`ABS`, tam sayı ve gerçel sayı argümanlarının depolama sınıfını korur.
+Metin ve blob'lar için ondalık bir öneki okur ve gerçel sayı döndürür.
+Sayısal öneki olmayan bir argüman `0.0` verir. SQL NULL sonucu NULL üretir.
+`-9223372036854775808` büyüklüğü işaretli tam sayı aralığını aştığından
+deyim `integer overflow` hatası raporlar.
+
+`min` ve `max` skaler biçimleri, herhangi bir argüman NULL ise NULL döndürür.
+Sayıları, metinleri ve blob'ları SQLite depolama sınıfı sırasına göre
+karşılaştırırlar. Tam sayı ve gerçel sayı karşılaştırmaları tüm 64 tam
+sayı bitini korur. Değerler eşit karşılaştırıldığında, `min` son argümanı
+ve `max` ilk argümanı alır. Örneğin, `min(7, 7.0)` bir gerçel sayı ve
+`max(7, 7.0)` bir tam sayı döndürür.
+
+`builtins.string_fns` içindeki skaler işlevler tüm işaretli 64 bitlik
+aralığı korur. `-9223372036854775808` içeren bir tam sayı yazmacı için
+`sql_quote` ondalık metni, `length` ise eksi işareti dahil 20 döndürür.
+`builtins.datetime_fns` içinde `date_fn`, sıfır yılından önceki yılı
+`-0001` olarak işler. `strftime` içindeki `%Y` biçimi, dört karakterlik
+genişliği içinde işareti de sayar ve o yılı `-001` olarak işler. Hem `%s`
+hem de `unixepoch`, `1969-12-31 23:59:59.750` için `-1` verir.
+
+Bağımsız `ssa.builder` modülü, tiplenmiş komutlardan bir denetim akışı
+grafiği oluşturur. Değer kimliği sıfır ayrılmıştır ve ilk taze değer bir
+kimliğine sahiptir. Bir değer `id()` ve `kind()` aracılığıyla kimliğini ve
+bildirilen türünü açığa çıkarır. `SsaProgram.value_count()` bir sonraki
+değer kimliğini verir. Bir blok girişinde phi komutlarını, gövdesinde
+olağan komutları ve bir sonlandırıcıyı kabul eder; bu nedenle boş bir blok
+`total_instr_count()` değerine bir komutluk katkıda bulunur.
+
+`Cfg.try_get_mut(id)`, grafik dışındaki bir blok için `None` döndürür.
+`get(&id)` ve `get_mut(&id)` var olan bir blok gerektirir. Bir oluşturucuyu
+sonuçlandırmak her ardılı denetler ve öncül listelerini hesaplar. Bunları
+`prog.graph().get(&id).predecessor_count()` ve `predecessor_at(index)`
+aracılığıyla okuyun.
+
+`ssa.dominator.build_dom_tree(prog.graph())`, geçerli sonlandırıcıları
+okur ve girişten itibaren ardıl kenarları izler. Ulaşılabilir bir blok
+kendisini baskılar (dominate). `immediate_dominator(&id)` giriş, ulaşılamaz
+bir blok veya bilinmeyen bir kimlik için `None` döndürür. `id`, ulaşılabilir
+öncüllerinden birini baskılıyor ve bloğun kendisini kesin olarak
+baskılamıyorsa, o blok `frontier_of(&id)` içinde görünür. Bir geri kenar
+(backedge), bir döngü başlığını kendi sınırına yerleştirebilir. Ulaşılamaz
+bloklar ve bilinmeyen kimlikler boş bir sınıra sahiptir ve hiçbir bloğu
+baskılamaz.
+
+Bağımsız SSA eniyileyicisi `ssa.optimizer.optimize_ssa(&mut prog)`, her
+iki geçiş de sıfır düzenleme raporlayana kadar ölü kod giderme ve atlama
+iş parçacığı oluşturmayı (jump threading) tekrarlar. Sonuç satırları,
+geri çağrılar, dal koşulları ve dönüş adresleri tarafından kullanılan
+değerler, döngü taşınan phi girdileri de dahil olmak üzere geçişli
+tanımlarını canlı tutar.
+
+Atlama iş parçacığı oluşturma (jump threading), sıfır için bir tam sayı
+koşulunu yanlış koluna, diğer tüm değerler için ise doğru koluna katlar.
+Null bir koşul yanlış kolunu alır. Bir kenarı kaldırmak, hedef bloktaki
+her phi'den onun girdisini de kaldırır. Her iki kol da aynı bloğu
+hedefliyorsa paylaşılan girdi kalır. Boş bir atlama zincirini geçirmek,
+her phi değerini sağlayan öncülü korur.
+
+`ssa.to_register_vm.lower_ssa_to_vdbe(&prog)`, SSA tanımlarına yazmaçlar
+atar ve bir dalın her iki kolu için de açık hedefler üretir. Phi girdileri,
+iki değeri takas eden geri kenarlar dahil olmak üzere gelen kenarları
+çalıştığında birlikte kopyalanır. Tanımlanmamış bir işlenen veya eksik
+bir phi girdisi alçaltmayı (lowering) iptal eder. Dönüştürücü ayrıca imleç
+yan çıkışları, toplama (aggregate) işlemleri ve alt yordam dönüşleri
+dahil çalıştıramadığı komutları da reddeder.
+
+**Yukarı yönlü sınır.** `VdbeState` (program sayacı + yazmaç dosyası +
+imleç tablosu) ve `step()` sürücüsü. L6 `step()` çağrısı yapar ve her
+sonuç satırı için `Row(reg_start, n_cols)` alır.
+
+**StepResult şekli** (`stmt_busy_api` kataloğunda yansıtılır):
+
+```verum
+public type StepResult is
+    | Done                       // OP_Halt(0) noktasına ulaşıldı
+    | Row(reg_start: Int, n_cols: Int)
+    | Yield                      // eşyordam sınırı; çağıran yeniden girer
+    | ExecError(code: Int, msg: Text);
+```
+
+**Değişmezler.**
+- Yorumlayıcı hatalı biçimlendirilmiş bir programda asla paniklemez —
+  geçersiz yazmaç başvuruları / aralık dışı atlamalar `ExecError` döndürür.
+- Hata ile durdurma (halt-with-error) her zaman etkin işlemi geri alır
+  (bu değişmez L1'in aktör protokolünde yaşar).
+
+**Davranışı sabitleyen kataloglar.** `vdbe_register_model`,
+`vdbe_subprogram_api`, `explain_opcode_dump`,
+`bytecode_vtab_row_shape`, `progress_handler_api`.
+
+## L5 — SQL ön ucu {#l5-sql-frontend}
+
+**Sorumluluk.** SQL metnini bir VDBE programına dönüştürmek. Klasik altı
+geçişli boru hattı: **lexer → parser → AST → resolver → planner →
+codegen**.
+
+**Dosyalar.** `core/database/sqlite/native/l5_sql/` (15 dosya).
+
+| Dosya | Amaç |
+|-------|------|
+| `lexer.vr` | Elle yazılmış DFA belirteçleştiricisi (tokeniser); konumlu (span) `Token` üretir; anahtar sözcükleri, tanımlayıcıları, sayısal değişmezleri, tek tırnaklı dizgeleri, çift tırnaklı tanımlayıcıları, köşeli parantezleri, parametreleri (`?`, `?N`, `:name`, `@name`, `$name`) anlar |
+| `ast.vr` | Tam AST: 16 varyantlı `Stmt` (SELECT / INSERT / UPDATE / DELETE / DDL / TX / PRAGMA / vb.), 30 varyantlı `Expr`, `JoinClause`, `WindowFrame`, `WithClause` |
+| `parser/stmt.vr` | Üst düzey deyim yönlendirmesi |
+| `parser/ddl.vr` | CREATE / DROP / ALTER (tablo, dizin, görünüm, tetikleyici) |
+| `parser/dml.vr` | INSERT / UPDATE / DELETE / RETURNING |
+| `parser/select.vr` | SELECT (FROM, WHERE, GROUP BY, HAVING, ORDER BY, LIMIT, bileşik) |
+| `parser/expr.vr` | İfadeler için Pratt ayrıştırıcısı; öncelik tablosu `expr_precedence_api` kataloğunu yansıtır |
+| `parser/misc.vr` | PRAGMA, BEGIN / COMMIT / ROLLBACK, EXPLAIN |
+| `parser/token_stream.vr` | İleri bakışlı (lookahead) belirteç imleci |
+| `resolver.vr` | Ad çözümleme: sütun başvuruları, tablo takma adları, şema arama; yakınlıklar ve sütun türleriyle tam çözümlenmiş AST üretir |
+| `planner.vr` | Maliyet tabanlı planlayıcı. Dizin mi tarama mı, birleştirme sırası ve somutlaştırma stratejisini seçer. `where_loop_cost_model`, `subquery_materialization_api`, `automatic_index_pragma` kataloglarını yansıtır |
+| `codegen.vr` | Kod üreticisi. Çözümlenmiş AST'yi dolaşır ve yeri değiştirilebilir atlama hedefleriyle işlem kodları üretir |
+| `compile.vr` | Üst düzey boru hattı sürücüsü — `compile(sql) → Result<Program, CompileError>` |
+| `mod.vr` | Genel dışa aktarımlar |
+
+`run_plan_passes(plan, standard_pipeline(), max_iter)`, sahip olunan bir
+`PlanNode` üzerinde dört yerleşik yeniden yazmayı çalıştırır. Ortaya çıkan
+planı ve bir `PlanPassReport` döndürür. Rapor, tamamlanan taramaları
+(`iterations`), tekil geçiş çağrılarını (`passes_run`) ve bildirilen
+düzenlemeleri (`total_edits`) sayar. Sıfır düzenlemeli bir tarama
+çalıştırmayı sonlandırır. `max_iter` sıfır veya negatif olduğunda sınır
+varsayılan olarak sekiz taramadır. Örneğin, aynı satır genişliğine sahip
+iki bitişik `DISTINCT` düğümü tek bir düğüme dönüşür. `DISTINCT`
+üzerindeki bir `LIMIT`, sınır uygulanmadan önce hangi satırların
+nitelendiğini koruyarak onun üzerinde kalır.
+
+`standard_pipeline()`, bir `List<PlanPass>` döndürür. `PlanPass`
+varyantları her yerleşik yeniden yazmayı adlandırır ve `PlanPass.Custom`
+eşzamanlı bir `PlanPassFn` kabul eder. `PlanPassSequence` arayüzünün iki
+standart gerçeklemesi bir `List<PlanPass>` veya bir `List<PlanPassFn>`
+kabul eder. Her geçiş geçerli `PlanNode` düğümünü tüketir ve düzenleme
+sayısıyla birlikte bir sonraki planı döndürür.
+
+Bir işlev listesi için, listeyi oluşturmadan önce geri çağrıya `PlanPassFn`
+türünü verin. Bu geçiş her çağrıda yedi düzenleme bildirir; bu nedenle
+iki taramalık sınır on dört bildirilen düzenleme verir.
+
+```verum
+mount core.collections.list.List;
+mount core.database.sqlite.native.l5_sql.{PlanNode, PlanPassFn, run_plan_passes};
+
+fn count_edit(plan: PlanNode) -> (PlanNode, Int) { (plan, 7) }
+
+fn main() {
+    let callback: PlanPassFn = count_edit;
+    let passes: List<PlanPassFn> = List.from([callback]);
+    let (plan, report) = run_plan_passes(PlanNode.PnNoop, passes, 2);
+    assert(plan is PlanNode.PnNoop);
+    assert(report.total_edits + 0 == 14);
+}
+```
+
+Paylaşılan bir başvuru üzerinden `Expr.ELit(SqlLiteral.LInt(value))`
+eşleştirilirken `value` tam sayı yükünü ifade eder. Onu okumak için
+`*value` kullanın. Örneğin, `3` ve `8` satırlarına sahip bir plan,
+gereksiz `DISTINCT` elemesinden sonra ikinci satırda `8` değerini korur.
+Yerel macOS üzerinde `value + 0` gibi aritmetik işlemlerde başvuruyu
+doğrudan kullanmak hatalı bir sonuç üretebilir.
+
+`planner_cost` API'si tekil sütunlar için gözlemleri kabul eder.
+`table_stats_default(table_name, row_count)` ile bir `TableStats` oluşturun,
+ardından `record_column_distribution(column_name, distinct, null_rows)`
+çağırın. Her iki sayı da negatif olmamalıdır. NULL sayısı tablonun satır
+sayısına, ayrık (distinct) sayısı ise NULL olmayan satırların sayısına
+kadar çıkabilir. Geçersiz sayılar `false` döndürür ve önceki ölçümleri
+korur. Eşitlik tahminleri pozitif bir ayrık sayının çarpmaya göre tersini
+kullanır. Eksik veya sıfır ayrık sayısı 0.1 varsayılan tahminini kullanır.
+SQL derleyicisi şu anda her derleme için boş bir istatistik kataloğu oluşturur.
+
+Sıralı STAT4 örnekleri için `Stat4Histogram.estimate_lt(key)`, tam bir
+örnek anahtarın kesinlikle altındaki kayıtlı satır sayısını döndürür.
+İki örnek arasında, önceki örneğin altındaki veya ona eşit satır sayısını
+kullanır. `estimate_range(lo, hi)` alt sınırı dahil eder ve üst sınırı
+hariç tutar.
+
+Bir rowid tablosunda, gölgelenmemiş `rowid`, `_rowid_` veya `oid` üzerindeki
+bir eşitlik rowid aramasını kullanabilir. Tek bir `INTEGER PRIMARY KEY`
+sütunu da rowid için takma ad olur. SQLite bu tanımlayıcıları ASCII
+büyük/küçük harf duyarsız olarak eşleştirir. Bir dizin bir `WHERE`
+koşulunun bir bölümünü sağladığında, erişim planlayıcısı kalan SQL
+ifadelerini işleçleri, nitelenmiş sütun adları ve alt sorguları dahil
+kaynak sırasıyla korur.
+
+**Yukarı yönlü sınır.** `Program` (eksiksiz bir VDBE programı) ve
+`CompileError` (yapılandırılmış tanılar).
+
+**Davranışı sabitleyen kataloglar.** `numeric_literal_parser_api`,
+`keyword_check_api`, `identifier_quote_api`,
+`expr_precedence_api`, `expr_affinity_resolver`,
+`expr_const_folding`, `expr_decorrelation`,
+`expr_in_subquery_api`, `union_all_flatten_api`,
+`subquery_materialization_api`, `pushdown_filter_api`,
+`prefix_like_opt`, `compound_select_api`,
+`window_frame_api`, `window_partition_api`,
+`cte_api`, `recursive_cte_queue`,
+`upsert_api`, `returning_clause_api`,
+`generated_col_api`, `virtual_column_api`,
+`partial_index_api`, `expr_index_api`,
+`alter_table_api`, `view_variants_api`,
+`trigger_action_api`, `conflict_clause_api`,
+`limit_clause_validator`, `order_by_term_api`,
+`like_escape_clause_api`, `null_safe_compare_op_api`,
+`between_op_api`, `null_op_api`,
+`glob_pattern_api`, `regexp_fn_api`,
+`iif_three_arg_fn`, `format_fn`.
+
+### Kısıt tanımlayıcıları {#constraint-descriptors}
+
+`core.database.sqlite.native.constraints.spec`; CHECK, NOT NULL, UNIQUE,
+PRIMARY KEY, FOREIGN KEY ve üretilen (generated) sütunlar için şema
+kayıtlarını tanımlar. Alanları geneldir. Boş kısıt listeleri ve eksik bir
+birincil anahtar ile başlamak için `constraint_set_new()` kullanın.
+Kurucusu tarafından oluşturulan bir CHECK, NOT NULL, UNIQUE veya PRIMARY KEY
+tanımlayıcısı `OcAbort` ile başlar. Başka bir ilke seçmek için
+`on_conflict` alanını ayarlayın.
+
+`constraints.conflict` modülü beş ASCII ilke adını büyük/küçük harf
+duyarsız olarak ayrıştırır. Bilinmeyen bir ad `Maybe.None` verir.
+`decision_for`; ABORT ve FAIL'i bir deyim hatasına, IGNORE'u atlanan bir
+satıra, REPLACE'i değiştirmeye ve ROLLBACK'i bir işlem geri almasına eşler.
+
+### ALTER TABLE işlemleri {#alter-table-operations}
+
+`core.database.sqlite.native.alter`, şema doğrulamasını yürütmeden ayırır.
+Doğrulama anlık görüntüsünü `validator.snapshot_new()`, `column_shape` ve
+`table_shape` ile oluşturun. Doğrulamanın varsayılanı olmayan bir
+`NOT NULL` sütunu eklenmesini reddedebilmesi için dolu bir tabloyu
+`mark_non_empty()` ile işaretleyin.
+
+`op` içinden bir işlemi `engine.engine_new` işlevine geçirin. Her `step`
+adımında anlık görüntüyü ve bir SQL yürütücüsünü sağlayın. Motor, tablo ve
+sütun adlarını içine gömülü tırnak işaretlerini çiftleyerek tırnak içine
+alır. Yürütücüsü başarı durumunda `Maybe.None`, başarısızlık durumunda ise
+`Maybe.Some(message)` döndürür. Başarılı bir yürütme bir şema deltası
+üretir. Bir doğrulama hatası yürütmeyi atlar ve uç durumdaki bir motor
+sonraki adımları yoksayar. Yürütücü, veritabanının hangi SQL deyimlerini
+kabul edeceğini belirler.
+
+Bir etki raporu için `delta.report_for` işlevine bir delta ve
+`delta.dependent_object` değerlerinden oluşan bir liste geçirin. Rapor,
+etkilenen nesne sayısını açığa çıkarır ve `add_hint` ile `rewrite_hint_count`
+kullanarak yeniden yazma önerilerini kaydeder.
+
+### R-ağacı aralık sorguları {#r-tree-range-queries}
+
+`core.database.sqlite.native.vtabs.rtree` bağımsız bir bellek içi uzamsal
+dizin sağlar. Birden beşe kadar boyutlar için `tree.rtree_new(dimensions)`
+ile bir ağaç oluşturun. Aynı boyutta bir kutuyla bir satır kimliği ekleyin.
+Uyumsuz boyutlu veya boş bir kutuyla yapılan ekleme, ağaç değişmeden önce
+başarısız olur.
+
+`search(&box)`, sınırına değen kutular dahil olmak üzere yoklama ile
+örtüşen satır kimliklerini döndürür. Dizin, düğümler bölündüğünde veya
+satırlar silindiğinde her alt öğenin sınırlayıcı kutusunu korur. Koordinat
+yüklemlerinden oluşturulan bir sorgu adayları sağlar. Örneğin, 1 veya
+altında başlaması ve 10 veya üzerinde bitmesi gereken bir satır 1'i
+içermelidir. 1 noktasındaki bir yoklama adayları bulur ve çağıran bir
+satırı kabul etmeden önce her iki uç noktayı da denetler. Aynı uç nokta
+üzerindeki uyumsuz sınırlar boş bir sonuç üretir.
+
+## L6 — oturum {#l6-session}
+
+**Sorumluluk.** Bağlantı başına durum — açık VFS dosyası, sayfalayıcı
+tanıtıcısı, şema önbelleği, işlem (transaction) durumu, hazırlanmış
+deyim önbelleği.
+
+**`core/database/sqlite/native/l6_session/` içindeki seçili dosyalar**
+
+| Dosya | Amaç |
+|-------|------|
+| `connection.vr` | `Connection` toplaması: `SqliteFile` + `Pager` + `SchemaCache` + `TxState` + bağlantı başına pragma torbası |
+| `statement.vr` | `PreparedStatement` derlenmiş programın, yürütme durumunun ve parametre bağlamalarının sahibidir |
+| `statement_lifecycle.vr` | Değerleri bağla, satırlar arasında adım at, sütunları incele, bir deyimi sıfırla veya sonlandır |
+| `schema_cache.vr` | Tabloların / dizinlerin / tetikleyicilerin / görünümlerin bellek içi kataloğu; DDL üzerinde yeniden oluşturulur; işlem başına anlık görüntü |
+| `bridge.vr` | `seed_cursors_from_connection` / `writeback_cursors_to_connection` — çoklu deyimli işlemlerde imleç konumlarını eşzamanlar |
+| `mod.vr` | Genel dışa aktarımlar |
+
+Her bağlantı kendi işlem ve satır geri çağrılarının sahibidir. Bir
+onaylama (commit) kancası `CdAbort(reason)` döndürebilir. Bağlantı geri
+alır, geri alma (rollback) kancasını bir kez çağırır ve çağırana
+`IoFailure(reason)` döndürür. Boş onaylama yuvasına sahip bir bağlantı
+onaylama ile devam eder.
+
+`UpdateHook.on_update(op, db, table, rowid)`, veritabanı ve tablo
+adlarının sahipliğini alır. L6 köprüsü, tamamlanan bir deyim satırlarını
+yayımladığında kaydedilen değişiklikleri iletir. `hooks_api.engine.HooksEngine`
+içindeki opak bir kayıt, sayısal bir kullanıcı verisi tanıtıcısı saklar.
+`install`, o olay türü için önceki tanıtıcıyı döndürür. Dağıtıcı,
+yürütülebilir geri çağrı nesnelerini içeren bir `HookCallbacks` kayıt
+defterini kabul eder.
+
+Her bağlantı uzantı verileri için büyük/küçük harfe duyarlı bir kayıt
+defterine sahiptir. `sqlite3_set_clientdata(name, handle, destructor)`
+ile adlandırılmış bir `Int64` tanıtıcısı kaydetmek için
+`connection.registry_mut().client_data_mut()` kullanın. Yıkıcı (destructor)
+isteğe bağlı bir `fn(Int64)` işlevidir. Bir tanıtıcıyı değiştirmek, adını
+temizlemek veya bağlantıyı düşürmek (drop) o yıkıcıyı serbest bırakılan
+tanıtıcıyla bir kez çağırır. Sıfır geçirmek adı temizler.
+`sqlite3_get_clientdata` eksik bir ad için sıfır döndürür. Yeni kayıtlar
+ayırma hatalarını çağırana bildirir.
+
+`load_schema_from_rows`, beş sütunlu `sqlite_schema` satırlarından tablo
+ve görünüm girdilerini yükler. Saklanan CREATE deyimini ayrıştırır,
+nesne adını ve türünü denetler ve bir tablo için pozitif bir kök sayfa,
+bir görünüm için ise sıfır gerektirir. Tablolar sağlanan şema adı altında
+ayrıştırılmış sütunlarını, birincil anahtarlarını ve DDL'lerini korur.
+Hatalı biçimlendirilmiş bir deyim veya tutarsız bir katalog girdisi,
+raporun ayrıştırma hatası sayacını artırır.
+
+Konumsal bağlamalar birden başlar. Bir satır hazır olduğunda `step_one`
+`SoRowReady` döndürür. Bir sonraki adımdan önce sıfır tabanlı sütunlarını
+okuyun. `column_value` bu pencere dışında veya geçersiz bir dizin için
+null bir yazmaç döndürür. Sütun adları ve bildirilen türler adım
+atmadan önce erişilebilirdir. Geçersiz üstveri dizinleri boş metin döndürür.
+
+`reset(&mut stmt, false)` yürütmeyi geri sarar ve bağlı değerleri korur.
+`reset(&mut stmt, true)` bunları SQL NULL'a temizler. `finalize` yürütme
+durumunu ve bağlamaları serbest bırakır. Sonraki bağlama, sıfırlama ve
+sonlandırma işlemleri `LeAlreadyFinalized` döndürür ve `step_one`
+`SoErrored` döndürür.
+
+`next_stmt.StmtList` canlı deyim tanıtıcılarını kayıt sırasına göre izler.
+Sıfır ayrılmıştır. `sqlite3_next_stmt(&list, 0)` ilk tanıtıcıyı döndürür;
+son tanıtıcıyı veya bilinmeyen bir tanıtıcıyı geçirmek ise sıfır döndürür.
+Bir tanıtıcıyı sonlandırmak diğerlerinin sırasını korur. `walk_all` her
+canlı tanıtıcıyı bir kez ziyaret eder.
+
+`iter.collect_all`, deyim tanıtıcısını satır geri çağrısına geçirir ve
+sayaçları `rows_yielded()`, `steps_taken()` ve `busy_count()` aracılığıyla
+döndürür. Meşgul (busy) bir sonuç bu toplama girişimini sonlandırır. Uç
+durumdaki bir `StmtCursor` üzerinde adım atmak, konağı tekrar çağırmadan
+`RawMisuse` döndürür.
+
+`ViewStore.lookup`, sahip olunan bir görünüm tanımı döndürür. Takma
+adlarını düzenlemek saklanan tanımı bozulmadan bırakır. `if_not_exists`
+bir yineleme durumunda ilk tanımı korur ve `names()` görünümleri ekleme
+sırasına göre listeler. `BuildManifest.has_feature` bildirimde kayıtlı
+olan tam özellik adını denetler. Ayrı `feature_lookup` kataloğu ASCII
+büyük/küçük harf varyantlarını kabul eder.
+
+`limits` modülü, kullanım bildiren çağıranlar için bir kota izleyicisi
+sağlar. `policy_config` işlevine bir boyut, üst sınır ve ilke geçirin,
+ardından yapılandırmayı `LimitTracker.configure` ile kaydedin. Üst sınıra
+eşit bir değere izin verilir. Üst sınırın üzerinde; izin verici (permissive)
+bir ilke her ihlali kaydeder ve izin verir, katı (strict) bir ilke bunu
+reddeder ve yumuşak uyarı (soft-warning) ilkesi o boyuttaki sonraki
+ihlalleri reddetmeden önce bir kez uyarır. Yeniden yapılandırma geçerli
+değeri ve ihlal sayısını korur. `reset_running_values` kullanım toplamlarını
+temizler. `rearm_soft_warn` yumuşak uyarı boyutları için ihlal sayılarını
+temizler. Her iki işlem de ihlal günlüğünü korur.
+
+`attach_detach_api` kataloğu bellek içinde yardımcı şemaları izler.
+`AttachEngine.attach` işlevine sahip olunan bir yönerge geçirin. `get` ile
+arama ve `detach` ile kaldırma aynı ASCII büyük/küçük harf duyarsız
+karşılaştırmayı kullanır. Başarılı bir arama özgün takma adı, dosya adını
+ve URI bayrağını ödünç alır. `main` ve `temp` adları ayrılmıştır.
+Reddedilen işlemler kataloğu ve sayaçlarını korur.
+
+`hash_api.table` modülü, tanımlayıcı adlarını `Int64` tanıtıcılarına eşler.
+Her eşlem işleminden önce A–Z ASCII harflerini küçük harfe katlar ve
+diğer tüm karakterleri korur. `find_value` ve `remove` `Maybe<Int64>`
+döndürür; böylece saklanan bir sıfır, eksik bir anahtardan ayırt
+edilebilir. Bir tanıtıcıyı değiştirmek ekleme sayısını değiştirmez.
+Başarılı bir kaldırma, kaldırma sayacını bir kez artırır.
+
+**İşlem (transaction) durumu.** `TxState ∈ { Autocommit, Deferred, Immediate, Exclusive }`.
+Geçişler SQLite'ın klasik anlambilimiyle eşleşir:
+
+```text
+Autocommit  ──BEGIN──────────▶ Deferred
+Autocommit  ──BEGIN IMMEDIATE▶ Immediate (yazma kilidini ayırır)
+Autocommit  ──BEGIN EXCLUSIVE▶ Exclusive (münhasır kilidi alır)
+Deferred    ──ilk yazma──────▶ Immediate
+Immediate   ──şema değişikliği▶ Exclusive
+*           ──COMMIT─────────▶ Autocommit
+*           ──ROLLBACK───────▶ Autocommit
+```
+
+**Davranışı sabitleyen kataloglar.** `txn_state_api`,
+`db_filename_api`, `db_readonly_api`,
+`db_release_memory_per_conn_api`, `db_cacheflush_api`.
+
+## L7 — genel API {#l7-public-api}
+
+**Sorumluluk.** Bir uygulamanın gördüğü ince cephe. L6 hatalarını
+kullanıcıya yönelik `DbError` hatalarına eşler, yetenek kapılarını
+(`CmRead` / `CmWrite` / `CmAdmin`) tutar ve hazırla-adım-sonlandır
+döngüsünün üzerinde ergonomik `execute` / `query_first_row` / `query_all`
+kısayolları sağlar.
+
+**Dosyalar.** `core/database/sqlite/native/l7_api/`.
+
+| Dosya | Amaç |
+|-------|------|
+| `database.vr` | `Database` toplaması; `open_memory_db`, `open_readonly`, `open_readwrite`, `open_admin`, `open_path*`; üst düzey yüzey |
+| `transaction.vr` | Doğrusal (affine) `SqliteTransaction` tanıtıcısı ve `TxKind`. Kapsamlı `Database.with_transaction` işlemi ve oturumu `database.vr` içinde yaşar. |
+| `backup.vr` | Çevrimiçi yedekleme — doğrusal `BackupSession`, `backup_init_to_path` / `_step` / `_finish` / `_to_path_in_one_go` |
+| `hooks.vr` | `set_commit_hook` / `set_rollback_hook` / `set_update_hook` / `set_pre_update_hook` / `set_authorizer` / `set_busy_handler` / `set_progress_handler` / `set_trace_hook` ile `clear_*` / `has_*` |
+| `pragma_api.vr` | `PragmaValue { PvNull \| PvInt \| PvText \| PvBool }` üzerinde tiplenmiş `pragma_get` / `pragma_set`; şekillendirilmiş sarmalayıcılar `pragma_get_int` / `_text` / `_bool` |
+| `blob.vr` | Artımlı BLOB G/Ç'si — `blob_open` / `_bytes` / `_read` / `_write` / `_reopen` / `_close` |
+| `typed_connection.vr` | `TypedConnection<C>`, bellek içi ve dosya destekli kurucular ile yetenek daraltma |
+| `hook_registry.vr` | Olay başına birden çok aboneyle bağımsız geri çağrı kayıt defteri |
+| `capability.vr` | `ReadCap`, `WriteCap` ve `AdminCap` |
+| `mod.vr` | Genel dışa aktarımlar |
+
+`hook_handle_registry_new()` bağımsız bir kayıt defteri oluşturur. Her
+kayıt o kayıt defterine kapsamlı bir tanıtıcı döndürür. `is_live` ve
+`unregister`, her ikisi de aynı olay için aynı yuva numarasını vermiş olsa
+bile başka bir kayıt defterinden gelen tanıtıcıları reddeder. Bir aboneyi
+kaldırmak diğer tanıtıcıları geçerli bırakır. Onaylama geri çağrıları
+kayıt sırasıyla çalışır ve herhangi bir veto birleşik kararı iptal eder.
+
+`open_memory_readonly()`, `open_memory_readwrite()` ve `open_memory_admin()`
+sırasıyla okuma, yazma ve yönetim erişimli tiplenmiş bağlantılar döndürür.
+Dosya destekli eşdeğerleri `l7_api` içinde `open_typed_readonly(path)`,
+`open_typed_readwrite(path)` ve `open_typed_admin(path)` işlevleridir.
+Bir yönetici `demote_to_write()` veya `demote_to_read()` çağırabilir.
+Bir yazıcı `demote_to_read()` çağırabilir. Her çağrı bağlantıyı tüketir
+ve oturumunu daha dar modla korur. Paylaşılan bir `as_untyped()` ödünç
+alması aynı modu `ensure_writable()` ve `ensure_admin()` işlevlerine açar.
+Bir okuma bağlantısı bu korumalardan `NotWritable` ve `NotAdmin` döndürür.
+Bir yazma bağlantısı yazma korumasından geçer ve yönetim korumasından
+`NotAdmin` döndürür.
+
+**Yukarı yönlü sınır.** `Database`, `PreparedStatement`, `Transaction`,
+`BackupSession`, `PragmaValue`, `DbError`, sekiz kanca protokolü
+(`CommitHook` / `RollbackHook` / `UpdateHook` / `PreUpdateHook` /
+`AuthorizerHook` / `BusyHandler` / `ProgressHandler` / `TraceHook`).
+
+`open_v2.target.parse_target(filename, uri_enabled)` kataloğu boş bir
+adı geçici, tam `:memory:` adını ise bellek içi olarak sınıflandırır.
+URI işleme etkinken küçük harfli `file:` öneki bir URI seçer. Döndürülen
+hedef, kaçış dizileri ve sorgu parametreleri dahil özgün UTF-8 metnini
+korur. `filename_api.filename.new_handle(path)` geleneksel yan (sidecar)
+adlar oluşturur. `filename_api.engine` içindeki `sqlite3_filename_*`
+erişimcileri, tanıtıcı kapsam dışına çıktıktan sonra da kullanılabilir
+kalan sahip olunan metinler döndürür.
+[SQLite URI dosya adları](https://www.sqlite.org/uri.html) · [Açılış hedefleri](https://github.com/verum-lang/verum/blob/main/core/database/sqlite/native/open_v2/target.vr)
+
+`open_v2_flags_api.flags.access_for(bits)` üç SQLite erişim modunu tanır:
+`SQLITE_OPEN_READONLY`, `SQLITE_OPEN_READWRITE` ve
+`SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE`. Bu üç bitin diğer
+birleşimleri `AmInvalid` döndürür. `open_v2.flags.is_valid` ayrıca
+karşılıklı dışlayıcı mutex veya önbellek seçeneklerini de reddeder.
+Bir `OpenResult.OrOpened`, `handle` ve `target` alanlarını açığa çıkarır.
+Bir `OpenResult.OrFailed`, genişletilmiş `code` ve `reason` alanlarını
+açığa çıkarır. `result_extended_code` başarıda sıfır, başarısızlıkta
+sayısal genişletilmiş kodu döndürür. [SQLite açılış bayrakları](https://www.sqlite.org/c3ref/open.html)
+
+`filename_api.engine.sqlite3_uri_boolean` ve `sqlite3_uri_int64`
+erişimcileri eksik bir anahtar için çağıranın varsayılanını döndürür.
+Tam sayı erişimcisi her iki `Int64` sınırına kadar işaretli ondalık
+değerleri ve `0xffffffffffffffff` (−1) gibi onaltılık sözcükleri kabul
+eder. Geçersiz ve taşan değerler varsayılanı döndürür. Boole erişimcisi
+ASCII büyük/küçük harfinden bağımsız olarak `yes`, `true`, `on`, `no`,
+`false` ve `off` değerlerini tanır. Metin bir rakamla başladığında katalog
+SQLite 3.45.0 uyumluluk hedefini izler ve bir `Int32` içine sığan negatif
+olmayan bir tam sayı önekinin düşük baytını sınar. Taşan bir sayısal
+önek false verir. Örneğin, `22tail` true ve `256` false'tur. Bağımsız
+`uri_param_decode_api.decoder` aynı dönüşümleri kullanır.
+[SQLite URI parametre değerleri](https://www.sqlite.org/c3ref/uri_boolean.html)
+
+`database_file_object.registry.FileObjectRegistry`, şema adlarını
+çağıran tarafından sağlanan opak dosya adreslerine eşler. Yinelenen kayıt
+özgün adresi korur. Arama, bilinmeyen bir şema veya kayıtlı sıfır adresi
+için `file_ptr()` değeri sıfır olan sahip olunan bir tanıtıcı döndürür.
+Bir kaydı kaldırmak önceden döndürülen tanıtıcı değerlerini bozulmadan
+bırakır. Alttaki dosya nesnesinin yaşam döngüsünü VFS denetler.
+[Dosya nesnesi kayıt defteri](https://github.com/verum-lang/verum/blob/main/core/database/sqlite/native/database_file_object/registry.vr)
+
+`schema_version_api.engine.VersionEngine` kataloğu şema çerezini
+(cookie), kullanıcı sürümünü ve uygulama kimliğini işaretli 32 bitlik
+üstbilgi sözcükleri olarak modeller. `bump_schema_version()` yazılabilir
+bir şema değişikliğini `ddl_commits()` içinde sayar. Çerez 2147483647'den
+−2147483648'e sarar. Salt okunur bir motor her üç sözcüğü de korur ve
+her iki ayarlayıcıdan da `SoReadOnly` döndürür. Yazılabilir modda
+`set_user_version` veya `set_application_id` işlevine geçirilen aralık
+dışı bir tam sayı, SQLite'ın ondalık PRAGMA atamasıyla eşleşecek şekilde
+sıfır saklar.
+[SQLite veritabanı üstbilgisi](https://www.sqlite.org/fileformat2.html#the_database_header)
+
+Bağımsız `bind_blob_v2.engine` ve `bind_text_v2.engine`, her bir tabanlı
+parametre yuvasında kayıtlı belirtimi izler. Her iki motorda da
+`bound_size(index)`, bağlı sıfır uzunluklu bir değer için `Some(0)` ve
+boş veya aralık dışı bir yuva için `None` döndürür. Metin için `-1`
+kayıtlı uzunluğu NUL sonlandırması ister. Yeniden bağlama o yuvayı
+değiştirir ve `clear(index)` yalnızca o yuvayı temizler. Reddedilen bir
+bağlama `rejection_count()` değerini artırır ve önceki bağlamayı korur.
+
+Bağımsız `bind_zeroblob.engine`, her sıfırla doldurulmuş BLOB'un boyutunu
+bir tabanlı parametre dizinine göre saklar. `bound_size(index)` boş bir
+BLOB için `Some(0)` ve o parametreyi temizledikten sonra `None` döndürür.
+Negatif işaretli 32 bitlik bir boyut boş bir BLOB bağlar. 64 bitlik bir
+boyutla `bind_with_budget`, bağlamayı değiştirmeden önce bağlantının
+geçerli uzunluk sınırını denetler. Aşırı büyük bir istek `SQLITE_TOOBIG`
+döndürür ve önceki değeri korur.
+
+`core.database.sqlite.native.unlock_notify` içindeki bağımsız kuyruk,
+hangi bağlantıların hangi engelleyiciyi beklediğini izler.
+`UnlockNotifyEngine.sqlite3_unlock_notify` ile bir istek kaydedin.
+Başarıda sıfır, istek bir bekleme döngüsü oluşturacaksa altı
+(`SQLITE_LOCKED`) döndürür. `cancel_request(blocked)` geçirmek o
+bağlantının kaydını kaldırır. `blocker_released` o engelleyici için tüm
+kayıtları kaldırır ve sayılarını döndürür. Diğer engelleyiciler için
+kayıtlar kuyrukta kalır.
+
+macOS'te yerel kod, bir tam sayı değeri üzerinde alt tür ve bağlama
+bayraklarını ayarladıktan sonra hatalı bir `sqlite3_value_int64`
+döndürebilir. Bağımsız bir `DbHandle` üzerinde şema adı, dosya adı ve
+salt okunurluk sorgularından oluşan bir dizi de yerel programı
+sonlandırabilir. Yorumlayıcı tam sayı yükünü döndürür ve bu şema
+sorgularını tamamlar.
+
+`core.database.sqlite.native.changes.counter` içindeki bağımsız bağlantı
+sayacı, tamamlanan yazmaları `record_statement(direct_rows)` ile kaydeder.
+Toplama tetikleyici ve yabancı anahtar yazmalarını dahil etmek için
+`record_statement_with_auxiliary(direct_rows, auxiliary_rows)` kullanın.
+Bir okuma son tamamlanan deyim sayısını bozulmadan bırakır. Sıfır satırı
+etkileyen sonraki bir güncelleme onu sıfıra ayarlar. İşaretli 32 bitlik
+aralığın üzerindeki sayımlar için kardeş `engine` modülünden
+`sqlite3_changes64` ve `sqlite3_total_changes64` işlevlerini kullanın.
+`snapshot_of` deyim sayısını, toplamı ve son eklenen satır kimliğini
+birlikte yakalar. [SQLite deyim sayıları](https://www.sqlite.org/c3ref/changes.html)
+ve [bağlantı toplamları](https://www.sqlite.org/c3ref/total_changes.html).
+
+`core.database.sqlite.native.status` içindeki bağımsız toplayıcılar
+çağıranlarından olayları ve ölçümleri kabul eder. `ProcessStatus.note_allocation`
+istenen boyutu ve ayırıcı tarafından ücretlendirilen boyutu alır. Bu
+ayırmayı serbest bırakmak hem kullanımdaki baytları hem de bekleyen
+sayıyı azaltır. Bir süreç sayacını okumak ve sıfırlamak eski zirveyi
+döndürür ve bir sonraki aralığı geçerli değerden başlatır. Ayırma isteği
+ve ayrıştırıcı derinliği zirveleri bir sonraki aralıklarını sıfırdan
+başlatır. [SQLite süreç sayaçları](https://www.sqlite.org/c3ref/c_status_malloc_count.html).
+
+`core.database.sqlite.native.free_api` içindeki ayırma modeli opak
+tanıtıcılar döndürür. `FreeEngine.sqlite3_msize` bir tanıtıcının istenen
+boyutunu okur. `FreeEngine.snapshot()` sırasıyla bekleyen baytları,
+başarılı ayırmaları, serbest bırakmaları ve yeniden boyutlandırmaları
+döndürür. Yapılandırılan sert sınırı aşan bir yeniden boyutlandırma,
+özgün tanıtıcıyı ve muhasebesini korur.
+
+`core.database.sqlite.native.db_release_memory_api` içindeki bağlantı
+başına model hem dolu lookaside yuvalarını hem de serbest bırakılabilir
+sayfa önbelleği baytlarını sayar. `DbReleaseEngine.sqlite3_db_release_memory()`
+her ikisini de boşaltır. Kümülatif bayt sayısını `released_bytes()` ile
+okuyun. İkinci bir boşaltma, daha fazla bellek kullanılabilir olana kadar
+sayıyı değiştirmeden bırakır.
+
+`cksm_file` doğrulama modeli bir sayfa denetiminin sonucunu kaydeder.
+`CksmEngine.verification_status()` en son durumu ödünç alır. Sonucu
+denetlemek için bunu `status.is_ok` veya `status.corrupt_count` ile
+kullanın. Bozuk sayfalar içeren bir rapor `SQLITE_CORRUPT` (11) döndürür
+ve o sayfaları kaydeder.
+
+Bağımsız `deserialize` motoru boş bir görüntüyü veya pozitif olmayan bir
+sayfa boyutunu reddeder. Pozitif sayfa boyutuna sahip boş olmayan bir
+görüntüde salt okunurluk bayrağı yeniden boyutlandırılabilirlik bayrağına
+göre önceliklidir.
+
+`core.database.sqlite.native.soft_heap` içindeki yığın (heap) ilkesi
+bekleyen baytları bir kez izler. Yumuşak bir eşik bir geri kazanım geri
+çağrısını tetikler. Geri çağrı hiçbir şey serbest bırakmasa bile ayırma
+hala başarılı olabilir. Sert bir eşik, geri kazanım sonrasında kendisini
+aşacak bir ayırmayı reddeder. Ret durumunda bekleyen kullanım gerçekte
+geri kazanılan bayt sayısı kadar düşer.
+
+`memory_stats.engine` içinde `sqlite3_memory_highwater(&mut counter, true)`
+önceki zirveyi döndürür ve geçerli kullanıma sıfırlar. Her iki yığın
+sınırı ayarlayıcısına geçirilen negatif bir argüman geçerli sınırı okur.
+[SQLite yığın sınırları](https://www.sqlite.org/c3ref/hard_heap_limit64.html)
+ve [ayırıcı istatistikleri](https://www.sqlite.org/c3ref/memory_highwater.html).
+
+`core.database.sqlite.native.release_memory_global`, çağıran tarafından
+sağlanan bir bayt bütçesini izler. `engine.new_engine()` ile bir
+`ReleaseEngine` oluşturun ve kullanılabilir baytlarını `set_reclaimable`
+ile ayarlayın. Negatif bir bütçe sıfır olur. `request.from_int` bir istek
+oluşturur ve pozitif olmayan değerleri sıfır olarak ele alır.
+`sqlite3_release_memory(&request)` istenen ve kullanılabilir bayt
+sayılarının küçüğünü döndürür ve o miktarı bütçeden düşer.
+`released_bytes()` kümülatif olarak serbest bırakılan baytları bildirir.
+`call_count()` sıfır bayt serbest bırakan istekleri de içerir.
+
+50 bayt kullanılabilirken sıfırlık bir istek sıfır bayt serbest bırakır.
+Sonraki 20 baytlık bir istek 20 bayt serbest bırakır ve 30 bayt kullanılabilir
+bırakır.
+
+`DbStatus.read` bir ikili döndürür. Lookaside ayırma isabetleri ve iki
+ıskalama nedeni ikinci bileşeninde görünür. Sayfalayıcı önbellek
+isabetleri, ıskalamaları ve yazmaları birinci bileşeninde görünür.
+`read_and_reset` seçilen olay sayacını temizler ve önceki değerini
+döndürür. Bir bellek okuması canlı bayt sayısını bildirmeye devam eder.
+`StmtStatus` içindeki sekiz olay seçicisi için her iki yöntem de tek
+bir sayı döndürür. Sıralama sayacını sıfırlamak çalıştırma sayacını
+bozulmadan bırakır. [SQLite bağlantı sayaçları](https://www.sqlite.org/c3ref/c_dbstatus_options.html)
+ve [hazırlanmış deyim sayaçları](https://www.sqlite.org/c3ref/stmt_status.html).
+
+`core.database.sqlite.native.session.recorder` içindeki bellek içi
+kaydedici `take_changeset()` çağrısından bir `ChangeSet` döndürür ve taze
+bir küme başlatır. `entries()` kaydedilen olayları sırayla ödünç alır.
+Her `Change` işlemini, tablo adını, birincil anahtarını ve eski ile yeni
+sütun değerlerini açığa çıkarır. `iter()` bağımsız olarak sahip olunan
+bir olay listesi döndürür.
+
+Bir değişiklik kümesini (changeset) işlemek için `session.apply.apply`
+işlevine değiştirilebilir bir çakışma çözümleyicisi geçirin. Depolama
+geri çağrıları ve çözümleyici her olayı kayıt sırasıyla ödünç alır.
+Durumlu bir çözümleyici tablo adını veya sahip olunan bir anlık görüntüyü
+saklayabilir ve değişiklik kümesi kapsam dışına çıktıktan sonra onu
+inceleyebilir. Rapor uygulanan, atlanan ve değiştirilen olayları sayar.
+Her karar, atlama dahil o olayın başına ne geldiğini kaydeder. Bir iptal
+bir sonraki olaydan önce durur.
+
+Çoğaltma üreticisi her kayıtlı kopya (replica) için ayrı bir giden kutusu
+tutar. Kuyruktaki bir konumu onaylamak o giden kutusundan öneki kaldırır.
+Gelecekteki bir konum reddedilir. Bir kopyayı boşaltmak diğerlerini kendi
+tüketicileri için erişilebilir bırakır. Tüketici, sağlanan sayfa
+uygulayıcısı başarılı olduktan sonra konumu ve dönemi (epoch) kaydeder;
+böylece başarısız olan bir yazma yeniden denenebilir.
+
+Oturumun `patch.from_changeset` işlevi güncellenen sütunları yama
+hücrelerine yansıtır. `None` içeren bir hücre saklanan değeri korur.
+`Some(Register.RNull)` içeren bir hücre SQL NULL yazar. Bir değişiklik
+kümesini tersine çevirmek olay sırasını tersine döndürür ve eski ile yeni
+satır değerlerini takas eder.
+
+Uygulamalar ayrıca `core.database.sqlite.native.observability.registry`
+içinden bir `MetricRegistry` içine ölçümler kaydedebilir. Kardeş
+`exporter` modülündeki `json_lines()` dışa aktarıcısı metrik başına bir
+JSON nesnesi işler. `name` alanını JSON dizgesi olarak okumak tırnaklar,
+ters eğik çizgiler, denetim karakterleri ve Unicode dahil özgün metni
+geri kazanır.
+
+## Bir INSERT işleminin akışı (aşağıdan yukarıya) {#how-an-insert-flows-bottom-up}
+
+"Motor gerçekte ne yapar?" sorusunu netleştirmek için:
+
+1. **L7** `db.execute("INSERT INTO t VALUES (1)")` çağrısını alır. Yetenek
+   kapısı bağlantının `CmWrite` veya `CmAdmin` olduğunu denetler.
+2. **L6** hazırlanmış deyim önbelleğini edinir; SQL önbellekte değilse
+   **L5** üzerinde `compile(sql)` çağırır.
+3. **L5.lexer** `INSERT`, `INTO`, `t`, `VALUES`, `(`, `1`, `)` belirteçlerini
+   ayırır.
+4. **L5.parser** AST içine `Stmt.Insert(InsertStmt { … })` yapısını kurar.
+5. **L5.resolver** `t` tablosunu şema önbellekli tablo kimliğine bağlar,
+   sütun türlerini çözümler ve `1` değişmezine yakınlık uygular.
+6. **L5.planner** "rowid yolu"nu seçer (tek değişmez değerli ekleme için
+   dizin gerekmez) ve küçük bir plan üretir.
+7. **L5.codegen** ~10 işlem kodundan oluşan bir VDBE `Program` üretir:
+   `Init` / `Transaction(write)` / `Integer(1, r0)` / `MakeRecord(r0..r0, "i")` /
+   `Insert(cursor, key, payload)` / `Halt(0)`.
+8. **L6.bridge** imleçleri bağlantıdan tohumlar; **L4.interpreter** `Done`
+   veya `ExecError` alana kadar `step()` çalıştırır.
+9. Depolamaya dokunan **L4.opcodes** (`Insert`), **L3.cursor** üzerinde
+   `cursor.insert(key, payload)` çağırır.
+10. **L3.cursor** B-ağacı üzerinden doğru sayfayı bulur, sayfa taşacaksa
+    **L3.balance** çağırır ve sayfayı **L1.page_cache** içinde kirletir.
+11. **L1.pager** kirli sayfayı **L1.journal** (WAL çerçevesi veya geri
+    alma sayfası) içine kaydeder ve yazmayı aktör posta kutusu
+    aracılığıyla kuyruğa alır.
+12. İşlem onaylandığında **L0.posix_vfs** `pwrite` + `fsync` çağrılarını
+    alır.
+13. **L4**, imleç konumlarını bağlantıya geri yazan **L6** katmanına
+    `Done` döndürür.
+14. **L7**, `Done` sonucunu `Result.Ok(())` olarak eşler.
+
+L1..L4 arasında herhangi bir şey başarısız olursa hata `ExecError(code, msg)`
+olarak yukarı kabarcıklanır, L6 tarafından `StmtError` olarak sarmalanır
+ve L7 bunu `DbError.DbStmtError(_)` (veya kod iyi bilinen bir sınıfla —
+`DbConstraint`, `DbBusy`, `DbReadonly` — eşleşiyorsa daha belirli
+varyantlardan biri) olarak yüzeye çıkarır.
+
+## Katman başına test stratejisi {#testing-strategy-per-layer}
+
+| Katman | Duman (typecheck-pass) | Çalıştırma testleri | Özellik testleri | C-SQLite'a karşı diferansiyel |
+|--------|------------------------|---------------------|------------------|-------------------------------|
+| L0 | ✓ (her VFS yöntemi için kataloglar) | ✓ `memdb_open_write_read.vr` | iskelet hazır, henüz koşum yok | — |
+| L1 | ✓ | ✓ `page_roundtrip.vr` (tek sayfa); çok sayfalı typecheck-pass düzeyine düşürüldü (yorumlayıcı perf) | günlük yeniden oynatma vektörleri | — |
+| L2 | ✓ (varint, yakınlık, harmanlama, …) | ✓ `varint_roundtrip.vr`, `crc32_vectors.vr` | varint gidiş-dönüş | C'ye karşı bayt vektörleri |
+| L3 | ✓ | — | iskelet hazır | — |
+| L4 | ✓ (işlem kodu başına) | — | — | — |
+| L5 | ✓ (SQL özelliği başına) | — | — | `vcs/differential/sqlite/cross-impl/sql/` (bugün 4 SQL dosyası) |
+| L6 | ✓ | — | — | — |
+| L7 | ✓ | — | — | — |
+
+### Gözlemlenen sonuçları karşılaştırma {#comparing-observed-results}
+
+Diferansiyel karşılaştırıcı iki `RunResult` değeri ve bir karşılaştırma
+modu kabul eder. Birebir satırlar sırayı korur. Satır kümesi denkliği
+yeniden sıralamaya izin verir ve her satır için aynı çokluğu gerektirir.
+Hata sınıfı karşılaştırmaları her iki yürütmenin de beklenen hata sınıfını
+bildirmesini gerektirir.
+
+Bir yan etki karşılaştırması için gözlemi `side_effect(changes, last_insert_rowid, pragmas_after)`
+ile oluşturun. Her `pragma_state(name, value)` gözlemlenen bir ayarı
+kaydeder. Karşılaştırıcı hem sayaçları hem de yinelenen gözlemler dahil
+gözlemlenen adları ve değerleri denetler. Bir ayarı değiştirmek, gözlem
+sayısı aynı kalsa bile bir uyumsuzluk üretir.
+
+### Kütüphaneyi derleme {#building-the-library}
+
+Standart kütüphane ön derleyicisi seçilen kaynak modülleri denetler ve
+yöntem gövdelerini katı VBC ilkesi altında alçaltır. Bir kütüphane
+yöntemindeki çözümlenmemiş bir başvuru, çağrıyı bildiren modülde
+düzeltilmelidir. Başarısız bir anlamsal denetim kütüphane arşivinin
+yayımlanmasını engeller.
+
+## Ayrıca bkz. {#see-also}
+
+- [`core.database`](./database) — üst düzey genel bakış, yetenek
+  düzeyleri, genel API.
+- [`core.database`](./database) — bu motorun sunduğu yetenek yüzeyine
+  üst düzey genel bakış.
+- Katalog adlandırma korkuluğu — her çalıştırmada
+  `core/database/sqlite/native/` dizinini dolaşan ve kataloglar içinde
+  standart kütüphane adlarının gölgelenmesini önleyen bir CI testi
+  (`Result`, `Maybe`, `List`, `Map`, `Set`, `Bytes`, …).

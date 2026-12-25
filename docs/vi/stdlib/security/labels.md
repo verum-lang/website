@@ -1,0 +1,102 @@
+---
+sidebar_position: 12
+title: labels — thẻ phân loại tại runtime
+description: Giá trị nhãn, phép so sánh luồng tường minh, và API lớp bọc Labeled.
+locale: "vi"
+canonicalId: "stdlib/security/labels"
+canonicalSha256: "e4d9378061f99f20"
+slug: "/vi/docs/stdlib/security/labels"
+---
+
+# `core.security.labels` — thẻ phân loại tại runtime {#core-security-labels-runtime-classification-tags}
+
+`core.security.labels` ghép nối các giá trị với thẻ phân loại và cung cấp các hàm để so sánh và kết hợp những thẻ đó. Một nhãn là một giá trị tại runtime: `Labeled<Text>` mang `Secret` và `Labeled<Text>` mang `Public` có cùng kiểu. Lớp bọc này không tự động ngăn thông tin đi tới nhật ký, phản hồi hoặc đầu ra khác.
+
+## Nhãn và thứ tự {#labels-and-ordering}
+
+```verum
+mount core.security.labels.{
+    Label, Labeled, labeled, flows_to, join, combine,
+};
+
+public type Label is
+    | Public
+    | Internal
+    | Secret
+    | TopSecret
+    | Custom { name: Text };
+```
+
+`flows_to(lo, hi)` trả về một `Bool` theo thứ tự chuẩn sau:
+
+```text
+Public ⊑ Internal ⊑ Secret ⊑ TopSecret
+```
+
+Hàm này so sánh các thẻ; bên gọi tự quyết định cách sử dụng câu trả lời của nó. Ví dụ, phép so sánh từ `Secret` tới `Public` trả về `false`, trong khi phép so sánh ngược lại trả về `true`.
+
+Một nhãn tùy chỉnh chỉ chảy tới một nhãn tùy chỉnh có cùng tên. Nó không chảy tới hoặc xuất phát từ bất kỳ nhãn chuẩn nào, kể cả `Public` và `TopSecret`. Mô-đun không có API để khai báo thêm các quan hệ thứ tự. Nếu ứng dụng của bạn cần một thứ tự khác, nó phải tự triển khai và áp dụng chính sách đó riêng biệt.
+
+## Lớp bọc `Labeled<T>` {#the-labeled-wrapper}
+
+`Labeled<T>` lưu trữ một `label: Label` và một `value: T`. Cả hai trường đều là riêng tư trong khai báo của nó. API công khai cung cấp hàm tạo `labeled` và `combine`; nó không cung cấp phương thức truy cập trường, phương thức trích xuất hay hàm `map`. Mã bên ngoài nên sử dụng các thao tác được xuất thay vì tự khởi tạo bản ghi hoặc đọc trực tiếp các trường của nó.
+
+```verum
+public fn labeled<T>(label: Label, value: T) -> Labeled<T>;
+
+public fn combine<T, U>(
+    a: Labeled<T>,
+    b: Labeled<U>,
+    op: fn(T, U) -> T,
+) -> Labeled<T>;
+```
+
+`labeled` gắn thẻ được cung cấp mà không kiểm tra xem giá trị đó thu được bằng cách nào. `combine` gọi `op` với hai giá trị thô, sau đó trả về kết quả với các thẻ được kết hợp bởi `join`. Hàm gọi lại trả về `T`, do đó `combine` không phải là phép chuyển đổi tổng quát từ `Labeled<T>` sang `Labeled<U>`.
+
+Hàm gọi lại là một hàm thông thường. Việc lan truyền nhãn không hạn chế các tác dụng phụ của nó hoặc ngăn nó làm lộ các đối số của mình. Hãy rà soát hành vi của hàm gọi lại và các thao tác xuất dữ liệu ở bất cứ nơi nào tính bảo mật đóng vai trò quan trọng; chỉ riêng các trường riêng tư không thiết lập kiểm soát luồng thông tin.
+
+## So sánh và kết hợp thẻ {#comparing-and-combining-tags}
+
+```verum
+public fn flows_to(lo: Label, hi: Label) -> Bool;
+public fn join(a: Label, b: Label) -> Label;
+```
+
+| Đầu vào | Kết quả `join` |
+|---|---|
+| Hai nhãn chuẩn | Nhãn cao hơn trong thứ tự chuẩn |
+| Các nhãn tùy chỉnh có cùng tên | Chính nhãn tùy chỉnh đó |
+| Các nhãn tùy chỉnh khác nhau, hoặc một nhãn tùy chỉnh và một nhãn chuẩn | `TopSecret` |
+
+Đối với các nhãn chuẩn, `join` tính cận trên nhỏ nhất (least upper bound). Giá trị dự phòng `TopSecret` cho các nhãn tùy chỉnh không so sánh được chỉ là một giá trị trả về: `flows_to` vẫn từ chối luồng từ một nhãn tùy chỉnh tới `TopSecret`. Đừng coi giá trị dự phòng này là bằng chứng cho thấy cả hai đầu vào đều có thể chảy tới kết quả theo một chính sách tùy chỉnh.
+
+## Sử dụng nhãn trong ứng dụng {#using-labels-in-an-application}
+
+Sử dụng `Label` và `flows_to` cho các quyết định phân loại tường minh ở nơi ứng dụng của bạn có các thẻ liên quan. Kiểm tra kết quả trước thao tác mà bạn muốn thực thi chính sách. Vì lớp bọc không có API kiểm tra công khai, nó không cung cấp một bộ chuyển đổi ghi nhật ký hoặc tuần tự hóa có kiểm tra tổng quát thông qua giao diện công khai của mình.
+
+```verum
+mount core.security.labels.{Label, Labeled, labeled, flows_to, join, combine};
+
+fn main() {
+    assert(flows_to(Label.Public, Label.Secret));
+    assert(!flows_to(Label.Secret, Label.Public));
+
+    let a: Labeled<Int> = labeled(Label.Internal, 10);
+    let b: Labeled<Int> = labeled(Label.Secret, 20);
+    let _sum: Labeled<Int> = combine(a, b, |x, y| x + y);
+
+    let combined_tag = join(Label.Internal, Label.Secret);
+    assert(flows_to(combined_tag, Label.TopSecret));
+    print("labels: ok");
+}
+```
+
+Giữ bí mật ra khỏi nhật ký và các phản hồi công khai thông qua chính mã ứng dụng tạo ra các đầu ra đó. Việc tạo một `Labeled<T>` không làm cho trình ghi nhật ký theo dõi thẻ của nó, và một `Text` thông thường không trở thành một kiểu bị ràng buộc tĩnh chỉ vì nó đã đi qua lớp bọc này.
+
+Mô-đun không cung cấp thao tác `declassify(Labeled<T>)`, kiểm toán hạ cấp nhãn tự động, hay lệnh `verum analyze --label-lattice`. Các chú thích phân loại của trình biên dịch là một cơ chế riêng biệt; một trường `Label` tại runtime không cấu hình chúng. Xem [giới hạn năng lực](/vi/docs/stdlib/security/capabilities) trước khi dựa vào các chú thích để ủy quyền một thao tác.
+
+## Mã nguồn và hướng dẫn liên quan {#source-and-related-guidance}
+
+- [`core/security/labels.vr`](https://github.com/verum-lang/verum/blob/main/core/security/labels.vr) — các khai báo và triển khai của những hàm nêu trên.
+- [Hướng dẫn bảo mật](/vi/docs/guides/security) — các thực hành bảo mật ứng dụng.
+- [Vùng nhớ (Regions)](/vi/docs/stdlib/security/regions) — các API vùng nhớ và giới hạn.

@@ -1,0 +1,306 @@
+---
+sidebar_position: 11
+title: Protokol
+description: Bangun kerangka kerja Serialize/Deserialize kecil dan pelajari sistem antarmuka Verum secara langsung.
+locale: "id"
+canonicalId: "tutorials/protocols"
+canonicalSha256: "5c46c5452d3eeac2"
+slug: "/id/docs/tutorials/protocols"
+---
+
+# Tutorial: Protokol {#tutorial-protocols}
+
+Protokol adalah antarmuka di Verum — setara dengan trait di Rust atau type class di Haskell. Tutorial ini membangun **kerangka kerja serialisasi kecil** dari nol: definisikan protokol, implementasikan untuk tipe inti, turunkan untuk tipe pengguna, dan lihat bagaimana generik + batasan protokol berpadu.
+
+**Waktu: 45 menit.**
+
+**Prasyarat:** generik (dari [tur bahasa](/id/docs/getting-started/tour)), pencocokan pola dasar.
+
+## Langkah 1 — Definisikan protokol {#step-1-define-the-protocol}
+
+```verum
+// src/serialize.vr
+public type Serialize is protocol {
+    fn write(&self, out: &mut SerializeBuf);
+}
+
+public type SerializeBuf is { bytes: List<Byte> };
+
+implement SerializeBuf {
+    public fn new() -> Self {
+        Self { bytes: List.new() }
+    }
+
+    public fn push_byte(&mut self, b: Byte) {
+        self.bytes.push(b);
+    }
+
+    public fn push_bytes(&mut self, b: &[Byte]) {
+        self.bytes.extend(b);
+    }
+
+    public fn into_bytes(self) -> List<Byte> {
+        self.bytes
+    }
+}
+```
+
+Satu-satunya tugas implementasi `Serialize` adalah menuliskan byte-nya ke dalam buffer. API buffer dibuat konkret (tidak generik terhadap keluaran) demi kesederhanaan; kerangka kerja yang sesungguhnya akan menggunakan protokol `Write`. Kita akan sampai ke sana.
+
+## Langkah 2 — Implementasikan untuk tipe primitif {#step-2-implement-for-primitives}
+
+```verum
+// src/impls.vr
+mount .self.serialize.*;
+
+implement Serialize for Int {
+    fn write(&self, out: &mut SerializeBuf) {
+        let bytes = self.to_le_bytes();       // little-endian, 8 byte
+        out.push_bytes(&bytes);
+    }
+}
+
+implement Serialize for Bool {
+    fn write(&self, out: &mut SerializeBuf) {
+        out.push_byte(if *self { 1 } else { 0 });
+    }
+}
+
+implement Serialize for Text {
+    fn write(&self, out: &mut SerializeBuf) {
+        let bytes = self.as_bytes();
+        let len = bytes.len();
+        (len as Int).write(out);              // awalan panjang
+        out.push_bytes(bytes);
+    }
+}
+```
+
+Setiap implementasi adalah sebuah resep. Perhatikan rekursi pada `Text` — `(len as Int).write(out)` memanggil implementasi `Int`.
+
+## Langkah 3 — Implementasikan untuk tupel {#step-3-implement-for-a-tuple}
+
+Protokol dapat dikomposisikan dengan generik:
+
+```verum
+implement<A: Serialize, B: Serialize> Serialize for (A, B) {
+    fn write(&self, out: &mut SerializeBuf) {
+        self.0.write(out);
+        self.1.write(out);
+    }
+}
+```
+
+Kini `(42, "hello")`, `(true, false)`, dan pasangan mana pun yang komponen-komponennya sendiri mengimplementasikan `Serialize` akan bekerja secara otomatis.
+
+## Langkah 4 — Gunakan protokol {#step-4-use-the-protocol}
+
+```verum
+// src/main.vr
+mount .self.serialize.*;
+mount .self.impls.*;
+
+fn main() {
+    let mut out = SerializeBuf.new();
+    42.write(&mut out);
+    "hello".write(&mut out);
+    (true, 100).write(&mut out);
+
+    let bytes = out.into_bytes();
+    print(f"wrote {bytes.len()} bytes: {bytes:?}");
+}
+```
+
+```bash
+$ verum run
+wrote 26 bytes: [42, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 104, 101, 108, 108, 111, 1, 100, 0, 0, 0, 0, 0, 0, 0]
+```
+
+## Langkah 5 — Implementasikan untuk `List<T>` {#step-5-implement-for-list}
+
+```verum
+implement<T: Serialize> Serialize for List<T> {
+    fn write(&self, out: &mut SerializeBuf) {
+        (self.len() as Int).write(out);        // awalan panjang
+        for item in self.iter() {
+            item.write(out);
+        }
+    }
+}
+```
+
+Dengan ini, `List<Int>`, `List<Text>`, dan `List<(Bool, Int)>` semuanya dapat diserialisasi — kompiler menyusun rantai implementasi yang tepat.
+
+## Langkah 6 — Turunkan untuk tipe pengguna {#step-6-derive-for-user-types}
+
+Menulis `Serialize` untuk setiap rekaman akan sangat membosankan. Gunakan `@derive(Serialize)` agar kompiler menghasilkannya secara otomatis:
+
+```verum
+@derive(Serialize)
+type User is {
+    id:    Int,
+    name:  Text,
+    admin: Bool,
+};
+
+fn main() {
+    let u = User { id: 42, name: "Alice", admin: true };
+    let mut out = SerializeBuf.new();
+    u.write(&mut out);
+    print(f"{out.into_bytes().len()} bytes");
+}
+```
+
+`@derive(Serialize)` mensintesis implementasi yang jelas: tulis setiap bidang sesuai urutan deklarasinya. Untuk varian, derive juga menulis satu byte tag sebagai diskriminan.
+
+Lihat [cookbook/write-a-derive](/id/docs/cookbook/write-a-derive) untuk cara menulis makro derive Anda sendiri — mekanismenya sama.
+
+## Langkah 7 — Tambahkan protokol kedua (`Deserialize`) {#step-7-add-a-second-protocol-deserialize}
+
+```verum
+public type Deserialize is protocol {
+    fn read(input: &mut DeserializeBuf) -> Result<Self, DeserializeError>;
+}
+
+public type DeserializeBuf is {
+    bytes: List<Byte>,
+    pos:   Int,
+};
+
+implement DeserializeBuf {
+    public fn new(bytes: List<Byte>) -> Self {
+        Self { bytes, pos: 0 }
+    }
+
+    public fn read_byte(&mut self) -> Result<Byte, DeserializeError> {
+        if self.pos >= self.bytes.len() {
+            return Result.Err(DeserializeError.Eof);
+        }
+        let b = self.bytes[self.pos];
+        self.pos += 1;
+        Result.Ok(b)
+    }
+
+    public fn read_bytes(&mut self, n: Int) -> Result<&[Byte], DeserializeError> {
+        if self.pos + n > self.bytes.len() {
+            return Result.Err(DeserializeError.Eof);
+        }
+        let slice = &self.bytes[self.pos..self.pos + n];
+        self.pos += n;
+        Result.Ok(slice)
+    }
+}
+
+type DeserializeError is Eof | InvalidData(Text);
+```
+
+Dan uji bolak-baliknya:
+
+```verum
+implement Deserialize for Int {
+    fn read(input: &mut DeserializeBuf) -> Result<Self, DeserializeError> {
+        let bytes = input.read_bytes(8)?;
+        Result.Ok(Int.from_le_bytes(bytes.try_into().unwrap()))
+    }
+}
+```
+
+## Langkah 8 — Perluasan protokol (`extends`) {#step-8-protocol-extension-extends}
+
+Gabungkan protokol dengan `extends`:
+
+```verum
+public type Serde is protocol extends Serialize + Deserialize {
+    // Tipe apa pun yang mengimplementasikan Serialize dan Deserialize
+    // secara otomatis mengimplementasikan Serde.
+}
+
+fn roundtrip<T: Serde>(value: &T) -> Result<T, DeserializeError> {
+    let mut out = SerializeBuf.new();
+    value.write(&mut out);
+    let mut input = DeserializeBuf.new(out.into_bytes());
+    T.read(&mut input)
+}
+```
+
+`Serde` adalah **protokol penanda (marker protocol)** — ia tidak menambahkan metode apa pun, tetapi setiap tipe yang mengimplementasikan `Serialize` maupun `Deserialize` mendapatkannya secara otomatis. Berguna untuk mewajibkan keseluruhan proses bolak-balik di suatu batas antarmuka.
+
+## Langkah 9 — Tipe terkait {#step-9-associated-types}
+
+Untuk protokol yang menghasilkan tipe tertentu:
+
+```verum
+public type Parser is protocol {
+    type Output;
+    fn parse(&self, input: &Text) -> Result<Self.Output, ParseError>;
+}
+
+type IntParser is ();
+
+implement Parser for IntParser {
+    type Output = Int;
+    fn parse(&self, input: &Text) -> Result<Int, ParseError> {
+        input.trim().parse_int().ok_or(ParseError.InvalidInt)
+    }
+}
+```
+
+`Self.Output` dalam tanda tangan merujuk pada tipe pilihan pengimplementasi. Menggunakan `IntParser.parse("42")` memberi Anda `Result<Int, ParseError>` — sistem tipe menyebarkan pilihan tersebut.
+
+## Langkah 10 — Tipe terkait generik (GAT) {#step-10-generic-associated-types-gats}
+
+Sebuah tipe terkait itu sendiri dapat menerima parameter, sehingga pengimplementasi menyediakan *konstruktor* tipe alih-alih satu tipe tunggal:
+
+```verum
+public type Wrapper is protocol {
+    type Wrapped<T>;
+    fn wrap<T>(&self, x: T) -> Self.Wrapped<T>;
+};
+```
+
+Implementasinya harus mengikatnya dengan jumlah parameter yang sama — `type Wrapped<T> = List<T>;`, bukan `type Wrapped = List<Int>;`.
+
+GAT adalah alat untuk abstraksi tingkat tinggi (higher-kinded). Perhatikan bahwa masa hidup (lifetime) **bukan** parameter di sini: `type Iter<'a>` berhasil di-parse, tetapi anotasi masa hidup dibuang oleh pemeriksa, sehingga penulisan tersebut mendeklarasikan tipe terkait tanpa parameter sama sekali. Lihat [language/protocols](/id/docs/language/protocols#generic-associated-types-gats).
+
+## Langkah 11 — Spesialisasi {#step-11-specialisation}
+
+Untuk tipe-tipe di mana implementasi yang lebih spesifik lebih cepat, gunakan `@specialize`:
+
+```verum
+@specialize
+implement Serialize for List<Byte> {
+    fn write(&self, out: &mut SerializeBuf) {
+        (self.len() as Int).write(out);
+        out.push_bytes(self.as_slice());    // satu memcpy, tanpa pemanggilan per item
+    }
+}
+```
+
+Implementasi generik `implement<T: Serialize> for List<T>` tetap bekerja untuk `List<Int>` atau `List<Text>`; kompiler menggunakan versi terspesialisasi hanya untuk `List<Byte>`.
+
+## Apa yang telah Anda bangun {#what-you-built}
+
+Kerangka kerja serialisasi minimal namun nyata:
+
+- Protokol `Serialize` / `Deserialize`.
+- Implementasi untuk tipe primitif, tupel, `List<T>`.
+- `@derive(Serialize)` pada tipe pengguna.
+- `Serde` sebagai protokol penanda yang memperluas keduanya.
+- Tipe terkait (`Parser.Output`).
+- Spesialisasi untuk `List<Byte>`.
+
+Dan sepanjang prosesnya, Anda telah melihat:
+
+- Definisi dan implementasi protokol.
+- Parameter generik yang dibatasi oleh protokol.
+- Perluasan protokol dengan `extends`.
+- Pemanggilan protokol rekursif (`Text` memanggil implementasi `Int`).
+- Mekanisme derive melalui `@derive(...)`.
+
+## Apa yang dibaca selanjutnya {#what-to-read-next}
+
+- **[language/protocols](/id/docs/language/protocols)** — GAT, batasan negatif, spesialisasi, koherensi.
+- **[language/generics](/id/docs/language/generics)** — parameter tipe, batasan, HKT.
+- **[cookbook/write-a-derive](/id/docs/cookbook/write-a-derive)** — cara menulis makro `@derive(...)` Anda sendiri.
+- **[language/metaprogramming](/id/docs/language/meta/overview)** — fondasi `meta fn` / `quote` dari derive.
+- **[`stdlib/base`](/id/docs/stdlib/base)** — protokol yang disertakan dalam pustaka standar (Eq, Ord, Hash, Clone, Display, Debug, Default, dll.).

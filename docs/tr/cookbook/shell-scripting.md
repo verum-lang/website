@@ -1,0 +1,389 @@
+---
+title: Kabuk betikleme
+description: Tür güvenli kaçış, yapılandırılmış eşzamanlılık, tipli komut DSL’leri ve doğrulama ile üretim kalitesinde kabuk betikleri.
+locale: "tr"
+canonicalId: "cookbook/shell-scripting"
+canonicalSha256: "a3f074e93c2d0ec4"
+slug: "/tr/docs/cookbook/shell-scripting"
+---
+
+# Kabuk betikleme {#shell-scripting}
+
+Verum’un kabuk betikleme çerçevesi (`core/shell/`), gelişigüzel `bash`
+veya `zx` tarzı betiklerin yerini tek seferlik tek satırlık komutlardan
+uzun süreli arka plan servislerine (daemon) kadar ölçeklenen, tam tipli ve
+doğrulanabilir bir çalışma zamanıyla alır. Bundan sonraki her şey tek bir
+içe aktarmayı varsayar:
+
+```verum
+mount core.shell.*;
+```
+
+Bu ifade yürütücüyü (`run`, `sh`, `Executor`), yapılandırılmış
+eşzamanlılık yardımcılarını (`background`, `parallel`, `parallel_bounded`,
+`fail_fast`, `fanout`), akışı (`stream_lines`), tipli komut DSL’lerini
+(`git`, `docker`, `kubectl`), yerleşikleri (`cp`, `which`, `mkdir_p`),
+etkileşimli istemleri (`input`, `confirm`, `password`), ilerleme
+göstergelerini (`Progress`, `Spinner`) ve iyileştirme tipli yapılandırma
+yardımcılarını kapsama getirir.
+
+Tam API referansı için [stdlib → shell](../stdlib/shell.md) sayfasına
+bakın.
+
+## Otomatik kaçışlı etiketli değişmez yönlendirmesi {#tagged-literal-dispatch-with-auto-escape}
+
+Temel yapı taşı `sh#"..."` etiketli değişmezidir. Değişmez içindeki her
+`${expr}` otomatik olarak `ShellEscape` protokolünden geçirilir;
+böylece kullanıcı verisi tırnaklı biçiminin dışına çıkamaz:
+
+`sh#"..."` otomatik kaçış uygulanmış, ancak henüz çalıştırılmamış bir
+`ShellCommand` değeri oluşturur. Onu çalıştırmak, aşağıdaki her örnekte
+olduğu gibi ayrı ve açık bir adımdır (`.run()` veya `.run_check()`, her
+ikisi de `async`):
+
+```verum
+async fn greet(user_input: &Text) -> Result<(), ShellError> using [ShellContext] {
+    sh#"echo ${user_input}".run_check().await?;     // güvenli — user_input "'; rm -rf /" olsa bile
+    Result.Ok(())
+}
+```
+
+Gerçekten kaçış uygulanmamış kabuk metni eklemek istediğinizde (nadir,
+tehlikeli), bir `unsafe` bloğu içinde `$unsafe{...}` kullanın:
+
+```verum
+async fn tail_service_errors() -> Result<(), ShellError> using [ShellContext] {
+    let raw_pipeline: Text = "grep error | head -10".into();
+    unsafe {
+        sh#"journalctl -u myservice | $unsafe{raw_pipeline}".run_check().await?;
+    }
+    Result.Ok(())
+}
+```
+
+## Hızlı tarifler {#quick-recipes}
+
+### Komut çalıştırma ve çıktıyı yakalama {#run-a-command-and-capture-output}
+
+```verum
+async fn show_current_commit() -> Result<(), ShellError> using [ShellContext] {
+    let result = sh#"git rev-parse --short HEAD".run_check().await?;
+    let hash: Text = result.text();      // stdout, kırpılmış
+    print(f"current commit: {hash}");
+    Result.Ok(())
+}
+```
+
+### Birden çok komuttan boru hattı ile geçirme {#pipe-through-several-commands}
+
+`Text` türünün bir `parse` yöntemi yoktur — dönüştürme, kaynak dizgi
+üzerinden zincirlenen değil, **hedef tür üzerinde** çağrılan bir
+`from_str` protokolüdür:
+
+```verum
+async fn feature_commit_count() -> Result<Int, ShellError> using [ShellContext] {
+    let result = sh#"git log --oneline | grep feat: | wc -l".run_check().await?;
+    let count: Int = Int.from_str(&result.text()).map_err(|e| ShellError.ParseError {
+        command: "git log --oneline | grep feat: | wc -l".to_text(),
+        format:  "int".to_text(),
+        cause:   e.message,
+    })?;
+    Result.Ok(count)
+}
+```
+
+### JSON çıktısını tipli bir değere ayrıştırma {#parse-json-output-into-a-typed-value}
+
+Genel bir "JSON metnini `T` türü olarak ayrıştır" olanağı yoktur.
+Standart kütüphanedeki tek tipli JSON’dan değere protokolü
+(`JsonDeserialize<T>`), Weft’in HTTP istek gövdesi çıkarıcısına aittir —
+`Content-Type` denetimlerine ve HTTP durum kodlarına bağlıdır, rastgele
+metinler için kullanılamaz. Genel olarak kullanılabilen ise, elle
+dolaştığınız tipsiz bir `JsonValue` ağacı döndüren
+`core.encoding.json.parse` işlevidir:
+
+```verum
+mount core.encoding.json.{parse, JsonValue, JsonError};
+
+type Pod is { name: Text, ready: Bool };
+
+async fn pod_count() -> Result<Int, ShellError> using [ShellContext] {
+    let result = sh#"kubectl get pods -o json".run_check().await?;
+    let value  = parse(&result.text()).map_err(|e| ShellError.ParseError {
+        command: "kubectl get pods -o json".to_text(),
+        format:  "json".to_text(),
+        cause:   f"{e}",
+    })?;
+    let count = match &value {
+        JsonValue.JsonObject(fields) => match fields.get(&"items".to_text()) {
+            Maybe.Some(JsonValue.JsonArray(items)) => items.len(),
+            _ => 0,
+        },
+        _ => 0,
+    };
+    Result.Ok(count)
+}
+```
+
+Programınız bir sayı yerine tam `Pod` kayıtlarına gereksinim duyuyorsa
+yukarıdaki eşleme kolunu alan-alan genişletin (`name` için
+`JsonValue.JsonString`, `ready` için `JsonValue.JsonBool`); bugün Weft
+işleyici yolu dışında bunu sizin yerinize yapan bir türetme (derive)
+yoktur.
+
+### Komutları paralel çalıştırma {#run-commands-in-parallel}
+
+```verum
+async fn ci() using [ShellContext] {
+    nursery(on_error: fail_fast) {
+        spawn sh#"cargo test".run_check();
+        spawn sh#"cargo clippy -- -D warnings".run_check();
+        spawn sh#"verum check core/".run_check();
+    };
+}
+```
+
+### Uzun süren çıktıyı akışa alma {#stream-long-running-output}
+
+```verum
+async fn tail_logs() using [ShellContext] {
+    for await line in stream_lines(&"journalctl -u myservice -f".into()) {
+        let line = line?;
+        if line.contains("FATAL") { alert(&line).await; }
+    }
+}
+```
+
+Çok hızlı üreticiler için açık taşma politikasına sahip sınırlı varyantı
+kullanın:
+
+```verum
+let mut stream = stream_lines_bounded(
+    &"vmstat 1".into(),
+    StreamConfig.lossy(16),
+).await?;
+stream.for_each(|line| {
+    update_metrics(line);
+    true
+}).await?;
+```
+
+### Zarif bekleme süreli iptal {#cancellation-with-grace-period}
+
+```verum
+let token = CancellationToken.with_timeout(d#"30s");
+match sh_with_cancel(&"./long-task.sh".into(), &token, d#"5s").await {
+    Ok(r)  => print(r.text()),
+    Err(ShellError.Cancelled { reason, .. }) => print(f"stopped: {reason}"),
+    Err(e) => die(&f"{e}", 1),
+}
+```
+
+Yürütücü önce `SIGTERM` gönderir, zarif çıkış için `5s` kadar bekler,
+ardından `SIGKILL` sinyaline yükseltir — standart Unix kapatma
+gelenekleriyle uyumludur.
+
+### Üstel geri çekilme ile yeniden deneme {#retry-with-exponential-backoff}
+
+```verum
+let exec = Executor.new()
+    .with_retry(ShellRetryPolicy.simple(5))
+    .with_timeout(d#"30s");
+let result = exec.run_idempotent(&"./flaky-deploy.sh".into(), []).await?;
+```
+
+## Tipli komut DSL’leri {#typed-command-dsls}
+
+Sık çağrılan araçlar için serbest biçimli `sh#` yerine cebirsel komut
+türlerini tercih edin. Her DSL iyileştirme tipli argüman atomları ve
+bir `render()` yöntemi sunar.
+
+### Git {#git}
+
+```verum
+let url = GitUrl.parse("https://github.com/user/repo.git".into())?;
+git(GitCmd.Clone {
+    url, dest: Some(PathBuf.from("/tmp/work")),
+    depth: Some(1), branch: Some(GitBranch.parse("main".into())?),
+    recurse_submodules: false,
+}).await?;
+```
+
+Geçersiz URL’ler ve refspec’ler oluşturma sırasında reddedilir:
+
+```verum
+GitUrl.parse("'; rm -rf /".into())?;     // Err — iyileştirme ihlal edildi
+```
+
+### Docker {#docker}
+
+```verum
+let image = DockerImage.parse("myorg/api:1.2.3".into())?;
+docker(DockerCmd.Run {
+    image, cmd: ["serve".into()],
+    env: [("PORT".into(), "8080".into())],
+    volumes: [VolumeMount.rw(PathBuf.from("/data"), PathBuf.from("/app/data"))],
+    ports: [PortMapping.tcp(8080, 8080)],
+    rm: true, detach: true, name: Some("api".into()),
+}).await?;
+```
+
+### Kubectl {#kubectl}
+
+Kubectl DSL’si kaynak türü üzerine parametrelidir; dolayısıyla anlamsal
+olarak tutarsız çağrılar tür denetiminden geçmez:
+
+```verum
+let cmd: KubectlCmd<Pod> = KubectlCmd.Logs {
+    pod: KubeName.parse("api-7d9f-xyz".into())?,
+    namespace: Some(KubeNamespace.parse("default".into())?),
+    container: None, follow: true, tail: Some(100), since: None,
+};
+kubectl(cmd).await?;
+
+// KubectlCmd<ConfigMap>, .Logs'u DESTEKLEMEZ — tür hatası olur.
+```
+
+## Yerleşikler (süreç başlatma yok) {#built-ins-no-spawning}
+
+Yaygın dosya işlemlerinin saf-Verum uygulamaları. Her çağrıda
+`cp`/`rm`/`which` başlatmaktan daha hızlıdır ve platformlar arasında
+aynı şekilde taşınabilirdir:
+
+```verum
+mkdir_p(&PathBuf.from("/tmp/out").as_path())?;
+write_str(&PathBuf.from("/tmp/out/data.json").as_path(), &payload)?;
+let exists = command_exists(&"git");
+let path   = which(&"git");
+```
+
+## İyileştirme tipli yapılandırmalar {#refinement-typed-configurations}
+
+`core/shell/verify.vr`, yeniden kullanılabilir iyileştirme atomları
+sağlar. Kurucular geçersiz girdide `Err` döndürür. `NonEmpty.from_list`
+sahip olunan bir liste alır ve boş girdi için `ShellError.SpawnFailed`
+bildirir. Boş olmayan bir girdi için `first()` ilk elemanı ödünç alır
+ve `into_list()` elemanları özgün sıralarıyla döndürür.
+
+```verum
+let services: List<Text> = ["api", "worker"];
+let targets = NonEmpty.from_list(services)?;
+let first = targets.first();
+assert_eq(*first, "api");
+let ordered = targets.into_list();
+assert_eq(ordered[1], "worker");
+```
+
+`DeployConfig.parse` ayrıca servis adını, sürümü, ad alanını, bildirim
+uzantısını ve zaman aşımını da denetler.
+
+## Etkileşimli istemler {#interactive-prompts}
+
+```verum
+let name = input_required(&"Project name: ".into());
+let template = select(&"Template:".into(), &[
+    ("CLI App".into(), "cli"),
+    ("Web Service".into(), "web"),
+]);
+if !confirm(&f"Create {name} ({template})?") { exit(0); }
+let token = password(&"GitHub token: ".into());
+```
+
+## İlerleme göstergeleri {#progress-indicators}
+
+```verum
+async fn build_and_release() -> Result<(), ShellError> using [ShellContext] {
+    let mut progress = Progress.new("Building".into(), 3);
+    sh#"cargo build --release".run_check().await?;        progress.advance();
+    sh#"docker build -t app:latest .".run_check().await?; progress.advance();
+    sh#"docker push app:latest".run_check().await?;       progress.advance();
+    progress.done("✓ released".into());
+    Result.Ok(())
+}
+```
+
+Döndürücüyü (spinner) etkin çalışma zamanındaki bir görevden başlatın.
+Bir indirme işlemi, tamamlanma olayına kadar döndürülen tutamacı
+saklayabilir. Animasyon durduktan sonra son bayt sayısını yazdırmak için
+durdurma geleceğini (stop future) zamanlayıcıya döndürün. Tutamacı
+bırakmak (drop) animasyonu iptal eder ve satırı temizler.
+
+```verum
+mount core.shell.progress.{Spinner, SpinnerStop};
+
+fn download_started() -> Spinner {
+    Spinner.start("Downloading")
+}
+
+fn download_finished(spinner: Spinner, bytes: Int) -> SpinnerStop {
+    spinner.stop(f"Received {bytes} bytes")
+}
+```
+
+## İzinler (ön bilgi) {#permissions-frontmatter}
+
+`verum` veya `verum run` aracılığıyla çalıştırılan bağımsız Verum
+betikleri için, zorunlu yetenek izinlerini bir `// /// script` TOML
+üstveri bloğunda bildirin (ve bunları `--allow`, `--allow-all` veya
+`--deny-all` ile geçersiz kılın veya genişletin):
+
+```verum
+#!/usr/bin/env verum
+// /// script
+// permissions = ["run=git,kubectl", "fs:read=/etc/kube", "net=api.github.com:443"]
+// ///
+
+mount core.shell.*;
+
+let status = sh#"git status".run_check().await?;
+print(status.text());
+```
+
+Katman 0 ve Katman 1 AOT genelinde tam CLI izin dilbilgisi için
+[Betik kipi — Betikleri izinlerle sanal alana alma](../getting-started/script-mode.md#frontmatter)
+sayfasına bakın.
+
+Kütüphane düzeyinde `core.shell.permissions.parse_frontmatter` ve
+`bootstrap_from_file` ayrıca `// !@permission(...)` yönergelerini
+doğrudan inceleyebileceğiniz (`check_run`, `check_fs_read`,
+`check_fs_write`, `check_net`, `check_env`) bir `PermissionSet` /
+`ShellContext` içine ayrıştırır:
+
+```verum
+// !@permission(run: ["git", "kubectl"])
+// !@permission(fs_read: ["/etc/kube/*"])
+// !@permission(net: ["api.github.com:443"])
+
+mount core.shell.*;
+
+fn load_shell_policy() -> Result<ShellContext, ShellError> {
+    bootstrap_from_file(&PathBuf.from("script.vr").as_path())
+}
+```
+
+## Test edilebilirlik — sahte (mock) bağlam {#testability-mock-context}
+
+Gerçek süreçler başlatmadan kabuk mantığını test etmek için hazır
+`ShellContext.mock([...])` yanıtları oluşturun:
+
+```verum
+@test
+fn mock_context_records_responses() {
+    let ctx = ShellContext.mock([
+        MockResponse.success("kubectl apply".into(), "created".into()),
+        MockResponse.success("kubectl rollout".into(), "rolled out".into()),
+    ]);
+    // Test edilen yardımcılara `ctx` değerini açıkça geçirin; `provide ShellContext = ctx`
+    // henüz `core.shell.exec` içindeki `sh()` / `sh_check()` yönlendirmesine bağlanmamıştır.
+}
+```
+
+Geçerli `ShellContext` yönlendirme sınırlamaları için
+[stdlib → shell (`MockLayer`)](../stdlib/shell.md#8-mocklayer-testable-shell-scripts)
+sayfasına bakın.
+
+## Ayrıca bakınız {#see-also}
+
+- [stdlib → shell](../stdlib/shell.md) — tam API referansı
+- [`core/shell/`](https://github.com/verum-lang/verum/tree/main/core/shell) — uygulama
+- [`vcs/specs/L2-standard/shell/`](https://github.com/verum-lang/verum/tree/main/vcs/specs/L2-standard/shell) — tür denetimi kapsamı

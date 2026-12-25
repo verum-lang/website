@@ -1,0 +1,960 @@
+---
+title: "Loom — Khám phá sâu kiến trúc engine SQLite"
+description: "Kiến trúc theo từng tầng của core.database.sqlite.native — từ VFS đến API công khai, kèm phân rã theo mô-đun, luồng dữ liệu, các bất biến và liên kết đến các mục đặc tả."
+status: partial
+sidebar_position: 2
+locale: "vi"
+canonicalId: "stdlib/database-sqlite-architecture"
+canonicalSha256: "8b7e870282cbba1b"
+slug: "/vi/docs/stdlib/database-sqlite-architecture"
+---
+
+# Loom — Khám phá sâu kiến trúc engine SQLite {#loom-sqlite-engine-deep-dive}
+
+Trang này bổ sung cho phần tổng quan cấp cao trong [`core.database`](./database)
+bằng phân tích chi tiết từng tầng của mọi mô-đun nằm dưới
+`core/database/sqlite/native/l*`. Hãy dùng trang này làm lộ trình đọc khi
+bạn bắt đầu tìm hiểu chính bản thân engine (thay vì bề mặt danh mục đặc tả — catalogue).
+
+Thiết kế được chia thành tám tầng, từ L0 đến L7, với hai quy tắc
+nghiêm ngặt: mỗi tầng chỉ phụ thuộc vào các tầng bên dưới nó, và mỗi tầng
+có duy nhất một ranh giới hướng lên trên ổn định. Các danh mục đặc tả nằm *song song*
+với engine — chúng là các đặc tả định kiểu được tầng sở hữu tính năng
+tương ứng tiêu thụ, không phải một phần của chuỗi lời gọi.
+
+Bảng phân chia các tầng (được tóm tắt lại tại đây để bạn không cần tài liệu
+tham khảo bên ngoài nào khác):
+
+| Tầng | Trách nhiệm | Hợp đồng hướng lên tầng phía trên |
+|------|-------------|-----------------------------------|
+| L0 | VFS — mở tệp / pread / pwrite / fsync / khóa | I/O trang ở mức byte trên một tệp ảo |
+| L1 | Pager — bộ đệm trang, chế độ nhật ký (rollback hoặc WAL), CRC | các handle `Page` định kiểu kèm bảo đảm tổng kiểm (checksum) |
+| L2 | Bộ mã hóa bản ghi — varint, bố cục cột, ái lực kiểu (type affinity) | `Row` ↔ các byte bản ghi thô |
+| L3 | B-tree — các trang chỉ mục, cân bằng, quét theo khoảng | `Btree<K, V>` định kiểu với con trỏ + chèn/xóa |
+| L4 | VDBE — trình thông dịch mã byte, tệp thanh ghi | luồng opcode → luồng hàng |
+| L5 | Trình biên dịch — SQL → chương trình VDBE | `Statement` từ `Text` SQL |
+| L6 | Phiên (Session) — trạng thái đa câu lệnh, điểm lưu (savepoint), hook | góc nhìn `Connection` theo phạm vi phiên |
+| L7 | API công khai — `Database`, `PreparedStatement` | bề mặt mà mọi người dùng đều liên kết vào |
+
+## Toàn cảnh kiến trúc {#bird-s-eye}
+
+```text
+                ┌──────────────────────────────┐
+                │  L7  API công khai           │  Database, PreparedStatement
+                │     (facade)                 │  open_*, query_*, transaction
+                └──────────────┬───────────────┘
+                               ▼
+                ┌──────────────────────────────┐
+                │  L6  Phiên (Session)         │  Connection, SchemaCache,
+                │     (trạng thái mỗi kết nối) │  cầu nối tới/từ con trỏ L4
+                └──────────────┬───────────────┘
+                               ▼
+                ┌──────────────────────────────┐
+                │  L5  Frontend SQL            │  lexer→parser→AST→resolver
+                │     (văn bản → mã byte)      │  →planner→codegen
+                └──────────────┬───────────────┘
+                               ▼
+                ┌──────────────────────────────┐
+                │  L4  VDBE                    │  Program (89 opcode),
+                │     (máy ảo mã byte)         │  Register, bảng Cursor
+                └──────────────┬───────────────┘
+                               ▼
+                ┌──────────────────────────────┐
+                │  L3  B-tree                  │  Cursor, Page, Balance,
+                │     (các trang khóa-giá trị) │  Chuỗi tràn (Overflow chain)
+                └──────────────┬───────────────┘
+                               ▼
+                ┌──────────────────────────────┐
+                │  L2  Record                  │  Varint, ái lực kiểu,
+                │     (bộ mã hóa hàng)         │  đối chiếu (collation), chế độ strict
+                └──────────────┬───────────────┘
+                               ▼
+                ┌──────────────────────────────┐
+                │  L1  Pager                   │  Actor, bộ đệm trang,
+                │     (các trang bền vững)     │  nhật ký WAL + rollback
+                └──────────────┬───────────────┘
+                               ▼
+                ┌──────────────────────────────┐
+                │  L0  VFS                     │  VfsProtocol, MemDb,
+                │     (byte thô)               │  Posix, Mock, locking, shm
+                └──────────────────────────────┘
+```
+
+Đọc từ trên xuống để nắm «bề mặt công khai là gì», đọc từ dưới lên để hiểu
+«một lệnh INSERT thực sự làm những gì». Phần còn lại của tài liệu này đi qua
+các tầng từ dưới lên bởi đó là thứ tự mà các bảo đảm được kết hợp với nhau.
+
+## L0 — hệ thống tệp ảo {#l0-virtual-filesystem}
+
+**Trách nhiệm.** Ẩn hệ điều hành đằng sau một giao thức lưu trữ byte
+bền vững tối thiểu. Mọi thành phần phía trên L0 chỉ giao tiếp với
+`VfsProtocol`. Tầng này KHÔNG biết gì về trang, giao dịch,
+hay SQL — chỉ có tệp và byte.
+
+**Các tệp.** `core/database/sqlite/native/l0_vfs/` (9 tệp).
+
+| Tệp | Mục đích |
+|-----|----------|
+| `vfs_protocol.vr` | Định nghĩa giao thức `VfsProtocol` (open/delete/access/full_pathname/randomness/sleep/current_time) cùng trường bit `OpenFlags`, enum `AccessKind`, `VfsError` |
+| `posix_vfs.vr` | Backend sản xuất. `pread`/`pwrite`/`fsync`/`fdatasync`, khóa tư vấn POSIX; được kiểm soát bởi `core.sys.locking` + `core.sys.durability` |
+| `memdb_vfs.vr` | Hiện thực thuần RAM cho cơ sở dữ liệu `:memory:` và các lần chạy DST. Kho lưu trữ khối căn chỉnh theo trang; tất định |
+| `mock_vfs.vr` | Backend chèn lỗi. `pwrite_returns_short`, `fsync_fails`, độ trễ được lập lịch — dùng cho kiểm thử mô phỏng tất định |
+| `locking.vr` | Máy trạng thái khóa mức tệp năm trạng thái của SQLite (UNLOCKED → SHARED → RESERVED → PENDING → EXCLUSIVE) cùng các độ lệch byte quen thuộc `PENDING_BYTE = 0x40000000`, `RESERVED_BYTE = 0x40000001`, `SHARED_FIRST = 0x40000002`, `SHARED_SIZE = 510` |
+| `shm.vr` | Các phân đoạn WAL-index cục bộ theo tiến trình kèm ánh xạ vùng và khóa tư vấn |
+| `clock.vr` | Các bề mặt xCurrentTime / xCurrentTimeInt64; xem danh mục `vfs_xcurrenttime_api` |
+| `registry.vr` | Sổ đăng ký VFS theo tên (`sqlite3_vfs_register`); phân giải chuỗi VFS tại thời điểm mở |
+| `mod.vr` | Các tái xuất công khai |
+
+`ShmSegment.map(index, size, extend)` trả về một lát cắt có thể thay đổi (mutable slice) của một vùng 32 KiB. Một vùng mới được điền đầy bằng số không. Khi lát cắt ra khỏi phạm vi, việc ánh xạ lại cùng chỉ mục đó sẽ cho thấy các byte đã được ghi thông qua nó. Một chỉ mục bị thiếu với `extend=false` trả về `NotFound`. Cả hai hiện thực phân đoạn đều giữ các vùng của chúng trong bộ nhớ tiến trình. `MappedFileShm` cũng ghi lại đường dẫn VFS.
+
+**Ranh giới hướng lên.** `SqliteFile` (một handle tệp đã mở) cùng với thực thể
+`VfsProtocol`. L1 thu nhận cả hai tại thời điểm mở kết nối và giữ chúng
+trong suốt vòng đời của kết nối.
+
+**Các bất biến.**
+- Một handle tệp không bao giờ sống lâu hơn thực thể VFS của nó.
+- Các bước chuyển đổi khóa tuân theo chuỗi tuyến tính trong `locking.vr`;
+  các bước nhảy không hợp lệ (ví dụ `SHARED → EXCLUSIVE` trực tiếp) sẽ panic ở chế độ debug,
+  trả về `VfsError` ở chế độ release.
+- `xRandomness` phải tạo ra các byte không tất định cho mục đích sản xuất;
+  danh mục `vfs_xrandomness_api` phân loại các nguồn theo chất lượng để
+  `PosixVfs` dùng cho sản xuất từ chối nguồn entropy giả lập hoặc chất lượng thấp.
+
+**Các run-test đã kiểm chứng.**
+- `vcs/specs/L2-standard/database/sqlite/l0_vfs/memdb_open_write_read.vr`
+  — mở tệp trong bộ nhớ, ghi 128 byte tại offset 0 và offset 4096,
+  đọc lại cả hai, xác minh khớp từng byte, đóng tệp.
+
+## L1 — pager (actor) {#l1-pager-actor}
+
+**Trách nhiệm.** Biến lưu trữ byte thô thành các *trang* giao dịch
+bền vững. Sở hữu bộ đệm trang, nhật ký WAL hoặc rollback, và vòng lặp
+checkpoint. Mọi thành phần phía trên L1 chỉ nhìn thấy trang — không bao giờ thấy byte.
+
+**Các tệp.** `core/database/sqlite/native/l1_pager/` (12 tệp).
+
+| Tệp | Mục đích |
+|-----|----------|
+| `pager.vr` | Bề mặt công khai — `Pager.read_page(pgno)`, `Pager.write_page(pgno, bytes)`, `Pager.begin_tx`, `Pager.commit`, `Pager.rollback` |
+| `actor.vr` | Pager chạy như một actor được giám sát. Các luồng đọc đồng thời chia sẻ một ảnh chụp nhanh (snapshot); các thao tác ghi được tuần tự hóa qua hộp thư (mailbox) |
+| `page_cache.vr` | Bộ đệm LRU chứa các bộ đệm trang sở hữu riêng. Dấu thế hệ (generation stamp) làm mất hiệu lực các mục cũ. Các trang được ghim (pinned) và các trang bẩn (dirty) hiện tại vẫn lưu trú cho đến khi có thể được giải phóng. |
+| `db_header.vr` | Phần đầu tệp cơ sở dữ liệu SQLite dài 100 byte (`magic`, `page_size`, `file_change_counter`, `database_size`, `freelist_trunk`, `application_id` tại offset 68, `user_version` tại offset 60, v.v.). Các offset gắn chặt với các danh mục `application_id_pragma` và `user_version_pragma` |
+| `recovery.vr` | Phát hiện hot-journal và rollback khi mở kết nối. Xem danh mục `hot_journal_detector` |
+| `checkpointer.vr` | Vòng lặp checkpoint ở chế độ WAL. Chạy như một actor anh em với cơ chế điều áp (backpressure) thông qua độ sâu hộp thư |
+| `savepoint.vr` | Ghi sổ SAVEPOINT / RELEASE / ROLLBACK TO bên trong pager |
+| `snapshot.vr` | Hiện thực sqlite3_snapshot_get / _open; nối vào `snapshot_get_open_api` |
+| `journal/wal.vr` | Tổng kiểm (checksum) và định dạng truyền dẫn của WAL. Một phần đầu tệp 32 byte đứng trước các khung (frame), mỗi khung gồm phần đầu 24 byte và một trang dữ liệu. |
+| `journal/rollback.vr` | Bố cục nhật ký rollback — được mã hóa theo `journal_header_api` |
+| `mod.vr` | Các tái xuất công khai |
+
+Các bộ mã hóa trang trong `native.encryption.cipher` sử dụng khóa 32 byte.
+AES-256-GCM và ChaCha20-Poly1305 mã hóa một nonce 12 byte, các byte trang
+đã mã hóa và một thẻ xác thực 16 byte. Quá trình giải mã trả về `CeAuthFailure`
+khi sai khóa hoặc thẻ bị thay đổi, và `CeMalformedPage` khi một khung quá
+ngắn để chứa nonce và thẻ. Quá trình mã hóa suy dẫn nonce từ số hiệu
+trang. Việc ghi đè lại cùng một trang dưới cùng một khóa sẽ tái sử dụng nonce đó,
+do đó các hàm khởi tạo này yêu cầu một khóa mới cho thao tác ghi lại như vậy.
+
+**Truy cập trang.** `pager_read` trả về một `PageFrame` sở hữu riêng. Dùng `page_number()`,
+`bytes()` và `is_dirty()` để kiểm tra một khung. Để thay thế một trang, truyền
+`PageFrame.new(number, data)` cho `pager_write`. Các thao tác ghi đi xuống tệp
+cơ sở dữ liệu trong quá trình `pager_flush` hoặc `pager_commit`.
+
+**Các bất biến.**
+- Một khung trả về từ thao tác đọc sở hữu riêng ảnh trang của nó. Các lần thay thế
+  bộ đệm và checkpoint về sau vẫn giữ nguyên các byte trong khung đó.
+- Số magic của WAL chọn thứ tự từ đầu vào little-endian hoặc big-endian cho hai
+  tổng cuộn 32 bit. Quá trình phục hồi kiểm tra 24 byte đầu tiên của phần đầu tệp, sau đó là
+  tám byte đầu tiên của mỗi phần đầu khung và nội dung trang của nó. Một trình ghi được mở lại
+  tiếp tục từ lần commit đã xác minh cuối cùng. [Định dạng tệp WAL của SQLite](https://www.sqlite.org/fileformat2.html#walformat)
+- Phát hiện hot-journal chạy trước lần đọc đầu tiên trong mỗi lần mở.
+
+**Các danh mục ghim hành vi.** `pager_state_machine`,
+`mmap_region_api`, `checkpoint_frame_range`,
+`journal_mode_pragma_api`, `wal_index`, `walblock`,
+`subjournal_api`.
+
+## L2 — bộ mã hóa bản ghi {#l2-record-codec}
+
+**Trách nhiệm.** Mã hóa/giải mã định dạng bản ghi hàng của SQLite. Đọc một
+chuỗi byte và tạo ra danh sách các giá trị thanh ghi định kiểu; ghi ngược
+chúng trở lại.
+
+**Các tệp.** `core/database/sqlite/native/l2_record/` (7 tệp).
+
+| Tệp | Mục đích |
+|-----|----------|
+| `record.vr` | Trình phân tích/xây dựng phần đầu bản ghi; các mã kiểu có tiền tố varint theo sau là các byte dữ liệu thô |
+| `varint.vr` | Bộ mã hóa varint của SQLite (1..9 byte; bit cao biểu thị tiếp nối). Đã kiểm thử khứ hồi đối chiếu với các vector C-SQLite trong `varint_roundtrip.vr` |
+| `affinity.vr` | Bộ phân loại ái lực kiểu (TEXT / NUMERIC / INTEGER / REAL / BLOB); phản chiếu danh mục `affinity_matrix_api` |
+| `type_coercion.vr` | Chuyển đổi ngầm định theo ái lực (TEXT→NUMERIC cho số học; INTEGER→TEXT cho phép nối); bộ phân loại 7 nhánh |
+| `collation.vr` | Giao thức `Collation`; đi kèm sẵn BINARY, NOCASE, RTRIM trong cây mã nguồn |
+| `strict.vr` | Thực thi kiểu cột cho bảng STRICT; từ chối các giá trị không khớp với kiểu đã khai báo |
+| `mod.vr` | Các tái xuất công khai |
+
+**Ranh giới hướng lên.** `Record` — một hàng bất biến, cùng
+`RecordBuilder` để lắp ghép. L3 lưu trữ các bản ghi bên trong các ô (cell) của b-tree.
+
+**Các bất biến.**
+- Khứ hồi: `decode(encode(r)) ≡ r` với mọi bản ghi hợp lệ về cấu trúc.
+  Được kiểm thử thuộc tính trong `vcs/specs/L2-standard/database/sqlite/l2_record/`.
+- Varint không bao giờ tạo ra bản mã dài hơn 9 byte; không bao giờ
+  ngắn hơn dạng tối thiểu chuẩn tắc.
+- Chế độ Strict từ chối một giá trị khi và chỉ khi phép ép kiểu ái lực
+  lẽ ra đã làm thay đổi giá trị đó.
+
+**Các danh mục ghim hành vi.** `varint_encode_api`,
+`serial_type_api`, `affinity_matrix_api`,
+`numeric_affinity_coerce_api`, `collation_policy_api`,
+`text_to_int_strict_api`.
+
+## L3 — B-tree {#l3-b-tree}
+
+**Trách nhiệm.** Sắp xếp các trang thành các cấu trúc có khóa được sắp thứ tự.
+Sở hữu các con trỏ thực hiện quét xuôi / quét ngược / tìm kiếm theo khóa, cộng với
+thuật toán cân bằng thực hiện tách và gộp trang khi chèn/xóa.
+
+Các mô-đun tiêu biểu trong `core/database/sqlite/native/l3_btree/`
+
+| Tệp | Mục đích |
+|-----|----------|
+| `comparator.vr` | So sánh các rowid 64 bit có dấu và xác định vị trí một khóa hoặc vị trí chèn của nó trên một trang |
+| `btree.vr` | Bề mặt `Btree` công khai — `open_table(rootpgno)`, `cursor_open`, `cursor_close` |
+| `cursor.vr` | `Cursor.seek_ge(key)`, `Cursor.next`, `Cursor.prev`, `Cursor.row()`, `Cursor.insert(key, payload)`, `Cursor.delete()`, `Cursor.close` |
+| `page_layout.vr` | Định dạng trang gồm 4 loại ô: leaf-table (0x0D), interior-table (0x05), leaf-index (0x0A), interior-index (0x02) |
+| `balance.vr` | Bộ cân bằng 3 chiến lược (Quick / Deeper / Nonroot) theo `btree_balance_strategy` |
+| `overflow.vr` | Chuỗi tràn (overflow chain) phần tải ô. Các ngưỡng cục bộ min/max khớp với công thức trong đặc tả |
+| `integrity.vr` | Kiểm tra cấu trúc trên một trang B-tree và một kiểm tra riêng cho chuỗi danh sách trống (free-list) |
+| `mod.vr` | Các tái xuất công khai |
+
+`check_page(page_no, page_bytes, page_start)` báo cáo số hiệu trang đối với phần đầu hoặc mảng con trỏ bị cắt cụt, độ lệch phần đầu không hợp lệ, hoặc con trỏ ô nằm ngoài vùng nội dung đã khai báo. Một loại trang không xác định vẫn giữ nguyên byte thô của nó. Mảng con trỏ được sắp theo thứ tự khóa, nên các độ lệch vật lý của nó có thể tăng hoặc giảm. `check_tree` kiểm tra trang gốc được cung cấp. `check_freelist` đi theo chuỗi thân (trunk chain) của danh sách trống và so sánh số đếm của nó với độ dài đã khai báo.
+
+**Ranh giới hướng lên.** `Cursor` — một vị trí có trạng thái bên trong b-tree;
+mờ đục đối với VDBE ngoại trừ thông qua các phương thức của con trỏ.
+
+`binary_search_cells` nhận số lượng ô của một trang đã sắp xếp, một khóa đích và một
+hàm gọi lại đọc khóa ô tại một chỉ mục. Khi khớp (hit), nó trả về chỉ mục đó
+với `Equal`. Khi trượt (miss), nó trả về ô lớn hơn đầu tiên với `Greater`, hoặc
+tổng số ô với `Less` nếu con trỏ thuộc về vị trí sau phần cuối. Một trang trống
+trả về chỉ mục không với `Less`.
+
+`materialize_page(bytes, db_header_offset, budget)` đọc các ô trên một
+trang B-tree. Hãy tạo `budget` bằng `compute_local_payload_budget(page_size,
+reserved)` sử dụng các giá trị từ phần đầu cơ sở dữ liệu. Dùng offset 100 cho trang một và 0
+cho các trang khác. Bộ mã hóa kiểm tra hình học được cung cấp và giữ lại các byte
+dành riêng (reserved bytes) ở cuối mỗi trang vật lý.
+
+`op_column` đọc bản ghi bảng hoặc chỉ mục được chọn thông qua kho lưu trữ trang
+của con trỏ. Nó đi theo các trang tràn, tôn trọng các byte đuôi dành riêng và
+giải mã văn bản bằng bảng mã UTF-8, UTF-16LE hoặc UTF-16BE của phần đầu cơ sở dữ liệu.
+Một giá trị SQL `NULL` được lưu trữ vẫn là null ở mọi cột. Dùng `op_rowid` để đọc
+định danh hàng có dấu của một ô bảng. Các trang bị thiếu, bản ghi sai định dạng và
+vị trí con trỏ không hợp lệ sẽ trả về lỗi con trỏ.
+
+`serialize_page` đóng gói lại một trang đã hiện thực hóa theo kích thước trang gốc của nó. Với một
+ô có phần tải tràn, ô đã hiện thực hóa chứa các byte được lưu trên
+trang đó và con trỏ bốn byte tới trang tràn đầu tiên. Việc đọc phần còn lại
+của bản ghi đòi hỏi phải đi theo chuỗi tràn. Việc lựa chọn độ dài phần tải
+cục bộ phụ thuộc vào cả loại trang B-tree lẫn kích thước trang khả dụng.
+[Định dạng trang B-tree của SQLite](https://www.sqlite.org/fileformat2.html#b_tree_pages)
+
+Một trang gốc giữ nguyên số hiệu trang hiện tại của nó khi chiều cao thay đổi.
+`apply_balance_decision` di chuyển nội dung B-tree vào một trang con được cấp phát
+khi cây phát triển. Hãy cung cấp bộ đệm trang đích khi cơ sở dữ liệu sử dụng
+vùng dành riêng. Khi thu hẹp, thao tác đi theo nút con duy nhất của gốc.
+Nếu nội dung của nó vừa với trang gốc, kết quả sẽ chứa trang gốc thay thế
+và số hiệu trang con cần thu hồi. Nếu không vừa, kết quả không chứa
+thay đổi trang nào. Các thao tác ghi và thu hồi trả về phải được áp dụng
+cùng nhau trong một giao dịch pager. Phần đầu cơ sở dữ liệu trên trang một và các phần đuôi trang hiện có
+vẫn ở nguyên vị trí vật lý của chúng. Một phần mở rộng VFS duy trì tổng kiểm
+hoặc các phần đuôi được xác thực sẽ chịu trách nhiệm về mọi thay đổi mà các phần đuôi đó yêu cầu.
+
+Các thao tác con trỏ VDBE `op_insert` và `op_delete` ghi các ô đã mã hóa
+của một trang lá đã hiện thực hóa. Thao tác chèn đòi hỏi một ô hoàn chỉnh theo định dạng
+trên trang của SQLite. Trước khi thay thế trang, trình ghi kiểm tra hình học của nó,
+vị trí con trỏ và dung lượng cho kết quả. Trang một giữ lại phần đầu cơ sở dữ liệu của nó
+và mọi trang đều giữ lại phần đuôi dành riêng. Một thao tác cần tách trang,
+cần trang anh em, cần cập nhật khóa phân cách cha hoặc thay đổi chuỗi tràn sẽ trả về lỗi và
+giữ nguyên trang đã lưu.
+
+Thiết kế B-tree có các bất biến sau.
+- Độ sâu B-tree không bao giờ vượt quá `log_minfanout(table_size)`.
+- Sau `balance()`, mọi trang lá đều có mức lấp đầy ≥ min-local hoặc là trang gốc.
+- Các chuỗi tràn không có chu trình (được mã hóa trong `core.collections.btree`).
+- Thứ tự ô là toàn phần: `key(cell[i]) < key(cell[i+1])` theo bộ đối chiếu
+  của trang.
+
+**Các danh mục ghim hành vi.** `btree_balance_invariant`,
+`btree_balance_strategy`, `btree_cell_parse_api`,
+`btree_seek_op_codes`, `overflow_page_api`,
+`master_btree_meta`, `integrity_walker_api`,
+`bloom_filter_api`.
+
+## L4 — VDBE {#l4-vdbe}
+
+**Trách nhiệm.** Chạy các chương trình mã byte do L5 phát ra. Đây là một
+máy ảo thanh ghi SSA; `core/database/sqlite/native/l4_vdbe/opcode.vr`
+định nghĩa tập lệnh của nó.
+
+**Các tệp.** `core/database/sqlite/native/l4_vdbe/` (7 tệp).
+
+| Tệp | Mục đích |
+|-----|----------|
+| `program.vr` | Vùng chứa mã byte đã biên dịch — mảng các opcode, nhóm hằng số, ánh xạ tham số, bộ mô tả con trỏ |
+| `opcode.vr` | Enum `Op`. Mỗi biến thể mang toán hạng thanh ghi/đích nhảy được mã hóa nội tuyến |
+| `register.vr` | Kiểu giá trị `Register` — `Null` / `Int(Int64)` / `Real(Float)` / `Text(Text)` / `Blob(Bytes)` cùng các cờ `Mem` từ `vdbe_register_model` |
+| `cursor_table.vr` | Bảng con trỏ theo từng câu lệnh — N khe được đánh chỉ mục bởi `cur_idx`; nối tới các con trỏ L3 thông qua `cursor_table.vr` |
+| `interpreter.vr` | Vòng lặp tìm nạp-giải mã-thực thi theo từng bước. `step(&mut VdbeState) → StepResult` trả về `Done` / `Row` / `Yield` / `Error` |
+| `optimizer.vr` | Tối ưu hóa lỗ nhòm (peephole) ở mức mã byte; hiện đang bất hoạt |
+| `mod.vr` | Các tái xuất công khai |
+
+`ABS` bảo toàn lớp lưu trữ của các đối số số nguyên và số thực. Đối với văn bản và
+blob, nó đọc một tiền tố thập phân và trả về số thực. Một đối số không có
+tiền tố số cho kết quả `0.0`. SQL NULL tạo ra NULL. Độ lớn của
+`-9223372036854775808` vượt quá phạm vi số nguyên có dấu, nên câu lệnh
+báo cáo `integer overflow`.
+
+Các dạng vô hướng của `min` và `max` trả về NULL nếu bất kỳ đối số nào là NULL.
+Chúng so sánh số, văn bản và blob theo thứ tự lớp lưu trữ của SQLite. Các phép so sánh
+số nguyên và số thực giữ nguyên toàn bộ 64 bit số nguyên. Khi các giá trị so sánh bằng nhau,
+`min` lấy đối số cuối cùng và `max` lấy đối số đầu tiên. Ví dụ,
+`min(7, 7.0)` trả về một số thực và `max(7, 7.0)` trả về một số nguyên.
+
+Các hàm vô hướng trong `builtins.string_fns` bảo toàn toàn bộ phạm vi 64 bit có dấu.
+Đối với một thanh ghi số nguyên chứa `-9223372036854775808`,
+`sql_quote` trả về văn bản thập phân và `length` trả về 20, bao gồm cả
+dấu trừ. Trong `builtins.datetime_fns`, `date_fn` hiển thị năm trước
+năm không là `-0001`. Định dạng `%Y` trong `strftime` tính cả dấu trong
+độ rộng bốn ký tự của nó và hiển thị năm đó là `-001`. Cả `%s` và
+`unixepoch` đều cho `-1` đối với `1969-12-31 23:59:59.750`.
+
+Mô-đun độc lập `ssa.builder` xây dựng một đồ thị luồng điều khiển từ các lệnh
+được định kiểu. ID giá trị 0 được dành riêng, và giá trị mới đầu tiên có ID
+là một. Một giá trị bộc lộ ID và loại được khai báo của nó thông qua `id()` và `kind()`.
+`SsaProgram.value_count()` trả về ID giá trị tiếp theo. Một khối chấp nhận các lệnh
+phi ở điểm vào, các lệnh thông thường trong phần thân và một lệnh kết thúc (terminator),
+nên một khối rỗng đóng góp một lệnh vào `total_instr_count()`.
+
+`Cfg.try_get_mut(id)` trả về `None` cho một khối nằm ngoài đồ thị.
+`get(&id)` và `get_mut(&id)` yêu cầu một khối phải tồn tại. Việc hoàn tất một trình xây dựng
+sẽ kiểm tra từng khối kế nhiệm và tính toán các danh sách khối tiền nhiệm. Đọc chúng thông qua
+`prog.graph().get(&id).predecessor_count()` và `predecessor_at(index)`.
+
+`ssa.dominator.build_dom_tree(prog.graph())` đọc các lệnh kết thúc hiện tại và
+đi theo các cạnh kế nhiệm từ điểm vào. Một khối có thể vươn tới được tự chi phối chính nó.
+`immediate_dominator(&id)` trả về `None` cho điểm vào, một khối không thể vươn tới
+hoặc một ID không xác định. Một khối xuất hiện trong `frontier_of(&id)` khi `id` chi phối
+một trong các khối tiền nhiệm có thể vươn tới của nó và không chi phối chặt bản thân
+khối đó. Một cạnh ngược (backedge) có thể đưa phần đầu vòng lặp vào chính biên chi phối của nó. Các khối
+không thể vươn tới và các ID không xác định có biên trống và không chi phối khối nào.
+
+Trình tối ưu hóa SSA độc lập, `ssa.optimizer.optimize_ssa(&mut prog)`, lặp lại
+việc loại bỏ mã chết và luồn nhảy (jump threading) cho đến khi cả hai lượt đều báo cáo không có chỉnh sửa nào.
+Các giá trị được dùng bởi các hàng kết quả, hàm gọi lại, điều kiện rẽ nhánh và địa chỉ trả về
+sẽ giữ cho các định nghĩa bắc cầu của chúng còn sống, bao gồm cả các đầu vào phi mang qua vòng lặp.
+
+Luồn nhảy gập một điều kiện số nguyên về nhánh sai đối với giá trị không và nhánh
+đúng đối với bất kỳ giá trị nào khác. Một điều kiện null đi theo nhánh sai. Việc loại bỏ
+một cạnh cũng xóa đầu vào của nó khỏi mỗi lệnh phi trong khối đích. Khi
+cả hai nhánh cùng trỏ tới một khối, đầu vào dùng chung được giữ lại. Việc luồn một chuỗi
+nhảy rỗng bảo toàn khối tiền nhiệm cung cấp mỗi giá trị phi.
+
+`ssa.to_register_vm.lower_ssa_to_vdbe(&prog)` gán thanh ghi cho các định nghĩa
+SSA và phát ra các đích rõ ràng cho cả hai nhánh của một phép rẽ nhánh. Các đầu vào phi
+được sao chép cùng nhau khi cạnh đi vào của chúng chạy, bao gồm cả các cạnh ngược
+hoán đổi hai giá trị. Một toán hạng không xác định hoặc một đầu vào phi bị thiếu
+sẽ hủy bỏ quá trình hạ bậc (lowering). Bộ chuyển đổi cũng từ chối các lệnh mà nó không thể thực thi,
+bao gồm các lối thoát phụ của con trỏ, các phép toán tổng hợp và các lệnh trả về từ chương trình con.
+
+**Ranh giới hướng lên.** `VdbeState` (bộ đếm chương trình + tệp thanh ghi +
+bảng con trỏ) cùng trình điều khiển `step()`. L6 gọi `step()` và nhận được
+`Row(reg_start, n_cols)` cho mỗi hàng kết quả.
+
+**Cấu trúc StepResult** (được phản chiếu trong danh mục `stmt_busy_api`):
+
+```verum
+public type StepResult is
+    | Done                       // Đã đạt tới OP_Halt(0)
+    | Row(reg_start: Int, n_cols: Int)
+    | Yield                      // ranh giới coroutine; bên gọi tiếp tục đi vào lại
+    | ExecError(code: Int, msg: Text);
+```
+
+**Các bất biến.**
+- Trình thông dịch không bao giờ panic trên một chương trình sai định dạng — các tham chiếu
+  thanh ghi không hợp lệ / các bước nhảy ngoài phạm vi trả về `ExecError`.
+- Lệnh dừng kèm lỗi luôn thực hiện rollback giao dịch đang hoạt động (bất biến
+  này nằm trong giao thức actor của L1).
+
+**Các danh mục ghim hành vi.** `vdbe_register_model`,
+`vdbe_subprogram_api`, `explain_opcode_dump`,
+`bytecode_vtab_row_shape`, `progress_handler_api`.
+
+## L5 — Frontend SQL {#l5-sql-frontend}
+
+**Trách nhiệm.** Biến văn bản SQL thành một chương trình VDBE. Đường ống
+sáu lượt cổ điển: **lexer → parser → AST → resolver → planner →
+codegen**.
+
+**Các tệp.** `core/database/sqlite/native/l5_sql/` (15 tệp).
+
+| Tệp | Mục đích |
+|-----|----------|
+| `lexer.vr` | Bộ tách token DFA viết tay; tạo ra `Token` kèm span; hiểu từ khóa, định danh, hằng số học, chuỗi nháy đơn, định danh nháy kép, dấu ngoặc vuông, tham số (`?`, `?N`, `:name`, `@name`, `$name`) |
+| `ast.vr` | Toàn bộ AST: `Stmt` 16 biến thể (SELECT / INSERT / UPDATE / DELETE / DDL / TX / PRAGMA / v.v.), `Expr` 30 biến thể, `JoinClause`, `WindowFrame`, `WithClause` |
+| `parser/stmt.vr` | Điều phối câu lệnh cấp cao nhất |
+| `parser/ddl.vr` | CREATE / DROP / ALTER (bảng, chỉ mục, view, trigger) |
+| `parser/dml.vr` | INSERT / UPDATE / DELETE / RETURNING |
+| `parser/select.vr` | SELECT (FROM, WHERE, GROUP BY, HAVING, ORDER BY, LIMIT, câu lệnh ghép) |
+| `parser/expr.vr` | Bộ phân tích cú pháp Pratt cho biểu thức; bảng độ ưu tiên phản chiếu `expr_precedence_api` |
+| `parser/misc.vr` | PRAGMA, BEGIN / COMMIT / ROLLBACK, EXPLAIN |
+| `parser/token_stream.vr` | Con trỏ token nhìn trước (lookahead) |
+| `resolver.vr` | Phân giải tên: tham chiếu cột, bí danh bảng, tra cứu lược đồ; tạo ra AST đã phân giải đầy đủ kèm ái lực và kiểu cột |
+| `planner.vr` | Bộ lập kế hoạch dựa trên chi phí. Chọn dùng chỉ mục hay quét tuần tự, thứ tự nối, chiến lược hiện thực hóa. Phản chiếu các danh mục `where_loop_cost_model`, `subquery_materialization_api`, `automatic_index_pragma` |
+| `codegen.vr` | Bộ phát mã. Duyệt AST đã phân giải và phát ra các opcode với các đích nhảy có thể tái định vị |
+| `compile.vr` | Trình điều phối đường ống cấp cao nhất — `compile(sql) → Result<Program, CompileError>` |
+| `mod.vr` | Các tái xuất công khai |
+
+`run_plan_passes(plan, standard_pipeline(), max_iter)` chạy bốn phép viết lại
+tích hợp sẵn trên một `PlanNode` sở hữu riêng. Nó trả về kế hoạch kết quả và một
+`PlanPassReport`. Báo cáo đếm số lượt quét đã hoàn thành (`iterations`), số lần gọi
+từng lượt riêng lẻ (`passes_run`) và tổng số chỉnh sửa được báo cáo (`total_edits`). Một lượt quét không có
+chỉnh sửa nào sẽ kết thúc lần chạy. Giới hạn mặc định là tám lượt quét khi `max_iter`
+bằng không hoặc âm. Ví dụ, hai nút `DISTINCT` liền kề có cùng độ rộng hàng
+sẽ gộp thành một. Một `LIMIT` phía trên `DISTINCT` vẫn giữ nguyên vị trí phía trên nó, bảo toàn
+những hàng nào đủ điều kiện trước khi giới hạn được áp dụng.
+
+`standard_pipeline()` trả về một `List<PlanPass>`. Các biến thể `PlanPass`
+định danh từng phép viết lại tích hợp sẵn, và `PlanPass.Custom` chấp nhận một hàm đồng bộ
+`PlanPassFn`. Hai hiện thực chuẩn của `PlanPassSequence`
+chấp nhận một `List<PlanPass>` hoặc một `List<PlanPassFn>`. Mỗi lượt tiêu thụ
+`PlanNode` hiện tại và trả về kế hoạch tiếp theo kèm số lượng chỉnh sửa của nó.
+
+Đối với một danh sách hàm, hãy gán cho hàm gọi lại kiểu `PlanPassFn` của nó trước khi
+khởi tạo danh sách. Lượt này báo cáo bảy chỉnh sửa trong mỗi lần gọi, vì vậy giới hạn
+hai lượt quét cho ra mười bốn chỉnh sửa được báo cáo.
+
+```verum
+mount core.collections.list.List;
+mount core.database.sqlite.native.l5_sql.{PlanNode, PlanPassFn, run_plan_passes};
+
+fn count_edit(plan: PlanNode) -> (PlanNode, Int) { (plan, 7) }
+
+fn main() {
+    let callback: PlanPassFn = count_edit;
+    let passes: List<PlanPassFn> = List.from([callback]);
+    let (plan, report) = run_plan_passes(PlanNode.PnNoop, passes, 2);
+    assert(plan is PlanNode.PnNoop);
+    assert(report.total_edits + 0 == 14);
+}
+```
+
+Khi khớp `Expr.ELit(SqlLiteral.LInt(value))` thông qua một tham chiếu dùng chung,
+`value` tham chiếu tới phần tải số nguyên. Hãy dùng `*value` để đọc nó. Ví dụ,
+một kế hoạch với các hàng `3` và `8` giữ lại `8` ở hàng thứ hai sau khi loại bỏ
+`DISTINCT` dư thừa. Trên macOS bản địa, việc dùng trực tiếp tham chiếu trong
+các phép toán số học như `value + 0` có thể tạo ra kết quả không chính xác.
+
+API `planner_cost` tiếp nhận các quan sát cho từng cột riêng lẻ. Tạo
+một `TableStats` bằng `table_stats_default(table_name, row_count)`, sau đó gọi
+`record_column_distribution(column_name, distinct, null_rows)`. Cả hai số đếm
+đều phải không âm. Số lượng NULL có thể đạt tới tổng số hàng của bảng, và số lượng
+giá trị phân biệt có thể đạt tới số hàng khác NULL. Các số đếm không hợp lệ trả về
+`false` và giữ nguyên các phép đo trước đó. Ước lượng đẳng thức sử dụng nghịch đảo
+của một số đếm phân biệt dương. Một số đếm phân biệt bị thiếu hoặc bằng không
+sử dụng ước lượng mặc định là 0.1. Trình biên dịch SQL hiện tại tạo một
+danh mục thống kê trống cho mỗi lần biên dịch.
+
+Đối với các mẫu STAT4 đã sắp xếp, `Stat4Histogram.estimate_lt(key)` trả về số lượng
+hàng được ghi nhận nằm chặt bên dưới một khóa mẫu chính xác. Giữa hai
+mẫu, nó sử dụng số lượng hàng nhỏ hơn hoặc bằng mẫu trước đó.
+`estimate_range(lo, hi)` bao gồm cận dưới và loại trừ cận trên.
+
+Trên một bảng rowid, phép bằng trên một `rowid`, `_rowid_`, hoặc `oid` không bị che khuất
+có thể sử dụng tra cứu theo rowid. Một cột `INTEGER PRIMARY KEY` đơn lẻ cũng làm bí danh
+cho rowid. SQLite khớp các định danh này bất kể chữ hoa chữ thường ASCII.
+Khi một chỉ mục cung cấp một phần của điều kiện `WHERE`, bộ lập kế hoạch truy cập giữ
+các biểu thức SQL còn lại theo thứ tự trong mã nguồn, bao gồm các toán tử,
+tên cột đủ định danh và các truy vấn con của chúng.
+
+**Ranh giới hướng lên.** `Program` (một chương trình VDBE hoàn chỉnh) cùng
+`CompileError` (các chẩn đoán có cấu trúc).
+
+**Các danh mục ghim hành vi.** `numeric_literal_parser_api`,
+`keyword_check_api`, `identifier_quote_api`,
+`expr_precedence_api`, `expr_affinity_resolver`,
+`expr_const_folding`, `expr_decorrelation`,
+`expr_in_subquery_api`, `union_all_flatten_api`,
+`subquery_materialization_api`, `pushdown_filter_api`,
+`prefix_like_opt`, `compound_select_api`,
+`window_frame_api`, `window_partition_api`,
+`cte_api`, `recursive_cte_queue`,
+`upsert_api`, `returning_clause_api`,
+`generated_col_api`, `virtual_column_api`,
+`partial_index_api`, `expr_index_api`,
+`alter_table_api`, `view_variants_api`,
+`trigger_action_api`, `conflict_clause_api`,
+`limit_clause_validator`, `order_by_term_api`,
+`like_escape_clause_api`, `null_safe_compare_op_api`,
+`between_op_api`, `null_op_api`,
+`glob_pattern_api`, `regexp_fn_api`,
+`iif_three_arg_fn`, `format_fn`.
+
+### Bộ mô tả ràng buộc {#constraint-descriptors}
+
+`core.database.sqlite.native.constraints.spec` định nghĩa các bản ghi lược đồ
+cho CHECK, NOT NULL, UNIQUE, PRIMARY KEY, FOREIGN KEY và các cột được sinh.
+Các trường của chúng là công khai. Dùng `constraint_set_new()` để bắt đầu với các danh sách
+ràng buộc rỗng và không có khóa chính. Một bộ mô tả CHECK, NOT NULL, UNIQUE hoặc
+PRIMARY KEY được tạo bởi hàm khởi tạo của nó sẽ bắt đầu với `OcAbort`.
+Hãy đặt trường `on_conflict` của nó để chọn một chính sách khác.
+
+Mô-đun `constraints.conflict` phân tích năm tên chính sách ASCII
+mà không phân biệt chữ hoa chữ thường. Một tên không xác định cho ra `Maybe.None`.
+`decision_for` ánh xạ ABORT và FAIL thành lỗi câu lệnh, IGNORE thành bỏ qua
+hàng, REPLACE thành thay thế và ROLLBACK thành rollback giao dịch.
+
+### Các thao tác ALTER TABLE {#alter-table-operations}
+
+`core.database.sqlite.native.alter` tách biệt khâu xác thực lược đồ khỏi khâu thực thi.
+Xây dựng ảnh chụp nhanh xác thực bằng `validator.snapshot_new()`, `column_shape`
+và `table_shape`. Đánh dấu một bảng đã có dữ liệu bằng `mark_non_empty()` để quá trình xác thực
+có thể từ chối cột `NOT NULL` được thêm vào mà không có giá trị mặc định.
+
+Truyền một thao tác từ `op` vào `engine.engine_new`. Trên mỗi bước `step`, hãy cung cấp
+ảnh chụp nhanh và một bộ thực thi SQL. Engine trích dẫn tên bảng và tên cột, nhân đôi
+các dấu nháy kép lồng bên trong. Bộ thực thi của nó trả về `Maybe.None` khi thành công hoặc
+`Maybe.Some(message)` khi thất bại. Một lần thực thi thành công tạo ra một bản sai khác lược đồ (schema delta).
+Một lỗi xác thực sẽ bỏ qua bước thực thi, và một engine đã kết thúc sẽ phớt lờ các bước tiếp theo.
+Bộ thực thi quyết định những câu lệnh SQL nào được cơ sở dữ liệu chấp nhận.
+
+Để có báo cáo tác động, hãy truyền một delta và một danh sách các giá trị `delta.dependent_object`
+vào `delta.report_for`. Báo cáo bộc lộ số lượng đối tượng bị ảnh hưởng
+và ghi nhận các đề xuất viết lại thông qua `add_hint` và `rewrite_hint_count`.
+
+### Truy vấn khoảng R-tree {#r-tree-range-queries}
+
+`core.database.sqlite.native.vtabs.rtree` cung cấp một chỉ mục không gian
+độc lập trong bộ nhớ. Tạo một cây bằng `tree.rtree_new(dimensions)` cho từ một đến năm
+chiều. Chèn một ID hàng kèm một hộp cùng số chiều. Một thao tác chèn
+với số chiều không khớp hoặc một hộp rỗng sẽ thất bại trước khi cây bị thay đổi.
+
+`search(&box)` trả về các ID hàng có hộp giao với hộp dò tìm, bao gồm cả các hộp
+chạm vào biên của nó. Chỉ mục duy trì hộp bao của mỗi nút con
+khi các nút bị tách hoặc các hàng bị xóa. Một truy vấn được xây dựng từ các vị từ tọa độ
+cung cấp các ứng viên. Ví dụ, một hàng được yêu cầu bắt đầu tại hoặc dưới 1 và kết thúc
+tại hoặc trên 10 phải chứa 1. Một phép dò tìm tại 1 tìm ra các ứng viên, và bên gọi
+kiểm tra cả hai đầu mút trước khi chấp nhận một hàng. Các cận không tương thích trên cùng một
+đầu mút tạo ra kết quả rỗng.
+
+## L6 — phiên (session) {#l6-session}
+
+**Trách nhiệm.** Trạng thái theo từng kết nối — tệp VFS đang mở, handle pager,
+bộ đệm lược đồ, trạng thái giao dịch, bộ đệm câu lệnh đã chuẩn bị (prepared statement).
+
+**Các tệp tiêu biểu trong `core/database/sqlite/native/l6_session/`**
+
+| Tệp | Mục đích |
+|-----|----------|
+| `connection.vr` | Thực thể tổng hợp `Connection`: `SqliteFile` + `Pager` + `SchemaCache` + `TxState` + túi pragma theo từng kết nối |
+| `statement.vr` | `PreparedStatement` sở hữu chương trình đã biên dịch, trạng thái thực thi và các ràng buộc tham số |
+| `statement_lifecycle.vr` | Gắn giá trị, bước qua từng hàng, kiểm tra các cột của chúng, đặt lại (reset) hoặc hoàn tất hủy (finalize) một câu lệnh |
+| `schema_cache.vr` | Danh mục trong bộ nhớ của các bảng / chỉ mục / trigger / view; được xây dựng lại khi có DDL; ảnh chụp nhanh theo từng giao dịch |
+| `bridge.vr` | `seed_cursors_from_connection` / `writeback_cursors_to_connection` — đồng bộ hóa vị trí con trỏ xuyên suốt các giao dịch đa câu lệnh |
+| `mod.vr` | Các tái xuất công khai |
+
+Mỗi kết nối sở hữu các hàm gọi lại giao dịch và hàm gọi lại hàng của riêng mình. Một commit hook có thể
+trả về `CdAbort(reason)`. Kết nối thực hiện rollback, gọi rollback hook của nó
+một lần và trả về `IoFailure(reason)` cho bên gọi. Một kết nối có khe commit
+trống sẽ tiếp tục thực hiện commit.
+
+`UpdateHook.on_update(op, db, table, rowid)` tiếp nhận quyền sở hữu của tên cơ sở dữ liệu
+và tên bảng. Cầu nối L6 chuyển giao các thay đổi đã ghi nhận khi một câu lệnh hoàn tất
+công bố các hàng của nó. Một đăng ký mờ đục trong
+`hooks_api.engine.HooksEngine` lưu trữ một handle dữ liệu người dùng dạng số.
+`install` trả về handle trước đó cho loại sự kiện tương ứng. Bộ điều phối
+chấp nhận một sổ đăng ký `HookCallbacks` chứa các đối tượng hàm gọi lại có thể thực thi.
+
+Mỗi kết nối có một sổ đăng ký phân biệt chữ hoa chữ thường cho dữ liệu phần mở rộng. Dùng
+`connection.registry_mut().client_data_mut()` để đăng ký một handle `Int64` có tên
+bằng `sqlite3_set_clientdata(name, handle, destructor)`. Hàm hủy
+là một `fn(Int64)` tùy chọn. Việc thay thế một handle, xóa tên của nó hoặc hủy
+kết nối sẽ gọi hàm hủy đó một lần với handle được giải phóng. Truyền
+số không sẽ xóa tên đó. `sqlite3_get_clientdata` trả về không cho một tên
+không tồn tại. Các lượt đăng ký mới báo cáo lỗi cấp phát cho bên gọi.
+
+`load_schema_from_rows` nạp các mục bảng và view từ các hàng `sqlite_schema`
+gồm năm cột. Nó phân tích cú pháp câu lệnh CREATE đã lưu, kiểm tra
+tên và loại đối tượng, đồng thời yêu cầu trang gốc dương cho một bảng và
+bằng không cho một view. Các bảng giữ lại các cột, khóa chính và DDL đã phân tích
+dưới tên lược đồ được cung cấp. Một câu lệnh sai định dạng hoặc một mục danh mục
+không nhất quán sẽ làm tăng bộ đếm lỗi phân tích trong báo cáo.
+
+Ràng buộc theo vị trí bắt đầu từ một. `step_one` trả về `SoRowReady` khi có sẵn một
+hàng. Hãy đọc các cột đánh chỉ mục từ không của nó trước bước tiếp theo.
+`column_value` trả về một thanh ghi null ngoài khoảng thời gian đó hoặc đối với một
+chỉ mục không hợp lệ. Tên cột và kiểu đã khai báo khả dụng trước khi
+bước (step). Các chỉ mục siêu dữ liệu không hợp lệ trả về văn bản rỗng.
+
+`reset(&mut stmt, false)` tua lại quá trình thực thi và giữ nguyên các giá trị đã gắn.
+`reset(&mut stmt, true)` xóa chúng về SQL NULL. `finalize` giải phóng
+trạng thái thực thi và các ràng buộc. Các thao tác gắn, đặt lại và hoàn tất hủy về sau
+trả về `LeAlreadyFinalized`, và `step_one` trả về
+`SoErrored`.
+
+`next_stmt.StmtList` theo dõi các handle câu lệnh đang sống theo thứ tự đăng ký.
+Số không được dành riêng. `sqlite3_next_stmt(&list, 0)` trả về handle đầu tiên,
+và truyền handle cuối cùng hoặc một handle không xác định sẽ trả về không. Việc hoàn tất hủy
+một handle bảo toàn thứ tự của các handle còn lại. `walk_all` thăm mỗi handle
+đang sống đúng một lần.
+
+`iter.collect_all` truyền handle câu lệnh tới hàm gọi lại hàng và
+trả về các bộ đếm thông qua `rows_yielded()`, `steps_taken()` và `busy_count()`.
+Kết quả bận sẽ kết thúc lần thu thập này. Việc bước trên một `StmtCursor` đã kết thúc
+trả về `RawMisuse` mà không gọi lại host nữa.
+
+`ViewStore.lookup` trả về một định nghĩa view sở hữu riêng. Việc chỉnh sửa các bí danh của nó
+giữ nguyên định nghĩa đã lưu. `if_not_exists` bảo toàn định nghĩa đầu tiên
+khi bị trùng lặp, và `names()` liệt kê các view theo thứ tự chèn.
+`BuildManifest.has_feature` kiểm tra chính xác tên tính năng được ghi nhận trong
+manifest. Danh mục `feature_lookup` riêng biệt chấp nhận các biến thể chữ hoa chữ thường ASCII.
+
+Mô-đun `limits` cung cấp trình theo dõi hạn mức (quota) cho các bên gọi có báo cáo mức sử dụng.
+Truyền một chiều (dimension), mức trần và chính sách tới `policy_config`, sau đó đăng ký
+cấu hình với `LimitTracker.configure`. Một giá trị bằng mức trần được
+cho phép. Vượt trên mức trần, chính sách dễ dãi (permissive) ghi nhận và cho phép mỗi lần vi phạm,
+chính sách nghiêm ngặt (strict) từ chối nó, và chính sách cảnh báo mềm (soft-warning) cảnh báo một lần trước khi
+từ chối các lần vi phạm tiếp theo trong chiều đó. Việc cấu hình lại giữ nguyên
+giá trị hiện tại và số lần vi phạm. `reset_running_values` xóa các tổng mức sử dụng.
+`rearm_soft_warn` xóa số lần vi phạm đối với các chiều dùng cảnh báo mềm.
+Cả hai thao tác đều giữ nguyên nhật ký vi phạm.
+
+Danh mục `attach_detach_api` theo dõi các lược đồ phụ trợ trong bộ nhớ.
+Truyền một chỉ thị sở hữu riêng tới `AttachEngine.attach`. Tra cứu bằng `get` và
+gỡ bỏ bằng `detach` dùng cùng phép so sánh không phân biệt chữ hoa chữ thường ASCII.
+Một lượt tra cứu thành công mượn bí danh, tên tệp và cờ URI gốc.
+Các tên `main` và `temp` được dành riêng. Các thao tác bị từ chối giữ nguyên
+danh mục và các bộ đếm của nó.
+
+Mô-đun `hash_api.table` ánh xạ tên định danh tới các handle `Int64`.
+Nó gập các chữ cái ASCII A–Z trước mỗi thao tác trên ánh xạ và giữ nguyên
+tất cả các ký tự khác. `find_value` và `remove` trả về `Maybe<Int64>`,
+do đó giá trị không được lưu vẫn phân biệt được với khóa vắng mặt. Việc thay thế một
+handle giữ nguyên số đếm chèn. Một lượt gỡ bỏ thành công
+làm tăng bộ đếm gỡ bỏ thêm một.
+
+**Trạng thái giao dịch.** `TxState ∈ { Autocommit, Deferred, Immediate, Exclusive }`.
+Các chuyển đổi khớp với ngữ nghĩa kinh điển của SQLite:
+
+```text
+Autocommit  ──BEGIN──────────▶ Deferred
+Autocommit  ──BEGIN IMMEDIATE▶ Immediate (giữ trước khóa ghi)
+Autocommit  ──BEGIN EXCLUSIVE▶ Exclusive (chiếm khóa độc quyền)
+Deferred    ──lần ghi đầu────▶ Immediate
+Immediate   ──thay đổi schema▶ Exclusive
+*           ──COMMIT─────────▶ Autocommit
+*           ──ROLLBACK───────▶ Autocommit
+```
+
+**Các danh mục ghim hành vi.** `txn_state_api`,
+`db_filename_api`, `db_readonly_api`,
+`db_release_memory_per_conn_api`, `db_cacheflush_api`.
+
+## L7 — API công khai {#l7-public-api}
+
+**Trách nhiệm.** Lớp mặt tiền mỏng mà ứng dụng nhìn thấy. Ánh xạ các lỗi L6
+sang `DbError` hướng tới người dùng, nắm giữ các cổng năng lực (capability gate)
+(`CmRead` / `CmWrite` / `CmAdmin`), và cung cấp các lối tắt tiện dụng
+`execute` / `query_first_row` / `query_all` trên chu trình
+prepare-step-finalize.
+
+**Các tệp.** `core/database/sqlite/native/l7_api/`.
+
+| Tệp | Mục đích |
+|-----|----------|
+| `database.vr` | Thực thể tổng hợp `Database`; `open_memory_db`, `open_readonly`, `open_readwrite`, `open_admin`, `open_path*`; bề mặt cấp cao |
+| `transaction.vr` | Handle affine `SqliteTransaction` và `TxKind`. Thao tác theo phạm vi `Database.with_transaction` cùng phiên của nó nằm trong `database.vr`. |
+| `backup.vr` | Sao lưu trực tuyến — `BackupSession` affine, `backup_init_to_path` / `_step` / `_finish` / `_to_path_in_one_go` |
+| `hooks.vr` | `set_commit_hook` / `set_rollback_hook` / `set_update_hook` / `set_pre_update_hook` / `set_authorizer` / `set_busy_handler` / `set_progress_handler` / `set_trace_hook` cùng `clear_*` / `has_*` |
+| `pragma_api.vr` | `pragma_get` / `pragma_set` định kiểu trên `PragmaValue { PvNull \| PvInt \| PvText \| PvBool }`; các hàm bao định hình `pragma_get_int` / `_text` / `_bool` |
+| `blob.vr` | I/O BLOB tăng dần — `blob_open` / `_bytes` / `_read` / `_write` / `_reopen` / `_close` |
+| `typed_connection.vr` | `TypedConnection<C>`, các hàm tạo trong bộ nhớ và dựa trên tệp, cùng cơ chế thu hẹp năng lực |
+| `hook_registry.vr` | Sổ đăng ký hàm gọi lại độc lập với nhiều bên đăng ký cho mỗi sự kiện |
+| `capability.vr` | `ReadCap`, `WriteCap`, và `AdminCap` |
+| `mod.vr` | Các tái xuất công khai |
+
+`hook_handle_registry_new()` tạo một sổ đăng ký độc lập. Mỗi lượt đăng ký
+trả về một handle thuộc phạm vi sổ đăng ký đó. `is_live` và `unregister` từ chối
+các handle từ sổ đăng ký khác ngay cả khi cả hai cùng cấp phát cùng một số khe cho
+cùng một sự kiện. Việc xóa một bên đăng ký giữ nguyên tính hợp lệ của các handle khác. Các hàm gọi lại
+commit chạy theo thứ tự đăng ký và bất kỳ phủ quyết nào cũng hủy bỏ quyết định tổng hợp.
+
+`open_memory_readonly()`, `open_memory_readwrite()`, và `open_memory_admin()`
+trả về các kết nối định kiểu với quyền truy cập đọc, ghi và quản trị
+tương ứng. Các hàm tương đương dựa trên tệp là `open_typed_readonly(path)`,
+`open_typed_readwrite(path)`, và `open_typed_admin(path)` trong `l7_api`.
+Một quản trị viên có thể gọi `demote_to_write()` hoặc
+`demote_to_read()`. Một bên ghi có thể gọi `demote_to_read()`. Mỗi lời gọi tiêu thụ
+kết nối và bảo toàn phiên của nó với chế độ hẹp hơn. Một phép mượn dùng chung
+`as_untyped()` bộc lộ cùng chế độ đó cho `ensure_writable()` và
+`ensure_admin()`. Một kết nối chỉ đọc trả về `NotWritable` và `NotAdmin`
+từ các bộ bảo vệ đó. Một kết nối ghi vượt qua bộ bảo vệ ghi và trả về
+`NotAdmin` từ bộ bảo vệ quản trị.
+
+**Ranh giới hướng lên.** `Database`, `PreparedStatement`, `Transaction`,
+`BackupSession`, `PragmaValue`, `DbError`, tám giao thức hook
+(`CommitHook` / `RollbackHook` / `UpdateHook` / `PreUpdateHook` /
+`AuthorizerHook` / `BusyHandler` / `ProgressHandler` / `TraceHook`).
+
+Danh mục `open_v2.target.parse_target(filename, uri_enabled)` phân loại
+một tên rỗng là tạm thời và tên chính xác `:memory:` là trong bộ nhớ. Khi
+xử lý URI được bật, tiền tố chữ thường `file:` chọn một URI. Đích trả về
+giữ nguyên văn bản UTF-8 gốc của nó, bao gồm các ký tự thoát (escape) và tham số truy vấn.
+`filename_api.filename.new_handle(path)` xây dựng các tên tệp phụ (sidecar) theo quy ước.
+Các hàm truy cập `sqlite3_filename_*` trong `filename_api.engine` trả về văn bản sở hữu riêng
+vẫn sử dụng được sau khi handle ra khỏi phạm vi.
+[Tên tệp URI của SQLite](https://www.sqlite.org/uri.html) · [Đích mở tệp](https://github.com/verum-lang/verum/blob/main/core/database/sqlite/native/open_v2/target.vr)
+
+`open_v2_flags_api.flags.access_for(bits)` nhận diện ba chế độ truy cập SQLite
+`SQLITE_OPEN_READONLY`, `SQLITE_OPEN_READWRITE`, và
+`SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE`. Các tổ hợp khác của ba
+bit đó trả về `AmInvalid`. `open_v2.flags.is_valid` cũng từ chối các tùy chọn
+mutex hoặc cache loại trừ lẫn nhau. Một `OpenResult.OrOpened` bộc lộ các trường
+`handle` và `target`. Một `OpenResult.OrFailed` bộc lộ mã mở rộng `code`
+và `reason`. `result_extended_code` trả về không khi thành công và
+mã mở rộng dạng số khi thất bại. [Cờ mở tệp của SQLite](https://www.sqlite.org/c3ref/open.html)
+
+Các hàm truy cập `filename_api.engine.sqlite3_uri_boolean` và `sqlite3_uri_int64`
+trả về giá trị mặc định của bên gọi đối với một khóa bị thiếu. Hàm truy cập số nguyên
+chấp nhận các giá trị thập phân có dấu qua cả hai giới hạn `Int64` và các từ thập lục phân
+như `0xffffffffffffffff` (−1). Các giá trị không hợp lệ và tràn số trả về
+giá trị mặc định. Hàm truy cập boolean nhận diện `yes`, `true`, `on`, `no`,
+`false`, và `off` bất kể chữ hoa chữ thường ASCII. Khi văn bản bắt đầu bằng một
+chữ số, danh mục tuân theo mục tiêu tương thích SQLite 3.45.0 của nó và kiểm tra
+byte thấp của một tiền tố số nguyên không âm vừa trong `Int32`. Một tiền tố số
+bị tràn cho ra false. Ví dụ, `22tail` là true và `256` là false. Bộ giải mã độc lập
+`uri_param_decode_api.decoder` sử dụng cùng các phép chuyển đổi này.
+[Giá trị tham số URI của SQLite](https://www.sqlite.org/c3ref/uri_boolean.html)
+
+`database_file_object.registry.FileObjectRegistry` ánh xạ tên lược đồ tới các địa chỉ
+tệp mờ đục do bên gọi cung cấp. Đăng ký trùng lặp giữ nguyên
+địa chỉ gốc. Thao tác tra cứu trả về một handle sở hữu riêng có `file_ptr()` bằng không đối với
+một lược đồ không xác định hoặc một địa chỉ không đã đăng ký. Việc xóa một đăng ký vẫn giữ nguyên
+các giá trị handle đã trả về trước đó. VFS kiểm soát vòng đời của
+đối tượng tệp bên dưới. [Sổ đăng ký đối tượng tệp](https://github.com/verum-lang/verum/blob/main/core/database/sqlite/native/database_file_object/registry.vr)
+
+Danh mục `schema_version_api.engine.VersionEngine` mô hình hóa cookie lược đồ,
+phiên bản người dùng và ID ứng dụng dưới dạng các từ phần đầu 32 bit có dấu.
+`bump_schema_version()` đếm một thay đổi lược đồ có thể ghi vào `ddl_commits()`.
+Cookie cuộn vòng từ 2147483647 về −2147483648. Một engine chỉ đọc bảo toàn
+cả ba từ và trả về `SoReadOnly` từ cả hai hàm gán. Ở chế độ có thể ghi,
+một số nguyên ngoài phạm vi truyền vào `set_user_version` hoặc `set_application_id`
+sẽ lưu giá trị không, khớp với phép gán PRAGMA thập phân của SQLite.
+[Phần đầu cơ sở dữ liệu SQLite](https://www.sqlite.org/fileformat2.html#the_database_header)
+
+Các mô-đun độc lập `bind_blob_v2.engine` và `bind_text_v2.engine` theo dõi đặc tả
+được đăng ký tại mỗi khe tham số đánh chỉ mục từ một. Trong cả hai engine,
+`bound_size(index)` trả về `Some(0)` cho một giá trị độ dài không đã gắn và
+`None` cho một khe trống hoặc ngoài phạm vi. Đối với văn bản, độ dài đã đăng ký bằng
+`-1` yêu cầu kết thúc bằng NUL. Gắn lại sẽ thay thế khe đó, và
+`clear(index)` chỉ xóa khe đó. Một lượt gắn bị từ chối làm tăng
+`rejection_count()` và giữ nguyên ràng buộc trước đó.
+
+Mô-đun độc lập `bind_zeroblob.engine` lưu kích thước của mỗi BLOB điền số không
+theo chỉ mục tham số đánh từ một của nó. `bound_size(index)` trả về
+`Some(0)` cho một BLOB rỗng và `None` sau khi xóa tham số đó.
+Một kích thước 32 bit có dấu âm sẽ gắn một BLOB rỗng. Với kích thước 64 bit,
+`bind_with_budget` kiểm tra giới hạn độ dài hiện tại của kết nối trước khi
+thay thế ràng buộc. Một yêu cầu quá kích thước trả về `SQLITE_TOOBIG`
+và giữ nguyên giá trị trước đó.
+
+Hàng đợi độc lập trong `core.database.sqlite.native.unlock_notify` theo dõi
+những kết nối nào đang chờ từng bên chặn (blocker). Đăng ký một yêu cầu bằng
+`UnlockNotifyEngine.sqlite3_unlock_notify`. Nó trả về không khi thành công và
+sáu (`SQLITE_LOCKED`) nếu yêu cầu sẽ tạo ra một chu trình chờ. Việc truyền
+`cancel_request(blocked)` xóa đăng ký của kết nối đó.
+`blocker_released` xóa tất cả các đăng ký cho bên chặn đó và trả về
+số lượng của chúng. Các đăng ký cho các bên chặn khác vẫn nằm trong hàng đợi.
+
+Trên macOS, mã bản địa có thể trả về `sqlite3_value_int64` không chính xác sau khi
+thiết lập các cờ subtype và bind trên một giá trị số nguyên. Một chuỗi các truy vấn
+tên lược đồ, tên tệp và chỉ đọc trên một `DbHandle` độc lập
+cũng có thể kết thúc chương trình bản địa. Trình thông dịch trả về phần tải
+số nguyên và hoàn tất các truy vấn lược đồ này.
+
+Bộ đếm kết nối độc lập trong `core.database.sqlite.native.changes.counter`
+ghi nhận các thao tác ghi đã hoàn tất bằng `record_statement(direct_rows)`. Dùng
+`record_statement_with_auxiliary(direct_rows, auxiliary_rows)` để gộp cả
+các thao tác ghi của trigger và khóa ngoại vào tổng số. Một thao tác đọc
+giữ nguyên số đếm câu lệnh hoàn tất gần nhất. Một câu lệnh cập nhật tiếp theo
+tác động đến không hàng sẽ đặt nó về không. Dùng `sqlite3_changes64` và
+`sqlite3_total_changes64` từ mô-đun anh em `engine` cho các số đếm vượt quá
+phạm vi 32 bit có dấu. `snapshot_of` thu lại đồng thời số đếm câu lệnh, tổng số
+và rowid chèn cuối cùng. [Số đếm câu lệnh SQLite](https://www.sqlite.org/c3ref/changes.html)
+và [tổng thay đổi của kết nối](https://www.sqlite.org/c3ref/total_changes.html).
+
+Các bộ thu thập độc lập trong `core.database.sqlite.native.status` tiếp nhận
+các sự kiện và phép đo từ bên gọi của chúng. `ProcessStatus.note_allocation`
+nhận kích thước được yêu cầu và kích thước mà bộ cấp phát tính phí. Giải phóng
+lần cấp phát đó làm giảm cả số byte đang sử dụng lẫn số lượng đang tồn đọng.
+Đọc và đặt lại một bộ đếm tiến trình trả về đỉnh cũ của nó và bắt đầu
+khoảng tiếp theo tại giá trị hiện tại. Các đỉnh yêu cầu cấp phát và độ sâu
+trình phân tích cú pháp bắt đầu khoảng tiếp theo từ số không. [Các bộ đếm tiến trình SQLite](https://www.sqlite.org/c3ref/c_status_malloc_count.html).
+
+Mô hình cấp phát trong `core.database.sqlite.native.free_api` trả về
+các handle mờ đục. `FreeEngine.sqlite3_msize` đọc kích thước được yêu cầu của một handle.
+`FreeEngine.snapshot()` trả về số byte tồn đọng, số lần cấp phát thành công,
+số lần giải phóng và số lần đổi kích thước theo đúng thứ tự đó. Một lần đổi kích thước vượt quá giới hạn
+cứng đã cấu hình sẽ giữ nguyên handle ban đầu và phần hạch toán của nó.
+
+Mô hình theo từng kết nối trong `core.database.sqlite.native.db_release_memory_api`
+đếm cả các khe lookaside đang bị chiếm lẫn số byte bộ đệm trang có thể giải phóng.
+`DbReleaseEngine.sqlite3_db_release_memory()` rút cạn cả hai. Đọc
+số byte tích lũy bằng `released_bytes()`. Lần rút thứ hai giữ nguyên
+số đếm cho đến khi có thêm bộ nhớ khả dụng.
+
+Mô hình xác minh `cksm_file` ghi lại kết quả của một lần kiểm tra trang.
+`CksmEngine.verification_status()` mượn trạng thái mới nhất. Truyền nó cho
+`status.is_ok` hoặc `status.corrupt_count` để kiểm tra kết quả. Một báo cáo
+có các trang bị hỏng trả về `SQLITE_CORRUPT` (11) và ghi nhận các trang đó.
+
+Engine `deserialize` độc lập từ chối một ảnh rỗng hoặc một kích thước trang
+không dương. Trên một ảnh khác rỗng với kích thước trang dương,
+cờ chỉ đọc được ưu tiên hơn cờ có thể đổi kích thước.
+
+Chính sách heap trong `core.database.sqlite.native.soft_heap` theo dõi số byte
+tồn đọng một lần. Một ngưỡng mềm kích hoạt hàm gọi lại thu hồi. Lần cấp phát
+vẫn có thể thành công ngay cả khi hàm gọi lại không giải phóng được gì. Một ngưỡng cứng từ chối
+một lần cấp phát sẽ vượt quá nó sau khi thu hồi. Khi bị từ chối, mức sử dụng tồn đọng giảm xuống bằng số byte thực sự đã được thu hồi.
+
+Trong `memory_stats.engine`, `sqlite3_memory_highwater(&mut counter, true)` trả về
+đỉnh trước đó và đặt lại về mức sử dụng hiện tại. Một đối số âm truyền cho một trong hai
+hàm đặt giới hạn heap sẽ đọc giới hạn hiện tại. [Các giới hạn heap của SQLite](https://www.sqlite.org/c3ref/hard_heap_limit64.html)
+và [thống kê bộ cấp phát](https://www.sqlite.org/c3ref/memory_highwater.html).
+
+`core.database.sqlite.native.release_memory_global` theo dõi một ngân sách byte
+do bên gọi cung cấp. Tạo một `ReleaseEngine` bằng `engine.new_engine()`
+và thiết lập số byte khả dụng bằng `set_reclaimable`. Ngân sách âm trở thành
+không. `request.from_int` tạo một yêu cầu và coi các giá trị không dương là
+không. `sqlite3_release_memory(&request)` trả về giá trị
+nhỏ hơn giữa số byte được yêu cầu và số byte khả dụng rồi khấu trừ lượng đó
+khỏi ngân sách. `released_bytes()` báo cáo số byte tích lũy đã giải phóng.
+`call_count()` bao gồm cả các yêu cầu giải phóng không byte.
+
+Với 50 byte khả dụng, một yêu cầu không byte giải phóng không byte. Một yêu cầu
+20 byte tiếp theo giải phóng 20 byte và để lại 30 byte khả dụng.
+
+`DbStatus.read` trả về một cặp. Số lần trúng cấp phát lookaside và hai
+lý do trượt xuất hiện ở thành phần thứ hai của nó. Số lần trúng, trượt và
+ghi của bộ đệm pager xuất hiện ở thành phần thứ nhất. `read_and_reset` xóa
+số đếm sự kiện đã chọn và trả về giá trị trước đó của nó. Giá trị đọc bộ nhớ
+tiếp tục báo cáo số byte đang sống. Đối với tám bộ chọn sự kiện trong
+`StmtStatus`, cả hai phương thức đều trả về một số đếm đơn. Việc đặt lại số đếm sắp xếp
+giữ nguyên số đếm lượt chạy. [Các bộ đếm kết nối SQLite](https://www.sqlite.org/c3ref/c_dbstatus_options.html)
+và [các bộ đếm câu lệnh đã chuẩn bị](https://www.sqlite.org/c3ref/stmt_status.html).
+
+Trình ghi nhận trong bộ nhớ ở `core.database.sqlite.native.session.recorder`
+trả về một `ChangeSet` từ `take_changeset()` và bắt đầu một tập mới.
+`entries()` mượn các sự kiện đã ghi theo thứ tự. Mỗi `Change` bộc lộ
+thao tác, tên bảng, khóa chính, cùng các giá trị cột cũ và mới.
+`iter()` trả về một danh sách các sự kiện được sở hữu độc lập.
+
+Truyền một trình giải quyết xung đột khả biến tới `session.apply.apply` để xử lý một
+changeset. Các hàm gọi lại lưu trữ và trình giải quyết mượn từng sự kiện theo
+thứ tự ghi nhận. Một trình giải quyết có trạng thái có thể giữ lại tên bảng hoặc một ảnh chụp nhanh
+sở hữu riêng và kiểm tra nó sau khi changeset đã ra khỏi phạm vi. Báo cáo
+đếm số sự kiện đã áp dụng, bị bỏ qua và bị thay thế. Mỗi quyết định ghi lại
+điều gì đã xảy ra với sự kiện đó, bao gồm cả việc lược bỏ. Một lệnh hủy (abort) dừng lại trước
+sự kiện tiếp theo.
+
+Bên tạo nhân bản (replication producer) giữ một hộp thư đi (outbox) riêng cho mỗi bản sao
+đã đăng ký. Việc xác nhận một vị trí trong hàng đợi sẽ xóa tiền tố của nó khỏi
+hộp thư đi đó. Một vị trí ở tương lai sẽ bị từ chối. Việc rút cạn một bản sao giữ cho
+các bản sao khác sẵn sàng đối với các bên tiêu thụ của riêng chúng. Bên tiêu thụ ghi lại
+vị trí và epoch sau khi trình áp dụng trang được cung cấp thành công, để một lần ghi
+thất bại có thể được thử lại.
+
+`patch.from_changeset` của phiên chiếu các cột được cập nhật vào các ô
+vá (patch cell). Một ô chứa `None` bảo toàn giá trị đã lưu. Một ô
+chứa `Some(Register.RNull)` ghi SQL NULL. Việc đảo ngược một changeset
+đảo ngược thứ tự sự kiện và hoán đổi các giá trị hàng cũ và mới.
+
+Ứng dụng cũng có thể ghi nhận các phép đo trong một `MetricRegistry` từ
+`core.database.sqlite.native.observability.registry`. Bộ xuất `json_lines()`
+trong mô-đun anh em `exporter` kết xuất một đối tượng JSON cho mỗi
+chỉ số. Việc đọc `name` của nó như một chuỗi JSON sẽ khôi phục nguyên văn văn bản gốc,
+bao gồm dấu ngoặc kép, dấu gạch chéo ngược, ký tự điều khiển và Unicode.
+
+## Cách một lệnh INSERT vận hành (từ dưới lên) {#how-an-insert-flows-bottom-up}
+
+Để chốt lại «engine thực sự làm gì»:
+
+1. **L7** nhận `db.execute("INSERT INTO t VALUES (1)")`. Cổng
+   năng lực kiểm tra kết nối phải là `CmWrite` hoặc `CmAdmin`.
+2. **L6** chiếm bộ đệm câu lệnh đã chuẩn bị; nếu câu SQL chưa được
+   lưu đệm, gọi `compile(sql)` trên **L5**.
+3. **L5.lexer** tách các token `INSERT`, `INTO`, `t`, `VALUES`, `(`, `1`,
+   `)`.
+4. **L5.parser** lắp ghép `Stmt.Insert(InsertStmt { … })` vào
+   AST.
+5. **L5.resolver** gắn `t` với ID bảng trong bộ đệm lược đồ, phân giải
+   kiểu cột, áp dụng ái lực cho hằng `1`.
+6. **L5.planner** chọn «đường dẫn rowid» (không cần chỉ mục cho một phép chèn
+   giá trị hằng đơn lẻ) và tạo ra một kế hoạch nhỏ.
+7. **L5.codegen** phát ra một `Program` VDBE gồm ~10 opcode:
+   `Init` / `Transaction(write)` / `Integer(1, r0)` / `MakeRecord(r0..r0, "i")` /
+   `Insert(cursor, key, payload)` / `Halt(0)`.
+8. **L6.bridge** khởi tạo hạt giống con trỏ từ kết nối; **L4.interpreter**
+   chạy `step()` cho đến khi gặp `Done` hoặc `ExecError`.
+9. **L4.opcodes** chạm vào lưu trữ (`Insert`) gọi xuống **L3.cursor**
+   `cursor.insert(key, payload)`.
+10. **L3.cursor** tìm trang phù hợp thông qua b-tree, gọi
+    **L3.balance** nếu trang bị tràn, và đánh dấu bẩn trang đó
+    trong **L1.page_cache**.
+11. **L1.pager** ghi nhật ký trang bẩn vào **L1.journal** (khung WAL
+    hoặc trang rollback) và đưa thao tác ghi vào hàng đợi qua hộp thư actor.
+12. **L0.posix_vfs** nhận các lời gọi `pwrite` + `fsync` khi
+    giao dịch commit.
+13. **L4** trả về `Done` cho **L6**, tầng này ghi trả lại các vị trí con trỏ
+    về kết nối.
+14. **L7** ánh xạ `Done` thành `Result.Ok(())`.
+
+Nếu bất kỳ bước nào thất bại tại L1..L4, lỗi sẽ nổi ngược lên dưới dạng `ExecError(code,
+msg)`, được L6 bao gói thành `StmtError`, và L7 đưa ra bề mặt dưới dạng
+`DbError.DbStmtError(_)` (hoặc một trong các biến thể cụ thể hơn nếu mã lỗi
+khớp với một lớp quen thuộc — `DbConstraint`, `DbBusy`,
+`DbReadonly`).
+
+## Chiến lược kiểm thử theo từng tầng {#testing-strategy-per-layer}
+
+| Tầng | Smoke (qua kiểm tra kiểu) | Run-test | Kiểm thử thuộc tính | Kiểm thử vi phân với C-SQLite |
+|------|---------------------------|----------|---------------------|-------------------------------|
+| L0 | ✓ (danh mục theo từng phương thức VFS) | ✓ `memdb_open_write_read.vr` | đã dựng khung, chưa có harness | — |
+| L1 | ✓ | ✓ `page_roundtrip.vr` (đơn trang); đa trang hạ xuống qua kiểm tra kiểu (hiệu năng trình thông dịch) | các vector phát lại nhật ký | — |
+| L2 | ✓ (varint, ái lực, đối chiếu, …) | ✓ `varint_roundtrip.vr`, `crc32_vectors.vr` | khứ hồi varint | các vector byte đối chiếu với C |
+| L3 | ✓ | — | đã dựng khung | — |
+| L4 | ✓ (theo từng opcode) | — | — | — |
+| L5 | ✓ (theo từng tính năng SQL) | — | — | `vcs/differential/sqlite/cross-impl/sql/` (4 tệp SQL hiện nay) |
+| L6 | ✓ | — | — | — |
+| L7 | ✓ | — | — | — |
+
+### So sánh kết quả quan sát được {#comparing-observed-results}
+
+Bộ so sánh vi phân tiếp nhận hai giá trị `RunResult` và một chế độ so sánh. Các hàng chính xác bảo toàn thứ tự. Tương đương tập hàng (rowset equivalence) cho phép sắp xếp lại thứ tự và yêu cầu cùng số bội (multiplicity) cho mọi hàng. Các phép so sánh lớp lỗi yêu cầu cả hai lượt thực thi đều báo cáo đúng lớp lỗi kỳ vọng.
+
+Đối với phép so sánh tác dụng phụ, hãy tạo quan sát bằng `side_effect(changes, last_insert_rowid, pragmas_after)`. Mỗi `pragma_state(name, value)` ghi lại một thiết lập quan sát được. Bộ so sánh kiểm tra cả hai bộ đếm lẫn tên và giá trị quan sát được, bao gồm cả các quan sát lặp lại. Việc thay đổi một thiết lập sẽ tạo ra sự không khớp ngay cả khi số lượng quan sát vẫn giữ nguyên.
+
+### Xây dựng thư viện {#building-the-library}
+
+Trình tiền biên dịch thư viện chuẩn kiểm tra các mô-đun nguồn đã chọn và hạ bậc thân phương thức theo chính sách VBC nghiêm ngặt. Một tham chiếu chưa phân giải được trong một phương thức thư viện phải được sửa ngay trong mô-đun khai báo lời gọi. Một kiểm tra ngữ nghĩa thất bại sẽ ngăn việc phát hành kho lưu trữ thư viện.
+
+## Xem thêm {#see-also}
+
+- [`core.database`](./database) — tổng quan cấp cao, các mức
+  năng lực, API công khai.
+- [`core.database`](./database) — tổng quan cấp cao về
+  bề mặt năng lực mà engine này bộc lộ.
+- Rào bảo vệ đặt tên danh mục — một kiểm thử CI duyệt qua
+  `core/database/sqlite/native/` trong mỗi lần chạy và ngăn chặn
+  việc che khuất tên thư viện chuẩn bên trong các danh mục
+  (`Result`, `Maybe`, `List`, `Map`, `Set`, `Bytes`, …).

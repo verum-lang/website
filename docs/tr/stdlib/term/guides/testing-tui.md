@@ -1,0 +1,157 @@
+---
+sidebar_position: 5
+title: TUI uygulamalarını test etme
+description: "`update` için birim testleri, `view` için anlık görüntü testleri ve sanal terminal ile entegrasyon testleri."
+locale: "tr"
+canonicalId: "stdlib/term/guides/testing-tui"
+canonicalSha256: "800d6be12a655feb"
+slug: "/tr/docs/stdlib/term/guides/testing-tui"
+---
+
+# TUI uygulamalarını test etme {#testing-tui-applications}
+
+Elm mimarisi tüm yan etkileri `Command` değerleri olarak somutlaştırdığı ve
+`view` saf bir işlev olduğu için Verum TUI uygulamaları test edilmeye
+olağanüstü derecede uygundur. Üç test katmanı tüm yığını kapsar:
+
+## 1. `update` için birim testi {#1-unit-test-update}
+
+Aşağıdaki iki model kütüphaneye değil SİZE aittir — bir TUI modeli,
+`update` yönteminizin üzerinde uygulandığı herhangi bir kayıt türüdür.
+`CounterModel` model sayfasında tanıtılmıştır; `DataModel` ise bu dosyanın
+kullandığı ikinci modeldir ve kod bloğunun tek başına çalışabilmesi için
+burada açıkça yazılmıştır:
+
+```verum
+type DataModel is { rows: List<Text>, loading: Bool };
+
+implement DataModel {
+    public fn default() -> DataModel {
+        DataModel { rows: [], loading: false }
+    }
+}
+
+@test
+fn increment_bumps_counter() {
+    let mut m = CounterModel { count: 0 };
+    let cmd = m.update(Msg.Increment);
+    assert_eq(m.count, 1);
+    assert(cmd.is_noop());
+}
+
+@test
+fn load_dispatches_async_fetch() {
+    let mut m = DataModel.default();
+    let cmd = m.update(Msg.Load);
+    match cmd {
+        Command.Async(_) => {}       // iyi — bir görev istedik
+        _ => panic("expected Async"),
+    }
+}
+```
+
+`update` saf olduğu için, bir `Msg` listesiyle tüm kullanıcı yolculuklarını
+yürütebilir ve son model durumunu doğrulayabilirsiniz — sahte nesne (mock)
+gerekmez.
+
+## 2. `view` için anlık görüntü testi {#2-snapshot-test-view}
+
+Sabit boyutlu bir ara belleğe işleyin ve metin izdüşümünü karşılaştırın:
+
+`Frame` genel bir yapıcıya sahip değildir — bir test doğrudan onu
+oluşturamaz — bu nedenle bir anlık görüntü testi bir katman aşağıya, bir
+bileşenin içine işlediği `Buffer` düzeyine iner. `Widget.render(area, buf)`
+eklem noktasıdır:
+
+```verum
+@test
+fn counter_renders_expected_frame() {
+    let m = CounterModel { count: 7 };
+    let mut buf = Buffer.new(30, 5);
+    m.widget().render(Rect.new(0, 0, 30, 5), &mut buf);
+
+    let lines = buf.to_lines();
+    assert_eq(lines[0], "╭─ Counter: 7 ──────────────╮");
+    assert_eq(lines[2], "│ ↑ increment · ↓ decrement │");
+}
+```
+
+`Buffer` ayrıca `from_rect`, `get`, `set_string`, `set_style`, `fill`,
+`merge` ve `reset` yöntemlerini de taşır.
+
+:::caution{title="Anlık görüntü yardımcısı yok"}
+`snapshot_assert` ve `core.test.snapshot` mevcut değildir — `core/test/`
+dizini yoktur. Yukarıdaki gibi hazır değerlerle karşılaştırın veya dosyayı
+kendiniz yazın; kütüphanede yazıp-fark-alma işlemini yapan hiçbir şey yoktur.
+:::
+
+## 3. Sanal terminal ile entegrasyon testleri {#3-integration-tests-with-a-virtual-terminal}
+
+:::caution{title="Sanal terminal test düzeneği yok"}
+`core.term` yedi alt modül sağlar (`raw`, `event`, `style`, `render`,
+`layout`, `widget` ve `app`). Bir `core.term.testing` modülü, sanal terminal
+test düzeneği veya sahte saatli asenkron yürütücü sunmaz.
+:::
+
+Bellek içinde çok adımlı olay → `Msg` → işleme gidiş-dönüşlerini test etmek
+için `KeyEvent.press` ile doğrudan `Event` değerleri oluşturun (veya ham
+bayt dizilerini `core.term.event` içindeki `InputParser` aracılığıyla çözün),
+bunları `handle_event` ve `update` yöntemlerine geçirin ve ortaya çıkan
+modeli bir `Buffer` içine işleyin:
+
+```verum
+mount core.term.event.{Event, KeyCode, KeyEvent};
+mount core.term.layout.Rect;
+mount core.term.render.Buffer;
+
+@test
+fn key_event_updates_and_renders_buffer() {
+    let mut m = CounterModel { count: 0 };
+    let ev = Event.Key(KeyEvent.press(KeyCode.Up));
+    if let Maybe.Some(msg) = m.handle_event(ev) {
+        let cmd = m.update(msg);
+        assert(cmd.is_noop());
+    }
+    assert_eq(m.count, 1);
+
+    let mut buf = Buffer.new(30, 5);
+    m.widget().render(Rect.new(0, 0, 30, 5), &mut buf);
+    assert_eq(buf.to_lines()[0], "╭─ Counter: 1 ──────────────╮");
+}
+```
+
+### Belirlenimci asenkron davranış {#deterministic-async}
+
+`core.term.app` elle yönetilen veya sahte saatli bir yürütücü sağlamadığı
+için, asenkron ve zamanlanmış davranışları `update` yönteminin döndürdüğü
+`Command` değerlerini (`Command.Async`, `Command.Tick`, `Command.Batch`,
+`Command.Sequence`) doğrulayarak ve altta yatan `AppFuture<Msg>` ya da
+yardımcı işlevleri doğrudan test ederek sınayın.
+
+## Neleri test etmeli, neleri atlamalı {#what-to-test-what-to-skip}
+
+Test edin:
+
+* `update` içindeki her `Msg` → durum geçişini (olağan yol + uç durumlar).
+* Her önemli model biçimi için `view` çıktısını (boş, yükleniyor, hata, dolu).
+* Komut yönlendirmesi: `core.term.app.command` içindeki `task(...)`
+  (`Command.Async`) ve diğer komut oluşturucuların doğru `Msg` değerlerinden
+  döndürüldüğünden emin olun.
+* Tuş yönlendiricileri: `Event` / `KeyEvent` girdilerini `handle_event`
+  aracılığıyla `Msg` değerlerine eşleyin.
+
+Test etmeyin:
+
+* Çalışma zamanının olay döngüsünün kendisini (çerçeveye güvenin).
+* Kesin kaçış dizisi bayt çıktısını (fark algoritması değişebilir).
+* Gerçek saatlerle zamanlamaya bağlı davranışları. `update` yönteminizin
+  döndürdüğü `Command` değerini (`Command.Async`, `Command.Tick`) doğrulayın
+  ve bekleme işini çalışma zamanına bırakın. Bu denetim saftır ve uyutmaya
+  gerek duymadan hatalı bir geçişi yakalar.
+
+## CI anlık görüntüleri {#ci-snapshots}
+
+Ara bellek anlık görüntülerini git deposuna kaydedin. İşleme çıktısı
+bilerek değiştiğinde, saklanan ara belleği elle yeniden üretin — bugün bir
+anlık görüntü güncelleme bayrağı yoktur — böylece PR içindeki fark (diff)
+değişikliği satır satır incelenebilir kılar.

@@ -1,0 +1,214 @@
+---
+sidebar_position: 8
+title: "Tipe Data Aljabar"
+description: "Dokumentasi Verum: Tipe Data Aljabar."
+locale: "id"
+canonicalId: "verification/adt-encoding"
+canonicalSha256: "4649293076f791b0"
+slug: "/id/docs/verification/adt-encoding"
+---
+
+# Tipe Data Aljabar {#algebraic-data-types}
+
+Lapisan verifikasi Verum mengodekan tipe varian yang dideklarasikan
+(`type T is A | B | C;`) dengan dua keluarga aksioma SMT yang saling
+melengkapi: **keterpisahan berpasangan (*pairwise disjointness*)** dan **kelengkapan (*exhaustiveness*)**. Bersama-sama
+keduanya memberi lapisan SMT informasi lengkap tentang penghuni dari
+sort varian tanpa memperkenalkan tipe data ADT khusus ke dalam
+konteks *solver* — pengodean berjalan sepenuhnya pada konstanta bilangan bulat
+tak-terinterpretasi, menjaga setiap kueri SMT dalam kombinasi teori
+yang ditangani dengan baik oleh backend.
+
+Halaman ini menjelaskan pengodean tersebut, klaim yang didukungnya, dan
+aksioma yang dikeluarkan oleh pemverifikasi atas nama Anda.
+
+## Kontrak pengodean {#the-encoding-contract}
+
+Untuk setiap deklarasi varian cakupan modul
+
+```verum
+public type Color is Red | Green | Blue;
+```
+
+pemverifikasi mengeluarkan — sebelum memeriksa teorema apa pun dalam modul —
+dua keluarga fakta:
+
+### 1. Keterpisahan berpasangan {#1-pairwise-disjointness}
+
+Satu aksioma per pasangan konstruktor yang berbeda:
+
+```
+Color.Red   != Color.Green
+Color.Red   != Color.Blue
+Color.Green != Color.Blue
+```
+
+*N* konstruktor menghasilkan *N·(N−1)/2* aksioma. Ini ditegaskan pada
+*solver* di `ProofSearchEngine::try_smt_discharge` bersama
+`requires` tingkat pengguna dan invarian pustaka standar.
+
+### 2. Kelengkapan {#2-exhaustiveness}
+
+Untuk setiap parameter teorema `p: Color`, hipotesis
+
+```
+p == Color.Red || p == Color.Green || p == Color.Blue
+```
+
+ditambahkan ke himpunan hipotesis kewajiban sebelum tujuan
+dikirim ke *solver*. Digabungkan dengan keterpisahan berpasangan, ini
+berarti *solver* mengetahui:
+
+* `p` mengambil tepat satu dari nilai konstruktor yang dideklarasikan, dan
+* nilai-nilai tersebut saling berbeda satu sama lain.
+
+Kelengkapan dikeluarkan berdasarkan per parameter — parameter
+yang bertipe bukan varian tidak menerima tambahan apa pun.
+
+## Apa yang dapat Anda buktikan {#what-you-can-prove}
+
+Pengodean ini mendukung setiap klaim yang dapat diekspresikan atas varian
+nol-argumen (*enum*):
+
+### Refleksivitas dan identitas {#reflexivity-and-identity}
+
+```verum
+theorem ctor_reflex(): Color.Red == Color.Red { proof by auto }
+```
+
+### Perbedaan {#distinctness}
+
+```verum
+theorem red_ne_green(): Color.Red != Color.Green { proof by auto }
+```
+
+Menggunakan aksioma keterpisahan.
+
+### Kelengkapan {#exhaustiveness}
+
+```verum
+theorem color_enum(c: Color):
+    c == Color.Red || c == Color.Green || c == Color.Blue
+{ proof by auto }
+```
+
+Menggunakan hipotesis kelengkapan untuk `c`.
+
+### Eliminasi kasus berbasis negasi {#negation-based-case-elimination}
+
+```verum
+theorem non_red_implies(c: Color) requires c != Color.Red:
+    c == Color.Green || c == Color.Blue
+{ proof by auto }
+```
+
+Diturunkan dari kelengkapan ditambah `requires`.
+
+### Pencocokan pola atas varian {#pattern-matching-over-variants}
+
+```verum
+fn color_to_int(c: Color) -> Int
+    ensures result == 1 || result == 2 || result == 3
+{
+    match c {
+        Color.Red => 1,
+        Color.Green => 2,
+        Color.Blue => 3,
+    }
+}
+```
+
+Penerjemah `match` menurunkan ke rantai `ite` menggunakan
+aksioma keterpisahan untuk menyebarkan identitas konstruktor melalui
+setiap cabang.
+
+## Cakupan dan batasan {#scope-and-limits}
+
+**Dalam cakupan** (otomatisasi penuh):
+
+* Varian nol-argumen (*nullary*) — `type T is A | B | C;` tanpa muatan.
+* Klaim kesamaan / perbedaan berpasangan.
+* Klaim kelengkapan atas konstruktor yang dideklarasikan.
+* Ekspresi `match` dengan diskriminator literal atau referensi konstruktor.
+* Kombinasi dari hal-hal di atas — rantai `requires`/`ensures`,
+  konjungsi, disjungsi, implikasi.
+
+**Batasan saat ini** (tidak ditangani oleh pengodean konstruktor nol-argumen):
+
+* Varian dengan argumen muatan — `Some(T)`, `Cons(T, List<T>)`.
+  Pengodean saat ini dapat menyatakan `None != Some` karena
+  referensi konstruktor adalah simbol SMT yang berbeda, tetapi tidak dapat
+  mengurai suku `Some(v)` dan bernalar atas `v`.
+* Kesamaan struktural modulo argumen konstruktor — dua
+  suku `Cons(1, [2,3])` menjadi sama karena komponen-komponennya
+  sama.
+* Prinsip rekursi induktif — `∀c: T. P(c)` yang direduksi menjadi
+  penalaran kasus demi kasus.
+
+Untuk klaim tersebut gunakan strategi `@verify(certified)` atau
+badan `proof by induction` dengan badan kasus eksplisit; lapisan
+*solver* yang mendasarinya memiliki dukungan tipe data ADT bawaan
+(diaktifkan melalui jalur SyGuS pada `@verify(synthesize)`). Verum
+juga mengeluarkan tipe data SMT nyata untuk `Type::Variant` melalui penerjemah
+tipe — setiap varian menjadi konstruktor dengan
+medan bertipe muatan, dan tipe varian yang identik secara struktural
+di-cache ke sort yang sama.
+
+## Cara registri diisi {#how-the-registry-is-populated}
+
+Di awal setiap lintasan verifikasi, `verify_cmd::verify_module`
+menelusuri setiap `ItemKind::Type` dengan badan `TypeDeclBody::Variant`
+dan mengumpulkan dua hal:
+
+1. Daftar **aksioma keterpisahan** (N·(N−1)/2 per tipe varian).
+   Diteruskan ke mesin pembuktian melalui `register_axiom`; ditegaskan pada
+   setiap konteks *solver* `try_smt_discharge`.
+2. Registri **(type-name, ctor-names)**. Didaftarkan pada
+   mesin melalui `register_variant_type`; dikonsultasikan oleh lintasan
+   elaborasi hipotesis (`variant_exhaustiveness_hypotheses`)
+   ketika parameter teorema bertipe sebagai varian.
+
+Tidak ada penulisan permanen pustaka standar — perangkat yang sama berlaku
+tanpa pembedaan untuk tipe buatan pengguna, tipe pustaka standar
+(`Maybe`, `Result`), dan tipe korpus eksternal.
+
+## Kesahihan {#soundness}
+
+Pengodean ini bersifat konservatif berdasarkan konstruksi:
+
+* Aksioma keterpisahan menyatakan `T.A != T.B` — ini sahih untuk
+  interpretasi apa pun yang menggunakan nilai berbeda untuk konstruktor
+  sintaktis yang berbeda, yang merupakan semantik bahasa yang
+  dideklarasikan.
+* Aksioma kelengkapan menyatakan disjungsi atas konstruktor yang
+  dideklarasikan — sahih untuk tipe varian tertutup apa pun. Verum tidak
+  memiliki varian terbuka/dapat-diperluas pada lapisan ini.
+* Klaim yang salah akan gagal: `theorem c: Color => c == Red || c == Green`
+  (kehilangan Blue) melaporkan contoh penyangkal `c = Blue` dengan tepat.
+
+Setiap komit yang menyentuh pengodean ini disertai dengan uji
+regresi kesahihan teorema-salah yang mengonfirmasi perilaku
+penolakan.
+
+## Petunjuk implementasi {#implementation-pointers}
+
+* Modul `proof_verification`:
+  * `variant_disjointness_axioms(module)` — emisi aksioma.
+  * `variant_exhaustiveness_hypotheses(theorem, map)` — elaborasi hipotesis
+    per teorema.
+* Modul `proof_search`:
+  * `ProofSearchEngine::register_axiom` — saluran aksioma tingkat
+    modul.
+  * `ProofSearchEngine::register_variant_type` — registri varian.
+  * `try_smt_discharge` — titik penegasan.
+* Modul `translate`:
+  * Lengan akses medan membedakan `Type.Variant` (penerima huruf
+    besar) dari akses medan rekaman, sehingga kedua sisi
+    `c == Color.Red` menandakan simbol SMT yang sama.
+
+## Bacaan lanjutan {#further-reading}
+
+* [Perutean SMT](smt-routing.md) — cara adaptor *solver* dikirimkan.
+* [Refleksi penyempurnaan](refinement-reflection.md) — pembukaan fungsi
+  pengguna pada tingkat *solver*.
+* [Pembuktian](proofs.md) — permukaan taktik dan bentuk badan bukti.

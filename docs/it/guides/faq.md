@@ -1,0 +1,258 @@
+---
+sidebar_position: 1
+title: FAQ
+description: "Risposte alle domande che ti sei posto prima di installare."
+locale: "it"
+canonicalId: "guides/faq"
+canonicalSha256: "447b7e531c7b521b"
+slug: "/it/docs/guides/faq"
+---
+
+# Domande frequenti {#frequently-asked-questions}
+
+## Linguaggio {#language}
+
+### Qual è la stabilità attuale? {#what-is-the-current-stability}
+
+L'insieme di funzionalità documentato è implementato e testato: tipi di
+raffinamento, tipi dipendenti, cubical HoTT, verifica SMT, interprete VBC,
+AOT LLVM — tutto è distribuito in un unico binario `verum`.
+1 506 controlli di conformità su 1 507 superati (99,93 %). Restano aspetti da
+rifinire attorno alle funzionalità più recenti (normalizzazione cubica, MLIR GPU).
+Aspettati gli attriti tipici di un'adozione iniziale.
+
+### Quanto è veloce? {#how-fast-is-it}
+
+Le build AOT LLVM mantengono una **soglia di parità con il C nativo (1×)** —
+un carico di lavoro che gira sotto la parità è trattato come un difetto da
+colmare, non come un intervallo da accettare. Il
+[modello di riferimenti CBGR](/it/docs/language/cbgr) aggiunge 1,2–1,7 ns
+(misurati sul benchmark `production_targets`, ben al di sotto dell'obiettivo di
+progetto ≤ 15 ns) alle dereferenziazioni non promosse — impercettibile nella
+maggior parte del codice; misurabile nei cicli stretti (dove comunque
+l'analisi di escape in genere lo elimina).
+
+### Posso usarlo per sviluppo embedded / bare-metal? {#can-i-use-it-for-embedded-bare-metal-work}
+
+Sì. `verum.toml` supporta `runtime = "embedded"` (allocatore su stack, senza
+heap) e `runtime = "no_runtime"` (kernel / bootloader). I programmi AOT generati
+richiedono syscall dirette su Linux/FreeBSD, libSystem su macOS,
+kernel32/ntdll su Windows e strutture bare-metal per i target embedded.
+Rimangono lacune nell'implementazione nativa; consulta lo
+[stato AOT senza libc](/it/docs/architecture/no-libc-architecture)
+prima di affidarti a un artefatto per un deploy freestanding. La CLI host e
+l'interprete hanno un requisito separato di compatibilità su OS pulito e
+possono usare libc.
+
+### Ha la garbage collection? {#does-it-have-garbage-collection}
+
+No. CBGR (riferimenti generazionali basati su capability) è il modello di
+memoria: ownership univoca (`Heap<T>`), condivisione con conteggio dei
+riferimenti atomico (`Shared<T>`) e riferimenti in prestito (`&T`) dotati di
+un contatore generazionale verificato alla dereferenziazione (1,2–1,7 ns).
+Nessuna pausa di GC.
+
+### E per quanto riguarda async? {#what-about-async}
+
+Di prima classe: `async fn`, `.await`, executor work-stealing, canali asincroni /
+mutex / rwlock, concorrenza strutturata tramite `nursery`, `select` come
+espressione con parola chiave dedicata. Vedi
+[async](/it/docs/stdlib/async).
+
+### Funziona su Windows / macOS / Linux? {#does-it-work-on-windows-macos-linux}
+
+Su tutti e tre, oltre a WASM, embedded e no-runtime. I target iOS e Android
+non sono ancora supportati.
+
+---
+
+## Verifica {#verification}
+
+### È un dimostratore di teoremi? {#is-this-a-theorem-prover}
+
+È *in grado* di eseguire dimostrazioni a livello di theorem prover (vedi
+[prove](/it/docs/verification/proofs)), ma non sei obbligato a usarle.
+La maggior parte del codice usa [tipi di raffinamento](/it/docs/language/refinement-types) +
+`@verify(formal)`, che all'uso risulta come un "controllo dei tipi molto forte",
+non come "dimostrazione di teoremi".
+
+### Devo dimostrare tutto? {#do-i-have-to-prove-everything}
+
+No. La verifica è uno [spettro graduale](/it/docs/foundations/gradual-verification).
+Il valore predefinito è `@verify(static)` — analisi del flusso di dati, CBGR e
+controllo dei raffinamenti senza SMT. Attivi `@verify(formal)` o livelli
+superiori solo dove conta davvero.
+
+### Quale risolutore SMT utilizza? {#which-smt-solver-does-it-use}
+
+Lo strato del linguaggio è agnostico rispetto al backend. La toolchain
+include adattatori di risoluzione dietro il router di capability — teorie
+diverse (LIA / bitvector / array rispetto a stringhe, aritmetica non lineare,
+SyGuS, ricerca di modelli finiti) vengono instradate verso adattatori diversi;
+`@verify(thorough)` esegue una validazione incrociata tra essi.
+Vedi [Instradamento SMT](/it/docs/verification/smt-routing).
+
+### Cosa succede quando il risolutore va in timeout? {#what-happens-when-the-solver-times-out}
+
+Il valore predefinito è 5 s per obbligo di verifica. Al timeout, il fallback
+riprova con un altro risolutore. È configurabile in `verum.toml [verify]` tramite
+`solver_timeout_ms` e tramite override per singolo modulo
+`[verify.modules."my.module"]`.
+
+### Posso verificare le prove di una libreria esterna senza ri-verificare? {#can-i-check-proofs-of-an-external-library-without-re-verifying}
+
+Sì — proof-carrying code. Un archivio VBC incorpora i `ProofCertificate`
+per i propri obblighi; chi lo utilizza verifica il pacchetto offline senza
+eseguire l'intero compilatore. Vedi
+[proof → PCC](/it/docs/stdlib/proof#proof-carrying-code-pcc-vr).
+
+---
+
+## Tipi {#types}
+
+### I tipi di raffinamento hanno davvero costo zero a runtime? {#do-refinement-types-really-have-zero-runtime-cost}
+
+Sì. Ogni raffinamento viene cancellato dopo il type checking. A runtime il
+valore è semplicemente un `Int` (o qualunque sia il tipo base).
+
+### Posso usarli per la modellazione del dominio? {#can-i-use-them-for-domain-modelling}
+
+È il loro uso principale:
+
+```verum
+type Port     is Int  { 1 <= self && self <= 65535 };
+type Email    is Text { self.matches(rx#"^[^@\s]+@[^@\s]+\.[^@\s]+$") };
+type NonEmpty is List { self.len() > 0 };
+```
+
+Vedi [pattern di raffinamento](/it/docs/cookbook/refinements).
+
+### Qual è la differenza tra `List<T>` e `Vec<T>`? {#what-s-the-difference-between-list-and-vec}
+
+Non esiste `Vec`. [Onestà semantica](/it/docs/foundations/semantic-honesty):
+i tipi descrivono il significato, non il layout in memoria. `List<T>` esprime
+il concetto di collezione ordinata. L'implementazione predefinita è un buffer
+contiguo espandibile; in futuro potrebbe cambiare senza richiedere modifiche
+al sorgente.
+
+### Posso comunque fare operazioni unsafe di basso livello? {#can-i-still-do-unsafe-low-level-stuff}
+
+Sì: `&unsafe T`, `*const T`, `*mut T`, `*volatile T`, `unsafe fn`, blocchi
+`extern "C"`. Sono usati per FFI, I/O mappato in memoria, implementazioni di
+allocatori e primitive dentro `core.mem`.
+
+---
+
+## Strumenti {#tooling}
+
+### Supporto IDE? {#ide-support}
+
+Supporto LSP 3.17 completo. Estensione VS Code ([Verum for VS Code](https://marketplace.visualstudio.com/items?itemName=MaximSereda.verum-vscode)), configurazione Neovim,
+configurazione Emacs `lsp-mode` in [Installazione](/it/docs/getting-started/installation).
+Funzionalità: diagnostica in tempo reale con controesempi, completamento,
+inlay type hint, hint sul livello dei riferimenti CBGR, hint sui raffinamenti,
+correzioni rapide.
+
+### Debugger? {#debugger}
+
+`verum dap` implementa il Debug Adapter Protocol. Funziona con qualsiasi
+front-end compatibile con DAP (VS Code, nvim-dap, IntelliJ).
+
+### Registro dei pacchetti? {#package-registry}
+
+`verum package publish`, `search` e `install` utilizzano l'URL `[registry].index`
+del progetto. Il servizio di registro e il flusso completo dalla pubblicazione
+alla build sono in fase di sviluppo. La pubblicazione dei sorgenti accetta
+dipendenze versionate dal registro; le dipendenze locali e Git devono essere
+sostituite esplicitamente prima di pubblicare. Il manifest della CLI rifiuta i
+campi di dipendenza IPFS. Vedi
+[Pacchetti Cog](/it/docs/tooling/cog-packages) per i comandi supportati e le limitazioni.
+
+### Posso scrivere un unico binario che chiami codice C? {#can-i-write-one-binary-that-calls-out-to-c}
+
+Sì. Un blocco `extern "C"` con un contratto di confine (precondizioni,
+effetti sulla memoria, thread safety, trasferimento di ownership, protocollo
+degli errori). Vedi [FFI](/it/docs/language/ffi).
+
+### Dov'è `cargo add`? {#where-s-cargo-add}
+
+`verum deps add <dep>`. Per i comandi completi della toolchain, vedi
+[Riferimento CLI](/it/docs/reference/cli-commands).
+
+---
+
+## Apprendimento {#learning}
+
+### Da dove inizio? {#where-do-i-start}
+
+1. [Installazione](/it/docs/getting-started/installation) (`curl ... | sh`).
+2. [Hello, World](/it/docs/getting-started/hello-world) (5 minuti).
+3. [Tour del linguaggio](/it/docs/getting-started/tour) (10 minuti).
+4. Scegli una [ricetta del cookbook](/it/docs/cookbook) vicina al tuo compito.
+5. Leggi la [filosofia](/it/docs/foundations/principles) quando vuoi capire il *perché*.
+
+### Conosco Rust / TypeScript / Go. Dov'è la tabella di riferimento rapido? {#i-know-rust-typescript-go-where-s-the-quick-reference-table}
+
+- [Da Rust](/it/docs/migrating/from-rust)
+- [Da TypeScript](/it/docs/migrating/from-typescript)
+- [Da Go](/it/docs/migrating/from-go)
+
+### Qual è l'ordine di studio consigliato per le funzionalità avanzate? {#what-s-the-recommended-study-order-for-the-advanced-features}
+
+1. **Tipi di raffinamento** — usati ovunque; parti da qui.
+2. **Sistema di contesti** — `using [...]` sostituisce i globali.
+3. **Concorrenza strutturata** — `nursery`, `select`.
+4. **Riferimenti a tre livelli** — CBGR è invisibile all'inizio; quando le
+   prestazioni contano, promuovi a `&checked T`.
+5. **`@verify(formal)`** — annota una funzione critica e osserva cosa segnala
+   il risolutore.
+6. **Tipi dipendenti / cubical** — ricorri a questi quando hai un motivo
+   concreto.
+
+---
+
+## Progettazione {#design}
+
+### Perché niente `null`? {#why-no-null}
+
+Perché la nullabilità predefinita porta a errori da miliardi di dollari.
+`Maybe<T>` rende l'assenza un caso esplicito che il compilatore ti costringe
+a gestire.
+
+### Perché tre livelli di riferimento? {#why-three-reference-tiers}
+
+Perché un solo livello o paga sempre il controllo (1,2–1,7 ns — poco, ma non
+gratuito in un hot loop) oppure è sempre a costo zero (troppo insicuro come
+scelta predefinita). L'analisi di escape promuove automaticamente `&T` a
+`&checked T` quando è dimostrabilmente sicuro; tu mantieni l'ergonomia, il
+compilatore fa il lavoro.
+
+### Perché `@` e non `!` per le macro? {#why-not-for-macros}
+
+Perché `!` in Rust corrisponde al NOT logico di Verum, e non ci sono argomenti
+di macro da passare posizionalmente; il prefisso `@` è coerente con gli altri
+costrutti a tempo di compilazione (`@derive`, `@cfg`, `@verify` e le macro
+definite dall'utente `@sql_query`).
+
+### Perché chiamare il gestore di pacchetti `cog`? {#why-name-the-package-manager-cog}
+
+Perché "package" è inflazionato, "crate" è già preso, e un **cog** (ingranaggio)
+è un elemento che si innesta con altri per azionare un meccanismo più grande.
+La metafora si è guadagnata il suo posto.
+
+### Perché il latino? {#why-latin}
+
+*Verum* significa "vero" / "verità". Il linguaggio è costruito attorno all'idea
+di rendere le verità di un programma verificabili meccanicamente. Ed è il nome
+distintivo più breve che siamo riusciti a trovare.
+
+---
+
+## Vedi anche {#see-also}
+
+- **[Risoluzione dei problemi](/it/docs/guides/troubleshooting)** — quando
+  qualcosa va storto.
+- **[Buone pratiche](/it/docs/guides/best-practices)** — come gli utenti
+  esperti strutturano il codice.
+- **[Filosofia](/it/docs/foundations/principles)** — i principi alla base del
+  progetto.

@@ -1,0 +1,1011 @@
+---
+title: Loom — Approfondimento sul motore SQLite
+description: Architettura strato per strato di core.database.sqlite.native — dal VFS all'API pubblica, con suddivisione per moduli, flusso dei dati, invarianti e collegamenti alle sezioni della specifica.
+status: partial
+sidebar_position: 2
+locale: "it"
+canonicalId: "stdlib/database-sqlite-architecture"
+canonicalSha256: "8b7e870282cbba1b"
+slug: "/it/docs/stdlib/database-sqlite-architecture"
+---
+
+# Loom — Approfondimento sul motore SQLite {#loom-sqlite-engine-deep-dive}
+
+Questa pagina integra la panoramica ad alto livello in [`core.database`](./database)
+con una dissezione strato per strato di ogni modulo sotto
+`core/database/sqlite/native/l*`. Usala come ordine di lettura quando
+inizi a studiare il motore stesso (a differenza della superficie dei cataloghi).
+
+Il progetto si suddivide in otto strati, da L0 a L7, con due regole
+rigide: ogni strato dipende solo dagli strati sottostanti e ogni strato
+ha esattamente un'interfaccia stabile verso l'alto. I cataloghi si collocano
+*a fianco* del motore — sono specifiche tipizzate consumate dallo strato
+che possiede la funzionalità corrispondente, non fanno parte della catena di chiamata.
+
+La suddivisione in strati (riepilogata qui affinché non servano riferimenti
+esterni):
+
+| Strato | Responsabilità | Contratto verso lo strato superiore |
+|--------|----------------|-------------------------------------|
+| L0 | VFS — apertura file / pread / pwrite / fsync / lock | I/O di pagina a livello di byte su un file virtuale |
+| L1 | Pager — cache delle pagine, modalità journal (rollback o WAL), CRC | handle tipizzati `Page` con garanzie di checksum |
+| L2 | Codec dei record — varint, layout colonnare, affinità di tipo | `Row` ↔ byte grezzi del record |
+| L3 | B-tree — pagine di indice, bilanciamento, scansione di intervallo | `Btree<K, V>` tipizzato con cursore + inserimento/cancellazione |
+| L4 | VDBE — interprete di bytecode, file dei registri | flusso di opcode → flusso di righe |
+| L5 | Compilatore — SQL → programma VDBE | `Statement` da `Text` SQL |
+| L6 | Sessione — stato multi-istruzione, savepoint, hook | vista `Connection` con ambito di sessione |
+| L7 | API pubblica — `Database`, `PreparedStatement` | la superficie a cui si collega ogni utente |
+
+## Visione d'insieme {#bird-s-eye}
+
+```text
+                ┌──────────────────────────┐
+                │  L7  API pubblica        │  Database, PreparedStatement
+                │      (facciata)          │  open_*, query_*, transaction
+                └────────────┬─────────────┘
+                             ▼
+                ┌──────────────────────────┐
+                │  L6  Sessione            │  Connection, SchemaCache,
+                │      (stato per conn.)   │  ponte da/verso cursori L4
+                └────────────┬─────────────┘
+                             ▼
+                ┌──────────────────────────┐
+                │  L5  Frontend SQL        │  lexer→parser→AST→resolver
+                │      (testo → bytecode)  │  →planner→codegen
+                └────────────┬─────────────┘
+                             ▼
+                ┌──────────────────────────┐
+                │  L4  VDBE                │  Program (89 opcode),
+                │      (VM bytecode)       │  Register, tabella Cursor
+                └────────────┬─────────────┘
+                             ▼
+                ┌──────────────────────────┐
+                │  L3  B-tree              │  Cursor, Page, Balance,
+                │      (pagine con chiave) │  catena di overflow
+                └────────────┬─────────────┘
+                             ▼
+                ┌──────────────────────────┐
+                │  L2  Record              │  Varint, affinità di tipo,
+                │      (codec di riga)     │  collation, modo strict
+                └────────────┬─────────────┘
+                             ▼
+                ┌──────────────────────────┐
+                │  L1  Pager               │  Attore, cache pagine,
+                │      (pagine durevoli)   │  WAL + rollback journal
+                └────────────┬─────────────┘
+                             ▼
+                ┌──────────────────────────┐
+                │  L0  VFS                 │  VfsProtocol, MemDb,
+                │      (byte grezzi)       │  Posix, Mock, locking, shm
+                └──────────────────────────┘
+```
+
+Leggi dall'alto verso il basso per «qual è la superficie pubblica», leggi dal basso
+verso l'alto per «cosa fa effettivamente una INSERT». Il resto di questo documento
+percorre gli strati dal basso verso l'alto perché è l'ordine in cui le garanzie
+si compongono.
+
+## L0 — filesystem virtuale {#l0-virtual-filesystem}
+
+**Responsabilità.** Nascondere il sistema operativo dietro un protocollo minimale
+per l'archiviazione durevole di byte. Tutto ciò che sta sopra L0 dialoga sempre
+ed esclusivamente con `VfsProtocol`. Questo strato NON conosce pagine, transazioni
+o SQL — solo file e byte.
+
+**File.** `core/database/sqlite/native/l0_vfs/` (9 file).
+
+| File | Scopo |
+|------|-------|
+| `vfs_protocol.vr` | La definizione del protocollo `VfsProtocol` (open/delete/access/full_pathname/randomness/sleep/current_time) più il campo di bit `OpenFlags`, l'enum `AccessKind`, `VfsError` |
+| `posix_vfs.vr` | Backend di produzione. `pread`/`pwrite`/`fsync`/`fdatasync`, locking consultivo POSIX; vincolato a `core.sys.locking` + `core.sys.durability` |
+| `memdb_vfs.vr` | Implementazione puramente in RAM per database `:memory:` ed esecuzioni DST. Archivio a blocchi allineati alla pagina; deterministico |
+| `mock_vfs.vr` | Backend per l'iniezione di guasti. `pwrite_returns_short`, `fsync_fails`, ritardi programmati — usato nei test di simulazione deterministica |
+| `locking.vr` | La macchina a stati di locking a livello di file a cinque stati di SQLite (UNLOCKED → SHARED → RESERVED → PENDING → EXCLUSIVE) più gli offset di byte noti `PENDING_BYTE = 0x40000000`, `RESERVED_BYTE = 0x40000001`, `SHARED_FIRST = 0x40000002`, `SHARED_SIZE = 510` |
+| `shm.vr` | Segmenti dell'indice WAL locali al processo con mappatura delle regioni e lock consultivi |
+| `clock.vr` | Superfici xCurrentTime / xCurrentTimeInt64; vedi il catalogo `vfs_xcurrenttime_api` |
+| `registry.vr` | Registro dei VFS con nome (`sqlite3_vfs_register`); risolve la catena VFS all'apertura |
+| `mod.vr` | Riesportazioni pubbliche |
+
+`ShmSegment.map(index, size, extend)` restituisce una slice mutabile di una regione
+da 32 KiB. Una nuova regione è azzerata. Quando la slice esce dallo scope, mappare
+nuovamente lo stesso indice rivela i byte scritti attraverso di essa. Un indice
+mancante con `extend=false` restituisce `NotFound`. Entrambe le implementazioni di
+segmento mantengono le proprie regioni nella memoria del processo. `MappedFileShm`
+registra anche il percorso VFS.
+
+**Confine verso l'alto.** `SqliteFile` (un handle di file aperto) più l'istanza
+`VfsProtocol`. L1 acquisisce entrambi al momento dell'apertura della connessione e
+li mantiene per l'intera durata della connessione.
+
+**Invarianti.**
+- Un handle di file non sopravvive mai alla propria istanza VFS.
+- Le transizioni di locking seguono la sequenza lineare in `locking.vr`;
+  salti illegali (es. `SHARED → EXCLUSIVE` direttamente) vanno in panic in debug
+  e restituiscono `VfsError` in release.
+- `xRandomness` deve produrre byte non deterministici per l'uso in produzione;
+  il catalogo `vfs_xrandomness_api` classifica le sorgenti per qualità in modo
+  che `PosixVfs` di produzione rifiuti entropia simulata o di bassa qualità.
+
+**Run-test dimostrati.**
+- `vcs/specs/L2-standard/database/sqlite/l0_vfs/memdb_open_write_read.vr`
+  — apre un file in memoria, scrive 128 byte all'offset 0 e all'offset 4096,
+  li rilegge entrambi, verifica l'esattezza byte per byte, chiude.
+
+## L1 — pager (attore) {#l1-pager-actor}
+
+**Responsabilità.** Trasformare l'archiviazione di byte grezzi in *pagine*
+durevoli e transazionali. Possiede la cache delle pagine, il WAL o il rollback
+journal e il ciclo di checkpoint. Tutto ciò che sta sopra L1 vede pagine — mai byte.
+
+**File.** `core/database/sqlite/native/l1_pager/` (12 file).
+
+| File | Scopo |
+|------|-------|
+| `pager.vr` | Superficie pubblica — `Pager.read_page(pgno)`, `Pager.write_page(pgno, bytes)`, `Pager.begin_tx`, `Pager.commit`, `Pager.rollback` |
+| `actor.vr` | Il pager viene eseguito come un attore supervisionato. I lettori concorrenti condividono uno snapshot; le scritture si serializzano attraverso la mailbox |
+| `page_cache.vr` | Cache LRU di buffer di pagina di proprietà. I timbri di generazione invalidano le voci obsolete. Le pagine fissate (pinned) e le pagine sporche (dirty) correnti restano residenti finché non possono essere rilasciate. |
+| `db_header.vr` | L'intestazione del file di database SQLite da 100 byte (`magic`, `page_size`, `file_change_counter`, `database_size`, `freelist_trunk`, `application_id` all'offset 68, `user_version` all'offset 60, ecc.). Gli offset si agganciano ai cataloghi `application_id_pragma` e `user_version_pragma` |
+| `recovery.vr` | Rilevamento di hot-journal e rollback all'apertura della connessione. Vedi il catalogo `hot_journal_detector` |
+| `checkpointer.vr` | Ciclo di checkpoint in modalità WAL. Viene eseguito come attore fratello con contropressione tramite profondità della mailbox |
+| `savepoint.vr` | Contabilità di SAVEPOINT / RELEASE / ROLLBACK TO all'interno del pager |
+| `snapshot.vr` | Implementazione di sqlite3_snapshot_get / _open; si collega a `snapshot_get_open_api` |
+| `journal/wal.vr` | Checksum e formato su filo del WAL. Un'intestazione di file da 32 byte precede i frame, ciascuno con un'intestazione da 24 byte e una pagina di dati. |
+| `journal/rollback.vr` | Layout del rollback-journal — codificato secondo `journal_header_api` |
+| `mod.vr` | Riesportazioni pubbliche |
+
+I cifrari di pagina in `native.encryption.cipher` usano una chiave a 32 byte.
+AES-256-GCM e ChaCha20-Poly1305 codificano un nonce a 12 byte, i byte cifrati
+della pagina e un tag di autenticazione a 16 byte. La decifratura restituisce
+`CeAuthFailure` per una chiave errata o un tag alterato, e `CeMalformedPage` per
+un frame troppo corto per contenere nonce e tag. La cifratura deriva il nonce dal
+numero di pagina. Riscrivere la stessa pagina sotto la stessa chiave riutilizza
+quel nonce, per cui questi costruttori richiedono una chiave nuova per tale riscrittura.
+
+**Accesso alle pagine.** `pager_read` restituisce un `PageFrame` di proprietà. Usa
+`page_number()`, `bytes()` e `is_dirty()` per ispezionare un frame. Per sostituire
+una pagina, passa `PageFrame.new(number, data)` a `pager_write`. Le scritture
+raggiungono il file del database durante `pager_flush` o `pager_commit`.
+
+**Invarianti.**
+- Un frame restituito da una lettura possiede l'immagine della propria pagina.
+  Le successive sostituzioni nella cache e i checkpoint preservano i byte in quel frame.
+- Il numero magico del WAL seleziona parole di ingresso little-endian o big-endian
+  per due somme mobili a 32 bit. Il ripristino verifica i primi 24 byte dell'intestazione
+  del file, poi i primi otto byte di ogni intestazione di frame e il contenuto della
+  relativa pagina. Un writer riaperto riprende dall'ultimo commit verificato. [Formato file WAL di SQLite](https://www.sqlite.org/fileformat2.html#walformat)
+- Il rilevamento dell'hot-journal viene eseguito prima della prima lettura a ogni apertura.
+
+**Cataloghi che fissano il comportamento.** `pager_state_machine`,
+`mmap_region_api`, `checkpoint_frame_range`,
+`journal_mode_pragma_api`, `wal_index`, `walblock`,
+`subjournal_api`.
+
+## L2 — codec dei record {#l2-record-codec}
+
+**Responsabilità.** Codificare/decodificare il formato dei record di riga di SQLite.
+Legge una sequenza di byte e produce una lista di valori di registro tipizzati; li
+riscrive indietro.
+
+**File.** `core/database/sqlite/native/l2_record/` (7 file).
+
+| File | Scopo |
+|------|-------|
+| `record.vr` | Il parser/builder dell'intestazione del record; codici di tipo con prefisso varint seguiti dai byte grezzi del payload |
+| `varint.vr` | Codec varint di SQLite (1..9 byte; bit alto di continuazione). Testato round-trip contro vettori C-SQLite in `varint_roundtrip.vr` |
+| `affinity.vr` | Classificatore di affinità di tipo (TEXT / NUMERIC / INTEGER / REAL / BLOB); rispecchia il catalogo `affinity_matrix_api` |
+| `type_coercion.vr` | Conversione implicita guidata dall'affinità (TEXT→NUMERIC per l'aritmetica; INTEGER→TEXT per la concatenazione); classificatore a 7 vie |
+| `collation.vr` | Protocollo `Collation`; include BINARY, NOCASE, RTRIM nell'albero |
+| `strict.vr` | Applicazione dei tipi di colonna delle tabelle STRICT; rifiuta i valori che non corrispondono al tipo dichiarato |
+| `mod.vr` | Riesportazioni pubbliche |
+
+**Confine verso l'alto.** `Record` — una riga immutabile, più `RecordBuilder`
+per l'assemblaggio. L3 memorizza i record all'interno delle celle del B-tree.
+
+**Invarianti.**
+- Round-trip: `decode(encode(r)) ≡ r` per ogni record ben formato.
+  Testato tramite proprietà in `vcs/specs/L2-standard/database/sqlite/l2_record/`.
+- Varint non produce mai una codifica più lunga di 9 byte; né mai più corta
+  del minimo canonico.
+- La modalità strict rifiuta un valore se e solo se la coercizione di affinità
+  lo avrebbe modificato.
+
+**Cataloghi che fissano il comportamento.** `varint_encode_api`,
+`serial_type_api`, `affinity_matrix_api`,
+`numeric_affinity_coerce_api`, `collation_policy_api`,
+`text_to_int_strict_api`.
+
+## L3 — B-tree {#l3-b-tree}
+
+**Responsabilità.** Organizzare le pagine in strutture ordinate a chiave.
+Possiede i cursori che scansionano in avanti / all'indietro / cercano per chiave,
+più l'algoritmo di bilanciamento che divide e fonde le pagine su inserimento/cancellazione.
+
+Moduli selezionati in `core/database/sqlite/native/l3_btree/`
+
+| File | Scopo |
+|------|-------|
+| `comparator.vr` | Confronta rowid con segno a 64 bit e individua una chiave o la sua posizione di inserimento su una pagina |
+| `btree.vr` | Superficie pubblica `Btree` — `open_table(rootpgno)`, `cursor_open`, `cursor_close` |
+| `cursor.vr` | `Cursor.seek_ge(key)`, `Cursor.next`, `Cursor.prev`, `Cursor.row()`, `Cursor.insert(key, payload)`, `Cursor.delete()`, `Cursor.close` |
+| `page_layout.vr` | Il formato di pagina a 4 tipi di cella: leaf-table (0x0D), interior-table (0x05), leaf-index (0x0A), interior-index (0x02) |
+| `balance.vr` | Il bilanciatore a 3 strategie (Quick / Deeper / Nonroot) secondo `btree_balance_strategy` |
+| `overflow.vr` | Catena di overflow del payload di cella. Le soglie min/max-local corrispondono alla formula della specifica |
+| `integrity.vr` | Controlli strutturali su una pagina B-tree e un controllo separato sulla catena della free-list |
+| `mod.vr` | Riesportazioni pubbliche |
+
+`check_page(page_no, page_bytes, page_start)` segnala il numero di pagina per
+un'intestazione o un array di puntatori troncato, un offset di intestazione non
+valido o un puntatore di cella esterno alla regione di contenuto dichiarata. Un
+tipo di pagina sconosciuto conserva il proprio byte grezzo. L'array di puntatori è
+in ordine di chiave, quindi i suoi offset fisici possono aumentare o diminuire.
+`check_tree` controlla la pagina radice fornita. `check_freelist` segue la catena
+del tronco della free-list e confronta il conteggio con la lunghezza dichiarata.
+
+**Confine verso l'alto.** `Cursor` — una posizione con stato all'interno di un
+B-tree; opaca alla VDBE eccetto che tramite i metodi del cursore.
+
+`binary_search_cells` prende il conteggio delle celle di una pagina ordinata, un
+target e una callback che legge la chiave della cella a un indice. In caso di
+corrispondenza restituisce quell'indice con `Equal`. In caso di mancata corrispondenza
+restituisce la prima cella maggiore con `Greater`, oppure il conteggio delle celle
+con `Less` se il cursore appartiene oltre la fine. Una pagina vuota restituisce
+indice zero con `Less`.
+
+`materialize_page(bytes, db_header_offset, budget)` legge le celle su una pagina
+B-tree. Costruisci `budget` con `compute_local_payload_budget(page_size, reserved)`
+usando i valori dell'intestazione del database. Usa offset 100 per la pagina uno e
+0 per le altre pagine. Il codec verifica la geometria fornita e conserva i byte
+riservati alla fine di ogni pagina fisica.
+
+`op_column` legge il record di tabella o di indice selezionato attraverso lo store
+di pagine del cursore. Segue le pagine di overflow, rispetta i byte di coda
+riservati e decodifica il testo con la codifica UTF-8, UTF-16LE o UTF-16BE
+dell'intestazione del database. Un `NULL` SQL memorizzato rimane null in ogni colonna.
+Usa `op_rowid` per leggere l'identificatore di riga con segno di una cella di
+tabella. Pagine mancanti, record malformati e posizioni di cursore non valide
+restituiscono errori di cursore.
+
+`serialize_page` reimpacchetta una pagina materializzata alla sua dimensione
+originale. Per una cella con payload di overflow, la cella materializzata contiene
+i byte memorizzati su quella pagina e il puntatore a quattro byte alla prima pagina
+di overflow. La lettura del resto del record richiede di seguire la catena di overflow.
+La scelta della lunghezza del payload locale dipende sia dal tipo di pagina B-tree sia
+dalla dimensione utilizzabile della pagina.
+[Formato pagina B-tree di SQLite](https://www.sqlite.org/fileformat2.html#b_tree_pages)
+
+Una radice rimane al proprio numero di pagina esistente quando la sua altezza cambia.
+`apply_balance_decision` sposta il contenuto del B-tree in un figlio allocato in
+caso di crescita. Fornisci il buffer della pagina di destinazione quando il database
+usa spazio riservato. In caso di contrazione, l'operazione segue l'unico figlio della
+radice. Se il suo contenuto entra nella radice, il risultato contiene la radice
+sostitutiva e il numero di pagina del figlio da ritirare. Se non entra, il risultato
+non contiene modifiche alle pagine. Le scritture e i ritiri restituiti devono essere
+applicati insieme in una transazione del pager. L'intestazione del database alla pagina
+uno e i trailer di pagina esistenti restano nelle rispettive posizioni fisiche.
+Un'estensione VFS che mantiene checksum o trailer autenticati gestisce le modifiche
+richieste da tali trailer.
+
+Le operazioni su cursore della VDBE `op_insert` e `op_delete` scrivono le celle
+codificate di una foglia materializzata. Gli inserimenti richiedono una cella
+completa nel formato su pagina di SQLite. Prima di sostituire la pagina, il writer
+ne convalida la geometria, la posizione del cursore e lo spazio per il risultato.
+La pagina uno conserva la propria intestazione del database e ogni pagina conserva
+il proprio trailer riservato. Un'operazione che richiede una divisione, un fratello,
+un aggiornamento del separatore padre o una modifica alla catena di overflow
+restituisce un errore e lascia intatta la pagina memorizzata.
+
+Il progetto del B-tree ha questi invarianti.
+- La profondità del B-tree non supera mai `log_minfanout(table_size)`.
+- Dopo `balance()`, tutte le pagine foglia hanno almeno il riempimento min-local
+  oppure sono la radice.
+- Le catene di overflow sono acicliche (codificato in `core.collections.btree`).
+- L'ordinamento delle celle è totale: `key(cell[i]) < key(cell[i+1])` secondo la
+  collation della pagina.
+
+**Cataloghi che fissano il comportamento.** `btree_balance_invariant`,
+`btree_balance_strategy`, `btree_cell_parse_api`,
+`btree_seek_op_codes`, `overflow_page_api`,
+`master_btree_meta`, `integrity_walker_api`,
+`bloom_filter_api`.
+
+## L4 — VDBE {#l4-vdbe}
+
+**Responsabilità.** Eseguire i programmi bytecode emessi da L5. È una macchina
+virtuale a registri in forma SSA; `core/database/sqlite/native/l4_vdbe/opcode.vr`
+definisce il suo set di istruzioni.
+
+**File.** `core/database/sqlite/native/l4_vdbe/` (7 file).
+
+| File | Scopo |
+|------|-------|
+| `program.vr` | Il contenitore del bytecode compilato — array di opcode, pool delle costanti, mappa dei parametri, descrittori dei cursori |
+| `opcode.vr` | L'enum `Op`. Ogni variante porta codificati inline il proprio registro operando o destinazione di salto |
+| `register.vr` | Il tipo di valore `Register` — `Null` / `Int(Int64)` / `Real(Float)` / `Text(Text)` / `Blob(Bytes)` più i flag `Mem` da `vdbe_register_model` |
+| `cursor_table.vr` | La tabella dei cursori per istruzione — N slot indicizzati da `cur_idx`; fa da ponte verso i cursori L3 tramite `cursor_table.vr` |
+| `interpreter.vr` | Il ciclo fetch-decode-execute passo per passo. `step(&mut VdbeState) → StepResult` restituisce `Done` / `Row` / `Yield` / `Error` |
+| `optimizer.vr` | Ottimizzazione peephole a livello di bytecode; oggi inerte |
+| `mod.vr` | Riesportazioni pubbliche |
+
+`ABS` preserva la classe di archiviazione degli argomenti interi e reali. Per testo
+e blob legge un prefisso decimale e restituisce un reale. Un argomento privo di
+prefisso numerico produce `0.0`. Un NULL SQL produce NULL. La grandezza di
+`-9223372036854775808` supera l'intervallo degli interi con segno, quindi
+l'istruzione segnala `integer overflow`.
+
+Le forme scalari di `min` e `max` restituiscono NULL se qualsiasi argomento è NULL.
+Confrontano numeri, testo e blob nell'ordine delle classi di archiviazione di SQLite.
+I confronti tra interi e reali conservano tutti i 64 bit dell'intero. Quando i
+valori risultano uguali al confronto, `min` prende l'ultimo argomento e `max` prende
+il primo. Ad esempio, `min(7, 7.0)` restituisce un reale e `max(7, 7.0)`
+restituisce un intero.
+
+Le funzioni scalari in `builtins.string_fns` preservano l'intero intervallo a 64 bit
+con segno. Per un registro intero contenente `-9223372036854775808`, `sql_quote`
+restituisce il testo decimale e `length` restituisce 20, includendo il segno meno.
+In `builtins.datetime_fns`, `date_fn` rappresenta l'anno precedente all'anno zero
+come `-0001`. Il formato `%Y` in `strftime` conta il segno all'interno della propria
+larghezza di quattro caratteri e rappresenta quell'anno come `-001`. Sia `%s` sia
+`unixepoch` danno `-1` per `1969-12-31 23:59:59.750`.
+
+Il modulo autonomo `ssa.builder` costruisce un grafo del flusso di controllo da
+istruzioni tipizzate. L'ID di valore zero è riservato e il primo valore nuovo ha
+ID uno. Un valore espone il proprio ID e la propria specie dichiarata tramite `id()`
+e `kind()`. `SsaProgram.value_count()` fornisce il successivo ID di valore. Un
+blocco accetta istruzioni phi al proprio ingresso, istruzioni ordinarie nel corpo e
+un terminatore, quindi un blocco vuoto contribuisce con un'istruzione a
+`total_instr_count()`.
+
+`Cfg.try_get_mut(id)` restituisce `None` per un blocco esterno al grafo. `get(&id)`
+e `get_mut(&id)` richiedono un blocco esistente. La finalizzazione di un builder
+controlla ogni successore e calcola le liste dei predecessori. Leggili tramite
+`prog.graph().get(&id).predecessor_count()` e `predecessor_at(index)`.
+
+`ssa.dominator.build_dom_tree(prog.graph())` legge i terminatori correnti e segue
+gli archi verso i successori a partire dall'ingresso. Un blocco raggiungibile domina
+se stesso. `immediate_dominator(&id)` restituisce `None` per l'ingresso, un blocco
+irraggiungibile o un ID sconosciuto. Un blocco appare in `frontier_of(&id)` quando
+`id` domina uno dei suoi predecessori raggiungibili e non domina strettamente il
+blocco stesso. Un arco all'indietro può inserire l'intestazione di un ciclo nella
+propria stessa frontiera. I blocchi irraggiungibili e gli ID sconosciuti hanno una
+frontiera vuota e non dominano alcun blocco.
+
+L'ottimizzatore SSA autonomo, `ssa.optimizer.optimize_ssa(&mut prog)`, ripete
+l'eliminazione del codice morto (dead-code elimination) e il jump threading finché
+entrambi i passaggi non riportano zero modifiche. I valori usati dalle righe risultato,
+dalle callback, dalle condizioni di diramazione e dagli indirizzi di ritorno
+mantengono vive le rispettive definizioni transitive, inclusi gli ingressi phi
+portati attraverso i cicli.
+
+Il jump threading ripiega una condizione intera sul ramo falso per zero e sul ramo
+vero per qualsiasi altro valore. Una condizione null prende il ramo falso. Rimuovere
+un arco rimuove anche il relativo ingresso da ogni phi nel blocco di destinazione.
+Quando entrambi i rami puntano allo stesso blocco, l'ingresso condiviso rimane.
+Il threading di una catena di salti vuota preserva il predecessore che fornisce
+ciascun valore phi.
+
+`ssa.to_register_vm.lower_ssa_to_vdbe(&prog)` assegna i registri alle definizioni
+SSA ed emette destinazioni esplicite per entrambi i rami di una diramazione. Gli
+ingressi phi vengono copiati insieme quando viene eseguito il relativo arco in
+ingresso, inclusi gli archi all'indietro che scambiano due valori. Un operando non
+definito o un ingresso phi mancante interrompe l'abbassamento (lowering). Il
+convertitore rifiuta anche le istruzioni che non può eseguire, incluse le uscite
+laterali dei cursori, le operazioni aggregate e i ritorni da subroutine.
+
+**Confine verso l'alto.** `VdbeState` (program counter + file dei registri +
+tabella dei cursori) più il driver `step()`. L6 chiama `step()` e ottiene
+`Row(reg_start, n_cols)` per ciascuna riga risultato.
+
+**Forma di StepResult** (rispecchiata nel catalogo `stmt_busy_api`):
+
+```verum
+public type StepResult is
+    | Done                       // OP_Halt(0) raggiunto
+    | Row(reg_start: Int, n_cols: Int)
+    | Yield                      // confine di coroutine; il chiamante rientra
+    | ExecError(code: Int, msg: Text);
+```
+
+**Invarianti.**
+- L'interprete non va mai in panic su un programma malformato — riferimenti a
+  registri non validi o salti fuori intervallo restituiscono `ExecError`.
+- L'arresto con errore esegue sempre il rollback della transazione attiva
+  (l'invariante risiede nel protocollo dell'attore di L1).
+
+**Cataloghi che fissano il comportamento.** `vdbe_register_model`,
+`vdbe_subprogram_api`, `explain_opcode_dump`,
+`bytecode_vtab_row_shape`, `progress_handler_api`.
+
+## L5 — frontend SQL {#l5-sql-frontend}
+
+**Responsabilità.** Trasformare il testo SQL in un programma VDBE. La classica
+pipeline a sei passaggi: **lexer → parser → AST → resolver → planner →
+codegen**.
+
+**File.** `core/database/sqlite/native/l5_sql/` (15 file).
+
+| File | Scopo |
+|------|-------|
+| `lexer.vr` | Tokenizzatore DFA scritto a mano; produce `Token` con span; riconosce parole chiave, identificatori, letterali numerici, stringhe con apici singoli, identificatori con apici doppi, parentesi quadre, parametri (`?`, `?N`, `:name`, `@name`, `$name`) |
+| `ast.vr` | L'AST completo: `Stmt` a 16 varianti (SELECT / INSERT / UPDATE / DELETE / DDL / TX / PRAGMA / ecc.), `Expr` a 30 varianti, `JoinClause`, `WindowFrame`, `WithClause` |
+| `parser/stmt.vr` | Smistamento delle istruzioni di primo livello |
+| `parser/ddl.vr` | CREATE / DROP / ALTER (tabella, indice, vista, trigger) |
+| `parser/dml.vr` | INSERT / UPDATE / DELETE / RETURNING |
+| `parser/select.vr` | SELECT (FROM, WHERE, GROUP BY, HAVING, ORDER BY, LIMIT, composta) |
+| `parser/expr.vr` | Parser Pratt per le espressioni; la tabella delle precedenze rispecchia `expr_precedence_api` |
+| `parser/misc.vr` | PRAGMA, BEGIN / COMMIT / ROLLBACK, EXPLAIN |
+| `parser/token_stream.vr` | Cursore di token con lookahead |
+| `resolver.vr` | Risoluzione dei nomi: riferimenti alle colonne, alias di tabella, ricerca nello schema; produce un AST completamente risolto con affinità e tipi di colonna |
+| `planner.vr` | Planner basato sui costi. Sceglie indice vs scansione, ordine di join, strategia di materializzazione. Rispecchia i cataloghi `where_loop_cost_model`, `subquery_materialization_api`, `automatic_index_pragma` |
+| `codegen.vr` | L'emettitore di codice. Visita l'AST risolto ed emette opcode con destinazioni di salto rilocabili |
+| `compile.vr` | Driver di alto livello della pipeline — `compile(sql) → Result<Program, CompileError>` |
+| `mod.vr` | Riesportazioni pubbliche |
+
+`run_plan_passes(plan, standard_pipeline(), max_iter)` esegue le quattro riscritture
+integrate su un `PlanNode` di proprietà. Restituisce il piano risultante e un
+`PlanPassReport`. Il report conta le passate completate (`iterations`), le
+singole chiamate di passaggio (`passes_run`) e le modifiche segnalate (`total_edits`).
+Una passata con zero modifiche termina l'esecuzione. Il limite predefinito è otto
+passate quando `max_iter` è zero o negativo. Ad esempio, due nodi `DISTINCT`
+adiacenti con la stessa larghezza di riga diventano uno. Un `LIMIT` sopra `DISTINCT`
+rimane sopra di esso, preservando quali righe si qualificano prima che si applichi il limite.
+
+`standard_pipeline()` restituisce una `List<PlanPass>`. Le varianti di `PlanPass`
+nominano ciascuna riscrittura integrata e `PlanPass.Custom` accetta una funzione
+sincrona `PlanPassFn`. Le due implementazioni standard di `PlanPassSequence`
+accettano una `List<PlanPass>` o una `List<PlanPassFn>`. Ciascun passaggio consuma
+il `PlanNode` corrente e restituisce il piano successivo con il proprio conteggio
+di modifiche.
+
+Per una lista di funzioni, assegna alla callback il suo tipo `PlanPassFn` prima di
+costruire la lista. Questo passaggio segnala sette modifiche a ogni chiamata, quindi
+il limite di due passate produce quattordici modifiche segnalate.
+
+```verum
+mount core.collections.list.List;
+mount core.database.sqlite.native.l5_sql.{PlanNode, PlanPassFn, run_plan_passes};
+
+fn count_edit(plan: PlanNode) -> (PlanNode, Int) { (plan, 7) }
+
+fn main() {
+    let callback: PlanPassFn = count_edit;
+    let passes: List<PlanPassFn> = List.from([callback]);
+    let (plan, report) = run_plan_passes(PlanNode.PnNoop, passes, 2);
+    assert(plan is PlanNode.PnNoop);
+    assert(report.total_edits + 0 == 14);
+}
+```
+
+Quando si effettua il matching di `Expr.ELit(SqlLiteral.LInt(value))` attraverso
+un riferimento condiviso, `value` si riferisce al payload intero. Usa `*value` per
+leggerlo. Ad esempio, un piano con righe `3` e `8` conserva `8` nella seconda riga
+dopo l'eliminazione dei `DISTINCT` ridondanti. Su macOS nativo, usare il riferimento
+direttamente in operazioni aritmetiche come `value + 0` può produrre un risultato errato.
+
+L'API `planner_cost` accetta osservazioni per singole colonne. Crea un `TableStats`
+con `table_stats_default(table_name, row_count)`, poi chiama
+`record_column_distribution(column_name, distinct, null_rows)`. Entrambi i conteggi
+devono essere non negativi. Il conteggio NULL può raggiungere il numero di righe della
+tabella e il conteggio dei valori distinti può raggiungere il numero di righe non NULL.
+Conteggi non validi restituiscono `false` e preservano le misurazioni precedenti. Le
+stime di uguaglianza usano il reciproco di un conteggio di valori distinti positivo.
+Un conteggio di valori distinti mancante o nullo usa la stima predefinita di 0.1. Il
+compilatore SQL attualmente crea un catalogo di statistiche vuoto per ogni compilazione.
+
+Per campioni STAT4 ordinati, `Stat4Histogram.estimate_lt(key)` restituisce il
+conteggio registrato di righe strettamente inferiori a una chiave di campione esatta.
+Tra due campioni, usa il numero di righe minori o uguali al campione precedente.
+`estimate_range(lo, hi)` include l'estremo inferiore ed esclude l'estremo superiore.
+
+Su una tabella rowid, un'uguaglianza su `rowid`, `_rowid_` o `oid` non oscurati può
+usare una ricerca per rowid. Anche una singola colonna `INTEGER PRIMARY KEY` funge da
+alias per il rowid. SQLite confronta questi identificatori ignorando la distinzione tra
+maiuscole e minuscole ASCII. Quando un indice fornisce parte di una condizione `WHERE`,
+il planner di accesso mantiene le restanti espressioni SQL nell'ordine sorgente, inclusi
+i relativi operatori, i nomi qualificati delle colonne e le sottoquery.
+
+**Confine verso l'alto.** `Program` (un programma VDBE completo) più
+`CompileError` (diagnostica strutturata).
+
+**Cataloghi che fissano il comportamento.** `numeric_literal_parser_api`,
+`keyword_check_api`, `identifier_quote_api`,
+`expr_precedence_api`, `expr_affinity_resolver`,
+`expr_const_folding`, `expr_decorrelation`,
+`expr_in_subquery_api`, `union_all_flatten_api`,
+`subquery_materialization_api`, `pushdown_filter_api`,
+`prefix_like_opt`, `compound_select_api`,
+`window_frame_api`, `window_partition_api`,
+`cte_api`, `recursive_cte_queue`,
+`upsert_api`, `returning_clause_api`,
+`generated_col_api`, `virtual_column_api`,
+`partial_index_api`, `expr_index_api`,
+`alter_table_api`, `view_variants_api`,
+`trigger_action_api`, `conflict_clause_api`,
+`limit_clause_validator`, `order_by_term_api`,
+`like_escape_clause_api`, `null_safe_compare_op_api`,
+`between_op_api`, `null_op_api`,
+`glob_pattern_api`, `regexp_fn_api`,
+`iif_three_arg_fn`, `format_fn`.
+
+### Descrittori dei vincoli {#constraint-descriptors}
+
+`core.database.sqlite.native.constraints.spec` definisce i record di schema per
+CHECK, NOT NULL, UNIQUE, PRIMARY KEY, FOREIGN KEY e colonne generate. I loro
+campi sono pubblici. Usa `constraint_set_new()` per iniziare con liste di vincoli
+vuote e una chiave primaria assente. Un descrittore CHECK, NOT NULL, UNIQUE o
+PRIMARY KEY creato dal proprio costruttore inizia con `OcAbort`. Imposta il suo
+campo `on_conflict` per selezionare un'altra politica.
+
+Il modulo `constraints.conflict` analizza i cinque nomi di politica ASCII
+ignorando la distinzione tra maiuscole e minuscole. Un nome sconosciuto produce
+`Maybe.None`. `decision_for` mappa ABORT e FAIL a un errore di istruzione, IGNORE
+a una riga saltata, REPLACE alla sostituzione e ROLLBACK al rollback della transazione.
+
+### Operazioni ALTER TABLE {#alter-table-operations}
+
+`core.database.sqlite.native.alter` separa la validazione dello schema dall'esecuzione.
+Costruisci lo snapshot di validazione con `validator.snapshot_new()`, `column_shape`
+e `table_shape`. Contrassegna una tabella popolata con `mark_non_empty()` in modo
+che la validazione possa rifiutare una colonna `NOT NULL` aggiunta senza valore predefinito.
+
+Passa un'operazione da `op` a `engine.engine_new`. A ogni `step`, fornisci lo
+snapshot e un esecutore SQL. Il motore racchiude tra virgolette i nomi di tabelle
+e colonne, raddoppiando le virgolette incorporate. Il suo esecutore restituisce
+`Maybe.None` in caso di successo o `Maybe.Some(message)` in caso di fallimento.
+Un'esecuzione riuscita produce un delta di schema. Un fallimento della validazione
+salta l'esecuzione e un motore in stato terminale ignora ulteriori passaggi.
+L'esecutore determina quali istruzioni SQL il database accetta.
+
+Per un report di impatto, passa un delta e una lista di valori
+`delta.dependent_object` a `delta.report_for`. Il report espone il numero di
+oggetti interessati e registra i suggerimenti di riscrittura con `add_hint` e
+`rewrite_hint_count`.
+
+### Query di intervallo su R-tree {#r-tree-range-queries}
+
+`core.database.sqlite.native.vtabs.rtree` fornisce un indice spaziale autonomo
+in memoria. Crea un albero con `tree.rtree_new(dimensions)` da una a cinque
+dimensioni. Inserisci un ID di riga con un riquadro (box) della stessa dimensione.
+Un inserimento con una dimensione non corrispondente o un riquadro vuoto fallisce
+prima che l'albero venga modificato.
+
+`search(&box)` restituisce gli ID di riga i cui riquadri si sovrappongono alla
+sonda, inclusi i riquadri che ne toccano il confine. L'indice mantiene il riquadro
+di delimitazione di ogni figlio quando i nodi si dividono o le righe vengono
+cancellate. Una query costruita da predicati sulle coordinate fornisce dei candidati.
+Ad esempio, una riga che deve iniziare a 1 o meno e terminare a 10 o più deve
+contenere 1. Una sonda in 1 trova i candidati e il chiamante verifica entrambi
+gli estremi prima di accettare una riga. Limiti incompatibili sullo stesso
+estremo producono un risultato vuoto.
+
+## L6 — sessione {#l6-session}
+
+**Responsabilità.** Stato per singola connessione — il file VFS aperto, l'handle
+del pager, la cache dello schema, lo stato della transazione, la cache delle
+istruzioni preparate.
+
+**File selezionati in `core/database/sqlite/native/l6_session/`**
+
+| File | Scopo |
+|------|-------|
+| `connection.vr` | Aggregato `Connection`: `SqliteFile` + `Pager` + `SchemaCache` + `TxState` + raccolta di pragma per connessione |
+| `statement.vr` | `PreparedStatement` possiede il programma compilato, lo stato di esecuzione e i binding dei parametri |
+| `statement_lifecycle.vr` | Associa i valori, avanza attraverso le righe, ne ispeziona le colonne, reimposta o finalizza un'istruzione |
+| `schema_cache.vr` | Catalogo in memoria di tabelle / indici / trigger / viste; ricostruito su DDL; snapshot per transazione |
+| `bridge.vr` | `seed_cursors_from_connection` / `writeback_cursors_to_connection` — sincronizzano le posizioni dei cursori attraverso transazioni multi-istruzione |
+| `mod.vr` | Riesportazioni pubbliche |
+
+Ogni connessione possiede le proprie callback di transazione e di riga. Un hook
+di commit può restituire `CdAbort(reason)`. La connessione esegue il rollback,
+chiama una volta il proprio hook di rollback e restituisce `IoFailure(reason)` al
+chiamante. Una connessione con uno slot di commit vuoto procede con il commit.
+
+`UpdateHook.on_update(op, db, table, rowid)` prende la proprietà dei nomi del
+database e della tabella. Il ponte L6 consegna le modifiche registrate quando
+un'istruzione completata pubblica le proprie righe. Una registrazione opaca in
+`hooks_api.engine.HooksEngine` memorizza un handle numerico per i dati utente.
+`install` restituisce l'handle precedente per quel tipo di evento. Il dispatcher
+accetta un registro `HookCallbacks` contenente oggetti callback eseguibili.
+
+Ogni connessione dispone di un registro sensibile alle maiuscole e minuscole per i
+dati delle estensioni. Usa `connection.registry_mut().client_data_mut()` per
+registrare un handle `Int64` con nome tramite
+`sqlite3_set_clientdata(name, handle, destructor)`. Il distruttore è una funzione
+opzionale `fn(Int64)`. Sostituire un handle, cancellarne il nome o distruggere
+la connessione chiama quel distruttore una volta con l'handle rilasciato. Passare
+zero cancella il nome. `sqlite3_get_clientdata` restituisce zero per un nome
+mancante. Le nuove registrazioni segnalano gli errori di allocazione al chiamante.
+
+`load_schema_from_rows` carica voci di tabelle e viste da righe `sqlite_schema` a
+cinque colonne. Analizza l'istruzione CREATE memorizzata, verifica il nome e la
+specie dell'oggetto e richiede una pagina radice positiva per una tabella e zero
+per una vista. Le tabelle conservano le colonne analizzate, le chiavi primarie e
+il DDL sotto il nome di schema fornito. Un'istruzione malformata o una voce di
+catalogo incoerente incrementa il conteggio degli errori di parsing del report.
+
+I binding posizionali partono da uno. `step_one` restituisce `SoRowReady` quando è
+disponibile una riga. Leggi le sue colonne in base zero prima del passo successivo.
+`column_value` restituisce un registro null fuori da quella finestra o per un
+indice non valido. I nomi delle colonne e i tipi dichiarati sono disponibili prima
+dell'avanzamento. Indici di metadati non validi restituiscono testo vuoto.
+
+`reset(&mut stmt, false)` riavvolge l'esecuzione e mantiene i valori associati.
+`reset(&mut stmt, true)` li reimposta a SQL NULL. `finalize` rilascia lo stato di
+esecuzione e i binding. Ulteriori operazioni di bind, reset e finalize restituiscono
+`LeAlreadyFinalized`, e `step_one` restituisce `SoErrored`.
+
+`next_stmt.StmtList` tiene traccia degli handle delle istruzioni attive in ordine
+di registrazione. Zero è riservato. `sqlite3_next_stmt(&list, 0)` restituisce il
+primo handle, mentre passare l'ultimo handle o un handle sconosciuto restituisce
+zero. Finalizzare un handle preserva l'ordine degli altri. `walk_all` visita ogni
+handle attivo una volta.
+
+`iter.collect_all` passa l'handle dell'istruzione alla callback di riga e
+restituisce i contatori tramite `rows_yielded()`, `steps_taken()` e `busy_count()`.
+Un esito busy termina questo tentativo di raccolta. Far avanzare un `StmtCursor`
+terminale restituisce `RawMisuse` senza chiamare nuovamente l'host.
+
+`ViewStore.lookup` restituisce una definizione di vista di proprietà. Modificare i
+suoi alias lascia intatta la definizione memorizzata. `if_not_exists` preserva la
+prima definizione in caso di duplicato e `names()` elenca le viste in ordine di
+inserimento. `BuildManifest.has_feature` controlla il nome esatto della funzionalità
+registrata nel manifest. Il catalogo separato `feature_lookup` accetta varianti
+di maiuscole/minuscole ASCII.
+
+Il modulo `limits` fornisce un tracciatore di quote per i chiamanti che segnalano
+l'utilizzo. Passa una dimensione, un limite e una politica a `policy_config`, poi
+registra la configurazione con `LimitTracker.configure`. Un valore uguale al limite
+è consentito. Oltre il limite, una politica permissiva registra e consente ogni
+violazione, una politica rigida la nega e una politica con avviso morbido (soft-warning)
+emette un avviso una volta prima di negare ulteriori violazioni in quella dimensione.
+La riconfigurazione preserva il valore corrente e il conteggio delle violazioni.
+`reset_running_values` azzera i totali di utilizzo. `rearm_soft_warn` azzera i
+conteggi delle violazioni per le dimensioni con avviso morbido. Entrambe le operazioni
+preservano il registro delle violazioni.
+
+Il catalogo `attach_detach_api` traccia gli schemi ausiliari in memoria. Passa una
+direttiva di proprietà a `AttachEngine.attach`. La ricerca con `get` e la rimozione
+con `detach` usano lo stesso confronto ASCII insensibile alle maiuscole e minuscole.
+Una ricerca riuscita prende in prestito l'alias originale, il nome del file e il
+flag URI. I nomi `main` e `temp` sono riservati. Le operazioni rifiutate preservano
+il catalogo e i relativi contatori.
+
+Il modulo `hash_api.table` mappa nomi di identificatori a handle `Int64`. Converte
+in minuscolo le lettere ASCII A–Z prima di ogni operazione sulla mappa e preserva
+tutti gli altri caratteri. `find_value` e `remove` restituiscono `Maybe<Int64>`, in
+modo che uno zero memorizzato sia distinguibile da una chiave assente. Sostituire un
+handle lascia invariato il conteggio degli inserimenti. Una rimozione riuscita
+incrementa una volta il conteggio delle rimozioni.
+
+**Stato della transazione.** `TxState ∈ { Autocommit, Deferred, Immediate, Exclusive }`.
+Le transizioni corrispondono alla semantica classica di SQLite:
+
+```text
+Autocommit  ──BEGIN──────────▶ Deferred
+Autocommit  ──BEGIN IMMEDIATE▶ Immediate (riserva lock di scrittura)
+Autocommit  ──BEGIN EXCLUSIVE▶ Exclusive (acquisisce lock esclusivo)
+Deferred    ──prima scrittura▶ Immediate
+Immediate   ──modifica schema▶ Exclusive
+*           ──COMMIT─────────▶ Autocommit
+*           ──ROLLBACK───────▶ Autocommit
+```
+
+**Cataloghi che fissano il comportamento.** `txn_state_api`,
+`db_filename_api`, `db_readonly_api`,
+`db_release_memory_per_conn_api`, `db_cacheflush_api`.
+
+## L7 — API pubblica {#l7-public-api}
+
+**Responsabilità.** La facciata sottile che vede un'applicazione. Mappa gli errori
+di L6 in `DbError` rivolti all'utente, gestisce i controlli di capability
+(`CmRead` / `CmWrite` / `CmAdmin`) e fornisce scorciatoie ergonomiche
+`execute` / `query_first_row` / `query_all` al di sopra del ciclo
+prepare-step-finalize.
+
+**File.** `core/database/sqlite/native/l7_api/`.
+
+| File | Scopo |
+|------|-------|
+| `database.vr` | Aggregato `Database`; `open_memory_db`, `open_readonly`, `open_readwrite`, `open_admin`, `open_path*`; la superficie ad alto livello |
+| `transaction.vr` | Handle affine `SqliteTransaction` e `TxKind`. L'operazione con ambito `Database.with_transaction` e la sua sessione risiedono in `database.vr`. |
+| `backup.vr` | Backup online — `BackupSession` affine, `backup_init_to_path` / `_step` / `_finish` / `_to_path_in_one_go` |
+| `hooks.vr` | `set_commit_hook` / `set_rollback_hook` / `set_update_hook` / `set_pre_update_hook` / `set_authorizer` / `set_busy_handler` / `set_progress_handler` / `set_trace_hook` più `clear_*` / `has_*` |
+| `pragma_api.vr` | `pragma_get` / `pragma_set` tipizzati su `PragmaValue { PvNull \| PvInt \| PvText \| PvBool }`; wrapper tipizzati `pragma_get_int` / `_text` / `_bool` |
+| `blob.vr` | I/O incrementale su BLOB — `blob_open` / `_bytes` / `_read` / `_write` / `_reopen` / `_close` |
+| `typed_connection.vr` | `TypedConnection<C>`, costruttori in memoria e su file, e restrizione delle capability |
+| `hook_registry.vr` | Registro di callback indipendente con più sottoscrittori per evento |
+| `capability.vr` | `ReadCap`, `WriteCap` e `AdminCap` |
+| `mod.vr` | Riesportazioni pubbliche |
+
+`hook_handle_registry_new()` crea un registro indipendente. Ogni registrazione
+restituisce un handle con ambito limitato a quel registro. `is_live` e `unregister`
+rifiutano handle provenienti da un altro registro anche quando entrambi hanno
+emesso lo stesso numero di slot per lo stesso evento. La rimozione di un
+sottoscrittore lascia validi gli altri handle. Le callback di commit vengono
+eseguite in ordine di registrazione e qualsiasi veto annulla la decisione combinata.
+
+`open_memory_readonly()`, `open_memory_readwrite()` e `open_memory_admin()`
+restituiscono connessioni tipizzate con accesso rispettivamente in lettura,
+scrittura e amministrativo. Gli equivalenti su file sono `open_typed_readonly(path)`,
+`open_typed_readwrite(path)` e `open_typed_admin(path)` in `l7_api`. Un
+amministratore può chiamare `demote_to_write()` o `demote_to_read()`. Un writer
+può chiamare `demote_to_read()`. Ciascuna chiamata consuma la connessione e ne
+preserva la sessione con la modalità più restrittiva. Un prestito condiviso
+`as_untyped()` espone la stessa modalità a `ensure_writable()` ed `ensure_admin()`.
+Una connessione in lettura restituisce `NotWritable` e `NotAdmin` da queste
+verifiche. Una connessione in scrittura supera la verifica di scrittura e
+restituisce `NotAdmin` dalla verifica amministrativa.
+
+**Confine verso l'alto.** `Database`, `PreparedStatement`, `Transaction`,
+`BackupSession`, `PragmaValue`, `DbError`, otto protocolli di hook
+(`CommitHook` / `RollbackHook` / `UpdateHook` / `PreUpdateHook` /
+`AuthorizerHook` / `BusyHandler` / `ProgressHandler` / `TraceHook`).
+
+Il catalogo `open_v2.target.parse_target(filename, uri_enabled)` classifica un
+nome vuoto come temporaneo e il nome esatto `:memory:` come in memoria. Con la
+gestione URI abilitata, un prefisso `file:` in minuscolo seleziona un URI. Il
+target restituito conserva il proprio testo UTF-8 originale, inclusi i caratteri di
+escape e i parametri di query. `filename_api.filename.new_handle(path)` costruisce
+i nomi convenzionali dei file accessori. Gli accessori `sqlite3_filename_*` in
+`filename_api.engine` restituiscono testo di proprietà che resta utilizzabile dopo
+che l'handle esce dallo scope.
+[Nomi di file URI di SQLite](https://www.sqlite.org/uri.html) · [Target di apertura](https://github.com/verum-lang/verum/blob/main/core/database/sqlite/native/open_v2/target.vr)
+
+`open_v2_flags_api.flags.access_for(bits)` riconosce le tre modalità di accesso di
+SQLite `SQLITE_OPEN_READONLY`, `SQLITE_OPEN_READWRITE` e
+`SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE`. Altre combinazioni di questi tre bit
+restituiscono `AmInvalid`. `open_v2.flags.is_valid` rifiuta anche opzioni di mutex
+o di cache mutuamente esclusive. Un `OpenResult.OrOpened` espone i campi `handle` e
+`target`. Un `OpenResult.OrFailed` espone il `code` esteso e la `reason`.
+`result_extended_code` restituisce zero in caso di successo e il codice numerico
+esteso in caso di fallimento. [Flag di apertura di SQLite](https://www.sqlite.org/c3ref/open.html)
+
+Gli accessori `filename_api.engine.sqlite3_uri_boolean` e `sqlite3_uri_int64`
+restituiscono il valore predefinito del chiamante per una chiave mancante.
+L'accessore intero accetta valori decimali con segno fino a entrambi i limiti di
+`Int64` e parole esadecimali come `0xffffffffffffffff` (−1). Valori non validi o
+in overflow restituiscono il valore predefinito. L'accessore booleano riconosce
+`yes`, `true`, `on`, `no`, `false` e `off` indipendentemente dalle maiuscole/minuscole
+ASCII. Quando il testo inizia con una cifra, il catalogo segue il proprio target di
+compatibilità SQLite 3.45.0 e verifica il byte basso di un prefisso intero non
+negativo che rientra in un `Int32`. Un prefisso numerico in overflow produce false.
+Ad esempio, `22tail` è true e `256` è false. Il decodificatore autonomo
+`uri_param_decode_api.decoder` usa le stesse conversioni.
+[Valori dei parametri URI di SQLite](https://www.sqlite.org/c3ref/uri_boolean.html)
+
+`database_file_object.registry.FileObjectRegistry` mappa i nomi degli schemi a
+indirizzi di file opachi forniti dal chiamante. La registrazione duplicata preserva
+l'indirizzo originale. La ricerca restituisce un handle di proprietà il cui
+`file_ptr()` è zero per uno schema sconosciuto o un indirizzo zero registrato.
+La rimozione di una registrazione lascia intatti i valori degli handle restituiti
+in precedenza. Il VFS controlla la durata dell'oggetto file sottostante. [Registro degli oggetti file](https://github.com/verum-lang/verum/blob/main/core/database/sqlite/native/database_file_object/registry.vr)
+
+Il catalogo `schema_version_api.engine.VersionEngine` modella il cookie dello
+schema, la versione utente e l'ID applicazione come parole di intestazione con
+segno a 32 bit. `bump_schema_version()` conta una modifica di schema scrivibile in
+`ddl_commits()`. Il cookie va in wrap da 2147483647 a −2147483648. Un motore in
+sola lettura preserva tutte e tre le parole e restituisce `SoReadOnly` da entrambi i
+setter. In modalità scrivibile, un intero fuori intervallo passato a
+`set_user_version` o `set_application_id` memorizza zero, rispecchiando
+l'assegnazione PRAGMA decimale di SQLite.
+[Intestazione del database SQLite](https://www.sqlite.org/fileformat2.html#the_database_header)
+
+I motori autonomi `bind_blob_v2.engine` e `bind_text_v2.engine` tengono traccia della
+specifica registrata presso ciascuno slot di parametro in base uno. In entrambi i
+motori, `bound_size(index)` restituisce `Some(0)` per un valore associato di
+lunghezza zero e `None` per uno slot vuoto o fuori intervallo. Per il testo, una
+lunghezza registrata pari a `-1` richiede la terminazione NUL. Una nuova
+associazione sostituisce quello slot e `clear(index)` svuota solo quello slot.
+Un'associazione rifiutata incrementa `rejection_count()` e preserva il binding
+precedente.
+
+Il motore autonomo `bind_zeroblob.engine` memorizza la dimensione di ciascun BLOB
+riempito di zeri in base al suo indice di parametro in base uno. `bound_size(index)`
+restituisce `Some(0)` per un BLOB vuoto e `None` dopo aver cancellato quel parametro.
+Una dimensione negativa a 32 bit con segno associa un BLOB vuoto. Con una
+dimensione a 64 bit, `bind_with_budget` verifica il limite di lunghezza corrente
+della connessione prima di sostituire il binding. Una richiesta eccessiva
+restituisce `SQLITE_TOOBIG` e preserva il valore precedente.
+
+La coda autonoma in `core.database.sqlite.native.unlock_notify` tiene traccia di
+quali connessioni sono in attesa di ciascun bloccante. Registra una richiesta con
+`UnlockNotifyEngine.sqlite3_unlock_notify`. Restituisce zero in caso di successo e
+sei (`SQLITE_LOCKED`) se la richiesta creerebbe un ciclo di attesa. Passare
+`cancel_request(blocked)` rimuove la registrazione di quella connessione.
+`blocker_released` rimuove tutte le registrazioni per quel bloccante e restituisce
+il loro conteggio. Le registrazioni per altri bloccanti restano in coda.
+
+Su macOS, il codice nativo può restituire un `sqlite3_value_int64` errato dopo aver
+impostato il sottotipo e i flag di binding su un valore intero. Una sequenza di
+query su nome di schema, nome di file e sola lettura su un `DbHandle` autonomo
+può anche terminare il programma nativo. L'interprete restituisce il payload intero
+e completa queste query sullo schema.
+
+Il contatore autonomo per connessione in `core.database.sqlite.native.changes.counter`
+registra le scritture completate con `record_statement(direct_rows)`. Usa
+`record_statement_with_auxiliary(direct_rows, auxiliary_rows)` per includere nel
+totale le scritture di trigger e chiavi esterne. Una lettura lascia intatto il
+conteggio dell'ultima istruzione completata. Un aggiornamento successivo che
+interessa zero righe lo imposta a zero. Usa `sqlite3_changes64` e
+`sqlite3_total_changes64` dal modulo fratello `engine` per conteggi oltre
+l'intervallo a 32 bit con segno. `snapshot_of` cattura insieme il conteggio
+dell'istruzione, il totale e l'ultimo rowid inserito. [Conteggi delle istruzioni di SQLite](https://www.sqlite.org/c3ref/changes.html)
+e [totali di connessione](https://www.sqlite.org/c3ref/total_changes.html).
+
+I collettori autonomi in `core.database.sqlite.native.status` accettano eventi e
+misurazioni dal proprio chiamante. `ProcessStatus.note_allocation` accetta la
+dimensione richiesta e la dimensione addebitata dall'allocatore. Liberare tale
+allocazione riduce sia i byte in uso sia il conteggio in sospeso. Leggere e
+azzerare un contatore di processo restituisce il vecchio picco e avvia l'intervallo
+successivo al valore corrente. I picchi delle richieste di allocazione e della
+profondità del parser avviano l'intervallo successivo a zero. [Contatori di processo di SQLite](https://www.sqlite.org/c3ref/c_status_malloc_count.html).
+
+Il modello di allocazione in `core.database.sqlite.native.free_api` restituisce
+handle opachi. `FreeEngine.sqlite3_msize` legge la dimensione richiesta di un handle.
+`FreeEngine.snapshot()` restituisce nell'ordine i byte in sospeso, le allocazioni
+riuscite, le liberazioni e i ridimensionamenti. Un ridimensionamento che supera il
+limite rigido configurato preserva l'handle originale e la sua contabilità.
+
+Il modello per connessione in `core.database.sqlite.native.db_release_memory_api`
+conta sia gli slot lookaside occupati sia i byte rilasciabili della cache delle
+pagine. `DbReleaseEngine.sqlite3_db_release_memory()` svuota entrambi. Leggi il
+conteggio cumulativo dei byte con `released_bytes()`. Un secondo svuotamento lascia
+invariato il conteggio finché non diventa disponibile altra memoria.
+
+Il modello di verifica `cksm_file` registra il risultato di un controllo di pagina.
+`CksmEngine.verification_status()` prende in prestito lo stato più recente. Passalo
+a `status.is_ok` o `status.corrupt_count` per verificare l'esito. Un report con
+pagine corrotte restituisce `SQLITE_CORRUPT` (11) e registra tali pagine.
+
+Il motore autonomo `deserialize` rifiuta un'immagine vuota o una dimensione di
+pagina non positiva. Su un'immagine non vuota con una dimensione di pagina positiva,
+il flag di sola lettura ha precedenza sul flag ridimensionabile.
+
+La politica dell'heap in `core.database.sqlite.native.soft_heap` traccia una sola
+volta i byte in sospeso. Una soglia morbida attiva una callback di recupero.
+L'allocazione può comunque riuscire quando la callback non libera nulla. Una soglia
+rigida rifiuta un'allocazione che la supererebbe dopo il recupero. In caso di
+rifiuto, l'utilizzo in sospeso diminuisce del numero di byte effettivamente recuperati.
+
+In `memory_stats.engine`, `sqlite3_memory_highwater(&mut counter, true)` restituisce
+il picco precedente e lo reimposta all'utilizzo corrente. Un argomento negativo a
+uno dei due setter del limite dell'heap legge il limite corrente. [Limiti heap di SQLite](https://www.sqlite.org/c3ref/hard_heap_limit64.html)
+e [statistiche dell'allocatore](https://www.sqlite.org/c3ref/memory_highwater.html).
+
+`core.database.sqlite.native.release_memory_global` traccia un budget di byte fornito
+dal chiamante. Crea un `ReleaseEngine` con `engine.new_engine()` e imposta i suoi
+byte recuperabili con `set_reclaimable`. Un budget negativo diventa zero.
+`request.from_int` crea una richiesta e tratta come zero i valori non positivi.
+`sqlite3_release_memory(&request)` restituisce il minore tra il conteggio dei byte
+richiesti e quello dei byte disponibili e deduce tale importo dal budget.
+`released_bytes()` segnala i byte cumulativi rilasciati. `call_count()` include
+le richieste che rilasciano zero byte.
+
+Con 50 byte disponibili, una richiesta zero rilascia zero byte. Una richiesta
+successiva da 20 byte rilascia 20 byte e ne lascia 30 disponibili.
+
+`DbStatus.read` restituisce una coppia. Gli hit dell'allocazione lookaside e le
+due ragioni dei miss compaiono nella sua seconda componente. Hit, miss e scritture
+della cache del pager compaiono nella sua prima componente. `read_and_reset` azzera
+il conteggio dell'evento selezionato e ne restituisce il valore precedente. Una
+lettura della memoria continua a segnalare il conteggio dei byte attivi. Per gli
+otto selettori di eventi in `StmtStatus`, entrambi i metodi restituiscono un singolo
+conteggio. Azzerare il conteggio di ordinamento lascia intatto il conteggio delle
+esecuzioni. [Contatori di connessione di SQLite](https://www.sqlite.org/c3ref/c_dbstatus_options.html)
+e [contatori delle istruzioni preparate](https://www.sqlite.org/c3ref/stmt_status.html).
+
+Il registratore in memoria in `core.database.sqlite.native.session.recorder`
+restituisce un `ChangeSet` da `take_changeset()` e avvia un nuovo insieme.
+`entries()` prende in prestito gli eventi registrati in ordine. Ciascun `Change`
+espone la propria operazione, il nome della tabella, la chiave primaria e i valori
+vecchi e nuovi delle colonne. `iter()` restituisce una lista di eventi posseduta
+in modo indipendente.
+
+Passa un risolutore di conflitti mutabile a `session.apply.apply` per elaborare un
+changeset. Le callback di archiviazione e il risolutore prendono in prestito
+ciascun evento in ordine di registrazione. Un risolutore con stato può conservare
+il nome della tabella o uno snapshot di proprietà e ispezionarlo dopo che il
+changeset è uscito dallo scope. Il report conta gli eventi applicati, saltati e
+sostituiti. Ciascuna decisione registra ciò che è accaduto a quell'evento, inclusa
+l'omissione. Un annullamento si ferma prima dell'evento successivo.
+
+Il produttore di replica mantiene una outbox separata per ogni replica registrata.
+Confermare la ricezione di una posizione in coda rimuove il suo prefisso da quella
+outbox. Una posizione futura viene rifiutata. Lo svuotamento di una replica lascia
+le altre disponibili ai rispettivi consumatori. Il consumatore registra la posizione
+e l'epoca dopo che l'applicatore di pagine fornito ha successo, in modo che una
+scrittura fallita possa essere ritentata.
+
+`patch.from_changeset` della sessione proietta le colonne aggiornate in celle di
+patch. Una cella contenente `None` preserva il valore memorizzato. Una cella
+contenente `Some(Register.RNull)` scrive SQL NULL. L'inversione di un changeset
+inverte l'ordine degli eventi e scambia i valori vecchi e nuovi delle righe.
+
+Le applicazioni possono anche registrare misurazioni in un `MetricRegistry` da
+`core.database.sqlite.native.observability.registry`. L'esportatore `json_lines()`
+nel modulo fratello `exporter` genera un oggetto JSON per metrica. Leggere il suo
+`name` come stringa JSON recupera il testo originale, inclusi virgolette, barre
+rovesciate, caratteri di controllo e Unicode.
+
+## Flusso di una INSERT (dal basso verso l'alto) {#how-an-insert-flows-bottom-up}
+
+Per fissare «cosa fa effettivamente il motore»:
+
+1. **L7** riceve `db.execute("INSERT INTO t VALUES (1)")`. Il controllo delle
+   capability verifica che la connessione sia `CmWrite` o `CmAdmin`.
+2. **L6** acquisisce la cache delle istruzioni preparate; se il SQL non è in
+   cache, chiama `compile(sql)` su **L5**.
+3. **L5.lexer** tokenizza `INSERT`, `INTO`, `t`, `VALUES`, `(`, `1`, `)`.
+4. **L5.parser** assembla `Stmt.Insert(InsertStmt { … })` nell'AST.
+5. **L5.resolver** associa `t` all'ID della tabella nella cache dello schema,
+   risolve i tipi delle colonne, applica l'affinità al letterale `1`.
+6. **L5.planner** sceglie il «percorso rowid» (nessun indice necessario per un
+   singolo inserimento di valore letterale) e produce un piccolo piano.
+7. **L5.codegen** emette un `Program` VDBE di ~10 opcode:
+   `Init` / `Transaction(write)` / `Integer(1, r0)` / `MakeRecord(r0..r0, "i")` /
+   `Insert(cursor, key, payload)` / `Halt(0)`.
+8. **L6.bridge** inizializza i cursori dalla connessione; **L4.interpreter** esegue
+   `step()` fino a `Done` o `ExecError`.
+9. **L4.opcodes** che toccano l'archiviazione (`Insert`) chiamano in
+   **L3.cursor** `cursor.insert(key, payload)`.
+10. **L3.cursor** trova la pagina giusta tramite il B-tree, chiama **L3.balance**
+    se la pagina dovesse andare in overflow e sporca (marca dirty) la pagina in
+    **L1.page_cache**.
+11. **L1.pager** registra la pagina sporca in **L1.journal** (frame WAL o pagina
+    di rollback) e accoda la scrittura attraverso la mailbox dell'attore.
+12. **L0.posix_vfs** riceve le chiamate `pwrite` + `fsync` al commit della
+    transazione.
+13. **L4** restituisce `Done` a **L6**, che riscrive le posizioni dei cursori sulla
+    connessione.
+14. **L7** mappa `Done` su `Result.Ok(())`.
+
+Se qualcosa fallisce tra L1..L4, l'errore risale come `ExecError(code, msg)`,
+viene incapsulato da L6 come `StmtError` e L7 lo espone come
+`DbError.DbStmtError(_)` (o una delle varianti più specifiche se il codice
+corrisponde a una classe ben nota — `DbConstraint`, `DbBusy`, `DbReadonly`).
+
+## Strategia di test per strato {#testing-strategy-per-layer}
+
+| Strato | Smoke (typecheck-pass) | Run-test | Test di proprietà | Differenziale vs C-SQLite |
+|--------|------------------------|----------|-------------------|---------------------------|
+| L0 | ✓ (cataloghi per metodo VFS) | ✓ `memdb_open_write_read.vr` | predisposto, nessun harness ancora | — |
+| L1 | ✓ | ✓ `page_roundtrip.vr` (pagina singola); multi-pagina declassato a typecheck-pass (prestazioni interprete) | vettori di journal-replay | — |
+| L2 | ✓ (varint, affinità, collation, …) | ✓ `varint_roundtrip.vr`, `crc32_vectors.vr` | round-trip varint | vettori di byte contro C |
+| L3 | ✓ | — | predisposto | — |
+| L4 | ✓ (per opcode) | — | — | — |
+| L5 | ✓ (per funzionalità SQL) | — | — | `vcs/differential/sqlite/cross-impl/sql/` (4 file SQL oggi) |
+| L6 | ✓ | — | — | — |
+| L7 | ✓ | — | — | — |
+
+### Confronto dei risultati osservati {#comparing-observed-results}
+
+Il comparatore differenziale accetta due valori `RunResult` e una modalità di
+confronto. Le righe esatte preservano l'ordine. L'equivalenza degli insiemi di
+righe consente il riordino e richiede la stessa molteplicità per ogni riga. I
+confronti per classe di errore richiedono che entrambe le esecuzioni segnalino la
+classe di errore attesa.
+
+Per un confronto degli effetti collaterali, costruisci l'osservazione con
+`side_effect(changes, last_insert_rowid, pragmas_after)`. Ciascun
+`pragma_state(name, value)` registra un'impostazione osservata. Il comparatore
+controlla entrambi i contatori nonché i nomi e i valori osservati, incluse le
+osservazioni ripetute. La modifica di una sola impostazione produce una discordanza
+anche quando il numero di osservazioni rimane lo stesso.
+
+### Compilazione della libreria {#building-the-library}
+
+Il precompilatore della libreria standard controlla i moduli sorgente selezionati
+e abbassa i corpi dei metodi secondo la politica VBC rigorosa. Un riferimento non
+risolto in un metodo di libreria deve essere corretto nel modulo che dichiara la
+chiamata. Un controllo semantico fallito impedisce la pubblicazione dell'archivio
+della libreria.
+
+## Vedi anche {#see-also}
+
+- [`core.database`](./database) — panoramica ad alto livello, livelli di
+  capability, API pubblica.
+- [`core.database`](./database) — panoramica ad alto livello della superficie di
+  capability esposta da questo motore.
+- Il guardrail per la denominazione dei cataloghi — un test CI che ispeziona
+  `core/database/sqlite/native/` a ogni esecuzione e impedisce l'oscuramento dei
+  nomi della stdlib all'interno dei cataloghi
+  (`Result`, `Maybe`, `List`, `Map`, `Set`, `Bytes`, …).

@@ -1,0 +1,133 @@
+---
+sidebar_position: 4
+title: Papan ketik & tetikus
+description: Menangani masukan di setiap lapisan — dari pencocokan pola KeyCode hingga tetikus SGR.
+locale: "id"
+canonicalId: "stdlib/term/guides/keyboard-mouse"
+canonicalSha256: "458f6e5f83d9212a"
+slug: "/id/docs/stdlib/term/guides/keyboard-mouse"
+---
+
+# Papan ketik & tetikus {#keyboard-mouse}
+
+## Peristiwa tombol {#key-events}
+
+Masukan papan ketik tiba sebagai `Event.Key(ke)`. Baca kode tombolnya dengan
+`ke.code()` dan uji flag pengubahnya (modifier) dengan `ke.modifiers()`. `InputParser`
+ANSI memancarkan `KeyEventKind.Press` untuk urutan tombol yang dikenalinya.
+
+### Pencocokan {#matching}
+
+```verum
+match event {
+    Event.Key(ke) => match ke.code() {
+        KeyCode.Char('q') if ke.modifiers().is_empty() => quit(),
+        KeyCode.Char('s') if ke.modifiers().contains(Modifiers.CTRL) => save(),
+        KeyCode.Fn(5) => refresh(),        // variannya adalah `Fn`, bukan `F`
+        KeyCode.Escape | KeyCode.Char('q') => quit(),
+        _ => {}
+    },
+    _ => {}
+}
+```
+
+### Pola umum {#common-patterns}
+
+* **Navigasi bergaya Vim** — `KeyCode.Char('j') | KeyCode.Down` dalam satu cabang.
+* **Pintasan global** — cegat sebelum pengiriman per-mode di `handle_event`:
+  ```verum
+  if let Event.Key(ke) = &event {
+      if ke.is_ctrl_c() { return Some(Msg.Quit); }
+  }
+  ```
+* **Peralihan mode** — simpan `Mode` di dalam model Anda dan cocokkan terlebih dahulu.
+
+## Peristiwa tetikus {#mouse-events}
+
+Dalam mode SGR, laporan tetikus tiba sebagai `Event.Mouse(me)`. Pengurai
+mengonversi kolom dan baris berbasis satu dari terminal ke posisi berbasis nol.
+Gunakan `me.kind()` untuk membedakan aksi tombol, gerakan, dan masukan roda gulir. Shift,
+Alt, dan Ctrl tetap tersedia melalui `me.modifiers()`.
+
+Varian dari `MouseEventKind`:
+
+* `Down(button)` / `Up(button)` / `Drag(button)` dengan `button: Left | Right | Middle`
+* `Moved` — penunjuk di atas terminal tanpa tombol ditekan
+* `ScrollUp` / `ScrollDown` / `ScrollLeft` / `ScrollRight`
+
+### Pengujian posisi klik (hit testing) {#hit-testing}
+
+```verum
+let r = some_widget_area;
+let (column, row) = me.position();
+if r.contains(column, row) {
+    // diklik di dalam widget
+}
+```
+
+### Penanganan seret (drag) {#drag-handling}
+
+Simpan flag `dragging: Bool` di dalam state dan gunakan `Drag(button)` selama flag
+tersebut aktif. `handle_mouse` pada widget `Split` memperlihatkan pola ini.
+
+## Peristiwa tempel (paste) {#paste-events}
+
+Jika bracketed paste diaktifkan (bawaan dalam kerangka kerja aplikasi), seluruh
+muatan yang ditempelkan tiba sebagai satu `Event.Paste(Text)` tunggal — tidak pernah
+terselip di antara ketukan tombol. Hal ini penting untuk prompt kata sandi dan setiap
+masukan yang dapat dieksploitasi oleh pemalsuan tempelan (paste-spoofing).
+
+## Peristiwa fokus {#focus-events}
+
+`Event.FocusGained` / `Event.FocusLost` pada terminal yang mendukung mode 1004.
+Berguna untuk:
+
+* menjeda animasi / pengatur waktu saat jendela berada di latar belakang
+* menulis penanda "sedang mengedit" untuk prompt shell
+* menyegarkan data yang mungkin berubah saat tidak fokus
+
+## Pengirim bawaan {#default-dispatchers}
+
+Widget dengan penanganan tombol bawaan mengekspos `handle_key(ke)` yang
+mengembalikan `Bool`:
+
+| Widget | Ikatan tombol |
+|---|---|
+| `TextInput` | Bergaya Emacs (lihat [referensi](../reference/api-widgets.md#textinput)) |
+| `TextArea` | Emacs-lite + Enter menyisipkan baris baru |
+| `Dropdown` | Up/Down/PgUp/PgDn/Home/End/Enter/Esc/Backspace untuk pencarian |
+| `Split` melalui `SplitState.handle_resize_key` | Ubah ukuran dengan Ctrl+Panah |
+
+Fungsi `handle_event` Anda sebaiknya:
+
+1. Mengirimkan pintasan global terlebih dahulu.
+2. Mengarahkan ke `handle_key` milik widget yang sedang fokus.
+3. Beralih ke aksi tingkat aplikasi sebagai cadangan.
+
+```verum
+fn handle_event(&self, event: Event) -> Maybe<Msg> {
+    let Event.Key(ke) = event else { return None; };
+
+    // Global
+    if ke.is_ctrl_c() { return Some(Msg.Quit); }
+
+    // Per widget yang fokus
+    match self.focus {
+        FocusSearch => Some(Msg.SearchKey(ke)),
+        FocusList   => match ke.code() {
+            KeyCode.Up   => Some(Msg.ListUp),
+            KeyCode.Down => Some(Msg.ListDown),
+            _ => None,
+        },
+    }
+}
+```
+
+Kemudian di `update`:
+
+```verum
+Msg.SearchKey(ke) => {
+    let _ = self.search.handle_key(ke);
+    none()
+}
+```

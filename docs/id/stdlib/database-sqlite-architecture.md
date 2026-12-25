@@ -1,0 +1,1030 @@
+---
+title: "Loom — Pembahasan Mendalam Mesin SQLite"
+description: "Arsitektur per lapisan dari core.database.sqlite.native — dari VFS hingga API publik, dengan rincian tingkat modul, aliran data, invarian, dan tautan ke bagian spesifikasi."
+status: partial
+sidebar_position: 2
+locale: "id"
+canonicalId: "stdlib/database-sqlite-architecture"
+canonicalSha256: "8b7e870282cbba1b"
+slug: "/id/docs/stdlib/database-sqlite-architecture"
+---
+
+# Loom — Pembahasan Mendalam Mesin SQLite {#loom-sqlite-engine-deep-dive}
+
+Halaman ini melengkapi gambaran umum tingkat tinggi di [`core.database`](./database)
+dengan pembedahan lapis demi lapis untuk setiap modul di bawah
+`core/database/sqlite/native/l*`. Gunakan halaman ini sebagai urutan bacaan saat
+mempelajari mesinnya secara langsung (alih-alih permukaan katalog).
+
+Desainnya terbagi menjadi delapan lapisan, L0 hingga L7, dengan dua aturan
+tegas: setiap lapisan hanya bergantung pada lapisan di bawahnya, dan setiap
+lapisan memiliki tepat satu batas ke atas yang stabil. Katalog berada *di samping*
+mesin — katalog adalah spesifikasi bertipe yang dikonsumsi oleh lapisan yang
+memiliki fitur terkait, bukan bagian dari rantai pemanggilan.
+
+Pembagian lapisan (diringkas kembali di sini agar Anda tidak memerlukan
+referensi eksternal apa pun):
+
+| Lapisan | Tanggung jawab | Kontrak ke atas ke lapisan di atasnya |
+|---------|----------------|---------------------------------------|
+| L0 | VFS — buka berkas / pread / pwrite / fsync / kunci | I/O halaman tingkat byte pada berkas virtual |
+| L1 | Pager — tembolok halaman, mode jurnal (rollback atau WAL), CRC | pegangan `Page` bertipe dengan jaminan checksum |
+| L2 | Kodek rekaman — varint, tata letak kolumnar, afinitas tipe | `Row` ↔ byte rekaman mentah |
+| L3 | B-tree — halaman indeks, penyeimbangan, pemindaian rentang | `Btree<K, V>` bertipe dengan kursor + sisip/hapus |
+| L4 | VDBE — penerjemah bytecode, berkas register | aliran opcode → aliran baris |
+| L5 | Kompilator — SQL → program VDBE | `Statement` dari `Text` SQL |
+| L6 | Sesi — status multi-pernyataan, savepoint, hook | tampilan `Connection` bercakupan sesi |
+| L7 | API Publik — `Database`, `PreparedStatement` | permukaan tempat setiap pengguna terikat |
+
+## Gambaran Umum {#bird-s-eye}
+
+```text
+                ┌──────────────────────┐
+                │  L7  API Publik      │  Database, PreparedStatement
+                │     (fasad)          │  open_*, query_*, transaction
+                └──────────┬───────────┘
+                           ▼
+                ┌──────────────────────┐
+                │  L6  Sesi            │  Connection, SchemaCache,
+                │   (status per-konek) │  jembatan ke/dari kursor L4
+                └──────────┬───────────┘
+                           ▼
+                ┌──────────────────────┐
+                │  L5  Frontend SQL    │  lexer→parser→AST→resolver
+                │   (teks → bytecode)  │  →planner→codegen
+                └──────────┬───────────┘
+                           ▼
+                ┌──────────────────────┐
+                │  L4  VDBE            │  Program (89 opcodes),
+                │    (VM bytecode)     │  Register, tabel Cursor
+                └──────────┬───────────┘
+                           ▼
+                ┌──────────────────────┐
+                │  L3  B-tree          │  Cursor, Page, Balance,
+                │  (halaman berkunci)  │  rantai Overflow
+                └──────────┬───────────┘
+                           ▼
+                ┌──────────────────────┐
+                │  L2  Rekaman         │  Varint, afinitas tipe,
+                │    (kodek baris)     │  kolasi, mode ketat
+                └──────────┬───────────┘
+                           ▼
+                ┌──────────────────────┐
+                │  L1  Pager           │  Actor, tembolok halaman,
+                │ (halaman tahan lama) │  WAL + jurnal rollback
+                └──────────┬───────────┘
+                           ▼
+                ┌──────────────────────┐
+                │  L0  VFS             │  VfsProtocol, MemDb,
+                │    (byte mentah)     │  Posix, Mock, locking, shm
+                └──────────────────────┘
+```
+
+Baca dari atas ke bawah untuk mengetahui "apa permukaan publiknya", baca dari
+bawah ke atas untuk mengetahui "apa yang sebenarnya dilakukan INSERT". Sisa
+dokumen ini menelusuri lapisan dari bawah ke atas karena itulah urutan tempat
+jaminan disusun.
+
+## L0 — sistem berkas virtual {#l0-virtual-filesystem}
+
+**Tanggung jawab.** Menyembunyikan sistem operasi di balik protokol
+penyimpanan-byte-tahan-lama yang minimal. Segala sesuatu di atas L0 hanya
+berbicara dengan `VfsProtocol`. Lapisan ini TIDAK mengetahui tentang halaman,
+transaksi, atau SQL — hanya berkas dan byte.
+
+**Berkas.** `core/database/sqlite/native/l0_vfs/` (9 berkas).
+
+| Berkas | Tujuan |
+|--------|--------|
+| `vfs_protocol.vr` | Definisi protokol `VfsProtocol` (open/delete/access/full_pathname/randomness/sleep/current_time) beserta bidang bit `OpenFlags`, enum `AccessKind`, `VfsError` |
+| `posix_vfs.vr` | Backend produksi. `pread`/`pwrite`/`fsync`/`fdatasync`, penguncian advisori POSIX; dibatasi oleh `core.sys.locking` + `core.sys.durability` |
+| `memdb_vfs.vr` | Implementasi RAM-murni untuk basis data `:memory:` dan eksekusi DST. Penyimpan potongan selaras-halaman; deterministik |
+| `mock_vfs.vr` | Backend injeksi-kesalahan. `pwrite_returns_short`, `fsync_fails`, penundaan terjadwal — digunakan oleh pengujian simulasi deterministik |
+| `locking.vr` | Mesin status penguncian tingkat-berkas lima-status milik SQLite (UNLOCKED → SHARED → RESERVED → PENDING → EXCLUSIVE) beserta offset byte yang sudah dikenal `PENDING_BYTE = 0x40000000`, `RESERVED_BYTE = 0x40000001`, `SHARED_FIRST = 0x40000002`, `SHARED_SIZE = 510` |
+| `shm.vr` | Segmen indeks-WAL lokal-proses dengan pemetaan wilayah dan kunci advisori |
+| `clock.vr` | Permukaan xCurrentTime / xCurrentTimeInt64; lihat katalog `vfs_xcurrenttime_api` |
+| `registry.vr` | Registri VFS-bernama (`sqlite3_vfs_register`); menyelesaikan rantai VFS saat pembukaan |
+| `mod.vr` | Ekspor ulang publik |
+
+`ShmSegment.map(index, size, extend)` mengembalikan irisan mutable dari
+wilayah 32 KiB. Wilayah baru diisi nol. Setelah irisan keluar dari cakupan,
+memetakan indeks yang sama lagi memperlihatkan byte yang ditulis melaluinya.
+Indeks yang hilang dengan `extend=false` mengembalikan `NotFound`. Kedua
+implementasi segmen menyimpan wilayahnya di memori proses. `MappedFileShm`
+juga mencatat jalur VFS.
+
+**Batas ke atas.** `SqliteFile` (pegangan berkas terbuka) beserta instans
+`VfsProtocol`. L1 memperoleh keduanya pada saat pembukaan koneksi dan
+menyimpannya selama masa hidup koneksi.
+
+**Invarian.**
+- Pegangan berkas tidak pernah hidup lebih lama dari instans VFS-nya.
+- Transisi penguncian mengikuti urutan linear di `locking.vr`; lompatan
+  ilegal (mis. `SHARED → EXCLUSIVE` secara langsung) mengalami panic di mode
+  debug, dan mengembalikan `VfsError` di mode rilis.
+- `xRandomness` harus menghasilkan byte nondeterministik untuk penggunaan
+  produksi; katalog `vfs_xrandomness_api` mengklasifikasikan sumber berdasarkan
+  kualitas sehingga `PosixVfs` produksi menolak entropi tiruan atau berkualitas
+  rendah.
+
+**Run-test yang terbukti.**
+- `vcs/specs/L2-standard/database/sqlite/l0_vfs/memdb_open_write_read.vr`
+  — buka berkas dalam-memori, tulis 128 byte pada offset 0 dan offset 4096,
+  baca keduanya kembali, verifikasi tepat-byte, tutup.
+
+## L1 — pager (aktor) {#l1-pager-actor}
+
+**Tanggung jawab.** Mengubah penyimpanan byte mentah menjadi *halaman*
+transaksional yang tahan lama. Memiliki tembolok halaman, jurnal WAL atau
+rollback, dan loop checkpoint. Segala sesuatu di atas L1 melihat halaman —
+tidak pernah byte.
+
+**Berkas.** `core/database/sqlite/native/l1_pager/` (12 berkas).
+
+| Berkas | Tujuan |
+|--------|--------|
+| `pager.vr` | Permukaan publik — `Pager.read_page(pgno)`, `Pager.write_page(pgno, bytes)`, `Pager.begin_tx`, `Pager.commit`, `Pager.rollback` |
+| `actor.vr` | Pager berjalan sebagai aktor tersupervisi. Pembaca konkuren berbagi snapshot; penulisan diserialisasi melalui kotak surat |
+| `page_cache.vr` | Tembolok LRU untuk buffer halaman yang dimiliki. Cap generasi membatalkan entri usang. Halaman yang disematkan dan halaman kotor saat ini tetap residen hingga dapat dilepaskan. |
+| `db_header.vr` | Header berkas basis data SQLite 100-byte (`magic`, `page_size`, `file_change_counter`, `database_size`, `freelist_trunk`, `application_id` di offset 68, `user_version` di offset 60, dll.). Offset tertaut ke katalog `application_id_pragma` dan `user_version_pragma` |
+| `recovery.vr` | Deteksi hot-journal dan rollback saat pembukaan koneksi. Lihat katalog `hot_journal_detector` |
+| `checkpointer.vr` | Loop checkpoint mode-WAL. Berjalan sebagai aktor saudara dengan tekanan balik melalui kedalaman kotak surat |
+| `savepoint.vr` | Pembukuan SAVEPOINT / RELEASE / ROLLBACK TO di dalam pager |
+| `snapshot.vr` | Implementasi sqlite3_snapshot_get / _open; tersambung ke `snapshot_get_open_api` |
+| `journal/wal.vr` | Checksum WAL dan format wire. Header berkas 32-byte mendahului bingkai-bingkai, masing-masing dengan header 24-byte dan satu halaman data. |
+| `journal/rollback.vr` | Tata letak jurnal-rollback — dikodekan sesuai `journal_header_api` |
+| `mod.vr` | Ekspor ulang publik |
+
+Penyandi halaman di `native.encryption.cipher` menggunakan kunci 32-byte.
+AES-256-GCM dan ChaCha20-Poly1305 mengodekan nonce 12-byte, byte halaman
+terenkripsi, dan tag autentikasi 16-byte. Dekripsi mengembalikan `CeAuthFailure`
+untuk kunci yang salah atau tag yang diubah, dan `CeMalformedPage` untuk
+bingkai yang terlalu pendek untuk menampung nonce dan tag. Enkripsi menurunkan
+nonce dari nomor halaman. Menulis ulang halaman yang sama di bawah kunci yang
+sama akan menggunakan ulang nonce tersebut, sehingga konstruktor ini
+memerlukan kunci baru untuk penulisan ulang semacam itu.
+
+**Akses halaman.** `pager_read` mengembalikan `PageFrame` yang dimiliki.
+Gunakan `page_number()`, `bytes()`, dan `is_dirty()` untuk memeriksa bingkai.
+Untuk mengganti halaman, teruskan `PageFrame.new(number, data)` ke `pager_write`.
+Penulisan mencapai berkas basis data selama `pager_flush` atau `pager_commit`.
+
+**Invarian.**
+- Bingkai yang dikembalikan dari pembacaan memiliki citra halamannya sendiri.
+  Penggantian tembolok dan checkpoint berikutnya mempertahankan byte di dalam
+  bingkai tersebut.
+- Magic WAL memilih kata masukan little-endian atau big-endian untuk dua jumlah
+  32-bit bergulir. Pemulihan memeriksa 24 byte pertama dari header berkas, lalu
+  delapan byte pertama dari setiap header bingkai beserta isi halamannya.
+  Penulis yang dibuka kembali melanjutkan dari commit terverifikasi terakhir.
+  [Format berkas WAL SQLite](https://www.sqlite.org/fileformat2.html#walformat)
+- Deteksi hot-journal berjalan sebelum pembacaan pertama pada setiap pembukaan.
+
+**Katalog yang mengunci perilaku.** `pager_state_machine`,
+`mmap_region_api`, `checkpoint_frame_range`,
+`journal_mode_pragma_api`, `wal_index`, `walblock`,
+`subjournal_api`.
+
+## L2 — kodek rekaman {#l2-record-codec}
+
+**Tanggung jawab.** Mengodekan/mendekode format rekaman baris SQLite. Membaca
+urutan byte dan menghasilkan daftar nilai register bertipe; menuliskannya
+kembali.
+
+**Berkas.** `core/database/sqlite/native/l2_record/` (7 berkas).
+
+| Berkas | Tujuan |
+|--------|--------|
+| `record.vr` | Pengurai/pembangun header rekaman; kode tipe berawalan varint diikuti oleh byte payload mentah |
+| `varint.vr` | Kodek varint SQLite (1..9 byte; kelanjutan bit-tinggi). Diuji bolak-balik terhadap vektor C-SQLite di `varint_roundtrip.vr` |
+| `affinity.vr` | Pengklasifikasi afinitas tipe (TEXT / NUMERIC / INTEGER / REAL / BLOB); mencerminkan katalog `affinity_matrix_api` |
+| `type_coercion.vr` | Konversi implisit berbasis-afinitas (TEXT→NUMERIC untuk aritmetika; INTEGER→TEXT untuk penggabungan); pengklasifikasi 7-arah |
+| `collation.vr` | Protokol `Collation`; menyertakan BINARY, NOCASE, RTRIM di dalam pohon kode |
+| `strict.vr` | Penegakan tipe-kolom tabel-STRICT; menolak nilai yang tidak cocok dengan tipe yang dideklarasikan |
+| `mod.vr` | Ekspor ulang publik |
+
+**Batas ke atas.** `Record` — sebuah baris tak dapat diubah (immutable), beserta
+`RecordBuilder` untuk perakitan. L3 menyimpan rekaman di dalam sel b-tree.
+
+**Invarian.**
+- Bolak-balik: `decode(encode(r)) ≡ r` untuk setiap rekaman yang terbentuk baik.
+  Diuji propertinya di `vcs/specs/L2-standard/database/sqlite/l2_record/`.
+- Varint tidak pernah menghasilkan pengodean yang lebih panjang dari 9 byte;
+  tidak pernah lebih pendek dari minimum kanonis.
+- Mode ketat menolak nilai jika dan hanya jika koersi afinitas akan
+  mengubahnya.
+
+**Katalog yang mengunci perilaku.** `varint_encode_api`,
+`serial_type_api`, `affinity_matrix_api`,
+`numeric_affinity_coerce_api`, `collation_policy_api`,
+`text_to_int_strict_api`.
+
+## L3 — B-tree {#l3-b-tree}
+
+**Tanggung jawab.** Menyusun halaman menjadi struktur berkunci yang terurut.
+Memiliki kursor yang memindai maju / mundur / mencari berdasarkan kunci, beserta
+algoritma penyeimbangan yang membagi dan menggabungkan halaman saat penyisipan/penghapusan.
+
+Modul terpilih di `core/database/sqlite/native/l3_btree/`
+
+| Berkas | Tujuan |
+|--------|--------|
+| `comparator.vr` | Membandingkan rowid 64-bit bertanda dan menemukan kunci atau posisi penyisipannya pada satu halaman |
+| `btree.vr` | Permukaan `Btree` publik — `open_table(rootpgno)`, `cursor_open`, `cursor_close` |
+| `cursor.vr` | `Cursor.seek_ge(key)`, `Cursor.next`, `Cursor.prev`, `Cursor.row()`, `Cursor.insert(key, payload)`, `Cursor.delete()`, `Cursor.close` |
+| `page_layout.vr` | Format halaman 4-jenis-sel: leaf-table (0x0D), interior-table (0x05), leaf-index (0x0A), interior-index (0x02) |
+| `balance.vr` | Penyeimbang 3-strategi (Quick / Deeper / Nonroot) sesuai `btree_balance_strategy` |
+| `overflow.vr` | Rantai overflow payload-sel. Ambang batas lokal min/maks cocok dengan rumus spesifikasi |
+| `integrity.vr` | Pemeriksaan struktural pada halaman B-tree dan pemeriksaan rantai daftar-bebas terpisah |
+| `mod.vr` | Ekspor ulang publik |
+
+`check_page(page_no, page_bytes, page_start)` melaporkan nomor halaman untuk
+header atau larik penunjuk yang terpotong, offset header yang tidak valid, atau
+penunjuk sel di luar wilayah isi yang dideklarasikan. Tipe halaman yang tidak
+dikenal mempertahankan byte mentahnya. Larik penunjuk berada dalam urutan kunci,
+sehingga offset fisiknya dapat bertambah atau berkurang. `check_tree` memeriksa
+halaman akar yang diberikan. `check_freelist` mengikuti rantai batang
+daftar-bebas dan membandingkan jumlahnya dengan panjang yang dideklarasikan.
+
+**Batas ke atas.** `Cursor` — posisi berstatus di dalam b-tree; buram (opaque)
+bagi VDBE kecuali melalui metode kursor.
+
+`binary_search_cells` mengambil jumlah sel halaman terurut, target, dan
+callback yang membaca kunci sel pada suatu indeks. Saat cocok, fungsi ini
+mengembalikan indeks tersebut dengan `Equal`. Saat tidak cocok, fungsi ini
+mengembalikan sel pertama yang lebih besar dengan `Greater`, atau jumlah sel
+dengan `Less` jika kursor seharusnya berada setelah akhir. Halaman kosong
+mengembalikan indeks nol dengan `Less`.
+
+`materialize_page(bytes, db_header_offset, budget)` membaca sel-sel pada satu
+halaman B-tree. Bangun `budget` dengan `compute_local_payload_budget(page_size,
+reserved)` menggunakan nilai header basis data. Gunakan offset 100 untuk halaman
+satu dan 0 untuk halaman lainnya. Kodek memeriksa geometri yang diberikan dan
+mempertahankan byte cadangan di akhir setiap halaman fisik.
+
+`op_column` membaca rekaman tabel atau indeks yang dipilih melalui penyimpan
+halaman kursor. Operasi ini mengikuti halaman overflow, menghormati byte trailer
+cadangan, dan mendekode teks dengan pengodean UTF-8, UTF-16LE, atau UTF-16BE
+dari header basis data. `NULL` SQL yang tersimpan tetap bernilai null di setiap
+kolom. Gunakan `op_rowid` untuk membaca pengidentifikasi baris bertanda dari
+sel tabel. Halaman yang hilang, rekaman yang rusak, dan posisi kursor yang tidak
+valid mengembalikan kesalahan kursor.
+
+`serialize_page` mengemas ulang halaman yang telah dimaterialisasi pada ukuran
+halaman aslinya. Untuk sel dengan payload overflow, sel yang dimaterialisasi
+berisi byte yang disimpan pada halaman tersebut dan penunjuk empat-byte ke
+halaman overflow pertama. Membaca sisa rekaman mengharuskan mengikuti rantai
+overflow. Pemilihan panjang payload lokal bergantung pada tipe halaman B-tree
+maupun ukuran halaman yang dapat digunakan.
+[Format halaman B-tree SQLite](https://www.sqlite.org/fileformat2.html#b_tree_pages)
+
+Akar tetap berada pada nomor halamannya yang ada ketika tingginya berubah.
+`apply_balance_decision` memindahkan isi B-tree ke dalam anak yang dialokasikan
+saat bertumbuh. Sediakan buffer halaman tujuan ketika basis data menggunakan
+ruang cadangan. Saat menyusut, operasi ini mengikuti satu-satunya anak milik
+akar. Jika isinya muat di dalam akar, hasilnya berisi akar pengganti dan nomor
+halaman anak yang akan dipensiunkan. Jika tidak muat, hasilnya tidak berisi
+perubahan halaman. Penulisan dan pemensiunan yang dikembalikan harus diterapkan
+bersama-sama dalam transaksi pager. Header basis data pada halaman satu dan
+trailer halaman yang ada tetap berada pada lokasi fisiknya. Ekstensi VFS yang
+memelihara checksum atau trailer terautentikasi memiliki tanggung jawab atas
+perubahan apa pun yang diperlukan oleh trailer tersebut.
+
+Operasi kursor VDBE `op_insert` dan `op_delete` menulis sel terkodekan dari
+daun yang dimaterialisasi. Penyisipan memerlukan sel lengkap dalam format
+pada-halaman SQLite. Sebelum mengganti halaman, penulis memvalidasi
+geometrinya, posisi kursor, dan ruang untuk hasilnya. Halaman satu
+mempertahankan header basis datanya dan setiap halaman mempertahankan trailer
+cadangannya. Operasi yang memerlukan pemisahan (split), saudara (sibling),
+pembaruan pemisah induk, atau perubahan rantai overflow mengembalikan kesalahan
+dan membiarkan halaman tersimpan tetap utuh.
+
+Desain B-tree memiliki invarian berikut.
+- Kedalaman B-tree tidak pernah melebihi `log_minfanout(table_size)`.
+- Setelah `balance()`, semua halaman daun memiliki pengisian ≥ min-lokal atau
+  merupakan akar.
+- Rantai overflow bersifat asiklik (dikodekan di `core.collections.btree`).
+- Pengurutan sel bersifat total: `key(cell[i]) < key(cell[i+1])` sesuai kolasi
+  halaman tersebut.
+
+**Katalog yang mengunci perilaku.** `btree_balance_invariant`,
+`btree_balance_strategy`, `btree_cell_parse_api`,
+`btree_seek_op_codes`, `overflow_page_api`,
+`master_btree_meta`, `integrity_walker_api`,
+`bloom_filter_api`.
+
+## L4 — VDBE {#l4-vdbe}
+
+**Tanggung jawab.** Menjalankan program bytecode yang dipancarkan oleh L5. Ini
+adalah mesin virtual register-SSA; `core/database/sqlite/native/l4_vdbe/opcode.vr`
+mendefinisikan set instruksinya.
+
+**Berkas.** `core/database/sqlite/native/l4_vdbe/` (7 berkas).
+
+| Berkas | Tujuan |
+|--------|--------|
+| `program.vr` | Wadah bytecode terkompilasi — larik opcode, kolam konstanta, peta parameter, deskriptor kursor |
+| `opcode.vr` | Enum `Op`. Setiap varian membawa register operan/target-lompatannya yang dikodekan secara sebaris |
+| `register.vr` | Tipe nilai `Register` — `Null` / `Int(Int64)` / `Real(Float)` / `Text(Text)` / `Blob(Bytes)` beserta flag `Mem` dari `vdbe_register_model` |
+| `cursor_table.vr` | Tabel kursor per-pernyataan — N slot yang diindeks oleh `cur_idx`; menjembatani ke kursor L3 melalui `cursor_table.vr` |
+| `interpreter.vr` | Loop ambil-dekode-eksekusi berbasis langkah. `step(&mut VdbeState) → StepResult` mengembalikan `Done` / `Row` / `Yield` / `Error` |
+| `optimizer.vr` | Optimasi lubang intip (peephole) tingkat-bytecode; saat ini tidak aktif |
+| `mod.vr` | Ekspor ulang publik |
+
+`ABS` mempertahankan kelas penyimpanan argumen bilangan bulat dan riil. Untuk
+teks dan blob, fungsi ini membaca awalan desimal dan mengembalikan bilangan
+riil. Argumen tanpa awalan numerik menghasilkan `0.0`. SQL NULL menghasilkan
+NULL. Besaran `-9223372036854775808` melebihi rentang bilangan bulat bertanda,
+sehingga pernyataan melaporkan `integer overflow`.
+
+Bentuk skalar dari `min` dan `max` mengembalikan NULL jika ada argumen yang
+bernilai NULL. Keduanya membandingkan angka, teks, dan blob dalam urutan
+kelas-penyimpanan SQLite. Perbandingan bilangan bulat dan riil mempertahankan
+seluruh 64 bit bilangan bulat. Ketika nilai dibandingkan sama, `min` mengambil
+argumen terakhir dan `max` mengambil argumen pertama. Sebagai contoh,
+`min(7, 7.0)` mengembalikan bilangan riil dan `max(7, 7.0)` mengembalikan
+bilangan bulat.
+
+Fungsi skalar di `builtins.string_fns` mempertahankan seluruh rentang 64-bit
+bertanda. Untuk register bilangan bulat yang berisi `-9223372036854775808`,
+`sql_quote` mengembalikan teks desimal dan `length` mengembalikan 20, termasuk
+tanda minus. Di `builtins.datetime_fns`, `date_fn` menampilkan tahun sebelum
+tahun nol sebagai `-0001`. Format `%Y` di `strftime` menghitung tanda di dalam
+lebar empat karakternya dan menampilkan tahun tersebut sebagai `-001`. Baik
+`%s` maupun `unixepoch` memberikan `-1` untuk `1969-12-31 23:59:59.750`.
+
+Modul mandiri `ssa.builder` membangun graf aliran kontrol dari instruksi
+bertipe. ID nilai nol dicadangkan, dan nilai segar pertama memiliki ID satu.
+Sebuah nilai mengekspos ID dan jenis terdeklarasinya melalui `id()` dan `kind()`.
+`SsaProgram.value_count()` memberikan ID nilai berikutnya. Sebuah blok menerima
+instruksi phi pada entri-nya, instruksi biasa di badannya, dan satu
+terminator, sehingga blok kosong menyumbang satu instruksi pada
+`total_instr_count()`.
+
+`Cfg.try_get_mut(id)` mengembalikan `None` untuk blok di luar graf. `get(&id)`
+dan `get_mut(&id)` memerlukan blok yang sudah ada. Penyelesaian builder
+memeriksa setiap penerus (successor) dan menghitung daftar pendahulu
+(predecessor). Baca daftar tersebut melalui
+`prog.graph().get(&id).predecessor_count()` dan `predecessor_at(index)`.
+
+`ssa.dominator.build_dom_tree(prog.graph())` membaca terminator saat ini dan
+mengikuti tepi penerus dari entri. Blok yang dapat dijangkau mendominasi dirinya
+sendiri. `immediate_dominator(&id)` mengembalikan `None` untuk entri, blok yang
+tidak dapat dijangkau, atau ID yang tidak dikenal. Sebuah blok muncul di
+`frontier_of(&id)` ketika `id` mendominasi salah satu pendahulunya yang dapat
+dijangkau dan tidak mendominasi blok itu sendiri secara ketat. Tepi balik
+(backedge) dapat menempatkan header loop di perbatasannya sendiri. Blok yang
+tidak dapat dijangkau dan ID yang tidak dikenal memiliki perbatasan kosong dan
+tidak mendominasi blok mana pun.
+
+Pengoptimal SSA mandiri, `ssa.optimizer.optimize_ssa(&mut prog)`, mengulang
+eliminasi kode mati (dead-code elimination) dan pengalihan lompatan (jump
+threading) hingga kedua lintasan melaporkan nol suntingan. Nilai yang digunakan
+oleh baris hasil, callback, kondisi cabang, dan alamat kembali mempertahankan
+definisi transitifnya tetap hidup, termasuk masukan phi yang dibawa-loop.
+
+Pengalihan lompatan melipat kondisi bilangan bulat ke lengan salahnya untuk
+nol dan lengan benarnya untuk nilai lainnya. Kondisi null mengambil lengan
+salah. Menghapus suatu tepi juga menghapus masukannya dari setiap phi di blok
+tujuan. Ketika kedua lengan menargetkan blok yang sama, masukan bersama tetap
+dipertahankan. Mengalihkan rantai lompatan kosong mempertahankan pendahulu
+yang memasok setiap nilai phi.
+
+`ssa.to_register_vm.lower_ssa_to_vdbe(&prog)` menetapkan register ke definisi
+SSA dan memancarkan tujuan eksplisit untuk kedua lengan suatu cabang. Masukan
+phi disalin bersama-sama ketika tepi masuknya berjalan, termasuk tepi mundur
+yang menukar dua nilai. Operan yang tidak terdefinisi atau masukan phi yang
+hilang membatalkan penurunan. Konverter juga menolak instruksi yang tidak
+dapat dieksekusinya, termasuk pintu keluar sisi kursor, operasi agregat, dan
+pengembalian subrutin.
+
+**Batas ke atas.** `VdbeState` (penghitung program + berkas register + tabel
+kursor) beserta penggerak `step()`. L6 memanggil `step()` dan mendapatkan
+`Row(reg_start, n_cols)` untuk setiap baris hasil.
+
+**Bentuk StepResult** (dicerminkan di katalog `stmt_busy_api`):
+
+```verum
+public type StepResult is
+    | Done                       // OP_Halt(0) tercapai
+    | Row(reg_start: Int, n_cols: Int)
+    | Yield                      // batas korutin; pemanggil masuk kembali
+    | ExecError(code: Int, msg: Text);
+```
+
+**Invarian.**
+- Penerjemah tidak pernah mengalami panic pada program yang terbentuk buruk —
+  referensi register tidak valid / lompatan di luar jangkauan mengembalikan
+  `ExecError`.
+- Berhenti-dengan-kesalahan selalu melakukan rollback pada transaksi aktif
+  (invarian ini berada di protokol aktor L1).
+
+**Katalog yang mengunci perilaku.** `vdbe_register_model`,
+`vdbe_subprogram_api`, `explain_opcode_dump`,
+`bytecode_vtab_row_shape`, `progress_handler_api`.
+
+## L5 — frontend SQL {#l5-sql-frontend}
+
+**Tanggung jawab.** Mengubah teks SQL menjadi program VDBE. Saluran enam-lintasan
+klasik: **lexer → parser → AST → resolver → planner → codegen**.
+
+**Berkas.** `core/database/sqlite/native/l5_sql/` (15 berkas).
+
+| Berkas | Tujuan |
+|--------|--------|
+| `lexer.vr` | Tokenizer DFA tulisan tangan; menghasilkan `Token` dengan span; memahami kata kunci, pengidentifikasi, literal numerik, string kutip-tunggal, pengidentifikasi kutip-ganda, tanda kurung siku, parameter (`?`, `?N`, `:name`, `@name`, `$name`) |
+| `ast.vr` | AST lengkap: `Stmt` 16-varian (SELECT / INSERT / UPDATE / DELETE / DDL / TX / PRAGMA / dll), `Expr` 30-varian, `JoinClause`, `WindowFrame`, `WithClause` |
+| `parser/stmt.vr` | Pengiriman pernyataan tingkat atas |
+| `parser/ddl.vr` | CREATE / DROP / ALTER (tabel, indeks, tampilan, pemicu) |
+| `parser/dml.vr` | INSERT / UPDATE / DELETE / RETURNING |
+| `parser/select.vr` | SELECT (FROM, WHERE, GROUP BY, HAVING, ORDER BY, LIMIT, majemuk) |
+| `parser/expr.vr` | Parser Pratt untuk ekspresi; tabel presedensi mencerminkan `expr_precedence_api` |
+| `parser/misc.vr` | PRAGMA, BEGIN / COMMIT / ROLLBACK, EXPLAIN |
+| `parser/token_stream.vr` | Kursor token lookahead |
+| `resolver.vr` | Resolusi nama: referensi kolom, alias tabel, pencarian skema; menghasilkan AST teresolusi penuh dengan afinitas dan tipe kolom |
+| `planner.vr` | Perencana berbasis-biaya. Memilih indeks vs pemindaian, urutan gabungan, strategi materialisasi. Mencerminkan katalog `where_loop_cost_model`, `subquery_materialization_api`, `automatic_index_pragma` |
+| `codegen.vr` | Pemancar-kode. Menelusuri AST teresolusi dan memancarkan opcode dengan target lompatan yang dapat direlokasi |
+| `compile.vr` | Penggerak saluran tingkat atas — `compile(sql) → Result<Program, CompileError>` |
+| `mod.vr` | Ekspor ulang publik |
+
+`run_plan_passes(plan, standard_pipeline(), max_iter)` menjalankan empat
+penulisan ulang bawaan pada `PlanNode` yang dimiliki. Fungsi ini mengembalikan
+rencana hasil dan `PlanPassReport`. Laporan tersebut menghitung sapuan yang
+selesai (`iterations`), pemanggilan lintasan individual (`passes_run`), dan
+suntingan yang dilaporkan (`total_edits`). Sapuan dengan nol suntingan
+mengakhiri eksekusi. Batasnya secara bawaan adalah delapan sapuan ketika
+`max_iter` bernilai nol atau negatif. Sebagai contoh, dua simpul `DISTINCT`
+yang berdekatan dengan lebar baris yang sama menjadi satu. `LIMIT` di atas
+`DISTINCT` tetap berada di atasnya, mempertahankan baris mana yang memenuhi
+syarat sebelum batas diterapkan.
+
+`standard_pipeline()` mengembalikan `List<PlanPass>`. Varian `PlanPass` menamai
+setiap penulisan ulang bawaan, dan `PlanPass.Custom` menerima `PlanPassFn`
+sinkron. Dua implementasi standar dari `PlanPassSequence` menerima
+`List<PlanPass>` atau `List<PlanPassFn>`. Setiap lintasan mengonsumsi
+`PlanNode` saat ini dan mengembalikan rencana berikutnya beserta jumlah
+suntingannya.
+
+Untuk daftar fungsi, berikan tipe `PlanPassFn` pada callback sebelum
+membangun daftarnya. Lintasan ini melaporkan tujuh suntingan pada setiap
+pemanggilan, sehingga batas dua-sapuan menghasilkan empat belas suntingan
+yang dilaporkan.
+
+```verum
+mount core.collections.list.List;
+mount core.database.sqlite.native.l5_sql.{PlanNode, PlanPassFn, run_plan_passes};
+
+fn count_edit(plan: PlanNode) -> (PlanNode, Int) { (plan, 7) }
+
+fn main() {
+    let callback: PlanPassFn = count_edit;
+    let passes: List<PlanPassFn> = List.from([callback]);
+    let (plan, report) = run_plan_passes(PlanNode.PnNoop, passes, 2);
+    assert(plan is PlanNode.PnNoop);
+    assert(report.total_edits + 0 == 14);
+}
+```
+
+Saat mencocokkan `Expr.ELit(SqlLiteral.LInt(value))` melalui referensi bersama,
+`value` merujuk ke payload bilangan bulat. Gunakan `*value` untuk membacanya.
+Sebagai contoh, rencana dengan baris `3` dan `8` mempertahankan `8` di baris
+kedua setelah penghapusan `DISTINCT` yang redundan. Pada macOS natif,
+penggunaan referensi secara langsung dalam aritmetika seperti `value + 0`
+dapat menghasilkan hasil yang tidak benar.
+
+API `planner_cost` menerima observasi untuk kolom individual. Buat
+`TableStats` dengan `table_stats_default(table_name, row_count)`, lalu panggil
+`record_column_distribution(column_name, distinct, null_rows)`. Kedua hitungan
+harus nonnegatif. Jumlah NULL dapat mencapai jumlah baris tabel, dan jumlah
+nilai berbeda (distinct) dapat mencapai jumlah baris non-NULL. Hitungan yang
+tidak valid mengembalikan `false` dan mempertahankan pengukuran sebelumnya.
+Estimasi kesetaraan menggunakan kebalikan dari jumlah berbeda yang positif.
+Jumlah berbeda yang hilang atau nol menggunakan estimasi bawaan 0.1. Kompilator
+SQL saat ini membuat katalog statistik kosong untuk setiap kompilasi.
+
+Untuk sampel STAT4 terurut, `Stat4Histogram.estimate_lt(key)` mengembalikan
+jumlah baris tercatat yang secara ketat berada di bawah kunci sampel yang
+tepat. Di antara dua sampel, fungsi ini menggunakan jumlah baris pada atau di
+bawah sampel sebelumnya. `estimate_range(lo, hi)` menyertakan batas bawah dan
+mengecualikan batas atas.
+
+Pada tabel rowid, kesetaraan pada `rowid`, `_rowid_`, atau `oid` yang tidak
+tertutupi (unshadowed) dapat menggunakan pencarian rowid. Kolom tunggal
+`INTEGER PRIMARY KEY` juga mengaliasi rowid. SQLite mencocokkan pengidentifikasi
+ini tanpa memedulikan huruf besar/kecil ASCII. Ketika suatu indeks memasok
+sebagian kondisi `WHERE`, perencana akses mempertahankan ekspresi SQL yang
+tersisa sesuai urutan sumber, termasuk operatornya, nama kolom terkualifikasi,
+dan subkuerinya.
+
+**Batas ke atas.** `Program` (program VDBE lengkap) beserta `CompileError`
+(diagnostik terstruktur).
+
+**Katalog yang mengunci perilaku.** `numeric_literal_parser_api`,
+`keyword_check_api`, `identifier_quote_api`,
+`expr_precedence_api`, `expr_affinity_resolver`,
+`expr_const_folding`, `expr_decorrelation`,
+`expr_in_subquery_api`, `union_all_flatten_api`,
+`subquery_materialization_api`, `pushdown_filter_api`,
+`prefix_like_opt`, `compound_select_api`,
+`window_frame_api`, `window_partition_api`,
+`cte_api`, `recursive_cte_queue`,
+`upsert_api`, `returning_clause_api`,
+`generated_col_api`, `virtual_column_api`,
+`partial_index_api`, `expr_index_api`,
+`alter_table_api`, `view_variants_api`,
+`trigger_action_api`, `conflict_clause_api`,
+`limit_clause_validator`, `order_by_term_api`,
+`like_escape_clause_api`, `null_safe_compare_op_api`,
+`between_op_api`, `null_op_api`,
+`glob_pattern_api`, `regexp_fn_api`,
+`iif_three_arg_fn`, `format_fn`.
+
+### Deskriptor batasan {#constraint-descriptors}
+
+`core.database.sqlite.native.constraints.spec` mendefinisikan rekaman skema
+untuk CHECK, NOT NULL, UNIQUE, PRIMARY KEY, FOREIGN KEY, dan kolom yang
+dihasilkan (generated columns). Bidang-bidangnya bersifat publik. Gunakan
+`constraint_set_new()` untuk memulai dengan daftar batasan kosong dan tanpa
+kunci utama. Deskriptor CHECK, NOT NULL, UNIQUE, atau PRIMARY KEY yang dibuat
+oleh konstruktornya dimulai dengan `OcAbort`. Atur bidang `on_conflict`-nya
+untuk memilih kebijakan lain.
+
+Modul `constraints.conflict` mengurai kelima nama kebijakan ASCII tanpa
+memedulikan huruf besar/kecil. Nama yang tidak dikenal menghasilkan
+`Maybe.None`. `decision_for` memetakan ABORT dan FAIL ke kesalahan pernyataan,
+IGNORE ke baris yang dilewati, REPLACE ke penggantian, dan ROLLBACK ke rollback
+transaksi.
+
+### Operasi ALTER TABLE {#alter-table-operations}
+
+`core.database.sqlite.native.alter` memisahkan validasi skema dari eksekusi.
+Bangun snapshot validasi dengan `validator.snapshot_new()`, `column_shape`,
+dan `table_shape`. Tandai tabel yang sudah berisi data dengan `mark_non_empty()`
+agar validasi dapat menolak penambahan kolom `NOT NULL` tanpa nilai bawaan.
+
+Teruskan operasi dari `op` ke `engine.engine_new`. Pada setiap `step`, berikan
+snapshot dan eksekutor SQL. Mesin mengutip nama tabel dan kolom, serta
+menggandakan tanda kutip yang disematkan. Eksekutornya mengembalikan
+`Maybe.None` jika berhasil atau `Maybe.Some(message)` jika gagal. Eksekusi
+yang berhasil menghasilkan delta skema. Kegagalan validasi melewati eksekusi,
+dan mesin terminal mengabaikan langkah berikutnya. Eksekutor menentukan
+pernyataan SQL mana yang diterima oleh basis data.
+
+Untuk laporan dampak, teruskan delta dan daftar nilai `delta.dependent_object`
+ke `delta.report_for`. Laporan tersebut mengekspos jumlah objek yang terdampak
+dan mencatat saran penulisan ulang dengan `add_hint` dan `rewrite_hint_count`.
+
+### Kueri rentang R-tree {#r-tree-range-queries}
+
+`core.database.sqlite.native.vtabs.rtree` menyediakan indeks spasial dalam-memori
+yang berdiri sendiri. Buat pohon dengan `tree.rtree_new(dimensions)` untuk satu
+hingga lima dimensi. Sisipkan ID baris dengan kotak berdimensi sama. Penyisipan
+dengan dimensi yang tidak cocok atau kotak kosong gagal sebelum pohon berubah.
+
+`search(&box)` mengembalikan ID baris yang kotaknya tumpang tindih dengan probe,
+termasuk kotak yang menyentuh batasnya. Indeks memelihara kotak pembatas
+(bounding box) dari setiap anak ketika simpul terpecah atau baris dihapus.
+Kueri yang dibangun dari predikat koordinat menyediakan kandidat. Sebagai
+contoh, baris yang disyaratkan dimulai pada atau di bawah 1 dan berakhir pada
+atau di atas 10 harus memuat 1. Probe pada 1 menemukan kandidat, dan pemanggil
+memeriksa kedua titik ujung sebelum menerima sebuah baris. Batas yang tidak
+kompatibel pada titik ujung yang sama menghasilkan hasil kosong.
+
+## L6 — sesi {#l6-session}
+
+**Tanggung jawab.** Status per-koneksi — berkas VFS terbuka, pegangan pager,
+tembolok skema, status transaksi, tembolok pernyataan siap-pakai (prepared
+statement).
+
+**Berkas terpilih di `core/database/sqlite/native/l6_session/`**
+
+| Berkas | Tujuan |
+|--------|--------|
+| `connection.vr` | Agregat `Connection`: `SqliteFile` + `Pager` + `SchemaCache` + `TxState` + pragma bag per-koneksi |
+| `statement.vr` | `PreparedStatement` memiliki program terkompilasi, status eksekusi, dan pengikatan parameter |
+| `statement_lifecycle.vr` | Mengikat nilai, melangkahi baris, memeriksa kolomnya, mengatur ulang atau memfinalisasi pernyataan |
+| `schema_cache.vr` | Katalog dalam-memori untuk tabel / indeks / pemicu / tampilan; dibangun ulang pada DDL; snapshot per-tx |
+| `bridge.vr` | `seed_cursors_from_connection` / `writeback_cursors_to_connection` — menyinkronkan posisi kursor di seluruh transaksi multi-pernyataan |
+| `mod.vr` | Ekspor ulang publik |
+
+Setiap koneksi memiliki callback transaksi dan barisnya sendiri. Hook commit
+dapat mengembalikan `CdAbort(reason)`. Koneksi melakukan rollback, memanggil
+hook rollback-nya sekali, dan mengembalikan `IoFailure(reason)` ke pemanggil.
+Koneksi dengan slot commit kosong melanjutkan commit.
+
+`UpdateHook.on_update(op, db, table, rowid)` mengambil kepemilikan nama basis
+data dan tabel. Jembatan L6 mengirimkan perubahan yang tercatat ketika pernyataan
+yang selesai menerbitkan baris-barisnya. Pendaftaran buram (opaque) di
+`hooks_api.engine.HooksEngine` menyimpan pegangan data-pengguna numerik.
+`install` mengembalikan pegangan sebelumnya untuk jenis peristiwa tersebut.
+Dispatcher menerima registri `HookCallbacks` yang berisi objek callback yang
+dapat dieksekusi.
+
+Setiap koneksi memiliki registri peka-huruf-besar/kecil untuk data ekstensi.
+Gunakan `connection.registry_mut().client_data_mut()` untuk mendaftarkan pegangan
+`Int64` bernama dengan `sqlite3_set_clientdata(name, handle, destructor)`.
+Destruktornya adalah `fn(Int64)` opsional. Mengganti pegangan, menghapus
+namanya, atau menjatuhkan koneksi memanggil destruktor tersebut sekali dengan
+pegangan yang dilepaskan. Meneruskan nol menghapus nama tersebut.
+`sqlite3_get_clientdata` mengembalikan nol untuk nama yang hilang. Pendaftaran
+baru melaporkan kesalahan alokasi ke pemanggil.
+
+`load_schema_from_rows` memuat entri tabel dan tampilan dari baris `sqlite_schema`
+lima-kolom. Fungsi ini mengurai pernyataan CREATE yang tersimpan, memeriksa
+nama dan jenis objek, serta mensyaratkan halaman akar positif untuk tabel dan
+nol untuk tampilan. Tabel mempertahankan kolom terurai, kunci utama, dan
+DDL-nya di bawah nama skema yang diberikan. Pernyataan yang terbentuk buruk atau
+entri katalog yang tidak konsisten menambah hitungan kesalahan-urai pada laporan.
+
+Pengikatan posisional dimulai dari satu. `step_one` mengembalikan `SoRowReady`
+ketika sebuah baris tersedia. Baca kolomnya yang berbasis-nol sebelum langkah
+berikutnya. `column_value` mengembalikan register null di luar jendela tersebut
+atau untuk indeks yang tidak valid. Nama kolom dan tipe terdeklarasi tersedia
+sebelum melangkah. Indeks metadata yang tidak valid mengembalikan teks kosong.
+
+`reset(&mut stmt, false)` memutar ulang eksekusi dan mempertahankan nilai yang
+terikat. `reset(&mut stmt, true)` menghapusnya menjadi SQL NULL. `finalize`
+melepaskan status eksekusi dan pengikatan. Operasi ikat, atur ulang, dan
+finalisasi lebih lanjut mengembalikan `LeAlreadyFinalized`, dan `step_one`
+mengembalikan `SoErrored`.
+
+`next_stmt.StmtList` melacak pegangan pernyataan yang aktif dalam urutan
+pendaftaran. Nol dicadangkan. `sqlite3_next_stmt(&list, 0)` mengembalikan
+pegangan pertama, dan meneruskan pegangan terakhir atau pegangan yang tidak
+dikenal mengembalikan nol. Memfinalisasi satu pegangan mempertahankan urutan
+pegangan lainnya. `walk_all` mengunjungi setiap pegangan aktif sekali.
+
+`iter.collect_all` meneruskan pegangan pernyataan ke callback baris dan
+mengembalikan penghitung melalui `rows_yielded()`, `steps_taken()`, dan
+`busy_count()`. Hasil sibuk mengakhiri upaya pengumpulan ini. Melangkahi
+`StmtCursor` terminal mengembalikan `RawMisuse` tanpa memanggil host lagi.
+
+`ViewStore.lookup` mengembalikan definisi tampilan yang dimiliki. Menyunting
+aliasnya membiarkan definisi tersimpan tetap utuh. `if_not_exists`
+mempertahankan definisi pertama pada duplikat, dan `names()` mencantumkan
+tampilan dalam urutan penyisipan. `BuildManifest.has_feature` memeriksa nama
+fitur persis yang tercatat dalam manifes. Katalog `feature_lookup` yang
+terpisah menerima varian huruf besar/kecil ASCII.
+
+Modul `limits` menyediakan pelacak kuota bagi pemanggil yang melaporkan
+penggunaan. Teruskan dimensi, batas atas, dan kebijakan ke `policy_config`,
+lalu daftarkan konfigurasi dengan `LimitTracker.configure`. Nilai yang sama
+dengan batas atas diizinkan. Di atas batas atas, kebijakan permisif mencatat
+dan mengizinkan setiap pelanggaran, kebijakan ketat menolaknya, dan kebijakan
+peringatan-lunak memperingatkan sekali sebelum menolak pelanggaran lebih lanjut
+pada dimensi tersebut. Konfigurasi ulang mempertahankan nilai saat ini dan
+hitungan pelanggaran. `reset_running_values` membersihkan total penggunaan.
+`rearm_soft_warn` membersihkan hitungan pelanggaran untuk dimensi
+peringatan-lunak. Kedua operasi mempertahankan jurnal pelanggaran.
+
+Katalog `attach_detach_api` melacak skema tambahan di dalam memori. Teruskan
+direktif yang dimiliki ke `AttachEngine.attach`. Pencarian dengan `get` dan
+penghapusan dengan `detach` menggunakan perbandingan tidak-peka-huruf-besar/kecil
+ASCII yang sama. Pencarian yang berhasil meminjam alias
+asli, nama berkas, dan flag URI. Nama `main` dan `temp` dicadangkan. Operasi
+yang ditolak mempertahankan katalog beserta penghitungnya.
+
+Modul `hash_api.table` memetakan nama pengidentifikasi ke pegangan `Int64`.
+Modul ini melipat huruf ASCII A–Z sebelum setiap operasi peta dan mempertahankan
+semua karakter lainnya. `find_value` dan `remove` mengembalikan `Maybe<Int64>`,
+sehingga nilai nol yang tersimpan dapat dibedakan dari kunci yang tidak ada.
+Mengganti pegangan membiarkan hitungan penyisipan tidak berubah. Penghapusan
+yang berhasil menambah hitungan penghapusan sekali.
+
+**Status transaksi.** `TxState ∈ { Autocommit, Deferred, Immediate, Exclusive }`.
+Transisi cocok dengan semantik klasik SQLite:
+
+```text
+Autocommit  ──BEGIN──────────▶ Deferred
+Autocommit  ──BEGIN IMMEDIATE▶ Immediate (mencadangkan kunci tulis)
+Autocommit  ──BEGIN EXCLUSIVE▶ Exclusive (memperoleh kunci eksklusif)
+Deferred    ──tulis pertama──▶ Immediate
+Immediate   ──ubah skema─────▶ Exclusive
+*           ──COMMIT─────────▶ Autocommit
+*           ──ROLLBACK───────▶ Autocommit
+```
+
+**Katalog yang mengunci perilaku.** `txn_state_api`,
+`db_filename_api`, `db_readonly_api`,
+`db_release_memory_per_conn_api`, `db_cacheflush_api`.
+
+## L7 — API publik {#l7-public-api}
+
+**Tanggung jawab.** Fasad tipis yang dilihat aplikasi. Memetakan kesalahan L6 ke
+`DbError` yang menghadap pengguna, memegang gerbang kapabilitas (`CmRead` /
+`CmWrite` / `CmAdmin`), dan menyediakan pintasan ergonomis `execute` /
+`query_first_row` / `query_all` di atas siklus prepare-step-finalize.
+
+**Berkas.** `core/database/sqlite/native/l7_api/`.
+
+| Berkas | Tujuan |
+|--------|--------|
+| `database.vr` | Agregat `Database`; `open_memory_db`, `open_readonly`, `open_readwrite`, `open_admin`, `open_path*`; permukaan tingkat tinggi |
+| `transaction.vr` | Pegangan affine `SqliteTransaction` dan `TxKind`. Operasi `Database.with_transaction` bercakupan dan sesinya berada di `database.vr`. |
+| `backup.vr` | Pencadangan daring — `BackupSession` affine, `backup_init_to_path` / `_step` / `_finish` / `_to_path_in_one_go` |
+| `hooks.vr` | `set_commit_hook` / `set_rollback_hook` / `set_update_hook` / `set_pre_update_hook` / `set_authorizer` / `set_busy_handler` / `set_progress_handler` / `set_trace_hook` beserta `clear_*` / `has_*` |
+| `pragma_api.vr` | `pragma_get` / `pragma_set` bertipe atas `PragmaValue { PvNull \| PvInt \| PvText \| PvBool }`; pembungkus berbentuk `pragma_get_int` / `_text` / `_bool` |
+| `blob.vr` | I/O BLOB inkremental — `blob_open` / `_bytes` / `_read` / `_write` / `_reopen` / `_close` |
+| `typed_connection.vr` | `TypedConnection<C>`, konstruktor dalam-memori dan berbasis-berkas, serta penyempitan kapabilitas |
+| `hook_registry.vr` | Registri callback independen dengan banyak pelanggan per peristiwa |
+| `capability.vr` | `ReadCap`, `WriteCap`, dan `AdminCap` |
+| `mod.vr` | Ekspor ulang publik |
+
+`hook_handle_registry_new()` membuat registri independen. Setiap pendaftaran
+mengembalikan pegangan yang tercakup pada registri tersebut. `is_live` dan
+`unregister` menolak pegangan dari registri lain bahkan ketika keduanya
+mengeluarkan nomor slot yang sama untuk peristiwa yang sama. Menghapus
+pelanggan membiarkan pegangan lain tetap valid. Callback commit berjalan dalam
+urutan pendaftaran dan veto apa pun membatalkan keputusan gabungan.
+
+`open_memory_readonly()`, `open_memory_readwrite()`, dan `open_memory_admin()`
+mengembalikan koneksi bertipe dengan akses baca, tulis, dan administratif,
+secara berurutan. Padanan berbasis-berkasnya adalah
+`open_typed_readonly(path)`, `open_typed_readwrite(path)`, dan
+`open_typed_admin(path)` di `l7_api`. Administrator dapat memanggil
+`demote_to_write()` atau `demote_to_read()`. Penulis dapat memanggil
+`demote_to_read()`. Setiap pemanggilan mengonsumsi koneksi dan mempertahankan
+sesinya dengan mode yang lebih sempit. Pinjaman bersama `as_untyped()`
+mengekspos mode yang sama ke `ensure_writable()` dan `ensure_admin()`. Koneksi
+baca mengembalikan `NotWritable` dan `NotAdmin` dari penjaga tersebut. Koneksi
+tulis melewati penjaga tulis dan mengembalikan `NotAdmin` dari penjaga
+administratif.
+
+**Batas ke atas.** `Database`, `PreparedStatement`, `Transaction`,
+`BackupSession`, `PragmaValue`, `DbError`, delapan protokol hook (`CommitHook` /
+`RollbackHook` / `UpdateHook` / `PreUpdateHook` / `AuthorizerHook` /
+`BusyHandler` / `ProgressHandler` / `TraceHook`).
+
+Katalog `open_v2.target.parse_target(filename, uri_enabled)` mengklasifikasikan
+nama kosong sebagai sementara dan nama persis `:memory:` sebagai dalam-memori.
+Dengan penanganan URI diaktifkan, awalan `file:` huruf kecil memilih URI.
+Target yang dikembalikan mempertahankan teks UTF-8 aslinya, termasuk karakter
+escape dan parameter kueri. `filename_api.filename.new_handle(path)` membangun
+nama sidecar konvensional. Pengakses `sqlite3_filename_*` di
+`filename_api.engine` mengembalikan teks yang dimiliki yang tetap dapat
+digunakan setelah pegangan keluar dari cakupan.
+[Nama berkas URI SQLite](https://www.sqlite.org/uri.html) · [Target pembukaan](https://github.com/verum-lang/verum/blob/main/core/database/sqlite/native/open_v2/target.vr)
+
+`open_v2_flags_api.flags.access_for(bits)` mengenali tiga mode akses SQLite
+`SQLITE_OPEN_READONLY`, `SQLITE_OPEN_READWRITE`, dan `SQLITE_OPEN_READWRITE |
+SQLITE_OPEN_CREATE`. Kombinasi lain dari ketiga bit tersebut mengembalikan
+`AmInvalid`. `open_v2.flags.is_valid` juga menolak opsi mutex atau tembolok yang
+saling eksklusif. `OpenResult.OrOpened` mengekspos bidang `handle` dan
+`target`. `OpenResult.OrFailed` mengekspos `code` diperluas dan `reason`.
+`result_extended_code` mengembalikan nol jika berhasil dan kode diperluas
+numerik jika gagal. [Flag pembukaan SQLite](https://www.sqlite.org/c3ref/open.html)
+
+Pengakses `filename_api.engine.sqlite3_uri_boolean` dan `sqlite3_uri_int64`
+mengembalikan nilai bawaan pemanggil untuk kunci yang hilang. Pengakses
+bilangan bulat menerima nilai desimal bertanda hingga kedua batas `Int64` dan
+kata heksadesimal seperti `0xffffffffffffffff` (−1). Nilai yang tidak valid dan
+meluap mengembalikan nilai bawaan. Pengakses boolean mengenali `yes`, `true`,
+`on`, `no`, `false`, dan `off` tanpa memedulikan huruf besar/kecil ASCII. Ketika
+teks dimulai dengan digit, katalog mengikuti target kompatibilitas SQLite
+3.45.0 dan menguji byte rendah dari awalan bilangan bulat nonnegatif yang muat
+dalam `Int32`. Awalan numerik yang meluap menghasilkan false. Sebagai contoh,
+`22tail` bernilai true dan `256` bernilai false. `uri_param_decode_api.decoder`
+yang berdiri sendiri menggunakan konversi yang sama.
+[Nilai parameter URI SQLite](https://www.sqlite.org/c3ref/uri_boolean.html)
+
+`database_file_object.registry.FileObjectRegistry` memetakan nama skema ke
+alamat berkas buram yang diberikan oleh pemanggil. Pendaftaran duplikat
+mempertahankan alamat asli. Pencarian mengembalikan pegangan yang dimiliki yang
+`file_ptr()`-nya bernilai nol untuk skema yang tidak dikenal atau alamat nol
+yang terdaftar. Menghapus pendaftaran membiarkan nilai pegangan yang
+dikembalikan sebelumnya tetap utuh. VFS mengontrol masa hidup objek berkas yang
+mendasarinya. [Registri objek berkas](https://github.com/verum-lang/verum/blob/main/core/database/sqlite/native/database_file_object/registry.vr)
+
+Katalog `schema_version_api.engine.VersionEngine` memodelkan cookie skema, versi
+pengguna, dan ID aplikasi sebagai kata header 32-bit bertanda.
+`bump_schema_version()` menghitung perubahan skema yang dapat ditulis di
+`ddl_commits()`. Cookie membungkus dari 2147483647 ke −2147483648. Mesin
+baca-saja mempertahankan ketiga kata dan mengembalikan `SoReadOnly` dari kedua
+setter. Dalam mode dapat-tulis, bilangan bulat di luar rentang yang diteruskan
+ke `set_user_version` atau `set_application_id` menyimpan nol, sesuai dengan
+penugasan PRAGMA desimal milik SQLite.
+[Header basis data SQLite](https://www.sqlite.org/fileformat2.html#the_database_header)
+
+`bind_blob_v2.engine` dan `bind_text_v2.engine` yang berdiri sendiri melacak
+spesifikasi yang terdaftar di setiap slot parameter berbasis-satu. Di kedua
+mesin, `bound_size(index)` mengembalikan `Some(0)` untuk nilai berpanjang-nol
+yang terikat dan `None` untuk slot kosong atau di luar rentang. Untuk teks,
+panjang terdaftar `-1` meminta terminasi NUL. Pengikatan ulang menggantikan
+slot tersebut, dan `clear(index)` hanya membersihkan slot tersebut. Pengikatan
+yang ditolak menambah `rejection_count()` dan mempertahankan pengikatan
+sebelumnya.
+
+`bind_zeroblob.engine` yang berdiri sendiri menyimpan ukuran setiap BLOB
+isi-nol berdasarkan indeks parameter berbasis-satunya. `bound_size(index)`
+mengembalikan `Some(0)` untuk BLOB kosong dan `None` setelah membersihkan
+parameter tersebut. Ukuran 32-bit bertanda negatif mengikat BLOB kosong. Dengan
+ukuran 64-bit, `bind_with_budget` memeriksa batas panjang koneksi saat ini
+sebelum mengganti pengikatan. Permintaan berukuran terlalu besar mengembalikan
+`SQLITE_TOOBIG` dan mempertahankan nilai sebelumnya.
+
+Antrean mandiri di `core.database.sqlite.native.unlock_notify` melacak koneksi
+mana yang menunggu setiap pemblokir. Daftarkan permintaan dengan
+`UnlockNotifyEngine.sqlite3_unlock_notify`. Fungsi ini mengembalikan nol jika
+berhasil dan enam (`SQLITE_LOCKED`) jika permintaan akan membuat siklus tunggu.
+Meneruskan `cancel_request(blocked)` menghapus pendaftaran koneksi tersebut.
+`blocker_released` menghapus semua pendaftaran untuk pemblokir tersebut dan
+mengembalikan hitungannya. Pendaftaran untuk pemblokir lain tetap antre.
+
+Pada macOS, kode natif dapat mengembalikan `sqlite3_value_int64` yang tidak
+tepat setelah mengatur flag subtipe dan ikatan pada nilai bilangan bulat.
+Urutan kueri nama-skema, nama-berkas, dan baca-saja pada `DbHandle` mandiri
+juga dapat mengakhiri program natif. Penerjemah mengembalikan payload bilangan
+bulat dan menyelesaikan kueri skema ini.
+
+Penghitung koneksi mandiri di `core.database.sqlite.native.changes.counter`
+mencatat penulisan yang selesai dengan `record_statement(direct_rows)`. Gunakan
+`record_statement_with_auxiliary(direct_rows, auxiliary_rows)` untuk
+menyertakan penulisan pemicu dan kunci asing ke dalam total. Pembacaan
+membiarkan hitungan pernyataan terakhir yang selesai tetap utuh. Pembaruan
+berikutnya yang memengaruhi nol baris mengaturnya ke nol. Gunakan
+`sqlite3_changes64` dan `sqlite3_total_changes64` dari modul saudara `engine`
+untuk hitungan di atas rentang 32-bit bertanda. `snapshot_of` menangkap
+hitungan pernyataan, total, dan rowid sisipan terakhir bersama-sama.
+[Hitungan pernyataan SQLite](https://www.sqlite.org/c3ref/changes.html)
+dan [total koneksi](https://www.sqlite.org/c3ref/total_changes.html).
+
+Pengumpul mandiri di `core.database.sqlite.native.status` menerima peristiwa
+dan pengukuran dari pemanggilnya. `ProcessStatus.note_allocation` mengambil
+ukuran yang diminta dan ukuran yang dibebankan oleh alokator. Membebaskan
+alokasi tersebut mengurangi byte yang digunakan maupun hitungan yang beredar.
+Membaca dan mengatur ulang penghitung proses mengembalikan puncak lamanya dan
+memulai interval berikutnya pada nilai saat ini. Puncak permintaan-alokasi dan
+kedalaman-parser memulai interval berikutnya pada nol.
+[Penghitung proses SQLite](https://www.sqlite.org/c3ref/c_status_malloc_count.html).
+
+Model alokasi di `core.database.sqlite.native.free_api` mengembalikan pegangan
+buram. `FreeEngine.sqlite3_msize` membaca ukuran yang diminta dari sebuah
+pegangan. `FreeEngine.snapshot()` mengembalikan byte yang beredar, alokasi yang
+berhasil, pembebasan, dan pengubahan ukuran dalam urutan tersebut. Pengubahan
+ukuran yang melebihi batas keras yang dikonfigurasi mempertahankan pegangan asli
+dan akuntansinya.
+
+Model per-koneksi di `core.database.sqlite.native.db_release_memory_api`
+menghitung slot lookaside yang terisi maupun byte tembolok halaman yang dapat
+dilepaskan. `DbReleaseEngine.sqlite3_db_release_memory()` menguras keduanya.
+Baca jumlah byte kumulatif dengan `released_bytes()`. Pengurasan kedua
+membiarkan hitungan tidak berubah hingga lebih banyak memori tersedia.
+
+Model verifikasi `cksm_file` mencatat hasil pemeriksaan halaman.
+`CksmEngine.verification_status()` meminjam status terbaru. Teruskan ke
+`status.is_ok` atau `status.corrupt_count` untuk memeriksa hasilnya. Laporan
+dengan halaman yang rusak mengembalikan `SQLITE_CORRUPT` (11) dan mencatat
+halaman-halaman tersebut.
+
+Mesin `deserialize` yang berdiri sendiri menolak citra kosong atau ukuran
+halaman nonpositif. Pada citra tidak kosong dengan ukuran halaman positif, flag
+baca-saja lebih diutamakan daripada flag dapat-diubah-ukurannya.
+
+Kebijakan heap di `core.database.sqlite.native.soft_heap` melacak byte yang
+beredar sekali. Ambang batas lunak memicu callback reklamasi. Alokasi masih
+dapat berhasil ketika callback tidak membebaskan apa pun. Ambang batas keras
+menolak alokasi yang akan melebihinya setelah reklamasi. Saat ditolak,
+penggunaan yang beredar turun sebesar jumlah byte yang benar-benar direklamasi.
+
+Di `memory_stats.engine`, `sqlite3_memory_highwater(&mut counter, true)`
+mengembalikan puncak sebelumnya dan mengatur ulang ke penggunaan saat ini.
+Argumen negatif ke salah satu penyetel batas-heap membaca batas saat ini.
+[Batas heap SQLite](https://www.sqlite.org/c3ref/hard_heap_limit64.html)
+dan [statistik alokator](https://www.sqlite.org/c3ref/memory_highwater.html).
+
+`core.database.sqlite.native.release_memory_global` melacak anggaran byte yang
+disediakan oleh pemanggil. Buat `ReleaseEngine` dengan `engine.new_engine()`
+dan atur byte yang tersedianya dengan `set_reclaimable`. Anggaran negatif
+menjadi nol. `request.from_int` membuat permintaan dan memperlakukan nilai
+nonpositif sebagai nol. `sqlite3_release_memory(&request)` mengembalikan nilai
+yang lebih kecil antara jumlah byte yang diminta dan yang tersedia serta
+mengurangi jumlah tersebut dari anggaran. `released_bytes()` melaporkan byte
+kumulatif yang dilepaskan. `call_count()` mencakup permintaan yang melepaskan
+nol byte.
+
+Dengan 50 byte tersedia, permintaan nol melepaskan nol byte. Permintaan 20-byte
+berikutnya melepaskan 20 byte dan menyisakan 30 byte yang tersedia.
+
+`DbStatus.read` mengembalikan pasangan. Hit alokasi lookaside dan dua alasan
+meleset muncul di komponen keduanya. Hit tembolok pager, meleset, dan
+penulisan muncul di komponen pertamanya. `read_and_reset` membersihkan hitungan
+peristiwa terpilih dan mengembalikan nilai sebelumnya. Pembacaan memori terus
+melaporkan jumlah byte langsung. Untuk delapan pemilih peristiwa di
+`StmtStatus`, kedua metode mengembalikan satu hitungan. Mengatur ulang hitungan
+pengurutan membiarkan hitungan eksekusi tetap utuh.
+[Penghitung koneksi SQLite](https://www.sqlite.org/c3ref/c_dbstatus_options.html)
+dan [penghitung pernyataan siap-pakai](https://www.sqlite.org/c3ref/stmt_status.html).
+
+Perekam dalam-memori di `core.database.sqlite.native.session.recorder`
+mengembalikan `ChangeSet` dari `take_changeset()` dan memulai himpunan baru.
+`entries()` meminjam peristiwa yang tercatat secara berurutan. Setiap `Change`
+mengekspos operasinya, nama tabel, kunci utama, serta nilai kolom lama dan baru.
+`iter()` mengembalikan daftar peristiwa yang dimiliki secara independen.
+
+Teruskan penyelesai konflik mutable ke `session.apply.apply` untuk memproses
+changeset. Callback penyimpanan dan penyelesai meminjam setiap peristiwa dalam
+urutan perekaman. Penyelesai berstatus dapat mempertahankan nama tabel atau
+snapshot yang dimiliki dan memeriksanya setelah changeset keluar dari cakupan.
+Laporan menghitung peristiwa yang diterapkan, dilewati, dan diganti. Setiap
+keputusan mencatat apa yang terjadi pada peristiwa tersebut, termasuk
+penghilangan. Pembatalan berhenti sebelum peristiwa berikutnya.
+
+Produsen replikasi menjaga kotak keluar (outbox) terpisah untuk setiap replika
+terdaftar. Mengakui posisi yang antre menghapus awalannya dari kotak keluar
+tersebut. Posisi masa depan ditolak. Menguras satu replika membiarkan replika
+lainnya tersedia bagi konsumennya masing-masing. Konsumen mencatat posisi dan
+epoch setelah penerap halaman yang disediakan berhasil, sehingga penulisan yang
+gagal dapat dicoba lagi.
+
+`patch.from_changeset` milik sesi memproyeksikan kolom yang diperbarui ke dalam
+sel patch. Sel yang berisi `None` mempertahankan nilai tersimpan. Sel yang
+berisi `Some(Register.RNull)` menulis SQL NULL. Membalikkan changeset membalik
+urutan peristiwa dan menukar nilai baris lama dan baru.
+
+Aplikasi juga dapat mencatat pengukuran di `MetricRegistry` dari
+`core.database.sqlite.native.observability.registry`. Pengekspor `json_lines()`
+di modul saudara `exporter` merender satu objek JSON per metrik. Membaca
+`name`-nya sebagai string JSON memulihkan teks asli, termasuk tanda kutip, garis
+miring terbalik, karakter kontrol, dan Unicode.
+
+## Bagaimana INSERT mengalir (dari bawah ke atas) {#how-an-insert-flows-bottom-up}
+
+Untuk menambatkan "apa yang sebenarnya dilakukan mesin":
+
+1. **L7** menerima `db.execute("INSERT INTO t VALUES (1)")`. Gerbang
+   kapabilitas memeriksa bahwa koneksi adalah `CmWrite` atau `CmAdmin`.
+2. **L6** memperoleh tembolok pernyataan siap-pakai; jika SQL tidak ada di
+   tembolok, memanggil `compile(sql)` pada **L5**.
+3. **L5.lexer** menokenisasi `INSERT`, `INTO`, `t`, `VALUES`, `(`, `1`, `)`.
+4. **L5.parser** merakit `Stmt.Insert(InsertStmt { … })` ke dalam AST.
+5. **L5.resolver** mengikat `t` ke id tabel di tembolok skema, menyelesaikan
+   tipe kolom, menerapkan afinitas ke literal `1`.
+6. **L5.planner** memilih "jalur rowid" (tidak perlu indeks untuk penyisipan
+   nilai-literal tunggal) dan menghasilkan rencana kecil.
+7. **L5.codegen** memancarkan `Program` VDBE sekitar ~10 opcode:
+   `Init` / `Transaction(write)` / `Integer(1, r0)` / `MakeRecord(r0..r0, "i")` /
+   `Insert(cursor, key, payload)` / `Halt(0)`.
+8. **L6.bridge** menyemai kursor dari koneksi; **L4.interpreter** menjalankan
+   `step()` hingga `Done` atau `ExecError`.
+9. **L4.opcodes** yang menyentuh penyimpanan (`Insert`) memanggil ke dalam
+   **L3.cursor** `cursor.insert(key, payload)`.
+10. **L3.cursor** menemukan halaman yang tepat melalui b-tree, memanggil
+    **L3.balance** jika halaman akan meluap, dan menandai halaman kotor di
+    **L1.page_cache**.
+11. **L1.pager** mencatat halaman kotor ke **L1.journal** (bingkai WAL atau
+    halaman rollback) dan mengantrekan penulisan melalui kotak surat aktor.
+12. **L0.posix_vfs** menerima pemanggilan `pwrite` + `fsync` ketika transaksi
+    di-commit.
+13. **L4** mengembalikan `Done` ke **L6** yang menulis balik posisi kursor ke
+    koneksi.
+14. **L7** memetakan `Done` ke `Result.Ok(())`.
+
+Jika ada yang gagal di L1..L4, kesalahan naik ke atas sebagai `ExecError(code,
+msg)`, dibungkus oleh L6 sebagai `StmtError`, dan L7 memunculkannya sebagai
+`DbError.DbStmtError(_)` (atau salah satu varian yang lebih spesifik jika kode
+cocok dengan kelas yang sudah dikenal — `DbConstraint`, `DbBusy`, `DbReadonly`).
+
+## Strategi pengujian per lapisan {#testing-strategy-per-layer}
+
+| Lapisan | Smoke (typecheck-pass) | Run-test | Uji properti | Diferensial vs C-SQLite |
+|---------|-----------------------|----------|--------------|-------------------------|
+| L0 | ✓ (katalog per metode VFS) | ✓ `memdb_open_write_read.vr` | kerangka tersedia, belum ada harness | — |
+| L1 | ✓ | ✓ `page_roundtrip.vr` (halaman tunggal); multi-halaman diturunkan ke typecheck-pass (performa penerjemah) | vektor pemutaran-ulang jurnal | — |
+| L2 | ✓ (varint, afinitas, kolasi, …) | ✓ `varint_roundtrip.vr`, `crc32_vectors.vr` | bolak-balik varint | vektor byte terhadap C |
+| L3 | ✓ | — | kerangka tersedia | — |
+| L4 | ✓ (per opcode) | — | — | — |
+| L5 | ✓ (per fitur SQL) | — | — | `vcs/differential/sqlite/cross-impl/sql/` (4 berkas SQL saat ini) |
+| L6 | ✓ | — | — | — |
+| L7 | ✓ | — | — | — |
+
+### Membandingkan hasil yang diamati {#comparing-observed-results}
+
+Pembanding diferensial menerima dua nilai `RunResult` dan mode perbandingan.
+Baris persis mempertahankan urutan. Ekuivalensi himpunan-baris memungkinkan
+pengurutan ulang dan mensyaratkan multiplisitas yang sama untuk setiap baris.
+Perbandingan kelas-kesalahan mensyaratkan kedua eksekusi melaporkan kelas
+kesalahan yang diharapkan.
+
+Untuk perbandingan efek-samping, bangun observasi dengan `side_effect(changes,
+last_insert_rowid, pragmas_after)`. Setiap `pragma_state(name, value)` mencatat
+satu pengaturan yang diamati. Pembanding memeriksa kedua penghitung serta nama
+dan nilai yang diamati, termasuk observasi berulang. Mengubah satu pengaturan
+menghasilkan ketidakcocokan bahkan ketika jumlah observasi tetap sama.
+
+### Membangun pustaka {#building-the-library}
+
+Prakompilator pustaka standar memeriksa modul sumber yang dipilih dan menurunkan
+badan metode di bawah kebijakan VBC ketat. Referensi yang belum terselesaikan
+dalam metode pustaka harus diperbaiki di modul yang mendeklarasikan pemanggilan
+tersebut. Pemeriksaan semantik yang gagal mencegah penerbitan arsip pustaka.
+
+## Lihat juga {#see-also}
+
+- [`core.database`](./database) — gambaran umum tingkat tinggi, tingkat
+  kapabilitas, API publik.
+- [`core.database`](./database) — gambaran umum tingkat tinggi mengenai
+  permukaan kapabilitas yang diekspos mesin ini.
+- Pagar pembatas penamaan-katalog — pengujian CI yang menelusuri
+  `core/database/sqlite/native/` pada setiap eksekusi dan mencegah pembayangan
+  nama stdlib di dalam katalog (`Result`, `Maybe`, `List`, `Map`, `Set`,
+  `Bytes`, …).

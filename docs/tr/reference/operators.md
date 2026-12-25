@@ -1,0 +1,328 @@
+---
+sidebar_position: 3
+title: Operatörler
+description: "Eksiksiz operatör tablosu — öncelik, birleşme yönü, aşırı yükleme protokolü."
+locale: "tr"
+canonicalId: "reference/operators"
+canonicalSha256: "bebc81aaae2a6599"
+slug: "/tr/docs/reference/operators"
+---
+
+# Operatörler {#operators}
+
+Kategorilere göre Verum'daki her operatör; önceliği, birleşme yönü ve
+davranışını değiştirmek için aşırı yükleyeceğiniz protokol ile birlikte.
+
+## Öncelik tablosu {#precedence-table}
+
+**En sıkı** (ilk değerlendirilen) olandan **en gevşek** olana doğru.
+
+| Önc. | Operatörler                                                      | Birleşme yönü | Aşırı yükleme protokolü   |
+|-----:|------------------------------------------------------------------|---------------|---------------------------|
+| 1    | `.field`, `.method()`, `?.`, `[idx]`, `()`, `?`, `.await`        | sol           | —                         |
+| 2    | `-x`, `!x`, `~x`, `&x`, `&mut x`, `&checked x`, `&unsafe x`, `*x` | önek          | `Neg`, `Not`, `BitNot` / `Deref` |
+| 3    | `as` (tür dönüştürme)                                            | sol           | `From`, `Into`            |
+| 4    | `**` (üs)                                                        | sağ           | `Pow`                     |
+| 5    | `*`, `/`, `%`                                                    | sol           | `Mul`, `Div`, `Rem`       |
+| 6    | `+`, `-`                                                         | sol           | `Add`, `Sub`              |
+| 7    | `<<`, `>>`                                                       | sol           | `Shl`, `Shr`              |
+| 8    | `&` (bit düzeyinde VE)                                           | sol           | `BitAnd`                  |
+| 9    | `^` (bit düzeyinde XOR)                                          | sol           | `BitXor`                  |
+| 10   | `\|` (bit düzeyinde VEYA)                                        | sol           | `BitOr`                   |
+| 11   | `==`, `!=`, `<`, `<=`, `>`, `>=`, `in`, `is`                     | sol           | `Eq`, `Ord` / `PartialOrd`|
+| 12   | `&&` (mantıksal VE)                                              | sol           | kısa devre                |
+| 13   | `\|\|` (mantıksal VEYA)                                          | sol           | kısa devre                |
+| 14   | `??`, `..`, `..=`, `->` / `implies`, `=>`, `<->` / `iff`         | sağ           | —                         |
+| 15   | `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=` | sağ         | `AddAssign`, `SubAssign`, …|
+| 16   | `\|>` (boru hattı)                                               | sol           | —                         |
+
+**Daha küçük sayı = daha sıkı bağlanma.** `a + b * c` ifadesi
+`a + (b * c)` olarak ayrıştırılır; çünkü `*` (5), `+` (6) operatöründen
+daha sıkı bağlanır.
+
+**Üç bit düzeyinde operatör tek bir düzey değil, üç ayrı düzeydir** — C'deki
+gibi `&`, `^` operatöründen; `^` ise `|` operatöründen daha sıkıdır.
+Dolayısıyla `a | b & c` ifadesi `a | (b & c)` anlamına gelir ve
+`diff | a ^ b` ifadesi `diff | a` sonucuna XOR uygulamak yerine `a ^ b`
+sonucunu `diff` üzerinde biriktirir.
+
+**Karşılaştırma tek bir sol-birleşmeli düzeydir**, bu yüzden `a == b < c`
+ifadesi `(a == b) < c` şeklinde gruplanır. Zincirleme karşılaştırmalar
+ayrıştırılır ve ardından tür denetleyicisi tarafından reddedilir (bir
+`Bool` değerinin bir sayıyla karşılaştırılması); bunun yerine
+`a < b && b < c` yazın. `is` ve `in` de bu düzeyde yer alır.
+
+**Atama tüm sağ tarafı kapsar**: `x = a ?? b` ifadesi `x = (a ?? b)`
+şeklindedir. Yalnızca `|>` boru hattı daha gevşektir; bu nedenle
+`x = a |> f` ifadesi `(x = a) |> f` olarak gruplanır — değeri boruya
+aktarmak istiyorsanız parantez kullanın: `x = (a |> f)`.
+
+**Önek operatörler `as` operatöründen daha sıkı bağlanır**: `-a as Int`
+ifadesi `(-a) as Int` ve `-2 ** 2` ifadesi `(-2) ** 2` anlamına gelir.
+
+## Aşırı yüklenebilir operatörler {#overloadable-operators}
+
+Bir operatörün kendi türünüz üzerinde çalışması için listelenen protokolü
+uygulayın.
+
+| Operatör       | Protokol                 | Yöntem imzası                                         |
+|----------------|--------------------------|-------------------------------------------------------|
+| `a + b`        | `Add<Rhs = Self>`        | `fn add(self, rhs: Rhs) -> Self.Output`               |
+| `a - b`        | `Sub`                    | `fn sub(self, rhs: Rhs) -> Self.Output`               |
+| `a * b`        | `Mul`                    | `fn mul(self, rhs: Rhs) -> Self.Output`               |
+| `a / b`        | `Div`                    | `fn div(self, rhs: Rhs) -> Self.Output`               |
+| `a % b`        | `Rem`                    | `fn rem(self, rhs: Rhs) -> Self.Output`               |
+| `a ** b`       | `Pow`                    | `fn pow(self, rhs: Rhs) -> Self.Output`               |
+| `-a`           | `Neg`                    | `fn neg(self) -> Self.Output`                         |
+| `!a`           | `Not`                    | `fn not(self) -> Self.Output`                         |
+| `~a`           | `BitNot`                 | `fn not(self) -> Self.Output`                         |
+| `a & b`        | `BitAnd`                 | `fn bitand(self, rhs: Rhs) -> Self.Output`            |
+| `a \| b`       | `BitOr`                  | `fn bitor(self, rhs: Rhs) -> Self.Output`             |
+| `a ^ b`        | `BitXor`                 | `fn bitxor(self, rhs: Rhs) -> Self.Output`            |
+| `a << b`       | `Shl`                    | `fn shl(self, rhs: Rhs) -> Self.Output`               |
+| `a >> b`       | `Shr`                    | `fn shr(self, rhs: Rhs) -> Self.Output`               |
+| `a += b`       | `AddAssign`              | `fn add_assign(&mut self, rhs: Rhs)`                  |
+| `a -= b`       | `SubAssign`              | `fn sub_assign(&mut self, rhs: Rhs)`                  |
+| (benzer şekilde `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=` için) |  |  |
+| `a == b`       | `Eq`, `PartialEq`        | `fn eq(&self, other: &Self) -> Bool`                  |
+| `a < b`        | `Ord`, `PartialOrd`      | `cmp(&Self) -> Ordering` üzerinden                    |
+| `a[i]`         | `Index<Idx>`             | `fn index(&self, i: Idx) -> &Self.Output`             |
+| `a[i] = v`     | `IndexMut<Idx>`          | `fn index_mut(&mut self, i: Idx) -> &mut Self.Output` |
+| `*a`           | `Deref<Target = T>`      | `fn deref(&self) -> &Self.Target`                     |
+| `a()`          | `FnOnce` / `FnMut` / `Fn`| (kapanım protokolleri — aşağıya bakın)                |
+
+`T: Neg<Output = Int>` için, `value` değeri `T` türünde bir kayıt olsa bile
+`-value` bir `Int` döndürür. Kalıtılan bir `Neg` kısıtı da aynı sonuç
+türünü sağlar. `T` üzerindeki ayrı bir protokol kendi `Output` türünü
+bildirebilir.
+
+İçe aktarılan nominal ikili operatörler (`==`, `!=`, `<`, `<=`, `>`, `>=`,
+`-` ve `Ord.cmp` — `Device.CPU == Device.CPU`, `GPUBackend.Metal` ve genel
+varyant sarmalayıcıları gibi yalın ve uygulanmış toplam yapıcıları dâhil)
+hem Katman 0 hem de Katman 1 AOT genelinde işlenenin kanonik bildirici
+nominal sahibi üzerinden çözümlenir. Başka bir modüldeki aynı ada sahip bir
+tür, kardeş bir modülün operatör uygulamasını ele geçiremez.
+
+## Kapanım protokolleri {#closure-protocols}
+
+İşlev türleri üç biçimde gelir:
+
+- **`FnOnce`** — yakalanan değerleri tüketir; bir kez çağrılabilir.
+- **`FnMut`** — yakalananları değiştirebilir; birçok kez çağrılabilir.
+- **`Fn`** — yalnızca değişmez yakalamalara izin verir; birçok kez ve
+  yeniden girişli (re-entrant) olarak çağrılabilir.
+
+`FnMut: FnOnce` ve `Fn: FnMut: FnOnce` — daha yetenekli bir kapanım türü,
+daha az yetenekli olanı kapsar.
+
+## Aşırı yüklenemeyen operatörler {#non-overloadable-operators}
+
+Bu operatörlerin sabit anlam bilimi vardır:
+
+| Operatör  | Anlam                                                   |
+|-----------|---------------------------------------------------------|
+| `&&`      | Mantıksal VE, kısa devre (sol taraf false ise sağ taraf atlanır). |
+| `\|\|`    | Mantıksal VEYA, kısa devre.                             |
+| `=`       | Atama.                                                  |
+| `..`      | Hariç tutan aralık (exclusive range).                   |
+| `..=`     | Dâhil eden aralık (inclusive range).                    |
+| `?`       | `Result.Err` / `Maybe.None` yayılımı.                   |
+| `.await`  | Future askıya alma.                                     |
+| `is`      | Kalıp testi (`value is Pattern`, `x is Type`).          |
+| `as`      | Tür dönüştürme (`x as Int`, `&x as *mut T`).            |
+| `\|>`     | Boru — `a \|> f(args)` ifadesi `f(a, args)` biçimine açılır. |
+| `??`      | Null birleştirme — `a ?? b` = `a.unwrap_or(b)`.         |
+| `.`       | Alan / yöntem erişimi.                                  |
+| `?.`      | İsteğe bağlı zincirleme — `a?.b` = `a.and_then(\|x\| x.b)`. |
+| `..`      | Kalan / kayıt güncelleme (kalıplarda ve kayıt ifadelerinde). |
+| `@`       | Kalıp takma ad bağlaması; `x @ Pattern` `x`'i bağlar *ve* test eder. |
+| `->`      | İşlev türü / dönüş türü oku.                            |
+| `=>`      | Match kolu oku / kapanım / lambda.                      |
+
+## Aralık operatörleri {#range-operators}
+
+Her iki sınırlı operatör de bir `core.base.iterator.Range<T>` oluşturur.
+Değer, yinelemenin üst sınırı dâhil edip etmediğini kaydeder. `Range<Int>`
+kabul eden bir işlev her iki yazımı da alabilir.
+
+| İfade      | Üretilen değerler |
+|------------|-------------------|
+| `1..4`     | 1, 2, 3           |
+| `1..=4`    | 1, 2, 3, 4        |
+| `2..2`     | Boş               |
+
+Bir dilim indeksinde sınırların herhangi birini atlayabilirsiniz. Örneğin,
+`&bytes[1..]` 1 konumundan başlayan soneki ödünç alır ve `&bytes[0..=1]`
+ilk iki baytı ödünç alır. Bir aralığı yinelemek, öğe türü için bir yineleyici
+uygulaması gerektirir.
+
+## Tekli referans operatörleri {#unary-reference-operators}
+
+```verum
+&x              // Katman 0 yönetilen (CBGR 1.2–1.7 ns)
+&checked x      // Katman 1 derleyici tarafından kanıtlanmış (0 ns)
+&unsafe x       // Katman 2 programcı tarafından kanıtlanmış (0 ns), `unsafe` bloğu gerektirir
+&mut x          // değişebilir (mutable) referans
+&checked mut x
+&unsafe mut x
+*x              // referans çözme — &T/&checked T için güvenli; &unsafe T ve ham işaretçiler için güvensiz
+```
+
+Bkz. [language/references](/tr/docs/language/references).
+
+## Bileşik atama {#compound-assignment}
+
+`a += b` ifadesi `a = a + b` için sözdizimsel şekerdir, ancak uygulandığında
+derleyici geçici bir kopyadan kaçınarak `AddAssign` protokolünü çağırır:
+
+```verum
+let mut xs = [1, 2, 3];
+xs += 4;                        // xs.add_assign(4) olarak açılır
+```
+
+Her ikili aritmetik/bit düzeyinde operatörün bir `*Assign` karşılığı vardır.
+
+## `is` operatörü {#the-is-operator}
+
+```verum
+if value is Maybe.Some(x)    { ... }                 // kalıp testi, x'i bağlar
+while result is Pending()    { poll(); }             // döngü koşulu
+if x is not None             { use(x); }             // olumsuzlama
+```
+
+`is`, `==`/`<`/`>` ile aynı önceliğe sahiptir (düzey 11). Bir kalıp
+**testidir**; kalıp tarafından tanıtılan bağlamalar, erişilebilir oldukları
+yerde test ifadesinin dışındaki kapsama yayılır.
+
+:::note{title="`is` koruma koşulu almaz ve tür testi bir kalıptır"}
+
+**Kalıptan sonra koruma koşulu (guard) yazmak ayrıştırma hatasıdır.**
+`is P if cond` yoktur; `matches!(x, P if cond)` korumalı bir kola sahip
+bir `match` ifadesine dönüşür.
+
+    if v is Some2(n) if n > 0 { ... }
+    error<E018>: Parse error: unexpected keyword `if`, expected `{`
+
+**Tür testi bir ifade değil, bir KALIPTIR.** `let flag = value is Int;`
+reddedilir — "Pattern 'Int' is not a defined constant" — çünkü dilbilgisi
+`x is Type` biçimini kalıplar altına yerleştirir. Kalıp konumunda çalışır:
+
+    let v: Int = 7;
+    match v { x is Int => "Int", _ => "other" }     // "Int"
+
+Tür testi, değerin çalışma zamanı türünü bildirilen türle karşılaştırır.
+Bir tür adı dizesi indeksini bir varyant etiketiyle karşılaştırmaz.
+
+Bkz. [language/patterns](/tr/docs/language/patterns) ve
+[language/active-patterns](/tr/docs/language/active-patterns).
+
+:::
+
+## `as` operatörü {#the-as-operator}
+
+`as` ham bir yeniden yorumlama değil, bir **değer dönüşümü** gerçekleştirir:
+
+```verum
+let n: Int = 3.7 as Int;        // 3'e kırpar (Float.to_int üzerinden)
+let s: Int = "42" as Int;       // ayrıştırır — imkânsızsa derleme zamanında hata
+let p: &unsafe Byte = slice.as_ptr();
+let b: Byte = n as Byte;
+```
+
+`as`, uygulandığında `From`/`Into` protokolüne ya da ilkel türler için
+derleyici yerleşik dönüşümüne yönlendirir.
+
+## Boru `|>` ve yöntem borusu `|> .method()` {#pipe-and-method-pipe-method}
+
+```verum
+let sum =
+    list
+    |> .filter(|x| x > 0)
+    |> .map(|x| x * 2)
+    |> .sum();
+
+// şuna eşdeğerdir:
+let sum = list.filter(|x| x > 0).map(|x| x * 2).sum();
+```
+
+Sıradan işlevler için:
+
+```verum
+value |> transform(extra_arg)
+// şuna açılır:
+transform(value, extra_arg)
+```
+
+Yöntem borusu biçimi (`|> .method(args)`), zincirlenebilir boru hatları
+için dilbilgisi düzeyinde sözdizimsel şekerdir; bkz.
+[language/syntax](/tr/docs/language/syntax).
+
+## İsteğe bağlı zincirleme `?.` {#optional-chaining}
+
+*Şuna eşdeğerdir:*
+
+| | |
+|---|---|
+| `user?.address?.city?.name` | herhangi bir adım None ise `Maybe.None` döndürür |
+| `user.and_then(\|u\| u.address)` |  |
+| `.and_then(\|a\| a.city)` |  |
+| `.and_then(\|c\| c.name)` |  |
+
+Her `?.method()` çağrısı `Maybe.None` durumunda kısa devre yapar; sonuç
+türü `Maybe<Final>` olur.
+
+## Null birleştirme `??` {#null-coalesce}
+
+```verum
+let name = preferred ?? default ?? "anonymous";
+// preferred ve default Maybe<Text> türündedir; "anonymous" son yedek değerdir
+```
+
+`a ?? b`, `a.is_some()` doğruysa `a.unwrap()` döndürür, aksi hâlde `b`
+döndürür. Sol birleşmeli olarak zincirlenir.
+
+## Hata yayılımı `?` {#error-propagation}
+
+```verum
+fn load() -> Result<Config, Error> {
+    let text = read_file(path)?;                     // IoError → Error yayılımı
+    let cfg  = parse(&text)?;                        // ParseError → Error yayılımı
+    Result.Ok(cfg)
+}
+```
+
+`?` sonek operatörüdür. `Result.Ok(v)` üzerinde `v` olarak değerlendirilir;
+`Result.Err(e)` üzerinde `Result.Err(From.from(e))` ile erken döner ve iç
+hata türünü `From` üzerinden dönüştürür.
+
+`Maybe` üzerinde de çalışır:
+
+```verum
+fn first(xs: &List<Int>) -> Maybe<Int> {
+    let head = xs.first()?;                          // None yayılır
+    Maybe.Some(*head * 2)
+}
+```
+
+## Öncelik örnekleri {#precedence-examples}
+
+```verum
+a + b * c == b * c + a          // ayrıştırma: ((a + (b * c)) == ((b * c) + a))
+let v = x ?? y |> .foo();       // ayrıştırma: let v = (x ?? y) |> .foo();
+a && b || c                     // ayrıştırma: ((a && b) || c)
+match x is Some(v) && v > 0 { ... }   // ayrıştırma: match (x is Some(v) && v > 0)
+-x.y                             // ayrıştırma: -(x.y)
+```
+
+Belirsiz görünen kodlarda parantez kullanın.
+
+## Ayrıca bkz. {#see-also}
+
+- **[Sözdizimi](/tr/docs/language/syntax)** — operatörlerin dilbilgisine
+  nasıl yerleştiği.
+- **[Protokoller](/tr/docs/language/protocols)** — `Add`, `Ord`,
+  `Display`, …
+- **[Kalıplar](/tr/docs/language/patterns)** — `is` kalıp testi.
+- **[Hata Yönetimi](/tr/docs/language/error-handling)** — bağlam içinde `?`.
+- **[Referanslar](/tr/docs/language/references)** — `&T` / `&checked T`
+  / `&unsafe T`.

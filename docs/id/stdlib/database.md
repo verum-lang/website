@@ -1,0 +1,1059 @@
+---
+title: 'core.database — Kerangka kerja basis data Spindle & SQLite bawaan ("loom")'
+description: 'Spindle — kerangka kerja basis data multi-backend terpadu Verum (SQLite, PostgreSQL, MySQL) dengan protokol netral-vendor, transaksi affine, pooling, dan mesin SQLite tertanam murni-Verum ("loom").'
+status: partial
+locale: "id"
+canonicalId: "stdlib/database"
+canonicalSha256: "1dc3260477b50dc3"
+slug: "/id/docs/stdlib/database"
+---
+
+# `core.database` — Kerangka kerja basis data Spindle {#core-database-spindle-database-framework}
+
+`core.database` adalah **Spindle**, kerangka kerja basis data multi-backend
+terpadu milik Verum. Modul ini mengatur protokol netral-vendor dan tiga backend
+basis data murni-Verum di bawah satu namespace:
+
+| Modul | Peran | Panduan khusus |
+|---|---|---|
+| `core.database.common` | Protokol netral-vendor (`Adapter`, `Connection`, `Transaction` affine, `Pool<Mode>`, `Row`, `Params`, `PreparedQuery<R, P>`, `DbError`, `RetryPolicy`, `Capability`) | Dibahas di bawah |
+| `core.database.sqlite` | Mesin SQLite 3.x tertanam murni-Verum (nama sandi **loom**, di bawah `core.database.sqlite.native`) | [Loom — pendalaman mesin SQLite](./database-sqlite-architecture) |
+| `core.database.postgres` | Driver protokol wire PostgreSQL v3 murni-Verum (tanpa `libpq`) | [`core.database.postgres`](./database-postgres) |
+| `core.database.mysql` | Driver protokol biner MySQL 8 murni-Verum (tanpa `libmysqlclient`) | [`core.database.mysql`](./database-mysql) |
+
+Halaman ini mendokumentasikan baik abstraksi lintas-backend **Spindle**
+(pool koneksi, handle kapabilitas, percobaan ulang, migrasi, dan paritas
+lintas-vendor) maupun API mesin tertanam **loom** (`core.database.sqlite.native`).
+
+## Mesin SQLite tertanam ("loom") {#embedded-sqlite-engine-loom}
+
+`core.database.sqlite.native` — nama sandi **loom** — adalah implementasi
+ulang SQLite 3.x murni-Verum di dalam Spindle. Mesin ini dikirim tanpa kode C
+sama sekali; setiap lapisan mulai dari sistem berkas virtual hingga interpreter
+VDBE adalah Verum, menggunakan alokator arena stdlib, runtime asinkron, dan
+pohon pengawasan (supervision tree) untuk orkestrasi.
+
+loom hadir karena implementasi C SQLite mengasumsikan dunia proses-tunggal
+ala POSIX — menanamkannya di dalam runtime Verum memberi kita:
+
+- **Konkurensi terstruktur.** Pager adalah aktor yang diawasi oleh pohon
+  pengawas stdlib; tugas checkpointer, penulis WAL, dan kursor berjalan di bawah
+  mekanisme masa hidup yang sama seperti subsistem Verum lainnya.
+- **Cache halaman berbasis arena.** Halaman berada di dalam arena CBGR
+  (referensi generasional berbasis kapabilitas) dengan tag epoch generasional,
+  sehingga kursor liar yang melewati restart pager gagal dengan aman alih-alih
+  mengembalikan byte usang.
+- **Invarian yang diperiksa mesin.** Keseimbangan B-tree, checksum header WAL,
+  dan konsistensi slot halaman membawa kontrak `@verify` yang diselesaikan
+  oleh lapisan SMT pada waktu build.
+- **Kemampuan uji.** `MockVfs` dengan injeksi kesalahan berada pada
+  `VfsProtocol` yang sama dengan `PosixVfs` produksi, sehingga pengujian
+  simulasi deterministik (DST) terhadap SQLite nyata menjadi mode pengujian
+  kelas satu.
+
+## Arsitektur {#architecture}
+
+Basis kode ini dilapiskan dari atas ke bawah menjadi delapan strata (L0 — VFS
+hingga L7 — API publik) dengan satu aturan: setiap lapisan hanya bergantung
+pada lapisan di bawahnya. Pendalaman di
+[`Loom — pendalaman mesin SQLite`](./database-sqlite-architecture)
+membahas setiap lapisan secara terpisah; diagram di bawah ini adalah gambaran
+umumnya.
+
+```mermaid
+flowchart TD
+    L7[L7 API: Database, PreparedStatement, DbError]
+    L6[L6 Sesi: Connection, SchemaCache, TxMode]
+    L5[L5 SQL: lexer, parser, resolver, planner, codegen]
+    L4[L4 VDBE: VM bytecode SSA-register, 89 opcode]
+    L3[L3 B-tree: kursor, tata letak halaman, keseimbangan]
+    L2[L2 Rekaman: varint, afinitas tipe, kolasi]
+    L1[L1 Pager: aktor, cache halaman, WAL + jurnal rollback]
+    L0[L0 VFS: VfsProtocol, MemDbVfs, PosixVfs, MockVfs]
+    L7 --> L6 --> L5 --> L4 --> L3 --> L2 --> L1 --> L0
+```
+
+Sumbu ortogonal:
+
+| Sumbu | Fokus |
+|------|---------|
+| **S** — Pengawasan | Pohon pengawas atas pager + checkpointer; propagasi kegagalan melalui `core.runtime.supervisor` |
+| **O** — Observabilitas | Span `core.tracing` di sekitar setiap lapisan; penghitung / histogram `core.metrics` |
+| **V** — Verifikasi | Penyempurnaan `@verify` + invarian B-tree / WAL yang diselesaikan oleh SMT |
+| **T** — Pengujian | DST, fuzz (`vcs/fuzz/sqlite/`), diferensial terhadap C-SQLite |
+
+## Penggunaan ulang stdlib {#stdlib-reuse}
+
+loom secara eksplisit *bukan* silo yang berdiri sendiri. Mesin ini menggunakan:
+
+| Primitif stdlib | Lokasi penggunaan |
+|------------------|-------|
+| `core.encoding.varint` | Pengodean varint SQLite (header rekaman, rowid) |
+| `core.collections.{btree, map}` | Peta terurut dalam memori (tabel sementara, pengurut) |
+| `core.collections.list`, `core.collections.map` | Buffer halaman yang dimiliki dan pencarian nomor halaman di cache pager |
+| `core.async.{nursery, channel}` | Kotak surat aktor pager + pekerja checkpointer |
+| `core.runtime.supervisor` | Pengawasan pager + checkpointer |
+| `core.tracing`, `core.metrics` | Observabilitas |
+| `core.sys.locking`, `core.sys.durability` | I/O platform, kunci POSIX, `fsync` / `fdatasync` |
+
+## Membuka basis data {#opening-a-database}
+
+`Database.from_connection(connection)` mengambil kepemilikan atas `SqliteNativeConnection`
+yang terbuka, dengan tetap mempertahankan mode aksesnya dan transaksi apa pun
+yang sedang aktif.
+
+```verum
+mount core.database.sqlite.native.l7_api.{Database, SqliteApiDbError,
+    open_memory_db, open_admin};
+mount core.database.sqlite.native.l6_session.{ConnectionMode};
+
+fn example() -> Result<(), SqliteApiDbError> {
+    // Tiga tingkat kapabilitas — baca-saja / baca-tulis / admin (DDL).
+    // DDL (`CREATE TABLE`) memerlukan `open_admin()` (`ConnectionMode.CmAdmin`).
+    let mut db: Database = open_admin()?;
+
+    db.execute(&"CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL)".into())?;
+    db.execute(&"INSERT INTO users (id, name) VALUES (1, 'alice'), (2, 'bob')".into())?;
+
+    let rows = db.query_all(&"SELECT id, name FROM users ORDER BY id".into())?;
+    for row in rows.iter() {
+        let _id = row[0].as_int();
+        let _name = row[1].as_text();
+    }
+    Ok(())
+}
+```
+
+### Tingkat kapabilitas {#capability-levels}
+
+| Mode | Dapat SELECT | Dapat INSERT / UPDATE / DELETE | Dapat CREATE / DROP / ALTER |
+|------|------------|------------------------------|---------------------------|
+| `ConnectionMode.CmRead` | Ya | — | — |
+| `ConnectionMode.CmWrite` | Ya | Ya | — |
+| `ConnectionMode.CmAdmin` | Ya | Ya | Ya |
+
+Mencoba operasi di atas kapabilitas Anda akan gagal cepat dengan
+`SqliteApiDbError.DbReadonly` atau `SqliteApiDbError.DbAuthDenied` — dimunculkan
+*sebelum* pernyataan mencapai VDBE, sehingga tidak ada efek parsial yang dapat bocor.
+
+## L7 — API publik {#l7-public-api}
+
+```verum
+public type Database is { conn: SqliteNativeConnection };
+
+implement Database {
+    public fn prepare(&self, sql: &Text) -> Result<PreparedStatement, SqliteApiDbError>;
+    public fn execute(&mut self, sql: &Text) -> Result<(), SqliteApiDbError>;
+    public fn query_first_row(&mut self, sql: &Text) -> Result<List<Register>, SqliteApiDbError>;
+    public fn query_all(&mut self, sql: &Text) -> Result<List<List<Register>>, SqliteApiDbError>;
+
+    // Handle transaksi affine — lihat bagian Transaksi di bawah.
+    public fn begin_tx(&mut self)           -> Result<SqliteTransaction, SqliteApiDbError>;
+    public fn begin_tx_immediate(&mut self) -> Result<SqliteTransaction, SqliteApiDbError>;
+    public fn begin_tx_exclusive(&mut self) -> Result<SqliteTransaction, SqliteApiDbError>;
+    public fn commit_tx(&mut self, tx: SqliteTransaction)   -> Result<(), SqliteApiDbError>;
+    public fn rollback_tx(&mut self, tx: SqliteTransaction) -> Result<(), SqliteApiDbError>;
+    public fn with_transaction<W: SqliteTransactionWork>(
+        self, work: W,
+    ) -> (Database, Result<W.Output, SqliteApiDbError>);
+    public fn with_transaction_immediate<W: SqliteTransactionWork>(
+        self, work: W,
+    ) -> (Database, Result<W.Output, SqliteApiDbError>);
+
+    public fn close(self);                                        // konsumsi affine
+}
+```
+
+### `Transaction` affine {#affine-transaction}
+
+`SqliteTransaction` dideklarasikan `affine`: ia mengizinkan **paling banyak satu
+penggunaan yang mengonsumsi**. Deklarasi ini tidak mewajibkan konsumsi sebelum
+keluar dari cakupan. `linear` atau `@must_consume` menyatakan kewajiban konsumsi
+lokal yang lebih kuat; handle transaksi ini tidak memiliki keduanya. Lihat
+[linearitas](/id/docs/language/linearity).
+
+Pemanggil harus menyelesaikan transaksi yang dibuka secara manual secara eksplisit
+dengan `commit_tx` atau `rollback_tx` dan menangani galat yang dikembalikan. Ini
+adalah persyaratan penggunaan API, bukan jaminan yang disimpulkan dari `affine`.
+Pengembalian dini, panik, atau pembatalan dapat melewati pemanggilan terminal.
+Rollback otomatis dan pembersihan sumber daya pada jalur tersebut belum
+dibuktikan untuk kedua backend eksekusi. Mengonsumsi token juga tidak
+membuktikan bahwa operasi basis data berhasil: pemanggilan terminal dapat
+mengembalikan galat setelah mengambil kepemilikan.
+
+```verum
+public type affine SqliteTransaction is {
+    started_at_depth: Int,    // snapshot kedalaman-tx untuk pemeriksaan kewajaran
+    kind: TxKind,             // Deferred / Immediate / Exclusive
+};
+
+public type TxKind is TkDeferred | TkImmediate | TkExclusive;
+```
+
+Pertahanan berlapis: `commit_tx` memeriksa kedalaman-tx koneksi
+(yang digerakkan oleh setiap padanan `ReadyForQuery` di sisi server) dan
+menolak berjalan jika ada savepoint yang dibiarkan menggantung — memunculkan
+`DbMisuse(...)` alih-alih merusak status transaksi.
+
+### Transaksi bercakupan (scoped) {#scoped-transactions}
+
+`Database.with_transaction(work)` mengambil kepemilikan atas koneksi yang
+terbuka dan mengembalikannya bersama hasilnya. Metode ini memulai transaksi
+tertangguh (deferred). `with_transaction_immediate(work)` memulai transaksi
+segera (immediate). Jika sebuah transaksi sudah terbuka, pemanggil menerima
+koneksi yang sama dan galat `DbMisuse`. Transaksi yang sebelumnya terbuka tetap
+aktif.
+
+Implementasikan `SqliteTransactionWork`, deklarasikan tipe asosiasi `Output`-nya,
+dan implementasikan `run(self, session: SqliteTransactionSession) -> Result<Self.Output, SqliteApiDbError>`.
+Hasilnya dapat membawa data yang dimiliki atau referensi yang diberikan oleh
+pemanggil yang hidup lebih lama dari transaksi.
+
+Selama `run`, `session.execute(&sql)` mengeksekusi SQL pada koneksi asli.
+`session.query_all(&sql)` membaca baris yang dimiliki, dan `session.inspect(observer)`
+meminjamkan basis data ke pengamat sinkron yang mengembalikan
+`Result<(), SqliteApiDbError>`. Operasi yang melingkupinya memiliki kendali
+transaksi. Mengeluarkan `BEGIN`, `COMMIT`, `ROLLBACK`, `SAVEPOINT`, atau `RELEASE`
+melalui `session.execute` akan mengembalikan `DbMisuse`.
+
+Sesi transaksi ditutup sebelum koneksi dikembalikan. Sesi yang dipertahankan
+akan mengembalikan `DbMisuse` pada penggunaan berikutnya. Hasil `Ok` melakukan
+commit terhadap baris yang diubah. Galat commit dikembalikan ke pemanggil. Hasil
+`Err` melakukan rollback terhadap perubahan baris dan mempertahankan galat dari
+operasi. Perubahan skema seperti `CREATE TABLE` tetap bertahan melewati rollback
+di katalog dalam memori milik koneksi native.
+
+Callback berikut membuat sebuah tabel dan menulis sebuah pembayaran. Pemanggil
+menggunakan koneksi yang dikembalikan untuk membaca jumlah sebesar `41` yang
+telah di-commit.
+
+```verum
+mount core.base.result.Result;
+mount core.database.sqlite.native.l4_vdbe.register.Register;
+mount core.database.sqlite.native.l7_api.{
+    SqliteApiDbError, SqliteTransactionSession, SqliteTransactionWork, open_admin,
+};
+
+const CREATE_PAYMENT: Text = "CREATE TABLE payment (amount INTEGER)";
+const READ_PAYMENT: Text = "SELECT amount FROM payment";
+
+type AddPayment is {};
+implement SqliteTransactionWork for AddPayment {
+    type Output = ();
+    fn run(self, session: SqliteTransactionSession) -> Result<(), SqliteApiDbError> {
+        session.execute(&CREATE_PAYMENT)?;
+        session.execute(&"INSERT INTO payment VALUES (41)")
+    }
+}
+
+fn payment_total() -> Result<Int, SqliteApiDbError> {
+    let db = open_admin()?;
+    let (mut committed, result) = db.with_transaction(AddPayment {});
+    result?;
+    let rows = committed.query_all(&READ_PAYMENT)?;
+    if rows.len() == 1 && rows[0].len() == 1 {
+        match rows[0][0] { Register.RInt(n) => Result.Ok(n), _ => Result.Ok(0) }
+    } else { Result.Ok(0) }
+}
+```
+
+### Pencadangan daring (online backup) {#online-backup}
+
+`backup_to_path_in_one_go` menyalin halaman SQLite yang sudah di-commit, menutup
+tujuan, dan membuka ulang berkas yang telah selesai. Fungsi ini mengembalikan
+`Database` yang terbuka atau galat dari penyalinan, finalisasi, penutupan, atau
+pembukaan ulang.
+
+```verum
+mount core.base.result.Result;
+mount core.database.sqlite.native.l7_api.backup.backup_to_path_in_one_go;
+mount core.database.sqlite.native.l7_api.database.{Database, SqliteApiDbError};
+
+fn snapshot_to(source: &Database, path: &Text) -> Result<(), SqliteApiDbError> {
+    let snapshot = backup_to_path_in_one_go(source, path)?;
+    snapshot.close();
+    Result.Ok(())
+}
+```
+
+Untuk penyalinan terbatas, `backup_init_to_path(&source, path)` membuka tujuan.
+`backup_init_into(&source, destination)` menerima basis data yang sudah ada dan
+dapat ditulisi. `BackupSession` affine yang dikembalikan memiliki tujuan tersebut.
+Teruskan koneksi sumber yang sama ke setiap `backup_step`. Gunakan `from_n_pages(n)`
+untuk meminta satu batch. Nilai nol meminta tidak ada pekerjaan dan nilai negatif
+meminta semua halaman yang tersisa. `session.page_count()` dan
+`session.remaining()` melaporkan kemajuan dalam satuan halaman.
+
+Langkah akhir yang berhasil akan menulis halaman yang dipersiapkan, mengubah
+ukuran tujuan agar sesuai dengan batas sumber, memeriksa ukuran fisiknya, dan
+menerapkan kebijakan sinkronisasi yang dikonfigurasi pada tujuan. Langkah tersebut
+mengembalikan `BoDone` setelah operasi-operasi itu. Kegagalan I/O mengembalikan
+`BoFailed`. `backup_finish` dan `backup_abandon` keduanya memindahkan tujuan
+yang dimiliki ke pemanggil. Sesi yang terinterupsi dapat berisi halaman parsial.
+Berkasnya tetap terkunci secara eksklusif sampai tujuan yang dikembalikan
+ditutup. `Database.close()` membilas halaman yang tertunda dan melepaskan handle
+yang mendasarinya. Fungsi ini mengembalikan unit. Kegagalan I/O selama finalisasi
+dapat meninggalkan tujuan dalam keadaan tertulis sebagian.
+
+Pembantu pembukaan berkas menggunakan halaman 4096-byte. Sumber harus
+menggunakan penjurnalan rollback dan ukuran halaman header-nya harus sesuai
+dengan pager. Gunakan nama jalur yang sama dengan yang digunakan SQLite untuk
+setiap basis data dan jurnalnya. Satu batch memegang kunci SQLite bersama pada
+sumber. Di antara batch, jumlah halaman yang berubah atau penghitung perubahan
+header SQLite memulai ulang penyalinan, termasuk commit yang mempertahankan
+ukuran berkas tetap sama. Tujuan memegang kunci SQLite eksklusif sejak inisialisasi
+hingga sinkronisasi akhir. Kunci yang bertentangan, transaksi sumber yang aktif,
+atau pager kotor mengembalikan `DbBusy` saat inisialisasi.
+
+Operasi ini menolak sumber atau tujuan yang memiliki berkas `-journal` atau
+`-wal` berdampingan, termasuk jurnal yang tertinggal setelah crash. Selesaikan
+pemulihan dengan SQLite sebelum menyalin. Sumber WAL dan perubahan SQL yang
+disimpan dalam katalog dalam memori atau penyimpanan baris milik koneksi juga
+mengembalikan `DbUnsupported`. Penyalinan dengan sumber dan tujuan berupa berkas
+yang sama mengembalikan `DbMisuse`.
+
+### Hook tingkat koneksi {#connection-level-hooks}
+
+Delapan permukaan observasi (`commit` / `rollback` / `update` /
+`pre_update` / `authorizer` / `busy` / `progress` / `trace`) dihubungkan
+melalui fungsi bebas di `core.database.sqlite.native.l7_api` (`set_commit_hook`,
+`set_rollback_hook`, `set_update_hook`, `set_pre_update_hook`, `set_authorizer`,
+`set_busy_handler`, `set_progress_handler`, `set_trace_hook`). Pelanggan terakhir menang.
+
+```verum
+mount core.database.sqlite.native.ext.hooks.{CommitHook, CommitDecision, CdAllow};
+mount core.database.sqlite.native.l7_api.set_commit_hook;
+
+implement CommitHook for MyAuditLog {
+    fn on_commit(&mut self) -> CommitDecision { /* ... */ CdAllow }
+}
+
+set_commit_hook(&mut db, Heap.new(MyAuditLog.default()));
+```
+
+`commit_hook` dipicu *sebelum* koneksi memfinalisasi COMMIT;
+`CdAbort(msg)` mengubahnya menjadi ROLLBACK paksa. Update-hook
+dipicu dari opcode L4 VDBE Insert / Update / Delete — log mutasi
+ditangkap per eksekusi program dan diputar ulang oleh jembatan writeback L6
+sehingga pelanggan melihat tuple `(op, schema, table, rowid)` untuk setiap mutasi
+baris yang di-commit.
+
+### Permukaan PRAGMA bertipe {#typed-pragma-surface}
+
+`db.execute("PRAGMA cache_size = 1000")` mentah berfungsi tetapi kehilangan
+keamanan tipe — nama yang salah ketik (`cach_size`) secara diam-diam tidak
+melakukan apa-apa di SQLite C. Permukaan bertipe menggunakan enum `PragmaKind`
+sehingga salah eja menjadi *galat kompilasi*:
+
+```verum
+mount core.database.sqlite.native.l7_api.{pragma_get_int, pragma_set_int};
+mount core.database.sqlite.native.pragmas.registry.{PCacheSize, PJournalMode};
+
+let n = pragma_get_int(&mut db, PCacheSize)?;        // -> Int64
+pragma_set_int(&mut db, PCacheSize, 4000)?;
+```
+
+Permukaan generik (`pragma_get` / `pragma_set`) mengembalikan / menerima
+`PragmaValue { PvNull | PvInt(Int64) | PvText(Text) | PvBool(Bool) }`
+bagi pemanggil yang perlu menyimpan nilai secara abstrak (driver CLI,
+REPL, pemutaran ulang log audit).
+
+`pragmas.dispatch.execute` juga menerima `PragmaConfig` dalam memori.
+Fungsi ini menyelesaikan nama tanpa membedakan huruf besar/kecil dan menerima
+baik register yang ditetapkan maupun argumen dalam tanda kurung. Membaca
+`pragma_list` mengembalikan nama-nama dalam katalog yang sama yang digunakan
+untuk pencarian. Nilai yang tidak valid mengembalikan `PrError` dan mempertahankan
+pengaturan sebelumnya. Sebagai contoh, `page_size` menerima pangkat dua dari
+512 hingga 65536. Operasi yang memerlukan data halaman atau skema, termasuk
+`integrity_check`, mengembalikan `PrError` pada titik masuk ini.
+
+### I/O BLOB inkremental {#incremental-blob-i-o}
+
+Membuka handle pada sel BLOB atau TEXT di dalam tabel rowid. Pembacaan menyalin
+rentang byte yang diminta. Penulisan mempertahankan tipe penyimpanan dan panjang
+byte aslinya. Penulisan TEXT yang akan menghasilkan UTF-8 tidak valid
+mengembalikan `DbDataTypeMismatch` dan membiarkan sel tetap utuh.
+
+```verum
+mount core.database.sqlite.native.l7_api.database.{Database, SqliteApiDbError};
+mount core.database.sqlite.native.l7_api.blob.{blob_open, blob_write, blob_close};
+
+fn replace_first_byte(db: &mut Database, rowid: Int64, value: Byte) -> Result<(), SqliteApiDbError> {
+    let handle = blob_open(db, &"main", &"docs", &"body", rowid, true)?;
+    let written = blob_write(db, handle, 0, &[value]);
+    blob_close(db, handle)?;
+    written
+}
+```
+
+`blob_bytes` mengembalikan ukuran yang tercatat saat pembukaan. Operasi kosong
+memeriksa handle, offset, dan izin tulis. `blob_reopen` yang gagal akan
+membatalkan validitas handle. Penyimpanan baris native mengidentifikasi baris
+berdasarkan posisi, jadi tutup handle sebelum menghapus atau mengurutkan ulang
+baris di dalam tabel.
+
+### Penembolokan ID pernyataan terkompilasi {#caching-compiled-statement-ids}
+
+Modul `core.database.sqlite.native.stmt_cache.cache` menyediakan
+`StatementCache<P>` bagi pemanggil yang menetapkan ID bilangan bulat ke
+pernyataan terkompilasi. Buat dengan `cache_new(capacity, lru())`, `lfu()`, atau
+`fifo()` dari modul sejawat `policy`. Cache memiliki kebijakan yang diberikan.
+Untuk memilih kebijakan pada waktu jalan, teruskan `borrow_policy(policy)` dengan
+`&dyn EvictionPolicy` yang aktif.
+
+`insert` dan `lookup` menerima teks SQL dan cap waktu monotonik dalam nanodetik.
+Hit memperbarui cap waktu entri dan jumlah penggunaan ulangnya. Menyisipkan kunci
+yang setara akan menggantikan ID programnya dan mencatat penggunaan ulang. LRU
+menggusur cap waktu tertua. LFU menggusur entri yang paling jarang digunakan dan
+memecah seri berdasarkan cap waktu. FIFO memilih berdasarkan urutan penyisipan.
+Kebijakan kustom dapat memeriksa `evictable()`, `use_count()`, dan
+`last_used_ns()` pada setiap kandidat. Cache yang penuh mengembalikan `CeNoSpace`
+jika kebijakan menolak menggusur atau memilih entri yang disematkan atau di luar
+rentang.
+
+`pin` melindungi entri dari penggusuran dan `clear_unpinned()`.
+`stats_snapshot()` melaporkan hit, miss, penggusuran, jumlah yang disematkan,
+dan kapasitas. `CacheKey.positional_parameter_count()` dan
+`named_parameter_count()` melaporkan kemunculan placeholder anonim dan parameter
+bernama yang berbeda.
+
+### Membaca posting FTS5 {#reading-fts5-postings}
+
+Modul `core.database.sqlite.native.fts5.index` menerima kemunculan melalui
+`InvertedIndex.add_posting(term, posting(rowid, column, position))`. `flush()`
+memindahkan kamus istilah saat ini ke dalam segmen L0. `lookup(&term)` berikutnya
+menggabungkan kemunculan yang cocok dari setiap segmen dan buffer langsung dalam
+urutan menaik ID baris, kolom, dan posisi token. `PostingList.get(index)`
+mengembalikan kemunculan opsional dengan ketiga koordinat tersebut.
+`term_frequency()` menghitung kemunculan dan `unique_rowids()` menghitung ID
+baris bertanda yang berbeda.
+
+### Fasad adaptor Spindle {#spindle-adapter-façade}
+
+`core.database.sqlite.SqliteConnection` mengadaptasi handle transaksi eksplisit,
+pencadangan, hook, PRAGMA, dan operasi blob ke `core.database.common.error.DbError`.
+Gunakan `begin_tx`, `commit_tx`, dan `rollback_tx` pada adaptor. Gunakan
+`core.database.sqlite.native.l7_api.Database` untuk pekerjaan transaksi
+bercakupan.
+
+### Pool koneksi dan pelepasan {#connection-pools-and-release}
+
+`SqlitePool`, `PgPool`, dan `MysqlPool` memiliki konfigurasi adaptornya masing-masing.
+`launch` memvalidasi batas dan membuka jumlah minimum koneksi yang dikonfigurasi.
+Nilai minimum nol menunda percobaan koneksi pertama hingga `acquire`. Ketika
+adaptor mengembalikan galat pembukaan, pool meneruskannya ke pemanggil.
+`ConnectionPool<C>` kustom menerima pabrik sinkron.
+
+`acquire` yang berhasil mengembalikan `PooledConnection<C>` affine dengan ID
+checkout baru. Koneksi dan arenanya bergerak bersama. Mengembalikan checkout
+yang sehat membuat koneksi yang sama tersedia untuk digunakan ulang, termasuk
+perubahan yang dibuat melalui `conn_mut()`.
+
+Kedua metode pelepasan mengonsumsi checkout. Pilih disposisinya pada setiap
+jalur pengembalian, termasuk galat.
+
+| Pemanggilan | Perilaku setelah memperoleh kunci pool | Batasan |
+|---|---|---|
+| `release_healthy()` | Mereset arena koneksi, mengantrekan ulang koneksi dan arena, mengurangi hitungan checkout, lalu memberi tahu penunggu. | Pemanggil memberikan putusan sehat; pemanggilan ini tidak melakukan pemeriksaan kesehatan. |
+| `release_discard(reason)` | Menghancurkan arena, melepaskan nilai koneksi, mengurangi hitungan checkout, lalu memberi tahu penunggu. | Tidak ada pemanggilan penutupan vendor eksplisit; membuang nilai tidak membuktikan bahwa sumber daya yang mendasarinya telah ditutup. |
+
+Kedua metode mengembalikan `()`. Kunci yang teracuni mencegah antrean dan
+penghitung diperbarui. Keluar dari cakupan, panik, dan pembatalan dapat
+meninggalkan checkout dalam keadaan tertunda. Hentikan akuisisi baru sebelum
+memanggil `drain`. Metode ini menunggu checkout yang tertunda hingga tenggat
+waktu dan menghancurkan arena koneksi yang menganggur. Pembersihan koneksi
+vendor bergantung pada tipe koneksi.
+
+`pool.stats()` mengembalikan `PoolStatsSnapshot`. Bidang `idle`-nya menghitung
+koneksi yang diparkir. `in_use` menghitung koneksi yang sedang di-checkout dan
+reservasi yang pabriknya masih membuka koneksi. `total` adalah jumlah keduanya.
+`total_acquired` menghitung checkout yang berhasil, `total_timeouts` menghitung
+habis waktu akuisisi, dan `total_errors` menghitung pemanggilan pabrik yang
+gagal. Setiap pelepasan sehat menaikkan `total_arena_resets`. Kunci pool yang
+teracuni menghasilkan snapshot dengan ketujuh bidang bernilai nol. [Pool koneksi](https://github.com/verum-lang/verum/blob/main/core/database/common/pool_impl.vr)
+
+`core.database.common.pool.PoolHandle<C>` adalah representasi protokol affine
+yang terpisah. Tipe ini menyediakan konstruktor dan pengakses, tetapi tidak
+memiliki implementasi `release`, `with_connection`, atau `Drop`. Tipe ini bukan
+handle konkret yang dikembalikan oleh pool sinkron tersebut.
+
+Pool PostgreSQL dan MySQL asinkron menggunakan penjaga affine yang berbeda:
+`AsyncPgPoolGuard` dan `AsyncMysqlPoolGuard`. `release().await` eksplisit mereka
+mencoba pengiriman saluran; tubuh `Drop` yang dideklarasikan mencoba `try_send`
+non-pemblokiran. Keduanya membuang hasil pengiriman, dan tidak satu pun menerima
+putusan sehat atau buang. Implementasi ini tidak membuktikan pengembalian yang
+berhasil atau ketepatan waktu destruktor di seluruh eksekusi interpreter dan
+native, khususnya saat panik atau pembatalan. Lihat jalur pelepasan di
+`core/database/common/pool_impl.vr`,
+`core/database/postgres/async_pool.vr`, dan
+`core/database/mysql/async_pool.vr` untuk perilaku tingkat sumber.
+
+### Mengamati transfer COPY {#observing-copy-transfers}
+
+Penulis COPY PostgreSQL dan transfer massal MySQL mengekspos
+`CopyMetricsSnapshot`. Metode `chunks_sent()` dan `bytes_sent()`-nya menghitung
+penulisan yang berhasil. `cancellations()` melaporkan peristiwa pembatalan.
+`last_write_us()` mengembalikan waktu penulisan terakhir dalam mikrodetik sejak
+epoch Unix, dengan nilai nol saat inisialisasi.
+
+`CopyMetrics.clone()` berbagi penghitung langsung. Snapshot menyimpan angka
+yang disalin dan mempertahankan nilainya saat transfer berlanjut. Setiap
+penghitung disampel secara independen selama penulisan konkuren.
+`microseconds_since_last_write()` mengembalikan `-1` sebelum penulisan pertama
+dan menjepit waktu berlalu menjadi nol jika jam dinding mundur.
+
+### Mencoba ulang operasi basis data {#retrying-a-database-operation}
+
+Gunakan `run_with_retry_sync(policy, body)` untuk operasi yang dapat dijalankan
+ulang dengan aman. Tubuh fungsi mengembalikan `Result<R, DbError>`. Runner
+mengembalikan keberhasilan pertama, atau galat asli ketika `DbError.is_retryable()`
+bernilai salah atau anggaran percobaan habis. `RetryPolicy.default()` mengizinkan
+lima percobaan termasuk yang pertama, `aggressive()` mengizinkan sepuluh, dan
+`disabled()` menjalankan tubuh sekali. [Kebijakan coba ulang](https://github.com/verum-lang/verum/blob/main/core/database/common/retry.vr)
+
+Setiap percobaan ulang mengambil jeda antara nol dan batas atas eksponensial
+saat ini. `policy.with_seed(seed)` menghasilkan jeda yang sama pada setiap
+eksekusi. Seed nol memilih urutan bawaan. Runner sinkron menunggu sebelum
+percobaan berikutnya. `run_with_retry` asinkron menerima tubuh yang sama dan
+menunggu pewaktu dengan `await`. Varian `run_with_retry_inspect_sync` dan
+`run_with_retry_inspect` memanggil pengamat sebelum setiap percobaan ulang
+dengan nomor percobaan yang gagal (dimulai dari satu), pesan galat, dan jeda
+yang dipilih dalam milidetik. [Runner coba ulang](https://github.com/verum-lang/verum/blob/main/core/database/common/retry_run.vr)
+
+### Penentuan ukuran pool adaptif {#adaptive-pool-sizing}
+
+`VegasSizerState.new(AdaptiveSizerConfig.default(cpu_count))` dimulai pada satu
+koneksi per CPU, dengan minimum satu. Batas atas bawaan adalah dua kali ukuran
+awal, dibatasi hingga `Int.MAX`. Masukkan latensi akuisisi dalam milidetik ke
+`record_acquire_latency`. Setelah mengamati latensi positif, `tick()`
+membandingkan latensi yang dihaluskan dengan latensi minimum yang tercatat.
+Selisih di bawah 3 ms menaikkan rekomendasi sebesar satu dan selisih di atas 6 ms
+menurunkannya sebesar satu. Nilai dari 3 hingga 6 ms mempertahankan ukuran saat
+ini. `resize_count()` menghitung perubahan pada ukuran yang direkomendasikan. [Konfigurasi ukuran](https://github.com/verum-lang/verum/blob/main/core/database/common/pool.vr) · [Pengawas pool](https://github.com/verum-lang/verum/blob/main/core/database/common/pool_supervisor.vr)
+
+### Handle pool bertipe kapabilitas {#capability-typed-pool-handles}
+
+`Database<P, C>` menyimpan pool bersama bertipe `P`. Penandanya `C` memilih
+metode adaptor yang dapat dipanggil oleh handler. Adaptor meminjam pool yang
+mendasarinya untuk checkout. Aplikasi dapat memeriksa penanda melalui
+`capability_name()` dan flag waktu jalan melalui `capabilities().has(flag)`.
+
+Gunakan `SqliteConnection.query_all(&sql)` untuk membaca setiap baris dalam
+urutan hasil. `query_first(&sql)` berhenti setelah baris pertama dan
+mengembalikan daftar kosong bila kueri tidak menghasilkan satu pun. Kedua
+metode menerima referensi koneksi bersama. Keduanya membaca hasil SELECT dan
+PRAGMA katalog. Penulisan yang dikirim melalui salah satu metode kueri
+mengembalikan SQLSTATE `25006`. Gunakan `SqliteConnection.execute` untuk
+perubahan.
+
+Mount protokol operasi dari `core.database.sqlite` saat menggunakan
+`Database<SqlitePool, C>`. Penanda `C` menentukan operasi mana yang dapat
+dipanggil oleh handle.
+
+| Protokol | Kapabilitas yang diperlukan | Operasi |
+| --- | --- | --- |
+| `SqliteReadDatabase` | `CanRead` | `query_rows`, `query_first` |
+| `SqliteWriteDatabase` | `CanWrite` | `execute_simple` |
+| `SqliteSchemaDatabase` | `CanDdl` | `execute_ddl` |
+| `SqliteTransactions` | `CanTx` | `begin`, `begin_immediate`, `begin_exclusive` |
+| `SqliteRawDatabase` | `CanUnsafe` | `execute_raw_unsafe` |
+| `SqlitePoolMetrics` | `Capability` | `pool_stats` |
+
+Kueri yang berhasil dengan nol baris mengembalikan daftar kosong dari
+`query_rows` dan `Maybe.None` dari `query_first`. Setiap transaksi menahan satu
+checkout pool hingga `commit()` atau `rollback()` mengonsumsi
+`SqliteTxScope<SqlitePool>`-nya. Basis data SQLite dalam memori anonim milik
+satu koneksi. Pool dengan maksimum satu mempertahankan tabelnya di seluruh
+pelepasan sehat. Membuang koneksi tersebut membuat checkout berikutnya membuka
+basis data baru.
+[Koneksi SQLite](https://github.com/verum-lang/verum/blob/main/core/database/sqlite/connection.vr) · [Operasi SQLite ter-pool](https://github.com/verum-lang/verum/blob/main/core/database/sqlite/typed_database.vr)
+
+Handle admin dapat menyempit ke akses baca/tulis/transaksi atau baca-saja.
+Handle tersebut juga dapat mendelegasikan COPY secara eksplisit. Handle `DbCopy`
+yang dihasilkan membawa READ, WRITE, dan COPY. Handle tersebut dapat menyempit
+ke `DbRead`. Handle notifikasi PostgreSQL membawa READ dan NOTIFY. Buat satu
+dari pool menggunakan `notify_database_from_pool`. Server basis data menegakkan
+hak istimewa peran terautentikasi untuk teks SQL yang dikirim oleh sebuah
+metode. [Handle basis data](https://github.com/verum-lang/verum/blob/main/core/database/common/db_handle.vr) · [Penanda kapabilitas](https://github.com/verum-lang/verum/blob/main/core/database/common/capability.vr)
+
+### Snapshot katalog {#catalog-snapshots}
+
+PostgreSQL dan MySQL mengekspos `introspect_schema(conn, schema)` pada modul
+`introspect` masing-masing adaptor. Hasilnya adalah `core.database.common.schema.SchemaSnapshot`.
+Gunakan `snapshot.table("", name)` untuk mencari tabel di skema bawaan yang
+ditangkap, atau teruskan nama skema secara eksplisit. `schema_diff.diff(before, after)`
+mengembalikan daftar perubahan terurut dan menjaga kedua snapshot masukan tetap
+tersedia bagi pemanggil.
+
+Kunci asing komposit menjaga setiap kolom lokal berpasangan dengan kolom
+rujukannya yang bersesuaian. Adaptor PostgreSQL membaca pasangan tersebut dalam
+urutan batasan, termasuk ketika kunci asing menamai kolom rujukan dalam urutan
+yang berbeda dari indeks uniknya.
+
+SQLite mengekspos `introspect(&mut conn)` di `core.database.sqlite.introspect`.
+Fungsi ini membaca versi mesin dari `sqlite_version()` dan memeriksa kelas
+penyimpanan serta posisi bidang katalog. Versi yang hilang, baris yang rusak,
+atau tabel yang dikenal tanpa metadata kolom mengembalikan galat basis data.
+Mesin SQL native belum memiliki pembuatan baris untuk PRAGMA katalog, sehingga
+snapshot skema SQLite langsung yang lengkap belum tersedia.
+
+### Entri jurnal migrasi {#migration-journal-entries}
+
+Protokol netral-vendor `MigrationStore` di
+`core.database.common.migrations.store` mengambil kepemilikan atas
+`JournalEntry` yang diteruskan ke `upsert_entry(entry)` dan
+`execute_step(sql, entry)`. Adaptor dapat mempertahankan baris di jurnalnya
+setelah pemanggilan selesai. Pernyataan yang diteruskan ke `execute_step` adalah
+`&Text` bersama. Runner meminjamnya dari rencana migrasi untuk langkah maju
+maupun rollback.
+
+Adaptor SQLite native melaporkan `migration_atomicity_unavailable` sebelum
+menjalankan langkah transaksional karena perubahan skema bertahan melewati
+rollback. Dengan `transactional` disetel ke `false`, adaptor mengeksekusi SQL
+lalu menulis entri jurnal. Kegagalan SQL membawa kode `migration_sql` dan
+diagnostik SQLite yang mendasarinya.
+
+### Permukaan paritas Postgres + MySQL {#postgres-mysql-parity-surface}
+
+Pola arsitektur yang sama meluas ke backend lainnya:
+
+| Kapabilitas | SQLite | Postgres | MySQL |
+|---|---|---|---|
+| Transaksi affine | `SqliteTransaction` | `PgTransaction` | `MysqlTransaction` |
+| Pembatalan kueri | `(sqlite3_interrupt)` | `cancel_running_query` | `cancel_running_query` / `cancel_session` (`AsyncMysqlConnection`) |
+| LISTEN/NOTIFY / aliran replikasi | `(tidak ada padanan)` | `listen` / `notify` / `take_notifications` | Streaming binlog (`BinlogConfig`, `connect_binlog_async`) |
+| Pemasukan massal (bulk ingest) | `(batch transaksi)` | `copy_in_text_lines` / `copy_out_bytes` | `load_data_local_async` / `LoadDataCsvConfig` |
+| Pernyataan terpersiapkan | `prepare` | protokol diperluas (extended) | `prepare` / `execute_prepared` |
+| Pencadangan daring | `backup_*` | `(pg_basebackup — sisi server)` | `(mysqldump — sisi server)` |
+| Hook | commit / rollback / update | `(replikasi logis — server)` | `(binlog — server)` |
+| Pragma bertipe | `pragma_*` | `(tidak ada padanan)` | `(tidak ada padanan)` |
+| I/O BLOB | `blob_*` | nilai bytea (objek besar tidak tersedia) | BLOB server |
+
+### `SqliteApiDbError` — Tipe jumlah bertag bergaya SQLSTATE {#sqliteapidberror-sqlstate-style-tagged-sum}
+
+Dua tipe galat yang berbeda berada di bawah modul ini dan perbedaannya penting
+saat melakukan `match`. Yang satu ini milik loom, di
+`core.database.sqlite.native.l7_api`, dan bernama
+**`SqliteApiDbError`**. Tipe `DbError` LINTAS-ADAPTOR
+(`core/database/common/error.vr`) adalah tipe jumlah yang sama sekali berbeda —
+`ConnectionFailed`, `QueryFailed`, `DecodeFailed`, `EncodeFailed`,
+`TimedOut`, `Cancelled`, `RefinementViolated`, `PoolFailure`,
+`AuthFailed`, `Adapter` — dan itulah yang dimunculkan oleh adaptor Postgres atau
+MySQL.
+
+Adaptor dapat membangun `DbError.QueryFailed` dengan `SqlState` dari
+`SqlState.parse`, yang menerima lima huruf atau digit ASCII huruf besar.
+`state.code()` meminjam teks yang telah divalidasi. Untuk galat khusus-vendor,
+`AdapterSpecific.new(adapter, code, message, retryable)` mencatat kode milik
+adaptor sendiri beserta pesan diagnostiknya. Pengakses `code()` dan `message()`
+meminjam nilai-nilai tersebut. Pesan vendor dapat memuat rincian server.
+
+Adaptor SQLite mempertahankan pesan native untuk `IOERR` dan `CANTOPEN`.
+Keduanya menghasilkan `DbError.Adapter` yang tidak dapat dicoba ulang. Pertikaian
+kunci (`BUSY` atau `LOCKED`) mengizinkan percobaan ulang. Pernyataan yang
+terinterupsi menghasilkan `DbError.Cancelled`, dan kegagalan batasan membawa
+SQLSTATE `23000`.
+
+Layanan dapat menggunakan `DbError.is_retryable()` untuk keputusan percobaan
+ulang dan `as_constraint_violation()` untuk kegagalan batasan terstruktur.
+Pelanggaran yang dikembalikan mengekspos `kind()` dan `detected_at()`, ditambah
+`column()` dan `predicate()` opsional. Penyempurnaan di sisi klien memasok
+kolom dan predikatnya. Pelanggaran di sisi server menurunkan jenisnya dari
+SQLSTATE dan dapat memasok nama batasan yang dikutip di dalam `predicate()`.
+
+```verum
+public type SqliteApiDbError is
+      DbOk
+    | DbGeneric(Text)
+    | DbBusy                       // pertikaian kunci; coba ulang
+    | DbLocked                     // kunci dipegang transaksi lain
+    | DbOutOfMemory
+    | DbReadonly                   // percobaan tulis pada koneksi baca-saja
+    | DbInterrupted                // pembatalan pengguna
+    | DbIoError(Text)              // kegagalan VFS di bawahnya
+    | DbCorrupt(Text)              // pelanggaran checksum halaman / format
+    | DbFull                       // disk penuh
+    | DbCannotOpen(Text)
+    | DbConstraint(Text)           // PK, UNIQUE, CHECK, FK
+    | DbDataTypeMismatch
+    | DbMisuse(Text)               // pelanggaran kontrak API (bug pemanggil)
+    | DbAuthDenied
+    | DbBindRange(Int)             // indeks parameter di luar rentang
+    | DbNotADatabase
+    | DbCompileError(CompileError) // parser / resolver / planner
+    | DbConnectionError(ConnectionError)
+    | DbStmtError(StmtError)
+    | DbUnsupported(Text);         // fitur SQL tidak didukung
+```
+
+Pemetaan dari galat L6 ke `SqliteApiDbError` dilakukan di
+`db_error_from_conn` —
+`ConnectionError.NotWritable` milik L6 menjadi `DbReadonly`, `NotAdmin`
+menjadi `DbAuthDenied`, dan seterusnya. Galat eksekusi VDBE tingkat rendah
+dibungkus di bawah `DbStmtError`.
+
+## L0 — sistem berkas virtual {#l0-virtual-filesystem}
+
+Protokol `VfsProtocol` mengabstraksikan penyimpanan; kode produksi dan kode uji
+berbicara dengan permukaan ini secara seragam.
+
+```verum
+public type VfsProtocol is protocol {
+    type File;
+    fn open(&self, path: &Text, flags: OpenFlags) -> Result<Self.File, VfsError>;
+    fn delete(&self, path: &Text, sync_dir: Bool) -> Result<(), VfsError>;
+    fn access(&self, path: &Text, kind: AccessKind) -> Result<Bool, VfsError>;
+    fn full_pathname(&self, path: &Text) -> Result<Text, VfsError>;
+    fn random_bytes(&self, len: Int) -> Result<List<Byte>, VfsError>;
+    fn current_time(&self) -> Timestamp;
+    fn get_last_error(&self) -> Maybe<VfsError>;
+    fn sleep_us(&self, micros: Int);
+};
+```
+
+Setiap penyedia mendeklarasikan tipe asosiasi `File`-nya. Rekaman bersama
+`OpenFlags`, `SyncFlags`, `DeviceFlags`, `Timestamp`, dan `ShmLockFlags`
+mengekspos bidang-bidangnya sehingga penyedia dapat membaca permintaan dan
+melaporkan kapabilitas. `VfsError` mengekspos `kind` dan `message` agar
+pemanggil dapat menangani kegagalan penyimpanan. `flags_default`, `flags_rwc`,
+`flags_ro`, `sync_default`, `sync_full`, dan `device_flags_default` memasok
+nilai awal yang sesuai.
+
+| Backend | Tujuan |
+|---------|---------|
+| `MemDbVfs` | Murni dalam memori untuk basis data `:memory:` dan eksekusi DST |
+| `MockVfs` | Injeksi kesalahan — `pwrite_returns_short`, `fsync_fails`, jeda terjadwal — untuk pengujian determinisme |
+| `PosixVfs` | Backend Linux / macOS; `open` + `pread` + `pwrite` + `fsync` + penguncian penasihat POSIX |
+| `Win32Vfs` | Tidak tersedia — VFS handle-berkas Windows / `LockFileEx` tidak disertakan |
+
+### Penguncian SQLite lima-status {#five-state-sqlite-locking}
+
+Mesin status penguncian tingkat-berkas SQLite dimodelkan di `core.database.sqlite.native.l0_vfs.locking`:
+
+```mermaid
+stateDiagram-v2
+    [*] --> Unlocked
+    Unlocked --> Shared: acquire_shared (baca)
+    Shared --> Reserved: acquire_reserved (niat tulis)
+    Reserved --> Pending: acquire_pending (tunggu eksklusif)
+    Pending --> Exclusive: acquire_exclusive
+    Shared --> [*]: release_all
+    Reserved --> [*]: release_all
+    Pending --> [*]: release_all
+    Exclusive --> [*]: release_all
+```
+
+`PENDING_BYTE`, `RESERVED_BYTE`, `SHARED_FIRST`, `SHARED_SIZE` cocok dengan
+konstanta offset-byte pada spesifikasi format berkas SQLite sehingga tata letak
+pada disk dapat bertukar secara bolak-balik dengan C-SQLite.
+
+## L1 — pager (aktor) {#l1-pager-actor}
+
+Pager memiliki cache halaman dan jurnal WAL / rollback. Ia berjalan
+sebagai aktor yang diawasi — setiap `read` / `write` / `begin_tx` / `commit`
+melewati kotak surat bertipe, yang berarti:
+
+- Pembaca konkuren berbagi snapshot melalui WAL tanpa saling memblokir.
+- Permintaan yang rusak tidak pernah memicu panik pada aktor — pemeriksaan
+  invarian berjalan sebelum mutasi di-commit.
+- Checkpointing berjalan pada aktor sejawatnya sendiri; tekanan balik
+  (backpressure) merambat melalui ukuran kotak surat aktor, bukan mutex global.
+
+## L2 — lapisan rekaman {#l2-record-layer}
+
+Rekaman berkode varint dengan aturan koersi "type affinity" milik SQLite
+(`TEXT`, `NUMERIC`, `INTEGER`, `REAL`, `BLOB`). Kolasi dapat dipasang secara
+pluggable melalui protokol `Collation`; `BINARY`, `NOCASE`, dan `RTRIM`
+disertakan langsung di dalam pohon kode.
+
+## L4 — VDBE {#l4-vdbe}
+
+VDBE adalah mesin virtual bytecode SSA-register — mesin abstrak yang sama
+dengan yang digunakan oleh implementasi C SQLite. Program yang dikompilasi oleh
+L5 berjalan di L4 melalui `PreparedStatement.step()`, yang mengembalikan salah
+satu dari:
+
+```verum
+public type StepResult is
+    | Done                     // pernyataan selesai
+    | Row(Int, Int)            // awal baris + jumlah kolom; panggil column(i) untuk membaca
+    | Yield                    // yield korutin (CTE rekursif, trigger)
+    | ExecError(Int, Text);    // kode galat SQLite diperluas + pesan
+```
+
+Pipeline SSA opsional mengangkat program register dengan
+`lift_vdbe_to_ssa(&program)`. Fungsi ini mengembalikan `Result<SsaProgram, Text>`.
+Program yang berhasil dapat dioptimalkan atau diteruskan ke `lower_ssa_to_vdbe`.
+Pada percabangan atau perulangan, pembacaan register menggunakan nilai dari sisi
+(edge) yang benar-benar memasuki blok. Pembacaan register sebelum penulisan
+pertamanya menggunakan nilai awalnya dari `VdbeState`. Status baru
+menginisialisasi register ke SQL `NULL`, dan `set_reg` dapat memasok masukan
+eksplisit sebelum eksekusi. Pengangkatan mengembalikan galat dengan alamat
+instruksi ketika menemui operasi yang tidak didukung, seperti pengikatan
+parameter posisional.
+
+## L5 — frontend SQL {#l5-sql-frontend}
+
+Pipeline klasik: lexer → parser → AST → resolver (pengikatan nama +
+afinitas tipe) → planner (model biaya ruang-pencarian) → codegen
+(bytecode VDBE). Permukaan SQL yang didukung:
+
+| Kategori | Permukaan |
+|----------|---------|
+| DDL | `CREATE TABLE`, `DROP TABLE`, `CREATE INDEX`, `DROP INDEX` |
+| DML | `INSERT`, `UPDATE`, `DELETE`, `SELECT` (join, subkueri, CTE) |
+| TX | `BEGIN [DEFERRED \| IMMEDIATE]`, `COMMIT`, `ROLLBACK` |
+| Ekspresi | aritmetika, perbandingan, `IS NULL`, `IN (…)`, `CASE … WHEN`, fungsi skalar bawaan |
+
+Parser SQL native menerima `ON CONFLICT … DO NOTHING` dan
+`ON CONFLICT … DO UPDATE SET …` di dalam `INSERT`. Parser mempertahankan urutan
+klausa konflik, predikat `WHERE`-nya, dan ekspresi seperti `excluded.name`.
+Mengeksekusi salah satu bentuk melalui basis data native mengembalikan galat
+perencanaan sebelum ada baris yang berubah.
+
+Fitur SQL lanjutan (CTE rekursif, `WITHIN GROUP`, `OVER (…)`, FTS, RTree)
+ditampilkan melalui katalog `core.database.sqlite.native` — mesin mengenali
+bentuk kata kuncinya dan mengembalikan diagnostik *fitur tidak didukung* yang
+terstruktur sehingga pemanggil dapat mendeteksi dan melakukan fallback alih-alih
+crash di tengah kueri.
+
+## L6 — sesi {#l6-session}
+
+`Connection` menyimpan:
+
+- `SqliteFile` yang terbuka (melalui L0)
+- handle pager (referensi aktor)
+- `SchemaCache` — katalog dalam memori untuk tabel / indeks / trigger, yang
+  diperbarui oleh DDL
+- mesin status transaksi (`TxState.Autocommit` / `Deferred` /
+  `Immediate` / `Exclusive`)
+
+`PreparedStatement.sql_text()` meminjam SQL asli dari program yang terkompilasi.
+Metode ini mempertahankan spasi putih dan komentar di seluruh reset pernyataan.
+SQLite menyelesaikan setiap nama tabel terhadap katalog koneksi saat
+mempersiapkan pernyataan. Pembacaan, penyisipan, pembaruan, dan penghapusan
+mengalamatkan baris tabel tersebut. Kueri majemuk dapat membaca beberapa tabel
+pada koneksi yang sama. Setiap pernyataan terpersiapkan membaca snapshot baris
+dalam memori untuk akar tabelnya. Menutup atau membuka ulang kursor
+mempertahankan perubahan pernyataan tersebut. Setelah penulis manual mencapai
+`StepResult.Done`, teruskan pernyataan ke `Database.flush_statement`. Metode ini
+mengembalikan pernyataan jika berhasil. Pernyataan yang gagal membiarkan baris
+koneksi tetap utuh. Jika pernyataan lain telah mengubah akar yang sama,
+persiapkan penulis lagi dari baris terbaru.
+
+API transaksi koneksi memulihkan baris dalam memorinya saat rollback dan
+mempertahankannya saat commit. Kursor dalam memori mengidentifikasi baris tabel
+berdasarkan posisinya. Menghapus baris sebelumnya dapat mengubah ROWID yang
+dilaporkan untuk baris tersebut.
+
+### Penyedia tabel virtual {#virtual-table-providers}
+
+Penyedia mengimplementasikan `VirtualTable` dari `core.database.sqlite.native.vtabs.protocol`.
+Metode `create` dan `connect`-nya mengembalikan `VtabSchema` yang menjelaskan
+kolom, afinitasnya, dan kolom mana yang tersembunyi. Di dalam `best_index`,
+penyedia membaca batasan dan pengurutan yang diminta dari `IndexInfo`. Untuk
+setiap batasan yang diterimanya, penyedia menyetel entri `constraint_usage` yang
+sesuai. `arg_slot` positif menetapkan argumen berbasis-satu ke metode `filter`
+milik kursor. Nol membiarkan batasan tidak terpakai. Setel `omit` hanya ketika
+kursor menegakkan batasan itu sendiri.
+
+## Observabilitas {#observability}
+
+Setiap lapisan memancarkan span pelacakan:
+
+| Lapisan | Nama span |
+|-------|-----------|
+| L7 | `db.prepare`, `db.execute`, `db.query` |
+| L5 | `sql.compile`, `sql.plan` |
+| L4 | `vdbe.run`, `vdbe.opcode.<NAME>` (bersyarat pada SQLITE_DEBUG) |
+| L1 | `pager.read`, `pager.write`, `pager.checkpoint`, `wal.append` |
+| L0 | `vfs.read`, `vfs.write`, `vfs.fsync` |
+
+Penghitung metrik:
+
+- `db_query_total{kind="select|dml|ddl|tx"}`
+- `db_query_duration_seconds` (histogram)
+- `pager_cache_hits_total`, `pager_cache_misses_total`, `pager_wal_frames_total`
+- `wal_checkpoint_duration_seconds`
+
+## Inventaris katalog {#catalogue-inventory}
+
+Selain delapan lapisan eksekusi, loom mengirimkan ~360 modul *katalog* — data
+murni + definisi predikat dari permukaan SQLite. Setiap katalog mengodekan satu
+fitur terkenal (pragma, C-API, fungsi SQL bawaan, keluarga opcode) sebagai tipe
+jumlah bertipe + pengklasifikasi + pembantu murni, sehingga lapisan planner /
+VDBE / API dapat mengutipnya secara verbatim dan rangkaian kesesuaian dapat
+mengunci byte / kode / nilai bawaan yang konkret.
+
+Katalog dikelompokkan secara longgar berdasarkan topik:
+
+| Topik | Contoh | Jumlah |
+|-------|----------|-------|
+| **Permukaan C-API** | `prepare_v3_flags_api`, `bind_pointer_destructor_api`, `value_pointer_type_api`, `db_filename_api`, `db_readonly_api`, `expanded_sql_api`, `stmt_busy_api`, `stmt_isexplain_api`, `txn_state_api`, `error_offset_api`, `error_str_api`, `system_errno_api`, `total_changes64_api`, `keyword_check_api`, `progress_handler_api`, `db_cacheflush_api`, `value_frombind_api`, `result_subtype_api`, `bind_*_api`, `column_*_api`, `vfs_*_api` | ~80 |
+| **PRAGMA** | `temp_store_pragma`, `synchronous_pragma`, `secure_delete_pragma`, `cache_size_pragma`, `mmap_size_pragma`, `automatic_index_pragma`, `foreign_keys_pragma`, `defer_foreign_keys_pragma`, `query_only_pragma`, `cell_size_check_pragma`, `legacy_alter_table_pragma`, `legacy_file_format_pragma`, `application_id_pragma`, `user_version_pragma`, `freelist_count_pragma`, `page_count_pragma`, `data_version_pragma`, `auto_vacuum_pragma`, `journal_mode_pragma_api`, `locking_mode_pragma`, `read_uncommitted_pragma`, `compile_options_pragma`, `wal_autocheckpoint_pragma`, `recursive_trigger_pragma`, `case_sensitive_like_pragma` | ~30 |
+| **Operator SQL / fungsi bawaan** | `glob_pattern_api`, `regexp_fn_api`, `between_op_api`, `null_op_api`, `null_safe_compare_op_api`, `unixepoch_fn`, `iif_three_arg_fn`, `format_fn`, `octet_length_fn`, `concat_ws_fn`, `string_agg_fn`, `json_group_array_fn`, `json_group_object_fn`, `json_tree_vtab_api` | ~25 |
+| **Sudut vtab** | `carray_vtab_api`, `generate_series_vtab`, `vtab_savepoint_methods`, `vtab_in_first_next_api`, `vtab_nochange_api`, `vtab_distinct_api`, `vtab_collation`, `vtab_overload_function_api`, `vtab_rename_api`, `vtab_update_api`, `fts5_offsets_fn_api`, `dbpage_writeguard_api` | ~25 |
+| **Bagian Planner / VDBE** | `subquery_materialization_api`, `union_all_flatten_api`, `aggregate_window_fn_api`, `expr_in_subquery_api`, `expr_collation_carry`, `expr_decorrelation`, `expr_const_folding`, `expr_affinity_resolver`, `where_clause_term_api`, `where_loop_cost_model`, `index_scan_hint_api`, `index_key_sort_api`, `bitvec_api`, `sorter_config_api`, `vdbe_register_model`, `vdbe_subprogram_api`, `prefix_like_opt`, `query_invariant_hoist`, `pushdown_filter_api`, `keyword_conflict_table` | ~30 |
+| **Internal Pager / WAL / b-tree** | `pager_state_machine`, `mmap_region_api`, `checkpoint_frame_range`, `wal_index`, `wal_frame_layout`, `wal2_mode_api`, `walblock`, `journal_header_api`, `journal_size_limit_api`, `subjournal_api`, `hot_journal_detector`, `lookaside_allocator_api`, `lookaside_two_size_api`, `freelist_api`, `overflow_page_api`, `master_btree_meta`, `btree_balance_invariant`, `btree_cell_parse_api`, `btree_seek_op_codes`, `btree_balance_strategy`, `vfs_xshm_methods`, `xshm_barrier_doc`, `xfilecontrol_opcodes`, `xfilter_argv_api`, `xshm_barrier_doc`, `lock_modes`, `iocap_flags` | ~30 |
+| **Sesi / changeset / RBU** | `session_api`, `changeset_iter`, `changegroup`, `rebaser`, `rbu`, `recover`, `changeset_op_codes`, `changeset_apply_policy`, `snapshot_api`, `snapshot_get_open_api`, `snapshot_isolation_api`, `dbpage_vtab_api` | ~15 |
+| **Ekstensi JSON1 / FTS5 / RTree** | `json_path_api`, `json_each_api`, `json1_fn_taxonomy`, `jsonb_binary_format`, `json_patch_merge_api`, `json_subtype`, `fts5_api`, `fts5_auxiliary_api`, `fts5_ranking_api`, `fts5_offsets_fn_api`, `tokenizer_interface_api`, `rtree_index_info`, `rtree_geom`, `bloom_filter_api` | ~15 |
+| **Pengodean / nilai / tipe** | `varint_encode_api`, `serial_type_api`, `record_*`, `text_encoding`, `utf8_validator`, `affinity_matrix_api`, `numeric_affinity_coerce_api`, `text_to_int_strict_api`, `numeric_literal_parser_api`, `nocase_icu_compat_api`, `nocase_ascii_fold`, `collation_policy_api`, `expr_collation_carry`, `unicode_class_collations`, `utf16_codec` | ~20 |
+| **Permukaan DDL / DML** | `alter_table_api`, `compound_select_api`, `insert_on_conflict_api`, `update_from_api`, `vacuum_into_api`, `vacuum_truncate_api`, `incremental_vacuum_api`, `truncate_optimization`, `default_value_api`, `unique_constraint_api`, `partial_index_api`, `expr_index_api`, `generated_col_api`, `virtual_column_api`, `cte_api`, `recursive_cte_queue`, `upsert_api`, `returning_clause_api`, `returning_clause_shape`, `case_when_api`, `view_variants_api`, `drop_view_api`, `drop_modules_keepset_api`, `trigger_action_api`, `deferred_fk_api`, `fk_trigger_interaction`, `fkey_check_api`, `check_tri_valued_api`, `having_clause_api`, `nullif_coalesce_api`, `row_value_api`, `limit_clause_validator`, `order_by_term_api`, `window_frame_api`, `window_partition_api`, `full_outer_join_api`, `pragma_*` | ~50 |
+| **Diagnostik / introspeksi** | `dbstatus_op_codes`, `db_status_api`, `db_release_memory_per_conn_api`, `stmt_status_op_codes`, `set_authorizer_codes`, `mutex_class_api`, `scanstatus_v2_op_codes`, `scanstatus_v2`, `integrity_walker_api`, `cell_size_check_pragma`, `eqp_node_emitter`, `bytecode_vtab_row_shape`, `random_vtab_api`, `random_bytes_stream_api`, `dbsig_path_helper`, `print_format_api`, `printf_api`, `sqlite3_str_builder_api`, `bytecode_vtab_api`, `column_origin_name_api` | ~25 |
+| **Katalog API & runtime tambahan** | `sqlar_api`, `csv_vtab_api`, `dbpage_vtab_api`, `client_data`, `keyword_api`, `extended_codes`, `iocap_flags`, `shm_flags`, `access_flags`, `sync_flags`, `lock_modes`, `pragma_op_list`, `autovacuum_pages_api`, `cksm_file`, `interrupt_deadline`, `result_codes`, `limits_api`, `scanstatus_v2`, `pcache_methods`, `mem_methods`, `bind_pointer`, `value_api`, `context_api`, `hooks_api`, `master_journal_api`, `transition_table_api` | ~40 |
+
+Pembangun string SQLite menghitung byte. Jika penambahan akan melampaui batasnya,
+pembangun mempertahankan isi sebelumnya dan melaporkan `SQLITE_TOOBIG`. Penambahan
+berikutnya mempertahankan galat tersebut hingga `reset`. Ini berlaku baik untuk
+penambahan teks maupun pengulangan byte tunggal.
+
+Gunakan `finish_bytes` untuk mengambil kepemilikan daftar byte, termasuk NUL
+tertanam atau UTF-8 tidak valid. Gunakan `finish` untuk membaca hasil teks.
+Fungsi ini memvalidasi byte yang terkumpul dan mengembalikan `FErr(SQLITE_MISMATCH)`
+untuk UTF-8 tidak valid.
+
+## Inventaris berkas lapis demi lapis {#layer-by-layer-file-inventory}
+
+| Lapisan | Sorotan |
+|-------|-----------|
+| **L0 VFS**       | `posix_vfs.vr`, `memdb_vfs.vr`, `mock_vfs.vr`, `locking.vr`, `shm.vr`, `clock.vr`, `registry.vr`, `vfs_protocol.vr` |
+| **L1 Pager**     | `pager.vr`, `actor.vr`, `page_cache.vr`, `db_header.vr`, `recovery.vr`, `checkpointer.vr`, `savepoint.vr`, `snapshot.vr`, `wal_*.vr`, `journal/` |
+| **L2 Rekaman**   | `record.vr`, `varint.vr`, `affinity.vr`, `collation.vr`, `type_coercion.vr`, `strict.vr` |
+| **L3 B-tree**    | `btree.vr`, `btree_ops.vr`, `cursor.vr`, `cursor_seek.vr`, `balance.vr`, `overflow.vr`, `page_layout.vr`, `integrity.vr` |
+| **L4 VDBE**      | `interpreter.vr`, `opcode.vr`, `program.vr`, `register.vr`, `optimizer.vr`, `cursor_table.vr`, `ssa/` |
+| **L5 SQL**       | `lexer.vr`, `parser/`, `ast.vr`, `resolver.vr`, `planner.vr`, `plan_passes.vr`, `codegen.vr`, `compile.vr` |
+| **L6 Sesi**      | `connection.vr`, `statement.vr`, `statement_lifecycle.vr`, `schema_cache.vr`, `row_store.vr`, `bridge.vr` |
+| **L7 API**       | `database.vr`, `transaction.vr`, `backup.vr`, `blob.vr`, `hooks.vr`, `hook_registry.vr`, `pragma_api.vr`, `typed_connection.vr` |
+
+## Konvensi penamaan {#naming-conventions}
+
+Penulis katalog mengikuti disiplin penamaan yang ringkas namun ketat yang
+menjaga graf impor tetap bersih dan mencegah penutupan (shadowing) tipe stdlib
+secara tidak sengaja:
+
+1. **Nama tercadang — jangan pernah gunakan ulang sebagai tipe katalog.** `Result`,
+   `Maybe`, `List`, `Map`, `Set`, `Bytes`, `Iterator`, ditambah konstruktor
+   varian `Ok`, `Err`, `Some`, `None`. Sebuah `public type Result is
+   | RNull | RText` di dalam katalog secara diam-diam menutupi `core.Result<T, E>`
+   bagi modul sejawat mana pun yang mengimpor keduanya, dan pesan galat di hilir
+   adalah "Unknown variant constructor 'Ok'. Available variants: [RNull, RText]" —
+   mudah terlewatkan. Gunakan nama berawalan proyek seperti `JournalSizeResult`,
+   `OctetLengthResult`, `CacheflushResult`.
+2. **Nama modul — tunggal, snake_case, ≤ 24 karakter.** Utamakan
+   `<domain>_<aspect>_api` (`prepare_v3_flags_api`,
+   `db_release_memory_per_conn_api`) ketika modul mencerminkan permukaan C-API,
+   atau `<feature>_<piece>` (`json_group_array_fn`,
+   `wal_frame_layout`) ketika mencerminkan suatu fitur.
+3. **Varian — berawalan domain.** Enum `Mode` yang mungkin hidup berdampingan
+   dengan `Mode` lain dari modul sejawat mendapat varian berawalan:
+   `LmNormal` / `LmExclusive` untuk `locking_mode_pragma.Mode`,
+   `JmDelete` / `JmWal` untuk `journal_mode_pragma_api.JournalMode`.
+4. **Nama sub-modul `mod_`** ketika nama alaminya (`mod`,
+   `module`, `iter`, `next`) bertabrakan dengan kata kunci Verum atau protokol
+   stdlib — lihat `concat_ws_fn.fn_`, `format_fn.spec_`.
+
+Sebuah pagar pengaman (guardrail) menelusuri pohon katalog pada setiap eksekusi
+CI dan gagal apabila ada nama tercadang yang didefinisikan ulang.
+
+## Build & cakupan {#build-coverage}
+
+| Permukaan | Cakupan |
+|---------|----------|
+| Katalog / permukaan bertipe | Modul katalog bertipe di seluruh 8 lapisan mesin yang dicakup oleh pemeriksaan `@test: typecheck-pass` |
+| Uji kesesuaian runtime | Pemeriksaan asap runtime yang mencakup `l0_vfs/memdb_open_write_read.vr`, `l1_pager/page_roundtrip.vr`, `l2_record/varint_roundtrip.vr`, `l2_record/crc32_vectors.vr`, dan `_codegen_regressions/result_match_stdlib_l6_open_memory.vr` |
+| Korpus diferensial vs C-SQLite | Fikstur SQL di `vcs/differential/sqlite/cross-impl/sql/` (`create+insert+select`, `transaction`, `join+aggregate`, `window+cte`); driver di `vcs/differential/sqlite/compare.sh` |
+| Tolok ukur kinerja | Fikstur makro di `vcs/benchmarks/macro/db_query.vr` |
+| Verifikasi | `@verify` menyelesaikan invarian keseimbangan B-tree dan header WAL |
+
+## Kebersihan build {#build-hygiene}
+
+Dua pagar pengaman CI menegakkan invarian yang paling menopang beban:
+
+1. **Kebersihan penamaan.** Sebuah pagar pengaman CI menelusuri
+   `core/database/sqlite/native/` dan gagal apabila ada katalog yang
+   mendefinisikan `public type X is …` untuk nama apa pun di dalam
+   `{Result, Maybe, List, Map, Set, Bytes, Iterator, Slot, Ok, Err,
+   Some, None}` — semua ini berada di stdlib dan secara diam-diam menutupi
+   bila didefinisikan ulang.
+
+2. **Determinisme codegen VBC.** Sebuah pagar pengaman CI memicu dua proses anak
+   `vtest` pada sebuah fikstur tetap dan menegaskan tanda tangan
+   (kode keluar, stderr) yang identik secara byte. Desain dua-proses ini
+   disengaja — masing-masing proses anak mendapat seed tabel hash baru, sehingga
+   iterasi tak terurut apa pun yang baru diperkenalkan dalam pipeline codegen
+   akan memicu kegagalan pengujian.
+
+## Keterbatasan yang diketahui {#known-limitations}
+
+* **Round-trip pager multi-halaman** — `memdb_pager_roundtrip.vr` dideklarasikan
+  `@test: typecheck-pass` alih-alih `run-*`: round-trip multi-halaman tidak
+  selesai dalam kontrol yang tercatat. Pemeriksaan tipe memakan waktu di bawah
+  satu detik, tetapi eksekusi tidak menghasilkan keluaran dalam tiga menit,
+  termasuk `print` pertama di `main`. Penyebabnya masih belum teridentifikasi;
+  hal ini tidak membuktikan adanya hambatan (bottleneck) pada pager maupun
+  pertumbuhan koleksi.
+
+  Kontrol `List<Byte>.push` 512.000-elemen yang terpisah selesai dalam hitungan
+  detik satu digit. Reproduksi perbandingannya dengan:
+
+  ```bash
+  verum run push_512k.vr
+  verum run empty_loop_512k.vr
+  ```
+
+  Ini adalah kontrol yang tercatat, bukan jaminan kinerja. Kontrol satu-halaman
+  `page_roundtrip.vr` selesai; hal ini tidak membuktikan cakupan multi-halaman.
+
+* **`PosixVfs`** — jalur berbasis berkas dirutekan melalui `safe_open_raw` untuk
+  menghindari rekursi interpreter Tingkat-0 pada koersi parameter `&[Byte]`.
+  Primitif L0 (`random_bytes`, `current_time`, `file_size`, `truncate`,
+  `access`) terhubung ke syscall OS bersama `core.sys.locking` dan
+  `core.sys.durability`. `MappedFileShm` menyimpan wilayah bertag-jalur di
+  memori lokal-proses; berbagi `mmap` berbasis berkas OS untuk indeks-WAL
+  lintas proses independen belum tersedia.
+
+* **Paritas format berkas dengan C-SQLite** — harness diagnostik membuka
+  berkas SQLite 3.x melalui jalur VFS, sementara kompatibilitas ujung-ke-ujung
+  penuh `parse_header → schema_walker → SELECT` di seluruh berkas SQLite
+  eksternal yang arbitrer masih bersifat parsial.
+
+* **Koersi parameter `&[T]` interpreter VBC** — interpreter Tingkat-0 dapat
+  mencapai batas rekursi saat meneruskan irisan (slice) sebagai argumen fungsi.
+  Solusi sementara: sediakan entri `_raw` paralel yang menerima `&Byte`
+  alih-alih `&[Byte]`; `PosixVfs.open` dirutekan melalui `safe_open_raw` karena
+  alasan ini.
+
+* **Metode blok-impl lintas-modul stdlib.** `compile_module_items_lenient` milik
+  codegen VBC dapat secara diam-diam menjatuhkan metode blok-impl yang tubuhnya
+  merujuk fungsi lintas-modul yang tidak berada dalam cakupan pada titik
+  pemanggilan. Metode yang dijatuhkan muncul saat pemuatan modul sebagai
+  peringatan dalam bentuk
+
+  ```text
+  WARN [lenient] SKIP Database.execute: undefined function:
+       parse_one (in function Database.execute) — runtime calls to
+       this method will panic 'method 'Database.execute' not found
+       on value'.  Add the missing dependency to the caller's mount
+       list or fix the cross-module reference in Database stdlib.
+  ```
+
+  Solusi sementara: tambahkan modul yang hilang ke daftar `mount` pemanggil
+  (misalnya, `mount core.database.sqlite.native.l5_sql.{parse_one}` bersama
+  `mount core.database.sqlite.native.l7_api.*`).
+
+## Lihat juga {#see-also}
+
+- [`Loom — pendalaman mesin SQLite`](./database-sqlite-architecture) —
+  pembedahan lapis demi lapis tumpukan delapan-strata dari L0 (VFS) hingga L7
+  (API publik), kontrak aktual yang dibawa setiap batas ke atas, dan permukaan
+  katalog yang berada di samping mesin.
+- [`core.database.postgres`](./database-postgres) — driver PostgreSQL v3
+  murni-Verum: SCRAM-SHA-256, protokol diperluas, `PgTransaction` affine,
+  pembatalan kueri, LISTEN/NOTIFY, streaming COPY.
+- [`core.database.mysql`](./database-mysql) — driver protokol biner MySQL 8.0
+  murni-Verum: `caching_sha2_password`, pernyataan terpersiapkan
+  `COM_STMT_PREPARE`, `MysqlTransaction` affine.
+- [`stdlib/encoding`](/id/docs/stdlib/encoding) — tempat codec varint berada.
+- [`stdlib/runtime`](/id/docs/stdlib/runtime) — primitif pohon pengawas yang
+  digunakan oleh aktor pager.
+- [`stdlib/mem`](/id/docs/stdlib/mem) — arena CBGR yang menopang cache halaman.

@@ -1,0 +1,150 @@
+---
+sidebar_position: 5
+title: Testare le app TUI
+description: "Test unitari per `update`, test di snapshot per `view` e test di integrazione con un terminale virtuale."
+locale: "it"
+canonicalId: "stdlib/term/guides/testing-tui"
+canonicalSha256: "800d6be12a655feb"
+slug: "/it/docs/stdlib/term/guides/testing-tui"
+---
+
+# Testare le applicazioni TUI {#testing-tui-applications}
+
+Poiché l'architettura Elm reifica tutti gli effetti come valori `Command` e
+`view` è una funzione pura, le app TUI in Verum si prestano in modo particolare
+ai test. Tre livelli di test coprono l'intero stack:
+
+## 1. Test unitari di `update` {#1-unit-test-update}
+
+I due modelli qui sotto sono TUOI, non della libreria — un modello TUI è
+qualsiasi record su cui è implementato il tuo `update`. `CounterModel` è
+introdotto nella pagina sul modello; `DataModel` è il secondo usato da questo
+file ed è definito esplicitamente qui affinché il blocco sia autonomo:
+
+```verum
+type DataModel is { rows: List<Text>, loading: Bool };
+
+implement DataModel {
+    public fn default() -> DataModel {
+        DataModel { rows: [], loading: false }
+    }
+}
+
+@test
+fn increment_bumps_counter() {
+    let mut m = CounterModel { count: 0 };
+    let cmd = m.update(Msg.Increment);
+    assert_eq(m.count, 1);
+    assert(cmd.is_noop());
+}
+
+@test
+fn load_dispatches_async_fetch() {
+    let mut m = DataModel.default();
+    let cmd = m.update(Msg.Load);
+    match cmd {
+        Command.Async(_) => {}       // bene — abbiamo richiesto un task
+        _ => panic("expected Async"),
+    }
+}
+```
+
+Poiché `update` è pura, puoi guidare interi percorsi utente con una lista
+di `Msg` e verificare lo stato finale del modello — senza alcun mock.
+
+## 2. Test di snapshot di `view` {#2-snapshot-test-view}
+
+Renderizza in un buffer di dimensione fissa e confrontane la proiezione testuale:
+
+`Frame` non ha un costruttore pubblico — un test non può costruirne uno — quindi un
+test di snapshot scende di un livello, fino al `Buffer` in cui un widget
+renderizza. `Widget.render(area, buf)` è il punto di giunzione:
+
+```verum
+@test
+fn counter_renders_expected_frame() {
+    let m = CounterModel { count: 7 };
+    let mut buf = Buffer.new(30, 5);
+    m.widget().render(Rect.new(0, 0, 30, 5), &mut buf);
+
+    let lines = buf.to_lines();
+    assert_eq(lines[0], "╭─ Counter: 7 ──────────────╮");
+    assert_eq(lines[2], "│ ↑ increment · ↓ decrement │");
+}
+```
+
+`Buffer` mette a disposizione anche `from_rect`, `get`, `set_string`, `set_style`,
+`fill`, `merge` e `reset`.
+
+:::caution{title="Nessun helper per gli snapshot"}
+`snapshot_assert` e `core.test.snapshot` non esistono — non c'è una
+directory `core/test/`. Confronta con letterali come sopra, oppure scrivi tu
+stesso il file; nulla nella libreria gestisce automaticamente scrittura e confronto.
+:::
+
+## 3. Test di integrazione con un terminale virtuale {#3-integration-tests-with-a-virtual-terminal}
+
+:::caution{title="Nessun harness per terminale virtuale"}
+`core.term` fornisce sette sottomoduli (`raw`, `event`, `style`, `render`,
+`layout`, `widget` e `app`). Non include un modulo `core.term.testing`,
+un harness per terminale virtuale o un esecutore asincrono con orologio simulato.
+:::
+
+Per testare in memoria round-trip multi-passaggio evento → `Msg` → rendering, costruisci
+direttamente valori `Event` con `KeyEvent.press` (oppure decodifica sequenze di byte grezzi
+tramite `InputParser` da `core.term.event`), passali a `handle_event`
+e `update`, e renderizza il modello risultante in un `Buffer`:
+
+```verum
+mount core.term.event.{Event, KeyCode, KeyEvent};
+mount core.term.layout.Rect;
+mount core.term.render.Buffer;
+
+@test
+fn key_event_updates_and_renders_buffer() {
+    let mut m = CounterModel { count: 0 };
+    let ev = Event.Key(KeyEvent.press(KeyCode.Up));
+    if let Maybe.Some(msg) = m.handle_event(ev) {
+        let cmd = m.update(msg);
+        assert(cmd.is_noop());
+    }
+    assert_eq(m.count, 1);
+
+    let mut buf = Buffer.new(30, 5);
+    m.widget().render(Rect.new(0, 0, 30, 5), &mut buf);
+    assert_eq(buf.to_lines()[0], "╭─ Counter: 1 ──────────────╮");
+}
+```
+
+### Asincronia deterministica {#deterministic-async}
+
+Poiché `core.term.app` non fornisce un esecutore manuale o con orologio simulato,
+testa i comportamenti asincroni e temporizzati verificando i valori `Command`
+restituiti da `update` (`Command.Async`, `Command.Tick`, `Command.Batch`,
+`Command.Sequence`) e testando direttamente il `AppFuture<Msg>` sottostante o le
+funzioni di supporto.
+
+## Cosa testare e cosa saltare {#what-to-test-what-to-skip}
+
+Testa:
+
+* Ogni transizione `Msg` → stato in `update` (caso normale + casi limite).
+* `view` per ogni forma significativa del modello (vuoto, in caricamento, errore, popolato).
+* Instradamento dei comandi: assicurati che `task(...)` (`Command.Async`) e gli altri
+  costruttori di comandi di `core.term.app.command` siano restituiti dai `Msg` corretti.
+* Dispatcher dei tasti: mappa gli input `Event` / `KeyEvent` ai `Msg` tramite `handle_event`.
+
+Non testare:
+
+* Il ciclo degli eventi del runtime in sé (fidati del framework).
+* L'esatto output in byte delle sequenze di escape (l'algoritmo di diff potrebbe cambiare).
+* Comportamenti dipendenti dal tempo con orologi reali. Verifica il `Command`
+  restituito dal tuo `update` (`Command.Async`, `Command.Tick`) e lascia
+  l'attesa al runtime. Quel controllo è puro e intercetta una transizione
+  errata senza introdurre attese.
+
+## Snapshot in CI {#ci-snapshots}
+
+Salva gli snapshot dei buffer in git. Quando il rendering cambia intenzionalmente,
+rigenera manualmente il buffer salvato — oggi non esiste un flag per aggiornare gli
+snapshot — e il diff nella PR rende la modifica revisionabile riga per riga.

@@ -1,0 +1,440 @@
+---
+sidebar_position: 12
+title: "Tinh chỉnh hiệu năng"
+description: "Tài liệu Verum: Tinh chỉnh hiệu năng."
+locale: "vi"
+canonicalId: "verification/performance"
+canonicalSha256: "479b6a15f4c4b8d4"
+slug: "/vi/docs/verification/performance"
+---
+
+# Hiệu năng kiểm chứng {#verification-performance}
+
+> Thời gian kiểm chứng là một tài nguyên khác biệt về bản chất so với
+> thời gian biên dịch hay thời gian chạy. Trang này là hướng dẫn gỡ rối
+> cho tình huống "chứng minh của tôi chạy chậm" — bao gồm chi phí phân loại
+> lý thuyết, chi phí khai triển phản xạ, bộ kích hoạt khởi tạo lượng từ,
+> chính sách bộ nhớ đệm và các mẫu khắc phục cụ thể.
+
+Nếu lượt chạy `verum verify` của bạn hoàn tất trong vài giây, bạn chưa cần đến
+trang này. Nếu nó mất hàng phút, hàng giờ hoặc không thể hoàn thành — hãy bắt
+đầu tại đây.
+
+:::note
+Mọi cờ được tham chiếu trên trang này — `--profile`,
+`--profile-obligation`, `--show-costs`, `--dump-smt`,
+`--solver-protocol`, `--check-smt-formula`, `verum smt-stats` — đều thuộc
+bề mặt CLI chính thức đi kèm.
+:::
+
+---
+
+## 1. Thời gian kiểm chứng tiêu tốn ở đâu {#1-where-verification-time-goes}
+
+Mỗi nghĩa vụ đi qua năm giai đoạn:
+
+1. **Phát sinh (Emission)** — khởi tạo nghĩa vụ ở mức IR trong `verum_types`.
+   Chi phí thấp. O(kích thước thân hàm).
+2. **Dịch (Translation)** — IR → SMT-LIB thông qua `verum_smt::translate`.
+   Tuyến tính theo kích thước mệnh đề, cộng thêm một tiên đề định nghĩa cho
+   mỗi hàm được phản xạ mà mệnh đề chạm tới.
+3. **Định tuyến (Routing)** — phân loại năng lực. Chi phí thấp, O(1) trên tổ
+   hợp lý thuyết của công thức đã dịch.
+4. **Giải (Solving)** — chi phí chiếm ưu thế đối với hầu hết các nghĩa vụ.
+   Phi tuyến theo kích thước công thức; theo hàm mũ trong trường hợp xấu nhất.
+5. **Phát lại nhân (Kernel replay)** — chỉ dành cho chiến lược `Certified`.
+   Chi phí thấp; chủ yếu là giải tuần tự chứng chỉ + tra cứu thẻ tin cậy.
+
+Lệnh `smt-stats --top 10` làm nổi bật những nghĩa vụ mà giai đoạn giải chiếm ưu
+thế. Hãy bắt đầu từ đó.
+
+```bash
+verum smt-stats --json
+```
+
+---
+
+## 2. Hồ sơ chi phí phân loại lý thuyết {#2-theory-taxonomy-cost-profile}
+
+Dưới cờ `--solver auto`, bộ định tuyến chọn phần phụ trợ (backend) rẻ nhất cho
+từng lớp lý thuyết. Chi phí điển hình đo trên máy trạm thông thường chạy cặp
+bộ điều hợp bộ giải chuẩn:
+
+| Lý thuyết                  | Thời gian điển hình mỗi nghĩa vụ | Phần phụ trợ         | Chi phí leo thang                    |
+|----------------------------|----------------------------------|----------------------|--------------------------------------|
+| Bool / LIA                 | 1–10 ms                          | bộ điều hợp chính    | Hiếm; nếu xảy ra, hãy phản xạ.       |
+| LRA (số thực tuyến tính)   | 5–30 ms                          | bộ điều hợp chính    | Nhảy vọt khi gặp phi tuyến.          |
+| Vector bit (< 64 bit)      | 5–20 ms                          | bộ điều hợp chính    | Phình kích thước ở 256+ bit.         |
+| Mảng + LIA                 | 10–50 ms                         | bộ điều hợp chính    | Tính mở rộng (extensionality) ~ 200 ms. |
+| Chuỗi (cơ bản)             | 20–200 ms                        | bộ điều hợp hỗ trợ chuỗi | Chuỗi có lượng từ có thể mất vài giây. |
+| Số học phi tuyến           | 50–5,000 ms                      | bộ điều hợp hỗ trợ NLA | Phụ thuộc mạnh vào bậc.              |
+| Lượng từ FMF               | 100–10,000 ms                    | bộ điều hợp hỗ trợ FMF | Thêm bộ kích hoạt; thường giảm 10×.  |
+| Hỗn hợp + lượng từ         | 500+ ms                          | Portfolio            | Lợi ích lớn nhất từ gợi ý phản xạ.   |
+
+Nếu nghĩa vụ của bạn nằm ở hai hàng đầu, nó vốn đã nhanh. Nếu nó nằm ở hai hàng
+cuối, các mẫu khắc phục ở §5 sẽ được áp dụng.
+
+---
+
+## 3. Chi phí của phản xạ {#3-what-reflection-costs}
+
+Phản xạ diễn ra tự động: một hàm thuần khiết, có tham số, gồm một biểu thức
+duy nhất có thân nằm trong phân mảnh được dịch sẽ trở thành một `declare-fun`
+cộng với một tiên đề định nghĩa có lượng từ phổ quát. Không có núm vặn khai
+triển (unfolding) nào để chỉnh, bởi vì không có mã hóa đệ quy — một hàm tự gọi
+lại chính nó đơn giản là không được phản xạ.
+
+Chi phí cho mỗi hàm được phản xạ:
+
+- **Một định nghĩa.** Một đẳng thức có lượng từ mà bộ giải khởi tạo theo nhu
+  cầu. Tự thân nó không đáng kể.
+- **Các khai báo của nó.** Các loại (sort) tham số mờ đục và bất kỳ phép chiếu
+  trường hoặc phương thức nào mà thân hàm dùng sẽ thêm các dòng `declare-sort` /
+  `declare-fun`, được khử trùng lặp trên toàn mô-đun.
+- **Các bên gọi nó.** Một vị từ tổ hợp là một lời gọi, không phải một bản sao:
+  chi phí của `a() && b()` là hai định nghĩa cộng thêm một định nghĩa nữa, chứ
+  không phải thân hàm được nội tuyến.
+
+Thứ thực sự trở nên đắt đỏ là phía mục tiêu (goal) — các lượng từ trong thân
+vị từ, và số học phi tuyến nằm bên dưới chúng.
+
+**Các mẫu khắc phục**:
+
+1. Giữ các nút lá nhỏ và không chứa lượng từ. Một phép chiếu trường hoặc một
+   phép so sánh là miễn phí; một `forall` trong thân thì không.
+2. Khi một vị từ bắt buộc phải đệ quy, hãy để nó không phản xạ và phát biểu
+   những gì nó đảm bảo bằng `requires` / `ensures` tường minh. Nghĩa vụ trở nên
+   hiện hữu rõ ràng thay vì âm thầm không bị ràng buộc.
+3. Nếu một mục tiêu không khép lại được, hãy chạy với `VERUM_TRACE_PROOFS=1`
+   trước khi tinh chỉnh bất cứ thứ gì — một mục tiêu chưa chứng minh được do vị
+   từ không bao giờ phản xạ trông y hệt một mục tiêu do nghĩa vụ khó gây ra,
+   nhưng cách xử lý lại trái ngược nhau.
+
+Xem [Phản xạ tinh chỉnh](./refinement-reflection.md) để biết về phân mảnh, các
+loại (sort) và mã SMT-LIB được phát sinh.
+
+---
+
+## 4. Chi phí bộ kích hoạt lượng từ {#4-quantifier-trigger-costs}
+
+Lượng từ phổ quát (`forall x. P(x)`) là nguồn đơn lẻ lớn nhất gây bùng nổ bộ
+giải. Các bộ giải SMT xử lý chúng thông qua *khởi tạo (instantiation)*: mỗi lần
+bộ giải tìm thấy một hạng tử khớp với mẫu kích hoạt (trigger pattern), nó khởi
+tạo lượng từ tại hạng tử đó.
+
+Nếu không có bộ kích hoạt thủ công, bộ giải sẽ chọn bộ kích hoạt theo kinh
+nghiệm (heuristic) — và thường chọn tệ, khởi tạo quá mức dẫn đến bùng nổ tìm
+kiếm chứng minh.
+
+**Chẩn đoán**: `verum smt-stats --by-theory | grep quantifier` hiển thị thời
+gian theo từng lượng từ.
+
+**Các mẫu khắc phục**:
+
+```verum
+// Tệ: không có gợi ý kích hoạt; bộ giải chọn bất kỳ hạng tử nào chứa `f`.
+ensures forall x: Int. f(x) >= 0
+
+// Tốt: bộ kích hoạt tường minh báo cho bộ giải chỉ khởi tạo khi thấy
+// một hạng tử có dạng `f(?)`.
+@trigger(f(x))
+ensures forall x: Int. f(x) >= 0
+
+// Cũng tốt: bộ kích hoạt đa mẫu nghĩa là x phải khớp ở CẢ HAI vị trí
+// trước khi khởi tạo.
+@trigger(f(x), g(x))
+ensures forall x: Int. f(x) >= g(x)
+
+// Tệ nhất: lượng từ lồng lượng từ mà không có bộ kích hoạt.
+// Bộ giải thường sẽ bỏ cuộc với kết quả `unknown`.
+ensures forall x: Int. forall y: Int. P(x, y)
+```
+
+Thuộc tính `@trigger` là núm điều chỉnh hiệu năng có tác động mạnh nhất trong
+kiểm chứng Verum. Hãy nắm vững nó.
+
+### 4.1 Chẩn đoán bộ kích hoạt (W502 / W503 / W504) {#4-1-trigger-diagnostics-w502-w503-w504}
+
+Verum áp dụng kiểm tra cấu trúc cho các bộ kích hoạt lượng từ. Cả bộ kích hoạt
+tự động trích xuất lẫn biểu thức `@trigger(…)` do người dùng cung cấp đều được
+kiểm tra theo ba khiếm khuyết mức hình dạng — cùng danh mục mà tài liệu SMT-LIB
+/ Simplify cảnh báo là "bộ kích hoạt sẽ âm thầm không bao giờ kích hoạt":
+
+| Mã    | Khiếm khuyết                                  | Cách sửa                                                 |
+|-------|-----------------------------------------------|----------------------------------------------------------|
+| W502  | Không tham chiếu biến bị ràng buộc            | Bộ kích hoạt không nhắc đến biến lượng từ nào — nó không bao giờ nổ. Thường có nghĩa cú pháp bị sai; hạng tử phạm vi ngoài mà bạn định khớp không phải là đích của bộ kích hoạt. |
+| W503  | Thiếu biến bị ràng buộc                       | Bao phủ không đầy đủ — các biến được liệt kê không được nhắc tới. Bộ giải không thể chỉ dựa vào bộ kích hoạt này để khởi tạo chúng. Hãy thêm chúng vào mẫu hoặc cung cấp bộ kích hoạt thứ hai. |
+| W504  | Đầu nút được diễn giải (Interpreted head)     | Đầu nút ngoài cùng của bộ kích hoạt là `+` / `<=` / `=` / tổ hợp Boolean. Các bộ giải SMT không bao giờ khởi tạo trên các đầu nút được diễn giải — bộ kích hoạt trở thành mã chết. Hãy bọc toán hạng trong một hàm không diễn giải hoặc bỏ hẳn bộ kích hoạt. |
+
+Việc kiểm tra này chạy vô điều kiện trên mọi bộ kích hoạt được trích xuất — một
+dự án phát sinh hàng nghìn bộ kích hoạt sẽ thấy bất kỳ khiếm khuyết cấu trúc nào
+ngay lập tức. Các chẩn đoán mã W mang `tag()` + `summary()` để trình kết xuất
+CLI / LSP sử dụng.
+
+Ví dụ về phản mẫu W504:
+
+```verum
+@trigger(x + y)   // SAI — `+` được diễn giải; bộ kích hoạt
+                  // không bao giờ nổ.
+ensures forall x, y: Int. x + y == y + x
+```
+
+Viết lại:
+
+```verum
+// Dùng một hàm phản xạ phụ trợ để bộ giải có đối tượng để khởi tạo.
+public pure fn sum(x: Int, y: Int) -> Int { x + y }
+
+@trigger(sum(x, y))
+ensures forall x, y: Int. sum(x, y) == sum(y, x)
+```
+
+---
+
+## 5. Công thức khắc phục cụ thể {#5-concrete-remediation-recipes}
+
+### 5.1 "Bộ giải trả về `unknown`" {#5-1-solver-returned-unknown}
+
+Bắt đầu từ đây:
+
+```bash
+verum verify --solver portfolio --timeout 300 <target>
+```
+
+Nếu vẫn là unknown, áp dụng một trong các cách:
+
+1. Thêm thuộc tính `@trigger` cho các lượng từ.
+2. Đặt một diễn đạt không đệ quy cho vị từ đệ quy, hoặc để nó không phản xạ và
+   phát biểu bảo đảm của nó như một cặp `requires` / `ensures` tường minh.
+3. Tách nghĩa vụ thành các mục tiêu con thông qua các bước `have` trong một khối
+   chứng minh có cấu trúc.
+4. Nâng cấp lên `--strategy thorough` (đua portfolio + thời gian chờ dài hơn)
+   nếu chứng minh là có thật nhưng một bộ giải đơn lẻ thất bại do heuristic.
+
+### 5.2 "Chứng minh của tôi chạy chậm trong CI" {#5-2-my-proof-is-slow-in-ci}
+
+Kiểm tra `verum version --verbose` và `verum smt-info` ở cả hai phía. Sai lệch
+phiên bản chuỗi công cụ hoặc ngân sách kiểm chứng khác nhau là nguyên nhân phổ
+biến nhất khiến "nhanh ở máy cục bộ, chậm trong CI". Hãy ghim đúng bản phát hành
+chuỗi công cụ `verum` trong CI và khai báo ngân sách `[verify.profiles.ci]`
+tường minh trong `Verum.toml`:
+
+```toml
+[verify.profiles.ci]
+default_strategy  = "formal"
+solver_timeout_ms = 10_000
+total_budget      = "120s"
+```
+
+### 5.3 "Vị từ dường như chẳng có ý nghĩa gì" {#5-3-the-predicate-seems-to-mean-nothing}
+
+Một mục tiêu trên vị từ không bao giờ được phản xạ không phải là khó — nó bị thả
+nổi không ràng buộc, và nó thất bại y hệt như một nghĩa vụ thực sự đang mở. Hãy
+chạy `VERUM_TRACE_PROOFS=1` và kiểm tra các cảnh báo phản xạ trước: một mục bị
+bỏ qua sẽ nêu đích danh nút lá đã làm nó gãy. Tinh chỉnh bộ giải cho một mục
+tiêu không có ràng buộc là tốn công ở sai tầng.
+
+### 5.4 "Portfolio bất đồng quan điểm" {#5-4-portfolio-disagreement}
+
+Chiến lược `Certified` yêu cầu cả hai phần phụ trợ phải đồng thuận. Nếu chúng
+bất đồng:
+
+```bash
+verum verify --mode proof <target> --compare-modes
+```
+
+Lệnh này ghi nhật ký sự bất đồng mà không làm hỏng bản dựng, nhờ đó bạn có thể
+kiểm tra xem một bộ giải có lỗi hay bản mã hóa đang mơ hồ. Nguyên nhân thường
+gặp: số học phi tuyến được mỗi bộ điều hợp xử lý khác nhau, hoặc một hàm do
+người dùng định nghĩa chưa được phản xạ khiến mỗi bộ giải tự coi ký hiệu của nó
+là không diễn giải theo cách riêng.
+
+### 5.5 "Quá thời gian cho mỗi nghĩa vụ" {#5-5-timeout-per-obligation}
+
+Tăng lên thông qua `--timeout`. Nhưng trước hết hãy kiểm chứng xem nghĩa vụ có
+thực sự chứng minh được hay không:
+
+```bash
+verum verify --solver portfolio --timeout 600
+```
+
+Nếu 600 giây trên cả hai phần phụ trợ vẫn không khép được nó, nghĩa vụ có thể
+nằm ngoài phạm vi SMT quyết định được — bạn cần cấu trúc (một khối
+`proof by induction(…)`) hoặc một tiên đề khung làm việc.
+
+### 5.6 "Tôi sửa một dòng và giờ 100 nghĩa vụ bị lỗi" {#5-6-i-changed-one-line-and-now-100-obligations-fail}
+
+Một yếu tố nào đó trong thay đổi của bạn đã làm mất hiệu lực một bổ đề hoặc bất
+biến dùng chung. Dùng:
+
+```bash
+verum verify --diff HEAD~1
+```
+
+để hiển thị những nghĩa vụ nào bị thoái lui so với commit trước đó. Quy tắc đơn
+trách nhiệm chỉ ra rằng bạn đã thay đổi đúng một bất biến; đầu ra cho bạn biết
+99 nghĩa vụ nào phụ thuộc vào cái bạn vừa sửa.
+
+### 5.7 "Chứng minh chạy được ở máy cục bộ nhưng lỗi sau khi nâng cấp stdlib" {#5-7-proof-works-locally-but-fails-after-a-stdlib-upgrade}
+
+Các tiên đề tinh chỉnh được stdlib tự động đăng ký có thể thay đổi giữa các
+bản phát hành. Hãy ghim phiên bản stdlib và sử dụng hướng dẫn di chuyển cho mỗi
+bản phát hành.
+
+---
+
+## 6. Bộ nhớ đệm {#6-caching}
+
+Verum lưu đệm kết quả SMT ở hai cấp độ:
+
+1. **Trong phiên (Intra-session)**: mỗi lượt chạy `verum verify` ghi nhớ lời giải
+   cho các nghĩa vụ có mã băm SMT-LIB khớp với một truy vấn trước đó. Bật theo
+   mặc định.
+2. **Xuyên phiên (Cross-session)**: `target/smt_cache/` lưu các ánh xạ tương tự
+   qua nhiều lần gọi. Bật theo mặc định; tắt bằng `[verify] cache = false`.
+
+Tỷ lệ trúng bộ nhớ đệm được báo cáo bởi `smt-stats`. Một dự án khỏe mạnh có
+>40% lượt trúng sau khi làm nóng. Nếu tỷ lệ trúng bộ nhớ đệm của bạn thấp:
+
+- Kiểm tra xem các `obligation_hash` có ổn định không — chúng phụ thuộc vào
+  chuẩn hóa SMT-LIB. Các định danh không ổn định (ví dụ hằng `Skolem_<n>` mới
+  sinh trong mã người dùng) sẽ phá hỏng bộ nhớ đệm.
+- Kiểm tra xem bạn có đang truyền `--no-cache` hay không.
+
+### 6.1 Làm mất hiệu lực bộ nhớ đệm {#6-1-cache-invalidation}
+
+Các mục bộ nhớ đệm bị vô hiệu hóa khi:
+
+- Phiên bản phần phụ trợ SMT thay đổi.
+- Mã băm nghĩa vụ của công thức không khớp.
+- Phiên bản nhân tăng lên (thay đổi lược đồ).
+- Thủ công thông qua `verum smt-stats --reset`.
+
+---
+
+## 7. Đo hồ sơ một nghĩa vụ đơn lẻ {#7-profiling-a-single-obligation}
+
+### 7.1 `--profile-obligation` {#7-1-profile-obligation}
+
+```bash
+verum verify src/main.vr --profile-obligation --export report.json
+```
+
+Nếu từng kiểm tra riêng lẻ đều nhanh nhưng lệnh tổng thể lại chậm, hãy so sánh `timings.analysis_secs` (nạp và kiểm tra kiểu), `timings.preparation_secs` (thiết lập chứng minh) và `timings.verification_secs` (kiểm tra). Cộng lại chúng tạo thành `total_time_secs`.
+
+Giai đoạn kiểm chứng bao gồm các lời gọi bộ giải trực tiếp cho hợp đồng (`contract_solver_secs`) và thân hàm (`body_solver_secs`). Cả hai trường đều nằm dưới `timings`. Cộng chúng vào tổng thời gian sẽ bị tính trùng hai lần.
+
+Terminal hiển thị tối đa mười dòng. `timings.obligations` chứa toàn bộ các lượt thử đã ghi nhận, bao gồm cả các lượt thất bại. Mỗi `name` xác định một phép kiểm tra như `sort.ensures[0]` hoặc `sort.body obligations`, và `secs` cho biết thời lượng của nó. Nếu không có phép kiểm tra đơn lẻ nào được ghi nhận, terminal sẽ lùi về hiển thị tổng thời gian theo hàm.
+
+### 7.2 Các kênh phụ gỡ lỗi SMT {#7-2-smt-debugging-side-channels}
+
+Ba biến môi trường bật/tắt điều khiển đầu ra chẩn đoán (được xuất bởi các cờ
+CLI hoặc do người dùng thiết lập):
+
+| Biến môi trường         | Cờ CLI                  | Tác dụng                                                  |
+|-------------------------|-------------------------|-----------------------------------------------------------|
+| `VERUM_DUMP_SMT_DIR`    | `--dump-smt DIR`        | Mọi truy vấn bộ giải được ghi thành `DIR/<prefix>-<NNNNN>.smt2`. |
+| `VERUM_SOLVER_PROTOCOL` | `--solver-protocol`     | Các dòng gửi `[→]` + nhận `[←]` được truyền ra stderr.    |
+| `VERUM_LSP_MODE`        | `--lsp-mode`            | Các chẩn đoán kiểm chứng được phát ra dạng JSON phân cách dòng mới trên stdout. |
+
+Cả ba đều theo nguyên tắc **chỉ trả chi phí cho thứ bạn dùng**: các bộ máy kiểm
+chứng ngắt mạch các lời gọi chẩn đoán ngay tại bước kiểm tra biến môi trường,
+nên cấu hình mặc định trên CI (không đặt biến môi trường) không chịu chi phí
+phụ trội nào quan sát được. Mọi bộ máy nội bộ đều đi qua cùng các hàm trợ giúp
+`solver_diagnostics` — một bộ điều hợp IDE duy nhất có thể tiêu thụ đầu ra
+chẩn đoán một cách đồng nhất mà không cần xử lý ngoại lệ riêng lẻ.
+
+### 7.3 Kết xuất có thể chạy lại khứ hồi {#7-3-round-trippable-dumps}
+
+Đầu ra của `--dump-smt` có thể phát lại trực tiếp:
+
+```bash
+verum verify --dump-smt /tmp/queries src/
+# … các truy vấn được xuất ra /tmp/queries/query-*.smt2 …
+
+verum verify --check-smt-formula /tmp/queries/query-00042.smt2
+# sat
+```
+
+Hãy dùng vòng lặp này khi một nghĩa vụ cụ thể chạy chậm và bạn muốn thử nghiệm
+lặp đi lặp lại các cờ bộ giải mà không phải chạy toàn bộ đường ống Verum mỗi
+lần.
+
+---
+
+## 8. Khi chạy chậm là câu trả lời đúng {#8-when-slow-is-the-right-answer}
+
+Một số nghĩa vụ thực sự đắt đỏ về bản chất. Ví dụ:
+
+- **Chứng minh xuyên tầng (Cross-stratum proofs)** (một định lý cấp vật lý gọi
+  tới một tiên đề lý thuyết phạm trù từ tầng khác) có thể chạy 10s–60s trong
+  chiến lược Certified. Đây là cái giá của kiểm chứng chéo.
+- **Bất biến trạng thái lớn** trong các cấu trúc dữ liệu đồng thời — tổ hợp lý
+  thuyết không tầm thường.
+- **Chuỗi tinh chỉnh** sâu 5+ tầng — vị từ được khai triển bắc cầu trở nên lớn.
+
+Van xả áp là **hạ cấp chiến lược (strategy demotion)**: chạy nghĩa vụ này ở
+chiến lược `Formal` trong CI (dựng nhanh) và chỉ chạy ở chiến lược `Certified`
+trên các nhánh phát hành. Cấu hình theo từng tệp trong `verum.toml`:
+
+```toml
+[[verify.override]]
+path = "src/foundations/*"
+strategy = "certified"
+timeout = 600
+```
+
+---
+
+## 9. Ví dụ thực hành: tối ưu hóa một chứng minh chậm {#9-worked-example-optimising-a-slow-proof}
+
+Giả sử `verum verify` báo cáo:
+
+```
+Slowest obligation: sort_preserves_length (8,421 ms)
+```
+
+**Bước 1** — xuất nghĩa vụ ra tệp:
+
+```bash
+verum verify --dump-smt target/dump --function sort_preserves_length
+```
+
+**Bước 2** — kiểm tra `target/dump/sort_preserves_length.smt2`.
+Tìm kiếm:
+
+- Độ sâu lượng từ không bị chặn.
+- Các định nghĩa được phản xạ — một `(declare-fun …)` cộng với `(assert (forall …))`
+  của nó cho mỗi vị từ mà mục tiêu chạm tới.
+- Các mệnh đề `forall` bị thiếu gợi ý bộ kích hoạt.
+
+**Bước 3** — thêm bộ kích hoạt:
+
+```verum
+@trigger(length(sort(xs)), length(xs))
+theorem sort_preserves_length():
+    forall xs: List<Int>. length(sort(xs)) == length(xs)
+{
+    proof by induction
+}
+```
+
+**Bước 4** — kiểm chứng lại:
+
+```bash
+verum verify sort_preserves_length
+```
+
+Thời gian giảm xuống còn 142 ms. Hãy ghi chú giải thích các bộ kích hoạt dưới
+dạng bình luận để người đọc sau biết lý do chúng ở đó.
+
+---
+
+## 10. Xem thêm {#10-see-also}
+
+- [Định tuyến SMT](./smt-routing.md) — phần phụ trợ nào được chọn và tại sao.
+- [Phản xạ tinh chỉnh](./refinement-reflection.md) — những hàm nào được phản xạ,
+  thành cái gì, và ranh giới của phân mảnh nằm ở đâu.
+- [Quy trình CLI](./cli-workflow.md) §6–7 — các lệnh `smt-stats` / `smt-info`.
+- [Phản ví dụ](./counterexamples.md) — khi một chứng minh *thất bại* thay vì
+  chạy chậm.

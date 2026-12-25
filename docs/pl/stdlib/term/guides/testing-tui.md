@@ -1,0 +1,151 @@
+---
+sidebar_position: 5
+title: Testowanie aplikacji TUI
+description: "Testy jednostkowe funkcji `update`, testy migawkowe funkcji `view` oraz testy integracyjne z wirtualnym terminalem."
+locale: "pl"
+canonicalId: "stdlib/term/guides/testing-tui"
+canonicalSha256: "800d6be12a655feb"
+slug: "/pl/docs/stdlib/term/guides/testing-tui"
+---
+
+# Testowanie aplikacji TUI {#testing-tui-applications}
+
+Ponieważ architektura Elm urzeczywistnia wszystkie efekty uboczne jako wartości `Command`, a
+`view` jest czystą funkcją, aplikacje TUI w języku Verum są wyjątkowo podatne na
+testowanie. Cały stos pokrywają trzy warstwy testów:
+
+## 1. Testy jednostkowe `update` {#1-unit-test-update}
+
+Poniższe dwa modele są TWOJE, a nie biblioteczne — modelem TUI jest
+dowolny rekord, dla którego zaimplementowano `update`. `CounterModel` jest
+wprowadzony na stronie o modelu; `DataModel` to drugi model używany w tym pliku
+i jest tu rozpisany w całości, aby przykład był samodzielny:
+
+```verum
+type DataModel is { rows: List<Text>, loading: Bool };
+
+implement DataModel {
+    public fn default() -> DataModel {
+        DataModel { rows: [], loading: false }
+    }
+}
+
+@test
+fn increment_bumps_counter() {
+    let mut m = CounterModel { count: 0 };
+    let cmd = m.update(Msg.Increment);
+    assert_eq(m.count, 1);
+    assert(cmd.is_noop());
+}
+
+@test
+fn load_dispatches_async_fetch() {
+    let mut m = DataModel.default();
+    let cmd = m.update(Msg.Load);
+    match cmd {
+        Command.Async(_) => {}       // dobrze — zleciliśmy zadanie
+        _ => panic("expected Async"),
+    }
+}
+```
+
+Ponieważ `update` jest czystą funkcją, możesz przeprowadzać całe scenariusze użytkownika przy użyciu listy
+komunikatów `Msg` i weryfikować końcowy stan modelu asercjami — bez potrzeby używania atrap (mocków).
+
+## 2. Testy migawkowe `view` {#2-snapshot-test-view}
+
+Wyrenderuj widok do bufora o stałym rozmiarze i porównaj jego projekcję tekstową:
+
+`Frame` nie ma publicznego konstruktora — test nie może go utworzyć — dlatego
+test migawkowy schodzi o jeden poziom niżej, do `Buffer`, do którego renderuje
+widżet. Szew testowy stanowi `Widget.render(area, buf)`:
+
+```verum
+@test
+fn counter_renders_expected_frame() {
+    let m = CounterModel { count: 7 };
+    let mut buf = Buffer.new(30, 5);
+    m.widget().render(Rect.new(0, 0, 30, 5), &mut buf);
+
+    let lines = buf.to_lines();
+    assert_eq(lines[0], "╭─ Counter: 7 ──────────────╮");
+    assert_eq(lines[2], "│ ↑ increment · ↓ decrement │");
+}
+```
+
+`Buffer` udostępnia również metody `from_rect`, `get`, `set_string`, `set_style`,
+`fill`, `merge` i `reset`.
+
+:::caution{title="Brak wbudowanego mechanizmu migawek"}
+`snapshot_assert` oraz `core.test.snapshot` nie istnieją — nie ma
+katalogu `core/test/`. Porównuj wyniki z literałami jak powyżej albo zapisuj
+plik samodzielnie; nic w bibliotece nie wykonuje cyklu zapisu i porównania różnic.
+:::
+
+## 3. Testy integracyjne z wirtualnym terminalem {#3-integration-tests-with-a-virtual-terminal}
+
+:::caution{title="Brak środowiska wirtualnego terminala"}
+`core.term` udostępnia siedem podmodułów (`raw`, `event`, `style`, `render`,
+`layout`, `widget` oraz `app`). Nie zawiera modułu `core.term.testing`,
+wirtualnego terminala ani egzekutora asynchronicznego z fałszywym zegarem.
+:::
+
+Aby przetestować wieloetapowe przejścia zdarzenie → `Msg` → renderowanie w pamięci, twórz
+wartości `Event` bezpośrednio za pomocą `KeyEvent.press` (lub dekoduj surowe sekwencje bajtów
+przez `InputParser` z `core.term.event`), przekazuj je do `handle_event`
+oraz `update`, a wynikowy model renderuj do `Buffer`:
+
+```verum
+mount core.term.event.{Event, KeyCode, KeyEvent};
+mount core.term.layout.Rect;
+mount core.term.render.Buffer;
+
+@test
+fn key_event_updates_and_renders_buffer() {
+    let mut m = CounterModel { count: 0 };
+    let ev = Event.Key(KeyEvent.press(KeyCode.Up));
+    if let Maybe.Some(msg) = m.handle_event(ev) {
+        let cmd = m.update(msg);
+        assert(cmd.is_noop());
+    }
+    assert_eq(m.count, 1);
+
+    let mut buf = Buffer.new(30, 5);
+    m.widget().render(Rect.new(0, 0, 30, 5), &mut buf);
+    assert_eq(buf.to_lines()[0], "╭─ Counter: 1 ──────────────╮");
+}
+```
+
+### Deterministyczna asynchroniczność {#deterministic-async}
+
+Ponieważ `core.term.app` nie dostarcza ręcznego ani wyposażonego w fałszywy zegar egzekutora,
+testuj zachowania asynchroniczne i czasowe, sprawdzając asercjami wartości `Command`
+zwracane przez `update` (`Command.Async`, `Command.Tick`, `Command.Batch`,
+`Command.Sequence`) oraz testując bezpośrednio leżące u podstaw funkcje `AppFuture<Msg>` lub funkcje
+pomocnicze.
+
+## Co testować, a co pominąć {#what-to-test-what-to-skip}
+
+Testuj:
+
+* Każde przejście `Msg` → zmiana stanu w `update` (ścieżka optymistyczna + przypadki brzegowe).
+* `view` dla każdego istotnego kształtu modelu (pusty, ładowanie, błąd, wypełniony).
+* Trasowanie poleceń: upewnij się, że `task(...)` (`Command.Async`) i inne konstruktory poleceń
+  z `core.term.app.command` są zwracane dla właściwych komunikatów `Msg`.
+* Mechanizmy obsługi klawiszy: mapuj wejścia `Event` / `KeyEvent` na komunikaty `Msg` przez `handle_event`.
+
+Nie testuj:
+
+* Samej pętli zdarzeń środowiska uruchomieniowego (zaufaj frameworkowi).
+* Dokładnego wyjścia bajtowego sekwencji ucieczki (algorytm wyznaczania różnic może się zmienić).
+* Zachowań zależnych od czasu przy użyciu rzeczywistych zegarów. Sprawdzaj asercjami obiekt `Command`
+  zwracany przez `update` (`Command.Async`, `Command.Tick`), a oczekiwanie pozostaw
+  środowisku uruchomieniowemu. Taka kontrola jest czysta i wyłapuje błędne
+  przejście bez usypiania wątku.
+
+## Migawki w CI {#ci-snapshots}
+
+Zatwierdzaj migawki buforów w repozytorium git. Gdy renderowanie zmienia się celowo,
+wygeneruj zapisany bufor ponownie ręcznie — obecnie nie ma flagi aktualizacji
+migawek — a różnica (diff) w PR sprawia, że zmiana jest możliwa do przeglądu
+wiersz po wierszu.

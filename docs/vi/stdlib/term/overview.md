@@ -1,0 +1,102 @@
+---
+sidebar_position: 1
+title: Tổng quan
+description: "Khung làm việc TUI của Verum — bảy tầng từ terminal thô đến runtime ứng dụng."
+locale: "vi"
+canonicalId: "stdlib/term/overview"
+canonicalSha256: "045490bd415b50cf"
+slug: "/vi/docs/stdlib/term/overview"
+---
+
+# `core.term` — Khung làm việc Terminal / TUI {#core-term-terminal-tui-framework}
+
+Khung làm việc TUI của Verum là một ngăn xếp bảy tầng. Mỗi tầng đều tự hoàn
+chỉnh: dùng chế độ thô cho một shell, dùng động cơ kết xuất cho đầu ra theo kịch
+bản, hoặc dùng toàn bộ khung làm việc ứng dụng cho một ứng dụng tương tác.
+
+```mermaid
+flowchart TB
+    L6["Tầng 6 — Khung làm việc ứng dụng<br/>Model · Update · View · Subscriptions · Commands"]
+    L5["Tầng 5 — Thư viện widget<br/>Block · Paragraph · SelectableList · Table · Tree · Canvas · …"]
+    L4["Tầng 4 — Động cơ bố cục<br/>Rect · Constraint · Flex · Grid · Responsive"]
+    L3["Tầng 3 — Động cơ kết xuất<br/>Cell · Buffer · Frame · Diff · Viewport"]
+    L2["Tầng 2 — Kiểu dáng &amp; màu sắc<br/>Color · Rgb · Hsl · Style · Theme · Modifier"]
+    L1["Tầng 1 — Hệ thống sự kiện<br/>Event · Key · Mouse · Resize · Paste · Focus"]
+    L0["Tầng 0 — I/O terminal thô<br/>termios / WinCon · chuỗi thoát · khả năng hỗ trợ"]
+    L6 --> L5 --> L4 --> L3 --> L2 --> L1 --> L0
+```
+
+## Điều gì làm nên chất lượng sản xuất {#what-makes-it-production-grade}
+
+| Lĩnh vực | Verum `core.term` |
+|---|---|
+| **Bất đồng bộ** | `Command.Async(Heap<dyn AppFuture<Msg>>)` và `Subscription` (`Interval`, `Every`, `Once`, `StreamSub`, `Batch`) thực thi từng bước một cách hợp tác bên trong vòng lặp ứng dụng song song với đầu vào terminal. |
+| **Hủy bỏ** | Khi gặp `Command.Quit` hoặc `Ctrl+C`, các kế hoạch lệnh và gói đăng ký đang hoạt động bị hủy, `model.on_quit()` chạy, và `Terminal.restore()` khôi phục con trỏ, màn hình thay thế và chế độ thô. |
+| **Unicode** | Con trỏ & độ rộng theo cụm ký tự (xấp xỉ UAX #11 / UAX #29 / UTS #51) — xử lý ký tự CJK rộng, dấu kết hợp, chuỗi ZWJ, ghi đè hiển thị VS15/VS16 và cờ chỉ báo vùng. |
+| **Bố cục** | `TermLayout` (`LayoutConstraint`), CSS Flexbox Level 1 (`FlexLayout`), và CSS Grid Level 1 (`GridLayout`), cùng các hàm rút gọn và điểm ngắt độ rộng. |
+| **Kiểu dáng** | Hạ cấp màu thích ứng theo nhận thức thị giác CIELAB; TrueColor → 256 → 16 mà không bị lệch màu rõ rệt. |
+| **Đồ họa** | Kitty, Sixel, iTerm2 và dự phòng Braille — tự động phát hiện từ `TermCapabilities`. |
+| **Kết xuất diff** | Bộ đệm kép, bỏ qua nhanh theo từng hàng, tối thiểu hóa di chuyển con trỏ, đầu ra đồng bộ (Mode 2026). |
+| **Chuột / dán / tiêu điểm** | Chuột mở rộng SGR, dán đóng ngoặc (Mode 2004), sự kiện tiêu điểm (Mode 1004). |
+| **Bảng tạm** | Đọc & ghi OSC 52, tích hợp sẵn trong `core.term.raw.clipboard`. |
+| **Trợ năng** | Vùng ngữ nghĩa OSC 133 (`Prompt` / `CommandInput` / `CommandOutput` / `CommandEnd` / `Region` / `Live`). |
+
+## Bắt đầu nhanh {#quick-start}
+
+```verum
+mount core.io.IoResult;
+mount core.term.*;
+mount core.term.app.{none, quit};
+
+type Counter is {
+    counter: Int,
+};
+
+type Msg is Increment | Decrement | Quit;
+
+implement Model for Counter {
+    type Msg = Msg;
+
+    fn update(&mut self, msg: Msg) -> Command<Msg> {
+        match msg {
+            Msg.Increment => { self.counter = self.counter + 1; none() }
+            Msg.Decrement => { self.counter = self.counter - 1; none() }
+            Msg.Quit      => quit(),
+        }
+    }
+
+    fn view(&self, frame: &mut Frame) {
+        let title = f"Counter: {self.counter} — press ↑/↓ / q to quit";
+        let block = Block.new().title(title).borders(Borders.ALL);
+        frame.render_widget(&block, frame.size());
+    }
+
+    fn handle_event(&self, event: Event) -> Maybe<Msg> {
+        match event {
+            Event.Key(ke) => {
+                let k: KeyEvent = ke;
+                match k.code() {
+                    KeyCode.Up                         => Maybe.Some(Msg.Increment),
+                    KeyCode.Down                       => Maybe.Some(Msg.Decrement),
+                    KeyCode.Char('q') | KeyCode.Escape => Maybe.Some(Msg.Quit),
+                    _ => Maybe.None,
+                }
+            }
+            _ => Maybe.None,
+        }
+    }
+}
+
+fn main() -> IoResult<()> {
+    run(Counter { counter: 0 })
+}
+```
+
+## Bản đồ đọc tài liệu {#reading-map}
+
+* **Khái niệm** — [kiến trúc](./concepts/architecture.md), [mẫu Elm](./concepts/elm-pattern.md), [vòng lặp sự kiện](./concepts/event-loop.md), [kết xuất](./concepts/rendering.md), [bố cục](./concepts/layout-system.md).
+* **Widget** — [danh mục mọi widget tích hợp sẵn](./widgets/overview.md) kèm ví dụ tối giản.
+* **Hướng dẫn** — [lệnh bất đồng bộ & đăng ký theo dõi](./guides/async-commands.md), [kiểu dáng & chủ đề](./guides/styling-theming.md), [công thức bố cục](./guides/layout-guide.md).
+* **Ví dụ** — [bộ đếm](./examples/counter.md), [ứng dụng TODO](./examples/todo-app.md), [bảng điều khiển](./examples/dashboard.md).
+* **Tham chiếu** — toàn bộ bề mặt API được tổ chức theo tầng trong [mục tham chiếu](./reference/api-widgets.md).
+* **So sánh** — [cách `core.term` so sánh với Ratatui, Textual, Ink và Bubble Tea](./comparisons.md).

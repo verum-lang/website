@@ -1,0 +1,211 @@
+---
+sidebar_position: 8
+title: "Kiểu dữ liệu đại số"
+description: "Tài liệu Verum: Kiểu dữ liệu đại số."
+locale: "vi"
+canonicalId: "verification/adt-encoding"
+canonicalSha256: "4649293076f791b0"
+slug: "/vi/docs/verification/adt-encoding"
+---
+
+# Kiểu dữ liệu đại số {#algebraic-data-types}
+
+Lớp kiểm chứng của Verum mã hóa các kiểu biến thể (variant type) đã
+khai báo (`type T is A | B | C;`) bằng hai họ tiên đề SMT bổ sung cho
+nhau: **tính rời nhau từng cặp** (pairwise disjointness) và **tính đầy
+đủ** (exhaustiveness). Kết hợp lại, chúng cung cấp cho lớp SMT thông
+tin hoàn chỉnh về các phần tử thuộc sort biến thể mà không cần đưa một
+kiểu dữ liệu ADT chuyên biệt vào ngữ cảnh bộ giải — phép mã hóa chạy
+hoàn toàn trên các hằng số nguyên không giải thích (uninterpreted
+integer constants), giữ mọi truy vấn SMT nằm trong một tổ hợp lý thuyết
+mà các backend xử lý tốt.
+
+Trang này mô tả phép mã hóa, các mệnh đề mà nó hỗ trợ, và các tiên đề mà
+trình kiểm chứng phát ra thay cho bạn.
+
+## Hợp đồng mã hóa {#the-encoding-contract}
+
+Với mỗi khai báo biến thể ở phạm vi mô-đun
+
+```verum
+public type Color is Red | Green | Blue;
+```
+
+trình kiểm chứng phát ra — trước khi kiểm tra bất kỳ định lý nào trong
+mô-đun — hai họ sự kiện:
+
+### 1. Tính rời nhau từng cặp {#1-pairwise-disjointness}
+
+Một tiên đề cho mỗi cặp hàm tạo phân biệt:
+
+```
+Color.Red   != Color.Green
+Color.Red   != Color.Blue
+Color.Green != Color.Blue
+```
+
+*N* hàm tạo sinh ra *N·(N−1)/2* tiên đề. Các tiên đề này được khẳng định
+trên bộ giải trong `ProofSearchEngine::try_smt_discharge` cùng với các
+điều kiện `requires` ở mức người dùng và các bất biến của thư viện
+chuẩn.
+
+### 2. Tính đầy đủ {#2-exhaustiveness}
+
+Với mỗi tham số định lý `p: Color`, giả thuyết
+
+```
+p == Color.Red || p == Color.Green || p == Color.Blue
+```
+
+được thêm vào tập giả thuyết của nghĩa vụ trước khi mục tiêu được gửi tới
+bộ giải. Kết hợp với tính rời nhau từng cặp, điều này có nghĩa là bộ giải
+biết:
+
+* `p` nhận đúng một trong các giá trị hàm tạo đã khai báo, và
+* các giá trị đó phân biệt nhau từng đôi một.
+
+Tính đầy đủ được phát ra trên cơ sở từng tham số — các tham số có kiểu
+không phải kiểu biến thể sẽ không nhận thêm giả thuyết nào.
+
+## Những gì bạn có thể chứng minh {#what-you-can-prove}
+
+Phép mã hóa hỗ trợ mọi mệnh đề có thể biểu diễn trên các biến thể không
+mang tải (nullary variants / enums):
+
+### Tính phản xạ và đồng nhất {#reflexivity-and-identity}
+
+```verum
+theorem ctor_reflex(): Color.Red == Color.Red { proof by auto }
+```
+
+### Tính phân biệt {#distinctness}
+
+```verum
+theorem red_ne_green(): Color.Red != Color.Green { proof by auto }
+```
+
+Sử dụng tiên đề về tính rời nhau.
+
+### Tính đầy đủ {#exhaustiveness}
+
+```verum
+theorem color_enum(c: Color):
+    c == Color.Red || c == Color.Green || c == Color.Blue
+{ proof by auto }
+```
+
+Sử dụng giả thuyết về tính đầy đủ cho `c`.
+
+### Loại trừ trường hợp dựa trên phủ định {#negation-based-case-elimination}
+
+```verum
+theorem non_red_implies(c: Color) requires c != Color.Red:
+    c == Color.Green || c == Color.Blue
+{ proof by auto }
+```
+
+Suy ra từ tính đầy đủ cộng với `requires`.
+
+### Khớp mẫu trên các biến thể {#pattern-matching-over-variants}
+
+```verum
+fn color_to_int(c: Color) -> Int
+    ensures result == 1 || result == 2 || result == 3
+{
+    match c {
+        Color.Red => 1,
+        Color.Green => 2,
+        Color.Blue => 3,
+    }
+}
+```
+
+Bộ dịch `match` hạ bậc biểu thức xuống một chuỗi `ite` sử dụng các tiên
+đề rời nhau để lan truyền danh tính hàm tạo qua từng nhánh.
+
+## Phạm vi và giới hạn {#scope-and-limits}
+
+**Trong phạm vi** (tự động hóa hoàn toàn):
+
+* Biến thể không mang tải — `type T is A | B | C;` không có tải trọng (payload).
+* Các mệnh đề về bằng nhau / phân biệt từng cặp.
+* Các mệnh đề về tính đầy đủ trên các hàm tạo đã khai báo.
+* Biểu thức `match` với các bộ phân biệt là hằng trực tiếp hoặc tham
+  chiếu hàm tạo.
+* Tổ hợp của các dạng trên — các chuỗi `requires`/`ensures`, phép hội,
+  phép tuyển, phép kéo theo.
+
+**Giới hạn hiện tại** (chưa được xử lý bởi phép mã hóa hàm tạo không mang tải):
+
+* Biến thể có đối số tải trọng — `Some(T)`, `Cons(T, List<T>)`.
+  Phép mã hóa hiện tại có thể khẳng định `None != Some` vì các tham chiếu
+  hàm tạo là những ký hiệu SMT phân biệt, nhưng không thể phân tách một
+  hạng tử `Some(v)` và suy luận trên `v`.
+* Tính bằng cấu trúc theo mô-đun đối số hàm tạo — hai hạng tử
+  `Cons(1, [2,3])` bằng nhau vì các thành phần của chúng bằng nhau.
+* Nguyên lý đệ quy quy nạp — `∀c: T. P(c)` được quy về lập luận theo
+  từng trường hợp.
+
+Đối với các mệnh đề đó, hãy dùng chiến lược `@verify(certified)` hoặc
+thân chứng minh `proof by induction` với các thân trường hợp tường minh;
+lớp bộ giải bên dưới có hỗ trợ kiểu dữ liệu ADT bản địa (được kích hoạt
+qua đường dẫn SyGuS tại `@verify(synthesize)`). Verum cũng phát ra các
+kiểu dữ liệu SMT thực sự cho `Type::Variant` thông qua bộ dịch kiểu —
+mỗi biến thể trở thành một hàm tạo với các trường được định kiểu theo tải
+trọng, và các kiểu biến thể đồng nhất về cấu trúc dùng chung cùng một
+sort đã lưu đệm.
+
+## Cách nạp sổ đăng ký {#how-the-registry-is-populated}
+
+Khi bắt đầu mỗi lượt kiểm chứng, `verify_cmd::verify_module` duyệt qua
+mọi `ItemKind::Type` có thân `TypeDeclBody::Variant` và thu thập hai thứ:
+
+1. Một danh sách các **tiên đề rời nhau** (N·(N−1)/2 cho mỗi kiểu biến
+   thể). Danh sách này được truyền cho bộ máy chứng minh qua
+   `register_axiom`; được khẳng định trên mọi ngữ cảnh bộ giải
+   `try_smt_discharge`.
+2. Một sổ đăng ký **(tên-kiểu, tên-hàm-tạo)**. Được đăng ký trên bộ máy
+   qua `register_variant_type`; được lượt chi tiết hóa giả thuyết
+   (`variant_exhaustiveness_hypotheses`) tra cứu khi một tham số định lý
+   có kiểu là một biến thể.
+
+Không mã hóa cứng cho thư viện chuẩn — cùng một bộ máy được áp dụng
+không phân biệt cho các kiểu do người dùng định nghĩa, các kiểu thư viện
+chuẩn (`Maybe`, `Result`) và các kiểu từ kho ngữ liệu bên ngoài.
+
+## Tính đúng đắn {#soundness}
+
+Phép mã hóa bảo toàn tính đúng đắn theo cấu trúc:
+
+* Các tiên đề rời nhau phát biểu `T.A != T.B` — điều này đúng đắn đối
+  với mọi phép giải thích dùng các giá trị phân biệt cho các hàm tạo cú
+  pháp phân biệt, vốn là ngữ nghĩa đã khai báo của ngôn ngữ.
+* Các tiên đề đầy đủ phát biểu một phép tuyển trên các hàm tạo đã khai
+  báo — đúng đắn đối với mọi kiểu biến thể đóng. Verum không có các biến
+  thể mở / có thể mở rộng tại lớp này.
+* Các mệnh đề sai đều thất bại: `theorem c: Color => c == Red || c == Green`
+  (thiếu Blue) báo cáo chính xác một phản ví dụ `c = Blue`.
+
+Mỗi lần sửa đổi chạm vào phép mã hóa này đều đi kèm với một kiểm thử hồi
+quy tính đúng đắn bằng định lý sai nhằm xác nhận hành vi từ chối.
+
+## Chỉ dẫn hiện thực hóa {#implementation-pointers}
+
+* Mô-đun `proof_verification`:
+  * `variant_disjointness_axioms(module)` — phát tiên đề.
+  * `variant_exhaustiveness_hypotheses(theorem, map)` — chi tiết hóa giả
+    thuyết theo từng định lý.
+* Mô-đun `proof_search`:
+  * `ProofSearchEngine::register_axiom` — kênh tiên đề cấp mô-đun.
+  * `ProofSearchEngine::register_variant_type` — sổ đăng ký biến thể.
+  * `try_smt_discharge` — điểm khẳng định.
+* Mô-đun `translate`:
+  * Nhánh truy cập trường phân biệt `Type.Variant` (bên nhận viết hoa)
+    với truy cập trường bản ghi, để cả hai vế của `c == Color.Red` cùng
+    chỉ định một ký hiệu SMT.
+
+## Đọc thêm {#further-reading}
+
+* [Định tuyến SMT](smt-routing.md) — cách các bộ điều hợp bộ giải được điều phối.
+* [Phản chiếu tinh chỉnh](refinement-reflection.md) — khai triển hàm người dùng ở mức bộ giải.
+* [Chứng minh](proofs.md) — bề mặt chiến thuật và các dạng thân chứng minh.

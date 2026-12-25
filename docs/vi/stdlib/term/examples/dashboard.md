@@ -1,0 +1,218 @@
+---
+sidebar_position: 3
+title: Bảng điều khiển
+description: Bảng điều khiển số liệu trực tiếp với biểu đồ, luồng đăng ký bất đồng bộ và khung chia.
+locale: "vi"
+canonicalId: "stdlib/term/examples/dashboard"
+canonicalSha256: "ee014a2519671782"
+slug: "/vi/docs/stdlib/term/examples/dashboard"
+---
+
+# Bảng điều khiển {#dashboard}
+
+Một bảng điều khiển hệ thống trực tiếp hiển thị:
+
+* `Sparkline` cho lịch sử CPU và bộ nhớ
+* `BarChart` cho dung lượng đĩa theo phân vùng
+* `Canvas` với biểu đồ đường Braille thể hiện thông lượng mạng
+* `TermSplit` (`Split`) với thanh bên có thể thay đổi kích thước hiển thị danh sách tiến trình
+* `Subscription.Interval` (`core.term.app.subscription.interval`) để tạo nhịp theo lịch và lấy các mẫu mới
+
+```verum
+mount core.base.memory.Heap;
+mount core.io.IoResult;
+mount core.time.Duration;
+mount core.term.*;
+mount core.term.app.{none, quit, sub_batch};
+// Alias `interval` so it stays distinct from `core.async`'s one-argument `interval`.
+mount core.term.app.subscription.{interval as sub_interval};
+mount core.term.widget.canvas.{Canvas, CanvasMode, LineSeries, Shape};
+mount core.term.widget.split.{TermSplit, SplitState};
+mount core.term.widget.protocol.Widget;
+
+// ---------- Metrics state ------------------------------------------------
+type Sample is { cpu: Float, mem: Float, net_kb: Float };
+
+type Dashboard is {
+    history: List<Sample>,      // last 120 samples (~2 min at 1 Hz)
+    procs:   List<Text>,
+    split:   SplitState,
+    area:    Rect,
+};
+
+type Msg is
+    | Tick
+    | RefreshProcs
+    | NewSample(Sample)
+    | ProcsReady(List<Text>)
+    | Resized(ResizeEvent)
+    | SplitMouse(MouseEvent)
+    | SplitKey(KeyEvent)
+    | Quit;
+
+// ---------- Widget adapter for the split divider -------------------------
+type DividerView is { split: TermSplit, state: SplitState };
+
+implement Widget for DividerView {
+    fn render(&self, area: Rect, buf: &mut Buffer) {
+        self.split.render_divider(area, buf, &self.state);
+    }
+}
+
+// ---------- Model --------------------------------------------------------
+implement Model for Dashboard {
+    type Msg = Msg;
+
+    fn init(&self) -> Command<Msg> {
+        Command.Perform(probe_procs)
+    }
+
+    fn update(&mut self, msg: Msg) -> Command<Msg> {
+        match msg {
+            Msg.Tick         => Command.Perform(probe_sample),
+            Msg.RefreshProcs => Command.Perform(probe_procs),
+            Msg.NewSample(s) => {
+                self.history.push(s);
+                if self.history.len() > 120 { self.history.remove(0); }
+                none()
+            }
+            Msg.ProcsReady(ps) => { self.procs = ps; none() }
+            Msg.Resized(r)     => { self.area = Rect.new(0, 0, r.columns, r.rows); none() }
+            Msg.SplitMouse(me) => {
+                let split = TermSplit.horizontal().min_first(20);
+                let _ = self.split.handle_mouse(&split, self.area, me);
+                none()
+            }
+            Msg.SplitKey(ke) => {
+                let split = TermSplit.horizontal().min_first(20);
+                let _ = self.split.handle_resize_key(&split, self.area, ke, 2);
+                none()
+            }
+            Msg.Quit => quit(),
+        }
+    }
+
+    fn subscriptions(&self) -> Subscription<Msg> {
+        sub_batch([
+            sub_interval(Duration.from_secs(1), emit_tick),
+            sub_interval(Duration.from_secs(5), emit_refresh),
+        ])
+    }
+
+    fn handle_event(&self, event: Event) -> Maybe<Msg> {
+        match event {
+            Event.Key(ke) => {
+                let k: KeyEvent = ke;
+                match k.code() {
+                    KeyCode.Char('q') | KeyCode.Escape => Maybe.Some(Msg.Quit),
+                    _ => Maybe.Some(Msg.SplitKey(k)),
+                }
+            }
+            Event.Mouse(me) => Maybe.Some(Msg.SplitMouse(me)),
+            Event.Resize(r) => Maybe.Some(Msg.Resized(r)),
+            _ => Maybe.None,
+        }
+    }
+
+    fn view(&self, f: &mut Frame) {
+        // `TermSplit` holds pure widget config; the ratio lives in `SplitState`.
+        let split = TermSplit.horizontal().min_first(20);
+        let (left, div, right) = split.layout(f.size(), &self.split);
+
+        // Sidebar — processes rendered as styled lines inside a bordered pane
+        let mut rows: List<Line> = List.new();
+        for p in &self.procs { rows.push(Line.raw(p.clone())); }
+        let proc_pane = Paragraph.new()
+            .block(Block.new().title(" Processes ").borders(Borders.ALL))
+            .text(rows);
+        f.render_widget(&proc_pane, left);
+
+        // Main pane — 2x2 grid of charts
+        let grid = GridLayout.new(
+                [GridTrack.Fr(1.0), GridTrack.Fr(1.0)],
+                [GridTrack.Fr(1.0), GridTrack.Fr(1.0)],
+            )
+            .gap(1)
+            .compute(&right);
+
+        render_cpu(f, grid[0][0], &self.history);
+        render_mem(f, grid[0][1], &self.history);
+        render_net(f, grid[1][0], &self.history);
+        render_disk(f, grid[1][1]);
+    }
+}
+
+// ---------- Charts -------------------------------------------------------
+fn render_cpu(f: &mut Frame, area: Rect, history: &List<Sample>) {
+    let mut data: List<Float> = List.new();
+    for s in history { data.push(s.cpu); }
+    let chart = Sparkline.new(data)
+        .block(Block.new().title(" CPU % ").borders(Borders.ALL))
+        .bar_style(Style.new().fg(Color.Green));
+    f.render_widget(&chart, area);
+}
+
+fn render_mem(f: &mut Frame, area: Rect, history: &List<Sample>) {
+    let mut data: List<Float> = List.new();
+    for s in history { data.push(s.mem); }
+    let chart = Sparkline.new(data)
+        .block(Block.new().title(" Memory % ").borders(Borders.ALL))
+        .bar_style(Style.new().fg(Color.Cyan));
+    f.render_widget(&chart, area);
+}
+
+fn render_net(f: &mut Frame, area: Rect, history: &List<Sample>) {
+    let mut pts: List<(Float, Float)> = List.new();
+    let mut max_y = 1.0;
+    let mut i = 0;
+    for s in history {
+        pts.push((i.to_f64(), s.net_kb));
+        if s.net_kb > max_y { max_y = s.net_kb; }
+        i = i + 1;
+    }
+
+    let series = Heap.new(LineSeries.new(pts, Color.Yellow)) as Heap<dyn Shape>;
+    let canvas = Canvas.new()
+        .block(Block.new().title(" Network KB/s ").borders(Borders.ALL))
+        .x_bounds(0.0, history.len().max(1).to_f64())
+        .y_bounds(0.0, max_y)
+        .mode(CanvasMode.Braille)
+        .paint(series);
+    f.render_widget(&canvas, area);
+}
+
+fn render_disk(f: &mut Frame, area: Rect) {
+    let chart = BarChart.new([
+        BarGroup.new([Bar.new(85.0).label("/").style(Style.new().fg(Color.Red))]),
+        BarGroup.new([Bar.new(42.0).label("/home")]),
+        BarGroup.new([Bar.new(13.0).label("/mnt")]),
+    ])
+        .block(Block.new().title(" Disk % ").borders(Borders.ALL))
+        .bar_width(4)
+        .group_gap(2);
+    f.render_widget(&chart, area);
+}
+
+// ---------- Samplers & tick emitters -------------------------------------
+fn emit_tick() -> Msg    { Msg.Tick }
+fn emit_refresh() -> Msg { Msg.RefreshProcs }
+fn probe_sample() -> Msg { Msg.NewSample(Sample { cpu: 0.0, mem: 0.0, net_kb: 0.0 }) }
+fn probe_procs() -> Msg  { Msg.ProcsReady([]) }
+
+// ---------- main ---------------------------------------------------------
+fn main() -> IoResult<()> {
+    run(Dashboard {
+        history: List.new(),
+        procs:   List.new(),
+        split:   SplitState.ratio(0.25),
+        area:    Rect.new(0, 0, 120, 40),
+    })
+}
+```
+
+## Vì sao đây là mẫu tham khảo tốt {#why-this-is-a-good-reference}
+
+* **Kết hợp Subscriptions + Commands.** Các nhịp định kỳ đến từ `Subscription.Interval` (`core.term.app.subscription.interval`); mỗi nhịp điều phối một lệnh (`Command.Perform` cho tác vụ thăm dò nhanh, hoặc `Command.Async` với một `AppFuture<Msg>` cho I/O nhiều bước) để nhịp hẹn giờ tách rời khỏi công việc lấy mẫu.
+* **`GridLayout`.** Lưới biểu đồ 2×2 được cấu hình trực tiếp bằng `GridLayout.new(columns, rows).gap(1).compute(&right)`.
+* **`Canvas` cho đường nét mượt mà.** `CanvasMode.Braille` cung cấp mật độ 2 × 4 chấm trên mỗi ô — đủ cho một biểu đồ đường sắc nét ngay cả trong terminal 80×24.
+* **Thanh bên đổi kích thước bằng chuột và bàn phím.** `SplitState.handle_mouse` gắn thao tác kéo thanh phân cách còn `SplitState.handle_resize_key` đổi kích thước bằng Ctrl+Left/Right; `DividerView` minh họa cách `TermSplit.render_divider` vẽ vào `&mut Buffer` thông qua một bộ chuyển đổi `Widget`.

@@ -1,0 +1,197 @@
+---
+sidebar_position: 2
+title: Pola Elm
+description: Model / update / view / subscriptions di Verum, dengan integrasi asinkron penuh.
+locale: "id"
+canonicalId: "stdlib/term/concepts/elm-pattern"
+canonicalSha256: "076ce13202322195"
+slug: "/id/docs/stdlib/term/concepts/elm-pattern"
+---
+
+# Pola Elm di Verum {#the-elm-pattern-in-verum}
+
+Kerangka kerja TUI Verum dibangun di atas The Elm Architecture (TEA): fungsi
+transisi status yang murni, fungsi tampilan yang murni, dan deskripsi tereifikasi
+mengenai efek yang harus dijalankan runtime. TEA bukan sekadar pilihan gaya —
+arsitektur inilah yang memungkinkan kerangka kerja memberikan konkurensi
+terstruktur, pengujian deterministik, dan pembatalan yang aman secara cuma-cuma.
+
+```mermaid
+flowchart LR
+    subgraph Runtime
+      E["Event<br/>Papan ketik / Tetikus / Ubah ukuran"] --> H["handle_event"]
+      H --> Msg
+      Msg --> U["update(self, msg)"]
+      U --> Cmd[Command]
+      U --> State[(Status baru)]
+      Cmd --> Disp["dispatch<br/>Sync · Async · Tick · Batch · Sequence"]
+      Disp --> Msg
+      Sub["Subscription<br/>Interval · Stream · Signal"] --> Msg
+      State --> V[view]
+      V --> F[(Frame)]
+      F --> R[Render]
+    end
+```
+
+## Protokol `Model` {#the-model-protocol}
+
+```verum
+public type Model is protocol {
+    type Msg;
+
+    fn init(&self) -> Command<Self.Msg> { none() }
+    fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
+    fn view(&self, frame: &mut Frame);
+    fn handle_event(&self, event: Event) -> Maybe<Self.Msg> { None }
+    fn subscriptions(&self) -> Subscription<Self.Msg> { Subscription.None }
+    fn on_quit(&mut self) {}
+};
+```
+
+Hanya `update` dan `view` yang wajib. Yang lainnya memiliki bawaan yang masuk akal.
+
+### `init` {#init}
+
+Mengembalikan `Command` pertama untuk dikirim saat startup. Gunakan untuk memuat
+status tersimpan, menyiapkan cache, atau mendaftarkan tik penyapa satu kali.
+
+### `update` {#update}
+
+Harus **murni**. Diberi sebuah `Msg`, perbarui `self` dan kembalikan `Command`
+yang menjelaskan *apa yang harus dilakukan runtime selanjutnya*. Jangan lakukan I/O
+di sini; reifikasikan sebagai `Command.Async(future)` atau `Command.Tick(duration, msg)`.
+
+### `view` {#view}
+
+Harus **murni** dan **deterministik** terhadap `self`. Dipanggil paling banyak
+sekali per bingkai; tidak ada mutasi di luar `Frame` yang diberikan.
+
+### `handle_event` {#handleevent}
+
+Memetakan `Event` tingkat rendah menjadi `Msg` tingkat tinggi. Kembalikan `None`
+untuk mengabaikan event. Metode ini juga merupakan tempat untuk menyaring event
+yang tidak Anda perlukan — misalnya mengembalikan `None` untuk `Event.Mouse(_)`
+ketika aplikasi Anda khusus papan ketik.
+
+### `subscriptions` {#subscriptions}
+
+Secara deklaratif mendeskripsikan sumber pesan yang harus tetap dijalankan runtime
+untuk Anda: pewaktu, aliran, penangan sinyal. Setiap `Subscription` yang dikembalikan
+diangkat menjadi tugas terpisah yang mengamati `CancellationToken` global.
+
+### `on_quit` {#onquit}
+
+Dipanggil setelah loop event keluar dan sebelum terminal dipulihkan.
+Gunakan untuk mengosongkan status ke penyimpanan, mencatat ringkasan akhir, dan sebagainya.
+
+## Perintah — efek keluar {#commands-out-going-effects}
+
+```verum
+public type Command<Msg> is
+    | Noop
+    | Perform(fn() -> Msg)                          // thunk sinkron
+    | Async(Heap<dyn AppFuture<Msg>>)               // future asinkron
+    | Batch(List<Command<Msg>>)                     // fan-out paralel
+    | Sequence(List<Command<Msg>>)                  // rantai serial
+    | Tick(Duration, fn() -> Msg)                   // thunk tertunda
+    | Quit;                                         // keluar dari runtime
+```
+
+### Pembangun {#builders}
+
+| Pabrik | Contoh |
+|---|---|
+| `none()` | `none()` |
+| `perform(thunk)` | `perform(\|\| Msg.Loaded(read_file()))` |
+| `task(fut)` | `task(async { fetch(url).await })` |
+| `batch([a, b])` | menjalankan keduanya secara paralel |
+| `sequence([a, b])` | `a` selesai sebelum `b` dimulai |
+| `tick(Duration.from_millis(500), \|\| Msg.Timeout)` | satu kali |
+| `quit()` | penghentian halus |
+
+### Kombinator {#combinators}
+
+`Command` menyediakan DSL bergaya aplikatif:
+
+```verum
+let c = task(load_profile())
+    .and(task(load_friends()))          // fan-out
+    .then(perform(|| Msg.Ready));       // serial
+```
+
+`and` menyerap `Noop` dan meratakan `Batch` bersarang; `then` meratakan `Sequence`
+bersarang. Keduanya mempertahankan semantik pengurutan.
+
+## Langganan — aliran masuk {#subscriptions-incoming-streams}
+
+```verum
+public type Subscription<Msg> is
+    | None
+    | Interval(Duration, fn() -> Msg)
+    | Every(Duration, fn(Instant) -> Msg)
+    | Once(Duration, fn() -> Msg)
+    | StreamSub(Heap<dyn AppStream<Msg>>)
+    | Batch(List<Subscription<Msg>>);
+```
+
+Untuk tik animasi setiap 60 ms, teruskan callback bertipe `fn() -> Msg`
+ke `interval(Duration.from_millis(60), on_tick)`.
+Untuk menggabungkan jam dan pemantau sistem berkas, teruskan aliran yang dimiliki
+pemantau tersebut ke langganan.
+
+```verum
+fn clock_and_watcher<Msg>(
+    watcher: Heap<dyn Stream<Item = Msg>>,
+    on_clock: fn(Instant) -> Msg,
+) -> Subscription<Msg> {
+    sub_batch([
+        every(Duration.from_secs(1), on_clock),
+        sub_from_stream(watcher),
+    ])
+}
+```
+
+## Model eksekusi {#execution-model}
+
+Secara internal, `run(model)` memanggil `block_on(run_async(model))`. Versi asinkronnya
+membuat `CancellationTokenSource`, saluran MPSC tak terbatas untuk `Msg`,
+menjalankan perintah awal di runtime, dan memasuki loop event:
+
+```mermaid
+flowchart LR
+    R[Render] --> D[Kuras<br/>try_recv ×N]
+    D --> P[Poll event<br/>anggaran 16ms]
+    P --> R
+    P --> U[update pada Event→Msg]
+    U --> Disp[Kirim Cmd]
+    Disp --> D
+```
+
+Pengurasan dibatasi per tik (bawaan 64 pesan) untuk mencegah banjir pesan
+membuat render kelaparan. Anggaran bingkai bawaan adalah 16 ms (≈ 60 FPS).
+
+Saat keluar — `Command.Quit`, `Ctrl+C`, atau `view` yang melempar galat — runtime:
+
+1. membatalkan `CancellationToken` (semua langganan/perintah asinkron bangun
+   dan mengamati pembatalan pada pemeriksaan berikutnya);
+2. memanggil `model.on_quit()`;
+3. memulihkan status terminal (keluar layar alternatif, matikan mode mentah, tampilkan kursor);
+4. mengembalikan `IoResult<()>` milik loop ke pemanggil.
+
+## Menguji `update` {#testing-update}
+
+Karena `update` murni, pengujian unit sangat mudah dilakukan:
+
+```verum
+@test
+fn increments_counter() {
+    let mut m = CounterModel { counter: 0 };
+    let cmd = m.update(Msg.Increment);
+    assert_eq(m.counter, 1);
+    assert(cmd.is_noop());
+}
+```
+
+Fungsi `view` sama mudahnya diuji terhadap `Frame`/`Buffer` tiruan.
+Pengujian cuplikan membandingkan `Buffer.to_lines()` yang dihasilkan dengan
+keluaran yang diharapkan yang disimpan di repositori — lihat [panduan pengujian](../guides/testing-tui.md).

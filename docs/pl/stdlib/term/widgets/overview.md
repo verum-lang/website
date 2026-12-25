@@ -1,0 +1,231 @@
+---
+sidebar_position: 1
+title: "Katalog widżetów"
+description: "Przegląd wszystkich wbudowanych widżetów wraz z minimalnym przykładem dla każdego z nich."
+locale: "pl"
+canonicalId: "stdlib/term/widgets/overview"
+canonicalSha256: "cc60a8d0570b3875"
+slug: "/pl/docs/stdlib/term/widgets/overview"
+---
+
+# Katalog widżetów {#widget-catalogue}
+
+Moduł `core.term.widget` dostarcza dziewiętnaście komponowalnych widżetów. Osiemnaście z nich implementuje
+`Widget` (bezstanowy) lub `StatefulWidget` (ze skojarzonym typem `State`);
+`TermSplit` oblicza prostokąty paneli za pomocą `layout` i rysuje separator za pomocą
+`render_divider`. Cztery typy posiadają również krótsze aliasy reeksportowane w
+`core.term.widget` i `core.term`: `TextSpan` (`Span`), `TableRow` (`Row`),
+`TermGauge` (`Gauge`) oraz `TermSplit` (`Split`).
+
+## Kontenery i obramowania {#containers-framing}
+
+### `Block` {#block}
+Obramowanie + tytuł + odstęp wewnętrzny — uniwersalny widżet ramkujący.
+
+```verum
+Block.new()
+    .title(" Logs ")
+    .borders(Borders.ALL)
+    .border_type(BorderType.Rounded)
+    .style(Style.new().fg(Color.Cyan))
+```
+
+Aby użyć własnego obramowania, przekaż `BorderType.Custom { chars }` do
+`border_type`. Skonstruuj `chars` jako rekord `BorderChars` zawierający glif dla każdej
+krawędzi (`top`, `bottom`, `left`, `right`) oraz każdego narożnika (`top_left`,
+`top_right`, `bottom_left`, `bottom_right`).
+
+### `Split` {#split}
+Dwa panele z interaktywnym separatorem (poziomym lub pionowym). Wymiarowanie znajduje się w
+`SplitState` (`SplitState.ratio` lub `SplitState.fixed`).
+
+```verum
+let state = SplitState.ratio(0.3);
+let (left, div, right) = TermSplit.horizontal().layout(area, &state);
+TermSplit.horizontal().render_divider(div, buf, &state);
+```
+
+## Tekst {#text}
+
+### `Paragraph` {#paragraph}
+Stylowany tekst wielowierszowy z trybem `NoWrap`, `CharWrap` lub `WordWrap`.
+
+```verum
+Paragraph.new()
+    .text([Line.raw("First line"), Line.styled("Second", Style.new().bold())])
+    .wrap(Wrap.WordWrap)          // NoWrap | WordWrap | CharWrap
+    .alignment(Alignment.Center)
+```
+
+## Listy i tabele {#lists-tables}
+
+### `SelectableList` {#selectablelist}
+Przewijalna lista jednokrotnego wyboru. `new` oraz `highlight_symbol` przyjmują wartości na własność
+(`List<Line>` i `Text`).
+
+```verum
+SelectableList.new(items)
+    .block(Block.new().title("Files"))
+    .highlight_style(Style.new().reversed())
+    .highlight_symbol("> ")
+    .render(area, f.buffer, &mut state);
+```
+
+### `Table` {#table}
+Strukturalne wiersze z szerokościami opartymi na `LayoutConstraint` dla poszczególnych kolumn. Szerokości są
+argumentem konstruktora — nie istnieje metoda budująca `.widths(…)` — a typ wiersza
+to `TableRow` (reeksportowany jako `Row`).
+
+```verum
+Table.new(rows, [LayoutConstraint.Percentage(40),
+                 LayoutConstraint.Percentage(60)])
+    .header(TableRow.new(["Name", "Value"]))
+    .highlight_spacing(HighlightSpacing.WhenSelected)
+    .render(area, f.buffer, &mut state);
+```
+
+### `Tree<T>` {#tree}
+Zagnieżdżone elementy z rozwijaniem/zwijaniem, łącznikami oraz wyborem opartym na ścieżce.
+
+```verum
+Tree.new(items)
+    .highlight_style(Style.new().bg(Color.Blue).fg(Color.White))
+    .highlight_symbol("> ")
+    .render(area, f.buffer, &mut state);
+```
+
+## Wprowadzanie danych {#input}
+
+### `TextInput` {#textinput}
+Edytor jednowierszowy z zaznaczaniem, cofaniem/ponawianiem, schowkiem, kursorem grafemowym oraz
+skrótami Emacsa.
+
+```verum
+TextInput.new()
+    .block(Block.new().title("Search"))
+    .placeholder("type here…")
+    .render(area, f.buffer, &mut state);
+```
+
+### `TextArea` {#textarea}
+Edytor wielowierszowy przechowujący tablicę wierszy, z numeracją wierszy i rozwijaniem tabulatorów.
+
+```verum
+TextArea.new()
+    .line_numbers(true)
+    .wrap(WrapMode.NoWrap)
+    .render(area, f.buffer, &mut state);
+```
+
+### `Dropdown<T>` {#dropdown}
+Widżet wyboru z opcjonalnym wyszukiwaniem przyrostowym.
+
+```verum
+Dropdown.new(items, |x| x.name.clone())
+    .searchable(true)
+    .max_visible(8)
+    .render(area, f.buffer, &mut state);
+```
+
+### `Menu` {#menu}
+Pionowe menu z podmenu, skrótami klawiszowymi, elementami wyłączonymi oraz separatorami.
+
+```verum
+Menu.new([
+    MenuItem.new("New").shortcut("Ctrl+N"),
+    MenuItem.new("Open").shortcut("Ctrl+O"),
+    MenuItem.separator(),
+    MenuItem.new("Export").submenu([
+        MenuItem.new("JSON"),
+        MenuItem.new("CSV"),
+    ]),
+])
+```
+
+### `Dialog` {#dialog}
+Okno modalne z przyciskami.
+
+```verum
+Dialog.new("Save changes?")
+    .buttons([DialogButton.new("Save"), DialogButton.new("Discard"), DialogButton.new("Cancel")])
+```
+
+## Postęp i powiadomienia {#progress-feedback}
+
+### `Gauge` {#gauge}
+Płynny pasek postępu (8 poziomów podkomórkowych ▏▎▍▌▋▊▉█). `TermGauge` jest reeksportowany jako
+`Gauge` i przyjmuje `.percent(Int)` albo `.ratio(Float)`.
+
+```verum
+TermGauge.new().percent(state.progress).style(Style.new().fg(Color.Green))
+```
+
+### `Spinner` {#spinner}
+Animacja oparta na klatkach (`dots`, `line`, `moon`, `earth`, `arrows`, `blocks`, a także
+`SpinnerFrames.dots_pulse()` poprzez `Spinner.new`).
+
+```verum
+Spinner.dots().label_text("Loading…").render(area, f.buffer, &mut state);
+```
+
+### `Notification` {#notification}
+Powiadomienie typu toast z poziomem (`Info`, `Warning`, `Error`, `Success`).
+
+```verum
+Notification.success("Saved!").title("IO").width(40).render(area, buf);
+```
+
+### `Scrollbar` {#scrollbar}
+Wąski wskaźnik przewijania (pionowy lub poziomy).
+
+```verum
+// Orientacja wybiera konstruktor; nie ma `Scrollbar.new`, a
+// `ScrollbarOrientation` ma dwa warianty — Vertical oraz Horizontal.
+Scrollbar.vertical()
+    .render(area, f.buffer, &mut state);
+```
+
+## Wykresy {#charts}
+
+### `Sparkline` {#sparkline}
+Kompaktowy wykres słupkowy wykorzystujący 8-poziomowe bloki Unicode.
+
+```verum
+Sparkline.new(data).bar_style(Style.new().fg(Color.Yellow))
+```
+
+### `BarChart` {#barchart}
+Grupowane słupki z etykietami i wartościami dla każdego słupka, w układzie pionowym lub poziomym.
+
+```verum
+BarChart.new(groups).bar_width(4).group_gap(2).direction(Direction.Vertical)
+```
+
+### `Canvas` {#canvas}
+Komórka Braille'a mieści 2×4 punkty, komórka półblokowa mieści 1×2 piksele, a
+komórka blokowa mieści jeden piksel. Widoczne są oba końce każdego zakresu współrzędnych świata.
+Minimalne x odwzorowywane jest na skrajny lewy piksel, a minimalne y na
+dolny piksel. Odcinki zawierają oba punkty końcowe.
+
+```verum
+let node = Heap.new(LineShape.new(-2.0, 10.0, 2.0, 20.0, Color.Green));
+Canvas.new().mode(CanvasMode.Block).x_bounds(-2.0, 2.0).y_bounds(10.0, 20.0)
+    .paint(node as Heap<dyn Shape>)
+```
+
+W interpreterze VBC zwolnienie płótna będącego właścicielem kształtu może zgłosić błąd
+`typed destruction lacks a concrete owned declaration` podczas zwalniania kształtu.
+
+## Nawigacja {#navigation}
+
+### `Tabs` {#tabs}
+Jednowierszowy pasek zakładek z separatorami.
+
+```verum
+Tabs.new(["Overview", "Metrics", "Logs"]).select(1).divider(" | ")
+```
+
+---
+
+Pełne sygnatury konstruktorów, metod budujących oraz metod stanu dla każdego widżetu
+znajdują się w [dokumentacji API — widżety](../reference/api-widgets).

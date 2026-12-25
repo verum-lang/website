@@ -1,0 +1,233 @@
+---
+title: Şekil güvenli bağımlı tipli diziler
+description: "Çalışma zamanı şekilli `DynTensor<T>` ile birlikte derleme zamanı şekil denetimlerine sahip sabit boyutlu vektörler ve matrisler."
+locale: "tr"
+canonicalId: "cookbook/shape-safe"
+canonicalSha256: "3111813056ae5ae7"
+slug: "/tr/docs/cookbook/shape-safe"
+---
+
+# Şekil güvenli diziler {#shape-safe-arrays}
+
+Bağımlı türler (dependent types) ve derleme zamanı boyut parametreleri,
+dizi ve matris şekillerini doğrudan türün içinde kodlar. Uyumsuz
+boyutlar — örneğin `2 × 3` boyutlu bir matrisi başka bir `2 × 3`
+matrisle çarpmak — çalışma zamanında başarısız olmak yerine derleme
+zamanında reddedilir.
+
+Standart kütüphanede derleme zamanı boyutları sabit boyutlu dizilerde
+(`[T; N]`) ve `core.math.linalg` içindeki `StaticVector<T, N>` /
+`StaticMatrix<T, M, N>` türlerinde yaşar. `core.math.tensor` içindeki
+N-boyutlu tensörler (`DynTensor<T>`, takma adlarıyla `Tensor<T>` ve
+`RuntimeShapedTensor<T>`) ise şekillerini çalışma zamanında taşır.
+
+### Statik matris türü {#static-matrix-type}
+
+`core.math.linalg`, iyileştirilmiş `meta USize` boyut sınırlarıyla
+sabit boyutlu diziler tarafından desteklenen, derleme zamanında
+boyutlandırılmış vektörler ve matrisler tanımlar:
+
+```verum
+mount core.math.linalg.{StaticVector, StaticMatrix};
+
+// core.math.linalg içindeki temel tanımlar:
+// type StaticVector<T, N: meta USize{N > 0}> is { data: [T; N] };
+// type StaticMatrix<T, M: meta USize{M > 0}, N: meta USize{N > 0}> is { data: [[T; N]; M] };
+```
+
+Özlü bir alan türü istediğinizde özel bir const-generic takma ad da
+tanımlayabilirsiniz:
+
+```verum
+/// M x N boyutlu T matrisi, şekli derleme zamanında bilinir.
+type Matrix2D<const M: Int, const N: Int, T> is StaticMatrix<T, M, N>;
+```
+
+### Oluşturma {#construction}
+
+```verum
+mount core.math.linalg.{StaticMatrix};
+
+let a: StaticMatrix<Float, 2, 3> = StaticMatrix.from_rows([
+    [1.0, 2.0, 3.0],
+    [4.0, 5.0, 6.0],
+]);
+
+let b: StaticMatrix<Float, 3, 2> = StaticMatrix.from_rows([
+    [7.0,  8.0],
+    [9.0, 10.0],
+    [11.0, 12.0],
+]);
+```
+
+`StaticMatrix.from_rows` doğrudan `[[T; N]; M]` alır; dolayısıyla yanlış
+sayıda satır veya sütun geçirmek, herhangi bir kod çalışmadan önce bir tür
+hatasına neden olur.
+
+### Şekil çıkarımı ile çarpma {#multiplication-with-shape-inference}
+
+```verum
+mount core.math.linalg.{StaticMatrix};
+
+/// Matris çarpımı: (M x K) x (K x N) -> (M x N)
+fn matmul_static<const M: Int, const K: Int, const N: Int>(
+    a: &StaticMatrix<Float, M, K>,
+    b: &StaticMatrix<Float, K, N>,
+) -> StaticMatrix<Float, M, N> {
+    let mut out = [[0.0; N]; M];
+    for i in 0..M {
+        for j in 0..N {
+            let mut sum = 0.0;
+            for k in 0..K {
+                sum += a.data[i][k] * b.data[k][j];
+            }
+            out[i][j] = sum;
+        }
+    }
+    StaticMatrix.from_rows(out)
+}
+
+let c = matmul_static(&a, &b);   // c: StaticMatrix<Float, 2, 2>
+```
+
+`matmul_static(&a, &a)` çağrısı tür denetiminde başarısız olur çünkü
+iç boyut `K`, `3` ile `2` değerlerini birleştiremez — uyumsuz iç
+boyutları elemek için hiçbir çalışma zamanı korumasına veya birim testine
+gerek yoktur.
+
+### Şekil boyutları üzerinde iyileştirme {#refinement-on-shape-dimensions}
+
+Bir işlem yalnızca boş olmayan veya kare şekiller için anlamlı olduğunda
+boyut parametresine bir iyileştirme yüklemi ekleyin:
+
+```verum
+mount core.math.linalg.{StaticMatrix};
+
+/// Kesinlikle pozitif N boyutunda kare matris.
+type SquareMatrix<const N: Int, T> is StaticMatrix<T, N, N>
+    where N > 0;
+
+fn trace<const N: Int { self > 0 }>(m: &SquareMatrix<N, Float>) -> Float {
+    let mut sum = 0.0;
+    for i in 0..N {
+        sum += m.data[i][i];
+    }
+    sum
+}
+```
+
+### Şekil kısıtlamalarıyla yayın (broadcasting) {#broadcasting-with-shape-constraints}
+
+```verum
+mount core.math.linalg.{StaticMatrix, StaticVector};
+
+/// M x N boyutlu bir matrisin her satırına N uzunluklu bir satır vektörü ekle.
+fn add_row_bias<const M: Int, const N: Int>(
+    a: &StaticMatrix<Float, M, N>,
+    bias: &StaticVector<Float, N>,
+) -> StaticMatrix<Float, M, N> {
+    let mut out = [[0.0; N]; M];
+    for i in 0..M {
+        for j in 0..N {
+            out[i][j] = a.data[i][j] + bias.data[j];
+        }
+    }
+    StaticMatrix.from_rows(out)
+}
+```
+
+Her iki parametre de `const N: Int` değerini paylaştığından, uzunluğu
+matris sütun sayısıyla eşleşmeyen bir sapma (bias) vektörü derleme
+zamanında reddedilir.
+
+### Tür düzeyinde aritmetik ile birleştirme {#concatenation-with-type-level-arithmetic}
+
+```verum
+mount core.math.linalg.{StaticMatrix};
+
+/// İki matrisi satır bazında istifle: (M1 x N) + (M2 x N) -> ((M1 + M2) x N).
+fn vstack<const M1: Int, const M2: Int, const N: Int>(
+    a: &StaticMatrix<Float, M1, N>,
+    b: &StaticMatrix<Float, M2, N>,
+) -> StaticMatrix<Float, M1 + M2, N> {
+    let mut out = [[0.0; N]; M1 + M2];
+    for i in 0..M1 {
+        out[i] = a.data[i];
+    }
+    for i in 0..M2 {
+        out[M1 + i] = b.data[i];
+    }
+    StaticMatrix.from_rows(out)
+}
+```
+
+`M1 + M2` tür düzeyinde aritmetiktir — derleyici birleştirilmiş satır
+sayısını tekbiçimlileştirme (monomorphisation) sırasında çözümler.
+
+### Fonksiyon imzasında bağımlı boyut {#dependent-size-in-a-function-signature}
+
+```verum
+/// Derleme zamanı uzunluğu N olan bir sıfır vektörü döndür.
+fn zeros_vec<const N: Int { self >= 0 }>() -> [Float; N] {
+    [0.0; N]
+}
+
+let z: [Float; 10] = zeros_vec<10>();
+```
+
+### `DynTensor<T>` ile çalışma zamanı şekilli tensörler {#runtime-shaped-tensors-with-dyntensor}
+
+Şekiller dosyalardan, kullanıcı girdisinden veya keyfi N-dereceli tensör
+çizgelerinden geldiğinde `core.math.tensor` içinden `DynTensor<T>`
+(takma adı `Tensor<T>`) kullanın. `matmul`, `add` (NumPy tarzı yayın
+ile), `expand`, `cat` ve `det` gibi tensör işlemleri `&DynTensor<T>`
+üzerindeki serbest fonksiyonlardır ve şekil denetimleri çalışma
+zamanında gerçekleşir:
+
+```verum
+mount core.math.tensor.{DynTensor, matmul, add, cat};
+
+/// Çalışma zamanı şekilli 2B tensörler üzerinde denetimli matris çarpımı.
+fn matmul_dyn(
+    a: &DynTensor<Float>,
+    b: &DynTensor<Float>,
+) -> Result<DynTensor<Float>, Error> {
+    if a.rank() != 2 || b.rank() != 2 || a.dim(1) != b.dim(0) {
+        return Result.Err(Error.new("shape mismatch"));
+    }
+    Result.Ok(matmul(a, b))
+}
+
+/// Yayın-toplama ve eksen 0 boyunca birleştirme.
+fn combine_dyn(
+    a: &DynTensor<Float>,
+    b: &DynTensor<Float>,
+    row_bias: &DynTensor<Float>,
+) -> DynTensor<Float> {
+    let shifted = add(a, row_bias);
+    cat(&[&shifted, b], 0)
+}
+```
+
+Düz veriden bir `DynTensor<Float>` oluşturmak için
+`DynTensor.from_slice(data, shape)` (`using [ComputeDevice]` gerektirir)
+veya `DynTensor.zeros(shape)` kullanın.
+
+### Yaygın örüntüler {#common-patterns}
+
+| Ne | Nasıl |
+|---|---|
+| Sabit boyutlu dizi | `[T; N]` |
+| Statik vektör (`N > 0`) | `StaticVector<T, N>` (`core.math.linalg`) |
+| Statik matris (`M > 0`, `N > 0`) | `StaticMatrix<T, M, N>` (`core.math.linalg`) |
+| Çalışma zamanı şekilli matris | `Matrix<T>` (`core.math.linalg`) |
+| Çalışma zamanı şekilli N-B tensör | `DynTensor<T>` / `Tensor<T>` (`core.math.tensor`) |
+
+### Ayrıca bakınız {#see-also}
+
+- **[math → tensör](/tr/docs/stdlib/math#layer-4-tensor-system)** — `DynTensor<T>`
+  / `Tensor<T>` işlemleri, yayın ve ayrıştırmalar.
+- **[Bağımlı türler](/tr/docs/language/dependent-types)** — temel tür
+  sistemi özelliği.
+- **[Küçük sinir ağı öğreticisi](/tr/docs/tutorials/small-nn)** — bir
+  eğitim döngüsünde tensörler.

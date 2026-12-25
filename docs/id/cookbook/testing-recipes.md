@@ -1,0 +1,278 @@
+---
+sidebar_position: 35
+title: Resep pengujian
+description: "Dokumentasi Verum: Resep pengujian."
+locale: "id"
+canonicalId: "cookbook/testing-recipes"
+canonicalSha256: "744bf0514ae493f2"
+slug: "/id/docs/cookbook/testing-recipes"
+---
+
+# Resep pengujian {#testing-recipes}
+
+Cuplikan singkat siap salin-tempel untuk pola pengujian yang paling sering
+muncul. Untuk penjelasan lebih panjang lihat **[Panduan → Praktik terbaik
+pengujian](/id/docs/guides/testing-best-practices)**.
+
+## Properti bolak-balik (encode → decode = identitas) {#round-trip-property-encode-decode-identity}
+
+```verum
+mount tx.{encode, decode};
+
+@property
+fn encode_decode_round_trip(v: Int) {
+    let bytes = encode(v);
+    let back = decode(&bytes).unwrap();
+    assert_eq(back, v);
+}
+```
+
+Gunakan pola ini untuk setiap serialisator: JSON, BSON, Protobuf, format biner
+buatan Anda sendiri. Kerangka pengujian akan mengirimkan bilangan negatif, MAX, MIN, dan kasus tepi
+secara gratis.
+
+## Hukum aljabar {#algebraic-laws}
+
+```verum
+@property fn add_commutative(a: Int, b: Int)              { assert_eq(a + b, b + a); }
+@property fn add_associative(a: Int, b: Int, c: Int)      { assert_eq((a + b) + c, a + (b + c)); }
+@property fn add_identity(a: Int)                         { assert_eq(a + 0, a); }
+@property fn mul_distributes(a: Int, b: Int, c: Int)      { assert_eq(a * (b + c), a * b + a * c); }
+```
+
+Identitas aljabar adalah uji properti paling murah di dunia —
+dan langsung menangkap regresi akibat refaktor.
+
+## Diferensial model referensi {#reference-model-differential}
+
+```verum
+mount my_sort.{quicksort};
+mount core.collections.{List};
+
+@property
+fn matches_stdlib_sort(xs: List<Int>) {
+    let mine = quicksort(xs.clone());
+    let mut expected = xs.clone();
+    expected.sort();                    // pustaka standar — tepercaya (mengurutkan di tempat)
+    assert_eq(mine, expected);
+}
+```
+
+Uji kode Anda terhadap referensi yang lambat namun jelas benarnya. Perbedaan hasil adalah
+bug; properti ini mencakup seluruh ruang masukan.
+
+## Masukan terbatas berbasis penyempurnaan {#bounded-refinement-driven-inputs}
+
+```verum
+fn buffer_for(len: Int{ 0 <= it && it <= 8192 }) -> Bytes {
+    List.with_capacity(len)        // `Bytes` adalah alias untuk `List<Byte>`
+}
+
+@property
+fn buffer_size_matches_request(len: Int{ 0 <= it && it <= 8192 }) {
+    let buf = buffer_for(len);
+    assert_eq(buf.len(), len);
+}
+```
+
+Generator membaca penyempurnaan dan tetap berada di dalam `[0, 8192]`; penyusut (shrinker)
+juga mematuhi batas tersebut. Tidak perlu fungsi pembantu `gen_len_in_range(...)`.
+
+## Idempotensi {#idempotence}
+
+```verum
+@property
+fn normalize_is_idempotent(s: Text) {
+    let n1 = normalize(&s);
+    let n2 = normalize(&n1);
+    assert_eq(n1, n2);
+}
+```
+
+Apa pun yang seharusnya mengerucut ke bentuk kanonik: penyeragaman huruf (case folding),
+normalisasi URL, kanonikalisasi JSON, penyederhanaan AST.
+
+## Pasangan invers {#inverse-pairs}
+
+```verum
+@property fn parse_unparse(t: Text) {
+    if let Result.Ok(ast) = parse(&t) {
+        // parse(unparse(parse(t))) == parse(t) — bolak-balik melalui AST
+        let again = parse(&unparse(&ast)).unwrap();
+        assert_eq(ast, again);
+    }
+}
+```
+
+Kapan pun Anda memiliki `f` dan `f_inv`, properti `f_inv(f(x)) == x`
+(atau `f(f_inv(y)) == y`) adalah cakupan uji gratis.
+
+## Uji asinkron dengan batas waktu {#async-test-with-timeout}
+
+```verum
+mount core.async.timer.{timeout};
+
+@test
+async fn fetch_completes_quickly() {
+    let result = timeout(100.millis(), fetch_user(42)).await;
+    let user = assert_ok(result);
+    assert_eq(user.name, "Alice");
+}
+```
+
+Pelari uji menangani `async fn` secara otomatis; pengaturan manifes
+`[test].timeout_secs` menjadi pagar pengaman terluarnya.
+
+## Konteks tiruan (DI) {#mocked-context-di}
+
+```verum
+fn process_order(id: OrderId) -> Result<Order, Error> using [Database, Logger] {
+    Logger.info(f"processing {id}");
+    let row = Database.query(f"select … where id = {id}")?;
+    Order.from_row(&row)
+}
+
+@test
+fn process_logs_and_returns_order() {
+    let mock_db  = FakeDatabase.with_rows([("0042", "alice")]);
+    let mock_log = RecordingLogger.new();
+    provide Database = mock_db, Logger = &mock_log {
+        let o = process_order(OrderId(42)).unwrap();
+        assert_eq(o.id, OrderId(42));
+        assert_contains(&mock_log.entries(), &"processing");
+    }
+}
+```
+
+Blok `provide Ctx = value { ... }` membatasi cakupan tiruan (mock); pengkabelan produksi
+dipulihkan saat keluar. Apa pun yang `using [X]` di produksi menjadi dapat disuntikkan dalam
+pengujian.
+
+## Menguji jalur panic {#testing-a-panic-path}
+
+```verum
+mount core.base.panic.{catch_unwind, PanicInfo};
+
+fn withdraw(balance: Int, amount: Int) -> Int {
+    if amount > balance { panic("insufficient funds"); }
+    balance - amount
+}
+
+@test
+fn withdrawing_more_than_the_balance_panics() {
+    let r: Result<Int, PanicInfo> = catch_unwind(|| withdraw(50, 100));
+    assert(r.is_err());
+
+    // Polaritas sebaliknya, di dalam pengujian yang sama: penarikan yang sah TIDAK boleh
+    // tertangkap. Pemeriksaan satu sisi akan tetap lolos terhadap
+    // `catch_unwind` yang selalu menjawab `Err`.
+    let ok: Result<Int, PanicInfo> = catch_unwind(|| withdraw(100, 40));
+    assert(ok.is_ok());
+}
+```
+
+`catch_unwind` adalah primitif yang tepat untuk digunakan, dan hasilnya berupa
+`Result<T, PanicInfo>` — bukan `Result<T, Text>`.
+
+:::caution{title="Tiga jebakan saat menangkap panic"}
+**`assert_panics` tidak pernah lolos.** `core.base.panic.assert_panics` tampak
+sebagai pilihan yang jelas, tetapi panic yang seharusnya ditangkapnya justru lolos darinya: badan yang
+mengalami panic menggagalkan pengujian, dan badan yang tidak mengalaminya menggagalkan asersi. Tidak ada
+badan yang bisa membuatnya lolos. Gunakan `catch_unwind`.
+
+**Trap runtime bukanlah panic.** `catch_unwind(|| { let _ = 10 / 0; })`
+TIDAK mengembalikan `Err` — pembagian dengan nol langsung membatalkan eksekusi dengan
+`Division by zero` sebelum unwind dimulai. Hanya `panic(…)` eksplisit
+(dan fungsi pembantu asersi yang dibangun di atasnya) yang dapat ditangkap.
+
+**Badan closure yang berakhir dengan pernyataan.** `|| { something_bad(); }`
+tidak mengikat tipe kembalian generiknya dan pemanggilan ditolak dengan
+`expected '_', found 'Unit'`. Akhiri blok dengan `()` eksplisit, atau
+tulis badannya sebagai ekspresi — `|| something_bad()`.
+:::
+
+## Regresi terparameter {#parametrised-regression}
+
+```verum
+@test
+@test_case("",        true)
+@test_case("a",       true)
+@test_case("ab",      false)
+@test_case("aba",     true)
+@test_case("racecar", true)
+@test_case("hello",   false)
+@test_case("É̀É̀É̀",  true)        // bug Unicode historis
+fn is_palindrome_table(input: Text, expected: Bool) {
+    assert_eq(is_palindrome(&input), expected);
+}
+```
+
+Tambahkan baris setiap kali bug muncul; `[6]` menjadi catatan historis.
+
+## Snapshot melalui stdout {#snapshot-via-stdout}
+
+Tangkap keluaran yang dirender dan bandingkan (diff) dengan berkas emas (golden file) yang disimpan di
+dalam repositori. Berguna untuk kode apa pun yang kontraknya adalah *“hasilkan teks yang persis
+seperti ini”* — pemformat kesalahan, codegen, pretty-printer, layar bantuan CLI:
+
+```verum
+mount core.io.file;
+
+@test
+fn renders_greeting_matches_golden() {
+    let out = render_greeting(&"Alice");
+    let golden = file.read_to_string(&"tests/fixtures/greeting.golden").unwrap();
+    assert_eq(out, golden);
+}
+```
+
+Perbarui berkas emas saat keluaran sengaja diubah:
+`file.write(&"tests/fixtures/greeting.golden", &actual)`.
+
+## Mengisolasi uji yang fluktuatif (flaky) {#locking-down-a-flake}
+
+```verum
+@test
+@ignore(reason = "depends on network — manual run only")
+fn fetches_real_data() { /* panggilan jaringan */ }
+```
+
+```bash
+verum test                          # melewatinya
+verum test --include-ignored        # menjalankannya secara manual
+verum test --ignored                # hanya tumpukan uji flaky/yang dilewati
+```
+
+Jangan hapus uji yang fluktuatif — itu satu-satunya sinyal bahwa ada sesuatu yang
+salah. Tandai terlebih dahulu, perbaiki nanti.
+
+## Pemeriksaan regresi tolok ukur di CI {#bench-regression-check-in-ci}
+
+```bash
+# pra-perubahan: kunci angka saat ini (menulis target/bench/main.json)
+verum bench --aot --save-baseline main
+
+# pasca-perubahan: cetak tabel berdampingan dengan uji signifikansi
+verum bench --aot --baseline main --noise-threshold 5.0
+
+# JSON terbaca-mesin (verum-bench/v1) untuk gerbang CI terhadap target/bench/main.json
+verum bench --aot --format json > current.json
+jq -e --slurpfile base target/bench/main.json '
+  ($base[0].results | map({(.name): .}) | add) as $b |
+  [ .results[] | select($b[.name] != null)
+    | . as $c | $b[.name] as $o
+    | select((($c.median_ns - $o.median_ns) / $o.median_ns * 100) > 5.0
+             and $c.ci95_lo_ns > $o.ci95_hi_ns)
+  ] | length == 0
+' current.json
+```
+
+Regresi = median bergeser lebih lambat melebihi ambang batas DAN interval kepercayaan 95 %
+tidak saling tumpang tindih. Kedua kondisi harus terpenuhi.
+
+## Lihat juga {#see-also}
+
+- **[Panduan → Praktik terbaik pengujian](/id/docs/guides/testing-best-practices)** — aturan desain dan anti-pola.
+- **[Tutorial → Panduan langkah demi langkah pengujian](/id/docs/tutorials/testing-walkthrough)** — perjalanan pengembang selengkapnya.
+- **[Perkakas → Pengujian properti](/id/docs/tooling/property-testing)** — referensi generator dan penyusut (shrinker).
+- **[Buku Resep → Predikat ramah refleksi](/id/docs/cookbook/logic-functions)** — pembuktian atas invarian vs PBT.
