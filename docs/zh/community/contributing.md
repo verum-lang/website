@@ -4,7 +4,7 @@ title: 参与贡献
 description: 如何提出变更、提交 Issue 与发起 Pull Request。
 locale: "zh"
 canonicalId: "community/contributing"
-canonicalSha256: "385f9e199ba7a723"
+canonicalSha256: "51b9b8ec50c3c663"
 slug: "/zh/docs/community/contributing"
 ---
 
@@ -53,19 +53,20 @@ RFC 在合并前需经过**为期两周的公开征求意见期**；重大提案
 前置条件：
 
 - **Rust 工具链**：由 `rust-toolchain.toml` 锁定（Rust 2024 edition；运行 `cargo` 时 `rustup` 会自动安装锁定的 nightly 版本）。
-- **LLVM 21**：通过 `./llvm/build.sh` 在本地构建至 `llvm/install/`（`verum_llvm_sys` 与 `verum_codegen` 链接于此）。
-- **验证引擎**：直接随工作区内置提供。
+- **LLVM 23.1.8**：通过 `./llvm/build.sh` 在本地构建至 `llvm/install/`（`verum_llvm_sys` 与 `verum_codegen` 链接于此）。
+- 默认构建会从 `vendor/z3` 中的源码编译 Z3 5.5.0。可选的 cvc5 后端需要 cvc5 1.5.0。
 - **宿主操作系统**：macOS 或 Linux。
 
 ```bash
 git clone https://github.com/verum-lang/verum.git
 cd verum
-./llvm/build.sh                  # 在 llvm/install/ 构建本地 LLVM 21
+git submodule update --init --depth 1 -- vendor/z3
+./llvm/build.sh                  # 在 llvm/install/ 构建本地 LLVM 23.1.8
 cargo build --release -p verum_cli
 ./target/release/verum --version
 ```
 
-首次编译 LLVM 约需 20–40 分钟；后续 Rust 编译均为增量构建。
+如果要将 LLVM 源码、构建文件和安装目录放在仓库之外，请在构建前将 `VERUM_LLVM_BUILD_ROOT` 设置为绝对路径。更换 SDK 版本时请使用新目录。
 
 ### 参与编译器开发 {#working-on-the-compiler}
 

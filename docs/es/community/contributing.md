@@ -4,7 +4,7 @@ title: Cómo contribuir
 description: Cómo proponer cambios, abrir issues y enviar pull requests.
 locale: "es"
 canonicalId: "community/contributing"
-canonicalSha256: "385f9e199ba7a723"
+canonicalSha256: "51b9b8ec50c3c663"
 slug: "/es/docs/community/contributing"
 ---
 
@@ -69,20 +69,20 @@ modelo de verificación) pueden llevar más tiempo.
 Requisitos previos:
 
 - **Cadena de herramientas Rust**: fijada en `rust-toolchain.toml` (edición Rust 2024; `rustup` instala automáticamente el canal nightly fijado al ejecutar `cargo`).
-- **LLVM 21**: compilado localmente en `llvm/install/` con `./llvm/build.sh` (`verum_llvm_sys` y `verum_codegen` enlazan contra él).
-- **Motor de verificación**: incluido directamente en el espacio de trabajo.
+- **LLVM 23.1.8**: compilado localmente en `llvm/install/` con `./llvm/build.sh` (`verum_llvm_sys` y `verum_codegen` enlazan contra él).
+- La compilación predeterminada genera Z3 5.5.0 a partir de `vendor/z3`. El motor opcional cvc5 requiere la versión 1.5.0.
 - **Sistema operativo anfitrión**: macOS o Linux.
 
 ```bash
 git clone https://github.com/verum-lang/verum.git
 cd verum
-./llvm/build.sh                  # compila LLVM 21 local en llvm/install/
+git submodule update --init --depth 1 -- vendor/z3
+./llvm/build.sh                  # compila LLVM 23.1.8 local en llvm/install/
 cargo build --release -p verum_cli
 ./target/release/verum --version
 ```
 
-La primera compilación de LLVM tarda entre 20 y 40 minutos; las
-compilaciones posteriores de Rust son incrementales.
+Para mantener las fuentes, los archivos de compilación y la instalación de LLVM fuera del repositorio, asigna a `VERUM_LLVM_BUILD_ROOT` una ruta absoluta antes de compilar. Usa un directorio nuevo al cambiar de versión del SDK.
 
 ### Trabajar en el compilador {#working-on-the-compiler}
 

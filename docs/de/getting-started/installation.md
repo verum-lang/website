@@ -4,7 +4,7 @@ title: Installation
 description: "Verfügbarkeit einer stabilen Version prüfen, einen Dev-Build für Linux, macOS oder Windows installieren oder Verum aus dem Quellcode kompilieren."
 locale: "de"
 canonicalId: "getting-started/installation"
-canonicalSha256: "8783cd6020dab507"
+canonicalSha256: "dc3be95149741f68"
 slug: "/de/docs/getting-started/installation"
 ---
 
@@ -369,7 +369,7 @@ verum --version
 verum info --all
 ```
 
-Prüfen Sie, dass `verum info --all` die gelinkte LLVM-21.x-Version und die
+Prüfen Sie, dass `verum info --all` die gelinkte LLVM-23.1.8-Version und die
 Komponentenübersicht ausgibt.
 
 ### Benutzerdefinierte Cargo-Feature-Builds {#custom-cargo-feature-builds}
@@ -390,7 +390,7 @@ cargo build --release -p verum_cli \
 
 Um den In-Tree-LLVM-Build bei der Kompilierung aus dem Quellcode zu
 überspringen, verweisen Sie über `VERUM_LLVM_DIR` auf eine vorkompilierte
-LLVM-21-Installation oder installieren Sie ein vorkompiliertes `dev`-Archiv.
+LLVM-23.1.8-Installation oder installieren Sie ein vorkompiliertes `dev`-Archiv.
 
 ## Eine Version auswählen {#versioned-releases-once-tagged}
 
@@ -649,7 +649,7 @@ behoben haben; der Build setzt dort fort, wo er angehalten hat.
 
 ### Den Build auf ein vorkompiliertes LLVM verweisen {#pointing-the-build-at-a-prebuilt-llvm}
 
-Wenn Sie bereits einen Verum-kompatiblen LLVM-21-Baum besitzen (der der
+Wenn Sie bereits einen Verum-kompatiblen LLVM-23.1.8-Baum besitzen (der der
 Projekt-, Target- und `MinSizeRel`-Konfiguration in `llvm/llvm.toml`
 entspricht), überspringen Sie den automatischen Build, indem Sie
 `VERUM_LLVM_DIR` exportieren:
@@ -659,8 +659,7 @@ VERUM_LLVM_DIR=/path/to/your/llvm/install \
   cargo build --release -p verum_cli
 ```
 
-Das Verzeichnis muss `bin/llvm-config` enthalten; der Build prüft beim
-Start die Major-Version und lehnt alles ab, was älter als 21 ist.
+Geben Sie in `VERUM_LLVM_DIR` den absoluten Installationspfad an. Prüfen Sie, ob `bin/llvm-config --version` in diesem Verzeichnis genau `23.1.8` ausgibt. Header, statische Bibliotheken und Werkzeuge müssen aus derselben Version stammen. Für die externe Bitcode-Verarbeitung kann `VERUM_LLVM_BIN_DIR` ein separates Verzeichnis mit den passenden Versionen von `llvm-link`, `opt` und `llc` angeben.
 
 ### Linux: `GLIBC_2.xx not found` {#linux-glibc2-xx-not-found}
 

@@ -4,7 +4,7 @@ title: Mitwirken
 description: Wie Sie Änderungen vorschlagen, Issues eröffnen und Pull Requests einreichen.
 locale: "de"
 canonicalId: "community/contributing"
-canonicalSha256: "385f9e199ba7a723"
+canonicalSha256: "51b9b8ec50c3c663"
 slug: "/de/docs/community/contributing"
 ---
 
@@ -68,20 +68,20 @@ länger dauern.
 Voraussetzungen:
 
 - **Rust-Toolchain**: in `rust-toolchain.toml` fixiert (Rust Edition 2024; `rustup` installiert den fixierten Nightly-Kanal automatisch beim Aufruf von `cargo`).
-- **LLVM 21**: lokal unter `llvm/install/` über `./llvm/build.sh` gebaut (`verum_llvm_sys` und `verum_codegen` linken dagegen).
-- **Verifikations-Engine**: direkt im Workspace gebündelt.
+- **LLVM 23.1.8**: lokal unter `llvm/install/` über `./llvm/build.sh` gebaut (`verum_llvm_sys` und `verum_codegen` linken dagegen).
+- Der Standardbuild kompiliert Z3 5.5.0 aus `vendor/z3`. Das optionale cvc5-Backend benötigt cvc5 1.5.0.
 - **Host-Betriebssystem**: macOS oder Linux.
 
 ```bash
 git clone https://github.com/verum-lang/verum.git
 cd verum
-./llvm/build.sh                  # baut lokales LLVM 21 unter llvm/install/
+git submodule update --init --depth 1 -- vendor/z3
+./llvm/build.sh                  # baut lokales LLVM 23.1.8 unter llvm/install/
 cargo build --release -p verum_cli
 ./target/release/verum --version
 ```
 
-Der erste LLVM-Build dauert 20–40 Minuten; anschließende Rust-Builds
-sind inkrementell.
+Um LLVM-Quellen, Build-Dateien und Installation außerhalb des Repositorys abzulegen, setzen Sie `VERUM_LLVM_BUILD_ROOT` vor dem Build auf einen absoluten Verzeichnispfad. Verwenden Sie für eine andere SDK-Version ein neues Verzeichnis.
 
 ### Am Compiler arbeiten {#working-on-the-compiler}
 

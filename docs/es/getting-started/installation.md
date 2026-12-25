@@ -4,7 +4,7 @@ title: Instalación
 description: "Consulta la disponibilidad de la versión estable, instala una compilación dev para Linux, macOS o Windows o compila Verum desde el código fuente."
 locale: "es"
 canonicalId: "getting-started/installation"
-canonicalSha256: "8783cd6020dab507"
+canonicalSha256: "dc3be95149741f68"
 slug: "/es/docs/getting-started/installation"
 ---
 
@@ -370,7 +370,7 @@ verum --version
 verum info --all
 ```
 
-Comprueba que `verum info --all` imprime la versión enlazada de LLVM 21.x y
+Comprueba que `verum info --all` imprime la versión enlazada de LLVM 23.1.8 y
 el resumen de componentes.
 
 ### Compilaciones personalizadas con características de Cargo {#custom-cargo-feature-builds}
@@ -391,7 +391,7 @@ cargo build --release -p verum_cli \
 ```
 
 Para omitir la compilación de LLVM incluida en el árbol al compilar desde
-el código fuente, apunta a una instalación precompilada de LLVM 21 mediante
+el código fuente, apunta a una instalación precompilada de LLVM 23.1.8 mediante
 `VERUM_LLVM_DIR` o instala un archivo precompilado `dev`.
 
 ## Elegir una versión {#versioned-releases-once-tagged}
@@ -646,7 +646,7 @@ compilación reanuda desde donde se detuvo.
 
 ### Apuntar la compilación a un LLVM precompilado {#pointing-the-build-at-a-prebuilt-llvm}
 
-Si ya tienes un árbol de LLVM 21 compatible con Verum (que coincida con
+Si ya tienes un árbol de LLVM 23.1.8 compatible con Verum (que coincida con
 la configuración de proyecto / objetivo / `MinSizeRel` de `llvm/llvm.toml`),
 omite la autocompilación exportando `VERUM_LLVM_DIR`:
 
@@ -655,9 +655,7 @@ VERUM_LLVM_DIR=/path/to/your/llvm/install \
   cargo build --release -p verum_cli
 ```
 
-El directorio debe contener `bin/llvm-config`; la compilación verifica
-la versión principal al inicio y rechaza cualquier versión anterior a
-la 21.
+Asigna a `VERUM_LLVM_DIR` la ruta absoluta de instalación. Comprueba que `bin/llvm-config --version` devuelve exactamente `23.1.8` desde ese directorio. Las cabeceras, las bibliotecas estáticas y las herramientas deben proceder de la misma versión. Para procesar bitcode con herramientas externas, puedes indicar en `VERUM_LLVM_BIN_DIR` un directorio separado con las versiones correspondientes de `llvm-link`, `opt` y `llc`.
 
 ### Linux: `GLIBC_2.xx not found` {#linux-glibc2-xx-not-found}
 

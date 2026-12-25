@@ -343,7 +343,7 @@ verum --version
 verum info --all
 ```
 
-Check that `verum info --all` prints the linked LLVM 21.x version and
+Check that `verum info --all` prints the linked LLVM 23.1.8 version and
 component summary.
 
 ### Custom Cargo feature builds
@@ -363,7 +363,7 @@ cargo build --release -p verum_cli \
 ```
 
 To skip the in-tree LLVM build when compiling from source, point at a
-prebuilt LLVM 21 installation via `VERUM_LLVM_DIR` or install a prebuilt
+prebuilt LLVM 23.1.8 installation via `VERUM_LLVM_DIR` or install a prebuilt
 `dev` archive.
 
 ## Choose a release {#versioned-releases-once-tagged}
@@ -613,7 +613,7 @@ it stopped.
 
 ### Pointing the build at a prebuilt LLVM
 
-If you already have a Verum-compatible LLVM 21 tree (matching
+If you already have a Verum-compatible LLVM 23.1.8 tree (matching
 `llvm/llvm.toml`'s project / target / `MinSizeRel` configuration),
 skip the auto-build by exporting `VERUM_LLVM_DIR`:
 
@@ -622,8 +622,7 @@ VERUM_LLVM_DIR=/path/to/your/llvm/install \
   cargo build --release -p verum_cli
 ```
 
-The directory must contain `bin/llvm-config`; the build verifies
-the major version on startup and refuses anything older than 21.
+Set `VERUM_LLVM_DIR` to the absolute installation path. Check that `bin/llvm-config --version` in that directory reports exactly `23.1.8`. The headers, static libraries and tools must come from the same release. For an external bitcode pipeline, `VERUM_LLVM_BIN_DIR` can select a separate directory containing the matching `llvm-link`, `opt` and `llc`.
 
 ### Linux: `GLIBC_2.xx not found`
 

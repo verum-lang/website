@@ -4,7 +4,7 @@ title: Карта крейтів
 description: "Документація Verum: Карта крейтів."
 locale: "uk"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "6f147fcc5f3a558c"
+canonicalSha256: "0943567185e683e6"
 slug: "/uk/docs/architecture/crate-map"
 ---
 
@@ -93,7 +93,7 @@ slug: "/uk/docs/architecture/crate-map"
 Підпростір `crates/llvm/` містить вбудовані в дерево прив'язки до LLVM/MLIR
 — Verum **не** використовує `inkwell` або `melior`; інтерфейс
 LLVM/MLIR підтримується безпосередньо в репозиторії, щоб компілятор міг точно
-зафіксувати версію API LLVM 21.x, на яку він спирається.
+зафіксувати версію API LLVM 23.1.8, на яку він спирається.
 
 | Крейт | Призначення |
 |-------|-------------|

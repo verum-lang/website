@@ -4,7 +4,7 @@ title: コントリビューション
 description: 変更の提案方法、Issue の起票手順、Pull Request の提出方法。
 locale: "ja"
 canonicalId: "community/contributing"
-canonicalSha256: "385f9e199ba7a723"
+canonicalSha256: "51b9b8ec50c3c663"
 slug: "/ja/docs/community/contributing"
 ---
 
@@ -53,19 +53,20 @@ RFC はマージ前に **2 週間のコメント期間**を経ます。大規模
 前提条件：
 
 - **Rust ツールチェーン**：`rust-toolchain.toml` に固定されています（Rust edition 2024。`cargo` を実行すると `rustup` が固定された nightly チャネルを自動導入します）。
-- **LLVM 21**：`./llvm/build.sh` で `llvm/install/` 配下へローカルビルドします（`verum_llvm_sys` と `verum_codegen` がリンクします）。
-- **検証エンジン**：ワークスペース内に直接同梱されています。
+- **LLVM 23.1.8**：`./llvm/build.sh` で `llvm/install/` 配下へローカルビルドします（`verum_llvm_sys` と `verum_codegen` がリンクします）。
+- 既定のビルドでは `vendor/z3` のソースから Z3 5.5.0 をコンパイルします。オプションの cvc5 バックエンドには cvc5 1.5.0 が必要です。
 - **ホスト OS**：macOS または Linux。
 
 ```bash
 git clone https://github.com/verum-lang/verum.git
 cd verum
-./llvm/build.sh                  # llvm/install/ にローカル LLVM 21 をビルド
+git submodule update --init --depth 1 -- vendor/z3
+./llvm/build.sh                  # llvm/install/ にローカル LLVM 23.1.8 をビルド
 cargo build --release -p verum_cli
 ./target/release/verum --version
 ```
 
-初回の LLVM ビルドには 20〜40 分かかります。以降の Rust 再ビルドはインクリメンタルに進みます。
+LLVM のソース、ビルド成果物、インストール先をリポジトリの外に配置するには、ビルド前に `VERUM_LLVM_BUILD_ROOT` に絶対パスを指定します。SDK のバージョンを切り替える際は新しいディレクトリを使ってください。
 
 ### コンパイラの開発 {#working-on-the-compiler}
 

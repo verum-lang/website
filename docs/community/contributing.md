@@ -64,20 +64,20 @@ RFCs undergo a **two-week comment period** before merge. Larger proposals
 Prerequisites:
 
 - **Rust toolchain**: pinned by `rust-toolchain.toml` (Rust edition 2024; `rustup` auto-installs the pinned nightly channel when you run `cargo`).
-- **LLVM 21**: built locally under `llvm/install/` via `./llvm/build.sh` (`verum_llvm_sys` and `verum_codegen` link against it).
-- **Verification engine**: vendored directly in the workspace.
+- **LLVM 23.1.8**: built locally under `llvm/install/` via `./llvm/build.sh` (`verum_llvm_sys` and `verum_codegen` link against it).
+- The default build compiles Z3 5.5.0 from `vendor/z3`. The optional cvc5 backend uses cvc5 1.5.0.
 - **Host OS**: macOS or Linux.
 
 ```bash
 git clone https://github.com/verum-lang/verum.git
 cd verum
-./llvm/build.sh                  # builds local LLVM 21 under llvm/install/
+git submodule update --init --depth 1 -- vendor/z3
+./llvm/build.sh                  # builds local LLVM 23.1.8 under llvm/install/
 cargo build --release -p verum_cli
 ./target/release/verum --version
 ```
 
-The first LLVM build takes 20–40 minutes; subsequent Rust rebuilds are
-incremental.
+To keep LLVM sources, build files and the installation outside the repository, set `VERUM_LLVM_BUILD_ROOT` to an absolute directory before running the build. Use a fresh directory when changing the SDK version.
 
 ### Working on the compiler
 

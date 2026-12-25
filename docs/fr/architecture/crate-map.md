@@ -4,7 +4,7 @@ title: "Carte des crates"
 description: "Documentation Verum : Carte des crates."
 locale: "fr"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "6f147fcc5f3a558c"
+canonicalSha256: "0943567185e683e6"
 slug: "/fr/docs/architecture/crate-map"
 ---
 
@@ -93,7 +93,7 @@ compilation de l’espace de travail Cargo plutôt que d’un dépôt séparé.
 Le sous-espace de travail `crates/llvm/` contient les liaisons LLVM/MLIR
 internes au dépôt — Verum n’utilise **ni** `inkwell` **ni** `melior` ; la
 surface LLVM/MLIR est maintenue dans le dépôt afin que le compilateur puisse fixer
-exactement l’API LLVM 21.x sur laquelle il s’appuie.
+exactement l’API LLVM 23.1.8 sur laquelle il s’appuie.
 
 | Crate | Rôle |
 |-------|------|

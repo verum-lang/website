@@ -4,7 +4,7 @@ title: Crate 地图
 description: "Verum 文档：Crate 地图。"
 locale: "zh"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "6f147fcc5f3a558c"
+canonicalSha256: "0943567185e683e6"
 slug: "/zh/docs/architecture/crate-map"
 ---
 
@@ -85,7 +85,7 @@ Verum 编译器工作区中的每一个 crate——根 `Cargo.toml` 中声明的
 
 ## 外部绑定 {#external-bindings}
 
-`crates/llvm/` 子工作区包含树内（in-tree）LLVM/MLIR 绑定——Verum **不**使用 `inkwell` 或 `melior`；LLVM/MLIR 接口由仓库内部维护，以便编译器精确锁定其所依赖的 LLVM 21.x API。
+`crates/llvm/` 子工作区包含树内（in-tree）LLVM/MLIR 绑定——Verum **不**使用 `inkwell` 或 `melior`；LLVM/MLIR 接口由仓库内部维护，以便编译器精确锁定其所依赖的 LLVM 23.1.8 API。
 
 | Crate | 用途 |
 |-------|---------|

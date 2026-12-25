@@ -4,7 +4,7 @@ title: Установлення
 description: "Як дізнатися, чи доступна стабільна версія Verum, встановити збірку dev для Linux, macOS або Windows і зібрати Verum із вихідного коду."
 locale: "uk"
 canonicalId: "getting-started/installation"
-canonicalSha256: "8783cd6020dab507"
+canonicalSha256: "dc3be95149741f68"
 slug: "/uk/docs/getting-started/installation"
 ---
 
@@ -355,7 +355,7 @@ verum --version
 verum info --all
 ```
 
-Перевірте, що `verum info --all` виводить версію скомпонованого LLVM 21.x та
+Перевірте, що `verum info --all` виводить версію скомпонованого LLVM 23.1.8 та
 зведення компонентів.
 
 ### Користувацькі збірки з функціями Cargo {#custom-cargo-feature-builds}
@@ -374,7 +374,7 @@ cargo build --release -p verum_cli \
 ```
 
 Щоб пропустити внутрішнє збирання LLVM під час компіляції з вихідного коду,
-вкажіть на попередньо зібраний LLVM 21 через `VERUM_LLVM_DIR` або встановіть
+вкажіть на попередньо зібраний LLVM 23.1.8 через `VERUM_LLVM_DIR` або встановіть
 попередньо зібраний архів `dev`.
 
 ## Як вибрати випуск {#versioned-releases-once-tagged}
@@ -624,7 +624,7 @@ ls llvm/install/bin/llvm-config   # має існувати
 
 ### Направлення збирання на попередньо зібраний LLVM {#pointing-the-build-at-a-prebuilt-llvm}
 
-Якщо ви вже маєте сумісне з Verum дерево LLVM 21 (що відповідає
+Якщо ви вже маєте сумісне з Verum дерево LLVM 23.1.8 (що відповідає
 конфігурації проєкту / цілей / `MinSizeRel` у `llvm/llvm.toml`), пропустіть
 автозбирання, експортувавши `VERUM_LLVM_DIR`:
 
@@ -633,8 +633,7 @@ VERUM_LLVM_DIR=/path/to/your/llvm/install \
   cargo build --release -p verum_cli
 ```
 
-Каталог повинен містити `bin/llvm-config`; збирання перевіряє мажорну
-версію на старті та відхиляє все, що старіше за 21.
+Укажіть у `VERUM_LLVM_DIR` абсолютний шлях до встановленого SDK. Переконайтеся, що команда `bin/llvm-config --version` із цього каталогу виводить саме `23.1.8`. Заголовки, статичні бібліотеки й інструменти мають бути з одного випуску. Для обробки біт-коду зовнішніми інструментами можна вказати у `VERUM_LLVM_BIN_DIR` окремий каталог із `llvm-link`, `opt` і `llc` тієї самої версії.
 
 ### Linux: `GLIBC_2.xx not found` {#linux-glibc2-xx-not-found}
 

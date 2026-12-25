@@ -4,7 +4,7 @@ title: クレートマップ
 description: "Verum ドキュメンテーション：クレートマップ。"
 locale: "ja"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "6f147fcc5f3a558c"
+canonicalSha256: "0943567185e683e6"
 slug: "/ja/docs/architecture/crate-map"
 ---
 
@@ -85,7 +85,7 @@ Verum コンパイラワークスペース内のすべてのクレート（ル�
 
 ## 外部バインディング {#external-bindings}
 
-`crates/llvm/` サブワークスペースにはツリー内 LLVM/MLIR バインディングが含まれています — Verum は `inkwell` や `melior` を使用**しません**。コンパイラが依存する LLVM 21.x API を厳密に固定できるよう、LLVM/MLIR サーフェスはツリー内で管理されています。
+`crates/llvm/` サブワークスペースにはツリー内 LLVM/MLIR バインディングが含まれています — Verum は `inkwell` や `melior` を使用**しません**。コンパイラが依存する LLVM 23.1.8 API を厳密に固定できるよう、LLVM/MLIR サーフェスはツリー内で管理されています。
 
 | クレート | 目的 |
 |-------|---------|

@@ -4,7 +4,7 @@ title: Установка
 description: "Как узнать, доступна ли стабильная версия Verum, установить сборку dev для Linux, macOS или Windows и собрать Verum из исходников."
 locale: "ru"
 canonicalId: "getting-started/installation"
-canonicalSha256: "8783cd6020dab507"
+canonicalSha256: "dc3be95149741f68"
 slug: "/ru/docs/getting-started/installation"
 ---
 
@@ -350,7 +350,7 @@ verum --version
 verum info --all
 ```
 
-Убедитесь, что `verum info --all` выводит версию скомпонованного LLVM 21.x и
+Убедитесь, что `verum info --all` выводит версию скомпонованного LLVM 23.1.8 и
 сводку компонентов.
 
 ### Настраиваемые сборки с Cargo-фичами {#custom-cargo-feature-builds}
@@ -370,7 +370,7 @@ cargo build --release -p verum_cli \
 ```
 
 Чтобы пропустить сборку встроенного LLVM при компиляции из исходного кода,
-укажите путь к предсобранной установке LLVM 21 через `VERUM_LLVM_DIR` или
+укажите путь к предсобранной установке LLVM 23.1.8 через `VERUM_LLVM_DIR` или
 установите предсобранный `dev`-архив.
 
 ## Как выбрать выпуск {#versioned-releases-once-tagged}
@@ -617,7 +617,7 @@ ls llvm/install/bin/llvm-config   # файл должен существоват
 
 ### Указание предсобранного LLVM для сборки {#pointing-the-build-at-a-prebuilt-llvm}
 
-Если у вас уже есть совместимое с Verum дерево LLVM 21 (соответствующее
+Если у вас уже есть совместимое с Verum дерево LLVM 23.1.8 (соответствующее
 конфигурации проектов, целей и `MinSizeRel` из `llvm/llvm.toml`), пропустите
 автоматическую сборку, экспортировав `VERUM_LLVM_DIR`:
 
@@ -626,8 +626,7 @@ VERUM_LLVM_DIR=/path/to/your/llvm/install \
   cargo build --release -p verum_cli
 ```
 
-Каталог должен содержать `bin/llvm-config`; при запуске сборка проверяет
-мажорную версию и отклоняет всё старше 21.
+Укажите в `VERUM_LLVM_DIR` абсолютный путь к установленному SDK. Убедитесь, что команда `bin/llvm-config --version` из этого каталога выводит ровно `23.1.8`. Заголовки, статические библиотеки и инструменты должны быть из одного выпуска. Для обработки биткода внешними инструментами можно указать в `VERUM_LLVM_BIN_DIR` отдельный каталог с `llvm-link`, `opt` и `llc` той же версии.
 
 ### Linux: `GLIBC_2.xx not found` {#linux-glibc2-xx-not-found}
 

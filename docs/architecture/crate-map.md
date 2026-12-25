@@ -89,7 +89,7 @@ Cargo workspace build rather than a separate repository.
 The `crates/llvm/` sub-workspace contains the in-tree LLVM/MLIR
 bindings — Verum does **not** use `inkwell` or `melior`; the
 LLVM/MLIR surface is owned in-tree so the compiler can pin
-exactly the LLVM 21.x API it relies on.
+exactly the LLVM 23.1.8 API it relies on.
 
 | Crate | Purpose |
 |-------|---------|

@@ -4,7 +4,7 @@ title: 安装
 description: "查看稳定版的发布情况，安装适用于 Linux、macOS 或 Windows 的开发版，或从源码构建 Verum。"
 locale: "zh"
 canonicalId: "getting-started/installation"
-canonicalSha256: "8783cd6020dab507"
+canonicalSha256: "dc3be95149741f68"
 slug: "/zh/docs/getting-started/installation"
 ---
 
@@ -280,7 +280,7 @@ verum --version
 verum info --all
 ```
 
-确认 `verum info --all` 输出了所链接的 LLVM 21.x 版本以及组件摘要。
+确认 `verum info --all` 输出了所链接的 LLVM 23.1.8 版本以及组件摘要。
 
 ### 自定义 Cargo 特性构建 {#custom-cargo-feature-builds}
 
@@ -292,7 +292,7 @@ cargo build --release -p verum_cli \
     --features parallel-compilation,incremental,profiling
 ```
 
-要在从源码编译时跳过树内 LLVM 构建，请通过 `VERUM_LLVM_DIR` 指向预构建的 LLVM 21 安装目录，或直接安装预构建的 `dev` 归档包。
+要在从源码编译时跳过树内 LLVM 构建，请通过 `VERUM_LLVM_DIR` 指向预构建的 LLVM 23.1.8 安装目录，或直接安装预构建的 `dev` 归档包。
 
 ## 选择发行版 {#versioned-releases-once-tagged}
 
@@ -500,14 +500,14 @@ ls llvm/install/bin/llvm-config   # 应当存在
 
 ### 将构建指向预构建的 LLVM {#pointing-the-build-at-a-prebuilt-llvm}
 
-如果你已经拥有与 Verum 兼容的 LLVM 21 目录树（匹配 `llvm/llvm.toml` 的 project / target / `MinSizeRel` 配置），可以通过导出 `VERUM_LLVM_DIR` 来跳过自动构建：
+如果你已经拥有与 Verum 兼容的 LLVM 23.1.8 目录树（匹配 `llvm/llvm.toml` 的 project / target / `MinSizeRel` 配置），可以通过导出 `VERUM_LLVM_DIR` 来跳过自动构建：
 
 ```bash
 VERUM_LLVM_DIR=/path/to/your/llvm/install \
   cargo build --release -p verum_cli
 ```
 
-该目录必须包含 `bin/llvm-config`；构建会在启动时校验主版本号，并拒绝任何低于 21 的版本。
+请将 `VERUM_LLVM_DIR` 设置为安装目录的绝对路径。在该目录运行 `bin/llvm-config --version`，确认输出恰好为 `23.1.8`。头文件、静态库和工具必须来自同一发行版。如果使用外部工具处理位码，可以用 `VERUM_LLVM_BIN_DIR` 单独指定包含同版本 `llvm-link`、`opt` 和 `llc` 的目录。
 
 ### Linux：`GLIBC_2.xx not found` {#linux-glibc2-xx-not-found}
 

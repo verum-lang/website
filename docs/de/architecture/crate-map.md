@@ -4,7 +4,7 @@ title: Crate-Übersicht
 description: "Verum-Dokumentation: Crate-Übersicht."
 locale: "de"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "6f147fcc5f3a558c"
+canonicalSha256: "0943567185e683e6"
 slug: "/de/docs/architecture/crate-map"
 ---
 
@@ -94,7 +94,7 @@ Cargo-Workspace-Builds und kein separates Repository.
 Der Sub-Workspace `crates/llvm/` enthält die In-Tree-LLVM/MLIR-Bindings —
 Verum verwendet **weder** `inkwell` **noch** `melior`; die
 LLVM/MLIR-Schnittstelle wird im eigenen Baum gepflegt, damit der Compiler
-genau auf die benötigte LLVM-21.x-API festgenagelt werden kann.
+genau auf die benötigte LLVM-23.1.8-API festgenagelt werden kann.
 
 | Crate | Zweck |
 |-------|-------|

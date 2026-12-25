@@ -4,7 +4,7 @@ title: インストール
 description: "安定版の提供状況を確認し、Linux、macOS、Windows 向けの開発版をインストールする方法や、ソースから Verum をビルドする方法を紹介します。"
 locale: "ja"
 canonicalId: "getting-started/installation"
-canonicalSha256: "8783cd6020dab507"
+canonicalSha256: "dc3be95149741f68"
 slug: "/ja/docs/getting-started/installation"
 ---
 
@@ -280,7 +280,7 @@ verum --version
 verum info --all
 ```
 
-`verum info --all` がリンクされた LLVM 21.x のバージョンとコンポーネント概要を出力することを確認してください。
+`verum info --all` がリンクされた LLVM 23.1.8 のバージョンとコンポーネント概要を出力することを確認してください。
 
 ### カスタム Cargo 機能ビルド {#custom-cargo-feature-builds}
 
@@ -292,7 +292,7 @@ cargo build --release -p verum_cli \
     --features parallel-compilation,incremental,profiling
 ```
 
-ソースからのコンパイル時にツリー内 LLVM ビルドをスキップするには、`VERUM_LLVM_DIR` でビルド済み LLVM 21 インストールを指定するか、ビルド済みの `dev` アーカイブをインストールしてください。
+ソースからのコンパイル時にツリー内 LLVM ビルドをスキップするには、`VERUM_LLVM_DIR` でビルド済み LLVM 23.1.8 インストールを指定するか、ビルド済みの `dev` アーカイブをインストールしてください。
 
 ## リリースの選び方 {#versioned-releases-once-tagged}
 
@@ -500,14 +500,14 @@ ls llvm/install/bin/llvm-config   # 存在するはずです
 
 ### ビルド済み LLVM をビルドに指定する {#pointing-the-build-at-a-prebuilt-llvm}
 
-Verum 互換の LLVM 21 ツリー（`llvm/llvm.toml` の project / target / `MinSizeRel` 構成に一致するもの）をすでにお持ちの場合は、`VERUM_LLVM_DIR` をエクスポートして自動ビルドをスキップできます。
+Verum 互換の LLVM 23.1.8 ツリー（`llvm/llvm.toml` の project / target / `MinSizeRel` 構成に一致するもの）をすでにお持ちの場合は、`VERUM_LLVM_DIR` をエクスポートして自動ビルドをスキップできます。
 
 ```bash
 VERUM_LLVM_DIR=/path/to/your/llvm/install \
   cargo build --release -p verum_cli
 ```
 
-指定するディレクトリには `bin/llvm-config` が含まれている必要があります。ビルドは起動時にメジャーバージョンを検査し、21 未満のものはすべて拒否します。
+`VERUM_LLVM_DIR` にインストール先の絶対パスを指定します。そのディレクトリで `bin/llvm-config --version` を実行し、出力が正確に `23.1.8` であることを確認してください。ヘッダー、静的ライブラリ、ツールは同じリリースのものを使います。外部ツールでビットコードを処理する場合は、同じバージョンの `llvm-link`、`opt`、`llc` が入った別のディレクトリを `VERUM_LLVM_BIN_DIR` に指定できます。
 
 ### Linux: `GLIBC_2.xx not found` {#linux-glibc2-xx-not-found}
 

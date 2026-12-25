@@ -4,7 +4,7 @@ title: Участь у розробці
 description: Як пропонувати зміни, відкривати issues і надсилати pull requests.
 locale: "uk"
 canonicalId: "community/contributing"
-canonicalSha256: "385f9e199ba7a723"
+canonicalSha256: "51b9b8ec50c3c663"
 slug: "/uk/docs/community/contributing"
 ---
 
@@ -67,20 +67,20 @@ RFC проходить **двотижневий період обговорен�
 Передумови:
 
 - **Інструментарій Rust**: зафіксовано в `rust-toolchain.toml` (редакція Rust 2024; `rustup` автоматично встановлює зафіксований nightly-канал під час запуску `cargo`).
-- **LLVM 21**: збирається локально в `llvm/install/` скриптом `./llvm/build.sh` (із ним лінкуються `verum_llvm_sys` і `verum_codegen`).
-- **Рушій верифікації**: вбудований безпосередньо в робочий простір.
+- **LLVM 23.1.8**: збирається локально в `llvm/install/` скриптом `./llvm/build.sh` (із ним лінкуються `verum_llvm_sys` і `verum_codegen`).
+- Типово Z3 5.5.0 збирається з вихідного коду в `vendor/z3`. Додатковий бекенд cvc5 потребує версії 1.5.0.
 - **ОС розробника**: macOS або Linux.
 
 ```bash
 git clone https://github.com/verum-lang/verum.git
 cd verum
-./llvm/build.sh                  # збирає локальний LLVM 21 у llvm/install/
+git submodule update --init --depth 1 -- vendor/z3
+./llvm/build.sh                  # збирає локальний LLVM 23.1.8 у llvm/install/
 cargo build --release -p verum_cli
 ./target/release/verum --version
 ```
 
-Перше збирання LLVM триває 20–40 хвилин; подальші перезбирання Rust
-відбуваються інкрементально.
+Щоб розмістити вихідний код, файли збирання й установку LLVM поза репозиторієм, перед збиранням задайте в `VERUM_LLVM_BUILD_ROOT` абсолютний шлях до каталогу. Для іншої версії SDK використовуйте новий каталог.
 
 ### Робота над компілятором {#working-on-the-compiler}
 

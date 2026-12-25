@@ -4,7 +4,7 @@ title: Mapa de crates
 description: "Documentación de Verum: Mapa de crates."
 locale: "es"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "6f147fcc5f3a558c"
+canonicalSha256: "0943567185e683e6"
 slug: "/es/docs/architecture/crate-map"
 ---
 
@@ -93,7 +93,7 @@ compilación del espacio de trabajo de Cargo y no de un repositorio independient
 
 El subespacio de trabajo `crates/llvm/` contiene los enlaces internos a LLVM/MLIR:
 Verum **no** utiliza `inkwell` ni `melior`; la superficie de LLVM/MLIR se mantiene
-en el propio árbol para que el compilador pueda fijar exactamente la API de LLVM 21.x
+en el propio árbol para que el compilador pueda fijar exactamente la API de LLVM 23.1.8
 de la que depende.
 
 | Crate | Propósito |
