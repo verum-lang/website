@@ -19,5 +19,5 @@ tasks:
         command: node scripts/check-routes.js
       - name: Verify rendered documentation conformance panels
         command: python3 scripts/check-rendered-docs.py
-      - name: Verify the GitHub Pages artifact and uncompressed size
-        command: python3 scripts/check-pages-artifact.py
+      - name: "Verify and stage Cloudflare Pages output (`build-cf/`)"
+        command: python3 scripts/check-pages-artifact.py --stage build-cf

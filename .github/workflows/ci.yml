@@ -5,12 +5,7 @@ on:
     branches: [main]
   push:
     branches: [main]
-  workflow_dispatch:
-    inputs:
-      archive:
-        description: 'Optional verified Pages package (source commit, release asset ID and tar SHA-256, space separated)'
-        type: string
-        required: false
+  workflow_dispatch: {}
 
 permissions:
   contents: read
@@ -61,49 +56,14 @@ jobs:
           python3 -B scripts/test-sync-downloads.py
           python3 -B scripts/sync-downloads.py --check
 
-      - name: Test Pages packaging and size checks
+      - name: Test Cloudflare Pages staging and size checks
         run: python3 -B scripts/test-pages-artifact.py
 
-  receive:
-    name: Retrieve the approved Pages package
-    needs: public-content
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.archive != ''
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    # Draft release assets require push access. Isolate that permission from
-    # checkout, repository code, package installation and Pages deployment.
-    permissions:
-      contents: write
-    steps:
-      - name: Verify the release asset name and the uncompressed tar digest
-        env:
-          PACKAGE: ${{ inputs.archive }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          [[ "$PACKAGE" =~ ^[a-f0-9]{40}\ [1-9][0-9]*\ [a-f0-9]{64}$ ]]
-          read -r source asset digest <<< "$PACKAGE"
-          endpoint="repos/$GITHUB_REPOSITORY/releases/assets/$asset"
-          test "$(gh api "$endpoint" --jq .name)" = "pages-${source:0:8}.tar.gz"
-          gh api "$endpoint" -H 'Accept: application/octet-stream' > "$RUNNER_TEMP/pages.tar.gz"
-          gzip -dc "$RUNNER_TEMP/pages.tar.gz" | head -c 1000000001 > "$RUNNER_TEMP/pages.tar"
-          test "$(stat -c %s "$RUNNER_TEMP/pages.tar")" -le 1000000000
-          echo "$digest  $RUNNER_TEMP/pages.tar" | sha256sum --check
-
-      - name: Transfer only the checked static package
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: verified-site
-          path: ${{ runner.temp }}/pages.tar
-          if-no-files-found: error
-          retention-days: 1
-
   build:
-    needs: [public-content, receive]
+    needs: public-content
     if: >-
       !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' &&
-      needs.public-content.result == 'success' &&
-      (inputs.archive == '' || needs.receive.result == 'success')
+      needs.public-content.result == 'success'
     name: Prepare verified site (Lumen + Prism)
     outputs:
       manifest: ${{ steps.fingerprint.outputs.sha256 }}
@@ -112,7 +72,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: ${{ inputs.archive && '0' || '1' }}
+          fetch-depth: 1
 
       - name: Set up Node.js
         uses: actions/setup-node@v7.2.0
@@ -120,87 +80,43 @@ jobs:
           node-version-file: '.nvmrc'
 
       - name: Install locked dependencies from registry.omnitron.dev
-        if: inputs.archive == ''
         env:
           OMNITRON_REGISTRY_READ_USER: ${{ vars.OMNITRON_REGISTRY_READ_USER }}
           OMNITRON_REGISTRY_READ_PASSWORD: ${{ secrets.OMNITRON_REGISTRY_READ_PASSWORD }}
         run: node .github/registry.ts
 
       - name: TypeScript check
-        if: inputs.archive == ''
         run: pnpm typecheck
 
-      - name: Build static site and verify routes, anchors, Pages layout, and conformance panels
-        if: inputs.archive == ''
+      - name: Build static site and verify routes, anchors, Cloudflare Pages staging, and conformance panels
         run: pnpm build
         env:
           CI: 'true'
-          NODE_OPTIONS: '--max-old-space-size=6144'
-          SITE_URL: ${{ vars.SITE_URL || vars.GH_PAGES_URL || 'https://verum-lang.org' }}
-          SITE_BASE_URL: ${{ vars.SITE_BASE_URL || vars.GH_PAGES_BASE_URL || '/' }}
+          NODE_OPTIONS: '--max-old-space-size=10240'
+          SITE_URL: ${{ vars.SITE_URL || 'https://verum-lang.org' }}
+          SITE_BASE_URL: ${{ vars.SITE_BASE_URL || '/' }}
 
       - name: Install Chromium for browser verification
-        if: inputs.archive == ''
         run: pnpm exec playwright install --with-deps chromium --no-shell
 
       - name: Verify production routes, i18n, Studio gallery, and search in browser
-        if: inputs.archive == ''
         run: pnpm test:browser
         env:
           CI: 'true'
 
-      # A maintainer can promote the exact static output of a completed local
-      # build and browser run. Never infer that choice from a registry failure.
-      - name: Download the checked package from this run
-        if: github.event_name == 'workflow_dispatch' && inputs.archive != ''
-        uses: actions/download-artifact@v8.0.2
-        with:
-          name: verified-site
-          path: ${{ runner.temp }}
-
-      - name: Verify the source, archive, routes, language indexes and public domain
-        if: github.event_name == 'workflow_dispatch' && inputs.archive != ''
-        env:
-          PACKAGE: ${{ inputs.archive }}
-        run: |
-          set -euo pipefail
-          read -r source _ digest <<< "$PACKAGE"
-          git merge-base --is-ancestor "$source" HEAD
-          git diff --exit-code "$source" HEAD -- . ':(exclude).github/workflows/ci.yml'
-          echo "$digest  $RUNNER_TEMP/pages.tar" | sha256sum --check
-          python3 - <<'PY'
-          import os, pathlib, tarfile
-          archive = pathlib.Path(os.environ['RUNNER_TEMP']) / 'pages.tar'
-          if archive.stat().st_size > 1_000_000_000:
-              raise ValueError('Pages archive exceeds the uncompressed size budget')
-          with tarfile.open(archive, 'r:') as tar:
-              for member in tar:
-                  if not (member.isdir() or member.isfile()):
-                      raise ValueError('Unexpected entry in Pages package')
-                  tar.extract(member, path='build', filter='data')
-          PY
-          python3 scripts/check-pages-artifact.py build --archive "$RUNNER_TEMP/pages.tar"
-          cmp static/CNAME build/CNAME
-          # upload-pages-artifact omits dotfiles. Restore the zero-byte
-          # marker expected by the build checker before re-packaging.
-          cp static/.nojekyll build/
-          node scripts/check-routes.js
-
       - name: Record the exact manifest for the live check
         id: fingerprint
         run: |
-          digest=$(sha256sum build/asset-manifest.json)
+          digest=$(sha256sum build-cf/asset-manifest.json)
           echo "sha256=${digest%% *}" >> "$GITHUB_OUTPUT"
 
-      - name: Upload accepted Pages artifact
-        uses: actions/upload-pages-artifact@v5.0.1
+      - name: Upload staged Cloudflare Pages output
+        uses: actions/upload-artifact@v7.0.2
         with:
-          path: ./build
-
-      # This pinned action produces the uploaded tar in RUNNER_TEMP.
-      # Deployment needs this job, including verification of the actual archive.
-      - name: Verify the uploaded Pages tar against the complete build
-        run: python3 scripts/check-pages-artifact.py --archive "$RUNNER_TEMP/artifact.tar"
+          name: cloudflare-pages-site
+          path: build-cf
+          if-no-files-found: error
+          retention-days: 1
 
       - name: Upload failure logs
         if: failure()
@@ -212,9 +128,8 @@ jobs:
           retention-days: 3
 
   deploy:
-    name: Deploy to GitHub Pages
-    # The optional receive job is skipped on push. Require the build itself
-    # to have passed all checks, including inspection of the uploaded tar.
+    name: Deploy to Cloudflare Pages
+    # Keep Cloudflare credentials isolated from build/test execution.
     if: >-
       !cancelled() && needs.build.result == 'success' &&
       github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -222,21 +137,28 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
-      pages: write
-      id-token: write
     environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      name: cloudflare-pages
+      url: https://verum-lang.org
     steps:
-      - name: Configure Pages
-        uses: actions/configure-pages@v6.0.0
+      - name: Download staged Cloudflare Pages output
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: cloudflare-pages-site
+          path: build-cf
 
-      - name: Deploy verified artifact
-        id: deployment
-        uses: actions/deploy-pages@v5.0.1
+      - name: Deploy verified site to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        env:
+          PAGES_WRANGLER_MAJOR_VERSION: '4'
+        with:
+          wranglerVersion: '4'
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy build-cf --project-name=${{ vars.CF_PAGES_PROJECT || 'verum-lang-website' }} --branch=main --commit-dirty=true
 
   verify-publication:
-    name: Verify verum-lang.org in all eight languages
+    name: Verify verum-lang.org in all 16 languages
     needs: [build, deploy]
     if: >-
       !cancelled() && needs.build.result == 'success' &&

@@ -1,0 +1,8 @@
+/pt /pt-br/ 301
+/pt/* /pt-br/:splat 301
+/zh-cn /zh/ 301
+/zh-cn/* /zh/:splat 301
+/zh-hant /zh-tw/ 301
+/zh-hant/* /zh-tw/:splat 301
+/zh-hk /zh-tw/ 301
+/zh-hk/* /zh-tw/:splat 301

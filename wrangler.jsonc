@@ -1,0 +1,5 @@
+{
+  "name": "verum-lang-website",
+  "pages_build_output_dir": "./build-cf",
+  "compatibility_date": "2025-12-01"
+}

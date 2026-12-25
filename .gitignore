@@ -3,6 +3,8 @@ node_modules/
 
 # Production, preview & Lumen output
 build/
+build-cf/
+.wrangler/
 .build-preview-*/
 .build-stage-*/
 .lumen/

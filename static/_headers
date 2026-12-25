@@ -1,0 +1,47 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: SAMEORIGIN
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/img/social-card.*.png
+  Cache-Control: public, max-age=31536000, immutable
+
+/pagefind/fragment/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/pagefind/index/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/pagefind/filter/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/pagefind/lumen-titles.*.json
+  Cache-Control: public, max-age=31536000, immutable
+
+/pagefind/lumen-segments.*.json
+  Cache-Control: public, max-age=31536000, immutable
+
+/asset-manifest.json
+  Cache-Control: public, max-age=0, must-revalidate
+
+/pagefind/pagefind-entry.json
+  Cache-Control: public, max-age=0, must-revalidate
+
+/pagefind/pagefind.js
+  Cache-Control: public, max-age=0, must-revalidate
+
+/pagefind/pagefind-worker.js
+  Cache-Control: public, max-age=0, must-revalidate
+
+/llms.txt
+  Cache-Control: public, max-age=0, must-revalidate
+
+/llms-full.txt
+  Cache-Control: public, max-age=0, must-revalidate
