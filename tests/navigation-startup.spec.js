@@ -4,7 +4,7 @@ test.use({ viewport: { width: 1440, height: 900 } });
 
 // Start each gesture on the server-rendered document. Wait for
 // both the search trigger and the independent sidebar drawer to mount.
-async function beforeStartup(page, action) {
+async function beforeStartup(page, action, mounted = 'button') {
   const gate = Promise.withResolvers();
   await page.route(url => url.pathname.endsWith('.js'), async route => {
     await gate.promise;
@@ -20,7 +20,7 @@ async function beforeStartup(page, action) {
     gate.resolve();
   }
   await expect(page.locator('[data-open-search]')).toBeEnabled();
-  await expect(page.locator('[data-lumen-island="documentation-navigation"] button').first()).toBeAttached();
+  await expect(page.locator('.section-drawer').locator(mounted).first()).toBeAttached();
   // The scroll hook reveals the active row on the next animation frame.
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 }
@@ -96,3 +96,54 @@ test('the outline preserves a focused section link and still tracks the reading 
   await expect(page.locator('#verum-in-30-seconds')).toBeInViewport();
   await expect(link).toHaveAttribute('aria-current', 'location');
 });
+
+
+test('the drawer uses the original section links and keeps their order and current page', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 750 });
+  const index = page.locator('#section-index');
+  const rows = nav => nav.locator('a').evaluateAll(links => links.map(link => [
+    link.textContent,
+    link.getAttribute('href') ?? link.getAttribute('data-lumen-href'),
+    link.getAttribute('aria-current'),
+  ]));
+  let original;
+  await beforeStartup(page, async () => {
+    const props = JSON.parse(await page.locator('.section-drawer').getAttribute('data-props'));
+    expect(props).toEqual({
+      activePath: '/docs/intro', title: 'Docs', locale: 'en',
+      size: await index.locator('details, a').count(),
+    });
+    const current = index.locator('a[aria-current="page"]');
+    await expect(current).not.toHaveAttribute('href');
+    await expect(current).toHaveAttribute('data-lumen-href', '/docs/intro');
+    original = await rows(index);
+  });
+  const trigger = page.getByRole('button', { name: 'In this section', exact: true });
+  await trigger.click();
+  const drawer = page.getByRole('dialog');
+  await expect(drawer).toBeVisible();
+  expect(await rows(drawer)).toEqual(original);
+  await drawer.locator('a[aria-current="page"]').click();
+  await expect(drawer).toBeHidden();
+  await expect(trigger).toBeFocused();
+  expect(await rows(index)).toEqual(original);
+});
+
+for (const invalid of ['external', 'invalid current page', 'incomplete']) {
+  test('the mobile index stays usable when the section is ' + invalid, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 750 });
+    const index = page.locator('#section-index');
+    await beforeStartup(page, async () => {
+      await index.evaluate((nav, reason) => {
+        if (reason === 'external') nav.querySelector('a[href]').setAttribute('href', '//example.invalid/path');
+        if (reason === 'invalid current page') nav.querySelector('[aria-current]').setAttribute('data-lumen-href', '/wrong');
+        if (reason === 'incomplete') nav.querySelector('a[href]').remove();
+      }, invalid);
+    }, '[data-section-fallback]');
+    await expect(page.locator('.section-drawer button')).toHaveCount(0);
+    await expect(index).toBeVisible();
+    expect(await index.evaluate(nav => nav.clientHeight)).toBeGreaterThan(36);
+    await index.getByRole('link', { name: 'Installation', exact: true }).click();
+    await expect(page).toHaveURL(/\/docs\/getting-started\/installation\/?$/);
+  });
+}

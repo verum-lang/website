@@ -1165,7 +1165,8 @@ button, summary { cursor: pointer; }
   .lumen-doc-sidebar + .lumen-doc-main { padding-block-start: 0; }
   .section-index { max-height: 35vh; overflow-y: auto; }
   @media (scripting: enabled) {
-    .section-index:not(:focus-within) { max-height: 36px; }
+    /* Reserve the trigger height only while the drawer is pending. */
+    .section-drawer:empty + .section-index:not(:focus-within) { max-height: 36px; }
   }
   /* Keep links available until the mobile control is usable. Only switch
      once a reader using the native list has moved focus elsewhere. */
