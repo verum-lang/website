@@ -191,7 +191,11 @@ export const verumTheme: PrismThemeOverrides = ({ mode }) => {
             ...schemeRule(theme, 'light', verumCssVariables('light')),
             ...schemeRule(theme, 'dark', verumCssVariables('dark')),
             '@media (prefers-color-scheme: light)': {
-              ':root:not([data-prism-color-scheme])': verumCssVariables('light'),
+              // light-dark() must match the page surface before the theme script runs.
+              ':root:not([data-prism-color-scheme])': {
+                ...verumCssVariables('light'),
+                colorScheme: 'light',
+              },
             },
             body: {
               WebkitFontSmoothing: 'antialiased',
